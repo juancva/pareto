@@ -59,6 +59,10 @@ vi.mock("@repo/db", () => ({
 
 import { useRealtimeProfile } from "../src/use-realtime-profile";
 
+function fireAuthEvent(event: string) {
+  ((globalThis as Record<string, unknown>).__fireAuthEvent as (event: string) => void)(event);
+}
+
 function makeWrapper() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const Wrapper = ({ children }: { children: React.ReactNode }) =>
@@ -108,6 +112,41 @@ describe("useRealtimeProfile — connection lifecycle", () => {
       config: { private: true },
     });
   });
+
+  it("does not refetch when the first connection of another user replaces the previous one", async () => {
+    const { Wrapper, queryClient } = makeWrapper();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    renderHook(() => useRealtimeProfile(), { wrapper: Wrapper });
+    await vi.waitFor(() => expect(mockSubscribe).toHaveBeenCalledOnce());
+    const emitStatus = (connection: number, status: string) =>
+      mockSubscribe.mock.calls[connection][0](status);
+    emitStatus(0, "SUBSCRIBED");
+    mockRemoveChannel.mockImplementationOnce(() => emitStatus(0, "CLOSED"));
+
+    mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-456" } } });
+    fireAuthEvent("SIGNED_IN");
+    await vi.waitFor(() => expect(mockSubscribe).toHaveBeenCalledTimes(2));
+    emitStatus(1, "SUBSCRIBED");
+
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it.each(["unmount", "sign-out"])(
+    "opens no channel when the user id arrives after %s",
+    async (ending) => {
+      let resolveClaims: (value: unknown) => void = () => {};
+      mockGetClaims.mockReturnValue(new Promise((resolve) => (resolveClaims = resolve)));
+      const { Wrapper } = makeWrapper();
+      const { unmount } = renderHook(() => useRealtimeProfile(), { wrapper: Wrapper });
+
+      if (ending === "unmount") unmount();
+      else fireAuthEvent("SIGNED_OUT");
+      resolveClaims({ data: { claims: { sub: "user-123" } } });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(mockChannel).not.toHaveBeenCalled();
+    },
+  );
 
   it("keeps the channel open when the same user regains focus", async () => {
     const { Wrapper } = makeWrapper();
@@ -237,6 +276,41 @@ describe("useRealtimeProfile — app_role claim sync on profile_updated (ADR-012
     await vi.waitFor(() => expect(mockGetClaims).toHaveBeenCalledTimes(3));
 
     expect(mockRefreshSession).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["returns an error", () => Promise.resolve({ data: {}, error: { message: "offline" } })],
+    ["throws", () => Promise.reject(new Error("offline"))],
+  ])("asks for a new session again when the last request %s", async (_outcome, fail) => {
+    mockRpc.mockResolvedValue({ data: rawProfile("admin"), error: null });
+    mockRefreshSession.mockImplementationOnce(fail);
+
+    await fireProfileUpdated();
+    await vi.waitFor(() => expect(mockRefreshSession).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    mockOn.mock.calls[0][2]({ event: "profile_updated" });
+
+    await vi.waitFor(() => expect(mockRefreshSession).toHaveBeenCalledTimes(2));
+  });
+
+  it("asks again for a role it already requested once the claim had caught up", async () => {
+    const claimRole = (appRole: string) =>
+      mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-123", app_role: appRole } } });
+    const profileUpdated = async (getClaimsCalls: number) => {
+      mockOn.mock.calls[0][2]({ event: "profile_updated" });
+      await vi.waitFor(() => expect(mockGetClaims).toHaveBeenCalledTimes(getClaimsCalls));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+    mockRpc.mockResolvedValue({ data: rawProfile("admin"), error: null });
+    await fireProfileUpdated();
+    await vi.waitFor(() => expect(mockRefreshSession).toHaveBeenCalledTimes(1));
+
+    claimRole("admin");
+    await profileUpdated(3);
+    claimRole("standard");
+    await profileUpdated(4);
+
+    expect(mockRefreshSession).toHaveBeenCalledTimes(2);
   });
 
   it("does not throw and skips the refresh when the profile fetch fails (claim is an optimization)", async () => {

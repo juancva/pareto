@@ -45,9 +45,12 @@ function startProfileRealtime(queryClient: QueryClient): () => void {
         roleAlreadyRequested = null;
       } else if (profile.appRole !== roleAlreadyRequested) {
         roleAlreadyRequested = profile.appRole;
-        await supabase.auth.refreshSession();
+        const { error } = await supabase.auth.refreshSession();
+        if (error) roleAlreadyRequested = null;
       }
-    } catch {}
+    } catch {
+      roleAlreadyRequested = null;
+    }
   };
 
   const unsubscribe = subscribeToBroadcast({
