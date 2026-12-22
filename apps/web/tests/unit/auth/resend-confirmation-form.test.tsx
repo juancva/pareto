@@ -126,6 +126,16 @@ describe("asking for a new confirmation link", () => {
     expect(sentLink().searchParams.get("consent")).toBe("1");
   });
 
+  it("asks for the terms that are published while the form is open", async () => {
+    const { rerender } = render(await SignUpSuccessPage());
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "maria@example.com" } });
+    legal.isPublished = true;
+    rerender(await SignUpSuccessPage());
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    expect(screen.getByRole("button", { name: BUTTON })).toBeDisabled();
+    expect(screen.getByLabelText("Email")).toHaveValue("maria@example.com");
+  });
+
   it("sends no acceptance when the app has no terms", async () => {
     mockResend.mockResolvedValue({ error: null });
     await openError("confirmation-expired");

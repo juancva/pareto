@@ -102,6 +102,22 @@ describe("/confirm page", () => {
     expect(submittedFields().consent).toBe("3,2");
   });
 
+  it("submits the versions on screen at the click, also after a refresh of the open page", async () => {
+    const link = { token_hash: "hash", type: "signup", consent: "1" };
+    const page = () => Page({ searchParams: Promise.resolve(link) });
+    mockConfirmAction.mockResolvedValue({ destination: "/portal/dashboard" });
+    mockGetLegalPage.mockResolvedValue(null);
+    const { rerender } = render(await page());
+    expect(submittedFields()).not.toHaveProperty("consent");
+
+    mockGetLegalPage.mockResolvedValue({ version: 5 });
+    rerender(await page());
+    expect(screen.getByText(/By continuing, you accept/)).toBeInTheDocument();
+    await act(async () => fireEvent.click(screen.getByRole("button")));
+    const [, form] = mockConfirmAction.mock.lastCall as [unknown, FormData];
+    expect(form.get("consent")).toBe("5,5");
+  });
+
   it.each([
     ["the link asks for no consent", { type: "signup" }],
     ["the link is not a sign-up", { type: "magiclink", consent: "1" }],

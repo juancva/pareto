@@ -65,7 +65,8 @@ export function SignUpForm({ shownVersions, className, ...props }: SignUpFormPro
   const rawReturn = searchParams.get("return-url") ?? searchParams.get("returnUrl");
   const returnUrl = validateRedirectUrl(rawReturn, DEFAULT_AUTHENTICATED_ROUTE);
 
-  const [termsAccepted, setTermsAccepted] = useState(!asksForTerms);
+  const [acceptedVersions, setAcceptedVersions] = useState<string | null>(null);
+  const termsAccepted = !asksForTerms || acceptedVersions === shownVersions;
   const [termsError, setTermsError] = useState(false);
 
   const { form, isSubmitting, submit } = useAuthForm<SignUpValues>({
@@ -89,7 +90,7 @@ export function SignUpForm({ shownVersions, className, ...props }: SignUpFormPro
         router.push(authPageHref("/sign-up-success", { returnUrl }));
         return;
       }
-      if (shownVersions) void recordSignupConsent(shownVersions);
+      if (asksForTerms && acceptedVersions) void recordSignupConsent(acceptedVersions);
       void sendWelcomeEmail();
       router.push(returnUrl);
     },
@@ -111,7 +112,7 @@ export function SignUpForm({ shownVersions, className, ...props }: SignUpFormPro
               <TermsConsent
                 checked={termsAccepted}
                 onCheckedChange={(checked) => {
-                  setTermsAccepted(checked);
+                  setAcceptedVersions(checked ? shownVersions : null);
                   if (checked) setTermsError(false);
                 }}
                 isMissing={termsError}
