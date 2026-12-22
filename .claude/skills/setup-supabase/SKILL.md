@@ -16,8 +16,8 @@ Category 5: scaffolds the remote-Supabase wiring (project, link, env vars, migra
 
 ## Gotchas
 
-1. **`supabase status` reports LOCAL only.** It does NOT return remote project keys, even after `supabase link`. Use `supabase projects api-keys --project-ref {ref}` (verify against `supabase --help projects api-keys` before relying on field names).
-2. **`db push` on a non-empty remote is destructive.** Always pre-check with `supabase migration list --remote --project-ref {ref}`. If non-empty, ASK before continuing.
+1. **`supabase status` reports LOCAL only.** It does NOT return remote project keys, even after `supabase link`. Use `supabase projects api-keys --remote={ref}` (verify against `supabase --help projects api-keys` before relying on field names).
+2. **`db push` on a non-empty remote is destructive.** Always pre-check with `supabase migration list --remote={ref}`. If non-empty, ASK before continuing.
 3. **`.env.local` may have user-custom vars.** Match ONLY the 3 keys this skill owns (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`). Never truncate the file or replace unrelated lines.
 4. **`.claude/rules/supabase-project.md` has FILL_IN placeholders in 2 environments.** Only overwrite the Preview/Staging section. Production stays FILL_IN.
 
@@ -49,7 +49,7 @@ Ask via `AskUserQuestion`: "Do you have a Supabase account?"
 Ask: "Create new project for this fork, or link an existing one?"
 
 - create: ask for org slug, project name, region (default `us-east-1`), DB password (mask in prompt). Run `supabase projects create "<name>" --org-id <org> --region <region> --db-password "<pwd>"`. Capture `project_ref` from output.
-- link: ask for `project_ref` directly. Validate with `supabase projects api-keys --project-ref <ref>` (non-zero exit means wrong ref or no access).
+- link: ask for `project_ref` directly. Validate with `supabase projects api-keys --remote=<ref>` (non-zero exit means wrong ref or no access).
 
 ### Step 3: Link the project
 
@@ -64,7 +64,7 @@ If repo already linked to a different ref, `supabase link` will overwrite `.supa
 **VERIFY at build time:** confirm the exact CLI flags via `supabase projects api-keys --help` BEFORE relying on output structure. Expected:
 
 ```bash
-supabase projects api-keys --project-ref <ref> --output json
+supabase projects api-keys --remote=<ref> --output json
 ```
 
 Parse with `jq`: `.[] | select(.name == "anon") | .api_key` for the publishable key, same with `service_role`.
@@ -88,10 +88,10 @@ chmod 600 apps/web/.env.local
 Pre-check:
 
 ```bash
-supabase migration list --remote --project-ref <ref>
+supabase migration list --remote=<ref>
 ```
 
-If the list is empty AND the local repo has migrations in `supabase/migrations/`: ask "Push N migrations to remote? (y/n)". On yes: `supabase db push --project-ref <ref>`.
+If the list is empty AND the local repo has migrations in `supabase/migrations/`: ask "Push N migrations to remote? (y/n)". On yes: `supabase db push --remote=<ref>`.
 
 If the remote already has migrations: ASK. Do not auto-push (risk of destructive ordering).
 

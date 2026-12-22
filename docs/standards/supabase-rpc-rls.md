@@ -342,8 +342,8 @@ Without codegen, `supabase.rpc()` returns `any`. Canonical output path:
 ```bash
 pnpm supabase:gen:types          # local (default target); also refreshes supabase/functions/_shared/database.types.ts
 
-npx supabase gen types typescript --project-id "$SUPABASE_PROJECT_REF" \
-  > packages/types/src/database.types.ts   # remote (always use --project-id)
+npx supabase gen types typescript --remote="$SUPABASE_PROJECT_REF" \
+  > packages/types/src/database.types.ts   # remote (always name the project)
 ```
 
 The script uses the CLI version pinned in `.github/workflows/web-ci.yml`, whatever version is installed, and CI fails when either copy differs from the migrations. Regenerate after every migration. Commit `database.types.ts` alongside the migration.
