@@ -9,7 +9,7 @@ import { errorText } from "@repo/db/errors";
 import { emailSchema } from "@repo/validators";
 import { env } from "@/lib/env";
 import { requestAccountEmail } from "@/lib/auth/request-account-email";
-import { logAuthEvent } from "@/lib/auth/server-actions";
+import { reportAuthEvent } from "@/lib/auth/report-auth-event";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { useCooldown } from "@/lib/hooks/use-cooldown";
@@ -82,7 +82,7 @@ function RequestMagicLink({
     defaultValues: { email: "" },
     onSubmit: async ({ email }) => {
       await sendMagicLink(email);
-      logAuthEvent("magic_link_request").catch(() => {});
+      void reportAuthEvent("magic_link_request");
       onSent(email);
     },
   });

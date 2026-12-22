@@ -8,7 +8,7 @@ import { createClient } from "@repo/db";
 import { forgotPasswordSchema, type ForgotPasswordValues } from "@repo/validators";
 import { env } from "@/lib/env";
 import { requestAccountEmail } from "@/lib/auth/request-account-email";
-import { logAuthEvent } from "@/lib/auth/server-actions";
+import { reportAuthEvent } from "@/lib/auth/report-auth-event";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { AuthFormError } from "@/components/auth/auth-form-error";
 import { EmailField } from "@/components/auth/email-field";
@@ -73,7 +73,7 @@ function RequestResetCard({ onRequested }: { onRequested: (email: string) => voi
           redirectTo: `${env.NEXT_PUBLIC_SITE_URL}/update-password`,
         }),
       );
-      if (accepted) logAuthEvent("password_reset_requested").catch(() => {});
+      if (accepted) void reportAuthEvent("password_reset_requested");
       onRequested(email);
     },
   });
