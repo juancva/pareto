@@ -9,11 +9,8 @@ import {
 } from "@/components/ui/table";
 
 interface DataTableSkeletonProps {
-  /** Number of columns to render skeleton cells for. */
   columnCount: number;
-  /** Number of skeleton rows. Defaults to 5. */
   rowCount?: number;
-  /** Show a skeleton header row matching the real table header. Defaults to true. */
   showHeader?: boolean;
 }
 

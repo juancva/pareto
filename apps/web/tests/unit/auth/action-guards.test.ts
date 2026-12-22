@@ -1,14 +1,3 @@
-/**
- * Unit tests for action-guards (P0 - auth/security domain).
- *
- * Tests the non-redirecting guards used by server actions:
- * - requireAuthAction: JWT-only (getUser)
- * - requireActiveUserAction: + DB profile + is_active check
- * - requireRoleAction / requireAdminAction: + app_role check
- *
- * Standard: docs/standards/testing-tooling.md (P0)
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const { mockGetUser, mockRpc, mockLogError } = vi.hoisted(() => ({

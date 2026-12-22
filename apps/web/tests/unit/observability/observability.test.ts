@@ -1,13 +1,3 @@
-/**
- * Unit tests for lib/observability/index.ts
- * P1 — observability gates are on every error path; a silently-disabled gate
- * means production errors are never reported.
- *
- * All functions gate on isObservabilityEnabled(). When disabled, no PostHog
- * calls occur. When enabled, the correct client/server module is invoked.
- * resetUser() is client-only (never calls server PostHog).
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const {
@@ -74,8 +64,6 @@ vi.mock("@/lib/observability/posthog-server", () => ({
 
 import { reportError, trackEvent, identifyUser, resetUser } from "@/lib/observability";
 
-// ─── Gate behavior (disabled) ─────────────────────────────────────────────────
-
 describe("when observability is disabled", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -84,7 +72,6 @@ describe("when observability is disabled", () => {
 
   it("reportError does not call any PostHog method", async () => {
     reportError(new Error("silent error"));
-    // dynamic imports are async; flush microtasks
     await new Promise((r) => setTimeout(r, 0));
     expect(mockCaptureException).not.toHaveBeenCalled();
     expect(mockCaptureExceptionServer).not.toHaveBeenCalled();
@@ -110,10 +97,6 @@ describe("when observability is disabled", () => {
     expect(mockReset).not.toHaveBeenCalled();
   });
 });
-
-// ─── Client-side behavior (enabled) ──────────────────────────────────────────
-// Tests run in jsdom — window is defined, so isServer=false at module load time.
-// All observability functions take the client path in this environment.
 
 describe("client-side when observability is enabled", () => {
   beforeEach(() => {
@@ -153,7 +136,6 @@ describe("client-side when observability is enabled", () => {
       message: "invalid input: [redacted]",
       details: "row [redacted]",
     });
-    // The caller's error is not mutated.
     expect(err.message).toBe("failed for jane@example.com");
   });
 
@@ -183,7 +165,3 @@ describe("client-side when observability is enabled", () => {
     expect(mockReset).toHaveBeenCalled();
   });
 });
-
-// Note: resetUser's server-side guard (isServer) is evaluated at module load time.
-// In jsdom test environment window is always defined, so server-side behavior cannot
-// be tested by toggling window post-import. The gate is covered by the disabled-gate tests.

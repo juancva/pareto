@@ -11,29 +11,15 @@ type AuthMethod = "password" | "magic-link";
 
 interface LoginToggleProps {
   supportEmail: string;
-  /**
-   * Admin flag (app_settings.auth_magic_link_enabled). When false, the
-   * passwordless option is hidden. Live: an admin flip broadcasts
-   * settings_changed -> RealtimeRefreshListener (root layout) calls
-   * router.refresh() -> this prop re-renders with the new value, bouncing
-   * a user mid-magic-link-form back to the password form.
-   */
   magicLinkEnabled: boolean;
 }
 
-// Owns the password/magic-link toggle state for the login page.
-// Kept as a separate client component so the parent page.tsx can remain
-// a Server Component and export metadata.
 export function LoginToggle({ supportEmail, magicLinkEnabled }: LoginToggleProps) {
   const [authMethod, setAuthMethod] = useState<AuthMethod>("password");
   const searchParams = useSearchParams();
   const reason = searchParams.get("reason");
   const isBlocking = reason ? BLOCKING_REASONS.has(reason) : false;
 
-  // Reset the selection when the admin disables magic link mid-session.
-  // Without this, the stale "magic-link" state would silently restore the
-  // magic-link view if the admin re-enables the flag later. Render-time
-  // adjustment per React's "adjusting state when a prop changes" pattern.
   const [prevMagicLinkEnabled, setPrevMagicLinkEnabled] = useState(magicLinkEnabled);
   if (prevMagicLinkEnabled !== magicLinkEnabled) {
     setPrevMagicLinkEnabled(magicLinkEnabled);

@@ -30,7 +30,6 @@ import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
 import { cn } from "@repo/utils";
 
-/** Tailwind responsive hide class for table header/cells (mobile width relief). */
 function columnMetaResponsiveHideClass(meta: unknown): string | undefined {
   if (!meta || typeof meta !== "object") return undefined;
   const m = meta as { hideBelowSm?: boolean; hideBelowMd?: boolean; hideBelowLg?: boolean };
@@ -44,26 +43,17 @@ interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
   data: TData[];
   isLoading?: boolean;
-  /** Empty state message. Pass an object to differentiate filtered vs truly empty. */
   emptyMessage?: string | { filtered: string; empty: string };
   enableRowSelection?: boolean;
   enableColumnVisibility?: boolean;
   enableGlobalFilter?: boolean;
-  /** When true, empty state shows the filtered message variant. */
   hasActiveFilters?: boolean;
-  /** Total page count for server-side pagination. */
   pageCount?: number;
-  /** Total row count across all pages (server-side). Enables compact or full total label in pagination; see `PARETO_PAGINATION_RANGE_COPY`. */
   totalCount?: number;
-  /** Callback for server-side pagination changes. */
   onPaginationChange?: (pagination: { pageIndex: number; pageSize: number }) => void;
-  /** Controlled sorting state for server-side sorting. */
   sorting?: SortingState;
-  /** Callback for server-side sorting changes. */
   onSortingChange?: (sorting: SortingState) => void;
-  /** Callback for server-side filtering. When provided, bypasses client-side global filter. */
   onGlobalFilterChange?: (value: string) => void;
-  /** When using `onPaginationChange`, syncs TanStack state from URL (or parent) after navigation. */
   paginationSeed?: { pageIndex: number; pageSize: number };
 }
 
@@ -94,8 +84,6 @@ export function DataTable<TData, TValue>({
   });
   const [globalFilter, setGlobalFilter] = useState("");
 
-  // Derive pagination from seed when controlled (server-side); use internal state otherwise.
-  // Clamp pageIndex to valid range to prevent stale URL indices from causing empty pages.
   const pagination = useMemo(() => {
     if (!paginationSeed) return internalPagination;
     let pageIndex = paginationSeed.pageIndex;
@@ -106,7 +94,6 @@ export function DataTable<TData, TValue>({
     return { pageIndex, pageSize: paginationSeed.pageSize };
   }, [paginationSeed, pageCount, internalPagination]);
 
-  // Notify parent when clamping changed the pageIndex
   const onPaginationChangeRef = useRef(onPaginationChange);
   useEffect(() => {
     onPaginationChangeRef.current = onPaginationChange;
@@ -235,7 +222,6 @@ export function DataTable<TData, TValue>({
         </TableBody>
       </TableWithOverflowHint>
 
-      {/* For cursor-based pagination, see docs/standards/database.md */}
       <DataTablePagination
         table={table}
         pageCount={pageCount}

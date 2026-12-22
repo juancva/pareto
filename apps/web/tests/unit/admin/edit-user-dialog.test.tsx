@@ -1,15 +1,3 @@
-/**
- * Unit test for EditUserDialog a11y contract (audit-cert FE-C1).
- * The admin edit form must carry `noValidate` so the custom aria-invalid +
- * role="alert" pattern is the single validation surface (native browser
- * validation would otherwise block submit without announcing the live region).
- *
- * @priority P2
- * @type Unit
- * @critical-path No
- * @runtime <1s
- */
-
 import { describe, it, expect, vi } from "vitest";
 import { render } from "@testing-library/react";
 

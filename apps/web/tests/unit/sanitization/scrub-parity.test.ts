@@ -1,16 +1,3 @@
-/**
- * Cross-sink parity test for the unified scrub core (ADR-0135 acceptance).
- *
- * Feeds the SAME dirty payload through DB_POLICY and POSTHOG_POLICY and
- * verifies:
- *   1. Key-redaction parity: SENSITIVE_KEYS redact in BOTH sinks (each with
- *      its own token casing), SAFE_KEYS survive in BOTH.
- *   2. Pattern-redaction parity: emails and JWTs in freeform strings are
- *      scrubbed in BOTH sinks.
- *   3. The deliberate UUID divergence: DB preserves UUIDs (forensic audit
- *      correlation ids), PostHog redacts them (anti-enumeration).
- */
-
 import { describe, it, expect } from "vitest";
 import { scrub, DB_POLICY, POSTHOG_POLICY } from "@/lib/sanitization/scrub";
 
@@ -18,21 +5,16 @@ const JWT = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.PMo86dDbTQ8KQYUgFxqMABCDEF1
 const UUID = "00000000-0000-4000-8000-000000000000";
 
 const dirtyPayload = () => ({
-  // key-redaction surface
   password: "hunter2",
   access_token: "tok_secret",
   cvv: "123",
   email: "juancamilo@example.com",
-  // SAFE_KEYS allowlist (substring-match _key / id but must survive)
   idempotency_key: "idem_abc123",
   request_id: "req_42",
   trace_id: "trace_99",
-  // pattern-redaction surface (freeform strings under non-sensitive keys)
   message: `contact alice@example.com with ${JWT}`,
   path: `/admin/users/${UUID}`,
-  // forensic correlation id as a plain value
   user_id: UUID,
-  // clean data that must survive untouched in both sinks
   action: "user.login",
   duration_ms: 42,
   nested: { note: `see bob@example.com`, entity_id: UUID },

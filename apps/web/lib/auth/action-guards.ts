@@ -1,12 +1,3 @@
-/**
- * Server-action auth guards. Counterpart to lib/auth/guards.ts:
- * - guards.ts redirects (page-level)
- * - this file returns ActionError | context (server-action level)
- *
- * Standard: docs/standards/backend-layers.md
- * ADR-0071: defense-in-depth (auth check in action + RPC re-checks via RLS).
- */
-
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 
 import { createClient } from "@/lib/supabase/server";
@@ -27,10 +18,6 @@ export interface ActiveUserContext extends AuthContext {
   profile: UserProfile;
 }
 
-/**
- * Returns user + supabase client OR an ActionError. JWT-only check (no DB roundtrip).
- * Use when an action needs a session but no profile data.
- */
 export async function requireAuthAction(): Promise<AuthContext | ActionError> {
   const supabase = await createClient();
   const {
@@ -40,10 +27,6 @@ export async function requireAuthAction(): Promise<AuthContext | ActionError> {
   return { user, supabase };
 }
 
-/**
- * Returns user + profile + supabase OR ActionError. Calls get_my_profile RPC.
- * Use when an action needs deactivation awareness.
- */
 export async function requireActiveUserAction(): Promise<ActiveUserContext | ActionError> {
   const auth = await requireAuthAction();
   if ("error" in auth) return auth;
@@ -62,9 +45,6 @@ export async function requireActiveUserAction(): Promise<ActiveUserContext | Act
   return { ...auth, profile };
 }
 
-/**
- * Returns active user context OR ActionError. Validates app_role matches required role.
- */
 export async function requireRoleAction(role: AppRole): Promise<ActiveUserContext | ActionError> {
   const ctx = await requireActiveUserAction();
   if ("error" in ctx) return ctx;
@@ -74,6 +54,5 @@ export async function requireRoleAction(role: AppRole): Promise<ActiveUserContex
   return ctx;
 }
 
-/** Sugar over requireRoleAction("admin"). */
 export const requireAdminAction = (): Promise<ActiveUserContext | ActionError> =>
   requireRoleAction("admin");

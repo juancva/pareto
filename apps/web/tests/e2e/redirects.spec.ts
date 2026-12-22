@@ -1,26 +1,3 @@
-/**
- * Route redirect E2E suite.
- *
- * @priority P1 - the portal/admin index redirects are the entry points users hit
- * @type E2E (real local Supabase + real dev server + agent-browser headless)
- * @gate process.env.E2E === "1"
- * @pre-req
- *   1. `pnpm supabase:start` (GoTrue on http://127.0.0.1:54321)
- *   2. `pnpm dev` (Next.js on http://localhost:3000)
- *   3. `agent-browser` CLI on PATH
- *
- * Run: E2E=1 pnpm --filter @repo/web test:e2e
- *
- * What this covers (the two index redirects from CLAUDE.md Route Structure):
- *   - /portal -> /portal/dashboard (page-level redirect, apps/web/app/(app)/portal/page.tsx)
- *   - /admin  -> /admin/users      (next.config.ts redirects(), 308)
- *
- * Both require an authenticated session so the proxy does not bounce to /login first;
- * /admin additionally requires an admin role so the post-redirect proxy check passes.
- * Sessions are minted via provisionOAuthFixture (real GoTrue JWT in the sb-* cookie),
- * the admin user promoted via service-role (is_admin() reads profiles.app_role).
- */
-
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { open, setCookie, waitForUrlContains, close } from "./auth/helpers/agent-browser";
 import { provisionOAuthFixture, type FixtureHandle } from "./auth/fixtures/oauth-session";
@@ -74,10 +51,6 @@ describe.skipIf(!RUN)("Route index redirects (E2E)", () => {
   it(
     "/admin redirects an authenticated admin to /admin/users",
     async () => {
-      // Promote to admin BEFORE minting the session so the JWT app_role claim
-      // (read by the proxy edge-gate, ADR-0129) is "admin" at issuance. Promoting
-      // after the fact leaves a stale non-admin token and the gate bounces to
-      // /portal/dashboard.
       fixture = await provisionOAuthFixture({ appRole: "admin" });
 
       await installSession(fixture);

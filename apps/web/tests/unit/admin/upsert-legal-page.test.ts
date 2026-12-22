@@ -1,11 +1,3 @@
-/**
- * Unit tests for upsertLegalPageAction (P0 — XSS prevention).
- *
- * Wave 3B: server-side HTML sanitization. The action must strip script tags,
- * inline event handlers, javascript: URIs, and any tag outside the legal-page
- * whitelist BEFORE forwarding to the RPC.
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const { mockRequireAdmin, mockRpc, mockLogAudit, mockUpdateTag } = vi.hoisted(() => ({
@@ -21,12 +13,6 @@ vi.mock("@/lib/auth/action-guards", () => ({
   requireAdminAction: mockRequireAdmin,
 }));
 
-// Wave 3F: server action calls the RPC via the service client (not the
-// user-scoped one) since upsert_legal_page is REVOKEd from authenticated.
-// The returned object MUST keep `rpc` as an own-property: the "RPC method
-// binding (regression)" test asserts the call receiver (`this`) has an `rpc`
-// property, which proves the action called service.rpc(...) bound rather than
-// detached. Preserve this shape if the mock is ever refactored.
 vi.mock("@/lib/supabase/service", () => ({
   createServiceClient: () => ({ rpc: mockRpc }),
 }));
@@ -42,8 +28,6 @@ vi.mock("next/cache", () => ({
   updateTag: mockUpdateTag,
 }));
 
-// Avoid loading lib/legal/get-legal-page -> lib/supabase/anon -> lib/env,
-// which fails without env vars in tests. Only the tag constant is needed.
 vi.mock("@/lib/legal/get-legal-page", () => ({
   LEGAL_PAGES_TAG: "legal-pages",
 }));
@@ -182,8 +166,6 @@ describe("upsertLegalPageAction — audit trail", () => {
         }),
       }),
     );
-    // updateTag (hard expire), NOT revalidateTag (SWR serves stale to the
-    // listener's debounced refresh; ADR-0132).
     expect(mockUpdateTag).toHaveBeenCalledWith("legal-pages");
   });
 
@@ -203,11 +185,6 @@ describe("upsertLegalPageAction — audit trail", () => {
 });
 
 describe("upsertLegalPageAction — RPC method binding (regression)", () => {
-  // Regression for "Cannot read properties of undefined (reading 'rest')":
-  // a prior version detached the method (`const rpc = service.rpc; rpc(...)`),
-  // which loses `this`. supabase-js's rpc() does `return this.rest.rpc(...)`,
-  // so an unbound call crashes. The action MUST invoke it as a method
-  // (`service.rpc(...)`) so `this` stays bound to the client.
   it("invokes service.rpc as a method so `this` stays bound to the client", async () => {
     let boundToClient = false;
     mockRpc.mockImplementation(async function (
@@ -215,8 +192,6 @@ describe("upsertLegalPageAction — RPC method binding (regression)", () => {
       _fn: string,
       args: Record<string, unknown>,
     ) {
-      // The bug detaches the method, leaving `this === undefined`. A bound
-      // method call keeps `this` pointing at the client object (has `rpc`).
       boundToClient = this != null && typeof this === "object" && "rpc" in this;
       return {
         data: {
@@ -242,7 +217,6 @@ describe("upsertLegalPageAction — RPC method binding (regression)", () => {
     });
 
     expect(result.error).toBeNull();
-    // The bug would surface as `this === undefined` (detached method).
     expect(boundToClient).toBe(true);
   });
 });

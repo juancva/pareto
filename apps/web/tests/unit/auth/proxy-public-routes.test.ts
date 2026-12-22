@@ -1,19 +1,5 @@
-/**
- * P0 — proxy.ts public route guard: descendant-trap regression
- *
- * WHY THIS TEST EXISTS:
- *   Before slice-1 C03 fix, PUBLIC_ROUTES used prefix-match for auth pages
- *   (/login, /logout, etc.). Any descendant path like `/logout/confirm` or
- *   `/login/sso` would silently bypass auth. This test locks the fix: auth
- *   routes must match exactly, and their descendants must require auth.
- *
- * STANDARD: proxy-public-routes-no-descendants (deferred to slice 8 ADR)
- */
-
 import { describe, it, expect, vi } from "vitest";
 
-// proxy.ts imports lib/env for updateSession, but isPublicRoute is a pure
-// route-check function that does not use env vars. Mock to avoid validation errors.
 vi.mock("@/lib/env", () => ({
   env: {
     NEXT_PUBLIC_SUPABASE_URL: "http://localhost:54321",
@@ -22,8 +8,6 @@ vi.mock("@/lib/env", () => ({
   },
 }));
 
-// MARKETING_PUBLIC_PREFIXES comes from lib/marketing/site-config; mock to
-// isolate the route-guard logic from marketing config details.
 vi.mock("@/lib/marketing/site-config", () => ({
   MARKETING_PUBLIC_PREFIXES: ["/blog"],
 }));
@@ -60,7 +44,6 @@ describe("isPublicRoute — auth route exact-match (C03 regression)", () => {
   });
 
   it("public crawler files are public (WQ4: llms.txt + robots/sitemap/manifest)", () => {
-    // llms.txt must be reachable by AI crawlers; without this it 307s to /login.
     expect(isPublicRoute("/llms.txt")).toBe(true);
     expect(isPublicRoute("/robots.txt")).toBe(true);
     expect(isPublicRoute("/sitemap.xml")).toBe(true);

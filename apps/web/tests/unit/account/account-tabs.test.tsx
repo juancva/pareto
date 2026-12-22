@@ -1,23 +1,6 @@
-/**
- * Unit tests for AccountTabs component.
- * Verifies that tab activation is prop-driven (not URL-query-driven) and that
- * each trigger renders an anchor with the correct `${basePath}/${tab}` href.
- *
- * @priority P2
- * @type Unit
- * @critical-path No
- * @runtime <1s
- * @dependencies next/link (mocked via next/navigation global), heavy sub-components (mocked)
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 
-// next/navigation: vitest.setup.ts handles the global mock (useRouter, usePathname, etc.).
-// No router.push spy needed — AccountTabs uses asChild+Link, not router.push.
-
-// AccountTabs renders heavy sub-components that need their own providers/DB.
-// Mock them as empty stubs — we only test the tab navigation logic here.
 vi.mock("@/components/account/profile-form", () => ({
   ProfileForm: () => <div data-testid="profile-form" />,
 }));
@@ -31,15 +14,11 @@ vi.mock("@/components/account/appearance-settings", () => ({
   AppearanceSettings: () => <div data-testid="appearance-settings" />,
 }));
 
-// useHorizontalOverflow returns false in jsdom (no real layout engine).
 vi.mock("@/hooks/use-horizontal-overflow", () => ({
   useHorizontalOverflow: () => false,
 }));
 
-// ─── import component AFTER mocks ─────────────────────────────────────────────
 import { AccountTabs } from "@/components/account/account-tabs";
-
-// ─── tests ────────────────────────────────────────────────────────────────────
 
 describe("AccountTabs — active tab from prop", () => {
   beforeEach(() => vi.clearAllMocks());

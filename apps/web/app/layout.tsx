@@ -11,8 +11,6 @@ import { getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
 import { env } from "@/lib/env";
 import "./globals.css";
 
-// NEXT_PUBLIC_SITE_URL is the SSoT: Zod-validated as a required URL in lib/env.ts
-// so the scheme is guaranteed and a missing value crashes at boot, not at request.
 const defaultUrl = env.NEXT_PUBLIC_SITE_URL;
 
 export async function generateMetadata(): Promise<Metadata> {

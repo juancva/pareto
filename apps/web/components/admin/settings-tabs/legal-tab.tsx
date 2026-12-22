@@ -30,13 +30,6 @@ function LegalPageMissingState({ slug }: { slug: "terms" | "privacy" }) {
 export function LegalTabContent() {
   const { data: legalPages } = useLegalPages();
   const queryClient = useQueryClient();
-  /**
-   * Save handler routed through a server action so HTML is sanitized
-   * server-side before reaching the RPC. The shared useUpsertLegalPage hook
-   * (packages/hooks) talks to the RPC directly and is intentionally bypassed
-   * here so an admin cookie cannot store XSS payloads via the editor or via
-   * a hand-crafted client call (Wave 3B).
-   */
   const handleSave = async (data: {
     slug: "terms" | "privacy";
     title: string;
@@ -47,10 +40,6 @@ export function LegalTabContent() {
     const result = await upsertLegalPageAction(data);
     if (result.error) {
       if (result.error.code === "conflict") {
-        // RPC's optimistic-concurrency raise. We cannot recover the live
-        // timestamp from the action surface (DETAIL is consumed inside
-        // withAction). The Realtime push will land within ~1s and the
-        // editor's Realtime-driven baseline sync handles the rest.
         throw new LegalPageConflictError(null, result.error.message);
       }
       throw new Error(result.error.message);

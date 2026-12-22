@@ -1,8 +1,3 @@
-/**
- * Unit tests for completeSignup (consent + welcome email after a confirmed signup).
- * P0: a lost consent record is a compliance gap, and it must never block the user.
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { type NextRequest } from "next/server";
 

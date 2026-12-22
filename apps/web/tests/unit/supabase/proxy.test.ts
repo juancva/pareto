@@ -1,19 +1,3 @@
-/**
- * Unit tests for lib/supabase/proxy.ts — the session-proxy middleware.
- * P0 deploy gate: every unauthenticated request to a protected route must redirect
- * to /login. Failures leave all protected pages wide open.
- *
- * Public surface tested:
- *   - isPublicRoute(pathname): route allowlist logic
- *   - PUBLIC_ROUTES, PUBLIC_FILES: exported constants
- *   - updateSession(request): session check + redirect/pass-through
- *
- * Mocking strategy:
- *   - @supabase/ssr createServerClient mocked at the JS SDK boundary
- *   - @/lib/env mocked so the t3-env validator does not require real env vars
- *   - next/server NextRequest/NextResponse used directly (real implementations)
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -26,9 +10,6 @@ vi.mock("@supabase/ssr", () => ({
     auth: {
       getClaims: mockGetClaims,
     },
-    // touch_user_activity fire-and-forget called inside updateSession on every
-    // authenticated non-public, non-API request. Mock returns a resolved promise
-    // so the .then(...) handler is a no-op in tests.
     rpc: vi.fn(() => Promise.resolve({ error: null })),
   })),
 }));
@@ -80,10 +61,6 @@ describe("isPublicRoute", () => {
       expect(isPublicRoute(route)).toBe(true);
     });
 
-    // Only PUBLIC_ROUTES (prefix-match: `/`, `/legal`, marketing) expose
-    // descendants. PUBLIC_AUTH_ROUTES are exact-match per the "descendant trap"
-    // closure (commit c4485c42, ADR slice 8). The companion regression suite
-    // for the auth-route side lives in `tests/unit/auth/proxy-public-routes.test.ts`.
     it.each(["/legal/terms", "/legal/privacy"])(
       "returns true for paths under a PUBLIC_ROUTES prefix: %s",
       (path) => {
@@ -135,10 +112,6 @@ describe("isPublicRoute", () => {
   });
 
   describe("MARKETING_PUBLIC_PREFIXES", () => {
-    // The template ships with MARKETING_ROUTES empty by default (see
-    // lib/marketing/site-config.ts). These tests assert integration once a
-    // fork adds at least one route; `it.skipIf` avoids false negatives on
-    // a fresh template.
     const hasMarketingRoutes = MARKETING_PUBLIC_PREFIXES.length > 0;
     const firstPrefix = MARKETING_PUBLIC_PREFIXES[0] ?? "";
 
@@ -186,11 +159,6 @@ describe("isPublicRoute", () => {
   });
 
   describe("trailing slash edge cases", () => {
-    // /login itself is in PUBLIC_AUTH_ROUTES (exact-match). With the trailing
-    // slash it becomes a descendant, which under the post-ADR contract is no
-    // longer public — Next.js usually normalises `/login/` to `/login` before
-    // the proxy ever sees it, but if it ever does land here, the safe default
-    // is to require auth (closes the descendant trap).
     it("treats /login/ as a descendant of /login (auth required)", () => {
       expect(isPublicRoute("/login/")).toBe(false);
     });
@@ -337,11 +305,6 @@ describe("updateSession", () => {
     });
   });
 
-  // ADR-0129: the proxy edge-gates /admin/* on the app_role JWT claim as a
-  // fast-path UX optimization. requireRole("admin") in admin/layout.tsx is the
-  // real boundary (see route-guards.test.ts). Fail-safe direction: an absent or
-  // unknown claim is treated as NON-admin so a fork without the hook degrades to
-  // a redirect here, never to silent admin access.
   describe("admin edge-gate (ADR-0129 — app_role claim, fail-safe)", () => {
     it("passes an admin claim through to /admin/*", async () => {
       mockGetClaims.mockResolvedValue({

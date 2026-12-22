@@ -20,7 +20,6 @@ const getAuthSession = cache(async (): Promise<AuthSession | null> => {
   const claims = data?.claims;
   if (!claims) return null;
 
-  // Tolerates profile failure: renders from JWT claims with null profile fields.
   const result = await loadMyProfile(supabase);
   if (!result.ok && result.reason === "rpc_failed") {
     void logError("auth/auth-button", result.detail?.message ?? result.reason, {

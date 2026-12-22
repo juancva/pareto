@@ -16,7 +16,6 @@ interface GeneralTabContentProps {
 
 export function GeneralTabContent({ initialAppName }: GeneralTabContentProps) {
   const router = useRouter();
-  // Pristine: follows server changes (Realtime refresh). Dirty: the draft wins until saved.
   const appNameField = useServerSyncedField(initialAppName, initialAppName);
   const [isPending, startTransition] = useTransition();
 
@@ -40,10 +39,6 @@ export function GeneralTabContent({ initialAppName }: GeneralTabContentProps) {
       }
       appNameField.setValue(trimmed);
       appNameField.resetDirty();
-      // Refresh server components so the admin sees the new app_name
-      // immediately in their own sidebar/title without waiting for the
-      // Realtime broadcast roundtrip. Other tabs/sessions are covered by
-      // the app-settings <RealtimeRefreshListener /> mounted in the root layout.
       router.refresh();
       toast.success("App name updated.");
     });

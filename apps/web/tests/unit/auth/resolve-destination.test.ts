@@ -6,9 +6,6 @@ const { mockResolveRedirectByRole } = vi.hoisted(() => ({
   mockResolveRedirectByRole: vi.fn(),
 }));
 
-// Isolate the unit: the DB-fallback branch delegates to resolveRedirectByRole,
-// which has its own test suite. Mock it so these tests assert the branching
-// decision (claim vs fallback), not the round-trip mechanics + fake timers.
 vi.mock("@/lib/auth/redirect-by-role", () => ({
   resolveRedirectByRole: mockResolveRedirectByRole,
 }));

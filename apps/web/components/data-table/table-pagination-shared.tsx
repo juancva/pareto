@@ -21,33 +21,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-/** Shared page-size options for admin data tables (offset and cursor). */
 export const TABLE_PAGE_SIZE_OPTIONS = [10, 20, 30, 50] as const;
 
-/**
- * Pareto admin tables: hide the rows-per-page `<Select>` but keep server pagination using a
- * fixed size. Set to `true` to show the control again (and wire URL state / hooks if you removed it).
- *
- * **Search:** `PARETO_ADMIN_ROWS_PER_PAGE_UI`
- */
-/** Phase 1 preview: `true` surfaces rows-per-page. Set `false` after UX review if you want it hidden again. */
 export const SHOW_ADMIN_ROWS_PER_PAGE_SELECT = true;
 
-/** Page size used for admin RPCs while {@link SHOW_ADMIN_ROWS_PER_PAGE_SELECT} is `false`. */
 export const FIXED_ADMIN_TABLE_PAGE_SIZE = 10 as const;
 
-/**
- * Shared `className` for {@link PaginationPreviousButton} / {@link PaginationNextButton} in admin
- * table footers (offset + cursor). Single source for touch targets (`min-h-11` below `lg`, compact
- * from `lg` up). **Search:** `TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS`
- */
 export const TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS =
   "box-border min-h-11 min-w-28 shrink-0 justify-center lg:h-9 lg:min-h-9 lg:w-auto lg:min-w-0 lg:justify-start [&_span]:block";
 
-/**
- * Left-column summary for admin table pagination (totals, selection count, cursor counts).
- * **Search:** `TABLE_PAGINATION_SUMMARY_TEXT`
- */
 export function TablePaginationSummaryText({ children }: { children: ReactNode }) {
   return (
     <span className="text-muted-foreground block min-w-0 truncate text-xs font-normal sm:text-sm">
@@ -56,19 +38,15 @@ export function TablePaginationSummaryText({ children }: { children: ReactNode }
   );
 }
 
-/** Format large page numbers with locale separators (e.g. 101,001). */
 function formatPageNumber(page: number): string {
   return page >= 1000 ? formatNumber(page) : String(page);
 }
 
-/** Middle segment of offset/cursor pagination: ellipsis + numbered `PaginationLinkButton`s. */
 export function TablePaginationOffsetPageItems({
   pageItems,
   pageIndex,
   onGoToPage,
-  /** When set, indices that return `false` render disabled (cursor: only ±1 from current is reachable). */
   canActivatePageIndex,
-  /** Override default `Go to page N` (e.g. cursor rail: first chip = "Go to first page"). */
   getPageLinkAriaLabel,
 }: {
   pageItems: Array<number | "ellipsis">;
@@ -106,11 +84,6 @@ export function TablePaginationOffsetPageItems({
   ));
 }
 
-/**
- * Scroll to top after a pagination action so the user sees the new page from the start.
- * Sidebar-aware: queries `[data-sidebar-inset]` first (ADR-0044 scroll container),
- * falls back to `window` for non-sidebar layouts.
- */
 function scrollToTop() {
   const mainContent = document.getElementById("main-content");
   if (mainContent) {
@@ -120,7 +93,6 @@ function scrollToTop() {
   }
 }
 
-/** Prev + numbered rail + Next; shared by offset (`DataTablePagination`) and cursor (`CursorPagination`). `flex-nowrap` prevents the rail from wrapping to multiple lines on narrow viewports. */
 export function TablePaginationNumberedRail({
   pageItems,
   pageIndex,
@@ -219,7 +191,6 @@ export function RowsPerPageSelect({
           scrollToTop();
         }}
       >
-        {/* ds-exception: match compact numeric select width from shadcn data-table pattern */}
         <SelectTrigger className="h-8 w-[70px]" aria-label="Rows per page">
           <SelectValue placeholder={`${value}`} />
         </SelectTrigger>

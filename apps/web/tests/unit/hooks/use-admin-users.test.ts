@@ -1,11 +1,3 @@
-/**
- * Unit tests for lib/hooks/use-admin-users.ts
- * P1 - admin mutations call the right RPC and surface its errors.
- *
- * The RPCs write the audit row in their own transaction; that row is covered by
- * tests/integration/rls/role-change-rpcs.integration.test.ts.
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -25,7 +17,6 @@ const { mockRpc, mockToAppError, mockReportError, mockChannel } = vi.hoisted(() 
   };
 });
 
-// auth mock needed for use-realtime-admin-users.ts (onAuthStateChange TOKEN_REFRESHED guard)
 vi.mock("@repo/db", () => ({
   createClient: vi.fn(() => ({
     rpc: mockRpc,
@@ -83,8 +74,6 @@ const RAW_USER = {
 };
 
 const RPC_RESPONSE = { data: [RAW_USER], total: 1, page: 1, page_size: 10, total_pages: 1 };
-
-// ─── useAdminUsers ────────────────────────────────────────────────────────────
 
 describe("useAdminUsers", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -181,13 +170,10 @@ describe("useAdminUsers", () => {
     const { result } = renderHook(() => useAdminUsers(ADMIN_PARAMS), { wrapper: Wrapper });
 
     await waitFor(() => result.current.isSuccess && result.current.data != null);
-    // adminUsersKeys.list(filters) key starts with adminUsersKeys.all (["admin", "users"])
     const cached = queryClient.getQueriesData({ queryKey: adminUsersKeys.all });
     expect(cached.length).toBeGreaterThan(0);
   });
 });
-
-// ─── useUpdateUserRole ────────────────────────────────────────────────────────
 
 describe("useUpdateUserRole", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -233,8 +219,6 @@ describe("useUpdateUserRole", () => {
   });
 });
 
-// ─── useDeactivateUser ────────────────────────────────────────────────────────
-
 describe("useDeactivateUser", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -261,8 +245,6 @@ describe("useDeactivateUser", () => {
     expect(mockToAppError).toHaveBeenCalledWith(dbErr);
   });
 });
-
-// ─── useReactivateUser ────────────────────────────────────────────────────────
 
 describe("useReactivateUser", () => {
   beforeEach(() => vi.clearAllMocks());

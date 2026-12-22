@@ -1,6 +1,3 @@
-// NO "use client": imported by both the Server Component page (createLoader) and
-// the client table (useQueryStates), so the prefetch and client queryKeys match.
-// Per docs/standards/data-fetching.md (shape-match).
 import { parseAsString, parseAsInteger, type inferParserType } from "nuqs/server";
 import type { AdminUsersParams } from "@repo/hooks";
 
@@ -16,9 +13,6 @@ export const adminUsersSearchParams = {
 
 type AdminUsersUrlState = inferParserType<typeof adminUsersSearchParams>;
 
-/** Maps the nuqs URL state (kebab-case keys) to the camelCase hook params.
- *  Used by both the client table and the server prefetch so both produce an
- *  identical queryKey. */
 export function toAdminUsersParams(state: AdminUsersUrlState): AdminUsersParams {
   return {
     page: state.page,

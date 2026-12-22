@@ -1,9 +1,3 @@
-/**
- * Unit tests for the loadMyProfile core (P0 - auth domain).
- * The interface is the test surface: adapters (guards, action-guards,
- * redirect-by-role) keep only their own error-mode tests.
- */
-
 import { describe, it, expect, vi } from "vitest";
 
 import { loadMyProfile } from "@/lib/auth/load-my-profile";

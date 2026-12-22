@@ -1,8 +1,3 @@
-/**
- * Unit tests for GeneralTabContent server sync.
- * P1: another admin's rename must reach a pristine field and never overwrite a draft.
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 

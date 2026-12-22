@@ -8,8 +8,6 @@ export const env = createEnv({
     POSTHOG_PROJECT_ID: z.string().optional(),
     RESEND_API_KEY: z.string().optional(),
     RESEND_FROM_EMAIL: z.string().optional(),
-    /** "true" routes ALL emails (welcome + auth hook) to Mailpit (127.0.0.1:54324/54325).
-     *  Set in .env.local for local dev; never set in production. */
     LOCAL_EMAIL_CAPTURE: z.string().optional(),
   },
   client: {

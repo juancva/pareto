@@ -9,9 +9,7 @@ import {
 export type LastUpdatedCaptionProps = {
   updatedAt: string | null;
   updatedByName?: string | null;
-  /** Whether to include the "by {name}" clause even if updatedByName is present. Default true. */
   showBy?: boolean;
-  /** "admin" produces "Last updated on {date}", "public" produces "Last updated: {date}". Default "admin". */
   layout?: UpdatedAtPhraseLayout;
   mode?: FormatUpdatedAtPhraseOptions["mode"];
   absolutePreset?: FormatUpdatedAtPhraseOptions["absolutePreset"];
@@ -20,10 +18,6 @@ export type LastUpdatedCaptionProps = {
   className?: string;
 };
 
-/**
- * Muted caption with optional history icon: "Last updated …" or "Not yet saved."
- * Copy and formatting come from `@repo/utils` `formatUpdatedAtPhrase`.
- */
 export function LastUpdatedCaption({
   updatedAt,
   updatedByName,

@@ -1,8 +1,3 @@
-/**
- * EmailHeading: section heading using COLOR_TEXT_PRIMARY and heading weight.
- *
- * Standard: docs/standards/integrations.md
- */
 import type { CSSProperties, ReactNode } from "react";
 import { Heading } from "@react-email/components";
 

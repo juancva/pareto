@@ -1,15 +1,3 @@
-/**
- * Exact list of SECURITY DEFINER functions that browser roles can call.
- *
- * @priority P0 - a migration squash can silently restore grants to anon/authenticated
- * @type Integration (real local Supabase)
- * @gate process.env.SUPABASE_INTEGRATION === "1"
- *
- * Exact equality catches both a new exposure and a revoke that breaks a caller.
- * Adding a function here exposes it to every signed-in user (or to the public):
- * it must check its own caller.
- */
-
 import { describe, expect, it } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";

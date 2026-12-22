@@ -57,11 +57,8 @@ interface NavbarProps {
       url: string;
     };
   };
-  /** Replace default auth buttons with a custom React node (e.g., AuthButton Server Component) */
   authActions?: React.ReactNode;
-  /** Extra utility elements rendered next to auth buttons (e.g., ThemeSwitcher) */
   trailing?: React.ReactNode;
-  /** Slot rendered in mobile top bar, left of the SheetTrigger. Used for compact auth menu. */
   mobileTopBarSlot?: React.ReactNode;
   className?: string;
 }
@@ -91,9 +88,7 @@ const Navbar = ({
       )}
     >
       <div className="container">
-        {/* Desktop Menu */}
         <nav aria-label="Main navigation" className="hidden justify-between lg:flex">
-          {/* Logo */}
           <Link href={logo.url} className="flex items-center gap-2">
             <ParetoLogo className="size-8" />
             <span className="text-lg font-semibold tracking-tighter">{logo.title}</span>
@@ -122,7 +117,6 @@ const Navbar = ({
           </div>
         </nav>
 
-        {/* Mobile Menu */}
         <nav aria-label="Mobile navigation" className="block lg:hidden">
           <div className="flex items-center justify-between">
             <Link href={logo.url} className="flex items-center gap-2">

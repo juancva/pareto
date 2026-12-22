@@ -48,7 +48,6 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
     defaultValues: { currentPassword: "", email: "" },
   });
 
-  // Reset on close only when not mid-submit
   useEffect(() => {
     if (!open && !form.formState.isSubmitting) {
       form.reset();
@@ -57,19 +56,16 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
     }
   }, [open, form]);
 
-  // Move focus to Done so screen readers announce the success Alert reliably.
   useEffect(() => {
     if (pendingEmail && doneRef.current) doneRef.current.focus();
   }, [pendingEmail]);
 
-  // Block close while submitting
   const handleOpenChange = (next: boolean) => {
     if (!next && form.formState.isSubmitting) return;
     onOpenChange(next);
   };
 
   const onSubmit = async (values: ChangeEmailWithCurrentValues) => {
-    // NFC + lowercase to match send-email function's email comparison.
     const newNorm = values.email.normalize("NFC").toLowerCase();
     const currentNorm = currentEmail.normalize("NFC").toLowerCase();
     if (newNorm === currentNorm) {
@@ -82,7 +78,6 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
     try {
       const supabase = createClient();
 
-      // Step 1: Re-auth with current password
       const { error: reauthError } = await supabase.auth.signInWithPassword({
         email: currentEmail,
         password: values.currentPassword,
@@ -93,7 +88,6 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
         return;
       }
 
-      // Step 2: Request email change (Supabase sends confirmation to new address)
       const { error } = await supabase.auth.updateUser({ email: values.email });
       if (error) throw error;
 
@@ -115,8 +109,6 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent>
-        {/* Title and description update on success so screen readers announce the right context.
-            The Alert in the success branch carries the detail; DialogDescription stays brief. */}
         <DialogHeader>
           <DialogTitle>{pendingEmail ? "Confirmation sent" : "Change email address"}</DialogTitle>
           {!pendingEmail && (

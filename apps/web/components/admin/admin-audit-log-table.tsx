@@ -23,26 +23,19 @@ import { AuditLogFilters } from "@/components/admin/audit-log/filters";
 import { AuditLogDetailSheet } from "@/components/admin/audit-log/detail-sheet";
 import { adminAuditLogsSearchParams } from "@/app/(app)/admin/audit-logs/search-params";
 
-/* ------------------------------------------------------------------ */
-/*  Component                                                          */
-/* ------------------------------------------------------------------ */
-
 export function AdminAuditLogTable() {
   const [filters, setFilters] = useQueryStates(adminAuditLogsSearchParams, {
     history: "replace",
   });
 
-  // Cursor stack for Previous/Next navigation
   const [cursorStack, setCursorStack] = useState<string[]>([]);
   const [currentCursor, setCurrentCursor] = useState<string | null>(null);
   const [cachedTotalCount, setCachedTotalCount] = useState<number | undefined>();
   const [selectedEntry, setSelectedEntry] = useState<AuditLogEntry | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
 
-  // Row that opened the detail sheet, so focus can return to it on close (a11y).
   const triggerRowRef = useRef<HTMLTableRowElement | null>(null);
 
-  // Extract filter values for stable hook and useEffect dependencies
   const filterUserId = filters["user-id"];
   const filterAction = filters.action;
   const filterEntityType = filters["entity-type"];
@@ -62,14 +55,12 @@ export function AdminAuditLogTable() {
     dateTo: filterDateTo,
   });
 
-  // Cache totalCount from first page (subsequent pages return undefined)
   useEffect(() => {
     if (data?.totalCount != null) {
       setCachedTotalCount(data.totalCount);
     }
   }, [data?.totalCount]);
 
-  // Reset cursor and cached count when filters change
   useEffect(() => {
     setCursorStack([]);
     setCurrentCursor(null);
@@ -114,10 +105,6 @@ export function AdminAuditLogTable() {
     setSheetOpen(true);
   }, []);
 
-  // Return focus to the triggering row when the detail sheet closes (a11y).
-  // Guard isConnected: if the row unmounted (filter/page changed while the sheet
-  // was open) the ref is a detached node; let Radix fall back to its default
-  // instead of focusing a node no longer in the DOM.
   const handleSheetCloseAutoFocus = useCallback((event: Event) => {
     if (triggerRowRef.current?.isConnected) {
       event.preventDefault();
@@ -152,7 +139,6 @@ export function AdminAuditLogTable() {
     });
   }, [setFilters]);
 
-  // Date range for calendar
   const dateRange: DateRange | undefined =
     filters["date-from"] || filters["date-to"]
       ? {
@@ -188,8 +174,6 @@ export function AdminAuditLogTable() {
     getCoreRowModel: getCoreRowModel(),
   });
 
-  // Filters stay mounted in every state (loading, error, empty) so they remain
-  // reachable; only the table + pagination region swaps for skeleton/error.
   return (
     <>
       <AuditLogFilters
@@ -220,7 +204,6 @@ export function AdminAuditLogTable() {
           <DataTableSkeleton columnCount={4} />
         ) : (
           <>
-            {/* Table + Pagination */}
             <TableWithOverflowHint>
               <TableHeader>
                 {table.getHeaderGroups().map((headerGroup) => (

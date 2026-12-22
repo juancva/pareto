@@ -17,7 +17,6 @@ import {
 
 interface DataTableToolbarProps<TData> {
   table: Table<TData>;
-  /** When provided, delegates filtering to the server instead of using TanStack client-side filter. */
   onGlobalFilterChange?: (value: string) => void;
   enableGlobalFilter?: boolean;
   enableColumnVisibility?: boolean;

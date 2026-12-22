@@ -50,9 +50,6 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
   const { slug } = await params;
   if (!isValidSlug(slug)) notFound();
 
-  // Pure RSC — no HydrationBoundary needed (static via generateStaticParams).
-  // Live path (Mechanism B): tag-cached anon fetch + revalidateTag on admin
-  // upsert + RealtimeRefreshListener in the legal layout pushing the refresh.
   const page = await getLegalPage(slug);
 
   if (!page) {

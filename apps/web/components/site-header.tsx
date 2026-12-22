@@ -91,13 +91,6 @@ function SiteHeaderStandalone({
   );
 }
 
-/**
- * Live Query consumer (Mechanism A): the user slot derives from useProfile()
- * instead of static RSC props, so profile edits broadcast from any tab render
- * here live. While the cache is unseeded (data == null) both variants fall back
- * to their existing null render (header without user slot); the layouts seed
- * the cache server-side, so that frame is not visible in practice.
- */
 export function SiteHeader({ hasSidebar, appName }: SiteHeaderProps) {
   const { data: profile } = useProfile();
 

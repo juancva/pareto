@@ -1,11 +1,3 @@
-/**
- * Unit tests for lib/email/index.ts (sendEmail utility).
- * Tests dev fallback, error shape, and integration logging.
- * Note: Resend is dynamically imported in the source, so we test behavior
- * rather than mock internals. Happy path with real Resend calls is an
- * integration test concern.
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const { mockLogError, mockLogIntegration, mockReportError } = vi.hoisted(() => ({
@@ -57,7 +49,6 @@ describe("sendEmail: dev fallback (no RESEND_API_KEY)", () => {
       react: MockTemplate as never,
     });
 
-    // Dev fallback returns success without calling Resend
     expect(result.data?.id).toMatch(/^dev_/);
     expect(result.error).toBeNull();
   });

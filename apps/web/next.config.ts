@@ -19,10 +19,7 @@ const securityHeaders = [
     value: "max-age=63072000; includeSubDomains; preload",
   },
   {
-    // TODO: Upgrade to nonce-based CSP when Next.js supports it natively.
-    // 'unsafe-inline' is required for Next.js hydration scripts and Tailwind styles.
-    // Forks must extend CSP when adding: social auth (img-src avatar domains),
-    // web fonts (font-src CDN), or external media (media-src).
+    // WHY: Next.js hydration scripts need 'unsafe-inline' until the app uses nonces.
     key: "Content-Security-Policy",
     value: (() => {
       const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
@@ -34,15 +31,12 @@ const securityHeaders = [
       ];
       const imgSrc = ["'self'", "data:", "blob:", "https://*.supabase.co"];
 
-      // Local dev Supabase (http://127.0.0.1:54321) is not covered by *.supabase.co
-      // Must add both http:// (REST/auth) and ws:// (Realtime WebSocket) — they are distinct CSP schemes.
       if (supabaseUrl && !supabaseUrl.includes(".supabase.co")) {
         connectSrc.push(supabaseUrl);
         connectSrc.push(supabaseUrl.replace(/^http/, "ws"));
         imgSrc.push(supabaseUrl);
       }
 
-      // PostHog domains (only when observability is configured)
       if (process.env.NEXT_PUBLIC_POSTHOG_HOST) {
         connectSrc.push(
           process.env.NEXT_PUBLIC_POSTHOG_HOST,
@@ -66,8 +60,6 @@ const securityHeaders = [
         "worker-src 'self' blob:",
         "object-src 'none'",
         "frame-ancestors 'none'",
-        // form-action: block credential theft via injected <form action="evil.com">
-        // base-uri: block <base href="evil.com"> redirecting all relative URLs
         "form-action 'self'",
         "base-uri 'self'",
       ].join("; ");

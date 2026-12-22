@@ -1,15 +1,3 @@
-/**
- * Unit tests for the POST /api/auth/logout route handler.
- * P0 — this is the server-side sign-out + audit endpoint. The client wrapper
- * `performLogout()` is covered separately in logout.test.ts; this exercises the
- * route's own security gates (origin/referer CSRF guard), audit attribution, and
- * fail-safe behavior (always returns 200 even when signOut errors or throws).
- *
- * The handler resolves the user BEFORE signOut so the audit row attributes to the
- * right user, and uses logAudit (not logAuthEvent) because the session cookie is
- * gone post-signOut.
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { type NextRequest } from "next/server";
 import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";

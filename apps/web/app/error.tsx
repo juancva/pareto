@@ -3,10 +3,6 @@
 import { useReportBoundaryError } from "@/lib/hooks/use-report-boundary-error";
 import { ErrorState } from "@/components/error-state";
 
-/**
- * Detect stale-deploy chunk errors (e.g. user on old JS bundle after a deploy).
- * These manifest as ChunkLoadError or "Loading chunk ... failed" messages.
- */
 function isChunkError(error: Error): boolean {
   return (
     error.name === "ChunkLoadError" ||

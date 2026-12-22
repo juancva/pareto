@@ -1,12 +1,3 @@
-/**
- * Unit tests for the OTP confirmation route handler (GET /confirm).
- * P0 — this route completes email verification and password-reset flows.
- *
- * next/navigation redirect() throws NEXT_REDIRECT internally.
- * The mock must also throw so route handler execution stops at the redirect call,
- * matching real Next.js behaviour. Pattern: assert redirect URL, not that it throws.
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { redirect } from "next/navigation";
 import { type NextRequest } from "next/server";
@@ -31,9 +22,6 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("@/lib/logging", () => ({
   logError: mockLogError,
 }));
-
-// validateRedirectUrl is pure — use the real implementation
-// (no mock, tests the integration between confirm route and redirect validator)
 
 vi.mock("@/lib/auth/complete-signup", () => ({
   completeSignup: mockCompleteSignup,
@@ -63,8 +51,6 @@ describe("GET /confirm", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     makeRedirectThrow();
-    // Default: standard-role claim so resolveDestination (ADR-0129) returns the
-    // default route with no DB round-trip. Recovery is exempt from role routing.
     mockGetClaims.mockResolvedValue({ data: { claims: { app_role: "standard" } } });
   });
 
@@ -80,9 +66,7 @@ describe("GET /confirm", () => {
             next: "/portal/dashboard",
           }),
         );
-      } catch {
-        // NEXT_REDIRECT
-      }
+      } catch {}
 
       expect(mockRedirect).toHaveBeenCalledWith("/portal/dashboard");
     });
@@ -93,9 +77,7 @@ describe("GET /confirm", () => {
 
       try {
         await GET(makeRequest({ token_hash: "abc123hash", type: "signup" }));
-      } catch {
-        // NEXT_REDIRECT
-      }
+      } catch {}
 
       expect(mockRedirect).toHaveBeenCalledWith("/admin/dashboard");
     });
@@ -106,9 +88,7 @@ describe("GET /confirm", () => {
 
       try {
         await GET(makeRequest({ token_hash: "abc123hash", type: "recovery" }));
-      } catch {
-        // NEXT_REDIRECT
-      }
+      } catch {}
 
       expect(mockRedirect).toHaveBeenCalledWith("/update-password?recovery=1");
     });
@@ -118,9 +98,7 @@ describe("GET /confirm", () => {
 
       try {
         await GET(makeRequest({ token_hash: "abc123hash", type: "recovery" }));
-      } catch {
-        // NEXT_REDIRECT
-      }
+      } catch {}
 
       expect(mockRedirect).toHaveBeenCalledWith("/update-password?recovery=1");
     });
@@ -136,16 +114,12 @@ describe("GET /confirm", () => {
             next: "https://evil.com",
           }),
         );
-      } catch {
-        // NEXT_REDIRECT
-      }
+      } catch {}
 
-      // Open-redirect blocked; falls back to defaultNext for recovery = /update-password
       expect(mockRedirect).toHaveBeenCalledWith("/update-password?recovery=1");
     });
 
     it("handles all valid OTP types without error", async () => {
-      // recovery → /update-password; all others → DEFAULT_AUTHENTICATED_ROUTE (/portal/dashboard)
       const cases: [string, string][] = [
         ["signup", "/portal/dashboard"],
         ["recovery", "/update-password?recovery=1"],
@@ -162,9 +136,7 @@ describe("GET /confirm", () => {
 
         try {
           await GET(makeRequest({ token_hash: "hash", type }));
-        } catch {
-          // NEXT_REDIRECT
-        }
+        } catch {}
 
         expect(mockRedirect).toHaveBeenCalledWith(expectedRedirect);
         expect(mockRedirect).not.toHaveBeenCalledWith("/error?reason=invalid-params");
@@ -220,9 +192,7 @@ describe("GET /confirm", () => {
 
       try {
         await GET(makeRequest({ token_hash: "expiredhash", type: "recovery" }));
-      } catch {
-        // NEXT_REDIRECT
-      }
+      } catch {}
 
       expect(mockRedirect).toHaveBeenCalledWith("/error?reason=otp-failed");
     });
@@ -232,9 +202,7 @@ describe("GET /confirm", () => {
 
       try {
         await GET(makeRequest({ token_hash: "badhash", type: "signup" }));
-      } catch {
-        // NEXT_REDIRECT
-      }
+      } catch {}
 
       expect(mockLogError).toHaveBeenCalledWith("auth/confirm", "Invalid token", expect.anything());
     });
@@ -244,9 +212,7 @@ describe("GET /confirm", () => {
     it("redirects to /error?reason=invalid-params when token_hash is missing", async () => {
       try {
         await GET(makeRequest({ type: "signup" }));
-      } catch {
-        // NEXT_REDIRECT
-      }
+      } catch {}
 
       expect(mockRedirect).toHaveBeenCalledWith("/error?reason=invalid-params");
     });
@@ -254,9 +220,7 @@ describe("GET /confirm", () => {
     it("redirects to /error?reason=invalid-params when type is missing", async () => {
       try {
         await GET(makeRequest({ token_hash: "abc123hash" }));
-      } catch {
-        // NEXT_REDIRECT
-      }
+      } catch {}
 
       expect(mockRedirect).toHaveBeenCalledWith("/error?reason=invalid-params");
     });
@@ -264,9 +228,7 @@ describe("GET /confirm", () => {
     it("redirects to /error?reason=invalid-params when type is an unknown value", async () => {
       try {
         await GET(makeRequest({ token_hash: "abc123hash", type: "unknown_type" }));
-      } catch {
-        // NEXT_REDIRECT
-      }
+      } catch {}
 
       expect(mockRedirect).toHaveBeenCalledWith("/error?reason=invalid-params");
     });
@@ -274,9 +236,7 @@ describe("GET /confirm", () => {
     it("does not call verifyOtp when params are missing", async () => {
       try {
         await GET(makeRequest({}));
-      } catch {
-        // NEXT_REDIRECT
-      }
+      } catch {}
 
       expect(mockVerifyOtp).not.toHaveBeenCalled();
     });

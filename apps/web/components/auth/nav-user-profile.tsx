@@ -9,8 +9,6 @@ export interface NavUserBase {
   avatarUrl: string | null;
 }
 
-/** Single projection from the Profile DTO to the nav surfaces' base shape
- *  (NavUser, SiteHeader). Keeps the field mapping in one place. */
 export function profileToNavUserBase(profile: Profile): NavUserBase {
   return {
     firstName: profile.firstName,

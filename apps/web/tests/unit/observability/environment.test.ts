@@ -1,16 +1,5 @@
-/**
- * Unit tests for lib/observability/environment.ts.
- * Verifies getEnvironment() detection logic and isObservabilityEnabled() gating.
- * P2: observability utility.
- *
- * Note: Tests run in jsdom environment where window.location.hostname is "localhost".
- * getEnvironment() enters the client-side branch and returns "development".
- * Server-side VERCEL_ENV/NODE_ENV branches are only reached when window is undefined.
- */
-
 import { describe, it, expect, vi, afterEach } from "vitest";
 
-// Use vi.hoisted so the mock object is available when vi.mock factory is hoisted
 const { mockEnv } = vi.hoisted(() => ({
   mockEnv: { NEXT_PUBLIC_OBSERVABILITY_ENABLED: undefined as boolean | undefined },
 }));
@@ -25,7 +14,6 @@ afterEach(() => {
 
 describe("getEnvironment (jsdom client context — hostname is localhost)", () => {
   it("returns 'development' when hostname is localhost", () => {
-    // jsdom sets window.location.hostname to "localhost" by default
     expect(getEnvironment()).toBe("development");
   });
 
@@ -36,7 +24,6 @@ describe("getEnvironment (jsdom client context — hostname is localhost)", () =
       configurable: true,
     });
     expect(getEnvironment()).toBe("development");
-    // Restore
     Object.defineProperty(window, "location", {
       value: { hostname: "localhost" },
       writable: true,

@@ -15,11 +15,9 @@ import { actionFail } from "@/lib/actions/types";
 import { getClientIp } from "@/lib/security/client-ip";
 import type { ConsentDocumentType } from "@repo/types/auth";
 
-/** Runtime validation for consent document types. SSoT: DB CHECK constraint. */
 const consentDocumentTypeSchema = z.enum(["terms_of_service", "privacy_policy"]);
 const consentVersionSchema = z.string().min(1).max(50);
 
-/** Zod runtime gate built from the AUDIT_ACTIONS enum (single source of truth). */
 const authEventTypeSchema = z.enum([...AUTH_EVENT_ACTIONS] as [
   AuthEventAction,
   ...AuthEventAction[],
@@ -30,15 +28,6 @@ const ANALYTICS_EVENTS: ReadonlySet<AuthEventAction> = new Set<AuthEventAction>(
   AUDIT_ACTIONS.SIGNUP,
 ]);
 
-/**
- * Records an auth event in audit_logs and analytics_events (login/signup only).
- * Resolves userId server-side from the session cookie (no client-controlled input).
- * Pre-auth events (password_reset_requested) log with null userId, which is expected.
- *
- * Security: TypeScript-typed parameters are not enforced at the network boundary
- * (Server Action endpoint receives JSON). Zod validation rejects arbitrary action
- * strings before they pollute audit_logs.action and analytics_events.event_name.
- */
 export async function logAuthEvent(type: unknown): Promise<void> {
   const parsed = authEventTypeSchema.safeParse(type);
   if (!parsed.success) {
@@ -65,10 +54,6 @@ export async function logAuthEvent(type: unknown): Promise<void> {
   }
 }
 
-/**
- * Records user consent for a legal document (terms of service or privacy policy).
- * Uses server-side headers for real IP and user-agent (not spoofable from client).
- */
 export async function recordConsent(documentType: ConsentDocumentType, documentVersion: string) {
   const parsedType = consentDocumentTypeSchema.safeParse(documentType);
   if (!parsedType.success) return actionFail("invalid_input", "Invalid document type");

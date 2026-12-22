@@ -1,13 +1,3 @@
-/**
- * Centralized observability API.
- * All application code should import from here — never from posthog-js or posthog-node directly.
- * Internal implementation: PostHog. If a fork needs Sentry, modify only the internal files.
- *
- * Every PII-bearing payload (error message/stack/cause, error context, event properties, identify traits)
- * is scrubbed via scrubContext()/scrubError() before crossing the SDK boundary so emails,
- * JWTs, and UUIDs in URL paths never reach PostHog.
- */
-
 import { isObservabilityEnabled } from "./environment";
 import { scrubContext, scrubError } from "./scrub";
 
@@ -16,10 +6,6 @@ const isServer = typeof window === "undefined";
 type ServerFn = (posthog: typeof import("./posthog-server")) => void | Promise<void>;
 type ClientFn = (m: typeof import("posthog-js")) => void | Promise<void>;
 
-/**
- * Dispatcher: runs the right loader on server vs client and silences import
- * failures (observability is best-effort and must never throw into the call site).
- */
 function withPostHog(serverFn: ServerFn, clientFn: ClientFn | null): void {
   if (!isObservabilityEnabled()) return;
   const loader = isServer
@@ -32,26 +18,20 @@ function withPostHog(serverFn: ServerFn, clientFn: ClientFn | null): void {
   });
 }
 
-// ---------- Error reporting ----------
-
 export function reportError(error: unknown, context?: Record<string, unknown>) {
   const safeError = scrubError(error);
   const safeContext = scrubContext(context);
   withPostHog(
     ({ getPostHogServer }) => {
       const posthog = getPostHogServer();
-      // posthog-node signature: captureException(error, distinctId?, additionalProperties?)
       const distinctId = (safeContext?.distinctId as string) ?? "anonymous";
       posthog?.captureException(safeError, distinctId, safeContext);
     },
     (m) => {
-      // posthog-js signature: captureException(error, additionalProperties?)
       m.default.captureException(safeError, safeContext);
     },
   );
 }
-
-// ---------- Event tracking ----------
 
 export function trackEvent(name: string, properties?: Record<string, unknown>) {
   const safeProps = scrubContext(properties);
@@ -71,8 +51,6 @@ export function trackEvent(name: string, properties?: Record<string, unknown>) {
   );
 }
 
-// ---------- User identification ----------
-
 export function identifyUser(userId: string, traits?: Record<string, unknown>) {
   const safeTraits = scrubContext(traits);
   withPostHog(
@@ -86,7 +64,6 @@ export function identifyUser(userId: string, traits?: Record<string, unknown>) {
 }
 
 export function resetUser() {
-  // Reset only applies to the browser SDK (server has no user state to clear).
   withPostHog(
     () => {},
     (m) => {

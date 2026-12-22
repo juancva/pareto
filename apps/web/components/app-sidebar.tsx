@@ -35,12 +35,6 @@ interface AppSidebarProps extends ComponentProps<typeof Sidebar> {
   appName: string;
 }
 
-/**
- * Live Query consumer (Mechanism A): app_role is mutable data, so the admin
- * section derives from useProfile() instead of a static RSC prop. The layout
- * seeds the cache; "standard" only covers the unseeded frame (hides admin UI,
- * the safe default).
- */
 export function AppSidebar({ appName, ...props }: AppSidebarProps) {
   const pathname = usePathname();
   const { data: profile } = useProfile();

@@ -1,13 +1,3 @@
-/**
- * Unit tests for useNavState() area resolution.
- *
- * @priority P1
- * @type Unit
- * @critical-path No
- * @runtime <1s
- * @dependencies next/navigation (mocked)
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook } from "@testing-library/react";
 
@@ -29,7 +19,6 @@ describe("useNavState area resolution", () => {
 
   it("admin in the admin area resolves to admin twins", () => {
     const s = navState("/admin/users", "admin");
-    // accountUrl includes the default tab so the avatar menu lands on the profile tab directly
     expect(s.accountUrl).toBe(`${ADMIN_ROUTES.account}/${DEFAULT_ACCOUNT_TAB}`);
     expect(s.dashboardUrl).toBe(ADMIN_ROUTES.dashboard);
     expect(s.isOnAdmin).toBe(true);

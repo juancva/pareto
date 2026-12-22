@@ -1,11 +1,3 @@
-/**
- * The admin notification switch saves, and only for admins.
- *
- * @priority P1 - the switch rendered as ON but every save failed (missing row)
- * @type Integration (real local Supabase, seeded users)
- * @gate process.env.SUPABASE_INTEGRATION === "1"
- */
-
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";

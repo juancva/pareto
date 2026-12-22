@@ -1,14 +1,3 @@
-/**
- * Organization and role RPCs: who may call them, and the audit row names the actor.
- *
- * @priority P0 - security-critical: privilege changes by a deactivated caller
- * @type Integration (real local Supabase)
- * @gate process.env.SUPABASE_INTEGRATION === "1"
- *
- * A deactivated user keeps a valid JWT until it expires, so the RPC itself has to
- * reject them. Env vars match multi-user-rls.integration.test.ts.
- */
-
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";

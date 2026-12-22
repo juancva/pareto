@@ -38,7 +38,6 @@ export function LoginForm({
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  // Legacy fallback: remove after all callers migrate to "return-url"
   const rawReturn = searchParams.get("return-url") ?? searchParams.get("returnUrl");
   const returnUrl = validateRedirectUrl(rawReturn, DEFAULT_AUTHENTICATED_ROUTE);
 
@@ -58,10 +57,6 @@ export function LoginForm({
       if (error) throw error;
       logAuthEvent("login").catch(() => {});
 
-      // ADR-0129: route by the app_role JWT claim (zero round-trip) when present;
-      // resolveDestination falls back to the DB lookup if the claim is absent, and
-      // resolves by role even when the proxy injected the default route as return-url
-      // (the bug that previously sent admins to /portal/dashboard).
       const role = await getAppRoleClaim(supabase);
       const destination = await resolveDestination({ role, returnUrl, supabase });
       router.push(destination);
@@ -85,7 +80,6 @@ export function LoginForm({
     return `/forgot-password${q ? `?${q}` : ""}`;
   })();
 
-  // Blocking reasons: show a dedicated state screen instead of the login form.
   if (isBlocking && reasonData) {
     return (
       <div className={cn("flex flex-col gap-6", className)} {...props}>

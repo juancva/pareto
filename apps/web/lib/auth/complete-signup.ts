@@ -12,24 +12,11 @@ type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
 interface CompleteSignupParams {
   request: NextRequest;
-  /** The client that established the session: it holds the session in memory. */
   supabase: ServerClient;
   session: Session | null;
-  /** Log source of the calling route. */
   source: "auth/callback" | "auth/confirm";
 }
 
-/**
- * Finish a signup whose email was just confirmed. Call after the session is
- * verified and before redirecting.
- *
- * Driven by the flags the sign-up form puts on emailRedirectTo, because with
- * confirmation ON the form has no session of its own:
- *   - consent=1: record the accepted terms + privacy policy
- *   - welcome=1: send the welcome email (keeps it off returning-user logins)
- *
- * Best-effort: failures are logged and never block the user from reaching the app.
- */
 export async function completeSignup({
   request,
   supabase,
@@ -42,25 +29,15 @@ export async function completeSignup({
     await recordSignupConsent(request, supabase, source);
   }
 
-  // Must be AWAITED: an un-awaited fetch is killed when redirect() sends the
-  // response. The Route Handler is idempotent (has_welcome_email guard), so this
-  // never double-sends even if the confirmation-OFF path also ran.
+  // WHY: redirect() ends the request and kills any fetch that is not awaited.
   if (searchParams.get("welcome") === "1" && session?.access_token) {
     const result = await triggerWelcomeEmail(session.access_token, origin);
-    // triggerWelcomeEmail never throws, so an outage is invisible unless logged here.
     if (!result.ok) {
       void logError(source, "Welcome email trigger returned not-ok", {});
     }
   }
 }
 
-/**
- * Record terms + privacy consent for a just-confirmed signup, using the session
- * just established on this same client (in memory). Mirrors
- * recordConsent (lib/auth/server-actions) but runs here because the freshly-set
- * session cookie is not readable by a new client within this same request.
- * Best-effort: a failure is logged but never blocks the user from reaching the app.
- */
 async function recordSignupConsent(
   request: NextRequest,
   supabase: ServerClient,
@@ -82,9 +59,6 @@ async function recordSignupConsent(
       p_user_agent: userAgent,
     });
     if (error) {
-      // SEC-1: alert: true escalates to observability so a missing GDPR consent
-      // record is alertable, not just buried in the DB log. Best-effort: still
-      // never blocks the user from reaching the app.
       void logError(
         source,
         "Failed to record consent post-confirmation",

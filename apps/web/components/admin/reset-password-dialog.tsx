@@ -52,13 +52,11 @@ export function ResetPasswordDialog({ user, onClose }: Props) {
             onClose();
             return;
           }
-          // Rate limit is the most common reason a reset can fail in prod.
           if (/rate.?limit|too.?many/i.test(message)) {
             toast.error("Too many reset attempts. Please wait a minute and try again.");
           } else {
             toast.error("Could not send the reset email. Please try again.");
           }
-          // reportError is also called inside the hook's onError; no double-log here.
         },
       },
     );
@@ -73,9 +71,6 @@ export function ResetPasswordDialog({ user, onClose }: Props) {
           toast.error("You cannot reset another admin's password.");
           onClose();
         } else {
-          // S5-S04: report unexpected res.error via observability seam (sister
-          // catch on line 82 already does this). Without it the admin gets a
-          // generic toast and Sentry/PostHog gets no signal.
           void reportError(new Error("generate_recovery_link_failed"), {
             scope: "admin.reset-password",
             res_error: res.error,

@@ -1,10 +1,3 @@
-/**
- * Email component primitives.
- * Import from this barrel to compose transactional email templates.
- *
- * Standard: docs/standards/integrations.md
- * Token SSoT: apps/web/lib/email/styles.ts
- */
 export { EmailLayout } from "./EmailLayout";
 export type { EmailLayoutProps } from "./EmailLayout";
 

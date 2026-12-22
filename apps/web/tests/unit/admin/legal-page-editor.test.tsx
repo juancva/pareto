@@ -1,14 +1,7 @@
-/**
- * Unit tests for LegalPageEditor component.
- * P1 — covers Wave 2D protections: double-submit guard (S13) and the
- * concurrent-modification AlertDialog flow (C5).
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import React from "react";
 
-// RichTextEditor is heavy and pulls Tiptap; stub it with a textarea.
 vi.mock("@/components/rich-text-editor", () => ({
   RichTextEditor: ({
     content,
@@ -27,12 +20,10 @@ vi.mock("@/components/rich-text-editor", () => ({
     }),
 }));
 
-// LastUpdatedCaption renders relative-time which we don't care about here.
 vi.mock("@/components/last-updated-caption", () => ({
   LastUpdatedCaption: () => React.createElement("span", { "data-testid": "caption" }),
 }));
 
-// Toast: stub success/error so we can assert behavior.
 const { toastSuccess, toastError } = vi.hoisted(() => ({
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
@@ -74,7 +65,6 @@ describe("LegalPageEditor", () => {
 
     expect(onSave).toHaveBeenCalledTimes(1);
 
-    // Resolve so the test cleans up cleanly.
     await act(async () => {
       resolveSave?.({ updatedAt: "2026-05-02T02:00:00Z" });
     });

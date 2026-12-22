@@ -1,13 +1,3 @@
-/**
- * Unit tests for useNavMenuItems() — user menu item list and section structure.
- *
- * @priority P1
- * @type Unit
- * @critical-path No
- * @runtime <1s
- * @dependencies next/navigation (mocked)
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook } from "@testing-library/react";
 
@@ -42,11 +32,9 @@ describe("useNavMenuItems section structure", () => {
   });
 
   it("Account is always the last item in section[0]", () => {
-    // admin neutral — section[0] = [Admin Portal, Account] (no Portal: standard-only)
     const adminNeutral = menuItems("/", "admin");
     expect(adminNeutral[0].at(-1)?.key).toBe("account");
 
-    // standard in portal — section[0] = [Account] only
     const standardPortal = menuItems("/portal/dashboard", "standard");
     expect(standardPortal[0].at(-1)?.key).toBe("account");
   });

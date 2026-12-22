@@ -1,22 +1,3 @@
-/**
- * GoTrue auth email source: email_change template.
- *
- * Build-time source for build-auth-templates.sh (Estrategia A -- render-based).
- * render() is called with confirmUrl="{{ .ConfirmationURL }}" and
- * newEmail="{{ .Email }}" so GoTrue's Go template variables are preserved
- * verbatim in the baked HTML.
- *
- * Token source: @/lib/email/styles -- no inline hex or pixel values allowed.
- * Tracked in git; the baked supabase/templates/email_change.html is gitignored.
- *
- * Invariant: {{ .ConfirmationURL }} MUST appear in the href as-is.
- * Never URL-encode it or route it through Resend click-tracking.
- *
- * ADR-0080: structure MUST match the Deno hook template at
- *   supabase/functions/send-email-hook/templates/email-change.tsx.
- * Parity note: the Deno template shows newEmail as plain Text (no bold), matching
- * this Node version for visual consistency across both rendering paths.
- */
 import { Hr, Link, Text } from "@react-email/components";
 
 import { EmailButton, EmailHeading, EmailLayout, EmailText } from "@/lib/email/components";
@@ -29,24 +10,11 @@ import {
 } from "@/lib/email/styles";
 
 export type EmailChangeEmailProps = {
-  /** Brand name shown in copy and preview text. */
   appName: string;
-  /**
-   * CTA href. In production build-auth-templates.sh passes the literal string
-   * "{{ .ConfirmationURL }}" here so GoTrue injects the real link at send time.
-   * In preview / tests, pass a real URL.
-   */
   confirmUrl: string;
-  /**
-   * New email address being confirmed. In production build-auth-templates.sh
-   * passes "{{ .Email }}" so GoTrue injects the value at send time.
-   * Optional so the component renders gracefully in previews without it.
-   */
   newEmail?: string;
-  /** Optional brand logo URL. When absent, EmailLayout renders the appName wordmark. */
   logoUrl?: string;
   supportEmail?: string;
-  /** Physical mailing address for CAN-SPAM compliance. */
   postalAddress?: string;
 };
 
@@ -84,10 +52,7 @@ export function EmailChangeEmail({
         </Text>
       ) : null}
       <EmailText>
-        {/*
-         * Anti-enumeration copy (L2-07): preserve exactly.
-         * Do not confirm whether an account exists with this email.
-         */}
+        {/* WHY: this copy must not reveal whether an account exists. */}
         This link expires in 24 hours. If you did not request this change, please contact us
         immediately.
       </EmailText>

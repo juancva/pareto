@@ -9,10 +9,6 @@ import { DataTableColumnHeader } from "@/components/data-table/data-table-column
 import type { AuditLogEntry } from "@repo/hooks";
 import { getActionVariant } from "@/lib/admin/utils";
 
-/* ------------------------------------------------------------------ */
-/*  Helpers                                                            */
-/* ------------------------------------------------------------------ */
-
 const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
@@ -29,10 +25,6 @@ function getActionLabel(action: string): string {
   const parts = action.split(".");
   return parts.length > 1 ? parts[parts.length - 1] : action;
 }
-
-/* ------------------------------------------------------------------ */
-/*  Columns                                                            */
-/* ------------------------------------------------------------------ */
 
 export const columns: ColumnDef<AuditLogEntry>[] = [
   {

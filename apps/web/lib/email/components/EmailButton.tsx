@@ -1,9 +1,3 @@
-/**
- * EmailButton: primary CTA button for transactional emails.
- *
- * Standard: docs/standards/integrations.md
- * Rule: one <EmailButton> per email. Secondary links go in <EmailText> or <EmailFooter>.
- */
 import type { CSSProperties, ReactNode } from "react";
 import { Button } from "@react-email/components";
 
@@ -17,7 +11,6 @@ import {
 export type EmailButtonProps = {
   href: string;
   children: ReactNode;
-  /** Applied on top of token defaults. */
   style?: CSSProperties;
 };
 

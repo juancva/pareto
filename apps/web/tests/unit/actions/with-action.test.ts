@@ -1,14 +1,3 @@
-/**
- * Unit tests for withAction wrapper (P1 - server action infrastructure).
- *
- * Covers:
- *  - guard levels (auth/active/admin) gate correctly
- *  - body errors mapped to ActionError (42501 -> forbidden, PGRST301 -> forbidden, else -> unexpected)
- *  - body returning ActionError short-circuits (no double-wrap)
- *  - revalidate single string + array
- *  - logError called with namespaced action.<name>
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const { mockRequireAuth, mockRequireActive, mockRequireAdmin, mockLogError, mockRevalidatePath } =
@@ -130,8 +119,6 @@ describe("withAction - error mapping", () => {
     expect(mockRevalidatePath).not.toHaveBeenCalled();
   });
 
-  // Finding #1: confirm_user_file raises 40001 WITHOUT "concurrent_modification"
-  // substring. Must still map to conflict, not unexpected.
   it("maps 40001 to conflict regardless of message content (confirm_user_file path)", async () => {
     const result = await withAction("test", {}, async () => {
       throw Object.assign(new Error("File already confirmed for a different entity"), {

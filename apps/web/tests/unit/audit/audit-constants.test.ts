@@ -1,8 +1,3 @@
-/**
- * Unit tests for audit constants (AUDIT_ACTIONS, ENTITY_TYPES).
- * Verifies exported keys, value format, and type assignability.
- */
-
 import { describe, it, expect } from "vitest";
 import {
   AUDIT_ACTIONS,
@@ -13,7 +8,6 @@ import {
 } from "@/lib/audit/types";
 
 const EXPECTED_ACTION_KEYS = [
-  // Auth events (self-service, bare snake_case)
   "LOGIN",
   "SIGNUP",
   "LOGOUT",
@@ -27,7 +21,6 @@ const EXPECTED_ACTION_KEYS = [
   "EMAIL_REAUTH_FAILED",
   "EMAIL_UPDATE_FAILED",
   "MAGIC_LINK_REQUEST",
-  // User lifecycle (dotted form)
   "PROFILE_CREATED",
   "PROFILE_UPDATED",
   "USER_SIGNUP",
@@ -40,15 +33,9 @@ const EXPECTED_ACTION_KEYS = [
   "USER_PASSWORD_RESET_EMAIL_SENT_BY_ADMIN",
   "USER_PASSWORD_RESET_LINK_GENERATED_BY_ADMIN",
   "USER_EMAIL_CHANGED_BY_ADMIN",
-  // Settings
   "SETTING_UPDATED",
 ];
 
-/**
- * Auth events that flow through logAuthEvent (session cookie still present).
- * LOGOUT is excluded: the route in /api/auth/logout calls logAudit directly
- * with AUDIT_ACTIONS.LOGOUT because the session is gone after signOut.
- */
 const AUTH_EVENT_VALUES = new Set<string>([
   "login",
   "signup",
@@ -64,7 +51,6 @@ const AUTH_EVENT_VALUES = new Set<string>([
   "magic_link_request",
 ]);
 
-/** Bare snake_case values that are auth-shaped but NOT routed through logAuthEvent. */
 const BARE_AUTH_NON_EVENT_VALUES = new Set<string>(["logout"]);
 
 describe("AUDIT_ACTIONS", () => {

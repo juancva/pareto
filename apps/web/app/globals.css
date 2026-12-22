@@ -6,9 +6,6 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Tailwind v4: the default `container` utility no longer auto-centers or auto-pads.
-   Restore v3 behavior so navbars, heroes, and marketing sections sit centered
-   inside the viewport instead of being glued to the left edge. */
 @utility container {
   margin-inline: auto;
   padding-inline: 1rem;
@@ -80,14 +77,6 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/*
-  The default border color has changed to `currentcolor` in Tailwind CSS v4,
-  so we've added these compatibility styles to make sure everything still
-  looks the same as it did with Tailwind CSS v3.
-
-  If we ever want to remove these styles, we need to add an explicit border
-  color utility to any element that depends on these defaults.
-*/
 @layer base {
   *,
   ::after,
@@ -106,45 +95,11 @@
     @apply font-sans;
   }
 
-  /*
-   * Tailwind v4 preflight removed the v3 `button { cursor: pointer }`
-   * default, so shadcn <Button> (and every native <button>) shows the
-   * arrow cursor while <a> links keep the hand. Restore the v3 behavior
-   * globally; do NOT re-add cursor-pointer per component.
-   * Standard: `frontend/interactive-states` (Cursor affordance).
-   */
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
   }
 
-  /*
-   * Semantic HTML base styles (DS-01 / ST-07, standard
-   * `frontend/semantic-html-base-styling`). Auto-style headings, naked
-   * anchors, lists, blockquotes, and labels so content-heavy pages
-   * (legal, MDX, marketing) do not require utility classes on every
-   * element.
-   *
-   * Cascade: @apply rules sit in @layer base, Tailwind utilities sit in
-   * @layer utilities. Utilities override per-property. So an existing
-   * `<h1 className="text-2xl">` keeps text-2xl (utility) while still
-   * inheriting font-bold + tracking-tight (base). shadcn primitives that
-   * pass a className through win normally.
-   *
-   * :not([class]) on a/ul/ol: scoped to BEHAVIOR-changing defaults
-   * (underline, list-style, indent) because applying those to elements
-   * with explicit classes (nav links, custom lists) would cause real
-   * regressions, not just font tweaks.
-   *
-   * `<p>` is INTENTIONALLY omitted from this base block. Naked <p>
-   * appears today inside Radix TooltipContent (dark bg, text-xs); adding
-   * leading-7 + text-foreground there inverts contrast and inflates row
-   * height. Long-form copy that needs paragraph styling should opt in
-   * via the `prose` plugin (article bodies) or an explicit className.
-   * If naked <p> becomes the dominant case for content pages later, add
-   * it here and migrate the 3 tooltip consumers (columns.tsx x2,
-   * minimal-tiptap/section/three.tsx x1) in the same change.
-   */
   h1 {
     @apply text-foreground text-4xl font-bold tracking-tight;
   }
@@ -265,7 +220,6 @@
   --sidebar-ring: oklch(0.553 0.013 58.071);
 }
 
-/* Repeating dot grid for decorative panels (auth split layout left panel). */
 .dot-grid-pattern {
   background-image: radial-gradient(circle at 1px 1px, currentColor 1px, transparent 0);
   background-size: 32px 32px;
@@ -281,7 +235,6 @@
   }
 }
 
-/* Sonner overrides */
 [data-sonner-toast] [data-close-button] {
   left: unset !important;
   right: 0 !important;

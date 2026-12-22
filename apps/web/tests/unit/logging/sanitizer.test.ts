@@ -1,14 +1,3 @@
-/**
- * Unit tests for the logging PII/secret sanitizer.
- *
- * Priority: P1 (logging is the deploy-gated audit/security trail; PII leaks here are
- * silent compliance incidents that cannot be remediated after the fact).
- *
- * Covers: substring key matching, partial email mask, strict-mode override + format variants,
- * nested objects, arrays, cycles, depth bound, primitives, freeform-string regex scrub,
- * stringified-JSON bypass closure, SAFE_KEYS allowlist for correlation tokens.
- */
-
 import { describe, it, expect, afterEach } from "vitest";
 import { sanitize, scrubMessage, REDACTED } from "@/lib/logging/sanitizer";
 
@@ -345,7 +334,6 @@ describe("sanitize: defensive bounds", () => {
   });
 
   it("preserves shared (non-cyclic) sub-objects across siblings", () => {
-    // Ancestor-based cycle guard means legit shared refs are kept (no silent data loss).
     const shared = { foo: "bar" };
     expect(sanitize({ a: shared, b: shared })).toEqual({
       a: { foo: "bar" },

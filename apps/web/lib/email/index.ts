@@ -1,18 +1,3 @@
-/**
- * Centralized email sending utility for Next.js server-side code.
- * Wraps Resend SDK with logging, error handling, and dev fallback.
- * Edge Functions use their own wrapper in supabase/functions/_shared/email.ts.
- *
- * ADR-0080: Two-adapters policy. This Node adapter and the Deno adapter
- * (supabase/functions/_shared/email.ts) MUST keep the same caller-facing
- * semantics. Any change to recipient handling, error codes, or guards must
- * land in both files in the same review cycle.
- *
- * Transport priority (controlled by env vars, not build flags):
- *   1. LOCAL_EMAIL_CAPTURE=true  → Mailpit SMTP (127.0.0.1:54325, dev only)
- *   2. RESEND_API_KEY set         → Resend (production path)
- *   3. neither                   → console fallback (CI / bare local)
- */
 import "server-only";
 
 import type { ReactElement } from "react";
@@ -24,15 +9,7 @@ export type SendEmailOptions = {
   to: string | string[];
   subject: string;
   react: ReactElement;
-  /**
-   * Plain-text fallback. HTML-only emails receive spam-filter penalties.
-   * Generate via: await render(reactElement, { plainText: true }).
-   * ADR-0080: Deno adapter text? parity in supabase/functions/_shared/email.ts.
-   */
   text?: string;
-  /** Override the sender address. Format: "Name <addr@domain>" or bare "addr@domain".
-   *  When omitted, falls back to RESEND_FROM_EMAIL env var.
-   *  ADR-0080: same optional param exists in the Deno adapter. */
   from?: string;
   tags?: Array<{ name: string; value: string }>;
 };
@@ -42,10 +19,6 @@ export type SendEmailResult = {
   error: { code: string; message: string } | null;
 };
 
-/**
- * Sends an email. Transport selected by env vars (priority order in file header).
- * Logs every attempt to integration_logs.
- */
 export async function sendEmail({
   to,
   subject,
@@ -54,9 +27,6 @@ export async function sendEmail({
   from: fromOverride,
   tags,
 }: SendEmailOptions): Promise<SendEmailResult> {
-  // Sender resolution: explicit override first (dynamic "AppName <addr>" from the
-  // welcome route), else RESEND_FROM_EMAIL. Production REQUIRES a real sender; dev
-  // falls back to a localhost placeholder so console logs stay useful unconfigured.
   const fromEnv = env.RESEND_FROM_EMAIL;
   let from: string;
   if (fromOverride) {
@@ -68,7 +38,6 @@ export async function sendEmail({
           "Set it to your verified Resend sender address (e.g. 'App <noreply@yourdomain.com>').",
       );
     }
-    // Dev-only warning (no API key path); harmless if it repeats across calls.
     console.warn(
       "[email] RESEND_FROM_EMAIL not set. Using dev placeholder <noreply@localhost>. " +
         "Set RESEND_FROM_EMAIL in .env.local for accurate dev logs.",
@@ -89,10 +58,6 @@ export async function sendEmail({
     };
   }
 
-  // ── Transport 1: Mailpit (local dev / AI agents / automated tests) ──────────
-  // LOCAL_EMAIL_CAPTURE=true routes ALL emails to Mailpit SMTP on port 54325.
-  // Next.js runs on the host (not in Docker) so 127.0.0.1 is correct here;
-  // host.docker.internal would only apply to services inside a Docker network.
   if (env.LOCAL_EMAIL_CAPTURE === "true") {
     const devId = `mailpit_${Date.now()}`;
     try {
@@ -105,7 +70,6 @@ export async function sendEmail({
         port: 54325,
         secure: false,
         auth: undefined,
-        // Mailpit dev server has no auth and no TLS
       });
 
       await transporter.sendMail({
@@ -135,10 +99,8 @@ export async function sendEmail({
     }
   }
 
-  // ── Transport 2: Resend ──────────────────────────────────────────────────────
   const apiKey = env.RESEND_API_KEY;
 
-  // Transport 3: console fallback (no API key configured)
   if (!apiKey) {
     const devId = `dev_${Date.now()}`;
     console.info("[email] Dev fallback (no RESEND_API_KEY):", {
@@ -147,8 +109,6 @@ export async function sendEmail({
       subject,
       component: typeof react.type === "function" ? react.type.name : "Unknown",
     });
-    // Mirror to integration_logs so E2E suites can assert "email triggered"
-    // without needing a live Resend account. Same shape as the real path below.
     void logIntegration({
       service: "resend-dev",
       direction: "outbound",
@@ -163,7 +123,6 @@ export async function sendEmail({
   const startTime = Date.now();
 
   try {
-    // Dynamic import to avoid loading Resend SDK when not configured
     const { Resend } = await import("resend");
     const resend = new Resend(apiKey);
 

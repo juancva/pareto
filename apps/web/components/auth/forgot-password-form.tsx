@@ -38,10 +38,7 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: `${env.NEXT_PUBLIC_SITE_URL}/update-password`,
       });
-      // S1-S23: anti-enumeration guard — always show the success state regardless of
-      // whether Supabase found the email. Throwing here would let an attacker infer
-      // "email is registered" vs "not found" via different UI states or timing.
-      // Only log the audit event when the reset actually went through.
+      // WHY: always show success, so the UI does not reveal whether the email is registered.
       if (!error) {
         logAuthEvent("password_reset_requested").catch(() => {});
       }

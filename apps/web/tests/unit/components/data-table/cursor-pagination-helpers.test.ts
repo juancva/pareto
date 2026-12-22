@@ -1,11 +1,3 @@
-/**
- * Unit tests for cursor pagination helpers (colocated with their only caller in
- * components/data-table/cursor-pagination.tsx). The helpers are pure functions; the cursor
- * component itself is integration-tested via Playwright. Tests live here so a renaming or
- * inlining of the helpers stays a 1-step refactor.
- *
- * Priority: P2 (UI utility math). Failure mode is visual (wrong page count rendered).
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -16,9 +8,6 @@ import {
 
 describe("getTrustedCursorTotalCount", () => {
   it("drops a total below the rows on screen (stale planner estimate)", () => {
-    // Regression: reltuples = 0 after a reset made the RPC report total 0 while
-    // the page rendered real rows, so the footer said "No results" under a full
-    // table and the numbered rail computed 0 pages.
     expect(getTrustedCursorTotalCount(10, 0)).toBeUndefined();
     expect(getTrustedCursorTotalCount(10, 7)).toBeUndefined();
   });

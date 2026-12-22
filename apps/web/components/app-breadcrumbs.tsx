@@ -16,17 +16,6 @@ interface AppBreadcrumbsProps {
   pathname: string;
 }
 
-/**
- * Renders the breadcrumb region (leading vertical separator + trail) for the
- * given pathname. Returns null when the pathname produces no segments (e.g. "/"),
- * so the caller never needs to gate the separator itself: one buildCrumbs read.
- *
- * Interface intentionally minimal: one `pathname` param, no render props,
- * no injectable label-resolvers. Depth lives in buildCrumbs().
- *
- * @see lib/navigation/breadcrumbs.ts — label registry + buildCrumbs logic
- * @see ~/.claude/skills/standards/reference/architecture-fundamentals.md (F3 deep modules)
- */
 export function AppBreadcrumbs({ pathname }: AppBreadcrumbsProps) {
   const crumbs = buildCrumbs(pathname);
 
@@ -44,8 +33,6 @@ export function AppBreadcrumbs({ pathname }: AppBreadcrumbsProps) {
         <BreadcrumbList>
           {crumbs.flatMap((crumb, index) => {
             const isLast = index === crumbs.length - 1;
-            // Key by position, not href: keeps keys stable and decoupled from the href
-            // values buildCrumbs derives (see lib/navigation/breadcrumbs.ts).
             const item = (
               <BreadcrumbItem key={index} className={isLast ? undefined : "hidden md:block"}>
                 {isLast ? (

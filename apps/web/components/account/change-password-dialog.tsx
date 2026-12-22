@@ -12,8 +12,6 @@ import {
   type ChangePasswordWithCurrentValues,
 } from "@repo/validators";
 import { AlertCircle } from "lucide-react";
-// S5-SF01: use wrapper with dedup guards (300ms window); never import toast
-// directly from "sonner".
 import { toast } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -51,20 +49,16 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
     defaultValues: { currentPassword: "", password: "", confirmPassword: "" },
   });
 
-  // Reset on close, but only when not mid-submit (avoids race with pending setError)
   useEffect(() => {
     if (!open && !form.formState.isSubmitting) form.reset();
   }, [open, form]);
 
-  // Block close while submitting to prevent unmount with pending promise
   const handleOpenChange = (next: boolean) => {
     if (!next && form.formState.isSubmitting) return;
     onOpenChange(next);
   };
 
   const onSubmit = async (values: ChangePasswordWithCurrentValues) => {
-    // Reject same-as-current up front. Prevents an unnecessary JWT rotation
-    // by signInWithPassword + updateUser when the user typed the same value.
     if (values.currentPassword === values.password) {
       form.setError("password", {
         message: "New password must be different from current password",
@@ -75,7 +69,6 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
     try {
       const supabase = createClient();
 
-      // Step 1: Re-auth with current password (silently refreshes JWT)
       const { error: reauthError } = await supabase.auth.signInWithPassword({
         email,
         password: values.currentPassword,
@@ -86,13 +79,9 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
         return;
       }
 
-      // Step 2: Update password
       const { error } = await supabase.auth.updateUser({ password: values.password });
       if (error) throw error;
 
-      // Step 3: Revoke other sessions (OWASP best practice after password change).
-      // If the revoke fails (network), the password is already changed; we MUST
-      // not lie to the user about other sessions being signed out.
       const { error: signOutError } = await supabase.auth.signOut({ scope: "others" });
 
       logAuthEvent("password_changed").catch(() => {});

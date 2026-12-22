@@ -5,12 +5,7 @@ import { reportError } from "@/lib/observability";
 import { appSettingsKeys } from "@repo/hooks";
 import { upsertAppSettingAction } from "@/lib/actions/app-settings";
 
-// Re-export the query hook so existing web imports keep working.
 export { useAppSettings } from "@repo/hooks";
-
-/* ------------------------------------------------------------------ */
-/*  Types                                                              */
-/* ------------------------------------------------------------------ */
 
 export interface UpsertAppSettingParams {
   key: string;
@@ -20,11 +15,6 @@ export interface UpsertAppSettingParams {
   isPublic?: boolean;
 }
 
-/* ------------------------------------------------------------------ */
-/*  Web-only mutation (calls Server Action — cannot move to packages)  */
-/* ------------------------------------------------------------------ */
-
-/** Creates or updates a global app setting. Platform admin only. */
 function useUpsertAppSetting() {
   const queryClient = useQueryClient();
 

@@ -32,7 +32,6 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  // Legacy fallback: remove after all callers migrate to "return-url"
   const rawReturn = searchParams.get("return-url") ?? searchParams.get("returnUrl");
   const returnUrl = validateRedirectUrl(rawReturn, DEFAULT_AUTHENTICATED_ROUTE);
 
@@ -40,15 +39,8 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
   const [termsError, setTermsError] = useState(false);
   const pendingConsentRef = useRef(false);
   const consentRecordedRef = useRef(false);
-  // S1-S21: bind the listener to the specific user ID from signUp() to prevent
-  // consent being recorded for a different user if a concurrent SIGNED_IN event
-  // fires (e.g., another tab signs in between signUp() and SIGNED_IN callbacks).
   const pendingUserIdRef = useRef<string | null>(null);
 
-  // Record consent and audit event after session cookie is available.
-  // signUp() creates the session client-side, but the cookie hasn't round-tripped
-  // to the server yet. onAuthStateChange("SIGNED_IN") fires once the session is
-  // established and cookies are set, making Server Actions safe to call.
   const handlePostSignUp = useCallback(() => {
     if (consentRecordedRef.current) return;
     consentRecordedRef.current = true;
@@ -69,15 +61,11 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
   }, []);
 
   useEffect(() => {
-    // Separate client instance is safe: Supabase JS clients share auth state
-    // via localStorage, so this listener fires for signUp() on any client.
     const supabase = createClient();
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
-      // S1-S21: only fire for the user ID captured at signUp() time; a concurrent
-      // SIGNED_IN from another tab must not trigger consent recording for a
-      // different user. pendingUserIdRef is set before the signUp() call resolves.
+      // WHY: another tab can emit SIGNED_IN for a different user.
       if (
         event === "SIGNED_IN" &&
         pendingConsentRef.current &&
@@ -87,12 +75,8 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
         handlePostSignUp();
       }
       if (event === "TOKEN_REFRESHED" && session) {
-        // Keeps realtime channels (if any) alive after token refresh.
-        // Standard: supabase/realtime-cleanup (slice 8 standard amend).
         supabase.realtime.setAuth(session.access_token);
       }
-      // SIGNED_OUT: pendingConsentRef stays; component unmounts via navigation.
-      // USER_UPDATED: no action needed in sign-up flow.
     });
     return () => subscription.unsubscribe();
   }, [handlePostSignUp]);
@@ -115,14 +99,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
         email: values.email,
         password: values.password,
         options: {
-          // Route the confirmation link through /callback so it exchanges the
-          // PKCE code for a session before landing on the app. Pointing straight
-          // at returnUrl leaves the ?code= unexchanged, so the proxy bounces the
-          // user to /login and they never get signed in. consent=1 tells /callback
-          // to record the accepted terms after confirmation, because with
-          // confirmation ON there is no session here to record it client-side.
-          // welcome=1 marks this as a signup confirmation so /callback fires the
-          // welcome email (an OAuth login also lands on /callback but without it).
+          // WHY: /callback must exchange the PKCE code first, or the proxy sends the user to login.
           emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL}/callback?next=${encodeURIComponent(returnUrl)}&welcome=1${
             CONSENT_CONFIG.enabled && termsAccepted ? "&consent=1" : ""
           }`,
@@ -133,17 +110,9 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
         throw error;
       }
 
-      // S1-S21: capture the new user's ID before the listener can fire so the
-      // SIGNED_IN handler can reject events from concurrent sessions.
       pendingUserIdRef.current = data.user?.id ?? null;
 
-      // S1-S24: identities.length === 0 is Supabase's anti-enumeration signal for
-      // duplicate emails regardless of email-confirmation setting:
-      //   - confirm OFF (default): existing user → identities=[], session returned
-      //   - confirm ON (fork): existing user → identities=[], session=null
-      //   - confirm ON (fork): new user → identities=[{...}], session=null
-      // The post-signup redirect below branches on data.session so this works
-      // for both settings without a fork-time edit.
+      // WHY: for a registered email Supabase returns empty identities instead of an error.
       if (data.user && data.user.identities?.length === 0) {
         pendingConsentRef.current = false;
         pendingUserIdRef.current = null;
@@ -153,23 +122,10 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
         return;
       }
 
-      // Call directly as fallback: if SIGNED_IN fires before navigation unmounts
-      // the component, the listener handles it and pendingConsentRef prevents
-      // double execution. If the component unmounts first, this call ensures
-      // consent is still recorded.
-      // Record consent + audit + welcome email only when a session exists
-      // (confirmation OFF). recordConsent / logAuthEvent are Server Actions that
-      // need a session cookie; with confirmation ON signUp returns no session, so
-      // firing them here would fail silently. Consent for confirmed-email signups
-      // is recorded at /callback via the consent=1 tag on emailRedirectTo (and the
-      // welcome email via the welcome=1 tag), after confirmation establishes a session.
       if (data.session) {
         handlePostSignUp();
         pendingConsentRef.current = false;
 
-        // Fire-and-forget: trigger the welcome email via the Route Handler.
-        // A session here means confirmation is OFF, so we have a token to
-        // authenticate the call. Confirmation-ON welcome is handled post-confirm.
         void triggerWelcomeEmail(data.session.access_token, window.location.origin).catch(
           (e: unknown) =>
             reportError(e instanceof Error ? e : new Error(String(e)), {
@@ -179,7 +135,6 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
 
         router.push(returnUrl);
       } else {
-        // Confirmation ON: no session yet, show the "check your email" page.
         router.push("/sign-up-success");
       }
     },

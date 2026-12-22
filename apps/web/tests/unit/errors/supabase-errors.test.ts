@@ -1,24 +1,12 @@
-/**
- * Unit tests for lib/supabase/errors.ts
- * P1 — error mapping sits on every user-facing error path.
- *
- * toAppError maps PostgrestError codes to user-friendly messages.
- * toAuthError maps AuthError codes via AUTH_ERROR_MESSAGES.
- * handleAuthError handles unknown errors from catch blocks.
- * Unexpected errors are forwarded to reportError (observability).
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { PostgrestError, AuthError } from "@supabase/supabase-js";
 
-// errors.ts (now in @repo/db) uses console.error as a portable fallback instead of posthog
 const mockConsoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 
 const { mockIsAuthError } = vi.hoisted(() => ({
   mockIsAuthError: vi.fn(),
 }));
 
-// isAuthError is imported from @supabase/supabase-js inside errors.ts — mock at module level
 vi.mock("@supabase/supabase-js", async (importOriginal) => {
   const original = await importOriginal<typeof import("@supabase/supabase-js")>();
   return {
@@ -55,16 +43,12 @@ function makeAuthError(code: string, status = 400): AuthError {
   return err;
 }
 
-// ─── FALLBACK_MESSAGE ──────────────────────────────────────────────────────
-
 describe("FALLBACK_MESSAGE", () => {
   it("is a non-empty user-friendly string", () => {
     expect(typeof FALLBACK_MESSAGE).toBe("string");
     expect(FALLBACK_MESSAGE.length).toBeGreaterThan(0);
   });
 });
-
-// ─── toAppError ─────────────────────────────────────────────────────────────
 
 describe("toAppError", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -115,8 +99,6 @@ describe("toAppError", () => {
   });
 });
 
-// ─── toAuthError ─────────────────────────────────────────────────────────────
-
 describe("toAuthError", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -126,9 +108,6 @@ describe("toAuthError", () => {
     ["user_not_found", "Invalid email or password."],
     ["email_exists", "An account with this email already exists."],
     ["user_already_exists", "An account with this email already exists."],
-    // SSoT for password policy lives in @repo/validators (validate-password.ts /
-    // PASSWORD_RULES). The mapping in packages/db/src/errors.ts cites the same
-    // standard and was hardened from the legacy 6-character policy at iter-7.
     [
       "weak_password",
       "Password must be at least 8 characters and include uppercase, lowercase, and a number.",
@@ -183,12 +162,9 @@ describe("toAuthError", () => {
   it("handles undefined code by treating it as empty string (falls through to FALLBACK_MESSAGE)", () => {
     const err = makeAuthError("");
     const result = toAuthError(err);
-    // Empty code is not in the map — returns fallback
     expect(result.message).toBe(FALLBACK_MESSAGE);
   });
 });
-
-// ─── handleAuthError ──────────────────────────────────────────────────────────
 
 describe("handleAuthError", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -200,7 +176,6 @@ describe("handleAuthError", () => {
     const message = handleAuthError(authErr);
 
     expect(message).toBe("Invalid email or password.");
-    // reportError should NOT be called for known auth codes handled by toAuthError
   });
 
   it("returns FALLBACK_MESSAGE and calls console.error for a plain Error", () => {

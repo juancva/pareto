@@ -5,7 +5,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@repo/utils";
 
-/** Single-tone partner marks: brightness-0 unifies icon + wordmark to one ink color (no lighter glyphs). */
 const STACK_LOGO_CLASS = "brightness-0 opacity-[0.82] dark:invert dark:opacity-[0.88]";
 
 interface Hero10Props {
@@ -60,9 +59,6 @@ const Hero10 = ({
             <div className="mt-12 flex flex-col items-center gap-4 lg:mt-16">
               <p className="text-muted-foreground text-center text-sm">{logosHeading}</p>
               <div className="grid grid-cols-2 place-items-center items-center justify-center gap-6 md:grid-cols-4 md:gap-4">
-                {/* S6-D01 / S6-F02 / PERF-S6-001: priority on above-fold images
-                    triggers Next.js preload, improves LCP. sizes hint prevents
-                    100vw assumption for fixed-width SVG logos (CLS guard). */}
                 <Image
                   src="/marketing/logos/shadcn-ui-wordmark.svg"
                   alt="shadcn/ui"

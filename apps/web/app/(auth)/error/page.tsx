@@ -36,9 +36,6 @@ export default function Page({
 }: {
   searchParams: Promise<{ error?: string; reason?: string; error_code?: string }>;
 }) {
-  // Intentional divergence from AuthSplitLayout: the error page is a terminal
-  // dead-end (no form to complete), so it uses a centered single card instead
-  // of the split panel the interactive auth pages share. Not an oversight.
   return (
     <div className="flex min-h-svh items-center justify-center p-6 md:p-10">
       <div className="w-full max-w-sm">

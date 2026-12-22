@@ -1,17 +1,4 @@
-/**
- * Unit tests for Phase 16 admin portal pure logic.
- *
- * Covers:
- * - adminKeys query key factory (P0)
- * - getActionVariant badge mapping (P0)
- * - column definitions shape (P1)
- */
-
 import { describe, it, expect } from "vitest";
-
-// ---------------------------------------------------------------------------
-// P0: adminKeys query key factory
-// ---------------------------------------------------------------------------
 
 import { adminUsersKeys, adminAuditLogsKeys } from "@repo/hooks";
 
@@ -73,10 +60,6 @@ describe("adminAuditLogsKeys", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// P0: getActionVariant
-// ---------------------------------------------------------------------------
-
 import { getActionVariant } from "@/lib/admin/utils";
 
 describe("getActionVariant", () => {
@@ -95,16 +78,10 @@ describe("getActionVariant", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// P1: Column definition shapes
-// ---------------------------------------------------------------------------
-
 import type { ColumnDef } from "@tanstack/react-table";
 import type { AuditLogEntry } from "@repo/hooks";
 import type { AdminUser } from "@/lib/hooks/use-admin-users";
 
-// Dynamic imports to avoid "use client" module evaluation issues in jsdom.
-// We only need the exported arrays, not the React rendering.
 import { columns as auditLogColumns } from "@/app/(app)/admin/audit-logs/columns";
 import { columns as usersColumns } from "@/app/(app)/admin/users/columns";
 

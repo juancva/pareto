@@ -1,11 +1,3 @@
-/**
- * Unit tests for validateRedirectUrl() and DEFAULT_AUTHENTICATED_ROUTE.
- * P0 — open redirect prevention is a security boundary.
- *
- * The function uses the URL parser to catch encoding tricks like %2F%2F
- * that bypass naive string checks.
- */
-
 import { describe, it, expect } from "vitest";
 import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 
@@ -52,12 +44,10 @@ describe("validateRedirectUrl", () => {
     });
 
     it("returns default for protocol-relative URL (// prefix)", () => {
-      // //evil.com is parsed as an external host by the URL parser
       expect(validateRedirectUrl("//evil.com")).toBe(DEFAULT_AUTHENTICATED_ROUTE);
     });
 
     it("returns default for %2F%2F encoding trick (maps to // after decode)", () => {
-      // The URL parser decodes this to //evil.com which has host !== 'n'
       expect(validateRedirectUrl("%2F%2Fevil.com")).toBe(DEFAULT_AUTHENTICATED_ROUTE);
     });
 

@@ -1,10 +1,3 @@
-/**
- * Guard tests for the auth route taxonomy (RELOGIN vs TERMINAL).
- * P0 — the taxonomy feeds validateRedirectUrl(), a security boundary:
- * a re-login candidate accepted as return-url creates an infinite redirect
- * loop; a misclassified terminal route silently breaks post-auth navigation.
- */
-
 import { describe, it, expect } from "vitest";
 import { RELOGIN_AUTH_ROUTES, TERMINAL_AUTH_ROUTES, PUBLIC_AUTH_ROUTES } from "@/lib/auth/routes";
 import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";

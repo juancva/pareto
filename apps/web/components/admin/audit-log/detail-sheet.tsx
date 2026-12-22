@@ -15,10 +15,6 @@ import {
 import { getActionVariant } from "@/lib/admin/utils";
 import type { AuditLogEntry } from "@repo/hooks";
 
-/* ------------------------------------------------------------------ */
-/*  Helpers                                                            */
-/* ------------------------------------------------------------------ */
-
 const DETAIL_DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
   dateStyle: "full",
   timeStyle: "medium",
@@ -30,22 +26,12 @@ function formatDetailDate(iso: string): string {
   return DETAIL_DATE_FORMATTER.format(date);
 }
 
-/* ------------------------------------------------------------------ */
-/*  Props                                                              */
-/* ------------------------------------------------------------------ */
-
 interface AuditLogDetailSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   entry: AuditLogEntry | null;
-  /** Forwarded to SheetContent so the caller can return focus to the row that
-   *  opened the sheet when it closes (a11y). */
   onCloseAutoFocus?: (event: Event) => void;
 }
-
-/* ------------------------------------------------------------------ */
-/*  Component                                                          */
-/* ------------------------------------------------------------------ */
 
 export function AuditLogDetailSheet({
   open,
@@ -53,8 +39,6 @@ export function AuditLogDetailSheet({
   entry,
   onCloseAutoFocus,
 }: AuditLogDetailSheetProps) {
-  // Unique per-instance ids so aria-labelledby stays valid if the sheet is ever
-  // rendered more than once (e.g. comparison view, StrictMode double-render).
   const labelId = useId();
   const beforeLabelId = `${labelId}-before`;
   const afterLabelId = `${labelId}-after`;
@@ -75,7 +59,6 @@ export function AuditLogDetailSheet({
 
         {entry && (
           <div className="flex flex-col gap-6 px-4 pb-4">
-            {/* Summary fields */}
             <div className="flex flex-col gap-3">
               <div className="flex items-start gap-2">
                 <span className="text-muted-foreground w-20 shrink-0 pt-0.5 text-sm">Action</span>
@@ -138,8 +121,6 @@ export function AuditLogDetailSheet({
 
             <Separator />
 
-            {/* Changes section */}
-            {/* Fork enhancement: replace with a key-diff view for richer change visualization */}
             <div className="flex flex-col gap-3">
               <h3 className="text-sm font-medium">Changes</h3>
 

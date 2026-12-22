@@ -21,20 +21,6 @@ import { toast } from "@/components/ui/sonner";
 import { useAppSettings, useUpsertAppSetting } from "@/lib/hooks/use-app-settings";
 import { AUTH_MAGIC_LINK_KEY, parseBooleanSetting } from "@/lib/settings/flags";
 
-/**
- * Admin toggle for magic-link availability as a LOGIN METHOD (distinct from
- * the always-on magic-link EMAIL row in the Notifications tab: that email is
- * sent on request; this flag controls whether the login page offers the
- * "Sign in without password" option at all).
- *
- * Disabling is confirmed via AlertDialog because it changes what every
- * visitor sees on /login. Propagation is live: the app_settings UPDATE
- * broadcasts settings_changed; the login page (anon) re-renders via
- * RealtimeRefreshListener, other admin sessions via useAppSettings.
- *
- * UI-availability only: GoTrue's OTP endpoint stays enabled, so links
- * already sent keep working.
- */
 export function SignInMethodsCard() {
   const { data, isLoading, isError } = useAppSettings();
   const upsert = useUpsertAppSetting();

@@ -1,7 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 
-// Shared loading shell — makes (auth) route transitions feel instant.
 export default function AuthLoading() {
   return (
     <AuthSplitLayout>

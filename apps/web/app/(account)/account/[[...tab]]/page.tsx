@@ -2,12 +2,6 @@ import type { Metadata } from "next";
 import { ACCOUNT_TAB_LABELS, DEFAULT_ACCOUNT_TAB, isAccountTab } from "@/lib/routes";
 import { AccountRoutePage } from "@/components/account/account-route-page";
 
-/**
- * Standalone account route (outside the (app) group, in its own (account) shell).
- * Metadata description differs from the admin and portal twins.
- * Auth gate: inherited from (account)/layout.tsx.
- */
-
 const BASE_PATH = "/account";
 
 interface PageProps {

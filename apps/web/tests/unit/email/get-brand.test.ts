@@ -1,11 +1,3 @@
-/**
- * P1: getBrand — brand SSoT for server-side email rendering.
- * Reads app_name / support_email / postal_address from get_public_app_settings(),
- * derives dashboardUrl from env, and derives the email logoUrl as a CONSTANT from
- * NEXT_PUBLIC_SUPABASE_URL (ADR-0130; the logo is a fixed Storage asset, not a setting).
- * Covers: happy path, missing-row throw, empty fallback, RPC error throw,
- * missing support_email, and email-logo URL derivation.
- */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const { mockRpc, mockLogError } = vi.hoisted(() => ({
@@ -15,9 +7,6 @@ const { mockRpc, mockLogError } = vi.hoisted(() => ({
 
 vi.mock("server-only", () => ({}));
 
-// react cache() memoizes by args; with zero args it would return the FIRST
-// result for every test. Replace it with identity so each getBrand() re-runs
-// against the current mock.
 vi.mock("react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react")>()),
   cache: <T>(fn: T) => fn,
@@ -27,7 +16,6 @@ vi.mock("@/lib/env", () => ({
   env: {
     NEXT_PUBLIC_SITE_URL: "https://app.example.com",
     NEXT_PUBLIC_SUPABASE_URL: "https://ref.supabase.co",
-    // "true" routes to Mailpit, so the local-Storage guard never warns in tests.
     LOCAL_EMAIL_CAPTURE: "true",
   },
 }));
@@ -90,7 +78,6 @@ describe("getBrand", () => {
   });
 
   it("derives logoUrl from NEXT_PUBLIC_SUPABASE_URL, never from a DB row", async () => {
-    // A stray logo_url row in the DB must be ignored (it is no longer a setting).
     mockRpc.mockResolvedValue({
       data: [
         { key: "app_name", value: "Acme" },

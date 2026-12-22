@@ -8,25 +8,14 @@ import { reportError } from "@/lib/observability";
 import { changeUserEmailAction } from "@/lib/admin/server-actions";
 import { adminActionErrorMessage } from "@/lib/admin/errors";
 
-/* ------------------------------------------------------------------ */
-/*  useAdminUpdateProfile                                               */
-/* ------------------------------------------------------------------ */
-
 interface UpdateProfileInput {
   userId: string;
   firstName: string;
   lastName: string;
-  /** Storage path (e.g. `{userId}/avatar.webp`), or undefined to leave unchanged. */
   avatarUrl?: string;
-  /** When true, sets avatar_url to NULL in the DB. */
   clearAvatar?: boolean;
 }
 
-/**
- * Admin updates another user's profile via `admin_update_user_profile` RPC.
- * Audit logging is server-side (inside the RPC, atomic with the UPDATE) so
- * it cannot be bypassed by closing the tab between the response and onSuccess.
- */
 export function useAdminUpdateProfile() {
   const queryClient = useQueryClient();
 
@@ -50,19 +39,11 @@ export function useAdminUpdateProfile() {
   });
 }
 
-/* ------------------------------------------------------------------ */
-/*  useAdminUpdateEmail                                                 */
-/* ------------------------------------------------------------------ */
-
 interface UpdateEmailInput {
   userId: string;
   newEmail: string;
 }
 
-/**
- * Calls the changeUserEmailAction Server Action, which uses the service role
- * to update the user's email via auth.admin.updateUserById().
- */
 export function useAdminUpdateEmail() {
   const queryClient = useQueryClient();
 

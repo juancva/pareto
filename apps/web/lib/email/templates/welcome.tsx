@@ -1,12 +1,3 @@
-/**
- * Welcome email template sent after user signup.
- *
- * Generic branding via props so each fork can customize without touching this file.
- * Uses EmailLayout + primitives; zero inline style objects (all values via tokens).
- *
- * Standard: docs/standards/integrations.md
- * Token SSoT: apps/web/lib/email/styles.ts
- */
 import {
   EmailButton,
   EmailDivider,
@@ -20,16 +11,10 @@ export type WelcomeEmailProps = {
   userName?: string;
   dashboardUrl: string;
   supportEmail?: string;
-  /** Hosted brand logo URL. If absent, the layout falls back to the appName wordmark. */
   logoUrl?: string;
-  /** Physical mailing address for CAN-SPAM compliance. If absent, the footer omits it. */
   postalAddress?: string;
 };
 
-/**
- * Returns the welcome email subject line.
- * Extracted so route.ts can import it without duplicating the string.
- */
 export function welcomeSubject(appName: string): string {
   return `Welcome to ${appName}`;
 }

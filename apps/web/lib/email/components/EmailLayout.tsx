@@ -1,15 +1,3 @@
-/**
- * EmailLayout: single structural wrapper for every Pareto transactional email.
- *
- * Design intent (Matte pattern): a rounded white card centred on a neutral background,
- * text-first header that degrades gracefully when images are blocked, and an optional
- * hero slot for templates that want brand imagery.
- *
- * Dark-mode posture: force light in Apple Mail / iOS Mail via color-scheme meta tags.
- * Values from styles.ts remain legible under automatic inversion (acceptable dark).
- *
- * Standard: docs/standards/integrations.md
- */
 import type { CSSProperties, ReactNode } from "react";
 import {
   Body,
@@ -36,26 +24,14 @@ import {
 } from "@/lib/email/styles";
 
 export type EmailLayoutProps = {
-  /** Brand name. Rendered as header wordmark when logoUrl is absent. */
   appName: string;
-  /** Hosted logo URL. Renders a max-height 40px image in the header if provided. */
   logoUrl?: string;
-  /** Support address shown as a mailto link in the footer. */
   supportEmail?: string;
-  /** Physical address for CAN-SPAM compliance. */
   postalAddress?: string;
-  /**
-   * Inbox preview pane text. Keep unique per template: different from the H1.
-   * The whitespace trick fills the snippet so body copy does not bleed in.
-   */
   previewText?: string;
-  /** Optional hero slot rendered between header and content. Default: nothing. */
   hero?: ReactNode;
-  /** Main email content. */
   children: ReactNode;
 };
-
-// ── Design tokens (all values from SSoT: apps/web/lib/email/styles.ts) ────────
 
 const bodyStyle: CSSProperties = {
   backgroundColor: COLOR_BACKGROUND,
@@ -91,13 +67,7 @@ const footerLinkStyle: CSSProperties = {
   textDecoration: "underline",
 };
 
-/**
- * Zero-width spaces fill the inbox preview snippet so body copy never bleeds
- * into the preview pane when previewText is short.
- */
 const PREVIEW_SPACER = "​".repeat(150);
-
-// ── Component ─────────────────────────────────────────────────────────────────
 
 export function EmailLayout({
   appName,
@@ -111,8 +81,6 @@ export function EmailLayout({
   return (
     <Html lang="en">
       <Head>
-        {/* Dark-mode posture per frontend/transactional-email-templates: declare light+dark
-            so clients render predictably; tokens stay legible under auto-inversion. */}
         <meta name="color-scheme" content="light dark" />
         <meta name="supported-color-schemes" content="light dark" />
       </Head>
@@ -126,7 +94,6 @@ export function EmailLayout({
 
       <Body style={bodyStyle}>
         <Container style={containerStyle}>
-          {/* Header: logo image (if provided) or wordmark text fallback */}
           <Section>
             {logoUrl ? (
               <Img
@@ -144,7 +111,6 @@ export function EmailLayout({
 
           <Section>{children}</Section>
 
-          {/* Footer: brand, support link, postal address, boilerplate */}
           <Section>
             <Text style={footerTextStyle}>
               {appName}

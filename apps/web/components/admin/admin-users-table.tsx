@@ -47,10 +47,6 @@ import { EditUserDialog } from "@/components/admin/edit-user-dialog";
 import { ResetPasswordDialog } from "@/components/admin/reset-password-dialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
-/* ------------------------------------------------------------------ */
-/*  Sort column ID to RPC field mapping                                */
-/* ------------------------------------------------------------------ */
-
 const SORT_COLUMN_MAP: Record<string, string> = {
   user: "first_name",
   role: "app_role",
@@ -58,17 +54,8 @@ const SORT_COLUMN_MAP: Record<string, string> = {
   joined: "created_at",
 };
 
-/* ------------------------------------------------------------------ */
-/*  Dialog state                                                       */
-/* ------------------------------------------------------------------ */
-
 type DialogAction =
-  | { type: "deactivate"; user: AdminUser }
-  | { type: "reactivate"; user: AdminUser };
-
-/* ------------------------------------------------------------------ */
-/*  Component                                                          */
-/* ------------------------------------------------------------------ */
+  { type: "deactivate"; user: AdminUser } | { type: "reactivate"; user: AdminUser };
 
 export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
   const [filters, setFilters] = useQueryStates(adminUsersSearchParams, { history: "replace" });
@@ -113,7 +100,6 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
     }
   }, [dialog, isPending, deactivate, reactivate]);
 
-  /* Build columns with action cell (memoized to avoid column model rebuild on every render) */
   const columnsWithActions = useMemo<ColumnDef<AdminUser>[]>(
     () =>
       baseColumns.map((col) => {
@@ -122,9 +108,6 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
           ...col,
           cell: ({ row }) => {
             const user = row.original;
-            // Privilege guard mirrors the server-side check: an admin cannot
-            // reset another admin's password. Defense in depth; the Server
-            // Action is still the SSoT.
             const isOtherAdmin = user.appRole === "admin" && user.id !== currentUserId;
             const hasEmail = !!user.email;
             const resetDisabled = !hasEmail || isOtherAdmin;
@@ -145,11 +128,6 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
                     Edit user
                   </DropdownMenuItem>
                   {resetDisabled && resetDisabledReason ? (
-                    // Radix Tooltip does not fire over a disabled menu item
-                    // because the item has pointer-events: none. Wrap the
-                    // item in a focusable span so the Tooltip trigger picks
-                    // up hover and keyboard focus. aria-disabled mirrors the
-                    // disabled state for screen readers.
                     <TooltipProvider delayDuration={150}>
                       <Tooltip>
                         <TooltipTrigger asChild>
@@ -210,7 +188,6 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
     [setFilters],
   );
 
-  /* Sorting: convert TanStack SortingState to URL params */
   const sortingState: SortingState = useMemo(() => {
     const rpcField = filters["sort-by"];
     const colId = Object.entries(SORT_COLUMN_MAP).find(([, v]) => v === rpcField)?.[0];
@@ -244,7 +221,6 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
     });
   }, [setFilters]);
 
-  /* Dialog description text */
   const dialogTitle = dialog
     ? dialog.type === "deactivate"
       ? "Deactivate user"
@@ -306,7 +282,6 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
         </div>
       </div>
 
-      {/* ARIA live region for no-results announcement */}
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {!isLoading && data && data.users.length === 0 && hasActiveFilters
           ? "No users match your search."
@@ -335,7 +310,6 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
         />
       </div>
 
-      {/* Deactivate / Reactivate confirmation dialog */}
       <AlertDialog
         open={dialog !== null}
         onOpenChange={(open) => {
@@ -380,10 +354,8 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Edit user dialog */}
       <EditUserDialog user={editTarget} onClose={() => setEditTarget(null)} />
 
-      {/* Reset password dialog */}
       {resetPwdTarget && (
         <ResetPasswordDialog user={resetPwdTarget} onClose={() => setResetPwdTarget(null)} />
       )}

@@ -2,27 +2,12 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ACCOUNT_TABS, type AccountTab } from "@/lib/routes";
 
-/**
- * Suspense fallback for AccountContent, shaped per tab so the skeleton mirrors
- * the content that will land (standard: frontend/loading-skeleton-patterns).
- * Uses the Card component directly so border-radius/spacing tracks the design
- * system automatically (no raw div approximation that would drift on token changes).
- */
-
-/** Approximates the rendered width of each tab trigger label. */
 const TAB_TRIGGER_WIDTHS: Record<AccountTab, string> = {
   profile: "w-24",
   security: "w-24",
   appearance: "w-32",
 };
 
-/**
- * 3-box grid mirroring the theme RadioGroup options (Light/Dark/System).
- * Shared by AppearanceSettings' mounted gate and the appearance tab skeleton
- * so both loading states stay identical to the landed content.
- * h-[104px] matches the measured option height (border-2 + p-4 + icon + label)
- * to avoid layout shift when the real options land.
- */
 function ThemeOptionsSkeleton() {
   return (
     <div className="grid max-w-md grid-cols-1 gap-4 sm:grid-cols-3">
@@ -33,7 +18,6 @@ function ThemeOptionsSkeleton() {
   );
 }
 
-/** Mirrors AccountTabs' profile tab: Card > header > avatar row + 2 fields + save. */
 function ProfileTabSkeleton() {
   return (
     <Card className="max-w-2xl">
@@ -62,7 +46,6 @@ function ProfileTabSkeleton() {
   );
 }
 
-/** Header row shared by both security cards: title + description, action button on the right. */
 function SecurityCardHeaderSkeleton() {
   return (
     <CardHeader>
@@ -77,7 +60,6 @@ function SecurityCardHeaderSkeleton() {
   );
 }
 
-/** Mirrors AccountTabs' security tab: Password card + Email card (with current-address line). */
 function SecurityTabSkeleton() {
   return (
     <div className="flex max-w-2xl flex-col gap-6">
@@ -94,7 +76,6 @@ function SecurityTabSkeleton() {
   );
 }
 
-/** Mirrors AppearanceSettings: Card > header > theme options grid. */
 function AppearanceTabSkeleton() {
   return (
     <Card className="max-w-2xl">

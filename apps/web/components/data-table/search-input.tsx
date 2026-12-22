@@ -7,15 +7,10 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@repo/utils";
 
 interface SearchInputProps {
-  /** Debounced callback fired after 300ms of inactivity. */
   onChange: (value: string) => void;
-  /** Descriptive placeholder (e.g., "Search by name, email, or ID..."). */
   placeholder?: string;
-  /** Accessible label for the search input. */
   "aria-label"?: string;
-  /** Initial value (for controlled URL state sync). */
   defaultValue?: string;
-  /** Minimum characters before triggering search (pg_trgm needs 3). */
   minLength?: number;
   className?: string;
 }
@@ -36,22 +31,16 @@ export function SearchInput({
   const lastFiredRef = useRef(defaultValue);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Keep onChange ref current without triggering effects
   useEffect(() => {
     onChangeRef.current = onChange;
   });
 
-  // Sync internal state when defaultValue changes (browser back-nav, external URL update).
-  // Skip if the input is currently focused — user is actively typing and external state
-  // changes (e.g. droppedBelowThreshold clearing the URL) must not overwrite their text.
   useEffect(() => {
     if (document.activeElement !== inputRef.current) {
       setValue(defaultValue);
     }
   }, [defaultValue]);
 
-  // Debounce with minLength gate: fires when value meets threshold or is empty.
-  // When dropping below minLength from a previously-fired search, clears stale results.
   useEffect(() => {
     if (isFirstRender.current) {
       isFirstRender.current = false;
@@ -63,7 +52,6 @@ export function SearchInput({
       value.length > 0 && value.length < minLength && lastFiredRef.current.length >= minLength;
 
     if (droppedBelowThreshold) {
-      // Clear stale results when user deletes below threshold
       timerRef.current = setTimeout(() => {
         onChangeRef.current("");
         lastFiredRef.current = "";

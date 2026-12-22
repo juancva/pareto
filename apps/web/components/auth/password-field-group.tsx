@@ -8,7 +8,6 @@ import { PasswordInput } from "@/components/auth/password-input";
 import { PasswordStrengthMeter } from "@/components/auth/password-strength-meter";
 import { PasswordRequirementsChecklist } from "@/components/auth/password-requirements-checklist";
 
-/** Renders a password field with strength meter, requirements checklist, and focus-driven visibility. */
 export function PasswordFieldGroup<T extends FieldValues>({
   control,
   name,
@@ -55,9 +54,6 @@ export function PasswordFieldGroup<T extends FieldValues>({
               }}
             />
           </FormControl>
-          {/* Error sits directly under the input as a header for the checklist below it.
-              The schema yields a generic "does not meet all requirements" for complexity,
-              so it frames the checklist (which shows WHICH rules fail) instead of duplicating a row. */}
           <FormMessage />
           <PasswordRequirementsChecklist
             password={field.value}

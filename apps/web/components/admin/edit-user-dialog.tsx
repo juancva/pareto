@@ -44,39 +44,19 @@ interface EditUserDialogProps {
   onClose: () => void;
 }
 
-/**
- * Admin modal for editing a user's profile, role, and email.
- *
- * On submit, the three independent mutations (profile, role, email) run in
- * parallel via Promise.all. They write to different columns/rows and do not
- * depend on each other's results. Failure semantics use Promise.allSettled
- * under the hood (we Promise.all then inspect): a partial failure rolls up
- * into submitError without rolling back successful writes (no cross-layer
- * transaction is available).
- *
- * Avatar bytes are NOT uploaded on file select — they are staged in
- * `stagedAvatarFile` and uploaded atomically in `executeSubmit` before the
- * profile mutation (ADR-0120 / form-patterns §"Field persistence model").
- * AvatarUploader manages its own client-side preview via URL.createObjectURL.
- */
 export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [appRole, setAppRole] = useState<"admin" | "standard">("standard");
-  /** Staged File object (bytes not yet uploaded). Null when no new file selected. */
   const [stagedAvatarFile, setStagedAvatarFile] = useState<File | null>(null);
-  /** True when the avatar was touched this session (staged file or remove). */
   const [avatarChanged, setAvatarChanged] = useState(false);
-  /** True when the avatar was removed. False when a file is staged or unchanged. */
   const [avatarCleared, setAvatarCleared] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<
     Partial<Record<"firstName" | "lastName" | "email" | "appRole", string>>
   >({});
   const [showEmailConfirm, setShowEmailConfirm] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  // isUploadingAvatar: true during the uploadAvatar call. Closes the double-submit
-  // window that exists because mutation isPending flags are false during the upload.
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
 
   const updateProfile = useAdminUpdateProfile();
@@ -86,7 +66,6 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
   const isPending = updateProfile.isPending || updateEmail.isPending || updateRole.isPending;
   const isBusy = isPending || isUploadingAvatar;
 
-  // Sync form to user when dialog opens or target changes.
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect -- reset form state on user change */
     setStagedAvatarFile(null);
@@ -146,11 +125,6 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
   const executeSubmit = async ({ includeEmail }: { includeEmail: boolean }) => {
     setSubmitError(null);
 
-    // Upload avatar bytes before the profile mutation so the DB path write and
-    // the Storage object land as close together as possible. Path is stable:
-    // "${userId}/avatar.webp" — upsert: true overwrites on retry.
-    // Capture the returned path so we use the actual stored path rather than
-    // reconstructing it client-side (avoids drift if the path format changes).
     let uploadedAvatarPath: string | undefined;
     if (stagedAvatarFile && avatarChanged && !avatarCleared) {
       setIsUploadingAvatar(true);
@@ -173,9 +147,6 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
     const roleChanged = appRole !== user.appRole;
     const emailChanged = includeEmail && email !== user.email;
 
-    // Run the three mutations in parallel. They are independent (different
-    // RPCs/Server Actions, different tables/columns). Promise.allSettled lets
-    // us roll partial failures into submitError without aborting the others.
     const tasks: Array<Promise<unknown>> = [];
     if (profileChanged) {
       tasks.push(
@@ -183,7 +154,6 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
           userId: user.id,
           firstName,
           lastName,
-          // Use the actual uploaded path instead of a reconstructed client-side path.
           avatarUrl: uploadedAvatarPath,
           clearAvatar: avatarCleared,
         }),
@@ -237,8 +207,6 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
 
   const handleEmailCancel = () => {
     setShowEmailConfirm(false);
-    // Edit dialog reopens automatically (open={user !== null && !showEmailConfirm}).
-    // No mutations, no toast — user returns to the form to review their changes.
   };
 
   return (
@@ -255,7 +223,6 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
             <DialogDescription>{user.email}</DialogDescription>
           </DialogHeader>
 
-          {/* gap-4 is correct in dialog context (gap-6 is for full-page forms) */}
           <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
             <AvatarUploader
               currentAvatarUrl={user.avatarUrl}
@@ -392,8 +359,6 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
         </DialogContent>
       </Dialog>
 
-      {/* Email change confirmation. Pending guard prevents double-submit and
-          stops ESC from closing while mutations are in-flight. */}
       <AlertDialog
         open={showEmailConfirm}
         onOpenChange={(open) => {

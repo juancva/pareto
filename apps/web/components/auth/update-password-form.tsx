@@ -44,22 +44,10 @@ export function UpdatePasswordForm({
   useEffect(() => {
     const supabase = createClient();
 
-    // Unlock the reset form only when the user ARRIVED via a recovery link, never
-    // for a pre-existing login (/update-password is a public route; gating on a
-    // bare session would let any logged-in session change the password here
-    // without re-auth, worse with secure_password_change=false). The discriminant
-    // is the event: PASSWORD_RECOVERY (hash/OTP flow) or SIGNED_IN (the session
-    // @supabase/ssr establishes AFTER exchanging the recovery ?code= on this
-    // page). An already-logged-in user fires INITIAL_SESSION-with-session, which
-    // is NOT matched here and falls through to "Link expired".
+    // WHY: unlock only after a recovery link, or any open session could change the password.
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
-      // PASSWORD_RECOVERY (hash flow) OR a session that arrived through a recovery
-      // link. @supabase/ssr exchanges the recovery ?code= and emits
-      // INITIAL_SESSION-with-session (NOT SIGNED_IN); an already-logged-in user
-      // emits the identical event, so the server-provided cameViaRecovery flag
-      // (read from ?code= before the client stripped it) is what tells them apart.
       if (event === "PASSWORD_RECOVERY" || (cameViaRecovery && session)) {
         setHasSession(true);
       } else if (event === "SIGNED_OUT" || (!session && event === "INITIAL_SESSION")) {
@@ -67,12 +55,7 @@ export function UpdatePasswordForm({
       }
     });
 
-    // Manually adopt an OTP-style recovery URL: #access_token=...&type=recovery.
-    // @supabase/ssr hardcodes flowType: "pkce" so it only processes ?code= query
-    // params, not hash fragments. Admin-generated recovery links (from
-    // generateLink / resetPasswordForEmail invoked server-side) use the hash
-    // fragment flow, so without this manual adoption the session is never
-    // established and the form shows "Link expired".
+    // WHY: @supabase/ssr reads only ?code=, so hash tokens from admin links are adopted by hand.
     const adoptHashSession = async (): Promise<boolean> => {
       if (typeof window === "undefined") return false;
       const hash = window.location.hash.startsWith("#") ? window.location.hash.slice(1) : "";
@@ -87,8 +70,6 @@ export function UpdatePasswordForm({
         refresh_token: refreshToken,
       });
       if (error) return false;
-      // Clean the hash so a refresh does not re-trigger adoption or leak the
-      // tokens via window.location.
       window.history.replaceState(null, "", window.location.pathname);
       setHasSession(true);
       return true;
@@ -96,10 +77,6 @@ export function UpdatePasswordForm({
 
     adoptHashSession().then((adopted) => {
       if (adopted) return;
-      // No hash to adopt. Resolve the remaining ambiguity once getSession settles:
-      // if no recovery event (PASSWORD_RECOVERY / SIGNED_IN) has flipped us true by
-      // now, this was a direct/invalid visit (or an already-logged-in user), so
-      // show "Link expired". The recovery SIGNED_IN path sets true via the listener.
       supabase.auth.getSession().then(() => {
         setHasSession((current) => current ?? false);
       });
@@ -114,10 +91,6 @@ export function UpdatePasswordForm({
     };
   }, []);
 
-  // Persistent live region for screen reader announcements across all states.
-  // Hoisted to a SINGLE region outside the conditional content below: rendering
-  // it inside each branch unmounts/remounts it on state change, so the success
-  // announcement never fires. One stable region (mirrors forgot-password-form).
   const srAnnouncement = success ? "Password updated. Redirecting to login in a few seconds." : "";
 
   let content: React.ReactNode;

@@ -1,11 +1,3 @@
-/**
- * Unit tests for upsertAppSettingAction (P1 — server action input validation).
- *
- * Covers Wave 3A: discriminated union schema rejects key/value mismatches
- * (e.g. key="support_email" with a non-email value, or unknown keys) before
- * the RPC is called.
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const { mockRequireAdmin, mockLogError, mockLogAudit, mockRpc, mockUpdateTag } = vi.hoisted(() => ({
@@ -33,7 +25,6 @@ vi.mock("next/cache", () => ({
   updateTag: mockUpdateTag,
 }));
 
-// Avoid loading lib/supabase/anon -> lib/env which fails without env vars in tests.
 vi.mock("@/lib/settings/get-public-app-settings", () => ({
   PUBLIC_APP_SETTINGS_TAG: "public-app-settings",
 }));
@@ -172,7 +163,6 @@ describe("upsertAppSettingAction — auth_magic_link_enabled variant", () => {
       key: "auth_magic_link_enabled",
       value: false,
     });
-    // updateTag (hard expire, read-your-writes), not SWR revalidateTag (ADR-0132).
     expect(mockUpdateTag).toHaveBeenCalledWith("public-app-settings");
   });
 });

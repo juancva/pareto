@@ -1,12 +1,5 @@
-/**
- * Unit tests for the server-side logging module.
- * Verifies that each logging function calls the correct RPC with expected parameters.
- * CRITICAL: verifies that a failed RPC does NOT propagate — logging must never crash app flow.
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-// vi.hoisted ensures these are initialized before vi.mock hoisting runs
 const { mockRpc, mockReportError } = vi.hoisted(() => ({
   mockRpc: vi.fn().mockResolvedValue({ data: null, error: null }),
   mockReportError: vi.fn(),
@@ -22,7 +15,6 @@ vi.mock("@/lib/observability", () => ({
   reportError: mockReportError,
 }));
 
-// Import after mock is registered
 import {
   logError,
   logWarn,
@@ -63,14 +55,11 @@ describe("logError", () => {
   it("does NOT throw when the RPC call fails (silent swallow)", async () => {
     mockRpc.mockRejectedValueOnce(new Error("DB connection lost"));
 
-    // Must resolve, not reject
     await expect(logError("system", "Crash")).resolves.toBeUndefined();
-    // Verify observability was notified
     expect(mockReportError).toHaveBeenCalledOnce();
   });
 
   it("reports a RESOLVED { error } through the same fallback as a thrown one", async () => {
-    // supabase.rpc resolves with { error } on Postgres/PostgREST failures; it does not throw.
     mockRpc.mockResolvedValueOnce({
       data: null,
       error: { message: "permission denied for function log_event", code: "42501" },
@@ -78,7 +67,7 @@ describe("logError", () => {
 
     await expect(logError("system", "Crash")).resolves.toBeUndefined();
 
-    expect(mockRpc).toHaveBeenCalledOnce(); // no recursion into the failing sink
+    expect(mockRpc).toHaveBeenCalledOnce();
     expect(mockReportError).toHaveBeenCalledOnce();
     const [err, context] = mockReportError.mock.calls[0];
     expect((err as Error).message).toBe("RPC log_event failed");
@@ -125,7 +114,6 @@ describe("logError — alertable escalation ({ alert: true })", () => {
     mockRpc.mockRejectedValueOnce(new Error("DB connection lost"));
 
     await expect(logError("system", "Crash", {}, { alert: true })).resolves.toBeUndefined();
-    // The alert page already went out; callRpc's internal fallback is suppressed.
     expect(mockReportError).toHaveBeenCalledOnce();
   });
 
@@ -309,7 +297,6 @@ describe("logIntegration", () => {
       p_service: "resend",
       p_direction: "outbound",
       p_status_code: 200,
-      // sanitizer scrubs raw emails in freeform strings (defense-in-depth for stringified payloads)
       p_request_summary: "Send email to [REDACTED]: Welcome",
       p_response_summary: "id=msg-123",
       p_duration_ms: 340,
@@ -382,9 +369,7 @@ describe("logAudit — email fidelity (S4)", () => {
     });
 
     const call = mockRpc.mock.calls[0][1];
-    // Email preserved (forensic intent)
     expect(call.p_before_data.email).toBe("juancamilo@example.com");
-    // Token still redacted (SENSITIVE_KEYS branch unaffected by exemptEmail)
     expect(call.p_before_data.access_token).toBe("[REDACTED]");
   });
 });
@@ -403,7 +388,6 @@ describe("swallow boundary — throwing-getter payload (C2 regression guard)", (
       enumerable: true,
     });
 
-    // sanitize(badContext) runs inside callRpc's try — must not propagate
     await expect(logError("test/swallow", "message", badContext)).resolves.toBeUndefined();
     expect(mockReportError).toHaveBeenCalledOnce();
   });

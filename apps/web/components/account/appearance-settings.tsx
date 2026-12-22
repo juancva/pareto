@@ -3,7 +3,6 @@
 import { useState, useEffect } from "react";
 import { useTheme } from "next-themes";
 import { LaptopIcon, MoonIcon, SunIcon } from "lucide-react";
-// S5-SF01: use wrapper with dedup guards.
 import { toast } from "@/components/ui/sonner";
 import { useUpdateProfile } from "@repo/hooks";
 import { isThemePreference } from "@repo/types/auth";
@@ -33,8 +32,6 @@ export function AppearanceSettings() {
           toast.success("Theme updated");
         },
         onError: (error) => {
-          // Theme already applied client-side; DB persistence failed.
-          // Toast surfaces it because cross-device sync won't work for this change.
           toast.error("Couldn't save theme preference", {
             description: "Theme is applied on this device but won't sync to others.",
           });

@@ -1,11 +1,3 @@
-/**
- * @priority P0
- * @domain admin / auth
- *
- * P0 - admin-initiated password reset and email change touch auth flows.
- * Critical: admin-on-admin operations must be blocked (privilege-escalation
- * guard mirrors update_user_app_role).
- */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const {
@@ -81,7 +73,6 @@ beforeEach(() => {
   mockRequireAdminAction.mockResolvedValue(ADMIN_CTX);
   mockLogAudit.mockResolvedValue(undefined);
   mockLogError.mockResolvedValue(undefined);
-  // Default: target is a standard user. Profile always returns { id, app_role }.
   mockProfileSelect.mockResolvedValue({
     data: { id: STANDARD_TARGET, app_role: "standard" },
     error: null,
@@ -132,8 +123,6 @@ describe("generateRecoveryLinkAction", () => {
     });
 
     it("allows admin to reset their own password (self === server-resolved target)", async () => {
-      // Profile lookup returns the actor's own id. Self-check happens against
-      // the resolved id, not against a client-supplied value.
       mockProfileSelect.mockResolvedValue({
         data: { id: ADMIN_ACTOR, app_role: "admin" },
         error: null,
@@ -146,8 +135,6 @@ describe("generateRecoveryLinkAction", () => {
     });
 
     it("fails closed when target profile is missing (auth user with no profile row)", async () => {
-      // SEC-P0: previously the guard returned ok:true here, letting an attacker
-      // pass any unknown email through. Now it must reject.
       mockProfileSelect.mockResolvedValue({ data: null, error: null });
 
       const res = await generateRecoveryLinkAction({ email: "phantom@example.com" });
@@ -177,8 +164,6 @@ describe("generateRecoveryLinkAction", () => {
         data: { actionLink: "https://example.test/recovery?token=abc" },
         error: null,
       });
-      // entityId comes from the profile lookup, NOT from any client-supplied
-      // field. The client cannot influence the audit subject.
       expect(mockLogAudit).toHaveBeenCalledWith(
         expect.objectContaining({
           userId: ADMIN_ACTOR,
@@ -243,9 +228,6 @@ describe("sendPasswordResetEmailAction", () => {
       const res = await sendPasswordResetEmailAction({ email: "user@example.com" });
 
       expect(res).toEqual({ data: { ok: true }, error: null });
-      // Service-client (no PKCE) emits OTP tokens whose redirect carries the
-      // session in the URL hash. /update-password is a client page that
-      // picks the hash up via supabase-js detectSessionInUrl.
       expect(mockResetPasswordForEmail).toHaveBeenCalledWith("user@example.com", {
         redirectTo: "https://example.test/update-password",
       });
@@ -316,7 +298,6 @@ describe("changeUserEmailAction", () => {
     });
 
     it("allows admin to change their own email", async () => {
-      // Self-check runs against the server-resolved profile row.
       mockProfileSelect.mockResolvedValue({
         data: { id: ADMIN_ACTOR, app_role: "admin" },
         error: null,

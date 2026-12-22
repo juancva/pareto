@@ -40,9 +40,6 @@ interface NotificationInfoItem {
   explainer: string;
 }
 
-// Always-on transactional emails. These are triggered by an explicit user action
-// (recovery / passwordless sign-in), so they cannot be disabled without breaking
-// the flow. Shown for transparency, with a popover explaining why the toggle is locked.
 const NOTIFICATION_INFO: ReadonlyArray<NotificationInfoItem> = [
   {
     id: "email_password_reset",
@@ -61,8 +58,6 @@ const NOTIFICATION_INFO: ReadonlyArray<NotificationInfoItem> = [
 export function NotificationsTabContent() {
   const { data, isLoading, isError } = useNotificationFlags();
   const toggle = useToggleNotificationFlag();
-  // Per-key pending state so toggling one switch never disables the others.
-  // The hook's `isPending` is mutation-instance-wide; we need per-row.
   const [pendingKey, setPendingKey] = useState<NotificationFlagKey | null>(null);
 
   return (

@@ -5,39 +5,19 @@ import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/user-avatar";
 
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
-// Mirror the file input's `accept` list. `image/*` would also let through SVG
-// (an XSS-adjacent format) and other unsupported types; gate on the exact set.
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
+// WHY: `image/*` would also accept SVG, which can carry scripts.
 const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
 export interface AvatarUploaderProps {
-  /** Server-persisted URL; used as preview fallback before Save. */
   currentAvatarUrl: string | null;
   firstName: string;
   lastName: string;
   email?: string;
-  /** Called when a valid file is selected. Parent stores the File for upload on Save. */
   onFileStaged: (file: File) => void;
-  /** Called when user clicks Remove. Parent clears the staged file reference. */
   onAvatarRemoved: () => void;
 }
 
-/**
- * Staged avatar upload widget. Manages its own client-side preview via
- * URL.createObjectURL — does NOT upload bytes to Storage. The caller is
- * responsible for calling uploadAvatar(stagedFile, userId) on form submit.
- *
- * Preview resolution order:
- *   - removed -> null (show initials fallback)
- *   - stagedObjectUrl (local blob preview)
- *   - currentAvatarUrl (server-persisted)
- *
- * Reset behaviour: when currentAvatarUrl changes (post-save invalidation),
- * the component resets staged state so the fresh server URL becomes the
- * new preview baseline.
- *
- * Margin-free: outer spacing is the parent's responsibility.
- */
 export function AvatarUploader({
   currentAvatarUrl,
   firstName,
@@ -51,13 +31,8 @@ export function AvatarUploader({
   const [validationError, setValidationError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Ref tracks the current blob URL so the unmount cleanup always sees the
-  // latest value, avoiding the stale-closure bug where an empty-deps useEffect
-  // captures the initial null at mount time and never revokes a later blob.
   const stagedObjectUrlRef = useRef<string | null>(null);
 
-  // When the server URL changes after a successful save, reset staged state so
-  // the new server value becomes the baseline. Revoke the blob URL to free memory.
   useEffect(() => {
     setStagedObjectUrl((prev) => {
       if (prev) {
@@ -70,8 +45,6 @@ export function AvatarUploader({
     setValidationError(null);
   }, [currentAvatarUrl]);
 
-  // Cleanup blob URL on unmount. Reads from the ref so it always sees the
-  // current URL regardless of when the component unmounts.
   useEffect(() => {
     return () => {
       if (stagedObjectUrlRef.current) URL.revokeObjectURL(stagedObjectUrlRef.current);
@@ -84,7 +57,6 @@ export function AvatarUploader({
 
   const handleSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    // Reset input so the same file can be re-selected after a remove.
     e.target.value = "";
     if (!file) return;
 
@@ -98,7 +70,6 @@ export function AvatarUploader({
       return;
     }
 
-    // Revoke previous blob URL before creating a new one.
     if (stagedObjectUrlRef.current) URL.revokeObjectURL(stagedObjectUrlRef.current);
 
     const url = URL.createObjectURL(file);
@@ -171,8 +142,6 @@ export function AvatarUploader({
           onChange={handleSelect}
         />
       </div>
-      {/* Always rendered with empty:hidden so assistive tech has a stable
-          live region to announce validation errors without DOM thrash. */}
       <p role="alert" aria-live="assertive" className="text-destructive text-sm empty:hidden">
         {validationError ?? ""}
       </p>

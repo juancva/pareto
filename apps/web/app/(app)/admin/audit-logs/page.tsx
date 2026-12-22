@@ -27,9 +27,6 @@ export default async function AdminAuditLogPage({
   const queryClient = getQueryClient();
   const supabase = await createClient();
 
-  // Read the SAME nuqs searchParams the table reads (cursor null = first page,
-  // matching the cursor the table mounts with), so the prefetch queryKey matches
-  // the client useQuery and hydration is a no-op (no skeleton, no refetch).
   const params = toAdminAuditLogsParams(await loadSearchParams(searchParams));
   await queryClient.prefetchQuery(adminAuditLogsQueryOptions(supabase, params));
 

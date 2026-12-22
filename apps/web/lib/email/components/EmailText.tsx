@@ -1,8 +1,3 @@
-/**
- * EmailText: body paragraph with token-based color and base font size.
- *
- * Standard: docs/standards/integrations.md
- */
 import type { CSSProperties, ReactNode } from "react";
 import { Text } from "@react-email/components";
 
@@ -10,10 +5,6 @@ import { COLOR_TEXT_MUTED, COLOR_TEXT_SECONDARY, FONT_SIZE_BASE } from "@/lib/em
 
 export type EmailTextProps = {
   children: ReactNode;
-  /**
-   * When true, uses COLOR_TEXT_MUTED instead of COLOR_TEXT_SECONDARY.
-   * Intended for de-emphasized copy, not for footer content (use EmailFooter).
-   */
   muted?: boolean;
   style?: CSSProperties;
 };

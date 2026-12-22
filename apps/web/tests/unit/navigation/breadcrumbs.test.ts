@@ -1,13 +1,3 @@
-/**
- * Unit tests for buildCrumbs() breadcrumb builder.
- *
- * @priority P2
- * @type Unit
- * @critical-path No
- * @runtime <1s
- * @dependencies none
- */
-
 import { describe, it, expect } from "vitest";
 import { buildCrumbs } from "@/lib/navigation/breadcrumbs";
 
@@ -23,7 +13,6 @@ describe("buildCrumbs", () => {
   it("omits the area root: portal/dashboard -> Dashboard only", () => {
     const crumbs = buildCrumbs("/portal/dashboard");
     expect(crumbs).toHaveLength(1);
-    // "Portal" is dropped: the sidebar shell already conveys the area.
     expect(crumbs[0]).toEqual({ label: "Dashboard", href: "/portal/dashboard" });
   });
 
@@ -76,7 +65,6 @@ describe("buildCrumbs", () => {
   it("breadcrumbs the legacy /account page (non-area root, visited directly)", () => {
     const crumbs = buildCrumbs("/account");
     expect(crumbs).toHaveLength(1);
-    // /account is not a portal/admin root, so it is kept as its own crumb.
     expect(crumbs[0]).toEqual({ label: "Account", href: "/account" });
   });
 

@@ -17,13 +17,6 @@ const DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
   minute: "2-digit",
 });
 
-// S5-S03: formatRelativeTime now imported from @repo/utils (canonical).
-// Previously this file duplicated the 13-line implementation. Notification-list
-// already used the shared version; this file was the drift.
-
-// Active-now window: 2 minutes. Matches the client-side heartbeat (60s while
-// tab visible) + SQL throttle (1 min), with a grace buffer to avoid flicker
-// when a heartbeat is delayed by tab visibility changes or network jitter.
 function isActiveNow(iso: string): boolean {
   return Date.now() - new Date(iso).getTime() < 2 * 60_000;
 }
@@ -144,7 +137,7 @@ export const columns: ColumnDef<AdminUser>[] = [
   {
     id: "actions",
     header: () => <span className="sr-only">Actions</span>,
-    cell: () => null, // Rendered by parent component via meta
+    cell: () => null,
     enableHiding: false,
   },
 ];

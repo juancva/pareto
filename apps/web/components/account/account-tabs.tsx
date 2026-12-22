@@ -16,12 +16,7 @@ type SecurityDialog = "password" | "email" | null;
 
 interface AccountTabsProps {
   email: string;
-  /** Active tab derived from the URL segment (e.g. "profile"). */
   activeTab: AccountTab;
-  /**
-   * Base path without trailing slash (e.g. "/admin/account" or "/portal/account").
-   * Tab triggers link to `${basePath}/${tab}` so the URL drives tab state.
-   */
   basePath: string;
 }
 
@@ -32,8 +27,6 @@ export function AccountTabs({ email, activeTab, basePath }: AccountTabsProps) {
   const hasOverflow = useHorizontalOverflow(tabsListRef, true);
 
   return (
-    // activationMode="manual": arrow keys do not navigate (only Enter/click follows the Link).
-    // value is controlled by the URL via activeTab prop — no onValueChange needed.
     <Tabs value={activeTab} activationMode="manual" className="w-full min-w-0 gap-6">
       <div className="relative">
         <TabsList

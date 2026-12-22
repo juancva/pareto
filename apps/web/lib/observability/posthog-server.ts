@@ -1,4 +1,3 @@
-/** Internal PostHog server-side client. Do NOT import directly, use @/lib/observability. */
 import { PostHog } from "posthog-node";
 import { env } from "@/lib/env";
 import { isObservabilityEnabled } from "./environment";

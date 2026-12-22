@@ -34,7 +34,6 @@ interface MagicLinkFormProps extends React.ComponentPropsWithoutRef<"div"> {
   onSwitchToPassword: () => void;
 }
 
-// Sends a magic link OTP. Uses /confirm (OTP token flow), NOT /callback (OAuth PKCE).
 function sendMagicLink(email: string) {
   const supabase = createClient();
   return supabase.auth.signInWithOtp({
@@ -51,7 +50,6 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
   const [resendCooldown, setResendCooldown] = useState(0);
   const [isResending, setIsResending] = useState(false);
 
-  // Decrement cooldown once per second using setTimeout (idiomatic React pattern).
   useEffect(() => {
     if (resendCooldown <= 0) return;
     const id = setTimeout(() => setResendCooldown((prev) => prev - 1), 1000);
@@ -69,18 +67,13 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
         return;
       }
 
-      // Swallow user-not-found and all other non-rate-limit errors (shouldCreateUser: false)
-      // to prevent account enumeration. Always transition to "Check your inbox" so the
-      // UI never reveals whether an account exists.
-      // Rate limit (429) is surfaced (rethrown) so the hook maps it via handleAuthError.
+      // WHY: swallow this error, so the UI does not reveal whether the email is registered.
       try {
         const { error } = await sendMagicLink(email);
         if (error && error.status === 429) throw error;
       } catch (err) {
         const status = (err as { status?: number } | null)?.status;
         if (status === 429) throw err;
-        // Swallow SDK-level errors (network failure, PKCE crypto unavailable, etc.).
-        // The email may or may not have been sent; the user should check their inbox anyway.
       }
 
       logAuthEvent("magic_link_request").catch(() => {});
@@ -108,7 +101,6 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
   if (sentToEmail) {
     return (
       <div className={cn("flex flex-col gap-6", className)} {...props}>
-        {/* S1-S05: announce state transition to screen readers */}
         <div role="status" aria-live="polite" className="sr-only">
           Magic link sent. Check your inbox.
         </div>

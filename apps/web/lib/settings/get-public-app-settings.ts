@@ -15,7 +15,6 @@ export type PublicAppSetting =
 export interface PublicAppSettings {
   appName: string;
   supportEmail: string;
-  /** Whether the login page offers magic-link (passwordless) sign-in. */
   magicLinkEnabled: boolean;
   raw: PublicAppSetting[];
 }
@@ -41,14 +40,6 @@ const fetchPublicAppSettings = unstable_cache(
   { tags: [PUBLIC_APP_SETTINGS_TAG], revalidate: 300 },
 );
 
-/**
- * Returns public app settings (anon-safe), cached server-side.
- * Cache invalidates via `revalidateTag(PUBLIC_APP_SETTINGS_TAG)` after admin updates.
- *
- * S1-S17: React.cache() deduplicates calls within the same RSC request (e.g., login/page.tsx
- * and AuthSplitLayout both call this; without cache() the DB round-trip runs twice).
- * unstable_cache() handles cross-request caching (5-minute TTL).
- */
 export const getPublicAppSettings = cache(async (): Promise<PublicAppSettings> => {
   const raw = await fetchPublicAppSettings();
   const appName =

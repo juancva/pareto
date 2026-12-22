@@ -12,14 +12,6 @@ const updateNotificationFlagSchema = z.object({
   value: z.boolean(),
 });
 
-/**
- * Server action to toggle a notification flag via update_notification_flag RPC.
- * Caller must be admin (RPC + withAction guard enforce this).
- *
- * The RPC re-validates the key against an identical whitelist; both layers
- * matter because the schema parse runs before the request leaves the action,
- * while the RPC guards against direct DB clients that bypass this layer.
- */
 export async function updateNotificationFlagAction(raw: unknown) {
   const parsed = updateNotificationFlagSchema.safeParse(raw);
   if (!parsed.success) {

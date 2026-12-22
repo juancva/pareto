@@ -29,10 +29,8 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
     initPostHog();
     window.addEventListener(CONSENT_GRANTED_EVENT, initPostHog);
 
-    // Sync PostHog state when consent changes in another tab
     const unsubscribe = subscribeToConsentChanges((status) => {
       if (status === "granted" && !initedRef.current) {
-        // Re-grant: opt back in if SDK was previously initialized, otherwise init fresh
         if (posthog.__loaded) {
           posthog.opt_in_capturing();
           posthog.register({ environment: getEnvironment() });

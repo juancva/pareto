@@ -1,14 +1,3 @@
-/**
- * Unit tests for the client-IP extractor at `apps/web/lib/security/client-ip.ts`.
- *
- * @priority P1 - security: validates the guard that stops a spoofed
- *   x-forwarded-for header from reaching the Postgres `inet` column in
- *   record_consent (where an invalid cast silently drops the consent write).
- *
- * The contract: return a valid IPv4/IPv6 string, or null for anything else.
- * Header priority is x-forwarded-for (first hop) then x-real-ip.
- */
-
 import { describe, expect, it } from "vitest";
 import { getClientIp } from "@/lib/security/client-ip";
 
@@ -52,7 +41,6 @@ describe("getClientIp", () => {
   });
 
   it("falls back to a valid x-real-ip when the x-forwarded-for first hop is garbage", () => {
-    // A spoofed non-IP first hop must NOT suppress the trusted-proxy x-real-ip.
     expect(getClientIp(headers({ "x-forwarded-for": "garbage", "x-real-ip": "9.9.9.9" }))).toBe(
       "9.9.9.9",
     );

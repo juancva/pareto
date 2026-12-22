@@ -25,13 +25,6 @@ interface UserAvatarProps {
   className?: string;
 }
 
-/**
- * Displays a user avatar with automatic initials fallback.
- *
- * When src is null/undefined, bypasses Radix entirely and renders a plain <div>
- * with computed initials. This avoids the Radix AvatarFallback timing flash
- * that occurs even when no src is provided.
- */
 export function UserAvatar({
   src,
   firstName,

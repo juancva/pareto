@@ -1,9 +1,3 @@
-/**
- * Unit tests for useAppSettings, useUpsertAppSetting hooks.
- * Verifies RPC names, params, query keys, and mutation behavior.
- * P1: admin settings management hooks.
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -42,7 +36,6 @@ vi.mock("@/lib/observability", () => ({
   reportError: vi.fn(),
 }));
 
-// Silence realtime side-effect — not the focus of these tests
 vi.mock("@repo/hooks", async (importOriginal) => {
   const original = await importOriginal<typeof import("@repo/hooks")>();
   return {
@@ -116,7 +109,6 @@ describe("useAppSettings", () => {
 
     await waitFor(() => expect(mockRpc).toHaveBeenCalled());
     await waitFor(() => result.current.isSuccess);
-    // null data is normalized to []
     expect(result.current.data).toEqual([]);
   });
 

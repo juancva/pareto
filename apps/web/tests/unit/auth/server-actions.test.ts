@@ -1,11 +1,3 @@
-/**
- * Unit tests for recordConsent() and logAuthEvent() server actions.
- * P0 — consent recording is a legal obligation; auth event logging feeds audit trails.
- *
- * Server Actions use "use server" and depend on next/headers, supabase server client,
- * and logging helpers. All are mocked at the module boundary with vi.hoisted.
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const { mockRpc, mockGetUser, mockHeaders, mockLogError, mockLogAudit, mockLogAnalytics } =
@@ -37,7 +29,6 @@ vi.mock("@/lib/logging", () => ({
 
 import { recordConsent, logAuthEvent } from "@/lib/auth/server-actions";
 
-// Minimal headers helper
 function makeHeaders(overrides: Record<string, string> = {}) {
   return {
     get: (key: string) => overrides[key.toLowerCase()] ?? null,
@@ -188,7 +179,6 @@ describe("logAuthEvent", () => {
   });
 
   it("does not call logAudit when user is unauthenticated (pre-auth events)", async () => {
-    // password_reset_requested fires before the user logs in
     mockGetUser.mockResolvedValue({ data: { user: null } });
 
     await logAuthEvent("password_reset_requested");
@@ -197,7 +187,6 @@ describe("logAuthEvent", () => {
   });
 
   it("calls logAnalytics with undefined userId when unauthenticated + analytics event", async () => {
-    // Unlikely scenario but tested for completeness
     mockGetUser.mockResolvedValue({ data: { user: null } });
 
     await logAuthEvent("login");
@@ -210,7 +199,6 @@ describe("logAuthEvent", () => {
   it("swallows errors and calls logError when supabase throws", async () => {
     mockGetUser.mockRejectedValue(new Error("Supabase unavailable"));
 
-    // Must not throw
     await expect(logAuthEvent("login")).resolves.toBeUndefined();
     expect(mockLogError).toHaveBeenCalledWith(
       "logAuthEvent",
@@ -220,8 +208,6 @@ describe("logAuthEvent", () => {
   });
 
   it("rejects unknown event-type strings without writing audit rows (P2 security)", async () => {
-    // TypeScript types are not enforced at the Server Action HTTP boundary.
-    // Zod validation must reject arbitrary strings before they pollute audit_logs.
     await expect(
       logAuthEvent("user.evil_op" as unknown as Parameters<typeof logAuthEvent>[0]),
     ).resolves.toBeUndefined();

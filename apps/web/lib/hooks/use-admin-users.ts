@@ -7,12 +7,7 @@ import { reportError } from "@/lib/observability";
 import { adminUsersKeys } from "@repo/hooks";
 import { sendPasswordResetEmailAction } from "@/lib/admin/server-actions";
 
-// Re-export query hook and types so existing web imports keep working.
 export { useAdminUsers, type AdminUser } from "@repo/hooks";
-
-/* ------------------------------------------------------------------ */
-/*  Web-only mutations (call Server Actions — cannot move to packages) */
-/* ------------------------------------------------------------------ */
 
 function useUpdateUserRole() {
   const queryClient = useQueryClient();
@@ -27,8 +22,6 @@ function useUpdateUserRole() {
       if (error) throw toAppError(error);
       return data as { id: string; app_role: string };
     },
-    // No client-side audit log: the RPC writes the audit row in the same
-    // transaction as the role change.
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
     },
@@ -50,8 +43,6 @@ function useDeactivateUser() {
       if (error) throw toAppError(error);
       return data as unknown as AdminMutationStatus;
     },
-    // No client-side audit log: the RPC writes the audit row in the same
-    // transaction as the deactivation (migration 20260611130000).
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
     },
@@ -71,8 +62,6 @@ function useReactivateUser() {
       if (error) throw toAppError(error);
       return data as unknown as AdminMutationStatus;
     },
-    // No client-side audit log: the RPC writes the audit row in the same
-    // transaction as the reactivation (migration 20260611130000).
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
     },
@@ -85,14 +74,10 @@ function useResetUserPassword() {
     mutationFn: async ({ email }: { userId: string; email: string }) => {
       const res = await sendPasswordResetEmailAction({ email });
       if (res.error || !res.data) {
-        // Surface the stable error code so the dialog can render specific
-        // copy for cannot_modify_admin vs generic failures.
         throw new Error(res.error ?? "internal_error");
       }
       return res.data;
     },
-    // No client-side audit log: the Server Action writes the audit row
-    // server-side so entity_id cannot be forged from DevTools.
     onError: (err) => reportError(err),
   });
 }
