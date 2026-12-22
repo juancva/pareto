@@ -141,5 +141,5 @@ it.each([
 it("shows the audit details in the zone of the viewer", () => {
   const entry = { action: "user.updated", createdAt: ALREADY_NEXT_DAY_IN_UTC } as AuditLogEntry;
   render(<AuditLogDetailSheet open onOpenChange={() => undefined} entry={entry} />);
-  expect(screen.getByText(/Jan 5, 2026, 9:30.PM/)).toBeTruthy();
+  expect(screen.getByText(/Mon, Jan 5, 2026, 9:30:00.PM/)).toBeTruthy();
 });

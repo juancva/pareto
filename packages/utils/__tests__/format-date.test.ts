@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { formatDate, formatDateLong, formatDateTime } from "../src/format-date";
+import {
+  formatDate,
+  formatDateLong,
+  formatDateTime,
+  formatExactDateTime,
+} from "../src/format-date";
 
 describe("formatDate", () => {
   it("formats a valid ISO string", () => {
@@ -47,6 +52,15 @@ describe("formatDateLong", () => {
 
   it("returns empty string for invalid string", () => {
     expect(formatDateLong("invalid", "UTC")).toBe("");
+  });
+});
+
+describe("formatExactDateTime", () => {
+  it("tells apart two events of the same minute", () => {
+    expect(formatExactDateTime("2026-01-05T14:30:07.000Z", "UTC")).toMatch(
+      /^Mon, Jan 5, 2026, 2:30:07.PM$/,
+    );
+    expect(formatExactDateTime(null, "UTC")).toBe("");
   });
 });
 

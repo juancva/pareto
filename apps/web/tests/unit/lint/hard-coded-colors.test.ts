@@ -37,6 +37,7 @@ it.each([
   "hover:border-t-[color:white]",
   "bg-[color(display-p3_1_0_0)]",
   "[fill:#fff]",
+  "[color:red]",
 ])("rejects the class %s", async (className) => {
   expect(await colorErrors(withClass(className))).toHaveLength(1);
 });
@@ -52,6 +53,11 @@ it.each([
   'export const Sample = () => <p style={{ color: "color(srgb 1 0 0)" }} />;',
   'export const Sample = () => <p style={{ border: "1px solid #000" }} />;',
   'export const Sample = () => <p style={{ background: "linear-gradient(to right, #fff, var(--card))" }} />;',
+  'export const Sample = () => <p style={{ boxShadow: "0 0 0 #000" }} />;',
+  'export const Sample = () => <p style={{ background: "linear-gradient(var(--card), #fff)" }} />;',
+  'export const Sample = () => <p style={{ border: "1px solid red" }} />;',
+  'export const Sample = ({ bad }: { bad: boolean }) => <p style={{ borderColor: bad ? "red" : undefined }} />;',
+  'export const Sample = ({ bad }: { bad: boolean }) => <path fill={bad ? "red" : "none"} />;',
   "export const sample = (size: string) => `bg-red-500 ${size}`;",
   "export const sample = (size: string) => `${size} #FFFFFF`;",
 ])("rejects the color in %s", async (code) => {

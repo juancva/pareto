@@ -13,7 +13,7 @@ import {
   SheetDescription,
 } from "@/components/ui/sheet";
 import { getActionVariant } from "@/lib/admin/utils";
-import { formatDateTime } from "@repo/utils";
+import { formatExactDateTime } from "@repo/utils";
 import { useViewerTimeZone } from "@/lib/hooks/use-viewer-time-zone";
 import type { AuditLogEntry } from "@repo/hooks";
 
@@ -89,7 +89,7 @@ export function AuditLogDetailSheet({
               <div className="flex items-start gap-2">
                 <span className="text-muted-foreground w-20 shrink-0 pt-0.5 text-sm">Time</span>
                 <span className="min-w-0 flex-1 text-sm">
-                  {formatDateTime(entry.createdAt, timeZone) || "Unknown date"}
+                  {formatExactDateTime(entry.createdAt, timeZone) || "Unknown date"}
                 </span>
               </div>
 

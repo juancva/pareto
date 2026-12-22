@@ -20,6 +20,20 @@ export function formatDateTime(value: DateInput, timeZone: string): string {
   });
 }
 
+export function formatExactDateTime(value: DateInput, timeZone: string): string {
+  return format(value, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+    timeZone,
+  });
+}
+
 function format(value: DateInput, options: Intl.DateTimeFormatOptions): string {
   const d = toDate(value);
   return d ? new Intl.DateTimeFormat("en-US", options).format(d) : "";

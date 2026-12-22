@@ -19,7 +19,8 @@ const hardCodedColor = [
   `(?:^|[^\\w-])(?:${colorUtility})(?:-[xytrblse])?-\\[(?:color:)?(?:${namedColor})\\]`,
   `--color-(?:(?:${tailwindPalette})-\\d{2,3}|white|black)(?![\\w-])`,
   `^\\s*${hexColor}\\s*$`,
-  `(?:-\\[|[_:,]|(?:px|solid|dashed|dotted|color:)\\s|gradient\\([^)]*)${hexColor}`,
+  `(?:-\\[|[_:,]|(?:px|\\b0|solid|dashed|dotted|color:)\\s|gradient\\(.*)${hexColor}`,
+  `(?:\\[[\\w-]+:|(?:solid|dashed|dotted)\\s)(?:${namedColor})(?![\\w-])`,
   "(?:^|[^a-zA-Z])(?:rgba?|hsla?|hwb|oklch|oklab|lch|lab|color)\\(",
 ].join("|");
 const insideLink = ":matches(JSXAttribute[name.name='href'], Property[key.name='href']) *";
@@ -103,6 +104,8 @@ export default defineConfig([
           `JSXAttribute[name.name=${colorProp}] > ${namedColorValue}`,
           `JSXAttribute[name.name=${colorProp}] > JSXExpressionContainer > ${namedColorValue}`,
           `Property[key.name=${colorProp}] > ${namedColorValue}`,
+          `JSXAttribute[name.name=${colorProp}] > JSXExpressionContainer > ConditionalExpression > ${namedColorValue}`,
+          `Property[key.name=${colorProp}] > ConditionalExpression > ${namedColorValue}`,
         ].map((selector) => ({ selector, message: useSemanticToken })),
       ],
     },
