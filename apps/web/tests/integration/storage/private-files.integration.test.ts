@@ -1,10 +1,11 @@
 // @vitest-environment node
 
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { runSqlLocally } from "@/tests/utils/run-sql";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const SUPABASE_URL = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
@@ -148,44 +149,139 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     }
   });
 
-  it("removes from storage what no live row uses, and only for the server", async () => {
-    const request = () => call("storage-create-upload-url", { ...UPLOAD, bucket: "files" });
-    const [abandoned, deleted, kept] = [await request(), await request(), await request()];
-    const paths = [abandoned, deleted, kept].map(({ data }) => data.path as string);
-    pathsToRemove.push(...paths);
+  describe("the daily cleanup", () => {
+    const GATEWAY_INSIDE_DOCKER = "http://api.supabase.internal:8000";
+    const isStored = async (bucket: string, path: string) =>
+      (await service.storage.from(bucket).exists(path)).data;
 
-    await putObject("files", abandoned.data, CONTENT);
-    const { error: ageError } = await service
-      .from("user_files")
-      .update({ created_at: new Date(Date.now() - 25 * 3_600_000).toISOString() })
-      .eq("id", abandoned.data.fileId);
-    expect(ageError).toBeNull();
-
-    expect(await call("storage-delete-file", { fileId: deleted.data.fileId })).toMatchObject({
-      status: 200,
-    });
-    await putObject("files", deleted.data, CONTENT);
-
-    await putObject("files", kept.data, CONTENT);
-    expect(await call("storage-confirm-file", linkTo(kept.data.fileId))).toMatchObject({
-      status: 200,
-    });
-
-    const stored = () =>
-      Promise.all(
-        paths.map(async (path) => (await service.storage.from("files").exists(path)).data),
+    function makeADayOld(folder: string) {
+      runSqlLocally(
+        `update storage.objects set created_at = now() - interval '25 hours' where name like '${folder}/%'`,
       );
-    expect(await stored()).toEqual([true, true, true]);
+    }
 
-    expect((await service.rpc("cleanup_orphan_user_files")).error).toBeNull();
-    expect(await call("storage-remove-leftovers", {})).toEqual({ status: 403, code: "forbidden" });
-    expect(await stored()).toEqual([true, true, true]);
+    async function runScheduledStepUntilGone(objects: [bucket: string, path: string][]) {
+      const command = runSqlLocally(
+        "select command from cron.job where jobname = 'cleanup-orphan-user-files' and active",
+      );
+      runSqlLocally(command);
+      const remaining = async () => {
+        const stored = await Promise.all(objects.map((object) => isStored(...object)));
+        return objects.filter((_, index) => stored[index]);
+      };
+      const isGone = await vi
+        .waitUntil(async () => (await remaining()).length === 0, { timeout: 30_000, interval: 500 })
+        .catch(() => false);
+      const answers = isGone
+        ? ""
+        : runSqlLocally(
+            "select status_code, error_msg, content from net._http_response order by id desc limit 3",
+          );
+      expect({ remaining: await remaining(), answers }).toEqual({ remaining: [], answers: "" });
+    }
 
-    expect(await call("storage-remove-leftovers", {}, service)).toEqual({
-      status: 200,
-      data: { failed_buckets: [] },
+    beforeAll(() => {
+      const secrets = {
+        project_url: GATEWAY_INSIDE_DOCKER,
+        service_role_key: process.env.SUPABASE_SERVICE_ROLE_KEY,
+      };
+      for (const [name, value] of Object.entries(secrets)) {
+        runSqlLocally(
+          `select vault.create_secret('${value}', '${name}')
+           where not exists (select 1 from vault.secrets where name = '${name}')`,
+        );
+      }
     });
-    expect(await stored()).toEqual([false, false, true]);
+
+    it("removes from storage what no live row uses, and only for the server", async () => {
+      const request = () => call("storage-create-upload-url", { ...UPLOAD, bucket: "files" });
+      const [abandoned, deleted, kept] = [await request(), await request(), await request()];
+      const paths = [abandoned, deleted, kept].map(({ data }) => data.path as string);
+      pathsToRemove.push(...paths);
+
+      await putObject("files", abandoned.data, CONTENT);
+      const { error: ageError } = await service
+        .from("user_files")
+        .update({ created_at: new Date(Date.now() - 25 * 3_600_000).toISOString() })
+        .eq("id", abandoned.data.fileId);
+      expect(ageError).toBeNull();
+
+      expect(await call("storage-delete-file", { fileId: deleted.data.fileId })).toMatchObject({
+        status: 200,
+      });
+      await putObject("files", deleted.data, CONTENT);
+
+      await putObject("files", kept.data, CONTENT);
+      expect(await call("storage-confirm-file", linkTo(kept.data.fileId))).toMatchObject({
+        status: 200,
+      });
+      makeADayOld(ownerId);
+
+      expect(await call("storage-remove-leftovers", {})).toEqual({
+        status: 403,
+        code: "forbidden",
+      });
+      expect(await Promise.all(paths.map((path) => isStored("files", path)))).toEqual([
+        true,
+        true,
+        true,
+      ]);
+
+      await runScheduledStepUntilGone([
+        ["files", paths[0]],
+        ["files", paths[1]],
+      ]);
+      expect(await isStored("files", paths[2])).toBe(true);
+    }, 60_000);
+
+    it("leaves no file and no photo of a deleted user", async () => {
+      const leaving = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+      const leavingId = await signUp(leaving);
+      const photo = `${leavingId}/${randomUUID()}.webp`;
+      const uploaded = await leaving.storage
+        .from("avatars")
+        .upload(photo, new Blob(["x"], { type: "image/webp" }));
+      expect(uploaded.error).toBeNull();
+      const created = await call(
+        "storage-create-upload-url",
+        { ...UPLOAD, bucket: "files" },
+        leaving,
+      );
+      const document = created.data.path as string;
+      await putObject("files", created.data, CONTENT);
+      const link = linkTo(created.data.fileId);
+      expect(await call("storage-confirm-file", link, leaving)).toMatchObject({ status: 200 });
+
+      await deleteTestUser(service, leavingId);
+      userIds.splice(userIds.indexOf(leavingId), 1);
+      expect([await isStored("avatars", photo), await isStored("files", document)]).toEqual([
+        true,
+        true,
+      ]);
+
+      makeADayOld(leavingId);
+      await runScheduledStepUntilGone([
+        ["avatars", photo],
+        ["files", document],
+      ]);
+    }, 60_000);
+  });
+
+  it("refuses a row that points outside its owner's folder", async () => {
+    for (const target of [
+      { bucket: "avatars", storage_path: `${userIds[1]}/photo.webp` },
+      { bucket: "app-assets", storage_path: "logo.png" },
+      { bucket: "files", storage_path: `${userIds[1]}/documents/a.pdf` },
+    ]) {
+      const { error } = await service.from("user_files").insert({
+        user_id: ownerId,
+        file_name: UPLOAD.fileName,
+        file_size: UPLOAD.fileSize,
+        mime_type: UPLOAD.mimeType,
+        ...target,
+      });
+      expect(error?.code).toBe("23514");
+    }
   });
 
   it("refuses every storage function to a deactivated user", async () => {
