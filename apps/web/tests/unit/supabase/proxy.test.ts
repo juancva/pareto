@@ -295,16 +295,34 @@ describe("updateSession", () => {
   });
 
   describe("supabaseResponse cookie contract", () => {
+    const NO_STORE = { "Cache-Control": "private, no-store", Expires: "0", Pragma: "no-cache" };
+
     function writeSessionCookie(value: string, claims: Record<string, unknown> | null) {
       mockGetClaims.mockImplementation(async () => {
         const { cookies } = vi.mocked(createServerClient).mock.lastCall![2];
         await cookies.setAll!(
           [{ name: "sb-auth-token", value, options: { path: "/", httpOnly: true } }],
-          {},
+          NO_STORE,
         );
         return { data: { claims } };
       });
     }
+
+    it.each([
+      ["a redirect to /login", "/portal/dashboard", null],
+      ["a redirect off /admin", "/admin/users", { sub: "user-1", app_role: "standard" }],
+      ["a normal page", "/portal/dashboard", { sub: "user-1" }],
+    ])("tells a CDN not to store %s that sets the session cookie", async (_case, path, claims) => {
+      writeSessionCookie("refreshed", claims);
+
+      const res = await updateSession(makeRequest(path));
+
+      expect(Object.fromEntries(res.headers)).toMatchObject({
+        "cache-control": "private, no-store",
+        expires: "0",
+        pragma: "no-cache",
+      });
+    });
 
     it("keeps the refreshed session when it redirects a non-admin away from /admin", async () => {
       writeSessionCookie("refreshed", { sub: "user-1", app_role: "standard" });
