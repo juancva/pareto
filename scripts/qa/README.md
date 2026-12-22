@@ -1,12 +1,12 @@
 # QA Scripts (autonomous E2E)
 
-Used by overnight QA runs. Each script is a self-contained `.mjs` that orchestrates `agent-browser` CLI + Mailpit + Supabase asserts.
+Each script is a self-contained `.mjs` that orchestrates `agent-browser` CLI + Mailpit + Supabase asserts.
 
 ## Conventions
 
 - **Naming:** `<area>-<flow>.mjs` (e.g., `auth-signup.mjs`, `account-change-email.mjs`).
 - **Test data namespace:** every test user uses `qa-<flow>-<timestamp>@example.com` to avoid run-to-run collisions. Test password: `Ab12345678.` (matches seed).
-- **Existing seed users:** `admin@test.com` (admin role), `owner@test.com` (standard, org owner), `member@test.com` (standard, member). Password `Ab12345678.` for all.
+- **Existing seed users:** `admin@example.com` (admin role), `owner@example.com` (standard, org owner), `member@example.com` (standard, member). Password `Ab12345678.` for all.
 - **Base URL:** `http://localhost:3000`.
 - **Browser session:** use `--session-name qa-<flow>` so flows do not pollute each other.
 
@@ -73,6 +73,6 @@ await runFlow({ flow: FLOW, runDir: RUN_DIR }, async ({ step }) => {
 ## Anti-patterns
 
 - No real emails (use Mailpit only).
-- No `admin@test.com` mutations that change role (avoid bricking seed).
+- No `admin@example.com` mutations that change role (avoid bricking seed).
 - No raw shell strings: pass argv arrays to runner so spaces/special chars in test data do not break.
 - No leaking test users (always cleanup at start AND end).

@@ -1,6 +1,6 @@
 # Security Policy
 
-Pareto is a forkable template for production Next.js + Supabase + Expo apps. Because every
+Pareto is a forkable template for production Next.js + Supabase apps. Because every
 fork inherits this policy, the disclosure channel must remain functional even in downstream
 copies. When forking, update the placeholders below.
 
@@ -22,12 +22,12 @@ Include in your report:
 
 ## Response Timeline
 
-| Stage | Target |
-|-------|--------|
-| Acknowledgment | within 72 hours |
-| Initial assessment + severity classification | within 7 days |
-| Fix or coordinated disclosure plan | within 30 days for critical, 90 days for high |
-| Public disclosure | after fix is released and forks have a reasonable patch window |
+| Stage                                        | Target                                                         |
+| -------------------------------------------- | -------------------------------------------------------------- |
+| Acknowledgment                               | within 72 hours                                                |
+| Initial assessment + severity classification | within 7 days                                                  |
+| Fix or coordinated disclosure plan           | within 30 days for critical, 90 days for high                  |
+| Public disclosure                            | after fix is released and forks have a reasonable patch window |
 
 We follow [coordinated disclosure](https://en.wikipedia.org/wiki/Coordinated_vulnerability_disclosure):
 fixes ship before public details.
@@ -70,7 +70,7 @@ forks, would create vulnerabilities at scale:
 
 ## Public Acknowledgment
 
-After a fix ships, we credit reporters in the CHANGELOG unless they prefer to remain anonymous.
+After a fix ships, we credit reporters in the security advisory unless they prefer to remain anonymous.
 We do NOT operate a paid bug bounty at this time.
 
 ## Cryptographic Verification

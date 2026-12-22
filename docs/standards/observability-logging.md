@@ -1,47 +1,47 @@
 # Observability & logging
 
-**Scope:** DB-first logging layer, PostHog opt-in observability, sanitizer, error code taxonomy, correlation IDs, health-check mechanism.
-**Cross-links:** response envelope shape -> `supabase-rpc-rls.md` | security principles -> user skill `security-principles.md` | PostHog MCP setup runbook -> `docs/operations-sop/observability-workflow.md`
+**Scope:** DB-first logging layer, PostHog opt-in observability, sanitizer, error code taxonomy.
+**Cross-links:** response envelope shape -> `supabase-rpc-rls.md` | security principles -> user skill `security-principles.md`
 
 ---
 
 ## 1. Two-layer architecture (ADR-0022)
 
-| Layer | Path | Status | What it does |
-|-------|------|--------|--------------|
-| DB logging | `apps/web/lib/logging/` | Always-on | Persists to `system_logs`; no vendor dep; queryable via SQL |
-| Observability | `apps/web/lib/observability/` | Opt-in (PostHog) | Error tracking, product analytics, session replay |
+| Layer         | Path                          | Status           | What it does                                                |
+| ------------- | ----------------------------- | ---------------- | ----------------------------------------------------------- |
+| DB logging    | `apps/web/lib/logging/`       | Always-on        | Persists to `system_logs`; no vendor dep; queryable via SQL |
+| Observability | `apps/web/lib/observability/` | Opt-in (PostHog) | Error tracking, product analytics, session replay           |
 
 PostHog is **OFF on localhost** by default. Set `NEXT_PUBLIC_OBSERVABILITY_ENABLED=true` for QA sessions.
 
 ```ts
 // ✅ GOOD: always-on DB logging + opt-in observability
-import { logError } from '@/lib/logging';
-import { reportError } from '@/lib/observability';
+import { logError } from "@/lib/logging";
+import { reportError } from "@/lib/observability";
 
 try {
   await processPayment(data);
 } catch (error) {
-  logError('payment.process', error.message, { orderId });   // DB, always-on
-  reportError(error, { source: 'checkout', userId });        // PostHog, opt-in
-  toast.error('Payment failed. Please try again.');
+  logError("payment.process", error.message, { orderId }); // DB, always-on
+  reportError(error, { source: "checkout", userId }); // PostHog, opt-in
+  toast.error("Payment failed. Please try again.");
 }
 
 // ❌ BAD: direct vendor import outside the layer
-import posthog from 'posthog-js';  // never outside lib/observability/
-posthog.capture('error', { message: error.message });
+import posthog from "posthog-js"; // never outside lib/observability/
+posthog.capture("error", { message: error.message });
 ```
 
 ---
 
 ## 2. Logging functions (apps/web/lib/logging/index.ts)
 
-| Function | Status | When |
-|----------|--------|------|
-| `logError(source, message, context?)` | **MANDATORY** | every server `catch` block |
-| `logAudit(action, context?)` | Recommended | mutations, admin actions |
-| `logIntegration(provider, context?)` | Recommended | external API calls |
-| `logAnalytics(userId, eventName, props?)` | Recommended | key business events |
+| Function                                      | Status        | When                                                                                                                 |
+| --------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `logError(source, message, context?)`         | **MANDATORY** | every server `catch` that handles an error; pass `{ alert: true }` as the fourth argument when a human must be paged |
+| `logAudit({ userId, action, entityType, … })` | Recommended   | mutations, admin actions                                                                                             |
+| `logIntegration({ service, direction, … })`   | Recommended   | external API calls                                                                                                   |
+| `logAnalytics({ userId, eventName, … })`      | Recommended   | key business events                                                                                                  |
 
 Skipping `logError()` in a server catch block is a defect. The other three are best-effort, instrument them whenever possible.
 
@@ -51,7 +51,7 @@ Skipping `logError()` in a server catch block is a defect. The other three are b
 
 ```ts
 // Available exports (apps/web/lib/observability/index.ts)
-reportError(error: Error, context?: Record<string, unknown>): void
+reportError(error: unknown, context?: Record<string, unknown>): void
 trackEvent(name: string, properties?: Record<string, unknown>): void
 identifyUser(userId: string, traits?: Record<string, unknown>): void
 resetUser(): void
@@ -65,25 +65,18 @@ Track userId (UUID) only. **Never track PII** (email, phone, name) in events.
 
 ---
 
-## 4. Parameter sanitizer, mandatory before any persist
+## 4. Parameter sanitizer
 
-Every `context` argument passed to `logError`/`logAudit`/`logIntegration` MUST go through `sanitize()`.
-The logging functions in `apps/web/lib/logging/index.ts` already wrap `context`, call them, don't bypass.
+Do not call `sanitize()` before a logging call: every function in `apps/web/lib/logging/index.ts` already runs it on its payload. Call it yourself only when you persist user data by another path. An exception to that rule carries a `WHY: ` comment.
 
-```ts
-import { sanitize } from '@/lib/logging/sanitizer';
-// Canonical signature:
-export function sanitize(input: unknown): unknown;
-export const REDACTED = "[REDACTED]";
-```
+**Behavior** (`apps/web/lib/sanitization/`; the key list is `keys.ts`):
 
-**Sanitization behavior:**
-- Full-redact keys matching: `passw`, `token`, `secret`, `_key`, `cvv`, `ssn`, `iban`, `authorization`, `cookie`, and related PII/fintech fields (see full list in `apps/web/lib/logging/sanitizer.ts`)
-- Partial-mask emails: `jua***@example.com` (first 3 chars of local part + domain)
-- Allowlisted (never redacted): `idempotency_key`, `request_id`, `trace_id`
-- Recursively traverses objects/arrays; cycle-safe; depth ceiling at 16
-- JSON-shaped strings are parsed, sanitized, and re-stringified (closes stringify bypass)
-- Set `LOG_STRICT_PII=true` for HIPAA/PCI strict mode (emails fully redacted)
+- Keys that contain `passw`, `token`, `secret`, `_key`, `phone`, `address`, `cookie` and similar: value replaced with `[REDACTED]`
+- Keys that contain `email`: masked as `jua***@example.com`; fully redacted with `LOG_STRICT_PII=true` (HIPAA/PCI)
+- Emails and JWTs inside free text, including the log message: replaced with `[REDACTED]`
+- `logAudit` keeps the full email only with `unsafeAuditFullEmail` (ADR-0123)
+- Never redacted: `idempotency_key`, `request_id`, `trace_id`
+- Objects and arrays are walked to depth 16, cycle-safe; JSON inside strings is parsed and scrubbed too
 
 Tests at `apps/web/tests/unit/logging/sanitizer.test.ts` are mandatory (P1 priority).
 
@@ -103,29 +96,29 @@ Prefix = domain (2-5 chars uppercase)
 NNN    = sequential within domain (3 digits)
 ```
 
-| Prefix | Domain | HTTP status | Example |
-|--------|--------|-------------|---------|
-| `AUTH` | Authentication | 401 | `AUTH_001`, Invalid credentials |
-| `AUTHZ` | Authorization | 403 | `AUTHZ_001`, Insufficient permissions |
-| `VAL` | Validation | 400 | `VAL_001`, Invalid input format |
-| `BIZ` | Business logic | 409/422 | `BIZ_001`, Insufficient balance |
-| `PAY` | Payments | 402/422 | `PAY_001`, Payment failed |
-| `RATE` | Rate limiting | 429 | `RATE_001`, Too many requests |
-| `SYS` | System/internal | 500 | `SYS_001`, Service unavailable |
+| Prefix  | Domain          | HTTP status | Example                               |
+| ------- | --------------- | ----------- | ------------------------------------- |
+| `AUTH`  | Authentication  | 401         | `AUTH_001`, Invalid credentials       |
+| `AUTHZ` | Authorization   | 403         | `AUTHZ_001`, Insufficient permissions |
+| `VAL`   | Validation      | 400         | `VAL_001`, Invalid input format       |
+| `BIZ`   | Business logic  | 409/422     | `BIZ_001`, Insufficient balance       |
+| `PAY`   | Payments        | 402/422     | `PAY_001`, Payment failed             |
+| `RATE`  | Rate limiting   | 429         | `RATE_001`, Too many requests         |
+| `SYS`   | System/internal | 500         | `SYS_001`, Service unavailable        |
 
 ### HTTP status decision guide
 
-| Status | When | Code prefix |
-|--------|------|-------------|
-| 200 + null | Optional lookup, no data found | (no error) |
-| 200 + [] | List/search, zero results | (no error) |
-| 400 | Validation failure | `VAL_*` |
-| 401 | Not authenticated | `AUTH_*` |
-| 403 | Authenticated, not authorized | `AUTHZ_*` |
-| 404 | Required resource by ID not found | varies |
-| 409/422 | Business rule violation | `BIZ_*` |
-| 429 | Rate limit | `RATE_*` |
-| 500 | Unexpected server error | `SYS_*` |
+| Status     | When                              | Code prefix |
+| ---------- | --------------------------------- | ----------- |
+| 200 + null | Optional lookup, no data found    | (no error)  |
+| 200 + []   | List/search, zero results         | (no error)  |
+| 400        | Validation failure                | `VAL_*`     |
+| 401        | Not authenticated                 | `AUTH_*`    |
+| 403        | Authenticated, not authorized     | `AUTHZ_*`   |
+| 404        | Required resource by ID not found | varies      |
+| 409/422    | Business rule violation           | `BIZ_*`     |
+| 429        | Rate limit                        | `RATE_*`    |
+| 500        | Unexpected server error           | `SYS_*`     |
 
 **200 + null rule:** optional lookups (e.g., `GET /sessions/latest?provider=X`) return 200 + null, not 404. Clients treat 404 as an error. Document the null contract in the endpoint description.
 
@@ -143,55 +136,29 @@ NNN    = sequential within domain (3 digits)
 
 ```ts
 // ❌ BAD: leaks internal details to caller
-logError('edge.invoke', rawMessage);
-return { error: { message: rawMessage } };  // leaks
+logError("edge.invoke", rawMessage);
+return { error: { message: rawMessage } }; // leaks
 
 // ✅ GOOD: log raw, return generic
-logError('edge.invoke', rawMessage, { functionName });
-return { data: null, error: { code: 'SYS_001', message: 'An error occurred. Please try again.' } };
+logError("edge.invoke", rawMessage, { functionName });
+return { data: null, error: { code: "SYS_001", message: "An error occurred. Please try again." } };
 ```
 
 Rules:
+
 - Never expose SQL errors, table names, column names, or stack traces to the client
 - Combine "invalid email" + "invalid password" into one message (prevents user enumeration)
 - Use fixed `id` on `toast.error()` to prevent stacking from rapid events
 
 ---
 
-## 7. Correlation IDs
+## 7. Not built
 
-Every request gets a unique `x-request-id`. Inject in `apps/web/lib/supabase/proxy.ts` if header absent; read-first in Edge Functions; include in every `system_logs` row; generate at call-site for client-initiated RPC calls that bypass the proxy.
-
-```ts
-// proxy.ts / Edge Function pattern
-const requestId = req.headers.get('x-request-id') ?? crypto.randomUUID();
-await supabase.from('system_logs').insert({ ..., request_id: requestId });
-```
-
-⚠️ Never log `request_id` alongside PII, it's a trace token, not a user identifier.
+There is no health endpoint, no `health_check` RPC and no correlation id (`x-request-id`) in this repo. Do not write code that assumes them.
 
 ---
 
-## 8. Health-check mechanism
-
-Every app MUST expose a health endpoint. The post-deploy runbook using it lives in `docs/operations-sop/`.
-
-```ts
-// apps/web/app/api/health/route.ts
-export async function GET() {
-  const db = await supabase.rpc('health_check').then(() => true).catch(() => false);
-  return Response.json(
-    { database: db, timestamp: new Date().toISOString() },
-    { status: db ? 200 : 503 }
-  );
-}
-```
-
-The `health_check` RPC is a simple `SELECT 1`. Endpoint returns 200 when healthy, 503 when not. Wire it to your uptime monitor (UptimeRobot/Checkly).
-
----
-
-## 9. Instrumentation checklist (per feature)
+## 8. Instrumentation checklist (per feature)
 
 - [ ] Every `async` server operation: `try/catch` with `logError()` + `reportError()`
 - [ ] Every key user action: `trackEvent('domain.action', { entityId })`
@@ -199,5 +166,3 @@ The `health_check` RPC is a simple `SELECT 1`. Endpoint returns 200 when healthy
 - [ ] No direct `posthog-js`/`posthog-node`/`@sentry/*` outside `lib/observability/`
 - [ ] No PII in event properties (userId UUID only)
 - [ ] Toast messages user-friendly; raw errors never reach the UI
-
-Post-deploy verification -> `docs/operations-sop/observability-workflow.md`.

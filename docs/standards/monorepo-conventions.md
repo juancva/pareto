@@ -12,10 +12,11 @@ root/
 │   └── web/              # Next.js (App Router)
 ├── packages/
 │   ├── config/           # TS configs, zero runtime deps
-│   ├── types/            # Pure TS interfaces + database.types.ts (codegen)
+│   ├── types/            # Pure TS interfaces + src/database.types.ts (codegen)
 │   ├── validators/       # Zod schemas
 │   ├── utils/            # Platform-agnostic utilities (clsx, tailwind-merge only)
 │   ├── db/               # Supabase client factory, error helpers
+│   ├── storage/          # Upload and avatar helpers
 │   └── hooks/            # TanStack Query hooks
 ├── supabase/             # Migrations, seed, edge functions, repo root, NOT inside any app
 ├── pnpm-workspace.yaml
@@ -24,16 +25,17 @@ root/
 ```
 
 Key invariants:
+
 - `supabase/` lives at repo root; never duplicate inside an app.
 - Root `package.json` carries devDeps only; never app-level deps.
-- Type generation target: `packages/types/database.types.ts` (single SSoT).
+- Type generation target: `packages/types/src/database.types.ts`. `pnpm supabase:gen:types` also copies it to `supabase/functions/_shared/`.
 
 ### Top-5 most-violated rules ⚠️
 
-1. **Tests live with code.** `Feature.test.ts` colocated with source; `__tests__/` for multi-file integration.
+1. **Tests have one home per workspace.** Web: `apps/web/tests/`. Packages: `__tests__/`. Edge Functions: next to the source. Detail: [testing-tooling.md](testing-tooling.md).
 2. **`.env.example` lives in `apps/{app}/`, not at repo root.** The web app uses `apps/web/.env.example`.
-3. **Every `tsconfig.json` extends `@repo/config/typescript/*`.** No standalone tsconfig in any package or app.
-4. **No empty directories.** Stub packages need `package.json` + `README.md` documenting WHY they are empty.
+3. **Every `tsconfig.json` extends `packages/config/typescript/*`.** No standalone tsconfig in any package or app.
+4. **No empty directories.**
 5. **Root directory clean.** No ghost `.next/`, stale `node_modules/`, or app-level lock files at root.
 
 ---
@@ -45,7 +47,7 @@ Key invariants:
 {
   "name": "@repo/hooks",
   "version": "0.0.0",
-  "exports": { ".": "./index.ts" }
+  "exports": { ".": "./src/index.ts" },
 }
 ```
 
@@ -54,13 +56,13 @@ Key invariants:
 {
   "dependencies": {
     "@repo/hooks": "workspace:*",
-    "@repo/types": "workspace:*"
-  }
+    "@repo/types": "workspace:*",
+  },
 }
 ```
 
 ❌ BAD: `"@repo/hooks": "file:../../packages/hooks"` or a pinned version number.
-✅ GOOD: `"workspace:*"` always. Forks rename the scope from `@repo` to match their project.
+✅ GOOD: `"workspace:*"` always. Forks keep the `@repo` scope; it is neutral on purpose (ADR-0127).
 
 ---
 
@@ -71,15 +73,15 @@ Key invariants:
 {
   "tasks": {
     "build": { "dependsOn": ["^build"], "outputs": [".next/**", "dist/**"] },
-    "dev":   { "persistent": true, "cache": false },
-    "lint":  {},
-    "test":  {}
-  }
+    "dev": { "persistent": true, "cache": false },
+    "typecheck": { "dependsOn": ["^typecheck"] },
+    "test": { "outputs": [] },
+  },
 }
 ```
 
 - `build` depends on `^build`: upstream packages build before consumers. Always declare `outputs`.
-- `lint` and `test` run in parallel with no dependency chain.
+- `test` has no dependency chain. `pnpm lint` is not a Turbo task: one ESLint run covers the whole repo.
 
 ### Filtering, always run from root
 
@@ -97,14 +99,15 @@ Why: running inside a subdirectory bypasses Turbo's cache graph and breaks depen
 
 Prevents app-specific code from leaking into shared packages.
 
-| Package | Allowed deps | ❌ NEVER |
-|---|---|---|
-| `packages/config` | None (zero runtime) | Any runtime dep |
-| `packages/types` | None (zero runtime) | Any runtime dep |
-| `packages/validators` | `zod` (import from `zod/v4`) | App-specific |
-| `packages/utils` | `clsx`, `tailwind-merge` | App-specific |
-| `packages/db` | `@supabase/supabase-js`, `@supabase/ssr` (optional peer) | `next` |
-| `packages/hooks` | `@tanstack/react-query`, `@repo/db`, `@repo/types`, `@repo/utils` | `next` |
+| Package               | Allowed deps                                             | ❌ NEVER        |
+| --------------------- | -------------------------------------------------------- | --------------- |
+| `packages/config`     | None (zero runtime)                                      | Any runtime dep |
+| `packages/types`      | None (zero runtime)                                      | Any runtime dep |
+| `packages/validators` | `zod` (import from `zod/v4`)                             | App-specific    |
+| `packages/utils`      | `clsx`, `tailwind-merge`                                 | App-specific    |
+| `packages/db`         | `@supabase/supabase-js`, `@supabase/ssr` (optional peer) | `next`          |
+| `packages/storage`    | `@repo/db`                                               | `next`          |
+| `packages/hooks`      | `@tanstack/react-query`, `@repo/db`, `@repo/types`       | `next`          |
 
 **Forbidden in any `packages/*`:**
 `next`, `next-themes`, `@supabase/ssr` (except in `packages/db`), `posthog-js`, `posthog-node`, `react-dom`, `nuqs`, any `@radix-ui/*`.
@@ -118,11 +121,11 @@ Prevents app-specific code from leaking into shared packages.
 {
   "dependencies": { "@supabase/supabase-js": "^2.x" },
   "peerDependencies": {
-    "@supabase/ssr": ">=0.1.0"
+    "@supabase/ssr": ">=0.1.0",
   },
   "peerDependenciesMeta": {
-    "@supabase/ssr": { "optional": true }
-  }
+    "@supabase/ssr": { "optional": true },
+  },
 }
 ```
 
@@ -133,6 +136,8 @@ Prevents app-specific code from leaking into shared packages.
 ### Edit-time enforcement
 
 The path-scoped rule `.claude/rules/monorepo-import-guard.md` enforces the forbidden-dep matrix at edit time. This section is the explanation counterpart.
+
+**Entry points only.** Import a package through the entries in its `exports` (`@repo/db`, `@repo/db/errors`), never through a folder inside its `src/`. The dependency-cruiser rules `package-internals-from-app` and `package-internals-across-packages` reject it.
 
 ---
 
@@ -148,62 +153,24 @@ apps/web/.env.local     # NEXT_PUBLIC_* + server-only vars
 
 ### Prefix rules
 
-| Variable | Prefix | Browser visible? |
-|---|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | `NEXT_PUBLIC_` | Yes, safe (public URL) |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `NEXT_PUBLIC_` | Yes, limited by RLS |
-| `SUPABASE_SERVICE_ROLE_KEY` | (none) | ❌ NEVER, bypasses all RLS |
+| Variable                               | Prefix         | Browser visible?           |
+| -------------------------------------- | -------------- | -------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | `NEXT_PUBLIC_` | Yes, safe (public URL)     |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `NEXT_PUBLIC_` | Yes, limited by RLS        |
+| `SUPABASE_SERVICE_ROLE_KEY`            | (none)         | ❌ NEVER, bypasses all RLS |
 
 Key: `PUBLISHABLE_KEY` is the canonical name (not `ANON_KEY`); AGENTS.md and `apps/web/lib/supabase/` are the SSoT. Update `.env.example` whenever a new var is added.
 
 ### Web: t3-env build-time validation
 
-```ts
-// apps/web/env.ts
-import { createEnv } from "@t3-oss/env-nextjs";
-import { z } from "zod";
-
-export const env = createEnv({
-  server: {
-    SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
-  },
-  client: {
-    NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
-    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
-  },
-  runtimeEnv: {
-    SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
-    NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
-    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-  },
-});
-```
+`apps/web/lib/env.ts` validates every variable with `createEnv`. Add a new variable there and to `.env.example` in the same change.
 
 ❌ BAD: `process.env.NEXT_PUBLIC_SUPABASE_URL!` (crashes at runtime, not build).
-✅ GOOD: `import { env } from "@/env"`, validated at build, fully typed.
+✅ GOOD: `import { env } from "@/lib/env"`, validated at build, fully typed.
 
 ### Dev vs prod config split
 
-Committed config must be prod-safe by default. Dev convenience is opt-in.
-
-✅ Pattern A (split files):
-```toml
-# supabase/config.toml, committed, prod-safe
-[auth.email]
-enable_confirmations = true
-
-# supabase/config.local.toml, gitignored, dev overrides
-[auth.email]
-enable_confirmations = false
-```
-
-✅ Pattern B (env interpolation):
-```toml
-# supabase/config.toml, committed, prod-safe default
-enable_confirmations = env(SUPABASE_AUTH_REQUIRE_EMAIL_CONFIRM, "true")
-```
-
-❌ BAD: `enable_confirmations = false` committed with comment "flip to true in prod", the comment is not a mechanism.
+`supabase/config.toml` configures the **local** stack. Production auth settings live in the Supabase dashboard; `docs/fork-guide.md` lists the ones to set there. `enable_confirmations = false` is committed on purpose: signup without friction is the template default (ADR-0112), not a dev shortcut.
 
 **Fork rule:** `.env.example` must contain prod-safe values only. Never copy `.env.local` values into it.
 
@@ -216,7 +183,7 @@ Every app and package `tsconfig.json` must extend a base from `packages/config`:
 ```jsonc
 // apps/web/tsconfig.json
 {
-  "extends": "@repo/config/typescript/react.json",
+  "extends": "@repo/config/typescript/nextjs",
   "compilerOptions": {
     "paths": { "@/*": ["./*"] }
   }
@@ -224,25 +191,11 @@ Every app and package `tsconfig.json` must extend a base from `packages/config`:
 
 // packages/hooks/tsconfig.json
 {
-  "extends": "@repo/config/typescript/base.json"
+  "extends": "../config/typescript/react.json"
 }
 ```
 
-Required strictness flags (must be on in the base):
-
-```jsonc
-{
-  "compilerOptions": {
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
-    "noImplicitReturns": true,
-    "noFallthroughCasesInSwitch": true,
-    "forceConsistentCasingInFileNames": true
-  }
-}
-```
-
-`noUncheckedIndexedAccess` is the most impactful flag not in `strict: true`, array access returns `T | undefined`, preventing the classic `arr[0].field` crash on empty arrays.
+The base sets `strict: true`. It does not set `noUncheckedIndexedAccess`, so `arr[0].field` compiles on an array that may be empty: check for `undefined` yourself.
 
 The PRINCIPLE (why strict, `satisfies` vs `as`, `unknown` + narrowing) lives in the user skill `standards` (`~/.agents/skills/standards/reference/code-quality.md`).
 
@@ -258,9 +211,7 @@ The PRINCIPLE (why strict, `satisfies` vs `as`, `unknown` + narrowing) lives in 
 ## New package checklist
 
 1. Verify the functionality does not belong in an existing package.
-2. Create: `package.json` (scoped `@repo/*` name, `exports`), `tsconfig.json` (extends config), `index.ts` (barrel).
-3. Add to `turbo.json` pipeline if it has `build` or `test` tasks.
+2. Create: `package.json` (scoped `@repo/*` name, `exports`), `tsconfig.json` (extends config), `src/index.ts` (barrel).
+3. Add a path to `tsconfig.depcruise.json`, or the import rules do not see the package.
 4. Add `"workspace:*"` reference in consuming packages.
 5. Verify no forbidden deps before committing.
-
-For stub packages: write a `README.md` stating it is intentional (not WIP), reference the ADR, document what would live there if the decision changes.

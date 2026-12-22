@@ -35,5 +35,5 @@
 ```bash
 supabase db push --project-ref <ref>
 supabase secrets list --project-ref <ref>
-supabase gen types typescript --project-id <ref> > packages/types/database.types.ts
+supabase gen types typescript --project-id <ref> > packages/types/src/database.types.ts
 ```

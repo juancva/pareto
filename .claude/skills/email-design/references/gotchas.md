@@ -1,8 +1,8 @@
 # Email Design Gotchas (this template)
 
-Non-obvious failure modes seen during the email design-system build (Fases 0-4, 2026-05/06). Read before editing email templates or `getBrand`.
+Read before editing email templates or `getBrand`.
 
-### G1: {{ .ConfirmationURL }} must stay verbatim in the GoTrue href
+### G1: {{ .ConfirmationURL }} must stay verbatim in the baked GoTrue templates
 
 **Symptom:** auth links break (token unusable) after editing a GoTrue template or wiring tracking.
 **Why it happens:** GoTrue injects the one-time token by substituting the literal Go variable `{{ .ConfirmationURL }}` at send time. Anything that rewrites the href destroys it: URL-encoding (`%7B%7B`), Resend click-tracking (rewrites href through a redirect), or wrapping in a proxy.
@@ -13,7 +13,7 @@ Non-obvious failure modes seen during the email design-system build (Fases 0-4, 
 
 **Symptom:** the welcome email shows a broken image icon even when no logo is configured.
 **Why it happens:** `EmailLayout` renders `<Img src={logoUrl}>` when `logoUrl` is truthy-checked. If `getBrand` returned `""` (empty string) like it does for `supportEmail`, the layout would emit `<Img src="">`, which is a broken-image request in most clients.
-**Correct pattern:** in `getBrand` (Node AND Deno), `logoUrl` and `postalAddress` return `string | undefined`. Trim the value; if absent, empty, or whitespace-only, return `undefined`. This is an intentional asymmetry with `supportEmail` (which stays `""` for backward compat across many call sites). Documented in `apps/web/lib/email/get-brand.ts`.
+**Correct pattern:** in `getBrand` (Node AND Deno), `logoUrl` and `postalAddress` return `string | undefined`. Trim the value; if absent, empty, or whitespace-only, return `undefined`. This is an intentional asymmetry with `supportEmail` (which stays `""` for backward compat across many call sites).
 **First seen:** 2026-06-01
 
 ### G3: Two-adapter drift (ADR-0080)
@@ -23,12 +23,11 @@ Non-obvious failure modes seen during the email design-system build (Fases 0-4, 
 **Correct pattern:** any change to email-sending semantics or the `Brand` shape lands in BOTH files in the SAME PR. Verify both before committing.
 **First seen:** 2026-05 (Fase 2-3)
 
-### G4: GoTrue templates do NOT reuse EmailLayout
+### G4: hook templates do NOT reuse EmailLayout
 
-**Symptom:** an AI "helpfully" refactors the 4 GoTrue templates to import `EmailLayout` for DRY, breaking the build-time bake.
-**Why it happens:** `EmailLayout` is designed for the runtime welcome path. The 4 GoTrue templates are baked to static HTML at build time and only share the tokens from `styles.ts`. This is an accepted, drift-safe deviation (tokens prevent color/radius drift; layout structure is duplicated on purpose).
-**Correct pattern:** leave the 4 GoTrue templates structurally independent. Share tokens only. If you want visual parity (e.g., wordmark header), copy the style constant, do not import the component. A full refactor to EmailLayout is a separate, explicitly-authorized follow-up, not a casual DRY pass.
-**First seen:** 2026-05 (Fase 3)
+**Symptom:** an AI "helpfully" refactors the 4 templates in `supabase/functions/send-email-hook/templates/` to import `EmailLayout` for DRY, and the function stops deploying.
+**Why it happens:** `EmailLayout` lives in `apps/web` and uses its `@/` alias and npm install. The hook runs in Deno.
+**Correct pattern:** share values through `supabase/functions/_shared/email-styles.ts` only. For visual parity, copy the style, do not import the component.
 
 ### G5: build-auth-templates.sh DB-fallback query is broken (latent)
 

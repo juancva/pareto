@@ -41,13 +41,13 @@ Tailwind v4 token add (3 files must be atomic): define in `:root`/`.dark`, regis
 
 **Split threshold:**
 
-| Signal | Action |
-|---|---|
-| > 150 lines | Split |
-| > 3 responsibilities | Extract hook/sub-component |
-| Same pattern 3+ places | Extract reusable component |
-| Same pattern 2 places | Flag + ask (extract if clearly universal) |
-| > 5 primitive props | Group into object prop or compose |
+| Signal                 | Action                                    |
+| ---------------------- | ----------------------------------------- |
+| > 150 lines            | Split                                     |
+| > 3 responsibilities   | Extract hook/sub-component                |
+| Same pattern 3+ places | Extract reusable component                |
+| Same pattern 2 places  | Flag + ask (extract if clearly universal) |
+| > 5 primitive props    | Group into object prop or compose         |
 
 Template/boilerplate exception: extract at 2 occurrences for universally recurring patterns (loading/error/empty states).
 
@@ -79,13 +79,16 @@ Required states per element: disabled (grayed + `cursor-not-allowed` + tooltip W
 
 ```css
 /* apps/web/app/globals.css, @layer base */
-button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
+button:not(:disabled),
+[role="button"]:not(:disabled) {
+  cursor: pointer;
+}
 ```
 
 - ❌ Never `cursor-pointer` per-component on `<button>` or `<a>`.
 - ✅ Allowed: `cursor-pointer` on clickable `<TableRow>` (+ `tabIndex={0}` + `onKeyDown`) and `<Label>` over hidden radio/checkbox.
 - `cursor-default` = suppress I-beam on non-selectable metadata only.
-- **NEVER pair `cursor-default` with `pointer-events-none`**, unhoverable element never renders its own cursor; class is dead code. (Confirmed removed in commit `6478f3ef`.)
+- **NEVER pair `cursor-default` with `pointer-events-none`**, unhoverable element never renders its own cursor; class is dead code.
 
 ---
 
@@ -96,6 +99,7 @@ button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
 Rules: no nested modals (state machine to sequence); every `DialogContent`/`SheetContent` needs `DialogTitle` + `DialogDescription` (`sr-only` when visual title exists); destructive trigger muted on main surface.
 
 Portal cleanup (prevents Radix `removeChild` error):
+
 ```tsx
 useEffect(() => () => setOpen(false), []);
 ```
@@ -119,21 +123,26 @@ Field persistence: `onSubmit` only; defer file bytes; toggles `onChange` (ADR-01
 ## 9. Tables, filters, pagination
 
 **Table composition (one wrapper):**
+
 ```tsx
 <div className="flex min-w-0 flex-col gap-4">
-  <Toolbar />{/* search + filters */}
-  <div className="rounded-md border"><Table /></div>
-  <DataTablePagination />   {/* portals (Sheet/Dialog) live outside */}
+  <Toolbar />
+  {/* search + filters */}
+  <div className="rounded-md border">
+    <Table />
+  </div>
+  <DataTablePagination /> {/* portals (Sheet/Dialog) live outside */}
 </div>
 ```
 
-Search mandatory on all data tables. Escape `\ % _`, reset page on new search; UUID: include `id::text ILIKE` in every RPC by default. Debounce/minLength values and the `placeholderData` focus-keeping mechanics are owned by [data-fetching.md](data-fetching.md) § Search hook.
+Search mandatory on all data tables. Escape `\ % _`, reset page on new search; UUID search: detect the UUID pattern and compare with equality, never `id::text ILIKE` ([database.md](database.md) § Query Anti-Patterns). Debounce/minLength values and the `placeholderData` focus-keeping mechanics are owned by [data-fetching.md](data-fetching.md) § Search hook.
 
 Filter layout: 1-3 inline · 4-6 hybrid (inline + `Filters(N)` Sheet) · 7+ full Sheet with Apply.
 
 **Scrollbar classification:** A (chrome) = `no-scrollbar` · B (transient) = styled · C (data/pre) = visible bar. Use `TableWithOverflowHint` for admin data tables (`ResizeObserver` hint when `scrollWidth > clientWidth + 8`).
 
 **Pagination:**
+
 - Offset (admin/search): `DataTablePagination` (`FIXED_ADMIN_TABLE_PAGE_SIZE` = 10; generic default = 20). Controls `basis-full justify-between` below `lg`.
 - Cursor (audit logs/feeds): `CursorPagination`. Never offset for append-only tables.
 - Response envelope contract: [data-fetching.md](data-fetching.md) (flat snake_case).
@@ -146,16 +155,21 @@ Never `.limit(10000)`. Offset always depth-limited (~50 pages) + bounding filter
 
 Badge helpers in `apps/web/lib/admin/utils.ts`:
 
-| Role/Status | Variant | Audit actions |
-|---|---|---|
-| admin | `default` | always `secondary` (uniform neutral) |
-| standard | `secondary` | |
-| active | `outline` | |
-| deactivated | `destructive` | |
+| Role/Status | Variant       | Audit actions                        |
+| ----------- | ------------- | ------------------------------------ |
+| admin       | `default`     | always `secondary` (uniform neutral) |
+| standard    | `secondary`   |                                      |
+| active      | `outline`     |                                      |
+| deactivated | `destructive` |                                      |
 
-Settings tabs: `?tab=` via nuqs from day one, never `useState`. Values kebab-case. Each tab = separate component.
+Settings tabs keep the active tab in the URL, never in `useState`. Values are kebab-case and each tab is a separate component. The two areas differ today:
 
-⚠️ `?tab=` query param is canonical for settings tabs (ADR-0117). `/admin/settings` uses it. Account's route-segment pattern is legacy, do NOT use as reference.
+| Area                                                          | Today                                                             | Why                                                                 |
+| ------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Account (`/admin/account/profile`, `/portal/account/profile`) | Route segments via `[[...tab]]`, validated against `ACCOUNT_TABS` | ADR-0117 chose this so the breadcrumb can name the active tab       |
+| `/admin/settings`                                             | `?tab=` via nuqs                                                  | Predates ADR-0117, which says not to copy it for new settings pages |
+
+Whether `/admin/settings` moves to route segments is not decided.
 
 Destructive actions: `AlertDialog` only (title + email/name + consequences + `isPending` confirm). Never `window.confirm()`.
 
@@ -198,11 +212,11 @@ First above-the-fold `<Image>` in every marketing route MUST set `priority` + `s
 
 ---
 
-## 15. Miscellaneous Pareto gems
+## 15. Miscellaneous
 
 - **SVG + dark mode:** inline React SVG `fill="currentColor"` for theme-adaptive logos; `next/image` for photos. Decorative `aria-hidden`; meaningful `aria-label` on parent.
 - **Semantic HTML `@layer base`:** element defaults in `apps/web/app/globals.css`. Do NOT base-style `<p>`, Radix `TooltipContent` uses naked `<p>` (dark, `text-xs`); opt into prose via `.prose`.
-- **Transactional emails:** every email wraps `EmailLayout`; tokens from `apps/web/lib/email/styles.ts`; one `EmailButton`; ship HTML + plain text; subject ≤ 60 chars. GoTrue: never edit baked `.html`; preserve `{{ .ConfirmationURL }}` verbatim.
+- **Transactional emails:** [integrations.md](integrations.md) § Transactional email.
 - **Toast (sonner):** one `<Toaster>` root, `top-right` always (bottom blocked by mobile nav). Toast = action confirmation only, not form validation or page-load errors. Destructive: soft delete + 6 s undo.
 - **`Button asChild` + `Link` in RSC** renders empty HTML (Slot.Root); add `"use client"`.
 - **`browser-image-compression` hangs on SVG:** early-return `if (file.type === 'image/svg+xml')`.

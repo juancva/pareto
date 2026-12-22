@@ -12,17 +12,19 @@ Cross-refs: [database.md](database.md) DDL/function-security/search_path;
 
 ## 1. RPC-First Data Access
 
-| Context | Method | Why |
-|---|---|---|
-| Public catalog, search | `supabase.rpc()` | Encapsulates logic, hides schema |
-| User purchases, cart | `supabase.rpc()` | Server validates ownership |
-| Admin CRUD | `supabase.from()` | RLS enforces admin role |
-| Realtime subscriptions | `supabase.channel()` | Requires table access |
+| Context                | Method               | Why                              |
+| ---------------------- | -------------------- | -------------------------------- |
+| Public catalog, search | `supabase.rpc()`     | Encapsulates logic, hides schema |
+| User purchases, cart   | `supabase.rpc()`     | Server validates ownership       |
+| Admin CRUD             | `supabase.from()`    | RLS enforces admin role          |
+| Realtime subscriptions | `supabase.channel()` | Requires table access            |
 
 ```ts
 // ✅ RPC for public/user-facing data
 const { data, error } = await supabase.rpc("get_published_products", {
-  p_search: search, p_page: page, p_page_size: pageSize,
+  p_search: search,
+  p_page: page,
+  p_page_size: pageSize,
 });
 
 // ❌ Direct table for public data, exposes schema, leaks column names
@@ -162,17 +164,18 @@ Omit `total`/`page`/`total_pages` unless you accept `COUNT` cost and document it
 ```
 
 **Rules:**
+
 - Supabase RPC: no `{data,error}` wrapper, applies to Edge Functions and HTTP handlers only.
 - Frontend: check `error` first, then read `data`. Map `total`->`totalCount` etc. in hooks.
 - No nested `pagination` object for new RPCs; prefer `data` as the list key.
 
 ### HTTP status codes
 
-| Code | When |
-|---|---|
-| 200 | Success | 201 | Created | 204 | No content (delete) |
-| 400 | Validation error | 401 | Not authenticated | 403 | Not authorized |
-| 404 | Not found | 409 | Conflict | 429 | Rate limited (include `Retry-After`) | 500 | Server error |
+| Code | When             |
+| ---- | ---------------- |
+| 200  | Success          | 201 | Created           | 204 | No content (delete)                  |
+| 400  | Validation error | 401 | Not authenticated | 403 | Not authorized                       |
+| 404  | Not found        | 409 | Conflict          | 429 | Rate limited (include `Retry-After`) | 500 | Server error |
 
 ---
 
@@ -181,19 +184,21 @@ Omit `total`/`page`/`total_pages` unless you accept `COUNT` cost and document it
 `getClaims()` reads the JWT locally, no network call. Cannot detect banned,
 soft-deleted, deactivated, or session-revoked users until token expires (up to 1h).
 
-| Situation | Use |
-|---|---|
-| `proxy.ts` (every request) | `getClaims()`, performance |
-| Server Component, read-only | `getClaims()`, sufficient for display gating |
-| Server Action with mutation | `getUser()`, catches banned/deleted in real time |
-| Role change, admin op, destructive action | `getUser()`, freshness required |
+| Situation                                 | Use                                              |
+| ----------------------------------------- | ------------------------------------------------ |
+| `proxy.ts` (every request)                | `getClaims()`, performance                       |
+| Server Component, read-only               | `getClaims()`, sufficient for display gating     |
+| Server Action with mutation               | `getUser()`, catches banned/deleted in real time |
+| Role change, admin op, destructive action | `getUser()`, freshness required                  |
 
 ```ts
 // ❌ WRONG for mutations: banned user can still write for up to 1h
 const { data } = await supabase.auth.getClaims();
 
 // ✅ CORRECT for mutations: validates with Supabase Auth server
-const { data: { user } } = await supabase.auth.getUser();
+const {
+  data: { user },
+} = await supabase.auth.getUser();
 if (!user) return { error: "Unauthorized" };
 
 // ✅ CORRECT in proxy.ts
@@ -208,28 +213,20 @@ if (!data?.claims && !isPublicRoute(pathname)) redirect("/login");
 `proxy.ts` (root) replaces `middleware.ts`. One new client per request, never global.
 
 **Critical rules:**
+
 - No code between `createServerClient(...)` and `getClaims()`, causes random logouts
 - Return `supabaseResponse` as-is; copy its cookies before creating any new response
 - Never `getUser()` in `proxy.ts` (network call on every request)
 
 ### PUBLIC_ROUTES vs PUBLIC_FILES
 
-```ts
-// PREFIX-match (pages + API routes)
-const PUBLIC_ROUTES = ["/","/login","/sign-up","/forgot-password",
-  "/update-password","/sign-up-success","/error","/callback","/confirm"];
+The lists live in `apps/web/lib/auth/routes.ts`; do not copy them here.
 
-// EXACT-match (Next.js file-convention outputs: app/robots.ts -> /robots.txt)
-const PUBLIC_FILES = ["/robots.txt","/sitemap.xml","/manifest.json","/favicon.ico"];
-
-function isPublicRoute(pathname: string): boolean {
-  if (PUBLIC_FILES.includes(pathname)) return true;
-  return PUBLIC_ROUTES.some(r => pathname === r || pathname.startsWith(`${r}/`));
-}
-```
-
-`PUBLIC_FILES` checked before `PUBLIC_ROUTES`. Missing it: `/robots.txt` returns 307,
-Lighthouse SEO < 100, broken Google Search Console.
+- `PUBLIC_FILES`: exact match, for file-convention outputs such as `/robots.txt`. Checked first. If an entry is
+  missing, the file answers 307 to `/login` and crawlers lose it.
+- `PUBLIC_AUTH_ROUTES`: exact match, for auth pages.
+- `PUBLIC_ROUTES`: prefix match, so every child path also becomes public.
+- API routes skip the redirect (`isApiRoute`): each one authenticates itself and answers 401 JSON.
 
 Route groups: auth pages in `apps/web/app/(auth)/` (URLs at root: `/login`, not `/auth/login`).
 Protected routes in `apps/web/app/(app)/` (prefix `/portal/` and `/admin/`).
@@ -245,12 +242,12 @@ The realtime-by-default policy anchor stays in AGENTS.md. This section is the me
 
 Every hook owning a Realtime channel MUST handle the 4-event lifecycle:
 
-| Event | Action |
-|---|---|
-| `TOKEN_REFRESHED` | Re-subscribe (broadcast channels do NOT auto-rejoin) |
-| `SIGNED_IN` | Re-subscribe (initial sign-in fires SIGNED_IN, not TOKEN_REFRESHED) |
-| `SIGNED_OUT` | Tear down channel + clear refs |
-| `USER_UPDATED` | Refresh if hook depends on profile data; no-op if only user.id |
+| Event             | Action                                                              |
+| ----------------- | ------------------------------------------------------------------- |
+| `TOKEN_REFRESHED` | Re-subscribe (broadcast channels do NOT auto-rejoin)                |
+| `SIGNED_IN`       | Re-subscribe (initial sign-in fires SIGNED_IN, not TOKEN_REFRESHED) |
+| `SIGNED_OUT`      | Tear down channel + clear refs                                      |
+| `USER_UPDATED`    | Refresh if hook depends on profile data; no-op if only user.id      |
 
 Race guard: for async setup, maintain `signedOut` flag. Check before AND after `.subscribe()`.
 `onAuthStateChange` callback MUST be sync; fire-and-forget async via `void setup()`.
@@ -259,25 +256,38 @@ Race guard: for async setup, maintain `signedOut` flag. Check before AND after `
 useEffect(() => {
   const supabase = createClient();
   let channel: ReturnType<typeof supabase.channel> | null = null;
-  let cancelled = false, signedOut = false;
+  let cancelled = false,
+    signedOut = false;
 
   const setup = async () => {
     const { data } = await supabase.auth.getClaims();
     const userId = data?.claims?.sub;
-    if (!userId || cancelled || signedOut) return;             // pre-await gate
+    if (!userId || cancelled || signedOut) return; // pre-await gate
     if (channel) supabase.removeChannel(channel);
-    const ch = supabase.channel(`user:${userId}:topic`, { config: { private: true } })
-      .on("broadcast", { event: "x" }, handler).subscribe();
-    if (cancelled || signedOut) { supabase.removeChannel(ch); return; } // post-subscribe gate
+    const ch = supabase
+      .channel(`user:${userId}:topic`, { config: { private: true } })
+      .on("broadcast", { event: "x" }, handler)
+      .subscribe();
+    if (cancelled || signedOut) {
+      supabase.removeChannel(ch);
+      return;
+    } // post-subscribe gate
     channel = ch;
   };
   void setup();
 
-  const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-    if (event === "TOKEN_REFRESHED" || event === "SIGNED_IN") { signedOut = false; void setup(); }
-    else if (event === "SIGNED_OUT") {
+  const {
+    data: { subscription },
+  } = supabase.auth.onAuthStateChange((event) => {
+    if (event === "TOKEN_REFRESHED" || event === "SIGNED_IN") {
+      signedOut = false;
+      void setup();
+    } else if (event === "SIGNED_OUT") {
       signedOut = true;
-      if (channel) { supabase.removeChannel(channel); channel = null; }
+      if (channel) {
+        supabase.removeChannel(channel);
+        channel = null;
+      }
     }
     // USER_UPDATED: handle only if hook depends on profile data beyond user.id
   });
@@ -318,14 +328,13 @@ Broadcast trigger DDL lives in the realtime migrations under `supabase/migration
 ## 7. Type Generation + Type-Safe RPC (canonical SSoT)
 
 Without codegen, `supabase.rpc()` returns `any`. Canonical output path:
-`packages/types/database.types.ts`.
+`packages/types/src/database.types.ts`.
 
 ```bash
-pnpm supabase:gen:types          # local (default target)
-# supabase gen types typescript --local > packages/types/database.types.ts
+pnpm supabase:gen:types          # local (default target); also refreshes supabase/functions/_shared/database.types.ts
 
 npx supabase gen types typescript --project-id "$SUPABASE_PROJECT_REF" \
-  > packages/types/database.types.ts   # remote (always use --project-id)
+  > packages/types/src/database.types.ts   # remote (always use --project-id)
 ```
 
 Regenerate after every migration. Commit `database.types.ts` alongside the migration.
@@ -353,7 +362,10 @@ type NewProfile = Database["public"]["Tables"]["profiles"]["Insert"];
 function useProducts() {
   return useQuery({
     queryKey: productKeys.list(),
-    queryFn: async () => { const { data } = await supabase.rpc("get_products"); return data; },
+    queryFn: async () => {
+      const { data } = await supabase.rpc("get_products");
+      return data;
+    },
     select: (data) => data?.map(toProductDTO),
   });
 }
@@ -363,16 +375,16 @@ function useProducts() {
 
 ## Anti-patterns (consolidated)
 
-| Anti-pattern | Fix |
-|---|---|
-| Multiple SELECT policies on same table | Merge into one combined `USING` |
-| `FOR ALL` policy | Explicit SELECT/INSERT/UPDATE/DELETE |
-| No index on RLS columns | Add index; composite for membership |
-| `auth.uid()` per-row (no subquery) | `(SELECT auth.uid())` per-statement |
-| UPDATE has business logic, INSERT missing | Explicit `FOR INSERT WITH CHECK (false)` |
-| `getClaims()` in a mutation or Server Action | Switch to `getUser()` |
-| Global Supabase client on server | New client per request |
-| Static RSC prop for mutable data to client component | Mechanism A or B |
-| `setInterval` / `refetchInterval` polling | Replace with Realtime subscription |
-| Channel without cleanup | `return () => supabase.removeChannel(channel)` |
-| `gen types` output to `src/types/` | Correct target: `packages/types/database.types.ts` |
+| Anti-pattern                                         | Fix                                                    |
+| ---------------------------------------------------- | ------------------------------------------------------ |
+| Multiple SELECT policies on same table               | Merge into one combined `USING`                        |
+| `FOR ALL` policy                                     | Explicit SELECT/INSERT/UPDATE/DELETE                   |
+| No index on RLS columns                              | Add index; composite for membership                    |
+| `auth.uid()` per-row (no subquery)                   | `(SELECT auth.uid())` per-statement                    |
+| UPDATE has business logic, INSERT missing            | Explicit `FOR INSERT WITH CHECK (false)`               |
+| `getClaims()` in a mutation or Server Action         | Switch to `getUser()`                                  |
+| Global Supabase client on server                     | New client per request                                 |
+| Static RSC prop for mutable data to client component | Mechanism A or B                                       |
+| `setInterval` / `refetchInterval` polling            | Replace with Realtime subscription                     |
+| Channel without cleanup                              | `return () => supabase.removeChannel(channel)`         |
+| `gen types` output to `src/types/`                   | Correct target: `packages/types/src/database.types.ts` |

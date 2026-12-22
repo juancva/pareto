@@ -64,9 +64,8 @@ deleted_by uuid        REFERENCES auth.users(id)
 
 ```sql
 -- Auto-update trigger (one reusable fn, applied per table)
-CREATE OR REPLACE FUNCTION update_updated_at()
-RETURNS TRIGGER AS $$ BEGIN NEW.updated_at = now(); RETURN NEW; END; $$ LANGUAGE plpgsql;
-CREATE TRIGGER set_orders_updated_at BEFORE UPDATE ON orders FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+-- public.set_updated_at() already exists in the baseline; do not create another one
+CREATE TRIGGER set_orders_updated_at BEFORE UPDATE ON orders FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 ```
 
 ⚠️ **Trigger gotcha, `profiles` from `auth.users`:** omitting `created_by`/`updated_by` in the INSERT causes silent "Database error creating new user". Always include them, set to `NEW.id`.
@@ -97,12 +96,14 @@ price_cents INTEGER NOT NULL DEFAULT 0
 Financial records are **append-only**, never UPDATE amounts; INSERT corrections referencing the original.
 
 **Status transitions, one owner per change:**
+
 ```sql
 -- ✅ Guard allowed-from in WHERE; 0 rows = illegal transition
 UPDATE invoices SET status = 'paid', paid_at = now()
 WHERE id = $1 AND status IN ('sent', 'overdue');
 -- ❌ Scattered inline writes: when the rule changes you hunt every caller
 ```
+
 Route transitions through ONE owning RPC per business action (`mark_invoice_paid`).
 
 **Computed fields:** derive on read by default. Store only when: proven hot, single owning trigger, backfill migration exists, stale-data risk documented. Prefer `GENERATED ALWAYS AS ... STORED` for pure single-table formulas.
@@ -119,7 +120,7 @@ Route transitions through ONE owning RPC per business action (`mark_invoice_paid
 
 Hard delete: super-admin RPC only, explicit human authorization + audit log entry before execution.
 Exceptions: ephemeral data (OTP/session tokens), GDPR post-retention PII, dev seed cleanup.
-`is_active` is computed: `deactivated_at IS NULL`. Never store a boolean `is_active`.
+New tables derive active state from `deactivated_at IS NULL` and store no `is_active` boolean. `profiles` is the exception: it stores `is_active` next to `deactivated_at`. Only `deactivate_user()` and `reactivate_user()` write that pair, and `protect_profile_fields()` rejects any other write.
 
 ---
 
@@ -127,11 +128,11 @@ Exceptions: ephemeral data (OTP/session tokens), GDPR post-retention PII, dev se
 
 Every FK requires explicit `ON DELETE`. Document reasoning in the migration.
 
-| Relationship | ON DELETE |
-|---|---|
-| Junction tables, files, versions | CASCADE |
-| Financial records | RESTRICT |
-| Audit `_by` columns | SET NULL |
+| Relationship                     | ON DELETE |
+| -------------------------------- | --------- |
+| Junction tables, files, versions | CASCADE   |
+| Financial records                | RESTRICT  |
+| Audit `_by` columns              | SET NULL  |
 
 ⚠️ PostgreSQL CASCADE fires on hard DELETE only, soft-delete cascades require explicit AFTER UPDATE triggers.
 
@@ -156,6 +157,7 @@ GRANT EXECUTE ON FUNCTION public.my_fn() TO service_role;
 ⚠️ `REVOKE FROM authenticated` alone is insufficient, `authenticated` inherits grants on `PUBLIC`. Always revoke `PUBLIC` first.
 
 **Altering a function safely:**
+
 ```sql
 -- ✅ Return-type or signature change: DROP old signature, recreate, re-GRANT
 DROP FUNCTION IF EXISTS public.my_fn(uuid, text);  -- exact OLD signature
@@ -171,17 +173,18 @@ DROP removes all grants, always re-GRANT after. Use `RETURNS TABLE(...)` over `R
 
 ## Migration Safety
 
-| Risk | Operations | Action |
-|---|---|---|
-| SAFE | Add nullable col, index, table | Deploy directly |
-| CAUTION | NOT NULL, type change, constraint | 3-step: add-nullable → backfill → constrain |
-| DESTRUCTIVE | Drop col/table, rename | Explicit human authorization required |
+| Risk        | Operations                        | Action                                      |
+| ----------- | --------------------------------- | ------------------------------------------- |
+| SAFE        | Add nullable col, index, table    | Deploy directly                             |
+| CAUTION     | NOT NULL, type change, constraint | 3-step: add-nullable → backfill → constrain |
+| DESTRUCTIVE | Drop col/table, rename            | Explicit human authorization required       |
 
 **File naming:** `YYYYMMDDHHMMSS_{action}_{object}.sql` (UTC). Generate: `date -u +%Y%m%d%H%M%S`.
 
 **Before any migration:** check `pg_policies` for RLS dependencies, `pg_depend` for column deps, FK references if dropping.
 
 **New object grants** (Supabase 2026: no auto-grant to Data API):
+
 ```sql
 -- ✅ Every new table: enable RLS + explicit grants; missing = 404 / 42501
 ALTER TABLE public.your_table ENABLE ROW LEVEL SECURITY;
@@ -194,6 +197,7 @@ GRANT EXECUTE ON FUNCTION public.your_fn(...) TO authenticated;
 ```
 
 **RLS helper function dependency:**
+
 ```sql
 SELECT policyname, tablename FROM pg_policies
 WHERE qual::text ~* 'fn_name' OR with_check::text ~* 'fn_name';
@@ -236,6 +240,7 @@ SELECT al.id FROM audit_logs al JOIN profiles p ON al.user_id = p.id WHERE p.fir
 Other: N+1 (loop query → JOIN or `.in()` ≤100), `select('*')` (name columns), `DISTINCT` (fix the JOIN), UPDATE/DELETE without WHERE, `COUNT(*)` for existence (use `LIMIT 1`).
 
 **Silent RLS UPDATE failure** (ADR-0072):
+
 ```ts
 // ❌ RLS block → HTTP 200 + empty array; error is null
 // ✅ Chain .select('id').single() to detect zero-row update
@@ -248,13 +253,13 @@ if (error || !updated) throw new Error('Update failed or blocked by RLS');
 
 ## Count Strategies
 
-| Scenario | Strategy |
-|---|---|
-| Offset pagination | `COUNT(*) OVER()`, single query |
-| Cursor first page + filters | Separate `COUNT(*)`, cache in frontend, reset on filter change |
+| Scenario                      | Strategy                                                                         |
+| ----------------------------- | -------------------------------------------------------------------------------- |
+| Offset pagination             | `COUNT(*) OVER()`, single query                                                  |
+| Cursor first page + filters   | Separate `COUNT(*)`, cache in frontend, reset on filter change                   |
 | Cursor first page, no filters | `pg_class.reltuples` (instant); fallback `COUNT(*)` if result `< 0` (unANALYZEd) |
-| Cursor subsequent pages | Skip; return `null` |
-| Existence check | `SELECT 1 ... LIMIT 1`, never `COUNT(*)` |
+| Cursor subsequent pages       | Skip; return `null`                                                              |
+| Existence check               | `SELECT 1 ... LIMIT 1`, never `COUNT(*)`                                         |
 
 ---
 
@@ -317,12 +322,12 @@ Handle `23505` (unique violation) with a user-friendly message, not a raw DB err
 
 ## Validation: Defense in Depth
 
-| Layer | Tool | When |
-|---|---|---|
-| UX feedback | Zod (app) | Format, required, range |
-| Single-column integrity | CHECK constraint | Enum values, non-empty, range |
-| Cross-table business rules | BEFORE trigger | Queries other tables, raises exception |
-| Row-level access | RLS | Who can read/write |
+| Layer                      | Tool             | When                                   |
+| -------------------------- | ---------------- | -------------------------------------- |
+| UX feedback                | Zod (app)        | Format, required, range                |
+| Single-column integrity    | CHECK constraint | Enum values, non-empty, range          |
+| Cross-table business rules | BEFORE trigger   | Queries other tables, raises exception |
+| Row-level access           | RLS              | Who can read/write                     |
 
 If data corruption equals financial loss, enforce at DB layer. Both layers must agree.
 
@@ -339,7 +344,7 @@ CREATE TRIGGER validate_status_transition BEFORE UPDATE ON orders FOR EACH ROW
 -- ❌ CREATE TRIGGER trg1 ... EXECUTE FUNCTION update_stuff();
 ```
 
-One function per purpose; reuse across tables (`update_updated_at()` on every table).
+One function per purpose; reuse across tables (`set_updated_at()`).
 
 ---
 
@@ -362,4 +367,12 @@ Enforce `minLength >= 3` for pg_trgm inputs. `immutable_unaccent()` is orthogona
 
 ## Event Logging
 
-Three log tables: `analytics_events` (business), `audit_log` (compliance), `system_logs` (debugging). DDL + when-to-log matrix: ADR-0001 (logging tables) + the event-logging migration. Retention policy: ADR-0122.
+| Table                        | Holds                                    | Retention (ADR-0122) |
+| ---------------------------- | ---------------------------------------- | -------------------- |
+| `audit_logs`                 | Who changed what; append-only            | Kept                 |
+| `system_logs`                | Server errors and debug events           | 90 days              |
+| `integration_logs`           | Calls to external services               | 90 days              |
+| `analytics_events`           | Business events                          | 180 days             |
+| `email_logs`, `email_events` | Emails sent, delivery events from Resend | 180 days             |
+
+Write through the `log_*` RPCs, never with a direct INSERT. App wrappers: [observability-logging.md](observability-logging.md).

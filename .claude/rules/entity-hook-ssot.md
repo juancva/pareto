@@ -1,9 +1,6 @@
 ---
 paths:
   - "apps/web/**"
-standards:
-  - global/entity-hook-ssot
-  - global/data-fetching-strategy
 ---
 
 # Entity-Hook SSoT (Edit-Time Enforcement)
@@ -19,18 +16,18 @@ Flag when ALL of these are true:
 1. Editing a `.ts` or `.tsx` file under `apps/web/**` (NOT `packages/**`, tests, migrations, or server-side files)
 2. The file contains `supabase.rpc("get_` or `supabase.from("` targeting a listed entity
 3. The file does NOT import the canonical hook for that entity from `@repo/hooks`
-4. No authorized-skip comment is present above the query
+4. No `WHY: ` comment above the query explains the bypass
 
 ## READ-path entities (trigger on these)
 
-| RPC or table | Canonical hook |
-|---|---|
-| `get_my_profile` / `profiles` (own user) | `useProfile` |
-| `get_admin_users` / `profiles` (admin list) | `useAdminUsers` |
-| `get_admin_audit_logs` / `audit_logs` | `useAdminAuditLogs` |
-| `get_notification_flags` / `app_settings` | `useNotificationFlags` |
-| `get_app_settings` / `app_settings` | `useAppSettings` |
-| `get_legal_pages` / `legal_pages` | `useLegalPages` |
+| RPC or table                                | Canonical hook         |
+| ------------------------------------------- | ---------------------- |
+| `get_my_profile` / `profiles` (own user)    | `useProfile`           |
+| `get_admin_users` / `profiles` (admin list) | `useAdminUsers`        |
+| `get_admin_audit_logs` / `audit_logs`       | `useAdminAuditLogs`    |
+| `get_notification_flags` / `app_settings`   | `useNotificationFlags` |
+| `get_app_settings` / `app_settings`         | `useAppSettings`       |
+| `get_legal_pages` / `legal_pages`           | `useLegalPages`        |
 
 ## Do NOT flag (exempt patterns)
 
@@ -39,7 +36,7 @@ Flag when ALL of these are true:
 - File is a `"use server"` module (Server Actions)
 - Query is a mutation: RPC name contains `update_`, `delete_`, `create_`, `deactivate_`, `reactivate_`, `change_`, `reset_`
 - Query is fire-and-forget: RPC name contains `touch_`, `track_`, `log_`, `record_`
-- An authorized-skip comment is present: `// entity-hook-ssot: bypass —`
+- A `WHY: ` comment above the query names the constraint that forces the bypass
 - File already imports the canonical hook AND the raw call is for a different purpose (seeding, testing)
 - Live Query seeding code (`setQueryData`/`prefetchQuery` + `dehydrate` in a layout or a seed helper like `lib/auth/profile-cache.ts`): it populates the SAME cache slot the canonical hook reads; exempt per `.claude/rules/realtime-rsc-boundary.md` (ADR-0132)
 
@@ -50,8 +47,8 @@ Flag when ALL of these are true:
 Use `{useX}()` from `@repo/hooks` instead. All DTO mapping, URL derivation,
 and realtime subscriptions are handled by the hook.
 
-Server-side exception allowed with:
-// entity-hook-ssot: bypass — {reason} — authorized by {name} on {YYYY-MM-DD}
+If a constraint forces the raw call, say it above the query:
+// WHY: {constraint in one short sentence}
 ```
 
 ## Trigger B: raw DTO cast in a Server Component (should-fix)
@@ -73,7 +70,7 @@ Use `to{Entity}(raw, client)` from `@repo/hooks`, or prefetch via `{entity}Query
 
 ## Note: the "use client" wall
 
-Factory modules (`packages/hooks/src/queries/<entity>.ts`) MUST NOT carry `"use client"` and MUST NOT import `next/headers` or a cookie-bound server client. If you add `"use client"` there, Server Component prefetch breaks. `"use client"` belongs only on the thin `use-<entity>.ts` hook. (This rule's `paths:` is `apps/**`, so it does not fire inside `packages/`; the standard `global/data-fetching-strategy` is the enforcement surface, checked at review.)
+Factory modules (`packages/hooks/src/queries/<entity>.ts`) MUST NOT carry `"use client"` and MUST NOT import `next/headers` or a cookie-bound server client. If you add `"use client"` there, Server Component prefetch breaks. `"use client"` belongs only on the thin `use-<entity>.ts` hook. (This rule's `paths:` is `apps/**`, so it does not fire inside `packages/`; review checks it.)
 
 ## Reference
 
