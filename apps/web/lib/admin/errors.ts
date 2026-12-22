@@ -6,6 +6,7 @@ const MESSAGES: Record<AdminUserActionError, string> = {
   cannot_modify_admin: "Cannot modify another admin's account.",
   email_exists: "This email is already in use.",
   invalid_email: "Please enter a valid email address.",
+  conflict: "This record was changed by someone else. Reload and try again.",
   internal_error: "Something went wrong. Please try again.",
 };
 

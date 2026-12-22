@@ -44,6 +44,7 @@ export function useAdminUpdateProfile() {
 interface UpdateEmailInput {
   userId: string;
   newEmail: string;
+  expectedUpdatedAt: string;
 }
 
 export function useAdminUpdateEmail() {
@@ -51,16 +52,13 @@ export function useAdminUpdateEmail() {
 
   return useMutation({
     mutationFn: async (input: UpdateEmailInput) => {
-      const result = await changeUserEmailAction({
-        userId: input.userId,
-        newEmail: input.newEmail,
-      });
+      const result = await changeUserEmailAction(input);
       if (result.error) {
         throw new Error(adminActionErrorMessage(result.error));
       }
       return result.data;
     },
-    onSuccess: () => {
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
     },
     onError: (err) => reportError(err),

@@ -48,7 +48,7 @@ DECLARE
     'public.is_org_admin(uuid)',
     'public.get_my_organization_id()',
     'public.admin_update_user_profile(uuid, text, text, text, boolean, timestamp with time zone)',
-    'public.update_user_app_role(uuid, text)',
+    'public.update_user_app_role(uuid, text, timestamp with time zone)',
     'public.update_member_role(uuid, text, uuid)',
     'public.deactivate_user(uuid)',
     'public.reactivate_user(uuid)',

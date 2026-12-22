@@ -58,12 +58,20 @@ export function useSaveUser(user: AdminUser) {
       clearAvatar: avatar.kind === "remove",
     });
     if (values.appRole !== savedRef.current.appRole) {
-      const { updated_at } = await updateRole({ userId: user.id, newRole: values.appRole });
+      const { updated_at } = await updateRole({
+        userId: user.id,
+        newRole: values.appRole,
+        expectedUpdatedAt: savedRef.current.updatedAt,
+      });
       savedRef.current.updatedAt = updated_at;
       savedRef.current.appRole = values.appRole;
     }
     if (values.email !== savedRef.current.email) {
-      await updateEmail({ userId: user.id, newEmail: values.email });
+      await updateEmail({
+        userId: user.id,
+        newEmail: values.email,
+        expectedUpdatedAt: savedRef.current.updatedAt,
+      });
       savedRef.current.email = values.email;
     }
   }

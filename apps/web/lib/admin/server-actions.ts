@@ -15,6 +15,7 @@ export type AdminUserActionError =
   | "cannot_modify_admin"
   | "email_exists"
   | "invalid_email"
+  | "conflict"
   | "internal_error";
 
 const ATTEMPTED = {
@@ -180,7 +181,19 @@ export async function sendPasswordResetEmailAction(
 const changeEmailInputSchema = z.object({
   userId: z.guid(),
   newEmail: z.email(),
+  expectedUpdatedAt: z.iso.datetime({ offset: true }),
 });
+
+async function hasProfileVersion(userId: string, updatedAt: string): Promise<boolean> {
+  const { data, error } = await createServiceClient()
+    .from("profiles")
+    .select("id")
+    .eq("id", userId)
+    .eq("updated_at", updatedAt)
+    .maybeSingle();
+  if (error) throw new Error("The profile version could not be read", { cause: error });
+  return data !== null;
+}
 
 async function readSessionId(ctx: ActiveUserContext): Promise<string> {
   const { data, error } = await ctx.supabase.auth.getClaims();
@@ -202,6 +215,20 @@ async function closeSessions(targetUserId: string, keptSessionId?: string): Prom
     { code: error.code },
     { alert: true },
   );
+}
+
+async function updateEmailOfVersion(
+  userId: string,
+  { newEmail, expectedUpdatedAt }: z.infer<typeof changeEmailInputSchema>,
+): Promise<AdminUserActionError | null> {
+  if (!(await hasProfileVersion(userId, expectedUpdatedAt))) return "conflict";
+
+  const { error } = await createServiceClient().auth.admin.updateUserById(userId, {
+    email: newEmail,
+  });
+  if (!error) return null;
+  void logError("changeUserEmailAction", error.message, { code: error.code });
+  return mapAuthError(error);
 }
 
 export async function changeUserEmailAction(
@@ -236,13 +263,8 @@ export async function changeUserEmailAction(
     const isSelf = guard.targetUserId === ctx.user.id;
     const keptSessionId = isSelf ? await readSessionId(ctx) : undefined;
 
-    const { error } = await supabase.auth.admin.updateUserById(guard.targetUserId, {
-      email: parsed.data.newEmail,
-    });
-    if (error) {
-      void logError("changeUserEmailAction", error.message, { code: error.code });
-      return { data: null, error: mapAuthError(error) };
-    }
+    const refusal = await updateEmailOfVersion(guard.targetUserId, parsed.data);
+    if (refusal) return { data: null, error: refusal };
 
     await closeSessions(guard.targetUserId, keptSessionId);
 

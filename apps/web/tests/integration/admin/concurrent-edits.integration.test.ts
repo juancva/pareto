@@ -108,6 +108,24 @@ describe.skipIf(!RUN)("two admins edit the same thing (integration)", () => {
       expect((await save(first, role.data.updated_at, {})).error).toBeNull();
     });
 
+    it("refuses a role change based on an old version", async () => {
+      const seen = await openEditForm(second);
+      expect((await save(first, seen, { p_last_name: "Noether" })).error).toBeNull();
+
+      const { error } = await second.client.rpc("update_user_app_role", {
+        p_user_id: target.userId,
+        p_new_role: "admin",
+        p_expected_updated_at: seen,
+      });
+      expect(error?.code).toBe(CONFLICT);
+      const { data } = await service
+        .from("profiles")
+        .select("app_role")
+        .eq("id", target.userId)
+        .single();
+      expect(data).toEqual({ app_role: "standard" });
+    });
+
     it("lets only one of two simultaneous saves through", async () => {
       const seen = await openEditForm(first);
       const results = await Promise.all([

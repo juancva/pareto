@@ -816,7 +816,10 @@ export type Database = {
           isSetofReturn: false;
         };
       };
-      update_user_app_role: { Args: { p_new_role: string; p_user_id: string }; Returns: Json };
+      update_user_app_role: {
+        Args: { p_expected_updated_at?: string; p_new_role: string; p_user_id: string };
+        Returns: Json;
+      };
       upsert_app_setting: {
         Args: {
           p_description?: string;

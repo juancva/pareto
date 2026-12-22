@@ -9,20 +9,27 @@ import { sendPasswordResetEmailAction } from "@/lib/admin/server-actions";
 
 export { useAdminUsers, type AdminUser } from "@repo/hooks";
 
+interface UpdateRoleInput {
+  userId: string;
+  newRole: "admin" | "standard";
+  expectedUpdatedAt: string;
+}
+
 function useUpdateUserRole() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ userId, newRole }: { userId: string; newRole: "admin" | "standard" }) => {
+    mutationFn: async ({ userId, newRole, expectedUpdatedAt }: UpdateRoleInput) => {
       const supabase = createClient();
       const { data, error } = await supabase.rpc("update_user_app_role", {
         p_user_id: userId,
         p_new_role: newRole,
+        p_expected_updated_at: expectedUpdatedAt,
       });
       if (error) throw toAppError(error);
       return data as { id: string; app_role: string; updated_at: string };
     },
-    onSuccess: () => {
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
     },
     onError: (err) => reportError(err),

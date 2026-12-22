@@ -173,6 +173,24 @@ describe("EditUserDialog", () => {
     ]);
   });
 
+  it("changes the role and the email only on the version that its own save produced", async () => {
+    const { onClose } = renderDialog(adminUser);
+    chooseRole("Standard");
+    type("Email", "new@example.com");
+    save();
+    fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(callsTo("update_user_app_role")).toEqual([
+      expect.objectContaining({ p_expected_updated_at: "version-2" }),
+    ]);
+    expect(changeEmail).toHaveBeenCalledExactlyOnceWith({
+      userId: user.id,
+      newEmail: "new@example.com",
+      expectedUpdatedAt: "version-3",
+    });
+  });
+
   it("saves no field when the photo cannot be uploaded", async () => {
     uploadAvatar.mockRejectedValue(new Error("network"));
     const { onClose } = renderDialog();
