@@ -276,6 +276,12 @@ describe("sanitize: freeform-string regex scrub (defense in depth)", () => {
     ],
     ["Invalid URL: https://app.test#access_token=abc", `Invalid URL: https://app.test#${REDACTED}`],
     ['Bad link "/x?code=abc" (and /y?code=def)', `Bad link "/x?${REDACTED}" (and /y?${REDACTED})`],
+    ['Bad link /cb?next="/a"&code=SECRET', `Bad link /cb?${REDACTED}"/a"&code=${REDACTED}`],
+    ["Bad search ?token=abc&page=2", `Bad search ?token=${REDACTED}&page=2`],
+    [
+      'Bad hash #access_token=a&refresh_token="b"&token_hash=c',
+      `Bad hash #access_token=${REDACTED}&refresh_token=${REDACTED}"&token_hash=${REDACTED}`,
+    ],
   ])("scrubMessage strips the query and the fragment of a URL: %s", (message, scrubbed) => {
     expect(scrubMessage(message)).toBe(scrubbed);
   });

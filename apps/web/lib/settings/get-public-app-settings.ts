@@ -23,16 +23,26 @@ export interface PublicAppSettings {
 const FALLBACK_SUPPORT_EMAIL = "support@example.com";
 const FALLBACK_APP_NAME = "Pareto";
 
+const SECONDS_BETWEEN_FAILED_READS = 10;
+
+let lastFailure: { error: AppError; retryAt: number } | null = null;
+
 const fetchPublicAppSettings = unstable_cache(
   async (): Promise<PublicAppSetting[]> => {
+    if (lastFailure && Date.now() < lastFailure.retryAt) throw lastFailure.error;
     const supabase = createAnonServerClient();
     const { data, error } = await supabase.rpc("get_public_app_settings");
 
     if (error) {
+      const failure = toAppError(error);
+      lastFailure = {
+        error: failure,
+        retryAt: Date.now() + SECONDS_BETWEEN_FAILED_READS * 1000,
+      };
       await logError("settings.get_public_app_settings", error.message, {
         code: error.code,
       });
-      throw toAppError(error);
+      throw failure;
     }
 
     return data ?? [];
@@ -44,7 +54,7 @@ const fetchPublicAppSettings = unstable_cache(
 const limitStaticPageToSeconds = unstable_cache(
   async () => true,
   ["public-app-settings-unavailable"],
-  { revalidate: 10 },
+  { revalidate: SECONDS_BETWEEN_FAILED_READS },
 );
 
 async function renderDefaultsUntilTheNextRead(failure: unknown): Promise<PublicAppSetting[]> {

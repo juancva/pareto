@@ -31,7 +31,13 @@ vi.mock("@/lib/logging", () => ({
   logError: mockLogError,
 }));
 
+const TEN_SECONDS = 10_000;
+
+vi.useFakeTimers({ toFake: ["Date"] });
+const letTimePass = (ms: number) => vi.setSystemTime(Date.now() + ms);
+
 beforeEach(() => {
+  letTimePass(TEN_SECONDS);
   vi.clearAllMocks();
   cachedResults.clear();
   lifetimesUsed.clear();
@@ -169,15 +175,27 @@ describe("getPublicAppSettings", () => {
   });
 
   describe("a database failure is not remembered", () => {
-    it("reads the settings again on the next visit, and keeps those", async () => {
+    it("reads the settings again after ten seconds, and keeps those", async () => {
       mockRpc.mockResolvedValueOnce({ data: null, error: { message: "timeout", code: "57014" } });
       mockRpc.mockResolvedValue({ data: MOCK_SETTINGS, error: null });
 
       expect((await getPublicAppSettings()).raw).toEqual([]);
+      letTimePass(TEN_SECONDS);
       expect((await getPublicAppSettings()).raw).toEqual(MOCK_SETTINGS);
       await getPublicAppSettings();
 
       expect(mockRpc).toHaveBeenCalledTimes(2);
+    });
+
+    it("neither asks the database nor logs again within ten seconds of a failure", async () => {
+      mockRpc.mockResolvedValue({ data: null, error: { message: "timeout", code: "57014" } });
+
+      await getPublicAppSettings();
+      letTimePass(TEN_SECONDS - 1);
+      expect((await getPublicAppSettings()).raw).toEqual([]);
+
+      expect(mockRpc).toHaveBeenCalledOnce();
+      expect(mockLogError).toHaveBeenCalledOnce();
     });
 
     it("gives a static page that shows the defaults seconds to live, not minutes", async () => {
