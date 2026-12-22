@@ -2,7 +2,7 @@
 
 `supabase db dump` (pg_dump) silently drops, on every squash: function EXECUTE grants,
 anon least-privilege revokes, broadcast-topic ACLs, the `cron.job` rows that schedule the
-log purge, and the `app_settings` rows the code requires. Grants regressed in two squashes
+log purge, the `app_settings` rows the code requires and the `storage.buckets` rows with their limits. Grants regressed in two squashes
 (2026-05-19, 2026-05-24); the cron jobs were missing until 2026-12-22. This runbook is the
 manual guard plus its automated probe.
 
