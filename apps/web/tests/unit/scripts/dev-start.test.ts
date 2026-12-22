@@ -298,6 +298,31 @@ describe("dev-start.sh when several checkouts start", () => {
     expect(existsSync(join(project, LOCK))).toBe(false);
   });
 
+  it("skips a slot whose database still runs, and takes it only when forced", () => {
+    setup(config);
+    const [removed, worktree] = worktreesWithTheSameFirstSlot();
+    devStart(undefined, removed);
+    const slot = slotOf(removed);
+    git("worktree", "remove", "--force", removed);
+    stub("docker", `[ "$1" = ps ] && echo supabase_db_pareto-${slot}`);
+    stub("supabase", "");
+
+    devStart(undefined, worktree);
+    expect(slotOf(worktree)).toBeGreaterThan(0);
+    expect(slotOf(worktree)).not.toBe(slot);
+
+    const back = addWorktree("back");
+    devStart(slot, back);
+    expect(slotOf(back)).toBe(slot);
+  });
+
+  it("says how to return to the same slot when the config has to be restored", () => {
+    setup(config);
+    const worktree = addWorktree("restored");
+    devStart(3, worktree);
+    expect(() => devStart(5, worktree)).toThrow(/SUPABASE_WORKTREE_SLOT=5 pnpm dev:start/);
+  });
+
   it("offers only slots 1-9 when a port is busy", () => {
     setup(config);
     const worktree = addWorktree("busy");

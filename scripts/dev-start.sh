@@ -54,11 +54,11 @@ is_valid_slot() { [[ "$1" =~ ^[0-9]$ ]]; }
 
 slot_in_use_by_other() {
   local slot="$1"
-  local our_target
-  our_target="supabase_db_$(config_project_id "$CONFIG")-${slot}"
+  local slot_database
+  slot_database="supabase_db_$(config_project_id "$CONFIG")-${slot}"
 
-  if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$our_target"; then
-    return 1
+  if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$slot_database"; then
+    return 0
   fi
 
   local p
@@ -139,7 +139,8 @@ WORKTREE_SLOT=$(detect_worktree_slot)
 export SUPABASE_WORKTREE_SLOT="$WORKTREE_SLOT"
 
 print_config_restore_steps() {
-  echo -e "    ${YELLOW}Save any edit of yours in it, restore it, then run pnpm dev:start again:${NC}" >&2
+  local start="${1:+SUPABASE_WORKTREE_SLOT=$1 }pnpm dev:start"
+  echo -e "    ${YELLOW}Save any edit of yours in it, restore it, then run ${start}:${NC}" >&2
   echo -e "    ${YELLOW}  git update-index --no-skip-worktree $CONFIG${NC}" >&2
   echo -e "    ${YELLOW}  git checkout $CONFIG${NC}" >&2
 }
@@ -174,7 +175,7 @@ assert_shifted_from_committed_config() {
     echo -e "    ${RED}$CONFIG does not have the ports of slot ${slot}.${NC}" >&2
     echo "    It has:   $actual_ports" >&2
     echo "    Expected: $expected_ports" >&2
-    print_config_restore_steps
+    print_config_restore_steps "$slot"
     exit 1
   fi
 }
@@ -195,7 +196,7 @@ apply_slot_offset_to_config() {
 
   if head -1 "$config" 2>/dev/null | grep -q "^# WORKTREE_SLOT="; then
     echo -e "    ${RED}$config carries a different slot marker.${NC}" >&2
-    print_config_restore_steps
+    print_config_restore_steps "$slot"
     exit 1
   fi
 
