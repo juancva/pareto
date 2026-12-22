@@ -206,6 +206,29 @@ describe.skipIf(!RUN)("versions of the legal pages (integration)", () => {
       expect((await accept(version)).error?.code).toBe(REFUSED);
     });
 
+    it("counts for its own version and not for an older text with the same label", async () => {
+      const isAccepted = async (version: number) => {
+        const { data, error } = await admin.rpc("check_user_consent", {
+          p_document_type: "terms_of_service",
+          p_document_version: String(version),
+        });
+        expect(error).toBeNull();
+        return data;
+      };
+      const version = await shownVersion();
+      const { error } = await service.from("user_consents").insert({
+        user_id: adminId,
+        document_type: "terms_of_service",
+        document_version: String(version),
+        created_at: "2020-01-01T00:00:00Z",
+      });
+      expect(error).toBeNull();
+      expect(await isAccepted(version)).toBe(false);
+
+      expect((await accept(version)).error).toBeNull();
+      expect(await isAccepted(version)).toBe(true);
+    });
+
     it("is refused while the page is not published", async () => {
       const version = await shownVersion();
       expect((await save(newText(), { isPublished: false })).error).toBeNull();

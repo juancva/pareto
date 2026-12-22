@@ -1,13 +1,8 @@
 import "server-only";
 
 import { errorDetail } from "@repo/db/errors";
-import { writeConsents } from "@/lib/auth/record-consent";
-import {
-  readCurrentDocuments,
-  versionsOf,
-  type LegalDocument,
-} from "@/lib/legal/published-documents";
-import { logError } from "@/lib/logging";
+import { recordShownConsent, reportLostConsent } from "@/lib/auth/record-consent";
+import type { LegalDocument } from "@/lib/legal/published-documents";
 import type { createClient } from "@/lib/supabase/server";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
@@ -17,11 +12,6 @@ interface OAuthArrival {
   versionsFromCookie: string | undefined;
   requestHeaders: Headers;
 }
-
-const reportLostConsent = (context: Record<string, unknown>) =>
-  void logError("auth/callback", "Failed to record the consent of an OAuth sign-in", context, {
-    alert: true,
-  });
 
 async function readOAuthUserId(supabase: ServerClient): Promise<string | null> {
   const { data, error } = await supabase.auth.getClaims();
@@ -56,25 +46,14 @@ export async function recordOAuthConsent({
   try {
     const userId = await readOAuthUserId(supabase);
     if (!userId) return;
-
-    const current = await readCurrentDocuments();
-    if (!current) return;
-
-    const documents = await notAcceptedYet(supabase, current);
-    if (documents.length === 0) return;
-
-    if (versionsFromCookie !== versionsOf(current)) {
-      reportLostConsent({ versions: versionsFromCookie?.slice(0, 50) ?? "no cookie" });
-      return;
-    }
-
-    for (const lost of await writeConsents({ userId, documents, requestHeaders })) {
-      reportLostConsent({
-        documentType: lost.documentType,
-        error: errorDetail(lost.error).message,
-      });
-    }
+    await recordShownConsent({
+      source: "auth/callback",
+      shownVersions: versionsFromCookie,
+      userId,
+      requestHeaders,
+      keepPending: (documents) => notAcceptedYet(supabase, documents),
+    });
   } catch (error) {
-    reportLostConsent({ error: errorDetail(error).message });
+    reportLostConsent("auth/callback", { error: errorDetail(error).message });
   }
 }

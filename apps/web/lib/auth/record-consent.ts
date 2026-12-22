@@ -1,18 +1,27 @@
 import "server-only";
 
-import type { LegalDocument } from "@/lib/legal/published-documents";
+import { errorDetail } from "@repo/db/errors";
+import {
+  readCurrentDocuments,
+  versionsOf,
+  type LegalDocument,
+} from "@/lib/legal/published-documents";
+import { logError } from "@/lib/logging";
 import { getClientIp } from "@/lib/security/client-ip";
 import { createServiceClient } from "@/lib/supabase/service";
 
-interface Acceptance {
-  userId: string;
-  documents: LegalDocument[];
+type ConsentSource = "auth/callback" | "auth/confirm" | "action.auth.record_consent";
+
+interface ShownConsent {
+  source: ConsentSource;
+  shownVersions: string | undefined;
+  userId: string | undefined;
   requestHeaders: Headers;
+  keepPending?: (documents: LegalDocument[]) => Promise<LegalDocument[]>;
 }
 
-interface LostConsent {
-  documentType: LegalDocument["documentType"];
-  error: unknown;
+export function reportLostConsent(source: ConsentSource, context: Record<string, unknown>): void {
+  void logError(source, "The consent was not recorded", context, { alert: true });
 }
 
 async function writeConsent(
@@ -30,16 +39,41 @@ async function writeConsent(
   if (error) throw error;
 }
 
-export async function writeConsents({
+export async function recordShownConsent({
+  source,
+  shownVersions,
   userId,
-  documents,
   requestHeaders,
-}: Acceptance): Promise<LostConsent[]> {
-  const lost: LostConsent[] = [];
-  for (const document of documents) {
-    await writeConsent(userId, document, requestHeaders).catch((error: unknown) =>
-      lost.push({ documentType: document.documentType, error }),
-    );
+  keepPending = async (documents) => documents,
+}: ShownConsent): Promise<"invalid_input" | "unexpected" | null> {
+  try {
+    const current = await readCurrentDocuments();
+    if (!current && !shownVersions) return null;
+
+    const pending = current && (await keepPending(current));
+    if (pending?.length === 0) return null;
+
+    if (!pending || !userId || shownVersions !== versionsOf(current)) {
+      reportLostConsent(source, {
+        hasSession: Boolean(userId),
+        versions: shownVersions?.slice(0, 50) ?? "none",
+      });
+      return "invalid_input";
+    }
+
+    let failure: "unexpected" | null = null;
+    for (const document of pending) {
+      await writeConsent(userId, document, requestHeaders).catch((error: unknown) => {
+        failure = "unexpected";
+        reportLostConsent(source, {
+          documentType: document.documentType,
+          error: errorDetail(error).message,
+        });
+      });
+    }
+    return failure;
+  } catch (error) {
+    reportLostConsent(source, { error: errorDetail(error).message });
+    return "unexpected";
   }
-  return lost;
 }

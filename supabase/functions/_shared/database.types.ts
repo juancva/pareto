@@ -719,6 +719,7 @@ export type Database = {
           table_name: string;
         }[];
       };
+      has_visible_text: { Args: { p_html: string }; Returns: boolean };
       has_welcome_email: { Args: { p_user_id: string }; Returns: boolean };
       immutable_unaccent: { Args: { "": string }; Returns: string };
       is_active_user: { Args: Record<PropertyKey, never>; Returns: boolean };

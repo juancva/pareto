@@ -170,3 +170,34 @@ END;
 $function$;
 
 COMMENT ON FUNCTION public.record_consent(uuid, text, text, inet, text) IS 'Records the consent of a user as evidence, only for the version of the legal page that is published now; a publication in progress makes it wait. Only the web server calls it, because it knows the real IP address and which versions the person saw.';
+
+-- replaces check_user_consent from 20260612024824_squashed_baseline.sql
+CREATE OR REPLACE FUNCTION public.check_user_consent(p_document_type text, p_document_version text)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+BEGIN
+  IF (SELECT auth.uid()) IS NULL THEN
+    RAISE EXCEPTION 'Not authenticated'
+      USING ERRCODE = '28000';
+  END IF;
+
+  RETURN EXISTS (
+    SELECT 1
+    FROM public.user_consents uc
+    JOIN public.legal_page_versions v
+      ON v.slug = CASE uc.document_type WHEN 'terms_of_service' THEN 'terms' ELSE 'privacy' END
+      AND v.version::text = uc.document_version
+    WHERE uc.user_id = (SELECT auth.uid())
+      AND uc.document_type = p_document_type
+      AND uc.document_version = p_document_version
+      AND uc.accepted = true
+      AND uc.created_at >= v.published_at
+  );
+END;
+$function$;
+
+COMMENT ON FUNCTION public.check_user_consent(text, text) IS 'Returns true if the current user has accepted the given version of the document. A consent older than that version does not count: its label came from an environment variable and names another text.';

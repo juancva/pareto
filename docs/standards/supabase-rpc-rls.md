@@ -290,7 +290,7 @@ The token carries `app_role` (ADR-0129). The name matters: `role` is reserved an
 
 ### Consent of an OAuth sign-in
 
-The buttons on `/login` and `/sign-up` show that continuing accepts the terms, and the click keeps the versions it showed in the cookie `shown-terms`: ten minutes, `SameSite=Lax`, only for `/callback`. `/callback` always clears it and uses it only when the `amr` claim of the new session says `oauth`, so an email link cannot spend it. It records what the person had not accepted yet. Without the cookie, or with an old version, it records nothing, and raises an alert only if the person has no consent for the published versions. The versions never travel in the address, because anybody can write one.
+The buttons on `/login` and `/sign-up` show that continuing accepts the terms, and the click keeps the versions it showed in the cookie `shown-terms`: ten minutes, `SameSite=Lax`, only for `/callback`. `/callback` always clears it and uses it only when the `amr` claim of the new session says `oauth`, so an email link cannot spend it. It records what the person had not accepted yet. Without the cookie, or with an old version, it records nothing, and raises an alert only if the person has no consent for the published versions, or if a page was unpublished after the click. The versions never travel in the address, because anybody can write one.
 
 ---
 

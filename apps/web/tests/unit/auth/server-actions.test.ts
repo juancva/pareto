@@ -49,6 +49,14 @@ function makeHeaders(overrides: Record<string, string> = {}) {
 }
 
 describe("recordConsent", () => {
+  const expectAlert = (context: unknown) =>
+    expect(mockLogError).toHaveBeenCalledExactlyOnceWith(
+      "action.auth.record_consent",
+      "The consent was not recorded",
+      context,
+      { alert: true },
+    );
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockGetUser.mockResolvedValue({
@@ -94,6 +102,7 @@ describe("recordConsent", () => {
       const result = await recordConsent(shownVersions);
       expect(result.error?.code).toBe("invalid_input");
       expect(mockRpc).not.toHaveBeenCalled();
+      expectAlert(expect.objectContaining({ hasSession: true }));
     },
   );
 
@@ -103,6 +112,7 @@ describe("recordConsent", () => {
     );
     expect((await recordConsent("3,2")).error?.code).toBe("invalid_input");
     expect(mockRpc).not.toHaveBeenCalled();
+    expectAlert(expect.objectContaining({ versions: "3,2" }));
   });
 
   it("refuses a deactivated user", async () => {
@@ -123,18 +133,17 @@ describe("recordConsent", () => {
     );
   });
 
-  it("returns ActionError when RPC returns an error (mapped by withAction)", async () => {
+  it("returns an error and raises an alert for each consent that the database refuses", async () => {
     mockRpc.mockResolvedValue({ error: { message: "RLS policy violation" } });
 
     const result = await recordConsent("3,2");
 
     expect(result.error).not.toBeNull();
     expect(result.error?.code).toBe("unexpected");
-    expect(mockLogError).toHaveBeenCalledWith(
-      "action.auth.record_consent",
-      "RLS policy violation",
-      expect.objectContaining({ reference: result.error?.reference }),
-    );
+    expect(mockLogError.mock.calls.map(([, , context]) => context)).toEqual([
+      { documentType: "terms_of_service", error: "RLS policy violation" },
+      { documentType: "privacy_policy", error: "RLS policy violation" },
+    ]);
   });
 
   it("returns ActionError when an exception is thrown (network error, etc.)", async () => {

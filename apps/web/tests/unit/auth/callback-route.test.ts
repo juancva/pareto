@@ -187,7 +187,7 @@ describe("GET /callback", () => {
   });
 
   describe("consent of a person who came from an OAuth provider", () => {
-    const LOST = "Failed to record the consent of an OAuth sign-in";
+    const LOST = "The consent was not recorded";
     const acceptedBefore = new Set<string>();
 
     const arrive = async (params: Record<string, string> = {}) => {
@@ -291,6 +291,16 @@ describe("GET /callback", () => {
       expect(alerts()).toEqual([]);
     });
 
+    it("raises an alert when a page was unpublished after the button showed the terms", async () => {
+      cookieJar.shown = "3,2";
+      mockReadLegalPage.mockResolvedValue(null);
+      await arrive();
+      expect(recorded()).toEqual([]);
+      expect(alerts()).toEqual([
+        ["auth/callback", LOST, expect.objectContaining({ versions: "3,2" }), { alert: true }],
+      ]);
+    });
+
     it.each([
       [
         "the database refuses it",
@@ -299,6 +309,10 @@ describe("GET /callback", () => {
       [
         "the earlier consent cannot be read",
         () => mockRpc.mockResolvedValue({ data: null, error: { message: "down" } }),
+      ],
+      [
+        "the session cannot be read",
+        () => mockGetClaims.mockResolvedValue({ data: null, error: { message: "down" } }),
       ],
       ["the versions cannot be read", () => mockReadLegalPage.mockRejectedValue(new Error("down"))],
     ])("lets the person in and raises an alert when %s", async (_case, fail) => {

@@ -25,6 +25,7 @@ DECLARE
     'public.enforce_append_only()',
     'public.record_legal_page_version()',
     'public.validate_legal_page_text()',
+    'public.has_visible_text(text)',
     'public.protect_profile_fields()',
     'public.set_audit_user()',
     'public.set_updated_at()',

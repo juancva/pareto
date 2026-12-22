@@ -14,7 +14,7 @@ Run it before a production deploy, and the smoke test right after. Before the fi
 **Database**
 
 - [ ] CI is green on the commit you release
-- [ ] Migrations are applied (`supabase db push --remote=<ref>`), and the seed was not run
+- [ ] Migrations are applied (`supabase db push --remote=<ref>`), and the seed was not run. Deploy the app right after them: until then the old app runs on the new database
 - [ ] New tables have row security, tested with a user from another organization
 - [ ] Backups are on in the Supabase dashboard
 - [ ] Every Edge Function is deployed, with no function name (`supabase functions deploy --remote=<ref>`), right after the migrations they need. Uploads use the storage functions, and the daily job calls `storage-remove-leftovers`

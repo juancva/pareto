@@ -7,8 +7,7 @@ import { logError, logAudit } from "@/lib/logging";
 import { AUTH_EVENT_ACTIONS, ENTITY_TYPES, type AuthEventAction } from "@/lib/audit/types";
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
-import { writeConsents } from "@/lib/auth/record-consent";
-import { readCurrentDocuments, versionsOf } from "@/lib/legal/published-documents";
+import { recordShownConsent } from "@/lib/auth/record-consent";
 
 const authEventTypeSchema = z.enum([...AUTH_EVENT_ACTIONS] as [
   AuthEventAction,
@@ -37,15 +36,12 @@ export async function logAuthEvent(type: unknown): Promise<void> {
 
 export async function recordConsent(shownVersions: unknown) {
   return withAction("auth.record_consent", { guard: "active" }, async ({ user }) => {
-    const documents = await readCurrentDocuments();
-    if (!documents || shownVersions !== versionsOf(documents)) return actionFail("invalid_input");
-
-    const [lost] = await writeConsents({
+    const failure = await recordShownConsent({
+      source: "action.auth.record_consent",
+      shownVersions: typeof shownVersions === "string" ? shownVersions : undefined,
       userId: user.id,
-      documents,
       requestHeaders: await headers(),
     });
-    if (lost) throw lost.error;
-    return null;
+    return failure && actionFail(failure);
   });
 }

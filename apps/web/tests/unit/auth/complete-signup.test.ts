@@ -94,7 +94,7 @@ describe("completeSignup", () => {
     expect(mockRpc).not.toHaveBeenCalled();
     expect(mockLogError).toHaveBeenCalledExactlyOnceWith(
       "auth/confirm",
-      "Failed to record consent post-confirmation",
+      "The consent was not recorded",
       expect.anything(),
       { alert: true },
     );
@@ -107,7 +107,7 @@ describe("completeSignup", () => {
       expect(mockRpc).not.toHaveBeenCalled();
       expect(mockLogError).toHaveBeenCalledWith(
         "auth/confirm",
-        "Failed to record consent post-confirmation",
+        "The consent was not recorded",
         expect.anything(),
         { alert: true },
       );
@@ -119,7 +119,7 @@ describe("completeSignup", () => {
     expect(mockRpc).not.toHaveBeenCalled();
     expect(mockLogError).toHaveBeenCalledWith(
       "auth/confirm",
-      "Failed to record consent post-confirmation",
+      "The consent was not recorded",
       expect.anything(),
       { alert: true },
     );
@@ -130,16 +130,22 @@ describe("completeSignup", () => {
     expect(mockRpc).not.toHaveBeenCalled();
     expect(mockLogError).toHaveBeenCalledExactlyOnceWith(
       "auth/callback",
-      "Failed to record consent post-confirmation",
+      "The consent was not recorded",
       expect.anything(),
       { alert: true },
     );
   });
 
-  it("skips consent when one of the two pages is not published", async () => {
+  it("records nothing when a page was unpublished after it was shown, and raises an alert", async () => {
     published.delete("privacy");
     await run("consent=3,2");
     expect(mockRpc).not.toHaveBeenCalled();
+    expect(mockLogError).toHaveBeenCalledExactlyOnceWith(
+      "auth/confirm",
+      "The consent was not recorded",
+      expect.objectContaining({ versions: "3,2" }),
+      { alert: true },
+    );
   });
 
   it("alerts on a consent failure and still sends the welcome email", async () => {
@@ -148,7 +154,7 @@ describe("completeSignup", () => {
     expect(mockLogError).toHaveBeenCalledTimes(2);
     expect(mockLogError).toHaveBeenCalledWith(
       "auth/confirm",
-      "Failed to record consent post-confirmation",
+      "The consent was not recorded",
       { documentType: "terms_of_service", error: "refused" },
       { alert: true },
     );
@@ -170,7 +176,7 @@ describe("completeSignup", () => {
     expect(mockRpc).not.toHaveBeenCalled();
     expect(mockLogError).toHaveBeenCalledExactlyOnceWith(
       "auth/confirm",
-      "Failed to record consent post-confirmation",
+      "The consent was not recorded",
       { error: "database down" },
       { alert: true },
     );
