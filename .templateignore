@@ -46,20 +46,5 @@ testsprite_tests
 .claude/agent-memory
 .claude/worktrees
 
-# Pareto-internal ADRs (process/tooling, not template architecture)
-docs/decisions/0002-testing-in-phase-one.md
-docs/decisions/0004-phase-one-scope-user-location-sms-impersonation.md
-docs/decisions/0006-builder-specialization.md
-docs/decisions/0007-ai-build-loop-v3-review-enhancement.md
-docs/decisions/0008-re-scope-phase-one-pareto-filter.md
-docs/decisions/0013-two-tier-role-system.md
-docs/decisions/0015-role-hierarchy-owner-only-escalation.md
-docs/decisions/0016-revoke-role-owner-only-parity.md
-docs/decisions/0021-qa-tool-hierarchy.md
-docs/decisions/0039-planning-id-schema-v2.md
-docs/decisions/0040-shadcn-skills-user-level.md
-docs/decisions/0058-mobile-migration-before-band-b.md
-docs/decisions/0063-monorepo-structure-audit-cleanup.md
-
 # Security findings (Pareto-internal audit ledger)
 docs/security

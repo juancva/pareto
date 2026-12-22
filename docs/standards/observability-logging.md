@@ -12,6 +12,8 @@
 | DB logging    | `apps/web/lib/logging/`       | Always-on        | Persists to `system_logs`; no vendor dep; queryable via SQL |
 | Observability | `apps/web/lib/observability/` | Opt-in (PostHog) | Error tracking, product analytics, session replay           |
 
+The browser cannot write to the log tables: `log_event()` runs only for `service_role`, so nobody can flood them with a public key. Browser code reports with `reportError()`.
+
 PostHog is **OFF on localhost** by default. Set `NEXT_PUBLIC_OBSERVABILITY_ENABLED=true` for QA sessions.
 
 ```ts

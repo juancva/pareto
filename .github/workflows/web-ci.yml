@@ -96,19 +96,19 @@ jobs:
             --include='*.cjs' --include='*.sh' --include='*.md' \
             | grep -v node_modules | grep -v '\.git/' \
             | grep -v 'pnpm-lock.yaml' \
-            | grep -vE '(^|/)docs/(decisions|archive|security)/' \
+            | grep -vE '(^|/)docs/security/' \
             | grep -vE '(^|/)docs/index\.yml' \
             | grep -vE 'trees/' \
             | grep -vE '\.github/workflows/web-ci\.yml' \
             | grep -vE '\.c(ursor|laude)/rules/workspace-scope-neutral\.(mdc|md)' \
             | head -10)
           if [ -n "$FOUND" ]; then
-            echo "ERROR: @pareto/ scope found in non-historical files:"
+            echo "ERROR: @pareto/ scope found in these files:"
             echo "$FOUND"
             echo "The workspace scope must be @repo/*. See .claude/rules/workspace-scope-neutral.md"
             exit 1
           fi
-          echo "✓ Scope check passed: no @pareto/ references outside historical docs"
+          echo "✓ Scope check passed: no @pareto/ references"
 
       - name: Lint
         run: pnpm lint

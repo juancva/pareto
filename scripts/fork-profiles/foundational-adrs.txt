@@ -1,25 +1,30 @@
 # Foundational ADRs preserved in fork-light profile.
 #
-# One ADR ID per line (4-digit zero-padded, matches docs/decisions/NNNN-*.md prefix).
+# One ADR ID per line (4-digit zero-padded, matches docs/adr/NNNN-*.md prefix).
 # Lines starting with # and blank lines are ignored.
 #
-# ADRs in this list survive in docs/decisions/ in a fork-light project.
+# ADRs in this list survive in docs/adr/ in a fork-light project.
 # All other ADRs are moved to docs/archive/fork-light-adrs-archive/.
 #
 # Curation principle: keep architectural decisions that constrain ANY app built
-# on this stack. Drop decisions that document Pareto-as-product history
-# (phase scoping, feature scope, UI placement, migration sequencing).
+# on this stack. Archive decisions about one feature.
 #
 # Edit this file BEFORE running scripts/create-project-light.sh to customize
 # what your fork inherits.
 
-0001  # four-table logging system (logging primitives ship with the stack)
-0011  # RLS strategy (pragmatic RLS baseline)
-0020  # db-first logging philosophy (logging architecture, not feature scope)
-0022  # PostHog optional + db logging default (observability primitive)
-0034  # custom GUC trigger bypass (security/RLS gotcha you WILL hit)
-0041  # URL parser redirect validation (auth security inviolable)
-0059  # monorepo structure lock contract (structural backbone)
-0062  # backend layer selection (RPC > Edge > Route > Server Action)
-0072  # revoke anon grants on privileged RPCs (RLS silent-failure class)
-0088  # entity-hook SSoT (data layer convention)
+0009  # local Supabase, dev branch, squash into main
+0022  # database logging is the baseline, PostHog is optional
+0028  # role model: two columns on profiles
+0032  # the proxy never calls the database
+0041  # redirect validation
+0062  # backend layers
+0077  # audit logs are written by server code
+0080  # Node and Deno twins stay equal
+0088  # one hook per entity
+0096  # hardening migration after a squash
+0101  # empty search_path in SECURITY DEFINER functions
+0113  # data fetching pattern
+0127  # neutral package scope
+0128  # explicit grants for the Data API
+0129  # app role in the token
+0138  # new projects copy the migrations

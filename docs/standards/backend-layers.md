@@ -2,7 +2,7 @@
 
 Stack expression of the universal principle "writes go through a validated server boundary." The layer you pick determines RLS enforcement, rollback safety, and which clients can call it. Choose the **simplest layer that covers the need**; escalate only with a concrete reason.
 
-ADR: `docs/decisions/0062-backend-layer-selection.md`
+ADR: `docs/adr/0062-backend-layer-selection.md`
 
 ---
 
@@ -67,11 +67,11 @@ The matrix above answers "which layer." This table answers "which layer + which 
 
 | Mutation reach                | Audit need                                 | Layer             | Location                             | Audit mechanism                                                           |
 | ----------------------------- | ------------------------------------------ | ----------------- | ------------------------------------ | ------------------------------------------------------------------------- |
-| Web-only (passes 2-year test) | Strict (compliance, fintech, role changes) | **Server Action** | `apps/web/lib/actions/**`            | `logAudit()` post-`rpc()`, atomic, ADR-0077                               |
+| Web-only (passes 2-year test) | Strict (compliance, fintech, role changes) | **Server Action** | `apps/web/lib/actions/**`            | `logAudit()` after `rpc()`, not atomic (ADR-0077)                         |
 | Any client, SQL-pure          | Strict                                     | **Edge Function** | `supabase/functions/{name}/index.ts` | `logAudit` RPC inside function, atomic                                    |
-| Any client, SQL-pure          | Best-effort                                | **RPC from hook** | `packages/hooks/src/`, ADR-0081      | Fire-and-forget thin SA in `onSuccess`; document tradeoff in hook comment |
+| Any client, SQL-pure          | Best-effort                                | **RPC from hook** | `packages/hooks/src/`, ADR-0088      | Fire-and-forget thin SA in `onSuccess`; document tradeoff in hook comment |
 | Any client, not SQL-pure      | Best-effort                                | **Edge Function** | same                                 | same                                                                      |
-| Any client                    | None (intentional)                         | **RPC from hook** | `packages/hooks/src/`                | Document gap as a deferred ADR (ADR-0082 pattern)                         |
+| Any client                    | None (intentional)                         | **RPC from hook** | `packages/hooks/src/`                | Accepted gap, stated in ADR-0077                                          |
 
 **Decision rule (apply in order):**
 
@@ -155,6 +155,8 @@ This is the stack expression of the "deep modules" and "RPC-first" pillars in `~
 ---
 
 ## Code patterns
+
+A Server Action checks the session with `getUser()` before it calls the RPC, and returns a typed error without one. RLS still decides; the check only gives a clear message.
 
 ```ts
 // RPC: default for SQL-pure reads and writes

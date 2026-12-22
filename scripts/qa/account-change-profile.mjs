@@ -95,11 +95,11 @@ await runFlow({ flow: FLOW, runDir: RUN_DIR }, async ({ step }) => {
     );
   });
 
-  await step('db: audit_logs (best-effort — ADR-0082 deferral)', async () => {
+  await step('db: audit_logs (best-effort — ADR-0077 deferral)', async () => {
     const logs = await findAuditLogsForUser(userId, { limit: 20 });
     const entry = logs.find(l => l.action === 'user.profile_updated');
     if (!entry) {
-      console.warn(`[account-change-profile] audit_logs: no 'user.profile_updated' entry (ADR-0082: deferred). Present: ${logs.map(l => l.action).join(', ') || 'none'}`);
+      console.warn(`[account-change-profile] audit_logs: no 'user.profile_updated' entry (ADR-0077: deferred). Present: ${logs.map(l => l.action).join(', ') || 'none'}`);
     }
   });
 

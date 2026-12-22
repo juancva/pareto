@@ -8,7 +8,7 @@ PROJECT_NAME="${1:-}"
 if [[ -z "$PROJECT_NAME" ]]; then
   echo "Usage: ./scripts/create-project-light.sh <project-name> [--no-github]"
   echo ""
-  echo "Fork-light: inherits ~10 foundational ADRs, archives the rest."
+  echo "Fork-light: inherits the foundational ADRs, archives the rest."
   echo "See: scripts/fork-profiles/foundational-adrs.txt"
   exit 1
 fi
@@ -27,7 +27,7 @@ echo "=== Running create-project.sh (full profile baseline) ==="
 echo ""
 echo "=== Applying fork-light profile: filtering ADRs ==="
 
-ADR_DIR="$TARGET_DIR/docs/decisions"
+ADR_DIR="$TARGET_DIR/docs/adr"
 ARCHIVE_DIR="$TARGET_DIR/docs/archive/fork-light-adrs-archive"
 
 if [[ ! -d "$ADR_DIR" ]]; then
@@ -77,40 +77,38 @@ cat > "$ARCHIVE_DIR/INDEX.md" <<'EOF'
 
 These Architecture Decision Records were inherited from the Pareto upstream
 template and archived here by `scripts/create-project-light.sh` because they
-documented Pareto-as-product history rather than architectural inviolables.
+affect one feature rather than every app built on this stack.
 
 They are kept (not deleted) so you can:
 
 - Read them for context if you hit a similar decision.
-- Promote one back to `docs/decisions/` if you adopt the pattern.
+- Promote one back to `docs/adr/` if you adopt the pattern.
 - Reference upstream Pareto evolution without re-deriving the rationale.
 
-## What stays in `docs/decisions/`
+## What stays in `docs/adr/`
 
-Foundational ADRs (architectural inviolables) listed in
-`scripts/fork-profiles/foundational-adrs.txt`. Examples: logging primitives,
-RLS strategy, backend layer hierarchy, monorepo structure contract,
-entity-hook SSoT, cross-platform parity.
+The decisions listed in `scripts/fork-profiles/foundational-adrs.txt`. Examples:
+role model, backend layers, database logging, grants, one hook per entity.
 
 ## What lives here
 
-Everything else: phase scoping, UI placement, feature roadmaps, and the
-gradual evolution of Pareto from auth-only to its current shape.
+Everything else. These decisions still describe how the code you inherited
+works, so the code and the standards may cite them by number.
 
 ## Upstream reference
 
-Full Pareto ADR history: https://github.com/juancva/pareto/tree/main/docs/decisions
+All ADRs of the template: https://github.com/juancva/pareto/tree/main/docs/adr
 
 ## Re-promote an ADR
 
 ```bash
-mv docs/archive/fork-light-adrs-archive/00NN-*.md docs/decisions/
+mv docs/archive/fork-light-adrs-archive/00NN-*.md docs/adr/
 # Then add its ID to scripts/fork-profiles/foundational-adrs.txt (optional,
 # only matters if you re-run create-project-light.sh against this repo).
 ```
 EOF
 
-echo "  Kept (foundational):  $KEPT ADRs in docs/decisions/"
+echo "  Kept (foundational):  $KEPT ADRs in docs/adr/"
 echo "  Archived (historical): $ARCHIVED ADRs in docs/archive/fork-light-adrs-archive/"
 
 if [[ "$ARCHIVED" -eq 0 ]]; then
@@ -125,7 +123,7 @@ if ! git rev-parse --git-dir >/dev/null 2>&1; then
   exit 1
 fi
 
-git add docs/decisions docs/archive
+git add docs/adr docs/archive
 COMMIT_MSG="chore: apply fork-light profile (archive $ARCHIVED historical ADRs)"
 
 if ! git commit -m "$COMMIT_MSG"; then

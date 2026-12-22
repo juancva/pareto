@@ -166,8 +166,8 @@ Settings tabs keep the active tab in the URL, never in `useState`. Values are ke
 
 | Area                                                          | Today                                                             | Why                                                                 |
 | ------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Account (`/admin/account/profile`, `/portal/account/profile`) | Route segments via `[[...tab]]`, validated against `ACCOUNT_TABS` | ADR-0117 chose this so the breadcrumb can name the active tab       |
-| `/admin/settings`                                             | `?tab=` via nuqs                                                  | Predates ADR-0117, which says not to copy it for new settings pages |
+| Account (`/admin/account/profile`, `/portal/account/profile`) | Route segments via `[[...tab]]`, validated against `ACCOUNT_TABS` | The breadcrumb can name the active tab. This is the decided pattern |
+| `/admin/settings`                                             | `?tab=` via nuqs                                                  | Older. Do not copy it for a new settings page                       |
 
 Whether `/admin/settings` moves to route segments is not decided.
 
