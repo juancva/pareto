@@ -1,25 +1,26 @@
 import { createClient } from "@repo/db";
 import { toAppError } from "@repo/db/errors";
+import { z } from "zod/v4";
 import { withUploadTimeout } from "./timeout";
 
-type Envelope<T> = { data?: T; error?: { code: string; message: string } | null } | null;
+const refusalSchema = z.object({ error: z.object({ code: z.string(), message: z.string() }) });
 
 async function answeredFailure(error: unknown): Promise<unknown> {
-  const response = (error as { context?: unknown }).context;
-  if (!(response instanceof Response)) return error;
-  const envelope = (await response.json().catch(() => null)) as Envelope<never>;
-  return envelope?.error ?? error;
+  if (!(error instanceof Error && "context" in error)) return error;
+  if (!(error.context instanceof Response)) return error;
+  const refusal = refusalSchema.safeParse(await error.context.json().catch(() => null));
+  return refusal.success ? refusal.data.error : error;
 }
 
-export async function callStorageFunction<T>(
+export async function callStorageFunction(
   name: string,
   body: Record<string, unknown>,
   timeoutMs: number,
-): Promise<T | undefined> {
+): Promise<unknown> {
   const { data, error } = await withUploadTimeout(
-    () => createClient().functions.invoke<Envelope<T>>(name, { body }),
+    () => createClient().functions.invoke<unknown>(name, { body }),
     timeoutMs,
   );
   if (error) throw toAppError(await answeredFailure(error));
-  return data?.data;
+  return data;
 }

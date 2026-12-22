@@ -43,6 +43,23 @@ const PAGE_AFTER: Record<string, { row: string; next: string | null }> = {
   "cursor-2": { row: "page.three", next: null },
 };
 
+const auditRow = (action: string) => ({
+  id: action,
+  user_id: null,
+  user_first_name: null,
+  user_last_name: null,
+  user_email: null,
+  user_avatar_url: null,
+  user_updated_at: null,
+  action,
+  entity_type: null,
+  entity_id: null,
+  before_data: null,
+  after_data: null,
+  ip_address: null,
+  created_at: "2026-01-01T00:00:00Z",
+});
+
 let answerPending: Array<() => void> = [];
 
 function requests(): RpcArgs[] {
@@ -83,7 +100,7 @@ beforeEach(() => {
         answerPending.push(() =>
           resolve({
             data: {
-              data: [{ id: page.row, action: page.row, created_at: "2026-01-01T00:00:00Z" }],
+              data: [auditRow(page.row)],
               has_more: page.next !== null,
               next_cursor: page.next,
               total_count: args.p_cursor ? null : 3,

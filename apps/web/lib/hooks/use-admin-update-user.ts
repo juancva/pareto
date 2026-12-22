@@ -3,7 +3,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
 import { toAppError } from "@repo/db/errors";
-import { adminUsersKeys } from "@repo/hooks";
+import { parseReply } from "@repo/db/parse-reply";
+import { adminUsersKeys, savedUserSchema } from "@repo/hooks";
 import { unwrapAction } from "@/lib/actions/types";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { changeUserEmailAction } from "@/lib/admin/server-actions";
@@ -32,7 +33,7 @@ export function useAdminUpdateProfile() {
         p_expected_updated_at: input.expectedUpdatedAt,
       });
       if (error) throw toAppError(error);
-      return data as { id: string; updated_at: string };
+      return parseReply(savedUserSchema, data, "admin_update_user_profile");
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });

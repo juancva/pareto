@@ -71,6 +71,27 @@ const user: AdminUser = {
   lastActiveAt: null,
 };
 
+const SAVED_WITH_PHOTO = {
+  id: user.id,
+  email: user.email,
+  first_name: "Test",
+  last_name: "User",
+  avatar_url: "path/to/avatar",
+  app_role: "standard",
+  org_role: "member",
+  is_active: true,
+  created_at: user.createdAt,
+  updated_at: "version-2",
+  deactivated_at: null,
+  last_sign_in_at: null,
+  last_active_at: null,
+};
+
+const pageOf = (rows: unknown[]) => ({
+  data: { data: rows, total: rows.length, page: 1, page_size: 10, total_pages: 1 },
+  error: null,
+});
+
 const adminUser: AdminUser = { ...user, appRole: "admin" };
 
 function renderDialog(target = user) {
@@ -250,17 +271,14 @@ describe("EditUserDialog", () => {
       replacedUrl: null,
       readSavedUrl: expect.any(Function),
     });
-    const [{ readSavedUrl }] = removeUnusedAvatars.mock.calls[0];
-    rpc.mockResolvedValue({
-      data: { data: [{ id: user.id, avatar_url: "path/to/avatar" }] },
-      error: null,
-    });
-    expect(await readSavedUrl()).toMatch(/\/path\/to\/avatar$/);
+    const [{ readSavedUrl }] = removeUnusedAvatars.mock.calls[0] ?? [];
+    rpc.mockResolvedValue(pageOf([SAVED_WITH_PHOTO]));
+    expect(await readSavedUrl()).toMatch(/\/path\/to\/avatar\?v=/);
     expect(rpc).toHaveBeenLastCalledWith(
       "get_admin_users",
       expect.objectContaining({ p_search: user.id }),
     );
-    rpc.mockResolvedValue({ data: { data: [] }, error: null });
+    rpc.mockResolvedValue(pageOf([]));
     await expect(readSavedUrl()).rejects.toMatchObject({ code: "not_found" });
   });
 

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { resolveRedirectByRole } from "@/lib/auth/redirect-by-role";
 import { ADMIN_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
+import { RAW_PROFILE } from "../../utils/raw-profile";
 
 const FALLBACK = PORTAL_ROUTES.dashboard;
 
@@ -27,7 +28,7 @@ afterEach(() => {
 describe("resolveRedirectByRole", () => {
   describe("role-based routing", () => {
     it("returns admin dashboard route for admin user", async () => {
-      const client = makeClient({ data: { app_role: "admin", is_active: true }, error: null });
+      const client = makeClient({ data: { ...RAW_PROFILE, app_role: "admin" }, error: null });
 
       const promise = resolveRedirectByRole(client, FALLBACK);
       await vi.runAllTimersAsync();
@@ -37,7 +38,7 @@ describe("resolveRedirectByRole", () => {
     });
 
     it("returns fallback for standard user", async () => {
-      const client = makeClient({ data: { app_role: "standard", is_active: true }, error: null });
+      const client = makeClient({ data: RAW_PROFILE, error: null });
 
       const promise = resolveRedirectByRole(client, FALLBACK);
       await vi.runAllTimersAsync();
@@ -47,7 +48,7 @@ describe("resolveRedirectByRole", () => {
     });
 
     it("returns fallback for unknown role", async () => {
-      const client = makeClient({ data: { app_role: "viewer" }, error: null });
+      const client = makeClient({ data: { ...RAW_PROFILE, app_role: "viewer" }, error: null });
 
       const promise = resolveRedirectByRole(client, FALLBACK);
       await vi.runAllTimersAsync();
@@ -103,7 +104,7 @@ describe("resolveRedirectByRole", () => {
     });
 
     it("resolves with admin route before timeout when RPC is fast", async () => {
-      const client = makeClient({ data: { app_role: "admin", is_active: true }, error: null });
+      const client = makeClient({ data: { ...RAW_PROFILE, app_role: "admin" }, error: null });
 
       const promise = resolveRedirectByRole(client, FALLBACK);
       await vi.runAllTimersAsync();
@@ -116,7 +117,7 @@ describe("resolveRedirectByRole", () => {
   describe("custom fallback", () => {
     it("returns the provided custom fallback URL for non-admin users", async () => {
       const customFallback = "/custom/start";
-      const client = makeClient({ data: { app_role: "standard", is_active: true }, error: null });
+      const client = makeClient({ data: RAW_PROFILE, error: null });
 
       const promise = resolveRedirectByRole(client, customFallback);
       await vi.runAllTimersAsync();

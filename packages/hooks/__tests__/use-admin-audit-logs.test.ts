@@ -41,6 +41,7 @@ const RAW_LOG_ENTRY = {
   user_last_name: "Mendez",
   user_email: "carlos.mendez@example.com",
   user_avatar_url: null,
+  user_updated_at: null,
   action: "role_changed",
   entity_type: "user",
   entity_id: "user-def",
@@ -54,6 +55,7 @@ const RPC_RESPONSE = {
   data: [RAW_LOG_ENTRY],
   has_more: false,
   next_cursor: null,
+  total_count: 1,
 };
 
 describe("useAdminAuditLogs", () => {
@@ -144,6 +146,7 @@ describe("useAdminAuditLogs", () => {
       data: [RAW_LOG_ENTRY],
       has_more: true,
       next_cursor: "next-cursor",
+      total_count: null,
     };
     mockRpc.mockResolvedValue({ data: withMore, error: null });
     const { Wrapper } = makeWrapper();
@@ -158,20 +161,19 @@ describe("useAdminAuditLogs", () => {
     });
   });
 
-  it("handles empty data array gracefully", async () => {
+  it("refuses an entry without its action instead of showing a blank row", async () => {
     mockRpc.mockResolvedValue({
-      data: { data: null, has_more: false, next_cursor: null },
+      data: { ...RPC_RESPONSE, data: [{ ...RAW_LOG_ENTRY, action: null }] },
       error: null,
     });
     const { Wrapper } = makeWrapper();
 
     const { result } = renderHook(() => useAdminAuditLogs({}), { wrapper: Wrapper });
 
-    await waitFor(() => {
-      const d = result.current.data;
-      if (d == null) throw new Error("still loading");
-      expect(d.data).toEqual([]);
-    });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.error?.message).toContain(
+      "Unexpected reply from get_admin_audit_logs: data.0.action invalid_type",
+    );
   });
 
   it("throws toAppError when RPC returns an error", async () => {

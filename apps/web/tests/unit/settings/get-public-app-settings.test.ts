@@ -137,6 +137,21 @@ describe("getPublicAppSettings", () => {
     });
   });
 
+  it("shows the defaults instead of a name or an email that is not text", async () => {
+    mockRpc.mockResolvedValue({
+      data: [
+        { key: "app_name", value: { en: "Acme" }, is_public: true },
+        { key: "support_email", value: 42, is_public: true },
+      ],
+      error: null,
+    });
+
+    const result = await getPublicAppSettings();
+
+    expect(result.appName).toBe("Pareto");
+    expect(result.supportEmail).toBe("support@example.com");
+  });
+
   describe("RPC error fallback", () => {
     it("returns empty raw array, default supportEmail and default appName on RPC error (does NOT throw)", async () => {
       mockRpc.mockResolvedValue({

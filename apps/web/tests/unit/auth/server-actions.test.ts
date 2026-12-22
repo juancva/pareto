@@ -40,6 +40,7 @@ vi.mock("@/lib/logging", () => ({
 }));
 
 import { recordConsent, logAuthEvent } from "@/lib/auth/server-actions";
+import { RAW_PROFILE } from "../../utils/raw-profile";
 
 function makeHeaders(overrides: Record<string, string> = {}) {
   return {
@@ -61,7 +62,7 @@ describe("recordConsent", () => {
       }),
     );
     mockRpc.mockResolvedValue({ error: null });
-    mockUserRpc.mockResolvedValue({ data: { is_active: true }, error: null });
+    mockUserRpc.mockResolvedValue({ data: RAW_PROFILE, error: null });
   });
 
   it("returns ActionSuccess when RPC succeeds", async () => {
@@ -76,7 +77,7 @@ describe("recordConsent", () => {
   });
 
   it("refuses a deactivated user", async () => {
-    mockUserRpc.mockResolvedValue({ data: { is_active: false }, error: null });
+    mockUserRpc.mockResolvedValue({ data: { ...RAW_PROFILE, is_active: false }, error: null });
     const result = await recordConsent("terms_of_service", "v2.0");
     expect(result.error?.code).toBe("deactivated");
     expect(mockRpc).not.toHaveBeenCalled();

@@ -1,28 +1,29 @@
 import { queryOptions } from "@tanstack/react-query";
+import { z } from "zod/v4";
 import type { ParetoClient } from "@repo/db/types";
 import { toAppError } from "@repo/db/errors";
-import type { PostgrestError } from "@supabase/supabase-js";
+import { parseReply } from "@repo/db/parse-reply";
 
 import { legalKeys } from "../query-keys/legal";
 import { CACHE_TIERS } from "../query-config";
 
-type RpcCaller = {
-  rpc: (
-    fn: string,
-    args?: Record<string, unknown>,
-  ) => Promise<{ data: unknown; error: PostgrestError | null }>;
-};
+export const legalPageSchema = z.object({
+  slug: z.string(),
+  title: z.string(),
+  content_html: z.string(),
+  is_published: z.boolean(),
+  published_at: z.string().nullable(),
+  updated_at: z.string(),
+  updated_by: z.string().nullable(),
+  updated_by_name: z.string().nullable(),
+});
 
-export interface LegalPageRaw {
-  slug: string;
-  title: string;
-  content_html: string;
-  is_published: boolean;
-  published_at: string | null;
-  updated_at: string;
-  updated_by: string | null;
-  updated_by_name?: string | null;
-}
+export const publishedLegalPageSchema = legalPageSchema.pick({
+  slug: true,
+  title: true,
+  content_html: true,
+  updated_at: true,
+});
 
 export interface LegalPage {
   slug: string;
@@ -32,10 +33,10 @@ export interface LegalPage {
   publishedAt: string | null;
   updatedAt: string;
   updatedBy: string | null;
-  updatedByName?: string | null;
+  updatedByName: string | null;
 }
 
-export function toLegalPage(raw: LegalPageRaw): LegalPage {
+export function toLegalPage(raw: z.infer<typeof legalPageSchema>): LegalPage {
   return {
     slug: raw.slug,
     title: raw.title,
@@ -48,18 +49,14 @@ export function toLegalPage(raw: LegalPageRaw): LegalPage {
   };
 }
 
-export function mapLegalPages(rawPages: LegalPageRaw[]): LegalPage[] {
-  return rawPages.map(toLegalPage);
-}
-
 export function legalPagesQueryOptions(client: ParetoClient) {
   return queryOptions({
     queryKey: legalKeys.all,
     staleTime: CACHE_TIERS.STANDARD,
     queryFn: async (): Promise<LegalPage[]> => {
-      const { data, error } = await (client as unknown as RpcCaller).rpc("get_all_legal_pages");
+      const { data, error } = await client.rpc("get_all_legal_pages");
       if (error) throw toAppError(error);
-      return ((data ?? []) as LegalPageRaw[]).map(toLegalPage);
+      return parseReply(z.array(legalPageSchema), data, "get_all_legal_pages").map(toLegalPage);
     },
   });
 }

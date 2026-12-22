@@ -43,6 +43,7 @@ const page = (contentHtml: string, updatedAt: string) => ({
   published_at: null,
   updated_at: updatedAt,
   updated_by: null,
+  updated_by_name: null,
 });
 
 beforeEach(() => vi.clearAllMocks());

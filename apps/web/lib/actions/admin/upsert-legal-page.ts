@@ -2,6 +2,8 @@
 
 import { z } from "zod/v4";
 import { updateTag } from "next/cache";
+import { parseReply } from "@repo/db/parse-reply";
+import { legalPageSchema, toLegalPage } from "@repo/hooks";
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
 import { sanitizeLegalPageHtml } from "@/lib/sanitize-html";
@@ -18,28 +20,6 @@ const upsertLegalPageSchema = z.object({
   expectedUpdatedAt: z.string().nullable().optional(),
 });
 
-interface UpsertLegalPageResult {
-  slug: string;
-  title: string;
-  contentHtml: string;
-  isPublished: boolean;
-  publishedAt: string | null;
-  updatedAt: string;
-  updatedBy: string | null;
-  updatedByName: string | null;
-}
-
-interface UpsertLegalPageRpcRow {
-  slug: string;
-  title: string;
-  content_html: string;
-  is_published: boolean;
-  published_at: string | null;
-  updated_at: string;
-  updated_by: string | null;
-  updated_by_name: string | null;
-}
-
 export async function upsertLegalPageAction(raw: unknown) {
   const parsed = upsertLegalPageSchema.safeParse(raw);
   if (!parsed.success) return actionFail("invalid_input");
@@ -47,48 +27,35 @@ export async function upsertLegalPageAction(raw: unknown) {
 
   const safeHtml = sanitizeLegalPageHtml(input.contentHtml);
 
-  return withAction<UpsertLegalPageResult, "admin">(
-    "legal-pages.upsert",
-    { guard: "admin" },
-    async ({ user }) => {
-      const service = createServiceClient();
-      const rpcArgs = {
-        p_slug: input.slug,
-        p_title: input.title,
-        p_content_html: safeHtml,
-        p_is_published: input.isPublished,
-        p_expected_updated_at: input.expectedUpdatedAt ?? undefined,
-        p_actor_id: user.id,
-      };
+  return withAction("legal-pages.upsert", { guard: "admin" }, async ({ user }) => {
+    const service = createServiceClient();
+    const rpcArgs = {
+      p_slug: input.slug,
+      p_title: input.title,
+      p_content_html: safeHtml,
+      p_is_published: input.isPublished,
+      p_expected_updated_at: input.expectedUpdatedAt ?? undefined,
+      p_actor_id: user.id,
+    };
 
-      const { data, error } = await service.rpc("upsert_legal_page", rpcArgs);
-      if (error) throw error;
-      const row = data as unknown as UpsertLegalPageRpcRow;
+    const { data, error } = await service.rpc("upsert_legal_page", rpcArgs);
+    if (error) throw error;
+    const row = parseReply(legalPageSchema, data, "upsert_legal_page");
 
-      updateTag(LEGAL_PAGES_TAG);
+    updateTag(LEGAL_PAGES_TAG);
 
-      void logAudit({
-        userId: user.id,
-        action: AUDIT_ACTIONS.SETTING_UPDATED,
-        entityType: ENTITY_TYPES.SETTING,
-        entityId: `legal_page:${input.slug}`,
-        afterData: {
-          slug: row.slug,
-          title: row.title,
-          isPublished: row.is_published,
-        },
-      });
-
-      return {
+    void logAudit({
+      userId: user.id,
+      action: AUDIT_ACTIONS.SETTING_UPDATED,
+      entityType: ENTITY_TYPES.SETTING,
+      entityId: `legal_page:${input.slug}`,
+      afterData: {
         slug: row.slug,
         title: row.title,
-        contentHtml: row.content_html,
         isPublished: row.is_published,
-        publishedAt: row.published_at,
-        updatedAt: row.updated_at,
-        updatedBy: row.updated_by,
-        updatedByName: row.updated_by_name,
-      };
-    },
-  );
+      },
+    });
+
+    return toLegalPage(row);
+  });
 }

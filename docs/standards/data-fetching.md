@@ -26,7 +26,11 @@ Admin tables and list pages are **Hybrid** by default: they have filters + realt
 ```ts
 // packages/hooks/src/queries/admin-users.ts   ← NO "use client"
 import { queryOptions } from "@tanstack/react-query";
+import { z } from "zod/v4";
+import { parseReply } from "@repo/db/parse-reply";
 import type { ParetoClient } from "@repo/db/types";
+
+const adminUserPageSchema = offsetPageOf(z.object({ id: z.string() /* … */ }));
 
 export function adminUsersQueryOptions(client: ParetoClient, params?: AdminUsersParams) {
   // ✅ Param defaults INSIDE the factory so queryKey is identical on server and client.
@@ -37,7 +41,8 @@ export function adminUsersQueryOptions(client: ParetoClient, params?: AdminUsers
     queryFn: async () => {
       const { data, error } = await client.rpc("get_admin_users", filters);
       if (error) throw toAppError(error);
-      return (data.data ?? []).map((r) => toAdminUser(r, client));
+      const page = parseReply(adminUserPageSchema, data, "get_admin_users");
+      return page.data.map((row) => toAdminUser(row, client));
     },
     placeholderData: (prev) => prev,
   });
@@ -46,6 +51,7 @@ export function adminUsersQueryOptions(client: ParetoClient, params?: AdminUsers
 
 **Inviolable factory constraints:**
 
+- ✅ An RPC that returns `Json` goes through `parseReply(schema, data, "rpc_name")`, never through `as`. The schema lives in the factory of its entity and the row type is `z.infer` of it. A bad reply becomes an `unexpected` error that names the fields, not their values. RPCs that return a table already have generated types: do not parse them.
 - ❌ `"use client"` in `packages/hooks/src/queries/*.ts`, breaks RSC import (critical).
 - ❌ `import` from `next/headers` or any cookie-bound server client, same reason (critical).
 - ✅ Client is always passed in as `ParetoClient` argument, never imported.

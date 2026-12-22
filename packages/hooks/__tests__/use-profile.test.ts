@@ -55,6 +55,7 @@ const VALID_PROFILE_RAW = {
   last_name: "Garcia",
   avatar_url: "user-abc/maria.webp",
   timezone: "America/Bogota",
+  theme_preference: "dark" as const,
   app_role: "standard" as const,
   is_active: true,
   deactivated_at: null,
@@ -134,17 +135,29 @@ describe("useProfile", () => {
     expect(mockToAppError).toHaveBeenCalledWith(dbErr);
   });
 
-  it("logs only the keys of a malformed profile, never its personal data", async () => {
-    const malformed = { id: "user-abc", email: "maria@example.com", app_role: "unknown" };
+  it("names only the fields of a malformed profile, never its personal data", async () => {
+    const malformed = { ...VALID_PROFILE_RAW, email: "maria@example.com", app_role: "unknown" };
     mockRpc.mockResolvedValue({ data: malformed, error: null });
     const { Wrapper } = makeWrapper();
 
     const { result } = renderHook(() => useProfile(), { wrapper: Wrapper });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(mockToAppError).toHaveBeenCalledWith(
-      new Error("Unexpected profile shape from get_my_profile: id, email, app_role"),
-    );
+    expect(result.current.error?.message).toContain("Unexpected reply from get_my_profile");
+    expect(result.current.error?.message).toContain("app_role invalid_value");
+    expect(result.current.error?.message).not.toContain("maria@example.com");
+  });
+
+  it("falls back to light for an unknown theme, which must not lock anyone out", async () => {
+    mockRpc.mockResolvedValue({
+      data: { ...VALID_PROFILE_RAW, theme_preference: "sepia" },
+      error: null,
+    });
+    const { Wrapper } = makeWrapper();
+
+    const { result } = renderHook(() => useProfile(), { wrapper: Wrapper });
+
+    await waitFor(() => expect(result.current.data?.themePreference).toBe("light"));
   });
 
   it("caches data under profileKeys.mine() query key", async () => {

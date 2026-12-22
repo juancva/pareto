@@ -25,15 +25,15 @@ import {
   requireRoleAction,
   requireAdminAction,
 } from "@/lib/auth/action-guards";
+import { RAW_PROFILE } from "../../utils/raw-profile";
 
 const FAKE_USER = { id: "00000000-0000-0000-0000-000000000001" } as const;
 
 const ACTIVE_ADMIN = {
+  ...RAW_PROFILE,
   id: FAKE_USER.id,
   email: "admin@example.com",
-  display_name: "Admin",
   app_role: "admin" as const,
-  is_active: true,
 };
 
 const ACTIVE_STANDARD = { ...ACTIVE_ADMIN, app_role: "standard" as const };

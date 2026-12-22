@@ -100,15 +100,15 @@ Why: running inside a subdirectory bypasses Turbo's cache graph and breaks depen
 
 Prevents app-specific code from leaking into shared packages.
 
-| Package               | Allowed deps                                             | ❌ NEVER        |
-| --------------------- | -------------------------------------------------------- | --------------- |
-| `packages/config`     | None (zero runtime)                                      | Any runtime dep |
-| `packages/types`      | None (zero runtime)                                      | Any runtime dep |
-| `packages/validators` | `zod` (import from `zod/v4`)                             | App-specific    |
-| `packages/utils`      | `clsx`, `tailwind-merge`                                 | App-specific    |
-| `packages/db`         | `@supabase/supabase-js`, `@supabase/ssr` (optional peer) | `next`          |
-| `packages/storage`    | `@repo/db`                                               | `next`          |
-| `packages/hooks`      | `@tanstack/react-query`, `@repo/db`, `@repo/types`       | `next`          |
+| Package               | Allowed deps                                                    | ❌ NEVER        |
+| --------------------- | --------------------------------------------------------------- | --------------- |
+| `packages/config`     | None (zero runtime)                                             | Any runtime dep |
+| `packages/types`      | None (zero runtime)                                             | Any runtime dep |
+| `packages/validators` | `zod` (import from `zod/v4`)                                    | App-specific    |
+| `packages/utils`      | `clsx`, `tailwind-merge`                                        | App-specific    |
+| `packages/db`         | `zod`, `@supabase/supabase-js`, `@supabase/ssr` (optional peer) | `next`          |
+| `packages/storage`    | `zod`, `@repo/db`                                               | `next`          |
+| `packages/hooks`      | `zod`, `@tanstack/react-query`, `@repo/db`, `@repo/types`       | `next`          |
 
 **Forbidden in any `packages/*`:**
 `next`, `next-themes`, `@supabase/ssr` (except in `packages/db`), `posthog-js`, `posthog-node`, `react-dom`, `nuqs`, any `@radix-ui/*`.

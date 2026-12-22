@@ -22,21 +22,41 @@ function makeMockClient() {
 
 beforeEach(() => vi.clearAllMocks());
 
-describe("adminUsersQueryOptions pagination fallback (C1)", () => {
-  it("maps a partial envelope (no pagination fields) to 0, never NaN/undefined", async () => {
-    mockRpc.mockResolvedValue({ data: { data: [] }, error: null });
+const RAW_USER = {
+  id: "user-111",
+  email: "elena.reyes@example.com",
+  first_name: "Elena",
+  last_name: null,
+  avatar_url: null,
+  app_role: "standard",
+  org_role: "member",
+  is_active: true,
+  created_at: "2025-02-01T00:00:00Z",
+  updated_at: "2025-02-02T00:00:00Z",
+  deactivated_at: null,
+  last_sign_in_at: null,
+  last_active_at: null,
+};
+const PAGE = { total: 1, page: 1, page_size: 10, total_pages: 1 };
 
-    const opts = adminUsersQueryOptions(makeMockClient(), { page: 1 });
-    const result = await opts.queryFn!({} as never);
+async function readUsers(reply: unknown) {
+  mockRpc.mockResolvedValue({ data: reply, error: null });
+  return adminUsersQueryOptions(makeMockClient()).queryFn!({} as never);
+}
 
-    expect(result.total).toBe(0);
-    expect(result.page).toBe(0);
-    expect(result.pageSize).toBe(0);
-    expect(result.totalPages).toBe(0);
-    for (const v of [result.total, result.page, result.pageSize, result.totalPages]) {
-      expect(Number.isNaN(v)).toBe(false);
-      expect(v).not.toBeUndefined();
-    }
+describe("adminUsersQueryOptions", () => {
+  it.each([
+    ["no page totals", { data: [] }],
+    ["no rows field", { data: null, ...PAGE }],
+    ["a user with an unknown role", { data: [{ ...RAW_USER, app_role: "root" }], ...PAGE }],
+    ["a user without a version", { data: [{ ...RAW_USER, updated_at: undefined }], ...PAGE }],
+  ])("refuses a reply with %s instead of showing it", async (_case, reply) => {
+    await expect(readUsers(reply)).rejects.toThrow("Unexpected reply from get_admin_users");
+  });
+
+  it("reads a user whose optional fields are empty", async () => {
+    const { users } = await readUsers({ data: [RAW_USER], ...PAGE });
+    expect(users).toMatchObject([{ id: "user-111", lastName: null, lastActiveAt: null }]);
   });
 
   it("passes through real pagination values when present", async () => {

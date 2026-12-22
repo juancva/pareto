@@ -45,6 +45,9 @@ const user = (id: string, email: string) => ({
   is_active: true,
   created_at: "2025-02-01T00:00:00Z",
   updated_at: "2025-02-01T00:00:00Z",
+  deactivated_at: null,
+  last_sign_in_at: null,
+  last_active_at: null,
 });
 
 type Answer = { data: unknown; error: unknown };
