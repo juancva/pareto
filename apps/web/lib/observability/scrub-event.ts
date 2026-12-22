@@ -52,7 +52,11 @@ export function scrubRecordedUrl(request: CapturedNetworkRequest): CapturedNetwo
 
 export const PRIVATE_CAPTURE_OPTIONS = {
   before_send: scrubEvent,
-  session_recording: { maskCapturedNetworkRequestFn: scrubRecordedUrl },
+  session_recording: {
+    maskCapturedNetworkRequestFn: scrubRecordedUrl,
+    recordBody: false,
+    recordHeaders: false,
+  },
   mask_personal_data_properties: true,
   custom_personal_data_properties: PERSONAL_QUERY_PARAMETERS,
   disable_capture_url_hashes: true,

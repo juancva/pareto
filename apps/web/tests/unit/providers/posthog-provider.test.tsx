@@ -56,4 +56,12 @@ describe("PostHogProvider", () => {
       expect.arrayContaining(["code", "token_hash", "access_token", "email"]),
     );
   });
+
+  it("never records network bodies or headers, whatever the PostHog project asks for", () => {
+    mockPathname.mockReturnValue("/portal/dashboard");
+    render(<PostHogProvider>page</PostHogProvider>);
+
+    const [, options] = mockInit.mock.lastCall!;
+    expect(options.session_recording).toMatchObject({ recordBody: false, recordHeaders: false });
+  });
 });
