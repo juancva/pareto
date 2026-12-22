@@ -71,6 +71,52 @@ describe.skipIf(!RUN)("profile email follows auth.users (integration)", () => {
     expect((await client.auth.refreshSession()).error).not.toBeNull();
   });
 
+  it("cancels a recovery link that was sent before the email changed", async () => {
+    const link = async () => {
+      const { data, error } = await service.auth.admin.generateLink({
+        type: "recovery",
+        email: newEmail,
+      });
+      if (error) throw error;
+      return data.properties.hashed_token;
+    };
+    const open = async (tokenHash: string) =>
+      newClient(process.env.SUPABASE_PUBLISHABLE_KEY).auth.verifyOtp({
+        type: "recovery",
+        token_hash: tokenHash,
+      });
+
+    expect((await open(await link())).error).toBeNull();
+
+    const pending = await link();
+    const { error } = await service.rpc("close_user_sessions", { p_user_id: userId });
+    expect(error).toBeNull();
+    expect((await open(pending)).data.session).toBeNull();
+  });
+
+  it("can keep one session, for a user who changes their own email", async () => {
+    const signIn = async () => {
+      const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+      const { error } = await client.auth.signInWithPassword({
+        email: newEmail,
+        password: PASSWORD,
+      });
+      expect(error).toBeNull();
+      return client;
+    };
+    const kept = await signIn();
+    const other = await signIn();
+    const { data } = await kept.auth.getClaims();
+
+    const { error } = await service.rpc("close_user_sessions", {
+      p_user_id: userId,
+      p_kept_session_id: data?.claims.session_id,
+    });
+    expect(error).toBeNull();
+    expect((await kept.auth.refreshSession()).error).toBeNull();
+    expect((await other.auth.refreshSession()).error).not.toBeNull();
+  });
+
   it("still rejects a user writing the email on their own profile", async () => {
     const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
     const { error: signInError } = await client.auth.signInWithPassword({

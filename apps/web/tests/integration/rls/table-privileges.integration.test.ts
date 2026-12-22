@@ -4,6 +4,21 @@ import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const READABLE_SIGNED_OUT = ["app_settings", "legal_pages"];
+const READABLE_SIGNED_IN = [
+  "analytics_events",
+  "app_settings",
+  "audit_logs",
+  "email_events",
+  "email_logs",
+  "integration_logs",
+  "legal_pages",
+  "organizations",
+  "profiles",
+  "system_logs",
+  "user_activity",
+  "user_consents",
+  "user_files",
+];
 
 it.skipIf(!RUN)(
   "browser roles only read tables; functions do the writing (integration)",
@@ -20,5 +35,7 @@ it.skipIf(!RUN)(
     expect(rows.filter(({ privilege }) => privilege !== "SELECT")).toEqual([]);
     const signedOut = rows.filter(({ grantee }) => grantee !== "authenticated");
     expect(signedOut.map(({ table_name }) => table_name).sort()).toEqual(READABLE_SIGNED_OUT);
+    const signedIn = rows.filter(({ grantee }) => grantee === "authenticated");
+    expect(signedIn.map(({ table_name }) => table_name).sort()).toEqual(READABLE_SIGNED_IN);
   },
 );

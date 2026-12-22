@@ -60,10 +60,16 @@ const ADMIN_ACTOR = "11111111-1111-4111-8111-111111111111";
 const STANDARD_TARGET = "22222222-2222-4222-8222-222222222222";
 const ADMIN_TARGET = "33333333-3333-4333-8333-333333333333";
 
+const ADMIN_SESSION = "44444444-4444-4444-8444-444444444444";
+
 const ADMIN_CTX = {
   user: { id: ADMIN_ACTOR },
   profile: { id: ADMIN_ACTOR, app_role: "admin", is_active: true },
-  supabase: {},
+  supabase: {
+    auth: {
+      getClaims: () => Promise.resolve({ data: { claims: { session_id: ADMIN_SESSION } } }),
+    },
+  },
 };
 
 const FORBIDDEN_CTX = {
@@ -134,7 +140,7 @@ describe("generateRecoveryLinkAction", () => {
         entityType: "user",
         entityId: ADMIN_TARGET,
         afterData: {
-          attempted_action: "generateRecoveryLinkAction",
+          attempted_action: "admin-users.generate-recovery-link",
           reason: "cannot_modify_admin",
         },
       });
@@ -164,7 +170,10 @@ describe("generateRecoveryLinkAction", () => {
         action: "access.refused",
         entityType: "user",
         entityId: undefined,
-        afterData: { attempted_action: "generateRecoveryLinkAction", reason: "target_not_found" },
+        afterData: {
+          attempted_action: "admin-users.generate-recovery-link",
+          reason: "target_not_found",
+        },
       });
     });
 
@@ -254,7 +263,7 @@ describe("sendPasswordResetEmailAction", () => {
         entityType: "user",
         entityId: ADMIN_TARGET,
         afterData: {
-          attempted_action: "sendPasswordResetEmailAction",
+          attempted_action: "admin-users.send-password-reset",
           reason: "cannot_modify_admin",
         },
       });
@@ -272,7 +281,10 @@ describe("sendPasswordResetEmailAction", () => {
         action: "access.refused",
         entityType: "user",
         entityId: undefined,
-        afterData: { attempted_action: "sendPasswordResetEmailAction", reason: "target_not_found" },
+        afterData: {
+          attempted_action: "admin-users.send-password-reset",
+          reason: "target_not_found",
+        },
       });
     });
   });
@@ -356,7 +368,7 @@ describe("changeUserEmailAction", () => {
         action: "access.refused",
         entityType: "user",
         entityId: ADMIN_TARGET,
-        afterData: { attempted_action: "changeUserEmailAction", reason: "cannot_modify_admin" },
+        afterData: { attempted_action: "admin-users.change-email", reason: "cannot_modify_admin" },
       });
     });
 
@@ -392,7 +404,7 @@ describe("changeUserEmailAction", () => {
         action: "access.refused",
         entityType: "user",
         entityId: STANDARD_TARGET,
-        afterData: { attempted_action: "changeUserEmailAction", reason: "target_not_found" },
+        afterData: { attempted_action: "admin-users.change-email", reason: "target_not_found" },
       });
     });
   });
@@ -415,13 +427,16 @@ describe("changeUserEmailAction", () => {
       expect(res).toEqual({ data: { ok: true }, error: null });
     });
 
-    it("keeps the admin signed in when the email is their own", async () => {
+    it("closes only the other sessions when the admin changes their own email", async () => {
       mockProfileSelect.mockResolvedValue({
         data: { id: ADMIN_ACTOR, app_role: "admin" },
         error: null,
       });
       await changeUserEmailAction({ userId: ADMIN_ACTOR, newEmail: "self-new@example.com" });
-      expect(mockRpc).not.toHaveBeenCalled();
+      expect(mockRpc).toHaveBeenCalledExactlyOnceWith("close_user_sessions", {
+        p_user_id: ADMIN_ACTOR,
+        p_kept_session_id: ADMIN_SESSION,
+      });
     });
 
     it("calls updateUserById and writes the audit row with new_email", async () => {

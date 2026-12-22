@@ -178,7 +178,7 @@ export async function updateAdminSetting(formData: FormData) {
 }
 ```
 
-A Server Action is a public endpoint: anyone can call it. Its first line is a guard from `apps/web/lib/auth/action-guards.ts`, before reading the input. RLS and the RPC still decide on the data. Wrap it with `withAction` (`apps/web/lib/actions/with-action.ts`) as the existing ones do.
+A Server Action is a public endpoint: anyone can call it. Its first line is a guard from `apps/web/lib/auth/action-guards.ts`, before reading the input. RLS and the RPC still decide on the data. Wrap it with `withAction` (`apps/web/lib/actions/with-action.ts`) as the existing ones do. An action for signed-out visitors has no session to guard: its proof is the one-time token, as in `apps/web/lib/auth/confirm-action.ts`.
 
 ---
 

@@ -64,10 +64,12 @@ export async function deleteUserByEmail(email) {
 }
 
 export async function cleanupNamespace(prefix) {
-  const { data } = await admin.auth.admin.listUsers({ page: 1, perPage: 200 });
+  const { data, error: listError } = await admin.auth.admin.listUsers({ page: 1, perPage: 200 });
+  if (listError) throw listError;
   const users = (data?.users || []).filter(u => u.email?.startsWith(prefix));
   for (const u of users) {
-    await admin.auth.admin.deleteUser(u.id).catch(() => {});
+    const { error } = await admin.auth.admin.deleteUser(u.id);
+    if (error) throw error;
   }
   return users.length;
 }

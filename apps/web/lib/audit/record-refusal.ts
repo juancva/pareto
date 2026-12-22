@@ -5,10 +5,13 @@ import { checkRateLimit } from "@/lib/security/rate-limit";
 const REFUSAL_RECORD_LIMIT = { maxRequests: 10, windowSeconds: 60 };
 const SUPPRESSION_NOTICE_LIMIT = { maxRequests: 1, windowSeconds: 60 };
 
+export type RefusalReason =
+  "forbidden" | "deactivated" | "cannot_modify_admin" | "target_not_found";
+
 interface Refusal {
   actorId: string;
   attemptedAction: string;
-  reason: string;
+  reason: RefusalReason;
   targetUserId?: string;
 }
 
@@ -30,7 +33,8 @@ export async function recordRefusal({
       entityId: targetUserId,
       afterData: {
         attempted_action: attemptedAction,
-        reason: recorded ? reason : `${reason}:further_refusals_suppressed`,
+        reason,
+        ...(recorded ? {} : { further_refusals_suppressed: true }),
       },
     });
   } catch (err) {
