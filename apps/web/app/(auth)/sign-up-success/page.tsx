@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { ResendConfirmationForm } from "@/components/auth/resend-confirmation-form";
 import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 
 export const metadata: Metadata = { title: "Check your email" };
@@ -25,6 +26,12 @@ export default function Page() {
             <Button asChild className="w-full">
               <Link href="/login">Continue to login</Link>
             </Button>
+            <div className="border-border flex flex-col gap-4 border-t pt-4">
+              <p className="text-muted-foreground text-sm">
+                Did the link expire or never arrive? Ask for a new one.
+              </p>
+              <ResendConfirmationForm />
+            </div>
           </CardContent>
         </Card>
       </div>

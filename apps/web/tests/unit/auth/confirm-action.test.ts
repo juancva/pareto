@@ -174,6 +174,12 @@ describe("confirmEmailLinkAction", () => {
       expect(mockRedirect).toHaveBeenCalledWith("/error?reason=otp-failed");
     });
 
+    it.each(["signup", "email"])("lets a failed %s link be sent again", async (type) => {
+      mockVerifyOtp.mockResolvedValue({ error: { message: "Token has expired" } });
+      await confirmLink(makeForm({ token_hash: "expiredhash", type })).catch(() => {});
+      expect(mockRedirect).toHaveBeenCalledWith("/error?reason=confirmation-expired");
+    });
+
     it("logs the verifyOtp error before redirecting", async () => {
       mockVerifyOtp.mockResolvedValue({ error: { message: "Invalid token" } });
 

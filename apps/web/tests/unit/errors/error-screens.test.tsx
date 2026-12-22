@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 
 const { mockReportError } = vi.hoisted(() => ({ mockReportError: vi.fn() }));
 vi.mock("@/lib/observability", () => ({ reportError: mockReportError }));
+vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
 
 import AppErrorScreen from "@/app/error";
 import AccountErrorScreen from "@/app/(account)/account/error";

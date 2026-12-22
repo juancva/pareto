@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ERROR_TEXT, type AppErrorCode } from "@repo/db/errors";
+import { ResendConfirmationForm } from "@/components/auth/resend-confirmation-form";
 import { ErrorState } from "@/components/error-state";
 
 export const metadata: Metadata = { title: "Error" };
@@ -12,6 +13,7 @@ const CODE_BY_REASON = new Map<string, AppErrorCode>([
   ["access_denied", "access_denied"],
   ["otp_expired", "link_expired"],
   ["otp-failed", "link_expired"],
+  ["confirmation-expired", "link_expired"],
   ["oauth-failed", "oauth_failed"],
   ["invalid-params", "link_incomplete"],
 ]);
@@ -25,7 +27,12 @@ async function ErrorContent({
   const reason = params.reason ?? params.error_code ?? params.error ?? "";
   const code = CODE_BY_REASON.get(reason) ?? "unexpected";
 
-  return <ErrorState title="Sorry, something went wrong" description={ERROR_TEXT[code]} />;
+  return (
+    <>
+      <ErrorState title="Sorry, something went wrong" description={ERROR_TEXT[code]} />
+      {reason === "confirmation-expired" && <ResendConfirmationForm />}
+    </>
+  );
 }
 
 export default function Page({

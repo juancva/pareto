@@ -44,11 +44,12 @@ export async function confirmEmailLinkAction(
   }
 
   const { tokenHash, type, next } = link;
+  const isSignup = type === "signup" || type === "email";
   const supabase = await createClient();
   const { data, error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
   if (error) {
     void logError("auth/confirm", error.message, { type });
-    redirect("/error?reason=otp-failed");
+    redirect(`/error?reason=${isSignup ? "confirmation-expired" : "otp-failed"}`);
   }
 
   if (type === "recovery") {
@@ -56,7 +57,7 @@ export async function confirmEmailLinkAction(
     return { destination: `${next}${sep}recovery=1` };
   }
   if (type === "email_change" && data.session) await closeOtherSessions(supabase);
-  if (type === "signup" || type === "email") {
+  if (isSignup) {
     await completeSignup({
       flags: params,
       requestHeaders: await headers(),
