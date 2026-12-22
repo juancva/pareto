@@ -13,18 +13,9 @@ import {
   SheetDescription,
 } from "@/components/ui/sheet";
 import { getActionVariant } from "@/lib/admin/utils";
+import { formatDateTime } from "@repo/utils";
+import { useViewerTimeZone } from "@/lib/hooks/use-viewer-time-zone";
 import type { AuditLogEntry } from "@repo/hooks";
-
-const DETAIL_DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
-  dateStyle: "full",
-  timeStyle: "medium",
-});
-
-function formatDetailDate(iso: string): string {
-  const date = new Date(iso);
-  if (isNaN(date.getTime())) return "Unknown date";
-  return DETAIL_DATE_FORMATTER.format(date);
-}
 
 interface AuditLogDetailSheetProps {
   open: boolean;
@@ -40,6 +31,7 @@ export function AuditLogDetailSheet({
   onCloseAutoFocus,
 }: AuditLogDetailSheetProps) {
   const labelId = useId();
+  const timeZone = useViewerTimeZone();
   const beforeLabelId = `${labelId}-before`;
   const afterLabelId = `${labelId}-after`;
 
@@ -96,7 +88,9 @@ export function AuditLogDetailSheet({
 
               <div className="flex items-start gap-2">
                 <span className="text-muted-foreground w-20 shrink-0 pt-0.5 text-sm">Time</span>
-                <span className="min-w-0 flex-1 text-sm">{formatDetailDate(entry.createdAt)}</span>
+                <span className="min-w-0 flex-1 text-sm">
+                  {formatDateTime(entry.createdAt, timeZone) || "Unknown date"}
+                </span>
               </div>
 
               <div className="flex items-start gap-2">

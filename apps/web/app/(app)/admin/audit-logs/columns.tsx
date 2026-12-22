@@ -2,18 +2,13 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import { ChevronRight } from "lucide-react";
-import { formatDateTime } from "@repo/utils";
 import { UserAvatar } from "@/components/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import type { AuditLogEntry } from "@repo/hooks";
 import { getActionVariant } from "@/lib/admin/utils";
-import { useViewerTimeZone } from "@/lib/hooks/use-viewer-time-zone";
-
-function LocalDateTime({ iso }: { iso: string }) {
-  return <>{formatDateTime(iso, useViewerTimeZone())}</>;
-}
+import { LocalDateTime } from "@/components/viewer-time";
 
 function getActionLabel(action: string): string {
   const parts = action.split(".");

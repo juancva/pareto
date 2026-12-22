@@ -7,6 +7,7 @@ import {
   type FormatUpdatedAtPhraseOptions,
   type UpdatedAtPhraseLayout,
 } from "@repo/utils";
+import { useIsHydrated } from "@/lib/hooks/use-is-hydrated";
 import { useViewerTimeZone } from "@/lib/hooks/use-viewer-time-zone";
 
 export type LastUpdatedCaptionProps = {
@@ -32,9 +33,10 @@ export function LastUpdatedCaption({
   showIcon = true,
   className,
 }: LastUpdatedCaptionProps) {
+  const isHydrated = useIsHydrated();
   const timeZone = useViewerTimeZone();
   const phrase = formatUpdatedAtPhrase(updatedAt, {
-    mode,
+    mode: isHydrated ? mode : "absolute",
     absolutePreset,
     updatedBy: showBy ? updatedByName : undefined,
     thresholdDays,
