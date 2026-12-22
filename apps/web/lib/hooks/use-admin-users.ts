@@ -2,13 +2,20 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
-import { toAppError } from "@repo/db/errors";
+import { AppError, toAppError, type AppErrorCode } from "@repo/db/errors";
 import { unwrapAction } from "@/lib/actions/types";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { adminUsersKeys } from "@repo/hooks";
 import { sendPasswordResetEmailAction } from "@/lib/admin/server-actions";
 
 export { useAdminUsers, type AdminUser } from "@repo/hooks";
+
+async function refusalOf(error: unknown, userId: string, onOwnAccount: AppErrorCode) {
+  const failure = toAppError(error);
+  if (failure.code !== "forbidden") return failure;
+  const { data } = await createClient().auth.getClaims();
+  return data?.claims.sub === userId ? new AppError(onOwnAccount, { cause: error }) : failure;
+}
 
 function useUpdateUserRole() {
   const queryClient = useQueryClient();
@@ -20,7 +27,7 @@ function useUpdateUserRole() {
         p_user_id: userId,
         p_new_role: newRole,
       });
-      if (error) throw toAppError(error);
+      if (error) throw await refusalOf(error, userId, "cannot_change_own_role");
       return data as { id: string; app_role: string };
     },
     onSuccess: () => {
@@ -41,7 +48,7 @@ function useDeactivateUser() {
       const { data, error } = await supabase.rpc("deactivate_user", {
         p_user_id: userId,
       });
-      if (error) throw toAppError(error);
+      if (error) throw await refusalOf(error, userId, "cannot_deactivate_self");
       return data as unknown as AdminMutationStatus;
     },
     onSuccess: () => {

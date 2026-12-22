@@ -25,14 +25,6 @@
       "count": 1
     }
   },
-  "apps/web/components/admin/admin-users-table.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "apps/web/components/admin/audit-log/detail-sheet.tsx": {
     "max-lines-per-function": {
       "count": 1

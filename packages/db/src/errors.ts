@@ -29,6 +29,8 @@ export const ERROR_TEXT = {
   link_incomplete: "The link you followed is incomplete. Please request a new one.",
 
   cannot_modify_admin: "You can't change another admin's account.",
+  cannot_change_own_role: "You can't change your own role. Ask another admin to do it.",
+  cannot_deactivate_self: "You can't deactivate your own account.",
 
   file_type_unsupported: "This file type is not supported.",
   file_empty: "File is empty.",
