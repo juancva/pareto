@@ -85,17 +85,19 @@ export function toAuditLogEntry(raw: AuditLogEntryRaw, client: ParetoClient): Au
   };
 }
 
+const ALL_AUDIT_LOGS = {
+  cursor: null,
+  pageSize: ADMIN_AUDIT_LOGS_DEFAULT_PAGE_SIZE,
+  search: null,
+  userId: null,
+  action: null,
+  entityType: null,
+  dateFrom: null,
+  dateTo: null,
+};
+
 export function adminAuditLogsQueryOptions(client: ParetoClient, params?: AuditLogParams) {
-  const filters = {
-    cursor: params?.cursor ?? null,
-    pageSize: params?.pageSize ?? ADMIN_AUDIT_LOGS_DEFAULT_PAGE_SIZE,
-    search: params?.search ?? null,
-    userId: params?.userId ?? null,
-    action: params?.action ?? null,
-    entityType: params?.entityType ?? null,
-    dateFrom: params?.dateFrom ?? null,
-    dateTo: params?.dateTo ?? null,
-  };
+  const filters = { ...ALL_AUDIT_LOGS, ...params };
 
   return queryOptions({
     queryKey: adminAuditLogsKeys.list(filters),

@@ -19,11 +19,6 @@
       "count": 1
     }
   },
-  "packages/hooks/src/queries/admin-audit-logs.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "supabase/functions/_shared/email.ts": {
     "max-lines-per-function": {
       "count": 1
