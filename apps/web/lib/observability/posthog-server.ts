@@ -1,16 +1,16 @@
 import { PostHog } from "posthog-node";
-import { env } from "@/lib/env";
 import { isObservabilityEnabled } from "./environment";
+import { readPostHogConfig } from "./posthog-config";
 
 let instance: PostHog | null = null;
 
 export function getPostHogServer(): PostHog | null {
-  const key = env.NEXT_PUBLIC_POSTHOG_KEY;
-  if (!key || !isObservabilityEnabled()) return null;
+  const config = readPostHogConfig();
+  if (!config || !isObservabilityEnabled()) return null;
 
   if (!instance) {
-    instance = new PostHog(key, {
-      host: env.NEXT_PUBLIC_POSTHOG_HOST ?? "https://us.i.posthog.com",
+    instance = new PostHog(config.key, {
+      host: config.host,
       flushAt: 1,
       flushInterval: 0,
     });
