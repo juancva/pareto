@@ -5,6 +5,7 @@ import "npm:react-dom@19.3.1";
 import { logger } from "../_shared/logger.ts";
 import { type Brand, getBrand } from "../_shared/get-brand.ts";
 import { readWithBodyCap } from "../_shared/body-cap.ts";
+import { isRecord } from "../_shared/is-record.ts";
 import { sendViaTransport } from "../_shared/send-email-transport.ts";
 
 import { verifyStandardWebhook } from "./verify-webhook.ts";
@@ -27,15 +28,15 @@ const DEDUP_TTL_MS = 5 * 60 * 1000;
 const dedupStore = new Map<string, number>();
 
 type SendEmailHookPayload = {
-  user: { email: string; new_email?: string };
+  user: { email: string; new_email: string | undefined };
   email_data: {
-    token?: string;
+    token: string | undefined;
     token_hash: string;
-    redirect_to?: string;
-    email_action_type: string;
-    site_url?: string;
-    token_hash_new?: string;
-    old_email?: string;
+    redirect_to: string | undefined;
+    email_action_type: EmailAction;
+    site_url: string | undefined;
+    token_hash_new: string | undefined;
+    old_email: string | undefined;
   };
 };
 
@@ -53,6 +54,10 @@ type EmailPlan = {
 
 const EMAIL_CHANGED_NOTICE = "email_changed_notification";
 const REAUTHENTICATION = "reauthentication";
+
+type EmailAction = LinkAction | typeof EMAIL_CHANGED_NOTICE | typeof REAUTHENTICATION;
+
+const textOrNothing = (value: unknown) => (typeof value === "string" ? value : undefined);
 
 function isFilled(value: unknown): value is string {
   return typeof value === "string" && value.trim() !== "";
@@ -75,17 +80,15 @@ function validatePayload(
 ):
   | { ok: true; payload: SendEmailHookPayload }
   | { ok: false; status: 400 | 422; reason: string; action?: string } {
-  if (!body || typeof body !== "object") {
+  if (!isRecord(body)) {
     return { ok: false, status: 400, reason: "body_not_object" };
   }
-  const b = body as Record<string, unknown>;
-  const user = b.user as Record<string, unknown> | undefined;
-  const emailData = b.email_data as Record<string, unknown> | undefined;
-  if (!user || !isFilled(user.email)) {
+  const { user, email_data: emailData } = body;
+  if (!isRecord(user) || !isFilled(user.email)) {
     return { ok: false, status: 400, reason: "missing_user_email" };
   }
-  const action = emailData?.email_action_type;
-  if (!emailData || typeof action !== "string") {
+  const action = isRecord(emailData) ? emailData.email_action_type : undefined;
+  if (!isRecord(emailData) || typeof action !== "string") {
     return { ok: false, status: 400, reason: "missing_action_type" };
   }
   if (!isLinkAction(action) && action !== EMAIL_CHANGED_NOTICE && action !== REAUTHENTICATION) {
@@ -93,7 +96,21 @@ function validatePayload(
   }
   const missing = missingField(user, emailData);
   if (missing) return { ok: false, status: 400, reason: missing, action };
-  return { ok: true, payload: body as SendEmailHookPayload };
+  return {
+    ok: true,
+    payload: {
+      user: { email: user.email, new_email: textOrNothing(user.new_email) },
+      email_data: {
+        token: textOrNothing(emailData.token),
+        token_hash: textOrNothing(emailData.token_hash) ?? "",
+        redirect_to: textOrNothing(emailData.redirect_to),
+        email_action_type: action,
+        site_url: textOrNothing(emailData.site_url),
+        token_hash_new: textOrNothing(emailData.token_hash_new),
+        old_email: textOrNothing(emailData.old_email),
+      },
+    },
+  };
 }
 
 function selectTemplate(
@@ -166,10 +183,10 @@ function planReauthentication({ user, email_data }: SendEmailHookPayload): Email
 
 function planLinkEmail(
   { user, email_data }: SendEmailHookPayload,
+  actionType: LinkAction,
   recipient: string,
   tokenHash: string,
 ): EmailPlan {
-  const actionType = email_data.email_action_type as LinkAction;
   return {
     recipient,
     dedupKey: `${tokenHash}:${actionType}`,
@@ -190,15 +207,21 @@ function planEmailChange(payload: SendEmailHookPayload): EmailPlan[] {
   const { user, email_data } = payload;
   const hashForNewAddress = email_data.token_hash;
   const hashForCurrentAddress = email_data.token_hash_new;
-  const toNewAddress = planLinkEmail(payload, user.new_email ?? "", hashForNewAddress);
+  const toNewAddress = planLinkEmail(
+    payload,
+    "email_change",
+    user.new_email ?? "",
+    hashForNewAddress,
+  );
   return isFilled(hashForCurrentAddress)
-    ? [planLinkEmail(payload, user.email, hashForCurrentAddress), toNewAddress]
+    ? [planLinkEmail(payload, "email_change", user.email, hashForCurrentAddress), toNewAddress]
     : [toNewAddress];
 }
 
 function planEmails(payload: SendEmailHookPayload): EmailPlan[] {
   const { user, email_data } = payload;
-  switch (email_data.email_action_type) {
+  const action = email_data.email_action_type;
+  switch (action) {
     case EMAIL_CHANGED_NOTICE:
       return [planEmailChangedNotice(payload)];
     case REAUTHENTICATION:
@@ -206,7 +229,7 @@ function planEmails(payload: SendEmailHookPayload): EmailPlan[] {
     case "email_change":
       return planEmailChange(payload);
     default:
-      return [planLinkEmail(payload, user.email, email_data.token_hash)];
+      return [planLinkEmail(payload, action, user.email, email_data.token_hash)];
   }
 }
 

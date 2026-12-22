@@ -7,7 +7,14 @@ const REPO_ROOT = join(__dirname, "../../../../..");
 const RULE = "no-restricted-syntax";
 const eslint = new ESLint({
   cwd: REPO_ROOT,
-  overrideConfig: { linterOptions: { reportUnusedDisableDirectives: "off" } },
+  overrideConfig: {
+    linterOptions: { reportUnusedDisableDirectives: "off" },
+    languageOptions: { parserOptions: { projectService: false } },
+    rules: {
+      "@typescript-eslint/no-unsafe-type-assertion": "off",
+      "@typescript-eslint/switch-exhaustiveness-check": "off",
+    },
+  },
 });
 
 async function colorErrors(code: string, filePath = "apps/web/components/sample.tsx") {

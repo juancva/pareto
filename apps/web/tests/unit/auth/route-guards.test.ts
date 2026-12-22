@@ -22,6 +22,7 @@ vi.mock("@/lib/logging", () => ({
 import { logError } from "@/lib/logging";
 import { requireActiveUser, requireRole } from "@/lib/auth/guards";
 import AdminLayout from "@/app/(app)/admin/layout";
+import { RAW_PROFILE } from "../../utils/raw-profile";
 
 const mockRedirect = vi.mocked(redirect);
 
@@ -33,32 +34,15 @@ function makeRedirectThrow() {
   });
 }
 
-const ACTIVE_PROFILE = {
-  id: "user-123",
-  organization_id: null,
-  organization_name: null,
-  email: "carlos.mendez@example.com",
-  first_name: "Carlos",
-  last_name: "Mendez",
-  avatar_url: null,
-  timezone: "America/Bogota",
-  app_role: "standard" as const,
-  is_active: true,
-  deactivated_at: null,
-  created_at: "2025-03-01T08:00:00Z",
-  updated_at: "2025-03-01T08:00:00Z",
-  org_role: "member" as const,
-};
-
 const ADMIN_PROFILE = {
-  ...ACTIVE_PROFILE,
+  ...RAW_PROFILE,
   id: "admin-456",
   email: "admin@example.com",
   app_role: "admin" as const,
 };
 
 const DEACTIVATED_PROFILE = {
-  ...ACTIVE_PROFILE,
+  ...RAW_PROFILE,
   is_active: false,
   deactivated_at: "2025-06-01T00:00:00Z",
 };
@@ -69,7 +53,7 @@ describe("requireActiveUser", () => {
   });
 
   it("returns profile when user is active", async () => {
-    mockRpc.mockResolvedValueOnce({ data: ACTIVE_PROFILE, error: null });
+    mockRpc.mockResolvedValueOnce({ data: RAW_PROFILE, error: null });
 
     const result = await requireActiveUser();
 
@@ -115,7 +99,7 @@ describe("requireActiveUser", () => {
 
   it.each([
     ["no answer", { data: null, error: null }],
-    ["a profile without its status", { data: { ...ACTIVE_PROFILE, is_active: null }, error: null }],
+    ["a profile without its status", { data: { ...RAW_PROFILE, is_active: null }, error: null }],
     ["a crash", new Error("raw")],
   ])("refuses the page under the reference of the log on %s", async (_what, answer) => {
     makeRedirectThrow();
@@ -151,7 +135,7 @@ describe("requireRole", () => {
 
   it("calls redirect('/portal/dashboard') when role does not match (default redirectTo)", async () => {
     makeRedirectThrow();
-    mockRpc.mockResolvedValueOnce({ data: ACTIVE_PROFILE, error: null });
+    mockRpc.mockResolvedValueOnce({ data: RAW_PROFILE, error: null });
 
     try {
       await requireRole("admin");
@@ -162,7 +146,7 @@ describe("requireRole", () => {
 
   it("calls redirect to custom path when options.redirectTo is provided", async () => {
     makeRedirectThrow();
-    mockRpc.mockResolvedValueOnce({ data: ACTIVE_PROFILE, error: null });
+    mockRpc.mockResolvedValueOnce({ data: RAW_PROFILE, error: null });
 
     try {
       await requireRole("admin", { redirectTo: "/dashboard" });
@@ -193,7 +177,7 @@ describe("requireRole", () => {
 
   it("bounces a non-admin via the DB profile even when the JWT app_role claim is absent/stale (server floor survives)", async () => {
     makeRedirectThrow();
-    mockRpc.mockResolvedValueOnce({ data: ACTIVE_PROFILE, error: null });
+    mockRpc.mockResolvedValueOnce({ data: RAW_PROFILE, error: null });
 
     try {
       await requireRole("admin");
@@ -207,7 +191,7 @@ describe("AdminLayout", () => {
   it("turns a non-admin away by itself, without relying on the proxy", async () => {
     vi.clearAllMocks();
     makeRedirectThrow();
-    mockRpc.mockResolvedValueOnce({ data: ACTIVE_PROFILE, error: null });
+    mockRpc.mockResolvedValueOnce({ data: RAW_PROFILE, error: null });
 
     await expect(AdminLayout({ children: null })).rejects.toThrow("/portal/dashboard");
   });

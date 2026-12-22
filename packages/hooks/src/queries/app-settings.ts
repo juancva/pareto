@@ -1,14 +1,14 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { ParetoClient } from "@repo/db/types";
 import { toAppError } from "@repo/db/errors";
-import type { Database } from "@repo/types";
+import type { Json } from "@repo/types";
 
 import { appSettingsKeys } from "../query-keys/app-settings";
 import { CACHE_TIERS } from "../query-config";
 
 export interface AppSetting {
   key: string;
-  value: Database["public"]["Tables"]["app_settings"]["Row"]["value"];
+  value: Json;
   description: string | null;
   updatedAt: string;
 }
@@ -22,7 +22,7 @@ export function appSettingsQueryOptions(client: ParetoClient) {
       if (error) throw toAppError(error);
       return (data ?? []).map(({ key, value, description, updated_at }) => ({
         key,
-        value: value as AppSetting["value"],
+        value,
         description,
         updatedAt: updated_at,
       }));

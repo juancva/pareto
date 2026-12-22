@@ -100,15 +100,15 @@ Why: running inside a subdirectory bypasses Turbo's cache graph and breaks depen
 
 Prevents app-specific code from leaking into shared packages.
 
-| Package               | Allowed deps                                             | ❌ NEVER        |
-| --------------------- | -------------------------------------------------------- | --------------- |
-| `packages/config`     | None (zero runtime)                                      | Any runtime dep |
-| `packages/types`      | None (zero runtime)                                      | Any runtime dep |
-| `packages/validators` | `zod` (import from `zod/v4`)                             | App-specific    |
-| `packages/utils`      | `clsx`, `tailwind-merge`                                 | App-specific    |
-| `packages/db`         | `@supabase/supabase-js`, `@supabase/ssr` (optional peer) | `next`          |
-| `packages/storage`    | `@repo/db`                                               | `next`          |
-| `packages/hooks`      | `@tanstack/react-query`, `@repo/db`, `@repo/types`       | `next`          |
+| Package               | Allowed deps                                                    | ❌ NEVER        |
+| --------------------- | --------------------------------------------------------------- | --------------- |
+| `packages/config`     | None (zero runtime)                                             | Any runtime dep |
+| `packages/types`      | None (zero runtime)                                             | Any runtime dep |
+| `packages/validators` | `zod` (import from `zod/v4`), `@repo/types`                     | App-specific    |
+| `packages/utils`      | `clsx`, `tailwind-merge`                                        | App-specific    |
+| `packages/db`         | `zod`, `@supabase/supabase-js`, `@supabase/ssr` (optional peer) | `next`          |
+| `packages/storage`    | `zod`, `@repo/db`                                               | `next`          |
+| `packages/hooks`      | `zod`, `@tanstack/react-query`, `@repo/db`, `@repo/types`       | `next`          |
 
 **Forbidden in any `packages/*`:**
 `next`, `next-themes`, `@supabase/ssr` (except in `packages/db`), `posthog-js`, `posthog-node`, `react-dom`, `nuqs`, any `@radix-ui/*`.
@@ -196,7 +196,7 @@ Every app and package `tsconfig.json` must extend a base from `packages/config`:
 }
 ```
 
-The base sets `strict: true`. It does not set `noUncheckedIndexedAccess`, so `arr[0].field` compiles on an array that may be empty: check for `undefined` yourself.
+The base also sets `noUncheckedIndexedAccess`, `noImplicitOverride` and `noFallthroughCasesInSwitch`, and every package typechecks its own tests. `supabase/functions/deno.json` repeats the same options, because Deno does not read the base. `exactOptionalPropertyTypes` stays off: it only rejects an `undefined` that the code passes on purpose, also in `components/ui/`, which nobody edits.
 
 The PRINCIPLE (why strict, `satisfies` vs `as`, `unknown` + narrowing) lives in the user skill `standards` (`~/.agents/skills/standards/reference/code-quality.md`).
 

@@ -10,12 +10,9 @@ export async function confirmCurrentPassword(
   if (!error) return;
 
   void reportAuthEvent(failedEvent);
-  switch (error.code) {
-    case "invalid_credentials":
-      throw new AppError("wrong_current_password", { cause: error });
-    case "user_banned":
-      throw new AppError("deactivated", { cause: error });
-    default:
-      throw toAppError(error);
+  if (error.code === "invalid_credentials") {
+    throw new AppError("wrong_current_password", { cause: error });
   }
+  if (error.code === "user_banned") throw new AppError("deactivated", { cause: error });
+  throw toAppError(error);
 }

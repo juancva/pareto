@@ -1,4 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { errorDetail } from "@repo/db/errors";
+import { parseReply } from "@repo/db/parse-reply";
+import { profileSchema } from "@repo/hooks";
 import type { UserProfile } from "@repo/types/auth";
 
 export type LoadMyProfileResult =
@@ -23,20 +26,12 @@ export async function loadMyProfile(supabase: SupabaseClient): Promise<LoadMyPro
         detail: { message: "get_my_profile returned no data" },
       };
     }
-    const profile = data as UserProfile;
-    if (typeof profile.is_active !== "boolean") {
-      return {
-        ok: false,
-        reason: "rpc_failed",
-        detail: { message: "get_my_profile returned a profile without is_active" },
-      };
-    }
-    return { ok: true, profile };
+    return { ok: true, profile: parseReply(profileSchema, data, "get_my_profile") };
   } catch (err) {
     return {
       ok: false,
       reason: "rpc_failed",
-      detail: { message: err instanceof Error ? err.message : String(err) },
+      detail: { message: errorDetail(err).message },
     };
   }
 }

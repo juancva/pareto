@@ -35,16 +35,14 @@ vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.
 
 import { toast } from "@/components/ui/sonner";
 import { ProfileForm } from "@/components/account/profile-form";
+import { RAW_PROFILE } from "../../utils/raw-profile";
 
 const PROFILE = {
+  ...RAW_PROFILE,
   id: "u1",
   email: "maria@example.com",
   first_name: "Maria",
   last_name: "Garcia",
-  avatar_url: null,
-  app_role: "standard",
-  org_role: "member",
-  theme_preference: "light",
 };
 
 type Answer = { data: unknown; error: unknown };
@@ -66,7 +64,7 @@ beforeEach(() => {
     get_my_profile: () => ({ data: PROFILE, error: null }),
     update_my_profile: () => ({ data: null, error: null }),
   };
-  mockRpc.mockImplementation((name: string) => Promise.resolve(answers[name]()));
+  mockRpc.mockImplementation((name: string) => Promise.resolve(answers[name]?.()));
 });
 
 describe("ProfileForm when the profile does not load", () => {
@@ -165,12 +163,12 @@ describe("ProfileForm save", () => {
       });
       expect(mockRemoveUnsavedAvatar).not.toHaveBeenCalled();
 
-      const [{ readSavedUrl }] = mockRemoveUnusedAvatars.mock.calls[0];
+      const { readSavedUrl } = mockRemoveUnusedAvatars.mock.calls[0]?.[0];
       answers.get_my_profile = () => ({
         data: { ...PROFILE, avatar_url: "u1/new.webp" },
         error: null,
       });
-      expect(await readSavedUrl()).toMatch(/\/u1\/new\.webp$/);
+      expect(await readSavedUrl()).toMatch(/\/u1\/new\.webp\?v=/);
       answers.get_my_profile = () => ({ data: null, error: { code: "XX000", message: "raw" } });
       await expect(readSavedUrl()).rejects.toMatchObject({ code: "unexpected" });
       answers.get_my_profile = () => ({ data: null, error: null });

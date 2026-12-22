@@ -6,7 +6,7 @@ function timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) return false;
   let diff = 0;
   for (let i = 0; i < a.length; i++) {
-    diff |= a[i] ^ b[i];
+    diff |= (a[i] ?? 0) ^ (b[i] ?? 0);
   }
   return diff === 0;
 }
@@ -48,7 +48,7 @@ async function verifySvixSignature(params: {
   const signedContent = `${svixId}.${svixTimestamp}.${rawBody}`;
   const contentBytes = TEXT_ENCODER.encode(signedContent);
   const expectedMac = new Uint8Array(
-    await crypto.subtle.sign("HMAC", cryptoKey, contentBytes.buffer as ArrayBuffer),
+    await crypto.subtle.sign("HMAC", cryptoKey, contentBytes.buffer),
   );
 
   const entries = svixSignatureHeader

@@ -14,11 +14,6 @@ import type {
 
 type LoggingRpcName = keyof Database["public"]["Functions"];
 
-function sanitizeContext(context?: Record<string, unknown>): Record<string, unknown> | undefined {
-  if (!context) return context;
-  return sanitize(context) as Record<string, unknown>;
-}
-
 function callRpc(
   fnName: LoggingRpcName,
   buildParams: () => Record<string, unknown>,
@@ -37,6 +32,7 @@ async function writeRow(
   try {
     const params = buildParams();
     const supabase = createServiceClient();
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the generated argument types reject null, which these functions accept
     const { error } = await supabase.rpc(fnName, params as never);
     if (error) throw new Error(`RPC ${fnName} failed`, { cause: error });
   } catch (err) {
@@ -64,7 +60,7 @@ function logEventParams(
     p_level: level,
     p_source: source,
     p_message: scrubMessage(message),
-    p_context: sanitizeContext(context) ?? {},
+    p_context: context ? sanitize(context) : {},
   };
 }
 

@@ -141,7 +141,7 @@ describe("confirmEmailLinkAction", () => {
       expect(mockCompleteSignup).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ requestHeaders, session, source: "auth/confirm" }),
       );
-      const { flags } = mockCompleteSignup.mock.calls[0][0] as { flags: URLSearchParams };
+      const { flags } = mockCompleteSignup.mock.calls[0]?.[0] as { flags: URLSearchParams };
       expect(flags.get("consent")).toBe("1");
       expect(flags.get("welcome")).toBe("1");
     });

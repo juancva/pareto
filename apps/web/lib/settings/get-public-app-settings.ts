@@ -63,13 +63,15 @@ async function renderDefaultsUntilTheNextRead(failure: unknown): Promise<PublicA
   return [];
 }
 
+function textSetting(settings: PublicAppSetting[], key: string): string | undefined {
+  const value = settings.find((setting) => setting.key === key)?.value;
+  return typeof value === "string" ? value : undefined;
+}
+
 export const getPublicAppSettings = cache(async (): Promise<PublicAppSettings> => {
   const raw = await fetchPublicAppSettings().catch(renderDefaultsUntilTheNextRead);
-  const appName =
-    (raw.find((s) => s.key === "app_name")?.value as string | undefined) ?? FALLBACK_APP_NAME;
-  const supportEmail =
-    (raw.find((s) => s.key === "support_email")?.value as string | undefined) ??
-    FALLBACK_SUPPORT_EMAIL;
+  const appName = textSetting(raw, "app_name") ?? FALLBACK_APP_NAME;
+  const supportEmail = textSetting(raw, "support_email") ?? FALLBACK_SUPPORT_EMAIL;
   const magicLinkEnabled = parseBooleanSetting(
     raw.find((s) => s.key === AUTH_MAGIC_LINK_KEY)?.value,
   );

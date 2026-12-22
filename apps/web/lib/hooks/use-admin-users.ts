@@ -5,7 +5,9 @@ import { createClient } from "@repo/db";
 import { AppError, toAppError, type AppErrorCode } from "@repo/db/errors";
 import { unwrapAction } from "@/lib/actions/types";
 import { reportFailure } from "@/lib/errors/report-failure";
-import { adminUsersKeys } from "@repo/hooks";
+import { parseReply } from "@repo/db/parse-reply";
+import type { AppRole } from "@repo/types/auth";
+import { adminUsersKeys, savedUserSchema, userStatusChangeSchema } from "@repo/hooks";
 import { sendPasswordResetEmailAction } from "@/lib/admin/server-actions";
 
 export { useAdminUsers, type AdminUser } from "@repo/hooks";
@@ -19,7 +21,7 @@ async function refusalOf(error: unknown, userId: string, onOwnAccount: AppErrorC
 
 interface UpdateRoleInput {
   userId: string;
-  newRole: "admin" | "standard";
+  newRole: AppRole;
   expectedUpdatedAt: string;
 }
 
@@ -35,7 +37,7 @@ function useUpdateUserRole() {
         p_expected_updated_at: expectedUpdatedAt,
       });
       if (error) throw await refusalOf(error, userId, "cannot_change_own_role");
-      return data as { id: string; app_role: string; updated_at: string };
+      return parseReply(savedUserSchema, data, "update_user_app_role");
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
@@ -44,19 +46,17 @@ function useUpdateUserRole() {
   });
 }
 
-type AdminMutationStatus = { status: "ok" | "no_change"; user_id: string };
-
 function useDeactivateUser() {
   const queryClient = useQueryClient();
 
-  return useMutation<AdminMutationStatus, Error, string>({
+  return useMutation({
     mutationFn: async (userId: string) => {
       const supabase = createClient();
       const { data, error } = await supabase.rpc("deactivate_user", {
         p_user_id: userId,
       });
       if (error) throw await refusalOf(error, userId, "cannot_deactivate_self");
-      return data as unknown as AdminMutationStatus;
+      return parseReply(userStatusChangeSchema, data, "deactivate_user");
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
@@ -68,14 +68,14 @@ function useDeactivateUser() {
 function useReactivateUser() {
   const queryClient = useQueryClient();
 
-  return useMutation<AdminMutationStatus, Error, string>({
+  return useMutation({
     mutationFn: async (userId: string) => {
       const supabase = createClient();
       const { data, error } = await supabase.rpc("reactivate_user", {
         p_user_id: userId,
       });
       if (error) throw toAppError(error);
-      return data as unknown as AdminMutationStatus;
+      return parseReply(userStatusChangeSchema, data, "reactivate_user");
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });

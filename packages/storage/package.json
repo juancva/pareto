@@ -16,7 +16,8 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@repo/db": "workspace:*"
+    "@repo/db": "workspace:*",
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
     "browser-image-compression": ">=2.0.0"

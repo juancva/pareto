@@ -30,6 +30,28 @@ describe("getLegalPage", () => {
     expect(await getLegalPage("terms")).toBeNull();
   });
 
+  it("returns only what the database publishes", async () => {
+    const published = {
+      slug: "terms",
+      title: "Terms",
+      content_html: "<p>Text</p>",
+      updated_at: "2026-05-01T10:00:00Z",
+    };
+    mockRpc.mockResolvedValue({ data: published, error: null });
+    expect(await getLegalPage("terms")).toStrictEqual({
+      slug: "terms",
+      title: "Terms",
+      contentHtml: "<p>Text</p>",
+      updatedAt: "2026-05-01T10:00:00Z",
+    });
+  });
+
+  it("fails instead of publishing a page without its text", async () => {
+    mockRpc.mockResolvedValue({ data: { slug: "terms", title: "Terms" }, error: null });
+    await expect(getLegalPage("terms")).rejects.toMatchObject({ code: "unexpected" });
+    expect(logError).toHaveBeenCalledOnce();
+  });
+
   it("throws a failure, which no cache keeps, and logs it once", async () => {
     mockRpc.mockResolvedValue(DATABASE_DOWN);
     await expect(getLegalPage("terms")).rejects.toMatchObject({

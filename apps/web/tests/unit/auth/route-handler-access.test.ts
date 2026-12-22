@@ -44,8 +44,9 @@ const files = readdirSync(APP, { recursive: true, encoding: "utf8" }).filter((fi
 const handlers = new Map<string, Handler>();
 for (const file of files) {
   const exported: Record<string, Handler> = await import(join(APP, file));
-  for (const method of HTTP_METHODS.filter((name) => name in exported)) {
-    handlers.set(`${method} ${urlPath(file)}`, exported[method]);
+  for (const method of HTTP_METHODS) {
+    const handler = exported[method];
+    if (handler) handlers.set(`${method} ${urlPath(file)}`, handler);
   }
 }
 
@@ -70,7 +71,7 @@ describe("access to route handlers", () => {
   it.each([...handlers].filter(([name]) => ACCESS[name] === "protected"))(
     "%s answers 401 without a session",
     async (name, handler) => {
-      const [method, path] = name.split(" ");
+      const [method, path = ""] = name.split(" ");
       const request = new NextRequest(new URL(path, "http://localhost:3000"), { method });
       const response = await handler(request, { params: Promise.resolve({}) });
       expect(response.status).toBe(401);

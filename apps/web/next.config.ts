@@ -100,12 +100,12 @@ const nextConfig: NextConfig = {
   },
 };
 
-const hasPostHogBuildConfig = !!process.env.POSTHOG_API_KEY && !!process.env.POSTHOG_PROJECT_ID;
+const { POSTHOG_API_KEY: personalApiKey, POSTHOG_PROJECT_ID: projectId } = process.env;
 
-export default hasPostHogBuildConfig
+export default personalApiKey && projectId
   ? withPostHogConfig(nextConfig, {
-      personalApiKey: process.env.POSTHOG_API_KEY!,
-      projectId: process.env.POSTHOG_PROJECT_ID!,
+      personalApiKey,
+      projectId,
       host: process.env.NEXT_PUBLIC_POSTHOG_HOST,
       sourcemaps: {
         enabled: true,

@@ -23,10 +23,10 @@ vi.mock("@/lib/logging", () => ({ logError }));
 vi.mock("@/components/auth/nav-user-menu", () => ({ NavUserMenu }));
 
 import { AuthButton } from "@/components/auth/auth-button";
+import { RAW_PROFILE } from "../../utils/raw-profile";
 
 const PROFILE = {
-  is_active: true,
-  theme_preference: "light",
+  ...RAW_PROFILE,
   first_name: "Ada",
   last_name: "Lovelace",
   email: "old@example.com",

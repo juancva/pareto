@@ -285,7 +285,7 @@ describe("UpdatePasswordForm — adoptHashSession", () => {
         expect.objectContaining({ source: "recovery-session" }),
       ),
     );
-    const { reference } = vi.mocked(reportError).mock.calls[0][1] as { reference: string };
+    const { reference } = vi.mocked(reportError).mock.calls[0]?.[1] as { reference: string };
     expect(await screen.findByText(new RegExp(reference))).toBeInTheDocument();
   });
 

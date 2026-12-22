@@ -73,7 +73,7 @@ describe("uploadAvatar", () => {
 
   it("returns the storage path after a successful upload", async () => {
     const path = await uploadAvatar(makeJpegFile(), "user-123", reportLogFailure);
-    expect(path).toBe(mockUpload.mock.calls[0][0]);
+    expect(path).toBe(mockUpload.mock.calls[0]?.[0]);
   });
 
   it("never shows the raw text of a storage error", async () => {
@@ -167,7 +167,7 @@ describe("uploadAvatar", () => {
     mockRpc.mockRejectedValue(new Error("rpc down"));
 
     const path = await uploadAvatar(makeJpegFile(), "user-123", reportLogFailure);
-    expect(path).toBe(mockUpload.mock.calls[0][0]);
+    expect(path).toBe(mockUpload.mock.calls[0]?.[0]);
   });
 });
 

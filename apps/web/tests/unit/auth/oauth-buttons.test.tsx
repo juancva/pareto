@@ -31,9 +31,9 @@ it("asks the provider to return to the host the person is on, where the PKCE ver
 
 function providersOfferedInEnvExample(): string[] {
   const envExample = readFileSync(join(__dirname, "../../../.env.example"), "utf8");
-  const offered = envExample.match(/^# Supported values: ([a-z, ]+)/m);
+  const offered = envExample.match(/^# Supported values: ([a-z, ]+)/m)?.[1];
   if (!offered) throw new Error(".env.example no longer lists the OAuth providers");
-  return offered[1].split(",").map((provider) => provider.trim());
+  return offered.split(",").map((provider) => provider.trim());
 }
 
 it.each(providersOfferedInEnvExample())(

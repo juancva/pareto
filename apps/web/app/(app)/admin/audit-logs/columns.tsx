@@ -11,8 +11,7 @@ import { getActionVariant } from "@/lib/admin/utils";
 import { LocalDateTime } from "@/components/viewer-time";
 
 function getActionLabel(action: string): string {
-  const parts = action.split(".");
-  return parts.length > 1 ? parts[parts.length - 1] : action;
+  return action.split(".").at(-1) ?? action;
 }
 
 export const columns: ColumnDef<AuditLogEntry>[] = [

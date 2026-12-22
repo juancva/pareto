@@ -2,6 +2,7 @@ import { corsHeaders } from "../_shared/cors.ts";
 import { readWithBodyCap } from "../_shared/body-cap.ts";
 import { createServiceClient } from "../_shared/supabase-client.ts";
 import { envelopeError, envelopeOk } from "../_shared/envelope.ts";
+import { isRecord } from "../_shared/is-record.ts";
 import {
   checkRateLimit,
   rateLimitHeaders,
@@ -24,20 +25,27 @@ const EVENT_TYPE_MAP: Record<string, string> = {
   "email.complained": "complained",
 };
 
-type ResendEvent = { type?: unknown; data?: { email_id?: unknown }; created_at?: unknown };
-
 const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
 
-function toEmailEvent(event: ResendEvent, sentAtSeconds: number) {
-  const eventType = EVENT_TYPE_MAP[text(event.type) ?? ""];
-  const emailId = text(event.data?.email_id);
+function readEvent(event: Json) {
+  const { type, data, created_at } = isRecord(event) ? event : {};
+  return {
+    type: text(type),
+    emailId: isRecord(data) ? text(data.email_id) : null,
+    createdAt: text(created_at),
+  };
+}
+
+function toEmailEvent(event: Json, sentAtSeconds: number) {
+  const { type, emailId, createdAt } = readEvent(event);
+  const eventType = EVENT_TYPE_MAP[type ?? ""];
   if (!eventType || !emailId) return null;
 
   return {
     p_email_id: emailId,
     p_event_type: eventType,
-    p_occurred_at: text(event.created_at) ?? new Date(sentAtSeconds * 1000).toISOString(),
-    p_payload: event as unknown as Json,
+    p_occurred_at: createdAt ?? new Date(sentAtSeconds * 1000).toISOString(),
+    p_payload: event,
   };
 }
 
@@ -113,7 +121,7 @@ export async function handler(req: Request): Promise<Response> {
   }
   const { svixId, sentAtSeconds } = check;
 
-  let event: ResendEvent;
+  let event: Json;
   try {
     event = JSON.parse(rawBody);
   } catch {
@@ -122,9 +130,10 @@ export async function handler(req: Request): Promise<Response> {
 
   const email = toEmailEvent(event, sentAtSeconds);
   if (!email) {
+    const { type, emailId } = readEvent(event);
     console.warn(
-      `[resend-webhook] Ignoring event: type=${text(event.type) ?? "<none>"} ` +
-        `hasEmailId=${text(event.data?.email_id) !== null} svixId=${svixId}`,
+      `[resend-webhook] Ignoring event: type=${type ?? "<none>"} ` +
+        `hasEmailId=${emailId !== null} svixId=${svixId}`,
     );
     return envelopeOk({ recorded: false, ignored: true }, { origin });
   }

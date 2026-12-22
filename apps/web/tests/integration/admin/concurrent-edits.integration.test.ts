@@ -63,7 +63,7 @@ describe.skipIf(!RUN)("two admins edit the same thing (integration)", () => {
         p_search: target.userId,
       });
       if (error) throw new Error(`user lookup failed: ${error.message}`);
-      return (data as { data: { updated_at: string }[] }).data[0].updated_at;
+      return (data as { data: { updated_at: string }[] }).data[0]?.updated_at;
     }
 
     const save = (admin: TestUser, expected: string | undefined, fields: Record<string, unknown>) =>

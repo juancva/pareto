@@ -27,45 +27,45 @@ describe("useNavMenuItems section structure", () => {
   it("section[1] is always [Log out] with danger flag", () => {
     const sections = menuItems("/", "standard");
     expect(sections[1]).toHaveLength(1);
-    expect(sections[1][0].key).toBe("logout");
-    expect(sections[1][0].danger).toBe(true);
+    expect(sections[1]?.[0]?.key).toBe("logout");
+    expect(sections[1]?.[0]?.danger).toBe(true);
   });
 
   it("Account is always the last item in section[0]", () => {
     const adminNeutral = menuItems("/", "admin");
-    expect(adminNeutral[0].at(-1)?.key).toBe("account");
+    expect(adminNeutral[0]?.at(-1)?.key).toBe("account");
 
     const standardPortal = menuItems("/portal/dashboard", "standard");
-    expect(standardPortal[0].at(-1)?.key).toBe("account");
+    expect(standardPortal[0]?.at(-1)?.key).toBe("account");
   });
 
   it("admin in admin area: section[0] has only [Account] — no Admin Portal (already there), no Portal (standard-only)", () => {
     const sections = menuItems("/admin/users", "admin");
-    const keys = sections[0].map((i) => i.key);
+    const keys = sections[0]?.map((i) => i.key);
     expect(keys).toEqual(["account"]);
   });
 
   it("admin in portal: section[0] has [Admin Portal, Account] — no Portal (already there)", () => {
     const sections = menuItems("/portal/dashboard", "admin");
-    const keys = sections[0].map((i) => i.key);
+    const keys = sections[0]?.map((i) => i.key);
     expect(keys).toEqual(["admin-portal", "account"]);
   });
 
   it("admin on neutral page (marketing): section[0] has [Admin Portal, Account] — Portal is standard-only", () => {
     const sections = menuItems("/legal/terms", "admin");
-    const keys = sections[0].map((i) => i.key);
+    const keys = sections[0]?.map((i) => i.key);
     expect(keys).toEqual(["admin-portal", "account"]);
   });
 
   it("standard user in portal: section[0] has only [Account] — no switchers", () => {
     const sections = menuItems("/portal/dashboard", "standard");
-    const keys = sections[0].map((i) => i.key);
+    const keys = sections[0]?.map((i) => i.key);
     expect(keys).toEqual(["account"]);
   });
 
   it("standard user on neutral page: section[0] has [Portal, Account]", () => {
     const sections = menuItems("/", "standard");
-    const keys = sections[0].map((i) => i.key);
+    const keys = sections[0]?.map((i) => i.key);
     expect(keys).toEqual(["portal", "account"]);
   });
 });

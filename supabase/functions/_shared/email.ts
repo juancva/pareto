@@ -74,7 +74,7 @@ async function sendThroughResend(
     if (error) {
       logFailure(`Resend API error: ${error.message}`);
       logOutcome("outbound email failed", {
-        statusCode: (error as { statusCode?: number }).statusCode ?? 0,
+        statusCode: error.statusCode ?? 0,
         responseSummary: error.message,
       });
       return failure("EMAIL_001", NOT_SENT);

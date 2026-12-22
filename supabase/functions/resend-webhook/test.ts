@@ -143,6 +143,19 @@ Deno.test("valid signature, unknown event type returns 200 ignored (no DB)", asy
   assertEquals(json.data.ignored, true);
 });
 
+for (const body of ["null", "[]", '"text"', '{"type":"email.sent","data":null}']) {
+  Deno.test(`valid signature over ${body} returns 200 ignored instead of failing`, async () => {
+    Deno.env.set("RESEND_WEBHOOK_SECRET", SECRET);
+    const ts = nowTs();
+    const svixSignature = await svixSign("msg_odd", ts, body);
+    const res = await handler(
+      makeRequest({ ip: "10.0.0.88", svixId: "msg_odd", svixTimestamp: ts, svixSignature, body }),
+    );
+    assertEquals(res.status, 200);
+    assertEquals((await res.json()).data.ignored, true);
+  });
+}
+
 Deno.test("signature guesses use up the caller's rate limit", async () => {
   Deno.env.set("RESEND_WEBHOOK_SECRET", SECRET);
   const guess = () =>
@@ -223,8 +236,8 @@ Deno.test("a tracked event is recorded with the time of the provider", async () 
 Deno.test("an event without its own time takes the time of the signature", async () => {
   const { created_at: _, ...undated } = opened;
   const { recorded, ts } = await deliver("10.0.1.2", undated, () => Response.json(true));
-  const [{ p_occurred_at }] = recorded as Array<{ p_occurred_at: string }>;
-  assertEquals(p_occurred_at, new Date(Number(ts) * 1000).toISOString());
+  const [event] = recorded as Array<{ p_occurred_at: string }>;
+  assertEquals(event?.p_occurred_at, new Date(Number(ts) * 1000).toISOString());
 });
 
 Deno.test("a repeated event answers 200 and says it was not recorded again", async () => {

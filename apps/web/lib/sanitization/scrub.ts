@@ -84,7 +84,7 @@ const scrubValue = (
     }
 
     return Object.fromEntries(
-      Object.entries(value as Record<string, unknown>).map(([key, val]) => {
+      Object.entries(value).map(([key, val]) => {
         if (keyMatches(key, EMAIL_KEYS)) {
           return [key, scrubEmailValue(val, policy)];
         }
@@ -99,6 +99,9 @@ const scrubValue = (
   }
 };
 
+export function scrub(value: string, policy: ScrubPolicy): string;
+export function scrub(value: Record<string, unknown>, policy: ScrubPolicy): Record<string, unknown>;
+export function scrub(value: unknown, policy: ScrubPolicy): unknown;
 export function scrub(value: unknown, policy: ScrubPolicy): unknown {
   return scrubValue(value, policy, 0, new WeakSet());
 }

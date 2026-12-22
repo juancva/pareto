@@ -9,7 +9,7 @@ const { mockRpc, mockLogError, cachedResults, lifetimesUsed } = vi.hoisted(() =>
 
 vi.mock("next/cache", () => ({
   unstable_cache:
-    (fn: () => Promise<unknown>, [key]: string[], { revalidate }: { revalidate: number }) =>
+    (fn: () => Promise<unknown>, [key]: [string], { revalidate }: { revalidate: number }) =>
     async () => {
       lifetimesUsed.add(revalidate);
       if (!cachedResults.has(key)) cachedResults.set(key, await fn());
@@ -135,6 +135,21 @@ describe("getPublicAppSettings", () => {
 
       expect(result.appName).toBe("Pareto");
     });
+  });
+
+  it("shows the defaults instead of a name or an email that is not text", async () => {
+    mockRpc.mockResolvedValue({
+      data: [
+        { key: "app_name", value: { en: "Acme" }, is_public: true },
+        { key: "support_email", value: 42, is_public: true },
+      ],
+      error: null,
+    });
+
+    const result = await getPublicAppSettings();
+
+    expect(result.appName).toBe("Pareto");
+    expect(result.supportEmail).toBe("support@example.com");
   });
 
   describe("RPC error fallback", () => {

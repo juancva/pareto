@@ -133,16 +133,18 @@ export function errorText(error: unknown): string {
 export function errorDetail(error: unknown): { message: string; providerCode?: string } {
   const source = error instanceof AppError ? (error.cause ?? error) : error;
   if (typeof source !== "object" || source === null) return { message: String(source) };
-  const { message, code } = source as { message?: unknown; code?: unknown };
+  const { message, code }: { message?: unknown; code?: unknown } = source;
   return {
     message: typeof message === "string" ? message : "Error without a message",
     ...(typeof code === "string" && code !== "" ? { providerCode: code } : {}),
   };
 }
 
+type ErrorFields = { [field in "name" | "code" | "status" | "statusCode"]?: unknown };
+
 function codeOf(error: unknown): AppErrorCode {
   if (typeof error !== "object" || error === null) return "unexpected";
-  const { name, code, status, statusCode } = error as Record<string, unknown>;
+  const { name, code, status, statusCode }: ErrorFields = error;
 
   const known = PROVIDER_CODES.get(code) ?? PROVIDER_CODES.get(statusCode);
   if (known) return known;

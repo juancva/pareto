@@ -54,6 +54,7 @@ vi.mock("@/components/admin/avatar-uploader", () => ({
 import { AppError, ERROR_TEXT } from "@repo/db/errors";
 import { toast } from "@/components/ui/sonner";
 import { EditUserDialog } from "@/components/admin/edit-user-dialog";
+import { RAW_ADMIN_USER, rawUsersPage } from "../../utils/raw-admin-user";
 
 const user: AdminUser = {
   id: "00000000-0000-0000-0000-000000000001",
@@ -225,8 +226,8 @@ describe("EditUserDialog", () => {
     save();
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    const [check, write] = rpc.mock.invocationCallOrder;
-    const [upload] = uploadAvatar.mock.invocationCallOrder;
+    const [check = 0, write = 0] = rpc.mock.invocationCallOrder;
+    const [upload = 0] = uploadAvatar.mock.invocationCallOrder;
     expect([check, upload, write]).toEqual([check, upload, write].toSorted((a, b) => a - b));
     expect(callsTo("admin_update_user_profile")).toEqual([
       expect.objectContaining({ p_expected_updated_at: "version-1", p_first_name: undefined }),
@@ -250,17 +251,16 @@ describe("EditUserDialog", () => {
       replacedUrl: null,
       readSavedUrl: expect.any(Function),
     });
-    const [{ readSavedUrl }] = removeUnusedAvatars.mock.calls[0];
-    rpc.mockResolvedValue({
-      data: { data: [{ id: user.id, avatar_url: "path/to/avatar" }] },
-      error: null,
-    });
-    expect(await readSavedUrl()).toMatch(/\/path\/to\/avatar$/);
+    const [{ readSavedUrl }] = removeUnusedAvatars.mock.calls[0] ?? [];
+    rpc.mockResolvedValue(
+      rawUsersPage([{ ...RAW_ADMIN_USER, id: user.id, avatar_url: "path/to/avatar" }]),
+    );
+    expect(await readSavedUrl()).toMatch(/\/path\/to\/avatar\?v=/);
     expect(rpc).toHaveBeenLastCalledWith(
       "get_admin_users",
       expect.objectContaining({ p_search: user.id }),
     );
-    rpc.mockResolvedValue({ data: { data: [] }, error: null });
+    rpc.mockResolvedValue(rawUsersPage([]));
     await expect(readSavedUrl()).rejects.toMatchObject({ code: "not_found" });
   });
 

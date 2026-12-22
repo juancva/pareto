@@ -53,8 +53,9 @@ const VALID_PROFILE_RAW = {
   email: "maria.garcia@example.com",
   first_name: "Maria",
   last_name: "Garcia",
-  avatar_url: "https://cdn.example.com/avatars/maria.webp",
+  avatar_url: "user-abc/maria.webp",
   timezone: "America/Bogota",
+  theme_preference: "dark" as const,
   app_role: "standard" as const,
   is_active: true,
   deactivated_at: null,
@@ -84,7 +85,7 @@ describe("useProfile", () => {
 
     await waitFor(() => {
       const d = result.current.data;
-      if (!result.current.isSuccess || d == null) return false;
+      if (d == null) throw new Error("still loading");
       expect(d.id).toBe("user-abc");
       expect(d.organizationId).toBe("org-xyz");
       expect(d.organizationName).toBe("Acme Corp");
@@ -93,7 +94,6 @@ describe("useProfile", () => {
       expect(d.appRole).toBe("standard");
       expect(d.isActive).toBe(true);
       expect(d.orgRole).toBe("member");
-      return true;
     });
   });
 
@@ -104,14 +104,13 @@ describe("useProfile", () => {
     const { result } = renderHook(() => useProfile(), { wrapper: Wrapper });
 
     await waitFor(() => {
-      if (!result.current.isSuccess || result.current.data == null) return false;
+      if (result.current.data == null) throw new Error("still loading");
       const d = result.current.data;
-      expect(d.avatarUrl).toBe("https://cdn.example.com/avatars/maria.webp");
+      expect(d.avatarUrl).toBe("mock://avatars/user-abc/maria.webp");
       expect(d.timezone).toBe("America/Bogota");
       expect(d.deactivatedAt).toBeNull();
       expect(d.createdAt).toBe("2025-01-15T10:00:00Z");
       expect(d.updatedAt).toBe("2025-03-01T12:00:00Z");
-      return true;
     });
   });
 
@@ -121,7 +120,7 @@ describe("useProfile", () => {
 
     const { result } = renderHook(() => useProfile(), { wrapper: Wrapper });
 
-    await waitFor(() => result.current.isSuccess || result.current.isError);
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data ?? null).toBeNull();
   });
 
@@ -132,21 +131,33 @@ describe("useProfile", () => {
 
     const { result } = renderHook(() => useProfile(), { wrapper: Wrapper });
 
-    await waitFor(() => result.current.isError);
+    await waitFor(() => expect(result.current.isError).toBe(true));
     expect(mockToAppError).toHaveBeenCalledWith(dbErr);
   });
 
-  it("logs only the keys of a malformed profile, never its personal data", async () => {
-    const malformed = { id: "user-abc", email: "maria@example.com", app_role: "unknown" };
+  it("names only the fields of a malformed profile, never its personal data", async () => {
+    const malformed = { ...VALID_PROFILE_RAW, email: "maria@example.com", app_role: "unknown" };
     mockRpc.mockResolvedValue({ data: malformed, error: null });
     const { Wrapper } = makeWrapper();
 
     const { result } = renderHook(() => useProfile(), { wrapper: Wrapper });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(mockToAppError).toHaveBeenCalledWith(
-      new Error("Unexpected profile shape from get_my_profile: id, email, app_role"),
-    );
+    expect(result.current.error?.message).toContain("Unexpected reply from get_my_profile");
+    expect(result.current.error?.message).toContain("app_role invalid_value");
+    expect(result.current.error?.message).not.toContain("maria@example.com");
+  });
+
+  it("falls back to light for an unknown theme, which must not lock anyone out", async () => {
+    mockRpc.mockResolvedValue({
+      data: { ...VALID_PROFILE_RAW, theme_preference: "sepia" },
+      error: null,
+    });
+    const { Wrapper } = makeWrapper();
+
+    const { result } = renderHook(() => useProfile(), { wrapper: Wrapper });
+
+    await waitFor(() => expect(result.current.data?.themePreference).toBe("light"));
   });
 
   it("caches data under profileKeys.mine() query key", async () => {
@@ -253,7 +264,7 @@ describe("useUpdateProfile", () => {
     const { result } = renderHook(() => useUpdateProfile(), { wrapper: Wrapper });
     result.current.mutate({ firstName: "Bad" });
 
-    await waitFor(() => result.current.isError);
+    await waitFor(() => expect(result.current.isError).toBe(true));
     expect(mockToAppError).toHaveBeenCalledWith(dbErr);
   });
 
@@ -265,7 +276,7 @@ describe("useUpdateProfile", () => {
     const { result } = renderHook(() => useUpdateProfile(), { wrapper: Wrapper });
     result.current.mutate({ firstName: "Ana" });
 
-    await waitFor(() => result.current.isSuccess);
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(invalidateSpy).toHaveBeenCalledWith(
       expect.objectContaining({ queryKey: profileKeys.mine() }),
     );
@@ -296,7 +307,7 @@ describe("useUpdateOrganizationName", () => {
     const { result } = renderHook(() => useUpdateOrganizationName(), { wrapper: Wrapper });
     result.current.mutate("Blocked Corp");
 
-    await waitFor(() => result.current.isError);
+    await waitFor(() => expect(result.current.isError).toBe(true));
     expect(mockToAppError).toHaveBeenCalledWith(dbErr);
   });
 
@@ -308,7 +319,7 @@ describe("useUpdateOrganizationName", () => {
     const { result } = renderHook(() => useUpdateOrganizationName(), { wrapper: Wrapper });
     result.current.mutate("Verified Corp");
 
-    await waitFor(() => result.current.isSuccess);
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(invalidateSpy).toHaveBeenCalledWith(
       expect.objectContaining({ queryKey: profileKeys.mine() }),
     );

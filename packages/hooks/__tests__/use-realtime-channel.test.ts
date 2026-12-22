@@ -10,6 +10,7 @@ const {
   mockSubscribe,
   mockOnAuthStateChange,
   mockInvalidateQueries,
+  mockUnsubscribeAuth,
 } = vi.hoisted(() => {
   let _broadcastCallback: ((message: { event: string }) => void) | null = null;
   let _authListener: ((event: string) => void) | null = null;
@@ -38,7 +39,6 @@ const {
   (globalThis as Record<string, unknown>).__fireAuthEvent = (event: string) => {
     if (_authListener) _authListener(event);
   };
-  (globalThis as Record<string, unknown>).__mockUnsubscribeAuth = mockUnsubscribeAuth;
 
   return {
     mockRemoveChannel,
@@ -47,6 +47,7 @@ const {
     mockSubscribe,
     mockOnAuthStateChange,
     mockInvalidateQueries: vi.fn(),
+    mockUnsubscribeAuth,
   };
 });
 
@@ -86,7 +87,7 @@ function rewireHelpers() {
     return {
       data: {
         subscription: {
-          unsubscribe: (globalThis as Record<string, unknown>).__mockUnsubscribeAuth,
+          unsubscribe: mockUnsubscribeAuth,
         },
       },
     };
@@ -168,7 +169,7 @@ describe("useRealtimeChannel", () => {
     const second = renderHook(() => useKey("second"), { wrapper: Wrapper });
     expect(mockChannel).toHaveBeenCalledOnce();
 
-    const emitStatus = mockSubscribe.mock.calls[0][0] as (status: string) => void;
+    const emitStatus = mockSubscribe.mock.calls[0]?.[0] as (status: string) => void;
     emitStatus("SUBSCRIBED");
     emitStatus("CHANNEL_ERROR");
     emitStatus("SUBSCRIBED");
@@ -194,7 +195,7 @@ describe("useRealtimeChannel", () => {
         event: string,
       ) => void,
       emitStatus: (connection: number, status: string) =>
-        (mockSubscribe.mock.calls[connection][0] as (status: string) => void)(status),
+        (mockSubscribe.mock.calls[connection]?.[0] as (status: string) => void)(status),
     };
   }
 
@@ -242,7 +243,7 @@ describe("useRealtimeChannel", () => {
       () => useRealtimeChannel({ channel: "users", event: "changed", invalidateKey: ["users"] }),
       { wrapper: Wrapper },
     );
-    const emitStatus = mockSubscribe.mock.calls[0][0] as (status: string) => void;
+    const emitStatus = mockSubscribe.mock.calls[0]?.[0] as (status: string) => void;
 
     emitStatus("SUBSCRIBED");
     expect(mockInvalidateQueries).not.toHaveBeenCalled();
@@ -309,12 +310,9 @@ describe("useRealtimeChannel", () => {
       { wrapper: Wrapper },
     );
 
-    const unsubscribeSpy = (globalThis as Record<string, unknown>)
-      .__mockUnsubscribeAuth as ReturnType<typeof vi.fn>;
-
     unmount();
 
-    expect(unsubscribeSpy).toHaveBeenCalled();
+    expect(mockUnsubscribeAuth).toHaveBeenCalled();
     expect(mockRemoveChannel).toHaveBeenCalled();
   });
 
@@ -324,7 +322,7 @@ describe("useRealtimeChannel", () => {
       wrapper: Wrapper,
     });
 
-    const onAuthEvent = mockOnAuthStateChange.mock.calls[0][0] as (event: string) => unknown;
+    const onAuthEvent = mockOnAuthStateChange.mock.calls[0]?.[0] as (event: string) => unknown;
 
     expect(onAuthEvent("TOKEN_REFRESHED")).toBeUndefined();
   });

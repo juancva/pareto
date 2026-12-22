@@ -1,5 +1,6 @@
 import { downloadableFileName } from "../_shared/file-name.ts";
 import { isNotAuthorized } from "../_shared/is-not-authorized.ts";
+import { isRecord } from "../_shared/is-record.ts";
 import {
   ALLOWED_UPLOAD_BUCKETS,
   ALLOWED_ENTITY_TYPES,
@@ -69,8 +70,7 @@ async function createRow(
     return failUnexpectedly();
   }
 
-  const fileId = (data as { file_id?: string } | null)?.file_id;
-  if (fileId) return fileId;
+  if (isRecord(data) && typeof data.file_id === "string" && data.file_id) return data.file_id;
   trackError("create_user_file did not return file_id", { user_id: userId });
   return failUnexpectedly();
 }

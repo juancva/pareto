@@ -143,7 +143,7 @@ Deno.test("non-v1 signature version is ignored", async () => {
 
 Deno.test("an undecodable secret is rejected and nothing about it is logged", async () => {
   const methods = ["log", "info", "warn", "error", "debug"] as const;
-  const originals = methods.map((method) => console[method]);
+  const original = { ...console };
   const logged: unknown[] = [];
   for (const method of methods) console[method] = (...args: unknown[]) => logged.push(args);
 
@@ -155,7 +155,7 @@ Deno.test("an undecodable secret is rejected and nothing about it is logged", as
     );
     assertEquals(result, { valid: false, reason: "secret_decode_failed" });
   } finally {
-    methods.forEach((method, index) => (console[method] = originals[index]));
+    for (const method of methods) console[method] = original[method];
   }
 
   assertEquals(logged, []);

@@ -60,6 +60,8 @@ One config for the whole repo: `eslint.config.mjs` at the root covers `apps/`, `
 
 `eslint-suppressions.json` holds the violations that existed when the limits arrived. It only shrinks: after splitting a function run `pnpm lint --prune-suppressions` and commit the file. Never run `--suppress-all` or `--suppress-rule` to get a change through; the one exception is an approved comment, below. It counts violations per file and rule, so a listed function can still grow: when you touch one, split it.
 
+**Types.** In `apps/` and `packages/` lint reads the types: no cast that narrows (`no-unsafe-type-assertion`), no `!`, and no `switch` over a union with a missing case, even when it has a `default`. Tests may cast and use `!`. Edge Functions import from `npm:`, which ESLint cannot resolve, so there every `as` except `as const` is an error. Instead of a cast: `parseReply` for an RPC that returns `Json` ([data-fetching.md](data-fetching.md)), `isRecord()` in an Edge Function, `.find()` for a value of a known list. The local lint cache does not see a type that changed in another file; CI lints without it.
+
 **No comments.** The local rule `local/no-comments` (in `scripts/eslint/no-comments.mjs`) rejects every comment except complete tool directives. `components/ui/` is exempt. What it accepts:
 
 - `eslint-disable*` that names its rules and ends in ` -- reason`. A disable that no longer hides anything is an error, and `local/no-comments` cannot be disabled inline.

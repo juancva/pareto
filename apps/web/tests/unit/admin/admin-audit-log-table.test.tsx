@@ -38,11 +38,28 @@ Element.prototype.scrollIntoView = vi.fn();
 
 type RpcArgs = { p_cursor?: string; p_action?: string; p_entity_type?: string };
 
+const FIRST_PAGE = { row: "page.one", next: "cursor-1" };
 const PAGE_AFTER: Record<string, { row: string; next: string | null }> = {
-  first: { row: "page.one", next: "cursor-1" },
   "cursor-1": { row: "page.two", next: "cursor-2" },
   "cursor-2": { row: "page.three", next: null },
 };
+
+const auditRow = (action: string) => ({
+  id: action,
+  user_id: null,
+  user_first_name: null,
+  user_last_name: null,
+  user_email: null,
+  user_avatar_url: null,
+  user_updated_at: null,
+  action,
+  entity_type: null,
+  entity_id: null,
+  before_data: { app_role: "standard" },
+  after_data: { app_role: "admin" },
+  ip_address: null,
+  created_at: "2026-01-01T00:00:00Z",
+});
 
 let answerPending: Array<() => void> = [];
 
@@ -80,19 +97,11 @@ beforeEach(() => {
   mockRpc.mockReset().mockImplementation(
     (_name: string, args: RpcArgs) =>
       new Promise((resolve) => {
-        const page = PAGE_AFTER[args.p_cursor ?? "first"];
+        const page = PAGE_AFTER[args.p_cursor ?? ""] ?? FIRST_PAGE;
         answerPending.push(() =>
           resolve({
             data: {
-              data: [
-                {
-                  id: page.row,
-                  action: page.row,
-                  before_data: { app_role: "standard" },
-                  after_data: { app_role: "admin" },
-                  created_at: "2026-01-01T00:00:00Z",
-                },
-              ],
+              data: [auditRow(page.row)],
               has_more: page.next !== null,
               next_cursor: page.next,
               total_count: args.p_cursor ? null : 3,
@@ -193,7 +202,7 @@ describe("AdminAuditLogTable detail", () => {
     for (const [label, role] of [
       ["Before", "standard"],
       ["After", "admin"],
-    ]) {
+    ] as const) {
       const snapshot = screen.getByLabelText(label);
       expect(snapshot).toHaveTextContent(`"app_role": "${role}"`);
       expect(snapshot).toHaveAttribute("tabindex", "0");

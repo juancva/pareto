@@ -1,5 +1,7 @@
 import { createClient } from "@repo/db";
 import { AppError, toAppError } from "@repo/db/errors";
+import { parseReply } from "@repo/db/parse-reply";
+import { z } from "zod/v4";
 import { callStorageFunction } from "./_internal/call-storage-function";
 import {
   FILES_BUCKET,
@@ -13,6 +15,14 @@ import { compressImage } from "./_internal/compress-image";
 import { sendUpload } from "./_internal/send-upload";
 
 const BYTES_PER_MB = 1_048_576;
+
+const uploadTargetSchema = z.object({
+  data: z.object({
+    token: z.string().min(1),
+    path: z.string().min(1),
+    fileId: z.string().min(1),
+  }),
+});
 
 function uploadTimeoutMs(fileSizeBytes: number): number {
   return Math.min(UPLOAD_TIMEOUT_MAX_MS, Math.max(UPLOAD_TIMEOUT_MIN_MS, fileSizeBytes / 1_000));
@@ -69,7 +79,7 @@ export async function uploadFile(
   const fileToUpload = compressIfImage && isImage(file) ? await compressImage(file) : file;
   assertAllowedType(fileToUpload, mime);
 
-  const target = await callStorageFunction<{ token: string; path: string; fileId: string }>(
+  const answer = await callStorageFunction(
     "storage-create-upload-url",
     {
       bucket,
@@ -80,9 +90,7 @@ export async function uploadFile(
     },
     uploadTimeoutMs(fileToUpload.size),
   );
-  if (!target?.token || !target.path || !target.fileId) {
-    throw new AppError("unexpected", { cause: new Error("Upload URL answer is incomplete") });
-  }
+  const { data: target } = parseReply(uploadTargetSchema, answer, "storage-create-upload-url");
 
   await sendUpload(
     () =>

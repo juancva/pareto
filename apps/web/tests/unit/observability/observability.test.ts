@@ -125,7 +125,7 @@ describe("client-side when observability is enabled", () => {
     reportError(err);
     await new Promise((r) => setTimeout(r, 10));
 
-    const sent = mockCaptureException.mock.calls[0][0] as Error;
+    const sent = mockCaptureException.mock.calls[0]?.[0] as Error;
     expect(sent).toBeInstanceOf(Error);
     expect(sent.name).toBe("AppError");
     expect(sent.message).toBe("failed for [redacted]");

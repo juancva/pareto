@@ -24,7 +24,7 @@ function opensLogin({ method, nextUrl }: NextRequest): boolean {
   return method === "GET" && nextUrl.pathname === "/login" && !refusedByAGuard;
 }
 
-function destinationAfterLogin({ nextUrl }: NextRequest, role: string | undefined): URL {
+function destinationAfterLogin({ nextUrl }: NextRequest, role: unknown): URL {
   const home = role === "admin" ? ADMIN_ROUTES.dashboard : DEFAULT_AUTHENTICATED_ROUTE;
   const requested = new URL(
     validateRedirectUrl(nextUrl.searchParams.get("return-url"), home),
@@ -77,7 +77,7 @@ export async function updateSession(request: NextRequest) {
     return redirectWithSession(url, supabaseResponse, noStoreHeaders);
   }
 
-  const roleClaim = (user as { app_role?: string } | undefined)?.app_role;
+  const roleClaim: unknown = user?.app_role;
   if (user && opensLogin(request)) {
     const url = destinationAfterLogin(request, roleClaim);
     return redirectWithSession(url, supabaseResponse, noStoreHeaders);

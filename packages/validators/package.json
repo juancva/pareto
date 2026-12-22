@@ -6,11 +6,13 @@
     ".": "./src/index.ts"
   },
   "scripts": {
+    "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:critical": "vitest run __tests__/validate-password.test.ts __tests__/password-schemas.test.ts"
   },
   "dependencies": {
+    "@repo/types": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {

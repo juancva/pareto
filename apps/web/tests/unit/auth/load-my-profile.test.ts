@@ -1,25 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
-import type { UserProfile } from "@repo/types/auth";
-
-const ACTIVE_PROFILE: UserProfile = {
-  id: "user-123",
-  organization_id: null,
-  organization_name: null,
-  email: "carlos.mendez@example.com",
-  first_name: "Carlos",
-  last_name: "Mendez",
-  avatar_url: null,
-  timezone: "America/Bogota",
-  theme_preference: "system",
-  app_role: "standard",
-  is_active: true,
-  deactivated_at: null,
-  created_at: "2025-03-01T08:00:00Z",
-  updated_at: "2025-03-01T08:00:00Z",
-  org_role: "member",
-};
+import { RAW_PROFILE } from "../../utils/raw-profile";
 
 function makeClient(rpcResult: unknown) {
   return { rpc: vi.fn().mockResolvedValue(rpcResult) } as never;
@@ -27,11 +9,11 @@ function makeClient(rpcResult: unknown) {
 
 describe("loadMyProfile", () => {
   it("returns ok + profile when the RPC succeeds", async () => {
-    const client = makeClient({ data: ACTIVE_PROFILE, error: null });
+    const client = makeClient({ data: RAW_PROFILE, error: null });
 
     const result = await loadMyProfile(client);
 
-    expect(result).toEqual({ ok: true, profile: ACTIVE_PROFILE });
+    expect(result).toEqual({ ok: true, profile: RAW_PROFILE });
   });
 
   it("returns rpc_failed with message + code when the RPC errors", async () => {
@@ -47,6 +29,20 @@ describe("loadMyProfile", () => {
       reason: "rpc_failed",
       detail: { message: "Not authenticated", code: "28000" },
     });
+  });
+
+  it.each([
+    ["an unknown role", { app_role: "root" }],
+    ["no active flag", { is_active: undefined }],
+    ["no version", { updated_at: undefined }],
+  ])("refuses a profile with %s", async (_case, wrong) => {
+    const client = makeClient({ data: { ...RAW_PROFILE, ...wrong }, error: null });
+
+    const result = await loadMyProfile(client);
+
+    expect(result).toMatchObject({ ok: false, reason: "rpc_failed" });
+    expect(JSON.stringify(result)).toContain("Unexpected reply from get_my_profile");
+    expect(JSON.stringify(result)).not.toContain(RAW_PROFILE.email);
   });
 
   it("returns no_profile when the RPC succeeds with null data", async () => {

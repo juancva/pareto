@@ -1,13 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import {
-  useForm,
-  type DefaultValues,
-  type FieldValues,
-  type Resolver,
-  type UseFormReturn,
-} from "react-hook-form";
+import { useForm, type DefaultValues, type FieldValues, type UseFormReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { ZodType } from "zod/v4";
 
@@ -16,7 +10,7 @@ import { reportFailure } from "@/lib/errors/report-failure";
 
 interface UseAuthFormOptions<T extends FieldValues> {
   source: string;
-  schema: ZodType<T>;
+  schema: ZodType<T, T>;
   defaultValues?: DefaultValues<T>;
   onSubmit: (values: T, form: UseFormReturn<T>) => Promise<void>;
 }
@@ -30,10 +24,8 @@ interface UseAuthFormReturn<T extends FieldValues> {
 export function useAuthForm<T extends FieldValues>(
   opts: UseAuthFormOptions<T>,
 ): UseAuthFormReturn<T> {
-  const resolver = zodResolver(opts.schema as never) as unknown as Resolver<T>;
-
   const form = useForm<T>({
-    resolver,
+    resolver: zodResolver(opts.schema),
     defaultValues: opts.defaultValues,
     mode: "onTouched",
   });
@@ -47,9 +39,9 @@ export function useAuthForm<T extends FieldValues>(
     isSubmittingRef.current = true;
     setIsSubmitting(true);
     try {
-      await opts.onSubmit(values as T, form);
+      await opts.onSubmit(values, form);
     } catch (err) {
-      form.setError("root" as never, { message: errorText(reportFailure(opts.source, err)) });
+      form.setError("root", { message: errorText(reportFailure(opts.source, err)) });
     } finally {
       isSubmittingRef.current = false;
       setIsSubmitting(false);

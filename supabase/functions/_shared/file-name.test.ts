@@ -27,7 +27,7 @@ for (const [what, raw, expected] of [
   ["half of an emoji", "a\uD83D.pdf", "a\uFFFD.pdf"],
   ["only an extension", ".pdf", "file.pdf"],
   ["only spaces", "   ", "file.pdf"],
-]) {
+] as const) {
   Deno.test(`makes safe: ${what}`, () => {
     assertEquals(downloadableFileName(raw, PDF), expected);
   });

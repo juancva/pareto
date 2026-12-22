@@ -26,7 +26,11 @@ const TERMS = {
   slug: "terms",
   title: "Terms",
   content_html: "The terms",
+  is_published: true,
+  published_at: null,
   updated_at: "2026-05-02",
+  updated_by: null,
+  updated_by_name: null,
 };
 const REFUSED = { data: null, error: { code: "PGRST000", message: "raw sql text" } };
 

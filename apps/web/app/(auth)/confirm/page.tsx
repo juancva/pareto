@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import type { EmailOtpType } from "@supabase/supabase-js";
 import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 import { ConfirmLinkForm } from "@/components/auth/confirm-link-form";
 import { ContinuingAcceptsTerms } from "@/components/auth/terms-consent";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { isSignupLink } from "@/lib/auth/confirm-link";
+import { isSignupLink, type ConfirmLinkType } from "@/lib/auth/confirm-link";
 import { CONSENT_CONFIG } from "@/lib/auth/consent-config";
 import { currentVersions } from "@/lib/auth/current-versions";
 import { requireConfirmLink } from "@/lib/auth/require-confirm-link";
@@ -23,7 +22,7 @@ const CONFIRM_SIGNUP: LinkCopy = {
   button: "Confirm email",
 };
 
-const COPY_BY_TYPE: Record<EmailOtpType, LinkCopy> = {
+const COPY_BY_TYPE: Record<ConfirmLinkType, LinkCopy> = {
   signup: CONFIRM_SIGNUP,
   email: CONFIRM_SIGNUP,
   recovery: {

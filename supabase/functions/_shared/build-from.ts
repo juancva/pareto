@@ -1,9 +1,6 @@
 function extractAddress(fromEnv: string): string {
-  const match = fromEnv.match(/<([^>]+)>/);
-  if (match) {
-    return match[1].trim();
-  }
-  return fromEnv.trim();
+  const bracketed = fromEnv.match(/<([^>]+)>/)?.[1];
+  return (bracketed ?? fromEnv).trim();
 }
 
 export function buildFrom(appName: string, fromEnv: string): string {

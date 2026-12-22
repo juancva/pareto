@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 
@@ -30,6 +30,7 @@ vi.mock("@/components/admin/user-row-actions", () => ({ UserRowActions: () => nu
 
 import { AdminUsersTable } from "@/components/admin/admin-users-table";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { RAW_ADMIN_USER, rawUsersPage } from "../../utils/raw-admin-user";
 
 vi.stubGlobal(
   "ResizeObserver",
@@ -48,21 +49,14 @@ window.matchMedia = vi.fn().mockReturnValue({
 });
 
 const user = (first_name: string) => ({
+  ...RAW_ADMIN_USER,
   id: first_name,
   first_name,
   last_name: "Test",
-  email: `${first_name.toLowerCase()}@example.com`,
-  avatar_url: null,
-  app_role: "standard",
-  is_active: true,
-  created_at: "2026-01-01T00:00:00Z",
 });
 
 const answer = (names: string[], total: number) =>
-  rpc.mockResolvedValue({
-    data: { data: names.map(user), total, total_pages: Math.ceil(total / 10) },
-    error: null,
-  });
+  rpc.mockResolvedValue(rawUsersPage(names.map(user), total));
 
 function open(searchParams = "") {
   render(
@@ -93,8 +87,8 @@ describe("AdminUsersTable", () => {
     expect(screen.getAllByRole("columnheader")).toHaveLength(7);
     await screen.findByText("Zoe Test");
     const [, first, second] = screen.getAllByRole("row");
-    expect(within(first).getByText("Zoe Test")).toBeInTheDocument();
-    expect(within(second).getByText("Ada Test")).toBeInTheDocument();
+    expect(first).toHaveTextContent("Zoe Test");
+    expect(second).toHaveTextContent("Ada Test");
     expect(header("User")).toHaveAttribute("aria-sort", "ascending");
     expect(header("Role")).toHaveAttribute("aria-sort", "none");
     expect(header("Last login")).not.toHaveAttribute("aria-sort");

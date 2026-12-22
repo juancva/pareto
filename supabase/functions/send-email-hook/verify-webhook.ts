@@ -22,7 +22,7 @@ function timingSafeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-function decodeSecret(secret: string): Uint8Array {
+function decodeSecret(secret: string): Uint8Array<ArrayBuffer> {
   let base64: string;
   if (secret.startsWith(SECRET_PREFIX)) {
     base64 = secret.slice(SECRET_PREFIX.length);
@@ -61,7 +61,7 @@ export async function verifyStandardWebhook(
     const keyBytes = decodeSecret(secret);
     const key = await crypto.subtle.importKey(
       "raw",
-      keyBytes.buffer as ArrayBuffer,
+      keyBytes.buffer,
       { name: "HMAC", hash: "SHA-256" },
       false,
       ["sign"],

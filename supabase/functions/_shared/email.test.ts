@@ -39,8 +39,8 @@ const rejectedAs = (name: string, status: number) => () =>
 Deno.test("the provider gets the whole email and the key that stops repeats", async () => {
   const { result, sent, entries } = await send(() => Response.json({ id: "email_1" }));
   assertEquals(result, { data: { id: "email_1" }, error: null });
-  assertEquals(JSON.parse(sent[0].body), { ...message, to: [message.to], text: "Hello" });
-  assertEquals(sent[0].headers.get("idempotency-key"), "key-1");
+  assertEquals(JSON.parse(sent[0]?.body ?? ""), { ...message, to: [message.to], text: "Hello" });
+  assertEquals(sent[0]?.headers.get("idempotency-key"), "key-1");
   assertEquals(
     entries.map(({ level, source, message, context }) => [
       level,

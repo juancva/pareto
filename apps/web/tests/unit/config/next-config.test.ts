@@ -16,7 +16,7 @@ describe("next.config redirects", () => {
 
 async function securityHeader(name: string): Promise<string> {
   const [everyRoute] = await nextConfig.headers!();
-  const header = everyRoute.headers.find(({ key }) => key === name);
+  const header = everyRoute?.headers.find(({ key }) => key === name);
   if (!header) throw new Error(`next.config does not send ${name}`);
   return header.value;
 }
@@ -49,13 +49,13 @@ describe("the PostHog permission in the Content-Security-Policy", () => {
     vi.resetModules();
   });
 
-  async function policyWith(key: string, host: string): Promise<string> {
+  async function policyWith(key: string, host: string): Promise<string | undefined> {
     vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", key);
     vi.stubEnv("NEXT_PUBLIC_POSTHOG_HOST", host);
     vi.resetModules();
     const { default: config } = await import("@/next.config");
     const [everyRoute] = await config.headers!();
-    return everyRoute.headers.find(({ key: name }) => name === "Content-Security-Policy")!.value;
+    return everyRoute?.headers.find(({ key: name }) => name === "Content-Security-Policy")?.value;
   }
 
   it("is granted by the key that starts PostHog, even without a host", async () => {

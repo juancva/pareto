@@ -1,27 +1,39 @@
 import { queryOptions } from "@tanstack/react-query";
+import { z } from "zod/v4";
 import type { ParetoClient } from "@repo/db/types";
 import { toAppError } from "@repo/db/errors";
+import { parseReply } from "@repo/db/parse-reply";
 import { getPublicStorageUrl, STORAGE_BUCKETS } from "@repo/db/storage";
-import type { PaginatedOffsetEnvelope } from "@repo/types";
+import { APP_ROLES, ORG_ROLES, type AppRole, type OrgRole } from "@repo/types/auth";
 
 import { adminUsersKeys } from "../query-keys/admin";
 import { CACHE_TIERS } from "../query-config";
+import { offsetPageOf } from "./page-schemas";
 
-interface AdminUserRaw {
-  id: string;
-  email: string;
-  first_name: string | null;
-  last_name: string | null;
-  avatar_url: string | null;
-  app_role: "admin" | "standard";
-  org_role: "owner" | "admin" | "member";
-  is_active: boolean;
-  created_at: string;
-  updated_at: string;
-  deactivated_at: string | null;
-  last_sign_in_at: string | null;
-  last_active_at: string | null;
-}
+const adminUserSchema = z.object({
+  id: z.string(),
+  email: z.string(),
+  first_name: z.string().nullable(),
+  last_name: z.string().nullable(),
+  avatar_url: z.string().nullable(),
+  app_role: z.enum(APP_ROLES),
+  org_role: z.enum(ORG_ROLES),
+  is_active: z.boolean(),
+  created_at: z.string(),
+  updated_at: z.string(),
+  deactivated_at: z.string().nullable(),
+  last_sign_in_at: z.string().nullable(),
+  last_active_at: z.string().nullable(),
+});
+
+const adminUserPageSchema = offsetPageOf(adminUserSchema);
+
+export const savedUserSchema = z.object({ id: z.string(), updated_at: z.string() });
+
+export const userStatusChangeSchema = z.object({
+  status: z.enum(["ok", "no_change"]),
+  user_id: z.string(),
+});
 
 export interface AdminUser {
   id: string;
@@ -29,8 +41,8 @@ export interface AdminUser {
   firstName: string | null;
   lastName: string | null;
   avatarUrl: string | null;
-  appRole: "admin" | "standard";
-  orgRole: "owner" | "admin" | "member";
+  appRole: AppRole;
+  orgRole: OrgRole;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -57,7 +69,7 @@ export interface AdminUsersParams {
   sortDir?: string | null;
 }
 
-export function toAdminUser(raw: AdminUserRaw, client: ParetoClient): AdminUser {
+function toAdminUser(raw: z.infer<typeof adminUserSchema>, client: ParetoClient): AdminUser {
   return {
     id: raw.id,
     email: raw.email,
@@ -102,13 +114,13 @@ export function adminUsersQueryOptions(client: ParetoClient, params?: AdminUsers
       });
       if (error) throw toAppError(error);
 
-      const raw = data as unknown as PaginatedOffsetEnvelope<AdminUserRaw>;
+      const page = parseReply(adminUserPageSchema, data, "get_admin_users");
       return {
-        users: (raw.data ?? []).map((r: AdminUserRaw) => toAdminUser(r, client)),
-        total: raw.total ?? 0,
-        page: raw.page ?? 0,
-        pageSize: raw.page_size ?? 0,
-        totalPages: raw.total_pages ?? 0,
+        users: page.data.map((row) => toAdminUser(row, client)),
+        total: page.total,
+        page: page.page,
+        pageSize: page.page_size,
+        totalPages: page.total_pages,
       };
     },
     staleTime: CACHE_TIERS.FRESH,
