@@ -42,17 +42,17 @@ A hosted project does not read these values from the file by itself. Check them 
      SEND_EMAIL_HOOK_SECRET="v1,whsec_$(openssl rand -base64 32)" \
      RESEND_API_KEY=<key> \
      RESEND_FROM_EMAIL=no-reply@mail.yourapp.com \
-     NEXT_PUBLIC_SITE_URL=https://yourapp.com
+     NEXT_PUBLIC_SITE_URL=https://yourapp.com \
+     ALLOWED_ORIGINS=https://yourapp.com
    ```
 
    `ENV=production` belongs in the production project only. In a preview or staging project leave it out and set `EMAIL_REDIRECT_TO=<your inbox>`: every email then goes to that address. With neither, nothing is sent and the function logs `EMAIL_REDIRECT_TO`.
 
-   `NEXT_PUBLIC_SITE_URL` is the address of the app: the links in the emails are built from it.
+   `NEXT_PUBLIC_SITE_URL` is the address of the app: the links in the emails are built from it. Without `ALLOWED_ORIGINS` `send-welcome-email` does not start. No email value goes in Vercel.
 
 4. **Auth emails.** In the dashboard open Authentication, Hooks, Send Email, enter the URL of `send-email-hook` and the same `SEND_EMAIL_HOOK_SECRET`. Turn on the "Email address changed" security notification too, or the old address gets no notice when an account changes email: `config.toml` turns it on only for local.
 
-5. **Welcome email.** Set the same `SEND_EMAIL_HOOK_SECRET` in Vercel: the web app signs its request to `send-welcome-email` with it. No Resend value goes in Vercel.
-6. **Check.** Reset the password of a real account. The mail arrives from your domain with your app name, and the link opens your app.
+5. **Check.** Reset the password of a real account. The mail arrives from your domain with your app name, and the link opens your app.
 
 **Delivery events (optional).** To store deliveries, bounces and complaints, deploy `resend-webhook`, create a webhook in Resend that points to it and save its signing secret as `RESEND_WEBHOOK_SECRET`. Nothing acts on a bounce yet.
 
@@ -68,13 +68,13 @@ A hosted project does not read these values from the file by itself. Check them 
 
 ## When something fails
 
-| Symptom                                             | Cause                                                                                                                      |
-| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Log says `RESEND_API_KEY is not set`                | The key is missing in the function secrets, so nothing was sent                                                            |
-| Log says `Nothing was sent: outside production`     | `ENV=production` is missing in production, or `EMAIL_REDIRECT_TO` anywhere else                                            |
-| Success, but nothing arrives                        | The domain is not verified, or it is in spam. The first mail to a new inbox often is                                       |
-| Links open port 54321 or the wrong site             | `NEXT_PUBLIC_SITE_URL` in the function secrets                                                                             |
-| A change in `supabase/functions/.env` has no effect | The local functions read it only at start: `supabase stop && pnpm dev:start`                                               |
-| Sign up fails with a hook error                     | The function returned an error, and Supabase has no fallback. Read its logs                                                |
-| Auth emails arrive, the welcome email does not      | `SEND_EMAIL_HOOK_SECRET` is missing in Vercel or differs from the function secret, or `send-welcome-email` is not deployed |
-| DKIM does not verify                                | The record name must include the subdomain: `resend._domainkey.mail`                                                       |
+| Symptom                                             | Cause                                                                                         |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Log says `RESEND_API_KEY is not set`                | The key is missing in the function secrets, so nothing was sent                               |
+| Log says `Nothing was sent: outside production`     | `ENV=production` is missing in production, or `EMAIL_REDIRECT_TO` anywhere else               |
+| Success, but nothing arrives                        | The domain is not verified, or it is in spam. The first mail to a new inbox often is          |
+| Links open port 54321 or the wrong site             | `NEXT_PUBLIC_SITE_URL` in the function secrets                                                |
+| A change in `supabase/functions/.env` has no effect | The local functions read it only at start: `supabase stop && pnpm dev:start`                  |
+| Sign up fails with a hook error                     | The function returned an error, and Supabase has no fallback. Read its logs                   |
+| Auth emails arrive, the welcome email does not      | `send-welcome-email` is not deployed, or `ALLOWED_ORIGINS` is missing in the function secrets |
+| DKIM does not verify                                | The record name must include the subdomain: `resend._domainkey.mail`                          |

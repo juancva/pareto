@@ -216,9 +216,6 @@ verify_jwt = false
 [functions.send-email-hook]
 verify_jwt = false
 
-[functions.send-welcome-email]
-verify_jwt = false
-
 [analytics]
 enabled = true
 port = 54327

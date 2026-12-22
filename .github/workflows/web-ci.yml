@@ -211,7 +211,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Write send-email-hook function env (ADR-0126)
+      - name: Write the function env (ADR-0126)
         run: |
           cat > supabase/functions/.env <<EOF
           SEND_EMAIL_HOOK_SECRET=${SEND_EMAIL_HOOK_SECRET}
@@ -220,6 +220,7 @@ jobs:
           MAILPIT_PORT=1025
           NEXT_PUBLIC_SITE_URL=http://localhost:3000
           RESEND_FROM_EMAIL=Pareto CI <noreply@localhost>
+          ALLOWED_ORIGINS=http://localhost:3000
           EOF
 
       - name: Start Supabase (migrations + seed)

@@ -97,7 +97,7 @@ If the remote already has migrations: ASK. Do not auto-push (risk of destructive
 
 ### Step 6: Set `ALLOWED_ORIGINS` for the Edge Functions
 
-Without it `storage-*` and `resend-webhook` do not start, so uploads fail. State the project ref, show the origins, and get a yes first:
+Without it `storage-*`, `send-welcome-email` and `resend-webhook` do not start, so uploads and the welcome email fail. State the project ref, show the origins, and get a yes first:
 
 ```bash
 supabase secrets set ALLOWED_ORIGINS="http://localhost:3000" --project-ref <ref>

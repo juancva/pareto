@@ -7,7 +7,7 @@ import { type Brand, getBrand } from "../_shared/get-brand.ts";
 import { readWithBodyCap } from "../_shared/body-cap.ts";
 import { sendViaTransport } from "../_shared/send-email-transport.ts";
 
-import { verifyStandardWebhook } from "../_shared/verify-webhook.ts";
+import { verifyStandardWebhook } from "./verify-webhook.ts";
 import { buildActionUrl, type EmailActionType } from "./build-action-url.ts";
 import { buildFrom } from "../_shared/build-from.ts";
 import { pruneExpired, recordSent, shouldSuppress } from "./dedup.ts";

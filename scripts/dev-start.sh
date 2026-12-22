@@ -274,6 +274,7 @@ SEND_EMAIL_HOOK_SECRET=${GENERATED_SECRET}
 LOCAL_EMAIL_CAPTURE=true
 RESEND_FROM_EMAIL=onboarding@resend.dev
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
+ALLOWED_ORIGINS=http://localhost:3000
 ENVEOF
   fi
   echo -e "${GREEN}OK - created (secret generated)${NC}"

@@ -82,7 +82,7 @@ If verified: continue.
 
 ### Step 4: Emails in the hosted project
 
-Follow steps 3 to 5 of `docs/integrations/email-resend.md`: deploy `send-email-hook` and `send-welcome-email`, set their secrets, turn on the Send Email hook in the dashboard, and set the signing secret in Vercel. State the project ref and get a yes before you run it. Then do step 6 of that doc to check it.
+Follow steps 3 and 4 of `docs/integrations/email-resend.md`: deploy `send-email-hook` and `send-welcome-email`, set their secrets, and turn on the Send Email hook in the dashboard. State the project ref and get a yes before you run it. Then do step 5 of that doc to check it.
 
 Without a hosted project yet, skip this and tell the user it is pending.
 

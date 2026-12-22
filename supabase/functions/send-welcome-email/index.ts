@@ -1,51 +1,24 @@
+import type { User } from "npm:@supabase/supabase-js@2";
 import { render } from "npm:@react-email/components@1.0.10";
 import React from "npm:react@19.3.1";
 import "npm:react-dom@19.3.1";
 
-import { readWithBodyCap } from "../_shared/body-cap.ts";
 import { buildFrom } from "../_shared/build-from.ts";
+import { corsHeaders } from "../_shared/cors.ts";
+import { envelopeError, envelopeOk } from "../_shared/envelope.ts";
 import { getBrand } from "../_shared/get-brand.ts";
-import { logger } from "../_shared/logger.ts";
+import { checkRateLimit, rateLimitHeaders } from "../_shared/rate-limit.ts";
 import { sendViaTransport } from "../_shared/send-email-transport.ts";
-import { createServiceClient } from "../_shared/supabase-client.ts";
+import { createAuthClient, createServiceClient } from "../_shared/supabase-client.ts";
 import { makeTrackError } from "../_shared/track-error.ts";
-import { verifyStandardWebhook } from "../_shared/verify-webhook.ts";
 
 import WelcomeEmail, { welcomeSubject } from "./welcome.tsx";
 
 const SOURCE = "send-welcome-email";
-const MAX_BODY_BYTES = 1024;
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const RATE_LIMIT_CONFIG = { maxRequests: 5, windowSeconds: 60 };
 
 const admin = createServiceClient();
 const trackError = makeTrackError(SOURCE, admin);
-
-type Recipient = { email: string; name?: string };
-
-function succeed(sent: boolean): Response {
-  return Response.json({ data: { sent }, error: null });
-}
-
-function fail(status: number, code: string, message: string): Response {
-  return Response.json({ data: null, error: { code, message } }, { status });
-}
-
-function readUserId(rawBody: string): string | null {
-  try {
-    const userId = JSON.parse(rawBody)?.user_id;
-    return typeof userId === "string" && UUID_RE.test(userId) ? userId : null;
-  } catch {
-    return null;
-  }
-}
-
-async function findRecipient(userId: string): Promise<Recipient | null> {
-  const { data, error } = await admin.auth.admin.getUserById(userId);
-  if (error && error.status !== 404) throw error;
-  if (!data.user?.email) return null;
-  const name = data.user.user_metadata?.full_name;
-  return { email: data.user.email, name: typeof name === "string" ? name : undefined };
-}
 
 async function isUnwanted(userId: string): Promise<boolean> {
   const [alreadySent, enabled] = await Promise.all([
@@ -62,62 +35,90 @@ async function isUnwanted(userId: string): Promise<boolean> {
   return alreadySent.data === true || enabled.data === false;
 }
 
-async function sendWelcome(userId: string, recipient: Recipient): Promise<Response> {
+async function sendWelcome(user: User, to: string) {
   const brand = await getBrand();
+  const fullName = user.user_metadata?.full_name;
   const element = React.createElement(WelcomeEmail, {
     ...brand,
     supportEmail: brand.supportEmail || undefined,
-    userName: recipient.name,
+    userName: typeof fullName === "string" ? fullName : undefined,
   });
-  const { data, error } = await sendViaTransport({
-    to: recipient.email,
+  return await sendViaTransport({
+    to,
     subject: welcomeSubject(brand.appName),
     html: await render(element),
     text: await render(element, { plainText: true }),
     from: buildFrom(brand.appName, Deno.env.get("RESEND_FROM_EMAIL") ?? ""),
     template: "welcome",
-    userId,
-    idempotencyKey: `welcome-email/${userId}`,
+    userId: user.id,
+    idempotencyKey: `welcome-email/${user.id}`,
   });
-  if (!error) return succeed(data !== null);
-  await trackError("the welcome email was not sent", { user_id: userId, code: error.code });
-  return fail(502, error.code, error.message);
+}
+
+function tooManyRequests(
+  limit: ReturnType<typeof checkRateLimit>,
+  origin: string | null,
+): Response {
+  const response = envelopeError(
+    "rate_limit_exceeded",
+    "Too many requests. Please slow down.",
+    429,
+    { origin },
+  );
+  const retryAfter = Math.ceil((limit.resetAt - Date.now()) / 1000);
+  for (const [name, value] of Object.entries(rateLimitHeaders(limit))) {
+    response.headers.set(name, value);
+  }
+  response.headers.set("Retry-After", String(retryAfter));
+  return response;
 }
 
 export async function handler(req: Request): Promise<Response> {
-  if (req.method !== "POST") return fail(405, "VAL_001", "Method not allowed");
+  const origin = req.headers.get("Origin");
 
-  const capped = await readWithBodyCap(req, MAX_BODY_BYTES);
-  if (!capped.ok) return fail(413, "VAL_005", "Payload too large");
-
-  const verification = await verifyStandardWebhook(
-    capped.raw,
-    {
-      id: req.headers.get("webhook-id"),
-      timestamp: req.headers.get("webhook-timestamp"),
-      signature: req.headers.get("webhook-signature"),
-    },
-    Deno.env.get("SEND_EMAIL_HOOK_SECRET") ?? "",
-  );
-  if (!verification.valid) {
-    logger.error(SOURCE, "signature verification failed", { reason: verification.reason });
-    return fail(401, "AUTH_002", "Invalid signature");
+  if (req.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: corsHeaders(origin) });
+  }
+  if (req.method !== "POST") {
+    return new Response("Method Not Allowed", { status: 405 });
   }
 
-  const userId = readUserId(capped.raw);
-  if (!userId) return fail(400, "VAL_001", "Invalid user_id");
+  const authHeader = req.headers.get("Authorization");
+  if (!authHeader?.startsWith("Bearer ")) {
+    return envelopeError("unauthorized", "Missing or invalid Authorization header", 401, {
+      origin,
+    });
+  }
+  const {
+    data: { user },
+    error: authError,
+  } = await createAuthClient(authHeader).auth.getUser();
+  if (authError || !user) {
+    return envelopeError("unauthorized", "Unauthorized", 401, { origin });
+  }
+
+  const limit = checkRateLimit(`welcome-email:${user.id}`, RATE_LIMIT_CONFIG);
+  if (!limit.allowed) return tooManyRequests(limit, origin);
+
+  if (!user.email) {
+    return envelopeError("no_email", "The user has no email address.", 400, { origin });
+  }
 
   try {
-    const recipient = await findRecipient(userId);
-    if (!recipient) return fail(404, "VAL_004", "User not found");
-    if (await isUnwanted(userId)) return succeed(false);
-    return await sendWelcome(userId, recipient);
+    if (await isUnwanted(user.id)) return envelopeOk({ sent: false }, { origin });
+
+    const { data, error } = await sendWelcome(user, user.email);
+    if (error) {
+      await trackError("the welcome email was not sent", { user_id: user.id, code: error.code });
+      return envelopeError("send_failed", error.message, 502, { origin });
+    }
+    return envelopeOk({ sent: data !== null }, { origin });
   } catch (err) {
     await trackError("unhandled failure while sending", {
-      user_id: userId,
+      user_id: user.id,
       error: err instanceof Error ? err.message : String(err),
     });
-    return fail(500, "SYS_001", "An unexpected error occurred.");
+    return envelopeError("unexpected", "An unexpected error occurred.", 500, { origin });
   }
 }
 

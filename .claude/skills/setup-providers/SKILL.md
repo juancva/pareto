@@ -156,7 +156,7 @@ Runs after Resend is `ready`. Local mail stays in Mailpit throughout: nothing he
 
 **1. Auth emails (signup confirm, recovery, email change, magic link).** The Send Email Hook sends them (ADR-0126). `supabase/config.toml` enables it only for local, so a remote project needs steps 3 and 4 of `docs/integrations/email-resend.md`: deploy `send-email-hook`, set its secrets, and turn the hook on in the dashboard. Until then Supabase sends unbranded mail, capped at about 2 per hour. When you cannot verify it, list it as a `next action` in the final summary.
 
-**2. Welcome email.** Step 5 of the same doc: `send-welcome-email` sends it, and Vercel needs the same `SEND_EMAIL_HOOK_SECRET` as the function secrets. No Resend value goes in Vercel.
+**2. Welcome email.** Step 3 of the same doc deploys `send-welcome-email`, which sends it. It needs `ALLOWED_ORIGINS` in the function secrets. No email value goes in Vercel.
 
 **3. Track C webhook (OPTIONAL).** Prompt: "Enable email delivery webhooks? (stores deliveries, bounces and complaints; nothing acts on them yet)."
 

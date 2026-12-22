@@ -3,10 +3,11 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { cn, triggerWelcomeEmail } from "@repo/utils";
+import { cn } from "@repo/utils";
 import { env } from "@/lib/env";
 import { createClient } from "@repo/db";
 import { reportError } from "@/lib/observability";
+import { requestWelcomeEmail } from "@/lib/auth/request-welcome-email";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { signUpSchema, type SignUpValues } from "@repo/validators";
 import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
@@ -124,14 +125,9 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
         handlePostSignUp();
         pendingConsentRef.current = false;
 
-        void triggerWelcomeEmail(
-          data.session.access_token,
-          new URL(env.NEXT_PUBLIC_SITE_URL).origin,
-        ).catch((e: unknown) =>
-          reportError(e instanceof Error ? e : new Error(String(e)), {
-            context: "welcome-email-trigger",
-          }),
-        );
+        void requestWelcomeEmail(supabase).then(({ error: welcomeError }) => {
+          if (welcomeError) reportError(welcomeError, { context: "welcome-email" });
+        });
 
         router.push(returnUrl);
       } else {
