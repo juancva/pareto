@@ -20,6 +20,7 @@ import {
 const { handler } = await import("./index.ts");
 
 const EMAIL = "sarah@example.com";
+const CONFIRMED_AT = "2026-01-01T00:00:00Z";
 const USER_WRITTEN_NAME = "winner, claim your prize at evil.example";
 
 interface Call {
@@ -40,7 +41,12 @@ async function call({ userId = crypto.randomUUID(), authorization, body, routes 
   });
   const healthyRoutes: FetchRoutes = {
     "/auth/v1/user": () =>
-      Response.json({ id: userId, email: EMAIL, user_metadata: { full_name: USER_WRITTEN_NAME } }),
+      Response.json({
+        id: userId,
+        email: EMAIL,
+        email_confirmed_at: CONFIRMED_AT,
+        user_metadata: { full_name: USER_WRITTEN_NAME },
+      }),
     "/rest/v1/rpc/has_welcome_email": () => Response.json(false),
     "/rest/v1/rpc/get_notification_flag": () => Response.json(true),
     "/rest/v1/rpc/get_public_app_settings": () =>
@@ -113,12 +119,20 @@ Deno.test("a token that Supabase Auth rejects sends nothing", async () => {
   );
 });
 
-Deno.test("a user without an email address gets nothing", async () => {
-  const { status, emails } = await call({
-    routes: { "/auth/v1/user": () => Response.json({ id: crypto.randomUUID(), email: "" }) },
-  });
-  assertEquals(status, 400);
-  assertEquals(emails, []);
+Deno.test("a user without a confirmed email address gets nothing", async () => {
+  const id = crypto.randomUUID();
+  const unconfirmed = [
+    { id, email: "", email_confirmed_at: CONFIRMED_AT },
+    { id, email: EMAIL },
+  ];
+  for (const user of unconfirmed) {
+    const { status, body, emails } = await call({
+      routes: { "/auth/v1/user": () => Response.json(user) },
+    });
+    assertEquals(status, 400);
+    assertEquals(body.error.code, "no_confirmed_email");
+    assertEquals(emails, []);
+  }
 });
 
 Deno.test("sends nothing when it was already sent or an admin turned it off", async () => {

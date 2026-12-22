@@ -97,8 +97,10 @@ export async function handler(req: Request): Promise<Response> {
   const limit = checkRateLimit(`welcome-email:${user.id}`, RATE_LIMIT_CONFIG);
   if (!limit.allowed) return tooManyRequests(limit, origin);
 
-  if (!user.email) {
-    return envelopeError("no_email", "The user has no email address.", 400, { origin });
+  if (!user.email || !user.email_confirmed_at) {
+    return envelopeError("no_confirmed_email", "The user has no confirmed email address.", 400, {
+      origin,
+    });
   }
 
   try {
