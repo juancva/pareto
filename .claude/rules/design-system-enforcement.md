@@ -15,7 +15,7 @@ Sub-agent dispatch (mandatory): when dispatching builder/ui-builder agents that 
 
 ### 1. No hardcoded colors (critical)
 
-Flag hex (`#fff`), `rgb(`, `rgba(`, `hsl(`, or palette classes (`bg-blue-500`, `text-red-600`, `bg-amber-500`, etc.). Allowed: semantic tokens, and `bg-black/50` for the backdrop of a dialog or sheet (`DESIGN.md`). See `apps/web/app/globals.css` `@theme inline` for the list. Need a color with no token? Create the CSS variable first (both themes + `@theme inline`), then use it. No exceptions.
+ESLint rejects hex, color functions and palette classes in `apps/web` and `packages` (`eslint.config.mjs`). It does not read CSS or `components/ui/`, so check those here. Allowed there: `bg-black/50` for the backdrop of a dialog or sheet (`DESIGN.md`).
 
 ### 2. No arbitrary Tailwind values (should-fix)
 

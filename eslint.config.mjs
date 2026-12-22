@@ -7,6 +7,19 @@ const codeLines = { skipBlankLines: true, skipComments: true };
 
 const vendoredUi = ["apps/web/components/ui/**"];
 
+const tailwindPalette =
+  "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose";
+const colorUtility =
+  "bg|text|border|ring|inset-ring|ring-offset|from|via|to|fill|stroke|shadow|inset-shadow|drop-shadow|text-shadow|outline|decoration|divide|placeholder|accent|caret";
+const hardCodedColor = [
+  `(?:^|[^\\w-])(?:${colorUtility})(?:-[xytrblse])?-(?:(?:${tailwindPalette})-\\d{2,3}|white|black)(?![\\w-])`,
+  `--color-(?:(?:${tailwindPalette})-\\d{2,3}|white|black)(?![\\w-])`,
+  "(?:^|[^\\w&-]|_)#(?:[\\da-fA-F]{8}|[\\da-fA-F]{6}|[\\da-fA-F]{3,4})(?![\\w-])",
+  "(?:^|[^a-zA-Z])(?:rgba?|hsla?|hwb|oklch|oklab|lch|lab)\\(",
+].join("|");
+const useSemanticToken =
+  "Hard-coded color. Use a semantic token from apps/web/app/globals.css, or add one there first (DESIGN.md).";
+
 export default defineConfig([
   globalIgnores([
     "**/node_modules/",
@@ -63,6 +76,23 @@ export default defineConfig([
   {
     files: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}", "**/test.ts"],
     rules: { "max-lines-per-function": "off" },
+  },
+  {
+    files: ["apps/web/**/*.{ts,tsx}", "packages/**/*.{ts,tsx}"],
+    ignores: [
+      ...vendoredUi,
+      "apps/web/lib/email/**",
+      "apps/web/tests/**",
+      "**/__tests__/**",
+      "**/*.test.{ts,tsx}",
+    ],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        { selector: `Literal[value=/${hardCodedColor}/]`, message: useSemanticToken },
+        { selector: `TemplateElement[value.raw=/${hardCodedColor}/]`, message: useSemanticToken },
+      ],
+    },
   },
   {
     files: ["**/*.{ts,tsx,js,mjs,cjs}"],
