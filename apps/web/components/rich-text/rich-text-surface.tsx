@@ -20,8 +20,9 @@ function stopBrowserFromOpeningFile(event: DragEvent) {
 
 export function RichTextSurface({ content, onChange, placeholder = "" }: RichTextSurfaceProps) {
   const [extensions] = useState(() => createRichTextExtensions(placeholder));
+  const [initialContent] = useState(content);
   const editor = useMinimalTiptapEditor({
-    value: content,
+    content: initialContent,
     output: "html",
     extensions,
     onUpdate: (value) => {

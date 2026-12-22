@@ -60,8 +60,18 @@ function makeWrapper() {
 }
 
 const MOCK_SETTINGS = [
-  { key: "site_name", value: "Pareto", description: "Site display name" },
-  { key: "maintenance_mode", value: false, description: null },
+  {
+    key: "site_name",
+    value: "Pareto",
+    description: "Site display name",
+    updated_at: "2026-05-02T01:00:00Z",
+  },
+  {
+    key: "maintenance_mode",
+    value: false,
+    description: null,
+    updated_at: "2026-05-02T02:00:00Z",
+  },
 ];
 
 describe("useAppSettings", () => {
@@ -98,7 +108,20 @@ describe("useAppSettings", () => {
     const { result } = renderHook(() => useAppSettings(), { wrapper: Wrapper });
 
     await waitFor(() => expect(result.current.data).toBeDefined());
-    expect(result.current.data).toEqual(MOCK_SETTINGS);
+    expect(result.current.data).toEqual([
+      {
+        key: "site_name",
+        value: "Pareto",
+        description: "Site display name",
+        updatedAt: "2026-05-02T01:00:00Z",
+      },
+      {
+        key: "maintenance_mode",
+        value: false,
+        description: null,
+        updatedAt: "2026-05-02T02:00:00Z",
+      },
+    ]);
   });
 
   it("returns empty array when RPC returns null data", async () => {

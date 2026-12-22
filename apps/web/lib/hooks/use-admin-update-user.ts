@@ -10,8 +10,9 @@ import { adminActionErrorMessage } from "@/lib/admin/errors";
 
 interface UpdateProfileInput {
   userId: string;
-  firstName: string;
-  lastName: string;
+  expectedUpdatedAt: string;
+  firstName?: string;
+  lastName?: string;
   avatarUrl?: string;
   clearAvatar?: boolean;
 }
@@ -28,11 +29,12 @@ export function useAdminUpdateProfile() {
         p_last_name: input.lastName,
         p_avatar_url: input.avatarUrl,
         p_clear_avatar: input.clearAvatar ?? false,
+        p_expected_updated_at: input.expectedUpdatedAt,
       });
       if (error) throw toAppError(error);
-      return data;
+      return data as { id: string; updated_at: string };
     },
-    onSuccess: () => {
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
     },
     onError: (err) => reportError(err),

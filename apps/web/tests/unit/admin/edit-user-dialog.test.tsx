@@ -1,42 +1,160 @@
-import { describe, it, expect, vi } from "vitest";
-import { render } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { AdminUser } from "@repo/hooks";
 
-vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/components/admin/avatar-uploader", () => ({
-  AvatarUploader: () => <div data-testid="avatar-uploader" />,
+const { rpc, changeEmail, uploadAvatar, toastSuccess } = vi.hoisted(() => ({
+  rpc: vi.fn(),
+  changeEmail: vi.fn(),
+  uploadAvatar: vi.fn(),
+  toastSuccess: vi.fn(),
 }));
-vi.mock("@/lib/hooks/use-admin-update-user", () => ({
-  useAdminUpdateProfile: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useAdminUpdateEmail: () => ({ mutateAsync: vi.fn(), isPending: false }),
-}));
-vi.mock("@/lib/hooks/use-admin-users", () => ({
-  useUpdateUserRole: () => ({ mutateAsync: vi.fn(), isPending: false }),
+
+vi.mock("@repo/db", () => ({ createClient: () => ({ rpc }) }));
+vi.mock("@/lib/admin/server-actions", () => ({
+  changeUserEmailAction: changeEmail,
+  sendPasswordResetEmailAction: vi.fn(),
 }));
 vi.mock("@repo/storage", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/storage")>()),
-  uploadAvatar: vi.fn(),
+  uploadAvatar,
 }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
+vi.mock("@/components/ui/sonner", () => ({
+  toast: { success: toastSuccess, error: vi.fn(), info: vi.fn() },
+}));
+vi.mock("@/components/admin/avatar-uploader", () => ({
+  AvatarUploader: ({ onFileStaged }: { onFileStaged: (file: File) => void }) => (
+    <button type="button" onClick={() => onFileStaged(new File(["x"], "face.png"))}>
+      Stage photo
+    </button>
+  ),
+}));
 
 import { EditUserDialog } from "@/components/admin/edit-user-dialog";
 
-const user = {
+const CONFLICT_MESSAGE = "This record was changed by someone else. Reload and try again.";
+
+const user: AdminUser = {
   id: "00000000-0000-0000-0000-000000000001",
   email: "user@example.com",
   firstName: "Test",
   lastName: "User",
   avatarUrl: null,
-  appRole: "user" as const,
-  createdAt: new Date().toISOString(),
+  appRole: "standard",
+  orgRole: "member",
+  isActive: true,
+  createdAt: "2026-01-01T00:00:00Z",
+  updatedAt: "version-1",
+  deactivatedAt: null,
+  lastSignInAt: null,
+  lastActiveAt: null,
 };
 
-describe("EditUserDialog a11y (FE-C1)", () => {
-  it("renders the form with noValidate so custom validation is the only surface", () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- partial user fixture
-    const { baseElement } = render(<EditUserDialog user={user as any} onClose={vi.fn()} />);
+function renderDialog() {
+  const onClose = vi.fn();
+  const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  render(<EditUserDialog user={user} onClose={onClose} />, { wrapper });
+  return { onClose };
+}
 
-    const form = baseElement.querySelector("form");
-    expect(form).not.toBeNull();
-    expect(form).toHaveAttribute("novalidate");
+const type = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const save = () => fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+function chooseAdminRole() {
+  fireEvent.keyDown(screen.getByLabelText("Role"), { key: "Enter" });
+  fireEvent.keyDown(screen.getByRole("option", { name: "Admin" }), { key: "Enter" });
+}
+
+const callsTo = (name: string) =>
+  rpc.mock.calls.filter(([called]) => called === name).map(([, args]) => args);
+
+const conflict = { data: null, error: { code: "40001", message: "concurrent_modification" } };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  Element.prototype.scrollIntoView = vi.fn();
+  let version = 1;
+  rpc.mockImplementation(async () => ({
+    data: { id: user.id, updated_at: `version-${++version}` },
+    error: null,
+  }));
+  changeEmail.mockResolvedValue({ data: { status: "ok" }, error: null });
+  uploadAvatar.mockResolvedValue("path/to/avatar");
+});
+
+describe("EditUserDialog", () => {
+  it("renders the form with noValidate so custom validation is the only surface", () => {
+    renderDialog();
+    expect(screen.getByRole("dialog").querySelector("form")).toHaveAttribute("novalidate");
+  });
+
+  it("sends the version that was on screen when the dialog opened", async () => {
+    const { onClose } = renderDialog();
+    type("First name", "Grace");
+    save();
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(callsTo("admin_update_user_profile")).toEqual([
+      expect.objectContaining({ p_first_name: "Grace", p_expected_updated_at: "version-1" }),
+    ]);
+  });
+
+  it("writes nothing else when another admin saved first", async () => {
+    rpc.mockResolvedValue(conflict);
+    const { onClose } = renderDialog();
+    chooseAdminRole();
+    fireEvent.click(screen.getByRole("button", { name: "Stage photo" }));
+    type("Email", "new@example.com");
+    save();
+    fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
+
+    expect(await screen.findByText(CONFLICT_MESSAGE)).toBeInTheDocument();
+    expect(callsTo("update_user_app_role")).toEqual([]);
+    expect(uploadAvatar).not.toHaveBeenCalled();
+    expect(changeEmail).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("carries the new version from the names to the photo", async () => {
+    const { onClose } = renderDialog();
+    fireEvent.click(screen.getByRole("button", { name: "Stage photo" }));
+    save();
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(
+      callsTo("admin_update_user_profile").map((args) => [
+        args.p_expected_updated_at,
+        args.p_avatar_url,
+      ]),
+    ).toEqual([
+      ["version-1", undefined],
+      ["version-2", "path/to/avatar"],
+    ]);
+  });
+
+  it("retries only what is missing, from the version that its own save produced", async () => {
+    changeEmail.mockResolvedValueOnce({ data: null, error: "internal_error" });
+    const { onClose } = renderDialog();
+    chooseAdminRole();
+    type("Email", "new@example.com");
+    save();
+    fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
+    await waitFor(() => expect(changeEmail).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Save changes" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+
+    expect(callsTo("update_user_app_role")).toHaveLength(1);
+    expect(callsTo("admin_update_user_profile").map((args) => args.p_expected_updated_at)).toEqual([
+      "version-1",
+      "version-3",
+    ]);
   });
 });

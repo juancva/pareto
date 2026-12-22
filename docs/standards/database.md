@@ -322,9 +322,13 @@ CREATE TABLE idempotency_keys (key text PRIMARY KEY, result jsonb, created_at ti
 -- ✅ Partial UNIQUE for soft-delete-aware dedup
 CREATE UNIQUE INDEX unique_active_sub ON subscriptions(user_id) WHERE deleted_at IS NULL;
 
--- ✅ Optimistic locking: 0 rows updated = conflict
-UPDATE products SET title=$1, version=version+1 WHERE id=$2 AND version=$3;
 ```
+
+When two people can edit the same row, detect the conflict with the `updated_at` the form loaded:
+
+- The RPC takes `p_expected_updated_at timestamptz DEFAULT NULL`, reads the row `FOR UPDATE`, and raises `concurrent_modification` with `ERRCODE = '40001'` when the values differ. Copy `admin_update_user_profile`.
+- The form keeps the `updated_at` from when the edit started, not the newest one that Realtime brings. After its own save it continues from the `updated_at` that the RPC returned. Copy `apps/web/lib/hooks/use-save-user.ts`.
+- `toAppError` and `withAction` already turn `40001` into a message for the user.
 
 Handle `23505` (unique violation) with a user-friendly message, not a raw DB error.
 

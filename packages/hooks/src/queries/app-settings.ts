@@ -10,6 +10,7 @@ export interface AppSetting {
   key: string;
   value: Database["public"]["Tables"]["app_settings"]["Row"]["value"];
   description: string | null;
+  updatedAt: string;
 }
 
 export function appSettingsQueryOptions(client: ParetoClient) {
@@ -19,7 +20,12 @@ export function appSettingsQueryOptions(client: ParetoClient) {
     queryFn: async (): Promise<AppSetting[]> => {
       const { data, error } = await client.rpc("get_app_settings");
       if (error) throw toAppError(error);
-      return (data ?? []) as AppSetting[];
+      return (data ?? []).map(({ key, value, description, updated_at }) => ({
+        key,
+        value: value as AppSetting["value"],
+        description,
+        updatedAt: updated_at,
+      }));
     },
   });
 }

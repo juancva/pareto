@@ -13,6 +13,7 @@ export interface UpsertAppSettingParams {
   description?: string;
   valueType?: "string" | "integer" | "boolean" | "json";
   isPublic?: boolean;
+  expectedUpdatedAt?: string;
 }
 
 function useUpsertAppSetting() {
@@ -26,9 +27,7 @@ function useUpsertAppSetting() {
       }
       return result;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: appSettingsKeys.all });
-    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: appSettingsKeys.all }),
     onError: (err) => reportError(err),
   });
 }

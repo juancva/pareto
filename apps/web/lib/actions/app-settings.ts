@@ -13,6 +13,7 @@ import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 const stringValueShared = {
   description: z.string().max(500).optional(),
   isPublic: z.boolean().optional(),
+  expectedUpdatedAt: z.string().optional(),
 } as const;
 
 const appNameVariant = z.object({
@@ -37,6 +38,7 @@ const magicLinkEnabledVariant = z.object({
   valueType: z.literal("boolean").default("boolean"),
   description: z.string().max(500).optional(),
   isPublic: z.literal(true).default(true),
+  expectedUpdatedAt: z.string().optional(),
 });
 
 const upsertAppSettingSchema = z.discriminatedUnion("key", [
@@ -62,6 +64,7 @@ export async function upsertAppSettingAction(raw: unknown) {
       p_description: input.description ?? undefined,
       p_value_type: input.valueType ?? "string",
       p_is_public: input.isPublic ?? false,
+      p_expected_updated_at: input.expectedUpdatedAt,
     });
     if (error) throw error;
 

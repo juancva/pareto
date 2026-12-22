@@ -5,7 +5,7 @@ import { PageShell } from "@/components/page-shell";
 import { createClient } from "@/lib/supabase/server";
 import { getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
 import { getQueryClient } from "@/lib/get-query-client";
-import { legalPagesQueryOptions } from "@repo/hooks";
+import { appSettingsQueryOptions, legalPagesQueryOptions } from "@repo/hooks";
 
 export const metadata: Metadata = {
   title: "Settings",
@@ -20,9 +20,10 @@ export default async function AdminSettingsPage() {
   const queryClient = getQueryClient();
   const supabase = await createClient();
 
-  const [, { appName }] = await Promise.all([
-    queryClient.prefetchQuery(legalPagesQueryOptions(supabase)),
+  const [{ appName }] = await Promise.all([
     getPublicAppSettings(),
+    queryClient.prefetchQuery(appSettingsQueryOptions(supabase)),
+    queryClient.prefetchQuery(legalPagesQueryOptions(supabase)),
   ]);
 
   return (

@@ -20,7 +20,7 @@ function useUpdateUserRole() {
         p_new_role: newRole,
       });
       if (error) throw toAppError(error);
-      return data as { id: string; app_role: string };
+      return data as { id: string; app_role: string; updated_at: string };
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });

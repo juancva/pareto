@@ -121,4 +121,16 @@ describe("RichTextEditor", () => {
     const file = new File(["x"], "logo.png", { type: "image/png" });
     expect(fireEvent.drop(surface, { dataTransfer: { files: [file] } })).toBe(false);
   });
+
+  it("does not report a change that nobody made when it opens", async () => {
+    const onChange = vi.fn();
+    render(
+      <TooltipProvider>
+        <RichTextEditor content="<p>Saved text</p>" onChange={onChange} />
+      </TooltipProvider>,
+    );
+    const textbox = await screen.findByRole("textbox", {}, { timeout: 10_000 });
+    expect(textbox).toHaveTextContent("Saved text");
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });

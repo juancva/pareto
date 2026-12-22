@@ -9,14 +9,9 @@ import { legalPagesQueryOptions } from "./queries/legal";
 
 class LegalPageConflictError extends Error {
   readonly code = "conflict" as const;
-  readonly currentUpdatedAt: string | null;
-  constructor(
-    currentUpdatedAt: string | null = null,
-    message = "Another admin edited this page while you were editing.",
-  ) {
+  constructor(message = "Another admin edited this page while you were editing.") {
     super(message);
     this.name = "LegalPageConflictError";
-    this.currentUpdatedAt = currentUpdatedAt;
   }
 }
 

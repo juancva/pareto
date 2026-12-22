@@ -58,25 +58,7 @@
       "count": 1
     }
   },
-  "apps/web/components/admin/edit-user-dialog.tsx": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/components/admin/legal-page-editor.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "apps/web/components/admin/reset-password-dialog.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/components/admin/settings-tabs/legal-tab.tsx": {
     "max-lines-per-function": {
       "count": 1
     }

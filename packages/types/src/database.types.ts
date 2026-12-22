@@ -560,6 +560,7 @@ export type Database = {
         Args: {
           p_avatar_url?: string;
           p_clear_avatar?: boolean;
+          p_expected_updated_at?: string;
           p_first_name?: string;
           p_last_name?: string;
           p_user_id: string;
@@ -630,6 +631,7 @@ export type Database = {
           description: string;
           is_public: boolean;
           key: string;
+          updated_at: string;
           value: Json;
           value_type: string;
         }[];
@@ -818,6 +820,7 @@ export type Database = {
       upsert_app_setting: {
         Args: {
           p_description?: string;
+          p_expected_updated_at?: string;
           p_is_public?: boolean;
           p_key: string;
           p_value: Json;

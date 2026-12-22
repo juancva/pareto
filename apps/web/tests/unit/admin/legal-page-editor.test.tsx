@@ -14,7 +14,7 @@ vi.mock("@/components/rich-text-editor", () => ({
   }) =>
     React.createElement("textarea", {
       "data-testid": "rich-text",
-      value: content,
+      defaultValue: content,
       placeholder,
       onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => onChange(e.target.value),
     }),
@@ -89,7 +89,7 @@ describe("LegalPageEditor", () => {
   });
 
   it("opens the conflict AlertDialog when onSave throws LegalPageConflictError", async () => {
-    const conflictErr = new LegalPageConflictError("2026-05-02T03:30:00Z");
+    const conflictErr = new LegalPageConflictError();
     const onSave = vi.fn().mockRejectedValue(conflictErr);
 
     render(React.createElement(LegalPageEditor, { ...baseProps, onSave }));
@@ -111,5 +111,87 @@ describe("LegalPageEditor", () => {
 
     await waitFor(() => expect(toastError).toHaveBeenCalled());
     expect(screen.queryByText(/another admin edited this page/i)).toBeNull();
+  });
+
+  describe("when another admin saves the same page", () => {
+    const theirs = { initialContent: "<p>theirs</p>", updatedAt: "2026-05-02T03:30:00Z" };
+    const text = () => screen.getByTestId<HTMLTextAreaElement>("rich-text");
+    const clickSave = () => fireEvent.click(screen.getByRole("button", { name: /save/i }));
+
+    it("shows their text while there are no edits here", () => {
+      const onSave = vi.fn();
+      const { rerender } = render(<LegalPageEditor {...baseProps} onSave={onSave} />);
+      rerender(<LegalPageEditor {...baseProps} {...theirs} onSave={onSave} />);
+      expect(text().value).toBe("<p>theirs</p>");
+    });
+
+    it("keeps the edits and saves them against the version they started from", async () => {
+      const onSave = vi.fn().mockRejectedValue(new LegalPageConflictError());
+      const { rerender } = render(<LegalPageEditor {...baseProps} onSave={onSave} />);
+      fireEvent.change(text(), { target: { value: "<p>mine</p>" } });
+      rerender(<LegalPageEditor {...baseProps} {...theirs} onSave={onSave} />);
+      expect(text().value).toBe("<p>mine</p>");
+
+      clickSave();
+      fireEvent.click(await screen.findByRole("button", { name: "Keep editing" }));
+      clickSave();
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
+      for (const [saved] of onSave.mock.calls) {
+        expect(saved).toMatchObject({
+          contentHtml: "<p>mine</p>",
+          expectedUpdatedAt: baseProps.updatedAt,
+        });
+      }
+    });
+
+    it("puts their text and version in the editor after Load latest", async () => {
+      const onSave = vi.fn().mockRejectedValueOnce(new LegalPageConflictError());
+      const { rerender } = render(<LegalPageEditor {...baseProps} onSave={onSave} />);
+      fireEvent.change(text(), { target: { value: "<p>mine</p>" } });
+      clickSave();
+      const loadLatest = await screen.findByRole("button", { name: "Load latest" });
+      rerender(<LegalPageEditor {...baseProps} {...theirs} onSave={onSave} />);
+      fireEvent.click(loadLatest);
+      expect(text().value).toBe("<p>theirs</p>");
+
+      onSave.mockResolvedValue({ updatedAt: "2026-05-02T04:00:00Z" });
+      clickSave();
+      await waitFor(() => expect(toastSuccess).toHaveBeenCalled());
+      expect(onSave.mock.lastCall?.[0]).toMatchObject({
+        contentHtml: "<p>theirs</p>",
+        expectedUpdatedAt: theirs.updatedAt,
+      });
+    });
+  });
+
+  it("keeps what was typed while the save was running", async () => {
+    let finishSave: (saved: { updatedAt: string }) => void = () => {};
+    const onSave = vi.fn(
+      () => new Promise<{ updatedAt: string }>((resolve) => (finishSave = resolve)),
+    );
+    const { rerender } = render(<LegalPageEditor {...baseProps} onSave={onSave} />);
+    const text = () => screen.getByTestId<HTMLTextAreaElement>("rich-text");
+    fireEvent.change(text(), { target: { value: "<p>saved</p>" } });
+    fireEvent.click(screen.getByRole("button", { name: /save/i }));
+    fireEvent.change(text(), { target: { value: "<p>saved and more</p>" } });
+    const updatedAt = "2026-05-02T02:00:00Z";
+    await act(async () => finishSave({ updatedAt }));
+    rerender(
+      <LegalPageEditor
+        {...baseProps}
+        initialContent="<p>saved</p>"
+        updatedAt={updatedAt}
+        onSave={onSave}
+      />,
+    );
+    expect(text().value).toBe("<p>saved and more</p>");
+
+    fireEvent.click(screen.getByRole("button", { name: /save/i }));
+    expect(onSave).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        contentHtml: "<p>saved and more</p>",
+        expectedUpdatedAt: updatedAt,
+      }),
+    );
   });
 });
