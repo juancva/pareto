@@ -312,6 +312,12 @@ describe("updateSession", () => {
       ],
       ["/login?return-url=https%3A%2F%2Fevil.com", "standard", "/portal/dashboard"],
       ["/login?return-url=%2Flogin", "standard", "/portal/dashboard"],
+      ["/login?return-url=/.//evil.com", "standard", "/portal/dashboard"],
+      ["/login?return-url=/x/..//evil.com", "admin", "/admin/dashboard"],
+      ["/login?return-url=/logout", "standard", "/portal/dashboard"],
+      ["/login?return-url=/logout/", "standard", "/portal/dashboard"],
+      ["/login?return-url=/./logout", "standard", "/portal/dashboard"],
+      ["/login?return-url=/x/../login?a=1", "standard", "/portal/dashboard"],
     ])("goes from %s as %s to %s", async (path, role, destination) => {
       expect(await locationFor(path, role)).toBe(destination);
     });
