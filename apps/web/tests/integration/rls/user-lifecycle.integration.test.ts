@@ -105,6 +105,24 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
     expect(editAfter.error?.code).toBe(DENIED);
   });
 
+  it("deletes a user who uploaded an avatar", async () => {
+    const leaving = await createUser("with-avatar");
+    const path = `${leaving.id}/${randomUUID()}.webp`;
+    const { error: uploadError } = await leaving.client.storage
+      .from("avatars")
+      .upload(path, new Blob(["x"], { type: "image/webp" }));
+    expect(uploadError).toBeNull();
+
+    try {
+      expect((await service.auth.admin.deleteUser(leaving.id)).error).toBeNull();
+      users.splice(users.indexOf(leaving), 1);
+      const profile = await service.from("profiles").select("id").eq("id", leaving.id);
+      expect(profile.data).toEqual([]);
+    } finally {
+      await service.storage.from("avatars").remove([path]);
+    }
+  });
+
   it("refuses storage writes and activity from a deactivated user", async () => {
     const paused = await createUser("paused");
     const upload = () =>
