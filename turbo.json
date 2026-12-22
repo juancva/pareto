@@ -14,60 +14,25 @@
       "dependsOn": ["^typecheck"],
       "outputs": []
     },
+    "workspace-sources": {
+      "dependsOn": ["^workspace-sources"]
+    },
     "test": {
-      "outputs": []
+      "dependsOn": ["workspace-sources"],
+      "outputs": ["coverage/**"]
     },
     "@repo/web#test": {
+      "dependsOn": ["workspace-sources"],
       "inputs": [
-        "app/**",
-        "components/**",
-        "lib/**",
-        "tests/**",
-        "vitest.config.ts",
-        "vitest.setup.ts",
-        "package.json",
-        "$TURBO_ROOT$/scripts/eslint/**",
-        "$TURBO_ROOT$/supabase/functions/_shared/**"
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/**",
+        "$TURBO_ROOT$/supabase/functions/_shared/**",
+        "$TURBO_ROOT$/supabase/migrations/**"
       ],
-      "outputs": ["coverage/**"],
-      "cache": true
-    },
-    "@repo/hooks#test": {
-      "dependsOn": ["^build"],
-      "inputs": ["src/**", "__tests__/**", "vitest.config.ts", "vitest.setup.ts", "package.json"],
-      "outputs": ["coverage/**"],
-      "cache": true
-    },
-    "@repo/utils#test": {
-      "inputs": ["src/**", "__tests__/**", "vitest.config.ts", "package.json"],
-      "outputs": ["coverage/**"],
-      "cache": true
+      "outputs": ["coverage/**"]
     },
     "test:critical": {
-      "outputs": []
-    },
-    "@repo/validators#test:critical": {
-      "inputs": [
-        "src/**",
-        "__tests__/validate-password.test.ts",
-        "__tests__/password-schemas.test.ts",
-        "package.json"
-      ],
-      "outputs": []
-    },
-    "@repo/hooks#test:critical": {
-      "dependsOn": ["^build"],
-      "inputs": [
-        "src/**",
-        "__tests__/use-realtime-channel.test.ts",
-        "__tests__/use-profile.test.ts",
-        "__tests__/use-realtime-profile.test.ts",
-        "package.json"
-      ],
-      "outputs": []
-    },
-    "@repo/utils#test:critical": {
-      "inputs": ["src/**", "__tests__/trigger-welcome-email.test.ts", "package.json"],
+      "dependsOn": ["workspace-sources"],
       "outputs": []
     },
     "test:integration": {
@@ -94,15 +59,6 @@
         "SUPABASE_SERVICE_ROLE_KEY",
         "SUPABASE_PUBLISHABLE_KEY"
       ]
-    },
-    "test:pr": {
-      "outputs": []
-    },
-    "test:ci": {
-      "outputs": []
-    },
-    "test:all": {
-      "outputs": []
     },
     "start": {
       "dependsOn": ["^build"],
