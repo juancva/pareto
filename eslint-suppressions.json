@@ -136,29 +136,5 @@
     "max-lines-per-function": {
       "count": 1
     }
-  },
-  "supabase/functions/storage-confirm-file/index.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "supabase/functions/storage-create-upload-url/index.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "supabase/functions/storage-delete-file/index.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
   }
 }
