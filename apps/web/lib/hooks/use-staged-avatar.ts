@@ -1,0 +1,33 @@
+"use client";
+
+import { useState } from "react";
+import { uploadAvatar } from "@repo/storage";
+
+type StagedAvatar = { kind: "unchanged" } | { kind: "removed" } | { kind: "new"; file: File };
+
+const UNCHANGED: StagedAvatar = { kind: "unchanged" };
+
+export function useStagedAvatar(userId: string) {
+  const [staged, setStaged] = useState<StagedAvatar>(UNCHANGED);
+  const [isUploading, setIsUploading] = useState(false);
+
+  const upload = async (): Promise<string | undefined> => {
+    if (staged.kind !== "new") return undefined;
+    setIsUploading(true);
+    try {
+      return await uploadAvatar(staged.file, userId);
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  return {
+    isChanged: staged.kind !== "unchanged",
+    isRemoved: staged.kind === "removed",
+    isUploading,
+    stage: (file: File) => setStaged({ kind: "new", file }),
+    remove: () => setStaged({ kind: "removed" }),
+    reset: () => setStaged(UNCHANGED),
+    upload,
+  };
+}

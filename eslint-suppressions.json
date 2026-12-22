@@ -17,14 +17,6 @@
       "count": 1
     }
   },
-  "apps/web/components/account/profile-form.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "apps/web/components/admin/admin-audit-log-table.tsx": {
     "complexity": {
       "count": 1
