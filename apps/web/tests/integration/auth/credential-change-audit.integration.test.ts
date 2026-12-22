@@ -1,0 +1,102 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { deleteTestUser } from "@/tests/utils/delete-test-user";
+import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+
+const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
+const SUPABASE_URL = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
+const FIRST_PASSWORD = "Ab12345678.";
+const SECOND_PASSWORD = "Cd12345678.";
+const THIRD_PASSWORD = "Ef12345678.";
+
+const newClient = (key: string | undefined) =>
+  createClient(SUPABASE_URL, key ?? "", {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+const newAddress = () => `credential-audit-${randomUUID()}@example.com`;
+
+describe.skipIf(!RUN)("password and email changes recorded by the database (integration)", () => {
+  let service: SupabaseClient;
+  let userId: string;
+  let email = newAddress();
+
+  const signIn = async (password: string) => {
+    const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+    const { error } = await client.auth.signInWithPassword({ email, password });
+    expect(error).toBeNull();
+    return client;
+  };
+
+  const recorded = async (action: string) => {
+    const { data, error } = await service
+      .from("audit_logs")
+      .select("entity_type, entity_id, before_data, after_data")
+      .eq("user_id", userId)
+      .eq("action", action);
+    expect(error).toBeNull();
+    return data;
+  };
+
+  const ROW_WITHOUT_VALUES = {
+    entity_type: "auth",
+    entity_id: null,
+    before_data: null,
+    after_data: null,
+  };
+
+  beforeAll(async () => {
+    service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY);
+    const { data, error } = await service.auth.admin.createUser({
+      email,
+      password: FIRST_PASSWORD,
+      email_confirm: true,
+    });
+    if (error || !data.user) throw new Error(`createUser failed: ${error?.message}`);
+    userId = data.user.id;
+  });
+
+  afterAll(async () => {
+    await deleteTestUser(service, userId);
+  });
+
+  it("records one row per password change, whoever makes it, and none for a sign-in", async () => {
+    const client = await signIn(FIRST_PASSWORD);
+    expect(await recorded("password_changed")).toEqual([]);
+
+    expect((await client.auth.updateUser({ password: SECOND_PASSWORD })).error).toBeNull();
+    expect(await recorded("password_changed")).toEqual([ROW_WITHOUT_VALUES]);
+
+    const byAdmin = await service.auth.admin.updateUserById(userId, { password: THIRD_PASSWORD });
+    expect(byAdmin.error).toBeNull();
+    await signIn(THIRD_PASSWORD);
+    expect(await recorded("password_changed")).toEqual([ROW_WITHOUT_VALUES, ROW_WITHOUT_VALUES]);
+  });
+
+  it("records an email change once the person confirms it", async () => {
+    const newEmail = newAddress();
+    const { data, error } = await service.auth.admin.generateLink({
+      type: "email_change_new",
+      email,
+      newEmail,
+    });
+    expect(error).toBeNull();
+    expect(await recorded("email_changed")).toEqual([]);
+
+    const confirmed = await newClient(process.env.SUPABASE_PUBLISHABLE_KEY).auth.verifyOtp({
+      type: "email_change",
+      token_hash: data.properties!.hashed_token,
+    });
+    expect(confirmed.error).toBeNull();
+    email = newEmail;
+    expect(await recorded("email_changed")).toEqual([ROW_WITHOUT_VALUES]);
+  });
+
+  it("adds no second row when an admin changes the email, which the admin action records", async () => {
+    const before = await recorded("email_changed");
+    const { error } = await service.auth.admin.updateUserById(userId, { email: newAddress() });
+    expect(error).toBeNull();
+    expect(await recorded("email_changed")).toEqual(before);
+  });
+});

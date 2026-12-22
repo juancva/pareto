@@ -149,21 +149,28 @@ describe("logAuthEvent", () => {
   });
 
   it("calls logAudit with the user id and event type for a non-analytics event", async () => {
-    await logAuthEvent("password_changed");
+    await logAuthEvent("password_update_failed");
 
     expect(mockLogAudit).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: "user-abc-123", action: "password_changed" }),
+      expect.objectContaining({ userId: "user-abc-123", action: "password_update_failed" }),
     );
     expect(mockLogAnalytics).not.toHaveBeenCalled();
   });
 
-  it("refuses a sign-in reported by the browser", async () => {
-    await logAuthEvent("login");
+  it.each(["login", "password_changed", "password_reset_completed", "email_changed"])(
+    "refuses %s from the browser, because the database records it",
+    async (event) => {
+      await logAuthEvent(event);
 
-    expect(mockLogAudit).not.toHaveBeenCalled();
-    expect(mockLogAnalytics).not.toHaveBeenCalled();
-    expect(mockLogError).toHaveBeenCalledWith("logAuthEvent", "invalid_input", expect.any(Object));
-  });
+      expect(mockLogAudit).not.toHaveBeenCalled();
+      expect(mockLogAnalytics).not.toHaveBeenCalled();
+      expect(mockLogError).toHaveBeenCalledWith(
+        "logAuthEvent",
+        "invalid_input",
+        expect.any(Object),
+      );
+    },
+  );
 
   it("calls both logAudit and logAnalytics for signup event", async () => {
     await logAuthEvent("signup");

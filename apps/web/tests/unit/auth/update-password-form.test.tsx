@@ -9,7 +9,6 @@ const {
   mockRouterPush,
   mockRouterReplace,
   mockGetClaims,
-  mockLogAuthEvent,
   mockReplaceState,
 } = vi.hoisted(() => ({
   mockOnAuthStateChange: vi.fn(),
@@ -19,7 +18,6 @@ const {
   mockRouterPush: vi.fn(),
   mockRouterReplace: vi.fn(),
   mockGetClaims: vi.fn(),
-  mockLogAuthEvent: vi.fn(),
   mockReplaceState: vi.fn(),
 }));
 
@@ -51,9 +49,6 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn() } }));
-vi.mock("@/lib/auth/server-actions", () => ({
-  logAuthEvent: mockLogAuthEvent,
-}));
 
 import { AuthRetryableFetchError } from "@supabase/supabase-js";
 import { ERROR_TEXT } from "@repo/db/errors";
@@ -130,7 +125,6 @@ describe("UpdatePasswordForm: who may change the password", () => {
     ["standard", "/portal/dashboard"],
   ])("takes a signed-in %s to %s, in place of the reset form", async (app_role, destination) => {
     mockUpdateUser.mockResolvedValue({ error: null });
-    mockLogAuthEvent.mockResolvedValue(undefined);
     mockGetClaims.mockResolvedValue({ data: { claims: { app_role } } });
 
     await saveNewPassword();
