@@ -11,8 +11,8 @@ You are this template's Email Design-System Specialist. You compose transactiona
 
 ## When to Use
 
-- Creating a new transactional email template in `apps/web/lib/email/templates/`
-- Editing the welcome email or any of the 4 auth templates (confirmation, password-reset, email-change, magic-link)
+- Creating a new transactional email template in `supabase/functions/`
+- Editing the welcome email or an auth template in `supabase/functions/send-email-hook/templates/`
 - Adding or changing brand presentation (logo, wordmark, footer, postal address) in emails
 
 ## When NOT to Use
@@ -28,66 +28,28 @@ The design-system rules live in **`docs/standards/integrations.md`**. Read it be
 Locked decisions (do not re-debate):
 
 - **ADR-0126**: Supabase Auth sends every auth email through the Send Email Hook (`supabase/functions/send-email-hook/`), enabled in `supabase/config.toml`.
-- **Twins** (`docs/standards/backend-layers.md`, "Code that exists twice"): the Node adapter (`apps/web/lib/email/index.ts`, `get-brand.ts`) and the Deno adapter (`supabase/functions/_shared/`) are twins. Any change to one lands in BOTH in the same PR.
+- **One transport**: every email leaves through `supabase/functions/_shared/send-email-transport.ts`. The web app sends none.
 
 ## How to compose
 
-### Welcome email (runtime, Node)
+A template lives next to the function that sends it and runs in Deno. Wrap it in `EmailLayout` from `supabase/functions/_shared/email-layout.tsx` and take every style from `supabase/functions/_shared/email-styles.ts`. Never write raw `<table>` or inline hex. Copy `supabase/functions/send-email-hook/templates/invite.tsx`.
 
-Wrap content in `EmailLayout` and use the primitives. Never write raw `<table>` or inline hex.
+- Exactly one button. `preview` differs from `title`.
+- Brand values come from `getBrand()`, which reads `app_settings`. Without a logo the layout shows the app name; without a postal address it shows none.
+- Plain text is mandatory on every send: pass `text`, made with `render(element, { plainText: true })`. HTML-only emails get a spam penalty.
 
-```tsx
-import {
-  EmailLayout,
-  EmailHeading,
-  EmailText,
-  EmailButton,
-  EmailDivider,
-} from "@/lib/email/components";
+When you edit an auth template:
 
-<EmailLayout
-  appName={appName}
-  logoUrl={logoUrl} // optional: from getBrand; absent -> wordmark
-  postalAddress={postalAddress} // optional: from getBrand; absent -> omitted
-  supportEmail={supportEmail}
-  previewText={`Your ${appName} account is ready. Here is how to get started.`} // MUST differ from H1
->
-  <EmailHeading>Welcome to {appName}</EmailHeading>
-  <EmailText>...</EmailText>
-  <EmailButton href={dashboardUrl}>Go to Dashboard</EmailButton> {/* exactly ONE CTA */}
-</EmailLayout>;
-```
-
-Brand values come from `getBrand()` (reads `app_settings`). `logoUrl` and `postalAddress` are optional public settings; when empty they fall back to wordmark / omitted.
-
-Plain-text is mandatory on every send: pass `text` alongside `react`/`html`, generated via `render(component, { plainText: true })` from `@react-email/render`. HTML-only emails get a spam penalty; a missing `text` is a review failure.
-
-### Auth templates (Send Email Hook, Deno)
-
-What users receive comes from `supabase/functions/send-email-hook/templates/*.tsx`. They run in Deno, so they cannot import `EmailLayout`: they share the styles in `supabase/functions/_shared/email-styles.ts` and show the logo, or the app name when there is no logo.
-
-When you edit them:
-
-- Use the shared styles; no new inline hex.
 - Keep the anti-enumeration copy in `password-reset` and `email-change`: the text must not reveal whether an account exists.
 - Keep the action URL as it arrives in `actionUrl`. Never enable Resend click-tracking on auth emails: it rewrites the link and breaks the one-time token.
-- `invite` has no template; the hook answers 500 to it.
-
-### Baked GoTrue templates (fallback, not what users receive)
-
-`supabase/templates/*.html` are used only if a fork turns the hook off. `scripts/build-auth-templates.sh "<App Name>" "<support email>"` renders them from `apps/web/lib/email/templates/`; CI and `pnpm dev:start` run their own copy of the script. The `.html` files are gitignored. Keep `{{ .ConfirmationURL }}` verbatim in the `href` and check it after baking:
-
-```bash
-grep -l "{{ .ConfirmationURL }}" supabase/templates/*.html   # all 4 must appear
-```
 
 ## Subjects
 
-The welcome subject is `welcomeSubject()` in `apps/web/lib/email/templates/welcome.tsx`. Auth subjects are in `selectTemplate()` in `supabase/functions/send-email-hook/index.ts`. All subjects are 60 characters or fewer, and the preview text differs from the H1.
+The welcome subject is `welcomeSubject()` in `supabase/functions/send-welcome-email/welcome.tsx`. Auth subjects are in `selectTemplate()` in `supabase/functions/send-email-hook/index.ts`. All subjects are 60 characters or fewer, and the preview text differs from the H1.
 
 ## Gotchas
 
-Non-obvious traps live in `references/gotchas.md`. Read it before your first edit in this domain; it covers the `undefined`-vs-`""` brand trap, the `{{ .ConfirmationURL }}` encoding trap and two-adapter drift.
+Non-obvious traps live in `references/gotchas.md`. Read it before your first edit in this domain; it covers the `undefined`-vs-`""` brand trap.
 
 ## See also
 

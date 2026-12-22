@@ -3,15 +3,13 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 
 type AuthListener = (event: string, session: { user: { id: string } } | null) => void;
 
-const { mockTriggerWelcomeEmail, mockSignUp, mockPush, mockLogAuthEvent, auth } = vi.hoisted(
-  () => ({
-    mockTriggerWelcomeEmail: vi.fn(),
-    mockSignUp: vi.fn(),
-    mockPush: vi.fn(),
-    mockLogAuthEvent: vi.fn(),
-    auth: { listener: null as AuthListener | null },
-  }),
-);
+const { mockInvoke, mockSignUp, mockPush, mockLogAuthEvent, auth } = vi.hoisted(() => ({
+  mockInvoke: vi.fn(),
+  mockSignUp: vi.fn(),
+  mockPush: vi.fn(),
+  mockLogAuthEvent: vi.fn(),
+  auth: { listener: null as AuthListener | null },
+}));
 
 vi.mock("@repo/db", () => ({
   createClient: () => ({
@@ -22,11 +20,8 @@ vi.mock("@repo/db", () => ({
         return { data: { subscription: { unsubscribe: vi.fn() } } };
       },
     },
+    functions: { invoke: mockInvoke },
   }),
-}));
-vi.mock("@repo/utils", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  triggerWelcomeEmail: mockTriggerWelcomeEmail,
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush }),
@@ -74,8 +69,8 @@ describe("SignUpForm", () => {
     expect(link.searchParams.get("next")).toBe("/portal/team");
   });
 
-  it("hands the new session to the configured origin only", async () => {
-    mockTriggerWelcomeEmail.mockResolvedValue({ ok: true });
+  it("asks for the welcome email when signing up also signs in, and moves on if it fails", async () => {
+    mockInvoke.mockResolvedValue({ data: null, error: new Error("function is down") });
     mockSignUp.mockResolvedValue({
       data: {
         user: { id: "new-user", identities: [{ id: "identity" }] },
@@ -86,10 +81,12 @@ describe("SignUpForm", () => {
 
     submitSignUp();
 
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/portal/team"));
+    expect(mockInvoke).toHaveBeenCalledExactlyOnceWith("send-welcome-email", { timeout: 3_000 });
     await waitFor(() =>
-      expect(mockTriggerWelcomeEmail).toHaveBeenCalledExactlyOnceWith(
-        "jwt",
-        "https://app.example.com",
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ message: "function is down" }),
+        expect.objectContaining({ source: "sign-up.welcome-email" }),
       ),
     );
   });
@@ -146,23 +143,5 @@ describe("SignUpForm", () => {
     const [, context] = vi.mocked(reportError).mock.calls[0];
     expect(alert).toHaveTextContent(String(context?.reference));
     expect(JSON.stringify(context)).not.toMatch(/new@example|Str0ngPass/);
-  });
-
-  it("reports a welcome email that was not sent, and still lets the person in", async () => {
-    mockTriggerWelcomeEmail.mockResolvedValue({ ok: false });
-    mockSignUp.mockResolvedValue({
-      data: { user: { id: "new-user", identities: [{}] }, session: { access_token: "jwt" } },
-      error: null,
-    });
-
-    submitSignUp();
-
-    await waitFor(() =>
-      expect(reportError).toHaveBeenCalledExactlyOnceWith(
-        expect.any(Error),
-        expect.objectContaining({ source: "sign-up.welcome-email" }),
-      ),
-    );
-    expect(mockPush).toHaveBeenCalledWith("/portal/team");
   });
 });

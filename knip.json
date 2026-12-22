@@ -1,13 +1,12 @@
 {
   "workspaces": {
     ".": {
-      "entry": ["scripts/*.ts", "supabase/functions/*/index.ts", "supabase/functions/**/*test.ts"],
+      "entry": ["supabase/functions/*/index.ts", "supabase/functions/**/*test.ts"],
       "project": [
-        "scripts/*.ts",
         "supabase/functions/**/*.{ts,tsx}",
         "!supabase/functions/_shared/database.types.ts"
       ],
-      "ignoreDependencies": ["npm", "jsr", "tsx", "react", "@react-email/render"]
+      "ignoreDependencies": ["npm", "jsr"]
     },
     "apps/web": {
       "entry": [
@@ -18,8 +17,7 @@
         "app/**/error.tsx",
         "app/**/not-found.tsx",
         "next.config.{js,ts,mjs}",
-        "tests/e2e/global-setup.ts",
-        "lib/email/components/index.ts"
+        "tests/e2e/global-setup.ts"
       ],
       "project": ["**/*.{ts,tsx}!"],
       "ignore": ["components/ui/*", "**/*.d.ts"],

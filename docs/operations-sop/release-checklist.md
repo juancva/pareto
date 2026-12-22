@@ -7,7 +7,8 @@ Run it before a production deploy, and the smoke test right after. Before the fi
 **Environment**
 
 - [ ] Every variable in `apps/web/.env.example` that you use is set in Vercel for production (`vercel env ls production`), with no local URL and no test key
-- [ ] `LOCAL_EMAIL_CAPTURE` is not set in production, neither in Vercel nor in the Supabase secrets. If it is, no auth email goes out
+- [ ] `LOCAL_EMAIL_CAPTURE` is not set in the Supabase secrets of production. If it is, no email goes out
+- [ ] `ENV=production` is set in the Supabase secrets of production, and in no other project. Without it no email goes out
 - [ ] The domain resolves to Vercel over HTTPS
 
 **Database**
@@ -21,6 +22,7 @@ Run it before a production deploy, and the smoke test right after. Before the fi
 **Auth and email**
 
 - [ ] The `app_role` hook and the send-email hook are enabled in the dashboard
+- [ ] The "Email address changed" notification is on in the dashboard
 - [ ] The sending domain is verified in Resend, with SPF, DKIM and DMARC
 
 **App**

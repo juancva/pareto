@@ -1,21 +1,17 @@
-export type EmailActionType =
-  "signup" | "recovery" | "magiclink" | "email_change" | "reauthentication" | "invite";
+const LINK_ACTIONS = ["signup", "recovery", "magiclink", "email_change", "invite"] as const;
 
-const CONFIRM_TYPE_BY_ACTION: Record<EmailActionType, string> = {
-  signup: "signup",
-  recovery: "recovery",
-  magiclink: "magiclink",
-  email_change: "email_change",
-  reauthentication: "magiclink",
-  invite: "invite",
-};
+export type LinkAction = (typeof LINK_ACTIONS)[number];
+
+export function isLinkAction(action: string): action is LinkAction {
+  return (LINK_ACTIONS as readonly string[]).includes(action);
+}
 
 const FORWARDED_SIGNUP_PARAMS = ["next", "welcome", "consent"] as const;
 
 const DEFAULT_SIGNUP_NEXT = "/portal/dashboard";
 
 export function buildActionUrl(
-  actionType: EmailActionType,
+  actionType: LinkAction,
   tokenHash: string,
   siteUrl: string,
   redirectTo: string | null | undefined,
@@ -27,14 +23,9 @@ export function buildActionUrl(
     throw new Error(`buildActionUrl: empty siteUrl for action "${actionType}"`);
   }
 
-  const confirmType = CONFIRM_TYPE_BY_ACTION[actionType];
-  if (!confirmType) {
-    throw new Error(`buildActionUrl: unsupported action type "${actionType}"`);
-  }
-
   const url = new URL("/confirm", siteUrl);
   url.searchParams.set("token_hash", tokenHash);
-  url.searchParams.set("type", confirmType);
+  url.searchParams.set("type", actionType);
 
   if (actionType === "signup") {
     const forwarded = extractForwardedParams(redirectTo);

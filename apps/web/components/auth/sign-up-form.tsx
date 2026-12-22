@@ -4,8 +4,7 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import type { UseFormReturn } from "react-hook-form";
-import { cn, triggerWelcomeEmail } from "@repo/utils";
-import { env } from "@/lib/env";
+import { cn } from "@repo/utils";
 import { createClient } from "@repo/db";
 import { AppError, toAppError } from "@repo/db/errors";
 import { reportFailure } from "@/lib/errors/report-failure";
@@ -14,6 +13,7 @@ import { signUpSchema, type SignUpValues } from "@repo/validators";
 import { authPageHref } from "@/lib/auth/auth-page-href";
 import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import { CONSENT_CONFIG } from "@/lib/auth/consent-config";
+import { requestWelcomeEmail } from "@/lib/auth/request-welcome-email";
 import { signupRedirectTo } from "@/lib/auth/signup-redirect";
 import { useCompleteSignup } from "@/lib/auth/use-complete-signup";
 import { Button } from "@/components/ui/button";
@@ -39,9 +39,9 @@ async function createAccount({ email, password }: SignUpValues, emailRedirectTo:
   return data;
 }
 
-async function sendWelcomeEmail(accessToken: string): Promise<void> {
-  const { ok } = await triggerWelcomeEmail(accessToken, new URL(env.NEXT_PUBLIC_SITE_URL).origin);
-  if (!ok) reportFailure("sign-up.welcome-email", new Error("The welcome email was not sent"));
+async function sendWelcomeEmail(): Promise<void> {
+  const { error } = await requestWelcomeEmail(createClient());
+  if (error) reportFailure("sign-up.welcome-email", error);
 }
 
 export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {
@@ -78,7 +78,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
         return;
       }
       signup.complete();
-      void sendWelcomeEmail(session.access_token);
+      void sendWelcomeEmail();
       router.push(returnUrl);
     },
   });

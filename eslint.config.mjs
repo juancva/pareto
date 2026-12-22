@@ -84,13 +84,7 @@ export default defineConfig([
   },
   {
     files: ["apps/web/**/*.{ts,tsx}", "packages/**/*.{ts,tsx}"],
-    ignores: [
-      ...vendoredUi,
-      "apps/web/lib/email/**",
-      "apps/web/tests/**",
-      "**/__tests__/**",
-      "**/*.test.{ts,tsx}",
-    ],
+    ignores: [...vendoredUi, "apps/web/tests/**", "**/__tests__/**", "**/*.test.{ts,tsx}"],
     rules: {
       "no-restricted-syntax": [
         "error",

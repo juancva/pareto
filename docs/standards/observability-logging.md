@@ -83,6 +83,7 @@ Do not call `sanitize()` before a logging call: every function in `apps/web/lib/
 - Never redacted: `idempotency_key`, `request_id`, `trace_id`
 - One scrubber cleans both destinations with a policy each: the database keeps UUIDs, PostHog does not
 - Objects and arrays are walked to depth 16, cycle-safe; JSON inside strings is parsed and scrubbed too
+- Edge Functions do not have this sanitizer. Their `logger` (`supabase/functions/_shared/logger.ts`) replaces email addresses with `[REDACTED]` and nothing else, so never pass it a token or a link
 
 Tests at `apps/web/tests/unit/logging/sanitizer.test.ts` are mandatory (P1 priority).
 
@@ -108,7 +109,6 @@ Tests at `apps/web/tests/unit/logging/sanitizer.test.ts` are mandatory (P1 prior
 - **Uncaught error on the server** (a Server Component, a Route Handler): `onRequestError` in `apps/web/instrumentation.ts` logs it in `system_logs` with Next's digest as the `reference`, which is the one the error screen shows. A page that must throw a known failure throws `failPage(source, error)`, which logs it first. An error that happens in the browser goes to PostHog only
 - **Generic text** for account existence, permissions and internal failures. **Specific text** for what the person can fix
 - **New failure:** add the code to `ERROR_TEXT` and, if a provider sends it, one line to `PROVIDER_CODES`. An Edge Function keeps its own envelope codes; map them there too
-- `apps/web/lib/email/` keeps its own `EMAIL_NNN` codes for the server log; they never reach a person
 - Where the text goes: `frontend-ui.md` section 8
 
 ### HTTP status decision guide

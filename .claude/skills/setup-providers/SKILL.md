@@ -18,7 +18,7 @@ You are a Fork Setup Orchestrator. Guide the user through connecting Supabase (r
 
 See `references/gotchas.md` for the full set. Top 3:
 
-1. **State file is metadata-only.** `.pareto/setup-state.json` NEVER contains secrets. Secrets go to `apps/web/.env.local`. `scripts/state.sh` refuses writes matching API key / JWT / password regex.
+1. **State file is metadata-only.** `.pareto/setup-state.json` NEVER contains secrets. Secrets go to `apps/web/.env.local`, and the Resend ones to `supabase/functions/.env`. `scripts/state.sh` refuses writes matching API key / JWT / password regex.
 2. **Sub-skill missing.** `/setup-supabase`, `/setup-vercel`, and `/setup-resend` all exist. If one is unexpectedly absent, surface clearly and continue to the next provider: do not crash, do not fabricate steps.
 3. **Idempotency is mandatory.** If `apps/web/.env.local` already has non-localhost `NEXT_PUBLIC_SUPABASE_URL`, or `.vercel/` exists, or `RESEND_API_KEY` is set: ASK before overwriting. Never silently clobber.
 
@@ -103,7 +103,7 @@ Run `scripts/smoke.sh check_existing_config`. It returns one of:
 
 - `supabase_external` if `NEXT_PUBLIC_SUPABASE_URL` is non-localhost
 - `vercel_linked` if `.vercel/` exists
-- `resend_configured` if `RESEND_API_KEY` is present in `.env.local`
+- `resend_configured` if `RESEND_API_KEY` is present in `supabase/functions/.env`
 
 For each detected, ASK via `AskUserQuestion`: re-configure (start fresh) / skip (mark `external`, leave alone) / abort.
 
@@ -136,7 +136,7 @@ Persist them:
   (the `||` UPDATE fallback is the local path; the RPC succeeds only if you run it inside an authenticated admin session).
 - **Linked:** call `upsert_app_setting()` while authenticated as the first admin user, or run the equivalent `UPDATE` in the Studio SQL editor.
 
-SECURITY: these are public brand values (`is_public=true`), not secrets. The sending domain may be recorded in the state file as metadata; the derived `RESEND_FROM_EMAIL` goes to `.env.local`, never the state file.
+SECURITY: these are public brand values (`is_public=true`), not secrets. The sending domain may be recorded in the state file as metadata; the derived `RESEND_FROM_EMAIL` goes to `supabase/functions/.env`, never the state file.
 
 ### Step 4: Dispatch sub-skills (sequential)
 
@@ -154,9 +154,9 @@ Sequential is mandatory: Vercel needs Supabase env vars before it can deploy; Re
 
 Runs after Resend is `ready`. Local mail stays in Mailpit throughout: nothing here points local at Resend. Full procedure and failure table: `docs/integrations/email-resend.md`.
 
-**1. Auth emails (signup confirm, recovery, email change, magic link).** The Send Email Hook sends them (ADR-0126). `supabase/config.toml` enables it only for local, so a remote project needs step 4 of `docs/integrations/email-resend.md`: deploy `send-email-hook`, set its secrets, and turn the hook on in the dashboard. Until then Supabase sends unbranded mail, capped at about 2 per hour. When you cannot verify it, list it as a `next action` in the final summary.
+**1. Auth emails (signup confirm, recovery, email change, magic link).** The Send Email Hook sends them (ADR-0126). `supabase/config.toml` enables it only for local, so a remote project needs steps 3 and 4 of `docs/integrations/email-resend.md`: deploy `send-email-hook`, set its secrets, and turn the hook on in the dashboard. Until then Supabase sends unbranded mail, capped at about 2 per hour. When you cannot verify it, list it as a `next action` in the final summary.
 
-**2. Welcome email.** Connect the **native Resend -> Vercel integration**, or set `RESEND_API_KEY` and `RESEND_FROM_EMAIL` by hand. Mark them **Production-only**: Preview deploys must never send real mail.
+**2. Welcome email.** Step 3 of the same doc deploys `send-welcome-email`, which sends it. It needs `ALLOWED_ORIGINS` in the function secrets. No email value goes in Vercel.
 
 **3. Track C webhook (OPTIONAL).** Prompt: "Enable email delivery webhooks? (stores deliveries, bounces and complaints; nothing acts on them yet)."
 
@@ -170,14 +170,6 @@ Runs after Resend is `ready`. Local mail stays in Mailpit throughout: nothing he
   supabase functions deploy resend-webhook --remote=<ref>
   ```
 - **No:** skip cleanly. Email still works (welcome + auth send without it). Do not deploy `resend-webhook`.
-
-**4. Fallback templates.** Supabase uses `supabase/templates/*.html` only when the hook is off. They are baked, because GoTrue cannot read the brand. Pass the brand as arguments:
-
-```bash
-bash .claude/skills/setup-providers/scripts/build-auth-templates.sh "<App Name>" "<support email>"
-```
-
-After a bake run `supabase stop && supabase start`: `supabase db reset` does not reload GoTrue.
 
 ### Step 4c: Auth hook enable (remote, manual)
 
@@ -199,21 +191,21 @@ Print a 3-row table: provider, status, next action (if any). Surface unresolved 
 
 ## Flags
 
-| Flag                              | Effect                                                                                         |
-| --------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `--dry-run`                       | List 3 providers with status `pending`, show steps that WOULD run, write nothing               |
-| `--resume`                        | Skip providers already at `status: ready` in the state file                                    |
-| `--only=supabase\|vercel\|resend` | Run a single provider; skip the others                                                         |
-| `--only=templates`                | Re-bake the fallback auth templates only (Step 4b.4) after a brand change; skips all providers |
-| `--only=brand`                    | Re-run brand prompts (Step 3b) only; skips all providers                                       |
-| `--force`                         | Overwrite existing config without prompting (DANGEROUS; use only when re-provisioning)         |
+| Flag                              | Effect                                                                                 |
+| --------------------------------- | -------------------------------------------------------------------------------------- |
+| `--dry-run`                       | List 3 providers with status `pending`, show steps that WOULD run, write nothing       |
+| `--resume`                        | Skip providers already at `status: ready` in the state file                            |
+| `--only=supabase\|vercel\|resend` | Run a single provider; skip the others                                                 |
+| `--only=brand`                    | Re-run brand prompts (Step 3b) only; skips all providers                               |
+| `--force`                         | Overwrite existing config without prompting (DANGEROUS; use only when re-provisioning) |
 
 ## Smoke
 
 After full run:
 
 - `.pareto/setup-state.json` exists with all 3 providers at `status: ready` (or `pending_dns` for Resend if DNS still propagating)
-- `apps/web/.env.local` has: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`
+- `apps/web/.env.local` has: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
+- `supabase/functions/.env` has: `RESEND_API_KEY`, `RESEND_FROM_EMAIL`
 - `pnpm dev:start` boots without "Missing env var" warnings
 - Sign-up form on `http://localhost:3000/sign-up` creates a row in remote Supabase auth.users AND triggers a Resend email to the test address
 
@@ -230,7 +222,7 @@ Dry-run smoke: `/setup-providers --dry-run` prints 3 providers with status `pend
 
 ## Cross-references
 
-- Email (Step 3b + 4b): `docs/integrations/email-resend.md`, ADR-0126. Bake script: `scripts/build-auth-templates.sh`.
+- Email (Step 3b + 4b): `docs/integrations/email-resend.md`, ADR-0126.
 - Tooling CLI-first (resend CLI for webhooks + smoke): `~/.claude/CLAUDE.md` § Tool integration (CLI over MCP)
 - Browser policy: the `browser-engine-policy` skill (`~/.agents/skills/browser-engine-policy/SKILL.md`)
 - Sub-skills (dispatched via `--as-substep`): `.claude/skills/setup-supabase/`, `.claude/skills/setup-vercel/`, `.claude/skills/setup-resend/`. DNS detail: `.claude/skills/setup-resend/reference/dns.md`.

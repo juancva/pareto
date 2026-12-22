@@ -45,7 +45,7 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/eslint.config.mjs",
         "$TURBO_ROOT$/scripts/**",
-        "$TURBO_ROOT$/supabase/functions/_shared/**",
+        "$TURBO_ROOT$/supabase/functions/**",
         "$TURBO_ROOT$/supabase/migrations/**"
       ],
       "outputs": ["coverage/**"]

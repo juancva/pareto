@@ -15,7 +15,6 @@ const ACCESS: Record<string, Access> = {
   "POST /api/auth/logout": {
     publicBecause: "it only ends the caller's own session, and an expired one must still log out",
   },
-  "POST /api/auth/post-signup-email": "protected",
 };
 
 vi.mock("next/headers", () => ({

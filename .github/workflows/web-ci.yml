@@ -164,9 +164,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Bake GoTrue email templates
-        run: bash .claude/skills/setup-providers/scripts/build-auth-templates.sh "Pareto" "support@example.com"
-
       - name: Write the storage functions env
         run: echo "ALLOWED_ORIGINS=http://localhost:3000" > supabase/functions/.env
 
@@ -214,10 +211,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Bake GoTrue email templates
-        run: bash .claude/skills/setup-providers/scripts/build-auth-templates.sh "Pareto" "support@example.com"
-
-      - name: Write send-email-hook function env (ADR-0126)
+      - name: Write the function env (ADR-0126)
         run: |
           cat > supabase/functions/.env <<EOF
           SEND_EMAIL_HOOK_SECRET=${SEND_EMAIL_HOOK_SECRET}
@@ -226,6 +220,7 @@ jobs:
           MAILPIT_PORT=1025
           NEXT_PUBLIC_SITE_URL=http://localhost:3000
           RESEND_FROM_EMAIL=Pareto CI <noreply@localhost>
+          ALLOWED_ORIGINS=http://localhost:3000
           EOF
 
       - name: Start Supabase (migrations + seed)
@@ -250,8 +245,6 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: ${{ env.API_URL }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
-          RESEND_FROM_EMAIL: "Pareto CI <noreply@localhost>"
-          LOCAL_EMAIL_CAPTURE: "true"
         run: |
           pnpm --filter @repo/web start &
           for i in $(seq 1 30); do

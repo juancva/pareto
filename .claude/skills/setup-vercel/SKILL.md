@@ -98,6 +98,12 @@ echo "<preview_url>" | vercel env add NEXT_PUBLIC_SITE_URL preview
 vercel deploy  # re-deploy so SSR has the right SITE_URL
 ```
 
+Then let that URL call the Edge Functions. State the project ref and get a yes first; the command replaces the whole list, so include the origins it already had:
+
+```bash
+supabase secrets set ALLOWED_ORIGINS="http://localhost:3000,<preview_url>" --remote=<ref>
+```
+
 ### Step 5: Update state
 
 Via `.claude/skills/setup-providers/scripts/state.sh`:

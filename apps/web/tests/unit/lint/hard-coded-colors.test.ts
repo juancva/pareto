@@ -100,7 +100,6 @@ it("checks the packages too", async () => {
 
 it.each([
   "apps/web/components/ui/sample.tsx",
-  "apps/web/lib/email/styles.ts",
   "apps/web/tests/unit/sample.test.ts",
   "packages/utils/__tests__/sample.test.ts",
 ])("leaves literal colors to %s", async (filePath) => {

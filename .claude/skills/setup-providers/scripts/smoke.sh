@@ -67,10 +67,11 @@ check_existing_config() {
       echo "supabase_external"
       found=1
     fi
-    if grep -qE '^RESEND_API_KEY=.+' "$ENV_LOCAL_PATH" 2>/dev/null; then
-      echo "resend_configured"
-      found=1
-    fi
+  fi
+
+  if grep -qE '^RESEND_API_KEY=.+' "${PROJECT_ROOT}/supabase/functions/.env" 2>/dev/null; then
+    echo "resend_configured"
+    found=1
   fi
 
   if [ -d "${PROJECT_ROOT}/.vercel" ]; then
@@ -175,7 +176,7 @@ smoke_email_local() {
     echo "[smoke_email] PASS: confirmation email captured, brand '${app_name}' present."
     return 0
   fi
-  echo "[smoke_email] FAIL: email captured but brand '${app_name}' NOT found. Run build-auth-templates.sh to bake templates."
+  echo "[smoke_email] FAIL: email captured but brand '${app_name}' NOT found. Check app_name in app_settings and the send-email-hook logs."
   return 1
 }
 

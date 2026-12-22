@@ -4,7 +4,7 @@
 | --------------------------- | -------------------------------------- | -------------------------------------------------- |
 | `SUPABASE_SERVICE_ROLE_KEY` | 90 days                                | Vercel                                             |
 | Supabase JWT signing keys   | 180 days                               | Supabase dashboard                                 |
-| `RESEND_API_KEY`            | 90 days                                | Vercel, Edge Function secrets                      |
+| `RESEND_API_KEY`            | 90 days                                | Edge Function secrets                              |
 | `SEND_EMAIL_HOOK_SECRET`    | 180 days                               | Supabase auth hook settings, Edge Function secrets |
 | `RESEND_WEBHOOK_SECRET`     | 180 days, or when the endpoint changes | Resend webhook, Edge Function secrets              |
 | OAuth client secrets        | 365 days                               | Supabase dashboard                                 |

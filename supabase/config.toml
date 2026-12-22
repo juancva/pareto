@@ -123,6 +123,9 @@ max_frequency = "60s"
 otp_length = 6
 otp_expiry = 3600
 
+[auth.email.notification.email_changed]
+enabled = true
+
 [auth.hook.send_email]
 enabled = true
 uri = "http://host.docker.internal:54321/functions/v1/send-email-hook"

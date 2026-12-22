@@ -33,7 +33,7 @@ The seed creates them. The password of all three is `Ab12345678.`
 ```bash
 pnpm email:status
 pnpm email:mailpit   # captured, needed for the E2E tests
-pnpm email:resend    # real mail, needs RESEND_API_KEY
+pnpm email:resend    # real mail, all of it to EMAIL_REDIRECT_TO; needs RESEND_API_KEY
 ```
 
 ## Migrations

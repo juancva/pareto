@@ -1,9 +1,8 @@
 import "server-only";
 
 import type { Session } from "@supabase/supabase-js";
-import { triggerWelcomeEmail } from "@repo/utils";
 import { CONSENT_CONFIG } from "@/lib/auth/consent-config";
-import { env } from "@/lib/env";
+import { requestWelcomeEmail } from "@/lib/auth/request-welcome-email";
 import { logError } from "@/lib/logging";
 import { getClientIp } from "@/lib/security/client-ip";
 import type { createClient } from "@/lib/supabase/server";
@@ -30,12 +29,14 @@ export async function completeSignup({
   }
 
   if (flags.get("welcome") === "1" && session?.access_token) {
-    const result = await triggerWelcomeEmail(
-      session.access_token,
-      new URL(env.NEXT_PUBLIC_SITE_URL).origin,
-    );
-    if (!result.ok) {
-      void logError(source, "Welcome email trigger returned not-ok", {});
+    const { error } = await requestWelcomeEmail(supabase);
+    if (error) {
+      void logError(
+        source,
+        "The welcome email was not sent",
+        { error: error.message },
+        { alert: true },
+      );
     }
   }
 }

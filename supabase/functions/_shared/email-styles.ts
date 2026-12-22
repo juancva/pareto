@@ -80,6 +80,10 @@ export const styles = {
     fontSize: "14px",
   },
 
+  link: {
+    color: COLOR_TEXT_BODY,
+  },
+
   linkMuted: {
     color: COLOR_TEXT_MUTED,
   },

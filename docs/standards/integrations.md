@@ -26,16 +26,23 @@ try {
 } catch {
   return new Response("Bad signature", { status: 400 });
 }
-// Deduplicate before any side-effect
-const { data: seen } = await supabase
-  .from("stripe_events")
-  .select("id")
-  .eq("stripe_event_id", event.id)
-  .maybeSingle();
-if (seen) return new Response("OK", { status: 200 });
-await supabase.from("stripe_events").insert({ stripe_event_id: event.id });
-// ... process event
+// Inserts into stripe_events (stripe_event_id unique, status 'pending') and returns the stored status
+const { data: status, error } = await supabase.rpc("start_stripe_event", { p_event_id: event.id });
+if (error) return new Response("Not stored", { status: 500 });
+if (status === "processed") return new Response("OK", { status: 200 });
+
+try {
+  await processEvent(event);
+} catch (err) {
+  await markEvent(event.id, "failed");
+  await trackError("stripe event failed", { event_id: event.id, error: String(err) });
+  return new Response("Failed", { status: 500 });
+}
+await markEvent(event.id, "processed");
+return new Response("OK", { status: 200 });
 ```
+
+Mark the event `processed` only after the work is done. A 500 makes Stripe send it again, and a `pending` or `failed` event is processed again; only a `processed` one is skipped. Two deliveries can overlap, so `processEvent` must be safe to run twice: do its writes in one RPC with unique keys.
 
 ⚠️ `constructEvent` (sync) throws in Deno. Use `constructEventAsync` always.
 
@@ -54,7 +61,7 @@ await stripe.checkout.sessions.create({
   metadata: { user_id: userId }, // ONLY Stripe->DB link inside webhooks
   automatic_tax: { enabled: true },
   mode: "payment",
-  ui_mode: "embedded",
+  ui_mode: "embedded_page",
 });
 ```
 
@@ -77,7 +84,7 @@ payment_intent_data: {
 
 ### Rules
 
-- Checkout Sessions over Payment Intents; `ui_mode: 'embedded'` for React/Next.js.
+- Checkout Sessions over Payment Intents; `ui_mode: "embedded_page"` for React/Next.js.
 - `sk_test_*` dev/staging only; `sk_live_*` production only.
 - Restricted keys (`rk_*`) per service; never full `sk_*` to MCP/AI agents.
 - Connect accounts: `controller` properties, not legacy `type: 'express'`.
@@ -96,7 +103,7 @@ Three components that COMPOSE, not alternatives:
 | ----------------- | ------------------------------------------ | ------------------------------------------------------------ |
 | **Library**       | Vercel AI SDK (`ai` package)               | Streaming, tool calls, `useChat`/`useCompletion` React hooks |
 | **Gateway**       | OpenRouter (`@openrouter/ai-sdk-provider`) | Default provider; routes to any model; no lock-in            |
-| **Default model** | Latest Claude (e.g. `claude-sonnet-4-5`)   | Set in `platform_settings`; admin-changeable without deploy  |
+| **Default model** | Latest Claude (e.g. `claude-sonnet-4-5`)   | Set in `app_settings`; admin-changeable without deploy       |
 
 ✅ `gpt-4o-mini` as a hardcoded default (or fallback) is **dead**. Both tiers route through OpenRouter to a Claude model; do not carry the OpenAI default forward.
 
@@ -118,7 +125,7 @@ export function createAIProvider(settings: AppSettings) {
 }
 ```
 
-`settings.ai_model` comes from `platform_settings` table, never hardcode at call sites.
+`settings.ai_model` comes from `app_settings` table, never hardcode at call sites.
 
 ### Call patterns
 
@@ -143,31 +150,38 @@ await logAnalytics({ event: "ai.completion", metadata: { ...usage, model: settin
 
 ### Architecture
 
-| Email                                                                            | Path                                                                    | Sender                                              |
-| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------- |
-| Auth (signup confirmation, recovery, magic link, reauthentication, email change) | Supabase Auth calls the **Send Email Hook** (ADR-0126)                  | `supabase/functions/send-email-hook/`, Deno adapter |
-| Welcome                                                                          | `apps/web/app/api/auth/post-signup-email/route.ts`, called after signup | `apps/web/lib/email/index.ts`, Node adapter         |
+| Email                                                                                                                   | Path                                                             | Sender                                   |
+| ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------- |
+| Auth (signup confirmation, invitation, recovery, magic link, reauthentication, email change, notice to the old address) | Supabase Auth calls the **Send Email Hook** (ADR-0126)           | `supabase/functions/send-email-hook/`    |
+| Welcome                                                                                                                 | The app asks for it when a signup is complete (`completeSignup`) | `supabase/functions/send-welcome-email/` |
 
-The hook has no template for the `invite` action and answers 500 to it; add one before you use Supabase invites. There is no database trigger that sends email. The welcome route needs a session, sends at most once per user (`has_welcome_email`) and obeys the `email_welcome_enabled` flag.
+Every email leaves through `supabase/functions/_shared/send-email-transport.ts`. The web app sends none.
 
-`email_logs` holds welcome emails; the route writes the row with the `log_email` RPC. Auth emails are not written there: the hook only writes function logs.
+With `double_confirm_changes` on in `supabase/config.toml`, an email change sends two emails: Supabase Auth names the hashes backwards, so `token_hash_new` goes to the current address and `token_hash` to the new one. With it off, only the new address gets a link. If one of the two fails the hook answers 502, and a retry within five minutes with the same hashes repeats only that one. Reauthentication sends the six-digit code and no link.
 
-⚠️ The Node adapter (`apps/web/lib/email/index.ts`) and the Deno adapter (`supabase/functions/_shared/email.ts`) are twins. A change to one lands in the other in the same PR. The same holds for `get-brand.ts`. Why: [backend-layers.md](backend-layers.md) § Code that exists twice.
+The hook has a template for every action it accepts. For any other, such as the password, phone, identity or MFA notifications, it sends nothing, logs `no_template_for_action` and answers 422. Those notifications are off in `supabase/config.toml`; Supabase Auth completes the change even when the hook refuses one, so add the template before you turn one on.
 
-The hook's only authentication is the webhook signature with its time window, so `verify_jwt` is off for it. It remembers sent emails in memory, so a retry that lands on another instance can send twice; that is accepted. The welcome email checks before it sends, and a unique index on `email_logs` rejects a second row. `email_logs` is append-only, so the delivery status is computed from `email_events`.
+`invite` has a template too: Supabase sends that one when you invite a user from its dashboard or `auth.admin.inviteUserByEmail`. There is no screen for it. After a user confirms an email change, Supabase Auth's own `email_changed` notification makes the hook write to the old address. An address changed by an admin does not trigger it. There is no database trigger that sends email.
+
+`send-welcome-email` verifies the session like the storage functions do and writes only to that user, at the address Supabase Auth returns, once it is confirmed. It takes no parameters and prints no text the user wrote: anyone can sign up with another person's address, so a name in the email would carry a stranger's message. The app waits at most three seconds for it, and a failure is logged without stopping the signup. It sends nothing when `has_welcome_email` finds an earlier one or the `email_welcome_enabled` flag is off. Two requests at the same moment both pass that check, so each send carries the `Idempotency-Key` `welcome-email/<user id>`: for 24 hours Resend sends one email per key and ignores the rest.
+
+`email_logs` holds every email that was sent. The transport writes the row after the send, in the background, so Supabase Auth and the app do not wait for it: recipient, subject, template and provider id, never the body, a link or a token. A row that cannot be written is logged and changes nothing else. Auth emails carry no `user_id`, because Supabase Auth calls the hook before it commits the new user.
+
+The hook's only authentication is the webhook signature with its time window, so `verify_jwt` is off for it. It remembers sent emails in memory, so a retry that lands on another instance can send twice; that is accepted. `email_logs` is append-only, so the delivery status is computed from `email_events`.
 
 **Logo.** `supabase/storage/app-assets/branding/email-logo.png`, served from a public bucket with a URL built from `SUPABASE_URL`. It is a file and not a setting, because the template has one brand per project. It must be a PNG: mail clients do not render SVG. Without a base URL the email shows the app name as text.
 
-With `LOCAL_EMAIL_CAPTURE=true` both adapters deliver to Mailpit instead of Resend. Never set it in production: users would receive nothing. With neither that flag nor `RESEND_API_KEY`, both adapters return `EMAIL_004` and log it, so the failure is visible.
+With `LOCAL_EMAIL_CAPTURE=true` the transport delivers to Mailpit instead of Resend. Never set it in production: users would receive nothing. With neither that flag nor `RESEND_API_KEY`, it returns `EMAIL_004` and logs it, so the failure is visible.
 
-### Email template quality (4-layer checklist)
+**Real recipients only in production.** The transport writes to the real recipient only when the function secret `ENV` is `production`. Anywhere else, an unset `ENV` included, it writes only to `EMAIL_REDIRECT_TO`, with a warning in the log each time, and without that address it returns `EMAIL_005` and logs it.
+
+### Email template quality (3-layer checklist)
 
 | Layer             | Critical invariants                                                                                                                         |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | L1 rendering      | Inline CSS only; no flex/grid; system font stack; VML buttons for Outlook                                                                   |
 | L2 content        | Subject <=60 chars; one CTA; anti-enumeration copy on auth emails (L2-07 critical)                                                          |
 | L3 deliverability | SPF/DKIM/DMARC day 1; plain-text part always; click-tracking OFF on auth emails (L3-03); one-time links reach the reader unmodified (L3-04) |
-| L4 adapter parity | Both adapters change in the same PR                                                                                                         |
 
 ⚠️ L3-03: Resend click-tracking rewrites hrefs, GoTrue one-time tokens break. Disable for all auth emails.
 How to compose a template (EmailLayout, tokens): `email-design` skill.

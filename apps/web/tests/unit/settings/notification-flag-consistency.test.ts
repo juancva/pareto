@@ -6,7 +6,7 @@ import { NOTIFICATION_FLAG_KEYS } from "@repo/types";
 
 const REPO_ROOT = join(__dirname, "..", "..", "..", "..", "..");
 const MIGRATIONS_DIR = join(REPO_ROOT, "supabase/migrations");
-const WELCOME_ROUTE_PATH = join(REPO_ROOT, "apps/web/app/api/auth/post-signup-email/route.ts");
+const WELCOME_FUNCTION_PATH = join(REPO_ROOT, "supabase/functions/send-welcome-email/index.ts");
 
 function readAllMigrations(): string {
   const files = readdirSync(MIGRATIONS_DIR)
@@ -39,15 +39,15 @@ describe("notification flag SSoT consistency", () => {
     }
   });
 
-  it("welcome flag is enforced in the welcome Route Handler (not orphaned)", () => {
-    const routeSrc = readFileSync(WELCOME_ROUTE_PATH, "utf8");
+  it("welcome flag is enforced in the welcome Edge Function (not orphaned)", () => {
+    const functionSrc = readFileSync(WELCOME_FUNCTION_PATH, "utf8");
     expect(
-      routeSrc,
-      "Welcome Route Handler must gate on email_welcome_enabled, or the admin Settings toggle is a no-op.",
+      functionSrc,
+      "send-welcome-email must gate on email_welcome_enabled, or the admin Settings toggle is a no-op.",
     ).toContain("email_welcome_enabled");
     expect(
-      routeSrc,
-      "Welcome Route Handler must call get_notification_flag to read the welcome toggle.",
+      functionSrc,
+      "send-welcome-email must call get_notification_flag to read the welcome toggle.",
     ).toContain("get_notification_flag");
   });
 });
