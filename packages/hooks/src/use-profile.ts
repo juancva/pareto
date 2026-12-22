@@ -45,7 +45,7 @@ function useUpdateProfile() {
       themePreference,
     }: UpdateProfileParams) => {
       const supabase = createClient();
-      const { data, error } = await supabase.rpc("update_my_profile", {
+      const { error } = await supabase.rpc("update_my_profile", {
         p_first_name: firstName ?? undefined,
         p_last_name: lastName ?? undefined,
         p_avatar_url: avatarUrl ?? undefined,
@@ -57,7 +57,6 @@ function useUpdateProfile() {
         p_clear_timezone: timezone === null,
       });
       if (error) throw toAppError(error);
-      return data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: profileKeys.mine() });
@@ -71,9 +70,8 @@ function useUpdateOrganizationName() {
   return useMutation({
     mutationFn: async (name: string) => {
       const supabase = createClient();
-      const { data, error } = await supabase.rpc("update_my_organization_name", { p_name: name });
+      const { error } = await supabase.rpc("update_my_organization_name", { p_name: name });
       if (error) throw toAppError(error);
-      return data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: profileKeys.mine() });
