@@ -35,10 +35,7 @@ module.exports = {
       comment: "Only import packages listed in a package.json.",
       from: { pathNot: "^node_modules" },
       to: {
-        dependencyTypes: [
-          "npm-no-pkg",
-          "npm-unknown",
-        ],
+        dependencyTypes: ["npm-no-pkg", "npm-unknown"],
       },
     },
     {
@@ -91,14 +88,7 @@ module.exports = {
 
     doNotFollow: {
       path: "node_modules",
-      dependencyTypes: [
-        "npm",
-        "npm-dev",
-        "npm-optional",
-        "npm-peer",
-        "npm-bundled",
-        "npm-no-pkg",
-      ],
+      dependencyTypes: ["npm", "npm-dev", "npm-optional", "npm-peer", "npm-bundled", "npm-no-pkg"],
     },
 
     enhancedResolveOptions: {

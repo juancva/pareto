@@ -4,49 +4,49 @@ on:
   pull_request:
     branches: [dev]
     paths:
-      - 'apps/web/**'
-      - 'supabase/**'
-      - 'packages/config/**'
-      - 'packages/db/**'
-      - 'packages/hooks/**'
-      - 'packages/storage/**'
-      - 'packages/types/**'
-      - 'packages/utils/**'
-      - 'packages/validators/**'
-      - 'pnpm-lock.yaml'
-      - 'package.json'
-      - '.npmrc'
-      - 'turbo.json'
-      - '.nvmrc'
-      - 'scripts/**'
-      - 'eslint.config.mjs'
-      - 'eslint-suppressions.json'
-      - 'knip.json'
-      - '.dependency-cruiser.cjs'
-      - '.github/workflows/web-ci.yml'
+      - "apps/web/**"
+      - "supabase/**"
+      - "packages/config/**"
+      - "packages/db/**"
+      - "packages/hooks/**"
+      - "packages/storage/**"
+      - "packages/types/**"
+      - "packages/utils/**"
+      - "packages/validators/**"
+      - "pnpm-lock.yaml"
+      - "package.json"
+      - ".npmrc"
+      - "turbo.json"
+      - ".nvmrc"
+      - "scripts/**"
+      - "eslint.config.mjs"
+      - "eslint-suppressions.json"
+      - "knip.json"
+      - ".dependency-cruiser.cjs"
+      - ".github/workflows/web-ci.yml"
   push:
     branches: [dev]
     paths:
-      - 'apps/web/**'
-      - 'supabase/**'
-      - 'packages/config/**'
-      - 'packages/db/**'
-      - 'packages/hooks/**'
-      - 'packages/storage/**'
-      - 'packages/types/**'
-      - 'packages/utils/**'
-      - 'packages/validators/**'
-      - 'pnpm-lock.yaml'
-      - 'package.json'
-      - '.npmrc'
-      - 'turbo.json'
-      - '.nvmrc'
-      - 'scripts/**'
-      - 'eslint.config.mjs'
-      - 'eslint-suppressions.json'
-      - 'knip.json'
-      - '.dependency-cruiser.cjs'
-      - '.github/workflows/web-ci.yml'
+      - "apps/web/**"
+      - "supabase/**"
+      - "packages/config/**"
+      - "packages/db/**"
+      - "packages/hooks/**"
+      - "packages/storage/**"
+      - "packages/types/**"
+      - "packages/utils/**"
+      - "packages/validators/**"
+      - "pnpm-lock.yaml"
+      - "package.json"
+      - ".npmrc"
+      - "turbo.json"
+      - ".nvmrc"
+      - "scripts/**"
+      - "eslint.config.mjs"
+      - "eslint-suppressions.json"
+      - "knip.json"
+      - ".dependency-cruiser.cjs"
+      - ".github/workflows/web-ci.yml"
 
 permissions:
   contents: read
@@ -56,11 +56,11 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  SUPABASE_CLI: '3.7.0'
-  DENO: '2.9.10'
-  AGENT_BROWSER: '0.45.1'
+  SUPABASE_CLI: "3.7.0"
+  DENO: "2.9.10"
+  AGENT_BROWSER: "0.45.1"
   # GoTrue does not start without this value; it is a public placeholder, not a secret.
-  SEND_EMAIL_HOOK_SECRET: 'v1,whsec_cGFyZXRvLWNpLXBsYWNlaG9sZGVyLW5vdC1hLXJlYWwtc2VjcmV0LTAwMA=='
+  SEND_EMAIL_HOOK_SECRET: "v1,whsec_cGFyZXRvLWNpLXBsYWNlaG9sZGVyLW5vdC1hLXJlYWwtc2VjcmV0LTAwMA=="
 
 jobs:
   ci:
@@ -72,7 +72,7 @@ jobs:
       NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'http://127.0.0.1:54321' }}
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-key-replaced-in-real-deploys' }}
       NEXT_PUBLIC_SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000' }}
-      NEXT_PUBLIC_OBSERVABILITY_ENABLED: 'false'
+      NEXT_PUBLIC_OBSERVABILITY_ENABLED: "false"
 
     steps:
       - name: Checkout repository
@@ -86,8 +86,8 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
-          node-version-file: '.nvmrc'
-          cache: 'pnpm'
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -158,8 +158,8 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
-          node-version-file: '.nvmrc'
-          cache: 'pnpm'
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -183,8 +183,8 @@ jobs:
 
       - name: Integration tests
         env:
-          CI: 'true'
-          SUPABASE_INTEGRATION: '1'
+          CI: "true"
+          SUPABASE_INTEGRATION: "1"
           SUPABASE_URL: ${{ env.API_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
           SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
@@ -208,8 +208,8 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
-          node-version-file: '.nvmrc'
-          cache: 'pnpm'
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -242,7 +242,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: ${{ env.API_URL }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
           NEXT_PUBLIC_SITE_URL: http://localhost:3000
-          NEXT_PUBLIC_OBSERVABILITY_ENABLED: 'false'
+          NEXT_PUBLIC_OBSERVABILITY_ENABLED: "false"
         run: pnpm --filter @repo/web build
 
       - name: Start web server + wait for readiness
@@ -251,7 +251,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
           RESEND_FROM_EMAIL: "Pareto CI <noreply@localhost>"
-          LOCAL_EMAIL_CAPTURE: 'true'
+          LOCAL_EMAIL_CAPTURE: "true"
         run: |
           pnpm --filter @repo/web start &
           for i in $(seq 1 30); do
@@ -263,8 +263,8 @@ jobs:
 
       - name: E2E tests
         env:
-          CI: 'true'
-          E2E: '1'
+          CI: "true"
+          E2E: "1"
           APP_URL: http://localhost:3000
           SUPABASE_URL: ${{ env.API_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}

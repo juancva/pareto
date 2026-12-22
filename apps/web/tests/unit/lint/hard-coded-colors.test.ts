@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { join } from "node:path";
 import { ESLint } from "eslint";
-import { expect, it } from "vitest";
+import { beforeAll, expect, it } from "vitest";
 
 const REPO_ROOT = join(__dirname, "../../../../..");
 const RULE = "no-restricted-syntax";
@@ -21,6 +21,10 @@ async function colorErrors(code: string, filePath = "apps/web/components/sample.
 function withClass(className: string): string {
   return `export const Sample = () => <p className="${className}" />;`;
 }
+
+beforeAll(async () => {
+  await colorErrors(withClass("text-foreground"));
+}, 60_000);
 
 it.each([
   "text-red-500",
