@@ -201,8 +201,6 @@ const { data } = await supabase.auth.getClaims();
 if (!data?.claims && !isPublicRoute(pathname)) redirect("/login");
 ```
 
-Siblings `user-state-verification.md` and `server-actions-security.md` cross-ref here.
-
 ---
 
 ## 5. Session / proxy.ts Pattern
@@ -241,9 +239,9 @@ There is no `/protected` route in this project.
 
 ## 6. Realtime Channels Mechanism
 
-Policy anchor (D7) stays in AGENTS.md. This section is the mechanism.
+The realtime-by-default policy anchor stays in AGENTS.md. This section is the mechanism.
 
-### Auth-event contract (SSoT, consolidated from 3 source files, FLAG §B #12)
+### Auth-event contract (SSoT)
 
 Every hook owning a Realtime channel MUST handle the 4-event lifecycle:
 
@@ -313,11 +311,11 @@ Server component fetches a mutable entity, who renders it?
         Exemplar: legal (apps/web/app/legal/layout.tsx + lib/legal/get-legal-page.ts)
 ```
 
-Full cleanup patterns and broadcast trigger DDL: `supabase/realtime-cleanup.md`.
+Broadcast trigger DDL lives in the realtime migrations under `supabase/migrations/`.
 
 ---
 
-## 7. Type Generation + Type-Safe RPC (canonical SSoT, deduped, FLAG §B #13)
+## 7. Type Generation + Type-Safe RPC (canonical SSoT)
 
 Without codegen, `supabase.rpc()` returns `any`. Canonical output path:
 `packages/types/database.types.ts`.

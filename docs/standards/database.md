@@ -8,7 +8,7 @@ Cross-links: `./supabase-rpc-rls.md` (RLS, RPC bodies, response envelopes) | `./
 
 Tables plural `snake_case`. Columns `snake_case`. Booleans `is_`/`has_` prefix. Timestamps `_at` (datetime) / `_on` (date-only). Enum values lowercase `snake_case`. Functions `verb_noun` snake_case, params `p_snake_case`.
 
-**PK column** (D18 resolved): PK is always `id` (bare). `{entity}_id` is for foreign keys only. `naming-data-model.md` rule "PK = `{entity}_id`" is stale, correct it here.
+**PK column:** PK is always `id` (bare). `{entity}_id` is for foreign keys only.
 
 ```sql
 -- ✅ PK bare id; FK uses {entity}_id
@@ -155,7 +155,7 @@ GRANT EXECUTE ON FUNCTION public.my_fn() TO service_role;
 
 ⚠️ `REVOKE FROM authenticated` alone is insufficient, `authenticated` inherits grants on `PUBLIC`. Always revoke `PUBLIC` first.
 
-**Altering a function safely** (D18/FLAG §B #14, canonical home):
+**Altering a function safely:**
 ```sql
 -- ✅ Return-type or signature change: DROP old signature, recreate, re-GRANT
 DROP FUNCTION IF EXISTS public.my_fn(uuid, text);  -- exact OLD signature
@@ -217,7 +217,7 @@ All other indexes: `EXPLAIN ANALYZE` first; add on Seq Scan >10K rows. Composite
 
 ## Query Anti-Patterns
 
-**Canonical home** (FLAG §B #7 resolved: uuid-ILIKE and UNION-split live here; count-strategies only cross-refs).
+Canonical home for the uuid-ILIKE and UNION-split patterns.
 
 ```sql
 -- ❌ uuid::text ILIKE in OR, no GIN index on runtime cast; poisons all OR branches (Seq Scan)
@@ -294,7 +294,7 @@ encode(convert_to(json_build_object('t', v_last_ts, 'id', v_last_id)::text, 'UTF
 -- ❌ Bare OFFSET on unbounded sets: 2221ms at 100K depth vs 5ms cursor
 ```
 
-Response follows `supabase/response-envelope` (`data`, `has_more`, `next_cursor`).
+Response follows the cursor envelope in [supabase-rpc-rls.md](supabase-rpc-rls.md) §3 (`data`, `has_more`, `next_cursor`).
 
 ---
 

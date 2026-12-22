@@ -77,7 +77,7 @@ payment_intent_data: {
 
 ---
 
-## AI Provider (D15 BINDING)
+## AI Provider (binding decision)
 
 Three components that COMPOSE, not alternatives:
 

@@ -29,7 +29,7 @@ pnpm test:ci         # P0 + key P1 (auth, RPCs, logging), CI pipeline
 pnpm test:all        # Full suite incl. integration + E2E
 ```
 
-⚠️ The source file `ci-test-gates.md` uses different script names (`test:unit`, `test:integration`, `test:e2e`). AGENTS.md names above are authoritative; treat the source as illustrative.
+The AGENTS.md names above are authoritative; do not invent `test:unit` / `test:integration` / `test:e2e` variants.
 
 ---
 

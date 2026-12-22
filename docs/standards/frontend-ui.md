@@ -39,7 +39,7 @@ Tailwind v4 token add (3 files must be atomic): define in `:root`/`.dark`, regis
 
 **Extensible signature:** `React.ComponentPropsWithoutRef<"div">` + `cn()`. Never template literals for className merging.
 
-**Split threshold (RESOLVED FLAG §B #15, `component-patterns.md` is authoritative; `component-composition.md` duplicate superseded):**
+**Split threshold:**
 
 | Signal | Action |
 |---|---|
@@ -53,7 +53,7 @@ Template/boilerplate exception: extract at 2 occurrences for universally recurri
 
 **Margin-free components:** no `mt-*`/`mb-*` on root. Parent controls gap via `flex flex-col gap-*`.
 
-**Card ownership:** parent wraps in `<Card>`; children do not self-wrap except semantically complete units (document reason). SSoT: `content-area-layout.md §4`. `Card` with only `CardContent`: add `py-0` to avoid double-padding.
+**Card ownership:** parent wraps in `<Card>`; children do not self-wrap except semantically complete units (document reason). `Card` with only `CardContent`: add `py-0` to avoid double-padding.
 
 **Monorepo:** UI is NOT shared. Web = shadcn (`apps/web/`); mobile = reusables (`apps/mobile/`). Share only: hooks (`packages/hooks/`), validators, types, platform-split logic (`.web.ts`/`.native.ts`).
 
@@ -85,7 +85,7 @@ button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
 - ❌ Never `cursor-pointer` per-component on `<button>` or `<a>`.
 - ✅ Allowed: `cursor-pointer` on clickable `<TableRow>` (+ `tabIndex={0}` + `onKeyDown`) and `<Label>` over hidden radio/checkbox.
 - `cursor-default` = suppress I-beam on non-selectable metadata only.
-- **NEVER pair `cursor-default` with `pointer-events-none`**, unhoverable element never renders its own cursor; class is dead code. (Confirmed removed commit `6478f3ef`; FLAG #25 RESOLVED: trust shipped code.)
+- **NEVER pair `cursor-default` with `pointer-events-none`**, unhoverable element never renders its own cursor; class is dead code. (Confirmed removed in commit `6478f3ef`.)
 
 ---
 
@@ -127,7 +127,7 @@ Field persistence: `onSubmit` only; defer file bytes; toggles `onChange` (ADR-01
 </div>
 ```
 
-Search mandatory on all data tables. Debounce 300ms, `minLength=3`, escape `\ % _`, reset page. `placeholderData: (prev) => prev` keeps focus. UUID: include `id::text ILIKE` in every RPC by default.
+Search mandatory on all data tables. Escape `\ % _`, reset page on new search; UUID: include `id::text ILIKE` in every RPC by default. Debounce/minLength values and the `placeholderData` focus-keeping mechanics are owned by [data-fetching.md](data-fetching.md) § Search hook.
 
 Filter layout: 1-3 inline · 4-6 hybrid (inline + `Filters(N)` Sheet) · 7+ full Sheet with Apply.
 
@@ -155,7 +155,7 @@ Badge helpers in `apps/web/lib/admin/utils.ts`:
 
 Settings tabs: `?tab=` via nuqs from day one, never `useState`. Values kebab-case. Each tab = separate component.
 
-⚠️ **FLAG #26 RESOLVED:** `?tab=` query param is canonical for settings tabs. `/admin/settings` uses it. Account's route-segment pattern is legacy, do NOT use as reference. (ADR-0117.)
+⚠️ `?tab=` query param is canonical for settings tabs (ADR-0117). `/admin/settings` uses it. Account's route-segment pattern is legacy, do NOT use as reference.
 
 Destructive actions: `AlertDialog` only (title + email/name + consequences + `isPending` confirm). Never `window.confirm()`.
 

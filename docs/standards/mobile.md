@@ -180,18 +180,7 @@ Split files live in `packages/` or `lib/`; never in `components/` directories.
 
 ## Package dependency matrix
 
-| Package | Allowed | Forbidden |
-|---|---|---|
-| `packages/config` | none (zero runtime) | any runtime |
-| `packages/types` | none (zero runtime) | any runtime |
-| `packages/validators` | `zod` (v4) | platform deps |
-| `packages/utils` | `clsx`, `tailwind-merge` | platform deps |
-| `packages/db` | `@supabase/supabase-js` direct | `next`, `react-native` |
-| `packages/hooks` | `@tanstack/react-query`, `@repo/db`, `@repo/types`, `@repo/utils` | `next`, `react-native` |
-
-❌ Forbidden in any `packages/*`: `next`, `next-themes`, `@supabase/ssr` (direct), `posthog-*`, `expo-*` (direct), `react-dom`, `react-native`, `nuqs`, `@radix-ui/*`.
-
-Platform adapters go as optional `peerDependencies` (`@supabase/ssr` web-only, `expo-secure-store` mobile-only). Never install optional peers as `devDependencies` in the package itself.
+The per-package allowed/forbidden dependency matrix and the optional-peer adapter pattern are owned by [monorepo-conventions.md](monorepo-conventions.md) § Platform package rules; consult it there, never copy it here (two copies WILL diverge).
 
 ---
 
@@ -219,22 +208,7 @@ AppState.addEventListener("change", (status) => {
 persistQueryClient({ queryClient, persister, maxAge: 1000 * 60 * 60 * 24 }); // 24h max
 ```
 
-Optimistic mutations must implement `onError` rollback:
-
-```ts
-useMutation({
-  onMutate: async (newItem) => {
-    await queryClient.cancelQueries({ queryKey: ["items"] });
-    const previous = queryClient.getQueryData(["items"]);
-    queryClient.setQueryData(["items"], (old) => [...old, newItem]);
-    return { previous };
-  },
-  onError: (_err, _newItem, context) => {
-    queryClient.setQueryData(["items"], context?.previous); // rollback
-  },
-  onSettled: () => queryClient.invalidateQueries({ queryKey: ["items"] }),
-});
-```
+Optimistic mutations must implement `onError` rollback. The full pattern (cancel in-flight, snapshot, rollback, `onSettled` re-sync) and its eligibility rules live in [data-fetching.md](data-fetching.md) § Optimistic updates; apply it unchanged here.
 
 ---
 

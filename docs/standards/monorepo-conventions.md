@@ -1,6 +1,6 @@
 # Monorepo conventions
 
-Stack: Turborepo + pnpm workspaces. ADR-0059. This file covers workspace layout, import guards, env management, and TypeScript wiring. Cross-links: [mobile.md](mobile.md) (Expo sync-env, EAS), [code-quality.md](../../standards/reference/code-quality.md) (TypeScript PRINCIPLE), [backend-layers.md](backend-layers.md) (RPC/EF/SA hierarchy).
+Stack: Turborepo + pnpm workspaces. ADR-0059. This file covers workspace layout, import guards, env management, and TypeScript wiring. Cross-links: [mobile.md](mobile.md) (Expo sync-env, EAS), the user skill `standards` -> `~/.agents/skills/standards/reference/code-quality.md` (TypeScript PRINCIPLE), [backend-layers.md](backend-layers.md) (RPC/EF/SA hierarchy).
 
 ---
 
@@ -133,9 +133,9 @@ Prevents platform-specific code from leaking into shared packages.
 
 ❌ BAD: installing optional peers as `devDependencies` inside the package (installs them globally, defeats isolation).
 
-### ⚠️ expo-env-prefix + platform-file-pair overlap
+### Edit-time enforcement
 
-`expo-env-prefix` and `platform-file-pair` are two absorbed guards whose content lands here. The D1 guard that survives separately is `monorepo-import-guard` (enforces the forbidden-dep matrix at edit time). This section is the explanation counterpart; the rule file enforces it.
+Three path-scoped `.claude/rules/` guards enforce these constraints deterministically at edit time: `monorepo-import-guard` (forbidden-dep matrix), `expo-env-prefix` (mobile env prefix), `platform-file-pair` (`.web.ts`/`.native.ts` pairing). This section is the explanation counterpart; the rule files enforce it.
 
 ---
 
@@ -283,7 +283,7 @@ Required strictness flags (must be on in the base):
 
 `noUncheckedIndexedAccess` is the most impactful flag not in `strict: true`, array access returns `T | undefined`, preventing the classic `arr[0].field` crash on empty arrays.
 
-The PRINCIPLE (why strict, `satisfies` vs `as`, `unknown` + narrowing) lives in the user skill [code-quality.md](../../standards/reference/code-quality.md).
+The PRINCIPLE (why strict, `satisfies` vs `as`, `unknown` + narrowing) lives in the user skill `standards` (`~/.agents/skills/standards/reference/code-quality.md`).
 
 ### Path aliases
 

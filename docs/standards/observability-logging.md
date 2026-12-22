@@ -88,15 +88,13 @@ export const REDACTED = "[REDACTED]";
 
 Tests at `apps/web/tests/unit/logging/sanitizer.test.ts` are mandatory (P1 priority).
 
-**Enforcement note:** Sanitization is the surviving deterministic guard (FLAG #24 resolution). Presence of `logError()` is enforced by convention; no AST-level presence guard exists. Reviewers enforce it during code review.
+**Enforcement note:** Sanitization is the only deterministic guard. Presence of `logError()` is enforced by convention; no AST-level presence guard exists. Reviewers enforce it during code review.
 
 ---
 
-## 5. Canonical error taxonomy (FLAG §B #10 reconciliation)
+## 5. Canonical error taxonomy
 
-This file owns the error code catalog. The response envelope shape (how codes travel to clients) lives in `supabase-rpc-rls.md`.
-
-**Resolution of divergence:** error-taxonomy defined `AUTHZ/BIZ/SYS`; response-envelope draft used `RES`; error-sanitization used free-form strings. The table below is the single reconciled source of truth. The `RES` prefix is retired.
+This file owns the error code catalog. The response envelope shape (how codes travel to clients) lives in `supabase-rpc-rls.md`. The table below is the single source of truth; the legacy `RES` prefix is retired.
 
 ### Error code structure
 
