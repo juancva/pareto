@@ -1,14 +1,21 @@
 "use client";
 
 import { useEffect, useState, type SyntheticEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { createClient } from "@repo/db";
-import { AppError, ERROR_TEXT, errorText, toAppError } from "@repo/db/errors";
-import { useProfile, useServerSyncedField, useUpdateProfile, type Profile } from "@repo/hooks";
+import { ERROR_TEXT, errorText } from "@repo/db/errors";
+import {
+  profileQueryOptions,
+  useProfile,
+  useServerSyncedField,
+  useUpdateProfile,
+  type Profile,
+} from "@repo/hooks";
 import { firstErrorByField } from "@/lib/errors/field-errors";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { useStagedAvatar } from "@/lib/hooks/use-staged-avatar";
-import { saveWithAvatar } from "@/lib/storage/save-with-avatar";
+import { fetchFresh, saveWithAvatar } from "@/lib/storage/save-with-avatar";
 import { AvatarUploader } from "@/components/admin/avatar-uploader";
 import { ErrorState } from "@/components/error-state";
 import { FormAlert } from "@/components/form-alert";
@@ -75,15 +82,8 @@ function ProfileFormSkeleton() {
   );
 }
 
-async function readMyAvatarPath(): Promise<string | null> {
-  const { data, error } = await createClient().rpc("get_my_profile");
-  if (error) throw toAppError(error);
-  const profile = data as { avatar_url: string | null } | null;
-  if (!profile) throw new AppError("not_found");
-  return profile.avatar_url;
-}
-
 function useProfileEditor(profile: Profile) {
+  const queryClient = useQueryClient();
   const updateProfile = useUpdateProfile();
   const firstName = useServerSyncedField(profile.firstName ?? undefined, "");
   const lastName = useServerSyncedField(profile.lastName ?? undefined, "");
@@ -99,7 +99,7 @@ function useProfileEditor(profile: Profile) {
         userId: profile.id,
         savedPath: avatarUrl,
         replacedUrl: profile.avatarUrl,
-        readSavedPath: readMyAvatarPath,
+        readProfile: () => fetchFresh(queryClient, profileQueryOptions(createClient())),
       },
       () => updateProfile.mutateAsync({ ...names, avatarUrl }),
     );

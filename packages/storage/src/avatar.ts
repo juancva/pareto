@@ -76,14 +76,14 @@ interface UnusedAvatars {
   userId: string;
   savedPath: string | null;
   replacedUrl: string | null;
-  readSavedPath: () => Promise<string | null>;
+  readSavedUrl: () => Promise<string | null>;
 }
 
 export async function removeUnusedAvatars({
   userId,
   savedPath,
   replacedUrl,
-  readSavedPath,
+  readSavedUrl,
 }: UnusedAvatars): Promise<void> {
   const { data: files, error } = await client().storage.from(AVATARS_BUCKET).list(userId);
   if (error) throw toAppError(error);
@@ -94,18 +94,23 @@ export async function removeUnusedAvatars({
     .filter(({ path }) => path !== savedPath)
     .filter(
       ({ path, created_at }) =>
-        replacedUrl?.includes(path) || (created_at && Date.parse(created_at) < unsavedSince),
+        isUrlOf(path, replacedUrl) || (created_at && Date.parse(created_at) < unsavedSince),
     )
     .map(({ path }) => path);
-  if (unused.length === 0 || (await readSavedPath()) !== savedPath) return;
+  if (unused.length === 0 || !isUrlOf(savedPath, await readSavedUrl())) return;
   await removeAvatars(unused);
 }
 
 export async function removeUnsavedAvatar(
   path: string,
-  readSavedPath: () => Promise<string | null>,
+  readSavedUrl: () => Promise<string | null>,
 ): Promise<void> {
-  if ((await readSavedPath()) !== path) await removeAvatars([path]);
+  if (!isUrlOf(path, await readSavedUrl())) await removeAvatars([path]);
+}
+
+function isUrlOf(path: string | null, url: string | null): boolean {
+  if (path === null || url === null) return path === url;
+  return url.split("?")[0] === getPublicAvatarUrl(path);
 }
 
 async function removeAvatars(paths: string[]): Promise<void> {

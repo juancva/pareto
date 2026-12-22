@@ -161,18 +161,20 @@ describe("ProfileForm save", () => {
         userId: "u1",
         savedPath: "u1/new.webp",
         replacedUrl: null,
-        readSavedPath: expect.any(Function),
+        readSavedUrl: expect.any(Function),
       });
       expect(mockRemoveUnsavedAvatar).not.toHaveBeenCalled();
 
-      const [{ readSavedPath }] = mockRemoveUnusedAvatars.mock.calls[0];
+      const [{ readSavedUrl }] = mockRemoveUnusedAvatars.mock.calls[0];
       answers.get_my_profile = () => ({
         data: { ...PROFILE, avatar_url: "u1/new.webp" },
         error: null,
       });
-      expect(await readSavedPath()).toBe("u1/new.webp");
+      expect(await readSavedUrl()).toMatch(/\/u1\/new\.webp$/);
       answers.get_my_profile = () => ({ data: null, error: { code: "XX000", message: "raw" } });
-      await expect(readSavedPath()).rejects.toMatchObject({ code: "unexpected" });
+      await expect(readSavedUrl()).rejects.toMatchObject({ code: "unexpected" });
+      answers.get_my_profile = () => ({ data: null, error: null });
+      await expect(readSavedUrl()).rejects.toMatchObject({ code: "not_found" });
     });
 
     it("keeps the current photo and removes the new one when the profile is not saved", async () => {

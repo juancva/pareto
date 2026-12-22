@@ -14,7 +14,16 @@ const { rpc, changeEmail, uploadAvatar, removeUnusedAvatars, removeUnsavedAvatar
     toastSuccess: vi.fn(),
   }));
 
-vi.mock("@repo/db", () => ({ createClient: () => ({ rpc }) }));
+vi.mock("@repo/db", () => ({
+  createClient: () => ({
+    rpc,
+    storage: {
+      from: () => ({
+        getPublicUrl: (path: string) => ({ data: { publicUrl: `https://cdn/${path}` } }),
+      }),
+    },
+  }),
+}));
 vi.mock("@/lib/admin/server-actions", () => ({
   changeUserEmailAction: changeEmail,
   sendPasswordResetEmailAction: vi.fn(),
@@ -239,17 +248,20 @@ describe("EditUserDialog", () => {
       userId: user.id,
       savedPath: "path/to/avatar",
       replacedUrl: null,
-      readSavedPath: expect.any(Function),
+      readSavedUrl: expect.any(Function),
     });
-    const [{ readSavedPath }] = removeUnusedAvatars.mock.calls[0];
+    const [{ readSavedUrl }] = removeUnusedAvatars.mock.calls[0];
     rpc.mockResolvedValue({
       data: { data: [{ id: user.id, avatar_url: "path/to/avatar" }] },
       error: null,
     });
-    expect(await readSavedPath()).toBe("path/to/avatar");
-    expect(rpc).toHaveBeenLastCalledWith("get_admin_users", { p_search: user.id });
+    expect(await readSavedUrl()).toMatch(/\/path\/to\/avatar$/);
+    expect(rpc).toHaveBeenLastCalledWith(
+      "get_admin_users",
+      expect.objectContaining({ p_search: user.id }),
+    );
     rpc.mockResolvedValue({ data: { data: [] }, error: null });
-    await expect(readSavedPath()).rejects.toMatchObject({ code: "not_found" });
+    await expect(readSavedUrl()).rejects.toMatchObject({ code: "not_found" });
   });
 
   it("removes the stored photo once the profile has none", async () => {

@@ -1,9 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
-import { AppError, toAppError } from "@repo/db/errors";
-import type { AdminUser } from "@repo/hooks";
+import { adminUsersQueryOptions, type AdminUser } from "@repo/hooks";
 import type { AdminEditUserInput } from "@repo/validators";
 import { uploadAvatar } from "@repo/storage";
 import { reportFailure } from "@/lib/errors/report-failure";
@@ -11,7 +11,7 @@ import { savePartsInOrder, type PartsFailure, type SavePart } from "@/lib/errors
 import { reportLostUploadLog } from "@/lib/storage/report-lost-upload-log";
 import { useAdminUpdateEmail, useAdminUpdateProfile } from "@/lib/hooks/use-admin-update-user";
 import { useUpdateUserRole } from "@/lib/hooks/use-admin-users";
-import { saveWithAvatar } from "@/lib/storage/save-with-avatar";
+import { fetchFresh, saveWithAvatar } from "@/lib/storage/save-with-avatar";
 
 export type AvatarChange = { kind: "none" } | { kind: "remove" } | { kind: "upload"; file: File };
 export type UserPart = "profile" | "role" | "email";
@@ -47,20 +47,19 @@ function useUpdatesInSequence({ id: userId, updatedAt }: AdminUser) {
   };
 }
 
-async function readAvatarPathOf(userId: string): Promise<string | null> {
-  const { data, error } = await createClient().rpc("get_admin_users", { p_search: userId });
-  if (error) throw toAppError(error);
-  const [found] = (data as { data: { avatar_url: string | null }[] }).data;
-  if (!found) throw new AppError("not_found");
-  return found.avatar_url;
-}
-
 export function useSaveUser(user: AdminUser) {
+  const queryClient = useQueryClient();
   const savedRef = useRef(valuesOf(user));
   const [isSaving, setIsSaving] = useState(false);
   const { saveProfile, saveRole, saveEmail } = useUpdatesInSequence(user);
 
   const claimProfile = () => saveProfile({});
+
+  async function readProfile() {
+    const search = adminUsersQueryOptions(createClient(), { search: user.id });
+    const { users } = await fetchFresh(queryClient, search);
+    return users.find(({ id }) => id === user.id);
+  }
 
   async function replacePhoto(file: File): Promise<string> {
     await claimProfile();
@@ -95,7 +94,7 @@ export function useSaveUser(user: AdminUser) {
               userId: user.id,
               savedPath: clearAvatar ? null : avatarUrl,
               replacedUrl: user.avatarUrl,
-              readSavedPath: () => readAvatarPathOf(user.id),
+              readProfile,
             },
             () => saveProfile({ firstName, lastName, avatarUrl, clearAvatar }),
           ),
