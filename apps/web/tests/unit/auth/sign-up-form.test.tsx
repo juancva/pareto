@@ -41,6 +41,7 @@ vi.mock("@/lib/auth/server-actions", () => ({
 vi.mock("@/components/auth/oauth-buttons", () => ({ OAuthButtons: () => null }));
 
 import { AuthApiError } from "@supabase/supabase-js";
+import { ERROR_TEXT } from "@repo/db/errors";
 import { reportError } from "@/lib/observability";
 import { SignUpForm } from "@/components/auth/sign-up-form";
 
@@ -102,6 +103,18 @@ describe("SignUpForm", () => {
     submitSignUp();
 
     expect(await screen.findByText(/Unable to create account/)).toBeInTheDocument();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it("answers a registered email with the same text when Supabase names it", async () => {
+    mockSignUp.mockResolvedValue({
+      data: { user: null, session: null },
+      error: new AuthApiError("User already registered", 422, "user_already_exists"),
+    });
+
+    submitSignUp();
+
+    expect(await screen.findByText(ERROR_TEXT.sign_up_refused)).toBeInTheDocument();
     expect(mockPush).not.toHaveBeenCalled();
   });
 

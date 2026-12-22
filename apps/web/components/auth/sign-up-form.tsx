@@ -7,7 +7,7 @@ import type { UseFormReturn } from "react-hook-form";
 import { cn, triggerWelcomeEmail } from "@repo/utils";
 import { env } from "@/lib/env";
 import { createClient } from "@repo/db";
-import { AppError } from "@repo/db/errors";
+import { AppError, toAppError } from "@repo/db/errors";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { signUpSchema, type SignUpValues } from "@repo/validators";
@@ -31,10 +31,11 @@ async function createAccount({ email, password }: SignUpValues, emailRedirectTo:
     password,
     options: { emailRedirectTo },
   });
+  const emailIsTaken = error
+    ? toAppError(error).code === "email_exists"
+    : data.user?.identities?.length === 0;
+  if (emailIsTaken) throw new AppError("sign_up_refused", { cause: error ?? undefined });
   if (error) throw error;
-
-  const emailAlreadyRegistered = data.user && data.user.identities?.length === 0;
-  if (emailAlreadyRegistered) throw new AppError("sign_up_refused");
   return data;
 }
 
