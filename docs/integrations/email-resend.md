@@ -47,7 +47,7 @@ A hosted project does not read these values from the file by itself. Check them 
 
    `ENV=production` belongs in the production project only. In a preview or staging project leave it out and set `EMAIL_REDIRECT_TO=<your inbox>`: every email then goes to that address. With neither, nothing is sent and the function logs `EMAIL_REDIRECT_TO`.
 
-   Then in the dashboard open Authentication, Hooks, Send Email, enter the function URL and the same `SEND_EMAIL_HOOK_SECRET`. `NEXT_PUBLIC_SITE_URL` is the address of the app: the links in the emails are built from it.
+   Then in the dashboard open Authentication, Hooks, Send Email, enter the function URL and the same `SEND_EMAIL_HOOK_SECRET`. `NEXT_PUBLIC_SITE_URL` is the address of the app: the links in the emails are built from it. Turn on the "Email address changed" security notification too, or the old address gets no notice when an account changes email: `config.toml` turns it on only for local.
 
 5. **Check.** Reset the password of a real account. The mail arrives from your domain with your app name, and the link opens your app.
 

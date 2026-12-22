@@ -22,6 +22,7 @@ Run it before a production deploy, and the smoke test right after. Before the fi
 **Auth and email**
 
 - [ ] The `app_role` hook and the send-email hook are enabled in the dashboard
+- [ ] The "Email address changed" notification is on in the dashboard
 - [ ] The sending domain is verified in Resend, with SPF, DKIM and DMARC
 
 **App**

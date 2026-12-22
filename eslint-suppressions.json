@@ -229,9 +229,6 @@
     }
   },
   "supabase/functions/send-email-hook/index.ts": {
-    "complexity": {
-      "count": 1
-    },
     "local/no-comments": {
       "count": 2
     },

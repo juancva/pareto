@@ -198,3 +198,42 @@ Deno.test("the hook logs name the action, never the recipient", async () => {
   assertStringIncludes(logged, "duplicate suppressed");
   assertEquals(logged.includes("example.com"), false);
 });
+
+const emailChangedPayload = (oldEmail?: string) =>
+  JSON.stringify({
+    user: { email: "new@example.com" },
+    email_data: {
+      token_hash: "",
+      email_action_type: "email_changed_notification",
+      site_url: "http://x",
+      old_email: oldEmail,
+    },
+  });
+
+Deno.test("after an email change the old address gets the notice, without a link", async () => {
+  await withStubbedFetch(
+    {
+      "/rest/v1/rpc/get_public_app_settings": () =>
+        Response.json([{ key: "app_name", value: "Pareto" }]),
+      "/rest/v1/rpc/log_email": () => new Response(null, { status: 204 }),
+      "/emails": () => Response.json({ id: "email_1" }),
+    },
+    async (requests) => {
+      const res = await handler(await signedRequest(emailChangedPayload("old@example.com")));
+      assertEquals(res.status, 200);
+      const emails = requests
+        .filter(({ path }) => path === "/emails")
+        .map(({ body }) => JSON.parse(body));
+      assertEquals(
+        emails.map(({ to }) => to),
+        [["old@example.com"]],
+      );
+      assertStringIncludes(emails[0].html, "new@example.com");
+      assertEquals(emails[0].html.includes("token_hash"), false);
+    },
+  );
+});
+
+Deno.test("an email change notice without the old address returns 400", async () => {
+  assertEquals((await handler(await signedRequest(emailChangedPayload()))).status, 400);
+});

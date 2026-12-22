@@ -143,12 +143,12 @@ await logAnalytics({ event: "ai.completion", metadata: { ...usage, model: settin
 
 ### Architecture
 
-| Email                                                                                        | Path                                                                    | Sender                                              |
-| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------- |
-| Auth (signup confirmation, invitation, recovery, magic link, reauthentication, email change) | Supabase Auth calls the **Send Email Hook** (ADR-0126)                  | `supabase/functions/send-email-hook/`, Deno adapter |
-| Welcome                                                                                      | `apps/web/app/api/auth/post-signup-email/route.ts`, called after signup | `apps/web/lib/email/index.ts`, Node adapter         |
+| Email                                                                                                                   | Path                                                                    | Sender                                              |
+| ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------- |
+| Auth (signup confirmation, invitation, recovery, magic link, reauthentication, email change, notice to the old address) | Supabase Auth calls the **Send Email Hook** (ADR-0126)                  | `supabase/functions/send-email-hook/`, Deno adapter |
+| Welcome                                                                                                                 | `apps/web/app/api/auth/post-signup-email/route.ts`, called after signup | `apps/web/lib/email/index.ts`, Node adapter         |
 
-The hook has a template for every action it accepts, `invite` included: Supabase sends that one when you invite a user from its dashboard or `auth.admin.inviteUserByEmail`. There is no screen for it. There is no database trigger that sends email. The welcome route needs a session, sends at most once per user (`has_welcome_email`) and obeys the `email_welcome_enabled` flag.
+The hook has a template for every action it accepts, `invite` included: Supabase sends that one when you invite a user from its dashboard or `auth.admin.inviteUserByEmail`. There is no screen for it. After a user confirms an email change, Supabase Auth's own `email_changed` notification makes the hook write to the old address. An address changed by an admin does not trigger it. There is no database trigger that sends email. The welcome route needs a session, sends at most once per user (`has_welcome_email`) and obeys the `email_welcome_enabled` flag.
 
 `email_logs` holds every email that was sent. The transport (`supabase/functions/_shared/send-email-transport.ts`) writes the row after the send: recipient, subject, template and provider id, never the body, a link or a token. A row that cannot be written is logged and changes nothing else. Auth emails carry no `user_id`, because Supabase Auth calls the hook before it commits the new user.
 
