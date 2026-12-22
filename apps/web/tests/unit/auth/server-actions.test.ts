@@ -1,20 +1,32 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { mockRpc, mockGetUser, mockHeaders, mockLogError, mockLogAudit, mockLogAnalytics } =
-  vi.hoisted(() => ({
-    mockRpc: vi.fn(),
-    mockGetUser: vi.fn(),
-    mockHeaders: vi.fn(),
-    mockLogError: vi.fn(),
-    mockLogAudit: vi.fn(),
-    mockLogAnalytics: vi.fn(),
-  }));
+const {
+  mockRpc,
+  mockUserRpc,
+  mockGetUser,
+  mockHeaders,
+  mockLogError,
+  mockLogAudit,
+  mockLogAnalytics,
+} = vi.hoisted(() => ({
+  mockRpc: vi.fn(),
+  mockUserRpc: vi.fn(),
+  mockGetUser: vi.fn(),
+  mockHeaders: vi.fn(),
+  mockLogError: vi.fn(),
+  mockLogAudit: vi.fn(),
+  mockLogAnalytics: vi.fn(),
+}));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
-    rpc: mockRpc,
+    rpc: mockUserRpc,
     auth: { getUser: mockGetUser },
   }),
+}));
+vi.mock("@/lib/supabase/service", () => ({ createServiceClient: () => ({ rpc: mockRpc }) }));
+vi.mock("@/lib/env", () => ({
+  env: { NEXT_PUBLIC_TERMS_VERSION: "v2.0", NEXT_PUBLIC_PRIVACY_VERSION: "v1.3" },
 }));
 
 vi.mock("next/headers", () => ({
@@ -49,6 +61,7 @@ describe("recordConsent", () => {
       }),
     );
     mockRpc.mockResolvedValue({ error: null });
+    mockUserRpc.mockResolvedValue({ data: { is_active: true }, error: null });
   });
 
   it("returns ActionSuccess when RPC succeeds", async () => {
@@ -56,10 +69,24 @@ describe("recordConsent", () => {
     expect(result).toEqual({ data: null, error: null });
   });
 
-  it("calls the record_consent RPC with correct params", async () => {
+  it("refuses a version the app never published", async () => {
+    const result = await recordConsent("terms_of_service", "v9.9");
+    expect(result.error?.code).toBe("invalid_input");
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it("refuses a deactivated user", async () => {
+    mockUserRpc.mockResolvedValue({ data: { is_active: false }, error: null });
+    const result = await recordConsent("terms_of_service", "v2.0");
+    expect(result.error?.code).toBe("deactivated");
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it("records it as the trusted server, for the signed-in user", async () => {
     await recordConsent("privacy_policy", "v1.3");
 
     expect(mockRpc).toHaveBeenCalledWith("record_consent", {
+      p_user_id: "user-123",
       p_document_type: "privacy_policy",
       p_document_version: "v1.3",
       p_ip_address: "203.0.113.42",

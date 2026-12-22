@@ -3,9 +3,9 @@ import "server-only";
 import type { Session } from "@supabase/supabase-js";
 import { triggerWelcomeEmail } from "@repo/utils";
 import { CONSENT_CONFIG } from "@/lib/auth/consent-config";
+import { isPublishedVersion, writeConsent } from "@/lib/auth/record-consent";
 import { env } from "@/lib/env";
 import { logError } from "@/lib/logging";
-import { getClientIp } from "@/lib/security/client-ip";
 import type { createClient } from "@/lib/supabase/server";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
@@ -21,12 +21,12 @@ interface CompleteSignupParams {
 export async function completeSignup({
   flags,
   requestHeaders,
-  supabase,
   session,
   source,
 }: CompleteSignupParams): Promise<void> {
-  if (flags.get("consent") === "1" && CONSENT_CONFIG.enabled) {
-    await recordSignupConsent(requestHeaders, supabase, source);
+  const acceptedVersions = flags.get("consent");
+  if (acceptedVersions && CONSENT_CONFIG.enabled) {
+    await recordSignupConsent(acceptedVersions, session?.user.id, requestHeaders, source);
   }
 
   if (flags.get("welcome") === "1" && session?.access_token) {
@@ -41,32 +41,33 @@ export async function completeSignup({
 }
 
 async function recordSignupConsent(
+  acceptedVersions: string,
+  userId: string | undefined,
   requestHeaders: Headers,
-  supabase: ServerClient,
   source: CompleteSignupParams["source"],
 ): Promise<void> {
-  const ipAddress = getClientIp(requestHeaders) ?? undefined;
-  const userAgent = (requestHeaders.get("user-agent") ?? "").slice(0, 512) || undefined;
+  const reportLostConsent = (context: Record<string, unknown>) =>
+    void logError(source, "Failed to record consent post-confirmation", context, { alert: true });
 
-  const documents: ReadonlyArray<readonly [string, string]> = [
-    ["terms_of_service", CONSENT_CONFIG.termsVersion],
-    ["privacy_policy", CONSENT_CONFIG.privacyVersion],
-  ];
+  const [termsVersion = "", privacyVersion = "", ...extra] = acceptedVersions.split(",");
+  const documents = [
+    { documentType: "terms_of_service", documentVersion: termsVersion },
+    { documentType: "privacy_policy", documentVersion: privacyVersion },
+  ] as const;
+  const arePublished = documents.every((document) =>
+    isPublishedVersion(document.documentType, document.documentVersion),
+  );
+  if (!userId || !arePublished || extra.length > 0) {
+    reportLostConsent({ hasSession: Boolean(userId), versions: acceptedVersions.slice(0, 50) });
+    return;
+  }
 
-  for (const [documentType, documentVersion] of documents) {
-    const { error } = await supabase.rpc("record_consent", {
-      p_document_type: documentType,
-      p_document_version: documentVersion,
-      p_ip_address: ipAddress,
-      p_user_agent: userAgent,
-    });
+  for (const document of documents) {
+    const { error } = await writeConsent({ userId, ...document }, requestHeaders).catch(
+      (thrown: unknown) => ({ error: { message: String(thrown) } }),
+    );
     if (error) {
-      void logError(
-        source,
-        "Failed to record consent post-confirmation",
-        { documentType, errorCode: error.code ?? "unknown" },
-        { alert: true },
-      );
+      reportLostConsent({ documentType: document.documentType, error: error.message });
     }
   }
 }

@@ -50,12 +50,13 @@ export default async function Page({
   } = await supabase.auth.getUser();
 
   const copy = COPY_BY_TYPE[link.type];
-  const signupFlags = ["consent", "welcome"].filter((flag) => params.get(flag) === "1");
+  const acceptedVersions = params.get("consent");
   const fields = {
     token_hash: link.tokenHash,
     type: link.type,
     next: link.next,
-    ...Object.fromEntries(signupFlags.map((flag) => [flag, "1"])),
+    ...(acceptedVersions && { consent: acceptedVersions }),
+    ...(params.get("welcome") === "1" && { welcome: "1" }),
   };
 
   return (

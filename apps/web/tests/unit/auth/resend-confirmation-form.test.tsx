@@ -5,7 +5,13 @@ import { AuthApiError } from "@supabase/supabase-js";
 
 const { mockResend, consentConfig, address } = vi.hoisted(() => ({
   mockResend: vi.fn(),
-  consentConfig: { enabled: false, termsUrl: "/legal/terms", privacyUrl: "/legal/privacy" },
+  consentConfig: {
+    enabled: false,
+    termsVersion: "3.1",
+    privacyVersion: "2.0",
+    termsUrl: "/legal/terms",
+    privacyUrl: "/legal/privacy",
+  },
   address: { search: "" },
 }));
 
@@ -120,7 +126,7 @@ describe("asking for a new confirmation link", () => {
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: BUTTON }));
     await screen.findByText(/new link is on its way/);
-    expect(sentLink().searchParams.get("consent")).toBe("1");
+    expect(sentLink().searchParams.get("consent")).toBe("3.1,2.0");
   });
 
   it("sends no acceptance when the app has no terms", async () => {
