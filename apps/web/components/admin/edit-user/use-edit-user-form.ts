@@ -8,6 +8,8 @@ import { adminEditUserSchema, type AdminEditUserInput } from "@repo/validators";
 import { toast } from "@/components/ui/sonner";
 import { useSaveUser, type AvatarChange } from "@/lib/hooks/use-save-user";
 
+const EMAIL_BEFORE_PROMOTION = "Save the new email first, then make this user an admin.";
+
 export function useEditUserForm(user: AdminUser, onClose: () => void) {
   const form = useForm<AdminEditUserInput>({
     resolver: zodResolver(adminEditUserSchema),
@@ -38,8 +40,13 @@ export function useEditUserForm(user: AdminUser, onClose: () => void) {
   };
 
   const submitValid = form.handleSubmit(async (values) => {
-    if (values.email !== user.email) setAwaitingEmailConfirm(values);
-    else await save(values);
+    if (values.email === user.email) {
+      await save(values);
+    } else if (values.appRole === "admin" && user.appRole !== "admin") {
+      form.setError("email", { message: EMAIL_BEFORE_PROMOTION });
+    } else {
+      setAwaitingEmailConfirm(values);
+    }
   });
 
   const submit = async (event: FormEvent) => {

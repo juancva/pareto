@@ -52,13 +52,15 @@ const user: AdminUser = {
   lastActiveAt: null,
 };
 
-function renderDialog() {
+const adminUser: AdminUser = { ...user, appRole: "admin" };
+
+function renderDialog(target = user) {
   const onClose = vi.fn();
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  render(<EditUserDialog user={user} onClose={onClose} />, { wrapper });
+  render(<EditUserDialog user={target} onClose={onClose} />, { wrapper });
   return { onClose };
 }
 
@@ -66,9 +68,9 @@ const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const save = () => fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
 
-function chooseAdminRole() {
+function chooseRole(name: "Admin" | "Standard") {
   fireEvent.keyDown(screen.getByLabelText("Role"), { key: "Enter" });
-  fireEvent.keyDown(screen.getByRole("option", { name: "Admin" }), { key: "Enter" });
+  fireEvent.keyDown(screen.getByRole("option", { name }), { key: "Enter" });
 }
 
 const callsTo = (name: string) =>
@@ -120,10 +122,25 @@ describe("EditUserDialog", () => {
     ]);
   });
 
+  it("refuses to promote and change the email together, before any write", async () => {
+    const { onClose } = renderDialog();
+    type("Email", "new@example.com");
+    chooseRole("Admin");
+    save();
+
+    expect(
+      await screen.findByText("Save the new email first, then make this user an admin."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Change email" })).toBeNull();
+    expect(rpc).not.toHaveBeenCalled();
+    expect(changeEmail).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("writes nothing else when another admin saved first", async () => {
     rpc.mockResolvedValue(conflict);
-    const { onClose } = renderDialog();
-    chooseAdminRole();
+    const { onClose } = renderDialog(adminUser);
+    chooseRole("Standard");
     fireEvent.click(screen.getByRole("button", { name: "Stage photo" }));
     type("Email", "new@example.com");
     save();
@@ -155,8 +172,8 @@ describe("EditUserDialog", () => {
 
   it("retries only what is missing, from the version that its own save produced", async () => {
     changeEmail.mockResolvedValueOnce({ data: null, error: "internal_error" });
-    const { onClose } = renderDialog();
-    chooseAdminRole();
+    const { onClose } = renderDialog(adminUser);
+    chooseRole("Standard");
     type("Email", "new@example.com");
     save();
     fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
