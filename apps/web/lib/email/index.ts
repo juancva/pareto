@@ -102,22 +102,16 @@ export async function sendEmail({
   const apiKey = env.RESEND_API_KEY;
 
   if (!apiKey) {
-    const devId = `dev_${Date.now()}`;
-    console.info("[email] Dev fallback (no RESEND_API_KEY):", {
-      from,
-      to: recipients,
-      subject,
-      component: typeof react.type === "function" ? react.type.name : "Unknown",
-    });
-    void logIntegration({
-      service: "resend-dev",
-      direction: "outbound",
-      statusCode: 200,
-      requestSummary: `Send email to ${recipients.join(", ")}: ${subject}`,
-      responseSummary: `id=${devId}`,
-      durationMs: 0,
-    });
-    return { data: { id: devId }, error: null };
+    void logError(
+      "email",
+      "RESEND_API_KEY is not set and local capture is off. Nothing was sent.",
+      { subject },
+      { alert: true },
+    );
+    return {
+      data: null,
+      error: { code: "EMAIL_004", message: "Email could not be sent. Please try again." },
+    };
   }
 
   const startTime = Date.now();

@@ -158,7 +158,7 @@ The hook's only authentication is the webhook signature with its time window, so
 
 **Logo.** `supabase/storage/app-assets/branding/email-logo.png`, served from a public bucket with a URL built from `SUPABASE_URL`. It is a file and not a setting, because the template has one brand per project. It must be a PNG: mail clients do not render SVG. Without a base URL the email shows the app name as text.
 
-With `LOCAL_EMAIL_CAPTURE=true` both adapters deliver to Mailpit instead of Resend. Never set it in production: users would receive nothing.
+With `LOCAL_EMAIL_CAPTURE=true` both adapters deliver to Mailpit instead of Resend. Never set it in production: users would receive nothing. With neither that flag nor `RESEND_API_KEY`, both adapters return `EMAIL_004` and log it, so the failure is visible.
 
 ### Email template quality (4-layer checklist)
 
