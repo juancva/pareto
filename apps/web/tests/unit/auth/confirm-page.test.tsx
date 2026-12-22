@@ -74,7 +74,6 @@ describe("/confirm page", () => {
       token_hash: "hash",
       type: "signup",
       next: "/portal/account",
-      consent: "1",
       welcome: "1",
     });
 
@@ -87,23 +86,26 @@ describe("/confirm page", () => {
     });
   });
 
-  it("says that continuing accepts the terms, before it records that they were accepted", async () => {
-    await openLink({ token_hash: "hash", type: "signup", consent: "1" });
+  it.each(["signup", "email", "invite"])(
+    "asks a %s link for the terms before it records them",
+    async (type) => {
+      await openLink({ token_hash: "hash", type });
 
-    expect(screen.getByText(/By continuing, you accept/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Terms of service" })).toHaveAttribute(
-      "href",
-      "/legal/terms",
-    );
-    expect(screen.getByRole("link", { name: "Privacy policy" })).toHaveAttribute(
-      "href",
-      "/legal/privacy",
-    );
-    expect(submittedFields().consent).toBe("3,2");
-  });
+      expect(screen.getByText(/By continuing, you accept/)).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Terms of service" })).toHaveAttribute(
+        "href",
+        "/legal/terms",
+      );
+      expect(screen.getByRole("link", { name: "Privacy policy" })).toHaveAttribute(
+        "href",
+        "/legal/privacy",
+      );
+      expect(submittedFields().consent).toBe("3,2");
+    },
+  );
 
   it("submits the versions on screen at the click, also after a refresh of the open page", async () => {
-    const link = { token_hash: "hash", type: "signup", consent: "1" };
+    const link = { token_hash: "hash", type: "signup" };
     const page = () => Page({ searchParams: Promise.resolve(link) });
     mockConfirmAction.mockResolvedValue({ destination: "/portal/dashboard" });
     mockGetLegalPage.mockResolvedValue(null);
@@ -118,20 +120,20 @@ describe("/confirm page", () => {
     expect(form.get("consent")).toBe("5,5");
   });
 
-  it.each([
-    ["the link asks for no consent", { type: "signup" }],
-    ["the link is not a sign-up", { type: "magiclink", consent: "1" }],
-  ])("mentions no terms when %s", async (_case, params) => {
-    await openLink({ token_hash: "hash", ...params });
-    expect(screen.queryByText(/you accept/)).not.toBeInTheDocument();
-    expect(submittedFields()).not.toHaveProperty("consent");
-  });
+  it.each(["recovery", "magiclink", "email_change"])(
+    "mentions no terms on a %s link",
+    async (type) => {
+      await openLink({ token_hash: "hash", type });
+      expect(screen.queryByText(/you accept/)).not.toBeInTheDocument();
+      expect(submittedFields()).not.toHaveProperty("consent");
+    },
+  );
 
   it("mentions no terms until both pages are published", async () => {
     mockGetLegalPage.mockImplementation(async (slug: string) =>
       slug === "terms" ? { version: 3 } : null,
     );
-    await openLink({ token_hash: "hash", type: "signup", consent: "1" });
+    await openLink({ token_hash: "hash", type: "signup" });
     expect(screen.queryByText(/you accept/)).not.toBeInTheDocument();
   });
 

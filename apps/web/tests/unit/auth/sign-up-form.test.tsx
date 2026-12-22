@@ -57,6 +57,7 @@ vi.stubGlobal(
 describe("SignUpForm", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockRecordConsent.mockResolvedValue({ data: null, error: null });
     mockSignUp.mockResolvedValue({
       data: { user: { id: "new-user", identities: [{ id: "identity" }] }, session: null },
       error: null,
@@ -109,10 +110,16 @@ describe("SignUpForm", () => {
     });
 
     it("sends the versions that the page showed, once", async () => {
-      mockRecordConsent.mockResolvedValue({ data: null, error: null });
       submitSignUp("3,2");
       await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/portal/team"));
       expect(mockRecordConsent).toHaveBeenCalledExactlyOnceWith("3,2");
+      expect(reportError).not.toHaveBeenCalled();
+    });
+
+    it("tells the server that no version was accepted when the form asked for no terms", async () => {
+      submitSignUp(null);
+      await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/portal/team"));
+      expect(mockRecordConsent).toHaveBeenCalledExactlyOnceWith(null);
       expect(reportError).not.toHaveBeenCalled();
     });
 
@@ -128,7 +135,7 @@ describe("SignUpForm", () => {
       );
     });
 
-    it("asks the emailed link for the consent when the email must be confirmed first", async () => {
+    it("leaves the consent to the emailed link when the email must be confirmed first", async () => {
       mockSignUp.mockResolvedValue({
         data: { user: signedIn.data.user, session: null },
         error: null,
@@ -136,7 +143,7 @@ describe("SignUpForm", () => {
       submitSignUp("3,2");
       await waitFor(() => expect(mockPush).toHaveBeenCalled());
       const link = new URL(mockSignUp.mock.calls[0]![0].options.emailRedirectTo);
-      expect(link.searchParams.get("consent")).toBe("1");
+      expect(Object.fromEntries(link.searchParams)).toEqual({ next: "/portal/team", welcome: "1" });
       expect(mockRecordConsent).not.toHaveBeenCalled();
     });
 
@@ -146,7 +153,6 @@ describe("SignUpForm", () => {
     ])(
       "asks again and keeps what was typed when %s while the form is open",
       async (_case, before, after) => {
-        mockRecordConsent.mockResolvedValue({ data: null, error: null });
         const { rerender } = render(<SignUpForm shownVersions={before} />);
         if (before) fireEvent.click(screen.getByRole("checkbox"));
         fillAccount();
@@ -175,7 +181,6 @@ describe("SignUpForm", () => {
     });
 
     it("sends the accepted terms when others are published while the account is being created", async () => {
-      mockRecordConsent.mockResolvedValue({ data: null, error: null });
       const signUp = Promise.withResolvers<typeof signedIn>();
       mockSignUp.mockReturnValue(signUp.promise);
       const { rerender } = render(<SignUpForm shownVersions="3,2" />);

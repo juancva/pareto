@@ -131,7 +131,7 @@ describe("confirmEmailLinkAction", () => {
   });
 
   describe("signup completion", () => {
-    it.each(["signup", "email"])("completes the signup for type %s", async (type) => {
+    it.each(["signup", "email", "invite"])("completes the signup for type %s", async (type) => {
       const session = { access_token: "jwt" };
       mockVerifyOtp.mockResolvedValue({ data: { session }, error: null });
       const form = makeForm({ token_hash: "hash", type, consent: "1", welcome: "1" });
@@ -146,7 +146,7 @@ describe("confirmEmailLinkAction", () => {
       expect(flags.get("welcome")).toBe("1");
     });
 
-    it.each(["recovery", "invite", "magiclink", "email_change"])(
+    it.each(["recovery", "magiclink", "email_change"])(
       "ignores the signup flags for type %s",
       async (type) => {
         mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: null });
@@ -170,11 +170,11 @@ describe("confirmEmailLinkAction", () => {
   });
 
   describe("failed OTP verification", () => {
-    it("redirects to /error?reason=otp-failed when verifyOtp returns an error", async () => {
+    it.each(["recovery", "invite"])("offers no new link for a failed %s link", async (type) => {
       mockVerifyOtp.mockResolvedValue({ error: { message: "Token has expired" } });
 
       try {
-        await confirmLink(makeForm({ token_hash: "expiredhash", type: "recovery" }));
+        await confirmLink(makeForm({ token_hash: "expiredhash", type }));
       } catch {}
 
       expect(mockRedirect).toHaveBeenCalledWith("/error?reason=otp-failed");

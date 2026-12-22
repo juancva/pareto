@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { completeSignup } from "@/lib/auth/complete-signup";
 import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
-import { isSignupLink } from "@/lib/auth/confirm-link";
+import { isSignupLink, opensNewAccount } from "@/lib/auth/confirm-link";
 import { requireConfirmLink } from "@/lib/auth/require-confirm-link";
 import { getAppRoleClaim, resolveDestination } from "@/lib/auth/resolve-destination";
 import { logError } from "@/lib/logging";
@@ -38,12 +38,11 @@ export async function confirmEmailLinkAction(
 ): Promise<ConfirmedLink> {
   const { link, params } = requireConfirmLink(formData);
   const { tokenHash, type, next } = link;
-  const isSignup = isSignupLink(type);
   const supabase = await createClient();
   const { data, error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
   if (error) {
     void logError("auth/confirm", error.message, { type });
-    redirect(isSignup ? expiredConfirmationHref(next) : "/error?reason=otp-failed");
+    redirect(isSignupLink(type) ? expiredConfirmationHref(next) : "/error?reason=otp-failed");
   }
 
   if (type === "recovery") {
@@ -54,7 +53,7 @@ export async function confirmEmailLinkAction(
     if (!data.session) return { otherAddressPending: true };
     await closeOtherSessions(supabase);
   }
-  if (isSignup) {
+  if (opensNewAccount(type)) {
     await completeSignup({
       flags: params,
       requestHeaders: await headers(),

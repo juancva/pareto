@@ -129,12 +129,12 @@ Persist them:
 
 - **Local:** direct SQL, because `upsert_app_setting()` gates on `is_admin()` and a fresh local DB has no admin session:
   ```bash
-  psql "$SMOKE_DB_URL" -c "SELECT upsert_app_setting('app_name', to_jsonb('Acme'::text), NULL, 'string', true);" \
+  psql "$SMOKE_DB_URL" -c "SELECT upsert_app_setting('app_name', to_jsonb('Acme'::text), NULL, 'string', true, (SELECT updated_at FROM app_settings WHERE key='app_name'));" \
     2>/dev/null \
   || psql "$SMOKE_DB_URL" -c "UPDATE app_settings SET value = to_jsonb('Acme'::text) WHERE key='app_name';"
   ```
   (the `||` UPDATE fallback is the local path; the RPC succeeds only if you run it inside an authenticated admin session).
-- **Linked:** call `upsert_app_setting()` while authenticated as the first admin user, or run the equivalent `UPDATE` in the Studio SQL editor.
+- **Linked:** call `upsert_app_setting()` with the current `updated_at` of the row while authenticated as the first admin user, or run the equivalent `UPDATE` in the Studio SQL editor.
 
 SECURITY: these are public brand values (`is_public=true`), not secrets. The sending domain may be recorded in the state file as metadata; the derived `RESEND_FROM_EMAIL` goes to `supabase/functions/.env`, never the state file.
 

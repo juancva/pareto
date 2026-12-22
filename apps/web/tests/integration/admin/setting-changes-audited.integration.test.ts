@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
@@ -84,8 +84,14 @@ describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
   });
 
   it("leaves no row when the save of a setting is refused", async () => {
+    const { data: saved } = await service
+      .from("app_settings")
+      .select("updated_at")
+      .eq("key", SETTING_KEY)
+      .single();
     const added = await rowsAddedBy(SETTING_KEY, async () => {
-      expect((await saveSetting(admin)).error).toBeNull();
+      const seen = { p_expected_updated_at: saved?.updated_at };
+      expect((await saveSetting(admin, seen)).error).toBeNull();
     });
     expect(added).toHaveLength(1);
 
@@ -95,9 +101,55 @@ describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
       expect((await saveSetting(admin, { p_expected_updated_at: LONG_AGO })).error?.code).toBe(
         "40001",
       );
+      expect((await saveSetting(admin)).error?.code).toBe("40001");
     });
     expect(addedByRefusals).toEqual([]);
   });
+
+  it(
+    "tells open pages that a setting was created, without naming it",
+    { timeout: 30_000 },
+    async () => {
+      const key = `broadcast_${SETTING_KEY}`;
+      const listening: string[] = [];
+      const received: { payload: { updated_at?: string } }[] = [];
+      const channel = admin
+        .channel("app-settings-updates", {
+          config: { private: true, broadcast: { replication_ready: true } },
+        })
+        .on("system", {}, ({ status }) => listening.push(status))
+        .on("broadcast", { event: "settings_changed" }, ({ payload }) => received.push({ payload }))
+        .subscribe();
+
+      try {
+        await vi.waitFor(() => expect(listening).toContain("ok"), { timeout: 15_000 });
+        expect((await saveSetting(admin, { p_key: key })).error).toBeNull();
+        const { data: created } = await service
+          .from("app_settings")
+          .select("updated_at")
+          .eq("key", key)
+          .single();
+        expect(created).not.toBeNull();
+        const createdAt = Date.parse(created?.updated_at);
+
+        const aboutTheNewSetting = await vi.waitFor(
+          () => {
+            const messages = received.filter(
+              ({ payload }) => Date.parse(payload.updated_at ?? "") === createdAt,
+            );
+            expect(messages).toHaveLength(1);
+            return messages;
+          },
+          { timeout: 10_000 },
+        );
+        expect(JSON.stringify(aboutTheNewSetting)).not.toContain(key);
+        expect(aboutTheNewSetting[0]?.payload).not.toHaveProperty("key");
+      } finally {
+        await admin.removeChannel(channel);
+        await service.from("app_settings").delete().eq("key", key);
+      }
+    },
+  );
 
   it("leaves one row when an admin switches a notification flag", async () => {
     const added = await rowsAddedBy(FLAG_KEY, async () => {

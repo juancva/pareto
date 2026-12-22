@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { Session } from "@supabase/supabase-js";
-import { recordShownConsent, reportLostConsent } from "@/lib/auth/record-consent";
+import { recordShownConsent } from "@/lib/auth/record-consent";
 import { requestWelcomeEmail } from "@/lib/auth/request-welcome-email";
 import { logError } from "@/lib/logging";
 import type { createClient } from "@/lib/supabase/server";
@@ -23,14 +23,14 @@ export async function completeSignup({
   session,
   source,
 }: CompleteSignupParams): Promise<void> {
-  const shownVersions = flags.get("consent");
-  if (shownVersions && source === "auth/callback") {
-    reportLostConsent(source, { versionsFromUrl: shownVersions.slice(0, 50) });
-  } else if (shownVersions) {
+  const wantsWelcomeEmail = flags.get("welcome") === "1";
+  const cameThroughConfirm = source === "auth/confirm";
+  if (cameThroughConfirm || wantsWelcomeEmail) {
+    const shownVersions = (cameThroughConfirm && flags.get("consent")) || undefined;
     await recordShownConsent({ source, shownVersions, userId: session?.user.id, requestHeaders });
   }
 
-  if (flags.get("welcome") === "1" && session?.access_token) {
+  if (wantsWelcomeEmail && session?.access_token) {
     const { error } = await requestWelcomeEmail(supabase);
     if (error) {
       void logError(

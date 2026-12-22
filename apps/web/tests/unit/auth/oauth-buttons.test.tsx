@@ -78,6 +78,19 @@ describe("the terms next to the buttons", () => {
     expect(writeCookie.mock.calls).toEqual([[expect.stringContaining("shown-terms=4%2C2;")]]);
   });
 
+  it("say so when they change after they were shown, and only then", () => {
+    cleanup();
+    const { rerender } = render(<OAuthButtons shownVersions={null} />);
+    rerender(<OAuthButtons shownVersions="3,2" />);
+    rerender(<OAuthButtons shownVersions="3,2" />);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+
+    rerender(<OAuthButtons shownVersions="4,2" />);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "The terms changed while this page was open. Read them before you continue.",
+    );
+  });
+
   it("travel only over https when the page did", () => {
     const writeCookie = vi.spyOn(document, "cookie", "set");
     rememberShownTerms("3,2", "https:");

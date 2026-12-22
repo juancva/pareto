@@ -14,6 +14,9 @@ export type ConfirmLinkType = (typeof CONFIRM_LINK_TYPES)[number];
 export const isSignupLink = (type: ConfirmLinkType): boolean =>
   type === "signup" || type === "email";
 
+export const opensNewAccount = (type: ConfirmLinkType): boolean =>
+  isSignupLink(type) || type === "invite";
+
 export interface ConfirmLink {
   tokenHash: string;
   type: ConfirmLinkType;

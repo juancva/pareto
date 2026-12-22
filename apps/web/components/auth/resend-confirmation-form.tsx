@@ -7,7 +7,6 @@ import { createClient } from "@repo/db";
 import { emailSchema } from "@repo/validators";
 import { AuthFormError } from "@/components/auth/auth-form-error";
 import { EmailField } from "@/components/auth/email-field";
-import { TermsConsent } from "@/components/auth/terms-consent";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { validateRedirectUrl } from "@/lib/auth/redirect";
@@ -32,10 +31,8 @@ function sendConfirmation(email: string, emailRedirectTo: string) {
   );
 }
 
-export function ResendConfirmationForm({ asksForTerms }: { asksForTerms: boolean }) {
+export function ResendConfirmationForm() {
   const returnUrl = validateRedirectUrl(useSearchParams().get("return-url"));
-  const [termsAccepted, setTermsAccepted] = useState(false);
-  const needsTerms = asksForTerms && !termsAccepted;
   const cooldown = useCooldown(RESEND_COOLDOWN_SECONDS);
   const [requestedEmail, setRequestedEmail] = useState<string | null>(null);
 
@@ -45,7 +42,7 @@ export function ResendConfirmationForm({ asksForTerms }: { asksForTerms: boolean
     defaultValues: { email: "" },
     onSubmit: async ({ email }) => {
       setRequestedEmail(null);
-      await sendConfirmation(email, signupRedirectTo(returnUrl, { consent: termsAccepted }));
+      await sendConfirmation(email, signupRedirectTo(returnUrl));
       setRequestedEmail(email);
       cooldown.start();
     },
@@ -55,13 +52,6 @@ export function ResendConfirmationForm({ asksForTerms }: { asksForTerms: boolean
     <Form {...form}>
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         <EmailField control={form.control} name="email" />
-        {asksForTerms && (
-          <TermsConsent
-            checked={termsAccepted}
-            onCheckedChange={setTermsAccepted}
-            isMissing={false}
-          />
-        )}
         <AuthFormError form={form} />
         <p role="status" className="text-muted-foreground text-sm empty:hidden">
           {requestedEmail &&
@@ -71,7 +61,7 @@ export function ResendConfirmationForm({ asksForTerms }: { asksForTerms: boolean
           type="submit"
           variant="outline"
           className="w-full"
-          disabled={isSubmitting || needsTerms || cooldown.remaining > 0}
+          disabled={isSubmitting || cooldown.remaining > 0}
         >
           {resendLabel(isSubmitting, cooldown.remaining)}
         </Button>

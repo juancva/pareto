@@ -4,7 +4,7 @@ import { ConfirmLinkForm } from "@/components/auth/confirm-link-form";
 import { ContinuingAcceptsTerms } from "@/components/auth/terms-consent";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { isSignupLink, type ConfirmLinkType } from "@/lib/auth/confirm-link";
+import { opensNewAccount, type ConfirmLinkType } from "@/lib/auth/confirm-link";
 import { requireConfirmLink } from "@/lib/auth/require-confirm-link";
 import { getShownVersions } from "@/lib/legal/published-documents";
 import { createClient } from "@/lib/supabase/server";
@@ -52,8 +52,7 @@ export default async function Page({
   } = await supabase.auth.getUser();
 
   const copy = COPY_BY_TYPE[link.type];
-  const shownVersions =
-    isSignupLink(link.type) && params.has("consent") ? await getShownVersions() : null;
+  const shownVersions = opensNewAccount(link.type) ? await getShownVersions() : null;
   const fields = {
     token_hash: link.tokenHash,
     type: link.type,
@@ -75,7 +74,7 @@ export default async function Page({
           <ConfirmLinkForm
             buttonLabel={copy.button}
             fields={fields}
-            terms={shownVersions && <ContinuingAcceptsTerms />}
+            terms={shownVersions && <ContinuingAcceptsTerms shownVersions={shownVersions} />}
             warning={
               signedInUser && (
                 <Alert>

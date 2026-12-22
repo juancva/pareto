@@ -5,13 +5,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { ResendConfirmationForm } from "@/components/auth/resend-confirmation-form";
 import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
-import { getShownVersions } from "@/lib/legal/published-documents";
 
 export const metadata: Metadata = { title: "Check your email" };
 
-export default async function Page() {
-  const asksForTerms = (await getShownVersions()) !== null;
-
+export default function Page() {
   return (
     <AuthSplitLayout>
       <div className="flex flex-col gap-6">
@@ -36,7 +33,7 @@ export default async function Page() {
                 Did the link expire or never arrive? Ask for a new one.
               </p>
               <Suspense>
-                <ResendConfirmationForm asksForTerms={asksForTerms} />
+                <ResendConfirmationForm />
               </Suspense>
             </div>
           </CardContent>

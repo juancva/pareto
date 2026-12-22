@@ -43,8 +43,8 @@ async function sendWelcomeEmail(): Promise<void> {
   if (error) reportFailure("sign-up.welcome-email", error);
 }
 
-async function recordSignupConsent(shownVersions: string): Promise<void> {
-  const failure = await recordConsent(shownVersions).then(
+async function recordSignupConsent(acceptedVersions: string | null): Promise<void> {
+  const failure = await recordConsent(acceptedVersions).then(
     ({ error }) => error,
     (thrown: unknown) => thrown,
   );
@@ -82,15 +82,12 @@ export function SignUpForm({ shownVersions, className, ...props }: SignUpFormPro
         setTermsError(true);
         return;
       }
-      const { session } = await createAccount(
-        values,
-        signupRedirectTo(returnUrl, { consent: asksForTerms }),
-      );
+      const { session } = await createAccount(values, signupRedirectTo(returnUrl));
       if (!session) {
         router.push(authPageHref("/sign-up-success", { returnUrl }));
         return;
       }
-      if (asksForTerms && acceptedVersions) void recordSignupConsent(acceptedVersions);
+      void recordSignupConsent(acceptedVersions);
       void sendWelcomeEmail();
       router.push(returnUrl);
     },

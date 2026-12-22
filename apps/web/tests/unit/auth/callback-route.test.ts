@@ -163,7 +163,7 @@ describe("GET /callback", () => {
     it("completes the signup with the exchanged session, before redirecting", async () => {
       const session = { access_token: "jwt" };
       mockExchangeCodeForSession.mockResolvedValue({ data: { session }, error: null });
-      const request = makeRequest({ code: "valid-oauth-code", consent: "1", welcome: "1" });
+      const request = makeRequest({ code: "valid-oauth-code", welcome: "1" });
 
       await GET(request).catch(() => {});
 
@@ -171,7 +171,6 @@ describe("GET /callback", () => {
         expect.objectContaining({ session, source: "auth/callback" }),
       );
       const { flags } = mockCompleteSignup.mock.calls[0]?.[0] as { flags: URLSearchParams };
-      expect(flags.get("consent")).toBe("1");
       expect(flags.get("welcome")).toBe("1");
       expect(mockCompleteSignup).toHaveBeenCalledBefore(mockRedirect);
     });
@@ -181,7 +180,7 @@ describe("GET /callback", () => {
         data: { session: null },
         error: { message: "bad", code: "bad" },
       });
-      await GET(makeRequest({ code: "x", consent: "1", welcome: "1" })).catch(() => {});
+      await GET(makeRequest({ code: "x", welcome: "1" })).catch(() => {});
       expect(mockCompleteSignup).not.toHaveBeenCalled();
     });
   });
