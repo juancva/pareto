@@ -4,11 +4,6 @@
       "count": 1
     }
   },
-  "apps/web/components/admin/settings-tabs/notifications-tab.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "apps/web/components/auth/auth-button.tsx": {
     "complexity": {
       "count": 1
