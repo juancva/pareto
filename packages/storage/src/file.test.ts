@@ -262,27 +262,47 @@ describe("uploadFile", () => {
     );
   });
 
-  it("retries uploadToSignedUrl on transient failure and succeeds on second attempt", async () => {
-    vi.useFakeTimers();
-    mockInvoke.mockResolvedValueOnce({
-      data: {
-        data: { token: "tok", path: "uid/general/retry.pdf", fileId: "retry-uuid" },
-        error: null,
-      },
-      error: null,
+  describe("when the upload answers with a failure", () => {
+    const answer = (statusCode: string) => ({
+      error: Object.assign(new Error("raw"), { status: 400, statusCode }),
     });
-    mockUploadToSignedUrl
-      .mockRejectedValueOnce(new Error("network down"))
-      .mockResolvedValueOnce({ error: null });
 
-    const file = makeFile("retry.pdf", "application/pdf", 512);
-    const promise = uploadFile(file);
-    await vi.advanceTimersByTimeAsync(1100);
-    const result = await promise;
+    async function uploadThrough(...answers: unknown[]) {
+      vi.useFakeTimers();
+      mockInvoke.mockResolvedValueOnce({
+        data: { data: { token: "tok", path: "uid/general/a.pdf", fileId: "f-uuid" }, error: null },
+        error: null,
+      });
+      for (const each of answers) mockUploadToSignedUrl.mockResolvedValueOnce(each);
+      const outcome = uploadFile(makeFile()).catch((error: unknown) => error);
+      await vi.runAllTimersAsync();
+      vi.useRealTimers();
+      return outcome;
+    }
 
-    expect(result.fileId).toBe("retry-uuid");
-    expect(mockUploadToSignedUrl).toHaveBeenCalledTimes(2);
-    vi.useRealTimers();
+    it("tries again when the storage service was down", async () => {
+      expect(await uploadThrough(answer("503"), { error: null })).toMatchObject({
+        fileId: "f-uuid",
+      });
+      expect(mockUploadToSignedUrl).toHaveBeenCalledTimes(2);
+    });
+
+    it("accepts that an earlier attempt already stored the file", async () => {
+      expect(await uploadThrough(answer("503"), answer("409"))).toMatchObject({
+        fileId: "f-uuid",
+      });
+    });
+
+    it("does not repeat a request that the storage refused", async () => {
+      expect(await uploadThrough(answer("403"))).toMatchObject({ code: "forbidden" });
+      expect(mockUploadToSignedUrl).toHaveBeenCalledOnce();
+    });
+
+    it("gives up after the last attempt", async () => {
+      const down = answer("503");
+      expect(await uploadThrough(down, down, down)).toMatchObject({ cause: down.error });
+      expect(mockUploadToSignedUrl).toHaveBeenCalledTimes(3);
+    });
   });
 });
 

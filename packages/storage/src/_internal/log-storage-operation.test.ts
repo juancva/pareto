@@ -69,6 +69,10 @@ describe("extractStatusCode", () => {
     expect(extractStatusCode({ statusCode: "503" })).toBe(503);
   });
 
+  it("prefers the code of the answer over the HTTP status, which storage reports as 400", () => {
+    expect(extractStatusCode({ status: 400, statusCode: "503" })).toBe(503);
+  });
+
   it("returns null for network/timeout errors without status", () => {
     expect(extractStatusCode(new Error("Upload timed out after 30000ms"))).toBeNull();
     expect(extractStatusCode(null)).toBeNull();

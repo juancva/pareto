@@ -1,3 +1,5 @@
+import { extractStatusCode } from "./log-storage-operation";
+
 export interface WithRetryOptions {
   maxAttempts: number;
   delaysMs: readonly number[];
@@ -32,16 +34,9 @@ export async function withRetry<T>(fn: () => Promise<T>, opts: WithRetryOptions)
 
 export function defaultShouldRetryUpload(err: unknown): boolean {
   if (err == null) return false;
-  const status = extractStatus(err);
+  const status = extractStatusCode(err);
   if (status === null) return true;
   if (status >= 500 && status < 600) return true;
   if (status === 408 || status === 429) return true;
   return false;
-}
-
-function extractStatus(err: unknown): number | null {
-  if (typeof err !== "object" || err === null) return null;
-  const maybeStatus = (err as { status?: unknown }).status;
-  if (typeof maybeStatus === "number") return maybeStatus;
-  return null;
 }

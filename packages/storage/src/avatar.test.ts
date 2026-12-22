@@ -64,7 +64,7 @@ describe("uploadAvatar", () => {
   });
 
   it("never shows the raw text of a storage error", async () => {
-    const storageError = new Error("Bucket not found");
+    const storageError = Object.assign(new Error("Bucket not found"), { statusCode: "404" });
     mockUpload.mockResolvedValue({ error: storageError });
 
     await expect(uploadAvatar(makeJpegFile(), "user-123")).rejects.toMatchObject({
@@ -98,7 +98,7 @@ describe("uploadAvatar", () => {
   it("retries upload on transient failure and succeeds on second attempt", async () => {
     vi.useFakeTimers();
     mockUpload
-      .mockRejectedValueOnce(new Error("network down"))
+      .mockResolvedValueOnce({ error: { name: "StorageUnknownError", message: "network down" } })
       .mockResolvedValueOnce({ error: null });
 
     const promise = uploadAvatar(makeJpegFile(), "user-retry");

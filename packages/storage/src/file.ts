@@ -5,15 +5,12 @@ import {
   FILES_BUCKET,
   FILE_UPLOAD_MAX_SIZE_BYTES,
   FILE_UPLOAD_MIME_TYPES,
-  UPLOAD_MAX_RETRIES,
-  UPLOAD_RETRY_DELAYS_MS,
   UPLOAD_TIMEOUT_MIN_MS,
   UPLOAD_TIMEOUT_MAX_MS,
 } from "./_internal/constants";
 import { validateImageMagicBytes } from "./_internal/validate-image";
 import { compressImage } from "./_internal/compress-image";
-import { withUploadTimeout } from "./_internal/timeout";
-import { withRetry, defaultShouldRetryUpload } from "./_internal/with-retry";
+import { sendUpload } from "./_internal/send-upload";
 
 const BYTES_PER_MB = 1_048_576;
 
@@ -57,29 +54,6 @@ async function assertUploadable(
   if (isImage(file)) await validateImageMagicBytes(file);
 }
 
-async function sendToSignedUrl(
-  bucket: string,
-  { path, token }: { path: string; token: string },
-  file: File,
-): Promise<void> {
-  const { error } = await withRetry(
-    () =>
-      withUploadTimeout(
-        () =>
-          createClient()
-            .storage.from(bucket)
-            .uploadToSignedUrl(path, token, file, { contentType: file.type }),
-        uploadTimeoutMs(file.size),
-      ),
-    {
-      maxAttempts: UPLOAD_MAX_RETRIES + 1,
-      delaysMs: UPLOAD_RETRY_DELAYS_MS,
-      shouldRetry: defaultShouldRetryUpload,
-    },
-  );
-  if (error) throw toAppError(error);
-}
-
 export async function uploadFile(
   file: File,
   {
@@ -110,7 +84,17 @@ export async function uploadFile(
     throw new AppError("unexpected", { cause: new Error("Upload URL answer is incomplete") });
   }
 
-  await sendToSignedUrl(bucket, target, fileToUpload);
+  await sendUpload(
+    () =>
+      createClient()
+        .storage.from(bucket)
+        .uploadToSignedUrl(target.path, target.token, fileToUpload, {
+          contentType: fileToUpload.type,
+        }),
+    uploadTimeoutMs(fileToUpload.size),
+  ).catch((error: unknown) => {
+    throw toAppError(error);
+  });
   return { fileId: target.fileId, path: target.path };
 }
 
