@@ -174,6 +174,20 @@ const changeEmailInputSchema = z.object({
   newEmail: z.email(),
 });
 
+async function closeSessionsOfOther(targetUserId: string, actorId: string): Promise<void> {
+  if (targetUserId === actorId) return;
+  const { error } = await createServiceClient().rpc("close_user_sessions", {
+    p_user_id: targetUserId,
+  });
+  if (!error) return;
+  void logError(
+    "changeUserEmailAction",
+    `Sessions stayed open after an email change: ${error.message}`,
+    { code: error.code },
+    { alert: true },
+  );
+}
+
 export async function changeUserEmailAction(
   input: unknown,
 ): Promise<AdminUserActionResult<{ ok: true }>> {
@@ -211,6 +225,8 @@ export async function changeUserEmailAction(
       void logError("changeUserEmailAction", error.message, { code: error.code });
       return { data: null, error: mapAuthError(error) };
     }
+
+    await closeSessionsOfOther(guard.targetUserId, ctx.user.id);
 
     await logAudit({
       userId: ctx.user.id,

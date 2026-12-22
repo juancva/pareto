@@ -39,6 +39,7 @@ DECLARE
     'public.purge_email_events()',
     'public.only_unlinks_deleted_users(jsonb, jsonb, text[])',
     'public.require_active_user()',
+    'public.close_user_sessions(uuid)',
     'public.get_client_table_privileges()'
   ];
   d2_no_anon_keep_auth text[] := ARRAY[
@@ -144,7 +145,7 @@ BEGIN
     WHERE privilege <> 'SELECT'
   LOOP
     RAISE EXCEPTION
-      'CLIENT WRITE GRANT REGRESSED (Class F): %. Re-apply 20261222180200_clients_write_only_through_functions.', sig;
+      'CLIENT WRITE GRANT REGRESSED (Class F): %. Re-apply 20261222173736_clients_write_only_through_functions.', sig;
   END LOOP;
   IF EXISTS (
     SELECT 1 FROM pg_policies
@@ -152,7 +153,7 @@ BEGIN
       AND policyname ~ '^(files|temp)_'
   ) THEN
     RAISE EXCEPTION
-      'CLIENT WRITE POLICY REGRESSED (Class F): the files or temp bucket accepts an upload without a signed URL. Re-apply 20261222180200_clients_write_only_through_functions.';
+      'CLIENT WRITE POLICY REGRESSED (Class F): the files or temp bucket accepts an upload without a signed URL. Re-apply 20261222173736_clients_write_only_through_functions.';
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_trigger

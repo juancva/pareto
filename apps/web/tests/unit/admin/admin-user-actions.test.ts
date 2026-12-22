@@ -9,6 +9,7 @@ const {
   mockGetUserById,
   mockProfileSelect,
   mockResetPasswordForEmail,
+  mockRpc,
 } = vi.hoisted(() => ({
   mockRequireAdminAction: vi.fn(),
   mockLogAudit: vi.fn(),
@@ -18,6 +19,7 @@ const {
   mockGetUserById: vi.fn(),
   mockProfileSelect: vi.fn(),
   mockResetPasswordForEmail: vi.fn(),
+  mockRpc: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/action-guards", () => ({
@@ -35,6 +37,7 @@ vi.mock("@/lib/env", () => ({
 
 vi.mock("@/lib/supabase/service", () => ({
   createServiceClient: () => ({
+    rpc: mockRpc,
     auth: {
       resetPasswordForEmail: mockResetPasswordForEmail,
       admin: {
@@ -70,6 +73,7 @@ const FORBIDDEN_CTX = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockRpc.mockResolvedValue({ error: null });
   mockRequireAdminAction.mockResolvedValue(ADMIN_CTX);
   mockLogAudit.mockResolvedValue(undefined);
   mockLogError.mockResolvedValue(undefined);
@@ -394,6 +398,32 @@ describe("changeUserEmailAction", () => {
   });
 
   describe("happy path", () => {
+    it("closes the user's sessions, and alerts without failing when it cannot", async () => {
+      mockRpc.mockResolvedValue({ error: { message: "down", code: "XX000" } });
+      const res = await changeUserEmailAction({
+        userId: STANDARD_TARGET,
+        newEmail: "new@example.com",
+      });
+
+      expect(mockRpc).toHaveBeenCalledWith("close_user_sessions", { p_user_id: STANDARD_TARGET });
+      expect(mockLogError).toHaveBeenCalledWith(
+        "changeUserEmailAction",
+        expect.stringContaining("Sessions stayed open"),
+        { code: "XX000" },
+        { alert: true },
+      );
+      expect(res).toEqual({ data: { ok: true }, error: null });
+    });
+
+    it("keeps the admin signed in when the email is their own", async () => {
+      mockProfileSelect.mockResolvedValue({
+        data: { id: ADMIN_ACTOR, app_role: "admin" },
+        error: null,
+      });
+      await changeUserEmailAction({ userId: ADMIN_ACTOR, newEmail: "self-new@example.com" });
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+
     it("calls updateUserById and writes the audit row with new_email", async () => {
       const res = await changeUserEmailAction({
         userId: STANDARD_TARGET,

@@ -57,6 +57,20 @@ describe.skipIf(!RUN)("profile email follows auth.users (integration)", () => {
     expect(await profileEmail()).toBe(newEmail);
   });
 
+  it("ends every open session of the user", async () => {
+    const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+    const { error: signInError } = await client.auth.signInWithPassword({
+      email: newEmail,
+      password: PASSWORD,
+    });
+    expect(signInError).toBeNull();
+    expect((await client.auth.refreshSession()).error).toBeNull();
+
+    const { error } = await service.rpc("close_user_sessions", { p_user_id: userId });
+    expect(error).toBeNull();
+    expect((await client.auth.refreshSession()).error).not.toBeNull();
+  });
+
   it("still rejects a user writing the email on their own profile", async () => {
     const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
     const { error: signInError } = await client.auth.signInWithPassword({
