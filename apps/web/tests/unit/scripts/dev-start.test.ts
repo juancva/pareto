@@ -3,7 +3,6 @@ import { execFileSync } from "node:child_process";
 import {
   chmodSync,
   copyFileSync,
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -11,19 +10,24 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  CHECKOUT_CONFIGS,
+  configWith,
+  envExampleWith,
+  readCheckout,
+  REPO_ROOT,
+  TEMPLATE_PORTS,
+} from "../../utils/checkout-addresses";
 
-const REPO_ROOT = resolve(__dirname, "../../../../..");
 const CONFIG = "supabase/config.toml";
 const FUNCTIONS_ENV = "supabase/functions/.env";
 const APP_ENV = "apps/web/.env.local";
 
 const MARKER = "# WORKTREE_SLOT=2 (managed by scripts/dev-start.sh, do NOT commit)";
 
-const TEMPLATE = { api: 54321, inspector: 8083, app: 3000 };
 const FORK = { api: 54341, inspector: 8103, app: 3002 };
-type Ports = typeof TEMPLATE;
 
 let sandbox: string;
 let project: string;
@@ -34,45 +38,35 @@ const write = (file: string, content: string) => {
   writeFileSync(join(sandbox, file), content);
 };
 
-function withPorts(config: string, ports: Ports): string {
-  return config
-    .replace(/\b5432(\d)\b/g, (_, digit) => String(ports.api - 1 + Number(digit)))
-    .replace("8083", String(ports.inspector))
-    .replaceAll(":3000", `:${ports.app}`);
-}
-
-function setup(ports: Ports, edit = (config: string) => config) {
-  const config = readFileSync(join(REPO_ROOT, CONFIG), "utf8");
-  write(`project/${CONFIG}`, edit(withPorts(config, ports)));
-  for (const file of [
-    "supabase/functions/.env.example",
-    "apps/web/.env.example",
-    "scripts/dev-start.sh",
-    "scripts/local-ports.sh",
-  ]) {
-    mkdirSync(dirname(join(project, file)), { recursive: true });
-    if (existsSync(join(REPO_ROOT, file))) {
-      copyFileSync(join(REPO_ROOT, file), join(project, file));
-    }
-  }
-  const git = (...args: string[]) => execFileSync("git", args, { cwd: project });
-  git("init", "-q");
-  git("add", CONFIG);
-  git(
-    ...["-c", "user.name=Test", "-c", "user.email=test@example.com"],
-    ...["commit", "-q", "-m", "config"],
-  );
-}
-
-function devStart(slot: number): string {
-  const { DEV_PORT: _devPort, ...parentEnv } = process.env;
-  return execFileSync("bash", ["scripts/dev-start.sh"], {
+const git = (...args: string[]) =>
+  execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], {
     cwd: project,
+    stdio: "pipe",
+  });
+
+function setup(config: string) {
+  write(`project/${CONFIG}`, config);
+  for (const file of ["supabase/functions/.env.example", "apps/web/.env.example"]) {
+    write(`project/${file}`, envExampleWith(readCheckout(file), TEMPLATE_PORTS));
+  }
+  for (const file of ["scripts/dev-start.sh", "scripts/local-ports.sh"]) {
+    mkdirSync(dirname(join(project, file)), { recursive: true });
+    copyFileSync(join(REPO_ROOT, file), join(project, file));
+  }
+  git("init", "-q");
+  git("add", ".");
+  git("commit", "-q", "-m", "config");
+}
+
+function devStart(slot?: number, cwd = project): string {
+  const { DEV_PORT: _devPort, SUPABASE_WORKTREE_SLOT: _slot, ...parentEnv } = process.env;
+  return execFileSync("bash", ["scripts/dev-start.sh"], {
+    cwd,
     env: {
       ...parentEnv,
       PATH: `${join(sandbox, "bin")}:${process.env.PATH}`,
       GIT_CEILING_DIRECTORIES: sandbox,
-      SUPABASE_WORKTREE_SLOT: String(slot),
+      ...(slot === undefined ? {} : { SUPABASE_WORKTREE_SLOT: String(slot) }),
     },
     stdio: "pipe",
     encoding: "utf8",
@@ -85,7 +79,7 @@ beforeEach(() => {
   const stubs = {
     docker:
       '[ "$1" = ps ] && sed -nE \'s/^project_id = "(.*)"/supabase_db_\\1/p\' supabase/config.toml',
-    lsof: "",
+    lsof: "exit 1",
     pnpm: 'if [ "$1" = --filter ]; then echo "next dev on $PORT"; else printf "PUBLISHABLE_KEY=a\\nSECRET_KEY=b\\nAPI_URL=c\\n"; fi',
   };
   for (const [command, body] of Object.entries(stubs)) {
@@ -96,93 +90,100 @@ beforeEach(() => {
 
 afterEach(() => rmSync(sandbox, { recursive: true, force: true }));
 
-describe.each([
-  ["the template", TEMPLATE],
-  ["a fork", FORK],
-])("dev-start.sh in %s", (_name, base) => {
-  it("moves every port of a worktree, the email hook and the app address included", () => {
-    setup(base);
-    const output = devStart(2);
+describe.each(CHECKOUT_CONFIGS)(
+  "dev-start.sh with the config of %s",
+  (_checkout, checkoutConfig) => {
+    describe.each([
+      ["the template", TEMPLATE_PORTS],
+      ["a fork", FORK],
+    ])("in %s", (_name, base) => {
+      it("moves every port of a worktree, the email hook and the app address included", () => {
+        setup(configWith(checkoutConfig, base));
+        const output = devStart(2);
 
-    const shifted = { api: base.api + 20, inspector: base.inspector + 20, app: base.app + 2 };
-    const expected = withPorts(readFileSync(join(REPO_ROOT, CONFIG), "utf8"), shifted).replace(
-      'project_id = "pareto"',
-      'project_id = "pareto-2"',
-    );
-    const [marker, ...config] = read(CONFIG).split("\n");
-    expect(marker).toContain("WORKTREE_SLOT=2");
-    expect(config.join("\n")).toBe(expected);
-    expect(output).toContain(`next dev on ${shifted.app}`);
-  });
+        const shifted = { api: base.api + 20, inspector: base.inspector + 20, app: base.app + 2 };
+        const expected = configWith(checkoutConfig, shifted, "pareto-2");
+        const [marker, ...config] = read(CONFIG).split("\n");
+        expect(marker).toContain("WORKTREE_SLOT=2");
+        expect(config.join("\n")).toBe(expected);
+        expect(output).toContain(`next dev on ${shifted.app}`);
+      });
 
-  it("leaves the config of the main checkout alone", () => {
-    setup(base);
-    const before = read(CONFIG);
-    expect(devStart(0)).toContain(`next dev on ${base.app}`);
-    expect(read(CONFIG)).toBe(before);
-  });
+      it("leaves the config of the main checkout alone", () => {
+        setup(configWith(checkoutConfig, base));
+        const before = read(CONFIG);
+        expect(devStart(0)).toContain(`next dev on ${base.app}`);
+        expect(read(CONFIG)).toBe(before);
+      });
 
-  it.each([0, 2])("gives the env files the app address in slot %i", (slot) => {
-    setup(base);
-    devStart(slot);
-    const address = `http://localhost:${base.app + slot}`;
-    expect(read(FUNCTIONS_ENV)).toContain(`\nNEXT_PUBLIC_SITE_URL=${address}\n`);
-    expect(read(FUNCTIONS_ENV)).toContain(`\nALLOWED_ORIGINS=${address}\n`);
-    expect(read(FUNCTIONS_ENV)).toContain(
-      `\nLOCAL_API_URL=http://127.0.0.1:${base.api + slot * 10}\n`,
-    );
-    expect(read(APP_ENV)).toContain(`\nNEXT_PUBLIC_SITE_URL=${address}\n`);
-  });
-});
+      it.each([0, 2])("gives the env files the app address in slot %i", (slot) => {
+        setup(configWith(checkoutConfig, base));
+        devStart(slot);
+        const address = `http://localhost:${base.app + slot}`;
+        expect(read(FUNCTIONS_ENV)).toContain(`\nNEXT_PUBLIC_SITE_URL=${address}\n`);
+        expect(read(FUNCTIONS_ENV)).toContain(`\nALLOWED_ORIGINS=${address}\n`);
+        expect(read(FUNCTIONS_ENV)).toContain(
+          `\nLOCAL_API_URL=http://127.0.0.1:${base.api + slot * 10}\n`,
+        );
+        expect(read(APP_ENV)).toContain(`\nNEXT_PUBLIC_SITE_URL=${address}\n`);
+      });
+    });
 
-describe("dev-start.sh", () => {
-  it("does not move the config twice", () => {
-    setup(FORK);
-    devStart(2);
-    const once = read(CONFIG);
-    devStart(2);
-    expect(read(CONFIG)).toBe(once);
-  });
+    describe("in any project", () => {
+      it("does not move the config twice", () => {
+        setup(configWith(checkoutConfig, FORK));
+        devStart(2);
+        const once = read(CONFIG);
+        devStart(2);
+        expect(read(CONFIG)).toBe(once);
+      });
 
-  it("keeps the addresses a developer chose", () => {
-    setup(FORK);
-    const chosen =
-      "NEXT_PUBLIC_SITE_URL=https://demo.example.com\n" +
-      "ALLOWED_ORIGINS=http://localhost:9000,https://demo.example.com\n";
-    write(`project/${FUNCTIONS_ENV}`, chosen);
-    devStart(2);
-    expect(read(FUNCTIONS_ENV)).toContain(chosen);
-  });
+      it("keeps the addresses a developer chose", () => {
+        setup(configWith(checkoutConfig, FORK));
+        const chosen =
+          "NEXT_PUBLIC_SITE_URL=https://demo.example.com\n" +
+          "ALLOWED_ORIGINS=http://localhost:9000,https://demo.example.com\n";
+        write(`project/${FUNCTIONS_ENV}`, chosen);
+        devStart(2);
+        expect(read(FUNCTIONS_ENV)).toContain(chosen);
+      });
 
-  it("sets the function env API address, and keeps the one a developer chose", () => {
-    setup(FORK);
-    const phone = "LOCAL_API_URL=http://192.168.1.20:54321\n";
-    write(`project/${FUNCTIONS_ENV}`, phone);
-    devStart(2);
-    expect(read(FUNCTIONS_ENV).match(/^LOCAL_API_URL=.*\n/gm)).toEqual([phone]);
+      it("sets the function env API address, and keeps the one a developer chose", () => {
+        setup(configWith(checkoutConfig, FORK));
+        const phone = "LOCAL_API_URL=http://192.168.1.20:54321\n";
+        write(`project/${FUNCTIONS_ENV}`, phone);
+        devStart(2);
+        expect(read(FUNCTIONS_ENV).match(/^LOCAL_API_URL=.*\n/gm)).toEqual([phone]);
 
-    write(`project/${FUNCTIONS_ENV}`, "LOCAL_API_URL=http://localhost:54321\n");
-    devStart(2);
-    expect(read(FUNCTIONS_ENV)).toContain(`LOCAL_API_URL=http://localhost:${FORK.api + 20}\n`);
-  });
+        write(`project/${FUNCTIONS_ENV}`, "LOCAL_API_URL=http://localhost:54321\n");
+        devStart(2);
+        expect(read(FUNCTIONS_ENV)).toContain(`LOCAL_API_URL=http://localhost:${FORK.api + 20}\n`);
+      });
 
-  it("moves any other Supabase port, and keeps the port of an external mail server", () => {
-    const smtp = '\n[auth.email.smtp]\nhost = "smtp.example.com"\nport = 587\n';
-    const extra = (offset: number) =>
-      `\n[new_service]\npop3_port = ${FORK.api + 5 + offset}\nport = ${FORK.api + 7 + offset}\n`;
-    setup(FORK, (config) => config + smtp + extra(0));
-    devStart(2);
-    expect(read(CONFIG)).toContain(smtp + extra(20));
-  });
+      it("moves any other Supabase port, and keeps the port of an external mail server", () => {
+        const smtp = '\n[auth.email.smtp]\nhost = "smtp.example.com"\nport = 587\n';
+        const extra = (offset: number) =>
+          `\n[new_service]\npop3_port = ${FORK.api + 5 + offset}\nport = ${FORK.api + 7 + offset}\n`;
+        setup(configWith(checkoutConfig, FORK) + smtp + extra(0));
+        devStart(2);
+        expect(read(CONFIG)).toContain(smtp + extra(20));
+      });
 
-  it.each([
-    ["left the email hook behind", TEMPLATE, "port = 54321", "port = 54341"],
-    ["did not move the ports of a fork", FORK, 'project_id = "pareto"', 'project_id = "pareto-2"'],
-  ])("stops on a worktree config where the old script %s", (_what, ports, before, after) => {
-    setup(ports);
-    const marked = `${MARKER}\n${read(CONFIG)}`.replace(before, after);
-    write(`project/${CONFIG}`, marked);
-    expect(() => devStart(2)).toThrow(/git checkout supabase\/config\.toml/);
-    expect(read(CONFIG)).toBe(marked);
-  });
-});
+      it.each([
+        ["left the email hook behind", TEMPLATE_PORTS, "port = 54321", "port = 54341"],
+        [
+          "did not move the ports of a fork",
+          FORK,
+          'project_id = "pareto"',
+          'project_id = "pareto-2"',
+        ],
+      ])("stops on a worktree config where the old script %s", (_what, ports, before, after) => {
+        setup(configWith(checkoutConfig, ports));
+        const marked = `${MARKER}\n${read(CONFIG)}`.replace(before, after);
+        write(`project/${CONFIG}`, marked);
+        expect(() => devStart(2)).toThrow(/git checkout supabase\/config\.toml/);
+        expect(read(CONFIG)).toBe(marked);
+      });
+    });
+  },
+);
