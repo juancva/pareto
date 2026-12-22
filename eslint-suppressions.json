@@ -1,9 +1,4 @@
 {
-  ".claire/worktrees/agent-a81944730c951ac78/apps/web/components/admin/audit-log/detail-sheet.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "apps/web/app/(auth)/update-password/page.tsx": {
     "local/no-comments": {
       "count": 1

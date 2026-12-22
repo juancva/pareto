@@ -84,7 +84,7 @@ BEGIN
     IF has_function_privilege('authenticated', sig, 'EXECUTE')
        OR has_function_privilege('anon', sig, 'EXECUTE') THEN
       RAISE EXCEPTION
-        'POST-SQUASH HARDENING REGRESSED (Class A): % is EXECUTE-able by anon/authenticated. Re-apply the post_squash_security_hardening migration.', sig;
+        'POST-SQUASH HARDENING REGRESSED (Class A): % is EXECUTE-able by anon/authenticated. Restore REVOKE EXECUTE ... FROM PUBLIC, anon, authenticated.', sig;
     END IF;
   END LOOP;
 
@@ -117,14 +117,14 @@ BEGIN
     IF has_function_privilege('authenticated', sig, 'EXECUTE')
        OR has_function_privilege('anon', sig, 'EXECUTE') THEN
       RAISE EXCEPTION
-        'ANON-GRANT LEAST PRIVILEGE REGRESSED (Class D1): % is EXECUTE-able by anon/authenticated. Re-apply 20260531032538_anon_grant_least_privilege.', sig;
+        'ANON-GRANT LEAST PRIVILEGE REGRESSED (Class D1): % is EXECUTE-able by anon/authenticated. Restore REVOKE EXECUTE ... FROM PUBLIC, anon, authenticated.', sig;
     END IF;
   END LOOP;
 
   FOREACH sig IN ARRAY d2_no_anon_keep_auth LOOP
     IF has_function_privilege('anon', sig, 'EXECUTE') THEN
       RAISE EXCEPTION
-        'ANON-GRANT LEAST PRIVILEGE REGRESSED (Class D2): % is still EXECUTE-able by anon. Re-apply 20260531032538_anon_grant_least_privilege.', sig;
+        'ANON-GRANT LEAST PRIVILEGE REGRESSED (Class D2): % is still EXECUTE-able by anon. Restore REVOKE EXECUTE ... FROM PUBLIC, anon.', sig;
     END IF;
     IF NOT has_function_privilege('authenticated', sig, 'EXECUTE') THEN
       RAISE EXCEPTION
@@ -145,7 +145,7 @@ BEGIN
     WHERE privilege <> 'SELECT'
   LOOP
     RAISE EXCEPTION
-      'CLIENT WRITE GRANT REGRESSED (Class F): %. Re-apply 20261222173736_clients_write_only_through_functions.', sig;
+      'CLIENT WRITE GRANT REGRESSED (Class F): %. Revoke it: browser roles only read tables (ADR-0140).', sig;
   END LOOP;
   IF EXISTS (
     SELECT 1 FROM pg_policies
@@ -153,7 +153,7 @@ BEGIN
       AND policyname ~ '^(files|temp)_'
   ) THEN
     RAISE EXCEPTION
-      'CLIENT WRITE POLICY REGRESSED (Class F): the files or temp bucket accepts an upload without a signed URL. Re-apply 20261222173736_clients_write_only_through_functions.';
+      'CLIENT WRITE POLICY REGRESSED (Class F): the files or temp bucket accepts an upload without a signed URL. Drop the files_ and temp_ write policies on storage.objects (ADR-0140).';
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_trigger
@@ -166,11 +166,11 @@ BEGIN
 
   IF NOT has_function_privilege('supabase_auth_admin', 'public.custom_access_token_hook(jsonb)', 'EXECUTE') THEN
     RAISE EXCEPTION
-      'POST-SQUASH HARDENING REGRESSED (Class G): supabase_auth_admin lost EXECUTE on custom_access_token_hook. ALL logins will brick once GoTrue invokes the hook. Re-apply 20260607130000_custom_access_token_hook.';
+      'POST-SQUASH HARDENING REGRESSED (Class G): supabase_auth_admin lost EXECUTE on custom_access_token_hook. ALL logins will brick once GoTrue invokes the hook. Restore GRANT EXECUTE ... TO supabase_auth_admin.';
   END IF;
   IF NOT has_table_privilege('supabase_auth_admin', 'public.profiles', 'SELECT') THEN
     RAISE EXCEPTION
-      'POST-SQUASH HARDENING REGRESSED (Class G): supabase_auth_admin lost SELECT on profiles. The hook fails open: app_role claim silently absent, role routing falls back to the database. Re-apply 20260607130000_custom_access_token_hook.';
+      'POST-SQUASH HARDENING REGRESSED (Class G): supabase_auth_admin lost SELECT on profiles. The hook fails open: app_role claim silently absent, role routing falls back to the database. Restore GRANT SELECT ON public.profiles TO supabase_auth_admin.';
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_policies
@@ -178,12 +178,12 @@ BEGIN
       AND policyname = 'profiles_select_auth_admin'
   ) THEN
     RAISE EXCEPTION
-      'POST-SQUASH HARDENING REGRESSED (Class G): profiles_select_auth_admin policy missing. Under FORCE RLS the hook reads 0 rows and defaults everyone to standard: admins lose the claim and get bounced off /admin. Re-apply 20260607130000_custom_access_token_hook.';
+      'POST-SQUASH HARDENING REGRESSED (Class G): profiles_select_auth_admin policy missing. Under FORCE RLS the hook reads 0 rows and defaults everyone to standard: admins lose the claim and get bounced off /admin. Restore the policy: FOR SELECT TO supabase_auth_admin USING (true).';
   END IF;
   IF has_function_privilege('authenticated', 'public.custom_access_token_hook(jsonb)', 'EXECUTE')
      OR has_function_privilege('anon', 'public.custom_access_token_hook(jsonb)', 'EXECUTE') THEN
     RAISE EXCEPTION
-      'POST-SQUASH HARDENING REGRESSED (Class G): custom_access_token_hook is EXECUTE-able by anon/authenticated. Least privilege: only supabase_auth_admin may run it. Re-apply 20260607130000_custom_access_token_hook.';
+      'POST-SQUASH HARDENING REGRESSED (Class G): custom_access_token_hook is EXECUTE-able by anon/authenticated. Least privilege: only supabase_auth_admin may run it. Restore REVOKE EXECUTE ... FROM PUBLIC, anon, authenticated.';
   END IF;
 
   FOR sig IN
@@ -203,14 +203,14 @@ BEGIN
   ] LOOP
     IF NOT EXISTS (SELECT 1 FROM cron.job WHERE jobname = sig AND active) THEN
       RAISE EXCEPTION
-        'POST-SQUASH HARDENING REGRESSED (Class I): cron job % is missing or inactive. Re-apply 20261222045600_reapply_after_squash and 20261222060000_restore_upload_cleanup_job.', sig;
+        'POST-SQUASH HARDENING REGRESSED (Class I): cron job % is missing or inactive. Schedule it again with cron.schedule (ADR-0122).', sig;
     END IF;
   END LOOP;
 
   FOREACH sig IN ARRAY ARRAY['app_name', 'email_welcome_enabled'] LOOP
     IF NOT EXISTS (SELECT 1 FROM public.app_settings WHERE key = sig AND deleted_at IS NULL) THEN
       RAISE EXCEPTION
-        'POST-SQUASH HARDENING REGRESSED (Class J): app_settings row % is missing. Re-apply the insert in 20261222045600_reapply_after_squash.', sig;
+        'POST-SQUASH HARDENING REGRESSED (Class J): app_settings row % is missing. Insert it again with its default value.', sig;
     END IF;
   END LOOP;
 

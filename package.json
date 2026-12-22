@@ -12,7 +12,7 @@
     "lint": "eslint . --cache --cache-location node_modules/.cache/eslint/",
     "test": "turbo run test",
     "test:critical": "turbo run test:critical",
-    "test:functions": "deno test --no-lock --allow-env --allow-net --allow-read --node-modules-dir=none --no-check supabase/functions/",
+    "test:functions": "deno test --no-lock --allow-env --allow-net --allow-read --node-modules-dir=none supabase/functions/",
     "restore": "pnpm install --frozen-lockfile",
     "email:status": "bash scripts/email-mode.sh status",
     "email:mailpit": "bash scripts/email-mode.sh mailpit",

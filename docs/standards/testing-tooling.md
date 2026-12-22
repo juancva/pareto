@@ -22,7 +22,7 @@ There is no Playwright, no pgTAP, no MSW and no visual regression suite. Mock th
 ```bash
 pnpm test:critical     # auth, sessions, security, realtime, validators
 pnpm test              # unit tests of every workspace (what CI runs)
-pnpm test:functions    # Edge Functions (Deno)
+pnpm test:functions    # Edge Functions (Deno), with their types
 
 # need a local Supabase (and, for E2E, a running app)
 SUPABASE_INTEGRATION=1 pnpm turbo test:integration --filter=@repo/web
