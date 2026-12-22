@@ -75,9 +75,7 @@ describe("useAuthForm", () => {
     });
 
     expect(mockHandleAuthError).toHaveBeenCalledWith(error);
-    expect(result.current.form.getFieldState("root" as never).error?.message).toBe(
-      "mapped: Invalid login",
-    );
+    expect(result.current.form.formState.errors.root?.message).toBe("mapped: Invalid login");
   });
 
   it("does NOT call onSubmit when schema validation fails", async () => {
