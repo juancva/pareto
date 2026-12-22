@@ -166,7 +166,7 @@ describe("generateRecoveryLinkAction", () => {
 
       const res = await generateRecoveryLinkAction({ email: "phantom@example.com" });
 
-      expect(res.error?.code).toBe("cannot_modify_admin");
+      expect(res.error?.code).toBe("not_found");
       expect(mockGenerateLink).not.toHaveBeenCalled();
       expect(mockLogAudit).toHaveBeenCalledExactlyOnceWith({
         userId: ADMIN_ACTOR,
@@ -277,7 +277,7 @@ describe("sendPasswordResetEmailAction", () => {
 
       const res = await sendPasswordResetEmailAction({ email: "phantom@example.com" });
 
-      expect(res.error?.code).toBe("cannot_modify_admin");
+      expect(res.error?.code).toBe("not_found");
       expect(mockResetPasswordForEmail).not.toHaveBeenCalled();
       expect(mockLogAudit).toHaveBeenCalledExactlyOnceWith({
         userId: ADMIN_ACTOR,
@@ -405,7 +405,7 @@ describe("changeUserEmailAction", () => {
         newEmail: "new@example.com",
       });
 
-      expect(res.error?.code).toBe("cannot_modify_admin");
+      expect(res.error?.code).toBe("not_found");
       expect(mockUpdateUserById).not.toHaveBeenCalled();
       expect(mockLogAudit).toHaveBeenCalledExactlyOnceWith({
         userId: ADMIN_ACTOR,

@@ -47,7 +47,7 @@ async function assertCanModifyUser(
       reason: "target_not_found",
       targetUserId: "id" in target ? target.id : undefined,
     });
-    return actionFail("cannot_modify_admin");
+    return actionFail("not_found");
   }
 
   if (data.id === actorUserId) return actionOk({ targetUserId: data.id });
