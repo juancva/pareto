@@ -66,7 +66,7 @@ beforeEach(() => {
     get_my_profile: () => ({ data: PROFILE, error: null }),
     update_my_profile: () => ({ data: null, error: null }),
   };
-  mockRpc.mockImplementation((name: string) => Promise.resolve(answers[name]()));
+  mockRpc.mockImplementation((name: string) => Promise.resolve(answers[name]?.()));
 });
 
 describe("ProfileForm when the profile does not load", () => {
@@ -165,7 +165,7 @@ describe("ProfileForm save", () => {
       });
       expect(mockRemoveUnsavedAvatar).not.toHaveBeenCalled();
 
-      const [{ readSavedUrl }] = mockRemoveUnusedAvatars.mock.calls[0];
+      const { readSavedUrl } = mockRemoveUnusedAvatars.mock.calls[0]?.[0];
       answers.get_my_profile = () => ({
         data: { ...PROFILE, avatar_url: "u1/new.webp" },
         error: null,

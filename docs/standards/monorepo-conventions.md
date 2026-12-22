@@ -196,7 +196,7 @@ Every app and package `tsconfig.json` must extend a base from `packages/config`:
 }
 ```
 
-The base sets `strict: true`. It does not set `noUncheckedIndexedAccess`, so `arr[0].field` compiles on an array that may be empty: check for `undefined` yourself.
+The base also sets `noUncheckedIndexedAccess`, `noImplicitOverride` and `noFallthroughCasesInSwitch`, and every package typechecks its own tests. `supabase/functions/deno.json` repeats the same options, because Deno does not read the base. `exactOptionalPropertyTypes` stays off: its 56 errors were all an `undefined` passed on purpose, and three sit in `components/ui/`, which nobody edits.
 
 The PRINCIPLE (why strict, `satisfies` vs `as`, `unknown` + narrowing) lives in the user skill `standards` (`~/.agents/skills/standards/reference/code-quality.md`).
 

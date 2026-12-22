@@ -61,9 +61,7 @@ describe("performLogout", () => {
     await performLogout();
 
     expect(mockSignOut).toHaveBeenCalledExactlyOnceWith({ scope: "local" });
-    expect(fetchMock.mock.invocationCallOrder[0]).toBeLessThan(
-      mockSignOut.mock.invocationCallOrder[0],
-    );
+    expect(fetchMock).toHaveBeenCalledBefore(mockSignOut);
   });
 
   it("still signs out this browser when the server cannot be reached", async () => {

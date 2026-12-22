@@ -46,10 +46,11 @@ function useUsersTableState() {
 
   const handleSortingChange = useCallback(
     (next: SortingState) => {
-      if (next.length === 0) {
+      const [column] = next;
+      if (!column) {
         void setFilters({ "sort-by": null, "sort-dir": null, page: null });
       } else {
-        const { id, desc } = next[0];
+        const { id, desc } = column;
         const rpcField = SORT_COLUMN_MAP[id] ?? "created_at";
         void setFilters({
           "sort-by": rpcField,

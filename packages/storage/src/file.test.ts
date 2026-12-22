@@ -280,7 +280,7 @@ describe("uploadFile", () => {
         { body: { fileId: "f2", entityType: ENTITY.type, entityId: ENTITY.id } },
       ],
     ]);
-    const [, confirmation] = mockInvoke.mock.invocationCallOrder;
+    const [, confirmation = 0] = mockInvoke.mock.invocationCallOrder;
     expect(mockUploadToSignedUrl.mock.invocationCallOrder[0]).toBeLessThan(confirmation);
   });
 
@@ -299,7 +299,7 @@ describe("uploadFile", () => {
     vi.mocked(imageCompression).mockResolvedValue(new File(["x"], "blob", { type: "image/webp" }));
     await uploadFile(makeJpegFile("Playa.jpg")).catch(() => undefined);
 
-    expect(mockInvoke.mock.calls[0][1].body).toMatchObject({
+    expect(mockInvoke.mock.calls[0]?.[1].body).toMatchObject({
       fileName: "Playa.jpg",
       mimeType: "image/webp",
     });

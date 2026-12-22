@@ -140,7 +140,7 @@ describe("SignUpForm", () => {
       failure,
       expect.objectContaining({ source: "sign-up", providerCode: "unexpected_failure" }),
     );
-    const [, context] = vi.mocked(reportError).mock.calls[0];
+    const context = vi.mocked(reportError).mock.calls[0]?.[1];
     expect(alert).toHaveTextContent(String(context?.reference));
     expect(JSON.stringify(context)).not.toMatch(/new@example|Str0ngPass/);
   });

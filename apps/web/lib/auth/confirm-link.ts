@@ -1,20 +1,22 @@
-import type { EmailOtpType } from "@supabase/supabase-js";
 import { DEFAULT_AUTHENTICATED_ROUTE, validateRedirectUrl } from "@/lib/auth/redirect";
 
-const CONFIRM_LINK_TYPES: readonly EmailOtpType[] = [
+const CONFIRM_LINK_TYPES = [
   "signup",
   "recovery",
   "invite",
   "magiclink",
   "email_change",
   "email",
-];
+] as const;
 
-export const isSignupLink = (type: EmailOtpType): boolean => type === "signup" || type === "email";
+export type ConfirmLinkType = (typeof CONFIRM_LINK_TYPES)[number];
+
+export const isSignupLink = (type: ConfirmLinkType): boolean =>
+  type === "signup" || type === "email";
 
 export interface ConfirmLink {
   tokenHash: string;
-  type: EmailOtpType;
+  type: ConfirmLinkType;
   next: string;
 }
 

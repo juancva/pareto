@@ -149,7 +149,7 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
   async function isDenied(name: string, persona: Persona) {
     const callerId = persona === "signedOut" ? UNKNOWN_ID : fixture.ids[persona];
     const args =
-      name === "immutable_unaccent" ? { "": "é" } : FUNCTIONS[name].args?.(fixture, callerId);
+      name === "immutable_unaccent" ? { "": "é" } : FUNCTIONS[name]?.args?.(fixture, callerId);
     const { error } = await clients[persona].rpc(name, args);
     if (error?.code.startsWith("PGRST")) {
       throw new Error(`${name} was not called: ${error.code} ${error.message}`);
@@ -170,7 +170,7 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
     expect(callableBy("authenticated")).toEqual(names);
     expect(callableBy("anon")).toEqual(
       names.filter(
-        (name) => FUNCTIONS[name].allowed.includes("signedOut") || name === "get_all_legal_pages",
+        (name) => FUNCTIONS[name]?.allowed.includes("signedOut") || name === "get_all_legal_pages",
       ),
     );
   });

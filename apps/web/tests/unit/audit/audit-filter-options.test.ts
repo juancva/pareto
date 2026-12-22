@@ -16,7 +16,8 @@ function newestFunctionBodies(): Map<string, string> {
   const files = readdirSync(MIGRATIONS_DIR).filter((file) => file.endsWith(".sql"));
   for (const file of files.sort()) {
     const sql = readFileSync(join(MIGRATIONS_DIR, file), "utf8");
-    for (const [, name, body] of sql.matchAll(FUNCTION_DEFINITION)) bodies.set(name, body);
+    for (const [, name = "", body = ""] of sql.matchAll(FUNCTION_DEFINITION))
+      bodies.set(name, body);
   }
   return bodies;
 }

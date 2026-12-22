@@ -23,9 +23,9 @@ function readAllMigrations(): string {
 describe("notification flag SSoT consistency", () => {
   it("RPC whitelist matches NOTIFICATION_FLAG_KEYS", () => {
     const sql = readAllMigrations();
-    const match = sql.match(/v_allowed_keys text\[\] := ARRAY\[([^\]]+)\]/);
-    expect(match, "v_allowed_keys ARRAY not found in migration").toBeTruthy();
-    const sqlKeys = (match![1].match(/'([^']+)'/g) ?? []).map((s) => s.replace(/'/g, "")).sort();
+    const allowed = sql.match(/v_allowed_keys text\[\] := ARRAY\[([^\]]+)\]/)?.[1];
+    if (!allowed) throw new Error("v_allowed_keys ARRAY not found in migration");
+    const sqlKeys = (allowed.match(/'([^']+)'/g) ?? []).map((s) => s.replace(/'/g, "")).sort();
     expect(sqlKeys).toEqual([...NOTIFICATION_FLAG_KEYS].sort());
   });
 

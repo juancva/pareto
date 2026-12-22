@@ -72,7 +72,7 @@ describe("logError", () => {
 
     expect(mockRpc).toHaveBeenCalledOnce();
     expect(mockReportError).toHaveBeenCalledOnce();
-    const [err, context] = mockReportError.mock.calls[0];
+    const [err, context] = mockReportError.mock.calls[0] ?? [];
     expect((err as Error).message).toBe("RPC log_event failed");
     expect((err as Error).cause).toMatchObject({ code: "42501" });
     expect(context).toEqual({ fnName: "log_event" });
@@ -99,7 +99,7 @@ describe("logError — alertable escalation ({ alert: true })", () => {
       p_context: { documentType: "terms_of_service", password: "[REDACTED]" },
     });
     expect(mockReportError).toHaveBeenCalledOnce();
-    const [err, context] = mockReportError.mock.calls[0];
+    const [err, context] = mockReportError.mock.calls[0] ?? [];
     expect((err as Error).message).toBe("Consent write failed for [REDACTED]");
     expect(context).toEqual({
       source: "auth/callback",
@@ -125,7 +125,7 @@ describe("logError — alertable escalation ({ alert: true })", () => {
 
     await expect(logError("system", "Crash", {}, { alert: true })).resolves.toBeUndefined();
     expect(mockReportError).toHaveBeenCalledOnce();
-    expect((mockReportError.mock.calls[0][0] as Error).message).toBe("Crash");
+    expect((mockReportError.mock.calls[0]?.[0] as Error).message).toBe("Crash");
   });
 
   it("still pages once via fallback when the sanitizer throws before the alert page", async () => {
@@ -343,7 +343,7 @@ describe("logAudit — email fidelity (S4)", () => {
       afterData: { email: "new@example.com" },
     });
 
-    const call = mockRpc.mock.calls[0][1];
+    const call = mockRpc.mock.calls[0]?.[1];
     expect(call.p_before_data.email).toMatch(/^\w{1,3}\*{3}@/);
     expect(call.p_after_data.email).toMatch(/^\w{1,3}\*{3}@/);
   });
@@ -357,7 +357,7 @@ describe("logAudit — email fidelity (S4)", () => {
       unsafeAuditFullEmail: true,
     });
 
-    const call = mockRpc.mock.calls[0][1];
+    const call = mockRpc.mock.calls[0]?.[1];
     expect(call.p_before_data.email).toBe("juancamilo@example.com");
     expect(call.p_after_data.email).toBe("new@example.com");
   });
@@ -371,7 +371,7 @@ describe("logAudit — email fidelity (S4)", () => {
       unsafeAuditFullEmail: true,
     });
 
-    const call = mockRpc.mock.calls[0][1];
+    const call = mockRpc.mock.calls[0]?.[1];
     expect(call.p_before_data.email).toBe("juancamilo@example.com");
     expect(call.p_before_data.access_token).toBe("[REDACTED]");
   });

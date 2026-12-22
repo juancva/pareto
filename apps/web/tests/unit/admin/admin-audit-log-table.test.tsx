@@ -37,8 +37,8 @@ window.scrollTo = vi.fn();
 
 type RpcArgs = { p_cursor?: string; p_action?: string };
 
+const FIRST_PAGE = { row: "page.one", next: "cursor-1" };
 const PAGE_AFTER: Record<string, { row: string; next: string | null }> = {
-  first: { row: "page.one", next: "cursor-1" },
   "cursor-1": { row: "page.two", next: "cursor-2" },
   "cursor-2": { row: "page.three", next: null },
 };
@@ -79,7 +79,7 @@ beforeEach(() => {
   mockRpc.mockReset().mockImplementation(
     (_name: string, args: RpcArgs) =>
       new Promise((resolve) => {
-        const page = PAGE_AFTER[args.p_cursor ?? "first"];
+        const page = PAGE_AFTER[args.p_cursor ?? ""] ?? FIRST_PAGE;
         answerPending.push(() =>
           resolve({
             data: {

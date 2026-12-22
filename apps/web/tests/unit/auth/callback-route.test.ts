@@ -137,12 +137,10 @@ describe("GET /callback", () => {
       expect(mockCompleteSignup).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ session, source: "auth/callback" }),
       );
-      const { flags } = mockCompleteSignup.mock.calls[0][0] as { flags: URLSearchParams };
+      const { flags } = mockCompleteSignup.mock.calls[0]?.[0] as { flags: URLSearchParams };
       expect(flags.get("consent")).toBe("1");
       expect(flags.get("welcome")).toBe("1");
-      expect(mockCompleteSignup.mock.invocationCallOrder[0]).toBeLessThan(
-        mockRedirect.mock.invocationCallOrder[0],
-      );
+      expect(mockCompleteSignup).toHaveBeenCalledBefore(mockRedirect);
     });
 
     it("does not complete the signup when the exchange fails", async () => {

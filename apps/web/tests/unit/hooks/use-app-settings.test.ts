@@ -132,7 +132,7 @@ describe("useAppSettings", () => {
     const { result } = renderHook(() => useAppSettings(), { wrapper: Wrapper });
 
     await waitFor(() => expect(mockRpc).toHaveBeenCalled());
-    await waitFor(() => result.current.isSuccess);
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toEqual([]);
   });
 
@@ -142,7 +142,7 @@ describe("useAppSettings", () => {
 
     const { result } = renderHook(() => useAppSettings(), { wrapper: Wrapper });
 
-    await waitFor(() => result.current.isError);
+    await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.error).toBeDefined();
   });
 });
@@ -162,7 +162,7 @@ describe("useUpsertAppSetting", () => {
       result.current.mutate({ key: "site_name", value: "NewName" });
     });
 
-    await waitFor(() => result.current.isSuccess);
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
     expect(mockUpsertAction).toHaveBeenCalledWith({
       key: "site_name",
@@ -186,7 +186,7 @@ describe("useUpsertAppSetting", () => {
       });
     });
 
-    await waitFor(() => result.current.isSuccess);
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
     expect(mockUpsertAction).toHaveBeenCalledWith({
       key: "feature_flag",
@@ -207,7 +207,7 @@ describe("useUpsertAppSetting", () => {
       result.current.mutate({ key: "site_name", value: "Test" });
     });
 
-    await waitFor(() => result.current.isError);
+    await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.error).toBeDefined();
   });
 });

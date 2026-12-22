@@ -106,8 +106,9 @@ describe("useAdminUsers", () => {
 
     await waitFor(() => {
       const d = result.current.data;
-      if (!result.current.isSuccess || d == null) return false;
-      const user = d.users[0];
+      if (d == null) throw new Error("still loading");
+      const [user] = d.users;
+      if (!user) throw new Error("no user");
       expect(user.id).toBe("user-111");
       expect(user.firstName).toBe("Elena");
       expect(user.lastName).toBe("Reyes");
@@ -115,7 +116,6 @@ describe("useAdminUsers", () => {
       expect(user.orgRole).toBe("member");
       expect(user.isActive).toBe(true);
       expect(user.createdAt).toBe("2025-02-01T00:00:00Z");
-      return true;
     });
   });
 
@@ -127,12 +127,11 @@ describe("useAdminUsers", () => {
 
     await waitFor(() => {
       const d = result.current.data;
-      if (!result.current.isSuccess || d == null) return false;
+      if (d == null) throw new Error("still loading");
       expect(d.total).toBe(1);
       expect(d.page).toBe(1);
       expect(d.pageSize).toBe(10);
       expect(d.totalPages).toBe(1);
-      return true;
     });
   });
 
@@ -147,9 +146,8 @@ describe("useAdminUsers", () => {
 
     await waitFor(() => {
       const d = result.current.data;
-      if (!result.current.isSuccess || d == null) return false;
+      if (d == null) throw new Error("still loading");
       expect(d.users).toEqual([]);
-      return true;
     });
   });
 
@@ -160,7 +158,7 @@ describe("useAdminUsers", () => {
 
     const { result } = renderHook(() => useAdminUsers(ADMIN_PARAMS), { wrapper: Wrapper });
 
-    await waitFor(() => result.current.isError);
+    await waitFor(() => expect(result.current.isError).toBe(true));
     expect(mockToAppError).toHaveBeenCalledWith(dbErr);
   });
 
@@ -170,7 +168,7 @@ describe("useAdminUsers", () => {
 
     const { result } = renderHook(() => useAdminUsers(ADMIN_PARAMS), { wrapper: Wrapper });
 
-    await waitFor(() => result.current.isSuccess && result.current.data != null);
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
     const cached = queryClient.getQueriesData({ queryKey: adminUsersKeys.all });
     expect(cached.length).toBeGreaterThan(0);
   });
@@ -206,7 +204,7 @@ describe("useUpdateUserRole", () => {
       expectedUpdatedAt: "version-1",
     });
 
-    await waitFor(() => result.current.isError);
+    await waitFor(() => expect(result.current.isError).toBe(true));
     expect(mockToAppError).toHaveBeenCalledWith(dbErr);
   });
 
@@ -220,7 +218,7 @@ describe("useUpdateUserRole", () => {
     const { result } = renderHook(() => useUpdateUserRole(), { wrapper: Wrapper });
     result.current.mutate({ userId: "user-333", newRole: "admin", expectedUpdatedAt: "version-1" });
 
-    await waitFor(() => result.current.isError);
+    await waitFor(() => expect(result.current.isError).toBe(true));
     expect(mockReportError).toHaveBeenCalled();
   });
 });
@@ -247,7 +245,7 @@ describe("useDeactivateUser", () => {
     const { result } = renderHook(() => useDeactivateUser(), { wrapper: Wrapper });
     result.current.mutate("user-555");
 
-    await waitFor(() => result.current.isError);
+    await waitFor(() => expect(result.current.isError).toBe(true));
     expect(mockToAppError).toHaveBeenCalledWith(dbErr);
   });
 });
@@ -274,7 +272,7 @@ describe("useReactivateUser", () => {
     const { result } = renderHook(() => useReactivateUser(), { wrapper: Wrapper });
     result.current.mutate("user-777");
 
-    await waitFor(() => result.current.isError);
+    await waitFor(() => expect(result.current.isError).toBe(true));
     expect(mockToAppError).toHaveBeenCalledWith(dbErr);
   });
 });

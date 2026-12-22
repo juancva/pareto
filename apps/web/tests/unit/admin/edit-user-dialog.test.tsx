@@ -225,8 +225,8 @@ describe("EditUserDialog", () => {
     save();
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    const [check, write] = rpc.mock.invocationCallOrder;
-    const [upload] = uploadAvatar.mock.invocationCallOrder;
+    const [check = 0, write = 0] = rpc.mock.invocationCallOrder;
+    const [upload = 0] = uploadAvatar.mock.invocationCallOrder;
     expect([check, upload, write]).toEqual([check, upload, write].toSorted((a, b) => a - b));
     expect(callsTo("admin_update_user_profile")).toEqual([
       expect.objectContaining({ p_expected_updated_at: "version-1", p_first_name: undefined }),

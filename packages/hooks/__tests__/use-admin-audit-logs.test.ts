@@ -121,8 +121,9 @@ describe("useAdminAuditLogs", () => {
 
     await waitFor(() => {
       const d = result.current.data;
-      if (!result.current.isSuccess || d == null) return false;
-      const entry = d.data[0];
+      if (d == null) throw new Error("still loading");
+      const [entry] = d.data;
+      if (!entry) throw new Error("no audit entry");
       expect(entry.id).toBe("log-001");
       expect(entry.userId).toBe("user-abc");
       expect(entry.userFirstName).toBe("Carlos");
@@ -135,7 +136,6 @@ describe("useAdminAuditLogs", () => {
       expect(entry.afterData).toEqual({ app_role: "admin" });
       expect(entry.ipAddress).toBe("192.168.1.1");
       expect(entry.createdAt).toBe("2025-03-15T10:00:00Z");
-      return true;
     });
   });
 
@@ -152,10 +152,9 @@ describe("useAdminAuditLogs", () => {
 
     await waitFor(() => {
       const d = result.current.data;
-      if (!result.current.isSuccess || d == null) return false;
+      if (d == null) throw new Error("still loading");
       expect(d.hasMore).toBe(true);
       expect(d.nextCursor).toBe("next-cursor");
-      return true;
     });
   });
 
@@ -170,9 +169,8 @@ describe("useAdminAuditLogs", () => {
 
     await waitFor(() => {
       const d = result.current.data;
-      if (!result.current.isSuccess || d == null) return false;
+      if (d == null) throw new Error("still loading");
       expect(d.data).toEqual([]);
-      return true;
     });
   });
 
@@ -183,7 +181,7 @@ describe("useAdminAuditLogs", () => {
 
     const { result } = renderHook(() => useAdminAuditLogs({}), { wrapper: Wrapper });
 
-    await waitFor(() => result.current.isError);
+    await waitFor(() => expect(result.current.isError).toBe(true));
     expect(mockToAppError).toHaveBeenCalledWith(dbErr);
   });
 

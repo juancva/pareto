@@ -105,7 +105,7 @@ describe("useRealtimeProfile — connection lifecycle", () => {
     renderHook(() => useRealtimeProfile(), { wrapper: Wrapper });
 
     await vi.waitFor(() => expect(mockChannel).toHaveBeenCalledTimes(1));
-    const firstChannel = mockChannel.mock.results[0].value;
+    const firstChannel = mockChannel.mock.results[0]?.value;
 
     const fireEvent = (globalThis as Record<string, unknown>).__fireAuthEvent as
       ((event: string) => void) | undefined;
@@ -127,7 +127,7 @@ describe("useRealtimeProfile — connection lifecycle", () => {
     renderHook(() => useRealtimeProfile(), { wrapper: Wrapper });
     await vi.waitFor(() => expect(mockSubscribe).toHaveBeenCalledOnce());
     const emitStatus = (connection: number, status: string) =>
-      mockSubscribe.mock.calls[connection][0](status);
+      mockSubscribe.mock.calls[connection]?.[0](status);
     emitStatus(0, "SUBSCRIBED");
     mockRemoveChannel.mockImplementationOnce(() => emitStatus(0, "CLOSED"));
 
@@ -176,7 +176,7 @@ describe("useRealtimeProfile — connection lifecycle", () => {
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
     renderHook(() => useRealtimeProfile(), { wrapper: Wrapper });
     await vi.waitFor(() => expect(mockSubscribe).toHaveBeenCalled());
-    const emitStatus = (status: string) => mockSubscribe.mock.calls[0][0]?.(status);
+    const emitStatus = (status: string) => mockSubscribe.mock.calls[0]?.[0]?.(status);
 
     emitStatus("SUBSCRIBED");
     expect(invalidate).not.toHaveBeenCalled();
@@ -193,7 +193,7 @@ describe("useRealtimeProfile — connection lifecycle", () => {
     await vi.waitFor(() => expect(mockChannel).toHaveBeenCalled());
 
     const unsubscribeSpy =
-      mockOnAuthStateChange.mock.results[0].value.data.subscription.unsubscribe;
+      mockOnAuthStateChange.mock.results[0]?.value.data.subscription.unsubscribe;
     unmount();
 
     expect(unsubscribeSpy).toHaveBeenCalled();
@@ -281,7 +281,7 @@ describe("useRealtimeProfile — app_role claim sync on profile_updated (ADR-012
     await fireProfileUpdated(onError);
 
     await vi.waitFor(() => expect(onError).toHaveBeenCalledOnce());
-    expect(onError.mock.calls[0][0]).toBe(failure);
+    expect(onError.mock.calls[0]?.[0]).toBe(failure);
   });
 
   it("does not report the refresh that fails because the person signed out", async () => {
@@ -306,7 +306,7 @@ describe("useRealtimeProfile — app_role claim sync on profile_updated (ADR-012
 
     await fireProfileUpdated();
     await vi.waitFor(() => expect(mockRefreshSession).toHaveBeenCalledTimes(1));
-    mockOn.mock.calls[0][2]({ event: "profile_updated" });
+    mockOn.mock.calls[0]?.[2]({ event: "profile_updated" });
 
     await vi.waitFor(() => expect(mockRefreshSession).toHaveBeenCalledTimes(2));
   });
@@ -318,7 +318,7 @@ describe("useRealtimeProfile — app_role claim sync on profile_updated (ADR-012
     await fireProfileUpdated();
     await vi.waitFor(() => expect(mockRefreshSession).toHaveBeenCalledTimes(1));
 
-    const emitStatus = mockSubscribe.mock.calls[0][0] as (status: string) => void;
+    const emitStatus = mockSubscribe.mock.calls[0]?.[0] as (status: string) => void;
     emitStatus("CHANNEL_ERROR");
     emitStatus("SUBSCRIBED");
     await vi.waitFor(() => expect(mockGetClaims).toHaveBeenCalledTimes(3));
@@ -336,7 +336,7 @@ describe("useRealtimeProfile — app_role claim sync on profile_updated (ADR-012
     await fireProfileUpdated();
     await vi.waitFor(() => expect(mockRefreshSession).toHaveBeenCalledTimes(1));
     await new Promise((resolve) => setTimeout(resolve, 0));
-    mockOn.mock.calls[0][2]({ event: "profile_updated" });
+    mockOn.mock.calls[0]?.[2]({ event: "profile_updated" });
 
     await vi.waitFor(() => expect(mockRefreshSession).toHaveBeenCalledTimes(2));
   });
@@ -345,7 +345,7 @@ describe("useRealtimeProfile — app_role claim sync on profile_updated (ADR-012
     const claimRole = (appRole: string) =>
       mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-123", app_role: appRole } } });
     const profileUpdated = async (getClaimsCalls: number) => {
-      mockOn.mock.calls[0][2]({ event: "profile_updated" });
+      mockOn.mock.calls[0]?.[2]({ event: "profile_updated" });
       await vi.waitFor(() => expect(mockGetClaims).toHaveBeenCalledTimes(getClaimsCalls));
       await new Promise((resolve) => setTimeout(resolve, 0));
     };

@@ -9,7 +9,7 @@ const { mockRpc, mockLogError, cachedResults, lifetimesUsed } = vi.hoisted(() =>
 
 vi.mock("next/cache", () => ({
   unstable_cache:
-    (fn: () => Promise<unknown>, [key]: string[], { revalidate }: { revalidate: number }) =>
+    (fn: () => Promise<unknown>, [key]: [string], { revalidate }: { revalidate: number }) =>
     async () => {
       lifetimesUsed.add(revalidate);
       if (!cachedResults.has(key)) cachedResults.set(key, await fn());

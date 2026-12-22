@@ -32,7 +32,7 @@ export function useEditUserForm(user: AdminUser, onClose: () => void) {
     const { saved, notSaved, error } = failure;
     if (saved.some(({ key }) => key === "profile")) setAvatar(NO_AVATAR_CHANGE);
     const belongsToTheEmailField =
-      notSaved[0].key === "email" && FIXED_IN_THE_EMAIL_FIELD.has(toAppError(error).code);
+      notSaved[0]?.key === "email" && FIXED_IN_THE_EMAIL_FIELD.has(toAppError(error).code);
     if (belongsToTheEmailField) form.setError("email", { message: errorText(error) });
     form.setError("root", {
       message: partsSummary(failure, { withReason: !belongsToTheEmailField }),

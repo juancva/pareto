@@ -128,7 +128,10 @@ Deno.test({
   sanitizeResources: false,
   async fn() {
     const batches = [["stuck", "a"], ["stuck", "b"], ["stuck"]];
-    assertEquals(await removedPathsPerBatch((batch) => batches[batch]), [["stuck", "a"], ["b"]]);
+    assertEquals(await removedPathsPerBatch((batch) => batches[batch] ?? []), [
+      ["stuck", "a"],
+      ["b"],
+    ]);
   },
 });
 

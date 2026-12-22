@@ -211,7 +211,8 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     it("removes from storage what no live row uses, and only for the server", async () => {
       const request = () => call("storage-create-upload-url", { ...UPLOAD, bucket: "files" });
       const [abandoned, deleted, kept] = [await request(), await request(), await request()];
-      const paths = [abandoned, deleted, kept].map(({ data }) => data.path as string);
+      const pathOf = ({ data }: { data?: { path: string } }) => data?.path ?? "";
+      const paths = [pathOf(abandoned), pathOf(deleted), pathOf(kept)] as const;
       pathsToRemove.push(...paths);
 
       await putObject("files", abandoned.data, CONTENT);

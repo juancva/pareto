@@ -41,7 +41,8 @@ function newestSignatures(): Map<string, string> {
     const sql = readFileSync(join(MIGRATIONS, file), "utf8").replace(/^\s*--.*$/gm, "");
     for (const match of sql.matchAll(FUNCTION_DEFINITION)) {
       const types = readParameters(sql, match.index + match[0].length).map(typeOf);
-      signatures.set(match[1], `public.${match[1]}(${types.join(", ")})`);
+      const [, name = ""] = match;
+      signatures.set(name, `public.${name}(${types.join(", ")})`);
     }
   }
   return signatures;
@@ -57,6 +58,6 @@ it("names every function by its newest signature, because Postgres fails on one 
   const named = [...readFileSync(PROBE, "utf8").matchAll(/'(public\.(\w+)\([^']*\))'/g)];
   expect(named.length).toBeGreaterThan(50);
   expect(named.map(([, signature]) => signature)).toEqual(
-    named.map(([, , name]) => newest.get(name)),
+    named.map(([, , name = ""]) => newest.get(name)),
   );
 });

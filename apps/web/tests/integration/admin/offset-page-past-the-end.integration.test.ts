@@ -9,7 +9,12 @@ const SUPABASE_URL = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
 const PASSWORD = "Ab12345678.";
 const RUN_ID = `${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
 const LARGEST_INTEGER = 2_147_483_647;
-const EMAILS = ["a", "b", "c"].map((letter) => `past-end-${RUN_ID}-${letter}@example.com`);
+const ADMIN_EMAIL = `past-end-${RUN_ID}-a@example.com`;
+const EMAILS = [
+  ADMIN_EMAIL,
+  `past-end-${RUN_ID}-b@example.com`,
+  `past-end-${RUN_ID}-c@example.com`,
+];
 
 interface Page {
   data: { email: string }[];
@@ -60,7 +65,7 @@ describe.skipIf(!RUN)("offset pages past the end (integration)", () => {
     if (adminError) throw new Error(`admin fixture failed: ${adminError.message}`);
 
     const { error: signInError } = await caller.auth.signInWithPassword({
-      email: EMAILS[0],
+      email: ADMIN_EMAIL,
       password: PASSWORD,
     });
     if (signInError) throw new Error(`sign-in failed: ${signInError.message}`);

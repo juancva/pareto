@@ -65,9 +65,10 @@ async function call({
   let requests: CapturedRequest[] = [];
   const logged = await captureConsole(() =>
     withStubbedFetch({ ...healthyRoutes, ...routes }, async (captured) => {
-      [response] = await Promise.all(
+      const answers = await Promise.all(
         Array.from({ length: timesAtOnce }, () => handler(request.clone())),
       );
+      response = answers[0] ?? response;
       requests = captured;
     }),
   );
