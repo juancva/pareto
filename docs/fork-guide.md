@@ -46,7 +46,7 @@ Test users and local services: [operations-sop/local-setup.md](operations-sop/lo
 
 **Account deactivation.** Admins use `deactivate_user` and `reactivate_user`. Before you add a self-service version, decide:
 
-- Whether other members still see a deactivated profile. Today they do: the row policy on `profiles` does not look at `is_active`.
+- Whether other members still see a deactivated profile. Today they do not: a client reads only its own profile, and `get_organization_members`, which only organization admins can call, lists active members.
 - What happens to the content they created. Today nothing changes.
 - Whether you also need deletion. Deactivation keeps the personal data, so it does not cover a legal request to be forgotten, and no delete flow exists.
 
