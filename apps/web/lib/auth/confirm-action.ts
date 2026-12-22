@@ -8,6 +8,19 @@ import { getAppRoleClaim, resolveDestination } from "@/lib/auth/resolve-destinat
 import { logError } from "@/lib/logging";
 import { createClient } from "@/lib/supabase/server";
 
+type ServerClient = Awaited<ReturnType<typeof createClient>>;
+
+async function closeOtherSessions(supabase: ServerClient): Promise<void> {
+  const { error } = await supabase.auth.signOut({ scope: "others" });
+  if (!error) return;
+  void logError(
+    "auth/confirm",
+    `Other sessions stayed open after an email change: ${error.message}`,
+    {},
+    { alert: true },
+  );
+}
+
 export async function confirmEmailLinkAction(formData: FormData): Promise<void> {
   const params = new URLSearchParams();
   for (const [name, value] of formData) {
@@ -35,6 +48,7 @@ export async function confirmEmailLinkAction(formData: FormData): Promise<void> 
     const sep = next.includes("?") ? "&" : "?";
     redirect(`${next}${sep}recovery=1`);
   }
+  if (type === "email_change" && data.session) await closeOtherSessions(supabase);
   if (type === "signup" || type === "email") {
     await completeSignup({
       flags: params,

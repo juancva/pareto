@@ -1,19 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { redirect } from "next/navigation";
 
-const { mockVerifyOtp, mockGetClaims, mockRpc, mockLogError, mockCompleteSignup } = vi.hoisted(
-  () => ({
+const { mockVerifyOtp, mockGetClaims, mockRpc, mockLogError, mockCompleteSignup, mockSignOut } =
+  vi.hoisted(() => ({
     mockVerifyOtp: vi.fn(),
     mockGetClaims: vi.fn(),
     mockRpc: vi.fn(),
     mockLogError: vi.fn(),
     mockCompleteSignup: vi.fn(),
-  }),
-);
+    mockSignOut: vi.fn(),
+  }));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
-    auth: { verifyOtp: mockVerifyOtp, getClaims: mockGetClaims },
+    auth: { verifyOtp: mockVerifyOtp, getClaims: mockGetClaims, signOut: mockSignOut },
     rpc: mockRpc,
   }),
 }));
@@ -141,6 +141,43 @@ describe("confirmEmailLinkAction", () => {
         expect(mockRedirect).toHaveBeenCalledWith(expectedRedirect);
         expect(mockRedirect).not.toHaveBeenCalledWith("/error?reason=invalid-params");
       }
+    });
+  });
+
+  describe("other sessions after an email change", () => {
+    const confirmEmailChange = async () => {
+      const session = { access_token: "jwt" };
+      mockVerifyOtp.mockResolvedValue({ data: { session }, error: null });
+      await confirmEmailLinkAction(makeForm({ token_hash: "hash", type: "email_change" })).catch(
+        () => {},
+      );
+    };
+
+    it("closes them once the change is confirmed", async () => {
+      mockSignOut.mockResolvedValue({ error: null });
+      await confirmEmailChange();
+      expect(mockSignOut).toHaveBeenCalledExactlyOnceWith({ scope: "others" });
+      expect(mockRedirect).toHaveBeenCalledWith("/portal/dashboard");
+    });
+
+    it("alerts when they stay open, and still lets the person in", async () => {
+      mockSignOut.mockResolvedValue({ error: { message: "service down" } });
+      await confirmEmailChange();
+      expect(mockLogError).toHaveBeenCalledExactlyOnceWith(
+        "auth/confirm",
+        expect.stringContaining("service down"),
+        {},
+        { alert: true },
+      );
+      expect(mockRedirect).toHaveBeenCalledWith("/portal/dashboard");
+    });
+
+    it("leaves other sessions open for a sign-in link", async () => {
+      mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: null });
+      await confirmEmailLinkAction(makeForm({ token_hash: "hash", type: "magiclink" })).catch(
+        () => {},
+      );
+      expect(mockSignOut).not.toHaveBeenCalled();
     });
   });
 
