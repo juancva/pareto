@@ -25,10 +25,25 @@ export function isPublishedVersion(documentType: ConsentDocumentType, version: s
   return version !== "" && PUBLISHED_VERSIONS[documentType].has(version);
 }
 
-interface AcceptedDocument {
-  userId: string;
+interface PublishedDocument {
   documentType: ConsentDocumentType;
   documentVersion: string;
+}
+
+export function readPublishedDocuments(consent: string | null): PublishedDocument[] | null {
+  const [termsVersion = "", privacyVersion = "", ...extra] = (consent ?? "").split(",");
+  const documents: PublishedDocument[] = [
+    { documentType: "terms_of_service", documentVersion: termsVersion },
+    { documentType: "privacy_policy", documentVersion: privacyVersion },
+  ];
+  const arePublished = documents.every((document) =>
+    isPublishedVersion(document.documentType, document.documentVersion),
+  );
+  return arePublished && extra.length === 0 ? documents : null;
+}
+
+interface AcceptedDocument extends PublishedDocument {
+  userId: string;
 }
 
 export async function writeConsent(

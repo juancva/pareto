@@ -26,7 +26,11 @@ function answerWelcome(respond: () => Response) {
   mockFetch.mockImplementation(async () => respond());
 }
 
-function run(query: string, session: typeof SESSION | null = SESSION) {
+function run(
+  query: string,
+  session: typeof SESSION | null = SESSION,
+  source: Params["source"] = "auth/confirm",
+) {
   const supabase = createClient("https://ref.supabase.co", "publishable-key", {
     accessToken: async () => "jwt",
     global: { fetch: mockFetch },
@@ -36,7 +40,7 @@ function run(query: string, session: typeof SESSION | null = SESSION) {
     requestHeaders: new Headers({ "user-agent": "vitest", "x-forwarded-for": "203.0.113.42" }),
     supabase: supabase as unknown as Params["supabase"],
     session: session as Params["session"],
-    source: "auth/confirm",
+    source,
   });
 }
 
@@ -99,6 +103,17 @@ describe("completeSignup", () => {
     expect(mockRpc).not.toHaveBeenCalled();
     expect(mockLogError).toHaveBeenCalledWith(
       "auth/confirm",
+      "Failed to record consent post-confirmation",
+      expect.anything(),
+      { alert: true },
+    );
+  });
+
+  it("records nothing from /callback, which never showed the terms, and raises an alert", async () => {
+    await run("consent=3.1,2.0", SESSION, "auth/callback");
+    expect(mockRpc).not.toHaveBeenCalled();
+    expect(mockLogError).toHaveBeenCalledExactlyOnceWith(
+      "auth/callback",
       "Failed to record consent post-confirmation",
       expect.anything(),
       { alert: true },

@@ -23,6 +23,23 @@ function LegalLink({ href, children }: { href: string; children: string }) {
   );
 }
 
+function LegalLinks() {
+  return (
+    <>
+      <LegalLink href={CONSENT_CONFIG.termsUrl}>Terms of service</LegalLink> and{" "}
+      <LegalLink href={CONSENT_CONFIG.privacyUrl}>Privacy policy</LegalLink>
+    </>
+  );
+}
+
+export function ContinuingAcceptsTerms() {
+  return (
+    <p className="text-muted-foreground text-sm">
+      By continuing, you accept the <LegalLinks />.
+    </p>
+  );
+}
+
 export function TermsConsent({ checked, onCheckedChange, isMissing }: TermsConsentProps) {
   return (
     <div className="flex flex-col gap-2">
@@ -36,8 +53,7 @@ export function TermsConsent({ checked, onCheckedChange, isMissing }: TermsConse
           aria-describedby={isMissing ? "terms-error" : undefined}
         />
         <label htmlFor="terms" className="text-muted-foreground text-sm leading-relaxed">
-          I agree to the <LegalLink href={CONSENT_CONFIG.termsUrl}>Terms of service</LegalLink> and{" "}
-          <LegalLink href={CONSENT_CONFIG.privacyUrl}>Privacy policy</LegalLink>
+          I agree to the <LegalLinks />
         </label>
       </div>
       {isMissing && (

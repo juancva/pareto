@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { env } from "@/lib/env";
 import { logError } from "@/lib/logging";
+import { keepServerAliveUntil } from "@/lib/logging/keep-server-alive";
 
 export { PUBLIC_ROUTES, PUBLIC_FILES, isPublicRoute, isApiRoute } from "@/lib/auth/routes";
 import { isPublicRoute, isApiRoute } from "@/lib/auth/routes";
@@ -90,14 +91,16 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (user && !isApiRoute(request.nextUrl.pathname) && !isPublicRoute(request.nextUrl.pathname)) {
-    void supabase.rpc("touch_user_activity").then(({ error }) => {
+    const saveActivity = async () => {
+      const { error } = await supabase.rpc("touch_user_activity");
       if (error) {
         void logError("touch_user_activity", error.message, {
           path: request.nextUrl.pathname,
           code: (error as { code?: string }).code ?? null,
         });
       }
-    });
+    };
+    keepServerAliveUntil(saveActivity());
   }
 
   return supabaseResponse;

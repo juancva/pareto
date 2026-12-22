@@ -50,9 +50,23 @@ export function scrubRecordedUrl(request: CapturedNetworkRequest): CapturedNetwo
   return { ...request, name: scrubDeep(request.name) };
 }
 
+const ATTRIBUTES_READ_AS_TEXT = ["aria-label", "alt", "title"];
+
+export function hidePersonInAttribute(name: string, value: string): string {
+  if (ATTRIBUTES_READ_AS_TEXT.includes(name)) return EVENT_POLICY.redactionToken;
+  return scrubText(value, EVENT_POLICY);
+}
+
 export const PRIVATE_CAPTURE_OPTIONS = {
   before_send: scrubEvent,
-  session_recording: { maskCapturedNetworkRequestFn: scrubRecordedUrl },
+  session_recording: {
+    maskCapturedNetworkRequestFn: scrubRecordedUrl,
+    recordBody: false,
+    recordHeaders: false,
+    maskTextSelector: "*",
+    maskAllInputs: true,
+    maskAttributeFn: hidePersonInAttribute,
+  },
   mask_personal_data_properties: true,
   custom_personal_data_properties: PERSONAL_QUERY_PARAMETERS,
   disable_capture_url_hashes: true,

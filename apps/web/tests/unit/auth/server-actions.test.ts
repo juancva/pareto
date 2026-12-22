@@ -149,21 +149,28 @@ describe("logAuthEvent", () => {
   });
 
   it("calls logAudit with the user id and event type for a non-analytics event", async () => {
-    await logAuthEvent("password_changed");
+    await logAuthEvent("password_update_failed");
 
     expect(mockLogAudit).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: "user-abc-123", action: "password_changed" }),
+      expect.objectContaining({ userId: "user-abc-123", action: "password_update_failed" }),
     );
     expect(mockLogAnalytics).not.toHaveBeenCalled();
   });
 
-  it("refuses a sign-in reported by the browser", async () => {
-    await logAuthEvent("login");
+  it.each(["login", "password_changed", "password_reset_completed", "email_changed"])(
+    "refuses %s from the browser, because the database records it",
+    async (event) => {
+      await logAuthEvent(event);
 
-    expect(mockLogAudit).not.toHaveBeenCalled();
-    expect(mockLogAnalytics).not.toHaveBeenCalled();
-    expect(mockLogError).toHaveBeenCalledWith("logAuthEvent", "invalid_input", expect.any(Object));
-  });
+      expect(mockLogAudit).not.toHaveBeenCalled();
+      expect(mockLogAnalytics).not.toHaveBeenCalled();
+      expect(mockLogError).toHaveBeenCalledWith(
+        "logAuthEvent",
+        "invalid_input",
+        expect.any(Object),
+      );
+    },
+  );
 
   it("calls both logAudit and logAnalytics for signup event", async () => {
     await logAuthEvent("signup");
@@ -172,23 +179,18 @@ describe("logAuthEvent", () => {
     expect(mockLogAnalytics).toHaveBeenCalledWith(expect.objectContaining({ eventName: "signup" }));
   });
 
-  it("does not call logAudit when user is unauthenticated (pre-auth events)", async () => {
-    mockGetUser.mockResolvedValue({ data: { user: null } });
+  it.each(["signup", "password_reset_requested", "not-an-event"])(
+    "writes nothing for %s from a signed-out caller, who could flood the tables",
+    async (event) => {
+      mockGetUser.mockResolvedValue({ data: { user: null } });
 
-    await logAuthEvent("password_reset_requested");
+      await logAuthEvent(event);
 
-    expect(mockLogAudit).not.toHaveBeenCalled();
-  });
-
-  it("calls logAnalytics with undefined userId when unauthenticated + analytics event", async () => {
-    mockGetUser.mockResolvedValue({ data: { user: null } });
-
-    await logAuthEvent("signup");
-
-    expect(mockLogAnalytics).toHaveBeenCalledWith(
-      expect.objectContaining({ eventName: "signup", userId: undefined }),
-    );
-  });
+      expect(mockLogAudit).not.toHaveBeenCalled();
+      expect(mockLogAnalytics).not.toHaveBeenCalled();
+      expect(mockLogError).not.toHaveBeenCalled();
+    },
+  );
 
   it("swallows errors and calls logError when supabase throws", async () => {
     mockGetUser.mockRejectedValue(new Error("Supabase unavailable"));

@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const { mockRpc, mockReportError, mockAfter } = vi.hoisted(() => ({
   mockAfter: vi.fn(),
   mockRpc: vi.fn().mockResolvedValue({ data: null, error: null }),
-  mockReportError: vi.fn(),
+  mockReportError: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("@/lib/supabase/service", () => ({
@@ -437,6 +437,31 @@ describe("a write that nobody waits for", () => {
     finishWrite({ error: null });
     await keptAlive;
     expect(onWritten).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["the alert of a logged error", { alert: true }, { error: null }],
+    ["the report of a write that failed", {}, { error: { message: "down" } }],
+  ])("keeps the server alive until %s is delivered", async (_case, opts, rpcResult) => {
+    let finishDelivery!: () => void;
+    mockRpc.mockResolvedValueOnce(rpcResult);
+    mockReportError.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finishDelivery = resolve;
+      }),
+    );
+
+    void logError("stripe-webhook", "failed", {}, opts);
+
+    const onDone = vi.fn();
+    const keptAlive = (mockAfter.mock.calls[0]![0] as Promise<void>).then(onDone);
+    await vi.waitFor(() => expect(mockReportError).toHaveBeenCalledOnce());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(onDone).not.toHaveBeenCalled();
+
+    finishDelivery();
+    await keptAlive;
+    expect(onDone).toHaveBeenCalledOnce();
   });
 
   it("still writes outside a request, where after() throws", async () => {

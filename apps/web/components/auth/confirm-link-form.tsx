@@ -10,9 +10,10 @@ interface ConfirmLinkFormProps {
   buttonLabel: string;
   fields: Record<string, string>;
   warning?: ReactNode;
+  terms?: ReactNode;
 }
 
-export function ConfirmLinkForm({ buttonLabel, fields, warning }: ConfirmLinkFormProps) {
+export function ConfirmLinkForm({ buttonLabel, fields, warning, terms }: ConfirmLinkFormProps) {
   const [confirmed, confirm, isPending] = useActionState(confirmEmailLinkAction, null);
 
   const destination = confirmed && "destination" in confirmed ? confirmed.destination : null;
@@ -47,6 +48,7 @@ export function ConfirmLinkForm({ buttonLabel, fields, warning }: ConfirmLinkFor
       {Object.entries(fields).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
+      {terms}
       <Button type="submit" className="w-full" disabled={isPending}>
         {isPending ? "One moment..." : buttonLabel}
       </Button>

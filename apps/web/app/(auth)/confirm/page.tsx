@@ -2,8 +2,13 @@ import type { Metadata } from "next";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 import { ConfirmLinkForm } from "@/components/auth/confirm-link-form";
+import { ContinuingAcceptsTerms } from "@/components/auth/terms-consent";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { isSignupLink } from "@/lib/auth/confirm-link";
+import { CONSENT_CONFIG } from "@/lib/auth/consent-config";
+import { currentVersions } from "@/lib/auth/current-versions";
+import { readPublishedDocuments } from "@/lib/auth/record-consent";
 import { requireConfirmLink } from "@/lib/auth/require-confirm-link";
 import { createClient } from "@/lib/supabase/server";
 
@@ -50,12 +55,17 @@ export default async function Page({
   } = await supabase.auth.getUser();
 
   const copy = COPY_BY_TYPE[link.type];
-  const acceptedVersions = params.get("consent");
+  const requestedConsent = params.get("consent");
+  const asksForConsent =
+    CONSENT_CONFIG.enabled &&
+    isSignupLink(link.type) &&
+    readPublishedDocuments(requestedConsent) !== null;
+  const consent = asksForConsent ? currentVersions() : requestedConsent;
   const fields = {
     token_hash: link.tokenHash,
     type: link.type,
     next: link.next,
-    ...(acceptedVersions && { consent: acceptedVersions }),
+    ...(consent && { consent }),
     ...(params.get("welcome") === "1" && { welcome: "1" }),
   };
 
@@ -72,6 +82,7 @@ export default async function Page({
           <ConfirmLinkForm
             buttonLabel={copy.button}
             fields={fields}
+            terms={asksForConsent && <ContinuingAcceptsTerms />}
             warning={
               signedInUser && (
                 <Alert>

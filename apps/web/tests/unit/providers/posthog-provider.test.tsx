@@ -22,7 +22,11 @@ vi.mock("@/lib/consent", () => ({
 }));
 
 import { PostHogProvider } from "@/components/providers/posthog-provider";
-import { scrubEvent, scrubRecordedUrl } from "@/lib/observability/scrub-event";
+import {
+  hidePersonInAttribute,
+  scrubEvent,
+  scrubRecordedUrl,
+} from "@/lib/observability/scrub-event";
 
 describe("PostHogProvider", () => {
   beforeEach(() => {
@@ -55,5 +59,25 @@ describe("PostHogProvider", () => {
     expect(options.custom_personal_data_properties).toEqual(
       expect.arrayContaining(["code", "token_hash", "access_token", "email"]),
     );
+  });
+
+  it("never records network bodies or headers, whatever the PostHog project asks for", () => {
+    mockPathname.mockReturnValue("/portal/dashboard");
+    render(<PostHogProvider>page</PostHogProvider>);
+
+    const [, options] = mockInit.mock.lastCall!;
+    expect(options.session_recording).toMatchObject({ recordBody: false, recordHeaders: false });
+  });
+
+  it("hides every text and input of the screen in a replay", () => {
+    mockPathname.mockReturnValue("/portal/dashboard");
+    render(<PostHogProvider>page</PostHogProvider>);
+
+    const [, options] = mockInit.mock.lastCall!;
+    expect(options.session_recording).toMatchObject({
+      maskTextSelector: "*",
+      maskAllInputs: true,
+      maskAttributeFn: hidePersonInAttribute,
+    });
   });
 });

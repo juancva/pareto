@@ -8,7 +8,6 @@ import { createClient } from "@repo/db";
 import { AppError, errorText, toAppError } from "@repo/db/errors";
 import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import { getAppRoleClaim, resolveDestination } from "@/lib/auth/resolve-destination";
-import { reportAuthEvent } from "@/lib/auth/report-auth-event";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { useRecoverySession, type RecoverySession } from "@/lib/auth/use-recovery-session";
 import { updatePasswordSchema, type UpdatePasswordValues } from "@repo/validators";
@@ -113,7 +112,6 @@ function NewPasswordCard() {
     onSubmit: async ({ password }) => {
       await saveNewPassword(password);
       setIsSaved(true);
-      void reportAuthEvent("password_reset_completed");
       toast.success("Password updated");
       router.replace(await homeOfSignedInUser());
     },

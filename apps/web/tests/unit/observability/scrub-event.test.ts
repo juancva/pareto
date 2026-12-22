@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { CaptureResult } from "posthog-js";
-import { scrubEvent, scrubRecordedUrl } from "@/lib/observability/scrub-event";
+import {
+  hidePersonInAttribute,
+  scrubEvent,
+  scrubRecordedUrl,
+} from "@/lib/observability/scrub-event";
 
 const JWT = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJl";
 const SESSION_ID = "0198c1f2-5a5b-7c3d-9e4f-123456789abc";
@@ -69,4 +73,17 @@ it("strips the addresses that a session recording captures", () => {
     duration: 1,
   };
   expect(scrubRecordedUrl(request).name).not.toContain("maria");
+});
+
+it.each([
+  ["aria-label", "Avatar for Maria"],
+  ["alt", "Avatar for Maria"],
+  ["title", "Maria"],
+  ["href", "mailto:maria@example.com"],
+])("hides the person that a recorded %s names", (name, value) => {
+  expect(hidePersonInAttribute(name, value)).not.toMatch(/maria/i);
+});
+
+it("keeps the attributes that draw the page", () => {
+  expect(hidePersonInAttribute("class", "text-sm flex")).toBe("text-sm flex");
 });

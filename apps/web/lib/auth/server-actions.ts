@@ -27,27 +27,25 @@ const ANALYTICS_EVENTS: ReadonlySet<AuthEventAction> = new Set<AuthEventAction>(
 ]);
 
 export async function logAuthEvent(type: unknown): Promise<void> {
-  const parsed = authEventTypeSchema.safeParse(type);
-  if (!parsed.success) {
-    void logError("logAuthEvent", "invalid_input", { received: typeof type });
-    return;
-  }
-  const eventType = parsed.data;
-
   try {
     const supabase = await createClient();
     const { data } = await supabase.auth.getUser();
-    const userId = data.user?.id ?? null;
+    if (!data.user) return;
 
-    if (userId) {
-      void logAudit({ userId, action: eventType, entityType: ENTITY_TYPES.AUTH });
+    const parsed = authEventTypeSchema.safeParse(type);
+    if (!parsed.success) {
+      void logError("logAuthEvent", "invalid_input", { received: typeof type });
+      return;
     }
-    if (ANALYTICS_EVENTS.has(eventType)) {
-      void logAnalytics({ eventName: eventType, userId: userId ?? undefined });
+
+    const userId = data.user.id;
+    void logAudit({ userId, action: parsed.data, entityType: ENTITY_TYPES.AUTH });
+    if (ANALYTICS_EVENTS.has(parsed.data)) {
+      void logAnalytics({ eventName: parsed.data, userId });
     }
   } catch (err) {
-    logError("logAuthEvent", err instanceof Error ? err.message : String(err), {
-      type: eventType,
+    void logError("logAuthEvent", err instanceof Error ? err.message : String(err), {
+      received: typeof type,
     });
   }
 }

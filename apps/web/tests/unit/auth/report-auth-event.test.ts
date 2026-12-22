@@ -13,17 +13,17 @@ beforeEach(() => vi.clearAllMocks());
 
 it("sends the event to the server", async () => {
   mockLogAuthEvent.mockResolvedValue(undefined);
-  await reportAuthEvent("password_changed");
-  expect(mockLogAuthEvent).toHaveBeenCalledExactlyOnceWith("password_changed");
+  await reportAuthEvent("password_update_failed");
+  expect(mockLogAuthEvent).toHaveBeenCalledExactlyOnceWith("password_update_failed");
   expect(mockReportError).not.toHaveBeenCalled();
 });
 
 it("reports an event that never reached the server, and does not break the form", async () => {
   const offline = new TypeError("Failed to fetch");
   mockLogAuthEvent.mockRejectedValue(offline);
-  await expect(reportAuthEvent("password_changed")).resolves.toBeUndefined();
+  await expect(reportAuthEvent("password_update_failed")).resolves.toBeUndefined();
   expect(mockReportError).toHaveBeenCalledExactlyOnceWith(
     offline,
-    expect.objectContaining({ source: "auth-event", event: "password_changed" }),
+    expect.objectContaining({ source: "auth-event", event: "password_update_failed" }),
   );
 });

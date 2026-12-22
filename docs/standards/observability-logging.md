@@ -45,7 +45,7 @@ posthog.capture("error", { message: error.message });
 
 The log tables accept writes from the server only: their RPCs reject `anon` and `authenticated`. In a Client Component use `reportFailure()`.
 
-`void logError(...)` is safe: the module hands each write to Next's `after()`, so the server stays alive until the row is written. Do not call `after()` around a logging call.
+`void logError(...)` is safe: the module hands each write to Next's `after()`, so the server stays alive until the row is written and its alert is delivered. Do not call `after()` around a logging call.
 
 Skipping `logError()` in a server catch block is a defect. The other three are best-effort, instrument them whenever possible.
 
@@ -55,10 +55,10 @@ Skipping `logError()` in a server catch block is a defect. The other three are b
 
 ```ts
 // Available exports (apps/web/lib/observability/index.ts)
-reportError(error: unknown, context?: Record<string, unknown>): void
-trackEvent(name: string, properties?: Record<string, unknown>): void
-identifyUser(userId: string, traits?: Record<string, unknown>): void
-resetUser(): void
+reportError(error: unknown, context?: Record<string, unknown>): Promise<void>
+trackEvent(name: string, properties?: Record<string, unknown>): Promise<void>
+identifyUser(userId: string, traits?: Record<string, unknown>): Promise<void>
+resetUser(): Promise<void>
 
 // Event naming: domain.action, lowercase dot-separated
 // ✅ GOOD: 'order.created', 'auth.failed', 'file.uploaded'
@@ -69,7 +69,9 @@ Track userId (UUID) only. **Never track PII** (email, phone, name) in events.
 
 ---
 
-`captureException` of `posthog-node` takes the distinct id second and the properties third. Properties passed second are lost without an error.
+On the server these promises end when PostHog received the event, and they never reject. Outside the logging module, pass them to `keepServerAliveUntil()` (`apps/web/lib/logging/keep-server-alive.ts`), or the response can end first and lose the event.
+
+`captureExceptionImmediate` of `posthog-node` takes the distinct id second and the properties third. Properties passed second are lost without an error.
 
 ## 4. Parameter sanitizer
 
@@ -81,7 +83,8 @@ Do not call `sanitize()` before a logging call: every function in `apps/web/lib/
 - Keys that contain `email`: masked as `jua***@example.com`; fully redacted with `LOG_STRICT_PII=true` (HIPAA/PCI)
 - Emails and JWTs inside free text, including the log message: replaced with `[REDACTED]`
 - The query and the fragment of a URL inside a log message, or inside an error's message or stack sent to PostHog: replaced with the redaction token, line numbers kept. The value of `code`, `token`, `token_hash`, `access_token` or `refresh_token` after `?`, `&` or `#` goes too, even without a path before it. Strings in the context are not covered: do not put a full URL there
-- Every event the browser sends to PostHog, autocapture and replay included: the query and the fragment of each URL, and any email or JWT (`scrubEvent`, passed as `before_send`). Known gap: the feature flag request does not go through `before_send`, so it only masks the parameters listed in `PERSONAL_QUERY_PARAMETERS`
+- Session replay does not go through that filter, so it is masked where it is recorded: every text, input, `aria-label`, `alt` and `title` is hidden, the query of each URL is removed, and network bodies and headers are never recorded. A photo still shows: put `ph-no-capture` on an image that must not
+- Every other event the browser sends to PostHog, autocapture included: the query and the fragment of each URL, and any email or JWT (`scrubEvent`, passed as `before_send`). A name inside a clicked text is not covered. Known gap: the feature flag request does not go through `before_send`, so it only masks the parameters listed in `PERSONAL_QUERY_PARAMETERS`
 - `logAudit` keeps the full email only with `unsafeAuditFullEmail` (ADR-0122)
 - Never redacted: `idempotency_key`, `request_id`, `trace_id`
 - One scrubber cleans both destinations with a policy each: the database keeps UUIDs, PostHog does not

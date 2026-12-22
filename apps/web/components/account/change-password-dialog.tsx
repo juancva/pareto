@@ -54,7 +54,6 @@ async function changePassword(
     void reportAuthEvent("password_update_failed");
     throw toAppError(error);
   }
-  void reportAuthEvent("password_changed");
 
   const { error: signOutError } = await auth.signOut({ scope: "others" });
   if (signOutError) void reportAuthEvent("password_signout_others_failed");
