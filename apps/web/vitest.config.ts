@@ -17,6 +17,7 @@ export default defineConfig({
     fileParallelism: process.env.E2E === "1" ? false : true,
     globalSetup: process.env.E2E === "1" ? ["./tests/e2e/global-setup.ts"] : [],
     ...(process.env.E2E === "1" ? { hookTimeout: 40000, testTimeout: 60000 } : {}),
+    ...(process.env.SUPABASE_INTEGRATION === "1" ? { hookTimeout: 30000, testTimeout: 30000 } : {}),
   },
   resolve: {
     alias: {
