@@ -142,6 +142,14 @@ async function deliver(payload: TransportPayload): Promise<Delivery> {
     return { to: payload.to, result: { data: null, error } };
   }
 
+  if (to !== payload.to) {
+    logger.warn(
+      "email-transport",
+      "email redirected to EMAIL_REDIRECT_TO instead of its recipient",
+      { template: payload.template },
+    );
+  }
+
   const { subject, html, text, from, idempotencyKey } = payload;
   return { to, result: await sendViaResend({ to, subject, html, text, from, idempotencyKey }) };
 }

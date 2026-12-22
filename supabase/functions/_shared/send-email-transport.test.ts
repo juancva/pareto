@@ -83,13 +83,21 @@ async function recipientsReached(env: Record<string, string>) {
 
 Deno.test("production writes to the real recipient, even with a leftover redirect", async () => {
   const env = { ENV: "production", EMAIL_REDIRECT_TO: "team@example.com" };
-  assertEquals((await recipientsReached(env)).reached, [message.to]);
+  const { reached, logged } = await recipientsReached(env);
+  assertEquals(reached, [message.to]);
+  assertEquals(logged.includes("redirected"), false);
 });
 
 for (const ENV of ["", "development", "staging"]) {
   Deno.test(`ENV="${ENV}" writes only to the redirect address`, async () => {
-    const { reached } = await recipientsReached({ ENV, EMAIL_REDIRECT_TO: "team@example.com" });
+    const { reached, logged } = await recipientsReached({
+      ENV,
+      EMAIL_REDIRECT_TO: "team@example.com",
+    });
     assertEquals(reached, ["team@example.com"]);
+    const warning = logged.split("\n").find((line) => line.includes("redirected"));
+    assertEquals(JSON.parse(warning ?? "{}").level, "warn");
+    assertEquals(/example|REDACTED/.test(warning ?? ""), false);
   });
 
   Deno.test(`ENV="${ENV}" without a redirect address sends nothing and says why`, async () => {

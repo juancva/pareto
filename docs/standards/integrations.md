@@ -162,7 +162,7 @@ The hook's only authentication is the webhook signature with its time window, so
 
 With `LOCAL_EMAIL_CAPTURE=true` the transport delivers to Mailpit instead of Resend. Never set it in production: users would receive nothing. With neither that flag nor `RESEND_API_KEY`, it returns `EMAIL_004` and logs it, so the failure is visible.
 
-**Real recipients only in production.** The transport writes to the real recipient only when the function secret `ENV` is `production`. Anywhere else, an unset `ENV` included, it writes only to `EMAIL_REDIRECT_TO`, and without that address it returns `EMAIL_005` and logs it.
+**Real recipients only in production.** The transport writes to the real recipient only when the function secret `ENV` is `production`. Anywhere else, an unset `ENV` included, it writes only to `EMAIL_REDIRECT_TO`, with a warning in the log each time, and without that address it returns `EMAIL_005` and logs it.
 
 ### Email template quality (3-layer checklist)
 
