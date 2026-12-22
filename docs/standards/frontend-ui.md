@@ -8,7 +8,9 @@
 
 `shadcn/ui` → `Supabase UI` → `shadcnblocks` → `Vercel AI Elements` → `Magic UI` → Custom (last resort, show evidence). Install via CLI only (`pnpm dlx shadcn@latest add <name>`). Extend via **variants**, not wrapper components.
 
-New unstyled primitives: **`@base-ui/react`** (ADR-0076). Existing Radix stays. Never mix Radix + Base UI in one component tree.
+Unstyled primitives come from **`radix-ui`**: `apps/web/components.json` uses the `radix-vega` style. `@base-ui/react` is not installed. Do not change the preset on its own, because the generated imports would stop matching, and never mix two primitive libraries in one component.
+
+Auth forms are custom. Do not install the Supabase UI auth components: they bring their own browser client, which duplicates ours and handles cookies a second way next to `proxy.ts`.
 
 ```tsx
 // ✅ variant  /  ❌ wrapper
@@ -116,7 +118,7 @@ useEffect(() => () => setOpen(false), []);
 
 One Zod schema per form in `schemas/`; client = UX, server = security, both use the same schema. RHF for 3+ fields; `useActionState` for 1-2 field actions. Validate with `mode: "onTouched"`: the first error appears when the user leaves the field, not while typing, and then updates live. `aria-required` always; asterisk `aria-hidden`.
 
-Field persistence: `onSubmit` only; defer file bytes; toggles `onChange` (ADR-0120). Re-entrancy: `isLoading` early return + `useRef` mirror; reset in `finally`. Controlled-input sync: gate `useEffect` with `document.activeElement !== inputRef.current` to avoid wiping in-progress typing.
+Field persistence: in a form with a Save button nothing persists before Save, files included, and if the upload fails the other fields are not saved either. A single toggle without a Save button may save `onChange`. Re-entrancy: `isLoading` early return + `useRef` mirror; reset in `finally`. Controlled-input sync: gate `useEffect` with `document.activeElement !== inputRef.current` to avoid wiping in-progress typing.
 
 ---
 
@@ -162,14 +164,14 @@ Badge helpers in `apps/web/lib/admin/utils.ts`:
 | active      | `outline`     |                                      |
 | deactivated | `destructive` |                                      |
 
-Settings tabs keep the active tab in the URL, never in `useState`. Values are kebab-case and each tab is a separate component. The two areas differ today:
+Settings tabs keep the active tab in the URL, never in `useState`. Values are kebab-case and each tab is a separate component. Two forms exist today:
 
-| Area                                                          | Today                                                             | Why                                                                 |
-| ------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Account (`/admin/account/profile`, `/portal/account/profile`) | Route segments via `[[...tab]]`, validated against `ACCOUNT_TABS` | The breadcrumb can name the active tab. This is the decided pattern |
-| `/admin/settings`                                             | `?tab=` via nuqs                                                  | Older. Do not copy it for a new settings page                       |
+| Area                                                          | Form                                                              |
+| ------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Account (`/admin/account/profile`, `/portal/account/profile`) | Route segments via `[[...tab]]`, validated against `ACCOUNT_TABS` |
+| `/admin/settings`                                             | `?tab=` via nuqs                                                  |
 
-Whether `/admin/settings` moves to route segments is not decided.
+Which one a new settings page should use is not decided: ask.
 
 Destructive actions: `AlertDialog` only (title + email/name + consequences + `isPending` confirm). Never `window.confirm()`.
 
@@ -219,7 +221,7 @@ First above-the-fold `<Image>` in every marketing route MUST set `priority` + `s
 - **Transactional emails:** [integrations.md](integrations.md) § Transactional email.
 - **Toast (sonner):** one `<Toaster>` root, `top-right` always (bottom blocked by mobile nav). Toast = action confirmation only, not form validation or page-load errors. Destructive: soft delete + 6 s undo.
 - **`Button asChild` + `Link` in RSC** renders empty HTML (Slot.Root); add `"use client"`.
-- **`browser-image-compression` hangs on SVG:** early-return `if (file.type === 'image/svg+xml')`.
+- **`browser-image-compression` hangs on SVG:** early-return `if (file.type === 'image/svg+xml')`. Keep `useWebWorker: false` in `packages/storage`: the worker hangs inside a Radix dialog.
 - **`sessionStorage` persists across auth:** clear filters on logout, or the next user on that tab sees them. Clamp a restored page number to the pages that exist.
 - **A component whose root differs between loading and loaded** (skeleton or form) and sits inside a streamed `Suspense` needs the mounted gate of section 7. `HydrationBoundary` fills the cache but does not prevent the mismatch.
 - **UI text capitalization:** sentence case default (nav/buttons/labels/toasts); proper nouns/acronyms keep caps; UGC never re-cased.

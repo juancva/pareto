@@ -49,9 +49,9 @@ How to write one: [../standards/database.md](../standards/database.md).
 
 ## Several worktrees at once
 
-Each git worktree gets its own Supabase and its own ports (ADR-0102). `dev:start` picks a slot from 0 to 9, adds ten times the slot to the Supabase ports and the slot to 3000. Force one with `SUPABASE_WORKTREE_SLOT=N pnpm dev:start`.
+Each git worktree gets its own Supabase and its own ports, so one does not stop the other or change its tables. Data is not shared between them, and memory allows about three or four at once. `dev:start` picks a slot from 0 to 9, adds ten times the slot to the Supabase ports and the slot to 3000. Force one with `SUPABASE_WORKTREE_SLOT=N pnpm dev:start`.
 
-In a worktree the script rewrites `supabase/config.toml` and hides that change from git. Do not commit the file from there. To undo it:
+In a worktree the script rewrites `supabase/config.toml` and hides that change from git. Do not commit the file from there. The same setting hides real changes to the file that arrive from `dev`: when one arrives, undo it, pull, and start again. To undo it:
 
 ```bash
 git update-index --no-skip-worktree supabase/config.toml

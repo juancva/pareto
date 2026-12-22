@@ -63,7 +63,7 @@ Key invariants:
 ```
 
 ❌ BAD: `"@repo/hooks": "file:../../packages/hooks"` or a pinned version number.
-✅ GOOD: `"workspace:*"` always. Forks keep the `@repo` scope; it is neutral on purpose (ADR-0127).
+✅ GOOD: `"workspace:*"` always. Forks keep the `@repo` scope; it is neutral on purpose (ADR-0137).
 
 ---
 
@@ -171,7 +171,7 @@ Key: `PUBLISHABLE_KEY` is the canonical name (not `ANON_KEY`); AGENTS.md and `ap
 
 ### Dev vs prod config split
 
-`supabase/config.toml` configures the **local** stack. Production auth settings live in the Supabase dashboard; `docs/fork-guide.md` lists the ones to set there. `enable_confirmations = false` is committed on purpose: signup without friction is the template default (ADR-0112), not a dev shortcut.
+`supabase/config.toml` configures the **local** stack. Production auth settings live in the Supabase dashboard; `docs/fork-guide.md` lists the ones to set there. `enable_confirmations = false` is committed on purpose: signup without friction is the template default (ADR-0112), not a dev shortcut. The production block in that guide turns confirmation on.
 
 **Fork rule:** `.env.example` must contain prod-safe values only. Never copy `.env.local` values into it.
 

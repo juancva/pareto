@@ -19,14 +19,13 @@ PostHog is **OFF on localhost** by default. Set `NEXT_PUBLIC_OBSERVABILITY_ENABL
 ```ts
 // ✅ GOOD: always-on DB logging + opt-in observability
 import { logError } from "@/lib/logging";
-import { reportError } from "@/lib/observability";
 
 try {
   await processPayment(data);
 } catch (error) {
-  logError("payment.process", error.message, { orderId }); // DB, always-on
-  reportError(error, { source: "checkout", userId }); // PostHog, opt-in
-  toast.error("Payment failed. Please try again.");
+  // DB, always-on. `alert` also sends it to PostHog, so do not call reportError() too.
+  void logError("payment.process", error.message, { orderId }, { alert: true });
+  return { data: null, error: "internal_error" };
 }
 
 // ❌ BAD: direct vendor import outside the layer
@@ -80,8 +79,9 @@ Do not call `sanitize()` before a logging call: every function in `apps/web/lib/
 - Keys that contain `passw`, `token`, `secret`, `_key`, `phone`, `address`, `cookie` and similar: value replaced with `[REDACTED]`
 - Keys that contain `email`: masked as `jua***@example.com`; fully redacted with `LOG_STRICT_PII=true` (HIPAA/PCI)
 - Emails and JWTs inside free text, including the log message: replaced with `[REDACTED]`
-- `logAudit` keeps the full email only with `unsafeAuditFullEmail` (ADR-0123)
+- `logAudit` keeps the full email only with `unsafeAuditFullEmail` (ADR-0122)
 - Never redacted: `idempotency_key`, `request_id`, `trace_id`
+- One scrubber cleans both destinations with a policy each: the database keeps UUIDs, PostHog does not
 - Objects and arrays are walked to depth 16, cycle-safe; JSON inside strings is parsed and scrubbed too
 
 Tests at `apps/web/tests/unit/logging/sanitizer.test.ts` are mandatory (P1 priority).
@@ -153,6 +153,7 @@ return { data: null, error: { code: "SYS_001", message: "An error occurred. Plea
 Rules:
 
 - Never expose SQL errors, table names, column names, or stack traces to the client
+- `handleError` (`packages/db/src/errors.ts`) shows a message only if it is in `ERROR_MESSAGES` or `AUTH_ERROR_MESSAGES`; anything else becomes the generic one. To show a new message add it to one of those maps: a string written in a hook does not appear
 - Combine "invalid email" + "invalid password" into one message (prevents user enumeration)
 - Use fixed `id` on `toast.error()` to prevent stacking from rapid events
 
@@ -166,7 +167,7 @@ There is no health endpoint, no `health_check` RPC and no correlation id (`x-req
 
 ## 8. Instrumentation checklist (per feature)
 
-- [ ] Every `async` server operation: `try/catch` with `logError()` + `reportError()`
+- [ ] Every server `catch` that handles an error: `logError()`, with `{ alert: true }` when a person must know. Never `reportError()` as well
 - [ ] Every key user action: `trackEvent('domain.action', { entityId })`
 - [ ] Every new route: `error.tsx` boundary calling `reportError()`
 - [ ] No direct `posthog-js`/`posthog-node`/`@sentry/*` outside `lib/observability/`

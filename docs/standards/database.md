@@ -87,6 +87,7 @@ is_active boolean DEFAULT true
 -- ✅ TEXT + CHECK: add values by altering constraint (reversible)
 role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin', 'seller'))
 -- ❌ ENUM: adding values is irreversible
+-- ❌ One boolean per role (is_owner, is_admin): stores combinations that must not exist
 
 -- ✅ Money: integer cents (Stripe-native) or DECIMAL
 price_cents INTEGER NOT NULL DEFAULT 0
@@ -120,7 +121,7 @@ Route transitions through ONE owning RPC per business action (`mark_invoice_paid
 
 Hard delete: super-admin RPC only, explicit human authorization + audit log entry before execution.
 Exceptions: ephemeral data (OTP/session tokens), GDPR post-retention PII, dev seed cleanup.
-New tables derive active state from `deactivated_at IS NULL` and store no `is_active` boolean. `profiles` is the exception: it stores `is_active` next to `deactivated_at`. Only `deactivate_user()` and `reactivate_user()` write that pair, and `protect_profile_fields()` rejects any other write.
+New tables derive active state from `deactivated_at IS NULL` and store no `is_active` boolean. `profiles` is the exception: it stores `is_active` next to `deactivated_at`. Only `deactivate_user()` and `reactivate_user()` write that pair. `protect_profile_fields()` rejects a direct write from any role except `service_role`.
 
 ---
 
@@ -134,6 +135,8 @@ Every FK requires explicit `ON DELETE`. Document reasoning in the migration.
 | Financial records                | RESTRICT  |
 | Audit `_by` columns              | SET NULL  |
 
+⚠️ `SET NULL` on an append-only table blocks the delete instead of clearing the column: the trigger rejects the update. `audit_logs`, `user_consents`, `analytics_events` and `email_logs` have this problem today, so deleting an auth user with rows in any of them fails (ADR-0085).
+
 ⚠️ PostgreSQL CASCADE fires on hard DELETE only, soft-delete cascades require explicit AFTER UPDATE triggers.
 
 ---
@@ -146,7 +149,7 @@ Every FK requires explicit `ON DELETE`. Document reasoning in the migration.
 -- ✅ SECURITY INVOKER (preferred, runs as caller, inherits RLS)
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = pg_catalog, public
 
--- ✅ SECURITY DEFINER (bypass RLS): empty path, fully qualify all refs (ADR-0101)
+-- ✅ SECURITY DEFINER (bypass RLS): empty path, fully qualify all refs
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 -- body: public.table, pg_catalog.now(), auth.uid(), no unqualified refs
 
@@ -155,6 +158,10 @@ GRANT EXECUTE ON FUNCTION public.my_fn() TO service_role;
 ```
 
 ⚠️ `REVOKE FROM authenticated` alone is insufficient, `authenticated` inherits grants on `PUBLIC`. Always revoke `PUBLIC` first.
+
+Why the empty path: a function that searches `pg_temp` can be tricked with a temporary object of the expected name. A name without its schema fails when the function runs, not when it is created, so test it. To fix an old function use `ALTER FUNCTION ... SET search_path = ''`, which leaves the body alone.
+
+**Internal functions:** check the caller with `public.assert_internal_role(p_allow_direct)`, never by hand. It accepts `service_role`, `supabase_admin` and `postgres`, and rejects `NULL`. Pass `p_allow_direct => true` only for functions that seeds, migrations or scheduled jobs call: a direct psql connection reports its role as `'none'`, not `NULL` or `'postgres'`. That value is specific to Supabase, so check it again when you upgrade Postgres or the CLI.
 
 **Altering a function safely:**
 
@@ -195,6 +202,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.your_table TO authenticated
 REVOKE EXECUTE ON FUNCTION public.your_fn(...) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.your_fn(...) TO authenticated;
 ```
+
+Of the app's tables, `anon` reads only `app_settings` and `legal_pages`. `authenticated` only reads the log tables. `user_consents` is the exception: it keeps write grants, and its append-only trigger is what protects the rows.
 
 **RLS helper function dependency:**
 
@@ -381,4 +390,8 @@ Enforce `minLength >= 3` for pg_trgm inputs. `immutable_unaccent()` is orthogona
 | `analytics_events`           | Business events                          | 180 days             |
 | `email_logs`, `email_events` | Emails sent, delivery events from Resend | 180 days             |
 
-Write through the `log_*` RPCs, never with a direct INSERT. App wrappers: [observability-logging.md](observability-logging.md).
+Write through the `log_*` RPCs, not with a direct INSERT. The exception is an RPC that writes its own audit row: [backend-layers.md](backend-layers.md) § Mutation routing and audit. App wrappers: [observability-logging.md](observability-logging.md).
+
+The append-only trigger allows a delete only when the transaction sets `app.purge_context`, and only on the tables that expire. Only the purge functions set it. This is safe because clients have no `DELETE` grant on those tables: never add one.
+
+`audit_logs` is kept forever and holds full addresses after an admin changes an email, so an erasure request must also cover it and `user_consents`. That is not built: a fork under GDPR adds it before it has real users.

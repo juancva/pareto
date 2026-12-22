@@ -21,9 +21,9 @@ These are examples, not rules. If none fits, or one looks wrong for your case, s
 ## Before you copy
 
 - **Profile form does not use React Hook Form**, because it has to keep the user's typing while the server value changes. Do not take it as a ban: a plain form uses React Hook Form.
-- **Uploads wait for Save.** Choosing a file only previews it; the bytes and the row are written together on Save. The storage path is stable, so uploading on select would overwrite the old file even if the user cancels (ADR-0120). `isPending` of the mutation does not cover the upload: keep your own saving flag.
-- **Live data uses one of the two mechanisms, never both.** In the server-only one, the action must call `updateTag`: `revalidateTag` serves the old page to the refresh (ADR-0132).
-- **Account tabs are part of the path**, so each one has its own link and title. Changing the email or password asks for the current password first, and a password change closes the other sessions.
+- **Uploads wait for Save.** Choosing a file only previews it; the bytes and the row are written together on Save. The storage path is stable, so uploading on select would overwrite the old file even if the user cancels. `isPending` of the mutation does not cover the upload: keep your own saving flag.
+- **Live data uses one of the two mechanisms, never both.** In the server-only one, the action must call `updateTag`: `revalidateTag` serves the old page to the refresh.
+- **Account tabs are part of the path**, so each one has its own link and title. `/admin/settings` uses `?tab=` instead, and which form a new page should use is not decided ([frontend-ui.md](frontend-ui.md) section 10). Changing the email or password asks for the current password first, and a password change closes the other sessions.
 
 The pieces have their own rules: envelopes and realtime in [supabase-rpc-rls.md](supabase-rpc-rls.md), search and cursors in [database.md](database.md), queries in [data-fetching.md](data-fetching.md), tables and forms in [frontend-ui.md](frontend-ui.md).
 

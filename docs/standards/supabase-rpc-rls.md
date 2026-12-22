@@ -117,9 +117,9 @@ Default lifecycle/permission columns `NOT NULL`. Use `COALESCE(nullable_flag, fa
 
 ```sql
 CREATE FUNCTION is_account_member(p_account_id uuid)
-RETURNS boolean SECURITY DEFINER SET search_path = pg_temp, pg_catalog, public
+RETURNS boolean SECURITY DEFINER SET search_path = ''
 LANGUAGE sql STABLE AS $$
-  SELECT EXISTS (SELECT 1 FROM account_members
+  SELECT EXISTS (SELECT 1 FROM public.account_members
     WHERE user_id=(SELECT auth.uid()) AND account_id=p_account_id AND deleted_at IS NULL);
 $$;
 ```
@@ -129,6 +129,7 @@ $$;
 ### Project baseline
 
 - Tenant and admin checks in policies use the `SECURITY DEFINER` helpers `get_my_organization_id()` and `is_admin()`. They read `profiles` without going through its own policy, which would recurse.
+- Roles change only through `update_member_role()` and `update_user_app_role()`. `protect_profile_fields()` rejects a direct update of either role column from any role except `service_role`.
 - SELECT policies filter soft-deleted rows themselves, so no caller can forget to.
 - Nobody inserts into `profiles`: the signup trigger creates the row.
 - `anon` gets EXECUTE only on functions a visitor needs. Supabase grants it by default on new functions, so revoke it. An `anon` grant on a logging function lets anyone fill the tables or write false audit entries.
@@ -138,6 +139,7 @@ $$;
 Known, and left as they are on purpose. Look at them again when the condition changes.
 
 - **Avatars are public.** The `avatars` bucket serves `{user_id}/avatar.webp` to anyone who has the URL, so pages need no signed URLs. Make it private before you store identity documents, medical images or anything sensitive in it.
+- **Image content is checked only in the browser**, by its first bytes. The bucket checks the declared type and the size. Repeat the check on the server if other people download the files.
 - **The CSP allows `'unsafe-inline'` scripts.** Next.js needs it to hydrate until the app uses nonces. Until then `sanitizeHtml()` is what protects raw HTML: never render user HTML without it.
 - **No captcha on login and signup.** The rate limits in `[auth.rate_limit]` are the only brake. Turn it on when you handle payments, pass 10,000 monthly users or see password guessing in the logs.
 - **Local sessions are long** (24 hours, 8 of inactivity) and signup needs no email confirmation. Production values: `docs/fork-guide.md`.
@@ -234,6 +236,7 @@ if (!data?.claims && !isPublicRoute(pathname)) redirect("/login");
 - No code between `createServerClient(...)` and `getClaims()`, causes random logouts
 - Return `supabaseResponse` as-is; copy its cookies before creating any new response
 - Never `getUser()` in `proxy.ts` (network call on every request)
+- Never wait for the database in `proxy.ts`: it runs on every request. Its one call, `touch_user_activity`, is not awaited. A check that needs the database, such as a deactivated user, runs in the server guards
 
 ### PUBLIC_ROUTES vs PUBLIC_FILES
 
@@ -249,9 +252,23 @@ Route groups: auth pages in `apps/web/app/(auth)/` (URLs at root: `/login`, not 
 Protected routes in `apps/web/app/(app)/` (prefix `/portal/` and `/admin/`).
 There is no `/protected` route in this project.
 
+`apps/web/lib/auth/routes.ts` imports nothing server-only, because client components read it. When a client file needs a constant from a server module, move the constant to its own module, and run `pnpm build`: `pnpm dev` does not catch the mistake.
+
 `proxy.ts` is not the security boundary: it redirects early for the user's sake. Every protected page and action checks the user again, and RLS decides on the data.
 
-Redirect targets from the URL go through `validateRedirectUrl()` (`apps/web/lib/auth/redirect.ts`), in every form and route. Recognize Supabase auth errors with `isAuthError()`, never with `"status" in err`, which matches any HTTP error.
+Redirect targets from the URL go through `validateRedirectUrl()` (`apps/web/lib/auth/redirect.ts`), in every form and route. It is the only validator: it accepts relative paths, parses them instead of matching a blocklist that encoding can bypass, and returns a safe default otherwise. It rejects the pages that ask for credentials again, such as `/login`, because they would loop. The parameter is `return-url`. An expired session keeps it; a deliberate logout does not, because on a shared device the path can reveal what the previous person was doing.
+
+Recognize Supabase auth errors with `isAuthError()`, never with `"status" in err`, which matches any HTTP error.
+
+### Role claim
+
+The token carries `app_role` (ADR-0129). The name matters: `role` is reserved and using it breaks RLS. When the profile changes the browser refreshes the token; offline it can lag up to an hour. If the hook function loses its grants, every login fails.
+
+### Email links
+
+- Only `/callback` and `/confirm` create the session from an email link, so `emailRedirectTo` points to one of them, never to the final page.
+- The update-password page reads the recovery signal from the URL on the server, because the browser client removes it. Without the signal the form stays locked, so a normal session cannot use it.
+- Sign-up adds `consent=1` to the link, and the consent is recorded once the session exists. A template that drops the query parameters drops the consent without an error.
 
 ---
 
@@ -321,7 +338,7 @@ useEffect(() => {
 }, []);
 ```
 
-Skip when using `useRealtimeChannel` factory (already implements all guards).
+Use `useRealtimeChannel` for every broadcast: it already implements this. `useRealtimeProfile` stays separate on purpose, because its channel name depends on the user id, which it must resolve first.
 
 ### RSC boundary: two-primitive system
 
@@ -332,7 +349,7 @@ request time while realtime updates the hook cache).
 Server component fetches a mutable entity, who renders it?
 ├── Client component (sidebar, header, interactive surface)
 │   └── Mechanism A "Live Query" (DEFAULT): client reads canonical entity hook (realtime
-│       included). RSC seeds cache via HydrationBoundary + same queryOptions factory (ADR-0113).
+│       included). RSC seeds cache via HydrationBoundary + same queryOptions factory.
 │       Exemplar: NavUser (apps/web/app/(app)/layout.tsx + components/nav-user.tsx)
 └── RSC-pure surface (legal pages, marketing navbar, root <title>)
     └── Mechanism B "Live Refresh": mount ONE <RealtimeRefreshListener> in closest layout.
@@ -341,6 +358,8 @@ Server component fetches a mutable entity, who renders it?
         Anon surfaces need realtime.messages SELECT policy for the topic.
         Exemplar: legal (apps/web/app/legal/layout.tsx + lib/legal/get-legal-page.ts)
 ```
+
+Never both mechanisms for the same UI. The one second wait in Live Refresh is there because the broadcast leaves before the action clears the cache.
 
 Broadcast trigger DDL lives in the realtime migrations under `supabase/migrations/`.
 

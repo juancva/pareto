@@ -152,7 +152,11 @@ The hook has no template for the `invite` action and answers 500 to it; add one 
 
 `email_logs` holds welcome emails; the route writes the row with the `log_email` RPC. Auth emails are not written there: the hook only writes function logs.
 
-⚠️ ADR-0080: the Node adapter (`apps/web/lib/email/index.ts`) and the Deno adapter (`supabase/functions/_shared/email.ts`) are twins. A change to one lands in the other in the same PR. The same holds for `get-brand.ts`.
+⚠️ The Node adapter (`apps/web/lib/email/index.ts`) and the Deno adapter (`supabase/functions/_shared/email.ts`) are twins. A change to one lands in the other in the same PR. The same holds for `get-brand.ts`. Why: [backend-layers.md](backend-layers.md) § Code that exists twice.
+
+The hook's only authentication is the webhook signature with its time window, so `verify_jwt` is off for it. It remembers sent emails in memory, so a retry that lands on another instance can send twice; that is accepted. The welcome email checks before it sends, and a unique index on `email_logs` rejects a second row. `email_logs` is append-only, so the delivery status is computed from `email_events`.
+
+**Logo.** `supabase/storage/app-assets/branding/email-logo.png`, served from a public bucket with a URL built from `SUPABASE_URL`. It is a file and not a setting, because the template has one brand per project. It must be a PNG: mail clients do not render SVG. Without a base URL the email shows the app name as text.
 
 With `LOCAL_EMAIL_CAPTURE=true` both adapters deliver to Mailpit instead of Resend. Never set it in production: users would receive nothing.
 
@@ -163,7 +167,7 @@ With `LOCAL_EMAIL_CAPTURE=true` both adapters deliver to Mailpit instead of Rese
 | L1 rendering      | Inline CSS only; no flex/grid; system font stack; VML buttons for Outlook                                                                   |
 | L2 content        | Subject <=60 chars; one CTA; anti-enumeration copy on auth emails (L2-07 critical)                                                          |
 | L3 deliverability | SPF/DKIM/DMARC day 1; plain-text part always; click-tracking OFF on auth emails (L3-03); one-time links reach the reader unmodified (L3-04) |
-| L4 adapter parity | Both adapters change in the same PR (ADR-0080)                                                                                              |
+| L4 adapter parity | Both adapters change in the same PR                                                                                                         |
 
 ⚠️ L3-03: Resend click-tracking rewrites hrefs, GoTrue one-time tokens break. Disable for all auth emails.
 How to compose a template (EmailLayout, tokens): `email-design` skill.

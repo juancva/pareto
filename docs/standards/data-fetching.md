@@ -1,11 +1,11 @@
-# Data fetching (canonical, ADR-0113)
+# Data fetching
 
 One pattern with two layers:
 
 - **Factory** (`packages/hooks/src/queries/<entity>.ts`): server-safe core. Owns query key, RPC call, DTO mapping, and param defaults. Shared by RSC prefetch and the browser hook.
 - **Thin hook** (`packages/hooks/src/use-<entity>.ts`): client wrapper. Adds `"use client"`, browser Supabase client, realtime subscription, and cache invalidation.
 
-Every new entity requires BOTH files. Client code goes through the hook; RSC prefetch imports the factory directly.
+Every new entity requires BOTH files. Client code goes through the hook; RSC prefetch imports the factory directly. A component that reads the entity by another path misses the mapping, the avatar cache version or the live update.
 
 ---
 

@@ -2,7 +2,7 @@
 
 Stack expression of the universal principle "writes go through a validated server boundary." The layer you pick determines RLS enforcement, rollback safety, and which clients can call it. Choose the **simplest layer that covers the need**; escalate only with a concrete reason.
 
-ADR: `docs/adr/0062-backend-layer-selection.md`
+Why this order: ADR-0062.
 
 ---
 
@@ -61,25 +61,23 @@ Only use a Server Action if you can assert with >=95% certainty the **web app wi
 
 ---
 
-## Mutation routing (web-only vs. any client)
+## Mutation routing and audit
 
-The matrix above answers "which layer." This table answers "which layer + which audit posture" for mutations.
+The matrix above picks the layer. This table says who writes the audit row.
 
-| Mutation reach                | Audit need                                 | Layer             | Location                             | Audit mechanism                                                           |
-| ----------------------------- | ------------------------------------------ | ----------------- | ------------------------------------ | ------------------------------------------------------------------------- |
-| Web-only (passes 2-year test) | Strict (compliance, fintech, role changes) | **Server Action** | `apps/web/lib/actions/**`            | `logAudit()` after `rpc()`, not atomic (ADR-0077)                         |
-| Any client, SQL-pure          | Strict                                     | **Edge Function** | `supabase/functions/{name}/index.ts` | `logAudit` RPC inside function, atomic                                    |
-| Any client, SQL-pure          | Best-effort                                | **RPC from hook** | `packages/hooks/src/`, ADR-0088      | Fire-and-forget thin SA in `onSuccess`; document tradeoff in hook comment |
-| Any client, not SQL-pure      | Best-effort                                | **Edge Function** | same                                 | same                                                                      |
-| Any client                    | None (intentional)                         | **RPC from hook** | `packages/hooks/src/`                | Accepted gap, stated in ADR-0077                                          |
+| What changes                                                                      | Who writes the row                                                                                                                     | If the server fails in between                                   |
+| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| A role or an account status                                                       | The RPC itself, in the same transaction (ADR-0139): `update_user_app_role`, `update_member_role`, `deactivate_user`, `reactivate_user` | Nothing is lost: the change and its row succeed or fail together |
+| Another user's name or photo, changed by an admin                                 | Also the RPC (`admin_update_user_profile`), because the browser calls it directly and no server code runs after it                     | Same                                                             |
+| Anything else that goes through a Server Action or a Route Handler                | The server code, with `logAudit()` after the change succeeds. It can add what only the server knows, such as the IP address            | The change stays and the row is lost. Accepted                   |
+| The user's own profile or organization name, through an RPC called by the browser | Nobody. `update_my_profile` and `update_my_organization_name` are not audited                                                          | A fork that needs full coverage (SOC 2, HIPAA) must add it       |
 
-**Decision rule (apply in order):**
+**Rules:**
 
-1. Will a client other than the web app ever call it? No: Server Action is on the table (subject to 2-year test).
-2. SQL-pure? Yes: call an RPC; audit posture is the only variable.
-3. Compliance/fintech/admin-role requires audit? Yes: audit must be **atomic** (Server Action or Edge Function); fire-and-forget is not strict.
-4. Best-effort audit acceptable? Yes: RPC from hook + fire-and-forget SA in `onSuccess`. Comment the tradeoff.
-5. Intentional audit gap? Record as a `deferred` ADR with revisit triggers. Silent gaps are the failure mode this section prevents.
+1. Only the web app will ever make the change? A Server Action is possible, if it passes the 2-year test. Otherwise call an RPC, or an Edge Function when SQL cannot express it.
+2. A new RPC that changes a role or an account status inserts its own audit row. Do the same for money.
+3. Inside an RPC, insert into `public.audit_logs` directly. `log_audit_event` accepts only internal roles, so it rejects a call that started with a signed-in user.
+4. Write the row in one place: an RPC that inserts it has no `logAudit()` after it.
 
 ---
 
@@ -89,8 +87,8 @@ The matrix above answers "which layer." This table answers "which layer + which 
 // BAD: mutation another client will call, written as Server Action "because the previous one was"
 // The previous one was web-only. This one will be called from outside the web app in 6 weeks.
 
-// BAD: RPC hook in packages/hooks/ that mutates auth/role/money with no audit and no ADR
-// This is the silent-gap pattern. Add fire-and-forget audit, promote to strict, or record the gap.
+// BAD: RPC that changes a role, an account status or money and does not insert its audit row
+// The browser can call it directly, so a logAudit() elsewhere can be skipped. Insert the row in the RPC.
 
 // BAD: Server Action that internally calls supabase.functions.invoke('mutation')
 // Double hop, double cold start. If the logic belongs in Edge Function, call it directly.
@@ -191,6 +189,18 @@ One CORS module for every Edge Function. Never wildcard `*`; allowlist origins o
 - Import `corsHeaders(origin)` from `supabase/functions/_shared/cors.ts`; never re-declare headers per function.
 - It echoes the request origin only on an exact match with `ALLOWED_ORIGINS`; otherwise it sends no `Access-Control-Allow-Origin`. No suffix or wildcard matches.
 - It throws at startup when `ALLOWED_ORIGINS` is empty and `ENV` is not `development`, so a misconfigured deploy fails closed.
+
+---
+
+## Code that exists twice, for Node and Deno
+
+Edge Functions run on Deno and cannot import from `apps/web`, so some utilities have two versions. Both keep the same signature, return shape and security properties; the inside may differ. A change to one lands in the other in the same branch: the Node rate limiter was once hardened and the Deno one was forgotten.
+
+- `apps/web/lib/security/rate-limit.ts` and `supabase/functions/_shared/rate-limit.ts`
+- `apps/web/lib/email/` and the email files in `supabase/functions/_shared/`, plus the email templates
+- the storage constants, which a test in `packages/storage` compares
+
+Do not create a second version of something only one runtime uses.
 
 ---
 

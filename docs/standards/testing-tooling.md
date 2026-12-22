@@ -88,7 +88,7 @@ expect(data).toHaveLength(1); // only their own row
 
 - Create fresh users per test with a `RUN_ID` in the email and delete them in `afterEach` / `afterAll`.
 - Never test against production data.
-- **Always `@example.com`** (reserved by RFC 2606, never bounces). **Never `@test.com`:** it is a real domain, and hard bounces damage the sender reputation (ADR-0119).
+- **Always `@example.com`** (reserved by RFC 2606, never bounces). **Never `@test.com`:** it is a real domain, and hard bounces damage the sender reputation. Accounts that must receive real mail never appear in committed code.
 
 | Type                          | Pattern                         | Where                                          |
 | ----------------------------- | ------------------------------- | ---------------------------------------------- |
@@ -105,6 +105,8 @@ Seed personas, all with password `Ab12345678.` and a confirmed email:
 | `member@example.com` | standard | member   | Northwind    |
 
 Local mail: Mailpit at `http://127.0.0.1:54324` captures all auth and welcome mail while the email mode is `mailpit` (`pnpm email:status`). The E2E suite refuses to run in `resend` mode.
+
+A test of an email flow reads the real email through Mailpit's API and follows its link. It polls for the message instead of waiting a fixed time, and uses its own address. `auth.admin.generateLink` is not a substitute: it sends nothing, so it proves nothing about the email. The sign-up confirmation test runs only with `E2E_CONFIRMATIONS=1`, because confirmation is off by default. Delivery through the real provider is not covered: check it by hand after you set up a domain.
 
 ---
 
