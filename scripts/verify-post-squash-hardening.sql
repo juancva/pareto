@@ -41,7 +41,8 @@ DECLARE
     'public.require_active_user()',
     'public.close_user_sessions(uuid, uuid)',
     'public.get_client_table_privileges()',
-    'public.create_user_file(uuid, text, text, text, bigint, text, text)'
+    'public.create_user_file(uuid, text, text, text, bigint, text, text)',
+    'public.get_leftover_uploads()'
   ];
   d2_no_anon_keep_auth text[] := ARRAY[
     'public.is_admin()',

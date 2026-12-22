@@ -16,7 +16,8 @@ Run it before a production deploy, and the smoke test right after. Before the fi
 - [ ] Migrations are applied (`supabase db push --project-ref <ref>`), and the seed was not run
 - [ ] New tables have row security, tested with a user from another organization
 - [ ] Backups are on in the Supabase dashboard
-- [ ] Edge Functions that changed are deployed
+- [ ] Edge Functions that changed are deployed, right after the migrations they need
+- [ ] The Vault holds `project_url` and `service_role_key` (the legacy JWT, not `sb_secret_`), created once per project with `select vault.create_secret('<value>', '<name>')`. Without them the daily job cannot remove leftover uploads from storage, and says so in `system_logs`. The answers of that call are in `net._http_response`
 
 **Auth and email**
 

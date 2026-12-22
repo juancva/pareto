@@ -653,6 +653,13 @@ export type Database = {
         }[];
       };
       get_email_delivery_status: { Args: { p_email_id: string }; Returns: string };
+      get_leftover_uploads: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          bucket: string;
+          storage_path: string;
+        }[];
+      };
       get_legal_page: { Args: { p_slug: string }; Returns: Json };
       get_my_organization_id: { Args: Record<PropertyKey, never>; Returns: string };
       get_my_profile: { Args: Record<PropertyKey, never>; Returns: Json };

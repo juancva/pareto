@@ -148,6 +148,46 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     }
   });
 
+  it("removes from storage what no live row uses, and only for the server", async () => {
+    const request = () => call("storage-create-upload-url", { ...UPLOAD, bucket: "files" });
+    const [abandoned, deleted, kept] = [await request(), await request(), await request()];
+    const paths = [abandoned, deleted, kept].map(({ data }) => data.path as string);
+    pathsToRemove.push(...paths);
+
+    await putObject("files", abandoned.data, CONTENT);
+    const { error: ageError } = await service
+      .from("user_files")
+      .update({ created_at: new Date(Date.now() - 25 * 3_600_000).toISOString() })
+      .eq("id", abandoned.data.fileId);
+    expect(ageError).toBeNull();
+
+    expect(await call("storage-delete-file", { fileId: deleted.data.fileId })).toMatchObject({
+      status: 200,
+    });
+    await putObject("files", deleted.data, CONTENT);
+
+    await putObject("files", kept.data, CONTENT);
+    expect(await call("storage-confirm-file", linkTo(kept.data.fileId))).toMatchObject({
+      status: 200,
+    });
+
+    const stored = () =>
+      Promise.all(
+        paths.map(async (path) => (await service.storage.from("files").exists(path)).data),
+      );
+    expect(await stored()).toEqual([true, true, true]);
+
+    expect((await service.rpc("cleanup_orphan_user_files")).error).toBeNull();
+    expect(await call("storage-remove-leftovers", {})).toEqual({ status: 403, code: "forbidden" });
+    expect(await stored()).toEqual([true, true, true]);
+
+    expect(await call("storage-remove-leftovers", {}, service)).toEqual({
+      status: 200,
+      data: { failed_buckets: [] },
+    });
+    expect(await stored()).toEqual([false, false, true]);
+  });
+
   it("refuses every storage function to a deactivated user", async () => {
     const created = await call("storage-create-upload-url", { ...UPLOAD, bucket: "files" });
     const { fileId } = created.data;
