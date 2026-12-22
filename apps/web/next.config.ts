@@ -84,11 +84,6 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       {
-        source: ADMIN_ROUTES.root,
-        destination: ADMIN_ROUTES.users,
-        permanent: false,
-      },
-      {
         source: "/terms",
         destination: "/legal/terms",
         permanent: true,
