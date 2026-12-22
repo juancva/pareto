@@ -17,7 +17,7 @@ Category 5: scaffolds the remote-Supabase wiring (project, link, env vars, migra
 ## Gotchas
 
 1. **`supabase status` reports LOCAL only.** It does NOT return remote project keys, even after `supabase link`. Use `supabase projects api-keys --project-ref {ref}` (verify against `supabase --help projects api-keys` before relying on field names).
-2. **`db push` on a non-empty remote is destructive.** Always pre-check with `supabase migration list --remote --project-ref {ref}`. If non-empty, ASK before continuing.
+2. **`db push` on a non-empty remote is destructive.** Always pre-check with `supabase migration list --remote={ref}`. If non-empty, ASK before continuing.
 3. **`.env.local` may have user-custom vars.** Match ONLY the 3 keys this skill owns (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`). Never truncate the file or replace unrelated lines.
 4. **`.claude/rules/supabase-project.md` has FILL_IN placeholders in 2 environments.** Only overwrite the Preview/Staging section. Production stays FILL_IN.
 
@@ -88,7 +88,7 @@ chmod 600 apps/web/.env.local
 Pre-check:
 
 ```bash
-supabase migration list --remote --project-ref <ref>
+supabase migration list --remote=<ref>
 ```
 
 If the list is empty AND the local repo has migrations in `supabase/migrations/`: ask "Push N migrations to remote? (y/n)". On yes: `supabase db push --project-ref <ref>`.
