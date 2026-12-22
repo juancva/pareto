@@ -391,7 +391,7 @@ files:
     status: active
     tech: [supabase, realtime, react]
   - path: decisions/0099-storage-janitor-template-default.md
-    context: "Load when reviewing the storage module, adding file-lifecycle logic, or evaluating cleanup cron jobs. ADR-0099: Pareto template ships WITHOUT an active storage janitor cron — gap is documented as DEBT-015 in app-snapshot.md. Chosen option (b): document the gap + keep partial index idx_user_files_unconfirmed; forks implement cleanup per their own retention policy. Active janitor in template would couple forks to a specific business rule they may not want."
+    context: "Load when reviewing the storage module, adding file-lifecycle logic, or evaluating cleanup cron jobs. ADR-0099 (superseded: the template now ships the cleanup job): Pareto template ships WITHOUT an active storage janitor cron — gap is documented as DEBT-015 in app-snapshot.md. Chosen option (b): document the gap + keep partial index idx_user_files_unconfirmed; forks implement cleanup per their own retention policy. Active janitor in template would couple forks to a specific business rule they may not want."
     priority: medium
     status: active
     tech: [supabase, storage]

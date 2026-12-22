@@ -1,6 +1,6 @@
 # ADR-0099: Storage Janitor — Template Defaults to Documented Gap, Forks Implement
 
-**Status:** Accepted
+**Status:** Superseded: the template ships the cleanup job (added 2026-05-23, lost in the 2026-06-12 squash, restored 2026-12-22 by `20261222060000_restore_upload_cleanup_job.sql`)
 **Date:** 2026-05-22
 **Deciders:** juancva
 **Tech:** supabase, storage, pg_cron

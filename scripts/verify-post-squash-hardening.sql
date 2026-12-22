@@ -295,15 +295,15 @@ BEGIN
       'POST-SQUASH HARDENING REGRESSED (Class H): % is SECURITY DEFINER without an empty search_path.', sig;
   END LOOP;
 
-  -- ----- Class I: retention purge is scheduled (ADR-0122) -----
+  -- ----- Class I: retention purge (ADR-0122) and upload cleanup are scheduled -----
   -- pg_dump omits cron.job rows, so a squash silently stops the purge.
   FOREACH sig IN ARRAY ARRAY[
     'purge-system-logs', 'purge-integration-logs', 'purge-analytics-events',
-    'purge-email-logs', 'purge-email-events'
+    'purge-email-logs', 'purge-email-events', 'cleanup-orphan-user-files'
   ] LOOP
     IF NOT EXISTS (SELECT 1 FROM cron.job WHERE jobname = sig AND active) THEN
       RAISE EXCEPTION
-        'POST-SQUASH HARDENING REGRESSED (Class I): cron job % is missing or inactive. Re-apply the schedule in 20261222045600_reapply_after_squash.', sig;
+        'POST-SQUASH HARDENING REGRESSED (Class I): cron job % is missing or inactive. Re-apply 20261222045600_reapply_after_squash and 20261222060000_restore_upload_cleanup_job.', sig;
     END IF;
   END LOOP;
 
