@@ -10,7 +10,7 @@ TECH: [global]
 Applies only when the project is a forkable boilerplate. Skip for app projects (use the feature development workflow instead).
 
 **Detect boilerplate scope by ANY of:**
-- CLAUDE.md states "template" or "boilerplate" in Project Purpose
+- AGENTS.md states "template" or "boilerplate" in Project Purpose
 - `docs/product/template-*.md` files exist
 - Project name contains "template", "boilerplate", or "starter"
 
@@ -42,7 +42,7 @@ Start with 5 core dimensions. Add extras only on real signal (YAGNI).
 
 State colors: `green` = clean and current; `yellow` = known gaps tracked; `red` = blocks ship.
 
-Optional extras (only with concrete signal): Design system, Performance, Mobile parity, Build/CI, Observability.
+Optional extras (only with concrete signal): Design system, Performance, Build/CI, Observability.
 
 ---
 

@@ -131,6 +131,40 @@ describe("client-side when observability is enabled", () => {
     );
   });
 
+  it("reportError scrubs the error message, stack and cause chain (PostHog serializes all three)", async () => {
+    const cause = {
+      code: "22P02",
+      message: "invalid input: jane@example.com",
+      details: "row jane@example.com",
+    };
+    const err = new Error("failed for jane@example.com", { cause });
+    err.name = "AppError";
+    reportError(err);
+    await new Promise((r) => setTimeout(r, 10));
+
+    const sent = mockCaptureException.mock.calls[0][0] as Error;
+    expect(sent).toBeInstanceOf(Error);
+    expect(sent.name).toBe("AppError");
+    expect(sent.message).toBe("failed for [redacted]");
+    expect(sent.stack).toContain("observability.test");
+    expect(sent.stack).not.toContain("jane@example.com");
+    expect(sent.cause).toEqual({
+      code: "22P02",
+      message: "invalid input: [redacted]",
+      details: "row [redacted]",
+    });
+    // The caller's error is not mutated.
+    expect(err.message).toBe("failed for jane@example.com");
+  });
+
+  it("reportError survives a self-referencing cause", async () => {
+    const err = new Error("loop");
+    err.cause = err;
+    expect(() => reportError(err)).not.toThrow();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(mockCaptureException).toHaveBeenCalledOnce();
+  });
+
   it("trackEvent calls client capture with event name and properties", async () => {
     trackEvent("button_clicked", { buttonId: "cta-primary" });
     await new Promise((r) => setTimeout(r, 10));

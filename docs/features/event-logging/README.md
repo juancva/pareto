@@ -58,9 +58,9 @@ Failure branches: mutation fails before `logAudit()` call -> no orphan log entry
 
 | Sub-domain | Status | Deep doc |
 | ---------- | ------ | -------- |
-| Audit trail (`audit_logs` table, `logAudit()`) | not-implemented | [`audit-trail/`](./audit-trail/) |
-| Analytics events (PostHog via `lib/observability/`) | not-implemented | [`analytics-events/`](./analytics-events/) |
-| System events (errors, integrations, background jobs) | not-implemented | [`events/`](./events/) |
+| Audit trail (`audit_logs` table, `logAudit()`) | not-implemented | `audit-trail/` |
+| Analytics events (PostHog via `lib/observability/`) | not-implemented | `analytics-events/` |
+| System events (errors, integrations, background jobs) | not-implemented | `events/` |
 
 ## Tests
 
@@ -71,7 +71,7 @@ Failure branches: mutation fails before `logAudit()` call -> no orphan log entry
 
 ## Related standards and decisions
 
-- `.claude/skills/project-standards/reference/database.md`: schema conventions and logging function signatures.
-- `.claude/skills/project-standards/reference/observability-logging.md`: when to use `logError` vs `logAudit` vs `logAnalytics` vs `logIntegration`.
+- `docs/standards/database.md`: schema conventions and logging function signatures.
+- `docs/standards/observability-logging.md`: when to use `logError` vs `logAudit` vs `logAnalytics` vs `logIntegration`.
 - `lib/logging/` (DB-first, always-on) vs `lib/observability/` (PostHog, opt-in): both are scaffolded in this template per ADR-0022.
 - `docs/features/audit-logs/`: the admin UI surface that consumes `audit_logs` (separate from this logging mechanism doc).

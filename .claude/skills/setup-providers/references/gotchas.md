@@ -13,7 +13,7 @@ Non-obvious traps the orchestrator (and its sub-skills) MUST avoid.
 
 **Symptom:** `/setup-providers` crashes with "skill not found" when invoked before Phases 2-4 of `ya-enchanted-bird.md` are built.
 **Why it happens:** the orchestrator is Phase 1; sub-skills land later.
-**Correct pattern:** before dispatching `/setup-{provider}`, check `~/.claude/skills/setup-{provider}/` or `.claude/skills/setup-{provider}/`. If missing, surface: `Sub-skill /setup-{provider} not yet implemented. Plan reference: ya-enchanted-bird.md Phase {N}.` Mark provider `pending`, continue to next. Do not fabricate steps.
+**Correct pattern:** before dispatching `/setup-{provider}`, check `~/.agents/skills/setup-{provider}/` or `.claude/skills/setup-{provider}/`. If missing, surface: `Sub-skill /setup-{provider} not yet implemented. Plan reference: ya-enchanted-bird.md Phase {N}.` Mark provider `pending`, continue to next. Do not fabricate steps.
 **First seen:** 2026-05-24.
 
 ### G3: Idempotency silent overwrite

@@ -11,7 +11,6 @@ export const env = createEnv({
     /** "true" routes ALL emails (welcome + auth hook) to Mailpit (127.0.0.1:54324/54325).
      *  Set in .env.local for local dev; never set in production. */
     LOCAL_EMAIL_CAPTURE: z.string().optional(),
-    OPENROUTER_API_KEY: z.string().optional(),
   },
   client: {
     NEXT_PUBLIC_SUPABASE_URL: z.url(),
@@ -34,7 +33,6 @@ export const env = createEnv({
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     RESEND_FROM_EMAIL: process.env.RESEND_FROM_EMAIL,
     LOCAL_EMAIL_CAPTURE: process.env.LOCAL_EMAIL_CAPTURE,
-    OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY,

@@ -48,14 +48,13 @@ On 2026-04-06, the login page broke after `getPublicAppSettings()` called `creat
 
 ## Related standard
 
-Full HOW: the `project-standards` skill (`supabase-rpc-rls`) -- documents the 6 client variants:
+Full HOW: the `PROJECT_STANDARDS.md` (`supabase-rpc-rls`) -- documents the client variants:
 
-1. browser (`@/lib/supabase/client`)
+1. browser (`@repo/db`)
 2. server with cookies (`@/lib/supabase/server`)
 3. proxy (`@/lib/supabase/proxy`)
 4. service-role (`@/lib/supabase/service`)
-5. mobile (`@repo/db`)
-6. anon server (cache-safe) (`@/lib/supabase/anon`)
+5. anon server (cache-safe) (`@/lib/supabase/anon`)
 
 ## Enforcement behavior
 

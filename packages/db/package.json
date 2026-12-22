@@ -3,23 +3,17 @@
   "version": "0.0.0",
   "private": true,
   "exports": {
-    ".": {
-      "react-native": "./src/client.native.ts",
-      "browser": "./src/client.web.ts",
-      "default": "./src/client.web.ts"
-    },
+    ".": "./src/client.ts",
     "./errors": "./src/errors.ts",
     "./storage": "./src/storage.ts",
-    "./types": "./src/types.ts",
-    "./index": "./src/index.ts"
+    "./types": "./src/types.ts"
   },
   "dependencies": {
     "@repo/types": "workspace:*"
   },
   "peerDependencies": {
     "@supabase/supabase-js": ">=2.0.0",
-    "@supabase/ssr": ">=0.1.0",
-    "expo-secure-store": "*"
+    "@supabase/ssr": ">=0.1.0"
   },
   "scripts": {
     "test": "vitest run",
@@ -33,8 +27,11 @@
     "vitest": "^4.1.0"
   },
   "peerDependenciesMeta": {
-    "@supabase/supabase-js": { "optional": false },
-    "@supabase/ssr": { "optional": true },
-    "expo-secure-store": { "optional": true }
+    "@supabase/supabase-js": {
+      "optional": false
+    },
+    "@supabase/ssr": {
+      "optional": true
+    }
   }
 }

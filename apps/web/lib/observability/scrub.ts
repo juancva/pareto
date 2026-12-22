@@ -30,3 +30,21 @@ export function scrubContext(
   if (!context) return context;
   return scrubPII(context);
 }
+
+const MAX_CAUSE_DEPTH = 5;
+
+/**
+ * Copy of an error that is safe to send: PostHog serializes `message`, `stack`
+ * and the `cause` chain, and a cause is often a raw database error that echoes
+ * user values. The original is never mutated.
+ */
+export function scrubError(error: unknown, depth = 0): unknown {
+  if (!(error instanceof Error)) return scrubPII(error);
+  if (depth >= MAX_CAUSE_DEPTH) return undefined;
+
+  const safe = new Error(scrubPII(error.message));
+  if (safe.name !== error.name) safe.name = error.name;
+  safe.stack = scrubPII(error.stack);
+  if (error.cause !== undefined) safe.cause = scrubError(error.cause, depth + 1);
+  return safe;
+}

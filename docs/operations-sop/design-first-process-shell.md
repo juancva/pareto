@@ -22,12 +22,12 @@ order, not HOW to design well.
 1. **State the design concept in one paragraph BEFORE coding.** What changes, which seam
    it lives behind, what the interface looks like. If you cannot state it crisply, the
    design is not ready; grill it (`/grill-me` or `/grill-with-docs`) until it is.
-2. **Lock the ubiquitous language.** Names ARE domain terms. Check `CONTEXT.md` (root) as
+2. **Lock the ubiquitous language.** Names ARE domain terms. Check `GLOSSARY.md` (root) as
    the SSoT. No synonym drift, including architecture vocabulary (module, interface, seam,
    adapter; never overloaded synonyms). New term or contested meaning: settle it in
-   `CONTEXT.md` first.
+   `GLOSSARY.md` first.
 3. **Check the source-of-truth hierarchy before deciding anything.** Code wins for reading
-   existing behaviour; the `standards` / `project-standards` skills prescribe for new code;
+   existing behaviour; the `standards` / `PROJECT_STANDARDS.md` skills prescribe for new code;
    ADRs (`docs/decisions/**`) lock past decisions (never re-debate them). Divergent existing
    code is CaC-debt: flag it, do not copy it forward.
 4. **Confirm the interface is the test surface.** If the design is hard to test, the
@@ -41,12 +41,12 @@ order, not HOW to design well.
 ## Exit criteria
 
 Coding starts only when: the one-paragraph concept is written, the language is settled in
-`CONTEXT.md`, no hierarchy conflict is unresolved, and the work is sliced into commit-sized
+`GLOSSARY.md`, no hierarchy conflict is unresolved, and the work is sliced into commit-sized
 tasks. Otherwise loop back to step 1.
 
 ## Cross-refs
 
 - Principles: `standards` skill (`architecture-fundamentals`, `process-discipline`)
 - Grilling tools: `/grill-me`, `/grill-with-docs`
-- Domain language SSoT: `CONTEXT.md` (root)
+- Domain language SSoT: `GLOSSARY.md` (root)
 - Decision capture: `/record-decision`, `/capture-knowledge`

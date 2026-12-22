@@ -1,6 +1,6 @@
 # Dependabot config for the Pareto template.
 #
-# Standard SSoT: .claude/skills/project-standards/reference/testing-tooling.md
+# Standard SSoT: docs/standards/testing-tooling.md
 # Companion files: .github/workflows/security.yml (CI scanning), .github/SECURITY.md (disclosure)
 #
 # Scanning catches what is broken NOW (CVEs in current deps).

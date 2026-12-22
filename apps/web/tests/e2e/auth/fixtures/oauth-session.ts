@@ -75,6 +75,14 @@ export interface FixtureHandle {
 export interface FixtureOptions {
   /** Cookie domain. Default: `localhost` (matches `APP_URL=http://localhost:3000`). */
   domain?: string;
+  /**
+   * App role to bake into the minted JWT. Set BEFORE `signInWithPassword` so
+   * the custom access token hook (ADR-0129) reads it from `profiles.app_role`
+   * at issuance. Promoting AFTER minting leaves a stale non-admin claim that
+   * the proxy edge-gate bounces, so admin flows MUST promote here, not later.
+   * Default: leave the trigger-assigned role untouched (non-admin).
+   */
+  appRole?: "admin" | "standard";
 }
 
 /**
@@ -126,6 +134,19 @@ export async function provisionOAuthFixture(opts: FixtureOptions = {}): Promise<
   };
 
   try {
+    // Promote BEFORE minting the session: the access token hook (ADR-0129)
+    // reads profiles.app_role at issuance, so the role must be set first or
+    // the JWT carries a stale non-admin claim that the proxy edge-gate bounces.
+    if (opts.appRole) {
+      const { error: roleError } = await admin
+        .from("profiles")
+        .update({ app_role: opts.appRole })
+        .eq("id", userId);
+      if (roleError) {
+        throw new Error(`set app_role=${opts.appRole} failed for ${email}: ${roleError.message}`);
+      }
+    }
+
     const userClient = createClient(SUPABASE_URL, PUBLISHABLE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false },
     });

@@ -91,6 +91,13 @@ describe("toAppError", () => {
     expect(result.message).toBe(FALLBACK_MESSAGE);
   });
 
+  it.each(["23505", "99999"])("keeps the original error as cause (code %s)", (code) => {
+    const original = makePostgrestError(code);
+    const result = toAppError(original);
+    expect(result.cause).toBe(original);
+    expect(result.message).not.toContain(original.message);
+  });
+
   it("does NOT call console.error for known error codes", () => {
     mockConsoleError.mockClear();
     toAppError(makePostgrestError("23505"));
@@ -146,6 +153,16 @@ describe("toAuthError", () => {
     const result = toAuthError(makeAuthError("some_new_code"));
     expect(result.message).toBe(FALLBACK_MESSAGE);
   });
+
+  it.each(["invalid_credentials", "some_new_code"])(
+    "keeps the original error as cause (code %s)",
+    (code) => {
+      const original = makeAuthError(code);
+      const result = toAuthError(original);
+      expect(result.cause).toBe(original);
+      expect(result.message).not.toContain(original.message);
+    },
+  );
 
   it("does NOT call console.error for known auth codes", () => {
     mockConsoleError.mockClear();

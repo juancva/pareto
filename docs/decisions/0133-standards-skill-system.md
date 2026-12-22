@@ -18,7 +18,7 @@
    genuinely unmerged). It rewrites realtime standards/patterns that Phase A will classify
    (`realtime-by-default.md`, canonical-module-patterns, foundations axis). Numbering resolved
    at merge (2026-06-11): the realtime ADR keeps **0132** (cross-referenced in its branch's
-   standards/rules/CONTEXT.md); this doc was renumbered from 0132 to **0133** (the cheap move).
+   standards/rules/GLOSSARY.md); this doc was renumbered from 0132 to **0133** (the cheap move).
 2. **Roadmap rows created** (done 2026-06-11, `docs/product/roadmap-ideas.md` Meta section):
    "ADR corpus audit (post agent-os migration)" and "Portable `/standards-migration` skill".
 3. **Run `/doctor`** and check the skill-description budget (see §2 risk note) before tuning
@@ -76,7 +76,7 @@ Two additional facts from the same doc that the original draft missed:
 | **Project skill** | `project-standards` | HOW stack-specific (Supabase RPC/RLS, Next.js, shadcn, react-query, monorepo, proxy.ts, pagination, testing *tooling*: vitest/playwright/chrome-agent/testsprite) | ✅ SoT (Pareto only) |
 | **Rules** | `.claude/rules/*` (27) | **Two-tier fate (D1/D2):** ~15 edit-time guards + `supabase-project.md` SURVIVE as `paths:` rules (content also copied into skills; the rule keeps deterministic activation). The remaining rules are absorbed and rewritten as thin pointers, deletable after the coverage map verifies. | guards: ✅ stay / rest: ❌ → point to skill |
 | **CLAUDE.md** | user + root + `apps/web` + `apps/mobile` | Always-on behavior + **1-line policy anchors (§13 D5-D16)** + facts + pointers. Merge across levels (monorepo). | ❌ pointers + policy lines |
-| **docs/ + CONTEXT.md** | DAC | WHAT/WHY (domain, features, ADRs) **+ runbooks/SOPs (D3)**. CONTEXT.md keeps arch-vocab pointer. | ❌ other layer |
+| **docs/ + GLOSSARY.md** | DAC | WHAT/WHY (domain, features, ADRs) **+ runbooks/SOPs (D3)**. GLOSSARY.md keeps arch-vocab pointer. | ❌ other layer |
 | **agent-os** | plugin + `agent-os/` + `~/.claude/agent-os/` ref + machinery | **DELETED.** Content migrated to skills/docs per taxonomy. | 🗑️ |
 
 ### Naming
@@ -119,7 +119,7 @@ Every instruction in every source routes to **exactly one**:
 | 1 | **Skill** (`standards`/`project-standards`) | HOW: code/UI/db/test/security mechanisms + engineering philosophy | "It's how to build something" |
 | 2 | **CLAUDE.md always-on** (stays) | (a) Behavior that applies to EVERY response (communication, language, permission guardrails, git topology) AND (b) **1-line policy anchors** for inviolable rules that must bind whenever code is written, per §13 | "Must apply even when no skill fires" |
 | 3 | **CLAUDE.md facts/pointers** (stays) | Stack, commands, routes, proxy.ts; pointers to skills/docs/rules | "Project fact, not HOW" |
-| 4 | **docs/ + CONTEXT.md** | WHAT/WHY: domain, features, ADRs. **Plus (D3): runbooks/processes/operational checklists → `docs/operations-sop/`** (post-squash-hardening, vendor-placeholder release gate, worktree lifecycle, etc.) | "What/why or step-by-step procedure, not HOW-to-code" |
+| 4 | **docs/ + GLOSSARY.md** | WHAT/WHY: domain, features, ADRs. **Plus (D3): runbooks/processes/operational checklists → `docs/operations-sop/`** (post-squash-hardening, vendor-placeholder release gate, worktree lifecycle, etc.) | "What/why or step-by-step procedure, not HOW-to-code" |
 | 5 | **DROP** | Obvious/redundant/vague that a frontier LLM already knows. **Includes framework knowledge the LLM has** (e.g. generic useEffect discipline); extract any local gem first | rubric |
 | 6 | **FLAG** | Contradiction / ambiguous / duplicate / contradicts current code | rubric |
 
@@ -140,9 +140,9 @@ redundant/obvious = DROP; essentials = #2; grouping = skills + splits).
 - `apps/mobile/CLAUDE.md` → NEW, minimal: package purpose + mobile stack + pointer.
 - `AGENTS.md` (root) → symlink to `CLAUDE.md`. Do not touch.
 
-### CONTEXT.md
+### GLOSSARY.md
 - Domain glossary = WHAT → stays as-is.
-- Architecture-vocabulary section → its SOURCE migrates to `standards`; CONTEXT.md keeps a
+- Architecture-vocabulary section → its SOURCE migrates to `standards`; GLOSSARY.md keeps a
   pointer (repairs the broken `agent-os/standards/global/architecture-vocabulary.md` ref).
 
 ### Rules (27, excl `_archive-log.md`) — amended per D1/D2
@@ -174,7 +174,7 @@ redundant/obvious = DROP; essentials = #2; grouping = skills + splits).
   (`supabase/functions/_shared/*`, `packages/*`, `apps/web/*` incl. tests), scripts
   (`create-project.sh`, `verify-template-counters.sh`), CI (`.github/workflows/*`,
   dependabot), README.md, MEMORY.md, FORK-GUIDE.md, the 7 project SKILL.md files,
-  CONTEXT.md, both CLAUDE.md.
+  GLOSSARY.md, both CLAUDE.md.
 - **Leave stale (historical):** `docs/decisions/*` (immutable ADRs) and `docs/archive/*`.
   The deferred ADR-corpus audit lives in the roadmap (Meta section).
 - Phase B must produce a pointer-rewrite map (file → old ref → new target) before deletion.
@@ -187,7 +187,7 @@ redundant/obvious = DROP; essentials = #2; grouping = skills + splits).
 3. **Agent slicing (re-sliced by audit; each < 100k tokens):** `database` (128KB),
    `supabase` (232KB), `frontend` split in 2 (552KB total), `global` split in 2 (532KB total),
    `integrations` + `react-query` together (100KB), one for `rules/`, one for
-   `CLAUDE.md`/`CONTEXT.md`. **= 9-10 agents**, parallel, independent.
+   `CLAUDE.md`/`GLOSSARY.md`. **= 9-10 agents**, parallel, independent.
 4. **Per-file rubric:** each instruction → one of the 6 destinations (§5); within #1 apply the
    principle/mechanism split (§4) AND the policy/mechanism split (§13). KEEP entries rewritten
    to code-as-context (good/bad example + one line of why).

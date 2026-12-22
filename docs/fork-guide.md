@@ -44,12 +44,12 @@ Pareto ships two fork profiles. Pick one based on how much template history you 
 | Profile | Command | ADRs in `docs/decisions/` | When to choose |
 |---------|---------|---------------------------|----------------|
 | **Full** (default) | `./scripts/create-project.sh <name>` | ~94 (all Pareto-as-product history) | Long-term product, multi-team, want full decision context to learn from |
-| **Light** | `./scripts/create-project-light.sh <name>` | ~11 (foundational only) | Proof-of-concept, side project, solo dev who wants a clean slate |
+| **Light** | `./scripts/create-project-light.sh <name>` | ~10 (foundational only) | Proof-of-concept, side project, solo dev who wants a clean slate |
 
 Both profiles share the same code, standards, agents, rules, and migrations. The only difference is the ADR set:
 
 - **Full** preserves every architectural decision (logging primitives, RLS, monorepo, plus phase scoping, UI placement, feature roadmap, etc.).
-- **Light** keeps only architectural inviolables (~11 ADRs: logging, RLS, backend layer, monorepo contract, entity-hook SSoT, redirect security, cross-platform parity, etc.). The rest moves to `docs/archive/fork-light-adrs-archive/` with an INDEX.md you can re-promote from.
+- **Light** keeps only architectural inviolables (~10 ADRs: logging, RLS, backend layer, monorepo contract, entity-hook SSoT, redirect security, etc.). The rest moves to `docs/archive/fork-light-adrs-archive/` with an INDEX.md you can re-promote from.
 
 The foundational set is customizable: edit `scripts/fork-profiles/foundational-adrs.txt` (one ADR ID per line, comments allowed) before running `create-project-light.sh`.
 
@@ -63,12 +63,11 @@ cd ~/code/pareto
 ./scripts/create-project-light.sh <project-name>      # Light profile
 ```
 
-The full command handles everything: copy, cleanup, migration squash, git init, and GitHub repo creation. The light command wraps the full command and adds the ADR archive step on top (one extra commit on the initial main branch).
+The full command handles everything: copy, cleanup, git init, and GitHub repo creation. The light command wraps the full command and adds the ADR archive step on top (one extra commit on the initial main branch).
 
 **Flags (both scripts):**
 
 - `--no-github`: skip GitHub repo creation (local only)
-- `--no-squash`: keep all migrations as-is (don't squash to 3)
 
 ## Pre-requisites
 
@@ -87,7 +86,7 @@ The full command handles everything: copy, cleanup, migration squash, git init, 
 1. **Copies pareto** using rsync with exclusions from `.templateignore`
 2. **Cleans pareto-specific files** (dogfood-output, MEMORY.md)
 3. **Updates project identity** (package.json name, supabase config.toml project_id)
-4. **Squashes migrations** (57 iterative files into 3 clean domain-organized files)
+4. **Keeps the migrations** as they are (ADR-0138)
 5. **Initializes git** with a clean commit on main
 6. **Creates GitHub repo** (private) and pushes main + dev branches
 
@@ -197,8 +196,7 @@ After running the script, verify everything works:
 ```bash
 cd ~/code/<project-name>
 pnpm install
-supabase start
-pnpm supabase:reset      # applies squashed migrations + seed
+pnpm dev:start           # creates local secrets, applies migrations + seed, starts Next.js
 
 # Verify it compiles and passes checks
 pnpm typecheck           # TypeScript across the monorepo (NOT `npx tsc --noEmit`:
@@ -222,7 +220,7 @@ Required vars (the dev server fails fast if missing): `NEXT_PUBLIC_SUPABASE_URL`
 dev, prod URL in production: it drives canonical URLs in JSON-LD, OG tags, sitemap, and auth
 email redirects).
 
-Optional mobile: run `pnpm sync-env:mobile` to populate `apps/mobile/.env.local` from the web env (no manual copy needed). Going to production: uncomment the `[remotes.production]` block in `supabase/config.toml` per its inline checklist (gates dev-only auth defaults), and walk `~/.claude/skills/standards/reference/security-principles.md` (ALLOWED_ORIGINS, prod auth overrides, verified sending domain) before the first non-local deploy.
+Going to production: uncomment the `[remotes.production]` block in `supabase/config.toml` per its inline checklist (gates dev-only auth defaults), and walk `~/.agents/skills/standards/reference/security-principles.md` (ALLOWED_ORIGINS, prod auth overrides, verified sending domain) before the first non-local deploy.
 
 ### `app_role` JWT claim (auth hook): manual enable on remote
 
@@ -258,8 +256,6 @@ Local gotchas (both produce a login that works but a JWT with NO `app_role`):
 bash .claude/skills/setup-providers/scripts/smoke.sh smoke_app_role_claim
 ```
 
-**Mobile production builds (EXPO_TOKEN):** To publish real builds to the App Store and Google Play, add an `EXPO_TOKEN` secret to your GitHub repo (Settings > Secrets and variables > Actions > New repository secret). Without it, the Mobile Production Build workflow passes with a warning but publishes nothing. The token is a personal access token from your [Expo account dashboard](https://expo.dev/settings/access-tokens).
-
 **Check in browser:**
 
 - Landing page loads at localhost:3000
@@ -282,15 +278,12 @@ rm -rf dogfood-output
 # 3. Update identity
 # Edit package.json name, supabase/config.toml project_id
 
-# 4. Squash migrations (optional, see script source for details)
-# Or use --no-squash to keep all 57 migrations
-
-# 5. Init git
+# 4. Init git
 git init -b main
 git add .
 git commit -m "chore: initial setup from pareto"
 
-# 6. GitHub (optional)
+# 5. GitHub (optional)
 gh repo create <project-name> --private --source=. --push
 git checkout -b dev
 git push -u origin dev

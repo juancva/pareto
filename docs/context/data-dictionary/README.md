@@ -13,8 +13,8 @@ No custom tables exist yet. Authentication uses Supabase's built-in `auth.users`
 ## Tables
 
 None yet. When adding the first table, follow:
-- `.claude/skills/project-standards/reference/database.md` (plural snake_case, field conventions)
-- `.claude/skills/project-standards/reference/database.md` (created_at/by, updated_at/by, deleted_at/by)
+- `docs/standards/database.md` (plural snake_case, field conventions)
+- `docs/standards/database.md` (created_at/by, updated_at/by, deleted_at/by)
 
 ## Database Functions (RPC)
 
@@ -26,10 +26,10 @@ None yet. See `architecture/technical-inventory/triggers.md`.
 
 ## RLS Policies
 
-None yet. See `.claude/skills/project-standards/reference/supabase-rpc-rls.md`.
+None yet. See `docs/standards/supabase-rpc-rls.md`.
 
 ## Related Standards
 
-- See `.claude/skills/project-standards/reference/database.md`
-- See `.claude/skills/project-standards/reference/database.md`
-- See `.claude/skills/project-standards/reference/supabase-rpc-rls.md`
+- See `docs/standards/database.md`
+- See `docs/standards/database.md`
+- See `docs/standards/supabase-rpc-rls.md`

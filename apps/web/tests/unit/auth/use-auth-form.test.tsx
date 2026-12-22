@@ -7,7 +7,7 @@
  *  - validation error: onSubmit NOT called when schema rejects
  *  - isSubmitting toggles during async work
  *
- * Standard: .claude/skills/project-standards/reference/testing-tooling.md (P0 auth)
+ * Standard: docs/standards/testing-tooling.md (P0 auth)
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -75,9 +75,7 @@ describe("useAuthForm", () => {
     });
 
     expect(mockHandleAuthError).toHaveBeenCalledWith(error);
-    expect(result.current.form.getFieldState("root" as never).error?.message).toBe(
-      "mapped: Invalid login",
-    );
+    expect(result.current.form.formState.errors.root?.message).toBe("mapped: Invalid login");
   });
 
   it("does NOT call onSubmit when schema validation fails", async () => {

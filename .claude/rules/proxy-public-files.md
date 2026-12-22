@@ -29,5 +29,5 @@ Missing `PUBLIC_FILES` causes a silent 307 redirect of SEO-critical files to `/l
 
 ## Reference
 
-- Standard: the `project-standards` skill (`supabase-rpc-rls`)
+- Standard: the `PROJECT_STANDARDS.md` (`supabase-rpc-rls`)
 - ADR: `docs/decisions/0048-session-proxy-pattern.md` (if exists)

@@ -7,7 +7,7 @@
  * (lib/logging/sanitizer.ts) and the isomorphic PostHog applier
  * (lib/observability/scrub.ts). Do NOT add `import "server-only"` here.
  *
- * SSoT standard: .claude/skills/project-standards/reference/observability-logging.md
+ * SSoT standard: docs/standards/observability-logging.md
  */
 
 /**

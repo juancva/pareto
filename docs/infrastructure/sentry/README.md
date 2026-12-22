@@ -33,4 +33,4 @@ PostHog is the primary observability tool (Phase 1). See `infrastructure/posthog
 
 ## Related Standards
 
-- See `.claude/skills/project-standards/reference/observability-logging.md`
+- See `docs/standards/observability-logging.md`

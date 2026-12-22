@@ -11,7 +11,7 @@
  * This is the Supabase Storage RLS pattern: bucket policies on storage.objects
  * enforce that a user can only write to {auth.uid()}/* unless public.is_admin().
  * This is NOT a license to use supabase.from() for base tables from the client.
- * See: .claude/skills/project-standards/reference/supabase-rpc-rls.md (or the squashed
+ * See: docs/standards/supabase-rpc-rls.md (or the squashed
  * baseline migration for the bucket policies).
  */
 

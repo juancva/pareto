@@ -49,8 +49,8 @@ later is a contained refactor mapped here; ripping it out if unused is wasted wo
 
 ## Refactor map (re-plan, do not copy)
 
-Order follows the repo's web-first parity flow (migration -> typegen -> RLS/RPC ->
-hooks -> web UI -> mobile UI). Each item is a thing to PLAN, not finished SQL.
+Order follows the repo's build order (migration -> typegen -> RLS/RPC ->
+hooks -> UI). Each item is a thing to PLAN, not finished SQL.
 
 ### 1. Schema (migration)
 - Create `organization_members (organization_id uuid FK, user_id uuid FK, org_role text CHECK (owner|admin|member), created_at, created_by, updated_at, updated_by, PRIMARY KEY (organization_id, user_id))`.
@@ -80,7 +80,7 @@ hooks -> web UI -> mobile UI). Each item is a thing to PLAN, not finished SQL.
 - Regenerate `packages/types/database.types.ts`.
 - Update entity hooks that assume a single org (the org/profile hooks in `packages/hooks/src/`). Add a hook for "my organizations" + active-org state.
 
-### 6. UI (web first, then mobile)
+### 6. UI
 - Build the org switcher (the `docs/features/multi-tenant/switching/` placeholders become real).
 - Invitation flow UI.
 - Reconcile onboarding: today the wizard keys off `app_role`; revisit for multi-org join flows.

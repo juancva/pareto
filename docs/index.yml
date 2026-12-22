@@ -50,41 +50,6 @@ files:
     priority: medium
     status: active
     tech: [domain]
-  - path: decisions/0002-testing-in-phase-one.md
-    context: "Load when evaluating testing strategy or phase placement of testing infrastructure."
-    priority: medium
-    status: active
-    tech: [domain]
-  - path: decisions/0003-multi-tenant-in-phase-one.md
-    context: "Load when designing DB schema, RLS policies, or evaluating multi-tenancy timing."
-    priority: medium
-    status: active
-    tech: [domain]
-  - path: decisions/0004-phase-one-scope-user-location-sms-impersonation.md
-    context: "Load when evaluating which features belong in Phase 1 vs later phases."
-    priority: medium
-    status: active
-    tech: [domain]
-  - path: decisions/0005-posthog-first-sentry-phase-two.md
-    context: "Load when making observability decisions, choosing between PostHog and Sentry, or designing lib/observability/."
-    priority: medium
-    status: active
-    tech: [domain]
-  - path: decisions/0006-builder-specialization.md
-    context: "Load when deciding which agent to use for a task, or when evaluating whether to create a new specialized agent. ADR 0006: Builder Specialization."
-    priority: medium
-    status: active
-    tech: [domain]
-  - path: decisions/0007-ai-build-loop-v3-review-enhancement.md
-    context: "Load when modifying the AI Build Loop, /full-review command, reviewer agents, or /deslop and /simplify skills. ADR 0007: Review Enhancement."
-    priority: medium
-    status: active
-    tech: [domain]
-  - path: decisions/0008-re-scope-phase-one-pareto-filter.md
-    context: "Load when discussing Phase 1 scope, feature prioritization, or Pareto filtering. ADR 0008: Re-scope Phase One."
-    priority: medium
-    status: active
-    tech: [domain]
   - path: decisions/0009-supabase-local-branch-strategy-squash.md
     context: "Load when discussing development workflow, branch strategy, migration management, or local dev setup. ADR 0009: Supabase Local + Branch Strategy."
     priority: medium
@@ -135,11 +100,6 @@ files:
     priority: medium
     status: active
     tech: [supabase]
-  - path: decisions/0019-progressive-testing-strategy.md
-    context: "Load when planning testing phases, adding test tools, or questioning why Playwright/E2E isn't in Phase 1B. ADR 0019: Progressive Testing Strategy."
-    priority: medium
-    status: active
-    tech: [domain]
   - path: decisions/0020-db-first-logging-philosophy.md
     context: "Load when implementing logging, configuring observability, choosing between PostHog and DB logging, or setting up a new project's logging strategy. ADR 0020: DB-First Logging Philosophy."
     priority: medium
@@ -235,11 +195,6 @@ files:
     priority: medium
     status: active
     tech: [frontend, supabase]
-  - path: decisions/0040-shadcn-skills-user-level.md
-    context: "Load when evaluating shadcn skill setup, component code generation quality, or design system tooling decisions. ADR 0040: shadcn Skills user-level."
-    priority: medium
-    status: active
-    tech: [frontend]
   - path: decisions/0041-url-parser-redirect-validation.md
     context: "Load when modifying redirect logic, auth callback flows, return-url handling, or adding new post-auth destinations. ADR 0041: URL-parser validation."
     priority: medium
@@ -270,26 +225,21 @@ files:
     priority: medium
     status: active
     tech: [database, supabase]
-  - path: decisions/0058-mobile-migration-before-band-b.md
-    context: "Load when planning mobile/RN work order vs. feature expansion phases, or when deciding whether new features should be built before or after Expo/monorepo migration. ADR 0058: Mobile migration as Phase 20 before Band B."
-    priority: medium
-    status: active
-    tech: [nextjs, mobile, domain]
   - path: decisions/0059-monorepo-structure-lock-contract.md
     context: "Load when proposing folder structure changes, adding new packages or apps, or planning features that might affect the workspace topology. ADR 0059: Monorepo Structure Lock Contract."
     priority: medium
     status: active
-    tech: [nextjs, expo, domain]
+    tech: [nextjs, domain]
   - path: decisions/0061-web-mobile-supabase-env-split.md
     context: "Load when configuring Supabase env for Next.js and Expo, syncing keys between apps, or debugging mobile connectivity to local Supabase. ADR 0061: Web and Mobile Supabase Env Split With Shared Project."
     priority: medium
-    status: active
+    status: superseded
     tech: [nextjs, expo, supabase]
   - path: decisions/0062-backend-layer-selection.md
-    context: "Load when choosing where to implement backend logic (SQL RPC, Supabase Edge Function, Next.js Route Handler, or Server Action). Also load when reviewing webhook placement, AI streaming endpoints, or cross-platform feature design. ADR 0062: Backend Layer Selection Hierarchy."
+    context: "Load when choosing where to implement backend logic (SQL RPC, Supabase Edge Function, Next.js Route Handler, or Server Action). Also load when reviewing webhook placement, AI streaming endpoints, or logic shared by several clients. ADR 0062: Backend Layer Selection Hierarchy."
     priority: high
     status: active
-    tech: [nextjs, supabase, expo, domain]
+    tech: [nextjs, supabase, domain]
   - path: decisions/0023-datatable-in-boilerplate.md
     context: "Load when evaluating DataTable inclusion, TanStack Table integration, or deciding what table features belong in the base boilerplate. ADR 0023: Include DataTable as boilerplate feature."
     priority: medium
@@ -323,17 +273,17 @@ files:
   - path: decisions/0050-react-native-adoption-expo.md
     context: "Load when adding mobile support, choosing React Native libraries, or deciding on code sharing strategy between web and mobile. ADR 0050: React Native Adoption and Technology Choices."
     priority: medium
-    status: active
+    status: superseded
     tech: [expo, react-native]
   - path: decisions/0051-monorepo-turborepo-pnpm-workspaces.md
     context: "Load when configuring workspaces, adding packages, or troubleshooting monorepo build and resolution issues. ADR 0051: Monorepo Structure (Turborepo + pnpm Workspaces)."
     priority: medium
     status: active
-    tech: [nextjs, expo, turborepo]
+    tech: [nextjs, turborepo]
   - path: decisions/0052-universal-code-sharing-patterns.md
     context: "Load when implementing platform-specific logic, configuring Metro/Webpack resolution, or sharing design tokens between web and mobile. ADR 0052: Universal Code Sharing Patterns."
     priority: medium
-    status: active
+    status: superseded
     tech: [nextjs, expo, supabase, nativewind]
   - path: decisions/0055-search-minlength-standard.md
     context: "Load when implementing or reviewing SearchInput usage, pg_trgm indexes, or search UX patterns. ADR 0055: Search Input Minimum 3 Characters Standard."
@@ -343,13 +293,8 @@ files:
   - path: decisions/0060-packages-ui-stub-vs-real.md
     context: "Load when considering adding shared UI components to packages/ui, evaluating cross-platform component libraries, or deciding whether to implement Tamagui/react-native-web. ADR 0060: packages/ui Intentional Stub -- Shared Token Strategy Over Shared Components."
     priority: medium
-    status: active
+    status: superseded
     tech: [expo, react-native, nextjs, frontend]
-  - path: decisions/0063-monorepo-structure-audit-cleanup.md
-    context: "Load when auditing monorepo structure, diagnosing ghost build artifacts, or resolving test duplication across workspaces. ADR 0063: Monorepo Structure Audit and Cleanup."
-    priority: medium
-    status: active
-    tech: [nextjs, expo, domain]
   - path: decisions/0065-route-group-index-page-convention.md
     context: "Load when creating Next.js App Router route groups with child routes. ADR 0065: every route group must have a page.tsx that redirects or renders a landing."
     priority: medium
@@ -399,17 +344,17 @@ files:
     context: "Load when creating a new domain hook, deciding where a hook lives (packages/ vs apps/), or enforcing entity-hook SSoT. ADR 0088: every domain entity has one canonical hook in packages/hooks/src/; all clients go through it."
     priority: medium
     status: active
-    tech: [domain, nextjs, expo]
+    tech: [domain, nextjs]
   - path: decisions/0089-cross-platform-feature-parity.md
     context: "Load when porting a web feature to mobile, adding logic to apps/ that should be in packages/, or reviewing cross-platform architecture. ADR 0089: web-first parity flow; DB/RPC/hooks/validators/types in packages/, UI per surface."
     priority: medium
-    status: active
+    status: superseded
     tech: [nextjs, expo, domain]
   - path: decisions/0090-storage-shared-core-and-edge-functions.md
     context: "Load when working on file uploads, avatar uploads, packages/storage/, or storage Edge Functions. Supersedes ADR-0064 Decision 2: Server Actions replaced by three storage Edge Functions; shared core in packages/storage/src/_internal/."
     priority: high
     status: active
-    tech: [supabase, nextjs, expo]
+    tech: [supabase, nextjs]
   - path: decisions/0093-handle-error-allowlist-defense-in-depth.md
     context: "Load when modifying handleError(), toAppError(), error-mapping helpers in packages/db/src/errors.ts, or reviewing info-disclosure risk. ADR-0093: handleError returns err.message only when it appears in USER_FACING_MESSAGES allowlist."
     priority: medium
@@ -438,7 +383,7 @@ files:
   - path: decisions/0097-mobile-oauth-pkce-explicit.md
     context: "Load when implementing OAuth flows in the mobile app, creating/reviewing packages/db/src/client.native.ts, or debugging silent OAuth failures on iOS/Android. ADR-0097: mobile OAuth MUST explicitly set flowType: 'pkce' in createClient() — vanilla factory defaults to implicit flow which silently fails on React Native. Codified from slice 8 review."
     priority: medium
-    status: active
+    status: superseded
     tech: [supabase, expo, mobile]
   - path: decisions/0098-realtime-hooks-4-event-lifecycle.md
     context: "Load when writing or reviewing any hook that subscribes to Supabase Realtime (useRealtimeChannel, useRealtimeProfile, useRealtimeAdminUsers, useRealtimeAuditLogs, useRealtimeLegalPages). ADR-0098: every realtime hook MUST handle 4 auth events (TOKEN_REFRESHED, SIGNED_IN, SIGNED_OUT, USER_UPDATED) plus SIGNED_OUT-during-setup race guard. Hooks using useRealtimeChannel factory get all 5 guards automatically. Standard: supabase/realtime-auth-event-lifecycle.md."
@@ -446,7 +391,7 @@ files:
     status: active
     tech: [supabase, realtime, react]
   - path: decisions/0099-storage-janitor-template-default.md
-    context: "Load when reviewing the storage module, adding file-lifecycle logic, or evaluating cleanup cron jobs. ADR-0099: Pareto template ships WITHOUT an active storage janitor cron — gap is documented as DEBT-015 in app-snapshot.md. Chosen option (b): document the gap + keep partial index idx_user_files_unconfirmed; forks implement cleanup per their own retention policy. Active janitor in template would couple forks to a specific business rule they may not want."
+    context: "Load when reviewing the storage module, adding file-lifecycle logic, or evaluating cleanup cron jobs. ADR-0099 (superseded: the template now ships the cleanup job): Pareto template ships WITHOUT an active storage janitor cron — gap is documented as DEBT-015 in app-snapshot.md. Chosen option (b): document the gap + keep partial index idx_user_files_unconfirmed; forks implement cleanup per their own retention policy. Active janitor in template would couple forks to a specific business rule they may not want."
     priority: medium
     status: active
     tech: [supabase, storage]
@@ -470,16 +415,6 @@ files:
     priority: medium
     status: active
     tech: [nextjs, database, domain]
-  - path: decisions/0103-fork-light-profile.md
-    context: "Load when forking Pareto, choosing a fork profile, or curating which ADRs ship with a new project. ADR-0103: ship two fork profiles (full vs light); only filter ADRs (not standards/rules) to avoid breaking cross-refs."
-    priority: medium
-    status: active
-    tech: [domain]
-  - path: decisions/0104-ecosystem-knowledge-harvest-routing.md
-    context: "Load when harvesting external knowledge (a course, article, or another project's learnings) into the ecosystem and deciding whether it belongs in user-level ~/.claude, the Pareto template, or both. ADR-0104: route by type (behavior to user-level, code-pattern to Pareto standards); propagate important behavior into Pareto for forkers; one home per principle per repo."
-    priority: medium
-    status: active
-    tech: [domain]
   - path: decisions/0105-browser-engine-policy.md
     context: "Load when a skill or agent drives a real browser (form fill, OAuth, signup, DNS dashboard, scrape post-auth UI). ADR-0105: agent-browser headless is default; claude --chrome fallback only on 4 signals (captcha, OTP, post-auth UI, provider blocks headless)."
     priority: high
@@ -509,7 +444,7 @@ files:
     context: "Load when working on transactional email, AUTH email delivery, welcome email idempotency, branded email templates, Resend webhook, or email_events tracking. ADR-0111: locks 8 decisions covering three-track architecture (Route Handler + Auth SMTP + optional webhook), DRY trigger via packages/utils, append-only email_logs + email_events design, and getBrand() two-adapters pattern."
     priority: high
     status: active
-    tech: [resend, supabase, nextjs, expo]
+    tech: [resend, supabase, nextjs]
   - path: decisions/0110-email-link-auth-flow.md
     context: "Load when working on signup confirmation, password recovery, or consent recording for email-confirmed users. ADR-0110: emailRedirectTo routes through /callback for PKCE exchange; update-password form reads searchParams.code server-side (cameViaRecovery prop) to gate recovery correctly; /callback records consent after confirmation via consent=1 tag on the link."
     priority: high
@@ -546,7 +481,7 @@ files:
     status: active
     tech: [supabase, domain]
   - path: decisions/0119-test-identity-conventions.md
-    context: "Load when working with seed data, test users, E2E fixtures, env vars for test credentials, or any file that creates/references test email addresses. ADR-0119: seed migrated from @test.com (real ICANN domain, causes hard bounces) to @example.com (RFC 2606-reserved, IANA-controlled, zero bounce risk). Canonical password Password123!, env var TEST_USER_EMAIL/TEST_USER_PASSWORD. Plus-addressing grammar for Type B accounts. Mailpit (port 54324) for local mail capture. Typed registry apps/web/tests/fixtures/test-users.ts. AI resolution rule ~/.claude/rules/test-identity-resolution.md."
+    context: "Load when working with seed data, test users, E2E fixtures, env vars for test credentials, or any file that creates/references test email addresses. ADR-0119: seed migrated from @test.com (real ICANN domain, causes hard bounces) to @example.com (RFC 2606-reserved, IANA-controlled, zero bounce risk). Canonical password Password123!, env var TEST_USER_EMAIL/TEST_USER_PASSWORD. Plus-addressing grammar for Type B accounts. Mailpit (port 54324) for local mail capture. AI resolution rule ~/.claude/rules/test-identity-resolution.md."
     priority: medium
     status: active
     tech: [supabase, global]
@@ -596,7 +531,7 @@ files:
     context: "Load when asked about the notifications feature, the bell icon, push delivery, or why notifications/push_tokens tables are absent. ADR-0131: the producer-less in-app notifications + push rail (2 tables, 9 RPCs, send-push EF, hooks, bell UI, mobile push registration) was removed wholesale on 2026-06-10; the email notification-flags subsystem (email_welcome_enabled, admin Notifications tab) is unrelated and stays. Re-introduction MUST ship with at least one real producer."
     priority: medium
     status: active
-    tech: [supabase, nextjs, expo]
+    tech: [supabase, nextjs]
   - path: decisions/0132-realtime-rsc-boundary-two-primitives.md
     context: "Load when a server component fetches a mutable entity, when wiring realtime past the hook layer, or when choosing between hook consumption and router.refresh. ADR-0132: two named primitives -- Live Query (default: client component reads the canonical hook, RSC seeds via queryOptions factory + HydrationBoundary; mutable data NEVER travels as a static RSC prop) and Live Refresh (RSC-pure/anon surfaces: generic RealtimeRefreshListener + debounced router.refresh + tag-cached fetch + updateTag in the action; Next 16 revalidateTag is SWR and silently serves stale to the first refresh). Never both on the same UI. Exemplars: NavUser (A), legal pages (B)."
     tech: [supabase, nextjs]
@@ -622,6 +557,16 @@ files:
     priority: medium
     status: active
     tech: [supabase, nextjs]
+  - path: decisions/0137-web-only-template.md
+    context: "Load when asked about mobile, Expo or React Native support, or why the monorepo ships a single app. ADR-0137: the template ships web-only; recover the Expo app from the git tag archive/mobile-expo. Supersedes 0050, 0052, 0060, 0061, 0089, 0097."
+    priority: high
+    status: active
+    tech: [nextjs, domain]
+  - path: decisions/0138-new-projects-keep-migrations.md
+    context: "Load when changing scripts/create-project.sh or when a new project misses grants, cron jobs or app_settings rows. ADR-0138: new projects copy the migrations unchanged."
+    priority: medium
+    status: active
+    tech: [supabase, database]
   - path: operations-sop/testing-testsprite-setup.md
     context: "Load when setting up TestSprite on a fork, running autonomous E2E test generation, or debugging the bootstrap wizard unblock flow. Covers prerequisites, API key placement, the /testsprite prd/run/absorb workflow, and the user-scope vs. repo-scope skill migration note."
     priority: medium
@@ -648,7 +593,7 @@ files:
     context: "DRY Guard -- check before creating any new Edge Function."
     priority: critical
     status: active
-    tech: [supabase, nextjs, expo]
+    tech: [supabase, nextjs]
   - path: architecture/technical-inventory/hooks.md
     context: "DRY Guard -- check before creating any new React hook."
     priority: critical
@@ -680,57 +625,22 @@ files:
     status: active
     tech: [nextjs, supabase]
   - path: architecture/monorepo-topology.md
-    context: "Load when understanding workspace structure, adding new packages, or debugging cross-platform imports. Canonical reference for package purposes, dependency graph, and structure lock contract."
+    context: "Load when understanding workspace structure, adding new packages, or debugging workspace imports. Canonical reference for package purposes, dependency graph, and structure lock contract."
     priority: high
     status: active
-    tech: [nextjs, expo]
+    tech: [nextjs]
   - path: architecture/monorepo/structure.md
     context: "Load when proposing folder structure changes, adding new apps/packages, or verifying the structure lock contract (ADR-0059). Canonical layout with top-5 most-violated rules."
     priority: high
     status: active
-    tech: [nextjs, expo, domain]
-  - path: archive/2026-05/migration-playbook.md
-    context: "Load when working on the Turborepo monorepo, shared packages, Expo mobile app, or cross-platform code. Includes 13 gotchas from Phase 3 implementation."
-    priority: high
-    status: active
-    tech: [nextjs, expo, domain]
+    tech: [nextjs, domain]
   - path: architecture/monorepo/shared-code-inventory.md
     context: "Load during monorepo migration or when deciding where a shared utility should live. Maps source files to target packages."
     priority: medium
     status: active
-    tech: [nextjs, expo, domain]
-  - path: architecture/monorepo/web-only-inventory.md
-    context: "Load during monorepo migration or when auditing platform boundaries. Lists every file that stays in apps/web/ and cannot be shared."
-    priority: medium
-    status: active
-    tech: [nextjs]
-  - path: architecture/monorepo/mobile-audit-checklist.md
-    context: "Load before monorepo migration or when verifying no mobile-incompatible patterns crept into shared code. Pre-Phase-1 audit checklist."
-    priority: medium
-    status: active
-    tech: [nextjs, expo, domain]
-  - path: architecture/mobile/expo-architecture.md
-    context: "Load when building mobile features, debugging Metro/NativeWind issues, or understanding the mobile app structure. Covers Expo Router, NativeWind, shared packages, and dev workflow."
-    priority: high
-    status: active
-    tech: [expo]
-  - path: architecture/mobile/native-auth-flow.md
-    context: "Load when implementing or debugging mobile auth. Covers the 3-part pattern (getSession + onAuthStateChange + AppState), expo-secure-store persistence, and PKCE OAuth via expo-web-browser."
-    priority: high
-    status: active
-    tech: [expo, supabase]
-  - path: architecture/mobile/eas-build-strategy.md
-    context: "Load when configuring EAS builds, dev client vs Expo Go, or setting up CI/CD for mobile. Covers build profiles, channels, and OTA updates."
-    priority: medium
-    status: active
-    tech: [expo]
-  - path: architecture/mobile/expo-router-structure.md
-    context: "Load when adding routes, route groups, or layouts in apps/mobile. Covers the (app)/(auth) group split, +not-found, and ErrorBoundary conventions."
-    priority: medium
-    status: active
-    tech: [expo]
+    tech: [nextjs, domain]
   - path: architecture/patterns/observability-architecture.md
-    context: "Load when working on error tracking, analytics, feature flags, or PostHog integration."
+    context: "Load when working on error tracking, analytics, or PostHog integration."
     priority: medium
     status: active
     tech: [posthog, nextjs]
@@ -902,11 +812,6 @@ files:
     priority: medium
     status: stub
     tech: [nextjs, supabase]
-  - path: features/account/profile/avatar.md
-    context: "Load when implementing Avatar Upload."
-    priority: medium
-    status: stub
-    tech: [nextjs, supabase]
   - path: features/account/profile/fields.md
     context: "Load when implementing Profile Fields."
     priority: medium
@@ -914,21 +819,6 @@ files:
     tech: [nextjs, supabase]
   - path: features/account/security/README.md
     context: "Load when implementing Account Security."
-    priority: medium
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/account/security/active-sessions.md
-    context: "Load when implementing Active Sessions."
-    priority: medium
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/account/security/password-change.md
-    context: "Load when implementing Password Change."
-    priority: medium
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/account/security/two-factor.md
-    context: "Load when implementing Two-Factor Setup."
     priority: medium
     status: stub
     tech: [nextjs, supabase]
@@ -947,98 +837,8 @@ files:
     priority: high
     status: active
     tech: [nextjs, supabase, react]
-  - path: features/admin/analytics/README.md
-    context: "Load when implementing Admin Analytics."
-    priority: high
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/admin/analytics/dashboard.md
-    context: "Load when implementing Analytics Dashboard."
-    priority: high
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/admin/analytics/metrics.md
-    context: "Load when implementing Key Metrics."
-    priority: high
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/admin/app-settings/README.md
-    context: "Load when implementing App Settings."
-    priority: high
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/admin/app-settings/feature-toggles.md
-    context: "Load when implementing Feature Toggles."
-    priority: high
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/admin/app-settings/global-config.md
-    context: "Load when implementing Global Configuration."
-    priority: high
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/admin/email-templates/README.md
-    context: "Load when implementing Email Template Management."
-    priority: high
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/admin/email-templates/editor.md
-    context: "Load when implementing Template Editor."
-    priority: high
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/admin/email-templates/preview-test.md
-    context: "Load when implementing Preview & Test Send."
-    priority: high
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/admin/role-management/README.md
-    context: "Load when implementing Role Management."
-    priority: high
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/admin/role-management/permission-matrix.md
-    context: "Load when implementing Permission Matrix."
-    priority: high
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/admin/role-management/role-hierarchy.md
-    context: "Load when implementing Role Hierarchy."
-    priority: high
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/admin/user-management/README.md
-    context: "Load when implementing User Management."
-    priority: high
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/admin/user-management/activation.md
-    context: "Load when implementing Activate / Deactivate Users."
-    priority: high
-    status: stub
-    tech: [nextjs, supabase]
-  - path: features/admin/user-management/crud-users.md
-    context: "Load when implementing CRUD Users."
-    priority: high
-    status: stub
-    tech: [nextjs, supabase]
   - path: features/auth/magic-link/README.md
     context: "Load when implementing Magic Link Auth."
-    priority: critical
-    status: stub
-    tech: [supabase]
-  - path: features/auth/mfa/README.md
-    context: "Load when implementing Multi-Factor Authentication."
-    priority: critical
-    status: stub
-    tech: [supabase]
-  - path: features/auth/mfa/backup-codes.md
-    context: "Load when implementing Backup Codes."
-    priority: critical
-    status: stub
-    tech: [supabase]
-  - path: features/auth/mfa/totp.md
-    context: "Load when implementing TOTP (Authenticator App)."
     priority: critical
     status: stub
     tech: [supabase]
@@ -1047,30 +847,10 @@ files:
     priority: critical
     status: stub
     tech: [supabase]
-  - path: features/auth/oauth/apple.md
-    context: "Load when implementing Apple Sign-In."
-    priority: critical
-    status: stub
-    tech: [supabase]
-  - path: features/auth/oauth/github.md
-    context: "Load when implementing GitHub OAuth."
-    priority: critical
-    status: stub
-    tech: [supabase]
-  - path: features/auth/oauth/google.md
-    context: "Load when implementing Google OAuth."
-    priority: critical
-    status: stub
-    tech: [supabase]
   - path: features/auth/password-auth.md
     context: "Load when modifying auth forms, adding auth methods, or debugging auth issues."
     priority: critical
     status: active
-    tech: [supabase]
-  - path: features/auth/session/README.md
-    context: "Load when implementing Session Management."
-    priority: critical
-    status: stub
     tech: [supabase]
   - path: features/auth/session/proxy-pattern.md
     context: "Load when implementing or editing proxy.ts, session refresh, PUBLIC_FILES/PUBLIC_ROUTES bypass logic, or any Supabase client variant selection. Includes five-client reference and SEO-file bypass rules."
@@ -1082,111 +862,11 @@ files:
     priority: critical
     status: active
     tech: [supabase]
-  - path: features/auth/session/refresh-strategy.md
-    context: "Load when implementing Session Refresh Strategy."
-    priority: critical
-    status: stub
-    tech: [supabase]
-  - path: features/chat/README.md
-    context: "Load when implementing messaging or realtime channels."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/chat/channels/README.md
-    context: "Load when implementing Channels."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/chat/channels/channel-types.md
-    context: "Load when implementing Channel Types."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/chat/channels/membership.md
-    context: "Load when implementing Channel Membership."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/chat/channels/permissions.md
-    context: "Load when implementing Channel Permissions."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/chat/messaging/README.md
-    context: "Load when implementing Messaging."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/chat/messaging/message-history.md
-    context: "Load when implementing Message History."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/chat/messaging/message-model.md
-    context: "Load when implementing Message Model."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/chat/messaging/send-receive.md
-    context: "Load when implementing Send & Receive."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/chat/presence/README.md
-    context: "Load when implementing Presence."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/chat/presence/online-status.md
-    context: "Load when implementing Online Status."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/chat/presence/read-receipts.md
-    context: "Load when implementing Read Receipts."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/chat/presence/typing-indicators.md
-    context: "Load when implementing Typing Indicators."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
   - path: features/email/README.md
     context: "Load when building email templates or transactional email flows. Three-track architecture: Track A (Route Handler + Resend SDK for transactional), Track B (Supabase Auth SMTP for auth emails), Track C (Resend webhook for delivery tracking, optional). Unified React Email design-system (EmailLayout + 6 primitives, token SSoT in styles.ts) as of ADR-0121. Compose entry: /email-design skill; review entry: /email-review skill. ADR-0111 locks the DRY strategy."
     priority: medium
     status: active
     tech: [resend, nextjs, supabase]
-  - path: features/email/marketing/README.md
-    context: "Load when implementing Marketing Email."
-    priority: medium
-    status: stub
-    tech: [resend, nextjs]
-  - path: features/email/marketing/campaigns.md
-    context: "Load when implementing Campaigns."
-    priority: medium
-    status: stub
-    tech: [resend, nextjs]
-  - path: features/email/marketing/lists.md
-    context: "Load when implementing Mailing Lists."
-    priority: medium
-    status: stub
-    tech: [resend, nextjs]
-  - path: features/email/marketing/unsubscribe.md
-    context: "Load when implementing Unsubscribe Flow."
-    priority: medium
-    status: stub
-    tech: [resend, nextjs]
-  - path: features/email/templates/README.md
-    context: "Load when implementing Email Templates."
-    priority: medium
-    status: stub
-    tech: [resend, nextjs]
-  - path: features/email/templates/layouts.md
-    context: "Load when implementing Template Layouts."
-    priority: medium
-    status: stub
-    tech: [resend, nextjs]
   - path: features/email/templates/react-email.md
     context: "Load when implementing or debugging email templates, EmailLayout, the GoTrue HTML bake process, or token values in styles.ts. Documents the unified React Email design-system: 6 primitives, token SSoT, welcome (runtime) vs GoTrue (baked) split, bake flow, and Subjects SSoT table. ADR-0121."
     priority: medium
@@ -1202,13 +882,8 @@ files:
     priority: medium
     status: active
     tech: [supabase, resend, nextjs]
-  - path: features/email/transactional/password-reset.md
-    context: "Load when implementing Password Reset Email."
-    priority: medium
-    status: stub
-    tech: [resend, nextjs]
   - path: features/email/transactional/welcome.md
-    context: "Load when working on the welcome email flow (Track A). Triggered by triggerWelcomeEmail() in packages/utils (DRY: shared by web + mobile). Three-layer idempotency: has_welcome_email() pre-check + partial unique index + 23505 catch. Fire-and-forget; does not block signup. Tests: pending P6."
+    context: "Load when working on the welcome email flow (Track A). Triggered by triggerWelcomeEmail() in packages/utils . Three-layer idempotency: has_welcome_email() pre-check + partial unique index + 23505 catch. Fire-and-forget; does not block signup. Tests: pending P6."
     priority: medium
     status: active
     tech: [resend, nextjs, supabase]
@@ -1222,403 +897,13 @@ files:
     priority: high
     status: active
     tech: [sentry, supabase]
-  - path: features/error-logging/alerts/README.md
-    context: "Load when implementing Error Alerts."
-    priority: high
-    status: stub
-    tech: [sentry, supabase]
-  - path: features/error-logging/alerts/alert-rules.md
-    context: "Load when implementing Alert Rules."
-    priority: high
-    status: stub
-    tech: [sentry, supabase]
-  - path: features/error-logging/alerts/notification-channels.md
-    context: "Load when implementing Alert Notification Channels."
-    priority: high
-    status: stub
-    tech: [sentry, supabase]
-  - path: features/error-logging/sentry-integration/README.md
-    context: "Load when implementing Sentry Integration."
-    priority: high
-    status: stub
-    tech: [sentry, supabase]
-  - path: features/error-logging/sentry-integration/breadcrumbs.md
-    context: "Load when implementing Breadcrumbs."
-    priority: high
-    status: stub
-    tech: [sentry, supabase]
-  - path: features/error-logging/sentry-integration/sdk-setup.md
-    context: "Load when implementing Sentry SDK Setup."
-    priority: high
-    status: stub
-    tech: [sentry, supabase]
-  - path: features/error-logging/sentry-integration/source-maps.md
-    context: "Load when implementing Source Maps Upload."
-    priority: high
-    status: stub
-    tech: [sentry, supabase]
-  - path: features/error-logging/system-logs/README.md
-    context: "Load when implementing System Logs."
-    priority: high
-    status: stub
-    tech: [sentry, supabase]
-  - path: features/error-logging/system-logs/log-error-utility.md
-    context: "Load when implementing logError() Utility."
-    priority: high
-    status: stub
-    tech: [sentry, supabase]
-  - path: features/error-logging/system-logs/log-table.md
-    context: "Load when implementing system_logs Table."
-    priority: high
-    status: stub
-    tech: [sentry, supabase]
   - path: features/event-logging/README.md
     context: "Load when implementing audit trails or system event tracking."
     priority: medium
     status: stub
     tech: [supabase, nextjs]
-  - path: features/event-logging/analytics-events/README.md
-    context: "Load when implementing Analytics Events (PostHog)."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/event-logging/audit-trail/README.md
-    context: "Load when implementing Audit Trail."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/event-logging/audit-trail/retention-policy.md
-    context: "Load when implementing Retention Policy."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/event-logging/audit-trail/what-to-track.md
-    context: "Load when implementing What to Track."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/event-logging/events/README.md
-    context: "Load when implementing Event Definitions."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/event-logging/events/system-events.md
-    context: "Load when implementing System Events."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/event-logging/events/user-events.md
-    context: "Load when implementing User Events."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/feature-flags/README.md
-    context: "Load when implementing feature gating, rollouts, or A/B testing."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/feature-flags/admin-ui/README.md
-    context: "Load when implementing Flag Admin UI."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/feature-flags/evaluation/README.md
-    context: "Load when implementing Flag Evaluation."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/feature-flags/evaluation/client-side.md
-    context: "Load when implementing Client-Side Evaluation."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/feature-flags/evaluation/server-side.md
-    context: "Load when implementing Server-Side Evaluation."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/feature-flags/rollout/README.md
-    context: "Load when implementing Rollout Strategy."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/feature-flags/rollout/percentage-rollout.md
-    context: "Load when implementing Percentage Rollout."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/feature-flags/rollout/user-targeting.md
-    context: "Load when implementing User Targeting."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/feature-flags/storage/README.md
-    context: "Load when implementing Flag Storage."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/feature-flags/storage/app-settings-approach.md
-    context: "Load when implementing Using app_settings."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/feature-flags/storage/dedicated-table.md
-    context: "Load when implementing Dedicated Flag Table."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
   - path: features/file-uploads/README.md
     context: "Load when implementing file storage, uploads, or asset management."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/file-uploads/associations/README.md
-    context: "Load when implementing File Associations."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/file-uploads/associations/entity-linking.md
-    context: "Load when implementing Entity Linking."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/file-uploads/associations/metadata.md
-    context: "Load when implementing File Metadata."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/file-uploads/auto-clean/README.md
-    context: "Load when implementing Auto-Clean."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/file-uploads/auto-clean/cleanup-jobs.md
-    context: "Load when implementing Cleanup Jobs."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/file-uploads/auto-clean/orphan-detection.md
-    context: "Load when implementing Orphan Detection."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/file-uploads/storage/README.md
-    context: "Load when implementing Storage Configuration."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/file-uploads/storage/buckets.md
-    context: "Load when implementing Storage Buckets."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/file-uploads/storage/policies.md
-    context: "Load when implementing Storage Policies."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/file-uploads/storage/size-limits.md
-    context: "Load when implementing Size Limits."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/image-optimization/README.md
-    context: "Load when implementing image transforms, CDN, or responsive images."
-    priority: low
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/image-optimization/cdn/README.md
-    context: "Load when implementing CDN Configuration."
-    priority: low
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/image-optimization/cdn/cloudinary.md
-    context: "Load when implementing Cloudinary."
-    priority: low
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/image-optimization/cdn/supabase-transformations.md
-    context: "Load when implementing Supabase Transformations."
-    priority: low
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/image-optimization/responsive/README.md
-    context: "Load when implementing Responsive Images."
-    priority: low
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/image-optimization/responsive/srcset.md
-    context: "Load when implementing srcset & sizes."
-    priority: low
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/image-optimization/responsive/thumbnails.md
-    context: "Load when implementing Thumbnail Generation."
-    priority: low
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/image-optimization/transformations/README.md
-    context: "Load when implementing Image Transformations."
-    priority: low
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/image-optimization/transformations/format-conversion.md
-    context: "Load when implementing Format Conversion (WebP/AVIF)."
-    priority: low
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/image-optimization/transformations/resize.md
-    context: "Load when implementing Resize."
-    priority: low
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/impersonation/README.md
-    context: "Load when implementing run-as or admin support tools."
-    priority: low
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/impersonation/audit/README.md
-    context: "Load when implementing Impersonation Audit."
-    priority: low
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/impersonation/audit/logging.md
-    context: "Load when implementing Impersonation Audit Logging."
-    priority: low
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/impersonation/guards/README.md
-    context: "Load when implementing Permission Guards."
-    priority: low
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/impersonation/guards/restricted-actions.md
-    context: "Load when implementing Restricted Actions During Impersonation."
-    priority: low
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/impersonation/guards/who-can-impersonate.md
-    context: "Load when implementing Who Can Impersonate."
-    priority: low
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/impersonation/run-as-flow/README.md
-    context: "Load when implementing Run-As Flow."
-    priority: low
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/impersonation/run-as-flow/entry-exit.md
-    context: "Load when implementing Entry & Exit Flow."
-    priority: low
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/impersonation/ui-indicators/README.md
-    context: "Load when implementing UI Indicators."
-    priority: low
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/multi-tenant/README.md
-    context: "Load when implementing tenant isolation, switching, or scoped queries."
-    priority: high
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/multi-tenant/branding/README.md
-    context: "Load when implementing Per-Tenant Branding."
-    priority: high
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/multi-tenant/branding/logos-assets.md
-    context: "Load when implementing Logos & Assets."
-    priority: high
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/multi-tenant/branding/themes.md
-    context: "Load when implementing Custom Themes."
-    priority: high
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/multi-tenant/isolation/README.md
-    context: "Load when implementing Tenant Isolation."
-    priority: high
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/multi-tenant/isolation/rls-policies.md
-    context: "Load when implementing RLS Policies."
-    priority: high
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/multi-tenant/isolation/tenant-scoped-queries.md
-    context: "Load when implementing Tenant-Scoped Queries."
-    priority: high
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/multi-tenant/provisioning/README.md
-    context: "Load when implementing Tenant Provisioning."
-    priority: high
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/multi-tenant/provisioning/create-tenant.md
-    context: "Load when implementing Create Tenant Flow."
-    priority: high
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/multi-tenant/provisioning/seed-data.md
-    context: "Load when implementing Seed Data."
-    priority: high
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/multi-tenant/switching/README.md
-    context: "Load when implementing Tenant Switching."
-    priority: high
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/multi-tenant/switching/context-management.md
-    context: "Load when implementing Context Management."
-    priority: high
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/multi-tenant/switching/tenant-picker.md
-    context: "Load when implementing Tenant Picker UI."
-    priority: high
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/search/README.md
-    context: "Load when implementing full-text search, filtering, or sorting."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/search/filters/README.md
-    context: "Load when implementing Search Filters."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/search/filters/faceted-search.md
-    context: "Load when implementing Faceted Search."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/search/filters/saved-filters.md
-    context: "Load when implementing Saved Filters."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/search/full-text/README.md
-    context: "Load when implementing Full-Text Search."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/search/full-text/external-engines.md
-    context: "Load when implementing External Engines (Algolia, Typesense)."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/search/full-text/postgres-fts.md
-    context: "Load when implementing Postgres FTS."
-    priority: medium
-    status: stub
-    tech: [supabase, nextjs]
-  - path: features/search/indexing/README.md
-    context: "Load when implementing Indexing Strategy."
     priority: medium
     status: stub
     tech: [supabase, nextjs]
@@ -1648,7 +933,7 @@ files:
     status: stub
     tech: [resend, nextjs]
   - path: infrastructure/email-provider/resend/README.md
-    context: "Load when setting up or reviewing the Resend integration. Two surfaces: Track A (Resend SDK for transactional emails via send-email Edge Function) and Track B (Resend SMTP for Supabase Auth emails via supabase/config.toml). Links to smtp-config.md, events-model.md, webhook.md."
+    context: "Load when setting up or reviewing the Resend integration. Two surfaces: Track A (Resend SDK for transactional emails from the web app) and Track B (Resend SMTP for Supabase Auth emails via supabase/config.toml). Links to smtp-config.md, events-model.md, webhook.md."
     priority: medium
     status: active
     tech: [resend, nextjs, supabase]
@@ -1763,7 +1048,7 @@ files:
     status: stub
     tech: [nextjs, supabase]
   - path: operations-sop/email-resend-setup.md
-    context: "Load when setting up transactional email for a new fork. Covers Resend domain setup via API, mail.<domain> subdomain pattern, DNS records for Vercel, and /resend-setup skill usage."
+    context: "Load when setting up transactional email for a new fork. Covers Resend domain setup via API, mail.<domain> subdomain pattern, DNS records for Vercel, and /setup-resend skill usage."
     priority: high
     status: active
     tech: [resend, nextjs]
@@ -1774,14 +1059,3 @@ files:
     tech: [domain]
 
   # ── QA Test Plans ───────────────────────────────────────────────────────────
-  - path: archive/2026-05/qa-2026-03/2026-03-15-1B-auth-flows.md
-    context: "Load when testing auth flows (login, sign-up, forgot-password, OAuth, session management). QA test plan for Phase 1B."
-    priority: medium
-    status: active
-    tech: [nextjs, supabase]
-  - path: archive/2026-05/qa-2026-03/2026-03-15-1C-avatar-profile.md
-    context: "Load when testing account management features (avatar upload, profile edit, email change, password change, sessions, danger zone). QA test plan for Phase 1C."
-    priority: medium
-    status: active
-    tech: [nextjs, supabase]
-

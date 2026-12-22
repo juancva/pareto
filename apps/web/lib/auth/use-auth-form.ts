@@ -38,11 +38,11 @@ interface UseAuthFormReturn<T extends FieldValues> {
  * - try/catch wraps onSubmit; thrown errors land on form.errors.root via handleAuthError.
  * - Re-entrant guard: a ref mirrors isSubmitting so a double-click (before the first
  *   setIsSubmitting(true) paint) cannot fire two concurrent signInWithPassword calls.
- *   Standard: .claude/skills/project-standards/reference/frontend-ui.md
+ *   Standard: docs/standards/frontend-ui.md
  * - Form-specific logic (redirect-by-role, consent recording, cooldowns) lives in the
  *   onSubmit callback — this hook stays generic.
  *
- * Standard: .claude/skills/project-standards/reference/frontend-ui.md
+ * Standard: docs/standards/frontend-ui.md
  */
 export function useAuthForm<T extends FieldValues>(
   opts: UseAuthFormOptions<T>,

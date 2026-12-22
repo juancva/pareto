@@ -15,7 +15,6 @@ For positioning and quick start, see [README.md](README.md).
   - [UI & design system](#ui--design-system)
   - [Marketing landing page](#marketing-landing-page)
   - [Testing foundation](#testing-foundation)
-  - [Mobile auth parity](#mobile-auth-parity)
   - [Database functions (RPCs)](#database-functions-rpcs)
   - [Backend layer strategy](#backend-layer-strategy)
   - [Documentation system (DAC)](#documentation-system-dac)
@@ -87,14 +86,14 @@ Production apps need more than `console.log`. Pareto ships with a logging system
 
 A consistent, theme-aware design system out of the box.
 
-- **43 shadcn/ui components** pre-installed (radix-vega preset, OKLCH): buttons, forms, dialogs, tables, cards, dropdowns, toasts, Accordion, NavigationMenu, FileUpload, and more. The upstream Supabase starter ships 7; Pareto is a superset.
+- **34 shadcn/ui components** pre-installed (radix-vega preset, OKLCH): buttons, forms, dialogs, tables, cards, dropdowns, toasts, Accordion, NavigationMenu, and more. The upstream Supabase starter ships 7; Pareto is a superset.
 - **Stone palette by default.** All CSS tokens are standard shadcn/ui defaults (neutral grayscale). No brand colors baked in. Fork it and replace the OKLCH values in `globals.css` to match your brand; every semantic token updates automatically.
 - **Semantic design tokens only.** No hardcoded colors anywhere. `bg-background`, `text-foreground`, `border-border`. Dark mode works automatically because every color is a CSS variable.
 - **Tailwind v4** with CSS-based configuration (no `tailwind.config.ts`; all theme customization lives in `globals.css` via `@theme inline {}`)
 - **DB-persisted theme preference** (light/dark/system) stored in `profiles.theme_preference`. Synced to next-themes on login via `ThemeSync`. The account Appearance tab changes it instantly with a toast confirmation.
 - **Avatar component** with a 5-level initials fallback cascade (first+last, first two letters, email initial, generic fallback). No flash or loading glitches.
 - **Toast notifications** via Sonner
-- **Brand settings in admin portal:** app name, primary color (react-colorful picker), font family selector, border radius slider, logo upload. Changes preview live via CSS custom properties; persists to the organization's JSONB column via SECURITY DEFINER RPC.
+- **App name in admin portal:** editable at runtime. The rest of the brand (primary color, font, border radius, logo) is set at fork time: see `docs/fork-checklist-brand.md`.
 
 ### Marketing landing page
 
@@ -115,15 +114,6 @@ Tests that actually run, not just a testing framework installed.
 - **528+ tests across 40+ files:** auth (guards, password, redirects, server actions, callback/confirm, logout), admin (RPCs, hooks, pagination), consent, email, error mapping, hooks (profile, settings, overflow), logging, notifications, observability, RPCs, storage, utilities, data-table
 - **Test patterns** ready to extend as you add features
 
-### Mobile auth parity
-
-The same auth flows work on web and on iOS/Android. No separate mobile auth system to maintain.
-
-- **Email/password auth on mobile:** login, sign-up, forgot password, and update-password screens. Zod validation from `@repo/validators` (shared with web). `friendlyAuthError()` maps Supabase error codes to user-readable messages.
-- **OAuth PKCE (Apple + GitHub) on mobile:** `supabase-js` owns the PKCE verifier. `openAuthSessionAsync` + `exchangeCodeForSession` complete the flow without manual crypto. Never logs token, code, or verifier.
-- **Profile management on mobile:** same `get_my_profile` / `update_my_profile` RPCs and `useProfile` / `useUpdateProfile` hooks as the web app. Avatar upload via `expo-image-picker` to the shared `avatars` Supabase Storage bucket.
-- **Deep-link routing:** `pareto://update-password` and `pareto://auth/callback` handle email deep-links and OAuth callbacks.
-
 ### Database functions (RPCs)
 
 A ready-to-use API layer between your app and the database (31+ RPCs).
@@ -137,14 +127,14 @@ A ready-to-use API layer between your app and the database (31+ RPCs).
 
 ### Backend layer strategy
 
-A clear decision matrix for where business logic lives, so forks do not drift into coupling mobile to the web deploy.
+A clear decision matrix for where business logic lives, so forks do not couple critical callbacks to the web deploy.
 
 - **Hierarchy:** RPC > Edge Function > Route Handler > Server Action (use simplest that fits)
 - **Webhooks** (Stripe, Resend, RevenueCat) live in Edge Functions, surviving Vercel rollbacks
 - **AI streaming** uses Route Handlers with Vercel AI SDK + AI Gateway (multi-provider fallback)
-- **Server Actions** only when the flow passes the 2-year web-only test
+- **Server Actions** only when the flow passes the 2-year test
 - **Edge Function CORS:** set `ALLOWED_ORIGINS` per Supabase project before going live: `supabase secrets set ALLOWED_ORIGINS=https://app.example.com,https://example.com --project-ref <ref>`. Local dev is permissive; prod requires an explicit allow-list (see `apps/web/.env.example`).
-- Full matrix, anti-patterns, and cost analysis: `.claude/skills/project-standards/reference/backend-layers.md` (ADR-0062)
+- Full matrix, anti-patterns, and cost analysis: `docs/standards/backend-layers.md` (ADR-0062)
 
 ### Documentation system (DAC)
 
@@ -152,7 +142,7 @@ Pareto includes a structured documentation system (DAC) designed to keep AI tool
 
 - **`docs/index.yml`** serves as a master manifest. AI tools and developers check it first to find any document.
 - **Technical inventory** registers every component, hook, endpoint, and database function. Check it before creating something new to avoid duplication.
-- **200 coding standards** across 6 domains (database, frontend, global, react-query, supabase, integrations) in `.claude/skills/project-standards/reference/`. These are enforced during code review.
+- **200 coding standards** across 6 domains (database, frontend, global, react-query, supabase, integrations) in `docs/standards/`. These are enforced during code review.
 - **Feature docs, domain rules, and operations SOPs** for onboarding and maintenance.
 - **Monorepo structure contract** ([ADR-0063](docs/decisions/0063-monorepo-structure-audit-cleanup.md)): 10 codified rules for test placement, config hygiene, tsconfig chain, and workspace layout. Enforced by review.
 
@@ -160,17 +150,17 @@ Pareto includes a structured documentation system (DAC) designed to keep AI tool
 
 ## Tech stack
 
-| Layer           | Web                                                     | Mobile                                      |
-| --------------- | ------------------------------------------------------- | ------------------------------------------- |
-| Framework       | Next.js 16 (App Router)                                 | Expo SDK 55 (Expo Router)                   |
-| Database & auth | Supabase (PostgreSQL, Auth, Storage, Realtime)          | Same (shared)                               |
-| UI              | React 19 + Tailwind v4 + shadcn/ui (radix-vega, OKLCH)  | React Native + NativeWind + RN Reusables    |
-| Data fetching   | TanStack React Query v5                                 | Same (shared via `@repo/hooks`)           |
-| Forms           | react-hook-form + Zod                                   | Zod (shared via `@repo/validators`)       |
-| Observability   | PostHog (client + server)                               | PostHog React Native                        |
-| Testing         | Vitest + React Testing Library                          | Vitest (shared packages)                    |
-| Language        | TypeScript (strict mode)                                | Same                                        |
-| Build system    | Turborepo + pnpm workspaces                             | Same                                        |
+| Layer           | Technology                                             |
+| --------------- | ------------------------------------------------------ |
+| Framework       | Next.js 16 (App Router)                                |
+| Database & auth | Supabase (PostgreSQL, Auth, Storage, Realtime)         |
+| UI              | React 19 + Tailwind v4 + shadcn/ui (radix-vega, OKLCH) |
+| Data fetching   | TanStack React Query v5                                |
+| Forms           | react-hook-form + Zod                                  |
+| Observability   | PostHog (client + server)                              |
+| Testing         | Vitest + React Testing Library                         |
+| Language        | TypeScript (strict mode)                               |
+| Build system    | Turborepo + pnpm workspaces                            |
 
 ## Detailed setup
 
@@ -196,20 +186,14 @@ Pareto includes a structured documentation system (DAC) designed to keep AI tool
 
 4. **Set up environment variables**
 
-   Next.js reads env files from `apps/web/`, not the repo root. Expo reads from `apps/mobile/`.
+   Next.js reads env files from `apps/web/`, not the repo root.
 
    ```bash
    cp apps/web/.env.example apps/web/.env.local
    pnpm supabase:status   # Copy API URL, anon key, and service_role into apps/web/.env.local
-
-   pnpm sync-env:mobile
-   # Writes apps/mobile/.env.local from apps/web/.env.local (same URL + publishable key, EXPO_PUBLIC_* names).
-   # Or copy apps/mobile/.env.example to apps/mobile/.env.local and paste manually.
    ```
 
-   Physical phones cannot reach the host at 127.0.0.1; use your machine LAN IP in both env files for device testing, or a hosted Supabase project. Simulators on the same computer can use 127.0.0.1.
-
-   `pnpm dev:start` copies `apps/web/.env.example` to `apps/web/.env.local` if missing. `apps/web/.env.example` is the full variable catalog (web + mobile + optional integrations).
+   `pnpm dev:start` copies `apps/web/.env.example` to `apps/web/.env.local` if missing. `apps/web/.env.example` is the full variable catalog (required + optional integrations).
 
 5. **Start the web dev server**
 
@@ -219,16 +203,6 @@ Pareto includes a structured documentation system (DAC) designed to keep AI tool
 
    Use `dev:start`, not plain `pnpm dev`: `dev` ignores the assigned port and skips env
    injection, which breaks auth redirects on a non-default port.
-
-6. **Start the mobile dev server** (optional; requires `apps/mobile/.env.local` from step 4)
-
-   ```bash
-   pnpm dev:mobile        # Expo dev server
-   ```
-
-   Scan the QR code with Expo Go (iOS/Android) or press `i` for iOS Simulator / `a` for Android Emulator.
-
-**All platforms at once:** `pnpm dev:all` starts both web and mobile dev servers.
 
 Local Supabase Studio: [http://127.0.0.1:54323](http://127.0.0.1:54323). Inbucket (email testing): [http://127.0.0.1:54324](http://127.0.0.1:54324).
 
@@ -251,34 +225,28 @@ pareto/
       app/               Route groups: (auth), (app), (marketing)
       components/        UI components (shadcn/ui + custom)
       lib/               Auth, logging, observability, supabase clients
-    mobile/              Expo SDK 55 (Expo Router, NativeWind)
-      src/app/           Route groups: (auth), (app)
-      src/components/    Mobile UI (react-native-reusables)
-      src/lib/           Auth context, env config
   packages/
-    config/              Tailwind tokens, TypeScript base configs
-    db/                  Supabase clients (platform-split: .web.ts / .native.ts)
+    config/              TypeScript base configs
+    db/                  Supabase client, error helpers
     hooks/               TanStack Query hooks (universal)
     types/               Database types, auth types, DTOs
     utils/               cn(), formatters (universal)
     validators/          Zod schemas (universal)
   supabase/              Migrations, edge functions, seed (shared infra)
   docs/                  DAC documentation system (index.yml master manifest)
-  .claude/skills/project-standards/reference/    200 coding standards across 6 domains
+  docs/standards/    200 coding standards across 6 domains
 ```
 
 ## Shared packages
 
-| Package              | Purpose                                       | Consumed by                |
-| -------------------- | --------------------------------------------- | -------------------------- |
-| `@repo/config`     | Tailwind design tokens, TypeScript configs    | web, mobile                |
-| `@repo/db`         | Supabase clients with platform resolution     | web, mobile                |
-| `@repo/hooks`      | TanStack Query hooks (useProfile, etc.)       | web, mobile                |
-| `@repo/types`      | Database types, auth types, DTOs              | web, mobile, all packages  |
-| `@repo/utils`      | `cn()`, formatters, helpers                   | web, mobile                |
-| `@repo/validators` | Zod validation schemas                        | web, mobile                |
-
-Platform resolution: `@repo/db` exports `.web.ts` (SSR cookies via `@supabase/ssr`) for Next.js and `.native.ts` (expo-secure-store) for Expo. Metro and Next.js resolve the correct file automatically.
+| Package              | Purpose                                       | Consumed by       |
+| -------------------- | --------------------------------------------- | ----------------- |
+| `@repo/config`     | TypeScript configs                            | web               |
+| `@repo/db`         | Supabase client and error helpers             | web               |
+| `@repo/hooks`      | TanStack Query hooks (useProfile, etc.)       | web               |
+| `@repo/types`      | Database types, auth types, DTOs              | web, all packages |
+| `@repo/utils`      | `cn()`, formatters, helpers                   | web               |
+| `@repo/validators` | Zod validation schemas                        | web               |
 
 ## Workspace scope (`@repo/*`)
 
@@ -320,11 +288,11 @@ Copy environment variables from local **`apps/web/.env.local`** into the Vercel 
 
 The shared Claude Code configuration that DOES ship with forks:
 
-- `CLAUDE.md` (project conventions, behavior rules)
-- `.claude/rules/` (auto-loaded behavioral rules: `dac.md`, `documentation.md`, `security.md`, `backend-layer-selection.md`, and more)
+- `AGENTS.md` (project conventions, behavior rules)
+- `.claude/rules/` (behavioral rules, always-on or `paths:`-scoped: `dac.md`, `documentation.md`, `security.md`, `backend-layer-selection.md`, and more)
 - `.claude/skills/` (project-level skills: `capture-capability`, `resend-setup`)
 - `.mcp.json` (MCP servers: shadcn for component search, posthog for analytics)
-- `.claude/skills/project-standards/reference/` (200 coding standards consumed by review skills)
+- `docs/standards/` (200 coding standards consumed by review skills)
 - `docs/decisions/` (93 ADRs that lock in past decisions)
 
 When you fork, your AI assistant gets all of the above automatically.

@@ -2,9 +2,8 @@
   "name": "pareto",
   "private": true,
   "scripts": {
+    "preinstall": "npx only-allow pnpm",
     "dev": "turbo run dev --filter=@repo/web",
-    "dev:mobile": "turbo run dev --filter=@repo/mobile",
-    "dev:all": "turbo run dev",
     "dev:start": "./scripts/dev-start.sh",
     "dev:fresh": "rm -rf apps/web/.next && pnpm dev",
     "clean:next": "rm -rf apps/web/.next",
@@ -33,9 +32,6 @@
     "supabase:gen:types": "supabase gen types typescript --local > packages/types/src/database.types.ts && cp packages/types/src/database.types.ts supabase/functions/_shared/database.types.ts",
     "typecheck": "turbo run typecheck",
     "typecheck:web": "turbo run typecheck --filter=@repo/web",
-    "typecheck:mobile": "turbo run typecheck --filter=@repo/mobile",
-    "test:mobile": "turbo run test --filter=@repo/mobile",
-    "sync-env:mobile": "node scripts/sync-mobile-env.mjs",
     "depcruise": "depcruise --config .dependency-cruiser.cjs",
     "depcruise:check": "depcruise --config .dependency-cruiser.cjs --output-type err apps/web packages",
     "depcruise:metrics": "bash scripts/depcruise-run.sh",
@@ -52,10 +48,9 @@
     "overrides": {
       "flatted": ">=3.4.2",
       "picomatch": ">=4.0.4",
-      "jsdom": "25.0.1",
-      "react": "19.2.0",
-      "react-dom": "19.2.0",
-      "@tanstack/query-core": "5.101.0"
+      "esbuild": ">=0.28.1",
+      "shell-quote": "^1.11.0",
+      "cross-spawn": "^7.1.0"
     }
   },
   "engines": {

@@ -50,7 +50,6 @@ Pages that came with the Supabase starter template.
 | `components/sign-up-form.tsx` | Email/password signup + validation | Auth form | Card, Button, Input, Label | Yes | Yes (OAuth row removed per ADR-0027) | Keep |
 | `components/forgot-password-form.tsx` | Password reset request with success state | Auth form | Card, Button, Input, Label | Yes | Minimal | Keep |
 | `components/update-password-form.tsx` | New password with session detection | Auth form | Card, Button, Input, Label | Yes | Yes (rewritten with validation) | Keep; see section 6 |
-| `components/theme-switcher.tsx` | Light/dark/system dropdown | Utility | Button, DropdownMenu | Yes | No | Keep |
 
 ---
 
@@ -92,9 +91,9 @@ All built from scratch after the template.
 
 | File | Purpose | Dependencies |
 |------|---------|-------------|
-| `lib/auth/guards.ts` | `requireAuth()`, `requireActiveUser()`, `requireRole()` | supabase/server, auth/types |
+| `lib/auth/guards.ts` | `requireActiveUser()`, `requireRole()` | supabase/server, auth/types |
 | `lib/auth/validate-password.ts` | Password policy (8+ chars, upper, lower, number) | None |
-| `lib/auth/types.ts` | JwtClaims, AppRole, UserProfile, AuthGuardResult | @supabase/supabase-js |
+| `lib/auth/types.ts` | AppRole, UserProfile, AuthGuardResult | @supabase/supabase-js |
 | `lib/supabase/errors.ts` | `toAppError()`, `handleAuthError()` | @supabase/supabase-js, observability |
 | `lib/supabase/service.ts` | Service-role client (server only) | @supabase/ssr |
 | `lib/observability/index.ts` | reportError, trackEvent, identifyUser, resetUser | posthog-js, posthog-node |
@@ -106,7 +105,7 @@ All built from scratch after the template.
 | `lib/query-config.ts` | CACHE_TIERS (staleTime constants) | None |
 | `lib/query-keys/profile.ts` | Query key factory for profile | None |
 | `lib/query-keys/app-settings.ts` | Query key factory for app settings | None |
-| `lib/types/dto-tiers.ts` | ProfileRef, ProfileSummary, ProfileDetail | database.types |
+| `lib/types/dto-tiers.ts` | ProfileDetail | database.types |
 | `lib/utils/initials.ts` | getInitials(firstName, lastName, email) | None |
 
 ---
@@ -125,15 +124,13 @@ All built from scratch after the template.
 | calendar | (none) | Unused |
 | card | Auth forms, account, sign-up-success, error | **Used** |
 | checkbox | (none) | Unused |
-| command | (none) | Unused |
 | dialog | change-password-dialog, change-email-dialog | **Used** |
-| dropdown-menu | theme-switcher | **Used** |
+| dropdown-menu | nav-user | **Used** |
 | form | (none; forms use manual Zod) | Unused |
 | input | Auth forms, account forms | **Used** |
 | label | Auth forms, account forms | **Used** |
 | pagination | (none) | Unused |
 | popover | (none) | Unused |
-| scroll-area | (none) | Unused |
 | select | (none) | Unused |
 | separator | account page | **Used** |
 | sheet | (none) | Unused |
@@ -210,7 +207,7 @@ G1-G6 resolved.
 
 ## 9. Applicable Standards and Rules
 
-27 frontend standards in `.claude/skills/project-standards/reference/frontend/` apply to this codebase. Key ones for the cleanup:
+27 frontend standards in `docs/standards/frontend/` apply to this codebase. Key ones for the cleanup:
 
 | Standard | Relevance |
 |----------|-----------|

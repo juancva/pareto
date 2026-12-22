@@ -9,7 +9,7 @@
  *
  * The mirrored copies (each declares MUST-match in its header, but nothing
  * enforced it until this test):
- *   1. packages/storage/src/_internal/constants.ts        (TS, client + native)
+ *   1. packages/storage/src/_internal/constants.ts        (TS, client)
  *   2. supabase/functions/_shared/storage-constants.ts    (Deno, EFs - pure TS,
  *      no Deno-specific imports, so Vitest can import it directly)
  *   3. apps/web/lib/storage/constants.ts                  (TS, web UI copy)

@@ -122,7 +122,7 @@ Affected FKs:
 
 **`set_audit_user` caches `auth.uid()`:** The function captures `auth.uid()` into a local variable at the start (`v_uid uuid := (SELECT auth.uid())`), then references `v_uid` for both `created_by` and `updated_by`. This avoids two separate `auth.uid()` calls per trigger invocation on INSERT.
 
-**Naming convention:** See `.claude/skills/project-standards/reference/database.md` for trigger naming patterns and taxonomy.
+**Naming convention:** See `docs/standards/database.md` for trigger naming patterns and taxonomy.
 
 | `broadcast_app_settings_change()` | AFTER UPDATE on `app_settings` | `app_settings` | SECURITY DEFINER, `SET search_path = ''`, REVOKE from all roles. Broadcasts `settings_changed` Realtime event on channel `app-settings-updates` via `realtime.send()`. Consumers: `packages/hooks/src/use-app-settings.ts` (React Query invalidation via `useRealtimeChannel`) and `RealtimeRefreshListener` in root `app/layout.tsx` (Live Refresh, ADR-0132). Migration: `20260329033458`. **Invariant:** the broadcast payload carries `{event, key, updated_at}` (no value), and `app-settings-updates` is subscribable by anon + authenticated (`App settings topic all authenticated` + `App settings topic anon` policies; the anon widening landed in migration `20260609120000`). NEVER put sensitive data in an `app_settings` key NAME: key names travel in the broadcast to every subscriber. Values stay server-side (re-fetched via RLS-gated `get_public_app_settings`). |
 | `set_legal_pages_updated_at` | BEFORE UPDATE on `legal_pages` | `legal_pages` | Reuses existing `set_updated_at()`. Migration: `20260405*`. |
@@ -147,7 +147,7 @@ The `supabase_realtime` publication contains NO tables. All realtime in this tem
 
 All SECURITY DEFINER functions use `SET search_path = ''` (empty) to eliminate ALL implicit schemas; bodies schema-qualify every reference (`public.tabla`, `pg_catalog.now()`, `auth.uid()`). ADR-0101. See `docs/architecture/technical-inventory/db-functions.md` for full signatures.
 
-**Security:** ALL functions MUST have explicit `SET search_path`. SECURITY DEFINER functions: always `SET search_path = ''`. See `.claude/skills/project-standards/reference/database.md`.
+**Security:** ALL functions MUST have explicit `SET search_path`. SECURITY DEFINER functions: always `SET search_path = ''`. See `docs/standards/database.md`.
 
 **Migration `20260412204401` — search_path hardening (2026-04-12):** 10 SECURITY DEFINER functions were updated from `SET search_path = pg_temp, pg_catalog, public` to the stricter empty form `SET search_path = ''`. Functions hardened: `get_alert_email`, `get_legal_page`, plus 8 RPCs belonging to the since-removed in-app notifications feature.
 
@@ -264,7 +264,7 @@ USING (organization_id = (SELECT public.get_my_organization_id()) AND deleted_at
 
 ### INSERT/UPDATE parity rule
 
-Business logic in an INSERT policy must also appear in the corresponding UPDATE policy. Without this, a user could create a record with restricted values and then UPDATE to bypass the restriction. See CLAUDE.md "RLS INSERT/UPDATE parity" rule.
+Business logic in an INSERT policy must also appear in the corresponding UPDATE policy. Without this, a user could create a record with restricted values and then UPDATE to bypass the restriction. See AGENTS.md "RLS INSERT/UPDATE parity" rule.
 
 ### RLS policy summary
 
@@ -295,7 +295,7 @@ USING (user_id = auth.uid())
 USING (user_id = (SELECT auth.uid()))
 ```
 
-This optimization is safe because `auth.uid()` returns the same value throughout a single statement. See `.claude/skills/project-standards/reference/supabase-rpc-rls.md` for the cross-project standard.
+This optimization is safe because `auth.uid()` returns the same value throughout a single statement. See `docs/standards/supabase-rpc-rls.md` for the cross-project standard.
 
 ### ADR reference
 
@@ -317,7 +317,7 @@ Current table ACLs:
 - **service_role:** tuned per-table by the logging-hardening migrations (broader DML floor on
   log tables for the retention purge); not altered by the alignment migration.
 
-New tables/functions: grant explicitly (see `.claude/skills/project-standards/reference/database.md`
+New tables/functions: grant explicitly (see `docs/standards/database.md`
 "New Object Grants" + the path-scoped rule `.claude/rules/data-api-grant-alignment.md`). RLS
 remains mandatory and independent: grant without RLS exposes all rows; RLS without grant = `42501`.
 
@@ -368,7 +368,7 @@ CREATE TABLE public.audit_log (
 -- Retention: 3 years
 ```
 
-See `.claude/skills/project-standards/reference/database.md` for the full standard.
+See `docs/standards/database.md` for the full standard.
 
 ### Phase 16 Index (audit_logs cursor pagination)
 
@@ -409,7 +409,7 @@ Lessons from production and from this implementation:
 - No FK references to them
 - High-volume append-only writes
 
-Currently `system_logs` is the only bigint table. Pending P1 tables (`system_events`, `audit_log`) also use bigint. Shipped P1 logging tables use UUID (predate this convention, no migration needed). Full standard: `.claude/skills/project-standards/reference/database.md`.
+Currently `system_logs` is the only bigint table. Pending P1 tables (`system_events`, `audit_log`) also use bigint. Shipped P1 logging tables use UUID (predate this convention, no migration needed). Full standard: `docs/standards/database.md`.
 
 ---
 
@@ -438,7 +438,7 @@ Strategies implemented and benchmarked in this project on 1M audit_logs + 10K pr
 - Frontend caches totalCount from the first page in `useState`, resets on filter change. Subsequent cursor pages return `total_count: null`.
 - `pg_class.reltuples` is accurate after `ANALYZE` (runs automatically via autovacuum). Returns `-1` on tables never ANALYZEd (fresh `db reset` + seed); `get_admin_audit_logs` falls back to `COUNT(*)` in that case. After bulk inserts in dev, run `ANALYZE public.audit_logs;` manually if needed.
 
-Standard: `.claude/skills/project-standards/reference/database.md`.
+Standard: `docs/standards/database.md`.
 
 ### pg_trgm GIN indexes
 
@@ -452,7 +452,7 @@ Standard: `.claude/skills/project-standards/reference/database.md`.
 - Requires search strings of 3+ characters for trigram matching to be effective (enforced by `minLength={3}` on frontend `SearchInput`).
 - Without these indexes, `ILIKE` on 1M+ rows takes 4+ seconds. With them, filtered searches complete in under 500ms.
 - `get_admin_users` wraps all 3 profiles ILIKE columns with `immutable_unaccent()`. `get_admin_audit_logs` wraps profiles columns (in JOIN subquery) but uses bare ILIKE for audit_logs columns. Both pre-compute `v_unaccent_search` once per call.
-- Standard: `.claude/skills/project-standards/reference/database.md`.
+- Standard: `docs/standards/database.md`.
 
 ### Cursor pagination index
 
@@ -493,7 +493,7 @@ Tested and verified with seed data. All times measured via `EXPLAIN ANALYZE`.
 | Data fetch first page (search)  | ~500ms  | ~17ms            | **29x**    |
 | Data fetch cursor pages         | ~500ms  | ~17ms (no COUNT) | **29x**    |
 
-Full standards: `.claude/skills/project-standards/reference/database.md`, `.claude/skills/project-standards/reference/database.md`.
+Full standards: `docs/standards/database.md`, `docs/standards/database.md`.
 
 ---
 
@@ -531,7 +531,7 @@ Supabase requires email confirmation by default. Pareto now ships with email con
 
 Not enabled in the base template. Google OAuth was removed in ADR-0027 to keep the base minimal. Install as a feature module when your fork needs social login.
 
-See `features/social-auth/README.md` for the manual install guide (or `npx shadcn@latest add https://supabase.com/ui/r/social-auth.json` for the Supabase UI block).
+Supabase UI block: `npx shadcn@latest add https://supabase.com/ui/r/social-auth.json`.
 
 ### Session Lifetime (iter-5)
 
@@ -588,7 +588,7 @@ Consumers: `apps/web/lib/supabase/proxy.ts` (edge-gate) and `apps/web/lib/auth/r
 
 ## 10. Storage Architecture
 
-Supabase Storage provides S3-compatible file storage managed via `storage.buckets` and `storage.objects` system tables. Pareto ships with two buckets: `avatars` (private, authenticated read) and `app-assets` (public, admin-write). All storage patterns (bucket strategy, signed URLs, resumable uploads, RLS) are documented in `.claude/skills/project-standards/reference/supabase-rpc-rls.md`. Storage RLS follows the same INSERT/UPDATE parity rule as core tables (Section 5).
+Supabase Storage provides S3-compatible file storage managed via `storage.buckets` and `storage.objects` system tables. Pareto ships with two buckets: `avatars` (private, authenticated read) and `app-assets` (public, admin-write). All storage patterns (bucket strategy, signed URLs, resumable uploads, RLS) are documented in `docs/standards/supabase-rpc-rls.md`. Storage RLS follows the same INSERT/UPDATE parity rule as core tables (Section 5).
 
 ### 9.1 Avatars Bucket
 
@@ -622,7 +622,7 @@ Admin override added in migration `20260510214510`: admins can manage any user's
 
 #### URL composition (ADR-0087)
 
-DB column `profiles.avatar_url` stores the **path** (`{userId}/avatar.webp`), not a URL. Hook mappers (`useProfile`, `useAdminUsers`, `useAdminAuditLogs`) convert path -> public URL via `getPublicStorageUrl(client, "avatars", path)` from `@repo/db/storage`. UI consumers receive a ready-to-render `avatarUrl: string | null`. Standard: `.claude/skills/project-standards/reference/supabase-rpc-rls.md`.
+DB column `profiles.avatar_url` stores the **path** (`{userId}/avatar.webp`), not a URL. Hook mappers (`useProfile`, `useAdminUsers`, `useAdminAuditLogs`) convert path -> public URL via `getPublicStorageUrl(client, "avatars", path)` from `@repo/db/storage`. UI consumers receive a ready-to-render `avatarUrl: string | null`. Standard: `docs/standards/supabase-rpc-rls.md`.
 
 #### Client utilities
 
@@ -668,7 +668,7 @@ Bucket naming follows entity-based convention (name describes content, not acces
 
 ### 9.4 Upload Edge Functions
 
-Storage upload, confirm, and delete operations run as Deno Edge Functions, not Server Actions (ADR-0090, supersedes ADR-0064 Decision 2). Cross-platform: same EF serves web (`@repo/storage` package) and mobile (`@repo/storage` consumed via Expo).
+Storage upload, confirm, and delete operations run as Deno Edge Functions, not Server Actions (ADR-0090, supersedes ADR-0064 Decision 2). The web app calls them through the `@repo/storage` package.
 
 | Edge Function | Purpose | Rate Limit |
 | --- | --- | --- |
@@ -676,9 +676,9 @@ Storage upload, confirm, and delete operations run as Deno Edge Functions, not S
 | `storage-confirm-file` | Link file to entity via `confirm_user_file` RPC | 20 req/min per user |
 | `storage-delete-file` | Soft delete via `soft_delete_user_file` RPC + Storage cleanup | 20 req/min per user |
 
-All three authenticate via Bearer JWT + `supabase.auth.getUser()`, follow the `_examples/business-logic/index.ts` pattern, and use `_shared/rate-limit.ts` with key `storage:{user.id}`. Client invocation goes through `supabase.functions.invoke()` which auto-attaches the session token.
+All three authenticate via Bearer JWT + `supabase.auth.getUser()`, and use `_shared/rate-limit.ts` with key `storage:{user.id}`. Client invocation goes through `supabase.functions.invoke()` which auto-attaches the session token.
 
-For implementation patterns (signed URLs, resumable uploads, image transforms), see `.claude/skills/project-standards/reference/supabase-rpc-rls.md`. For the cross-platform upload module, see `docs/architecture/technical-inventory/utilities.md` (`packages/storage/`).
+For implementation patterns (signed URLs, resumable uploads, image transforms), see `docs/standards/supabase-rpc-rls.md`. For the shared upload module, see `docs/architecture/technical-inventory/utilities.md` (`packages/storage/`).
 
 ---
 
@@ -691,7 +691,7 @@ Steps to get a project forked from this pareto running end-to-end:
 3. Link or start Supabase:
    - Local: `pnpm supabase:start` (Docker required)
    - Hosted: `supabase link --project-ref <ref>`
-4. Env files: copy `apps/web/.env.example` to **`apps/web/.env.local`** and fill URL + keys from `pnpm supabase:status`. For Expo, copy `apps/mobile/.env.example` to **`apps/mobile/.env.local`** with the same URL and anon (publishable) key (`EXPO_PUBLIC_*`).
+4. Env files: copy `apps/web/.env.example` to **`apps/web/.env.local`** and fill URL + keys from `pnpm supabase:status`.
 5. Reset DB with migrations + seed: `pnpm supabase:reset`
 6. Test users are auto-seeded (3 users): `admin@example.com` / `Ab12345678.` (app_role: admin, org_role: owner, Northwind), `owner@example.com` / `Ab12345678.` (app_role: standard, org_role: owner, Acme), `member@example.com` / `Ab12345678.` (app_role: standard, org_role: member, Northwind). Seed also inserts ~1000 `audit_logs` rows (`entity_id` prefix `seed-audit-bulk-`) for local admin audit log pagination and filter QA.
 7. Generate TypeScript types: `pnpm supabase:gen:types` (writes `packages/types/src/database.types.ts`)
@@ -711,12 +711,6 @@ Steps to get a project forked from this pareto running end-to-end:
 
 **Local workflow:** Author migrations as `.sql` files in `supabase/migrations/`. Run `supabase db reset` to apply from scratch. Studio at http://127.0.0.1:54323, Inbucket (email) at http://127.0.0.1:54324.
 
-**Expo (mobile) client env:** Put Supabase URL and the public (anon / publishable) key in `apps/mobile/.env.local`, not the repo root. Required names in this template: `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (validated in `apps/mobile/src/lib/env.ts` and `packages/db/src/client.native.ts`). The Supabase dashboard “Connect” snippet for Expo may label the key as `EXPO_PUBLIC_SUPABASE_KEY`; use the same string value here under `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` so it stays aligned with web (`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`). Hosted projects may show the newer `sb_publishable_…` key shape; local CLI usually prints a JWT-style anon key. Both work as the client key for `supabase-js` as long as the role is the public key. For local Docker, copy **Project URL** and **anon key** from `pnpm supabase status` (or Studio Settings > API).
-
-**Keep web and mobile Supabase keys in sync:** after changing `apps/web/.env.local`, run **`pnpm sync-env:mobile`** to regenerate `apps/mobile/.env.local` from the web file (script: `scripts/sync-mobile-env.mjs`).
-
-**Physical device + local API URL:** `http://127.0.0.1:54321` works from the iOS Simulator or Android Emulator on the same machine. A **physical phone** cannot reach the host’s loopback. Use your machine’s **LAN IP** (for example `http://192.168.x.x:54321`) in both `apps/web/.env.local` and `apps/mobile/.env.local` for that workflow, or use a tunnel (for example `supabase link` + hosted project, or ngrok-style forwarding). Ensure Supabase `config.toml` `api` / Studio allows that host if you customize CORS or external URLs.
-
 **Squash-to-main workflow:** Before merging `dev` → `main`, run `supabase migration squash` to consolidate migrations, then `supabase db reset` to verify clean state. See `scripts/squash-to-main.sh` and `docs/decisions/0009-supabase-local-branch-strategy-squash.md`. **Gotcha:** after squashing, the resulting file includes a pg_dump header `SELECT pg_catalog.set_config('search_path', '', false)` where `false` = session-level (not transaction-local). If the Supabase CLI reuses the same DB session for migration then seed, unqualified table references in `seed.sql` fail with "relation does not exist". Fix: add `RESET search_path;` as the very last line of the squashed migration file before running `db reset`.
 
 **`seed.sql` legal pages upsert fix (2026-04-12):** The `ON CONFLICT (slug) DO UPDATE` clause for `legal_pages` rows now explicitly includes `is_published = EXCLUDED.is_published`. Previously, conflicts only updated `title`, `content`, and `updated_at`, so re-seeding (via `supabase db reset`) would silently revert `is_published` to `false` for pages that had been published via the admin UI. Add `is_published` to the `DO UPDATE SET` list in any `seed.sql` upsert targeting `legal_pages` to preserve published state across resets.
@@ -734,7 +728,7 @@ Pareto ships with the Supabase GoTrue rate limiter explicitly tuned for a brute-
 | `sign_in_sign_ups` | `10` per 5 min per IP (120/h) | Lowered from Supabase default 30 to frustrate credential stuffing without blocking legitimate retries. |
 | `token_verifications` | `10` per 5 min per IP | Lowered from 30 to stop OTP / magic-link grinding. |
 | `token_refresh` | `150` per 5 min per IP | Left at Supabase default; refresh is not a brute-force vector and SDKs are chatty. |
-| `email_sent` | `30` per hour | Raised from 2/h (2/h locked out legitimate users on the third email and blocked E2E tests). See `~/.claude/skills/standards/reference/security-principles.md` + ADR-0109. Tighten further before opening signup at scale. |
+| `email_sent` | `30` per hour | Raised from 2/h (2/h locked out legitimate users on the third email and blocked E2E tests). See `~/.agents/skills/standards/reference/security-principles.md` + ADR-0109. Tighten further before opening signup at scale. |
 | `sms_sent` | `30` per hour | Default; tighten if SMS costs become a vector. |
 | `anonymous_users` | `30` per hour per IP | Default; only active when `enable_anonymous_sign_ins = true`. |
 

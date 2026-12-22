@@ -1,6 +1,6 @@
 /**
  * Unit tests for server-side auth guards.
- * Tests requireAuth(), requireActiveUser(), and requireRole() redirect behavior.
+ * Tests requireActiveUser() and requireRole() redirect behavior.
  *
  * Next.js redirect() throws a NEXT_REDIRECT error internally.
  * In tests the mock must also throw, otherwise guard code continues executing
@@ -29,7 +29,7 @@ vi.mock("@/lib/logging", () => ({
   logError: vi.fn(),
 }));
 
-import { requireAuth, requireActiveUser, requireRole } from "@/lib/auth/guards";
+import { requireActiveUser, requireRole } from "@/lib/auth/guards";
 
 const mockRedirect = vi.mocked(redirect);
 
@@ -74,39 +74,6 @@ const DEACTIVATED_PROFILE = {
   is_active: false,
   deactivated_at: "2025-06-01T00:00:00Z",
 };
-
-describe("requireAuth", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("returns JWT claims when the user has a valid session", async () => {
-    const mockClaims = {
-      sub: "user-123",
-      email: "carlos.mendez@example.com",
-      role: "authenticated",
-    };
-    mockGetClaims.mockResolvedValueOnce({ data: { claims: mockClaims }, error: null });
-
-    const claims = await requireAuth();
-
-    expect(claims).toEqual(mockClaims);
-    expect(mockRedirect).not.toHaveBeenCalled();
-  });
-
-  it("calls redirect('/login') when no session exists", async () => {
-    makeRedirectThrow();
-    mockGetClaims.mockResolvedValueOnce({ data: { claims: null }, error: null });
-
-    try {
-      await requireAuth();
-    } catch {
-      // NEXT_REDIRECT throws — caught here
-    }
-
-    expect(mockRedirect).toHaveBeenCalledWith("/login");
-  });
-});
 
 describe("requireActiveUser", () => {
   beforeEach(() => {

@@ -17,7 +17,7 @@ const fetchLegalPage = unstable_cache(
     // no-cookies-in-cache-scope) and get_legal_page is anon-callable -- the
     // route is public, published content only.
     const supabase = createAnonServerClient();
-    // entity-hook-ssot: bypass -- anon RSC cache helper (no QueryClient); mobile uses useLegalPages().
+    // entity-hook-ssot: bypass -- anon RSC cache helper (no QueryClient).
     const { data, error } = await supabase.rpc("get_legal_page", { p_slug: slug });
 
     if (error) {

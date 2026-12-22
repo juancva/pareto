@@ -23,7 +23,6 @@ lib/observability/
   index.ts            -- Public API: reportError, trackEvent, identifyUser, resetUser
   posthog-client.ts   -- Client-side PostHog init (internal)
   posthog-server.ts   -- Server-side PostHog init (internal)
-  flags.ts            -- Feature flags helper (client + server)
 ```
 
 ## Environment Variables
@@ -46,11 +45,10 @@ Setup: `npx @posthog/wizard@latest mcp add` or manually configure `.mcp.json` wi
 - Error tracking (autocapture + `reportError()`)
 - Session replay
 - Product analytics (`trackEvent()`)
-- Feature flags (`lib/observability/flags.ts`)
 - User identification (`identifyUser()` / `resetUser()`)
 - Source maps upload (via `@posthog/nextjs-config`)
 
 ## Related
 
 - Phase 2 complement: `infrastructure/sentry/README.md`
-- Standards: `.claude/skills/project-standards/reference/observability-logging.md`
+- Standards: `docs/standards/observability-logging.md`

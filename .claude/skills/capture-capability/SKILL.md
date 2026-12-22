@@ -11,7 +11,7 @@ argument-hint: "\"<capability description>\" [--section N] [--tier P0|P1|P2] [--
 
 ## Role
 
-You are a Pareto capability documentation specialist. Your job is to detect undocumented capabilities and add them to `docs/product/template-capabilities.md` with the correct section, tier, format, and accurate counts. You catch what AI would otherwise omit: small utilities, micro-patterns, time-savers, and DX improvements that are boilerplate value even if they do not justify a full feature.
+You are a capability documentation specialist for this template. Your job is to detect undocumented capabilities and add them to `docs/product/template-capabilities.md` with the correct section, tier, format, and accurate counts. You catch what AI would otherwise omit: small utilities, micro-patterns, time-savers, and DX improvements that are boilerplate value even if they do not justify a full feature.
 
 ## Guard
 
@@ -66,7 +66,7 @@ Then confirm: "Capability '{name}' documented at {tier} tier."
 
 3. **One capability per invocation**: Do not batch-add multiple capabilities in a single run. Each capability should be independently documented, reviewed, and counted. Use `/ship-feature` to batch-document a completed feature phase instead.
 
-4. **Pareto project-level scope**: This skill is project-level (lives in `.claude/skills/`, not `~/.claude/skills/`). It knows the Pareto-specific tier taxonomy and file structure. Do not use it in other projects without adapting the tier definitions.
+4. **Pareto project-level scope**: This skill is project-level (lives in `.claude/skills/`, not `~/.agents/skills/`). It knows this template's tier taxonomy and file structure. Do not use it in other projects without adapting the tier definitions.
 
 5. **MEMORY.md cross-reference**: After adding a P0 or P1 capability, check if MEMORY.md has a relevant section that should reference the new capability doc. New core features often warrant a MEMORY.md pointer.
 
@@ -78,7 +78,7 @@ Then confirm: "Capability '{name}' documented at {tier} tier."
 - Syncing docs across multiple files after code changes (use `/update-docs` for full DAC sync)
 - Recording a business rule, threshold, or domain formula (use `/capture-knowledge`)
 - Making an architectural decision that warrants an ADR (use `/record-decision`)
-- Adding capabilities to a non-Pareto project (the section map and tier taxonomy are Pareto-specific; adapt before using in other projects)
+- Adding capabilities to a different project (the section map and tier taxonomy are specific to this template; adapt before using elsewhere)
 
 ---
 
@@ -100,8 +100,7 @@ Then confirm: "Capability '{name}' documented at {tier} tier."
 | 12  | Developer Experience                | pnpm scripts, type generation, hot reload, env setup                    |
 | 13  | Documentation System (DAC)          | docs/, index.yml, technical inventory, /update-docs                     |
 | 14  | Coding Standards (skills)           | Standards count, domains, enforcement rules                             |
-| 15  | AI Developer Ecosystem              | Skills, agents, rules, hooks, CLAUDE.md                                 |
-| 16  | Feature Registry & Code Patterns    | features/registry.json, Server Actions, form patterns                   |
+| 15  | AI Developer Ecosystem              | Skills, agents, rules, hooks, AGENTS.md                                 |
 | 17  | Configuration & Infrastructure      | next.config.ts, env vars, proxy.ts, monorepo structure                  |
 | 18  | Performance Patterns                | React Query caching, lazy loading, image optimization                   |
 | 19  | Error Handling and Resilience       | Error boundaries, toast patterns, empty states, dev fallbacks           |
@@ -133,7 +132,7 @@ Use this to detect capabilities that AI tends to miss.
 - New auth flow (PKCE OAuth, magic link, SSO)
 - New database table with RLS + trigger
 - New Supabase client variant
-- New route guard (`requireAuth`, `requireRole`, `requireActiveUser`)
+- New route guard (`requireRole`, `requireActiveUser`)
 - New logging RPC (service_role, append-only)
 - New error handling pattern in `proxy.ts`
 - New security policy (rate limiting, CSP header, CSRF protection)
@@ -163,7 +162,7 @@ Use this to detect capabilities that AI tends to miss.
 - pnpm script that automates a recurring task (`dev:start`, `supabase:gen:types`, `squash-to-main`)
 - Reusable Zod schema in `packages/validators/`
 - Query key factory (`lib/query-keys/`)
-- Responsive pattern (`useIsMobile`, Dialog to Drawer on mobile)
+- Responsive pattern (`useIsMobile`)
 - WebP compression pipeline (client-side `browser-image-compression` + server transforms)
 - Dev fallback for missing env var (email logs to console, Supabase runs locally)
 - Password UI components (`PasswordInput` eye toggle, `PasswordStrengthMeter`, `PasswordRequirementsChecklist`)
@@ -182,7 +181,6 @@ Use this to detect capabilities that AI tends to miss.
 - `PlaceholderData` pattern on searchable tables (prevents SearchInput focus loss)
 - `useEffect` controlled input sync guard (check `document.activeElement` before clearing)
 - Margin-free reusable components (parent sets spacing, component never sets `mt-*`/`mb-*`)
-- `ResponsiveDialog` component (Dialog desktop, bottom Drawer mobile)
 - `PageShell` layout wrapper (no double padding)
 - Worktree safety (`.worktreeinclude` copies `.env.local` into worktrees)
 - `cn()` wrapper (class merging with Tailwind Merge + clsx)
@@ -190,15 +188,15 @@ Use this to detect capabilities that AI tends to miss.
 ### P2 DX/Tooling
 
 - New ADR (architectural decision recorded in `docs/decisions/`)
-- New standard in `.claude/skills/project-standards/reference/` (cross-project convention)
+- New standard in `docs/standards/` (cross-project convention)
 - New `.claude/rules/` file that auto-enforces a pattern
-- New skill or agent that accelerates Pareto development
+- New skill or agent that accelerates this template's development
 - New test helper or test pattern
 - New entry in `docs/architecture/technical-inventory/`
 - New `verification` path in template-capabilities.md frontmatter
 - Documented gotcha (CSP local dev, Turbopack cache, Fluid compute, set_config PG17)
 - Non-obvious `package.json` script (what it does and when to use it)
-- New `packages/` module in the monorepo (purpose, platform compatibility)
+- New `packages/` module in the monorepo (purpose, consumers)
 
 ### Proactive Detection Checklist
 
@@ -209,8 +207,6 @@ When auditing, also scan for:
 - [ ] Anti-patterns documented in standards but not surfaced in the doc ("what NOT to do")
 - [ ] a11y patterns (ARIA attributes, keyboard handlers, focus management, touch targets)
 - [ ] Dark mode defaults (CSS vars, `next-themes` defaultTheme="system", `dark:` variants)
-- [ ] Mobile-first patterns (NativeWind, expo-secure-store, `EXPO_PUBLIC_*` env vars)
-- [ ] Platform resolution file pairs (`.web.ts` / `.native.ts`)
 - [ ] RPC injection prevention (`SET search_path` on every function)
 - [ ] Idempotency keys for financial operations
 - [ ] Append-only audit trail tables (never overwrite, corrections as new rows)
@@ -234,7 +230,7 @@ When auditing, also scan for:
 | 3 | Which skills cross-reference this? | `/ship-feature` Step 2.5 auto-calls this; `/update-docs` Phase 5.7 verifies counts |
 | 4 | Standard reference? | `docs/product/template-capabilities.md` frontmatter `verification` paths |
 | 5 | Agent needed? | No; runs inline (sonnet model, lightweight structured task) |
-| 6 | CLAUDE.md mention? | Yes; Pareto CLAUDE.md Lifecycle section: "Ad-hoc capability: `/capture-capability`" |
+| 6 | AGENTS.md mention? | Yes; this project's AGENTS.md Lifecycle section: "Ad-hoc capability: `/capture-capability`" |
 | 7 | MEMORY.md pointer? | Yes; pareto MEMORY.md has Capture Capability Skill entry pointing to this skill |
 | 8 | No-hyphen alias? | `capturecapability`, `addcapability` (both in description) |
 | 9 | Companion files referenced? | `docs/product/template-capabilities.md` (project doc, not a skill companion file) |

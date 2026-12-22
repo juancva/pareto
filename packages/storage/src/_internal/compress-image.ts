@@ -1,6 +1,5 @@
 /**
  * Web image compression wrapper.
- * Mobile sibling: compress-image.native.ts (Metro auto-resolves on RN).
  *
  * L1 lesson from avatar upload: useWebWorker must default to false.
  *

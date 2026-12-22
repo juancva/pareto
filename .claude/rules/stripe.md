@@ -8,6 +8,6 @@ paths:
 
 # Stripe Standards
 
-Stripe handles real money. Full HOW + Connect charge model: the `standards` skill (`fintech-principles`) + the `project-standards` skill (`integrations`).
+Stripe handles real money. Full HOW + Connect charge model: the `standards` skill (`fintech-principles`) + the `PROJECT_STANDARDS.md` (`integrations`).
 
 **Inviolable:** verify webhook signature + prevent replay (idempotency keys) on every Stripe endpoint.

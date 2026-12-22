@@ -30,7 +30,7 @@ section, not the whole file.
 always "fresh" and the stale-photo trap is not caught.
 **Why it happens:** intuitive to hash "the thing we generated".
 **Correct pattern:** `extract-flows.py` records md5 of the SOURCE files
-(matrix, snapshot, CONTEXT.md) into `source_manifest`. `render-dashboard.py`
+(matrix, snapshot, GLOSSARY.md) into `source_manifest`. `render-dashboard.py`
 embeds that manifest in the HTML (in the `fcm-manifest` script block, see G6).
 `check-freshness.py` recomputes md5 of the SOURCES today and diffs. The HTML is
 the thing being VALIDATED, the sources are the truth.

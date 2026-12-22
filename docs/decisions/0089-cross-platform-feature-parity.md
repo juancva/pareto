@@ -1,6 +1,6 @@
 # ADR-0089: Cross-Platform Feature Parity (Web-First, Share via Packages, UI per Surface)
 
-- **Status:** Accepted
+- **Status:** Superseded by 0137
 - **Date:** 2026-05-16
 - **Supersedes:** None (meta ADR linking 0060, 0061, 0062, 0088)
 

@@ -46,10 +46,6 @@ The client guard is the UX layer: users see the toast and are redirected immedia
 
 If the user is offline at the moment of deactivation the broadcast is missed. `DeactivationGuard` passes `pollIntervalMs: 10_000` to `useProfile`, which adds a React Query `refetchInterval` (runs only while the tab is focused) plus `refetchOnWindowFocus: "always"` (covers the refocus/`visibilitychange` case without a manual listener). Realtime remains the primary path; the poll only closes the missed-broadcast window. Verified live with the browser offline during the flip: the poll kicked within one cycle after reconnect.
 
-## Pending (shipped:partial)
-
-- **Mobile equivalent:** this component is web-only. Mobile needs its own equivalent (different navigation/signOut flow via Expo).
-
 ## Related
 
 - `requireActiveUser` in `lib/supabase/proxy.ts`: server-side boundary check

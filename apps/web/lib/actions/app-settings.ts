@@ -19,7 +19,7 @@ import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
  * shape so invalid combinations are rejected with a clear error before the
  * RPC is ever called. Forks that introduce new keys must add a variant here.
  *
- * Standard: .claude/skills/project-standards/reference/backend-layers.md
+ * Standard: docs/standards/backend-layers.md
  */
 const stringValueShared = {
   description: z.string().max(500).optional(),
@@ -43,13 +43,6 @@ const supportEmailVariant = z.object({
   ...stringValueShared,
 });
 
-const alertEmailVariant = z.object({
-  key: z.literal("alert_email"),
-  value: emailValueSchema,
-  valueType: z.literal("string").optional(),
-  ...stringValueShared,
-});
-
 // Login-method availability flag. Pinned public + boolean via defaults so a
 // caller cannot accidentally hide the row from get_public_app_settings (the
 // login page reads it as anon; isPublic=false would silently re-enable the
@@ -65,7 +58,6 @@ const magicLinkEnabledVariant = z.object({
 const upsertAppSettingSchema = z.discriminatedUnion("key", [
   appNameVariant,
   supportEmailVariant,
-  alertEmailVariant,
   magicLinkEnabledVariant,
 ]);
 

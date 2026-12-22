@@ -33,7 +33,7 @@ actual_shadcn=$(find apps/web/components/ui -maxdepth 1 -name "*.tsx" 2>/dev/nul
 # Standards migrated to progressive-disclosure skills (ADR-0133): count reference files
 # across the project skill (in-repo) + the user skill (if present). The legacy "~207 standards"
 # corpus is now ~17 reference files, so the README/template-cap claims are info-only below.
-actual_standards=$(find .claude/skills/project-standards/reference "$HOME/.claude/skills/standards/reference" -maxdepth 1 -name "*.md" 2>/dev/null | wc -l | tr -d ' ')
+actual_standards=$(find docs/standards "$HOME/.claude/skills/standards/reference" -maxdepth 1 -name "*.md" 2>/dev/null | wc -l | tr -d ' ')
 actual_pnpm_scripts=$(node -e "console.log(Object.keys(require('./package.json').scripts).length)" 2>/dev/null || echo "?")
 actual_migrations=$(find supabase/migrations -maxdepth 1 -name "*.sql" 2>/dev/null | wc -l | tr -d ' ')
 actual_edge_functions=$(find supabase/functions -maxdepth 1 -mindepth 1 -type d 2>/dev/null | wc -l | tr -d ' ')

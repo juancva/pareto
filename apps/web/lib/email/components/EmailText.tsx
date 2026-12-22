@@ -1,7 +1,7 @@
 /**
  * EmailText: body paragraph with token-based color and base font size.
  *
- * Standard: .claude/skills/project-standards/reference/integrations.md
+ * Standard: docs/standards/integrations.md
  */
 import type { CSSProperties, ReactNode } from "react";
 import { Text } from "@react-email/components";

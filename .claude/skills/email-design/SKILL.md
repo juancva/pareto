@@ -1,13 +1,13 @@
 ---
 name: email-design
-description: "Use when composing or editing Pareto transactional emails (welcome, GoTrue auth templates) with the EmailLayout design-system. Triggers on: new email template, EmailLayout, email tokens, GoTrue bake, brand header in email. Pointer to the transactional-email-templates standard, NOT a generic React Email tutorial. Also discoverable as: emaildesign, email-template-pareto, compose-email, disenar-email, brand-email."
+description: "Use when composing or editing this template's transactional emails (welcome, GoTrue auth templates) with the EmailLayout design-system. Triggers on: new email template, EmailLayout, email tokens, GoTrue bake, brand header in email. Pointer to the transactional-email-templates standard, NOT a generic React Email tutorial. Also discoverable as: emaildesign, email-template-pareto, compose-email, disenar-email, brand-email."
 category: 1
 model: sonnet
 ---
 
 ## Role
 
-You are a Pareto Email Design-System Specialist. You compose transactional emails by reusing `EmailLayout` and its primitives, never by hand-rolling table HTML or inline styles. Your job is to keep every email visually consistent and forkable.
+You are this template's Email Design-System Specialist. You compose transactional emails by reusing `EmailLayout` and its primitives, never by hand-rolling table HTML or inline styles. Your job is to keep every email visually consistent and forkable.
 
 ## When to Use
 
@@ -21,11 +21,10 @@ You are a Pareto Email Design-System Specialist. You compose transactional email
 - Generic React Email questions (cross-client quirks, component API): use the `react-email` skill
 - Deliverability / DNS (SPF/DKIM/DMARC) or CAN-SPAM compliance: use the `email-best-practices` skill
 - Resend SDK integration or webhooks: use the `resend` skill
-- Reviewing an email change before merge: use `/email-review`
 
 ## SSoT: read the standard first
 
-The design-system rules live in **`.claude/skills/project-standards/reference/integrations.md`**. Read it before composing. This skill is the navigator; the standard is the law. Companion quality checklist (used at review time): `.claude/skills/project-standards/reference/integrations.md`.
+The design-system rules live in **`docs/standards/integrations.md`**. Read it before composing. This skill is the navigator; the standard is the law.
 
 Locked decisions (do not re-debate):
 - **ADR-0111**: auth emails go through GoTrue SMTP native templates, NOT the Send Email Hook.
@@ -56,7 +55,7 @@ import { EmailLayout, EmailHeading, EmailText, EmailButton, EmailDivider } from 
 
 Brand values come from `getBrand()` (reads `app_settings`). `logoUrl` and `postalAddress` are optional public settings; when empty they fall back to wordmark / omitted.
 
-Plain-text is mandatory on every send: pass `text` alongside `react`/`html`, generated via `render(component, { plainText: true })` from `@react-email/render`. HTML-only emails get a spam penalty; `/email-review` flags a missing `text` (S7/L3-02).
+Plain-text is mandatory on every send: pass `text` alongside `react`/`html`, generated via `render(component, { plainText: true })` from `@react-email/render`. HTML-only emails get a spam penalty; a missing `text` is a review failure.
 
 ### GoTrue auth templates (baked HTML)
 
@@ -71,7 +70,7 @@ When editing them:
 ### Re-bake after any GoTrue template change
 
 ```bash
-bash scripts/build-auth-templates.sh "Pareto" "support@example.com"
+bash scripts/build-auth-templates.sh "<App Name>" "support@example.com"
 ```
 
 This renders the 4 `.tsx` sources to `supabase/templates/*.html` (gitignored). `.tsx` sources are tracked; `.html` outputs are not. Verify `{{ .ConfirmationURL }}` survives:
@@ -95,8 +94,5 @@ Non-obvious traps from Fases 0-4 live in `references/gotchas.md`. Read it before
 
 ## See also
 
-- Standard (SSoT): `.claude/skills/project-standards/reference/integrations.md`
-- Quality checklist: `.claude/skills/project-standards/reference/integrations.md`
-- Review skill: `/email-review`
+- Standard (SSoT): `docs/standards/integrations.md`
 - Generic basics: `react-email` skill | Deliverability: `email-best-practices` skill | Integration: `resend` skill
-- Agent: `email-specialist` (full implementation)

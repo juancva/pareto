@@ -1,7 +1,7 @@
 // Every hook in this package uses React state/effects and must run on the
 // client. Each hook file is marked with "use client" so Next.js App Router
 // imports cross the server/client boundary cleanly when consumed from a Server
-// Component. The directive is a no-op for Metro (mobile) and other bundlers
+// Component. The directive is a no-op for other bundlers
 // that do not implement React Server Components.
 
 // Query config

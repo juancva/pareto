@@ -114,8 +114,8 @@ The build script runs automatically during `/setup-providers` (Resend step). For
 
 ## Standards and ADRs
 
-- Design-system: `.claude/skills/project-standards/reference/integrations.md`
-- Review checklist: `.claude/skills/project-standards/reference/integrations.md` (L1-L4)
+- Design-system: `docs/standards/integrations.md`
+- Review checklist: `docs/standards/integrations.md` (L1-L4)
 - ADR-0121 (design-system unification): `docs/decisions/0121-email-design-system.md`
 - ADR-0111 (three-track architecture): `docs/decisions/0111-email-activation-and-dry-strategy.md`
 - ADR-0080 (two-adapters Node/Deno parity): `docs/decisions/0080-two-adapters-pattern.md`

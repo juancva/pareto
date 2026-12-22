@@ -24,7 +24,7 @@ How this template gates code by test priority. Pareto-style: 80% of regression r
 | Full | `pnpm test:all` | Everything under `apps/web/tests/` | Optional pre-release sweep. |
 | Package | `turbo run test` (root `pnpm test`) | `apps/**` + `packages/**` via Turbo | Local development. |
 
-Counts (2026-05-18): 72 test files (39 in `apps/web/tests/unit/`, 19 across `packages/*`, 14 in `apps/mobile/`).
+Counts (2026-05-18): 58 test files (39 in `apps/web/tests/unit/`, 19 across `packages/*`).
 
 ## Tier definitions
 
@@ -49,7 +49,6 @@ Domain logic that, if broken, ships a bug to users but does not corrupt data or 
 ```
 apps/web/tests/unit/         39 files: auth, security, rpcs, logging, hooks, components, ...
 packages/<name>/__tests__/   19 files: hooks (6), validators (2), utils (4), storage (7)
-apps/mobile/__tests__/       14 files: auth, navigation, storage
 supabase/                    Edge Function smoke via `pnpm test:edge` (where present)
 ```
 
@@ -60,14 +59,12 @@ The test-coverage matrix at `docs/architecture/technical-inventory/test-coverage
 1. Touches auth, session, OAuth, RLS, `SECURITY DEFINER` function, rate limit, or webhook signature verification, place the test under `apps/web/tests/unit/auth/` or `tests/unit/security/`. It runs in P0.
 2. Touches an RPC, a hook, a server action, a domain validator, a logging path, or a route handler that is not security-critical, place under `apps/web/tests/unit/<domain>/`. It runs in P1.
 3. Touches a `packages/*` module (hook, validator, utility, storage adapter), the test lives next to the source in `packages/<name>/__tests__/`. Runs via Turbo (`pnpm test`), not via P0/P1 (see DEBT-016 below).
-4. Touches mobile, the test goes in `apps/mobile/__tests__/`. Run via `pnpm test:mobile`. Not in `:pr` or `:critical`.
 
 ## Known gaps
 
 Tracked as `BUG-003`..`BUG-005` and `DEBT-016` in `docs/product/app-snapshot.md` App Health. Listed here for context:
 
-- BUG-003: `apps/web/app/api/ai/chat/route.ts` has zero unit or integration coverage. The route streams Vercel AI SDK output and the chat UI is a placeholder, but the route is wired and reachable. Any fork that turns it on inherits an untested surface.
-- BUG-004: RLS is verified by mocked-RPC unit tests (`apps/web/tests/unit/rpcs/core-rpcs.test.ts`), not by a real Supabase smoke. A policy regression that still parses and shapes correctly will pass `:pr`. Storage Edge Functions have an integration test gated behind `SUPABASE_INTEGRATION=1` (`packages/storage/src/_internal/edge-functions.integration.test.ts`) as a model for what the other domains lack.
+- BUG-004: `:pr` does not cover RLS; the integration suite (`apps/web/tests/integration/`) does, for the flows it lists. Storage Edge Functions have an integration test gated behind `SUPABASE_INTEGRATION=1` (`packages/storage/src/_internal/edge-functions.integration.test.ts`) as a model for what the other domains lack.
 - BUG-005: OAuth callback (`apps/web/app/(auth)/callback/route.ts`) has unit coverage but no end-to-end test. The full Google/Github redirect, PKCE exchange, and session cookie set is not exercised by any automated browser run. ADR-0021 nominates `agent-browser` as the primary E2E tool; nothing is wired yet.
 - DEBT-016: `pnpm test:critical` does not include `packages/`. A regression in `useProfile`, `validate-password`, or `compress-image` passes the deploy gate. The current workaround is local `pnpm test` (which Turbo wires through every package). The fix is either: (a) extend `apps/web` `test:critical` to invoke critical package suites, or (b) add `pnpm test:critical` scripts to each package and aggregate via Turbo (`turbo run test:critical`).
 

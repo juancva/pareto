@@ -1,4 +1,4 @@
-# Email Design Gotchas (Pareto)
+# Email Design Gotchas (this template)
 
 Non-obvious failure modes seen during the email design-system build (Fases 0-4, 2026-05/06). Read before editing email templates or `getBrand`.
 
@@ -18,8 +18,8 @@ Non-obvious failure modes seen during the email design-system build (Fases 0-4, 
 
 ### G3: Two-adapter drift (ADR-0080)
 
-**Symptom:** mobile/Edge email path type-mismatches or silently drops a field that the web path has (or vice versa).
-**Why it happens:** there are two email adapters: Node (`apps/web/lib/email/index.ts` + `get-brand.ts`) and Deno (`supabase/functions/_shared/email.ts` + `get-brand.ts`). They are twins. A change to one (new `SendEmailOptions` field, new `Brand` field) that does not land in the other creates a cross-platform gap.
+**Symptom:** Edge email path type-mismatches or silently drops a field that the web path has (or vice versa).
+**Why it happens:** there are two email adapters: Node (`apps/web/lib/email/index.ts` + `get-brand.ts`) and Deno (`supabase/functions/_shared/email.ts` + `get-brand.ts`). They are twins. A change to one (new `SendEmailOptions` field, new `Brand` field) that does not land in the other creates a gap between the two.
 **Correct pattern:** any change to email-sending semantics or the `Brand` shape lands in BOTH files in the SAME PR. Verify both before committing.
 **First seen:** 2026-05 (Fase 2-3)
 

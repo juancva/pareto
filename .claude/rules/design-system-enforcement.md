@@ -32,7 +32,7 @@ Flag `font-family` declarations outside `tailwind.config.ts` or `globals.css`.
 
 ### 5. Custom component gate (should-fix)
 
-New component without shadcn/platform base must show `/find-ui-components` search evidence (or document why skipped) plus user approval.
+New component without shadcn/platform base must show registry search evidence (or document why skipped) plus user approval.
 
 ### 6. Spacing scale violations (should-fix)
 
@@ -59,7 +59,7 @@ Standard: `frontend/content-area-layout` Section 10.
 
 ### 11. Sheet/Drawer content-fit (should-fix)
 
-`<SheetContent side="right|left">` with fewer than 3 distinct sections or no scrollable container. Suggest bottom Drawer (content-fit) or enrich content. Skip: 5+ field forms, scrollable lists/tables, multi-expandable sections, sidebar-layout sheets (verify `w-full sm:max-w-lg`).
+`<SheetContent side="right|left">` with fewer than 3 distinct sections or no scrollable container. Suggest bottom Drawer (content-fit; add it with `pnpm dlx shadcn@latest add drawer`) or enrich content. Skip: 5+ field forms, scrollable lists/tables, multi-expandable sections, sidebar-layout sheets (verify `w-full sm:max-w-lg`).
 
 ### 12. Overlay backdrop contrast (should-fix)
 
@@ -88,7 +88,7 @@ Standard: `frontend/async-ui-states`.
 
 ### 17. AI slop wrappers (nit)
 
-`<div>` whose only child is another `<div>` or single component, with no `className|handler|ref|role|id|data-*` or conditional. Exception: forwardRef refs, `data-*` attrs, `{condition && <div>...}`. Note: `/deslop` catches these at branch level; this is the write-time guard.
+`<div>` whose only child is another `<div>` or single component, with no `className|handler|ref|role|id|data-*` or conditional. Exception: forwardRef refs, `data-*` attrs, `{condition && <div>...}`. Note: a slop-removal pass catches these at branch level; this is the write-time guard.
 
 ### 18. Duplicate shadcn primitive (should-fix)
 
@@ -170,9 +170,9 @@ Standard: `frontend/loading-skeleton-patterns`.
 
 ## Standards referenced
 
-Full HOW: the `project-standards` skill (`frontend-ui`).
+Full HOW: the `PROJECT_STANDARDS.md` (`frontend-ui`).
 
-Routing + spacing decision tree (when to read vs edit-time): the `project-standards` skill (`frontend-ui`).
+Routing + spacing decision tree (when to read vs edit-time): the `PROJECT_STANDARDS.md` (`frontend-ui`).
 
 ## Related rules
 

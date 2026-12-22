@@ -61,12 +61,12 @@ Failure branches: DB insert to `system_logs` fails -> PostHog still receives the
 | --------- | ------ | -------- |
 | `reportError()` via PostHog (client + server) | implemented | [`../../infrastructure/posthog/README.md`](../../infrastructure/posthog/README.md) |
 | Source maps upload (`@posthog/nextjs-config`) | implemented | — |
-| `system_logs` table + retention | pending | [`system-logs/log-table.md`](./system-logs/log-table.md) |
-| `logError()` utility for Edge Functions | pending | [`system-logs/log-error-utility.md`](./system-logs/log-error-utility.md) |
-| Structured context fields (user_id, tenant_id) | pending | [`system-logs/README.md`](./system-logs/README.md) |
-| Alert rules + thresholds | pending | [`alerts/alert-rules.md`](./alerts/alert-rules.md) |
-| Notification channels | pending | [`alerts/notification-channels.md`](./alerts/notification-channels.md) |
-| Sentry (opt-in via `SENTRY_DSN`) | pending | [`sentry-integration/sdk-setup.md`](./sentry-integration/sdk-setup.md) |
+| `system_logs` table + retention | pending | `system-logs/log-table.md` |
+| `logError()` utility for Edge Functions | pending | `system-logs/log-error-utility.md` |
+| Structured context fields (user_id, tenant_id) | pending | `system-logs/README.md` |
+| Alert rules + thresholds | pending | `alerts/alert-rules.md` |
+| Notification channels | pending | `alerts/notification-channels.md` |
+| Sentry (opt-in via `SENTRY_DSN`) | pending | `sentry-integration/sdk-setup.md` |
 
 ## Key conventions
 
@@ -85,5 +85,5 @@ Failure branches: DB insert to `system_logs` fails -> PostHog still receives the
 
 ## Related standards
 
-- `.claude/skills/project-standards/reference/observability-logging.md`
-- `.claude/skills/project-standards/reference/observability-logging.md`
+- `docs/standards/observability-logging.md`
+- `docs/standards/observability-logging.md`

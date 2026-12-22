@@ -20,12 +20,6 @@
     "test": {
       "outputs": []
     },
-    "@repo/mobile#test": {
-      "dependsOn": ["^build"],
-      "inputs": ["src/**", "__tests__/**", "__mocks__/**", "jest.config.js", "jest.setup.ts", "package.json"],
-      "outputs": ["coverage/**"],
-      "cache": true
-    },
     "@repo/web#test": {
       "inputs": ["app/**", "components/**", "lib/**", "tests/**", "vitest.config.ts", "vitest.setup.ts", "package.json"],
       "outputs": ["coverage/**"],
@@ -55,7 +49,7 @@
       "outputs": []
     },
     "@repo/utils#test:critical": {
-      "inputs": ["src/**", "__tests__/sanitize.test.ts", "package.json"],
+      "inputs": ["src/**", "__tests__/trigger-welcome-email.test.ts", "package.json"],
       "outputs": []
     },
     "test:integration": {

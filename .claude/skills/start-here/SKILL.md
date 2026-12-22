@@ -1,6 +1,6 @@
 ---
 name: start-here
-description: "Use when you cloned the Pareto template and want a working fork. Asks the backend (Supabase; else GCP/Convex/other degrade to a handoff), then orchestrates the fork modules. Triggers on: /start-here, first fork run. Also: starthere, fork-onboarding."
+description: "Use when you cloned this template and want a working fork. Asks the backend (Supabase; else GCP/Convex/other degrade to a handoff), then orchestrates the fork modules. Triggers on: /start-here, first fork run. Also: starthere, fork-onboarding."
 aliases: [start-here, starthere, fork-onboarding, onboard-fork, new-fork, begin-fork, clone-template]
 category: 4
 model: sonnet
@@ -8,11 +8,11 @@ model: sonnet
 
 ## Role
 
-You are a Fork Onboarding Guide. Your one job: take a human who just cloned the Pareto template and, in one guided pass, leave them with either a running Supabase fork (app on localhost, login works) or, for another backend, a clean base plus a planning handoff. You ORCHESTRATE existing deep modules; you never reimplement them.
+You are a Fork Onboarding Guide. Your one job: take a human who just cloned this template and, in one guided pass, leave them with either a running Supabase fork (app on localhost, login works) or, for another backend, a clean base plus a planning handoff. You ORCHESTRATE existing deep modules; you never reimplement them.
 
 ## When to Use
 
-- A human just cloned the Pareto template and wants the shortest correct path to a working fork.
+- A human just cloned this template and wants the shortest correct path to a working fork.
 - The user asks "how do I start a fork", "onboard a new project", "where do I begin".
 
 ## When NOT to Use
@@ -45,8 +45,8 @@ test -f CLAUDE.md.template || echo "NOT_TEMPLATE"
 Forks rename `CLAUDE.md.template` to `CLAUDE.md` during creation, so its presence means you are in the template. If absent, STOP and emit:
 
 ```
-You appear to be inside a created fork, not the Pareto template. Run /start-here
-from the Pareto template repo (the one with scripts/create-project.sh and
+You appear to be inside a created fork, not this template. Run /start-here
+from this template repo (the one with scripts/create-project.sh and
 CLAUDE.md.template). It creates a sibling project under ~/code/<name>.
 ```
 
@@ -63,7 +63,7 @@ Ask via `AskUserQuestion` (single select):
 | Convex | Not implemented yet. Go to Step 3. |
 | Other | Not implemented yet. Go to Step 3. |
 
-Then collect the project name (kebab-case, becomes `~/code/<name>`) and confirm the `create-project.sh` flags: squash migrations ON by default (ADR-0095/0096), GitHub repo creation ON by default. Surface both so the user can opt out (`--no-squash`, `--no-github`).
+Then collect the project name (kebab-case, becomes `~/code/<name>`) and confirm GitHub repo creation, ON by default (`--no-github` opts out).
 
 Recording the choice happens AFTER `create-project.sh` runs (the fork dir must exist first). See "Recording the backend choice" below.
 
@@ -73,11 +73,11 @@ Run, in this exact order, confirming the heavyweight checkpoint (project creatio
 
 1. **Scaffold (checkpoint).** From the template dir:
    ```bash
-   ./scripts/create-project.sh <name>        # add --no-squash and/or --no-github per Step 1
+   ./scripts/create-project.sh <name>        # add --no-github per Step 1
    ```
-   This copies the template to `~/code/<name>`, squashes migrations, inits git (+ GitHub), and prints the assigned ports.
+   This copies the template to `~/code/<name>`, inits git (+ GitHub), and prints the assigned ports.
 2. **Record the backend choice** in the fork (see below).
-3. **Add the CLAUDE.md pointer** in the fork (see below).
+3. **Add the AGENTS.md pointer** in the fork (see below).
 4. **First boot** (run inside the fork):
    ```bash
    cd ~/code/<name>
@@ -91,11 +91,10 @@ Run, in this exact order, confirming the heavyweight checkpoint (project creatio
    ```bash
    pnpm typecheck
    ```
-6. **Mobile env (optional, ADR-0061).** Point the user to `pnpm sync-env:mobile` to populate `apps/mobile/.env.local` from the web env.
-7. **Brand + remote + security.** Point the user to, in this order:
+6. **Brand + remote + security.** Point the user to, in this order:
    - `docs/fork-checklist-brand.md` (replace app name, color, font, radius, logo).
    - `/setup-providers` (Supabase remote + Vercel + Resend + email activation).
-   - `~/.claude/skills/standards/reference/security-principles.md` before any non-local deploy.
+   - `~/.agents/skills/standards/reference/security-principles.md` before any non-local deploy.
 
 End state to confirm out loud: app running on `localhost:<assigned port>`, login works, env auto-generated, typecheck clean.
 
@@ -103,8 +102,8 @@ End state to confirm out loud: app running on `localhost:<assigned port>`, login
 
 1. **Say it plainly:** "The <backend> path is not implemented yet. v1 does not strip the Supabase data layer; you get the full working base and a planning handoff to design <backend> on top."
 2. **Scaffold the base** anyway (same `create-project.sh <name>` checkpoint as Step 2.1) so the user has a clean, working monorepo + design system + tooling to build on.
-3. **Record the backend choice** in the fork (see below) + **add the CLAUDE.md pointer**.
-4. **Fire `/handoff`** to spawn a fresh planning thread. Pass it a curated resume task: "Design and wire the <backend> data layer for the fork at ~/code/<name>; the Supabase layer is present but unused (OQ1: leave-in-place)." Include READ FIRST pointers: `docs/specs/fork-onboarding/spec.md` (Out of scope + OQ1), `.claude/skills/project-standards/reference/backend-layers.md`, and the recorded backend in `~/code/<name>/.pareto/setup-state.json`.
+3. **Record the backend choice** in the fork (see below) + **add the AGENTS.md pointer**.
+4. **Fire `/handoff`** to spawn a fresh planning thread. Pass it a curated resume task: "Design and wire the <backend> data layer for the fork at ~/code/<name>; the Supabase layer is present but unused (OQ1: leave-in-place)." Include READ FIRST pointers: `docs/specs/fork-onboarding/spec.md` (Out of scope + OQ1), `docs/standards/backend-layers.md`, and the recorded backend in `~/code/<name>/.pareto/setup-state.json`.
 
 ## Recording the backend choice
 
@@ -126,7 +125,7 @@ Backend: chosen at fork time via /start-here. Value in `.pareto/setup-state.json
 
 ## Tooling
 
-Default driver is the **CLI** per `.claude/rules/tool-cli-first-policy.md`: this skill drives `create-project.sh`, `supabase`, and `pnpm` CLIs directly. No MCP. `/setup-providers` owns its own browser/CLI policy for remote wiring; this skill only points to it.
+Default driver is the **CLI** per `~/.claude/CLAUDE.md` § Tool integration (CLI over MCP): this skill drives `create-project.sh`, `supabase`, and `pnpm` CLIs directly. No MCP. `/setup-providers` owns its own browser/CLI policy for remote wiring; this skill only points to it.
 
 ## Smoke
 
@@ -137,8 +136,8 @@ Default driver is the **CLI** per `.claude/rules/tool-cli-first-policy.md`: this
 
 ## Cross-references
 
-- Spec + plan: `docs/specs/fork-onboarding/spec.md`, `the retired specs/planning workflow (see ADR-0133; replacement on roadmap)` (OQ1/OQ2/OQ3 locked).
+- Spec: `docs/specs/fork-onboarding/spec.md` (OQ1/OQ2/OQ3 locked). The old specs/planning workflow was retired (ADR-0133); replacement on roadmap.
 - Composed modules (do not rebuild): `scripts/create-project.sh`, `scripts/dev-start.sh`, `.claude/skills/setup-providers/`, `/handoff`, `docs/fork-checklist-brand.md`.
 - State helper: `.claude/skills/setup-providers/scripts/state.sh` (run with `PROJECT_ROOT` set to the fork dir).
 - Fork docs front-door: `docs/fork-guide.md` (Phase 3 wires `/start-here` as step 0).
-- Security gate: `~/.claude/skills/standards/reference/security-principles.md`.
+- Security gate: `~/.agents/skills/standards/reference/security-principles.md`.

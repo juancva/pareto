@@ -1,7 +1,6 @@
 ---
 paths:
   - "apps/web/**"
-  - "apps/mobile/**"
 standards:
   - global/entity-hook-ssot
   - global/data-fetching-strategy
@@ -11,13 +10,13 @@ standards:
 
 **Policy:** Client code that reads a domain entity MUST use the canonical hook from `@repo/hooks`. Raw `supabase.rpc()` or `supabase.from()` calls for listed entities are a bypass.
 
-Standard (SSoT): the `project-standards` skill (`data-fetching`)
+Standard (SSoT): the `PROJECT_STANDARDS.md` (`data-fetching`)
 
 ## Trigger
 
 Flag when ALL of these are true:
 
-1. Editing a `.ts` or `.tsx` file under `apps/web/**` or `apps/mobile/**` (NOT `packages/**`, tests, migrations, or server-side files)
+1. Editing a `.ts` or `.tsx` file under `apps/web/**` (NOT `packages/**`, tests, migrations, or server-side files)
 2. The file contains `supabase.rpc("get_` or `supabase.from("` targeting a listed entity
 3. The file does NOT import the canonical hook for that entity from `@repo/hooks`
 4. No authorized-skip comment is present above the query
@@ -78,4 +77,4 @@ Factory modules (`packages/hooks/src/queries/<entity>.ts`) MUST NOT carry `"use 
 
 ## Reference
 
-Standard: the `project-standards` skill (`data-fetching`)
+Standard: the `PROJECT_STANDARDS.md` (`data-fetching`)

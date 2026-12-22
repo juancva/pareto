@@ -5,7 +5,7 @@ import { Label as LabelPrimitive } from "radix-ui";
 
 import { cn } from "@repo/utils";
 
-// extends shadcn Label per .claude/skills/project-standards/reference/frontend-ui.md (required-field indicators)
+// extends shadcn Label per docs/standards/frontend-ui.md (required-field indicators)
 function Label({
   className,
   required,

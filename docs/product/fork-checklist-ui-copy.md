@@ -3,13 +3,13 @@ ID: PROD-FORK-UI
 TITLE: Fork checklist — UI copy and capitalization
 AI_CONTEXT: Load when forking Pareto and deciding how human-visible English strings should be capitalized (nav, titles, buttons). Links to the project-standards skill (frontend-ui reference) standard; records team choice for the fork.
 DEPENDENCIES:
-  - .claude/skills/project-standards/reference/frontend-ui.md
+  - docs/standards/frontend-ui.md
 TECH: [domain, nextjs]
 ---
 
 # Fork checklist: UI copy and capitalization
 
-Pareto ships with **sentence case** everywhere (nav, `h1`, `metadata.title`, buttons). Before you ship a fork, pick **one** convention and apply it consistently. The machine-readable rules live in **`.claude/skills/project-standards/reference/frontend-ui.md`**.
+Pareto ships with **sentence case** everywhere (nav, `h1`, `metadata.title`, buttons). Before you ship a fork, pick **one** convention and apply it consistently. The machine-readable rules live in **`docs/standards/frontend-ui.md`**.
 
 ## Options
 
@@ -23,7 +23,7 @@ Pareto ships with **sentence case** everywhere (nav, `h1`, `metadata.title`, but
 
 - [ ] We adopt option: **A** / **B** / **C** (circle one)
 - [ ] We updated visible strings in the fork to match
-- [ ] We updated `.claude/skills/project-standards/reference/frontend-ui.md` (or a fork-local doc) if our default differs from Pareto
+- [ ] We updated `docs/standards/frontend-ui.md` (or a fork-local doc) if our default differs from Pareto
 
 ## Notes
 
@@ -78,6 +78,6 @@ All 5 marketing pages ship with `robots: { index: false, follow: false }`. They 
 
 ## See also
 
-- `.claude/skills/project-standards/reference/frontend-ui.md`
-- `~/.claude/skills/standards/reference/code-quality.md` → UI copy (admin screens)
-- `~/.claude/docs/shadcnblocks-reference.md` → full block catalog and setup
+- `docs/standards/frontend-ui.md`
+- `~/.agents/skills/standards/reference/code-quality.md` → UI copy (admin screens)
+- `~/.agents/docs/shadcnblocks-reference.md` → full block catalog and setup

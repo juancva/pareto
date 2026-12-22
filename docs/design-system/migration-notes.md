@@ -116,7 +116,7 @@ Files, skills, agents, and rules that reference shadcn/ui. Project-level updates
 | --------------------------------- | ------------------------------------------ |
 | `components.json`                 | Done (style: radix-vega, baseColor: stone) |
 | `app/globals.css`                 | Done (OKLCH, @theme inline {})             |
-| `CLAUDE.md` Design System section | Done                                       |
+| `AGENTS.md` Design System section | Done                                       |
 | `docs/product/app-snapshot.md`    | Done                                       |
 | `.mcp.json`                       | Done (shadcn MCP server added)             |
 
@@ -124,7 +124,7 @@ Files, skills, agents, and rules that reference shadcn/ui. Project-level updates
 
 | File                                                         | What to update                             |
 | ------------------------------------------------------------ | ------------------------------------------ |
-| `~/.claude/docs/design-system-ecosystem.md`                  | Full rewrite with new ecosystem info       |
+| `~/.agents/docs/design-system-ecosystem.md`                  | Full rewrite with new ecosystem info       |
 | `~/.claude/projects/.../memory/design-system-decisions.md`   | Update with new style system               |
 | `~/.claude/projects/.../memory/platform-first-components.md` | Add third-party registries to search order |
 
@@ -156,4 +156,4 @@ Files, skills, agents, and rules that reference shadcn/ui. Project-level updates
 
 | Standard                 | What to update                       |
 | ------------------------ | ------------------------------------ |
-| `frontend/*` in .claude/skills/project-standards/reference/frontend-ui.md | Token format, component search order |
+| `frontend/*` in docs/standards/frontend-ui.md | Token format, component search order |

@@ -6,7 +6,6 @@
  *   2. Resend (production) otherwise — reuses supabase/functions/_shared/email.ts
  *
  * ADR-0080: Two-adapters parity. This module is consumed ONLY by the send-email-hook.
- * The existing send-email Edge Function continues to use _shared/email.ts directly.
  * Node twin for the Resend path: apps/web/lib/email/index.ts.
  *
  * ── Mailpit SMTP (local only) ────────────────────────────────────────────────
@@ -25,7 +24,7 @@
  *   — or use --network=host and 127.0.0.1:54325.
  *
  * Prerequisites for Mailpit path:
- *   1. Uncomment `smtp_port = 54325` in supabase/config.toml [inbucket] section.
+ *   1. Uncomment `smtp_port = 54325` in supabase/config.toml [local_smtp] section.
  *   2. Set LOCAL_EMAIL_CAPTURE=true in supabase/.env.local (function env).
  *   3. Restart Supabase local: `supabase stop && supabase start`.
  *

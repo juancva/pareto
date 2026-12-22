@@ -50,6 +50,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # Pinned: an unpinned `npx supabase` picks up new majors and breaks CI with no commit.
+  SUPABASE_CLI: '3.7.0'
   # GoTrue's send_email hook (config.toml [auth.hook.send_email]) refuses to boot
   # unless this secret is set in the format "v1,whsec_<base64 >= 32 chars>". CI sends
   # no real email (the hook EF is never invoked), so a fixed public placeholder is
@@ -132,8 +134,8 @@ jobs:
         run: pnpm turbo build --filter=@repo/web
 
   # Integration tests against a REAL local Supabase started on the runner.
-  # Blocking gate (P0/P1 per .claude/skills/project-standards/reference/testing-tooling.md). ubuntu-latest
-  # has Docker, which `supabase start` needs (macOS runners do not: see mobile-e2e.yml).
+  # Blocking gate (P0/P1 per docs/standards/testing-tooling.md). ubuntu-latest
+  # has Docker, which `supabase start` needs.
   # Local keys are the well-known demo JWTs (public, not secrets); captured from
   # `supabase status -o env` so they survive any future key-format change.
   integration:
@@ -163,12 +165,12 @@ jobs:
 
       - name: Start Supabase (migrations + seed)
         # No second `db reset`: it only restarts containers on CI (flaky 502, no state gain).
-        run: npx supabase start
+        run: npx supabase@$SUPABASE_CLI start
 
       - name: Capture local Supabase keys
         # `supabase status -o env` emits KEY="value" with quotes; tr strips them (a quoted URL
         # fails Zod url() at build time).
-        run: npx supabase status -o env | grep -E '^(SERVICE_ROLE_KEY|PUBLISHABLE_KEY|API_URL)=' | tr -d '"' >> "$GITHUB_ENV"
+        run: npx supabase@$SUPABASE_CLI status -o env | grep -E '^(SERVICE_ROLE_KEY|PUBLISHABLE_KEY|API_URL)=' | tr -d '"' >> "$GITHUB_ENV"
 
       - name: Integration tests
         env:
@@ -180,7 +182,7 @@ jobs:
         run: pnpm turbo test:integration --filter=@repo/web
 
   # E2E tests (agent-browser headless) against a built web server + local Supabase.
-  # GATE POLICY (per .claude/skills/project-standards/reference/testing-tooling.md): E2E is a STAGING gate,
+  # GATE POLICY (per docs/standards/testing-tooling.md): E2E is a STAGING gate,
   # not a PR gate. It blocks on push-to-dev (the post-merge state that feeds the
   # squash-to-main production release) but stays non-blocking on pull_request so PR
   # feedback stays fast (unit + integration are the PR gate). Implemented via a
@@ -236,12 +238,12 @@ jobs:
 
       - name: Start Supabase (migrations + seed)
         # No second `db reset`: it only restarts containers on CI (flaky 502, no state gain).
-        run: npx supabase start
+        run: npx supabase@$SUPABASE_CLI start
 
       - name: Capture local Supabase keys
         # `supabase status -o env` emits KEY="value" with quotes; tr strips them (a quoted URL
         # fails Zod url() at build time).
-        run: npx supabase status -o env | grep -E '^(SERVICE_ROLE_KEY|PUBLISHABLE_KEY|API_URL)=' | tr -d '"' >> "$GITHUB_ENV"
+        run: npx supabase@$SUPABASE_CLI status -o env | grep -E '^(SERVICE_ROLE_KEY|PUBLISHABLE_KEY|API_URL)=' | tr -d '"' >> "$GITHUB_ENV"
 
       - name: Install agent-browser
         run: npm install -g agent-browser

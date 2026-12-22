@@ -12,7 +12,7 @@ interface AuthFormErrorProps<T extends FieldValues> {
  * Renders the form-level error from useAuthForm (set on `errors.root`).
  * Returns null when no error is present.
  *
- * Standard: .claude/skills/project-standards/reference/frontend-ui.md (root error display)
+ * Standard: docs/standards/frontend-ui.md (root error display)
  */
 export function AuthFormError<T extends FieldValues>({ form }: AuthFormErrorProps<T>) {
   const message = form.formState.errors.root?.message;

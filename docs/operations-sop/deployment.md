@@ -36,7 +36,7 @@ Set the same variables as local development in **Project Settings > Environment 
 
 | Environment | Branch | Supabase Project | Notes |
 |-------------|--------|-----------------|-------|
-| Development | local | Dev project | `apps/web/.env.local` (+ `apps/mobile/.env.local` for Expo) |
+| Development | local | Dev project | `apps/web/.env.local` |
 | Preview | PR branches | TBD | Vercel preview deployments |
 | Production | main | TBD | Vercel production deployment |
 

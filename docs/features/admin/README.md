@@ -53,14 +53,14 @@ Failure branches: RPC returns error on role update -> toast error, no state chan
 | Domain | Status | Where it lives | Deep doc |
 | ------ | ------ | -------------- | -------- |
 | Dashboard | placeholder | `apps/web/app/(app)/admin/dashboard/` | (in-progress) |
-| User management | not-implemented | `apps/web/app/(app)/admin/users/` | [`user-management/`](./user-management/) |
-| App settings | not-implemented | `apps/web/app/(app)/admin/settings/` | [`app-settings/`](./app-settings/) |
-| Role management | not-implemented | gated by `app_role` in `(app)/admin/layout` | [`role-management/`](./role-management/) |
-| Email templates | not-implemented | scaffold only | [`email-templates/`](./email-templates/) |
+| User management | not-implemented | `apps/web/app/(app)/admin/users/` | `user-management/` |
+| App settings | not-implemented | `apps/web/app/(app)/admin/settings/` | `app-settings/` |
+| Role management | not-implemented | gated by `app_role` in `(app)/admin/layout` | `role-management/` |
+| Email templates | not-implemented | scaffold only | `email-templates/` |
 
 ## Routes shipped as placeholders
 
-- `/admin/dashboard` (web: `apps/web/app/(app)/admin/dashboard/page.tsx` + `components/dashboard/dashboard-home.tsx`; mobile: `apps/mobile/src/app/(app)/admin/dashboard.tsx`). Welcome screen for admins; no data, no business logic. Role gating is enforced one level up in `(app)/admin/layout` (web) and `admin/_layout.tsx` (mobile). Tested for routing only (`apps/mobile/__tests__/admin/dashboard.test.tsx`). Forks replace `DashboardHome` (and its mobile mirror) with their own admin landing once they have something real to show.
+- `/admin/dashboard` (`apps/web/app/(app)/admin/dashboard/page.tsx` + `components/dashboard/dashboard-home.tsx`). Welcome screen for admins; no data, no business logic. Role gating is enforced one level up in `(app)/admin/layout`. Forks replace `DashboardHome` with their own admin landing once they have something real to show.
 
 ## Access control
 
@@ -71,7 +71,6 @@ Source of truth: [`../../context/domain-rules/roles-permissions.md`](../../conte
 ## Tests
 
 - Routing and role-gating tests live in `apps/web/tests/unit/admin/` (layout redirect, role check).
-- Mobile admin dashboard has RNTL routing coverage under `apps/mobile/__tests__/admin/`.
 - Gap: no end-to-end test for user management mutations (role update, deactivate). Forks that implement those flows should add P1 tests.
 - Tier definitions, commands, and gap list: [`../../qa/testing-strategy.md`](../../qa/testing-strategy.md).
 
@@ -82,12 +81,12 @@ Source of truth: [`../../context/domain-rules/roles-permissions.md`](../../conte
 
 ## Related standards
 
-- `.claude/skills/project-standards/reference/supabase-rpc-rls.md`: RLS patterns for admin-scoped tables.
-- `.claude/skills/project-standards/reference/backend-layers.md`: RPC-first for all admin mutations.
+- `docs/standards/supabase-rpc-rls.md`: RLS patterns for admin-scoped tables.
+- `docs/standards/backend-layers.md`: RPC-first for all admin mutations.
 
 ## When to use which deep doc
 
-- Listing or searching users -> [`user-management/`](./user-management/)
-- CRUD for global config -> [`app-settings/`](./app-settings/)
-- Assigning or revoking roles -> [`role-management/`](./role-management/)
-- Managing transactional email templates -> [`email-templates/`](./email-templates/)
+- Listing or searching users -> `user-management/`
+- CRUD for global config -> `app-settings/`
+- Assigning or revoking roles -> `role-management/`
+- Managing transactional email templates -> `email-templates/`

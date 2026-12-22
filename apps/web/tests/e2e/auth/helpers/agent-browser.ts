@@ -176,16 +176,6 @@ export async function waitForSelector(
 }
 
 /**
- * Returns true when the element matching `selector` is currently visible.
- * Useful for conditional interactions (e.g., the consent checkbox that only
- * renders when NEXT_PUBLIC_TERMS_VERSION is set).
- */
-export async function isVisible(selector: string, opts?: RunOptions): Promise<boolean> {
-  const out = await run(["is", "visible", selector], opts);
-  return out.trim().toLowerCase() === "true";
-}
-
-/**
  * Returns the number of elements matching `selector`.
  * Returns 0 (not an error) when no elements are found.
  */

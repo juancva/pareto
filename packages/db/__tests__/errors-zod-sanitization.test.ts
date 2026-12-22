@@ -8,8 +8,8 @@
  * @dependencies packages/db/src/errors.ts
  */
 
-import { describe, it, expect, beforeEach } from "vitest";
-import { handleError, FALLBACK_MESSAGE, setErrorReporter } from "../src/errors";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { handleError, FALLBACK_MESSAGE } from "../src/errors";
 
 // ---------------------------------------------------------------------------
 // Helpers: build a minimal ZodError-shaped object without importing zod
@@ -27,14 +27,9 @@ function makeZodError(message: string): Error & { name: "ZodError"; issues: unkn
 // ---------------------------------------------------------------------------
 
 describe("handleError — Zod sanitization (ADR-0093 amendment)", () => {
-  let reportedErrors: Array<{ error: unknown; context?: Record<string, unknown> }>;
+  const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 
-  beforeEach(() => {
-    reportedErrors = [];
-    setErrorReporter((error, context) => {
-      reportedErrors.push({ error, context });
-    });
-  });
+  beforeEach(() => consoleError.mockClear());
 
   // 1. XSS payload in Zod message must not reach the UI
   it("does not echo <script> tags embedded in Zod error messages", () => {
@@ -56,15 +51,15 @@ describe("handleError — Zod sanitization (ADR-0093 amendment)", () => {
     expect(result).toBe("Invalid input. Please check your entries.");
   });
 
-  // 3. The full ZodError is sent to the reporter (observability preserved)
+  // 3. The full ZodError is sent to the console (observability preserved)
   it("passes the full ZodError to the error reporter for observability", () => {
     const zodErr = makeZodError("Expected string, received 123");
     handleError(zodErr);
 
-    expect(reportedErrors).toHaveLength(1);
-    expect(reportedErrors[0].context).toMatchObject({ type: "ZodError" });
+    expect(consoleError).toHaveBeenCalledOnce();
+    expect(consoleError.mock.calls[0][2]).toMatchObject({ type: "ZodError" });
     // The raw error (not the sanitized message) reaches the reporter
-    expect(reportedErrors[0].error).toBe(zodErr);
+    expect(consoleError.mock.calls[0][1]).toBe(zodErr);
   });
 
   // 4. Regression: Supabase PGRST116 still routes through the allowlist
@@ -74,7 +69,7 @@ describe("handleError — Zod sanitization (ADR-0093 amendment)", () => {
 
     expect(result).toBe("The requested record was not found.");
     // No reporter call for expected, allowlist-mapped errors
-    expect(reportedErrors).toHaveLength(0);
+    expect(consoleError).not.toHaveBeenCalled();
   });
 
   // 5. Regression: arbitrary unknown errors still fall back to FALLBACK_MESSAGE
@@ -83,7 +78,7 @@ describe("handleError — Zod sanitization (ADR-0093 amendment)", () => {
     const result = handleError(unknownErr);
 
     expect(result).toBe(FALLBACK_MESSAGE);
-    expect(reportedErrors).toHaveLength(1);
+    expect(consoleError).toHaveBeenCalledOnce();
   });
 
   // 6. Edge: plain object with ZodError shape (not Error instance) is sanitized
@@ -92,8 +87,8 @@ describe("handleError — Zod sanitization (ADR-0093 amendment)", () => {
     const result = handleError(zodLike);
 
     expect(result).toBe("Invalid input. Please check your entries.");
-    expect(reportedErrors).toHaveLength(1);
-    expect(reportedErrors[0].context).toMatchObject({ type: "ZodError" });
+    expect(consoleError).toHaveBeenCalledOnce();
+    expect(consoleError.mock.calls[0][2]).toMatchObject({ type: "ZodError" });
   });
 
   // 7. Edge: object with issues but wrong name is NOT treated as ZodError
@@ -109,6 +104,6 @@ describe("handleError — Zod sanitization (ADR-0093 amendment)", () => {
     const result = handleError(notZod);
     expect(result).toBe(FALLBACK_MESSAGE);
     // No reporter call because the message is in the allowlist
-    expect(reportedErrors).toHaveLength(0);
+    expect(consoleError).not.toHaveBeenCalled();
   });
 });

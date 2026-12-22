@@ -6,9 +6,9 @@
 
 **Where the rules live:**
 
-- HOW (mechanism): the `project-standards` skill, reference files `frontend-ui`, `data-fetching`, `supabase-rpc-rls`, `backend-layers`, `observability-logging`, `testing-tooling`.
+- HOW (mechanism): the `PROJECT_STANDARDS.md`, reference files `frontend-ui`, `data-fetching`, `supabase-rpc-rls`, `backend-layers`, `observability-logging`, `testing-tooling`.
 - Universal principles: the `standards` skill.
 - Behavior + anchors + facts (routes, commands, conventions): root `../../CLAUDE.md`.
 - Path-specific edit-time guards: `../../.claude/rules/*`.
 
-Web-specific facts that are not HOW (routes, env var names, design-system search order) live in root `CLAUDE.md`. Do not duplicate them here.
+Routes: `docs/architecture/technical-inventory/routes.md`. Env var names: `apps/web/.env.example`.

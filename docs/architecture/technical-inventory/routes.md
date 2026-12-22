@@ -43,7 +43,7 @@ TECH:
 | `/confirm`          | `app/(auth)/confirm/route.ts`            | GET    | No   | OTP token verification via `verifyOtp()`. Handles email confirmation and password recovery links. Redirects to `next` param on success, `/error` on failure.                            |
 | `/callback`         | `app/(auth)/callback/route.ts`           | GET    | No   | OAuth PKCE callback handler. Exchanges the `code` query param for a session via `exchangeCodeForSession()`. Redirects to `DEFAULT_AUTHENTICATED_ROUTE` on success, `/error` on failure. |
 | `/api/auth/logout`  | `app/api/auth/logout/route.ts`           | POST   | No   | Same-origin sign-out endpoint. Validates `Origin`/`Referer` against `NEXT_PUBLIC_SITE_URL`, calls `supabase.auth.signOut()`, writes a `logout` audit row via `logAudit`, and returns `{ok:true}`. Idempotent (no-op without a session). Called by `performLogout()` in `lib/auth/logout.ts`. |
-| `/api/auth/post-signup-email` | `app/api/auth/post-signup-email/route.ts` | POST | Yes (Bearer JWT) | Triggers welcome email fire-and-forget. Node runtime. Validates Bearer JWT via Supabase. Rate-limited (in-memory token bucket, DEBT-016). Calls `has_welcome_email()` pre-check; skips if already sent. On send: calls `sendEmail()`, writes to `email_logs` via `log_email()`, writes to `integration_logs` via `logIntegration()`. CORS: `ALLOWED_ORIGINS` env var allowlists mobile app origin. Called by `triggerWelcomeEmail()` in `packages/utils/src/email.ts`. |
+| `/api/auth/post-signup-email` | `app/api/auth/post-signup-email/route.ts` | POST | Yes (Bearer JWT) | Triggers welcome email fire-and-forget. Node runtime. Validates Bearer JWT via Supabase. Rate-limited (in-memory token bucket, DEBT-016). Calls `has_welcome_email()` pre-check; skips if already sent. On send: calls `sendEmail()`, writes to `email_logs` via `log_email()`, writes to `integration_logs` via `logIntegration()`. Same-origin only (no CORS). Called by `triggerWelcomeEmail()` in `packages/utils/src/trigger-welcome-email.ts`. |
 | `/functions/v1/resend-webhook` | `supabase/functions/resend-webhook/index.ts` | POST | Svix HMAC (no JWT) | Resend delivery event webhook. Edge Function. `verify_jwt=false` (Svix signature replaces JWT). Verifies Svix HMAC-SHA256 signature + 300s replay window. Response-first 200 before DB writes. Calls `record_email_event()` to append to `email_events`. Deduplicates via `svix_id` unique constraint. Optional Track C — app works without it. |
 
 ## Next.js Redirects (next.config.ts)
@@ -83,7 +83,7 @@ Path strings use **`ADMIN_ROUTES`** from **`lib/routes.ts`** (single source of t
 
 ## Middleware (Proxy Pattern)
 
-This project uses `proxy.ts` at root (NOT `middleware.ts`). See `.claude/skills/project-standards/reference/supabase-rpc-rls.md`.
+This project uses `proxy.ts` at root (NOT `middleware.ts`). See `docs/standards/supabase-rpc-rls.md`.
 
 - **File:** `proxy.ts` exports `proxy(request)` + `config.matcher`
 - **Delegates to:** `lib/supabase/proxy.ts` → `updateSession()`
@@ -94,5 +94,5 @@ This project uses `proxy.ts` at root (NOT `middleware.ts`). See `.claude/skills/
 
 ## Related Standards
 
-- See `.claude/skills/project-standards/reference/backend-layers.md`
-- See `.claude/skills/project-standards/reference/supabase-rpc-rls.md`
+- See `docs/standards/backend-layers.md`
+- See `docs/standards/supabase-rpc-rls.md`

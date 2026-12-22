@@ -24,5 +24,5 @@ Not implemented yet. Document here when monitoring is configured.
 
 ## Related Standards
 
-- See `.claude/skills/project-standards/reference/observability-logging.md`
-- See `.claude/skills/project-standards/reference/observability-logging.md`
+- See `docs/standards/observability-logging.md`
+- See `docs/standards/observability-logging.md`

@@ -5,12 +5,10 @@ import { createClient } from "@repo/db";
 import { toAppError } from "@repo/db/errors";
 import { reportError } from "@/lib/observability";
 import { adminUsersKeys } from "@repo/hooks";
-import { logAdminAction, sendPasswordResetEmailAction } from "@/lib/admin/server-actions";
-import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
+import { sendPasswordResetEmailAction } from "@/lib/admin/server-actions";
 
 // Re-export query hook and types so existing web imports keep working.
 export { useAdminUsers, type AdminUser, type AdminUsersParams } from "@repo/hooks";
-import type { AdminUsersResponse } from "@repo/hooks";
 
 /* ------------------------------------------------------------------ */
 /*  Web-only mutations (call Server Actions — cannot move to packages) */
@@ -29,21 +27,10 @@ function useUpdateUserRole() {
       if (error) throw toAppError(error);
       return data as { id: string; app_role: string };
     },
-    onSuccess: (_data, variables) => {
-      const allCached = queryClient.getQueriesData<AdminUsersResponse>({
-        queryKey: adminUsersKeys.all,
-      });
-      const prev = allCached
-        .flatMap(([, d]) => d?.users ?? [])
-        .find((u) => u.id === variables.userId);
+    // No client-side audit log: the RPC writes the audit row in the same
+    // transaction as the role change.
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
-      void logAdminAction({
-        action: AUDIT_ACTIONS.ROLE_CHANGED,
-        entityType: ENTITY_TYPES.USER,
-        entityId: variables.userId,
-        beforeData: prev ? { app_role: prev.appRole } : undefined,
-        afterData: { app_role: variables.newRole },
-      });
     },
     onError: (err) => reportError(err),
   });

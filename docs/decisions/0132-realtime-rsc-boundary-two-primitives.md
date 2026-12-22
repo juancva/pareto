@@ -23,7 +23,7 @@ symptoms:
 
 ## Decision
 
-A named two-primitive system, part of the ubiquitous language (root `CONTEXT.md`):
+A named two-primitive system, part of the ubiquitous language (root `GLOSSARY.md`):
 
 - **Mechanism A "Live Query" (universal default):** the client component reads
   the canonical entity hook (realtime included). The RSC seeds the cache with

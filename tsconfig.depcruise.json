@@ -18,7 +18,7 @@
     "incremental": false,
     "paths": {
       "@/*": ["./apps/web/*"],
-      "@repo/db": ["./packages/db/src/index.ts"],
+      "@repo/db": ["./packages/db/src/client.ts"],
       "@repo/db/*": ["./packages/db/src/*"],
       "@repo/hooks": ["./packages/hooks/src/index.ts"],
       "@repo/hooks/*": ["./packages/hooks/src/*"],
@@ -30,8 +30,6 @@
       "@repo/validators/*": ["./packages/validators/src/*"],
       "@repo/storage": ["./packages/storage/src/index.ts"],
       "@repo/storage/*": ["./packages/storage/src/*"],
-      "@repo/ui": ["./packages/ui/src/index.ts"],
-      "@repo/ui/*": ["./packages/ui/src/*"],
       "@repo/config": ["./packages/config/index.ts"],
       "@repo/config/*": ["./packages/config/*"]
     },
@@ -51,7 +49,6 @@
     "**/*.test.tsx",
     "**/*.spec.ts",
     "**/*.spec.tsx",
-    "supabase/functions",
-    "apps/mobile"
+    "supabase/functions"
   ]
 }

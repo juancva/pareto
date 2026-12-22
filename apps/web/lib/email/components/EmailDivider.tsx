@@ -1,7 +1,7 @@
 /**
  * EmailDivider: thin horizontal rule using the border color token.
  *
- * Standard: .claude/skills/project-standards/reference/integrations.md
+ * Standard: docs/standards/integrations.md
  */
 import type { CSSProperties } from "react";
 import { Hr } from "@react-email/components";
