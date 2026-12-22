@@ -28,7 +28,8 @@ vi.mock("@/lib/actions/app-settings", () => ({
   upsertAppSettingAction: mockUpsertAction,
 }));
 
-vi.mock("@repo/db/errors", () => ({
+vi.mock("@repo/db/errors", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   toAppError: vi.fn((err: unknown) => new Error(String(err))),
 }));
 
