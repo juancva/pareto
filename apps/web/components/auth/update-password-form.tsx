@@ -13,16 +13,9 @@ import { updatePasswordSchema, type UpdatePasswordValues } from "@repo/validator
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
+import { Form } from "@/components/ui/form";
 import { AuthFormError } from "@/components/auth/auth-form-error";
-import { PasswordInput } from "@/components/auth/password-input";
+import { ConfirmPasswordField } from "@/components/auth/confirm-password-field";
 import { PasswordFieldGroup } from "@/components/auth/password-field-group";
 
 const REDIRECT_DELAY_MS = 3000;
@@ -146,18 +139,10 @@ function NewPasswordCard({ onSaved }: { onSaved: () => void }) {
           <form onSubmit={submit}>
             <div className="flex flex-col gap-6">
               <PasswordFieldGroup control={form.control} name="password" required autoFocus />
-              <FormField
+              <ConfirmPasswordField
                 control={form.control}
                 name="confirmPassword"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Confirm new password</FormLabel>
-                    <FormControl>
-                      <PasswordInput autoComplete="new-password" aria-required="true" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                label="Confirm new password"
               />
               <AuthFormError form={form} />
               <Button type="submit" className="w-full" disabled={isSubmitting}>

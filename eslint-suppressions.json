@@ -17,16 +17,6 @@
       "count": 1
     }
   },
-  "apps/web/components/account/change-email-dialog.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/components/account/change-password-dialog.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "apps/web/components/account/profile-form.tsx": {
     "complexity": {
       "count": 1
