@@ -179,11 +179,6 @@
       "count": 1
     }
   },
-  "packages/hooks/src/use-realtime-profile.ts": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
   "packages/storage/src/_internal/compress-image.ts": {
     "local/no-comments": {
       "count": 1
