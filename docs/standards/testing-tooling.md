@@ -23,7 +23,7 @@ There is no Playwright, no pgTAP, no MSW and no visual regression suite. Mock th
 pnpm test:critical     # auth, security, realtime, validators
 pnpm test:pr           # every web unit test
 pnpm test              # unit tests of every workspace (what CI runs)
-pnpm test:functions    # Edge Functions (Deno); not in CI
+pnpm test:functions    # Edge Functions (Deno)
 
 # need a local Supabase (and, for E2E, a running app)
 SUPABASE_INTEGRATION=1 pnpm turbo test:integration --filter=@repo/web
@@ -37,13 +37,13 @@ SSR_SMOKE=1 pnpm --filter @repo/web test:ssr        # titles and og tags of a bu
 
 Everything below lives in `.github/workflows/web-ci.yml`, except the first two rows.
 
-| Gate              | Trigger                        | Must pass                                                                                                     | Blocks                                   |
-| ----------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| Agent edit        | Claude Code edits a TS/JS file | ESLint on that file (`.claude/hooks/lint-edited-file.sh`)                                                     | Nothing; returns the errors to the agent |
-| Pre-commit        | `git commit`                   | ESLint + Prettier on staged files                                                                             | Local commit                             |
-| `ci` job          | PR to `dev`, push to `dev`     | Scope check, lint, import rules (`pnpm depcruise:check`), unused code (`pnpm knip`), types, unit tests, build | Merge to `dev`                           |
-| `integration` job | same                           | Integration suite on a local Supabase in the runner                                                           | Merge to `dev`                           |
-| `e2e` job         | same                           | E2E suite                                                                                                     | Push to `dev`. On a PR it only reports   |
+| Gate              | Trigger                        | Must pass                                                                                                                          | Blocks                                   |
+| ----------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| Agent edit        | Claude Code edits a TS/JS file | ESLint on that file (`.claude/hooks/lint-edited-file.sh`)                                                                          | Nothing; returns the errors to the agent |
+| Pre-commit        | `git commit`                   | ESLint + Prettier on staged files                                                                                                  | Local commit                             |
+| `ci` job          | PR to `dev`, push to `dev`     | Scope check, lint, import rules (`pnpm depcruise:check`), unused code (`pnpm knip`), types, unit tests, Edge Function tests, build | Merge to `dev`                           |
+| `integration` job | same                           | Integration suite on a local Supabase in the runner                                                                                | Merge to `dev`                           |
+| `e2e` job         | same                           | E2E suite                                                                                                                          | Push to `dev`. On a PR it only reports   |
 
 Rules:
 

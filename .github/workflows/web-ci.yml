@@ -57,6 +57,7 @@ concurrency:
 
 env:
   SUPABASE_CLI: '3.7.0'
+  DENO: '2.9.10'
   # WHY: GoTrue does not start without this value; it is a public placeholder, not a secret.
   SEND_EMAIL_HOOK_SECRET: 'v1,whsec_cGFyZXRvLWNpLXBsYWNlaG9sZGVyLW5vdC1hLXJlYWwtc2VjcmV0LTAwMA=='
 
@@ -122,6 +123,14 @@ jobs:
 
       - name: Unit tests
         run: pnpm turbo test --filter=@repo/web...
+
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: ${{ env.DENO }}
+
+      - name: Edge Function tests
+        run: pnpm test:functions
 
       - name: Build
         run: pnpm turbo build --filter=@repo/web
