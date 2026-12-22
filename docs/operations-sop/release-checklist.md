@@ -23,7 +23,8 @@ Run it before a production deploy, and the smoke test right after. Before the fi
   ```sql
   SELECT o.bucket_id, o.name, o.created_at
   FROM storage.objects o
-  WHERE o.bucket_id IN ('files', 'temp')
+  WHERE (
+    o.bucket_id IN ('files', 'temp')
     AND NOT EXISTS (
       SELECT 1
       FROM public.user_files f
@@ -32,10 +33,17 @@ Run it before a production deploy, and the smoke test right after. Before the fi
         AND f.is_confirmed
         AND f.deleted_at IS NULL
     )
+  ) OR (
+    o.bucket_id = 'avatars'
+    AND split_part(o.name, '/', 1) ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+    AND NOT EXISTS (
+      SELECT 1 FROM auth.users u WHERE u.id::text = split_part(o.name, '/', 1)
+    )
+  )
   ORDER BY o.created_at;
   ```
 
-  For each file in use, confirm its `user_files` row or add a confirmed one. Its path must start with the id of its user; if it does not, move the file first
+  For each file in use of `files` or `temp`, confirm its `user_files` row and clear its `deleted_at`, or add a confirmed row. Its path must start with the id of its user; if it does not, move the file first. Move a file in use of `avatars` to another bucket. Run the query again until it lists no file in use
 
 - [ ] The Vault holds `project_url` and `service_role_key` (the legacy JWT, not `sb_secret_`), created once per project with `select vault.create_secret('<value>', '<name>')`. Without them the daily job cannot remove leftover uploads from storage, and says so in `system_logs`. The answers of that call are in `net._http_response`
 
