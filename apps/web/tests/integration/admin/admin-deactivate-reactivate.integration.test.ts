@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -84,11 +85,7 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
         () => undefined,
       );
     for (const id of [adminBId, standardCId]) {
-      if (!id) continue;
-      await service.auth.admin.deleteUser(id).then(
-        () => undefined,
-        () => undefined,
-      );
+      await deleteTestUser(service, id);
     }
   });
 

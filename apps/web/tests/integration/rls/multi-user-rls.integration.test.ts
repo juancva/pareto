@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -76,9 +77,7 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
         );
     }
     for (const u of [userA, userB, adminUser]) {
-      if (u?.userId) {
-        await admin.auth.admin.deleteUser(u.userId).catch(() => undefined);
-      }
+      await deleteTestUser(admin, u?.userId);
     }
   });
 
@@ -186,7 +185,7 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
   });
 
   describe("profiles UPDATE (cross-user attempt)", () => {
-    it("User B UPDATE on User A's row returns 0 rows and leaves data untouched", async () => {
+    it("User B UPDATE on User A's row is refused and leaves data untouched", async () => {
       const { data: before } = await admin
         .from("profiles")
         .select("first_name, last_name")
@@ -201,8 +200,8 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
         .eq("id", userA.userId)
         .select("first_name");
 
-      expect(updErr).toBeNull();
-      expect(updated ?? []).toEqual([]);
+      expect(updErr?.code).toBe("42501");
+      expect(updated).toBeNull();
 
       const { data: after } = await admin
         .from("profiles")

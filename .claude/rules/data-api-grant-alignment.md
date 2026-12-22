@@ -24,7 +24,7 @@ be reachable by client libraries.
 
 ```sql
 ALTER TABLE public.your_table ENABLE ROW LEVEL SECURITY;          -- mandatory, independent of grants
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.your_table TO authenticated;  -- the DML its policies allow
+GRANT SELECT ON TABLE public.your_table TO authenticated;         -- never a write: clients write through functions (ADR-0140)
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.your_table TO service_role;   -- CRUD; ALL only with a reason
 -- anon ONLY if genuinely public + backed by an anon policy:
 -- GRANT SELECT ON TABLE public.your_table TO anon;
@@ -48,7 +48,7 @@ When a migration adds a `CREATE TABLE public.X` with no `GRANT ... ON TABLE publ
 ```
 [data-api-grant: should-fix] New table public.X has no explicit GRANT.
 Since Supabase's new default, it will be invisible to the Data API (404 / 42501).
-Add GRANT per role (authenticated CRUD, service_role CRUD, anon SELECT only if public)
+Add GRANT per role (authenticated SELECT, service_role CRUD, anon SELECT only if public)
 and ENABLE RLS + at least one policy. See `PROJECT_STANDARDS.md` (`database`).
 ```
 

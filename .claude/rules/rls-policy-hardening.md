@@ -12,6 +12,9 @@ concern, enforced by `.claude/rules/data-api-grant-alignment.md`.
 
 ## INSERT/UPDATE parity (inviolable)
 
+Client roles have no write grants or policies here (ADR-0140): prefer a function. When a table does
+need a client write policy:
+
 Business logic on `UPDATE` MUST be mirrored on `INSERT`. Missing parity is privilege escalation:
 a user who lost access can `INSERT` rows with escalated values that `UPDATE` later refuses to change.
 

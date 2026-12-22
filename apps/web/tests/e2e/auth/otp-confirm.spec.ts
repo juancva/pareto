@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { navigateAndReadLocation, waitForUrlContains, close } from "./helpers/agent-browser";
 import { createAdminClient } from "./helpers/supabase-admin";
+import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 
 const RUN = requireSuiteEnv("E2E");
@@ -25,9 +26,7 @@ describe.skipIf(!RUN)("OTP confirm route E2E (/confirm)", () => {
   afterEach(async () => {
     await close().catch(() => undefined);
     if (createdUserId) {
-      await createAdminClient()
-        .auth.admin.deleteUser(createdUserId)
-        .catch(() => undefined);
+      await deleteTestUser(createAdminClient(), createdUserId);
       createdUserId = null;
     }
   });

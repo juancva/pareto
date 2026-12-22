@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -61,6 +62,7 @@ const FUNCTIONS: Record<string, Row> = {
   get_organization_members: { allowed: ORG_OWNER, args: ({ orgId }) => ({ p_org_id: orgId }) },
   get_public_app_settings: { allowed: EVERYONE },
   immutable_unaccent: { allowed: EVERYONE },
+  is_active_user: { allowed: SIGNED_IN },
   is_admin: { allowed: SIGNED_IN },
   is_org_admin: { allowed: SIGNED_IN, args: ({ orgId }) => ({ p_org_id: orgId }) },
   log_storage_integration: {
@@ -73,7 +75,7 @@ const FUNCTIONS: Record<string, Row> = {
     args: () => ({ p_document_type: "unknown", p_document_version: "1" }),
   },
   soft_delete_user_file: { allowed: ACTIVE, args: () => ({ p_file_id: UNKNOWN_ID }) },
-  touch_user_activity: { allowed: ACTIVE },
+  touch_user_activity: { allowed: SIGNED_IN },
   update_member_role: {
     allowed: ORG_OWNER,
     args: ({ orgId, ids }) => ({
@@ -94,31 +96,6 @@ const FUNCTIONS: Record<string, Row> = {
   },
   upsert_app_setting: { allowed: ADMIN, args: () => ({ p_key: "INVALID", p_value: "x" }) },
 };
-
-const WRITES_STILL_OPEN_TO_DEACTIVATED = [
-  "confirm_user_file",
-  "create_user_file",
-  "log_storage_integration",
-  "record_consent",
-  "soft_delete_user_file",
-  "touch_user_activity",
-  "update_my_profile",
-];
-
-const EXTENSION_FUNCTIONS_STILL_CALLABLE = [
-  "hypopg",
-  "hypopg_create_index",
-  "hypopg_drop_index",
-  "hypopg_get_indexdef",
-  "hypopg_hidden_indexes",
-  "hypopg_hide_index",
-  "hypopg_relation_size",
-  "hypopg_reset",
-  "hypopg_reset_index",
-  "hypopg_unhide_all_indexes",
-  "hypopg_unhide_index",
-  "index_advisor",
-];
 
 const DENIED_CODES = ["42501", "28000"];
 
@@ -182,7 +159,7 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
   });
 
   afterAll(async () => {
-    for (const id of Object.values(fixture.ids)) await service.auth.admin.deleteUser(id);
+    for (const id of Object.values(fixture.ids)) await deleteTestUser(service, id);
   });
 
   async function isDenied(name: string, persona: Persona) {
@@ -203,7 +180,6 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
       (data as { function_name: string; grantee: string }[])
         .filter((row) => row.grantee === grantee)
         .map((row) => row.function_name)
-        .filter((name) => !EXTENSION_FUNCTIONS_STILL_CALLABLE.includes(name))
         .sort();
 
     const names = Object.keys(FUNCTIONS).sort();
@@ -218,11 +194,8 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
   for (const [name, { allowed }] of Object.entries(FUNCTIONS)) {
     for (const persona of PERSONAS) {
       const mayUse = allowed.includes(persona);
-      const isKnownGap =
-        persona === "deactivated" && WRITES_STILL_OPEN_TO_DEACTIVATED.includes(name);
-      const check = isKnownGap ? it.fails : it;
 
-      check(`${name}: ${persona} is ${mayUse ? "allowed" : "refused"}`, async () => {
+      it(`${name}: ${persona} is ${mayUse ? "allowed" : "refused"}`, async () => {
         expect(await isDenied(name, persona)).toBe(!mayUse);
       });
     }
@@ -230,6 +203,7 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
 
   it("answers false or empty to a deactivated admin and owner", async () => {
     const { deactivated } = clients;
+    expect((await deactivated.rpc("is_active_user")).data).toBe(false);
     expect((await deactivated.rpc("is_admin")).data).toBe(false);
     expect((await deactivated.rpc("is_org_admin", { p_org_id: fixture.orgId })).data).toBe(false);
     const organization = await deactivated.rpc("get_my_organization_id");

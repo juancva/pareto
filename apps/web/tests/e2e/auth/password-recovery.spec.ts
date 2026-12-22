@@ -10,6 +10,7 @@ import {
 } from "./helpers/agent-browser";
 import { clearMailpit, getEmailLink } from "./helpers/mailpit";
 import { createAdminClient } from "./helpers/supabase-admin";
+import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 
 const RUN = requireSuiteEnv("E2E");
@@ -53,7 +54,7 @@ describe.skipIf(!RUN)("Password recovery E2E (TC007)", () => {
   afterEach(async () => {
     await close().catch(() => undefined);
     if (createdUserId) {
-      await adminClient.auth.admin.deleteUser(createdUserId).catch(() => undefined);
+      await deleteTestUser(adminClient, createdUserId);
       createdUserId = null;
     }
   });

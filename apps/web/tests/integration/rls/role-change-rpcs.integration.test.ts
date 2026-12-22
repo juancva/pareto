@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -97,7 +98,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
 
   afterAll(async () => {
     for (const user of [owner, member, otherOwner]) {
-      if (user) await admin.auth.admin.deleteUser(user.userId);
+      await deleteTestUser(admin, user?.userId);
     }
   });
 

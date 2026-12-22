@@ -1,0 +1,155 @@
+// @vitest-environment node
+
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { deleteTestUser } from "@/tests/utils/delete-test-user";
+import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+
+const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
+const SUPABASE_URL = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
+const PASSWORD = "Ab12345678.";
+const DENIED = "42501";
+
+const newClient = (key: string | undefined) =>
+  createClient(SUPABASE_URL, key ?? "", {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+interface TestUser {
+  id: string;
+  email: string;
+  client: SupabaseClient;
+}
+
+describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integration)", () => {
+  const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY || "unset");
+  const users: TestUser[] = [];
+  let first: TestUser;
+  let second: TestUser;
+  let orgId: string;
+
+  async function createUser(label: string): Promise<TestUser> {
+    const email = `lifecycle-${label}-${randomUUID()}@example.com`;
+    const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+    const { data, error } = await client.auth.signUp({ email, password: PASSWORD });
+    if (error || !data.user) throw new Error(`signUp failed: ${error?.message}`);
+    const user = { id: data.user.id, email, client };
+    users.push(user);
+    return user;
+  }
+
+  async function setProfile(user: TestUser, values: Record<string, unknown>) {
+    const { error } = await service.from("profiles").update(values).eq("id", user.id);
+    if (error) throw new Error(`profile fixture failed: ${error.message}`);
+  }
+
+  beforeAll(async () => {
+    first = await createUser("first");
+    second = await createUser("second");
+    const { data, error } = await service
+      .from("profiles")
+      .select("organization_id")
+      .eq("id", first.id)
+      .single();
+    if (error) throw new Error(`organization lookup failed: ${error.message}`);
+    orgId = data.organization_id;
+    await setProfile(second, { organization_id: orgId, org_role: "owner" });
+  });
+
+  afterAll(async () => {
+    for (const { id } of users) await deleteTestUser(service, id);
+  });
+
+  it("deleting a user keeps their evidence and clears only the reference", async () => {
+    const leaving = await createUser("leaving");
+    const { error: consentError } = await leaving.client.rpc("record_consent", {
+      p_document_type: "privacy_policy",
+      p_document_version: "1",
+    });
+    expect(consentError).toBeNull();
+    const audit = await service
+      .from("audit_logs")
+      .insert({ user_id: leaving.id, action: "lifecycle.test", entity_type: "user" })
+      .select()
+      .single();
+    expect(audit.error).toBeNull();
+    const consent = await service.from("user_consents").select().eq("user_id", leaving.id).single();
+
+    const whileUserExists = await service
+      .from("audit_logs")
+      .update({ user_id: null })
+      .eq("id", audit.data.id);
+    expect(whileUserExists.error?.code).toBe(DENIED);
+
+    await deleteTestUser(service, leaving.id);
+    users.splice(users.indexOf(leaving), 1);
+
+    const auditAfter = await service.from("audit_logs").select().eq("id", audit.data.id).single();
+    expect(auditAfter.data).toEqual({ ...audit.data, user_id: null });
+    const consentAfter = await service
+      .from("user_consents")
+      .select()
+      .eq("id", consent.data.id)
+      .single();
+    expect(consentAfter.data).toEqual({ ...consent.data, user_id: null, created_by: null });
+
+    const editAfter = await service
+      .from("audit_logs")
+      .update({ action: "tampered" })
+      .eq("id", audit.data.id);
+    expect(editAfter.error?.code).toBe(DENIED);
+  });
+
+  it("refuses storage writes and activity from a deactivated user", async () => {
+    const paused = await createUser("paused");
+    const upload = () =>
+      paused.client.storage
+        .from("avatars")
+        .upload(`${paused.id}/avatar.webp`, new Blob(["x"], { type: "image/webp" }), {
+          upsert: true,
+        });
+    expect((await upload()).error).toBeNull();
+
+    await setProfile(paused, { is_active: false, deactivated_at: new Date().toISOString() });
+
+    expect((await upload()).error).not.toBeNull();
+    await paused.client.storage.from("avatars").remove([`${paused.id}/avatar.webp`]);
+    const kept = await service.storage.from("avatars").list(paused.id);
+    expect(kept.data?.map((file) => file.name)).toEqual(["avatar.webp"]);
+
+    expect((await paused.client.rpc("touch_user_activity")).error).toBeNull();
+    const activity = await service.from("user_activity").select().eq("user_id", paused.id);
+    expect(activity.data).toEqual([]);
+    await service.storage.from("avatars").remove([`${paused.id}/avatar.webp`]);
+  });
+
+  it.each(["files", "temp"])("refuses an unsigned upload to the %s bucket", async (bucket) => {
+    const { error } = await first.client.storage
+      .from(bucket)
+      .upload(`${first.id}/${randomUUID()}.pdf`, new Blob(["x"], { type: "application/pdf" }));
+    expect(error?.message).toMatch(/row-level security/);
+  });
+
+  it("hides a colleague's profile row but keeps your own", async () => {
+    const { data, error } = await first.client.from("profiles").select("id");
+    expect(error).toBeNull();
+    expect(data).toEqual([{ id: first.id }]);
+  });
+
+  it("keeps an owner when two owners demote each other at the same time", async () => {
+    const demote = (caller: TestUser, target: TestUser) =>
+      caller.client.rpc("update_member_role", {
+        p_user_id: target.id,
+        p_new_role: "member",
+        p_org_id: orgId,
+      });
+
+    for (let round = 0; round < 15; round += 1) {
+      await setProfile(first, { org_role: "owner" });
+      await setProfile(second, { org_role: "owner" });
+      const results = await Promise.all([demote(first, second), demote(second, first)]);
+      expect(results.filter(({ error }) => !error)).toHaveLength(1);
+    }
+  });
+});

@@ -2,6 +2,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -85,7 +86,7 @@ describe.skipIf(!RUN)("avatar storage RLS — admin cross-user upload (integrati
         );
     }
     for (const u of [standardUser, otherUser, adminUser]) {
-      if (u?.userId) await admin.auth.admin.deleteUser(u.userId).catch(() => undefined);
+      await deleteTestUser(admin, u?.userId);
     }
   });
 

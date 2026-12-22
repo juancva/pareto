@@ -1,5 +1,6 @@
 import { createClient, type Session } from "@supabase/supabase-js";
 import { MAX_CHUNK_SIZE, createChunks } from "@supabase/ssr";
+import { deleteTestUser } from "@/tests/utils/delete-test-user";
 
 const SUPABASE_URL = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
 
@@ -62,7 +63,7 @@ export async function provisionOAuthFixture(opts: FixtureOptions = {}): Promise<
   const userId = createRes.data.user.id;
 
   const cleanup = async () => {
-    await admin.auth.admin.deleteUser(userId).catch(() => undefined);
+    await deleteTestUser(admin, userId);
   };
 
   try {

@@ -553,29 +553,7 @@ export type Database = {
       };
     };
     Views: {
-      hypopg_hidden_indexes: {
-        Row: {
-          am_name: unknown;
-          index_name: unknown;
-          indexrelid: unknown;
-          is_hypo: boolean | null;
-          schema_name: unknown;
-          table_name: unknown;
-        };
-        ComputedFields: never;
-        Relationships: [];
-      };
-      hypopg_list_indexes: {
-        Row: {
-          am_name: unknown;
-          index_name: string | null;
-          indexrelid: unknown;
-          schema_name: unknown;
-          table_name: unknown;
-        };
-        ComputedFields: never;
-        Relationships: [];
-      };
+      [_ in never]: never;
     };
     Functions: {
       admin_update_user_profile: {
@@ -659,6 +637,14 @@ export type Database = {
           grantee: string;
         }[];
       };
+      get_client_table_privileges: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          grantee: string;
+          privilege: string;
+          table_name: string;
+        }[];
+      };
       get_email_delivery_status: { Args: { p_email_id: string }; Returns: string };
       get_legal_page: { Args: { p_slug: string }; Returns: Json };
       get_my_organization_id: { Args: Record<PropertyKey, never>; Returns: string };
@@ -686,34 +672,8 @@ export type Database = {
         }[];
       };
       has_welcome_email: { Args: { p_user_id: string }; Returns: boolean };
-      hypopg: { Args: Record<PropertyKey, never>; Returns: Record<string, unknown>[] };
-      hypopg_create_index: { Args: { sql_order: string }; Returns: Record<string, unknown>[] };
-      hypopg_drop_index: { Args: { indexid: unknown }; Returns: boolean };
-      hypopg_get_indexdef: { Args: { indexid: unknown }; Returns: string };
-      hypopg_hidden_indexes: {
-        Args: Record<PropertyKey, never>;
-        Returns: {
-          indexid: unknown;
-        }[];
-      };
-      hypopg_hide_index: { Args: { indexid: unknown }; Returns: boolean };
-      hypopg_relation_size: { Args: { indexid: unknown }; Returns: number };
-      hypopg_reset: { Args: Record<PropertyKey, never>; Returns: undefined };
-      hypopg_reset_index: { Args: Record<PropertyKey, never>; Returns: undefined };
-      hypopg_unhide_all_indexes: { Args: Record<PropertyKey, never>; Returns: undefined };
-      hypopg_unhide_index: { Args: { indexid: unknown }; Returns: boolean };
       immutable_unaccent: { Args: { "": string }; Returns: string };
-      index_advisor: {
-        Args: { query: string };
-        Returns: {
-          errors: string[];
-          index_statements: string[];
-          startup_cost_after: Json;
-          startup_cost_before: Json;
-          total_cost_after: Json;
-          total_cost_before: Json;
-        }[];
-      };
+      is_active_user: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_last_active_admin: { Args: { p_user_id: string }; Returns: boolean };
       is_org_admin: { Args: { p_org_id: string }; Returns: boolean };
@@ -776,6 +736,10 @@ export type Database = {
         };
         Returns: undefined;
       };
+      only_unlinks_deleted_users: {
+        Args: { p_columns: string[]; p_new: Json; p_old: Json };
+        Returns: boolean;
+      };
       purge_analytics_events: { Args: Record<PropertyKey, never>; Returns: number };
       purge_email_events: { Args: Record<PropertyKey, never>; Returns: number };
       purge_email_logs: { Args: Record<PropertyKey, never>; Returns: number };
@@ -801,6 +765,7 @@ export type Database = {
         };
         Returns: boolean;
       };
+      require_active_user: { Args: Record<PropertyKey, never>; Returns: string };
       soft_delete_user_file: { Args: { p_file_id: string }; Returns: Json };
       touch_user_activity: { Args: Record<PropertyKey, never>; Returns: undefined };
       update_member_role: {

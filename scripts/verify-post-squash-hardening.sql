@@ -36,10 +36,14 @@ DECLARE
     'public.purge_integration_logs()',
     'public.purge_analytics_events()',
     'public.purge_email_logs()',
-    'public.purge_email_events()'
+    'public.purge_email_events()',
+    'public.only_unlinks_deleted_users(jsonb, jsonb, text[])',
+    'public.require_active_user()',
+    'public.get_client_table_privileges()'
   ];
   d2_no_anon_keep_auth text[] := ARRAY[
     'public.is_admin()',
+    'public.is_active_user()',
     'public.is_org_admin(uuid)',
     'public.get_my_organization_id()',
     'public.admin_update_user_profile(uuid, text, text, text, boolean)',
@@ -71,15 +75,11 @@ DECLARE
     'public.get_all_legal_pages()',
     'public.immutable_unaccent(text)'
   ];
-  f_no_anon_no_auth_write_tables text[] := ARRAY[
-    'public.audit_logs',
-    'public.email_logs',
-    'public.system_logs',
-    'public.integration_logs',
-    'public.analytics_events',
-    'public.email_events',
-    'public.user_consents'
-  ];
+  f_client_read_only_tables text[] := ARRAY(
+    SELECT format('public.%I', relname)
+    FROM pg_class
+    WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p', 'v', 'm', 'f')
+  );
   sig text;
   tbl text;
   write_priv text;
@@ -145,27 +145,30 @@ BEGIN
     END IF;
   END LOOP;
 
-  FOREACH tbl IN ARRAY f_no_anon_no_auth_write_tables LOOP
+  FOREACH tbl IN ARRAY f_client_read_only_tables LOOP
     FOREACH write_priv IN ARRAY ARRAY['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'] LOOP
-      IF has_table_privilege('anon', tbl, write_priv) THEN
+      IF has_table_privilege('anon', tbl, write_priv)
+         OR has_table_privilege('authenticated', tbl, write_priv) THEN
         RAISE EXCEPTION
-          'LOG-TABLE LEAST PRIVILEGE REGRESSED (Class F): % is %-able by anon. Re-apply 20260531213337_logging_audit_hardening.', tbl, write_priv;
-      END IF;
-      IF tbl <> 'public.user_consents' OR write_priv = 'TRUNCATE' THEN
-        IF has_table_privilege('authenticated', tbl, write_priv) THEN
-          RAISE EXCEPTION
-            'LOG-TABLE LEAST PRIVILEGE REGRESSED (Class F): % is %-able by authenticated. Re-apply 20260531213337_logging_audit_hardening (user_consents keeps its CRUD grants on purpose).', tbl, write_priv;
-        END IF;
+          'CLIENT WRITE GRANT REGRESSED (Class F): a browser role can % on %. Re-apply 20261222180200_clients_write_only_through_functions.', write_priv, tbl;
       END IF;
     END LOOP;
   END LOOP;
+  IF EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'storage' AND tablename = 'objects' AND cmd <> 'SELECT'
+      AND policyname ~ '^(files|temp)_'
+  ) THEN
+    RAISE EXCEPTION
+      'CLIENT WRITE POLICY REGRESSED (Class F): the files or temp bucket accepts an upload without a signed URL. Re-apply 20261222180200_clients_write_only_through_functions.';
+  END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_trigger
     WHERE tgrelid = 'public.user_consents'::regclass
       AND tgname = 'append_only_user_consents' AND NOT tgisinternal
   ) THEN
     RAISE EXCEPTION
-      'POST-SQUASH HARDENING REGRESSED (Class F): append_only_user_consents trigger missing. The authenticated UPDATE/DELETE grants on user_consents (kept on purpose) are only safe while this trigger exists.';
+      'POST-SQUASH HARDENING REGRESSED (Class F): append_only_user_consents trigger missing. Consent evidence could be rewritten.';
   END IF;
 
   IF NOT has_function_privilege('supabase_auth_admin', 'public.custom_access_token_hook(jsonb)', 'EXECUTE') THEN
@@ -189,20 +192,6 @@ BEGIN
     RAISE EXCEPTION
       'POST-SQUASH HARDENING REGRESSED (Class G): custom_access_token_hook is EXECUTE-able by anon/authenticated. Least privilege: only supabase_auth_admin may run it. Re-apply 20260607130000_custom_access_token_hook.';
   END IF;
-
-  FOREACH tbl IN ARRAY f_no_anon_no_auth_write_tables LOOP
-    IF EXISTS (
-      SELECT 1
-      FROM pg_class c
-      CROSS JOIN LATERAL aclexplode(c.relacl) acl
-      WHERE c.oid = tbl::regclass
-        AND acl.grantee = 0
-        AND acl.privilege_type IN ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE')
-    ) THEN
-      RAISE EXCEPTION
-        'LOG-TABLE LEAST PRIVILEGE REGRESSED (Class F/PUBLIC): % grants write to PUBLIC. Re-apply 20260601010317_logging_audit_hardening_followups.', tbl;
-    END IF;
-  END LOOP;
 
   FOR sig IN
     SELECT p.oid::regprocedure::text
@@ -242,6 +231,6 @@ BEGIN
     END IF;
   END LOOP;
 
-  RAISE NOTICE 'Post-squash hardening verified: Class A locked, Class B % policies, Class C role-scoped, Class D1 locked (%), Class D2 anon-dropped/auth-kept (%), Class E anon-preserved (%), Class F log-tables write-locked (anon/auth + PUBLIC, %), Class G access-token-hook primitives intact, Class H search_path empty, Class I retention scheduled, Class J required settings present, Class K auth.users triggers present.',
-    realtime_policy_count, array_length(d1_no_anon_no_auth, 1), array_length(d2_no_anon_keep_auth, 1), array_length(e_keep_anon, 1), array_length(f_no_anon_no_auth_write_tables, 1);
+  RAISE NOTICE 'Post-squash hardening verified: Class A locked, Class B % policies, Class C role-scoped, Class D1 locked (%), Class D2 anon-dropped/auth-kept (%), Class E anon-preserved (%), Class F tables read-only for browser roles (%), Class G access-token-hook primitives intact, Class H search_path empty, Class I retention scheduled, Class J required settings present, Class K auth.users triggers present.',
+    realtime_policy_count, array_length(d1_no_anon_no_auth, 1), array_length(d2_no_anon_keep_auth, 1), array_length(e_keep_anon, 1), array_length(f_client_read_only_tables, 1);
 END $$;

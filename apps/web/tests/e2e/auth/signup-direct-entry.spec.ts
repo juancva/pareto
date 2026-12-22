@@ -12,6 +12,7 @@ import {
   close,
 } from "./helpers/agent-browser";
 import { createAdminClient } from "./helpers/supabase-admin";
+import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 
 const RUN = requireSuiteEnv("E2E");
@@ -51,7 +52,7 @@ describe.skipIf(!RUN)("Signup direct-entry E2E (zero-friction default)", () => {
   afterEach(async () => {
     await close().catch(() => undefined);
     if (createdUserId) {
-      await adminClient.auth.admin.deleteUser(createdUserId).catch(() => undefined);
+      await deleteTestUser(adminClient, createdUserId);
       createdUserId = null;
     }
   });

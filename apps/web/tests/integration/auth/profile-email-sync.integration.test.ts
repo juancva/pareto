@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -41,7 +42,7 @@ describe.skipIf(!RUN)("profile email follows auth.users (integration)", () => {
   });
 
   afterAll(async () => {
-    if (userId) await service.auth.admin.deleteUser(userId);
+    await deleteTestUser(service, userId);
   });
 
   it("copies the new address when the auth email changes", async () => {

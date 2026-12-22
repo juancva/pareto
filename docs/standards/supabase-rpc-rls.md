@@ -16,7 +16,7 @@ Cross-refs: [database.md](database.md) DDL/function-security/search_path;
 | ---------------------- | -------------------- | -------------------------------- |
 | Public catalog, search | `supabase.rpc()`     | Encapsulates logic, hides schema |
 | User purchases, cart   | `supabase.rpc()`     | Server validates ownership       |
-| Admin CRUD             | `supabase.from()`    | RLS enforces admin role          |
+| Any write              | `supabase.rpc()`     | Clients have no write grants     |
 | Realtime subscriptions | `supabase.channel()` | Requires table access            |
 
 ```ts
@@ -34,8 +34,11 @@ const { data } = await supabase.from("products").select("*, categories(*)");
 **Naming:** `verb_noun` functions, `p_` params. Default `SECURITY INVOKER`; use
 `SECURITY DEFINER` only when deliberately bypassing RLS.
 
-**Documented exceptions:** `supabase.storage.from()` (no RPC equivalent);
-`user_files` table (owner-only CRUD, no joins, RLS sufficient).
+**Exceptions:** `supabase.storage.from()` for avatars and signed uploads (no RPC equivalent), and
+reading your own rows with `supabase.from()` when there are no joins, such as `user_files`.
+
+A function that writes for a signed-in user calls `require_active_user()` first. It returns the user
+id, and it rejects a deactivated user whose token has not expired yet.
 
 ---
 
@@ -70,6 +73,8 @@ Index every RLS column. Composite for membership: `(user_id, account_id)`.
 Partial for soft-delete: `WHERE deleted_at IS NULL`.
 
 ### INSERT/UPDATE parity (inviolable)
+
+Clients have no write policies in this template (ADR-0140). If a fork adds one, this applies.
 
 Business logic on `UPDATE` MUST be mirrored on `INSERT`. Missing parity = privilege
 escalation: a user who loses access can INSERT rows with escalated values that UPDATE
@@ -132,6 +137,8 @@ $$;
 - Roles change only through `update_member_role()` and `update_user_app_role()`. `protect_profile_fields()` rejects a direct update of either role column from any role except `service_role`.
 - SELECT policies filter soft-deleted rows themselves, so no caller can forget to.
 - Nobody inserts into `profiles`: the signup trigger creates the row.
+- A user reads only their own `profiles` row. Other members come from `get_organization_members()`, which returns only the columns a colleague may see.
+- `update_member_role()` locks the organization row before it counts owners, so two owners who demote each other at once cannot leave it without one.
 - `anon` gets EXECUTE only on functions a visitor needs. Supabase grants it by default on new functions, so revoke it. An `anon` grant on a logging function lets anyone fill the tables or write false audit entries.
 
 ### Accepted risks
