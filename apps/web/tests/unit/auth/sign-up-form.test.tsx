@@ -3,12 +3,15 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 
 type AuthListener = (event: string, session: { user: { id: string } } | null) => void;
 
-const { mockSignUp, mockPush, mockLogAuthEvent, auth } = vi.hoisted(() => ({
-  mockSignUp: vi.fn(),
-  mockPush: vi.fn(),
-  mockLogAuthEvent: vi.fn(),
-  auth: { listener: null as AuthListener | null },
-}));
+const { mockTriggerWelcomeEmail, mockSignUp, mockPush, mockLogAuthEvent, auth } = vi.hoisted(
+  () => ({
+    mockTriggerWelcomeEmail: vi.fn(),
+    mockSignUp: vi.fn(),
+    mockPush: vi.fn(),
+    mockLogAuthEvent: vi.fn(),
+    auth: { listener: null as AuthListener | null },
+  }),
+);
 
 vi.mock("@repo/db", () => ({
   createClient: () => ({
@@ -20,6 +23,10 @@ vi.mock("@repo/db", () => ({
       },
     },
   }),
+}));
+vi.mock("@repo/utils", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  triggerWelcomeEmail: mockTriggerWelcomeEmail,
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush }),
@@ -61,6 +68,26 @@ describe("SignUpForm", () => {
     const link = new URL(mockSignUp.mock.calls[0]![0].options.emailRedirectTo);
     expect(link.origin + link.pathname).toBe("https://app.example.com/callback");
     expect(link.searchParams.get("next")).toBe("/portal/team");
+  });
+
+  it("hands the new session to the configured origin only", async () => {
+    mockTriggerWelcomeEmail.mockResolvedValue({ ok: true });
+    mockSignUp.mockResolvedValue({
+      data: {
+        user: { id: "new-user", identities: [{ id: "identity" }] },
+        session: { access_token: "jwt" },
+      },
+      error: null,
+    });
+
+    submitSignUp();
+
+    await waitFor(() =>
+      expect(mockTriggerWelcomeEmail).toHaveBeenCalledExactlyOnceWith(
+        "jwt",
+        "https://app.example.com",
+      ),
+    );
   });
 
   it("shows an error instead of the success page when the email is already registered", async () => {

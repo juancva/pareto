@@ -4,6 +4,7 @@ import type { Session } from "@supabase/supabase-js";
 import type { NextRequest } from "next/server";
 import { triggerWelcomeEmail } from "@repo/utils";
 import { CONSENT_CONFIG } from "@/lib/auth/consent-config";
+import { env } from "@/lib/env";
 import { logError } from "@/lib/logging";
 import { getClientIp } from "@/lib/security/client-ip";
 import type { createClient } from "@/lib/supabase/server";
@@ -23,14 +24,17 @@ export async function completeSignup({
   session,
   source,
 }: CompleteSignupParams): Promise<void> {
-  const { searchParams, origin } = new URL(request.url);
+  const { searchParams } = new URL(request.url);
 
   if (searchParams.get("consent") === "1" && CONSENT_CONFIG.enabled) {
     await recordSignupConsent(request, supabase, source);
   }
 
   if (searchParams.get("welcome") === "1" && session?.access_token) {
-    const result = await triggerWelcomeEmail(session.access_token, origin);
+    const result = await triggerWelcomeEmail(
+      session.access_token,
+      new URL(env.NEXT_PUBLIC_SITE_URL).origin,
+    );
     if (!result.ok) {
       void logError(source, "Welcome email trigger returned not-ok", {});
     }

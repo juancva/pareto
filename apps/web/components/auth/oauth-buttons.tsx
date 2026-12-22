@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { cn } from "@repo/utils";
 import { createClient } from "@repo/db";
+import { env } from "@/lib/env";
 import { validateRedirectUrl } from "@/lib/auth/redirect";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -69,7 +70,7 @@ export function OAuthButtons({ returnUrl, className }: OAuthButtonsProps) {
     setLoadingProvider(provider);
 
     const supabase = createClient();
-    const callbackUrl = new URL("/callback", window.location.origin);
+    const callbackUrl = new URL("/callback", env.NEXT_PUBLIC_SITE_URL);
     if (returnUrl) callbackUrl.searchParams.set("next", validateRedirectUrl(returnUrl));
 
     const { error: oauthError } = await supabase.auth.signInWithOAuth({

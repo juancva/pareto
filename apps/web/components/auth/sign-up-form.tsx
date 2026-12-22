@@ -124,11 +124,13 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
         handlePostSignUp();
         pendingConsentRef.current = false;
 
-        void triggerWelcomeEmail(data.session.access_token, window.location.origin).catch(
-          (e: unknown) =>
-            reportError(e instanceof Error ? e : new Error(String(e)), {
-              context: "welcome-email-trigger",
-            }),
+        void triggerWelcomeEmail(
+          data.session.access_token,
+          new URL(env.NEXT_PUBLIC_SITE_URL).origin,
+        ).catch((e: unknown) =>
+          reportError(e instanceof Error ? e : new Error(String(e)), {
+            context: "welcome-email-trigger",
+          }),
         );
 
         router.push(returnUrl);

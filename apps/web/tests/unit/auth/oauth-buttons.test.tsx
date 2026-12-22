@@ -1,0 +1,28 @@
+import { expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+
+const { mockSignInWithOAuth } = vi.hoisted(() => {
+  process.env.NEXT_PUBLIC_AUTH_PROVIDERS = "github";
+  return { mockSignInWithOAuth: vi.fn() };
+});
+
+vi.mock("@repo/db", () => ({
+  createClient: () => ({ auth: { signInWithOAuth: mockSignInWithOAuth } }),
+}));
+vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
+
+import { OAuthButtons } from "@/components/auth/oauth-buttons";
+
+it("asks the provider to return to the configured origin, whatever host served the page", async () => {
+  mockSignInWithOAuth.mockResolvedValue({ error: null });
+  render(<OAuthButtons returnUrl="/portal/team" />);
+
+  fireEvent.click(screen.getByRole("button", { name: /github/i }));
+
+  await waitFor(() =>
+    expect(mockSignInWithOAuth).toHaveBeenCalledExactlyOnceWith({
+      provider: "github",
+      options: { redirectTo: "https://app.example.com/callback?next=%2Fportal%2Fteam" },
+    }),
+  );
+});

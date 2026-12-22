@@ -9,6 +9,7 @@ const { mockRpc, mockLogError, mockTriggerWelcomeEmail, consentConfig } = vi.hoi
 }));
 
 vi.mock("@/lib/logging", () => ({ logError: mockLogError }));
+vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com/" } }));
 vi.mock("@/lib/auth/consent-config", () => ({ CONSENT_CONFIG: consentConfig }));
 vi.mock("@repo/utils", () => ({ triggerWelcomeEmail: mockTriggerWelcomeEmail }));
 
@@ -19,7 +20,7 @@ type Params = Parameters<typeof completeSignup>[0];
 function run(query: string, session: { access_token: string } | null = { access_token: "jwt" }) {
   return completeSignup({
     request: {
-      url: `https://app.example.com/confirm?${query}`,
+      url: `https://forged-host.example/confirm?${query}`,
       headers: new Headers({ "user-agent": "vitest" }),
     } as unknown as NextRequest,
     supabase: { rpc: mockRpc } as unknown as Params["supabase"],
@@ -79,7 +80,7 @@ describe("completeSignup", () => {
     expect(mockTriggerWelcomeEmail).toHaveBeenCalledOnce();
   });
 
-  it("triggers the welcome email with the session token and the request origin", async () => {
+  it("triggers the welcome email at the configured origin, never at the one the request claims", async () => {
     await run("welcome=1");
     expect(mockTriggerWelcomeEmail).toHaveBeenCalledExactlyOnceWith(
       "jwt",
