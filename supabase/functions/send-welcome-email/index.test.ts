@@ -28,9 +28,16 @@ interface Call {
   authorization?: string | null;
   body?: unknown;
   routes?: FetchRoutes;
+  timesAtOnce?: number;
 }
 
-async function call({ userId = crypto.randomUUID(), authorization, body, routes }: Call = {}) {
+async function call({
+  userId = crypto.randomUUID(),
+  authorization,
+  body,
+  routes,
+  timesAtOnce = 1,
+}: Call = {}) {
   Deno.env.set("ENV", "production");
   Deno.env.delete("LOCAL_EMAIL_CAPTURE");
   const bearer = authorization === undefined ? `Bearer ${fakeUserJwt(userId)}` : authorization;
@@ -58,7 +65,9 @@ async function call({ userId = crypto.randomUUID(), authorization, body, routes 
   let requests: CapturedRequest[] = [];
   const logged = await captureConsole(() =>
     withStubbedFetch({ ...healthyRoutes, ...routes }, async (captured) => {
-      response = await handler(request);
+      [response] = await Promise.all(
+        Array.from({ length: timesAtOnce }, () => handler(request.clone())),
+      );
       requests = captured;
     }),
   );
@@ -150,7 +159,19 @@ Deno.test("sends nothing when it was already sent or an admin turned it off", as
 
 Deno.test("two requests at once carry the same key, so Resend sends one email", async () => {
   const userId = crypto.randomUUID();
-  const sends = [...(await call({ userId })).sends, ...(await call({ userId })).sends];
+  const bothAreSending = Promise.withResolvers<void>();
+  let sending = 0;
+  const { sends } = await call({
+    userId,
+    timesAtOnce: 2,
+    routes: {
+      "/emails": async () => {
+        if (++sending === 2) bothAreSending.resolve();
+        await bothAreSending.promise;
+        return Response.json({ id: "email_1" });
+      },
+    },
+  });
   assertEquals(
     sends.map(({ headers }) => headers.get("idempotency-key")),
     [`welcome-email/${userId}`, `welcome-email/${userId}`],
