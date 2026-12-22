@@ -11,7 +11,8 @@ const markdownIn = (folder: string) =>
     .map((file) => join(folder, file));
 
 it("the light profile keeps every decision that CLAUDE.md, the rules and the standards cite", () => {
-  const kept = read("scripts/fork-profiles/foundational-adrs.txt").match(/^\d{4}\b/gm) ?? [];
+  const kept: string[] =
+    read("scripts/fork-profiles/foundational-adrs.txt").match(/^\d{4}\b/gm) ?? [];
   const cited = ["CLAUDE.md", ...markdownIn(".claude/rules"), ...markdownIn("docs/standards")]
     .flatMap((file) => [...read(file).matchAll(/\badr[-/](\d{4})\b/gi)])
     .map(([, id]) => id ?? "");
