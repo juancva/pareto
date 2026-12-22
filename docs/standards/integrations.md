@@ -42,7 +42,7 @@ await markEvent(event.id, "processed");
 return new Response("OK", { status: 200 });
 ```
 
-Mark the event `processed` only after the work is done. A 500 makes Stripe send it again, and a `pending` or `failed` event is processed again; only a `processed` one is skipped. Two deliveries can overlap, so `processEvent` must be safe to run twice: do its writes in one RPC with unique keys.
+Mark the event `processed` only after the work is done. A 500 makes Stripe send it again, and a `pending` or `failed` event is processed again; only a `processed` one is skipped. `markEvent` never changes a `processed` event, or a late failure would undo it. Two deliveries can overlap, so `processEvent` must be safe to run twice: do its writes in one RPC with unique keys.
 
 ⚠️ `constructEvent` (sync) throws in Deno. Use `constructEventAsync` always.
 
