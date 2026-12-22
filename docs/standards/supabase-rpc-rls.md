@@ -256,7 +256,8 @@ The lists live in `apps/web/lib/auth/routes.ts`; do not copy them here.
   missing, the file answers 307 to `/login` and crawlers lose it.
 - `PUBLIC_AUTH_ROUTES`: exact match, for auth pages.
 - `PUBLIC_ROUTES`: prefix match, so every child path also becomes public.
-- API routes skip the redirect (`isApiRoute`): each one authenticates itself and answers 401 JSON.
+- API routes skip the redirect (`isApiRoute`): each one answers 401 JSON by itself, or is marked public with
+  its reason in `apps/web/tests/unit/auth/route-handler-access.test.ts`, which fails on an unmarked one.
 
 Route groups: auth pages in `apps/web/app/(auth)/` (URLs at root: `/login`, not `/auth/login`).
 Protected routes in `apps/web/app/(app)/` (prefix `/portal/` and `/admin/`).

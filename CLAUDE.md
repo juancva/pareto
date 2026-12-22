@@ -66,7 +66,8 @@ A branch is ready for `dev` when typecheck, lint and tests pass and the review f
 - Nothing the browser says is trusted. RPCs, Edge Functions and RLS validate; hiding a button is only courtesy.
 - A rule on `UPDATE` must also be on `INSERT`. Without that parity a user escalates privileges.
 - One Supabase client per request on the server, never a global one, or sessions leak between users. `proxy.ts` refreshes the session; there is no `middleware.ts`.
-- Every route needs a session, except the lists in `apps/web/lib/auth/routes.ts`: `PUBLIC_ROUTES` matches by prefix, `PUBLIC_FILES` exactly.
+- Every page needs a session, except the lists in `apps/web/lib/auth/routes.ts`: `PUBLIC_ROUTES` matches by prefix, `PUBLIC_AUTH_ROUTES` and `PUBLIC_FILES` exactly.
+- The login redirect skips `/api`, so a route handler answers 401 by itself. Mark each one protected or public in `apps/web/tests/unit/auth/route-handler-access.test.ts`.
 - Redirect targets go through `validateRedirectUrl()` (`apps/web/lib/auth/redirect.ts`). The parameter is `return-url`.
 - Webhooks verify the signature and reject replays.
 - The target of any Supabase command is local unless the user names another. State the project and wait for a yes before anything destructive or in production.
