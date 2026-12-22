@@ -27,12 +27,13 @@ describe("next.config security headers", () => {
     expect(await securityHeader("X-Frame-Options")).toBe("DENY");
   });
 
-  it("turns off each motion sensor by its real name", async () => {
+  it("names only features that browsers know", async () => {
     const features = (await securityHeader("Permissions-Policy")).split(", ");
     expect(features).toEqual(
       expect.arrayContaining(["accelerometer=()", "gyroscope=()", "magnetometer=()"]),
     );
     expect(features).not.toContain("sensors=()");
+    expect(features).not.toContain("interest-cohort=()");
   });
 });
 
