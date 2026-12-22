@@ -54,28 +54,22 @@ export interface LogErrorOpts {
   alert?: boolean;
 }
 
-function logSystem(
+function logEventParams(
   level: LogLevel,
   source: string,
   message: string,
   context?: Record<string, unknown>,
-  opts?: LogErrorOpts,
-): Promise<void> {
-  const buildParams = () => ({
+) {
+  return {
     p_level: level,
     p_source: source,
     p_message: scrubMessage(message),
     p_context: sanitizeContext(context) ?? {},
-  });
-  if (!opts?.alert) return callRpc("log_event", buildParams);
+  };
+}
 
-  try {
-    const params = buildParams();
-    const alert = reportError(new Error(params.p_message), { source, ...params.p_context });
-    return callRpc("log_event", () => params, alert);
-  } catch {
-    return callRpc("log_event", buildParams);
-  }
+function logEvent(...event: Parameters<typeof logEventParams>): Promise<void> {
+  return callRpc("log_event", () => logEventParams(...event));
 }
 
 export function logError(
@@ -84,7 +78,15 @@ export function logError(
   context?: Record<string, unknown>,
   opts?: LogErrorOpts,
 ): Promise<void> {
-  return logSystem("error", source, message, context, opts);
+  if (!opts?.alert) return logEvent("error", source, message, context);
+
+  try {
+    const params = logEventParams("error", source, message, context);
+    const alert = reportError(new Error(params.p_message), { source, ...params.p_context });
+    return callRpc("log_event", () => params, alert);
+  } catch {
+    return logEvent("error", source, message, context);
+  }
 }
 
 export function logWarn(
@@ -92,7 +94,7 @@ export function logWarn(
   message: string,
   context?: Record<string, unknown>,
 ): Promise<void> {
-  return logSystem("warn", source, message, context);
+  return logEvent("warn", source, message, context);
 }
 
 export function logInfo(
@@ -100,7 +102,7 @@ export function logInfo(
   message: string,
   context?: Record<string, unknown>,
 ): Promise<void> {
-  return logSystem("info", source, message, context);
+  return logEvent("info", source, message, context);
 }
 
 export function logDebug(
@@ -108,7 +110,7 @@ export function logDebug(
   message: string,
   context?: Record<string, unknown>,
 ): Promise<void> {
-  return logSystem("debug", source, message, context);
+  return logEvent("debug", source, message, context);
 }
 
 export function logAudit(payload: AuditEventPayload): Promise<void> {
