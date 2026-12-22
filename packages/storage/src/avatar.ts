@@ -12,7 +12,11 @@ import { validateImageMagicBytes } from "./_internal/validate-image";
 import { compressImage } from "./_internal/compress-image";
 import { withUploadTimeout } from "./_internal/timeout";
 import { withRetry, defaultShouldRetryUpload } from "./_internal/with-retry";
-import { logStorageOperation, extractStatusCode } from "./_internal/log-storage-operation";
+import {
+  logStorageOperation,
+  extractStatusCode,
+  type ReportLogFailure,
+} from "./_internal/log-storage-operation";
 
 const AVATAR_MAX_DIMENSION = 400;
 
@@ -20,7 +24,11 @@ function client(): ParetoClient {
   return createClient();
 }
 
-export async function uploadAvatar(file: File, userId: string): Promise<string> {
+export async function uploadAvatar(
+  file: File,
+  userId: string,
+  reportLogFailure: ReportLogFailure,
+): Promise<string> {
   const {
     data: { session },
   } = await client().auth.getSession();
@@ -59,20 +67,30 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
       },
     );
   } catch (err) {
-    logStorageOperation(client(), "avatar_upload", {
-      success: false,
-      statusCode: extractStatusCode(err),
-      durationMs: Date.now() - startedAt,
-    });
+    void logStorageOperation(
+      client(),
+      "avatar_upload",
+      {
+        success: false,
+        statusCode: extractStatusCode(err),
+        durationMs: Date.now() - startedAt,
+      },
+      reportLogFailure,
+    );
     throw err;
   }
 
   const { error } = uploadResult;
-  logStorageOperation(client(), "avatar_upload", {
-    success: !error,
-    statusCode: extractStatusCode(error),
-    durationMs: Date.now() - startedAt,
-  });
+  void logStorageOperation(
+    client(),
+    "avatar_upload",
+    {
+      success: !error,
+      statusCode: extractStatusCode(error),
+      durationMs: Date.now() - startedAt,
+    },
+    reportLogFailure,
+  );
 
   if (error) {
     throw toAppError(error);

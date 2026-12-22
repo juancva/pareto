@@ -29,6 +29,8 @@ vi.mock("browser-image-compression", () => ({
 import { uploadAvatar, getPublicAvatarUrl } from "./avatar";
 import { makeJpegFile, makePngFile, withArrayBuffer } from "./_internal/test-helpers";
 
+const reportLogFailure = vi.fn();
+
 describe("uploadAvatar", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -39,7 +41,7 @@ describe("uploadAvatar", () => {
   });
 
   it("calls storage.upload with the correct path and upsert option", async () => {
-    await uploadAvatar(makeJpegFile(), "user-123");
+    await uploadAvatar(makeJpegFile(), "user-123", reportLogFailure);
 
     expect(mockUpload).toHaveBeenCalledWith(
       "user-123/avatar.webp",
@@ -49,7 +51,7 @@ describe("uploadAvatar", () => {
   });
 
   it("sets cacheControl to '60' (L2 lesson: avoid stale avatar after upsert)", async () => {
-    await uploadAvatar(makeJpegFile(), "user-123");
+    await uploadAvatar(makeJpegFile(), "user-123", reportLogFailure);
 
     expect(mockUpload).toHaveBeenCalledWith(
       "user-123/avatar.webp",
@@ -59,7 +61,7 @@ describe("uploadAvatar", () => {
   });
 
   it("returns the storage path after a successful upload", async () => {
-    const path = await uploadAvatar(makeJpegFile(), "user-123");
+    const path = await uploadAvatar(makeJpegFile(), "user-123", reportLogFailure);
     expect(path).toBe("user-123/avatar.webp");
   });
 
@@ -67,7 +69,7 @@ describe("uploadAvatar", () => {
     const storageError = new Error("Bucket not found");
     mockUpload.mockResolvedValue({ error: storageError });
 
-    await expect(uploadAvatar(makeJpegFile(), "user-123")).rejects.toMatchObject({
+    await expect(uploadAvatar(makeJpegFile(), "user-123", reportLogFailure)).rejects.toMatchObject({
       code: "unexpected",
       message: "Something went wrong. Please try again.",
       cause: storageError,
@@ -81,12 +83,14 @@ describe("uploadAvatar", () => {
       new Uint8Array(fakeBytes),
     );
 
-    await expect(uploadAvatar(fakeFile, "user-123")).rejects.toThrow("File is not a valid image");
+    await expect(uploadAvatar(fakeFile, "user-123", reportLogFailure)).rejects.toThrow(
+      "File is not a valid image",
+    );
     expect(mockUpload).not.toHaveBeenCalled();
   });
 
   it("accepts a PNG file with valid magic bytes", async () => {
-    await uploadAvatar(makePngFile(), "user-456");
+    await uploadAvatar(makePngFile(), "user-456", reportLogFailure);
 
     expect(mockUpload).toHaveBeenCalledWith(
       "user-456/avatar.webp",
@@ -101,7 +105,7 @@ describe("uploadAvatar", () => {
       .mockRejectedValueOnce(new Error("network down"))
       .mockResolvedValueOnce({ error: null });
 
-    const promise = uploadAvatar(makeJpegFile(), "user-retry");
+    const promise = uploadAvatar(makeJpegFile(), "user-retry", reportLogFailure);
     await vi.advanceTimersByTimeAsync(1100);
     await promise;
 
@@ -110,7 +114,7 @@ describe("uploadAvatar", () => {
   });
 
   it("logs a success outcome via log_storage_integration after upload", async () => {
-    await uploadAvatar(makeJpegFile(), "user-123");
+    await uploadAvatar(makeJpegFile(), "user-123", reportLogFailure);
 
     expect(mockRpc).toHaveBeenCalledWith(
       "log_storage_integration",
@@ -125,7 +129,7 @@ describe("uploadAvatar", () => {
   it("logs a failure outcome with statusCode when storage returns an error", async () => {
     mockUpload.mockResolvedValue({ error: { message: "Payload too large", statusCode: "413" } });
 
-    await expect(uploadAvatar(makeJpegFile(), "user-123")).rejects.toThrow();
+    await expect(uploadAvatar(makeJpegFile(), "user-123", reportLogFailure)).rejects.toThrow();
 
     expect(mockRpc).toHaveBeenCalledWith(
       "log_storage_integration",
@@ -144,14 +148,14 @@ describe("uploadAvatar", () => {
       new Uint8Array(fakeBytes),
     );
 
-    await expect(uploadAvatar(fakeFile, "user-123")).rejects.toThrow();
+    await expect(uploadAvatar(fakeFile, "user-123", reportLogFailure)).rejects.toThrow();
     expect(mockRpc).not.toHaveBeenCalled();
   });
 
   it("upload still succeeds when the logging RPC rejects (outhouse principle)", async () => {
     mockRpc.mockRejectedValue(new Error("rpc down"));
 
-    const path = await uploadAvatar(makeJpegFile(), "user-123");
+    const path = await uploadAvatar(makeJpegFile(), "user-123", reportLogFailure);
     expect(path).toBe("user-123/avatar.webp");
   });
 });
