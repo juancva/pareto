@@ -1,7 +1,6 @@
 "use client";
 
 import { CalendarIcon, X } from "lucide-react";
-import { format } from "date-fns";
 import type { DateRange } from "react-day-picker";
 
 import { Button } from "@/components/ui/button";
@@ -16,7 +15,15 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { AUDIT_ACTION_OPTIONS, ENTITY_TYPE_OPTIONS } from "@/lib/audit/types";
-import { cn } from "@repo/utils";
+import { useViewerTimeZone } from "@/lib/hooks/use-viewer-time-zone";
+import { cn, formatDate } from "@repo/utils";
+
+function DateRangeLabel({ range }: { range: DateRange | undefined }) {
+  const timeZone = useViewerTimeZone();
+  if (!range?.from) return <>Pick a date range</>;
+  const from = formatDate(range.from, timeZone);
+  return <>{range.to ? `${from} - ${formatDate(range.to, timeZone)}` : from}</>;
+}
 
 interface AuditLogFiltersProps {
   filters: {
@@ -98,17 +105,7 @@ export function AuditLogFilters({
               )}
             >
               <CalendarIcon className="mr-2 size-4" />
-              {dateRange?.from ? (
-                dateRange.to ? (
-                  <>
-                    {format(dateRange.from, "LLL dd, y")} - {format(dateRange.to, "LLL dd, y")}
-                  </>
-                ) : (
-                  format(dateRange.from, "LLL dd, y")
-                )
-              ) : (
-                "Pick a date range"
-              )}
+              <DateRangeLabel range={dateRange} />
             </Button>
           </PopoverTrigger>
           <PopoverContent className="w-auto p-0" align="start">

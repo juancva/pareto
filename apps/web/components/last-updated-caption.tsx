@@ -1,3 +1,5 @@
+"use client";
+
 import { History } from "lucide-react";
 import {
   cn,
@@ -5,6 +7,7 @@ import {
   type FormatUpdatedAtPhraseOptions,
   type UpdatedAtPhraseLayout,
 } from "@repo/utils";
+import { useViewerTimeZone } from "@/lib/hooks/use-viewer-time-zone";
 
 export type LastUpdatedCaptionProps = {
   updatedAt: string | null;
@@ -29,12 +32,14 @@ export function LastUpdatedCaption({
   showIcon = true,
   className,
 }: LastUpdatedCaptionProps) {
+  const timeZone = useViewerTimeZone();
   const phrase = formatUpdatedAtPhrase(updatedAt, {
     mode,
     absolutePreset,
     updatedBy: showBy ? updatedByName : undefined,
     thresholdDays,
     layout,
+    timeZone,
   });
 
   return (

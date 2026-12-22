@@ -2,23 +2,17 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import { ChevronRight } from "lucide-react";
+import { formatDateTime } from "@repo/utils";
 import { UserAvatar } from "@/components/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import type { AuditLogEntry } from "@repo/hooks";
 import { getActionVariant } from "@/lib/admin/utils";
+import { useViewerTimeZone } from "@/lib/hooks/use-viewer-time-zone";
 
-const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-});
-
-function formatDateTime(iso: string): string {
-  return DATE_TIME_FORMATTER.format(new Date(iso));
+function LocalDateTime({ iso }: { iso: string }) {
+  return <>{formatDateTime(iso, useViewerTimeZone())}</>;
 }
 
 function getActionLabel(action: string): string {
@@ -33,7 +27,7 @@ export const columns: ColumnDef<AuditLogEntry>[] = [
     accessorKey: "createdAt",
     cell: ({ row }) => (
       <span className="text-muted-foreground text-sm whitespace-nowrap">
-        {formatDateTime(row.original.createdAt)}
+        <LocalDateTime iso={row.original.createdAt} />
       </span>
     ),
   },

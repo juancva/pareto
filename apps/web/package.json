@@ -48,7 +48,6 @@
     "@tiptap/starter-kit": "^3.35.3",
     "browser-image-compression": "^2.0.2",
     "class-variance-authority": "^0.7.1",
-    "date-fns": "^4.1.0",
     "isomorphic-dompurify": "^4.10.0",
     "lowlight": "^3.3.0",
     "lucide-react": "^1.18.0",
