@@ -4,8 +4,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AlertCircle } from "lucide-react";
 import type { Control } from "react-hook-form";
+import type { AuthError } from "@supabase/supabase-js";
 import { cn } from "@repo/utils";
 import { createClient } from "@repo/db";
+import { reportHiddenFailure } from "@/lib/errors/report-failure";
 import { logAuthEvent } from "@/lib/auth/server-actions";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { loginSchema, type LoginValues } from "@repo/validators";
@@ -28,6 +30,11 @@ import { EmailField } from "@/components/auth/email-field";
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
 import { BLOCKING_REASONS, REASON_MESSAGES } from "@/lib/auth/login-reasons";
 
+function reportIfBanned(error: AuthError): AuthError {
+  if (error.code === "user_banned") reportHiddenFailure("login", error);
+  return error;
+}
+
 interface LoginFormProps extends React.ComponentPropsWithoutRef<"div"> {
   supportEmail?: string;
 }
@@ -43,9 +50,8 @@ export function LoginForm({
   const rawReturn = searchParams.get("return-url") ?? searchParams.get("returnUrl");
   const returnUrl = validateRedirectUrl(rawReturn, DEFAULT_AUTHENTICATED_ROUTE);
 
-  const reason = searchParams.get("reason");
-  const reasonData = reason ? (REASON_MESSAGES[reason] ?? null) : null;
-  const isBlocking = reason ? BLOCKING_REASONS.has(reason) : false;
+  const reason = searchParams.get("reason") ?? "";
+  const notice = REASON_MESSAGES.get(reason);
 
   const { form, isSubmitting, submit } = useAuthForm<LoginValues>({
     source: "login",
@@ -57,7 +63,7 @@ export function LoginForm({
     onSubmit: async ({ email, password }) => {
       const supabase = createClient();
       const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) throw error;
+      if (error) throw reportIfBanned(error);
       logAuthEvent("login").catch(() => {});
 
       const role = await getAppRoleClaim(supabase);
@@ -68,10 +74,10 @@ export function LoginForm({
 
   const email = form.watch("email").trim();
 
-  if (isBlocking && reasonData) {
+  if (notice && BLOCKING_REASONS.has(reason)) {
     return (
       <div className={cn("flex flex-col gap-6", className)} {...props}>
-        <BlockedNotice message={reasonData} supportEmail={supportEmail} />
+        <BlockedNotice message={notice} supportEmail={supportEmail} />
       </div>
     );
   }
@@ -84,6 +90,13 @@ export function LoginForm({
           Enter your email below to login to your account
         </p>
       </div>
+      {notice && (
+        <Alert>
+          <AlertCircle className="size-4" aria-hidden="true" />
+          <AlertTitle>{notice.title}</AlertTitle>
+          <AlertDescription>{notice.description}</AlertDescription>
+        </Alert>
+      )}
       <Form {...form}>
         <form onSubmit={submit} noValidate>
           <div className="flex flex-col gap-6">
