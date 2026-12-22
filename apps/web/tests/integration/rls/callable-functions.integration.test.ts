@@ -70,10 +70,6 @@ const FUNCTIONS: Record<string, Row> = {
     args: () => ({ p_operation: "unknown", p_success: true }),
   },
   reactivate_user: { allowed: ADMIN, args: ({ ids }) => ({ p_user_id: ids.member }) },
-  record_consent: {
-    allowed: ACTIVE,
-    args: () => ({ p_document_type: "unknown", p_document_version: "1" }),
-  },
   soft_delete_user_file: { allowed: ACTIVE, args: () => ({ p_file_id: UNKNOWN_ID }) },
   touch_user_activity: { allowed: SIGNED_IN },
   update_member_role: {

@@ -65,7 +65,7 @@ describe("/confirm page", () => {
       token_hash: "hash",
       type: "signup",
       next: "/portal/account",
-      consent: "1",
+      consent: "3.1,2.0",
       welcome: "1",
     });
 
@@ -73,7 +73,7 @@ describe("/confirm page", () => {
       token_hash: "hash",
       type: "signup",
       next: "/portal/account",
-      consent: "1",
+      consent: "3.1,2.0",
       welcome: "1",
     });
   });

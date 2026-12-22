@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { withPostHogConfig } from "@posthog/nextjs-config";
+import { readPostHogConfig } from "./lib/observability/posthog-config";
 import { ADMIN_ROUTES } from "./lib/routes";
 
 const securityHeaders = [
@@ -10,7 +11,7 @@ const securityHeaders = [
   {
     key: "Permissions-Policy",
     value:
-      "camera=(), microphone=(), geolocation=(), browsing-topics=(), payment=(), usb=(), interest-cohort=(), accelerometer=(), gyroscope=(), magnetometer=()",
+      "camera=(), microphone=(), geolocation=(), browsing-topics=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
   },
   { key: "X-XSS-Protection", value: "0" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
@@ -37,17 +38,11 @@ const securityHeaders = [
         imgSrc.push(supabaseUrl);
       }
 
-      if (process.env.NEXT_PUBLIC_POSTHOG_HOST) {
-        connectSrc.push(
-          process.env.NEXT_PUBLIC_POSTHOG_HOST,
-          "https://*.posthog.com",
-          "https://*.i.posthog.com",
-        );
-        scriptSrc.push(
-          process.env.NEXT_PUBLIC_POSTHOG_HOST,
-          "https://*.posthog.com",
-          "https://*.i.posthog.com",
-        );
+      const posthog = readPostHogConfig();
+      if (posthog) {
+        const posthogSrc = [posthog.host, "https://*.posthog.com", "https://*.i.posthog.com"];
+        connectSrc.push(...posthogSrc);
+        scriptSrc.push(...posthogSrc);
       }
 
       return [

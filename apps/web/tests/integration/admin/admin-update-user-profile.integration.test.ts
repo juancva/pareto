@@ -85,10 +85,10 @@ describe.skipIf(!RUN)("admin_update_user_profile (integration)", () => {
     expect(persisted?.first_name).toBe(newFirstName);
   });
 
-  it("writes an audit_logs row for the profile edit", async () => {
+  it("records which field changed, and no copy of the name", async () => {
     const { data, error } = await service
       .from("audit_logs")
-      .select("action, entity_type, entity_id, after_data")
+      .select("action, entity_type, entity_id, before_data, after_data")
       .eq("action", "user.profile_updated")
       .eq("entity_id", TARGET_ID)
       .order("created_at", { ascending: false })
@@ -101,6 +101,7 @@ describe.skipIf(!RUN)("admin_update_user_profile (integration)", () => {
       entity_type: "user",
       entity_id: TARGET_ID,
     });
-    expect(data?.[0]?.after_data).toMatchObject({ first_name: newFirstName });
+    expect(data?.[0]?.before_data).toBeNull();
+    expect(data?.[0]?.after_data).toEqual({ changed_fields: ["first_name"] });
   });
 });

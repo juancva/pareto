@@ -63,7 +63,8 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
 
   it("deleting a user keeps their evidence and clears only the reference", async () => {
     const leaving = await createUser("leaving");
-    const { error: consentError } = await leaving.client.rpc("record_consent", {
+    const { error: consentError } = await service.rpc("record_consent", {
+      p_user_id: leaving.id,
       p_document_type: "privacy_policy",
       p_document_version: "1",
     });
@@ -99,6 +100,24 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
       .update({ action: "tampered" })
       .eq("id", audit.data.id);
     expect(editAfter.error?.code).toBe(DENIED);
+  });
+
+  it("lets only the trusted server record a consent", async () => {
+    const forged = await first.client.rpc("record_consent", {
+      p_user_id: first.id,
+      p_document_type: "terms_of_service",
+      p_document_version: "forged",
+      p_ip_address: "203.0.113.1",
+    });
+    expect(forged.error?.code).toBe(DENIED);
+
+    const inserted = await first.client
+      .from("user_consents")
+      .insert({ user_id: first.id, document_type: "terms_of_service", document_version: "forged" });
+    expect(inserted.error?.code).toBe(DENIED);
+
+    const stored = await service.from("user_consents").select("id").eq("user_id", first.id);
+    expect(stored.data).toEqual([]);
   });
 
   it("refuses storage writes and activity from a deactivated user", async () => {

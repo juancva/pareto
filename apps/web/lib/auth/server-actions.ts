@@ -12,11 +12,10 @@ import {
 } from "@/lib/audit/types";
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
-import { getClientIp } from "@/lib/security/client-ip";
+import { isPublishedVersion, writeConsent } from "@/lib/auth/record-consent";
 import type { ConsentDocumentType } from "@repo/types/auth";
 
 const consentDocumentTypeSchema = z.enum(["terms_of_service", "privacy_policy"]);
-const consentVersionSchema = z.string().min(1).max(50);
 
 const authEventTypeSchema = z.enum([...AUTH_EVENT_ACTIONS] as [
   AuthEventAction,
@@ -24,7 +23,6 @@ const authEventTypeSchema = z.enum([...AUTH_EVENT_ACTIONS] as [
 ]);
 
 const ANALYTICS_EVENTS: ReadonlySet<AuthEventAction> = new Set<AuthEventAction>([
-  AUDIT_ACTIONS.LOGIN,
   AUDIT_ACTIONS.SIGNUP,
 ]);
 
@@ -55,23 +53,16 @@ export async function logAuthEvent(type: unknown): Promise<void> {
 }
 
 export async function recordConsent(documentType: ConsentDocumentType, documentVersion: string) {
-  const parsedType = consentDocumentTypeSchema.safeParse(documentType);
-  if (!parsedType.success) return actionFail("invalid_input");
+  const type = consentDocumentTypeSchema.safeParse(documentType);
+  if (!type.success || !isPublishedVersion(type.data, documentVersion)) {
+    return actionFail("invalid_input");
+  }
 
-  const parsedVersion = consentVersionSchema.safeParse(documentVersion);
-  if (!parsedVersion.success) return actionFail("invalid_input");
-
-  return withAction("auth.record_consent", { guard: "auth" }, async ({ supabase }) => {
-    const headerStore = await headers();
-    const ipAddress = getClientIp(headerStore);
-    const userAgent = (headerStore.get("user-agent") ?? "").slice(0, 512) || null;
-
-    const { error } = await supabase.rpc("record_consent", {
-      p_document_type: parsedType.data,
-      p_document_version: parsedVersion.data,
-      p_ip_address: ipAddress ?? undefined,
-      p_user_agent: userAgent ?? undefined,
-    });
+  return withAction("auth.record_consent", { guard: "active" }, async ({ user }) => {
+    const { error } = await writeConsent(
+      { userId: user.id, documentType: type.data, documentVersion },
+      await headers(),
+    );
     if (error) throw error;
     return null;
   });

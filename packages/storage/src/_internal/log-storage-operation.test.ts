@@ -1,6 +1,10 @@
-import { describe, it, expect, vi } from "vitest";
+import { beforeEach, describe, it, expect, vi } from "vitest";
 
-import { logStorageOperation, extractStatusCode } from "./log-storage-operation";
+import {
+  logStorageOperation,
+  extractStatusCode,
+  type StorageOperationOutcome,
+} from "./log-storage-operation";
 import type { ParetoClient } from "@repo/db/types";
 
 function clientWithRpc(rpc: unknown): ParetoClient {
@@ -8,14 +12,21 @@ function clientWithRpc(rpc: unknown): ParetoClient {
 }
 
 describe("logStorageOperation", () => {
-  it("calls log_storage_integration with the mapped params", () => {
+  const reportLogFailure = vi.fn();
+  const log = (rpc: unknown, outcome: Partial<StorageOperationOutcome> = {}) =>
+    logStorageOperation(
+      clientWithRpc(rpc),
+      "avatar_upload",
+      { success: true, durationMs: 1, ...outcome },
+      reportLogFailure,
+    );
+
+  beforeEach(() => vi.clearAllMocks());
+
+  it("calls log_storage_integration with the mapped params", async () => {
     const rpc = vi.fn().mockResolvedValue({ data: null, error: null });
 
-    logStorageOperation(clientWithRpc(rpc), "avatar_upload", {
-      success: true,
-      statusCode: 200,
-      durationMs: 1234.6,
-    });
+    await log(rpc, { statusCode: 200, durationMs: 1234.6 });
 
     expect(rpc).toHaveBeenCalledWith("log_storage_integration", {
       p_operation: "avatar_upload",
@@ -23,16 +34,13 @@ describe("logStorageOperation", () => {
       p_status_code: 200,
       p_duration_ms: 1235,
     });
+    expect(reportLogFailure).not.toHaveBeenCalled();
   });
 
-  it("omits status code when null/undefined", () => {
+  it("omits status code when null/undefined", async () => {
     const rpc = vi.fn().mockResolvedValue({ data: null, error: null });
 
-    logStorageOperation(clientWithRpc(rpc), "avatar_upload", {
-      success: false,
-      statusCode: null,
-      durationMs: 10,
-    });
+    await log(rpc, { success: false, statusCode: null });
 
     expect(rpc).toHaveBeenCalledWith(
       "log_storage_integration",
@@ -40,24 +48,26 @@ describe("logStorageOperation", () => {
     );
   });
 
-  it("swallows a synchronous rpc throw (outhouse principle)", () => {
-    const rpc = vi.fn(() => {
-      throw new Error("client not ready");
-    });
-
-    expect(() =>
-      logStorageOperation(clientWithRpc(rpc), "avatar_upload", { success: true, durationMs: 1 }),
-    ).not.toThrow();
-  });
-
-  it("swallows an async rpc rejection", async () => {
-    const rpc = vi.fn().mockRejectedValue(new Error("network"));
-
-    logStorageOperation(clientWithRpc(rpc), "avatar_upload", { success: true, durationMs: 1 });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-
-    expect(rpc).toHaveBeenCalled();
-  });
+  const refused = { message: "permission denied", code: "42501" };
+  const offline = new Error("network");
+  const notReady = new Error("client not ready");
+  it.each<[string, () => unknown, unknown]>([
+    ["the database refuses it", () => Promise.resolve({ error: refused }), refused],
+    ["the network fails", () => Promise.reject(offline), offline],
+    [
+      "the client throws",
+      () => {
+        throw notReady;
+      },
+      notReady,
+    ],
+  ])(
+    "reports a log that was not written because %s, without failing",
+    async (_case, rpc, cause) => {
+      await expect(log(rpc)).resolves.toBeUndefined();
+      expect(reportLogFailure).toHaveBeenCalledExactlyOnceWith(cause);
+    },
+  );
 });
 
 describe("extractStatusCode", () => {

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { mockRpc, mockReportError } = vi.hoisted(() => ({
+const { mockRpc, mockReportError, mockAfter } = vi.hoisted(() => ({
+  mockAfter: vi.fn(),
   mockRpc: vi.fn().mockResolvedValue({ data: null, error: null }),
   mockReportError: vi.fn(),
 }));
@@ -10,6 +11,8 @@ vi.mock("@/lib/supabase/service", () => ({
     rpc: mockRpc,
   })),
 }));
+
+vi.mock("next/server", () => ({ after: mockAfter }));
 
 vi.mock("@/lib/observability", () => ({
   reportError: mockReportError,
@@ -405,5 +408,45 @@ describe("swallow boundary — throwing-getter payload (C2 regression guard)", (
       logAudit({ userId: "user-1", action: "test.action", beforeData: badData }),
     ).resolves.toBeUndefined();
     expect(mockReportError).toHaveBeenCalledOnce();
+  });
+});
+
+describe("a write that nobody waits for", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it.each([
+    ["logError", () => logError("source", "message")],
+    ["logError with alert", () => logError("source", "message", {}, { alert: true })],
+    ["logAudit", () => logAudit({ userId: "u1", action: "logout" })],
+    ["logAnalytics", () => logAnalytics({ eventName: "page_viewed" })],
+    ["logIntegration", () => logIntegration({ service: "resend", direction: "outbound" })],
+  ])("%s keeps the server alive until its row is written", async (_name, write) => {
+    let finishWrite!: (result: { error: null }) => void;
+    mockRpc.mockReturnValueOnce(new Promise((resolve) => (finishWrite = resolve)));
+
+    void write();
+
+    expect(mockAfter).toHaveBeenCalledOnce();
+    const onWritten = vi.fn();
+    const keptAlive = (mockAfter.mock.calls[0]![0] as Promise<void>).then(onWritten);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(onWritten).not.toHaveBeenCalled();
+
+    finishWrite({ error: null });
+    await keptAlive;
+    expect(onWritten).toHaveBeenCalledOnce();
+  });
+
+  it("still writes outside a request, where after() throws", async () => {
+    mockAfter.mockImplementationOnce(() => {
+      throw new Error("`after` was called outside a request scope");
+    });
+
+    await logError("script", "message");
+
+    expect(mockRpc).toHaveBeenCalledOnce();
+    expect(mockReportError).not.toHaveBeenCalled();
   });
 });

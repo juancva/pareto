@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef } from "react";
 import { createClient } from "@repo/db";
 import { CONSENT_CONFIG } from "@/lib/auth/consent-config";
-import { logAuthEvent, recordConsent } from "@/lib/auth/server-actions";
+import { reportAuthEvent } from "@/lib/auth/report-auth-event";
+import { recordConsent } from "@/lib/auth/server-actions";
 import { reportFailure } from "@/lib/errors/report-failure";
 
 async function recordSignupConsent(): Promise<void> {
@@ -24,7 +25,7 @@ export function useCompleteSignup() {
     if (isCompletedRef.current) return;
     isCompletedRef.current = true;
     if (CONSENT_CONFIG.enabled) void recordSignupConsent();
-    logAuthEvent("signup").catch(() => {});
+    void reportAuthEvent("signup");
   }, []);
 
   const completeOnSignInOf = useCallback((userId: string | null) => {

@@ -22,6 +22,7 @@ vi.mock("@/lib/consent", () => ({
 }));
 
 import { PostHogProvider } from "@/components/providers/posthog-provider";
+import { scrubEvent, scrubRecordedUrl } from "@/lib/observability/scrub-event";
 
 describe("PostHogProvider", () => {
   beforeEach(() => {
@@ -38,5 +39,21 @@ describe("PostHogProvider", () => {
     mockPathname.mockReturnValue("/portal/dashboard");
     rerender(<PostHogProvider>page</PostHogProvider>);
     expect(mockInit).toHaveBeenCalledOnce();
+  });
+
+  it("cleans every address before PostHog receives it", () => {
+    mockPathname.mockReturnValue("/portal/dashboard");
+    render(<PostHogProvider>page</PostHogProvider>);
+
+    const [, options] = mockInit.mock.lastCall!;
+    expect(options).toMatchObject({
+      before_send: scrubEvent,
+      session_recording: { maskCapturedNetworkRequestFn: scrubRecordedUrl },
+      mask_personal_data_properties: true,
+      disable_capture_url_hashes: true,
+    });
+    expect(options.custom_personal_data_properties).toEqual(
+      expect.arrayContaining(["code", "token_hash", "access_token", "email"]),
+    );
   });
 });

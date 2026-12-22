@@ -758,6 +758,7 @@ export type Database = {
           p_document_version: string;
           p_ip_address?: unknown;
           p_user_agent?: string;
+          p_user_id: string;
         };
         Returns: undefined;
       };

@@ -6,6 +6,7 @@ import type { AdminEditUserInput } from "@repo/validators";
 import { uploadAvatar } from "@repo/storage";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { savePartsInOrder, type PartsFailure, type SavePart } from "@/lib/errors/save-parts";
+import { reportLostUploadLog } from "@/lib/storage/report-lost-upload-log";
 import { useAdminUpdateEmail, useAdminUpdateProfile } from "@/lib/hooks/use-admin-update-user";
 import { useUpdateUserRole } from "@/lib/hooks/use-admin-users";
 
@@ -52,7 +53,7 @@ export function useSaveUser(user: AdminUser) {
 
   async function replacePhoto(file: File): Promise<string> {
     await claimProfile();
-    return uploadAvatar(file, user.id).catch((error: unknown) => {
+    return uploadAvatar(file, user.id, reportLostUploadLog).catch((error: unknown) => {
       throw reportFailure("edit-user-dialog.avatar", error, { userId: user.id });
     });
   }

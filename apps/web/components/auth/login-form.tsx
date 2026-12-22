@@ -8,7 +8,6 @@ import type { AuthError } from "@supabase/supabase-js";
 import { cn } from "@repo/utils";
 import { createClient } from "@repo/db";
 import { reportHiddenFailure } from "@/lib/errors/report-failure";
-import { logAuthEvent } from "@/lib/auth/server-actions";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { loginSchema, type LoginValues } from "@repo/validators";
 import { authPageHref } from "@/lib/auth/auth-page-href";
@@ -64,7 +63,6 @@ export function LoginForm({
       const supabase = createClient();
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw reportIfBanned(error);
-      logAuthEvent("login").catch(() => {});
 
       const role = await getAppRoleClaim(supabase);
       const destination = await resolveDestination({ role, returnUrl, supabase });

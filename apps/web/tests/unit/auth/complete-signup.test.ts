@@ -1,12 +1,15 @@
 import { createClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockLogError, consentConfig } = vi.hoisted(() => ({
+const { mockLogError, mockRpc, consentConfig } = vi.hoisted(() => ({
   mockLogError: vi.fn(),
-  consentConfig: { enabled: true, termsVersion: "1.0", privacyVersion: "2.0" },
+  mockRpc: vi.fn(),
+  consentConfig: { enabled: true, termsVersion: "3.1", privacyVersion: "2.0" },
 }));
 
 vi.mock("@/lib/logging", () => ({ logError: mockLogError }));
+vi.mock("@/lib/env", () => ({ env: { PREVIOUS_TERMS_VERSIONS: "3.0, 2.9" } }));
+vi.mock("@/lib/supabase/service", () => ({ createServiceClient: () => ({ rpc: mockRpc }) }));
 vi.mock("@/lib/auth/consent-config", () => ({ CONSENT_CONFIG: consentConfig }));
 
 import { completeSignup } from "@/lib/auth/complete-signup";
@@ -14,31 +17,23 @@ import { completeSignup } from "@/lib/auth/complete-signup";
 type Params = Parameters<typeof completeSignup>[0];
 
 const WELCOME_URL = "https://ref.supabase.co/functions/v1/send-welcome-email";
+const SESSION = { access_token: "jwt", user: { id: "user-123" } };
 const mockFetch = vi.fn<typeof fetch>();
 
-const calls = () => mockFetch.mock.calls.map(([url, init]) => ({ url: String(url), init }));
-const welcomeCalls = () => calls().filter(({ url }) => url === WELCOME_URL);
-const consentCalls = () =>
-  calls()
-    .filter(({ url }) => url.endsWith("/rpc/record_consent"))
-    .map(({ init }) => JSON.parse(String(init?.body)));
+const welcomeCalls = () => mockFetch.mock.calls.map(([url, init]) => ({ url: String(url), init }));
 
-function answer({ consent, welcome }: { consent?: () => Response; welcome?: () => Response }) {
-  mockFetch.mockImplementation(async (url) =>
-    String(url) === WELCOME_URL
-      ? (welcome?.() ?? Response.json({ data: { sent: true }, error: null }))
-      : (consent?.() ?? Response.json(null)),
-  );
+function answerWelcome(respond: () => Response) {
+  mockFetch.mockImplementation(async () => respond());
 }
 
-function run(query: string, session: { access_token: string } | null = { access_token: "jwt" }) {
+function run(query: string, session: typeof SESSION | null = SESSION) {
   const supabase = createClient("https://ref.supabase.co", "publishable-key", {
     accessToken: async () => "jwt",
     global: { fetch: mockFetch },
   });
   return completeSignup({
     flags: new URLSearchParams(query),
-    requestHeaders: new Headers({ "user-agent": "vitest" }),
+    requestHeaders: new Headers({ "user-agent": "vitest", "x-forwarded-for": "203.0.113.42" }),
     supabase: supabase as unknown as Params["supabase"],
     session: session as Params["session"],
     source: "auth/confirm",
@@ -49,43 +44,92 @@ describe("completeSignup", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     consentConfig.enabled = true;
-    answer({});
+    mockRpc.mockResolvedValue({ data: null, error: null });
+    answerWelcome(() => Response.json({ data: { sent: true }, error: null }));
   });
   afterEach(() => vi.useRealTimers());
 
   it("does nothing without the signup flags", async () => {
     await run("next=/portal");
+    expect(mockRpc).not.toHaveBeenCalled();
     expect(mockFetch).not.toHaveBeenCalled();
   });
 
-  it("records terms and privacy consent when consent=1", async () => {
-    await run("consent=1");
-    expect(consentCalls()).toEqual([
-      expect.objectContaining({
-        p_document_type: "terms_of_service",
-        p_document_version: "1.0",
-        p_user_agent: "vitest",
-      }),
-      expect.objectContaining({ p_document_type: "privacy_policy", p_document_version: "2.0" }),
+  it("records the versions the link carries, for the user of the session", async () => {
+    await run("consent=3.1,2.0");
+    expect(mockRpc.mock.calls).toEqual([
+      [
+        "record_consent",
+        {
+          p_user_id: "user-123",
+          p_document_type: "terms_of_service",
+          p_document_version: "3.1",
+          p_ip_address: "203.0.113.42",
+          p_user_agent: "vitest",
+        },
+      ],
+      [
+        "record_consent",
+        expect.objectContaining({ p_document_type: "privacy_policy", p_document_version: "2.0" }),
+      ],
     ]);
+  });
+
+  it("keeps the version a person accepted before the terms changed", async () => {
+    await run("consent=2.9,2.0");
+    expect(mockRpc.mock.calls[0]?.[1]).toMatchObject({ p_document_version: "2.9" });
+  });
+
+  it.each(["1", "9.9,8.8", "2.0,3.1", "3.1", "3.1,2.0,1.0"])(
+    "records nothing and raises an alert for consent=%s",
+    async (consent) => {
+      await run(`consent=${consent}`);
+      expect(mockRpc).not.toHaveBeenCalled();
+      expect(mockLogError).toHaveBeenCalledWith(
+        "auth/confirm",
+        "Failed to record consent post-confirmation",
+        expect.anything(),
+        { alert: true },
+      );
+    },
+  );
+
+  it("raises an alert when there is no session to attribute the consent to", async () => {
+    await run("consent=3.1,2.0", null);
+    expect(mockRpc).not.toHaveBeenCalled();
+    expect(mockLogError).toHaveBeenCalledWith(
+      "auth/confirm",
+      "Failed to record consent post-confirmation",
+      expect.anything(),
+      { alert: true },
+    );
   });
 
   it("skips consent when the consent feature is disabled", async () => {
     consentConfig.enabled = false;
-    await run("consent=1");
-    expect(mockFetch).not.toHaveBeenCalled();
+    await run("consent=3.1,2.0");
+    expect(mockRpc).not.toHaveBeenCalled();
   });
 
   it("alerts on a consent failure and still sends the welcome email", async () => {
-    answer({ consent: () => Response.json({ code: "42501" }, { status: 403 }) });
-    await run("consent=1&welcome=1");
+    mockRpc.mockResolvedValue({ data: null, error: { message: "refused" } });
+    await run("consent=3.1,2.0&welcome=1");
     expect(mockLogError).toHaveBeenCalledTimes(2);
     expect(mockLogError).toHaveBeenCalledWith(
       "auth/confirm",
       "Failed to record consent post-confirmation",
-      { documentType: "terms_of_service", errorCode: "42501" },
+      { documentType: "terms_of_service", error: "refused" },
       { alert: true },
     );
+    expect(welcomeCalls()).toHaveLength(1);
+  });
+
+  it("finishes the sign-up even when the consent write throws", async () => {
+    mockRpc.mockImplementation(() => {
+      throw new Error("SUPABASE_SERVICE_ROLE_KEY is required for service client");
+    });
+    await expect(run("consent=3.1,2.0&welcome=1")).resolves.toBeUndefined();
+    expect(mockLogError).toHaveBeenCalledTimes(2);
     expect(welcomeCalls()).toHaveLength(1);
   });
 
@@ -93,6 +137,7 @@ describe("completeSignup", () => {
     await run("welcome=1");
     const [call, ...others] = welcomeCalls();
     expect(others).toEqual([]);
+    expect(call?.url).toBe(WELCOME_URL);
     expect(new Headers(call?.init?.headers).get("authorization")).toBe("Bearer jwt");
     expect(call?.init?.body).toBeUndefined();
     expect(mockLogError).not.toHaveBeenCalled();
@@ -104,7 +149,7 @@ describe("completeSignup", () => {
   });
 
   it("reports a refused welcome email without throwing", async () => {
-    answer({ welcome: () => Response.json({ data: null, error: {} }, { status: 502 }) });
+    answerWelcome(() => Response.json({ data: null, error: {} }, { status: 502 }));
     await expect(run("welcome=1")).resolves.toBeUndefined();
     expect(mockLogError).toHaveBeenCalledExactlyOnceWith(
       "auth/confirm",

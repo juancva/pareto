@@ -8,7 +8,7 @@ import { createClient } from "@repo/db";
 import { errorText, toAppError, type AppErrorCode } from "@repo/db/errors";
 import { changeEmailWithCurrentSchema, type ChangeEmailWithCurrentValues } from "@repo/validators";
 import { confirmCurrentPassword } from "@/lib/auth/confirm-current-password";
-import { logAuthEvent } from "@/lib/auth/server-actions";
+import { reportAuthEvent } from "@/lib/auth/report-auth-event";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -54,10 +54,10 @@ async function requestEmailChange(
 
   const { error } = await createClient().auth.updateUser({ email });
   if (error) {
-    logAuthEvent("email_update_failed").catch(() => {});
+    void reportAuthEvent("email_update_failed");
     throw toAppError(error);
   }
-  logAuthEvent("email_change_requested").catch(() => {});
+  void reportAuthEvent("email_change_requested");
 }
 
 export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEmailDialogProps) {

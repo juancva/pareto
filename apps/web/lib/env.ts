@@ -1,11 +1,15 @@
 import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod/v4";
 
+const legalVersion = z.string().regex(/^[^,]*$/, "A legal version cannot contain a comma");
+
 export const env = createEnv({
   server: {
     SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
     POSTHOG_API_KEY: z.string().optional(),
     POSTHOG_PROJECT_ID: z.string().optional(),
+    PREVIOUS_TERMS_VERSIONS: z.string().optional(),
+    PREVIOUS_PRIVACY_VERSIONS: z.string().optional(),
   },
   client: {
     NEXT_PUBLIC_SUPABASE_URL: z.url(),
@@ -17,14 +21,16 @@ export const env = createEnv({
       .transform((v) => v === "true")
       .optional(),
     NEXT_PUBLIC_SITE_URL: z.url(),
-    NEXT_PUBLIC_TERMS_VERSION: z.string().optional(),
-    NEXT_PUBLIC_PRIVACY_VERSION: z.string().optional(),
+    NEXT_PUBLIC_TERMS_VERSION: legalVersion.optional(),
+    NEXT_PUBLIC_PRIVACY_VERSION: legalVersion.optional(),
     NEXT_PUBLIC_AUTH_PROVIDERS: z.string().optional(),
   },
   runtimeEnv: {
     SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
     POSTHOG_API_KEY: process.env.POSTHOG_API_KEY,
     POSTHOG_PROJECT_ID: process.env.POSTHOG_PROJECT_ID,
+    PREVIOUS_TERMS_VERSIONS: process.env.PREVIOUS_TERMS_VERSIONS,
+    PREVIOUS_PRIVACY_VERSIONS: process.env.PREVIOUS_PRIVACY_VERSIONS,
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY,

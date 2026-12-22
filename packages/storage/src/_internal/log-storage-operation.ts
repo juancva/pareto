@@ -8,24 +8,25 @@ export interface StorageOperationOutcome {
   durationMs: number;
 }
 
-export function logStorageOperation(
+export type ReportLogFailure = (error: unknown) => void;
+
+export async function logStorageOperation(
   client: ParetoClient,
   operation: StorageOperation,
   outcome: StorageOperationOutcome,
-): void {
+  reportLogFailure: ReportLogFailure,
+): Promise<void> {
   try {
-    void client
-      .rpc("log_storage_integration", {
-        p_operation: operation,
-        p_success: outcome.success,
-        p_status_code: outcome.statusCode ?? undefined,
-        p_duration_ms: Math.round(outcome.durationMs),
-      })
-      .then(
-        () => undefined,
-        () => undefined,
-      );
-  } catch {}
+    const { error } = await client.rpc("log_storage_integration", {
+      p_operation: operation,
+      p_success: outcome.success,
+      p_status_code: outcome.statusCode ?? undefined,
+      p_duration_ms: Math.round(outcome.durationMs),
+    });
+    if (error) reportLogFailure(error);
+  } catch (error) {
+    reportLogFailure(error);
+  }
 }
 
 export function extractStatusCode(err: unknown): number | null {

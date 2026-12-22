@@ -5,6 +5,8 @@ import { PostHogProvider as PHProvider } from "@posthog/react";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { getEnvironment, isObservabilityEnabled } from "@/lib/observability/environment";
+import { readPostHogConfig } from "@/lib/observability/posthog-config";
+import { PRIVATE_CAPTURE_OPTIONS } from "@/lib/observability/scrub-event";
 import { getConsentStatus, subscribeToConsentChanges, CONSENT_GRANTED_EVENT } from "@/lib/consent";
 
 export function PostHogProvider({ children }: { children: React.ReactNode }) {
@@ -17,13 +19,14 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
 
     function initPostHog() {
       if (initedRef.current) return;
-      const key = process.env.NEXT_PUBLIC_POSTHOG_KEY;
-      if (!key || !isObservabilityEnabled()) return;
+      const config = readPostHogConfig();
+      if (!config || !isObservabilityEnabled()) return;
       if (getConsentStatus() !== "granted") return;
 
-      posthog.init(key, {
-        api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST ?? "https://us.i.posthog.com",
+      posthog.init(config.key, {
+        api_host: config.host,
         defaults: "2026-01-30",
+        ...PRIVATE_CAPTURE_OPTIONS,
       });
       posthog.register({ environment: getEnvironment() });
       initedRef.current = true;

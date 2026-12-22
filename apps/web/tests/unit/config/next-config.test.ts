@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import nextConfig from "@/next.config";
 import { ADMIN_ROUTES } from "@/lib/routes";
 
@@ -33,11 +33,42 @@ describe("next.config security headers", () => {
     expect(hsts).not.toMatch(/includeSubDomains|preload/i);
   });
 
-  it("turns off each motion sensor by its real name", async () => {
+  it("names only features that browsers know", async () => {
     const features = (await securityHeader("Permissions-Policy")).split(", ");
     expect(features).toEqual(
       expect.arrayContaining(["accelerometer=()", "gyroscope=()", "magnetometer=()"]),
     );
     expect(features).not.toContain("sensors=()");
+    expect(features).not.toContain("interest-cohort=()");
+  });
+});
+
+describe("the PostHog permission in the Content-Security-Policy", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  async function policyWith(key: string, host: string): Promise<string> {
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", key);
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_HOST", host);
+    vi.resetModules();
+    const { default: config } = await import("@/next.config");
+    const [everyRoute] = await config.headers!();
+    return everyRoute.headers.find(({ key: name }) => name === "Content-Security-Policy")!.value;
+  }
+
+  it("is granted by the key that starts PostHog, even without a host", async () => {
+    expect(await policyWith("phc_test", "")).toContain("https://us.i.posthog.com");
+  });
+
+  it("covers a host of your own", async () => {
+    expect(await policyWith("phc_test", "https://ph.example.com")).toContain(
+      "https://ph.example.com",
+    );
+  });
+
+  it("is absent when PostHog never starts", async () => {
+    expect(await policyWith("", "https://us.i.posthog.com")).not.toContain("posthog.com");
   });
 });

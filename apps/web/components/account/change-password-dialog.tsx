@@ -10,7 +10,7 @@ import {
   type ChangePasswordWithCurrentValues,
 } from "@repo/validators";
 import { confirmCurrentPassword } from "@/lib/auth/confirm-current-password";
-import { logAuthEvent } from "@/lib/auth/server-actions";
+import { reportAuthEvent } from "@/lib/auth/report-auth-event";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { toast } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
@@ -51,13 +51,13 @@ async function changePassword(
   const { auth } = createClient();
   const { error } = await auth.updateUser({ password });
   if (error) {
-    logAuthEvent("password_update_failed").catch(() => {});
+    void reportAuthEvent("password_update_failed");
     throw toAppError(error);
   }
-  logAuthEvent("password_changed").catch(() => {});
+  void reportAuthEvent("password_changed");
 
   const { error: signOutError } = await auth.signOut({ scope: "others" });
-  if (signOutError) logAuthEvent("password_signout_others_failed").catch(() => {});
+  if (signOutError) void reportAuthEvent("password_signout_others_failed");
   return { otherSessionsClosed: !signOutError };
 }
 
