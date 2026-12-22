@@ -1,6 +1,7 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 
 import { createClient } from "@/lib/supabase/server";
+import { recordRefusal } from "@/lib/audit/record-refusal";
 import { logError } from "@/lib/logging";
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { actionFail, type ActionError } from "@/lib/actions/types";
@@ -27,7 +28,20 @@ export async function requireAuthAction(): Promise<AuthContext | ActionError> {
   return { user, supabase };
 }
 
-export async function requireActiveUserAction(): Promise<ActiveUserContext | ActionError> {
+async function refuse(
+  user: User,
+  attemptedAction: string | undefined,
+  refusal: ActionError,
+): Promise<ActionError> {
+  if (attemptedAction) {
+    await recordRefusal({ actorId: user.id, attemptedAction, reason: refusal.error.code });
+  }
+  return refusal;
+}
+
+export async function requireActiveUserAction(
+  attemptedAdminAction?: string,
+): Promise<ActiveUserContext | ActionError> {
   const auth = await requireAuthAction();
   if ("error" in auth) return auth;
 
@@ -40,19 +54,31 @@ export async function requireActiveUserAction(): Promise<ActiveUserContext | Act
   }
   const profile = result.profile;
   if (!profile.is_active) {
-    return actionFail("deactivated", "Your account is deactivated.");
+    return refuse(
+      auth.user,
+      attemptedAdminAction,
+      actionFail("deactivated", "Your account is deactivated."),
+    );
   }
   return { ...auth, profile };
 }
 
-export async function requireRoleAction(role: AppRole): Promise<ActiveUserContext | ActionError> {
-  const ctx = await requireActiveUserAction();
+export async function requireRoleAction(
+  role: AppRole,
+  attemptedAction: string,
+): Promise<ActiveUserContext | ActionError> {
+  const ctx = await requireActiveUserAction(attemptedAction);
   if ("error" in ctx) return ctx;
   if (ctx.profile.app_role !== role) {
-    return actionFail("forbidden", "You do not have permission to perform this action.");
+    return refuse(
+      ctx.user,
+      attemptedAction,
+      actionFail("forbidden", "You do not have permission to perform this action."),
+    );
   }
   return ctx;
 }
 
-export const requireAdminAction = (): Promise<ActiveUserContext | ActionError> =>
-  requireRoleAction("admin");
+export const requireAdminAction = (
+  attemptedAction: string,
+): Promise<ActiveUserContext | ActionError> => requireRoleAction("admin", attemptedAction);

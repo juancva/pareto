@@ -45,7 +45,7 @@ describe("withAction - guards", () => {
 
   it("uses admin guard when guard=admin", async () => {
     await withAction("test", { guard: "admin" }, async () => "value");
-    expect(mockRequireAdmin).toHaveBeenCalled();
+    expect(mockRequireAdmin).toHaveBeenCalledExactlyOnceWith("test");
   });
 
   it("uses active guard when guard=active", async () => {

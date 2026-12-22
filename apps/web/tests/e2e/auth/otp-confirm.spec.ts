@@ -1,5 +1,12 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { navigateAndReadLocation, waitForUrlContains, close } from "./helpers/agent-browser";
+import {
+  click,
+  close,
+  navigateAndReadLocation,
+  open,
+  waitForSelector,
+  waitForUrlContains,
+} from "./helpers/agent-browser";
 import { createAdminClient } from "./helpers/supabase-admin";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
@@ -41,18 +48,18 @@ describe.skipIf(!RUN)("OTP confirm route E2E (/confirm)", () => {
   );
 
   it(
-    "a bad token_hash redirects to /error?reason=otp-failed",
+    "confirming a bad token_hash redirects to /error?reason=otp-failed",
     async () => {
-      const location = await navigateAndReadLocation(
-        `${APP_URL}/confirm?token_hash=not-a-real-token&type=signup`,
-      );
-      expect(location).toBe("/error?reason=otp-failed");
+      await open(`${APP_URL}/confirm?token_hash=not-a-real-token&type=signup`);
+      await waitForSelector("button[type=submit]");
+      await click("button[type=submit]");
+      await waitForUrlContains("/error?reason=otp-failed");
     },
     E2E_TEST_TIMEOUT_MS,
   );
 
   it(
-    "a real token_hash verifies and lands on the dashboard",
+    "a link already opened by a mail scanner still works when the person confirms",
     async () => {
       const admin = createAdminClient();
       const email = `otp-confirm-${RUN_ID}@example.com`;
@@ -69,13 +76,14 @@ describe.skipIf(!RUN)("OTP confirm route E2E (/confirm)", () => {
       const tokenHash = data.properties?.hashed_token;
       expect(tokenHash).toBeTruthy();
 
-      const location = await navigateAndReadLocation(
-        `${APP_URL}/confirm?token_hash=${tokenHash}&type=signup`,
-      );
-      const final = location.startsWith("/portal/dashboard")
-        ? location
-        : await waitForUrlContains("/portal/dashboard", 20_000);
-      expect(final.startsWith("/portal/dashboard")).toBe(true);
+      const link = `${APP_URL}/confirm?token_hash=${tokenHash}&type=signup`;
+      expect((await fetch(link)).ok).toBe(true);
+
+      await open(link);
+      await waitForSelector("button[type=submit]");
+      await click("button[type=submit]");
+      const location = await waitForUrlContains("/portal/dashboard", 20_000);
+      expect(location.startsWith("/portal/dashboard")).toBe(true);
     },
     E2E_TEST_TIMEOUT_MS,
   );

@@ -8,10 +8,21 @@ import { isPublicRoute, isApiRoute } from "@/lib/auth/routes";
 import { isUnderAdmin } from "@/lib/routes";
 import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 
+function redirectWithSession(
+  url: URL,
+  sessionResponse: NextResponse,
+  noStoreHeaders: Record<string, string>,
+): NextResponse {
+  const response = NextResponse.redirect(url, { headers: noStoreHeaders });
+  sessionResponse.cookies.getAll().forEach((cookie) => response.cookies.set(cookie));
+  return response;
+}
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
   });
+  let noStoreHeaders: Record<string, string> = {};
 
   const supabase = createServerClient(
     env.NEXT_PUBLIC_SUPABASE_URL,
@@ -21,13 +32,17 @@ export async function updateSession(request: NextRequest) {
         getAll() {
           return request.cookies.getAll();
         },
-        setAll(cookiesToSet) {
+        setAll(cookiesToSet, headers) {
+          noStoreHeaders = headers;
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
           supabaseResponse = NextResponse.next({
             request,
           });
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, options),
+          );
+          Object.entries(headers).forEach(([name, value]) =>
+            supabaseResponse.headers.set(name, value),
           );
         },
       },
@@ -43,18 +58,15 @@ export async function updateSession(request: NextRequest) {
     url.pathname = "/login";
     const returnPath = request.nextUrl.pathname + request.nextUrl.search;
     url.searchParams.set("return-url", returnPath);
-    return NextResponse.redirect(url);
+    return redirectWithSession(url, supabaseResponse, noStoreHeaders);
   }
 
-  if (
-    user &&
-    isUnderAdmin(request.nextUrl.pathname) &&
-    (user as { app_role?: string }).app_role !== "admin"
-  ) {
+  const roleClaim = (user as { app_role?: string } | undefined)?.app_role;
+  if (isUnderAdmin(request.nextUrl.pathname) && roleClaim && roleClaim !== "admin") {
     const url = request.nextUrl.clone();
     url.pathname = DEFAULT_AUTHENTICATED_ROUTE;
     url.search = "";
-    return NextResponse.redirect(url);
+    return redirectWithSession(url, supabaseResponse, noStoreHeaders);
   }
 
   if (user && !isApiRoute(request.nextUrl.pathname) && !isPublicRoute(request.nextUrl.pathname)) {

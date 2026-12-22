@@ -64,6 +64,7 @@ A hosted project does not read these values from the file by itself. Check them 
 
 | Symptom                                             | Cause                                                                                |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Log says `RESEND_API_KEY is not set`                | The key is missing in Vercel or in the function secrets, so nothing was sent         |
 | Success, but nothing arrives                        | The domain is not verified, or it is in spam. The first mail to a new inbox often is |
 | Links open port 54321 or the wrong site             | `NEXT_PUBLIC_SITE_URL` in the function secrets                                       |
 | A change in `supabase/functions/.env` has no effect | The local functions read it only at start: `supabase stop && pnpm dev:start`         |

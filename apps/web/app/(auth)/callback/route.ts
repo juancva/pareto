@@ -20,7 +20,13 @@ export async function GET(request: NextRequest) {
   const { data, error } = await supabase.auth.exchangeCodeForSession(code);
 
   if (!error) {
-    await completeSignup({ request, supabase, session: data.session, source: "auth/callback" });
+    await completeSignup({
+      flags: searchParams,
+      requestHeaders: request.headers,
+      supabase,
+      session: data.session,
+      source: "auth/callback",
+    });
     const role = await getAppRoleClaim(supabase);
     redirect(await resolveDestination({ role, returnUrl: next, supabase }));
   }

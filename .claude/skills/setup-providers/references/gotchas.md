@@ -38,7 +38,7 @@ Non-obvious traps the orchestrator (and its sub-skills) MUST avoid.
 
 ### G6: `app_role` claim silently absent (hook env not loaded / hook not enabled remotely)
 
-**Symptom:** login works everywhere, but the JWT carries no `app_role` claim: **admins get bounced out of `/admin` by the proxy edge-gate** (fail-safe: absent claim = non-admin, ADR-0129) while standard users and login redirects keep working (those degrade to DB round-trips), so the breakage hides until an admin complains.
+**Symptom:** login works everywhere, but the JWT carries no `app_role` claim: routing degrades to DB round-trips (ADR-0129). Nobody loses access, so the missing hook goes unnoticed.
 **Why it happens:** two distinct causes. (a) Local: GoTrue reads `GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_*` only at `supabase start`; a `db reset` or `docker restart` does NOT reload it. (b) Remote: `config.toml` does not apply; the hook must be enabled manually in Dashboard > Authentication > Hooks (Step 4c). Bonus trap: an orphan `supabase db reset` (abandoned on timeout) keeps running in the background and races the schema in and out — `pkill -f "supabase db reset"` before re-checking.
 **Correct pattern:** after any hook/config change locally run `supabase stop && supabase start`; on remote walk Step 4c. Always verify with `scripts/smoke.sh smoke_app_role_claim` (fails loudly with per-environment remediation). Full detail: `docs/fork-guide.md` ("Role claim").
 **First seen:** 2026-06-08 (role-jwt-routing Phase 1 verification).

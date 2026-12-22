@@ -1,9 +1,9 @@
 import "server-only";
 
 import type { Session } from "@supabase/supabase-js";
-import type { NextRequest } from "next/server";
 import { triggerWelcomeEmail } from "@repo/utils";
 import { CONSENT_CONFIG } from "@/lib/auth/consent-config";
+import { env } from "@/lib/env";
 import { logError } from "@/lib/logging";
 import { getClientIp } from "@/lib/security/client-ip";
 import type { createClient } from "@/lib/supabase/server";
@@ -11,26 +11,29 @@ import type { createClient } from "@/lib/supabase/server";
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
 interface CompleteSignupParams {
-  request: NextRequest;
+  flags: URLSearchParams;
+  requestHeaders: Headers;
   supabase: ServerClient;
   session: Session | null;
   source: "auth/callback" | "auth/confirm";
 }
 
 export async function completeSignup({
-  request,
+  flags,
+  requestHeaders,
   supabase,
   session,
   source,
 }: CompleteSignupParams): Promise<void> {
-  const { searchParams, origin } = new URL(request.url);
-
-  if (searchParams.get("consent") === "1" && CONSENT_CONFIG.enabled) {
-    await recordSignupConsent(request, supabase, source);
+  if (flags.get("consent") === "1" && CONSENT_CONFIG.enabled) {
+    await recordSignupConsent(requestHeaders, supabase, source);
   }
 
-  if (searchParams.get("welcome") === "1" && session?.access_token) {
-    const result = await triggerWelcomeEmail(session.access_token, origin);
+  if (flags.get("welcome") === "1" && session?.access_token) {
+    const result = await triggerWelcomeEmail(
+      session.access_token,
+      new URL(env.NEXT_PUBLIC_SITE_URL).origin,
+    );
     if (!result.ok) {
       void logError(source, "Welcome email trigger returned not-ok", {});
     }
@@ -38,12 +41,12 @@ export async function completeSignup({
 }
 
 async function recordSignupConsent(
-  request: NextRequest,
+  requestHeaders: Headers,
   supabase: ServerClient,
   source: CompleteSignupParams["source"],
 ): Promise<void> {
-  const ipAddress = getClientIp(request.headers) ?? undefined;
-  const userAgent = (request.headers.get("user-agent") ?? "").slice(0, 512) || undefined;
+  const ipAddress = getClientIp(requestHeaders) ?? undefined;
+  const userAgent = (requestHeaders.get("user-agent") ?? "").slice(0, 512) || undefined;
 
   const documents: ReadonlyArray<readonly [string, string]> = [
     ["terms_of_service", CONSENT_CONFIG.termsVersion],

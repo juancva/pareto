@@ -35,52 +35,31 @@ vi.mock("resend", () => ({
 
 import { sendEmail } from "@/lib/email/index";
 
-describe("sendEmail: dev fallback (no RESEND_API_KEY)", () => {
+describe("sendEmail: without RESEND_API_KEY", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockEnv.env.RESEND_API_KEY = "";
   });
 
-  it("does NOT call Resend when API key is empty", async () => {
+  it("reports and logs a failure instead of a sent email", async () => {
     const MockTemplate = () => null;
     const result = await sendEmail({
-      to: "dev@localhost.test",
+      to: "sarah@example.com",
       subject: "Test email",
       react: MockTemplate as never,
     });
 
-    expect(result.data?.id).toMatch(/^dev_/);
-    expect(result.error).toBeNull();
-  });
-
-  it("returns a dev_ prefixed id", async () => {
-    const MockTemplate = () => null;
-    const result = await sendEmail({
-      to: "dev@localhost.test",
-      subject: "Test email",
-      react: MockTemplate as never,
+    expect(result).toEqual({
+      data: null,
+      error: { code: "EMAIL_004", message: "Email could not be sent. Please try again." },
     });
-
-    expect(result.data?.id).toMatch(/^dev_\d+$/);
-  });
-
-  it("mirrors dev fallback to integration_logs so E2E suites can assert", async () => {
-    const MockTemplate = () => null;
-    await sendEmail({
-      to: "dev@localhost.test",
-      subject: "Test email",
-      react: MockTemplate as never,
-    });
-
-    expect(mockLogIntegration).toHaveBeenCalledWith(
-      expect.objectContaining({
-        service: "resend-dev",
-        direction: "outbound",
-        statusCode: 200,
-        requestSummary: expect.stringContaining("dev@localhost.test"),
-        responseSummary: expect.stringMatching(/^id=dev_\d+$/),
-      }),
+    expect(mockLogError).toHaveBeenCalledExactlyOnceWith(
+      "email",
+      expect.stringContaining("RESEND_API_KEY"),
+      { subject: "Test email" },
+      { alert: true },
     );
+    expect(mockLogIntegration).not.toHaveBeenCalled();
   });
 });
 
@@ -125,39 +104,5 @@ describe("sendEmail: with RESEND_API_KEY set but Resend fails", () => {
     expect(mockLogIntegration).toHaveBeenCalledWith(
       expect.objectContaining({ service: "resend", statusCode: 500 }),
     );
-  });
-});
-
-describe("sendEmail: return shape contract", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockEnv.env.RESEND_API_KEY = "";
-  });
-
-  it("always returns { data, error } shape on success", async () => {
-    const MockTemplate = () => null;
-    const result = await sendEmail({
-      to: "test@example.com",
-      subject: "Test",
-      react: MockTemplate as never,
-    });
-
-    expect(result).toHaveProperty("data");
-    expect(result).toHaveProperty("error");
-    expect(result.data).not.toBeNull();
-    expect(result.error).toBeNull();
-  });
-
-  it("always returns { data, error } shape on error", async () => {
-    mockEnv.env.RESEND_API_KEY = "re_test_key";
-    const MockTemplate = () => null;
-    const result = await sendEmail({
-      to: "test@example.com",
-      subject: "Test",
-      react: MockTemplate as never,
-    });
-
-    expect(result).toHaveProperty("data");
-    expect(result).toHaveProperty("error");
   });
 });

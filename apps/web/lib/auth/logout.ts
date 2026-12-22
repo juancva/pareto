@@ -1,3 +1,5 @@
+import { createClient } from "@repo/db";
+
 let inFlightLogout: Promise<void> | null = null;
 
 export function performLogout(): Promise<void> {
@@ -10,6 +12,9 @@ export function performLogout(): Promise<void> {
         credentials: "include",
         keepalive: true,
       });
+    } catch {}
+    try {
+      await createClient().auth.signOut({ scope: "local" });
     } catch {}
   })();
 

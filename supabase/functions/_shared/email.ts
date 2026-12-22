@@ -41,12 +41,13 @@ export async function sendEmail({
   }
 
   if (!apiKey) {
-    logger.info("email", "Dev fallback (no RESEND_API_KEY)", {
-      from,
-      to: recipients,
+    logger.error("email", "RESEND_API_KEY is not set and local capture is off. Nothing was sent.", {
       subject,
     });
-    return { data: { id: `dev_${Date.now()}` }, error: null };
+    return {
+      data: null,
+      error: { code: "EMAIL_004", message: "Email could not be sent. Please try again." },
+    };
   }
 
   const startTime = Date.now();

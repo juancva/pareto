@@ -31,7 +31,7 @@ export async function withAction<T, L extends GuardLevel = "auth">(
 
     const ctx =
       guardLevel === "admin"
-        ? await requireAdminAction()
+        ? await requireAdminAction(name)
         : guardLevel === "active"
           ? await requireActiveUserAction()
           : await requireAuthAction();

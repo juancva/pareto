@@ -135,8 +135,11 @@ describe("GET /callback", () => {
       await GET(request).catch(() => {});
 
       expect(mockCompleteSignup).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ request, session, source: "auth/callback" }),
+        expect.objectContaining({ session, source: "auth/callback" }),
       );
+      const { flags } = mockCompleteSignup.mock.calls[0][0] as { flags: URLSearchParams };
+      expect(flags.get("consent")).toBe("1");
+      expect(flags.get("welcome")).toBe("1");
       expect(mockCompleteSignup.mock.invocationCallOrder[0]).toBeLessThan(
         mockRedirect.mock.invocationCallOrder[0],
       );

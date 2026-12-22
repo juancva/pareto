@@ -295,15 +295,59 @@ describe("updateSession", () => {
   });
 
   describe("supabaseResponse cookie contract", () => {
-    it("sends the refreshed session cookie to the browser and to the page it renders", async () => {
+    const NO_STORE = { "Cache-Control": "private, no-store", Expires: "0", Pragma: "no-cache" };
+
+    function writeSessionCookie(value: string, claims: Record<string, unknown> | null) {
       mockGetClaims.mockImplementation(async () => {
         const { cookies } = vi.mocked(createServerClient).mock.lastCall![2];
         await cookies.setAll!(
-          [{ name: "sb-auth-token", value: "refreshed", options: { path: "/", httpOnly: true } }],
-          {},
+          [{ name: "sb-auth-token", value, options: { path: "/", httpOnly: true } }],
+          NO_STORE,
         );
-        return { data: { claims: { sub: "user-xyz" } } };
+        return { data: { claims } };
       });
+    }
+
+    it.each([
+      ["a redirect to /login", "/portal/dashboard", null],
+      ["a redirect off /admin", "/admin/users", { sub: "user-1", app_role: "standard" }],
+      ["a normal page", "/portal/dashboard", { sub: "user-1" }],
+    ])("tells a CDN not to store %s that sets the session cookie", async (_case, path, claims) => {
+      writeSessionCookie("refreshed", claims);
+
+      const res = await updateSession(makeRequest(path));
+
+      expect(Object.fromEntries(res.headers)).toMatchObject({
+        "cache-control": "private, no-store",
+        expires: "0",
+        pragma: "no-cache",
+      });
+    });
+
+    it("keeps the refreshed session when it redirects a non-admin away from /admin", async () => {
+      writeSessionCookie("refreshed", { sub: "user-1", app_role: "standard" });
+
+      const res = await updateSession(makeRequest("/admin/users"));
+
+      expect(res.status).toBe(307);
+      expect(res.cookies.get("sb-auth-token")).toMatchObject({
+        value: "refreshed",
+        path: "/",
+        httpOnly: true,
+      });
+    });
+
+    it("clears a dead session in the browser when it redirects to /login", async () => {
+      writeSessionCookie("", null);
+
+      const res = await updateSession(makeRequest("/portal/dashboard"));
+
+      expect(res.status).toBe(307);
+      expect(res.cookies.get("sb-auth-token")).toMatchObject({ value: "", path: "/" });
+    });
+
+    it("sends the refreshed session cookie to the browser and to the page it renders", async () => {
+      writeSessionCookie("refreshed", { sub: "user-xyz" });
 
       const res = await updateSession(makeRequest("/portal/dashboard"));
 
@@ -316,7 +360,7 @@ describe("updateSession", () => {
     });
   });
 
-  describe("admin edge-gate (ADR-0129 — app_role claim, fail-safe)", () => {
+  describe("admin edge-gate (ADR-0129 — app_role claim)", () => {
     it("passes an admin claim through to /admin/*", async () => {
       mockGetClaims.mockResolvedValue({
         data: { claims: { sub: "admin-1", app_role: "admin" } },
@@ -341,14 +385,12 @@ describe("updateSession", () => {
       expect(new URL(res.headers.get("location")!).pathname).toBe(DEFAULT_AUTHENTICATED_ROUTE);
     });
 
-    it("redirects an ABSENT app_role claim away from /admin/* (fail-safe)", async () => {
+    it("lets an ABSENT app_role claim through, so the server guard reads the real role", async () => {
       mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-2" } } });
-      const req = makeRequest("/admin");
 
-      const res = await updateSession(req);
+      const res = await updateSession(makeRequest("/admin/users"));
 
-      expect(res.status).toBe(307);
-      expect(new URL(res.headers.get("location")!).pathname).toBe(DEFAULT_AUTHENTICATED_ROUTE);
+      expect(res.headers.get("location")).toBeNull();
     });
 
     it("drops any leftover query string when bouncing a non-admin off /admin/*", async () => {

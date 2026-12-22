@@ -100,6 +100,8 @@ describe.skipIf(!RUN)("Account email-change E2E (TC011)", () => {
       });
 
       await open(confirmLink);
+      await waitForSelector("button[type=submit]");
+      await click("button[type=submit]");
       await waitNetworkIdle();
 
       let changed = false;

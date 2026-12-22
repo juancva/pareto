@@ -3,6 +3,7 @@ import {
   open,
   waitNetworkIdle,
   waitForSelector,
+  waitForUrlContains,
   fill,
   click,
   evalJs,
@@ -91,10 +92,9 @@ describe.skipIf(!RUN)("Password recovery E2E (TC007)", () => {
       });
 
       await open(recoveryLink);
-      await waitNetworkIdle();
-
-      const locationAfterLink = await evalJs("location.pathname");
-      expect(locationAfterLink).toBe("/update-password");
+      await waitForSelector("button[type=submit]");
+      await click("button[type=submit]");
+      await waitForUrlContains("/update-password");
 
       await waitForSelector("input[name=password]", 20_000);
       await fill("input[name=password]", NEW_PASSWORD);

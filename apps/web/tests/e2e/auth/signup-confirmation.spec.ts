@@ -91,6 +91,8 @@ describe.skipIf(!RUN)("Signup confirmation E2E (TC004)", () => {
       if (createdUser) createdUserId = createdUser.id;
 
       await open(confirmLink);
+      await waitForSelector("button[type=submit]");
+      await click("button[type=submit]");
       const location = await waitForUrlContains("/portal/dashboard");
 
       expect(location.startsWith("/portal/dashboard")).toBe(true);
