@@ -32,6 +32,10 @@ vi.mock("@/components/ui/sonner", () => ({
   toast: { success: toastSuccess, error: toastError },
 }));
 
+vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
+
+import { AppError } from "@repo/db/errors";
+import { reportError } from "@/lib/observability";
 import { LegalPageEditor } from "@/components/admin/legal-page-editor";
 import { LegalPageConflictError } from "@repo/hooks";
 
@@ -102,14 +106,24 @@ describe("LegalPageEditor", () => {
     expect(toastError).not.toHaveBeenCalled();
   });
 
-  it("does NOT open the AlertDialog for non-conflict errors (shows toast instead)", async () => {
-    const onSave = vi.fn().mockRejectedValue(new Error("network down"));
+  it.each([
+    [
+      new AppError("unexpected", { reference: "0A1B2C3D" }),
+      "Something went wrong. Please try again. Reference: 0A1B2C3D",
+    ],
+    [new AppError("forbidden"), "You don't have permission to perform this action."],
+  ])("says why the save failed and reports it: %s", async (failure, text) => {
+    const onSave = vi.fn().mockRejectedValue(failure);
 
     render(React.createElement(LegalPageEditor, { ...baseProps, onSave }));
 
     fireEvent.click(screen.getByRole("button", { name: /save/i }));
 
-    await waitFor(() => expect(toastError).toHaveBeenCalled());
+    await waitFor(() => expect(toastError).toHaveBeenCalledExactlyOnceWith(text));
+    expect(reportError).toHaveBeenCalledWith(
+      failure,
+      expect.objectContaining({ source: "legal-page.save", code: failure.code }),
+    );
     expect(screen.queryByText(/another admin edited this page/i)).toBeNull();
   });
 });

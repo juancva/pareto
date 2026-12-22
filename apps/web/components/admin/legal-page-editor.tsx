@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/button";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { toast } from "@/components/ui/sonner";
 import { Eye, Loader2 } from "lucide-react";
+import { errorText } from "@repo/db/errors";
 import { LegalPageConflictError } from "@repo/hooks";
+import { reportFailure } from "@/lib/errors/report-failure";
 import { LastUpdatedCaption } from "@/components/last-updated-caption";
 import {
   AlertDialog,
@@ -90,7 +92,7 @@ export function LegalPageEditor({
         }
         setConflictOpen(true);
       } else {
-        toast.error(`Failed to save ${label?.title ?? slug}. Please try again.`);
+        toast.error(errorText(reportFailure("legal-page.save", err, { slug })));
       }
     } finally {
       savingRef.current = false;
