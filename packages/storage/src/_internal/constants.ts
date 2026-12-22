@@ -43,7 +43,7 @@ export const MIME_LABELS: Record<string, string> = {
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "XLSX",
 };
 
-export const UPSERT_CACHE_CONTROL = "60";
+export const AVATAR_CACHE_CONTROL = "60";
 
 export const UPLOAD_MAX_RETRIES = 2;
 export const UPLOAD_RETRY_DELAYS_MS = [1000, 3000] as const;

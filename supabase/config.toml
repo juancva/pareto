@@ -54,21 +54,6 @@ smtp_port = 54325
 enabled = true
 file_size_limit = "50MiB"
 
-[storage.buckets.files]
-public = false
-file_size_limit = "50MiB"
-allowed_mime_types = ["application/pdf", "image/jpeg", "image/png", "image/webp", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"]
-
-[storage.buckets.temp]
-public = false
-file_size_limit = "50MiB"
-allowed_mime_types = ["application/pdf", "image/jpeg", "image/png", "image/webp", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"]
-
-[storage.buckets.avatars]
-public = true
-file_size_limit = "5MiB"
-allowed_mime_types = ["image/jpeg", "image/png", "image/webp", "image/gif"]
-
 [storage.buckets.app-assets]
 public = true
 file_size_limit = "5MiB"

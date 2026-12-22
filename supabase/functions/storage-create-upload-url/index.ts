@@ -1,9 +1,4 @@
-import { corsHeaders } from "../_shared/cors.ts";
-import { envelopeOk, envelopeError } from "../_shared/envelope.ts";
-import { createAuthClient, createServiceClient } from "../_shared/supabase-client.ts";
-import { makeTrackError } from "../_shared/track-error.ts";
-import { checkRateLimit, rateLimitHeaders } from "../_shared/rate-limit.ts";
-import { readWithBodyCap } from "../_shared/body-cap.ts";
+import { downloadableFileName } from "../_shared/file-name.ts";
 import { isNotAuthorized } from "../_shared/is-not-authorized.ts";
 import {
   ALLOWED_UPLOAD_BUCKETS,
@@ -12,190 +7,100 @@ import {
   MIME_EXTENSIONS,
   FILE_UPLOAD_MAX_SIZE_BYTES,
 } from "../_shared/storage-constants.ts";
+import { userEndpoint, type UserCall } from "../_shared/user-endpoint.ts";
 
 const SOURCE = "storage-create-upload-url";
+const BYTES_PER_MB = 1_048_576;
 
-const RATE_LIMIT_CONFIG = { maxRequests: 20, windowSeconds: 60 };
-
-const adminSupabase = createServiceClient();
-const trackError = makeTrackError(SOURCE, adminSupabase);
-
-function sanitizeFileName(raw: string): string {
-  const dotIndex = raw.lastIndexOf(".");
-  const ext = dotIndex > 0 ? raw.slice(dotIndex + 1).toLowerCase() : "";
-  const base = dotIndex > 0 ? raw.slice(0, dotIndex) : raw;
-
-  const cleaned = base
-    .replace(/[^\w\s.-]/g, "")
-    .replace(/[\s_]+/g, "-")
-    .replace(/-{2,}/g, "-")
-    .replace(/^-|-$/g, "")
-    .toLowerCase()
-    .slice(0, 100);
-
-  const safeName = cleaned || "file";
-  return ext ? `${safeName}.${ext}` : safeName;
+interface UploadRequest {
+  bucket: string;
+  fileName: string;
+  mimeType: string;
+  fileSize: number;
+  entityType: string | undefined;
 }
 
-export async function handler(req: Request): Promise<Response> {
-  const origin = req.headers.get("Origin");
+const isOneOf = (allowed: ReadonlySet<string>, value: unknown): value is string =>
+  typeof value === "string" && allowed.has(value);
 
-  if (req.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: corsHeaders(origin) });
-  }
-
-  if (req.method !== "POST") {
-    return new Response("Method Not Allowed", { status: 405 });
-  }
-
-  const authHeader = req.headers.get("Authorization");
-  if (!authHeader?.startsWith("Bearer ")) {
-    return envelopeError("unauthorized", "Missing or invalid Authorization header", 401, {
-      origin,
-    });
-  }
-
-  const supabase = createAuthClient(authHeader);
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return envelopeError("unauthorized", "Unauthorized", 401, { origin });
-  }
-
-  const rateLimitKey = `storage:create:${user.id}`;
-  const rateLimitResult = checkRateLimit(rateLimitKey, RATE_LIMIT_CONFIG);
-  const rlHeaders = { ...corsHeaders(origin), ...rateLimitHeaders(rateLimitResult) };
-
-  if (!rateLimitResult.allowed) {
-    const retryAfter = Math.ceil((rateLimitResult.resetAt - Date.now()) / 1000);
-    return new Response(
-      JSON.stringify({
-        data: null,
-        error: { code: "rate_limit_exceeded", message: "Too many uploads. Please slow down." },
-      }),
-      {
-        status: 429,
-        headers: {
-          ...rlHeaders,
-          "Content-Type": "application/json",
-          "Retry-After": String(retryAfter),
-        },
-      },
-    );
-  }
-
-  const cap = await readWithBodyCap(req, 32_000);
-  if (!cap.ok) {
-    return envelopeError("payload_too_large", "Request payload too large", 413, { origin });
-  }
-
-  let body: {
-    bucket?: unknown;
-    fileName?: unknown;
-    mimeType?: unknown;
-    fileSize?: unknown;
-    entityType?: unknown;
-  };
-  try {
-    body = JSON.parse(cap.raw);
-  } catch {
-    return envelopeError("invalid_body", "Invalid JSON body", 400, { origin });
-  }
-
+function readUploadRequest({ body, fail }: UserCall): UploadRequest | Response {
   const { bucket, fileName, mimeType, fileSize, entityType } = body;
 
-  if (typeof bucket !== "string" || !ALLOWED_UPLOAD_BUCKETS.has(bucket)) {
-    return envelopeError("invalid_bucket", "Invalid storage bucket.", 400, { origin });
+  if (!isOneOf(ALLOWED_UPLOAD_BUCKETS, bucket)) {
+    return fail("invalid_bucket", "Invalid storage bucket.", 400);
   }
-  if (
-    entityType !== undefined &&
-    (typeof entityType !== "string" || !ALLOWED_ENTITY_TYPES.has(entityType))
-  ) {
-    return envelopeError("invalid_entity_type", "Invalid entity type.", 400, { origin });
+  if (entityType !== undefined && !isOneOf(ALLOWED_ENTITY_TYPES, entityType)) {
+    return fail("invalid_entity_type", "Invalid entity type.", 400);
   }
-  if (typeof mimeType !== "string" || !ALLOWED_MIME_TYPES.has(mimeType)) {
-    return envelopeError("invalid_mime", "This file type is not allowed.", 400, { origin });
+  if (!isOneOf(ALLOWED_MIME_TYPES, mimeType)) {
+    return fail("invalid_mime", "This file type is not allowed.", 400);
   }
   if (typeof fileSize !== "number" || fileSize <= 0 || fileSize > FILE_UPLOAD_MAX_SIZE_BYTES) {
-    const maxMB = Math.round(FILE_UPLOAD_MAX_SIZE_BYTES / 1_048_576);
-    return envelopeError("invalid_size", `File size must be between 1 byte and ${maxMB} MB.`, 400, {
-      origin,
-    });
+    const maxMb = Math.round(FILE_UPLOAD_MAX_SIZE_BYTES / BYTES_PER_MB);
+    return fail("invalid_size", `File size must be between 1 byte and ${maxMb} MB.`, 400);
   }
   if (typeof fileName !== "string" || !fileName) {
-    return envelopeError("invalid_file_name", "fileName is required.", 400, { origin });
+    return fail("invalid_file_name", "fileName is required.", 400);
   }
-
-  try {
-    const safeName = sanitizeFileName(fileName);
-    const ext = MIME_EXTENSIONS[mimeType] ?? "bin";
-    const folder = typeof entityType === "string" ? entityType : "general";
-    const storagePath = `${user.id}/${folder}/${crypto.randomUUID()}.${ext}`;
-
-    const { data: rpcData, error: rpcError } = await supabase.rpc("create_user_file", {
-      p_bucket: bucket,
-      p_storage_path: storagePath,
-      p_file_name: safeName,
-      p_file_size: fileSize,
-      p_mime_type: mimeType,
-      p_entity_type: typeof entityType === "string" ? entityType : undefined,
-    });
-
-    if (rpcError) {
-      if (isNotAuthorized(rpcError)) {
-        return envelopeError("forbidden", "Not authorized.", 403, { origin });
-      }
-      trackError("create_user_file RPC failed", {
-        user_id: user.id,
-        error: rpcError.message,
-        code: rpcError.code,
-      });
-      return envelopeError("unexpected", "An unexpected error occurred.", 500, { origin });
-    }
-
-    if (!rpcData) {
-      trackError("create_user_file returned no data", { user_id: user.id });
-      return envelopeError("unexpected", "An unexpected error occurred.", 500, { origin });
-    }
-
-    const fileId = (rpcData as { file_id?: string }).file_id;
-    if (!fileId) {
-      trackError("create_user_file did not return file_id", { user_id: user.id });
-      return envelopeError("unexpected", "An unexpected error occurred.", 500, { origin });
-    }
-
-    const { data: signedData, error: signedError } = await adminSupabase.storage
-      .from(bucket)
-      .createSignedUploadUrl(storagePath, { upsert: false });
-
-    if (signedError || !signedData) {
-      trackError("createSignedUploadUrl failed (orphan user_files row left for janitor)", {
-        user_id: user.id,
-        bucket,
-        storagePath,
-        fileId,
-        error: signedError?.message ?? "No signed URL returned",
-      });
-      return envelopeError(
-        "signed_url_failed",
-        "Could not prepare the upload. Please try again.",
-        500,
-        { origin },
-      );
-    }
-
-    return envelopeOk({ token: signedData.token, path: storagePath, fileId }, { origin });
-  } catch (err) {
-    trackError("Unexpected error in storage-create-upload-url", {
-      user_id: user.id,
-      error: err instanceof Error ? err.message : String(err),
-    });
-    return envelopeError("unexpected", "An unexpected error occurred.", 500, { origin });
-  }
+  return { bucket, fileName, mimeType, fileSize, entityType };
 }
+
+async function createRow(
+  { admin, userId, trackError, fail, failUnexpectedly }: UserCall,
+  { bucket, fileName, mimeType, fileSize, entityType }: UploadRequest,
+  storagePath: string,
+): Promise<string | Response> {
+  const { data, error } = await admin.rpc("create_user_file", {
+    p_user_id: userId,
+    p_bucket: bucket,
+    p_storage_path: storagePath,
+    p_file_name: downloadableFileName(fileName, mimeType),
+    p_file_size: fileSize,
+    p_mime_type: mimeType,
+    p_entity_type: entityType,
+  });
+  if (error) {
+    if (isNotAuthorized(error)) return fail("forbidden", "Not authorized.", 403);
+    trackError("create_user_file RPC failed", {
+      user_id: userId,
+      error: error.message,
+      code: error.code,
+    });
+    return failUnexpectedly();
+  }
+
+  const fileId = (data as { file_id?: string } | null)?.file_id;
+  if (fileId) return fileId;
+  trackError("create_user_file did not return file_id", { user_id: userId });
+  return failUnexpectedly();
+}
+
+async function createUploadUrl(call: UserCall): Promise<Response> {
+  const upload = readUploadRequest(call);
+  if (upload instanceof Response) return upload;
+
+  const { bucket, mimeType, entityType = "general" } = upload;
+  const storagePath = `${call.userId}/${entityType}/${crypto.randomUUID()}.${MIME_EXTENSIONS[mimeType]}`;
+  const fileId = await createRow(call, upload, storagePath);
+  if (fileId instanceof Response) return fileId;
+
+  const { data, error } = await call.admin.storage
+    .from(bucket)
+    .createSignedUploadUrl(storagePath, { upsert: false });
+  if (error || !data) {
+    call.trackError("createSignedUploadUrl failed (orphan user_files row left for janitor)", {
+      user_id: call.userId,
+      bucket,
+      storagePath,
+      fileId,
+      error: error?.message ?? "No signed URL returned",
+    });
+    return call.fail("signed_url_failed", "Could not prepare the upload. Please try again.", 500);
+  }
+  return call.ok({ token: data.token, path: storagePath, fileId });
+}
+
+export const handler = userEndpoint(SOURCE, createUploadUrl);
 
 if (!Deno.env.get("STORAGE_CREATE_UPLOAD_URL_TEST")) {
   Deno.serve(handler);

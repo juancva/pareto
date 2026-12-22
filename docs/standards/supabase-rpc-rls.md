@@ -139,15 +139,16 @@ $$;
 - SELECT policies filter soft-deleted rows themselves, so no caller can forget to.
 - Nobody inserts into `profiles`: the signup trigger creates the row.
 - A user reads only their own `profiles` row. Other members come from `get_organization_members()`, which returns only the columns a colleague may see.
-- `update_member_role()` locks the organization row before it counts owners, so two owners who demote each other at once cannot leave it without one.
+- `update_member_role()` locks the organization row before it counts owners, so two owners who demote each other at once cannot leave it without one. The `keep_organization_owner` triggers do the same when an owner is deleted or deactivated, and refuse with `ORG01` while other active members remain. To close an organization, remove its members first. Supabase Auth hides that code behind "Database error deleting user".
 - `anon` gets EXECUTE only on functions a visitor needs. Supabase grants it by default on new functions, so revoke it. An `anon` grant on a logging function lets anyone fill the tables or write false audit entries.
 
 ### Accepted risks
 
 Known, and left as they are on purpose. Look at them again when the condition changes.
 
-- **Avatars are public.** The `avatars` bucket serves `{user_id}/avatar.webp` to anyone who has the URL, so pages need no signed URLs. Make it private before you store identity documents, medical images or anything sensitive in it.
+- **Avatars are public.** The `avatars` bucket serves `{user_id}/{uuid}.webp` to anyone who has the URL, so pages need no signed URLs. Make it private before you store identity documents, medical images or anything sensitive in it.
 - **Image content is checked only in the browser**, by its first bytes. The bucket checks the declared type and the size. Repeat the check on the server if other people download the files.
+- **The service role key sits in the Vault**, and in the `pg_net` queue until the daily storage cleanup is sent, so that job can call an Edge Function. Only roles that connect straight to the database read either one.
 - **The CSP allows `'unsafe-inline'` scripts.** Next.js needs it to hydrate until the app uses nonces. Until then `sanitizeHtml()` is what protects raw HTML: never render user HTML without it.
 - **No captcha on login and signup.** The rate limits in `[auth.rate_limit]` are the only brake. Turn it on when you handle payments, pass 10,000 monthly users or see password guessing in the logs.
 - **Local sessions are long** (24 hours, 8 of inactivity) and signup needs no email confirmation. Production values: `docs/fork-guide.md`.

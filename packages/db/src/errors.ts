@@ -31,12 +31,15 @@ export const ERROR_TEXT = {
   cannot_modify_admin: "You can't change another admin's account.",
   cannot_change_own_role: "You can't change your own role. Ask another admin to do it.",
   cannot_deactivate_self: "You can't deactivate your own account.",
+  organization_needs_owner:
+    "This is the only owner of an organization with other members. Make another member an owner first.",
 
   file_type_unsupported: "This file type is not supported.",
   file_empty: "File is empty.",
   file_over_limit: "File must be smaller than {maxMb} MB.",
   file_too_large: "The file is too large. Please use a smaller file.",
   image_invalid: "File is not a valid image. Accepted formats: JPEG, PNG, WebP, GIF.",
+  upload_incomplete: "The file did not finish uploading. Please upload it again.",
   upload_timeout: "The upload timed out. Please try again.",
 } as const;
 
@@ -50,6 +53,7 @@ const PROVIDER_CODES: ReadonlyMap<unknown, AppErrorCode> = new Map([
   ["28000", "auth_required"],
   ["40001", "conflict"],
   ["P0002", "not_found"],
+  ["ORG01", "organization_needs_owner"],
   ["PGRST116", "not_found"],
   ["PGRST000", "unavailable"],
   ["PGRST001", "unavailable"],
@@ -85,6 +89,9 @@ const PROVIDER_CODES: ReadonlyMap<unknown, AppErrorCode> = new Map([
   ["invalid_size", "file_too_large"],
   ["invalid_mime", "file_type_unsupported"],
   ["rate_limit_exceeded", "rate_limited"],
+  ["signed_url_failed", "unavailable"],
+  ["upload_incomplete", "upload_incomplete"],
+  ["already_confirmed_different", "conflict"],
 ]);
 
 const EMPTY_CODE_OF_A_FAILED_FETCH = "";

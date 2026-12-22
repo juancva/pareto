@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { deleteTestUser } from "@/tests/utils/delete-test-user";
+import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -39,16 +39,6 @@ const FUNCTIONS: Record<string, Row> = {
   confirm_user_file: {
     allowed: ACTIVE,
     args: () => ({ p_file_id: UNKNOWN_ID, p_entity_type: "avatar", p_entity_id: UNKNOWN_ID }),
-  },
-  create_user_file: {
-    allowed: ACTIVE,
-    args: (_fixture, callerId) => ({
-      p_bucket: "avatars",
-      p_storage_path: `${callerId}/${RUN_ID}.webp`,
-      p_file_name: "matrix.webp",
-      p_file_size: 1,
-      p_mime_type: "image/webp",
-    }),
   },
   deactivate_user: { allowed: ADMIN, args: ({ ids }) => ({ p_user_id: ids.deactivated }) },
   get_admin_audit_logs: { allowed: ADMIN },
@@ -154,9 +144,7 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
     });
   });
 
-  afterAll(async () => {
-    for (const id of Object.values(fixture.ids)) await deleteTestUser(service, id);
-  });
+  afterAll(() => deleteTestColleagues(service, Object.values(fixture.ids)));
 
   async function isDenied(name: string, persona: Persona) {
     const callerId = persona === "signedOut" ? UNKNOWN_ID : fixture.ids[persona];

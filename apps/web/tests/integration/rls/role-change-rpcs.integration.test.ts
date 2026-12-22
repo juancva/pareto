@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { deleteTestUser } from "@/tests/utils/delete-test-user";
+import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -96,11 +96,12 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     await updateProfile(member.userId, { organization_id: orgId, org_role: "member" });
   });
 
-  afterAll(async () => {
-    for (const user of [owner, member, otherOwner]) {
-      await deleteTestUser(admin, user?.userId);
-    }
-  });
+  afterAll(() =>
+    deleteTestColleagues(
+      admin,
+      [owner, member, otherOwner].map((user) => user?.userId),
+    ),
+  );
 
   it("records the caller, not the target, when an org role changes", async () => {
     const before = await auditCount();
@@ -172,6 +173,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
   });
 
   it("rejects a deactivated org owner whose session is still valid", async () => {
+    await updateProfile(otherOwner.userId, { org_role: "owner" });
     await updateProfile(owner.userId, {
       is_active: false,
       deactivated_at: new Date().toISOString(),

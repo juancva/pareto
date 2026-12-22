@@ -42,7 +42,10 @@ DECLARE
     'public.only_unlinks_deleted_users(jsonb, jsonb, text[])',
     'public.require_active_user()',
     'public.close_user_sessions(uuid, uuid)',
-    'public.get_client_table_privileges()'
+    'public.get_client_table_privileges()',
+    'public.create_user_file(uuid, text, text, text, bigint, text, text)',
+    'public.get_leftover_uploads()',
+    'public.keep_organization_owner()'
   ];
   d2_no_anon_keep_auth text[] := ARRAY[
     'public.is_admin()',
@@ -67,7 +70,6 @@ DECLARE
     'public.log_storage_integration(text, boolean, integer, integer)',
     'public.check_user_consent(text, text)',
     'public.get_notification_flags()',
-    'public.create_user_file(text, text, text, bigint, text, text)',
     'public.confirm_user_file(uuid, text, uuid)',
     'public.soft_delete_user_file(uuid)'
   ];
@@ -256,6 +258,16 @@ BEGIN
       'POST-SQUASH HARDENING REGRESSED (Class K): trigger on_auth_session_created on auth.sessions is missing. Sign-ins leave no audit row.';
   END IF;
 
-  RAISE NOTICE 'Post-squash hardening verified: Class A locked, Class B % policies, Class C role-scoped, Class D1 locked (%), Class D2 anon-dropped/auth-kept (%), Class E anon-preserved (%), Class F tables read-only for browser roles and evidence append-only, Class G access-token-hook primitives intact, Class H search_path empty, Class I retention scheduled, Class J required settings present, Class K auth triggers present.',
+  FOREACH sig IN ARRAY ARRAY['files', 'temp', 'avatars', 'app-assets'] LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM storage.buckets
+      WHERE id = sig AND file_size_limit IS NOT NULL AND allowed_mime_types IS NOT NULL
+    ) THEN
+      RAISE EXCEPTION
+        'POST-SQUASH HARDENING REGRESSED (Class L): bucket % is missing or accepts any size or type. Insert it again with its limits.', sig;
+    END IF;
+  END LOOP;
+
+  RAISE NOTICE 'Post-squash hardening verified: Class A locked, Class B % policies, Class C role-scoped, Class D1 locked (%), Class D2 anon-dropped/auth-kept (%), Class E anon-preserved (%), Class F tables read-only for browser roles and evidence append-only, Class G access-token-hook primitives intact, Class H search_path empty, Class I retention scheduled, Class J required settings present, Class K auth triggers present, Class L bucket limits present.',
     realtime_policy_count, array_length(d1_no_anon_no_auth, 1), array_length(d2_no_anon_keep_auth, 1), array_length(e_keep_anon, 1);
 END $$;

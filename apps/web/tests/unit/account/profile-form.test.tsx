@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-const { mockRpc, mockUploadAvatar } = vi.hoisted(() => ({
+const { mockRpc, mockUploadAvatar, mockRemoveOlderAvatars } = vi.hoisted(() => ({
   mockRpc: vi.fn(),
   mockUploadAvatar: vi.fn(),
+  mockRemoveOlderAvatars: vi.fn(),
 }));
 
 vi.mock("@repo/db", () => ({
@@ -16,7 +17,10 @@ vi.mock("@repo/db", () => ({
     },
   }),
 }));
-vi.mock("@repo/storage", () => ({ uploadAvatar: mockUploadAvatar }));
+vi.mock("@repo/storage", () => ({
+  uploadAvatar: mockUploadAvatar,
+  removeOlderAvatars: mockRemoveOlderAvatars,
+}));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -101,5 +105,43 @@ describe("ProfileForm save", () => {
     await rename("Ana");
     expect(await screen.findByText(/invalid input/i)).toBeInTheDocument();
     expect(screen.getByLabelText("First name")).toHaveValue("Ana");
+  });
+
+  describe("with a new photo", () => {
+    async function savePhoto() {
+      URL.createObjectURL = vi.fn(() => "blob:preview");
+      URL.revokeObjectURL = vi.fn();
+      mockUploadAvatar.mockResolvedValue("u1/new.webp");
+      mockRemoveOlderAvatars.mockResolvedValue(undefined);
+      openForm();
+      await screen.findByLabelText("First name");
+      const photo = new File(["x"], "face.png", { type: "image/png" });
+      fireEvent.change(document.querySelector("input[type=file]")!, { target: { files: [photo] } });
+      fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    }
+
+    it("removes the old photo only once the profile points at the new one", async () => {
+      await savePhoto();
+      await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
+      expect(mockRpc).toHaveBeenCalledWith(
+        "update_my_profile",
+        expect.objectContaining({ p_avatar_url: "u1/new.webp" }),
+      );
+      expect(mockRemoveOlderAvatars).toHaveBeenCalledExactlyOnceWith("u1", "u1/new.webp");
+    });
+
+    it("keeps the current photo when the profile is not saved", async () => {
+      answers.update_my_profile = () => ({ data: null, error: { code: "22023", message: "raw" } });
+      await savePhoto();
+      expect(await screen.findByText(/invalid input/i)).toBeInTheDocument();
+      expect(mockRemoveOlderAvatars).not.toHaveBeenCalled();
+    });
+
+    it("counts as saved even if the old photo cannot be removed", async () => {
+      await savePhoto();
+      mockRemoveOlderAvatars.mockRejectedValue(new Error("storage is down"));
+      await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
+      expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    });
   });
 });

@@ -6,7 +6,7 @@ import { ERROR_TEXT, errorText } from "@repo/db/errors";
 import { useProfile, useServerSyncedField, useUpdateProfile, type Profile } from "@repo/hooks";
 import { firstErrorByField } from "@/lib/errors/field-errors";
 import { reportFailure } from "@/lib/errors/report-failure";
-import { useStagedAvatar } from "@/lib/hooks/use-staged-avatar";
+import { forgetReplacedAvatars, useStagedAvatar } from "@/lib/hooks/use-staged-avatar";
 import { AvatarUploader } from "@/components/admin/avatar-uploader";
 import { ErrorState } from "@/components/error-state";
 import { FormAlert } from "@/components/form-alert";
@@ -85,6 +85,7 @@ function useProfileEditor(profile: Profile) {
   const save = async (names: z.infer<typeof profileSchema>) => {
     const avatarUrl = avatar.isRemoved ? null : await avatar.upload();
     await updateProfile.mutateAsync({ ...names, avatarUrl });
+    if (avatarUrl) await forgetReplacedAvatars(profile.id, avatarUrl);
     firstName.resetDirty();
     lastName.resetDirty();
     avatar.reset();
