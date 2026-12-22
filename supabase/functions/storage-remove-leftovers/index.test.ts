@@ -90,9 +90,10 @@ Deno.test({
         "/storage/v1/object/temp": () => Response.json([]),
         "/rest/v1/rpc/log_event": () => Response.json(null),
       },
-      async (requests) => {
+      async (requests, backgroundWork) => {
         const res = await call();
         assertEquals((await res.json()).data, { failed_buckets: ["files"] });
+        await backgroundWork();
         const paths = requests.map(({ path }) => path);
         assertEquals(paths.includes("/storage/v1/object/temp"), true);
         assertEquals(paths.includes("/rest/v1/rpc/log_event"), true);

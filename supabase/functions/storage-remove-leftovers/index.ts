@@ -15,7 +15,7 @@ export async function handler(req: Request): Promise<Response> {
   const { data: leftovers, error } = await caller.rpc("get_leftover_uploads");
   if (error) {
     if (isNotAuthorized(error)) return envelopeError("forbidden", "Not authorized.", 403);
-    await trackError("get_leftover_uploads RPC failed", { error: error.message, code: error.code });
+    trackError("get_leftover_uploads RPC failed", { error: error.message, code: error.code });
     return envelopeError("unexpected", "An unexpected error occurred.", 500);
   }
 
@@ -26,7 +26,7 @@ export async function handler(req: Request): Promise<Response> {
       .remove(files.map((file) => file.storage_path));
     if (!removeError) continue;
     failedBuckets.push(bucket);
-    await trackError("leftover files were not removed", { bucket, error: removeError.message });
+    trackError("leftover files were not removed", { bucket, error: removeError.message });
   }
   return envelopeOk({ failed_buckets: failedBuckets });
 }

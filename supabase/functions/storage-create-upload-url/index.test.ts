@@ -69,7 +69,7 @@ Deno.test({
           Response.json({ code: "XX000", message: "boom" }, { status: 500 }),
         "/rest/v1/rpc/log_event": () => Response.json(null),
       },
-      async (requests) => {
+      async (requests, backgroundWork) => {
         const res = await handler(
           signedInRequest({
             bucket: "files",
@@ -78,7 +78,7 @@ Deno.test({
             fileSize: 10,
           }),
         );
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        await backgroundWork();
 
         assertEquals(res.status, 500);
         const errorLogs = requests.filter(({ path }) => path === "/rest/v1/rpc/log_event");
