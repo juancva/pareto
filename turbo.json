@@ -45,6 +45,12 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/eslint.config.mjs",
         "$TURBO_ROOT$/scripts/**",
+        "$TURBO_ROOT$/CLAUDE.md",
+        "$TURBO_ROOT$/.claude/rules/**",
+        "$TURBO_ROOT$/.github/workflows/web-ci.yml",
+        "$TURBO_ROOT$/docs/adr/**",
+        "$TURBO_ROOT$/docs/standards/**",
+        "$TURBO_ROOT$/supabase/config.toml",
         "$TURBO_ROOT$/supabase/functions/**",
         "$TURBO_ROOT$/supabase/migrations/**"
       ],

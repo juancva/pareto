@@ -6,6 +6,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -14,6 +15,14 @@ import { dirname, join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const REPO_ROOT = resolve(__dirname, "../../../../..");
+const FILES_WITH_PORTS = [
+  "supabase/config.toml",
+  "supabase/functions/.env.example",
+  "apps/web/.env.example",
+  ".github/workflows/web-ci.yml",
+];
+const TEMPLATE_VALUE =
+  /\b5432\d\b|\b8083\b|(?:localhost|127\.0\.0\.1):3000\b|supabase_\w+_pareto\b/;
 
 describe("create-project.sh", () => {
   let sandbox: string;
@@ -32,16 +41,19 @@ describe("create-project.sh", () => {
     project = join(home, "code", "new-app");
 
     write(join(template, "package.json"), '{"name":"template"}\n');
-    write(join(template, "supabase/config.toml"), 'project_id = "pareto"\n[api]\nport = 54321\n');
-    write(join(template, "scripts/dev-start.sh"), "DEV_PORT_DEFAULT=$((3000 + SLOT))\n");
     write(join(template, "docs/kept.md"), "kept\n");
     write(join(template, "excluded/tracked.md"), "excluded\n");
     write(join(template, ".templateignore"), "excluded\n");
     write(join(template, ".gitignore"), ".env\n");
-    copyFileSync(
-      join(REPO_ROOT, "scripts/create-project.sh"),
-      join(template, "scripts/create-project.sh"),
-    );
+    for (const file of [
+      ...FILES_WITH_PORTS,
+      "scripts/create-project.sh",
+      "scripts/dev-start.sh",
+      "scripts/local-ports.sh",
+    ]) {
+      mkdirSync(dirname(join(template, file)), { recursive: true });
+      copyFileSync(join(REPO_ROOT, file), join(template, file));
+    }
 
     for (const command of ["docker", "supabase", "pnpm"]) {
       write(join(bin, command), "#!/bin/sh\nexit 0\n");
@@ -96,10 +108,21 @@ describe("create-project.sh", () => {
   });
 
   it("copies the committed config, not local edits hidden by skip-worktree", () => {
-    const config = execFileSync("cat", [join(project, "supabase/config.toml")], {
-      encoding: "utf8",
-    });
+    const config = readFileSync(join(project, "supabase/config.toml"), "utf8");
     expect(config).toContain('project_id = "new-app"');
     expect(config).not.toContain("54999");
+  });
+
+  it.each(FILES_WITH_PORTS)("leaves no template port in %s", (file) => {
+    const leftovers = readFileSync(join(project, file), "utf8")
+      .split("\n")
+      .filter((line) => TEMPLATE_VALUE.test(line));
+    expect(leftovers).toEqual([]);
+  });
+
+  it("points the email hook at the API port", () => {
+    const config = readFileSync(join(project, "supabase/config.toml"), "utf8");
+    expect(config).toMatch(/\[api\]\nenabled = true\nport = 54331\n/);
+    expect(config).toContain("host.docker.internal:54331/functions/v1/send-email-hook");
   });
 });

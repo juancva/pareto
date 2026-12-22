@@ -8,6 +8,8 @@ else
 fi
 
 PARETO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=scripts/local-ports.sh
+source "$PARETO_DIR/scripts/local-ports.sh"
 PROJECT_NAME="${1:-}"
 CREATE_GITHUB=true
 
@@ -94,7 +96,7 @@ for toml in "$HOME/code/"*/supabase/config.toml; do
   [ -f "$toml" ] || continue
   [[ "$toml" == *"/pareto/"* ]] && continue
   [[ "$toml" == *"/$PROJECT_NAME/"* ]] && continue
-  PORT_VAL=$(grep -A5 '^\[api\]' "$toml" 2>/dev/null | grep -E '^\s*port\s*=' | head -1 | grep -oE '[0-9]+' || true)
+  PORT_VAL=$(config_port "$toml" api port)
   if [ -n "$PORT_VAL" ] && [ "$PORT_VAL" -gt "$MAX_API_PORT" ]; then
     MAX_API_PORT=$PORT_VAL
   fi
@@ -118,40 +120,14 @@ for toml in "$HOME/code/"*/supabase/config.toml; do
 done
 
 CONFIG_TOML="$TARGET_DIR/supabase/config.toml"
-sedi \
-  -e "s/shadow_port = 54320/shadow_port = $(( 54320 + OFFSET ))/" \
-  -e "s/port = 54321/port = $(( 54321 + OFFSET ))/g" \
-  -e "s/port = 54322/port = $(( 54322 + OFFSET ))/" \
-  -e "s/port = 54323/port = $(( 54323 + OFFSET ))/" \
-  -e "s/port = 54324/port = $(( 54324 + OFFSET ))/" \
-  -e "s/port = 54325/port = $(( 54325 + OFFSET ))/" \
-  -e "s/port = 54326/port = $(( 54326 + OFFSET ))/" \
-  -e "s/port = 54327/port = $(( 54327 + OFFSET ))/" \
-  -e "s/port = 54329/port = $(( 54329 + OFFSET ))/" \
-  -e "s/inspector_port = 8083/inspector_port = $(( 8083 + OFFSET ))/" \
-  "$CONFIG_TOML"
+shift_config_ports "$CONFIG_TOML" "$SLOT"
 
-sedi -e "s|127.0.0.1:3000|127.0.0.1:${DEV_PORT}|g" \
-     -e "s|localhost:3000|localhost:${DEV_PORT}|g" "$CONFIG_TOML"
-
-sedi "s/DEV_PORT_DEFAULT=\$((3000 +/DEV_PORT_DEFAULT=\$((${DEV_PORT} +/" "$TARGET_DIR/scripts/dev-start.sh"
-grep -q "DEV_PORT_DEFAULT=\$((${DEV_PORT} +" "$TARGET_DIR/scripts/dev-start.sh" || {
-  echo "ERROR: could not set the dev port in scripts/dev-start.sh. Aborting."
-  exit 1
-}
-
-if [ -f "$TARGET_DIR/.env.local.example" ]; then
+for env_example in apps/web/.env.example supabase/functions/.env.example; do
   sedi \
     -e "s|localhost:3000|localhost:${DEV_PORT}|g" \
     -e "s|127.0.0.1:54321|127.0.0.1:$(( 54321 + OFFSET ))|g" \
-    "$TARGET_DIR/.env.local.example"
-fi
-if [ -f "$TARGET_DIR/apps/web/.env.example" ]; then
-  sedi \
-    -e "s|localhost:3000|localhost:${DEV_PORT}|g" \
-    -e "s|127.0.0.1:54321|127.0.0.1:$(( 54321 + OFFSET ))|g" \
-    "$TARGET_DIR/apps/web/.env.example"
-fi
+    "$TARGET_DIR/$env_example"
+done
 
 API_PORT=$(( 54321 + OFFSET ))
 DB_PORT=$(( 54322 + OFFSET ))

@@ -1,4 +1,4 @@
-const MAILPIT_BASE = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
+const MAILPIT_BASE = process.env.MAILPIT_URL;
 
 export interface MailpitAddress {
   Name: string;
