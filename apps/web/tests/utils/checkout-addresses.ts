@@ -37,8 +37,8 @@ export function configWith(config: string, to: Ports, projectId = "pareto"): str
 
 export function envExampleWith(env: string, to: Ports): string {
   return env
-    .replace(/\blocalhost:\d+/g, `localhost:${to.app}`)
-    .replace(/\b127\.0\.0\.1:\d+/g, `127.0.0.1:${to.api}`);
+    .replace(/^(NEXT_PUBLIC_SITE_URL|ALLOWED_ORIGINS)=(\S+):\d+/gm, `$1=$2:${to.app}`)
+    .replace(/^((?:NEXT_PUBLIC_)?SUPABASE_URL)=(\S+):\d+/gm, `$1=$2:${to.api}`);
 }
 
 export function exampleLinesThatDisagree(config: string, env: string): string[] {
