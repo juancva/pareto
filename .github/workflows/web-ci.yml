@@ -58,7 +58,7 @@ concurrency:
 env:
   SUPABASE_CLI: '3.7.0'
   DENO: '2.9.10'
-  # WHY: GoTrue does not start without this value; it is a public placeholder, not a secret.
+  # GoTrue does not start without this value; it is a public placeholder, not a secret.
   SEND_EMAIL_HOOK_SECRET: 'v1,whsec_cGFyZXRvLWNpLXBsYWNlaG9sZGVyLW5vdC1hLXJlYWwtc2VjcmV0LTAwMA=='
 
 jobs:

@@ -258,7 +258,7 @@ else
   echo -e "${GREEN}OK - running${NC}"
 fi
 
-# WHY: GoTrue and the edge runtime read these from the shell at `supabase start`, not from the file.
+# GoTrue and the edge runtime read these from the shell at `supabase start`, not from the file.
 echo -n "  Function env ........... "
 FUNCTIONS_ENV="supabase/functions/.env"
 if [ ! -f "$FUNCTIONS_ENV" ]; then
@@ -308,7 +308,6 @@ else
   fi
   supabase stop --project-id "$PROJECT_NAME" > /dev/null 2>&1 || true
   sleep 2
-  # WHY: a listener here belongs to another project, so never stop it.
   MY_API_PORT=$(grep -A5 '^\[api\]' supabase/config.toml | grep -E '^\s*port\s*=' | head -1 | grep -oE '[0-9]+' || true)
   if [ -n "$MY_API_PORT" ] && lsof -ti:"${MY_API_PORT}" -sTCP:LISTEN >/dev/null 2>&1; then
     echo -e "    ${RED}FAIL - port ${MY_API_PORT} (Supabase API) is already in use by another process or project.${NC}" >&2
@@ -406,7 +405,7 @@ else
 fi
 
 echo -n "  Port ${DEV_PORT} .............. "
-# WHY: match listeners only, or this also returns the browsers connected to the port.
+# Match listeners only, or this also returns the browsers connected to the port.
 PORT_PIDS=$(lsof -ti:"${DEV_PORT}" -sTCP:LISTEN 2>/dev/null || true)
 for pid in $PORT_PIDS; do
   PID_CWD=$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')

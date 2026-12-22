@@ -1,6 +1,6 @@
 name: Security Scan
 
-# WHY: use pull_request, never pull_request_target, which would expose secrets to fork code.
+# Never switch to pull_request_target: it exposes secrets to fork code.
 on:
   pull_request:
     branches: [dev, main]
@@ -41,7 +41,7 @@ jobs:
       - name: Autobuild
         uses: github/codeql-action/autobuild@v3
 
-      # WHY: the SARIF upload fails on private repos without GitHub Advanced Security; drop this flag once public.
+      # The SARIF upload fails on private repos without GitHub Advanced Security.
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v3
         continue-on-error: true

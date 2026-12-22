@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-# WHY: `supabase migration squash` orders tables wrongly, so this script dumps the schema by hand.
+# `supabase migration squash` orders tables wrongly, so this script dumps the schema by hand.
 CURRENT_BRANCH=$(git branch --show-current)
 if [ "$CURRENT_BRANCH" != "dev" ]; then
   echo "Error: must be on 'dev' branch (currently on '$CURRENT_BRANCH')"

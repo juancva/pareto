@@ -1,4 +1,3 @@
--- WHY: pg_dump drops these revokes and policies on every squash, so re-apply this file after one.
 REVOKE EXECUTE ON FUNCTION public.log_audit_event(p_user_id uuid, p_action text, p_entity_type text, p_entity_id text, p_before_data jsonb, p_after_data jsonb, p_ip_address text) FROM anon, authenticated;
 
 REVOKE EXECUTE ON FUNCTION public.log_email(p_to_email text, p_subject text, p_template text, p_provider_id text, p_status text, p_error_message text, p_metadata jsonb, p_user_id uuid) FROM anon, authenticated;
@@ -26,7 +25,6 @@ CREATE POLICY "Admin realtime topics" ON realtime.messages
     AND public.is_admin()
   );
 
--- WHY: every signed-in user needs this topic, because branding renders for non-admins too.
 DROP POLICY IF EXISTS "App settings topic all authenticated" ON realtime.messages;
 CREATE POLICY "App settings topic all authenticated" ON realtime.messages
   FOR SELECT TO authenticated

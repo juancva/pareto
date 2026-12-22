@@ -23,7 +23,6 @@ BEGIN
 
   RETURN jsonb_set(event, '{claims}', v_claims);
 EXCEPTION
-  -- WHY: fail open, because an exception here blocks every login.
   WHEN OTHERS THEN
     RETURN event;
 END;

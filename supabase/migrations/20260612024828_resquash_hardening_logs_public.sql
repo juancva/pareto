@@ -27,7 +27,7 @@ CREATE OR REPLACE FUNCTION public.enforce_append_only() RETURNS trigger
     SET search_path TO 'pg_catalog'
     AS $$
 BEGIN
-  -- WHY: audit_logs and user_consents stay out of this list, because they must never be purged.
+  -- The tables audit_logs and user_consents stay out of this list, because they must never be purged.
   IF current_setting('app.purge_context', true) = 'true'
      AND TG_TABLE_NAME IN (
        'system_logs', 'integration_logs', 'analytics_events', 'email_logs', 'email_events'

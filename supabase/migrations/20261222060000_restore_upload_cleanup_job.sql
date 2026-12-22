@@ -1,4 +1,3 @@
--- WHY: pg_dump omits cron jobs, so re-apply this file after every squash.
 DO $$
 BEGIN
   IF to_regnamespace('cron') IS NULL THEN

@@ -21,7 +21,7 @@ updates:
           - "minor"
           - "patch"
     ignore:
-      # WHY: ESLint 10 breaks the eslint-plugin-react version that eslint-config-next depends on.
+      # ESLint 10 breaks the eslint-plugin-react version that eslint-config-next depends on.
       - dependency-name: "eslint"
         update-types: ["version-update:semver-major"]
 

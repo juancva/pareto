@@ -1034,7 +1034,7 @@ BEGIN
       ua.last_active_at,
       COUNT(*) OVER() AS total_count
     FROM public.profiles p
-    -- WHY: project only last_sign_in_at from auth.users; its other columns hold credentials and tokens.
+    -- Project only last_sign_in_at from auth.users; its other columns hold credentials and tokens.
     LEFT JOIN auth.users au ON au.id = p.id
     LEFT JOIN public.user_activity ua ON ua.user_id = p.id
     WHERE p.deleted_at IS NULL

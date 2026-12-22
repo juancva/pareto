@@ -1,4 +1,3 @@
--- WHY: pg_dump drops these revokes on every squash, so re-apply this file after one.
 REVOKE EXECUTE ON FUNCTION public.auto_create_profile() FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION public.broadcast_admin_users_change() FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION public.broadcast_app_settings_change() FROM PUBLIC, anon, authenticated;
