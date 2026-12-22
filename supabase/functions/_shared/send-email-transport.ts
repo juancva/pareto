@@ -10,6 +10,7 @@ export type TransportPayload = {
   from: string;
   template: string;
   userId?: string;
+  idempotencyKey?: string;
 };
 
 export type TransportResult = {
@@ -141,8 +142,8 @@ async function deliver(payload: TransportPayload): Promise<Delivery> {
     return { to: payload.to, result: { data: null, error } };
   }
 
-  const { subject, html, text, from } = payload;
-  return { to, result: await sendViaResend({ to, subject, html, text, from }) };
+  const { subject, html, text, from, idempotencyKey } = payload;
+  return { to, result: await sendViaResend({ to, subject, html, text, from, idempotencyKey }) };
 }
 
 export async function sendViaTransport(payload: TransportPayload): Promise<TransportResult> {

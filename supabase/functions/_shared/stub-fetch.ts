@@ -1,6 +1,7 @@
 export interface CapturedRequest {
   path: string;
   authorization: string | null;
+  headers: Headers;
   body: string;
 }
 
@@ -19,6 +20,7 @@ export async function withStubbedFetch(
     requests.push({
       path,
       authorization: request.headers.get("authorization"),
+      headers: request.headers,
       body: await request.text(),
     });
     const respond = Object.entries(routes).find(([prefix]) => path.startsWith(prefix))?.[1];

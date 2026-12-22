@@ -172,3 +172,24 @@ Deno.test("reports a send that failed", async () => {
   assertEquals(status, 502);
   assertEquals(body.data, null);
 });
+
+Deno.test("two requests at once carry the same key, so Resend sends one email", async () => {
+  const keys: (string | null)[] = [];
+  for (let i = 0; i < 2; i++) {
+    const { requests } = await call(await signedRequest(payload));
+    const sends = requests.filter(({ path }) => path === "/emails");
+    keys.push(...sends.map(({ headers }) => headers.get("idempotency-key")));
+  }
+  assertEquals(keys, [`welcome-email/${USER_ID}`, `welcome-email/${USER_ID}`]);
+});
+
+for (const name of ["concurrent_idempotent_requests", "invalid_idempotent_request"]) {
+  Deno.test(`Resend answering ${name} means the email already went out`, async () => {
+    const { status, body, requests } = await call(await signedRequest(payload), {
+      "/emails": () => Response.json({ name, message: "key in use" }, { status: 409 }),
+    });
+    assertEquals(status, 200);
+    assertEquals(body, { data: { sent: false }, error: null });
+    assertEquals(requests.filter(({ path }) => path.endsWith("/log_email")).length, 0);
+  });
+}

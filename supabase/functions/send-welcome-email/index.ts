@@ -69,7 +69,7 @@ async function sendWelcome(userId: string, recipient: Recipient): Promise<Respon
     supportEmail: brand.supportEmail || undefined,
     userName: recipient.name,
   });
-  const { error } = await sendViaTransport({
+  const { data, error } = await sendViaTransport({
     to: recipient.email,
     subject: welcomeSubject(brand.appName),
     html: await render(element),
@@ -77,8 +77,9 @@ async function sendWelcome(userId: string, recipient: Recipient): Promise<Respon
     from: buildFrom(brand.appName, Deno.env.get("RESEND_FROM_EMAIL") ?? ""),
     template: "welcome",
     userId,
+    idempotencyKey: `welcome-email/${userId}`,
   });
-  if (!error) return succeed(true);
+  if (!error) return succeed(data !== null);
   await trackError("the welcome email was not sent", { user_id: userId, code: error.code });
   return fail(502, error.code, error.message);
 }
