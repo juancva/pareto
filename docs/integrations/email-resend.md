@@ -1,6 +1,6 @@
 # Email with Resend
 
-How to set email up and what the provider does not tell you. How the code is built: [../standards/integrations.md](../standards/integrations.md) and [ADR-0126](../adr/0126-send-email-hook-migration.md).
+How to set email up and what the provider does not tell you. How the code is built: [../standards/integrations.md](../standards/integrations.md) and ADR-0126.
 
 ## Two things that fail silently
 

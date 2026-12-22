@@ -67,7 +67,7 @@ Then use `bg-brand text-brand-foreground`.
 - `components/ui/` is managed by the shadcn CLI. Add with `pnpm dlx shadcn@latest add <name>` from `apps/web`; change looks through tokens, variants and `cn()`, not by editing the file.
 - Headings, links and lists get their base style from `globals.css`. `<p>` does not, on purpose: tooltips render a bare `<p>`. Use `prose` for long text.
 - Look for an existing component before building one. The order is in [frontend-ui.md](docs/standards/frontend-ui.md) section 1.
-- New unstyled primitives use Base UI; existing Radix ones stay ([ADR-0076](docs/adr/0076-intent-migrate-base-ui.md)).
+- New unstyled primitives use Base UI; existing Radix ones stay (ADR-0076).
 - Page content goes inside `PageShell` (`apps/web/components/page-shell.tsx`), which owns width and padding.
 - Rich text input is `RichTextEditor` (`apps/web/components/rich-text-editor.tsx`). It loads the editor only on the routes that use it. Save its HTML through `sanitizeHtml()` and show it with `HtmlRenderer`.
 - Visible English text is in sentence case.
@@ -79,18 +79,18 @@ Emails cannot read CSS variables, so they keep literal values in their own token
 
 The app name and support email are data: an admin edits them in `/admin/settings`, and pages and emails follow. The rest is changed once, in code.
 
-| What                     | Where                                                                                                                                                                      |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| App name, support email  | `/admin/settings`, or the `app_settings` rows in `supabase/seed.sql`                                                                                                       |
-| Fallback name            | `FALLBACK_APP_NAME` in `apps/web/lib/settings/get-public-app-settings.ts`, `MARKETING_LOGO` in `apps/web/lib/marketing/site-config.ts`                                     |
-| Primary color            | `--primary` and `--primary-foreground`, light and dark, in `globals.css`. Also `--sidebar-primary` and `--chart-*`, which use the same blue                                |
-| Roundness                | `--radius` in `globals.css`                                                                                                                                                |
-| Font                     | The `next/font/google` import in `apps/web/app/layout.tsx`. Keep the variable name `--font-sans`                                                                           |
-| Logo in the app          | The SVG in `apps/web/components/pareto-logo.tsx`                                                                                                                           |
-| Favicon and share images | `favicon.ico`, `opengraph-image.png` and `twitter-image.png` in `apps/web/app/`                                                                                            |
-| Email logo               | `supabase/storage/app-assets/branding/email-logo.png`. A horizontal PNG, because mail clients do not render SVG ([ADR-0130](docs/adr/0130-email-logo-storage-constant.md)) |
-| Email colors             | `apps/web/lib/email/styles.ts` and `supabase/functions/_shared/email-styles.ts`                                                                                            |
-| Site description         | `description` in `apps/web/app/layout.tsx`, and `apps/web/public/llms.txt`                                                                                                 |
+| What                     | Where                                                                                                                                       |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| App name, support email  | `/admin/settings`, or the `app_settings` rows in `supabase/seed.sql`                                                                        |
+| Fallback name            | `FALLBACK_APP_NAME` in `apps/web/lib/settings/get-public-app-settings.ts`, `MARKETING_LOGO` in `apps/web/lib/marketing/site-config.ts`      |
+| Primary color            | `--primary` and `--primary-foreground`, light and dark, in `globals.css`. Also `--sidebar-primary` and `--chart-*`, which use the same blue |
+| Roundness                | `--radius` in `globals.css`                                                                                                                 |
+| Font                     | The `next/font/google` import in `apps/web/app/layout.tsx`. Keep the variable name `--font-sans`                                            |
+| Logo in the app          | The SVG in `apps/web/components/pareto-logo.tsx`                                                                                            |
+| Favicon and share images | `favicon.ico`, `opengraph-image.png` and `twitter-image.png` in `apps/web/app/`                                                             |
+| Email logo               | `supabase/storage/app-assets/branding/email-logo.png`. A horizontal PNG, because mail clients do not render SVG (ADR-0130)                  |
+| Email colors             | `apps/web/lib/email/styles.ts` and `supabase/functions/_shared/email-styles.ts`                                                             |
+| Site description         | `description` in `apps/web/app/layout.tsx`, and `apps/web/public/llms.txt`                                                                  |
 
 Leave `background`, `card`, `muted`, `border` and the status colors alone unless the brand really needs it: they work with any accent. After changing `--primary`, check that its foreground still has a contrast of at least 4.5:1 in both themes.
 
