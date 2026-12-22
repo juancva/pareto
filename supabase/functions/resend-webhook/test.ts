@@ -37,7 +37,7 @@ interface ReqOpts {
 
 function makeRequest(opts: ReqOpts): Request {
   const headers = new Headers({ "content-type": "application/json" });
-  if (opts.ip) headers.set("x-forwarded-for", opts.ip);
+  if (opts.ip) headers.set("cf-connecting-ip", opts.ip);
   if (opts.svixId) headers.set("svix-id", opts.svixId);
   if (opts.svixTimestamp) headers.set("svix-timestamp", opts.svixTimestamp);
   if (opts.svixSignature) headers.set("svix-signature", opts.svixSignature);

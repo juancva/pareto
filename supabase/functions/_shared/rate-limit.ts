@@ -40,24 +40,8 @@ export interface RateLimitResult {
   resetAt: number;
 }
 
-export function extractClientIp(req: Request): string | null {
-  const cf = req.headers.get("cf-connecting-ip")?.trim();
-  if (cf) return cf;
-
-  const real = req.headers.get("x-real-ip")?.trim();
-  if (real) return real;
-
-  const xff = req.headers.get("x-forwarded-for");
-  if (!xff) return null;
-  const segments = xff
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-  return segments.length > 0 ? segments[segments.length - 1] : null;
-}
-
 export function rateLimitKeyFromRequest(req: Request, endpoint?: string): string | null {
-  const ip = extractClientIp(req);
+  const ip = req.headers.get("cf-connecting-ip")?.trim();
   if (!ip) return null;
   return endpoint ? `${ip}:${endpoint}` : ip;
 }

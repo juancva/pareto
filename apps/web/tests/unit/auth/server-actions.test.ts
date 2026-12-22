@@ -67,36 +67,6 @@ describe("recordConsent", () => {
     });
   });
 
-  it("extracts the first IP from x-forwarded-for (handles multiple IPs)", async () => {
-    mockHeaders.mockResolvedValue(
-      makeHeaders({
-        "x-forwarded-for": "10.0.0.1, 203.0.113.42, 172.16.0.1",
-      }),
-    );
-
-    await recordConsent("terms_of_service", "v2.0");
-
-    expect(mockRpc).toHaveBeenCalledWith(
-      "record_consent",
-      expect.objectContaining({ p_ip_address: "10.0.0.1" }),
-    );
-  });
-
-  it("falls back to x-real-ip when x-forwarded-for is absent", async () => {
-    mockHeaders.mockResolvedValue(
-      makeHeaders({
-        "x-real-ip": "198.51.100.5",
-      }),
-    );
-
-    await recordConsent("terms_of_service", "v2.0");
-
-    expect(mockRpc).toHaveBeenCalledWith(
-      "record_consent",
-      expect.objectContaining({ p_ip_address: "198.51.100.5" }),
-    );
-  });
-
   it("passes undefined for ip_address when no IP headers are present", async () => {
     mockHeaders.mockResolvedValue(makeHeaders({}));
 

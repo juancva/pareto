@@ -202,6 +202,8 @@ Edge Functions run on Deno and cannot import from `apps/web`, so some utilities 
 
 Do not create a second version of something only one runtime uses.
 
+The address of the caller is the opposite case, because each host writes its own header: `getClientIp()` trusts only `x-forwarded-for`, which Vercel overwrites, and `rateLimitKeyFromRequest()` trusts only `cf-connecting-ip`, which Cloudflare writes in front of Supabase. A caller can invent any other one. On another host, change the header first.
+
 ---
 
 ## Non-Supabase stacks

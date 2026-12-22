@@ -208,57 +208,27 @@ describe("checkRateLimit (Deno _shared/rate-limit.ts)", () => {
 });
 
 describe("rateLimitKeyFromRequest (Deno helper)", () => {
-  it("prefers cf-connecting-ip over x-real-ip and x-forwarded-for", async () => {
+  async function keyFor(headers: Record<string, string>, endpoint?: string) {
     const { rateLimitKeyFromRequest } = await freshDenoLimiter();
-    const req = new Request("https://example.test/", {
-      headers: {
-        "cf-connecting-ip": "9.9.9.9",
-        "x-real-ip": "5.5.5.5",
-        "x-forwarded-for": "1.1.1.1, 2.2.2.2",
-      },
-    });
-    expect(rateLimitKeyFromRequest(req, "send-email")).toBe("9.9.9.9:send-email");
+    return rateLimitKeyFromRequest(new Request("http://x", { headers }), endpoint);
+  }
+
+  it("counts by the address Cloudflare saw, whatever else the caller sends", async () => {
+    const headers = {
+      "cf-connecting-ip": "9.9.9.9",
+      "x-real-ip": "5.5.5.5",
+      "x-forwarded-for": "1.1.1.1, 2.2.2.2",
+    };
+    expect(await keyFor(headers, "send-email")).toBe("9.9.9.9:send-email");
+    expect(await keyFor(headers)).toBe("9.9.9.9");
   });
 
-  it("falls back to x-real-ip when cf-connecting-ip is absent", async () => {
-    const { rateLimitKeyFromRequest } = await freshDenoLimiter();
-    const req = new Request("https://example.test/", {
-      headers: {
-        "x-real-ip": "5.5.5.5",
-        "x-forwarded-for": "1.1.1.1, 2.2.2.2",
-      },
-    });
-    expect(rateLimitKeyFromRequest(req, "send-email")).toBe("5.5.5.5:send-email");
-  });
-
-  it("uses the rightmost segment of x-forwarded-for (proxy-appended, not client-prefixed)", async () => {
-    const { rateLimitKeyFromRequest } = await freshDenoLimiter();
-    const req = new Request("https://example.test/", {
-      headers: { "x-forwarded-for": " attacker-spoof, 5.6.7.8 , 1.2.3.4 " },
-    });
-    expect(rateLimitKeyFromRequest(req)).toBe("1.2.3.4");
-  });
-
-  it("composes ip:endpoint when an endpoint is given", async () => {
-    const { rateLimitKeyFromRequest } = await freshDenoLimiter();
-    const req = new Request("https://example.test/", {
-      headers: { "x-real-ip": "1.2.3.4" },
-    });
-    expect(rateLimitKeyFromRequest(req, "send-email")).toBe("1.2.3.4:send-email");
-  });
-
-  it("returns null when no trusted IP header is present (caller fails closed)", async () => {
-    const { rateLimitKeyFromRequest } = await freshDenoLimiter();
-    const req = new Request("https://example.test/");
-    expect(rateLimitKeyFromRequest(req, "send-email")).toBeNull();
-  });
-
-  it("returns null when x-forwarded-for is whitespace only", async () => {
-    const { rateLimitKeyFromRequest } = await freshDenoLimiter();
-    const req = new Request("https://example.test/", {
-      headers: { "x-forwarded-for": " , , " },
-    });
-    expect(rateLimitKeyFromRequest(req)).toBeNull();
+  it.each([
+    ["x-real-ip", "5.5.5.5"],
+    ["x-forwarded-for", "1.1.1.1, 2.2.2.2"],
+    ["cf-connecting-ip", "  "],
+  ])("gives no key when the only address is %s: %s", async (name, value) => {
+    expect(await keyFor({ [name]: value }, "send-email")).toBeNull();
   });
 });
 
