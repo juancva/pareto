@@ -12,6 +12,7 @@ DECLARE
   ];
   d1_no_anon_no_auth text[] := ARRAY[
     'public.auto_create_profile()',
+    'public.sync_profile_email()',
     'public.broadcast_admin_users_change()',
     'public.broadcast_app_settings_change()',
     'public.broadcast_audit_log_insert()',
@@ -25,11 +26,10 @@ DECLARE
     'public.is_last_active_admin(uuid)',
     'public.is_valid_entity_type(text)',
     'public.has_welcome_email(uuid)',
-    'public.get_security_definer_grants()',
+    'public.get_client_callable_functions()',
+    'public.get_tables_without_rls()',
     'public.record_email_event(text, text, text, timestamp with time zone, jsonb)',
     'public.cleanup_orphan_user_files()',
-    'public.get_alert_email()',
-    'public.bulk_insert_notifications(jsonb)',
     'public.get_email_delivery_status(text)',
     'public.get_notification_flag(text)',
     'public.purge_system_logs()',
@@ -232,6 +232,16 @@ BEGIN
     END IF;
   END LOOP;
 
-  RAISE NOTICE 'Post-squash hardening verified: Class A locked, Class B % policies, Class C role-scoped, Class D1 locked (%), Class D2 anon-dropped/auth-kept (%), Class E anon-preserved (%), Class F log-tables write-locked (anon/auth + PUBLIC, %), Class G access-token-hook primitives intact, Class H search_path empty, Class I retention scheduled, Class J required settings present.',
+  FOREACH sig IN ARRAY ARRAY['on_auth_user_created', 'on_auth_user_email_changed'] LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_trigger
+      WHERE tgrelid = 'auth.users'::regclass AND tgname = sig AND NOT tgisinternal
+    ) THEN
+      RAISE EXCEPTION
+        'POST-SQUASH HARDENING REGRESSED (Class K): trigger % on auth.users is missing. Profiles stop following their auth user.', sig;
+    END IF;
+  END LOOP;
+
+  RAISE NOTICE 'Post-squash hardening verified: Class A locked, Class B % policies, Class C role-scoped, Class D1 locked (%), Class D2 anon-dropped/auth-kept (%), Class E anon-preserved (%), Class F log-tables write-locked (anon/auth + PUBLIC, %), Class G access-token-hook primitives intact, Class H search_path empty, Class I retention scheduled, Class J required settings present, Class K auth.users triggers present.',
     realtime_policy_count, array_length(d1_no_anon_no_auth, 1), array_length(d2_no_anon_keep_auth, 1), array_length(e_keep_anon, 1), array_length(f_no_anon_no_auth_write_tables, 1);
 END $$;
