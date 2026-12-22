@@ -24,7 +24,7 @@
  *   — or use --network=host and 127.0.0.1:54325.
  *
  * Prerequisites for Mailpit path:
- *   1. Uncomment `smtp_port = 54325` in supabase/config.toml [inbucket] section.
+ *   1. Uncomment `smtp_port = 54325` in supabase/config.toml [local_smtp] section.
  *   2. Set LOCAL_EMAIL_CAPTURE=true in supabase/.env.local (function env).
  *   3. Restart Supabase local: `supabase stop && supabase start`.
  *

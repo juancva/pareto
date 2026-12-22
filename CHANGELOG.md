@@ -46,6 +46,7 @@ the template when you fork.
 - **Send Email Hook** (ADR-0126): Deno Edge Function `send-email-hook` intercepts ALL GoTrue auth emails (signup confirmation, password recovery, magic link, email change, reauthentication) and renders them with branded React Email templates at runtime. Dynamic sender name (`${appName} <address>`) and logo (`logo_url` resolved from relative path via `NEXT_PUBLIC_SITE_URL`) in every auth email. `LOCAL_EMAIL_CAPTURE=true` routes all email (GoTrue + welcome) to Mailpit; unset routes to Resend. Standard Webhooks HMAC-SHA256 signature verification; fail-loud 5xx on any failure so GoTrue retries. `_shared/send-email-transport.ts` (Mailpit/Resend router) and `_shared/get-brand.ts` (Deno ADR-0080 mirror) added as shared utilities.
 
 ### Fixed
+- **Supabase CLI v3** refused to start: `[inbucket]` is now `[local_smtp]` in `supabase/config.toml`. Web CI pins the CLI version.
 - **Log purge never ran**: the squash dropped the `pg_cron` jobs, so logs grew without limit. The five daily jobs are scheduled again (ADR-0122), as is the cleanup of unconfirmed uploads, and the post-squash probe checks them.
 - **Welcome email switch** in Settings failed on every save because its `app_settings` row did not exist. Settings the code requires now come from a migration, not only from the development seed.
 - **Confirmed signups lost consent and the welcome email**: with email confirmation ON, `/confirm` recorded neither. `/confirm` and `/callback` now share `completeSignup()`.

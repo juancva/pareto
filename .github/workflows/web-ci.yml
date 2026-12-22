@@ -50,6 +50,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # Pinned: an unpinned `npx supabase` picks up new majors and breaks CI with no commit.
+  SUPABASE_CLI: '3.7.0'
   # GoTrue's send_email hook (config.toml [auth.hook.send_email]) refuses to boot
   # unless this secret is set in the format "v1,whsec_<base64 >= 32 chars>". CI sends
   # no real email (the hook EF is never invoked), so a fixed public placeholder is
@@ -163,12 +165,12 @@ jobs:
 
       - name: Start Supabase (migrations + seed)
         # No second `db reset`: it only restarts containers on CI (flaky 502, no state gain).
-        run: npx supabase start
+        run: npx supabase@$SUPABASE_CLI start
 
       - name: Capture local Supabase keys
         # `supabase status -o env` emits KEY="value" with quotes; tr strips them (a quoted URL
         # fails Zod url() at build time).
-        run: npx supabase status -o env | grep -E '^(SERVICE_ROLE_KEY|PUBLISHABLE_KEY|API_URL)=' | tr -d '"' >> "$GITHUB_ENV"
+        run: npx supabase@$SUPABASE_CLI status -o env | grep -E '^(SERVICE_ROLE_KEY|PUBLISHABLE_KEY|API_URL)=' | tr -d '"' >> "$GITHUB_ENV"
 
       - name: Integration tests
         env:
@@ -236,12 +238,12 @@ jobs:
 
       - name: Start Supabase (migrations + seed)
         # No second `db reset`: it only restarts containers on CI (flaky 502, no state gain).
-        run: npx supabase start
+        run: npx supabase@$SUPABASE_CLI start
 
       - name: Capture local Supabase keys
         # `supabase status -o env` emits KEY="value" with quotes; tr strips them (a quoted URL
         # fails Zod url() at build time).
-        run: npx supabase status -o env | grep -E '^(SERVICE_ROLE_KEY|PUBLISHABLE_KEY|API_URL)=' | tr -d '"' >> "$GITHUB_ENV"
+        run: npx supabase@$SUPABASE_CLI status -o env | grep -E '^(SERVICE_ROLE_KEY|PUBLISHABLE_KEY|API_URL)=' | tr -d '"' >> "$GITHUB_ENV"
 
       - name: Install agent-browser
         run: npm install -g agent-browser
