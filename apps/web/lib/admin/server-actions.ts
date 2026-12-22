@@ -6,7 +6,7 @@ import { env } from "@/lib/env";
 import { actionFail, actionOk, type ActionResult } from "@/lib/actions/types";
 import { failAction, type CodeOverrides } from "@/lib/errors/fail-action";
 import { logAudit, logError } from "@/lib/logging";
-import { requireAdminAction } from "@/lib/auth/action-guards";
+import { requireAdminAction, type ActiveUserContext } from "@/lib/auth/action-guards";
 import { createServiceClient } from "@/lib/supabase/service";
 import { recordRefusal } from "@/lib/audit/record-refusal";
 import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
@@ -16,8 +16,16 @@ const ADMIN_AUTH_CODES: CodeOverrides = {
   validation_failed: "invalid_email",
 };
 
+const ATTEMPTED = {
+  recoveryLink: "admin-users.generate-recovery-link",
+  resetEmail: "admin-users.send-password-reset",
+  changeEmail: "admin-users.change-email",
+} as const;
+
+type AttemptedAction = (typeof ATTEMPTED)[keyof typeof ATTEMPTED];
+
 async function assertCanModifyUser(
-  attemptedAction: string,
+  attemptedAction: AttemptedAction,
   actorUserId: string,
   target: { id: string } | { email: string },
 ): Promise<ActionResult<{ targetUserId: string }>> {
@@ -66,10 +74,10 @@ export async function generateRecoveryLinkAction(
   const parsed = recoveryLinkInputSchema.safeParse(input);
   if (!parsed.success) return actionFail("invalid_input");
 
-  const ctx = await requireAdminAction("generateRecoveryLinkAction");
+  const ctx = await requireAdminAction(ATTEMPTED.recoveryLink);
   if ("error" in ctx) return ctx;
 
-  const guard = await assertCanModifyUser("generateRecoveryLinkAction", ctx.user.id, {
+  const guard = await assertCanModifyUser(ATTEMPTED.recoveryLink, ctx.user.id, {
     email: parsed.data.email,
   });
   if (guard.error) return guard;
@@ -110,10 +118,10 @@ export async function sendPasswordResetEmailAction(
   const parsed = sendResetEmailInputSchema.safeParse(input);
   if (!parsed.success) return actionFail("invalid_input");
 
-  const ctx = await requireAdminAction("sendPasswordResetEmailAction");
+  const ctx = await requireAdminAction(ATTEMPTED.resetEmail);
   if ("error" in ctx) return ctx;
 
-  const guard = await assertCanModifyUser("sendPasswordResetEmailAction", ctx.user.id, {
+  const guard = await assertCanModifyUser(ATTEMPTED.resetEmail, ctx.user.id, {
     email: parsed.data.email,
   });
   if (guard.error) return guard;
@@ -145,10 +153,18 @@ const changeEmailInputSchema = z.object({
   newEmail: z.email(),
 });
 
-async function closeSessionsOfOther(targetUserId: string, actorId: string): Promise<void> {
-  if (targetUserId === actorId) return;
+async function readSessionId(ctx: ActiveUserContext): Promise<string> {
+  const { data, error } = await ctx.supabase.auth.getClaims();
+  if (!data?.claims.session_id) {
+    throw new Error("The current session has no id", { cause: error });
+  }
+  return data.claims.session_id;
+}
+
+async function closeSessions(targetUserId: string, keptSessionId?: string): Promise<void> {
   const { error } = await createServiceClient().rpc("close_user_sessions", {
     p_user_id: targetUserId,
+    ...(keptSessionId && { p_kept_session_id: keptSessionId }),
   });
   if (!error) return;
   void logError(
@@ -163,10 +179,10 @@ export async function changeUserEmailAction(input: unknown): Promise<ActionResul
   const parsed = changeEmailInputSchema.safeParse(input);
   if (!parsed.success) return actionFail("invalid_input");
 
-  const ctx = await requireAdminAction("changeUserEmailAction");
+  const ctx = await requireAdminAction(ATTEMPTED.changeEmail);
   if ("error" in ctx) return ctx;
 
-  const guard = await assertCanModifyUser("changeUserEmailAction", ctx.user.id, {
+  const guard = await assertCanModifyUser(ATTEMPTED.changeEmail, ctx.user.id, {
     id: parsed.data.userId,
   });
   if (guard.error) return guard;
@@ -181,6 +197,8 @@ export async function changeUserEmailAction(input: unknown): Promise<ActionResul
       return failAction("changeUserEmailAction", lookupError ?? "user_not_found", ADMIN_AUTH_CODES);
     }
     const oldEmail = existing.user.email ?? null;
+    const isSelf = guard.data.targetUserId === ctx.user.id;
+    const keptSessionId = isSelf ? await readSessionId(ctx) : undefined;
 
     const { error } = await supabase.auth.admin.updateUserById(guard.data.targetUserId, {
       email: parsed.data.newEmail,
@@ -189,7 +207,7 @@ export async function changeUserEmailAction(input: unknown): Promise<ActionResul
       return failAction("changeUserEmailAction", error, ADMIN_AUTH_CODES);
     }
 
-    await closeSessionsOfOther(guard.data.targetUserId, ctx.user.id);
+    await closeSessions(guard.data.targetUserId, keptSessionId);
 
     await logAudit({
       userId: ctx.user.id,

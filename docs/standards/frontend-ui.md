@@ -218,6 +218,7 @@ First above-the-fold `<Image>` in every marketing route MUST set `priority` + `s
 
 ## 15. Miscellaneous
 
+- **Dates:** format with `formatDate*` from `@repo/utils` and the zone from `useViewerTimeZone()`. It gives UTC while the page hydrates and then the zone of the person, so server and browser print the same text. `components/viewer-time.tsx` has `LocalDateTime`, and `RelativeTime`, which shows the date until the page is hydrated.
 - **SVG + dark mode:** inline React SVG `fill="currentColor"` for theme-adaptive logos; `next/image` for photos. Decorative `aria-hidden`; meaningful `aria-label` on parent.
 - **Semantic HTML `@layer base`:** element defaults in `apps/web/app/globals.css`. Do NOT base-style `<p>`, Radix `TooltipContent` uses naked `<p>` (dark, `text-xs`); opt into prose via `.prose`.
 - **Transactional emails:** [integrations.md](integrations.md) § Transactional email.

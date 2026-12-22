@@ -2,4 +2,3 @@ node_modules
 .next
 pnpm-lock.yaml
 components/ui
-scripts/qa

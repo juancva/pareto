@@ -131,31 +131,6 @@
       "count": 1
     }
   },
-  "scripts/qa/account-change-email.mjs": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "scripts/qa/admin-audit-logs.mjs": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "scripts/qa/admin-rls-gate.mjs": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "scripts/qa/admin-settings.mjs": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "scripts/qa/admin-users.mjs": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "supabase/functions/_shared/email.ts": {
     "max-lines-per-function": {
       "count": 1

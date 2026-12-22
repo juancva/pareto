@@ -6,12 +6,12 @@ What this repo runs and where tests go. Philosophy (what to test, TDD for critic
 
 ## Test stack
 
-| Tool                                       | Layer                                                          | Where                                                                                     |
-| ------------------------------------------ | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| **Vitest** + Testing Library               | Unit: functions, hooks, validators, components, Server Actions | `apps/web/tests/unit/` (jsdom), `packages/*/__tests__/`, `packages/storage/src/*.test.ts` |
-| **Vitest** against local Supabase          | Integration: RLS, RPCs, storage, email idempotency             | `apps/web/tests/integration/*.integration.test.ts`                                        |
-| **Vitest** driving the `agent-browser` CLI | E2E: auth flows, redirects, error page                         | `apps/web/tests/e2e/*.spec.ts`                                                            |
-| **Deno test**                              | Edge Functions                                                 | next to the source in `supabase/functions/`                                               |
+| Tool                                       | Layer                                                            | Where                                                                                     |
+| ------------------------------------------ | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| **Vitest** + Testing Library               | Unit: functions, hooks, validators, components, Server Actions   | `apps/web/tests/unit/` (jsdom), `packages/*/__tests__/`, `packages/storage/src/*.test.ts` |
+| **Vitest** against local Supabase          | Integration: RLS, RPCs, storage, email idempotency               | `apps/web/tests/integration/*.integration.test.ts`                                        |
+| **Vitest** driving the `agent-browser` CLI | E2E: auth flows, profile, member kept out of `/admin`, redirects | `apps/web/tests/e2e/*.spec.ts`                                                            |
+| **Deno test**                              | Edge Functions                                                   | next to the source in `supabase/functions/`                                               |
 
 There is no Playwright, no pgTAP, no MSW and no visual regression suite. Mock the network with `vi.fn()` / `vi.mock()`. Async Server Components cannot render in jsdom: cover them with an E2E spec.
 
@@ -20,10 +20,9 @@ There is no Playwright, no pgTAP, no MSW and no visual regression suite. Mock th
 ## Test scripts
 
 ```bash
-pnpm test:critical     # auth, security, realtime, validators
-pnpm test:pr           # every web unit test
+pnpm test:critical     # auth, sessions, security, realtime, validators
 pnpm test              # unit tests of every workspace (what CI runs)
-pnpm test:functions    # Edge Functions (Deno)
+pnpm test:functions    # Edge Functions (Deno), with their types
 
 # need a local Supabase (and, for E2E, a running app)
 SUPABASE_INTEGRATION=1 pnpm turbo test:integration --filter=@repo/web
@@ -37,13 +36,13 @@ SSR_SMOKE=1 pnpm --filter @repo/web test:ssr        # titles and og tags of a bu
 
 Everything below lives in `.github/workflows/web-ci.yml`, except the first two rows.
 
-| Gate              | Trigger                        | Must pass                                                                                                                                                     | Blocks                                   |
-| ----------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| Agent edit        | Claude Code edits a TS/JS file | ESLint on that file (`.claude/hooks/lint-edited-file.sh`)                                                                                                     | Nothing; returns the errors to the agent |
-| Pre-commit        | `git commit`                   | ESLint + Prettier on staged files                                                                                                                             | Local commit                             |
-| `ci` job          | PR to `dev`, push to `dev`     | Scope check, lint, migration markers (below), import rules (`pnpm depcruise:check`), unused code (`pnpm knip`), types, unit tests, Edge Function tests, build | Merge to `dev`                           |
-| `integration` job | same                           | Generated types match the migrations, then the integration suite, on a local Supabase in the runner                                                           | Merge to `dev`                           |
-| `e2e` job         | same                           | E2E suite                                                                                                                                                     | Push to `dev`. On a PR it only reports   |
+| Gate              | Trigger                        | Must pass                                                                                                                                                     | Blocks                                                                                            |
+| ----------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Agent edit        | Claude Code edits a TS/JS file | ESLint on that file (`.claude/hooks/lint-edited-file.sh`)                                                                                                     | Nothing; returns the errors to the agent                                                          |
+| Pre-commit        | `git commit`                   | ESLint + Prettier on staged files                                                                                                                             | Local commit                                                                                      |
+| `ci` job          | PR to `dev`, push to `dev`     | Scope check, lint, migration markers (below), import rules (`pnpm depcruise:check`), unused code (`pnpm knip`), types, unit tests, Edge Function tests, build | Merge to `dev`                                                                                    |
+| `integration` job | same                           | Generated types match the migrations, then the integration suite, on a local Supabase in the runner                                                           | Merge to `dev`                                                                                    |
+| `e2e` job         | push to `dev`                  | E2E suite                                                                                                                                                     | Push to `dev`. It does not run on a PR, so run it on your machine when you touch a flow it covers |
 
 Rules:
 

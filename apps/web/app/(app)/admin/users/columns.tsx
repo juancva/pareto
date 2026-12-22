@@ -1,31 +1,25 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { formatRelativeTime } from "@repo/utils";
 import { UserAvatar } from "@/components/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
+import { LocalDateTime, RelativeTime } from "@/components/viewer-time";
 import type { AdminUser } from "@/lib/hooks/use-admin-users";
+import { useIsHydrated } from "@/lib/hooks/use-is-hydrated";
 import { getRoleBadgeVariant, getStatusBadgeVariant } from "@/lib/admin/utils";
-
-const DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-});
 
 function isActiveNow(iso: string): boolean {
   return Date.now() - new Date(iso).getTime() < 2 * 60_000;
 }
 
-function renderTimestampCell(iso: string | null, options?: { activeNow?: boolean }) {
+function TimestampCell({ iso, activeNow }: { iso: string | null; activeNow?: boolean }) {
+  const isHydrated = useIsHydrated();
   if (!iso) {
     return <span className="text-muted-foreground/60 text-sm">—</span>;
   }
-  const showDot = options?.activeNow && isActiveNow(iso);
+  const showDot = isHydrated && activeNow && isActiveNow(iso);
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -33,11 +27,13 @@ function renderTimestampCell(iso: string | null, options?: { activeNow?: boolean
           {showDot && (
             <span aria-label="Active now" className="bg-success size-2 shrink-0 rounded-full" />
           )}
-          {formatRelativeTime(iso)}
+          <RelativeTime iso={iso} />
         </span>
       </TooltipTrigger>
       <TooltipContent>
-        <p>{DATE_FORMATTER.format(new Date(iso))}</p>
+        <p>
+          <LocalDateTime iso={iso} />
+        </p>
         {showDot && <p className="text-xs">Active in the last 2 minutes</p>}
       </TooltipContent>
     </Tooltip>
@@ -106,7 +102,7 @@ export const columns: ColumnDef<AdminUser>[] = [
     accessorKey: "lastActiveAt",
     meta: { hideBelowLg: true },
     enableSorting: false,
-    cell: ({ row }) => renderTimestampCell(row.original.lastActiveAt, { activeNow: true }),
+    cell: ({ row }) => <TimestampCell iso={row.original.lastActiveAt} activeNow />,
   },
   {
     id: "last_login",
@@ -114,7 +110,7 @@ export const columns: ColumnDef<AdminUser>[] = [
     accessorKey: "lastSignInAt",
     meta: { hideBelowLg: true },
     enableSorting: false,
-    cell: ({ row }) => renderTimestampCell(row.original.lastSignInAt),
+    cell: ({ row }) => <TimestampCell iso={row.original.lastSignInAt} />,
   },
   {
     id: "joined",
@@ -125,11 +121,13 @@ export const columns: ColumnDef<AdminUser>[] = [
       <Tooltip>
         <TooltipTrigger asChild>
           <span className="text-muted-foreground cursor-default text-sm">
-            {formatRelativeTime(row.original.createdAt)}
+            <RelativeTime iso={row.original.createdAt} />
           </span>
         </TooltipTrigger>
         <TooltipContent>
-          <p>{DATE_FORMATTER.format(new Date(row.original.createdAt))}</p>
+          <p>
+            <LocalDateTime iso={row.original.createdAt} />
+          </p>
         </TooltipContent>
       </Tooltip>
     ),

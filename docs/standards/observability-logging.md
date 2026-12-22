@@ -106,6 +106,7 @@ Tests at `apps/web/tests/unit/logging/sanitizer.test.ts` are mandatory (P1 prior
 - **Unknown failure:** the code is `unexpected`, the text is generic, and it carries a short reference. The same reference is in the `context` of the row in `system_logs`: `select * from system_logs where context->>'reference' = 'AB12CD34'`
 - **Generic text** for account existence, permissions and internal failures. **Specific text** for what the person can fix
 - **New failure:** add the code to `ERROR_TEXT` and, if a provider sends it, one line to `PROVIDER_CODES`. An Edge Function keeps its own envelope codes; map them there too
+- `apps/web/lib/email/` keeps its own `EMAIL_NNN` codes for the server log; they never reach a person
 - Where the text goes: `frontend-ui.md` section 8
 
 ### HTTP status decision guide

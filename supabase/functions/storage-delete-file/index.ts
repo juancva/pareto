@@ -143,10 +143,12 @@ export async function handler(req: Request): Promise<Response> {
           storage_path: payload.storage_path,
         },
       })
-      .then(({ error }) => {
-        if (error) logger.warn(SOURCE, "audit log_event failed", { err: error.message });
-      })
-      .catch((err) => logger.warn(SOURCE, "audit log_event threw", { err: String(err) }));
+      .then(
+        ({ error }) => {
+          if (error) logger.warn(SOURCE, "audit log_event failed", { err: error.message });
+        },
+        (err: unknown) => logger.warn(SOURCE, "audit log_event threw", { err: String(err) }),
+      );
 
     return envelopeOk({ deleted: true as const }, { origin });
   } catch (err) {

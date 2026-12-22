@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { completeSignup } from "@/lib/auth/complete-signup";
-import { parseConfirmLink } from "@/lib/auth/confirm-link";
+import { requireConfirmLink } from "@/lib/auth/require-confirm-link";
 import { getAppRoleClaim, resolveDestination } from "@/lib/auth/resolve-destination";
 import { logError } from "@/lib/logging";
 import { createClient } from "@/lib/supabase/server";
@@ -29,20 +29,7 @@ export async function confirmEmailLinkAction(
   _previous: ConfirmedLink | null,
   formData: FormData,
 ): Promise<ConfirmedLink> {
-  const params = new URLSearchParams();
-  for (const [name, value] of formData) {
-    if (typeof value === "string") params.set(name, value);
-  }
-
-  const link = parseConfirmLink(params);
-  if (!link) {
-    void logError("auth/confirm", "Missing or invalid OTP params", {
-      rawType: params.get("type")?.slice(0, 50) ?? null,
-      hasTokenHash: params.has("token_hash"),
-    });
-    redirect("/error?reason=invalid-params");
-  }
-
+  const { link, params } = requireConfirmLink(formData);
   const { tokenHash, type, next } = link;
   const isSignup = type === "signup" || type === "email";
   const supabase = await createClient();

@@ -193,14 +193,15 @@ DROP removes all grants, always re-GRANT after. Use `RETURNS TABLE(...)` over `R
 **New object grants** (Supabase 2026: no auto-grant to Data API):
 
 ```sql
--- ✅ Every new table: enable RLS + explicit grants; missing = 404 / 42501. Clients only read
+-- ✅ Every new table: enable and force RLS + explicit grants; missing = 404 / 42501. Clients only read
 ALTER TABLE public.your_table ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.your_table FORCE ROW LEVEL SECURITY;
 GRANT SELECT ON TABLE public.your_table TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.your_table TO service_role;
 -- anon ONLY with a matching anon-facing RLS policy
 
 -- ✅ New RPC: EXECUTE is no longer auto-granted
-REVOKE EXECUTE ON FUNCTION public.your_fn(...) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION public.your_fn(...) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.your_fn(...) TO authenticated;
 ```
 
@@ -347,7 +348,7 @@ If data corruption equals financial loss, enforce at DB layer. Both layers must 
 
 ## Trigger Naming
 
-`set_{table}_{field}` | `sync_{data}_to_{dest}` | `validate_{constraint}` | `enforce_{policy}` | `broadcast_{table}_{change}`
+`set_{table}_{field}` | `sync_{data}_to_{dest}` | `validate_{constraint}` | `enforce_{policy}` | `broadcast_{table}_{change}` | `on_auth_user_{event}` (triggers on `auth.users`)
 
 ```sql
 -- ✅ WHEN clause: skip when irrelevant column unchanged

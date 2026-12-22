@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-const { mockSignOut } = vi.hoisted(() => ({ mockSignOut: vi.fn() }));
+const { mockSignOut, mockReportError } = vi.hoisted(() => ({
+  mockSignOut: vi.fn(),
+  mockReportError: vi.fn(),
+}));
+vi.mock("@/lib/observability", () => ({ reportError: mockReportError }));
 vi.mock("@repo/db", () => ({ createClient: () => ({ auth: { signOut: mockSignOut } }) }));
 
 import { performLogout } from "@/lib/auth/logout";
@@ -71,6 +75,22 @@ describe("performLogout", () => {
   it("resolves without throwing when the browser client fails", async () => {
     mockSignOut.mockRejectedValue(new Error("storage blocked"));
     await expect(performLogout()).resolves.toBeUndefined();
+  });
+
+  it("reports a sign out that left the session in this browser", async () => {
+    const failure = new Error("sign out refused");
+    mockSignOut.mockResolvedValue({ error: failure });
+    await performLogout();
+    expect(mockReportError).toHaveBeenCalledExactlyOnceWith(failure, { source: "logout" });
+  });
+
+  it("reports a server that answers but does not close the session", async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 500 });
+    await performLogout();
+    expect(mockReportError).toHaveBeenCalledExactlyOnceWith(
+      new Error("The logout route answered 500"),
+      { source: "logout" },
+    );
   });
 
   it("dedupes concurrent calls into one POST (Strict Mode double-effect)", async () => {

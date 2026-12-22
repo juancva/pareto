@@ -37,8 +37,9 @@ const { data } = await supabase.from("products").select("*, categories(*)");
 **Exceptions:** `supabase.storage.from()` for avatars, `app-assets` and signed uploads (no RPC equivalent), and
 reading your own rows with `supabase.from()` when there are no joins, such as `user_files`.
 
-A function that writes for a signed-in user calls `require_active_user()` first. It returns the user
-id, and it rejects a deactivated user whose token has not expired yet.
+A function that writes for a signed-in user rejects a deactivated one, whose token may not have expired yet.
+Call `require_active_user()` first, which returns the user id. A function that needs a role reads it from
+`is_admin()`, or from `profiles` with `deactivated_at IS NULL`.
 
 ---
 
@@ -104,7 +105,7 @@ HAVING COUNT(*) FILTER (WHERE p.cmd='UPDATE')>0
    AND COUNT(*) FILTER (WHERE p.cmd='INSERT')=0;
 ```
 
-### FORCE ROW LEVEL SECURITY on sensitive tables
+### FORCE ROW LEVEL SECURITY on every table
 
 ```sql
 -- ✅ the owner of the table must also pass the policies. Superusers and roles with BYPASSRLS,

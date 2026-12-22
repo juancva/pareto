@@ -146,10 +146,12 @@ export async function handler(req: Request): Promise<Response> {
             entity_id: entityId,
           },
         })
-        .then(({ error }) => {
-          if (error) logger.warn(SOURCE, "audit log_event failed", { err: error.message });
-        })
-        .catch((err) => logger.warn(SOURCE, "audit log_event threw", { err: String(err) }));
+        .then(
+          ({ error }) => {
+            if (error) logger.warn(SOURCE, "audit log_event failed", { err: error.message });
+          },
+          (err: unknown) => logger.warn(SOURCE, "audit log_event threw", { err: String(err) }),
+        );
     }
 
     return envelopeOk({ confirmed: true as const }, { origin });

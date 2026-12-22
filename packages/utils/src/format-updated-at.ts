@@ -54,20 +54,25 @@ export type FormatUpdatedAtPhraseOptions = {
   thresholdDays?: number;
   now?: Date;
   layout: UpdatedAtPhraseLayout;
+  timeZone: string;
 };
 
 function isBlank(iso: string | null | undefined): boolean {
   return iso == null || String(iso).trim() === "";
 }
 
-function absolutePiece(preset: "datetime" | "date" | "dateLong", d: Date): string {
+function absolutePiece(
+  preset: "datetime" | "date" | "dateLong",
+  d: Date,
+  timeZone: string,
+): string {
   switch (preset) {
     case "date":
-      return formatDate(d);
+      return formatDate(d, timeZone);
     case "dateLong":
-      return formatDateLong(d);
+      return formatDateLong(d, timeZone);
     default:
-      return formatDateTime(d);
+      return formatDateTime(d, timeZone);
   }
 }
 
@@ -103,7 +108,7 @@ export function formatUpdatedAtPhrase(
     return `Last updated: ${rel}`;
   }
 
-  const abs = absolutePiece(preset, d);
+  const abs = absolutePiece(preset, d, options.timeZone);
   if (options.layout === "admin") {
     return `Last updated${byClause} on ${abs}`;
   }
