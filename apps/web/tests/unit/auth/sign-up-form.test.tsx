@@ -33,12 +33,16 @@ import { SignUpForm } from "@/components/auth/sign-up-form";
 function submitSignUp(shownVersions: string | null = null) {
   render(<SignUpForm shownVersions={shownVersions} />);
   if (shownVersions) fireEvent.click(screen.getByRole("checkbox"));
+  fillAccount();
+  fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
+}
+
+function fillAccount() {
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: "new@example.com" } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "Str0ngPass!" } });
   fireEvent.change(screen.getByLabelText("Confirm password"), {
     target: { value: "Str0ngPass!" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
 }
 
 vi.stubGlobal(
@@ -134,6 +138,55 @@ describe("SignUpForm", () => {
       const link = new URL(mockSignUp.mock.calls[0]![0].options.emailRedirectTo);
       expect(link.searchParams.get("consent")).toBe("1");
       expect(mockRecordConsent).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["other terms are published", "3,2", "4,2"],
+      ["the terms are published for the first time", null, "3,2"],
+    ])(
+      "asks again and keeps what was typed when %s while the form is open",
+      async (_case, before, after) => {
+        mockRecordConsent.mockResolvedValue({ data: null, error: null });
+        const { rerender } = render(<SignUpForm shownVersions={before} />);
+        if (before) fireEvent.click(screen.getByRole("checkbox"));
+        fillAccount();
+
+        rerender(<SignUpForm shownVersions={after} />);
+        expect(screen.getByRole("checkbox")).not.toBeChecked();
+        expect(screen.getByRole("button", { name: "Sign up" })).toBeDisabled();
+        expect(screen.getByLabelText("Email")).toHaveValue("new@example.com");
+        expect(screen.getByLabelText("Password")).toHaveValue("Str0ngPass!");
+        expect(screen.getByLabelText("Confirm password")).toHaveValue("Str0ngPass!");
+        fireEvent.submit(screen.getByLabelText("Email").closest("form")!);
+        expect(await screen.findByRole("alert")).toHaveTextContent(/must accept the terms/);
+        expect(mockSignUp).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByRole("checkbox"));
+        fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
+        await waitFor(() => expect(mockRecordConsent).toHaveBeenCalledExactlyOnceWith(after));
+      },
+    );
+
+    it("keeps the box ticked when a refresh brings the same terms", () => {
+      const { rerender } = render(<SignUpForm shownVersions="3,2" />);
+      fireEvent.click(screen.getByRole("checkbox"));
+      rerender(<SignUpForm shownVersions="3,2" />);
+      expect(screen.getByRole("checkbox")).toBeChecked();
+    });
+
+    it("sends the accepted terms when others are published while the account is being created", async () => {
+      mockRecordConsent.mockResolvedValue({ data: null, error: null });
+      const signUp = Promise.withResolvers<typeof signedIn>();
+      mockSignUp.mockReturnValue(signUp.promise);
+      const { rerender } = render(<SignUpForm shownVersions="3,2" />);
+      fireEvent.click(screen.getByRole("checkbox"));
+      fillAccount();
+      fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
+      await waitFor(() => expect(mockSignUp).toHaveBeenCalledOnce());
+
+      rerender(<SignUpForm shownVersions="4,2" />);
+      signUp.resolve(signedIn);
+      await waitFor(() => expect(mockRecordConsent).toHaveBeenCalledExactlyOnceWith("3,2"));
     });
 
     it("keeps the button off until the terms are accepted", () => {

@@ -39,7 +39,17 @@ describe.skipIf(!RUN)("versions of the legal pages (integration)", () => {
     return data.user.id;
   }
 
-  const save = (
+  async function currentDate(): Promise<string | undefined> {
+    const { data, error } = await service
+      .from("legal_pages")
+      .select("updated_at")
+      .eq("slug", "terms")
+      .maybeSingle<{ updated_at: string }>();
+    if (error) throw new Error(`date lookup failed: ${error.message}`);
+    return data?.updated_at;
+  }
+
+  const save = async (
     contentHtml: string,
     { actor = adminId, isPublished = true, title = "Terms of Service" } = {},
   ) =>
@@ -48,6 +58,7 @@ describe.skipIf(!RUN)("versions of the legal pages (integration)", () => {
       p_title: title,
       p_content_html: contentHtml,
       p_is_published: isPublished,
+      p_expected_updated_at: await currentDate(),
       p_actor_id: actor,
     });
 
@@ -166,16 +177,29 @@ describe.skipIf(!RUN)("versions of the legal pages (integration)", () => {
     expect(await publish(newText())).toBe(Number(last) + 1);
   });
 
-  it("numbers publications made at the same time one after the other", async () => {
+  it("keeps one version when several admins publish over the same page at once", async () => {
     const before = await shownVersion();
     const texts = Array.from({ length: 8 }, newText);
-    const results = await Promise.all(texts.map((text) => save(text)));
-    expect(results.map(({ error }) => error)).toEqual(texts.map(() => null));
+    const seen = await currentDate();
+    const results = await Promise.all(
+      texts.map((text) =>
+        service.rpc("upsert_legal_page", {
+          p_slug: "terms",
+          p_title: "Terms of Service",
+          p_content_html: text,
+          p_is_published: true,
+          p_expected_updated_at: seen,
+          p_actor_id: adminId,
+        }),
+      ),
+    );
+    expect(results.filter(({ error }) => error === null)).toHaveLength(1);
+    expect(results.filter(({ error }) => error?.code === "40001")).toHaveLength(7);
 
     const added = (await storedVersions()).filter(({ version }) => version > before);
-    expect(added.map(({ version }) => version)).toEqual(texts.map((_, i) => before + 1 + i));
-    expect(added.map(({ content_html }) => content_html).sort()).toEqual(texts.toSorted());
-    expect(await shownVersion()).toBe(before + texts.length);
+    const saved = texts[results.findIndex(({ error }) => error === null)];
+    expect(added).toMatchObject([{ version: before + 1, content_html: saved }]);
+    expect(await shownVersion()).toBe(before + 1);
   });
 
   it("does not change the date of the page when it stores the version", async () => {

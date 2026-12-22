@@ -66,6 +66,18 @@ describe("the terms next to the buttons", () => {
     expect(writeCookie).not.toHaveBeenCalled();
   });
 
+  it("are the ones on screen at the click, also after a refresh of the open page", async () => {
+    cleanup();
+    mockSignInWithOAuth.mockReset().mockResolvedValue({ error: null });
+    const writeCookie = vi.spyOn(document, "cookie", "set");
+    const { rerender } = render(<OAuthButtons shownVersions={null} />);
+    rerender(<OAuthButtons shownVersions="4,2" />);
+    expect(screen.getByText(/By continuing, you accept/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /github/i }));
+    await waitFor(() => expect(mockSignInWithOAuth).toHaveBeenCalledOnce());
+    expect(writeCookie.mock.calls).toEqual([[expect.stringContaining("shown-terms=4%2C2;")]]);
+  });
+
   it("travel only over https when the page did", () => {
     const writeCookie = vi.spyOn(document, "cookie", "set");
     rememberShownTerms("3,2", "https:");
