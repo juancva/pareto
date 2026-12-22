@@ -1,13 +1,12 @@
-const BASE = "http://127.0.0.1:54324/api/v1";
+const BASE = 'http://127.0.0.1:54324/api/v1';
 
 export async function listMessages({ to, subject } = {}) {
   const res = await fetch(`${BASE}/messages?limit=50`);
   if (!res.ok) throw new Error(`mailpit list ${res.status}`);
   const json = await res.json();
   let msgs = json.messages || [];
-  if (to)
-    msgs = msgs.filter((m) => m.To?.some((t) => t.Address.toLowerCase() === to.toLowerCase()));
-  if (subject) msgs = msgs.filter((m) => m.Subject?.toLowerCase().includes(subject.toLowerCase()));
+  if (to) msgs = msgs.filter(m => m.To?.some(t => t.Address.toLowerCase() === to.toLowerCase()));
+  if (subject) msgs = msgs.filter(m => m.Subject?.toLowerCase().includes(subject.toLowerCase()));
   return msgs;
 }
 
@@ -18,7 +17,7 @@ export async function getMessage(id) {
 }
 
 export async function deleteAll() {
-  await fetch(`${BASE}/messages`, { method: "DELETE" });
+  await fetch(`${BASE}/messages`, { method: 'DELETE' });
 }
 
 export async function waitForEmailLink({ to, subject, timeoutMs = 15000, pollMs = 500 } = {}) {
@@ -27,18 +26,18 @@ export async function waitForEmailLink({ to, subject, timeoutMs = 15000, pollMs 
     const msgs = await listMessages({ to, subject });
     if (msgs.length > 0) {
       const full = await getMessage(msgs[0].ID);
-      const src = full.Text || full.HTML || "";
+      const src = full.Text || full.HTML || '';
       const match = src.match(/https?:\/\/[^\s"'<>]+/);
       if (match) {
         const link = match[0]
-          .replace(/&amp;/g, "&")
-          .replace(/&lt;/g, "<")
-          .replace(/&gt;/g, ">")
-          .replace(/&#x3D;/g, "=");
+          .replace(/&amp;/g, '&')
+          .replace(/&lt;/g, '<')
+          .replace(/&gt;/g, '>')
+          .replace(/&#x3D;/g, '=');
         return { link, message: full };
       }
     }
-    await new Promise((r) => setTimeout(r, pollMs));
+    await new Promise(r => setTimeout(r, pollMs));
   }
   throw new Error(`mailpit: no email for to=${to} subject=${subject} within ${timeoutMs}ms`);
 }

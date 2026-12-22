@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-process.env.AGENT_BROWSER_IDLE_TIMEOUT_MS = "30000";
+process.env.AGENT_BROWSER_IDLE_TIMEOUT_MS = '30000';
 
-import { mkdirSync } from "node:fs";
-import { resolve, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
-import { runFlow, ab } from "./_lib/runner.mjs";
+import { mkdirSync } from 'node:fs';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { runFlow, ab } from './_lib/runner.mjs';
 import {
   cleanupNamespace,
   findProfileByEmail,
@@ -12,13 +12,13 @@ import {
   loginAsUser,
   assert,
   admin,
-} from "./_lib/db-assert.mjs";
+} from './_lib/db-assert.mjs';
 
-const FLOW = "account-change-profile";
+const FLOW = 'account-change-profile';
 const TS = Date.now();
 const EMAIL = `qa-${FLOW}-${TS}@example.com`;
-const PASSWORD = "Ab12345678.";
-const BASE = "http://localhost:3000";
+const PASSWORD = 'Ab12345678.';
+const BASE = 'http://localhost:3000';
 const RUN_DIR = resolve(
   dirname(fileURLToPath(import.meta.url)),
   `../../docs/qa/2026-05-09-overnight-autonomous-qa/runs/${FLOW}-${TS}`,
@@ -40,26 +40,20 @@ await runFlow({ flow: FLOW, runDir: RUN_DIR }, async ({ step }) => {
   await cleanupNamespace(`qa-${FLOW}-`);
 
   let userId;
-  await step("create test user (admin API)", async () => {
+  await step('create test user (admin API)', async () => {
     const user = await signUpTestUser();
     userId = user.id;
-    assert(userId, "userId is empty");
+    assert(userId, 'userId is empty');
   });
 
-  const NEW_FIRST = "QaFirst";
-  const NEW_LAST = "QaLast";
+  const NEW_FIRST = 'QaFirst';
+  const NEW_LAST = 'QaLast';
 
-  await step("login + fill + submit profile", async () => {
-    await loginAsUser(EMAIL, PASSWORD, {
-      ab,
-      baseUrl: BASE,
-      protectedRoute: "/account?tab=profile",
-    });
-    ab(["wait", "2000"]);
-    ab(["wait", "#first-name"]);
-    ab([
-      "eval",
-      `
+  await step('login + fill + submit profile', async () => {
+    await loginAsUser(EMAIL, PASSWORD, { ab, baseUrl: BASE, protectedRoute: '/account?tab=profile' });
+    ab(['wait', '2000']);
+    ab(['wait', '#first-name']);
+    ab(['eval', `
       function triggerReactChange(selector, value) {
         const el = document.querySelector(selector);
         if (!el) return 'not found: ' + selector;
@@ -74,24 +68,21 @@ await runFlow({ flow: FLOW, runDir: RUN_DIR }, async ({ step }) => {
         fn: triggerReactChange('#first-name', '${NEW_FIRST}'),
         ln: triggerReactChange('#last-name', '${NEW_LAST}')
       });
-    `,
-    ]);
-    ab(["wait", "500"]);
-    ab(["eval", `document.querySelector('button[type="submit"]').click(); 'clicked'`]);
-    ab(["wait", "3000"]);
+    `]);
+    ab(['wait', '500']);
+    ab(['eval', `document.querySelector('button[type="submit"]').click(); 'clicked'`]);
+    ab(['wait', '3000']);
   });
 
   await step('dom: toast "Profile updated." visible (best-effort)', () => {
-    const html = ab(["snapshot"]);
-    if (!html.includes("Profile updated") && !html.includes("profile updated")) {
-      console.warn(
-        "[account-change-profile] toast not found in snapshot (may have auto-dismissed). DB asserts will confirm.",
-      );
+    const html = ab(['snapshot']);
+    if (!html.includes('Profile updated') && !html.includes('profile updated')) {
+      console.warn('[account-change-profile] toast not found in snapshot (may have auto-dismissed). DB asserts will confirm.');
     }
   });
 
-  await step("db: profiles.first_name + last_name updated", async () => {
-    await new Promise((r) => setTimeout(r, 1500));
+  await step('db: profiles.first_name + last_name updated', async () => {
+    await new Promise(r => setTimeout(r, 1500));
     const profile = await findProfileByEmail(EMAIL);
     assert(profile, `no profile row found for ${EMAIL}`);
     assert(
@@ -104,20 +95,18 @@ await runFlow({ flow: FLOW, runDir: RUN_DIR }, async ({ step }) => {
     );
   });
 
-  await step("db: audit_logs (best-effort — ADR-0082 deferral)", async () => {
+  await step('db: audit_logs (best-effort — ADR-0082 deferral)', async () => {
     const logs = await findAuditLogsForUser(userId, { limit: 20 });
-    const entry = logs.find((l) => l.action === "user.profile_updated");
+    const entry = logs.find(l => l.action === 'user.profile_updated');
     if (!entry) {
-      console.warn(
-        `[account-change-profile] audit_logs: no 'user.profile_updated' entry (ADR-0082: deferred). Present: ${logs.map((l) => l.action).join(", ") || "none"}`,
-      );
+      console.warn(`[account-change-profile] audit_logs: no 'user.profile_updated' entry (ADR-0082: deferred). Present: ${logs.map(l => l.action).join(', ') || 'none'}`);
     }
   });
 
-  await step("console: no page errors", () => {
-    const errors = ab(["errors"]);
+  await step('console: no page errors', () => {
+    const errors = ab(['errors']);
     assert(
-      !errors.trim() || errors.trim() === "[]",
+      !errors.trim() || errors.trim() === '[]',
       `page errors detected: ${errors.slice(0, 400)}`,
     );
   });
