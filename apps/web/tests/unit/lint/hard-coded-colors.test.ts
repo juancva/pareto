@@ -33,6 +33,10 @@ it.each([
   "from-[oklch(0.5_0.2_30)]",
   "shadow-[0_0_4px_rgba(0,0,0,0.5)]",
   "bg-(--color-blue-500)",
+  "bg-[red]",
+  "hover:border-t-[color:white]",
+  "bg-[color(display-p3_1_0_0)]",
+  "[fill:#fff]",
 ])("rejects the class %s", async (className) => {
   expect(await colorErrors(withClass(className))).toHaveLength(1);
 });
@@ -41,6 +45,13 @@ it.each([
   'export const Sample = () => <path fill="#1f2937" />;',
   'export const Sample = () => <p style={{ color: "rgb(0 0 0)" }} />;',
   'export const chart = { stroke: "oklch(0.5 0.2 30)" };',
+  'export const Sample = () => <path fill="white" />;',
+  'export const Sample = () => <path stroke={"black"} />;',
+  'export const Sample = () => <p style={{ color: "red" }} />;',
+  'export const Sample = () => <p style={{ backgroundColor: "white" }} />;',
+  'export const Sample = () => <p style={{ color: "color(srgb 1 0 0)" }} />;',
+  'export const Sample = () => <p style={{ border: "1px solid #000" }} />;',
+  'export const Sample = () => <p style={{ background: "linear-gradient(to right, #fff, var(--card))" }} />;',
   "export const sample = (size: string) => `bg-red-500 ${size}`;",
   "export const sample = (size: string) => `${size} #FFFFFF`;",
 ])("rejects the color in %s", async (code) => {
@@ -57,9 +68,19 @@ it.each([
   expect(await colorErrors(withClass(className))).toEqual([]);
 });
 
-it("accepts a link to a section of the page", async () => {
-  const link = 'export const Sample = () => <a href="#main-content">Skip</a>;';
-  expect(await colorErrors(link)).toEqual([]);
+it.each([
+  'export const Sample = () => <a href="#main-content">Skip</a>;',
+  'export const Sample = () => <a href="#feed">Feed</a>;',
+  'export const Sample = () => <a href={"#feed"}>Feed</a>;',
+  'export const link = { href: "#feed", label: "Feed" };',
+  'export const title = "Order #1234";',
+  'export const notice = "Orders #1234, #5678 (#9012) were refunded";',
+  'export const notice = "#1234 was refunded";',
+  'export const Sample = () => <path fill="none" stroke="currentColor" />;',
+  'export const Sample = () => <p style={{ color: "var(--primary)" }} />;',
+  'export const answer = "red";',
+])("accepts %s", async (code) => {
+  expect(await colorErrors(code)).toEqual([]);
 });
 
 it("checks the packages too", async () => {

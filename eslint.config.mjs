@@ -11,12 +11,20 @@ const tailwindPalette =
   "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose";
 const colorUtility =
   "bg|text|border|ring|inset-ring|ring-offset|from|via|to|fill|stroke|shadow|inset-shadow|drop-shadow|text-shadow|outline|decoration|divide|placeholder|accent|caret";
+const namedColor =
+  "black|white|gray|grey|silver|red|maroon|crimson|tomato|coral|orange|gold|yellow|olive|lime|green|teal|cyan|aqua|blue|navy|indigo|violet|purple|magenta|fuchsia|pink|brown";
+const hexColor = "#(?:[\\da-fA-F]{8}|[\\da-fA-F]{6}|[\\da-fA-F]{3,4})(?![\\w-])";
 const hardCodedColor = [
   `(?:^|[^\\w-])(?:${colorUtility})(?:-[xytrblse])?-(?:(?:${tailwindPalette})-\\d{2,3}|white|black)(?![\\w-])`,
+  `(?:^|[^\\w-])(?:${colorUtility})(?:-[xytrblse])?-\\[(?:color:)?(?:${namedColor})\\]`,
   `--color-(?:(?:${tailwindPalette})-\\d{2,3}|white|black)(?![\\w-])`,
-  "(?:^|[^\\w&-]|_)#(?:[\\da-fA-F]{8}|[\\da-fA-F]{6}|[\\da-fA-F]{3,4})(?![\\w-])",
-  "(?:^|[^a-zA-Z])(?:rgba?|hsla?|hwb|oklch|oklab|lch|lab)\\(",
+  `^\\s*${hexColor}\\s*$`,
+  `(?:-\\[|[_:,]|(?:px|solid|dashed|dotted|color:)\\s|gradient\\([^)]*)${hexColor}`,
+  "(?:^|[^a-zA-Z])(?:rgba?|hsla?|hwb|oklch|oklab|lch|lab|color)\\(",
 ].join("|");
+const insideLink = ":matches(JSXAttribute[name.name='href'], Property[key.name='href']) *";
+const colorProp = "/^(fill|stroke|background|color|\\w+Color)$/";
+const namedColorValue = `Literal[value=/^(?:${namedColor})$/]`;
 const useSemanticToken =
   "Hard-coded color. Use a semantic token from apps/web/app/globals.css, or add one there first (DESIGN.md).";
 
@@ -89,8 +97,13 @@ export default defineConfig([
     rules: {
       "no-restricted-syntax": [
         "error",
-        { selector: `Literal[value=/${hardCodedColor}/]`, message: useSemanticToken },
-        { selector: `TemplateElement[value.raw=/${hardCodedColor}/]`, message: useSemanticToken },
+        ...[
+          `Literal[value=/${hardCodedColor}/]:not(${insideLink})`,
+          `TemplateElement[value.raw=/${hardCodedColor}/]:not(${insideLink})`,
+          `JSXAttribute[name.name=${colorProp}] > ${namedColorValue}`,
+          `JSXAttribute[name.name=${colorProp}] > JSXExpressionContainer > ${namedColorValue}`,
+          `Property[key.name=${colorProp}] > ${namedColorValue}`,
+        ].map((selector) => ({ selector, message: useSemanticToken })),
       ],
     },
   },
