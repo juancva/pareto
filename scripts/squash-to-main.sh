@@ -1,19 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-# Squash dev -> main: consolidate migrations and create a clean milestone commit.
-# Run from project root while on `dev` branch.
-#
-# Why manual squash instead of `supabase migration squash`:
-# CLI v2.84.2 through v2.98.2 emit a baseline whose CREATE TABLE order is
-# wrong; `supabase db reset` then fails on seed.sql with "relation X does
-# not exist". The workaround uses `supabase db dump --local` (correct order)
-# plus the auth/storage tail extracted from the previous main baseline,
-# plus a final `RESET search_path` so seed.sql resolves unqualified names
-# in the same connection. Last verified failing on 2026-05-07 (v2.98.2).
-# Re-test `supabase migration squash` periodically; replace this script if
-# fixed.
-
+# WHY: `supabase migration squash` orders tables wrongly, so this script dumps the schema by hand.
 CURRENT_BRANCH=$(git branch --show-current)
 if [ "$CURRENT_BRANCH" != "dev" ]; then
   echo "Error: must be on 'dev' branch (currently on '$CURRENT_BRANCH')"
@@ -28,11 +16,7 @@ fi
 LATEST=$(ls supabase/migrations/ | sort | tail -1)
 TIMESTAMP="${LATEST%%_*}"
 NEW_BASELINE="supabase/migrations/${TIMESTAMP}_squashed_baseline.sql"
-# Select the squashed baseline by name, not `head -1`: once main carries more
-# than the baseline (e.g. a follow-up migration that sorts alphabetically first),
-# `head -1` grabs the wrong file and the auth/storage tail markers are missing.
 PREV_MAIN_BASELINE=$(git ls-tree main supabase/migrations/ --name-only | grep '_squashed_baseline\.sql$' | head -1)
-# Fallback for the very first squash, when main has no *_squashed_baseline.sql yet.
 [ -z "$PREV_MAIN_BASELINE" ] && PREV_MAIN_BASELINE=$(git ls-tree main supabase/migrations/ --name-only | head -1)
 
 if [ -z "$PREV_MAIN_BASELINE" ]; then
@@ -65,11 +49,6 @@ echo "==> Step 2: Verify schema from scratch"
 supabase db reset
 
 echo "==> Step 2b: Verify post-squash security hardening (ADR-0096)"
-# pg_dump drops function REVOKEs, realtime.messages policies, and storage role
-# scoping on every squash. This probe fails the squash if any of the three
-# regressed, forcing the hardening migration to be re-applied before commit.
-# Derive the container name from project_id so this works in forks (the local DB
-# container is supabase_db_<project_id>); reuses the dev-start.sh:282 pattern.
 PROJECT_ID=$(grep -E '^project_id' supabase/config.toml | sed -E 's/project_id = "(.*)"/\1/')
 docker exec -i "supabase_db_${PROJECT_ID}" psql -U postgres -d postgres \
   < scripts/verify-post-squash-hardening.sql

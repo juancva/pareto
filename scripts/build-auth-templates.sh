@@ -1,37 +1,4 @@
 #!/usr/bin/env bash
-# scripts/build-auth-templates.sh
-#
-# Bake GoTrue auth email templates from React Email components.
-#
-# Estrategia A (primary): renders TypeScript React Email components to HTML
-# via tsx, preserving GoTrue Go template variables verbatim.
-#
-# Estrategia B (fallback): if tsx is unavailable, falls back to sed-based
-# substitution from .html.tmpl source files.
-#
-# See: scripts/render-auth-emails.ts (Estrategia A render logic)
-# See: .claude/skills/setup-providers/scripts/build-auth-templates.sh (legacy entry)
-#
-# Spike result (2026-05-31): @react-email/render does NOT URL-encode
-# {{ .ConfirmationURL }} — confirmed safe by reading @react-email/button
-# source (plain prop spread to <a>, no encodeURIComponent called).
-# ADR-0121: auth email design-system unification.
-#
-# GoTrue variables preserved verbatim in baked .html:
-#   {{ .ConfirmationURL }} — one-time URL for all 4 auth flows
-#   {{ .Email }}           — new email (email_change only)
-#
-# Brand placeholders substituted at bake time:
-#   {{APP_NAME}}       — app name
-#   {{SUPPORT_EMAIL}}  — support email address
-#
-# Usage:
-#   bash scripts/build-auth-templates.sh "App Name" "support@example.com"
-#
-# Or via env vars:
-#   APP_NAME="App Name" SUPPORT_EMAIL="s@example.com" bash scripts/build-auth-templates.sh
-#
-# Tooling: CLI-first per .claude/rules/tool-cli-first-policy.md.
 
 set -euo pipefail
 
@@ -41,7 +8,6 @@ TEMPLATES_DIR="${PROJECT_ROOT}/supabase/templates"
 WEB_DIR="${PROJECT_ROOT}/apps/web"
 RENDER_SCRIPT="${SCRIPT_DIR}/render-auth-emails.ts"
 
-# ── Resolve APP_NAME / SUPPORT_EMAIL ─────────────────────────────────────────
 APP_NAME="${1:-${APP_NAME:-}}"
 SUPPORT_EMAIL="${2:-${SUPPORT_EMAIL:-}}"
 
@@ -71,7 +37,6 @@ if [[ -z "${SUPPORT_EMAIL}" ]]; then
   exit 1
 fi
 
-# ── Escape values for sed '#'-delimited replacement ──────────────────────────
 escape_for_sed() {
   printf '%s' "$1" | sed 's/\\/\\\\/g; s/&/\\&/g; s/#/\\#/g'
 }
@@ -79,7 +44,6 @@ escape_for_sed() {
 APP_NAME_ESCAPED="$(escape_for_sed "${APP_NAME}")"
 SUPPORT_EMAIL_ESCAPED="$(escape_for_sed "${SUPPORT_EMAIL}")"
 
-# ── Detect tsx ────────────────────────────────────────────────────────────────
 if command -v tsx &>/dev/null; then
   TSX_CMD="tsx"
 elif [ -f "${WEB_DIR}/node_modules/.bin/tsx" ]; then
@@ -90,7 +54,6 @@ else
   TSX_CMD=""
 fi
 
-# ── Estrategia A: render via tsx ──────────────────────────────────────────────
 RENDER_EXIT=1
 
 if [[ -n "${TSX_CMD}" && -f "${RENDER_SCRIPT}" ]]; then
@@ -116,9 +79,6 @@ if [[ "${RENDER_EXIT}" -eq 0 ]]; then
   exit 0
 fi
 
-# ── Estrategia B fallback: sed from .html.tmpl ────────────────────────────────
-# Used when tsx is unavailable. Token values in .html.tmpl match styles.ts.
-# Both strategies produce equivalent output when styles.ts and .tmpl stay in sync.
 echo "[build-auth-templates] Falling back to Estrategia B (sed from .html.tmpl)..."
 
 TEMPLATES_BAKED=0

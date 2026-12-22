@@ -1,30 +1,9 @@
--- =====================================================================================
--- P3-2 guarantee test: the KEEP-forever append-only tables (audit_logs, user_consents,
--- ADR-0122) MUST reject UPDATE/DELETE with SQLSTATE 42501 EVEN inside the privileged
--- purge bypass (app.purge_context = 'true'), while the 5 retention-PURGEABLE tables MUST
--- still allow DELETE under that GUC (so purge keeps working).
---
--- WHY a psql DO-block script (not a vitest integration test): the guarantee is a
--- txn-local GUC (set_config('app.purge_context','true', true)) + a BEFORE UPDATE/DELETE
--- trigger evaluated in the SAME transaction. PostgREST / supabase-js cannot set a
--- txn-local GUC and mutate atomically; raw SQL can. Mirrors scripts/verify-post-squash-
--- hardening.sql (DO-block asserts, RAISE EXCEPTION on failure).
---
--- Run (exit non-zero on failure):
---   export PATH="/usr/local/bin:$PATH"
---   docker exec -i supabase_db_pareto psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
---     < scripts/verify-append-only-keep-tables.sql
---
--- Wrapped in BEGIN/ROLLBACK: probe rows never persist; a failed assertion aborts the txn.
--- =====================================================================================
-
 BEGIN;
 
 DO $$
 DECLARE
   deleted_count int;
 BEGIN
-  -- ---- KEEP table 1: audit_logs -- DELETE under purge GUC must raise 42501 ----
   INSERT INTO public.audit_logs (action) VALUES ('__p3_2_keep_probe__');
   BEGIN
     PERFORM set_config('app.purge_context', 'true', true);
@@ -36,7 +15,6 @@ BEGIN
   END;
   PERFORM set_config('app.purge_context', '', true);
 
-  -- ---- KEEP table 1b: audit_logs -- UPDATE under purge GUC must also raise 42501 ----
   BEGIN
     PERFORM set_config('app.purge_context', 'true', true);
     UPDATE public.audit_logs SET action = 'mutated' WHERE action = '__p3_2_keep_probe__';
@@ -47,8 +25,6 @@ BEGIN
   END;
   PERFORM set_config('app.purge_context', '', true);
 
-  -- ---- KEEP table 2: user_consents -- DELETE under purge GUC must raise 42501 ----
-  -- user_id is nullable (FK ON DELETE SET NULL), so no real auth user is needed.
   INSERT INTO public.user_consents (user_id, document_type, document_version, accepted)
   VALUES (NULL, 'terms_of_service', '__p3_2_probe__', true);
   BEGIN
@@ -61,8 +37,6 @@ BEGIN
   END;
   PERFORM set_config('app.purge_context', '', true);
 
-  -- ---- PURGEABLE table (regression guard): system_logs DELETE under GUC must SUCCEED ----
-  -- Proves the whitelist did not over-restrict and break retention purge.
   INSERT INTO public.system_logs (level, source, message)
   VALUES ('info', '__p3_2_test__', '__p3_2_purge_probe__');
   PERFORM set_config('app.purge_context', 'true', true);

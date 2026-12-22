@@ -1,20 +1,14 @@
 #!/usr/bin/env bash
-# Seed 100K+ audit log rows for performance testing.
-# Run AFTER `supabase db reset` (requires bulk users to exist).
-# Usage: bash scripts/seed-bulk-audit-logs.sh [count]
-#   count: total rows (default: 100000). Max recommended: 1000000.
 
 set -euo pipefail
 
 COUNT="${1:-100000}"
 BATCH=10000
-# Derive container from project_id so this works in forks (reuses dev-start.sh:282).
 PROJECT_ID=$(grep -E '^project_id' supabase/config.toml | sed -E 's/project_id = "(.*)"/\1/')
 CONTAINER="supabase_db_${PROJECT_ID}"
 
 echo "Seeding $COUNT audit log rows in batches of $BATCH..."
 
-# Clean previous bulk audit data
 docker exec "$CONTAINER" psql -U postgres -d postgres -c \
   "DELETE FROM public.audit_logs WHERE entity_id LIKE 'seed-audit-bulk-%';"
 

@@ -1,10 +1,4 @@
-# DAC Master Map — supabase-starter
-# Lists ALL documentation files with context loading instructions
-# Priority: critical > high > medium > low
-# Status: active (populated) | stub (not-implemented)
-
 files:
-  # ── Lifecycle Documentation (PRESENT / PAST / FUTURE) ──────────────────────
   - path: product/app-snapshot.md
     context: "Load FIRST when orienting to this project. Single-file snapshot of what the app does right now."
     priority: critical
@@ -572,8 +566,6 @@ files:
     priority: medium
     status: active
     tech: [testsprite, nextjs, supabase]
-  # ── Feature Registry ────────────────────────────────────────────────────────
-  # ── Architecture Standards ──────────────────────────────────────────────────
   - path: architecture/standards/docs-guidelines.md
     context: "Load when creating, reviewing, or restructuring any doc file."
     priority: critical
@@ -674,7 +666,6 @@ files:
     priority: medium
     status: active
     tech: [nextjs, supabase]
-  # ── Design System ──────────────────────────────────────────────────────────
   - path: design-system/README.md
     context: "Load when working on UI, components, theming, or design system decisions. Entry point for all design system docs."
     priority: high
@@ -710,13 +701,11 @@ files:
     priority: low
     status: active
     tech: [frontend]
-  # ── Design System Context ───────────────────────────────────────────────────
   - path: context/design-system/overlay-bg-black-exception.md
     context: "Load when reviewing components/ui/ for hardcoded colors. Explains why bg-black is acceptable for overlays."
     priority: low
     status: active
     tech: [frontend]
-  # ── Database Foundation ─────────────────────────────────────────────────────
   - path: database/supabase-foundation.md
     context: "Load when working on DB schema, migrations, RLS policies, trigger functions, or Supabase config. Complete reference for all P0 database infrastructure."
     priority: high
@@ -1058,4 +1047,3 @@ files:
     status: active
     tech: [domain]
 
-  # ── QA Test Plans ───────────────────────────────────────────────────────────

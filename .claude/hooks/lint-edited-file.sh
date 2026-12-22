@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Lints the file an agent just edited, so a violation is fixed while its context is fresh.
-# Exit 2 returns the errors to the agent. The commit hook and CI stay the authority.
 set -uo pipefail
 
 file=$(node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).tool_input?.file_path ?? ""')

@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Verify required CLIs are installed before any mutation.
-# Exit 0 if all present; exit 1 if any missing (prints OS-specific install commands).
-# Make executable: chmod +x scripts/prereqs.sh
 
 set -euo pipefail
 
@@ -22,12 +19,6 @@ check_cli vercel   || true
 check_cli jq       || true
 check_cli curl     || true
 
-# ── Optional checks (email-activation v5) ────────────────────────────────────
-# These never fail the script. They guide the email install path:
-#   - resend CLI: needed for Track C webhook registration + staging email smoke.
-#   - SUPABASE_ACCESS_TOKEN: needed ONLY for the scriptable SMTP route (Management
-#     API PATCH). The forker default (native Resend<->Supabase integration) does
-#     NOT need it, so a missing token is a note, not an error.
 print_optional_checks() {
   if ! command -v resend >/dev/null 2>&1; then
     echo "[NOTE] resend CLI not found (optional). Needed for Track C webhooks + staging email smoke."

@@ -1,15 +1,7 @@
 #!/usr/bin/env bash
-# Seed demo log fixtures (opt-in) so /admin/audit-logs has data to show.
-# A fresh `supabase db reset` leaves logs EMPTY by design; run this only when
-# you want demo data for functional testing of the admin log screens.
-# Run AFTER `supabase db reset` (requires seeded users to exist).
-# Usage: bash scripts/seed-demo-logs.sh
-#
-# For bulk performance testing (100K+ rows), use scripts/seed-bulk-audit-logs.sh instead.
 
 set -euo pipefail
 
-# Derive container from project_id so this works in forks (reuses dev-start.sh pattern).
 PROJECT_ID=$(grep -E '^project_id' supabase/config.toml | sed -E 's/project_id = "(.*)"/\1/')
 CONTAINER="supabase_db_${PROJECT_ID}"
 

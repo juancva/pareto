@@ -1,21 +1,14 @@
 #!/usr/bin/env bash
-# Seed 100K+ profile rows for performance testing.
-# Creates auth.users entries first (profiles auto-created by trigger),
-# then updates profiles with varied names for search testing.
-# Usage: bash scripts/seed-bulk-profiles.sh [count]
-#   count: total rows (default: 100000). Max recommended: 1000000.
 
 set -euo pipefail
 
 COUNT="${1:-100000}"
 BATCH=5000
-# Derive container from project_id so this works in forks (reuses dev-start.sh:282).
 PROJECT_ID=$(grep -E '^project_id' supabase/config.toml | sed -E 's/project_id = "(.*)"/\1/')
 CONTAINER="supabase_db_${PROJECT_ID}"
 
 echo "Seeding $COUNT users+profiles in batches of $BATCH..."
 
-# Clean previous bulk data
 echo "Cleaning previous bulk data..."
 docker exec "$CONTAINER" psql -U postgres -d postgres -c \
   "DELETE FROM public.profiles WHERE email LIKE 'bulk-perf-%@test.com';" 2>/dev/null || true
@@ -31,7 +24,6 @@ while [ "$OFFSET" -le "$COUNT" ]; do
   END=$((OFFSET + BATCH - 1))
   if [ "$END" -gt "$COUNT" ]; then END=$COUNT; fi
 
-  # Insert into auth.users (trigger creates profiles)
   docker exec "$CONTAINER" psql -U postgres -d postgres -c "
     INSERT INTO auth.users (
       id, instance_id, aud, role, email,
@@ -82,7 +74,6 @@ done
 echo ""
 echo "Updating profiles with names and roles..."
 
-# Update profiles with varied data (trigger creates them with minimal data)
 docker exec "$CONTAINER" psql -U postgres -d postgres -c "
   UPDATE public.profiles p
   SET

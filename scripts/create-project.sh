@@ -1,38 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Portable sed in-place: macOS uses -i '', GNU sed uses -i
 if sed --version 2>/dev/null | grep -q GNU; then
   sedi() { sed -i "$@"; }
 else
   sedi() { sed -i '' "$@"; }
 fi
 
-# =============================================================================
-# create-project.sh: Create a new project from the pareto template
-#
-# Usage: ./scripts/create-project.sh <project-name> [--no-github]
-#
-# Examples:
-#   ./scripts/create-project.sh findmyhome
-#   ./scripts/create-project.sh my-saas --no-github
-#
-# shadcn/ui primitive note (ADR-0076, 2026-04-13):
-#   New projects should use Base UI as the primitive: base-vega preset.
-#   pnpm dlx shadcn@latest init --style base-vega
-#
-#   If forking BEFORE Pareto tags base-ui-complete, use the legacy Radix preset:
-#   pnpm dlx shadcn@latest init --preset b1Z5tkzpI  (blue/Radix)
-#   pnpm dlx shadcn@latest init --preset bIkeymG    (neutral/Radix)
-#
-#   Standard: docs/standards/frontend-ui.md
-# =============================================================================
-
 PARETO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 PROJECT_NAME="${1:-}"
 CREATE_GITHUB=true
 
-# Parse flags
 shift || true
 for arg in "$@"; do
   case "$arg" in
@@ -51,7 +29,6 @@ fi
 
 TARGET_DIR="$HOME/code/$PROJECT_NAME"
 
-# Pre-flight checks
 echo "=== Pre-flight checks ==="
 
 if [[ -d "$TARGET_DIR" ]] && [[ "$(ls -A "$TARGET_DIR" 2>/dev/null)" ]]; then
@@ -71,7 +48,6 @@ fi
 
 echo "All checks passed."
 
-# Step 1: Copy pareto
 echo ""
 echo "=== Step 1: Copying pareto to $TARGET_DIR ==="
 mkdir -p "$TARGET_DIR"
@@ -81,25 +57,18 @@ rsync -a --exclude-from="$PARETO_DIR/.templateignore" \
 
 echo "Copied $(find "$TARGET_DIR" -type f | wc -l | tr -d ' ') files."
 
-# Step 2: Clean pareto-specific content
 echo ""
 echo "=== Step 2: Cleaning pareto-specific content ==="
 
-# Clear files that should exist but be empty in new projects
 : > "$TARGET_DIR/MEMORY.md"
 
-# Rename CLAUDE.md.template to CLAUDE.md (Pareto's CLAUDE.md is excluded)
 if [[ -f "$TARGET_DIR/CLAUDE.md.template" ]]; then
   mv "$TARGET_DIR/CLAUDE.md.template" "$TARGET_DIR/CLAUDE.md"
   echo "Created CLAUDE.md from template."
 fi
 
-# Remove dogfood-output if it survived (belt and suspenders)
 rm -rf "$TARGET_DIR/dogfood-output"
 
-# Filter docs/index.yml: drop entries whose path matches .templateignore
-# (Pareto-internal ADRs are excluded by rsync but still referenced in index.yml;
-# without this step every fork loads a broken Master Map.)
 if [[ -f "$TARGET_DIR/docs/index.yml" ]]; then
   TMP_INDEX=$(mktemp)
   python3 - "$PARETO_DIR/.templateignore" "$TARGET_DIR/docs/index.yml" "$TMP_INDEX" <<'PYEOF'
@@ -134,7 +103,6 @@ PYEOF
   echo "Filtered docs/index.yml: stripped entries matching .templateignore."
 fi
 
-# Update package.json name
 if command -v jq >/dev/null 2>&1; then
   tmp=$(mktemp)
   jq --arg name "$PROJECT_NAME" '.name = $name | .description = ""' "$TARGET_DIR/package.json" > "$tmp"
@@ -144,7 +112,6 @@ else
   echo "WARNING: jq not found. Update package.json name manually."
 fi
 
-# Update supabase config.toml project_id
 if [[ -f "$TARGET_DIR/supabase/config.toml" ]]; then
   sedi "s/project_id = \"pareto\"/project_id = \"$PROJECT_NAME\"/" "$TARGET_DIR/supabase/config.toml"
   echo "Updated supabase/config.toml project_id to '$PROJECT_NAME'."
@@ -152,35 +119,26 @@ fi
 
 echo "Cleanup complete."
 
-# Step 2.5: Assign unique ports (avoid conflicts with other local projects)
 echo ""
 echo "=== Step 2.5: Assigning unique ports ==="
 
-# Scan existing projects for the highest API port in use
-# Assumes projects live under ~/code/ (adjust if different)
 MAX_API_PORT=54321
 for toml in "$HOME/code/"*/supabase/config.toml; do
   [ -f "$toml" ] || continue
-  # Skip pareto and the new project itself (may exist from a failed run)
   [[ "$toml" == *"/pareto/"* ]] && continue
   [[ "$toml" == *"/$PROJECT_NAME/"* ]] && continue
-  # Read the API port specifically (scoped to [api] section)
-  # `|| true` keeps a sibling project without a parseable [api] port from
-  # aborting the whole fork under `set -euo pipefail`.
   PORT_VAL=$(grep -A5 '^\[api\]' "$toml" 2>/dev/null | grep -E '^\s*port\s*=' | head -1 | grep -oE '[0-9]+' || true)
   if [ -n "$PORT_VAL" ] && [ "$PORT_VAL" -gt "$MAX_API_PORT" ]; then
     MAX_API_PORT=$PORT_VAL
   fi
 done
 
-# Calculate slot: pareto=0, first fork=1, etc.
 SLOT=$(( (MAX_API_PORT - 54321) / 10 + 1 ))
 OFFSET=$(( SLOT * 10 ))
 DEV_PORT=$(( 3000 + SLOT ))
 
 echo "  Port slot: $SLOT (offset +$OFFSET)"
 
-# Verify no collision with existing projects
 API_PORT_CHECK=$(( 54321 + OFFSET ))
 for toml in "$HOME/code/"*/supabase/config.toml; do
   [ -f "$toml" ] || continue
@@ -192,7 +150,6 @@ for toml in "$HOME/code/"*/supabase/config.toml; do
   fi
 done
 
-# Replace port values in config.toml (anchored to 'port = ' or known config patterns)
 CONFIG_TOML="$TARGET_DIR/supabase/config.toml"
 sedi \
   -e "s/shadow_port = 54320/shadow_port = $(( 54320 + OFFSET ))/" \
@@ -207,26 +164,21 @@ sedi \
   -e "s/inspector_port = 8083/inspector_port = $(( 8083 + OFFSET ))/" \
   "$CONFIG_TOML"
 
-# Update auth.site_url and additional_redirect_urls from 3000 to project port
 sedi -e "s|127.0.0.1:3000|127.0.0.1:${DEV_PORT}|g" \
      -e "s|localhost:3000|localhost:${DEV_PORT}|g" "$CONFIG_TOML"
 
-# Update DEV_PORT default and package filter in dev-start.sh
 sedi "s/DEV_PORT_DEFAULT=\$((3000 +/DEV_PORT_DEFAULT=\$((${DEV_PORT} +/" "$TARGET_DIR/scripts/dev-start.sh"
 grep -q "DEV_PORT_DEFAULT=\$((${DEV_PORT} +" "$TARGET_DIR/scripts/dev-start.sh" || {
   echo "ERROR: could not set the dev port in scripts/dev-start.sh. Aborting."
   exit 1
 }
-# Note: @repo/ is the neutral workspace scope — no rename needed on fork.
 
-# Update .env.local.example with correct ports
 if [ -f "$TARGET_DIR/.env.local.example" ]; then
   sedi \
     -e "s|localhost:3000|localhost:${DEV_PORT}|g" \
     -e "s|127.0.0.1:54321|127.0.0.1:$(( 54321 + OFFSET ))|g" \
     "$TARGET_DIR/.env.local.example"
 fi
-# Same for monorepo layout
 if [ -f "$TARGET_DIR/apps/web/.env.example" ]; then
   sedi \
     -e "s|localhost:3000|localhost:${DEV_PORT}|g" \
@@ -244,9 +196,6 @@ echo "  Studio:        127.0.0.1:${STUDIO_PORT}"
 echo "  Next.js:       localhost:${DEV_PORT}"
 echo "Port assignment complete."
 
-# Migrations are copied as they are (ADR-0138): a schema dump loses revokes, rows and cron jobs.
-
-# Step 3: Initialize git
 echo ""
 echo "=== Step 3: Initializing git ==="
 cd "$TARGET_DIR"
@@ -255,7 +204,6 @@ git add .
 git commit -m "chore: initial setup from pareto" >/dev/null 2>&1
 echo "Created initial commit on main."
 
-# Step 4: GitHub repo (optional)
 if $CREATE_GITHUB; then
   echo ""
   echo "=== Step 4: Creating GitHub repo ==="
@@ -275,7 +223,6 @@ else
   git checkout -b dev >/dev/null 2>&1
 fi
 
-# Done
 echo ""
 echo "=== Done! ==="
 echo ""

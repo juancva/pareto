@@ -2,10 +2,6 @@ packages:
   - apps/*
   - packages/*
 
-# Build scripts pnpm v10 blocks by default. Without this allowlist every fork
-# prints an "Ignored build scripts" warning on install, and sharp/esbuild can
-# silently fail to build (breaking `pnpm build` + image optimization). Keep in
-# sync with what the install warning lists.
 onlyBuiltDependencies:
   - "@posthog/cli"
   - core-js

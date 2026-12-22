@@ -1,25 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# =============================================================================
-# create-project-light.sh: Fork-light profile.
-#
-# Wraps create-project.sh, then archives non-foundational ADRs so the new
-# project starts with ~10 ADRs (architectural inviolables) instead of ~95
-# (full Pareto-as-product history).
-#
-# Usage: ./scripts/create-project-light.sh <project-name> [--no-github]
-#
-# Examples:
-#   ./scripts/create-project-light.sh my-saas
-#   ./scripts/create-project-light.sh proof-of-concept --no-github
-#
-# Foundational ADR list: scripts/fork-profiles/foundational-adrs.txt
-# Archived ADRs land in:  docs/archive/fork-light-adrs-archive/
-#
-# ADR: docs/decisions/0103-fork-light-profile.md
-# =============================================================================
-
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PARETO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 PROJECT_NAME="${1:-}"
@@ -40,11 +21,9 @@ fi
 
 TARGET_DIR="$HOME/code/$PROJECT_NAME"
 
-# Delegate the heavy lifting (copy, port assignment, git init, GitHub).
 echo "=== Running create-project.sh (full profile baseline) ==="
 "$SCRIPT_DIR/create-project.sh" "$@"
 
-# At this point $TARGET_DIR exists, with an initial commit on main and dev.
 echo ""
 echo "=== Applying fork-light profile: filtering ADRs ==="
 
@@ -58,11 +37,6 @@ fi
 
 mkdir -p "$ARCHIVE_DIR"
 
-# Parse foundational IDs and build a grep pattern that matches "<ID>-" at
-# filename start. Validate each ID is exactly 4 digits to prevent regex
-# injection (a forker writing `.*` would silently match every ADR and turn
-# fork-light into fork-full). Use `while read` instead of `for in $var` to
-# avoid pathname expansion on tokens containing glob characters.
 GREP_PATTERN=""
 while IFS= read -r id; do
   if [[ ! "$id" =~ ^[0-9]{4}$ ]]; then
@@ -84,7 +58,6 @@ fi
 KEPT=0
 ARCHIVED=0
 
-# Iterate ADR files. Skip README.md and the archive/ subfolder.
 shopt -s nullglob
 for adr in "$ADR_DIR"/*.md; do
   fname=$(basename "$adr")
@@ -99,7 +72,6 @@ for adr in "$ADR_DIR"/*.md; do
 done
 shopt -u nullglob
 
-# Write the archive index.
 cat > "$ARCHIVE_DIR/INDEX.md" <<'EOF'
 # Fork-Light ADR Archive
 
@@ -146,12 +118,8 @@ if [[ "$ARCHIVED" -eq 0 ]]; then
   exit 0
 fi
 
-# Commit the profile delta on BOTH branches so main (the "forkable snapshot"
-# per CLAUDE.md branch strategy) and dev start in the same fork-light state.
-# create-project.sh leaves the working tree on 'dev'.
 cd "$TARGET_DIR"
 
-# Verify create-project.sh actually initialized a git repo before committing.
 if ! git rev-parse --git-dir >/dev/null 2>&1; then
   echo "ERROR: $TARGET_DIR is not a git repository. create-project.sh likely failed; not committing."
   exit 1
@@ -160,15 +128,12 @@ fi
 git add docs/decisions docs/archive
 COMMIT_MSG="chore: apply fork-light profile (archive $ARCHIVED historical ADRs)"
 
-# Stage 1: commit on the current branch (dev).
 if ! git commit -m "$COMMIT_MSG"; then
   echo "WARN: commit on $(git rev-parse --abbrev-ref HEAD) failed (likely no changes or pre-commit hook). Files moved but not committed."
   exit 0
 fi
 DEV_COMMIT=$(git rev-parse HEAD)
 
-# Stage 2: replay the same change on main so the "ultra-clean forkable" branch
-# reflects the profile too. Use cherry-pick to keep one commit, identical SHA tree.
 if git show-ref --verify --quiet refs/heads/main; then
   git checkout main >/dev/null 2>&1
   if ! git cherry-pick "$DEV_COMMIT" >/dev/null 2>&1; then
@@ -178,7 +143,6 @@ if git show-ref --verify --quiet refs/heads/main; then
   git checkout dev >/dev/null 2>&1
 fi
 
-# Push both branches if create-project.sh published a remote.
 if git rev-parse --abbrev-ref --symbolic-full-name @{u} >/dev/null 2>&1; then
   for branch in main dev; do
     if git show-ref --verify --quiet "refs/heads/$branch"; then

@@ -1,25 +1,17 @@
 #!/usr/bin/env bash
-# Shared smoke-test helpers for /setup-providers and its sub-skills.
-# All output is REDACTED: prints VAR_NAME: SET|MISSING, NEVER the value.
-# Source this file or invoke functions via: bash scripts/smoke.sh <function> <args>
-# Make executable: chmod +x scripts/smoke.sh
 
 set -euo pipefail
 
 PROJECT_ROOT="${PROJECT_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 ENV_LOCAL_PATH="${ENV_LOCAL_PATH:-${PROJECT_ROOT}/apps/web/.env.local}"
 
-# check_env_var <VAR_NAME>
-# Prints "VAR_NAME: SET" or "VAR_NAME: MISSING". Never prints the value.
 check_env_var() {
   local var_name="$1"
   if [ ! -f "$ENV_LOCAL_PATH" ]; then
     echo "${var_name}: MISSING (no .env.local at ${ENV_LOCAL_PATH})"
     return 1
   fi
-  # Match lines like VAR=value, VAR="value", or `export VAR=value`; ignore commented/empty.
   if grep -qE "^[[:space:]]*(export[[:space:]]+)?${var_name}=.+$" "$ENV_LOCAL_PATH" 2>/dev/null; then
-    # Confirm value is non-empty after the =.
     local raw
     raw="$(grep -E "^[[:space:]]*(export[[:space:]]+)?${var_name}=" "$ENV_LOCAL_PATH" | head -n1 | cut -d= -f2-)"
     raw="${raw%\"}"; raw="${raw#\"}"; raw="${raw%\'}"; raw="${raw#\'}"
@@ -34,8 +26,6 @@ check_env_var() {
   return 1
 }
 
-# curl_endpoint <url> <expected_http_code>
-# Prints "PASS (HTTP <code>)" or "FAIL (HTTP <code>)". No auth headers passed.
 curl_endpoint() {
   local url="$1"
   local expected="$2"
@@ -49,8 +39,6 @@ curl_endpoint() {
   return 1
 }
 
-# parse_supabase_status
-# Returns: local_running | local_stopped | error
 parse_supabase_status() {
   if ! command -v supabase >/dev/null 2>&1; then
     echo "error"
@@ -60,7 +48,6 @@ parse_supabase_status() {
     echo "local_running"
     return 0
   fi
-  # status exits non-zero when stack is stopped; distinguish from harder failure.
   if supabase --version >/dev/null 2>&1; then
     echo "local_stopped"
     return 0
@@ -69,10 +56,6 @@ parse_supabase_status() {
   return 1
 }
 
-# check_existing_config
-# Detects pre-existing provider configuration to drive idempotency prompts.
-# Prints one or more lines: supabase_external | vercel_linked | resend_configured
-# Prints "none" if nothing detected. Always exits 0.
 check_existing_config() {
   local found=0
 
@@ -101,8 +84,6 @@ check_existing_config() {
   return 0
 }
 
-# log_redacted <message> <var_name>
-# Logs the message + var status (SET/MISSING), never the value.
 log_redacted() {
   local message="$1"
   local var_name="${2:-}"
@@ -119,18 +100,9 @@ log_redacted() {
   echo "[INFO] ${message} | ${var_name}: ${status}"
 }
 
-# ── Email smoke (email-activation v5) ────────────────────────────────────────
-# local:   real signup -> GoTrue sends the branded confirmation email -> assert
-#          the baked brand string lands in Mailpit. Proves templates + transport.
-# staging: send a branded test via the Resend CLI to its always-delivered sink,
-#          read it back, assert brand. Proves the remote transport (CLI-first per
-#          tool-cli-first-policy.md). Sends real mail, so it is OPT-IN (arg=staging).
 SUPABASE_API_URL="${SUPABASE_API_URL:-http://127.0.0.1:54321}"
 MAILPIT_URL="${MAILPIT_URL:-http://127.0.0.1:54324}"
 
-# read_app_name -> configured app_name (brand assertion target), or "App" fallback.
-# Reads via PostgREST (get_public_app_settings is granted to anon) rather than a
-# psql client: the local DB runs in Docker and psql is often not on the host PATH.
 read_app_name() {
   local key name
   key="$(local_publishable_key)"
@@ -142,8 +114,6 @@ read_app_name() {
   [ -n "$name" ] && echo "$name" || echo "App"
 }
 
-# local_publishable_key -> local anon/publishable key, used ONLY as a request
-# header (never printed). Prefers .env.local; falls back to `supabase status`.
 local_publishable_key() {
   local key=""
   if [ -f "$ENV_LOCAL_PATH" ]; then
@@ -156,7 +126,6 @@ local_publishable_key() {
   echo "$key"
 }
 
-# smoke_email_local
 smoke_email_local() {
   echo "[smoke_email] mode=local (Mailpit ${MAILPIT_URL})"
 
@@ -178,7 +147,6 @@ smoke_email_local() {
   fi
   test_email="smoke-$(date +%s)-${RANDOM}@example.com"
 
-  # Trigger a signup -> GoTrue sends the branded confirmation email to Mailpit.
   local http
   http="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 \
     -X POST "${SUPABASE_API_URL}/auth/v1/signup" \
@@ -189,7 +157,6 @@ smoke_email_local() {
     return 1
   fi
 
-  # Poll Mailpit for the confirmation email (max ~15s).
   local i msg_id=""
   for i in $(seq 1 15); do
     msg_id="$(curl -s --max-time 5 "${MAILPIT_URL}/api/v1/search?query=to:${test_email}" \
@@ -202,7 +169,6 @@ smoke_email_local() {
     return 1
   fi
 
-  # Assert the baked brand string is present in the rendered email.
   local body
   body="$(curl -s --max-time 5 "${MAILPIT_URL}/api/v1/message/${msg_id}" | jq -r '.HTML // .Text // empty' 2>/dev/null || true)"
   if echo "$body" | grep -qF "$app_name"; then
@@ -213,7 +179,6 @@ smoke_email_local() {
   return 1
 }
 
-# smoke_email_staging
 smoke_email_staging() {
   echo "[smoke_email] mode=staging (Resend CLI -> delivered@resend.dev)"
 
@@ -233,7 +198,6 @@ smoke_email_staging() {
     return 1
   fi
 
-  # Send a branded test to Resend's always-delivered sink, then read it back.
   local send_out email_id
   send_out="$(resend emails send \
     --from "$from_email" \
@@ -256,7 +220,6 @@ smoke_email_staging() {
   return 1
 }
 
-# smoke_email [local|staging]   (default: local)
 smoke_email() {
   local mode="${1:-local}"
   case "$mode" in
@@ -266,20 +229,9 @@ smoke_email() {
   esac
 }
 
-# ── app_role JWT claim smoke (ADR-0129) ──────────────────────────────────────
-# Logs in and asserts the JWT carries the app_role claim injected by
-# public.custom_access_token_hook. The claim is an OPTIMIZATION (ADR-0129):
-# when it is missing the app still works but edge role-gating and instant
-# role-aware redirect silently degrade to DB round-trips — so this check
-# FAILS LOUDLY instead of letting the degradation pass unnoticed.
-# Defaults target the LOCAL stack with seed credentials; override all three
-# vars to verify a remote project (use a real account there, never seed creds).
 SMOKE_CLAIM_EMAIL="${SMOKE_CLAIM_EMAIL:-bulk-00001@example.com}"
 SMOKE_CLAIM_PASSWORD="${SMOKE_CLAIM_PASSWORD:-Password123!}"
 
-# jwt_payload_json <jwt>
-# Prints the decoded payload (second segment, base64url) as JSON. Internal:
-# callers must never echo the token itself.
 jwt_payload_json() {
   local seg pad
   seg="$(printf '%s' "$1" | cut -d. -f2 | tr '_-' '/+')"
@@ -290,7 +242,6 @@ jwt_payload_json() {
   printf '%s' "$seg" | base64 -d 2>/dev/null || true
 }
 
-# smoke_app_role_claim
 smoke_app_role_claim() {
   local api_url="${SUPABASE_API_URL%/}"
   echo "[smoke_app_role_claim] target=${api_url}"
@@ -302,8 +253,6 @@ smoke_app_role_claim() {
     return 1
   fi
 
-  # Password-grant login. The token is held in a variable and decoded locally;
-  # it is NEVER printed (redaction policy of this file).
   access_token="$(curl -s --max-time 15 \
     -X POST "${api_url}/auth/v1/token?grant_type=password" \
     -H "apikey: ${key}" -H 'Content-Type: application/json' \
@@ -330,7 +279,6 @@ smoke_app_role_claim() {
   return 1
 }
 
-# CLI dispatcher.
 if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
   cmd="${1:-}"
   shift || true
