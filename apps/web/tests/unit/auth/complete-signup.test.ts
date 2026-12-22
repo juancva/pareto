@@ -62,14 +62,15 @@ describe("completeSignup", () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it("does nothing without the signup flags", async () => {
-    await run("next=/portal");
+  it("does nothing on /callback without the signup flags", async () => {
+    await run("next=/portal", SESSION, "auth/callback");
     expect(mockRpc).not.toHaveBeenCalled();
     expect(mockFetch).not.toHaveBeenCalled();
   });
 
-  it("records the versions the page showed, for the user of the session", async () => {
+  it("records the versions the page showed, and sends no welcome email without its flag", async () => {
     await run("consent=3,2");
+    expect(mockFetch).not.toHaveBeenCalled();
     expect(mockRpc.mock.calls).toEqual([
       [
         "record_consent",
@@ -129,6 +130,7 @@ describe("completeSignup", () => {
     ["welcome=1", "auth/callback"],
     ["welcome=1&consent=3,2", "auth/callback"],
     ["welcome=1", "auth/confirm"],
+    ["next=/portal", "auth/confirm"],
   ] as const)(
     "records nothing for a new account that was shown no terms, and raises an alert (%s on %s)",
     async (query, source) => {
@@ -143,10 +145,14 @@ describe("completeSignup", () => {
     },
   );
 
+  it("raises no alert on /callback for an account that is not new", async () => {
+    await run("next=/portal", SESSION, "auth/callback");
+    expect(mockLogError).not.toHaveBeenCalled();
+  });
+
   it.each(["auth/callback", "auth/confirm"] as const)(
-    "raises no alert on %s when no terms are published or the account is not new",
+    "raises no alert on %s when no terms are published",
     async (source) => {
-      await run("next=/portal", SESSION, source);
       published.clear();
       await run("welcome=1", SESSION, source);
       expect(mockLogError).not.toHaveBeenCalled();

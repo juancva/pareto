@@ -86,7 +86,7 @@ describe("/confirm page", () => {
     });
   });
 
-  it.each(["signup", "email"])(
+  it.each(["signup", "email", "invite"])(
     "asks a %s link for the terms before it records them",
     async (type) => {
       await openLink({ token_hash: "hash", type });
@@ -120,11 +120,14 @@ describe("/confirm page", () => {
     expect(form.get("consent")).toBe("5,5");
   });
 
-  it("mentions no terms when the link is not a sign-up", async () => {
-    await openLink({ token_hash: "hash", type: "magiclink" });
-    expect(screen.queryByText(/you accept/)).not.toBeInTheDocument();
-    expect(submittedFields()).not.toHaveProperty("consent");
-  });
+  it.each(["recovery", "magiclink", "email_change"])(
+    "mentions no terms on a %s link",
+    async (type) => {
+      await openLink({ token_hash: "hash", type });
+      expect(screen.queryByText(/you accept/)).not.toBeInTheDocument();
+      expect(submittedFields()).not.toHaveProperty("consent");
+    },
+  );
 
   it("mentions no terms until both pages are published", async () => {
     mockGetLegalPage.mockImplementation(async (slug: string) =>

@@ -23,13 +23,14 @@ export async function completeSignup({
   session,
   source,
 }: CompleteSignupParams): Promise<void> {
-  const isNewAccount = flags.get("welcome") === "1";
-  const shownVersions = (source === "auth/confirm" && flags.get("consent")) || undefined;
-  if (shownVersions || isNewAccount) {
+  const wantsWelcomeEmail = flags.get("welcome") === "1";
+  const cameThroughConfirm = source === "auth/confirm";
+  if (cameThroughConfirm || wantsWelcomeEmail) {
+    const shownVersions = (cameThroughConfirm && flags.get("consent")) || undefined;
     await recordShownConsent({ source, shownVersions, userId: session?.user.id, requestHeaders });
   }
 
-  if (isNewAccount && session?.access_token) {
+  if (wantsWelcomeEmail && session?.access_token) {
     const { error } = await requestWelcomeEmail(supabase);
     if (error) {
       void logError(
