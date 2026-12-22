@@ -560,6 +560,7 @@ export type Database = {
         Args: {
           p_avatar_url?: string;
           p_clear_avatar?: boolean;
+          p_expected_updated_at?: string;
           p_first_name?: string;
           p_last_name?: string;
           p_user_id: string;
@@ -630,6 +631,7 @@ export type Database = {
           description: string;
           is_public: boolean;
           key: string;
+          updated_at: string;
           value: Json;
           value_type: string;
         }[];
@@ -814,10 +816,14 @@ export type Database = {
           isSetofReturn: false;
         };
       };
-      update_user_app_role: { Args: { p_new_role: string; p_user_id: string }; Returns: Json };
+      update_user_app_role: {
+        Args: { p_expected_updated_at?: string; p_new_role: string; p_user_id: string };
+        Returns: Json;
+      };
       upsert_app_setting: {
         Args: {
           p_description?: string;
+          p_expected_updated_at?: string;
           p_is_public?: boolean;
           p_key: string;
           p_value: Json;

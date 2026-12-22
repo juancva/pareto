@@ -17,20 +17,27 @@ async function refusalOf(error: unknown, userId: string, onOwnAccount: AppErrorC
   return data?.claims.sub === userId ? new AppError(onOwnAccount, { cause: error }) : failure;
 }
 
+interface UpdateRoleInput {
+  userId: string;
+  newRole: "admin" | "standard";
+  expectedUpdatedAt: string;
+}
+
 function useUpdateUserRole() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ userId, newRole }: { userId: string; newRole: "admin" | "standard" }) => {
+    mutationFn: async ({ userId, newRole, expectedUpdatedAt }: UpdateRoleInput) => {
       const supabase = createClient();
       const { data, error } = await supabase.rpc("update_user_app_role", {
         p_user_id: userId,
         p_new_role: newRole,
+        p_expected_updated_at: expectedUpdatedAt,
       });
       if (error) throw await refusalOf(error, userId, "cannot_change_own_role");
-      return data as { id: string; app_role: string };
+      return data as { id: string; app_role: string; updated_at: string };
     },
-    onSuccess: () => {
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
     },
     onError: (err) => reportFailure("admin.update-role", err),

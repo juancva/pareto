@@ -58,6 +58,27 @@ describe("upsertAppSettingAction — discriminated union (Wave 3A)", () => {
     );
   });
 
+  it("sends the version that the edit started from", async () => {
+    await upsertAppSettingAction({
+      key: "app_name",
+      value: "Pareto",
+      expectedUpdatedAt: "2026-05-02T01:00:00Z",
+    });
+    expect(mockRpc).toHaveBeenCalledWith(
+      "upsert_app_setting",
+      expect.objectContaining({ p_expected_updated_at: "2026-05-02T01:00:00Z" }),
+    );
+  });
+
+  it("reports a conflict when another admin saved first", async () => {
+    mockRpc.mockResolvedValueOnce({
+      data: null,
+      error: { code: "40001", message: "concurrent_modification" },
+    });
+    const result = await upsertAppSettingAction({ key: "app_name", value: "Pareto" });
+    expect(result.error?.code).toBe("conflict");
+  });
+
   it("accepts a valid support_email", async () => {
     const result = await upsertAppSettingAction({
       key: "support_email",

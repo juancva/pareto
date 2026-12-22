@@ -17,14 +17,6 @@
       "count": 1
     }
   },
-  "apps/web/components/admin/admin-audit-log-table.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "apps/web/components/admin/audit-log/detail-sheet.tsx": {
     "max-lines-per-function": {
       "count": 1
@@ -40,17 +32,7 @@
       "count": 1
     }
   },
-  "apps/web/components/admin/legal-page-editor.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "apps/web/components/admin/settings-tabs/notifications-tab.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/components/admin/settings-tabs/sign-in-methods-card.tsx": {
     "max-lines-per-function": {
       "count": 1
     }

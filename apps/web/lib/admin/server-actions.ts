@@ -3,7 +3,7 @@
 import { z } from "zod/v4";
 
 import { env } from "@/lib/env";
-import { actionFail, actionOk, type ActionResult } from "@/lib/actions/types";
+import { type ActionError, actionFail, actionOk, type ActionResult } from "@/lib/actions/types";
 import { failAction, type CodeOverrides } from "@/lib/errors/fail-action";
 import { logAudit, logError } from "@/lib/logging";
 import { requireAdminAction, type ActiveUserContext } from "@/lib/auth/action-guards";
@@ -151,7 +151,19 @@ export async function sendPasswordResetEmailAction(
 const changeEmailInputSchema = z.object({
   userId: z.guid(),
   newEmail: z.email(),
+  expectedUpdatedAt: z.iso.datetime({ offset: true }),
 });
+
+async function hasProfileVersion(userId: string, updatedAt: string): Promise<boolean> {
+  const { data, error } = await createServiceClient()
+    .from("profiles")
+    .select("id")
+    .eq("id", userId)
+    .eq("updated_at", updatedAt)
+    .maybeSingle();
+  if (error) throw error;
+  return data !== null;
+}
 
 async function readSessionId(ctx: ActiveUserContext): Promise<string> {
   const { data, error } = await ctx.supabase.auth.getClaims();
@@ -173,6 +185,18 @@ async function closeSessions(targetUserId: string, keptSessionId?: string): Prom
     { code: error.code },
     { alert: true },
   );
+}
+
+async function updateEmailOfVersion(
+  userId: string,
+  { newEmail, expectedUpdatedAt }: z.infer<typeof changeEmailInputSchema>,
+): Promise<ActionError | null> {
+  if (!(await hasProfileVersion(userId, expectedUpdatedAt))) return actionFail("conflict");
+
+  const { error } = await createServiceClient().auth.admin.updateUserById(userId, {
+    email: newEmail,
+  });
+  return error && failAction("changeUserEmailAction", error, ADMIN_AUTH_CODES);
 }
 
 export async function changeUserEmailAction(input: unknown): Promise<ActionResult<{ ok: true }>> {
@@ -200,12 +224,8 @@ export async function changeUserEmailAction(input: unknown): Promise<ActionResul
     const isSelf = guard.data.targetUserId === ctx.user.id;
     const keptSessionId = isSelf ? await readSessionId(ctx) : undefined;
 
-    const { error } = await supabase.auth.admin.updateUserById(guard.data.targetUserId, {
-      email: parsed.data.newEmail,
-    });
-    if (error) {
-      return failAction("changeUserEmailAction", error, ADMIN_AUTH_CODES);
-    }
+    const refusal = await updateEmailOfVersion(guard.data.targetUserId, parsed.data);
+    if (refusal) return refusal;
 
     await closeSessions(guard.data.targetUserId, keptSessionId);
 

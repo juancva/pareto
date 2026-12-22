@@ -8,6 +8,7 @@ const {
   mockUpdateUserById,
   mockGetUserById,
   mockProfileSelect,
+  mockVersionSelect,
   mockResetPasswordForEmail,
   mockRpc,
   mockGetClaims,
@@ -19,6 +20,7 @@ const {
   mockUpdateUserById: vi.fn(),
   mockGetUserById: vi.fn(),
   mockProfileSelect: vi.fn(),
+  mockVersionSelect: vi.fn(),
   mockResetPasswordForEmail: vi.fn(),
   mockRpc: vi.fn(),
   mockGetClaims: vi.fn(),
@@ -52,6 +54,9 @@ vi.mock("@/lib/supabase/service", () => ({
       select: () => ({
         eq: () => ({
           maybeSingle: mockProfileSelect,
+          eq: (_column: string, value: string) => ({
+            maybeSingle: () => mockVersionSelect(value),
+          }),
         }),
       }),
     }),
@@ -62,6 +67,7 @@ const ADMIN_ACTOR = "11111111-1111-4111-8111-111111111111";
 const STANDARD_TARGET = "22222222-2222-4222-8222-222222222222";
 const ADMIN_TARGET = "33333333-3333-4333-8333-333333333333";
 
+const LOADED_VERSION = "2026-12-22T10:00:00.123456+00:00";
 const ADMIN_SESSION = "44444444-4444-4444-8444-444444444444";
 
 const ADMIN_CTX = {
@@ -86,6 +92,10 @@ beforeEach(() => {
   mockRequireAdminAction.mockResolvedValue(ADMIN_CTX);
   mockLogAudit.mockResolvedValue(undefined);
   mockLogError.mockResolvedValue(undefined);
+  mockVersionSelect.mockImplementation(async (version) => ({
+    data: version === LOADED_VERSION ? { id: STANDARD_TARGET } : null,
+    error: null,
+  }));
   mockProfileSelect.mockResolvedValue({
     data: { id: STANDARD_TARGET, app_role: "standard" },
     error: null,
@@ -349,6 +359,7 @@ describe("changeUserEmailAction", () => {
       const res = await changeUserEmailAction({
         userId: STANDARD_TARGET,
         newEmail: "new@example.com",
+        expectedUpdatedAt: LOADED_VERSION,
       });
 
       expect(res.error?.code).toBe("forbidden");
@@ -367,6 +378,7 @@ describe("changeUserEmailAction", () => {
       const res = await changeUserEmailAction({
         userId: ADMIN_TARGET,
         newEmail: "new@example.com",
+        expectedUpdatedAt: LOADED_VERSION,
       });
 
       expect(res.error?.code).toBe("cannot_modify_admin");
@@ -389,6 +401,7 @@ describe("changeUserEmailAction", () => {
       const res = await changeUserEmailAction({
         userId: ADMIN_ACTOR,
         newEmail: "self-new@example.com",
+        expectedUpdatedAt: LOADED_VERSION,
       });
 
       expect(res).toEqual({ data: { ok: true }, error: null });
@@ -403,6 +416,7 @@ describe("changeUserEmailAction", () => {
       const res = await changeUserEmailAction({
         userId: STANDARD_TARGET,
         newEmail: "new@example.com",
+        expectedUpdatedAt: LOADED_VERSION,
       });
 
       expect(res.error?.code).toBe("not_found");
@@ -417,12 +431,42 @@ describe("changeUserEmailAction", () => {
     });
   });
 
+  describe("version check", () => {
+    const change = (expectedUpdatedAt: unknown) =>
+      changeUserEmailAction({
+        userId: STANDARD_TARGET,
+        newEmail: "new@example.com",
+        expectedUpdatedAt,
+      });
+
+    it("changes nothing when another admin saved the user first", async () => {
+      const res = await change("2026-12-22T09:00:00+00:00");
+      expect(res).toEqual({ data: null, error: { code: "conflict" } });
+      expect(mockUpdateUserById).not.toHaveBeenCalled();
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+
+    it("changes nothing when the version cannot be read", async () => {
+      mockVersionSelect.mockResolvedValue({ data: null, error: { message: "down" } });
+      expect(await change(LOADED_VERSION)).toEqual({
+        data: null,
+        error: { code: "unexpected", reference: expect.any(String) },
+      });
+      expect(mockUpdateUserById).not.toHaveBeenCalled();
+    });
+
+    it("rejects a request without a version", async () => {
+      expect(await change(undefined)).toEqual({ data: null, error: { code: "invalid_input" } });
+    });
+  });
+
   describe("happy path", () => {
     it("closes the user's sessions, and alerts without failing when it cannot", async () => {
       mockRpc.mockResolvedValue({ error: { message: "down", code: "XX000" } });
       const res = await changeUserEmailAction({
         userId: STANDARD_TARGET,
         newEmail: "new@example.com",
+        expectedUpdatedAt: LOADED_VERSION,
       });
 
       expect(mockRpc).toHaveBeenCalledWith("close_user_sessions", { p_user_id: STANDARD_TARGET });
@@ -440,7 +484,11 @@ describe("changeUserEmailAction", () => {
         data: { id: ADMIN_ACTOR, app_role: "admin" },
         error: null,
       });
-      await changeUserEmailAction({ userId: ADMIN_ACTOR, newEmail: "self-new@example.com" });
+      await changeUserEmailAction({
+        userId: ADMIN_ACTOR,
+        newEmail: "self-new@example.com",
+        expectedUpdatedAt: LOADED_VERSION,
+      });
       expect(mockRpc).toHaveBeenCalledExactlyOnceWith("close_user_sessions", {
         p_user_id: ADMIN_ACTOR,
         p_kept_session_id: ADMIN_SESSION,
@@ -456,6 +504,7 @@ describe("changeUserEmailAction", () => {
       const res = await changeUserEmailAction({
         userId: ADMIN_ACTOR,
         newEmail: "self-new@example.com",
+        expectedUpdatedAt: LOADED_VERSION,
       });
       expect(res.error?.code).toBe("unexpected");
       expect(mockUpdateUserById).not.toHaveBeenCalled();
@@ -465,6 +514,7 @@ describe("changeUserEmailAction", () => {
       const res = await changeUserEmailAction({
         userId: STANDARD_TARGET,
         newEmail: "new@example.com",
+        expectedUpdatedAt: LOADED_VERSION,
       });
 
       expect(res).toEqual({ data: { ok: true }, error: null });
@@ -494,6 +544,7 @@ describe("changeUserEmailAction", () => {
       const res = await changeUserEmailAction({
         userId: STANDARD_TARGET,
         newEmail: "taken@example.com",
+        expectedUpdatedAt: LOADED_VERSION,
       });
 
       expect(res.error?.code).toBe("email_exists");
@@ -509,6 +560,7 @@ describe("changeUserEmailAction", () => {
       const res = await changeUserEmailAction({
         userId: STANDARD_TARGET,
         newEmail: "new@example.com",
+        expectedUpdatedAt: LOADED_VERSION,
       });
 
       expect(res.error?.code).toBe("not_found");
@@ -523,6 +575,7 @@ describe("changeUserEmailAction", () => {
       const res = await changeUserEmailAction({
         userId: STANDARD_TARGET,
         newEmail: "weird@example.com",
+        expectedUpdatedAt: LOADED_VERSION,
       });
 
       expect(res.error?.code).toBe("invalid_email");
@@ -537,6 +590,7 @@ describe("changeUserEmailAction", () => {
       const res = await changeUserEmailAction({
         userId: STANDARD_TARGET,
         newEmail: "new@example.com",
+        expectedUpdatedAt: LOADED_VERSION,
       });
 
       expect(res.error).toEqual({ code: "unexpected", reference: expect.any(String) });

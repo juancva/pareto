@@ -1,34 +1,36 @@
 "use client";
 
-import { useQueryState, parseAsStringLiteral } from "nuqs";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { LegalPageEditor } from "@/components/admin/legal-page-editor";
 import { LegalPageLoader } from "@/components/admin/settings-tabs/legal-page-loader";
-import { LegalPageConflictError, legalKeys } from "@repo/hooks";
-import { useQueryClient } from "@tanstack/react-query";
-import { ERROR_TEXT } from "@repo/db/errors";
-import { unwrapAction } from "@/lib/actions/types";
-import { upsertLegalPageAction } from "@/lib/actions/admin/upsert-legal-page";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useSaveLegalPage } from "@/lib/hooks/use-save-legal-page";
 
 const LEGAL_SUBTABS = ["terms", "privacy"] as const;
+type LegalSubtab = (typeof LEGAL_SUBTABS)[number];
+
+const SUBTAB_LABELS: Record<LegalSubtab, string> = {
+  terms: "Terms of Service",
+  privacy: "Privacy Policy",
+};
+
+function LegalSubtabPanel({ slug }: { slug: LegalSubtab }) {
+  const saveLegalPage = useSaveLegalPage();
+  return (
+    <LegalPageLoader slug={slug}>
+      {(page) => (
+        <LegalPageEditor
+          slug={slug}
+          initialContent={page.contentHtml}
+          updatedAt={page.updatedAt}
+          onSave={saveLegalPage}
+        />
+      )}
+    </LegalPageLoader>
+  );
+}
 
 export function LegalTabContent() {
-  const queryClient = useQueryClient();
-  const handleSave = async (data: {
-    slug: "terms" | "privacy";
-    title: string;
-    contentHtml: string;
-    isPublished: boolean;
-    expectedUpdatedAt: string | null;
-  }) => {
-    const result = await upsertLegalPageAction(data);
-    if (result.error?.code === "conflict") {
-      throw new LegalPageConflictError(null, ERROR_TEXT.conflict);
-    }
-    const { updatedAt } = unwrapAction(result);
-    queryClient.invalidateQueries({ queryKey: legalKeys.all });
-    return { updatedAt };
-  };
   const [subtab, setSubtab] = useQueryState(
     "subtab",
     parseAsStringLiteral(LEGAL_SUBTABS).withDefault("terms").withOptions({ clearOnDefault: true }),
@@ -38,7 +40,7 @@ export function LegalTabContent() {
     <TabsContent value="legal" className="flex flex-col gap-6">
       <Tabs
         value={subtab}
-        onValueChange={(v) => setSubtab(v as (typeof LEGAL_SUBTABS)[number])}
+        onValueChange={(value) => setSubtab(value as LegalSubtab)}
         className="gap-6"
       >
         <TabsList
@@ -46,46 +48,22 @@ export function LegalTabContent() {
           aria-label="Legal pages"
           className="border-border-divider w-full justify-start border-b"
         >
-          <TabsTrigger
-            value="terms"
-            className="flex-none data-active:border-transparent data-active:bg-transparent"
-          >
-            Terms of Service
-          </TabsTrigger>
-          <TabsTrigger
-            value="privacy"
-            className="flex-none data-active:border-transparent data-active:bg-transparent"
-          >
-            Privacy Policy
-          </TabsTrigger>
+          {LEGAL_SUBTABS.map((slug) => (
+            <TabsTrigger
+              key={slug}
+              value={slug}
+              className="flex-none data-active:border-transparent data-active:bg-transparent"
+            >
+              {SUBTAB_LABELS[slug]}
+            </TabsTrigger>
+          ))}
         </TabsList>
 
-        <TabsContent value="terms">
-          <LegalPageLoader slug="terms">
-            {(page) => (
-              <LegalPageEditor
-                slug="terms"
-                initialContent={page.contentHtml}
-                updatedAt={page.updatedAt}
-                updatedByName={page.updatedByName ?? null}
-                onSave={handleSave}
-              />
-            )}
-          </LegalPageLoader>
-        </TabsContent>
-        <TabsContent value="privacy">
-          <LegalPageLoader slug="privacy">
-            {(page) => (
-              <LegalPageEditor
-                slug="privacy"
-                initialContent={page.contentHtml}
-                updatedAt={page.updatedAt}
-                updatedByName={page.updatedByName ?? null}
-                onSave={handleSave}
-              />
-            )}
-          </LegalPageLoader>
-        </TabsContent>
+        {LEGAL_SUBTABS.map((slug) => (
+          <TabsContent key={slug} value={slug}>
+            <LegalSubtabPanel slug={slug} />
+          </TabsContent>
+        ))}
       </Tabs>
     </TabsContent>
   );

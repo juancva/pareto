@@ -10,8 +10,9 @@ import { changeUserEmailAction } from "@/lib/admin/server-actions";
 
 interface UpdateProfileInput {
   userId: string;
-  firstName: string;
-  lastName: string;
+  expectedUpdatedAt: string;
+  firstName?: string;
+  lastName?: string;
   avatarUrl?: string;
   clearAvatar?: boolean;
 }
@@ -28,11 +29,12 @@ export function useAdminUpdateProfile() {
         p_last_name: input.lastName,
         p_avatar_url: input.avatarUrl,
         p_clear_avatar: input.clearAvatar ?? false,
+        p_expected_updated_at: input.expectedUpdatedAt,
       });
       if (error) throw toAppError(error);
-      return data;
+      return data as { id: string; updated_at: string };
     },
-    onSuccess: () => {
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
     },
     onError: (err) => reportFailure("admin.update-profile", err),
@@ -42,15 +44,15 @@ export function useAdminUpdateProfile() {
 interface UpdateEmailInput {
   userId: string;
   newEmail: string;
+  expectedUpdatedAt: string;
 }
 
 export function useAdminUpdateEmail() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ userId, newEmail }: UpdateEmailInput) =>
-      unwrapAction(await changeUserEmailAction({ userId, newEmail })),
-    onSuccess: () => {
+    mutationFn: async (input: UpdateEmailInput) => unwrapAction(await changeUserEmailAction(input)),
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
     },
     onError: (err) => reportFailure("admin.update-email", err),

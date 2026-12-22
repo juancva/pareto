@@ -69,7 +69,7 @@ Then use `bg-brand text-brand-foreground`.
 - Look for an existing component before building one. The order is in [frontend-ui.md](docs/standards/frontend-ui.md) section 1.
 - Unstyled primitives come from `radix-ui`. Base UI is not installed.
 - Page content goes inside `PageShell` (`apps/web/components/page-shell.tsx`), which owns width and padding.
-- Rich text input is `RichTextEditor` (`apps/web/components/rich-text-editor.tsx`). It loads the editor only on the routes that use it. Save its HTML through `sanitizeHtml()` and show it with `HtmlRenderer`.
+- Rich text input is `RichTextEditor` (`apps/web/components/rich-text-editor.tsx`). It loads the editor only on the routes that use it. The editor and `sanitizeLegalPageHtml()` read one list of formats, `apps/web/lib/rich-text/formats.ts`, so nothing the user sees is lost on save. Save its HTML through that function and show it with `HtmlRenderer`.
 - Visible English text is in sentence case.
 - Registries configured besides shadcn: `@shadcnblocks` (Pro blocks need your own license and `SHADCNBLOCKS_API_KEY`) and `@diceui`.
 

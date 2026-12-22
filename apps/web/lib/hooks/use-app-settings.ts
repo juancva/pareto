@@ -14,17 +14,24 @@ export interface UpsertAppSettingParams {
   description?: string;
   valueType?: "string" | "integer" | "boolean" | "json";
   isPublic?: boolean;
+  expectedUpdatedAt?: string;
 }
 
 function useUpsertAppSetting() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (params: UpsertAppSettingParams) =>
-      unwrapAction(await upsertAppSettingAction(params)),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: appSettingsKeys.all });
+    mutationFn: async (params: UpsertAppSettingParams) => {
+      const result = await upsertAppSettingAction(params);
+      if (result.error?.code === "conflict") {
+        await queryClient.invalidateQueries(
+          { queryKey: appSettingsKeys.all },
+          { throwOnError: true },
+        );
+      }
+      return unwrapAction(result);
     },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: appSettingsKeys.all }),
     onError: (err) => reportFailure("app-settings.upsert", err),
   });
 }

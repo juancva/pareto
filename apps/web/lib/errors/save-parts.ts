@@ -6,39 +6,33 @@ export interface SavePart<Key extends string> {
   save: () => Promise<unknown>;
 }
 
-export interface FailedPart<Key extends string> {
-  key: Key;
-  label: string;
+export interface PartsFailure<Key extends string> {
+  saved: SavePart<Key>[];
+  notSaved: SavePart<Key>[];
   error: unknown;
 }
 
-export interface PartsResult<Key extends string> {
-  saved: SavePart<Key>[];
-  failed: FailedPart<Key>[];
-}
-
-export async function saveParts<Key extends string>(
+export async function savePartsInOrder<Key extends string>(
   parts: SavePart<Key>[],
-): Promise<PartsResult<Key>> {
-  const results = await Promise.allSettled(parts.map((part) => part.save()));
-  const failed = parts.flatMap(({ key, label }, index) => {
-    const result = results[index];
-    return result.status === "rejected" ? [{ key, label, error: result.reason as unknown }] : [];
-  });
-  return { saved: parts.filter((_part, index) => results[index].status === "fulfilled"), failed };
+): Promise<PartsFailure<Key> | null> {
+  for (const [index, part] of parts.entries()) {
+    try {
+      await part.save();
+    } catch (error) {
+      return { saved: parts.slice(0, index), notSaved: parts.slice(index), error };
+    }
+  }
+  return null;
 }
 
 export function partsSummary<Key extends string>(
-  { saved, failed }: PartsResult<Key>,
-  shownElsewhere: (part: FailedPart<Key>) => boolean,
+  { saved, notSaved, error }: PartsFailure<Key>,
+  { withReason }: { withReason: boolean },
 ): string {
-  const labels = (parts: { label: string }[]) => parts.map((part) => part.label).join(", ");
-  const reasons = failed
-    .filter((part) => !shownElsewhere(part))
-    .map(({ error }) => errorText(error));
+  const labels = (parts: SavePart<Key>[]) => parts.map((part) => part.label).join(", ");
   return [
     ...(saved.length > 0 ? [`Saved: ${labels(saved)}.`] : []),
-    `Not saved: ${labels(failed)}.`,
-    ...new Set(reasons),
+    `Not saved: ${labels(notSaved)}.`,
+    ...(withReason ? [errorText(error)] : []),
   ].join(" ");
 }
