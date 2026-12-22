@@ -11,12 +11,15 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { redirect } from "next/navigation";
 import { type NextRequest } from "next/server";
 
-const { mockVerifyOtp, mockGetClaims, mockRpc, mockLogError } = vi.hoisted(() => ({
-  mockVerifyOtp: vi.fn(),
-  mockGetClaims: vi.fn(),
-  mockRpc: vi.fn(),
-  mockLogError: vi.fn(),
-}));
+const { mockVerifyOtp, mockGetClaims, mockRpc, mockLogError, mockCompleteSignup } = vi.hoisted(
+  () => ({
+    mockVerifyOtp: vi.fn(),
+    mockGetClaims: vi.fn(),
+    mockRpc: vi.fn(),
+    mockLogError: vi.fn(),
+    mockCompleteSignup: vi.fn(),
+  }),
+);
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
@@ -31,6 +34,10 @@ vi.mock("@/lib/logging", () => ({
 
 // validateRedirectUrl is pure — use the real implementation
 // (no mock, tests the integration between confirm route and redirect validator)
+
+vi.mock("@/lib/auth/complete-signup", () => ({
+  completeSignup: mockCompleteSignup,
+}));
 
 import { GET } from "@/app/(auth)/confirm/route";
 
@@ -63,7 +70,7 @@ describe("GET /confirm", () => {
 
   describe("successful OTP verification", () => {
     it("redirects to the next param (validated) on successful verifyOtp", async () => {
-      mockVerifyOtp.mockResolvedValue({ error: null });
+      mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: null });
 
       try {
         await GET(
@@ -81,7 +88,7 @@ describe("GET /confirm", () => {
     });
 
     it("routes an admin claim to the admin dashboard for a non-recovery OTP (ADR-0129)", async () => {
-      mockVerifyOtp.mockResolvedValue({ error: null });
+      mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: null });
       mockGetClaims.mockResolvedValue({ data: { claims: { app_role: "admin" } } });
 
       try {
@@ -94,7 +101,7 @@ describe("GET /confirm", () => {
     });
 
     it("does not role-route a recovery OTP even for an admin claim", async () => {
-      mockVerifyOtp.mockResolvedValue({ error: null });
+      mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: null });
       mockGetClaims.mockResolvedValue({ data: { claims: { app_role: "admin" } } });
 
       try {
@@ -107,7 +114,7 @@ describe("GET /confirm", () => {
     });
 
     it("redirects to /update-password when next param is absent and type is recovery", async () => {
-      mockVerifyOtp.mockResolvedValue({ error: null });
+      mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: null });
 
       try {
         await GET(makeRequest({ token_hash: "abc123hash", type: "recovery" }));
@@ -119,7 +126,7 @@ describe("GET /confirm", () => {
     });
 
     it("falls back to /update-password when next is an external URL and type is recovery", async () => {
-      mockVerifyOtp.mockResolvedValue({ error: null });
+      mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: null });
 
       try {
         await GET(
@@ -151,7 +158,7 @@ describe("GET /confirm", () => {
       for (const [type, expectedRedirect] of cases) {
         vi.clearAllMocks();
         makeRedirectThrow();
-        mockVerifyOtp.mockResolvedValue({ error: null });
+        mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: null });
 
         try {
           await GET(makeRequest({ token_hash: "hash", type }));
@@ -162,6 +169,48 @@ describe("GET /confirm", () => {
         expect(mockRedirect).toHaveBeenCalledWith(expectedRedirect);
         expect(mockRedirect).not.toHaveBeenCalledWith("/error?reason=invalid-params");
       }
+    });
+  });
+
+  describe("signup completion", () => {
+    it.each(["signup", "email"])(
+      "completes the signup for type %s, before redirecting",
+      async (type) => {
+        const session = { access_token: "jwt" };
+        mockVerifyOtp.mockResolvedValue({ data: { session }, error: null });
+        const request = makeRequest({ token_hash: "hash", type, consent: "1", welcome: "1" });
+
+        await GET(request).catch(() => {});
+
+        expect(mockCompleteSignup).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ request, session, source: "auth/confirm" }),
+        );
+        expect(mockCompleteSignup.mock.invocationCallOrder[0]).toBeLessThan(
+          mockRedirect.mock.invocationCallOrder[0],
+        );
+      },
+    );
+
+    it.each(["recovery", "invite", "magiclink", "email_change"])(
+      "ignores the signup flags for type %s",
+      async (type) => {
+        mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: null });
+        await GET(makeRequest({ token_hash: "hash", type, consent: "1", welcome: "1" })).catch(
+          () => {},
+        );
+        expect(mockCompleteSignup).not.toHaveBeenCalled();
+      },
+    );
+
+    it("does not complete the signup when verification fails", async () => {
+      mockVerifyOtp.mockResolvedValue({
+        data: { session: null },
+        error: { message: "Token has expired" },
+      });
+      await GET(
+        makeRequest({ token_hash: "hash", type: "signup", consent: "1", welcome: "1" }),
+      ).catch(() => {});
+      expect(mockCompleteSignup).not.toHaveBeenCalled();
     });
   });
 

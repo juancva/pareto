@@ -5,8 +5,8 @@ import { reportError } from "@/lib/observability";
 import { appSettingsKeys } from "@repo/hooks";
 import { upsertAppSettingAction } from "@/lib/actions/app-settings";
 
-// Re-export query hooks and types so existing web imports keep working.
-export { useAppSettings, usePublicAppSettings, type AppSetting } from "@repo/hooks";
+// Re-export the query hook so existing web imports keep working.
+export { useAppSettings } from "@repo/hooks";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */

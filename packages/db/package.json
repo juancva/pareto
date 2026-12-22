@@ -3,11 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "exports": {
-    ".": "./src/client.web.ts",
+    ".": "./src/client.ts",
     "./errors": "./src/errors.ts",
     "./storage": "./src/storage.ts",
-    "./types": "./src/types.ts",
-    "./index": "./src/index.ts"
+    "./types": "./src/types.ts"
   },
   "dependencies": {
     "@repo/types": "workspace:*"

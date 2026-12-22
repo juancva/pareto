@@ -928,7 +928,7 @@ files:
     status: stub
     tech: [resend, nextjs]
   - path: infrastructure/email-provider/resend/README.md
-    context: "Load when setting up or reviewing the Resend integration. Two surfaces: Track A (Resend SDK for transactional emails via send-email Edge Function) and Track B (Resend SMTP for Supabase Auth emails via supabase/config.toml). Links to smtp-config.md, events-model.md, webhook.md."
+    context: "Load when setting up or reviewing the Resend integration. Two surfaces: Track A (Resend SDK for transactional emails from the web app) and Track B (Resend SMTP for Supabase Auth emails via supabase/config.toml). Links to smtp-config.md, events-model.md, webhook.md."
     priority: medium
     status: active
     tech: [resend, nextjs, supabase]

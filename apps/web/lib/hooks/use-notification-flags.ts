@@ -1,11 +1,8 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  NOTIFICATION_FLAGS_QUERY_KEY,
-  type NotificationFlagKey,
-  type NotificationFlags,
-} from "@repo/hooks";
+import { NOTIFICATION_FLAGS_QUERY_KEY, type NotificationFlags } from "@repo/hooks";
+import type { NotificationFlagKey } from "@repo/types";
 import { reportError } from "@/lib/observability";
 import { updateNotificationFlagAction } from "@/lib/actions/notification-flags";
 

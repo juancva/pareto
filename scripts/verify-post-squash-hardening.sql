@@ -55,6 +55,7 @@ DECLARE
     'public.record_email_event(text, text, text, timestamp with time zone, jsonb)',
     'public.cleanup_orphan_user_files()',
     'public.get_alert_email()',
+    'public.bulk_insert_notifications(jsonb)',
     'public.get_email_delivery_status(text)',
     'public.get_notification_flag(text)',
     -- Phase 2 (ADR-0122): retention purge fns are SECURITY DEFINER + service_role-only.
@@ -86,6 +87,7 @@ DECLARE
     'public.update_my_profile(text, text, text, text, text, boolean, boolean, boolean, boolean)',
     'public.update_my_organization_name(text)',
     'public.touch_user_activity()',
+    'public.log_storage_integration(text, boolean, integer, integer)',
     'public.record_consent(text, text, inet, text)',
     'public.check_user_consent(text, text)',
     'public.get_notification_flags()',
@@ -281,6 +283,39 @@ BEGIN
     END IF;
   END LOOP;
 
-  RAISE NOTICE 'Post-squash hardening verified: Class A locked, Class B % policies, Class C role-scoped, Class D1 locked (%), Class D2 anon-dropped/auth-kept (%), Class E anon-preserved (%), Class F log-tables write-locked (anon/auth + PUBLIC, %), Class G access-token-hook primitives intact.',
+  -- ----- Class H: every SECURITY DEFINER function has an empty search_path (ADR-0101) -----
+  FOR sig IN
+    SELECT p.oid::regprocedure::text
+    FROM pg_proc p
+    WHERE p.pronamespace = 'public'::regnamespace
+      AND p.prosecdef
+      AND NOT coalesce(p.proconfig, '{}') @> ARRAY['search_path=""']
+  LOOP
+    RAISE EXCEPTION
+      'POST-SQUASH HARDENING REGRESSED (Class H): % is SECURITY DEFINER without an empty search_path.', sig;
+  END LOOP;
+
+  -- ----- Class I: retention purge is scheduled (ADR-0122) -----
+  -- pg_dump omits cron.job rows, so a squash silently stops the purge.
+  FOREACH sig IN ARRAY ARRAY[
+    'purge-system-logs', 'purge-integration-logs', 'purge-analytics-events',
+    'purge-email-logs', 'purge-email-events'
+  ] LOOP
+    IF NOT EXISTS (SELECT 1 FROM cron.job WHERE jobname = sig AND active) THEN
+      RAISE EXCEPTION
+        'POST-SQUASH HARDENING REGRESSED (Class I): cron job % is missing or inactive. Re-apply the schedule in 20261222045500_close_permission_and_retention_gaps.', sig;
+    END IF;
+  END LOOP;
+
+  -- ----- Class J: settings the code requires exist without the seed -----
+  -- pg_dump --schema-only omits rows; getBrand() throws without app_name.
+  FOREACH sig IN ARRAY ARRAY['app_name', 'email_welcome_enabled'] LOOP
+    IF NOT EXISTS (SELECT 1 FROM public.app_settings WHERE key = sig AND deleted_at IS NULL) THEN
+      RAISE EXCEPTION
+        'POST-SQUASH HARDENING REGRESSED (Class J): app_settings row % is missing. Re-apply the insert in 20261222045500_close_permission_and_retention_gaps.', sig;
+    END IF;
+  END LOOP;
+
+  RAISE NOTICE 'Post-squash hardening verified: Class A locked, Class B % policies, Class C role-scoped, Class D1 locked (%), Class D2 anon-dropped/auth-kept (%), Class E anon-preserved (%), Class F log-tables write-locked (anon/auth + PUBLIC, %), Class G access-token-hook primitives intact, Class H search_path empty, Class I retention scheduled, Class J required settings present.',
     realtime_policy_count, array_length(d1_no_anon_no_auth, 1), array_length(d2_no_anon_keep_auth, 1), array_length(e_keep_anon, 1), array_length(f_no_anon_no_auth_write_tables, 1);
 END $$;

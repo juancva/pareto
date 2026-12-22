@@ -64,7 +64,7 @@ sign-up-form.tsx ───────────→ triggerWelcomeEmail(access
 - `baseUrl` is passed so the util is environment-agnostic (the web app passes `process.env.NEXT_PUBLIC_SITE_URL`).
 - Fire-and-forget from sign-up forms: failure is logged but does not block the user session or redirect.
 
-CORS: `POST /api/auth/post-signup-email` allows the origins listed in the `ALLOWED_ORIGINS` env var (comma-separated allowlist). Checked against the `Origin` request header.
+`POST /api/auth/post-signup-email` is same-origin only: it sends no CORS headers. With email confirmation ON, `completeSignup()` (`apps/web/lib/auth/complete-signup.ts`) calls it from `/confirm` and `/callback` and also records the accepted terms.
 
 ## Brand
 

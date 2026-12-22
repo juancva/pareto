@@ -26,16 +26,3 @@ export function appSettingsQueryOptions(client: ParetoClient) {
     },
   });
 }
-
-/** Public app settings (available to anonymous users). */
-export function publicAppSettingsQueryOptions(client: ParetoClient) {
-  return queryOptions({
-    queryKey: appSettingsKeys.public,
-    staleTime: CACHE_TIERS.STABLE,
-    queryFn: async (): Promise<AppSetting[]> => {
-      const { data, error } = await client.rpc("get_public_app_settings");
-      if (error) throw toAppError(error);
-      return (data ?? []) as AppSetting[];
-    },
-  });
-}

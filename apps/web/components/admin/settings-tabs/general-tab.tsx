@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useServerSyncedField } from "@repo/hooks";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -15,13 +16,13 @@ interface GeneralTabContentProps {
 
 export function GeneralTabContent({ initialAppName }: GeneralTabContentProps) {
   const router = useRouter();
-  const [appName, setAppName] = useState(initialAppName);
-  const [savedName, setSavedName] = useState(initialAppName);
+  // Pristine: follows server changes (Realtime refresh). Dirty: the draft wins until saved.
+  const appNameField = useServerSyncedField(initialAppName, initialAppName);
   const [isPending, startTransition] = useTransition();
 
-  const trimmed = appName.trim();
+  const trimmed = appNameField.value.trim();
   const isValid = trimmed.length >= 1 && trimmed.length <= 100;
-  const isDirty = trimmed !== savedName;
+  const isDirty = appNameField.isDirty && trimmed !== initialAppName;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,8 +38,8 @@ export function GeneralTabContent({ initialAppName }: GeneralTabContentProps) {
         toast.error(result.error.message ?? "Could not save app name. Try again.");
         return;
       }
-      setSavedName(trimmed);
-      setAppName(trimmed);
+      appNameField.setValue(trimmed);
+      appNameField.resetDirty();
       // Refresh server components so the admin sees the new app_name
       // immediately in their own sidebar/title without waiting for the
       // Realtime broadcast roundtrip. Other tabs/sessions are covered by
@@ -62,8 +63,8 @@ export function GeneralTabContent({ initialAppName }: GeneralTabContentProps) {
             <Label htmlFor="app-name">Application name</Label>
             <Input
               id="app-name"
-              value={appName}
-              onChange={(e) => setAppName(e.target.value)}
+              value={appNameField.value}
+              onChange={(e) => appNameField.setValue(e.target.value)}
               placeholder="My Application"
               maxLength={100}
               required

@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { formatDate, formatDateLong, formatTime, formatDateTime } from "../src/format-date";
+import { formatDate, formatDateLong, formatDateTime } from "../src/format-date";
 
 describe("formatDate", () => {
   it("formats a valid ISO string", () => {
@@ -52,25 +52,6 @@ describe("formatDateLong", () => {
 
   it("returns empty string for invalid string", () => {
     expect(formatDateLong("invalid")).toBe("");
-  });
-});
-
-describe("formatTime", () => {
-  it("formats a valid Date as time", () => {
-    const result = formatTime("2026-01-05T14:30:00.000Z");
-    expect(result).toMatch(/\d+:\d{2}\s*(AM|PM)/i);
-  });
-
-  it("returns empty string for null", () => {
-    expect(formatTime(null)).toBe("");
-  });
-
-  it("returns empty string for undefined", () => {
-    expect(formatTime(undefined)).toBe("");
-  });
-
-  it("returns empty string for invalid string", () => {
-    expect(formatTime("bad")).toBe("");
   });
 });
 

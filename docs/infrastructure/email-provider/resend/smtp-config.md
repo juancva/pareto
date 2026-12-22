@@ -65,4 +65,3 @@ This template uses the native Resend-Supabase integration (set up once in the Su
 | `RESEND_SMTP_PASSWORD` | Track B SMTP auth | Same value as `RESEND_API_KEY` |
 | `RESEND_SENDER_NAME` | Track B display name | e.g. `"Your App"` |
 | `RESEND_WEBHOOK_SECRET` | Track C Svix HMAC | `whsec_` prefixed base64 value from Resend dashboard |
-| `ALLOWED_ORIGINS` | CORS on `/api/auth/post-signup-email` | Comma-separated; set the app origins in staging/prod |

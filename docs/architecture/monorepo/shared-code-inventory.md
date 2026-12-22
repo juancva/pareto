@@ -15,7 +15,7 @@ Files moving from root to `packages/` during monorepo migration.
 | ------------------------- | ------------------------------------------ |
 | `types/database.types.ts` | Supabase generated types, zero deps        |
 | `lib/types/dto-tiers.ts`  | DTO tier types                             |
-| `lib/auth/types.ts`       | UserProfile, JwtClaims, AppRole interfaces |
+| `lib/auth/types.ts`       | UserProfile, AppRole interfaces |
 | `lib/logging/types.ts`    | Logging payload types                      |
 
 ## packages/validators (@repo/validators)
@@ -35,7 +35,7 @@ Files moving from root to `packages/` during monorepo migration.
 
 | Source                   | Target             | Notes                                                       |
 | ------------------------ | ------------------ | ----------------------------------------------------------- |
-| `lib/supabase/client.ts` | `client.web.ts`    | createBrowserClient from @supabase/ssr                      |
+| `lib/supabase/client.ts` | `client.ts`    | createBrowserClient from @supabase/ssr                      |
 | `lib/supabase/errors.ts` | `errors.ts`        | Error mapping utilities, portable                           |
 
 ## packages/hooks (@repo/hooks)

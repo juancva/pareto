@@ -163,7 +163,7 @@ Local GoTrue reload gotcha: `supabase db reset` does NOT reload GoTrue's `config
   ```
 - **No:** skip cleanly. Email still works (welcome + auth send without it). Do not deploy `resend-webhook`.
 
-**4. Deploy.** `supabase functions deploy send-email --project-ref <ref>` always; `resend-webhook` only if Track C was enabled above.
+**4. Deploy.** `resend-webhook`, only if Track C was enabled above. The welcome email runs in the web app and needs no Edge Function.
 
 ### Step 4c: Auth hook enable (remote, manual)
 

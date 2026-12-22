@@ -18,7 +18,6 @@ INSERT INTO app_settings (key, value, description, value_type, is_public)
 VALUES
   ('app_name',      '"Pareto"'::jsonb,          'Application display name',  'string', true),
   ('support_email', '"support@example.com"'::jsonb, 'Support contact email',    'string', true),
-  ('alert_email',   '"alerts@example.com"'::jsonb, 'Internal recipient for pipeline/system alerts (replace on fork)', 'string', false),
   -- NOTE: no logo_url row by design. The email logo is a CONSTANT served from Supabase
   -- Storage (app-assets/branding/email-logo.png); getBrand derives its absolute URL from
   -- SUPABASE_URL. It is NOT a runtime setting (single-brand apps ship a fixed logo).

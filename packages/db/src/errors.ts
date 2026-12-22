@@ -1,34 +1,13 @@
 import { isAuthError } from "@supabase/supabase-js";
 import type { AuthError, PostgrestError } from "@supabase/supabase-js";
 
-/** Portable error reporter. Defaults to console.error. */
-type ErrorReporter = (error: unknown, context?: Record<string, unknown>) => void;
-
-let _reporter: ErrorReporter = (error, context) => {
-  console.error("[pareto/db] Unexpected error", error, context);
-};
-
 /**
- * Override the default console reporter with a platform-specific impl
- * (e.g. apps/web/lib/observability `reportError` at app startup).
- * Calling without arguments resets to the default.
+ * Log an unexpected error to the console. Deliberately not sent to observability:
+ * the web app's QueryCache.onError already reports every failed query, and the
+ * mapped error it receives carries the original as `cause`.
  */
-export function setErrorReporter(fn?: ErrorReporter): void {
-  _reporter = fn ?? ((error, context) => {
-    console.error("[pareto/db] Unexpected error", error, context);
-  });
-}
-
-/** Report an unexpected error. Routed through the active reporter (console by default). */
-export function reportError(error: unknown, context?: Record<string, unknown>): void {
-  // Observability is best-effort: a throwing reporter (Sentry not yet flushed,
-  // PostHog buffer full, etc.) must NOT replace the real error message that
-  // bubbles to the user via handleError/toAppError downstream.
-  try {
-    _reporter(error, context);
-  } catch {
-    // swallow; do not nest a reporter failure into the caller's error path
-  }
+function logUnexpected(error: unknown, context?: Record<string, unknown>): void {
+  console.error("[pareto/db] Unexpected error", error, context);
 }
 
 /** User-friendly messages for common Supabase/PostgREST error codes. */
@@ -86,25 +65,25 @@ const USER_FACING_MESSAGES: ReadonlySet<string> = new Set([
   ...Object.values(AUTH_ERROR_MESSAGES),
 ]);
 
-/** Maps a PostgREST error to a user-friendly Error, logging unexpected errors via observability. */
+/** Maps a PostgREST error to a user-friendly Error (original kept as `cause`), logging unexpected errors. */
 export function toAppError(error: PostgrestError): Error {
   const message = ERROR_MESSAGES[error.code] ?? FALLBACK_MESSAGE;
   const isExpected = error.code in ERROR_MESSAGES;
   if (!isExpected) {
-    reportError(error, { code: error.code, details: error.details });
+    logUnexpected(error, { code: error.code, details: error.details });
   }
-  return new Error(message);
+  return new Error(message, { cause: error });
 }
 
-/** Maps a Supabase AuthError to a user-friendly Error, logging unexpected errors via observability. */
+/** Maps a Supabase AuthError to a user-friendly Error (original kept as `cause`), logging unexpected errors. */
 export function toAuthError(error: AuthError): Error {
   const code = error.code ?? "";
   const message = AUTH_ERROR_MESSAGES[code] ?? FALLBACK_MESSAGE;
   const isExpected = code in AUTH_ERROR_MESSAGES;
   if (!isExpected) {
-    reportError(error, { code, status: error.status });
+    logUnexpected(error, { code, status: error.status });
   }
-  return new Error(message);
+  return new Error(message, { cause: error });
 }
 
 /** Handles unknown errors from auth operations. Use in catch blocks to avoid unsafe casts. */
@@ -112,7 +91,7 @@ export function handleAuthError(err: unknown): string {
   if (isAuthError(err)) {
     return toAuthError(err).message;
   }
-  reportError(err instanceof Error ? err : new Error(String(err)));
+  logUnexpected(err instanceof Error ? err : new Error(String(err)));
   return FALLBACK_MESSAGE;
 }
 
@@ -132,13 +111,13 @@ function isZodError(err: unknown): boolean {
  * blocks that wrap mutation hooks. Returns Error.message only when it matches
  * the USER_FACING_MESSAGES allowlist (mapped via toAppError/toAuthError); any
  * unmapped message (raw PostgrestError, network stack, validation noise) is
- * replaced with FALLBACK_MESSAGE and logged via reportError. This is
+ * replaced with FALLBACK_MESSAGE and logged. This is
  * defense-in-depth against an info-disclosure regression from a future hook
  * that forgets to wrap its errors.
  *
  * Zod parse errors are intercepted before the allowlist check because Zod's
  * default messages echo the input value (e.g. `Expected string, received
- * "<script>"`). The full ZodError is preserved in observability so developers
+ * "<script>"`). The full ZodError is logged so developers
  * can debug validation failures. (ADR-0093 amendment 2026-05-19)
  */
 export function handleError(err: unknown): string {
@@ -146,17 +125,17 @@ export function handleError(err: unknown): string {
     return toAuthError(err).message;
   }
   if (isZodError(err)) {
-    // Log the full ZodError for observability; never surface raw Zod messages
+    // Log the full ZodError; never surface raw Zod messages
     // to the UI — they may echo user input, including injected content.
     // Cast to Error if shape-only (e.g. test forgery `{name: "ZodError", issues: [...]}`)
-    // so reportError preserves the issues array instead of `[object Object]`.
+    // so the log preserves the issues array instead of `[object Object]`.
     const reportable = err instanceof Error ? err : Object.assign(new Error("ZodError"), err);
-    reportError(reportable, { type: "ZodError" });
+    logUnexpected(reportable, { type: "ZodError" });
     return "Invalid input. Please check your entries.";
   }
   if (err instanceof Error && USER_FACING_MESSAGES.has(err.message)) {
     return err.message;
   }
-  reportError(err instanceof Error ? err : new Error(String(err)));
+  logUnexpected(err instanceof Error ? err : new Error(String(err)));
   return FALLBACK_MESSAGE;
 }

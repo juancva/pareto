@@ -159,7 +159,7 @@ Settings tabs: `?tab=` via nuqs from day one, never `useState`. Values kebab-cas
 
 Destructive actions: `AlertDialog` only (title + email/name + consequences + `isPending` confirm). Never `window.confirm()`.
 
-Audit log client → server: `Client → logAdminAction (Server Action) → logAudit() RPC`. Never import `logAudit` in `"use client"`.
+Audit log: the RPC or Server Action that makes the change writes the row. Never import `logAudit` in `"use client"`.
 
 ---
 

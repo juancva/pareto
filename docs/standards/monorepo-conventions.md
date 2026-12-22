@@ -126,7 +126,7 @@ Prevents app-specific code from leaking into shared packages.
 }
 ```
 
-`apps/web` installs `@supabase/ssr`. Only `packages/db/src/client.web.ts` imports it.
+`apps/web` installs `@supabase/ssr`. Only `packages/db/src/client.ts` imports it.
 
 ❌ BAD: installing optional peers as `devDependencies` inside the package (installs them globally, defeats isolation).
 

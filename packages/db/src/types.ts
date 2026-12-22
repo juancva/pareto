@@ -1,7 +1,7 @@
 /**
  * Shared Supabase client types for @repo/db.
  *
- * The browser client lives in client.web.ts (@supabase/ssr createBrowserClient).
+ * The browser client lives in client.ts (@supabase/ssr createBrowserClient).
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";

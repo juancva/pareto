@@ -81,10 +81,10 @@ Dependencies flow inward only. No package imports from `apps/`. `@repo/hooks` is
 | File | Used by | What it does |
 |---|---|---|
 | `src/types.ts` | Type consumers (`@repo/db/types`) | Shared TypeScript interfaces only |
-| `src/client.web.ts` | `apps/web`, `@repo/hooks` | `createBrowserClient` via `@supabase/ssr` (cookie-based) |
+| `src/client.ts` | `apps/web`, `@repo/hooks` | `createBrowserClient` via `@supabase/ssr` (cookie-based) |
 | `src/errors.ts` | All consumers | Shared error helpers |
 
-Rule: never import `@supabase/ssr` directly from `packages/**`. Only `packages/db/src/client.web.ts` may use it.
+Rule: never import `@supabase/ssr` directly from `packages/**`. Only `packages/db/src/client.ts` may use it.
 
 ---
 

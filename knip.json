@@ -44,8 +44,6 @@
     }
   },
   "ignoreWorkspaces": [
-    "supabase/functions/_examples",
-    "supabase/functions/_examples/*",
     "supabase/functions/_shared"
   ],
   "ignore": [

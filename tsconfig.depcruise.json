@@ -18,7 +18,7 @@
     "incremental": false,
     "paths": {
       "@/*": ["./apps/web/*"],
-      "@repo/db": ["./packages/db/src/index.ts"],
+      "@repo/db": ["./packages/db/src/client.ts"],
       "@repo/db/*": ["./packages/db/src/*"],
       "@repo/hooks": ["./packages/hooks/src/index.ts"],
       "@repo/hooks/*": ["./packages/hooks/src/*"],

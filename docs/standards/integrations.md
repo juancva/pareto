@@ -157,7 +157,7 @@ export async function sendEmail(params: SendEmailParams) {
 }
 ```
 
-⚠️ ADR-0080: any `SendEmailParams` change lands in BOTH the Node adapter AND the Deno adapter (`supabase/functions/send-email/index.ts`) in the same PR. `text?` must be in both (ADR-0121).
+⚠️ ADR-0080: any `SendEmailParams` change lands in BOTH the Node adapter AND the Deno adapter (`supabase/functions/_shared/email.ts`) in the same PR. `text?` must be in both (ADR-0121).
 
 ### Welcome vs confirmation
 

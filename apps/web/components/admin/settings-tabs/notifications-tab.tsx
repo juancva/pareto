@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/popover";
 import { toast } from "@/components/ui/sonner";
 import { useNotificationFlags } from "@repo/hooks";
-import type { NotificationFlagKey } from "@repo/hooks";
+import type { NotificationFlagKey } from "@repo/types";
 import { useToggleNotificationFlag } from "@/lib/hooks/use-notification-flags";
 
 interface NotificationToggleItem {

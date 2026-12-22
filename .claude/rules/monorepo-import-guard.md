@@ -14,7 +14,7 @@ When editing any file in `packages/**`, flag immediately if the file imports fro
 | `next/headers`                     | Server-only Next.js API                                               |
 | `next/navigation`                  | Next.js routing belongs in `apps/web`                                 |
 | `next-themes`                      | Theming belongs in `apps/web`                                         |
-| `@supabase/ssr` (as direct import) | Cookie-bound client. Only allowed in `packages/db/src/client.web.ts`  |
+| `@supabase/ssr` (as direct import) | Cookie-bound client. Only allowed in `packages/db/src/client.ts`  |
 | `posthog-js`                       | Observability goes through `apps/web/lib/observability/`              |
 | `posthog-node`                     | Server-only                                                           |
 | `react-dom`                        | Rendering belongs in `apps/web`                                       |

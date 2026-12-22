@@ -19,8 +19,6 @@ const upsertLegalPageSchema = z.object({
   expectedUpdatedAt: z.string().nullable().optional(),
 });
 
-export type UpsertLegalPageInput = z.infer<typeof upsertLegalPageSchema>;
-
 interface UpsertLegalPageResult {
   slug: string;
   title: string;

@@ -101,7 +101,6 @@ Then confirm: "Capability '{name}' documented at {tier} tier."
 | 13  | Documentation System (DAC)          | docs/, index.yml, technical inventory, /update-docs                     |
 | 14  | Coding Standards (skills)           | Standards count, domains, enforcement rules                             |
 | 15  | AI Developer Ecosystem              | Skills, agents, rules, hooks, AGENTS.md                                 |
-| 16  | Feature Registry & Code Patterns    | features/registry.json, Server Actions, form patterns                   |
 | 17  | Configuration & Infrastructure      | next.config.ts, env vars, proxy.ts, monorepo structure                  |
 | 18  | Performance Patterns                | React Query caching, lazy loading, image optimization                   |
 | 19  | Error Handling and Resilience       | Error boundaries, toast patterns, empty states, dev fallbacks           |

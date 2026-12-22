@@ -93,7 +93,7 @@ All built from scratch after the template.
 |------|---------|-------------|
 | `lib/auth/guards.ts` | `requireAuth()`, `requireActiveUser()`, `requireRole()` | supabase/server, auth/types |
 | `lib/auth/validate-password.ts` | Password policy (8+ chars, upper, lower, number) | None |
-| `lib/auth/types.ts` | JwtClaims, AppRole, UserProfile, AuthGuardResult | @supabase/supabase-js |
+| `lib/auth/types.ts` | AppRole, UserProfile, AuthGuardResult | @supabase/supabase-js |
 | `lib/supabase/errors.ts` | `toAppError()`, `handleAuthError()` | @supabase/supabase-js, observability |
 | `lib/supabase/service.ts` | Service-role client (server only) | @supabase/ssr |
 | `lib/observability/index.ts` | reportError, trackEvent, identifyUser, resetUser | posthog-js, posthog-node |

@@ -5,7 +5,7 @@ import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
 import { logAudit } from "@/lib/logging";
 import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
-import { NOTIFICATION_FLAG_KEYS } from "@/lib/notifications/flag-keys";
+import { NOTIFICATION_FLAG_KEYS } from "@repo/types";
 
 const updateNotificationFlagSchema = z.object({
   key: z.enum(NOTIFICATION_FLAG_KEYS),

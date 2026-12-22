@@ -1,6 +1,6 @@
 /**
  * Shared helper to trigger the welcome email Route Handler.
- * Used by sign-up-form.tsx and the /callback route.
+ * Used by sign-up-form.tsx and lib/auth/complete-signup.ts (/callback and /confirm).
  *
  * In-memory upgrade note: the Route Handler uses in-memory rate limiting
  * (per-instance, resets on cold start). This is defense-in-depth; the DB partial

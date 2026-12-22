@@ -1,7 +1,7 @@
 ---
 TITLE: Brand fork checklist
 AI_CONTEXT: Source-of-truth list of every place a forker must replace Pareto identity tokens (app name, primary color, font, border radius, logo). Read this before changing brand or before creating a clone-time skill that does the replacement.
-DEPENDENCIES: ../apps/web/app/layout.tsx, ../apps/web/app/globals.css, ../apps/web/lib/marketing/site-config.ts, ../apps/web/components/pareto-logo.tsx, ../apps/web/public/, ../package.json, ../supabase/functions/send-email/index.ts
+DEPENDENCIES: ../apps/web/app/layout.tsx, ../apps/web/app/globals.css, ../apps/web/lib/marketing/site-config.ts, ../apps/web/components/pareto-logo.tsx, ../apps/web/public/, ../package.json
 TECH: [nextjs, supabase, design]
 ---
 
@@ -26,7 +26,6 @@ This file is the SSoT of "where to change brand". A future clone-time skill can 
 If the fork runtime-overrides app name via `app_settings.app_name` (existing key, public), the welcome / password-reset / email-change emails read it through the per-call `props.appName`. The hardcoded fallback is the string passed to `sendEmail` from each caller. For consistency:
 
 - Caller helpers: search for `appName:` in `apps/web/lib/email/` and update the default
-- Edge templates: [supabase/functions/send-email/index.ts](../supabase/functions/send-email/index.ts) `welcomeHtml`, `passwordResetHtml`, `emailChangeHtml` use `props.appName ?? "Our App"` -- keep the fallback or replace with the new app name
 
 ## What you do NOT change
 

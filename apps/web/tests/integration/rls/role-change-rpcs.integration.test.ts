@@ -1,5 +1,5 @@
 /**
- * Role-change RPCs: caller must be active, and the audit row names the actor.
+ * Organization and role RPCs: who may call them, and the audit row names the actor.
  *
  * @priority P0 - security-critical: privilege changes by a deactivated caller
  * @type Integration (real local Supabase)
@@ -31,6 +31,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
   let admin: SupabaseClient;
   let owner: TestUser;
   let member: TestUser;
+  let otherOwner: TestUser;
   let orgId: string;
 
   async function createTestUser(label: string): Promise<TestUser> {
@@ -52,10 +53,20 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     if (error) throw new Error(`profile fixture update failed: ${error.message}`);
   }
 
+  async function orgRole(userId: string) {
+    const { data, error } = await admin
+      .from("profiles")
+      .select("org_role")
+      .eq("id", userId)
+      .single();
+    if (error) throw new Error(`org role lookup failed: ${error.message}`);
+    return data.org_role;
+  }
+
   async function latestAudit(action: string) {
     const { data, error } = await admin
       .from("audit_logs")
-      .select("user_id, entity_id, before_data")
+      .select("user_id, entity_id, entity_type, before_data, after_data")
       .eq("action", action)
       .eq("entity_id", member.userId)
       .order("created_at", { ascending: false })
@@ -69,7 +80,11 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    [owner, member] = await Promise.all([createTestUser("owner"), createTestUser("member")]);
+    [owner, member, otherOwner] = await Promise.all([
+      createTestUser("owner"),
+      createTestUser("member"),
+      createTestUser("other-owner"),
+    ]);
 
     const { data, error } = await admin
       .from("profiles")
@@ -83,7 +98,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
   });
 
   afterAll(async () => {
-    for (const user of [owner, member]) {
+    for (const user of [owner, member, otherOwner]) {
       if (user) await admin.auth.admin.deleteUser(user.userId);
     }
   });
@@ -96,8 +111,9 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     });
     expect(error).toBeNull();
 
-    const row = await latestAudit("profile.org_role.update");
+    const row = await latestAudit("user.role_changed");
     expect(row.user_id).toBe(owner.userId);
+    expect(row.entity_type).toBe("user");
     expect(row.entity_id).toBe(member.userId);
     expect(row.before_data).toEqual({ org_role: "member", org_id: orgId });
   });
@@ -111,10 +127,45 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     });
     expect(error).toBeNull();
 
-    const row = await latestAudit("profile.app_role.update");
+    const row = await latestAudit("user.role_changed");
     expect(row.user_id).toBe(owner.userId);
     expect(row.entity_id).toBe(member.userId);
     expect(row.before_data).toEqual({ app_role: "standard" });
+    expect(row.after_data).toEqual({ app_role: "admin" });
+  });
+
+  it("rejects an org admin demoting an owner, even when another owner exists", async () => {
+    await updateProfile(otherOwner.userId, { organization_id: orgId, org_role: "owner" });
+    await updateProfile(member.userId, { org_role: "admin" });
+
+    const { error } = await member.client.rpc("update_member_role", {
+      p_user_id: otherOwner.userId,
+      p_new_role: "member",
+      p_org_id: orgId,
+    });
+    expect(error?.code).toBe("42501");
+    expect(await orgRole(otherOwner.userId)).toBe("owner");
+  });
+
+  it("lets an owner demote another owner while one remains", async () => {
+    const { error } = await owner.client.rpc("update_member_role", {
+      p_user_id: otherOwner.userId,
+      p_new_role: "member",
+      p_org_id: orgId,
+    });
+    expect(error).toBeNull();
+    expect(await orgRole(otherOwner.userId)).toBe("member");
+  });
+
+  it("rejects a plain member renaming the organization and allows an org admin", async () => {
+    const rename = (user: TestUser, name: string) =>
+      user.client.rpc("update_my_organization_name", { p_name: name });
+
+    expect((await rename(otherOwner, "Renamed by member")).error?.code).toBe("42501");
+
+    const allowed = await rename(member, "Renamed by admin");
+    expect(allowed.error).toBeNull();
+    expect(allowed.data).toMatchObject({ id: orgId, name: "Renamed by admin" });
   });
 
   it("rejects a deactivated org owner whose session is still valid", async () => {
@@ -130,11 +181,6 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     });
     expect(error?.code).toBe("42501");
 
-    const { data } = await admin
-      .from("profiles")
-      .select("org_role")
-      .eq("id", member.userId)
-      .single();
-    expect(data?.org_role).toBe("admin");
+    expect(await orgRole(member.userId)).toBe("admin");
   });
 });
