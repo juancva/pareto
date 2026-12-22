@@ -47,6 +47,8 @@ function makeForm(params: Record<string, string>): FormData {
   return form;
 }
 
+const confirmLink = (form: FormData) => confirmEmailLinkAction(null, form);
+
 describe("confirmEmailLinkAction", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -55,92 +57,39 @@ describe("confirmEmailLinkAction", () => {
   });
 
   describe("successful OTP verification", () => {
-    it("redirects to the next param (validated) on successful verifyOtp", async () => {
-      mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: null });
+    beforeEach(() => mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: null }));
 
-      try {
-        await confirmEmailLinkAction(
-          makeForm({
-            token_hash: "abc123hash",
-            type: "signup",
-            next: "/portal/dashboard",
-          }),
-        );
-      } catch {}
-
-      expect(mockRedirect).toHaveBeenCalledWith("/portal/dashboard");
+    it.each([
+      ["signup", "/portal/dashboard"],
+      ["recovery", "/update-password?recovery=1"],
+      ["invite", "/portal/dashboard"],
+      ["magiclink", "/portal/dashboard"],
+      ["email_change", "/portal/dashboard"],
+      ["email", "/portal/dashboard"],
+    ])("hands the browser the destination of a %s link", async (type, destination) => {
+      expect(await confirmLink(makeForm({ token_hash: "hash", type }))).toEqual({ destination });
+      expect(mockRedirect).not.toHaveBeenCalled();
     });
 
-    it("routes an admin claim to the admin dashboard for a non-recovery OTP (ADR-0129)", async () => {
-      mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: null });
+    it("keeps an internal next address", async () => {
+      const form = makeForm({ token_hash: "hash", type: "signup", next: "/portal/account" });
+      expect(await confirmLink(form)).toEqual({ destination: "/portal/account" });
+    });
+
+    it.each([
+      ["signup", "/portal/dashboard"],
+      ["recovery", "/update-password?recovery=1"],
+    ])("never hands out an external next address for %s", async (type, destination) => {
+      const form = makeForm({ token_hash: "hash", type, next: "https://evil.com" });
+      expect(await confirmLink(form)).toEqual({ destination });
+    });
+
+    it.each([
+      ["signup", "/admin/dashboard"],
+      ["recovery", "/update-password?recovery=1"],
+    ])("sends an admin with a %s link to %s (ADR-0129)", async (type, destination) => {
       mockGetClaims.mockResolvedValue({ data: { claims: { app_role: "admin" } } });
-
-      try {
-        await confirmEmailLinkAction(makeForm({ token_hash: "abc123hash", type: "signup" }));
-      } catch {}
-
-      expect(mockRedirect).toHaveBeenCalledWith("/admin/dashboard");
-    });
-
-    it("does not role-route a recovery OTP even for an admin claim", async () => {
-      mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: null });
-      mockGetClaims.mockResolvedValue({ data: { claims: { app_role: "admin" } } });
-
-      try {
-        await confirmEmailLinkAction(makeForm({ token_hash: "abc123hash", type: "recovery" }));
-      } catch {}
-
-      expect(mockRedirect).toHaveBeenCalledWith("/update-password?recovery=1");
-    });
-
-    it("redirects to /update-password when next param is absent and type is recovery", async () => {
-      mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: null });
-
-      try {
-        await confirmEmailLinkAction(makeForm({ token_hash: "abc123hash", type: "recovery" }));
-      } catch {}
-
-      expect(mockRedirect).toHaveBeenCalledWith("/update-password?recovery=1");
-    });
-
-    it("falls back to /update-password when next is an external URL and type is recovery", async () => {
-      mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: null });
-
-      try {
-        await confirmEmailLinkAction(
-          makeForm({
-            token_hash: "abc123hash",
-            type: "recovery",
-            next: "https://evil.com",
-          }),
-        );
-      } catch {}
-
-      expect(mockRedirect).toHaveBeenCalledWith("/update-password?recovery=1");
-    });
-
-    it("handles all valid OTP types without error", async () => {
-      const cases: [string, string][] = [
-        ["signup", "/portal/dashboard"],
-        ["recovery", "/update-password?recovery=1"],
-        ["invite", "/portal/dashboard"],
-        ["magiclink", "/portal/dashboard"],
-        ["email_change", "/portal/dashboard"],
-        ["email", "/portal/dashboard"],
-      ];
-
-      for (const [type, expectedRedirect] of cases) {
-        vi.clearAllMocks();
-        makeRedirectThrow();
-        mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: null });
-
-        try {
-          await confirmEmailLinkAction(makeForm({ token_hash: "hash", type }));
-        } catch {}
-
-        expect(mockRedirect).toHaveBeenCalledWith(expectedRedirect);
-        expect(mockRedirect).not.toHaveBeenCalledWith("/error?reason=invalid-params");
-      }
+      expect(await confirmLink(makeForm({ token_hash: "hash", type }))).toEqual({ destination });
     });
   });
 
@@ -148,68 +97,56 @@ describe("confirmEmailLinkAction", () => {
     const confirmEmailChange = async () => {
       const session = { access_token: "jwt" };
       mockVerifyOtp.mockResolvedValue({ data: { session }, error: null });
-      await confirmEmailLinkAction(makeForm({ token_hash: "hash", type: "email_change" })).catch(
-        () => {},
-      );
+      return confirmLink(makeForm({ token_hash: "hash", type: "email_change" }));
     };
 
     it("closes them once the change is confirmed", async () => {
       mockSignOut.mockResolvedValue({ error: null });
-      await confirmEmailChange();
+      expect(await confirmEmailChange()).toEqual({ destination: "/portal/dashboard" });
       expect(mockSignOut).toHaveBeenCalledExactlyOnceWith({ scope: "others" });
-      expect(mockRedirect).toHaveBeenCalledWith("/portal/dashboard");
     });
 
     it("alerts when they stay open, and still lets the person in", async () => {
       mockSignOut.mockResolvedValue({ error: { message: "service down" } });
-      await confirmEmailChange();
+      expect(await confirmEmailChange()).toEqual({ destination: "/portal/dashboard" });
       expect(mockLogError).toHaveBeenCalledExactlyOnceWith(
         "auth/confirm",
         expect.stringContaining("service down"),
         {},
         { alert: true },
       );
-      expect(mockRedirect).toHaveBeenCalledWith("/portal/dashboard");
     });
 
     it("leaves other sessions open for a sign-in link", async () => {
       mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: null });
-      await confirmEmailLinkAction(makeForm({ token_hash: "hash", type: "magiclink" })).catch(
-        () => {},
-      );
+      await confirmLink(makeForm({ token_hash: "hash", type: "magiclink" })).catch(() => {});
       expect(mockSignOut).not.toHaveBeenCalled();
     });
   });
 
   describe("signup completion", () => {
-    it.each(["signup", "email"])(
-      "completes the signup for type %s, before redirecting",
-      async (type) => {
-        const session = { access_token: "jwt" };
-        mockVerifyOtp.mockResolvedValue({ data: { session }, error: null });
-        const form = makeForm({ token_hash: "hash", type, consent: "1", welcome: "1" });
+    it.each(["signup", "email"])("completes the signup for type %s", async (type) => {
+      const session = { access_token: "jwt" };
+      mockVerifyOtp.mockResolvedValue({ data: { session }, error: null });
+      const form = makeForm({ token_hash: "hash", type, consent: "1", welcome: "1" });
 
-        await confirmEmailLinkAction(form).catch(() => {});
+      await confirmLink(form).catch(() => {});
 
-        expect(mockCompleteSignup).toHaveBeenCalledExactlyOnceWith(
-          expect.objectContaining({ requestHeaders, session, source: "auth/confirm" }),
-        );
-        const { flags } = mockCompleteSignup.mock.calls[0][0] as { flags: URLSearchParams };
-        expect(flags.get("consent")).toBe("1");
-        expect(flags.get("welcome")).toBe("1");
-        expect(mockCompleteSignup.mock.invocationCallOrder[0]).toBeLessThan(
-          mockRedirect.mock.invocationCallOrder[0],
-        );
-      },
-    );
+      expect(mockCompleteSignup).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ requestHeaders, session, source: "auth/confirm" }),
+      );
+      const { flags } = mockCompleteSignup.mock.calls[0][0] as { flags: URLSearchParams };
+      expect(flags.get("consent")).toBe("1");
+      expect(flags.get("welcome")).toBe("1");
+    });
 
     it.each(["recovery", "invite", "magiclink", "email_change"])(
       "ignores the signup flags for type %s",
       async (type) => {
         mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: null });
-        await confirmEmailLinkAction(
-          makeForm({ token_hash: "hash", type, consent: "1", welcome: "1" }),
-        ).catch(() => {});
+        await confirmLink(makeForm({ token_hash: "hash", type, consent: "1", welcome: "1" })).catch(
+          () => {},
+        );
         expect(mockCompleteSignup).not.toHaveBeenCalled();
       },
     );
@@ -219,7 +156,7 @@ describe("confirmEmailLinkAction", () => {
         data: { session: null },
         error: { message: "Token has expired" },
       });
-      await confirmEmailLinkAction(
+      await confirmLink(
         makeForm({ token_hash: "hash", type: "signup", consent: "1", welcome: "1" }),
       ).catch(() => {});
       expect(mockCompleteSignup).not.toHaveBeenCalled();
@@ -231,7 +168,7 @@ describe("confirmEmailLinkAction", () => {
       mockVerifyOtp.mockResolvedValue({ error: { message: "Token has expired" } });
 
       try {
-        await confirmEmailLinkAction(makeForm({ token_hash: "expiredhash", type: "recovery" }));
+        await confirmLink(makeForm({ token_hash: "expiredhash", type: "recovery" }));
       } catch {}
 
       expect(mockRedirect).toHaveBeenCalledWith("/error?reason=otp-failed");
@@ -241,7 +178,7 @@ describe("confirmEmailLinkAction", () => {
       mockVerifyOtp.mockResolvedValue({ error: { message: "Invalid token" } });
 
       try {
-        await confirmEmailLinkAction(makeForm({ token_hash: "badhash", type: "signup" }));
+        await confirmLink(makeForm({ token_hash: "badhash", type: "signup" }));
       } catch {}
 
       expect(mockLogError).toHaveBeenCalledWith("auth/confirm", "Invalid token", expect.anything());
@@ -251,7 +188,7 @@ describe("confirmEmailLinkAction", () => {
   describe("missing / invalid params", () => {
     it("redirects to /error?reason=invalid-params when token_hash is missing", async () => {
       try {
-        await confirmEmailLinkAction(makeForm({ type: "signup" }));
+        await confirmLink(makeForm({ type: "signup" }));
       } catch {}
 
       expect(mockRedirect).toHaveBeenCalledWith("/error?reason=invalid-params");
@@ -259,7 +196,7 @@ describe("confirmEmailLinkAction", () => {
 
     it("redirects to /error?reason=invalid-params when type is missing", async () => {
       try {
-        await confirmEmailLinkAction(makeForm({ token_hash: "abc123hash" }));
+        await confirmLink(makeForm({ token_hash: "abc123hash" }));
       } catch {}
 
       expect(mockRedirect).toHaveBeenCalledWith("/error?reason=invalid-params");
@@ -267,7 +204,7 @@ describe("confirmEmailLinkAction", () => {
 
     it("redirects to /error?reason=invalid-params when type is an unknown value", async () => {
       try {
-        await confirmEmailLinkAction(makeForm({ token_hash: "abc123hash", type: "unknown_type" }));
+        await confirmLink(makeForm({ token_hash: "abc123hash", type: "unknown_type" }));
       } catch {}
 
       expect(mockRedirect).toHaveBeenCalledWith("/error?reason=invalid-params");
@@ -275,7 +212,7 @@ describe("confirmEmailLinkAction", () => {
 
     it("does not call verifyOtp when params are missing", async () => {
       try {
-        await confirmEmailLinkAction(makeForm({}));
+        await confirmLink(makeForm({}));
       } catch {}
 
       expect(mockVerifyOtp).not.toHaveBeenCalled();

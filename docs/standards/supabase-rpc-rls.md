@@ -267,7 +267,7 @@ The token carries `app_role` (ADR-0129). The name matters: `role` is reserved an
 ### Email links
 
 - Only `/callback` and `/confirm` create the session from an email link, so `emailRedirectTo` points to one of them, never to the final page.
-- Opening `/confirm` never spends the one-time code, because mail scanners open links. The page shows a button, and its Server Action calls `verifyOtp`. PostHog stays off on that page, because the address holds the unused code.
+- Opening `/confirm` never spends the one-time code, because mail scanners open links. The page shows a button, and its Server Action calls `verifyOtp` and returns the validated destination. The browser goes there with a full page load, so its Supabase client and realtime socket start with the new session. PostHog stays off on that page, because the address holds the unused code.
 - The update-password page reads the recovery signal from the URL on the server, because the browser client removes it. Without the signal the form stays locked, so a normal session cannot use it.
 - Sign-up adds `consent=1` to the link, and the consent is recorded once the session exists. A template that drops the query parameters drops the consent without an error.
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { redirect } from "next/navigation";
 
 const { mockVerifyOtp, mockGetUser, mockLogError, mockConfirmAction } = vi.hoisted(() => ({
@@ -23,6 +23,9 @@ vi.mock("@/components/auth/auth-split-layout", () => ({
 import Page from "@/app/(auth)/confirm/page";
 
 const mockRedirect = vi.mocked(redirect);
+
+const mockLeavePage = vi.fn();
+Object.defineProperty(window, "location", { value: { replace: mockLeavePage }, writable: true });
 
 async function openLink(params: Record<string, string | string[]>) {
   render(await Page({ searchParams: Promise.resolve(params) }));
@@ -73,6 +76,18 @@ describe("/confirm page", () => {
       consent: "1",
       welcome: "1",
     });
+  });
+
+  it("leaves with a full page load, so the browser starts with the new session", async () => {
+    mockConfirmAction.mockResolvedValue({ destination: "/portal/dashboard" });
+    await openLink({ token_hash: "hash", type: "magiclink" });
+
+    await act(async () => fireEvent.click(screen.getByRole("button")));
+
+    const [, form] = mockConfirmAction.mock.lastCall as [unknown, FormData];
+    expect(form.get("token_hash")).toBe("hash");
+    expect(mockLeavePage).toHaveBeenCalledExactlyOnceWith("/portal/dashboard");
+    expect(screen.getByRole("button")).toBeDisabled();
   });
 
   it("warns which account is open and that the link may replace it", async () => {

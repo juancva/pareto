@@ -2,10 +2,9 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
-import { ConfirmLinkButton } from "@/components/auth/confirm-link-button";
+import { ConfirmLinkForm } from "@/components/auth/confirm-link-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { confirmEmailLinkAction } from "@/lib/auth/confirm-action";
 import { parseConfirmLink } from "@/lib/auth/confirm-link";
 import { logError } from "@/lib/logging";
 import { createClient } from "@/lib/supabase/server";
@@ -66,6 +65,12 @@ export default async function Page({
 
   const copy = COPY_BY_TYPE[link.type];
   const signupFlags = ["consent", "welcome"].filter((flag) => params.get(flag) === "1");
+  const fields = {
+    token_hash: link.tokenHash,
+    type: link.type,
+    next: link.next,
+    ...Object.fromEntries(signupFlags.map((flag) => [flag, "1"])),
+  };
 
   return (
     <AuthSplitLayout>
@@ -85,15 +90,7 @@ export default async function Page({
               </AlertDescription>
             </Alert>
           )}
-          <form action={confirmEmailLinkAction}>
-            <input type="hidden" name="token_hash" value={link.tokenHash} />
-            <input type="hidden" name="type" value={link.type} />
-            <input type="hidden" name="next" value={link.next} />
-            {signupFlags.map((flag) => (
-              <input key={flag} type="hidden" name={flag} value="1" />
-            ))}
-            <ConfirmLinkButton>{copy.button}</ConfirmLinkButton>
-          </form>
+          <ConfirmLinkForm buttonLabel={copy.button} fields={fields} />
         </CardContent>
       </Card>
     </AuthSplitLayout>

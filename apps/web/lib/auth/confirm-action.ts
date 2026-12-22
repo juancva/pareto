@@ -21,7 +21,14 @@ async function closeOtherSessions(supabase: ServerClient): Promise<void> {
   );
 }
 
-export async function confirmEmailLinkAction(formData: FormData): Promise<void> {
+interface ConfirmedLink {
+  destination: string;
+}
+
+export async function confirmEmailLinkAction(
+  _previous: ConfirmedLink | null,
+  formData: FormData,
+): Promise<ConfirmedLink> {
   const params = new URLSearchParams();
   for (const [name, value] of formData) {
     if (typeof value === "string") params.set(name, value);
@@ -46,7 +53,7 @@ export async function confirmEmailLinkAction(formData: FormData): Promise<void> 
 
   if (type === "recovery") {
     const sep = next.includes("?") ? "&" : "?";
-    redirect(`${next}${sep}recovery=1`);
+    return { destination: `${next}${sep}recovery=1` };
   }
   if (type === "email_change" && data.session) await closeOtherSessions(supabase);
   if (type === "signup" || type === "email") {
@@ -59,5 +66,5 @@ export async function confirmEmailLinkAction(formData: FormData): Promise<void> 
     });
   }
   const role = await getAppRoleClaim(supabase);
-  redirect(await resolveDestination({ role, returnUrl: next, supabase }));
+  return { destination: await resolveDestination({ role, returnUrl: next, supabase }) };
 }
