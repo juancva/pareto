@@ -2,11 +2,14 @@ Deno.env.set("SEND_EMAIL_HOOK_TEST", "1");
 Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
 Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key");
 Deno.env.set("SUPABASE_ANON_KEY", "test-anon-key");
+Deno.env.set("RESEND_API_KEY", "test-resend-key");
+Deno.env.set("RESEND_FROM_EMAIL", "noreply@example.com");
+Deno.env.set("LOCAL_EMAIL_CAPTURE", "false");
 
 const SECRET = "v1,whsec_" + btoa("test-signing-key-32-bytes-padding!");
 Deno.env.set("SEND_EMAIL_HOOK_SECRET", SECRET);
 
-import { assertEquals } from "jsr:@std/assert@1";
+import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
 const { handler } = await import("./index.ts");
 
@@ -127,3 +130,35 @@ Deno.test("email_change without new_email returns 400 (fail-closed)", async () =
   const res = await handler(req);
   assertEquals(res.status, 400);
 });
+
+for (const action of ["signup", "recovery", "magiclink", "email_change"]) {
+  Deno.test(`renders and sends the ${action} email`, async () => {
+    const realFetch = globalThis.fetch;
+    const sent: { to: unknown; html: string }[] = [];
+    globalThis.fetch = async (input, init) => {
+      const request = new Request(input, init);
+      if (request.url.includes("/rpc/get_public_app_settings")) {
+        return Response.json([{ key: "app_name", value: "Pareto" }]);
+      }
+      sent.push(await request.json());
+      return Response.json({ id: "email_1" });
+    };
+    try {
+      const body = JSON.stringify({
+        user: { email: "old@b.com", new_email: "new@b.com" },
+        email_data: {
+          token_hash: `th-${action}`,
+          email_action_type: action,
+          site_url: "http://x",
+        },
+      });
+      const res = await handler(await signedRequest(body));
+      assertEquals(res.status, 200);
+      assertEquals(sent.length, 1);
+      assertStringIncludes(sent[0].html, "Pareto");
+      assertStringIncludes(sent[0].html, `th-${action}`);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+}

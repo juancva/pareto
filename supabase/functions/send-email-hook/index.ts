@@ -1,5 +1,6 @@
 import { render } from "npm:@react-email/components@1.0.10";
-import React from "npm:react@19.2.0";
+import React from "npm:react@19.3.1";
+import "npm:react-dom@19.3.1";
 
 import { logger } from "../_shared/logger.ts";
 import { getBrand } from "../_shared/get-brand.ts";

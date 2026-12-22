@@ -12,7 +12,7 @@ import {
   Section,
   Text,
 } from "npm:@react-email/components@1.0.10";
-import React from "npm:react@19.2.0";
+import React from "npm:react@19.3.1";
 
 import { styles } from "../../_shared/email-styles.ts";
 

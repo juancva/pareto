@@ -241,6 +241,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
           RESEND_FROM_EMAIL: "Pareto CI <noreply@localhost>"
+          LOCAL_EMAIL_CAPTURE: 'true'
         run: |
           pnpm --filter @repo/web start &
           for i in $(seq 1 30); do
