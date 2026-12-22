@@ -4,11 +4,6 @@
       "count": 1
     }
   },
-  "apps/web/components/data-table/search-input.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "apps/web/components/marketing/hero10.tsx": {
     "max-lines-per-function": {
       "count": 1
