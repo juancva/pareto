@@ -78,6 +78,26 @@ describe.each([
 });
 
 describe("after the current password is confirmed", () => {
+  it("sends the current password with the new one, so the server can refuse", async () => {
+    submitNewPassword();
+    await waitFor(() =>
+      expect(mockUpdateUser).toHaveBeenCalledExactlyOnceWith({
+        password: "NewPassw0rd",
+        current_password: "OldPassw0rd",
+      }),
+    );
+  });
+
+  it.each(["current_password_required", "current_password_invalid"])(
+    "marks the current password when the server answers %s",
+    async (code) => {
+      mockUpdateUser.mockResolvedValue({ error: new AuthApiError("raw", 400, code) });
+      submitNewPassword();
+      await waitFor(() => expect(fieldIsWrong("Current password")).toBe(true));
+      expect(onOpenChange).not.toHaveBeenCalled();
+    },
+  );
+
   it("marks the new password when the server finds it weak", async () => {
     mockUpdateUser.mockResolvedValue({ error: new AuthApiError("raw", 422, "weak_password") });
     submitNewPassword();

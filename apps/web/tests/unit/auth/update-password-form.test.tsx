@@ -135,8 +135,11 @@ describe("UpdatePasswordForm: who may change the password", () => {
     expect(screen.getByRole("button", { name: "Saving..." })).toBeDisabled();
   });
 
-  it("asks for a new link, not for a login, when the recovery session ran out", async () => {
-    mockUpdateUser.mockResolvedValue({ error: { code: "session_not_found", message: "raw" } });
+  it.each([
+    ["the recovery session ran out", "session_not_found"],
+    ["the session did not start from a link", "current_password_required"],
+  ])("asks for a new link when %s", async (_why, code) => {
+    mockUpdateUser.mockResolvedValue({ error: { code, message: "raw" } });
 
     await saveNewPassword();
 

@@ -25,8 +25,9 @@ async function saveNewPassword(password: string): Promise<void> {
   const { error } = await createClient().auth.updateUser({ password });
   if (!error) return;
   const failure = toAppError(error);
-  const theLinkRanOut = failure.code === "auth_required";
-  throw theLinkRanOut ? new AppError("link_expired", { cause: error }) : failure;
+  const needsANewLink =
+    failure.code === "auth_required" || failure.code === "wrong_current_password";
+  throw needsANewLink ? new AppError("link_expired", { cause: error }) : failure;
 }
 
 async function homeOfSignedInUser(): Promise<string> {
