@@ -1,6 +1,8 @@
 "use client";
 
 import { useActionState, useEffect, type ReactNode } from "react";
+import { Mail } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { confirmEmailLinkAction } from "@/lib/auth/confirm-action";
 
@@ -13,14 +15,28 @@ interface ConfirmLinkFormProps {
 export function ConfirmLinkForm({ buttonLabel, fields, warning }: ConfirmLinkFormProps) {
   const [confirmed, confirm, isPending] = useActionState(confirmEmailLinkAction, null);
 
-  useEffect(() => {
-    if (confirmed) window.location.replace(confirmed.destination);
-  }, [confirmed]);
+  const destination = confirmed && "destination" in confirmed ? confirmed.destination : null;
 
-  if (confirmed) {
+  useEffect(() => {
+    if (destination) window.location.replace(destination);
+  }, [destination]);
+
+  if (confirmed && "otherAddressPending" in confirmed) {
+    return (
+      <Alert role="status">
+        <Mail className="h-4 w-4" aria-hidden="true" />
+        <AlertDescription>
+          This address is confirmed. To finish the change, open the link we sent to your other
+          address. Your current address stays active until then.
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
+  if (destination) {
     return (
       <Button asChild className="w-full">
-        <a href={confirmed.destination}>Continue</a>
+        <a href={destination}>Continue</a>
       </Button>
     );
   }

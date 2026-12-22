@@ -94,6 +94,17 @@ describe("/confirm page", () => {
     );
   });
 
+  it("says the other address must confirm too, and stays on the page", async () => {
+    mockConfirmAction.mockResolvedValue({ otherAddressPending: true });
+    await openLink({ token_hash: "hash", type: "email_change" });
+
+    await act(async () => fireEvent.click(screen.getByRole("button")));
+
+    expect(screen.getByRole("status")).toHaveTextContent(/link we sent to your other address/i);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(mockLeavePage).not.toHaveBeenCalled();
+  });
+
   it("warns which account is open and that the link may replace it", async () => {
     mockGetUser.mockResolvedValue({ data: { user: { email: "maria@example.com" } }, error: null });
     await openLink({ token_hash: "hash", type: "magiclink" });

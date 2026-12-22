@@ -64,7 +64,6 @@ describe("confirmEmailLinkAction", () => {
       ["recovery", "/update-password?recovery=1"],
       ["invite", "/portal/dashboard"],
       ["magiclink", "/portal/dashboard"],
-      ["email_change", "/portal/dashboard"],
       ["email", "/portal/dashboard"],
     ])("hands the browser the destination of a %s link", async (type, destination) => {
       expect(await confirmLink(makeForm({ token_hash: "hash", type }))).toEqual({ destination });
@@ -104,6 +103,13 @@ describe("confirmEmailLinkAction", () => {
       mockSignOut.mockResolvedValue({ error: null });
       expect(await confirmEmailChange()).toEqual({ destination: "/portal/dashboard" });
       expect(mockSignOut).toHaveBeenCalledExactlyOnceWith({ scope: "others" });
+    });
+
+    it("waits for the other address after the first link of a secure change", async () => {
+      mockVerifyOtp.mockResolvedValue({ data: { user: null, session: null }, error: null });
+      const form = makeForm({ token_hash: "hash", type: "email_change" });
+      expect(await confirmLink(form)).toEqual({ otherAddressPending: true });
+      expect(mockSignOut).not.toHaveBeenCalled();
     });
 
     it("alerts when they stay open, and still lets the person in", async () => {

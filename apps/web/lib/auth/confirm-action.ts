@@ -29,9 +29,7 @@ function expiredConfirmationHref(next: string): string {
     : `${page}&return-url=${encodeURIComponent(next)}`;
 }
 
-interface ConfirmedLink {
-  destination: string;
-}
+type ConfirmedLink = { destination: string } | { otherAddressPending: true };
 
 export async function confirmEmailLinkAction(
   _previous: ConfirmedLink | null,
@@ -51,7 +49,10 @@ export async function confirmEmailLinkAction(
     const sep = next.includes("?") ? "&" : "?";
     return { destination: `${next}${sep}recovery=1` };
   }
-  if (type === "email_change" && data.session) await closeOtherSessions(supabase);
+  if (type === "email_change") {
+    if (!data.session) return { otherAddressPending: true };
+    await closeOtherSessions(supabase);
+  }
   if (isSignup) {
     await completeSignup({
       flags: params,
