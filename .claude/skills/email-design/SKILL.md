@@ -1,6 +1,6 @@
 ---
 name: email-design
-description: "Use when composing or editing this template's transactional emails (welcome, auth templates) with the EmailLayout design-system. Triggers on: new email template, EmailLayout, email tokens, brand header in email. Pointer to docs/standards/integrations.md, NOT a generic React Email tutorial. Also discoverable as: emaildesign, email-template-pareto, compose-email, disenar-email, brand-email."
+description: "Use when composing or editing this template's transactional emails (welcome, auth templates) with the EmailLayout design-system. Triggers on: new email template, EmailLayout, email tokens, brand header in email. Pointer to docs/standards/integrations.md, NOT a generic React Email tutorial. Also discoverable as: emaildesign, compose-email, disenar-email, brand-email."
 category: 1
 model: sonnet
 ---

@@ -25,6 +25,7 @@ plan-status.yml
 CLAUDE.md
 
 # Pareto-specific content (not part of the template)
+.scratch
 dogfood-output
 memory
 MEMORY.md
@@ -44,10 +45,8 @@ CHANGELOG.md
 # QA reports (Pareto-internal)
 docs/qa
 
-# Claude Code config (Pareto-specific automation)
-# Forkers get a clean .claude/ with only settings.json (permissions)
-.claude/rules
-.claude/skills
+# Claude Code local state. Forks do receive .claude/rules and .claude/skills:
+# CI and scripts/dev-start.sh run a script that lives in the setup-providers skill.
 .claude/commands
 .claude/hookify.*.local.md
 .claude/settings.local.json
