@@ -28,7 +28,8 @@ vi.mock("@repo/db", () => ({
   })),
 }));
 
-vi.mock("@repo/db/errors", () => ({
+vi.mock("@repo/db/errors", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   toAppError: mockToAppError,
 }));
 
@@ -183,12 +184,13 @@ describe("useUpdateUserRole", () => {
     const { Wrapper } = makeWrapper();
 
     const { result } = renderHook(() => useUpdateUserRole(), { wrapper: Wrapper });
-    result.current.mutate({ userId: "user-111", newRole: "admin" });
+    result.current.mutate({ userId: "user-111", newRole: "admin", expectedUpdatedAt: "version-1" });
 
     await waitFor(() => expect(mockRpc).toHaveBeenCalled());
     expect(mockRpc).toHaveBeenCalledWith("update_user_app_role", {
       p_user_id: "user-111",
       p_new_role: "admin",
+      p_expected_updated_at: "version-1",
     });
   });
 
@@ -198,7 +200,11 @@ describe("useUpdateUserRole", () => {
     const { Wrapper } = makeWrapper();
 
     const { result } = renderHook(() => useUpdateUserRole(), { wrapper: Wrapper });
-    result.current.mutate({ userId: "user-222", newRole: "standard" });
+    result.current.mutate({
+      userId: "user-222",
+      newRole: "standard",
+      expectedUpdatedAt: "version-1",
+    });
 
     await waitFor(() => result.current.isError);
     expect(mockToAppError).toHaveBeenCalledWith(dbErr);
@@ -212,7 +218,7 @@ describe("useUpdateUserRole", () => {
     const { Wrapper } = makeWrapper();
 
     const { result } = renderHook(() => useUpdateUserRole(), { wrapper: Wrapper });
-    result.current.mutate({ userId: "user-333", newRole: "admin" });
+    result.current.mutate({ userId: "user-333", newRole: "admin", expectedUpdatedAt: "version-1" });
 
     await waitFor(() => result.current.isError);
     expect(mockReportError).toHaveBeenCalled();

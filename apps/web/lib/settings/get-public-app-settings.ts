@@ -5,6 +5,7 @@ import { unstable_cache } from "next/cache";
 import { createAnonServerClient } from "@/lib/supabase/anon";
 import { AUTH_MAGIC_LINK_KEY, parseBooleanSetting } from "@/lib/settings/flags";
 import { logError } from "@/lib/logging";
+import { AppError, toAppError } from "@repo/db/errors";
 import type { Database } from "@repo/types";
 
 export const PUBLIC_APP_SETTINGS_TAG = "public-app-settings";
@@ -31,7 +32,7 @@ const fetchPublicAppSettings = unstable_cache(
       await logError("settings.get_public_app_settings", error.message, {
         code: error.code,
       });
-      return [];
+      throw toAppError(error);
     }
 
     return data ?? [];
@@ -40,8 +41,20 @@ const fetchPublicAppSettings = unstable_cache(
   { tags: [PUBLIC_APP_SETTINGS_TAG], revalidate: 300 },
 );
 
+const limitStaticPageToSeconds = unstable_cache(
+  async () => true,
+  ["public-app-settings-unavailable"],
+  { revalidate: 10 },
+);
+
+async function renderDefaultsUntilTheNextRead(failure: unknown): Promise<PublicAppSetting[]> {
+  if (!(failure instanceof AppError)) throw failure;
+  await limitStaticPageToSeconds();
+  return [];
+}
+
 export const getPublicAppSettings = cache(async (): Promise<PublicAppSettings> => {
-  const raw = await fetchPublicAppSettings();
+  const raw = await fetchPublicAppSettings().catch(renderDefaultsUntilTheNextRead);
   const appName =
     (raw.find((s) => s.key === "app_name")?.value as string | undefined) ?? FALLBACK_APP_NAME;
   const supportEmail =

@@ -1,3 +1,5 @@
+import { AppError } from "@repo/db/errors";
+
 export async function withUploadTimeout<T>(
   fn: (signal: AbortSignal) => Promise<T>,
   ms: number,
@@ -8,7 +10,7 @@ export async function withUploadTimeout<T>(
   const timeout = new Promise<never>((_, reject) => {
     timeoutId = setTimeout(() => {
       controller.abort();
-      reject(new Error(`Upload timed out after ${ms}ms`));
+      reject(new AppError("upload_timeout"));
     }, ms);
   });
 

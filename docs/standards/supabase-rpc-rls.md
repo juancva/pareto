@@ -174,6 +174,8 @@ Flat sibling keys, no nested `pagination` object:
 
 `total_pages = ceil(total/page_size)`; use `1` when `total` is 0.
 `total` = filtered count (entire result set, not just this page).
+A page past the end returns the last page, and `page` says which one: count first, then clamp the offset
+(`get_admin_users`). A count taken from the returned rows is 0 there.
 
 ### Cursor pagination (feeds, large streams)
 
@@ -263,6 +265,8 @@ There is no `/protected` route in this project.
 `apps/web/lib/auth/routes.ts` imports nothing server-only, because client components read it. When a client file needs a constant from a server module, move the constant to its own module, and run `pnpm build`: `pnpm dev` does not catch the mistake.
 
 `proxy.ts` is not the security boundary: it redirects early for the user's sake. Every protected page and action checks the user again, and RLS decides on the data.
+
+A signed-in person who opens `/login` goes to their destination. The proxy decides it with the token alone, so a page guard that refuses a live session must send it to `/login` with a `reason`; without one the two redirects loop. When the profile cannot be read, the guard refuses the page with an error and Retry, not with a login.
 
 Redirect targets from the URL go through `validateRedirectUrl()` (`apps/web/lib/auth/redirect.ts`), in every form and route. It is the only validator: it accepts relative paths, parses them instead of matching a blocklist that encoding can bypass, and returns a safe default otherwise. It rejects the pages that ask for credentials again, such as `/login`, because they would loop. The parameter is `return-url`. An expired session keeps it; a deliberate logout does not, because on a shared device the path can reveal what the previous person was doing.
 

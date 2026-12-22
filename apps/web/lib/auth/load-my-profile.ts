@@ -23,7 +23,15 @@ export async function loadMyProfile(supabase: SupabaseClient): Promise<LoadMyPro
         detail: { message: "get_my_profile returned no data" },
       };
     }
-    return { ok: true, profile: data as UserProfile };
+    const profile = data as UserProfile;
+    if (typeof profile.is_active !== "boolean") {
+      return {
+        ok: false,
+        reason: "rpc_failed",
+        detail: { message: "get_my_profile returned a profile without is_active" },
+      };
+    }
+    return { ok: true, profile };
   } catch (err) {
     return {
       ok: false,

@@ -1,18 +1,24 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const {
   mockOnAuthStateChange,
   mockGetSession,
   mockSetSession,
+  mockUpdateUser,
   mockRouterPush,
+  mockRouterReplace,
+  mockGetClaims,
   mockLogAuthEvent,
   mockReplaceState,
 } = vi.hoisted(() => ({
   mockOnAuthStateChange: vi.fn(),
   mockGetSession: vi.fn(),
   mockSetSession: vi.fn(),
+  mockUpdateUser: vi.fn(),
   mockRouterPush: vi.fn(),
+  mockRouterReplace: vi.fn(),
+  mockGetClaims: vi.fn(),
   mockLogAuthEvent: vi.fn(),
   mockReplaceState: vi.fn(),
 }));
@@ -23,7 +29,8 @@ vi.mock("@repo/db", () => ({
       onAuthStateChange: mockOnAuthStateChange,
       getSession: mockGetSession,
       setSession: mockSetSession,
-      updateUser: vi.fn().mockResolvedValue({ error: null }),
+      updateUser: mockUpdateUser,
+      getClaims: mockGetClaims,
     },
   })),
 }));
@@ -31,7 +38,7 @@ vi.mock("@repo/db", () => ({
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
     push: mockRouterPush,
-    replace: vi.fn(),
+    replace: mockRouterReplace,
     prefetch: vi.fn(),
     back: vi.fn(),
     forward: vi.fn(),
@@ -42,10 +49,16 @@ vi.mock("next/navigation", () => ({
   redirect: vi.fn(),
 }));
 
+vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
+vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn() } }));
 vi.mock("@/lib/auth/server-actions", () => ({
   logAuthEvent: mockLogAuthEvent,
 }));
 
+import { AuthRetryableFetchError } from "@supabase/supabase-js";
+import { ERROR_TEXT } from "@repo/db/errors";
+import { reportError } from "@/lib/observability";
+import { toast } from "@/components/ui/sonner";
 import { UpdatePasswordForm } from "@/components/auth/update-password-form";
 
 function setupAuthStateNoSession() {
@@ -98,6 +111,42 @@ describe("UpdatePasswordForm: who may change the password", () => {
     render(<UpdatePasswordForm />);
 
     expect(await screen.findByRole("button", { name: /save new password/i })).toBeInTheDocument();
+  });
+
+  async function saveNewPassword() {
+    emitAuthEvent("PASSWORD_RECOVERY", { user: {} });
+    render(<UpdatePasswordForm />);
+    fireEvent.change(await screen.findByLabelText("New password"), {
+      target: { value: "Abcdefg1" },
+    });
+    fireEvent.change(screen.getByLabelText("Confirm new password"), {
+      target: { value: "Abcdefg1" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /save new password/i }));
+  }
+
+  it.each([
+    ["admin", "/admin/dashboard"],
+    ["standard", "/portal/dashboard"],
+  ])("takes a signed-in %s to %s, in place of the reset form", async (app_role, destination) => {
+    mockUpdateUser.mockResolvedValue({ error: null });
+    mockLogAuthEvent.mockResolvedValue(undefined);
+    mockGetClaims.mockResolvedValue({ data: { claims: { app_role } } });
+
+    await saveNewPassword();
+
+    await waitFor(() => expect(mockRouterReplace).toHaveBeenCalledExactlyOnceWith(destination));
+    expect(mockRouterPush).not.toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith("Password updated");
+    expect(screen.getByRole("button", { name: "Saving..." })).toBeDisabled();
+  });
+
+  it("asks for a new link, not for a login, when the recovery session ran out", async () => {
+    mockUpdateUser.mockResolvedValue({ error: { code: "session_not_found", message: "raw" } });
+
+    await saveNewPassword();
+
+    expect(await screen.findByText(/request a new one/i)).toBeInTheDocument();
   });
 });
 
@@ -192,6 +241,73 @@ describe("UpdatePasswordForm — adoptHashSession", () => {
 
     expect(mockSetSession).toHaveBeenCalledOnce();
     expect(mockReplaceState).not.toHaveBeenCalled();
+  });
+
+  it("does not call a link expired when it could not be checked, and reports it", async () => {
+    setWindowHash("#access_token=tok_access&refresh_token=tok_refresh&type=recovery");
+    const offline = new AuthRetryableFetchError("Failed to fetch", 0);
+    mockSetSession.mockResolvedValue({ data: { session: null }, error: offline });
+    setupAuthStateNoSession();
+
+    render(<UpdatePasswordForm />);
+
+    expect(await screen.findByText(ERROR_TEXT.network)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByText(/expired/i)).not.toBeInTheDocument();
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      offline,
+      expect.objectContaining({ source: "recovery-session", code: "network" }),
+    );
+  });
+
+  it("keeps checking, without calling the link expired, while a slow network adopts it", async () => {
+    setWindowHash("#access_token=tok_access&refresh_token=tok_refresh&type=recovery");
+    let finishAdoption: (value: unknown) => void = () => {};
+    mockSetSession.mockReturnValue(new Promise((resolve) => (finishAdoption = resolve)));
+    setupAuthStateNoSession();
+
+    render(<UpdatePasswordForm />);
+
+    await waitFor(() => expect(mockSetSession).toHaveBeenCalledOnce());
+    expect(screen.queryByText(/expired/i)).not.toBeInTheDocument();
+    finishAdoption({ data: { session: { user: {} } }, error: null });
+    expect(await screen.findByRole("button", { name: /save new password/i })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["setSession", mockSetSession, "#access_token=a&refresh_token=r&type=recovery"],
+    ["getSession", mockGetSession, ""],
+  ])("reports the failure it shows when %s rejects", async (_call, method, hash) => {
+    setWindowHash(hash);
+    const failure = new Error("lock was stolen");
+    method.mockRejectedValue(failure);
+    setupAuthStateNoSession();
+
+    render(<UpdatePasswordForm />);
+
+    await waitFor(() =>
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        failure,
+        expect.objectContaining({ source: "recovery-session" }),
+      ),
+    );
+    const { reference } = vi.mocked(reportError).mock.calls[0][1] as { reference: string };
+    expect(await screen.findByText(new RegExp(reference))).toBeInTheDocument();
+  });
+
+  it("does not call a link expired when getSession could not check it", async () => {
+    const offline = new AuthRetryableFetchError("Failed to fetch", 0);
+    mockGetSession.mockResolvedValue({ data: { session: null }, error: offline });
+    setupAuthStateNoSession();
+
+    render(<UpdatePasswordForm />);
+
+    expect(await screen.findByText(ERROR_TEXT.network)).toBeInTheDocument();
+    expect(screen.queryByText(/expired/i)).not.toBeInTheDocument();
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      offline,
+      expect.objectContaining({ source: "recovery-session", code: "network" }),
+    );
   });
 
   it("skips adoption entirely when there is no hash fragment and does not call setSession", async () => {

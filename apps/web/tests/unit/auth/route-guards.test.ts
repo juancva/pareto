@@ -19,6 +19,7 @@ vi.mock("@/lib/logging", () => ({
   logError: vi.fn(),
 }));
 
+import { logError } from "@/lib/logging";
 import { requireActiveUser, requireRole } from "@/lib/auth/guards";
 import AdminLayout from "@/app/(app)/admin/layout";
 
@@ -87,40 +88,50 @@ describe("requireActiveUser", () => {
     expect(mockRedirect).toHaveBeenCalledWith("/login?reason=deactivated");
   });
 
-  it("calls redirect('/login') when RPC returns an error", async () => {
+  it.each([
+    ["a session the database rejects", { code: "28000", message: "Not authenticated" }],
+    ["an expired token", { code: "PGRST301", message: "JWT expired" }],
+    ["an account that no longer exists", { code: "P0002", message: "Profile not found" }],
+  ])("asks for a new login on %s", async (_what, error) => {
     makeRedirectThrow();
-    mockRpc.mockResolvedValueOnce({
-      data: null,
-      error: { message: "Not authenticated", code: "28000" },
+    mockRpc.mockResolvedValueOnce({ data: null, error });
+
+    await expect(requireActiveUser()).rejects.toThrow("/login?reason=session-ended");
+  });
+
+  it.each([
+    ["a database that is down", { data: null, error: { code: "PGRST002", message: "raw" } }],
+    ["a lost connection", { data: null, error: { code: "", message: "raw" } }],
+  ])("refuses the page as unavailable, not as a login, on %s", async (_what, answer) => {
+    makeRedirectThrow();
+    mockRpc.mockResolvedValueOnce(answer);
+
+    await expect(requireActiveUser()).rejects.toMatchObject({
+      code: "unavailable",
+      digest: "unavailable",
     });
-
-    try {
-      await requireActiveUser();
-    } catch {}
-
-    expect(mockRedirect).toHaveBeenCalledWith("/login");
+    expect(mockRedirect).not.toHaveBeenCalled();
   });
 
-  it("calls redirect('/login') when RPC returns null data with no error", async () => {
+  it.each([
+    ["no answer", { data: null, error: null }],
+    ["a profile without its status", { data: { ...ACTIVE_PROFILE, is_active: null }, error: null }],
+    ["a crash", new Error("raw")],
+  ])("refuses the page under the reference of the log on %s", async (_what, answer) => {
     makeRedirectThrow();
-    mockRpc.mockResolvedValueOnce({ data: null, error: null });
+    if (answer instanceof Error) mockRpc.mockRejectedValueOnce(answer);
+    else mockRpc.mockResolvedValueOnce(answer);
 
-    try {
-      await requireActiveUser();
-    } catch {}
+    const refusal = await requireActiveUser().catch((error: unknown) => error);
 
-    expect(mockRedirect).toHaveBeenCalledWith("/login");
-  });
-
-  it("calls redirect('/login') when RPC throws an exception", async () => {
-    makeRedirectThrow();
-    mockRpc.mockRejectedValueOnce(new Error("Network failure"));
-
-    try {
-      await requireActiveUser();
-    } catch {}
-
-    expect(mockRedirect).toHaveBeenCalledWith("/login");
+    expect(refusal).toMatchObject({ code: "unexpected" });
+    const { digest } = refusal as { digest: string };
+    expect(logError).toHaveBeenCalledWith(
+      "auth/guards",
+      expect.any(String),
+      expect.objectContaining({ reference: digest }),
+    );
+    expect(mockRedirect).not.toHaveBeenCalled();
   });
 });
 

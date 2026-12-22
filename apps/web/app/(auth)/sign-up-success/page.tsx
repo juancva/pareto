@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { ResendConfirmationForm } from "@/components/auth/resend-confirmation-form";
 import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 
 export const metadata: Metadata = { title: "Check your email" };
@@ -10,10 +12,11 @@ export default function Page() {
   return (
     <AuthSplitLayout>
       <div className="flex flex-col gap-6">
-        <h1 className="sr-only">Check your email</h1>
         <Card>
           <CardHeader>
-            <CardTitle className="text-2xl">Check your email</CardTitle>
+            <CardTitle className="text-2xl">
+              <h1>Check your email</h1>
+            </CardTitle>
             <CardDescription>Confirm your address to finish signing up</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
@@ -25,6 +28,14 @@ export default function Page() {
             <Button asChild className="w-full">
               <Link href="/login">Continue to login</Link>
             </Button>
+            <div className="border-border flex flex-col gap-4 border-t pt-4">
+              <p className="text-muted-foreground text-sm">
+                Did the link expire or never arrive? Ask for a new one.
+              </p>
+              <Suspense>
+                <ResendConfirmationForm />
+              </Suspense>
+            </div>
           </CardContent>
         </Card>
       </div>

@@ -5,18 +5,19 @@ import { ErrorState } from "@/components/error-state";
 
 export default function AccountError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
-  useReportBoundaryError(error);
+  const description = useReportBoundaryError(error);
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center px-4 py-16">
       <ErrorState
-        description="We couldn't load your account settings. This is usually temporary."
-        onRetry={reset}
+        title="We couldn't load your account settings"
+        description={description}
+        onRetry={retry}
       />
     </div>
   );

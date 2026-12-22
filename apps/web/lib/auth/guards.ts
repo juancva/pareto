@@ -1,22 +1,29 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { logError } from "@/lib/logging";
+import type { AppErrorCode } from "@repo/db/errors";
+import { failPage } from "@/lib/errors/fail-page";
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import type { AppRole, AuthGuardResult, RequireRoleOptions } from "@repo/types/auth";
+
+const SESSION_ENDED: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
+  "auth_required",
+  "not_found",
+]);
+
+function refuseWithoutProfile(cause: unknown): never {
+  const failure = failPage("auth/guards", cause);
+  if (SESSION_ENDED.has(failure.code)) redirect("/login?reason=session-ended");
+  throw failure;
+}
 
 export const requireActiveUser = cache(async (): Promise<AuthGuardResult> => {
   const supabase = await createClient();
 
   const result = await loadMyProfile(supabase);
 
-  if (!result.ok) {
-    void logError("auth/guards", result.detail?.message ?? result.reason, {
-      code: result.detail?.code,
-    });
-    redirect("/login");
-  }
+  if (!result.ok) refuseWithoutProfile(result.detail ?? result.reason);
 
   if (!result.profile.is_active) {
     redirect("/login?reason=deactivated");

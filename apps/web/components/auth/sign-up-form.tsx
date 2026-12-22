@@ -1,32 +1,48 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import type { UseFormReturn } from "react-hook-form";
 import { cn, triggerWelcomeEmail } from "@repo/utils";
 import { env } from "@/lib/env";
 import { createClient } from "@repo/db";
-import { reportError } from "@/lib/observability";
+import { AppError, toAppError } from "@repo/db/errors";
+import { reportFailure } from "@/lib/errors/report-failure";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { signUpSchema, type SignUpValues } from "@repo/validators";
+import { authPageHref } from "@/lib/auth/auth-page-href";
 import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import { CONSENT_CONFIG } from "@/lib/auth/consent-config";
-import { logAuthEvent, recordConsent } from "@/lib/auth/server-actions";
+import { signupRedirectTo } from "@/lib/auth/signup-redirect";
+import { useCompleteSignup } from "@/lib/auth/use-complete-signup";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { PasswordInput } from "@/components/auth/password-input";
-import { PasswordFieldGroup } from "@/components/auth/password-field-group";
+import { Form } from "@/components/ui/form";
 import { AuthFormError } from "@/components/auth/auth-form-error";
-import { Checkbox } from "@/components/ui/checkbox";
+import { ConfirmPasswordField } from "@/components/auth/confirm-password-field";
+import { EmailField } from "@/components/auth/email-field";
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
+import { PasswordFieldGroup } from "@/components/auth/password-field-group";
+import { TermsConsent } from "@/components/auth/terms-consent";
+
+async function createAccount({ email, password }: SignUpValues, emailRedirectTo: string) {
+  const { data, error } = await createClient().auth.signUp({
+    email,
+    password,
+    options: { emailRedirectTo },
+  });
+  const emailIsTaken = error
+    ? toAppError(error).code === "email_exists"
+    : data.user?.identities?.length === 0;
+  if (emailIsTaken) throw new AppError("sign_up_refused", { cause: error ?? undefined });
+  if (error) throw error;
+  return data;
+}
+
+async function sendWelcomeEmail(accessToken: string): Promise<void> {
+  const { ok } = await triggerWelcomeEmail(accessToken, new URL(env.NEXT_PUBLIC_SITE_URL).origin);
+  if (!ok) reportFailure("sign-up.welcome-email", new Error("The welcome email was not sent"));
+}
 
 export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {
   const router = useRouter();
@@ -37,118 +53,37 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
 
   const [termsAccepted, setTermsAccepted] = useState(!CONSENT_CONFIG.enabled);
   const [termsError, setTermsError] = useState(false);
-  const pendingConsentRef = useRef(false);
-  const consentRecordedRef = useRef(false);
-  const pendingUserIdRef = useRef<string | null>(null);
-
-  const handlePostSignUp = useCallback(() => {
-    if (consentRecordedRef.current) return;
-    consentRecordedRef.current = true;
-    if (CONSENT_CONFIG.enabled) {
-      Promise.allSettled([
-        recordConsent("terms_of_service", CONSENT_CONFIG.termsVersion),
-        recordConsent("privacy_policy", CONSENT_CONFIG.privacyVersion),
-      ]).then((results) => {
-        const failed = results.filter(
-          (r) => r.status === "rejected" || (r.status === "fulfilled" && r.value.error !== null),
-        );
-        if (failed.length > 0) {
-          reportError(new Error("Failed to record consent during signup"), { failed });
-        }
-      });
-    }
-    logAuthEvent("signup").catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    const supabase = createClient();
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      if (
-        event === "SIGNED_IN" &&
-        pendingConsentRef.current &&
-        session?.user.id === pendingUserIdRef.current
-      ) {
-        pendingConsentRef.current = false;
-        handlePostSignUp();
-      }
-      if (event === "TOKEN_REFRESHED" && session) {
-        supabase.realtime.setAuth(session.access_token);
-      }
-    });
-    return () => subscription.unsubscribe();
-  }, [handlePostSignUp]);
+  const signup = useCompleteSignup();
 
   const { form, isSubmitting, submit } = useAuthForm<SignUpValues>({
+    source: "sign-up",
     schema: signUpSchema,
     defaultValues: {
       email: searchParams.get("email") ?? "",
       password: "",
       confirmPassword: "",
     },
-    onSubmit: async (values, formInstance) => {
-      if (CONSENT_CONFIG.enabled && !termsAccepted) {
+    onSubmit: async (values) => {
+      if (!termsAccepted) {
         setTermsError(true);
         return;
       }
-      const supabase = createClient();
-      pendingConsentRef.current = true;
-      const { data, error } = await supabase.auth.signUp({
-        email: values.email,
-        password: values.password,
-        options: {
-          emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL}/callback?next=${encodeURIComponent(returnUrl)}&welcome=1${
-            CONSENT_CONFIG.enabled && termsAccepted ? "&consent=1" : ""
-          }`,
-        },
-      });
-      if (error) {
-        pendingConsentRef.current = false;
-        throw error;
-      }
-
-      pendingUserIdRef.current = data.user?.id ?? null;
-
-      const emailAlreadyRegistered = data.user && data.user.identities?.length === 0;
-      if (emailAlreadyRegistered) {
-        pendingConsentRef.current = false;
-        pendingUserIdRef.current = null;
-        formInstance.setError("root", {
-          message: "Unable to create account. Please try a different email or log in.",
-        });
+      const { user, session } = await createAccount(
+        values,
+        signupRedirectTo(returnUrl, { consent: CONSENT_CONFIG.enabled }),
+      );
+      if (!session) {
+        signup.completeOnSignInOf(user?.id ?? null);
+        router.push(authPageHref("/sign-up-success", { returnUrl }));
         return;
       }
-
-      if (data.session) {
-        handlePostSignUp();
-        pendingConsentRef.current = false;
-
-        void triggerWelcomeEmail(
-          data.session.access_token,
-          new URL(env.NEXT_PUBLIC_SITE_URL).origin,
-        ).catch((e: unknown) =>
-          reportError(e instanceof Error ? e : new Error(String(e)), {
-            context: "welcome-email-trigger",
-          }),
-        );
-
-        router.push(returnUrl);
-      } else {
-        router.push("/sign-up-success");
-      }
+      signup.complete();
+      void sendWelcomeEmail(session.access_token);
+      router.push(returnUrl);
     },
   });
 
   const email = form.watch("email");
-
-  const loginHref = (() => {
-    const params = new URLSearchParams();
-    if (email) params.set("email", email);
-    if (returnUrl !== DEFAULT_AUTHENTICATED_ROUTE) params.set("return-url", returnUrl);
-    const q = params.toString();
-    return `/login${q ? `?${q}` : ""}`;
-  })();
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
@@ -157,111 +92,63 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
         <p className="text-muted-foreground text-sm">Create a new account</p>
       </div>
       <Form {...form}>
-        <form onSubmit={submit}>
+        <form onSubmit={submit} noValidate>
           <div className="flex flex-col gap-6">
-            <FormField
-              control={form.control}
-              name="email"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Email</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="email"
-                      autoFocus
-                      autoComplete="email"
-                      aria-required="true"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <PasswordFieldGroup
-              control={form.control}
-              name="password"
-              label="Password"
-              required
-              onChange={(e, field) => {
-                field.onChange(e);
-                const confirm = form.getValues("confirmPassword");
-                if (confirm) form.trigger("confirmPassword");
-              }}
-            />
-            <FormField
-              control={form.control}
-              name="confirmPassword"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Confirm password</FormLabel>
-                  <FormControl>
-                    <PasswordInput autoComplete="new-password" aria-required="true" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            <SignUpFields form={form} />
             {CONSENT_CONFIG.enabled && (
-              <div className="flex flex-col gap-2">
-                <div className="flex items-start gap-2">
-                  <Checkbox
-                    id="terms"
-                    checked={termsAccepted}
-                    onCheckedChange={(checked) => {
-                      setTermsAccepted(checked === true);
-                      if (checked) setTermsError(false);
-                    }}
-                    aria-required="true"
-                    aria-invalid={termsError}
-                    aria-describedby={termsError ? "terms-error" : undefined}
-                  />
-                  <label htmlFor="terms" className="text-muted-foreground text-sm leading-relaxed">
-                    I agree to the{" "}
-                    <Link
-                      href={CONSENT_CONFIG.termsUrl}
-                      className="hover:text-foreground underline underline-offset-4"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Terms of service
-                    </Link>{" "}
-                    and{" "}
-                    <Link
-                      href={CONSENT_CONFIG.privacyUrl}
-                      className="hover:text-foreground underline underline-offset-4"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Privacy policy
-                    </Link>
-                  </label>
-                </div>
-                {termsError && (
-                  <p id="terms-error" role="alert" className="text-destructive text-sm font-medium">
-                    You must accept the terms of service and privacy policy to continue.
-                  </p>
-                )}
-              </div>
+              <TermsConsent
+                checked={termsAccepted}
+                onCheckedChange={(checked) => {
+                  setTermsAccepted(checked);
+                  if (checked) setTermsError(false);
+                }}
+                isMissing={termsError}
+              />
             )}
             <AuthFormError form={form} />
-            <Button
-              type="submit"
-              className="w-full"
-              disabled={isSubmitting || (CONSENT_CONFIG.enabled && !termsAccepted)}
-            >
+            <Button type="submit" className="w-full" disabled={isSubmitting || !termsAccepted}>
               {isSubmitting ? "Creating an account..." : "Sign up"}
             </Button>
           </div>
-          <div className="mt-4 text-center text-sm">
-            Already have an account?{" "}
-            <Link href={loginHref} className="underline underline-offset-4">
-              Login
-            </Link>
-          </div>
+          <LoginLink href={authPageHref("/login", { email, returnUrl })} />
           <OAuthButtons returnUrl={returnUrl} className="mt-4" />
         </form>
       </Form>
+    </div>
+  );
+}
+
+function SignUpFields({ form }: { form: UseFormReturn<SignUpValues> }) {
+  return (
+    <>
+      <EmailField control={form.control} name="email" autoFocus />
+      <PasswordFieldGroup
+        control={form.control}
+        name="password"
+        label="Password"
+        required
+        onChange={(e, field) => {
+          field.onChange(e);
+          const confirm = form.getValues("confirmPassword");
+          if (confirm) form.trigger("confirmPassword");
+        }}
+      />
+      <ConfirmPasswordField
+        control={form.control}
+        name="confirmPassword"
+        label="Confirm password"
+      />
+    </>
+  );
+}
+
+function LoginLink({ href }: { href: string }) {
+  return (
+    <div className="mt-4 text-center text-sm">
+      Already have an account?{" "}
+      <Link href={href} className="underline underline-offset-4">
+        Login
+      </Link>
     </div>
   );
 }

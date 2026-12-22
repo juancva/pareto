@@ -1,12 +1,20 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { mockRpc, mockLogError } = vi.hoisted(() => ({
+const { mockRpc, mockLogError, cachedResults, lifetimesUsed } = vi.hoisted(() => ({
   mockRpc: vi.fn(),
   mockLogError: vi.fn(),
+  cachedResults: new Map<string, unknown>(),
+  lifetimesUsed: new Set<number>(),
 }));
 
 vi.mock("next/cache", () => ({
-  unstable_cache: (fn: () => unknown) => fn,
+  unstable_cache:
+    (fn: () => Promise<unknown>, [key]: string[], { revalidate }: { revalidate: number }) =>
+    async () => {
+      lifetimesUsed.add(revalidate);
+      if (!cachedResults.has(key)) cachedResults.set(key, await fn());
+      return cachedResults.get(key);
+    },
   revalidatePath: vi.fn(),
   revalidateTag: vi.fn(),
 }));
@@ -25,6 +33,8 @@ vi.mock("@/lib/logging", () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  cachedResults.clear();
+  lifetimesUsed.clear();
   mockLogError.mockResolvedValue(undefined);
 });
 
@@ -155,6 +165,30 @@ describe("getPublicAppSettings", () => {
       const result = await getPublicAppSettings();
 
       expect(result.raw).toEqual([]);
+    });
+  });
+
+  describe("a database failure is not remembered", () => {
+    it("reads the settings again on the next visit, and keeps those", async () => {
+      mockRpc.mockResolvedValueOnce({ data: null, error: { message: "timeout", code: "57014" } });
+      mockRpc.mockResolvedValue({ data: MOCK_SETTINGS, error: null });
+
+      expect((await getPublicAppSettings()).raw).toEqual([]);
+      expect((await getPublicAppSettings()).raw).toEqual(MOCK_SETTINGS);
+      await getPublicAppSettings();
+
+      expect(mockRpc).toHaveBeenCalledTimes(2);
+    });
+
+    it("gives a static page that shows the defaults seconds to live, not minutes", async () => {
+      mockRpc.mockResolvedValue({ data: MOCK_SETTINGS, error: null });
+      await getPublicAppSettings();
+      expect(Math.min(...lifetimesUsed)).toBe(300);
+
+      cachedResults.clear();
+      mockRpc.mockResolvedValue({ data: null, error: { message: "timeout", code: "57014" } });
+      await getPublicAppSettings();
+      expect(Math.min(...lifetimesUsed)).toBe(10);
     });
   });
 

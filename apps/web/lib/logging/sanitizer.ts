@@ -1,6 +1,6 @@
 import "server-only";
 
-import { scrub, scrubText, DB_POLICY, type ScrubPolicy } from "@/lib/sanitization/scrub";
+import { scrub, scrubText, scrubUrls, DB_POLICY, type ScrubPolicy } from "@/lib/sanitization/scrub";
 
 export const REDACTED = DB_POLICY.redactionToken;
 
@@ -12,7 +12,7 @@ const readStrictMode = (): boolean => {
 };
 
 export function scrubMessage(text: string): string {
-  return scrubText(text, DB_POLICY);
+  return scrubText(scrubUrls(text, DB_POLICY), DB_POLICY);
 }
 
 export interface SanitizeOpts {

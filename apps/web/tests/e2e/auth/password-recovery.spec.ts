@@ -100,10 +100,11 @@ describe.skipIf(!RUN)("Password recovery E2E (TC007)", () => {
       await fill("input[name=password]", NEW_PASSWORD);
       await fill("input[name=confirmPassword]", NEW_PASSWORD);
       await click("button[type=submit]");
-      await waitNetworkIdle();
 
-      const bodyText = await evalJs("document.body.innerText");
-      expect(bodyText).toMatch(/password.*updated|updated.*password/i);
+      await expect
+        .poll(() => evalJs("document.body.innerText"), { timeout: 20_000, interval: 200 })
+        .toContain("Password updated");
+      await waitForUrlContains("/portal/dashboard", 20_000);
     },
     E2E_TEST_TIMEOUT_MS,
   );

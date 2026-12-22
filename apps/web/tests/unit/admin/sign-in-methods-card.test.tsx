@@ -1,0 +1,72 @@
+import type { ReactNode } from "react";
+import { beforeEach, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+const { upsert, rpc, toastError } = vi.hoisted(() => ({
+  upsert: vi.fn(),
+  rpc: vi.fn(),
+  toastError: vi.fn(),
+}));
+
+vi.mock("@repo/db", () => ({
+  createClient: () => {
+    const channel = { on: () => channel, subscribe: () => channel };
+    const auth = {
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: vi.fn() } } }),
+    };
+    return { rpc, auth, channel: () => channel, removeChannel: vi.fn() };
+  },
+}));
+vi.mock("@/lib/actions/app-settings", () => ({ upsertAppSettingAction: upsert }));
+vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
+vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: toastError } }));
+
+import { ERROR_TEXT } from "@repo/db/errors";
+import { SignInMethodsCard } from "@/components/admin/settings-tabs/sign-in-methods-card";
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  upsert.mockResolvedValue({ data: null, error: null });
+});
+
+async function renderCard(value: boolean) {
+  rpc.mockResolvedValue({
+    data: [{ key: "auth_magic_link_enabled", value, description: null, updated_at: "version-1" }],
+    error: null,
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  render(<SignInMethodsCard />, { wrapper });
+  return screen.findByRole("switch");
+}
+
+it("enables the method on the version that is on screen", async () => {
+  fireEvent.click(await renderCard(false));
+  await waitFor(() => expect(upsert).toHaveBeenCalled());
+  expect(upsert).toHaveBeenCalledWith(
+    expect.objectContaining({ value: true, expectedUpdatedAt: "version-1" }),
+  );
+});
+
+it("asks first and then disables the method on the version that is on screen", async () => {
+  fireEvent.click(await renderCard(true));
+  expect(upsert).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByRole("button", { name: "Disable" }));
+  await waitFor(() => expect(upsert).toHaveBeenCalled());
+  expect(upsert).toHaveBeenCalledWith(
+    expect.objectContaining({ value: false, expectedUpdatedAt: "version-1" }),
+  );
+});
+
+it("says that another admin changed it when the version is old", async () => {
+  upsert.mockResolvedValue({ data: null, error: { code: "conflict" } });
+  fireEvent.click(await renderCard(false));
+  await waitFor(() =>
+    expect(toastError).toHaveBeenCalledExactlyOnceWith("Could not update magic-link sign-in", {
+      description: ERROR_TEXT.conflict,
+    }),
+  );
+});

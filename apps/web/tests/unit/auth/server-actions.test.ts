@@ -118,7 +118,7 @@ describe("recordConsent", () => {
     expect(mockLogError).toHaveBeenCalledWith(
       "action.auth.record_consent",
       "RLS policy violation",
-      undefined,
+      expect.objectContaining({ reference: result.error?.reference }),
     );
   });
 

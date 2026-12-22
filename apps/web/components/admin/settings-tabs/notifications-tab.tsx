@@ -15,6 +15,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { toast } from "@/components/ui/sonner";
+import { errorText } from "@repo/db/errors";
 import { useNotificationFlags } from "@repo/hooks";
 import type { NotificationFlagKey } from "@repo/types";
 import { useToggleNotificationFlag } from "@/lib/hooks/use-notification-flags";
@@ -102,8 +103,10 @@ export function NotificationsTabContent() {
                       { key: item.key, value },
                       {
                         onSettled: () => setPendingKey(null),
-                        onError: () => {
-                          toast.error(`Could not update ${item.label.toLowerCase()}. Try again.`);
+                        onError: (error) => {
+                          toast.error(`Could not update ${item.label.toLowerCase()}`, {
+                            description: errorText(error),
+                          });
                         },
                       },
                     );

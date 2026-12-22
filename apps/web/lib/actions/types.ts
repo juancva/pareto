@@ -1,12 +1,4 @@
-export type ActionErrorCode =
-  | "auth_required"
-  | "deactivated"
-  | "forbidden"
-  | "invalid_input"
-  | "not_found"
-  | "conflict"
-  | "rate_limited"
-  | "unexpected";
+import { AppError, type AppErrorCode } from "@repo/db/errors";
 
 export interface ActionSuccess<T> {
   data: T;
@@ -15,15 +7,22 @@ export interface ActionSuccess<T> {
 
 export interface ActionError {
   data: null;
-  error: { code: ActionErrorCode | (string & {}); message: string };
+  error: { code: AppErrorCode; reference?: string };
 }
 
 export type ActionResult<T = null> = ActionSuccess<T> | ActionError;
 
-export function actionFail(code: ActionErrorCode | (string & {}), message: string): ActionError {
-  return { data: null, error: { code, message } };
+export function actionFail(code: AppErrorCode, reference?: string): ActionError {
+  return { data: null, error: reference ? { code, reference } : { code } };
 }
 
 export function actionOk<T>(data: T): ActionSuccess<T> {
   return { data, error: null };
+}
+
+export function unwrapAction<T>(result: ActionResult<T>): T {
+  if (result.error) {
+    throw new AppError(result.error.code, { reference: result.error.reference });
+  }
+  return result.data;
 }

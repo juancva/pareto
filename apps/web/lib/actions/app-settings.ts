@@ -13,6 +13,7 @@ import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 const stringValueShared = {
   description: z.string().max(500).optional(),
   isPublic: z.boolean().optional(),
+  expectedUpdatedAt: z.string().optional(),
 } as const;
 
 const appNameVariant = z.object({
@@ -37,6 +38,7 @@ const magicLinkEnabledVariant = z.object({
   valueType: z.literal("boolean").default("boolean"),
   description: z.string().max(500).optional(),
   isPublic: z.literal(true).default(true),
+  expectedUpdatedAt: z.string().optional(),
 });
 
 const upsertAppSettingSchema = z.discriminatedUnion("key", [
@@ -47,12 +49,7 @@ const upsertAppSettingSchema = z.discriminatedUnion("key", [
 
 export async function upsertAppSettingAction(raw: unknown) {
   const parsed = upsertAppSettingSchema.safeParse(raw);
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    const path = issue?.path.join(".") || "input";
-    const message = issue?.message ?? "Invalid input.";
-    return actionFail("invalid_input", `${path}: ${message}`);
-  }
+  if (!parsed.success) return actionFail("invalid_input");
   const input = parsed.data;
 
   return withAction("app-settings.upsert", { guard: "admin" }, async ({ supabase, user }) => {
@@ -62,6 +59,7 @@ export async function upsertAppSettingAction(raw: unknown) {
       p_description: input.description ?? undefined,
       p_value_type: input.valueType ?? "string",
       p_is_public: input.isPublic ?? false,
+      p_expected_updated_at: input.expectedUpdatedAt,
     });
     if (error) throw error;
 
