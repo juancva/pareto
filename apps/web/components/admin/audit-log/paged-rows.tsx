@@ -43,8 +43,7 @@ export function AuditLogPagedRows({ filterState, onRowOpen }: AuditLogPagedRowsP
         onRowOpen={onRowOpen}
       />
       <CursorPagination
-        pageDepth={pages.depth}
-        hasPrevious={pages.depth > 0}
+        pageIndex={pages.depth}
         hasNext={data.hasMore && !isPlaceholderData}
         onPrevious={pages.goToPrevious}
         onNext={() => pages.goToNext(data)}

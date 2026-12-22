@@ -16,16 +16,11 @@ export function getCursorVirtualPageCount(pageIndex: number, hasMore: boolean): 
 export function canActivateCursorPageIndex(
   target: number,
   pageIndex: number,
-  hasPrevious: boolean,
   hasNext: boolean,
-  goToFirstEnabled: boolean,
 ): boolean {
-  return (
-    target === pageIndex ||
-    (target === pageIndex - 1 && hasPrevious) ||
-    (target === pageIndex + 1 && hasNext) ||
-    (target === 0 && pageIndex > 0 && goToFirstEnabled)
-  );
+  const isFirst = target === 0;
+  const isCurrentOrPrevious = target === pageIndex || target === pageIndex - 1;
+  return isFirst || isCurrentOrPrevious || (hasNext && target === pageIndex + 1);
 }
 
 export function getTrustedCursorTotalCount(
@@ -36,104 +31,72 @@ export function getTrustedCursorTotalCount(
   return totalCount < currentCount ? undefined : totalCount;
 }
 
-const USE_FULL_CURSOR_PAGINATION_RANGE_PREFIX = true;
-
 function cursorPaginationSummaryText(currentCount: number, totalCount?: number): string {
   if (currentCount === 0) return "No results";
-  if (USE_FULL_CURSOR_PAGINATION_RANGE_PREFIX) {
-    if (totalCount !== undefined) {
-      return `Showing ${formatNumber(currentCount)} of ${formatNumber(totalCount)} ${totalCount === 1 ? "result" : "results"}`;
-    }
-    return `Showing ${formatNumber(currentCount)} ${currentCount === 1 ? "result" : "results"}`;
-  }
   if (totalCount !== undefined) {
-    return `${formatNumber(currentCount)} of ${formatNumber(totalCount)} results`;
+    return `Showing ${formatNumber(currentCount)} of ${formatNumber(totalCount)} ${totalCount === 1 ? "result" : "results"}`;
   }
-  return currentCount === 1 ? "1 result" : `${formatNumber(currentCount)} results`;
+  return `Showing ${formatNumber(currentCount)} ${currentCount === 1 ? "result" : "results"}`;
 }
 
 interface CursorPaginationProps {
-  pageDepth: number;
-  hasPrevious: boolean;
+  pageIndex: number;
   hasNext: boolean;
   onPrevious: () => void;
   onNext: () => void;
-  currentCount?: number;
-  totalCount?: number;
-  pageSize?: number;
-  onPageSizeChange?: (pageSize: number) => void;
-  onGoToFirst?: () => void;
+  onGoToFirst: () => void;
+  currentCount: number;
+  totalCount: number | undefined;
+  pageSize: number;
+  onPageSizeChange: (pageSize: number) => void;
 }
 
 export function CursorPagination({
-  pageDepth,
-  hasPrevious,
+  pageIndex,
   hasNext,
   onPrevious,
   onNext,
+  onGoToFirst,
   currentCount,
   totalCount,
   pageSize,
   onPageSizeChange,
-  onGoToFirst,
 }: CursorPaginationProps) {
-  const showPageSize = pageSize !== undefined && onPageSizeChange !== undefined;
-
   const trustedTotalCount = getTrustedCursorTotalCount(currentCount, totalCount);
-
-  const pageIndex = pageDepth;
-  const knownPageCount =
-    trustedTotalCount !== undefined && pageSize !== undefined && pageSize > 0
+  const pageCount =
+    trustedTotalCount !== undefined && pageSize > 0
       ? Math.ceil(trustedTotalCount / pageSize)
-      : undefined;
-  const virtualPageCount = knownPageCount ?? getCursorVirtualPageCount(pageIndex, hasNext);
-  const pageItems = getOffsetPaginationItems(pageIndex, virtualPageCount);
+      : getCursorVirtualPageCount(pageIndex, hasNext);
 
   function handleGoToPage(target: number) {
-    if (target === pageIndex) return;
-    if (target === 0 && pageIndex > 0 && onGoToFirst) {
-      onGoToFirst();
-      return;
-    }
-    if (target === pageIndex - 1) onPrevious();
-    else if (target === pageIndex + 1) onNext();
+    if (target === 0) onGoToFirst();
+    else if (target < pageIndex) onPrevious();
+    else onNext();
   }
-
-  const goToFirstEnabled = onGoToFirst !== undefined;
-  const canActivatePageIndex = (target: number) =>
-    canActivateCursorPageIndex(target, pageIndex, hasPrevious, hasNext, goToFirstEnabled);
 
   return (
     <TablePaginationShell
       summary={
-        currentCount !== undefined ? (
-          <TablePaginationSummaryText>
-            {cursorPaginationSummaryText(currentCount, trustedTotalCount)}
-          </TablePaginationSummaryText>
-        ) : null
+        <TablePaginationSummaryText>
+          {cursorPaginationSummaryText(currentCount, trustedTotalCount)}
+        </TablePaginationSummaryText>
       }
       controls={
         <>
-          {showPageSize ? (
-            <RowsPerPageSelect
-              value={pageSize}
-              onValueChange={(v) => onPageSizeChange(Number(v))}
-            />
-          ) : null}
+          <RowsPerPageSelect value={pageSize} onValueChange={(v) => onPageSizeChange(Number(v))} />
           <TablePaginationNumberedRail
-            pageItems={pageItems}
+            pageItems={getOffsetPaginationItems(pageIndex, pageCount)}
             pageIndex={pageIndex}
             onGoToPage={handleGoToPage}
-            canPrevious={hasPrevious}
+            canPrevious={pageIndex > 0}
             canNext={hasNext}
             onPrevious={onPrevious}
             onNext={onNext}
-            canActivatePageIndex={canActivatePageIndex}
-            getPageLinkAriaLabel={
-              onGoToFirst
-                ? (idx) =>
-                    idx === 0 && pageIndex > 0 ? "Go to first page" : `Go to page ${idx + 1}`
-                : undefined
+            canActivatePageIndex={(target) =>
+              canActivateCursorPageIndex(target, pageIndex, hasNext)
+            }
+            getPageLinkAriaLabel={(target) =>
+              target === 0 && pageIndex > 0 ? "Go to first page" : `Go to page ${target + 1}`
             }
           />
         </>
