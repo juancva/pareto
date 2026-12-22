@@ -6,10 +6,14 @@ config_project_id() {
 
 LONGEST_PROJECT_ID=38
 
-assert_project_id_fits() {
+assert_project_id_is_kept_by_supabase() {
   local what="$1" id="$2"
   if [ "${#id}" -gt "$LONGEST_PROJECT_ID" ]; then
     echo "The $what \"$id\" has ${#id} characters. Shorten it to $LONGEST_PROJECT_ID or fewer: Supabase cuts ids at 40, so the -N of a worktree would be lost and it would share the database of the main checkout." >&2
+    return 1
+  fi
+  if ! [[ "$id" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]]; then
+    echo "The $what \"$id\" must start with a letter or digit and use only letters, digits, '_', '.' and '-': Supabase renames any other, and its database would not be found." >&2
     return 1
   fi
 }

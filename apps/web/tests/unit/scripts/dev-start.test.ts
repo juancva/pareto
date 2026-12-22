@@ -383,6 +383,22 @@ case "$*" in "volume ls "*) echo supabase_db_pareto-${slot} ;; esac`,
     },
   );
 
+  it.each(["my app", "_shop", "caf\u00e9"])(
+    "refuses the project_id %s, that Supabase would rename",
+    (id) => {
+      setup(withProjectId(id));
+      expect(() => devStart(undefined, addWorktree("renamed"))).toThrow(/letters, digits/);
+    },
+  );
+
+  it("stops when it cannot list the volumes, instead of taking a slot that may be in use", () => {
+    setup(config);
+    stub("docker", `[ "$1 $2" = "volume ls" ] && exit 1`);
+    const worktree = addWorktree("unknown-volumes");
+    expect(() => devStart(undefined, worktree)).toThrow(/Could not list the Docker volumes/);
+    expect(readFileSync(join(worktree, CONFIG), "utf8")).toBe(config);
+  });
+
   it("accepts a project_id of 38 characters, also once it carries the slot", () => {
     setup(withProjectId("a".repeat(38)));
     const worktree = addWorktree("longest-name");

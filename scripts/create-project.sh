@@ -29,7 +29,7 @@ if [[ -z "$PROJECT_NAME" ]]; then
   exit 1
 fi
 
-assert_project_id_fits "project name" "$PROJECT_NAME"
+assert_project_id_is_kept_by_supabase "project name" "$PROJECT_NAME"
 
 TARGET_DIR="$HOME/code/$PROJECT_NAME"
 

@@ -57,7 +57,10 @@ slot_in_use_by_other() {
   local slot_database volumes
   slot_database="supabase_db_$(config_project_id "$CONFIG")-${slot}"
 
-  volumes=$(docker volume ls --format '{{.Name}}' 2>/dev/null) || volumes=""
+  volumes=$(docker volume ls --format '{{.Name}}' 2>/dev/null) || {
+    echo -e "${RED}Could not list the Docker volumes, so a free slot cannot be told from a taken one. Check Docker and start again.${NC}" >&2
+    exit 1
+  }
   if grep -qxF "$slot_database" <<< "$volumes"; then
     return 0
   fi
@@ -134,15 +137,15 @@ detect_worktree_slot() {
   exit 1
 }
 
-assert_config_project_id_fits() {
+assert_config_project_id_is_kept_by_supabase() {
   local project_id slot
   project_id=$(config_project_id "$CONFIG")
   slot=$(sed -nE '1s/^# WORKTREE_SLOT=([0-9]+) .*/\1/p' "$CONFIG")
-  assert_project_id_fits "project_id in $CONFIG" "${project_id%"${slot:+-$slot}"}"
+  assert_project_id_is_kept_by_supabase "project_id in $CONFIG" "${project_id%"${slot:+-$slot}"}"
 }
 
 assert_forced_slot_is_valid
-assert_config_project_id_fits
+assert_config_project_id_is_kept_by_supabase
 
 echo -n "  Docker Desktop ......... "
 if ! docker info > /dev/null 2>&1; then

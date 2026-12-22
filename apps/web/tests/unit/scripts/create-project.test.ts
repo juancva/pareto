@@ -149,6 +149,14 @@ done`;
     expect(existsSync(configOf("a".repeat(38)))).toBe(true);
   });
 
+  it.each(["my app", "_shop", "../shop"])(
+    "are not given to %s, a name that Supabase would rename",
+    (name) => {
+      expect(() => createProject(name)).toThrow(/letters, digits/);
+      expect(existsSync(join(sandbox, "home"))).toBe(false);
+    },
+  );
+
   it("are free in every worktree slot of two projects created in a row", () => {
     createProject("first-app");
     createProject("second-app");
