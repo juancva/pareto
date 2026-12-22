@@ -4,6 +4,7 @@ import { render, screen } from "@testing-library/react";
 
 const { mockGetShownVersions } = vi.hoisted(() => ({ mockGetShownVersions: vi.fn() }));
 
+vi.mock("@/components/realtime/legal-pages-refresh", () => ({ LegalPagesRefresh: () => null }));
 vi.mock("@/lib/legal/published-documents", () => ({ getShownVersions: mockGetShownVersions }));
 vi.mock("@/lib/settings/get-public-app-settings", () => ({
   getPublicAppSettings: async () => ({

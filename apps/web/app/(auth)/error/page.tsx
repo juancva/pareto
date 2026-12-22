@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { ERROR_TEXT, type AppErrorCode } from "@repo/db/errors";
 import { ResendConfirmationForm } from "@/components/auth/resend-confirmation-form";
 import { ErrorState } from "@/components/error-state";
+import { LegalPagesRefresh } from "@/components/realtime/legal-pages-refresh";
 import { getShownVersions } from "@/lib/legal/published-documents";
 
 export const metadata: Metadata = { title: "Error" };
@@ -48,6 +49,7 @@ export default function Page({
 }) {
   return (
     <div className="flex min-h-svh items-center justify-center p-6 md:p-10">
+      <LegalPagesRefresh />
       <div className="w-full max-w-sm">
         <Card>
           <CardContent className="flex flex-col gap-4 pt-6">

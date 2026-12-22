@@ -9,6 +9,7 @@ const { mockResend, legal, address } = vi.hoisted(() => ({
   address: { search: "" },
 }));
 
+vi.mock("@/components/realtime/legal-pages-refresh", () => ({ LegalPagesRefresh: () => null }));
 vi.mock("@repo/db", () => ({ createClient: () => ({ auth: { resend: mockResend } }) }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));

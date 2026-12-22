@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 
+vi.mock("@/components/realtime/legal-pages-refresh", () => ({ LegalPagesRefresh: () => null }));
 vi.mock("@repo/db", () => ({
   createClient: () => ({
     auth: {

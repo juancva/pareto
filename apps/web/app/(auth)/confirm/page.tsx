@@ -6,6 +6,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { isSignupLink, type ConfirmLinkType } from "@/lib/auth/confirm-link";
 import { requireConfirmLink } from "@/lib/auth/require-confirm-link";
+import { LegalPagesRefresh } from "@/components/realtime/legal-pages-refresh";
 import { getShownVersions } from "@/lib/legal/published-documents";
 import { createClient } from "@/lib/supabase/server";
 
@@ -64,6 +65,7 @@ export default async function Page({
 
   return (
     <AuthSplitLayout>
+      <LegalPagesRefresh />
       <Card>
         <CardHeader>
           <CardTitle className="text-2xl">

@@ -334,6 +334,8 @@ Server component fetches a mutable entity, who renders it?
         Exemplar: legal (apps/web/app/legal/layout.tsx + lib/legal/get-legal-page.ts)
 ```
 
+The auth pages that show the terms mount `<LegalPagesRefresh>` one by one, not in their layout: `/logout` shares that layout, and signing out closes a mounted channel until the next sign-in.
+
 Never both mechanisms for the same UI. The one second wait in Live Refresh is there because the broadcast leaves before the action clears the cache.
 
 Broadcast trigger DDL lives in the realtime migrations under `supabase/migrations/`.
