@@ -4,7 +4,9 @@ Deno.env.set("SUPABASE_ANON_KEY", "test-anon-key");
 
 import { assertEquals } from "jsr:@std/assert@1";
 
-const { buildEmailLogoUrl } = await import("./get-brand.ts");
+import { withStubbedFetch } from "./stub-fetch.ts";
+
+const { buildEmailLogoUrl, getBrand } = await import("./get-brand.ts");
 
 const EXPECTED =
   "https://ref.supabase.co/storage/v1/object/public/app-assets/branding/email-logo.png";
@@ -36,4 +38,32 @@ Deno.test("returns undefined for an empty/absent base URL (wordmark fallback)", 
   assertEquals(buildEmailLogoUrl("   "), undefined);
   assertEquals(buildEmailLogoUrl(null), undefined);
   assertEquals(buildEmailLogoUrl(undefined), undefined);
+});
+
+const SETTINGS_PATH = "/rest/v1/rpc/get_public_app_settings";
+
+const appNameWhenSettingsAnswer = async (respond: () => Response): Promise<string> => {
+  let appName = "";
+  await withStubbedFetch({ [SETTINGS_PATH]: respond }, async () => {
+    appName = (await getBrand()).appName;
+  });
+  return appName;
+};
+
+Deno.test("uses the app name from Settings", async () => {
+  const appName = await appNameWhenSettingsAnswer(() =>
+    Response.json([{ key: "app_name", value: " Acme " }]),
+  );
+  assertEquals(appName, "Acme");
+});
+
+Deno.test("a missing, blank or unreadable app name falls back instead of failing", async () => {
+  const answers = [
+    () => Response.json([]),
+    () => Response.json([{ key: "app_name", value: "  " }]),
+    () => Response.json({ message: "permission denied" }, { status: 403 }),
+  ];
+  for (const answer of answers) {
+    assertEquals(await appNameWhenSettingsAnswer(answer), "App");
+  }
 });

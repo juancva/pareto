@@ -220,11 +220,6 @@
       "count": 1
     }
   },
-  "supabase/functions/_shared/get-brand.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "supabase/functions/resend-webhook/index.ts": {
     "complexity": {
       "count": 1
