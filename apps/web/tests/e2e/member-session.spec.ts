@@ -16,6 +16,7 @@ const RUN = requireSuiteEnv("E2E");
 const APP_URL = process.env.APP_URL ?? "http://localhost:3000";
 const E2E_TEST_TIMEOUT_MS = 90_000;
 const PROFILE_PATH = "/portal/account/profile";
+const DECLINE_COOKIES = '[aria-label="Cookie consent"] button:first-of-type';
 
 async function assertAppReachable(): Promise<void> {
   const res = await fetch(APP_URL, { method: "HEAD" });
@@ -34,6 +35,8 @@ describe.skipIf(!RUN)("Session of a member (E2E)", () => {
   beforeEach(async () => {
     member = await provisionOAuthFixture();
     await open(`${APP_URL}/`);
+    await waitForSelector(DECLINE_COOKIES);
+    await click(DECLINE_COOKIES);
     for (const cookie of member.cookies) {
       await setCookie({ ...cookie, path: "/", sameSite: "Lax" });
     }
