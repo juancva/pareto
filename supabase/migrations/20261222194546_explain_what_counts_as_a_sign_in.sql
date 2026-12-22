@@ -1,0 +1,1 @@
+COMMENT ON FUNCTION public.record_sign_in() IS 'Writes the login audit row for every new auth session. Entering the current password again to change an email or a password also creates a session, so it leaves a login row too, as do a sign-up and an email link. Its own failure goes to the Postgres log and never blocks the sign-in.';

@@ -178,7 +178,7 @@ export async function updateAdminSetting(formData: FormData) {
 }
 ```
 
-A Server Action is a public endpoint: anyone can call it. Its first line is a guard from `apps/web/lib/auth/action-guards.ts`, before reading the input. RLS and the RPC still decide on the data. Wrap it with `withAction` (`apps/web/lib/actions/with-action.ts`) as the existing ones do. `logAuthEvent` has no guard: it writes one row from a fixed list of events and returns nothing. Sign-ins, password changes and email changes are not in that list: triggers on `auth.sessions` and `auth.users` record them, so a browser can neither skip nor invent one. An action for signed-out visitors has no session to guard: its proof is the one-time token, as in `apps/web/lib/auth/confirm-action.ts`.
+A Server Action is a public endpoint: anyone can call it. Its first line is a guard from `apps/web/lib/auth/action-guards.ts`, before reading the input. RLS and the RPC still decide on the data. Wrap it with `withAction` (`apps/web/lib/actions/with-action.ts`) as the existing ones do. `logAuthEvent` has no guard: it writes one row from a fixed list of events and returns nothing. Sign-ins, password changes and email changes are not in that list: triggers on `auth.sessions` and `auth.users` record them, so a browser can neither skip nor invent one. A `login` row means a new session, not always a visit: entering the current password again to change an email or a password also creates one. An action for signed-out visitors has no session to guard: its proof is the one-time token, as in `apps/web/lib/auth/confirm-action.ts`.
 
 ---
 
@@ -201,7 +201,7 @@ Edge Functions run on Deno and cannot import from `apps/web`, so some utilities 
 
 Do not create a second version of something only one runtime uses.
 
-The address of the caller is the opposite case, because each host writes its own header: `getClientIp()` trusts only `x-forwarded-for`, which Vercel overwrites, and `rateLimitKeyFromRequest()` trusts only `cf-connecting-ip`, which Cloudflare writes in front of Supabase. A caller can invent any other one. On another host, change the header first.
+The address of the caller is the opposite case, because each host writes its own header: `getClientIp()` trusts only `x-forwarded-for`, which Vercel overwrites, and `rateLimitKeyFromRequest()` trusts only `cf-connecting-ip`, which Cloudflare writes in front of Supabase. A caller can invent any other one. On another host, change the header first. The local stack has no Cloudflare in front, so a local call to `resend-webhook` answers 400 unless you send a `cf-connecting-ip` header yourself.
 
 ---
 
