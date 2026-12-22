@@ -89,8 +89,9 @@ role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin', 'seller'))
 -- ❌ ENUM: adding values is irreversible
 -- ❌ One boolean per role (is_owner, is_admin): stores combinations that must not exist
 
--- ✅ Money: integer cents (Stripe-native) or DECIMAL
-price_cents INTEGER NOT NULL DEFAULT 0
+-- ✅ Money: whole cents in BIGINT (Stripe-native) or DECIMAL
+price_cents BIGINT NOT NULL DEFAULT 0
+-- ❌ INTEGER: overflows at 2,147,483,647 cents, about 21.5 million COP
 -- ❌ FLOAT: 0.1 + 0.2 ≠ 0.3
 ```
 
