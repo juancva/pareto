@@ -137,11 +137,11 @@ const { object } = await generateObject({ model: provider('primary'), schema: z.
 
 ### Token logging
 
-Route via `logAnalytics()` / `system_logs` (ADR-0022), not a separate `events` table:
+Write it to `system_logs` with `logInfo()` (ADR-0022), not to a separate `events` table:
 
 ```ts
 const { text, usage } = await generateText({ model: provider("primary"), prompt });
-await logAnalytics({ event: "ai.completion", metadata: { ...usage, model: settings.ai_model } });
+await logInfo("ai/completion", "Tokens used", { ...usage, model: settings.ai_model });
 ```
 
 ---

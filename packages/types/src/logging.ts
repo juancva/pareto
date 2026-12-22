@@ -18,13 +18,6 @@ export type AuditEventPayload = {
   unsafeAuditFullEmail?: boolean;
 };
 
-export type AnalyticsEventPayload = {
-  userId?: string;
-  eventName: string;
-  properties?: Record<string, unknown>;
-  sessionId?: string;
-};
-
 export type IntegrationLogPayload = {
   service: string;
   direction: "inbound" | "outbound";

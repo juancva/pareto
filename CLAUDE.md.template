@@ -104,7 +104,7 @@ Every UI displaying mutable data MUST subscribe via Supabase Realtime: `useRealt
 
 ## Logging Strategy
 
-DB-first via `lib/logging/`. Mandatory: `logError()` in every server `catch` that handles an error. Recommended: `logAudit()` (mutations/admin), `logAnalytics()` (business events), `logIntegration()` (external APIs). Opt-in PostHog via `lib/observability/`.
+DB-first via `lib/logging/`. Mandatory: `logError()` in every server `catch` that handles an error. Recommended: `logAudit()` (mutations/admin), `logIntegration()` (external APIs). Opt-in PostHog via `lib/observability/`.
 
 ## Design System
 

@@ -4,13 +4,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { reportError } from "@/lib/observability";
 import { keepServerAliveUntil } from "@/lib/logging/keep-server-alive";
 import { sanitize, scrubMessage } from "@/lib/logging/sanitizer";
-import type {
-  AuditEventPayload,
-  AnalyticsEventPayload,
-  IntegrationLogPayload,
-  LogLevel,
-  Database,
-} from "@repo/types";
+import type { AuditEventPayload, IntegrationLogPayload, LogLevel, Database } from "@repo/types";
 
 type LoggingRpcName = keyof Database["public"]["Functions"];
 
@@ -120,15 +114,6 @@ export function logAudit(payload: AuditEventPayload): Promise<void> {
     p_after_data:
       sanitize(payload.afterData, { exemptEmail: payload.unsafeAuditFullEmail }) ?? null,
     p_ip_address: payload.ipAddress ?? null,
-  }));
-}
-
-export function logAnalytics(payload: AnalyticsEventPayload): Promise<void> {
-  return callRpc("log_analytics_event", () => ({
-    p_user_id: payload.userId ?? null,
-    p_event_name: payload.eventName,
-    p_properties: sanitize(payload.properties) ?? null,
-    p_session_id: payload.sessionId ?? null,
   }));
 }
 
