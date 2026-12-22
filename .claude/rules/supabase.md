@@ -25,7 +25,7 @@ Edge Functions and application code MUST use `supabase.rpc('function')` for data
 - Never add prod secrets to `.env.local` — dev keys only
 - **NEVER push migrations or deploy Edge Functions to prod from a local machine**
 - Migrations flow: local → dev → prod via CI only
-- Dev deploy: manual `supabase db push` / `functions deploy` is acceptable
+- Dev deploy: manual `supabase db push --remote=<ref>` / `supabase functions deploy --remote=<ref>` is acceptable
 
 ## RLS Policy Economy (MANDATORY)
 

@@ -36,8 +36,8 @@ A hosted project does not read these values from the file by itself. Check them 
 4. **Auth emails.** In the hosted Supabase project:
 
    ```bash
-   supabase functions deploy send-email-hook --project-ref <ref>
-   supabase secrets set --project-ref <ref> \
+   supabase functions deploy send-email-hook --remote=<ref>
+   supabase secrets set --remote=<ref> \
      SEND_EMAIL_HOOK_SECRET="v1,whsec_$(openssl rand -base64 32)" \
      RESEND_API_KEY=<key> \
      RESEND_FROM_EMAIL=no-reply@mail.yourapp.com \

@@ -13,7 +13,7 @@ Run it before a production deploy, and the smoke test right after. Before the fi
 **Database**
 
 - [ ] CI is green on the commit you release
-- [ ] Migrations are applied (`supabase db push --project-ref <ref>`), and the seed was not run
+- [ ] Migrations are applied (`supabase db push --remote=<ref>`), and the seed was not run
 - [ ] New tables have row security, tested with a user from another organization
 - [ ] Backups are on in the Supabase dashboard
 - [ ] Edge Functions that changed are deployed
