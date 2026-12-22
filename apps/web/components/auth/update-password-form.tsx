@@ -1,24 +1,25 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { cn } from "@repo/utils";
 import { createClient } from "@repo/db";
 import { AppError, toAppError } from "@repo/db/errors";
+import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
+import { getAppRoleClaim, resolveDestination } from "@/lib/auth/resolve-destination";
 import { logAuthEvent } from "@/lib/auth/server-actions";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { useRecoverySession } from "@/lib/auth/use-recovery-session";
 import { updatePasswordSchema, type UpdatePasswordValues } from "@repo/validators";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { toast } from "@/components/ui/sonner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Form } from "@/components/ui/form";
 import { AuthFormError } from "@/components/auth/auth-form-error";
 import { ConfirmPasswordField } from "@/components/auth/confirm-password-field";
 import { PasswordFieldGroup } from "@/components/auth/password-field-group";
-
-const REDIRECT_DELAY_MS = 3000;
 
 async function saveNewPassword(password: string): Promise<void> {
   const { error } = await createClient().auth.updateUser({ password });
@@ -28,41 +29,27 @@ async function saveNewPassword(password: string): Promise<void> {
   throw theLinkRanOut ? new AppError("link_expired", { cause: error }) : failure;
 }
 
+async function homeOfSignedInUser(): Promise<string> {
+  const supabase = createClient();
+  const role = await getAppRoleClaim(supabase);
+  return resolveDestination({ role, returnUrl: DEFAULT_AUTHENTICATED_ROUTE, supabase });
+}
+
 export function UpdatePasswordForm({
   cameViaRecovery = false,
   className,
   ...props
 }: React.ComponentPropsWithoutRef<"div"> & { cameViaRecovery?: boolean }) {
   const hasSession = useRecoverySession(cameViaRecovery);
-  const [success, setSuccess] = useState(false);
-  const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const router = useRouter();
-
-  useEffect(() => {
-    return () => {
-      if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
-    };
-  }, []);
-
-  const handleSaved = () => {
-    logAuthEvent("password_reset_completed").catch(() => {});
-    setSuccess(true);
-    redirectTimerRef.current = setTimeout(() => router.push("/login"), REDIRECT_DELAY_MS);
-  };
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <div aria-live="polite" aria-atomic="true" className="sr-only">
-        {success ? "Password updated. Redirecting to login in a few seconds." : ""}
-      </div>
       {hasSession === null ? (
         <LoadingCard />
       ) : !hasSession ? (
         <LinkExpiredCard />
-      ) : success ? (
-        <PasswordUpdatedCard />
       ) : (
-        <NewPasswordCard onSaved={handleSaved} />
+        <NewPasswordCard />
       )}
     </div>
   );
@@ -99,32 +86,19 @@ function LinkExpiredCard() {
   );
 }
 
-function PasswordUpdatedCard() {
-  return (
-    <Card>
-      <CardHeader>
-        <h1 className="sr-only">Password updated</h1>
-        <CardTitle className="text-2xl">Password updated</CardTitle>
-        <CardDescription>Your password has been changed successfully.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <p className="text-muted-foreground text-sm">Redirecting to login in a few seconds...</p>
-        <Button asChild className="mt-4 w-full">
-          <Link href="/login">Go to login now</Link>
-        </Button>
-      </CardContent>
-    </Card>
-  );
-}
-
-function NewPasswordCard({ onSaved }: { onSaved: () => void }) {
+function NewPasswordCard() {
+  const router = useRouter();
+  const [isSaved, setIsSaved] = useState(false);
   const { form, isSubmitting, submit } = useAuthForm<UpdatePasswordValues>({
     source: "update-password",
     schema: updatePasswordSchema,
     defaultValues: { password: "", confirmPassword: "" },
     onSubmit: async ({ password }) => {
       await saveNewPassword(password);
-      onSaved();
+      setIsSaved(true);
+      logAuthEvent("password_reset_completed").catch(() => {});
+      toast.success("Password updated");
+      router.replace(await homeOfSignedInUser());
     },
   });
 
@@ -146,8 +120,8 @@ function NewPasswordCard({ onSaved }: { onSaved: () => void }) {
                 label="Confirm new password"
               />
               <AuthFormError form={form} />
-              <Button type="submit" className="w-full" disabled={isSubmitting}>
-                {isSubmitting ? "Saving..." : "Save new password"}
+              <Button type="submit" className="w-full" disabled={isSubmitting || isSaved}>
+                {isSubmitting || isSaved ? "Saving..." : "Save new password"}
               </Button>
             </div>
           </form>
