@@ -66,7 +66,9 @@ A deactivated user's token stays valid until it expires (one hour). `requireActi
 
 `/setup-providers` wires a remote Supabase project, Vercel and Resend, one after the other, and can continue where it stopped with `--resume`. By hand:
 
-**Vercel.** Import the repo and set the root directory to `apps/web`, the install command to `cd ../.. && pnpm install --frozen-lockfile` and leave the default build command. Copy the variables from `apps/web/.env.example`, with production values.
+**Vercel.** Import the repo and set the root directory to `apps/web`, the install command to `cd ../.. && pnpm install --frozen-lockfile` and leave the default build command. Copy the variables from `apps/web/.env.example`, with production values, and tick only the Production environment.
+
+Previews get their own values, ticked for Preview only: the URL and keys of a second Supabase project that holds no real data, and no Resend key. Until that project exists leave them empty: the preview build fails, which is better than a preview that writes to production data.
 
 **Email.** Follow [integrations/email-resend.md](integrations/email-resend.md). Until you verify a domain, Resend delivers only to the account owner and reports success for the rest.
 
