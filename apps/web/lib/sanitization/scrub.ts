@@ -1,5 +1,5 @@
 import { SENSITIVE_KEYS, EMAIL_KEYS, keyMatches } from "./keys";
-import { EMAIL_RE, JWT_RE, UUID_RE } from "./regex";
+import { EMAIL_RE, JWT_RE, URL_QUERY_OR_FRAGMENT_RE, UUID_RE } from "./regex";
 
 export type EmailKeyMode = "mask" | "redact" | "keep";
 
@@ -28,6 +28,10 @@ export function scrubText(text: string, policy: ScrubPolicy): string {
     (acc, pattern) => acc.replace(pattern, policy.redactionToken),
     text,
   );
+}
+
+export function scrubUrls(text: string, policy: ScrubPolicy): string {
+  return text.replace(URL_QUERY_OR_FRAGMENT_RE, policy.redactionToken);
 }
 
 const maskEmail = (value: unknown, policy: ScrubPolicy): string => {

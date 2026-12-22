@@ -78,6 +78,7 @@ Do not call `sanitize()` before a logging call: every function in `apps/web/lib/
 - Keys that contain `passw`, `token`, `secret`, `_key`, `phone`, `address`, `cookie` and similar: value replaced with `[REDACTED]`
 - Keys that contain `email`: masked as `jua***@example.com`; fully redacted with `LOG_STRICT_PII=true` (HIPAA/PCI)
 - Emails and JWTs inside free text, including the log message: replaced with `[REDACTED]`
+- The query and the fragment of a URL inside a log message, or inside an error's message or stack sent to PostHog: replaced with the redaction token, line numbers kept. Strings in the context are not covered: do not put a full URL there
 - `logAudit` keeps the full email only with `unsafeAuditFullEmail` (ADR-0122)
 - Never redacted: `idempotency_key`, `request_id`, `trace_id`
 - One scrubber cleans both destinations with a policy each: the database keeps UUIDs, PostHog does not

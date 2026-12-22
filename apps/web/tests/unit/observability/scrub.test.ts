@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { scrubPII, scrubContext } from "@/lib/observability/scrub";
+import { scrubPII, scrubContext, scrubError } from "@/lib/observability/scrub";
 
 describe("scrubPII", () => {
   it("redacts emails inside strings", () => {
@@ -102,5 +102,23 @@ describe("scrubContext", () => {
         path: "/u/00000000-0000-4000-8000-000000000000",
       }),
     ).toEqual({ userEmail: "[redacted]", path: "/u/[redacted]" });
+  });
+});
+
+describe("scrubError", () => {
+  it("strips URL queries from message, stack and cause, and keeps the line numbers", () => {
+    const error = new Error("Failed to parse URL from /api/x?token_hash=abc", {
+      cause: new Error("GET https://app.test/y#access_token=abc"),
+    });
+    error.stack = `${error.message}\n    at load (https://app.test/chunk.js?dpl=abc:12:34)\n    at https://app.test/z.js?dpl=abc:5:6`;
+
+    const safe = scrubError(error) as Error;
+
+    expect(safe.message).toBe("Failed to parse URL from /api/x?[redacted]");
+    expect(safe.stack).toBe(
+      "Failed to parse URL from /api/x?[redacted]\n    at load (https://app.test/chunk.js?[redacted]:12:34)\n    at https://app.test/z.js?[redacted]:5:6",
+    );
+    expect((safe.cause as Error).message).toBe("GET https://app.test/y#[redacted]");
+    expect((safe.cause as Error).stack).not.toContain("access_token");
   });
 });
