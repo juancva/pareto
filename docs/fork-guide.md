@@ -9,15 +9,12 @@ The shortest path is `/start-here` in Claude Code, run in the template repo. It 
 Needs Docker running, the Supabase CLI, pnpm and, unless you pass `--no-github`, an authenticated `gh`. `jq` is optional.
 
 ```bash
-./scripts/create-project.sh <project-name>          # every decision record
-./scripts/create-project-light.sh <project-name>    # only the foundational ones
+./scripts/create-project.sh <project-name>
 ```
 
 Add `--no-github` to skip the GitHub repo.
 
-The script copies the last commit of the template to `~/code/<project-name>`, so local secrets and uncommitted changes stay behind, without the paths listed in `.templateignore`, renames `CLAUDE.md.template` to `CLAUDE.md`, sets the project name, assigns ports no other project under `~/code` uses, and commits on `main` and `dev`. Migrations are kept as they are (ADR-0009). The project receives `.claude/rules` and the setup skills, so `/setup-providers` runs inside it. Only `/start-here` and the two scripts run from the template.
-
-The light profile only changes which decision records stay in `docs/adr/`. The rest move to `docs/archive/fork-light-adrs-archive/`. To choose which ones stay, edit `scripts/fork-profiles/foundational-adrs.txt` first. When in doubt use the full profile.
+The script copies the last commit of the template to `~/code/<project-name>`, so local secrets and uncommitted changes stay behind, without the paths listed in `.templateignore`, renames `CLAUDE.md.template` to `CLAUDE.md`, sets the project name, assigns ports no other project under `~/code` uses, and commits on `main` and `dev`. Migrations are kept as they are (ADR-0009). The project receives `.claude/rules` and the setup skills, so `/setup-providers` runs inside it. Only `/start-here` and this script run from the template.
 
 Do not rename the `@repo/*` package scope: it is neutral on purpose, and CI checks it (ADR-0137).
 
