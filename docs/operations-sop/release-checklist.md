@@ -55,7 +55,7 @@ Run it before a production deploy, and the smoke test right after. Before the fi
 
 **App**
 
-- [ ] Legal pages have real text
+- [ ] Both legal pages are published with real text. While one is not, sign-up asks nobody to accept the terms
 - [ ] No page you want indexed has `robots: { index: false }`, and `/sitemap.xml` lists it
 - [ ] The main journey works on a real phone
 
