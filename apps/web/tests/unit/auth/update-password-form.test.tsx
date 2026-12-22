@@ -260,6 +260,56 @@ describe("UpdatePasswordForm — adoptHashSession", () => {
     );
   });
 
+  it("keeps checking, without calling the link expired, while a slow network adopts it", async () => {
+    setWindowHash("#access_token=tok_access&refresh_token=tok_refresh&type=recovery");
+    let finishAdoption: (value: unknown) => void = () => {};
+    mockSetSession.mockReturnValue(new Promise((resolve) => (finishAdoption = resolve)));
+    setupAuthStateNoSession();
+
+    render(<UpdatePasswordForm />);
+
+    await waitFor(() => expect(mockSetSession).toHaveBeenCalledOnce());
+    expect(screen.queryByText(/expired/i)).not.toBeInTheDocument();
+    finishAdoption({ data: { session: { user: {} } }, error: null });
+    expect(await screen.findByRole("button", { name: /save new password/i })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["setSession", mockSetSession, "#access_token=a&refresh_token=r&type=recovery"],
+    ["getSession", mockGetSession, ""],
+  ])("reports the failure it shows when %s rejects", async (_call, method, hash) => {
+    setWindowHash(hash);
+    const failure = new Error("lock was stolen");
+    method.mockRejectedValue(failure);
+    setupAuthStateNoSession();
+
+    render(<UpdatePasswordForm />);
+
+    await waitFor(() =>
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        failure,
+        expect.objectContaining({ source: "recovery-session" }),
+      ),
+    );
+    const { reference } = vi.mocked(reportError).mock.calls[0][1] as { reference: string };
+    expect(await screen.findByText(new RegExp(reference))).toBeInTheDocument();
+  });
+
+  it("does not call a link expired when getSession could not check it", async () => {
+    const offline = new AuthRetryableFetchError("Failed to fetch", 0);
+    mockGetSession.mockResolvedValue({ data: { session: null }, error: offline });
+    setupAuthStateNoSession();
+
+    render(<UpdatePasswordForm />);
+
+    expect(await screen.findByText(ERROR_TEXT.network)).toBeInTheDocument();
+    expect(screen.queryByText(/expired/i)).not.toBeInTheDocument();
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      offline,
+      expect.objectContaining({ source: "recovery-session", code: "network" }),
+    );
+  });
+
   it("skips adoption entirely when there is no hash fragment and does not call setSession", async () => {
     setWindowHash("");
 

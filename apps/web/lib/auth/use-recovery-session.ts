@@ -25,13 +25,17 @@ function recoveryTokensInHash(): { access_token: string; refresh_token: string }
   return { access_token, refresh_token };
 }
 
+function throwIfLinkNotChecked(error: unknown): void {
+  const failure = toAppError(error);
+  if (LINK_NOT_CHECKED.has(failure.code)) throw failure;
+}
+
 async function adoptHashSession(supabase: ParetoClient): Promise<boolean> {
   const tokens = recoveryTokensInHash();
   if (!tokens) return false;
   const { error } = await supabase.auth.setSession(tokens);
   if (error) {
-    const failure = toAppError(error);
-    if (LINK_NOT_CHECKED.has(failure.code)) throw reportFailure("recovery-session", failure);
+    throwIfLinkNotChecked(error);
     return false;
   }
   window.history.replaceState(null, "", window.location.pathname);
@@ -49,7 +53,7 @@ export function useRecoverySession(cameViaRecovery: boolean): RecoverySession {
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "PASSWORD_RECOVERY" || (cameViaRecovery && session)) {
         setHasSession(true);
-      } else if (event === "SIGNED_OUT" || (!session && event === "INITIAL_SESSION")) {
+      } else if (event === "SIGNED_OUT") {
         setHasSession(false);
       }
     });
@@ -57,10 +61,11 @@ export function useRecoverySession(cameViaRecovery: boolean): RecoverySession {
     adoptHashSession(supabase)
       .then(async (adopted) => {
         if (adopted) return setHasSession(true);
-        await supabase.auth.getSession();
+        const { error } = await supabase.auth.getSession();
+        if (error) throwIfLinkNotChecked(error);
         setHasSession((current) => current ?? false);
       })
-      .catch((error: unknown) => setFailure(toAppError(error)));
+      .catch((error: unknown) => setFailure(reportFailure("recovery-session", error)));
 
     return () => subscription.unsubscribe();
   }, [cameViaRecovery]);
