@@ -49,14 +49,23 @@ How to write one: [../standards/database.md](../standards/database.md).
 
 ## Several worktrees at once
 
-Each git worktree gets its own Supabase and its own ports, so one does not stop the other or change its tables. Data is not shared between them, and memory allows about three or four at once. The main checkout uses slot 0. In a linked worktree, wherever it lives, `dev:start` picks a free slot from 1 to 9, adds ten times the slot to the Supabase ports and the slot to the app port. It moves the ports from one below to eight above the `[api]` port, so keep them all in that block. The base ports are the ones in `supabase/config.toml`; `dev:start` also writes the local addresses of both env files from them. In `supabase/functions/.env`, and in `NEXT_PUBLIC_SITE_URL` of `apps/web/.env.local`, it changes only a `localhost` or `127.0.0.1` address and leaves any other. `NEXT_PUBLIC_SUPABASE_URL` in `apps/web/.env.local` always becomes the local URL. Force one with `SUPABASE_WORKTREE_SLOT=N pnpm dev:start`.
+Each git worktree gets its own Supabase and its own ports, so one does not stop the other or change its tables. Data is not shared between them, and memory allows about three or four at once. The main checkout uses slot 0. In a linked worktree, wherever it lives, `dev:start` picks a free slot from 1 to 9, adds ten times the slot to the Supabase ports and the slot to the app port. It moves the ports from one below to eight above the `[api]` port, so keep them all in that block. The base ports are the ones in `supabase/config.toml`; `dev:start` also writes the local addresses of both env files from them. In `supabase/functions/.env`, and in `NEXT_PUBLIC_SITE_URL` of `apps/web/.env.local`, it changes only a `localhost` or `127.0.0.1` address and leaves any other. `NEXT_PUBLIC_SUPABASE_URL` in `apps/web/.env.local` always becomes the local URL. Force one, from 1 to 9, with `SUPABASE_WORKTREE_SLOT=N pnpm dev:start`.
 
-In a worktree the script rewrites `supabase/config.toml` and hides that change from git. Do not commit the file from there. The same setting hides real changes to the file that arrive from `dev`: when one arrives, undo it, pull, and start again. Commit your own edits of the file from the main checkout. To undo it:
+In a worktree the script rewrites `supabase/config.toml` and hides that change from git. Do not commit the file from there. The same setting hides real changes to the file that arrive from `dev`: when one arrives, undo it, pull, and start again. Commit your own edits of the file from the main checkout. To undo it, note the slot in the first line of the file, then:
 
 ```bash
 git update-index --no-skip-worktree supabase/config.toml
 git checkout supabase/config.toml
 ```
+
+To return to that slot, start with `SUPABASE_WORKTREE_SLOT=N pnpm dev:start`: a plain `pnpm dev:start` skips a slot that still has a database, running or stopped, yours too.
+
+A worktree whose `supabase/config.toml` has no slot marker, `# WORKTREE_SLOT=N`, in its first line still has the `project_id` of the main checkout. Every Supabase command there, `pnpm supabase:reset` and `supabase stop` too, acts on the main checkout's database. Run `pnpm dev:start` first.
+
+Before you remove a worktree, look at that first line:
+
+- **With the marker:** run `supabase stop --no-backup --project-id <project_id>`, with the `project_id` of that file, which ends in `-N`. This stops the worktree's database and deletes its local data.
+- **Without it:** run nothing, the worktree has no database of its own. The exception is one where you just undid the change: start it on its slot again, which puts the marker back, and follow the first case.
 
 ## When something does not start
 

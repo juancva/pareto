@@ -14,7 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CHECKOUT_CONFIGS,
   configWith,
@@ -23,6 +23,8 @@ import {
   REPO_ROOT,
   TEMPLATE_PORTS,
 } from "../../utils/checkout-addresses";
+
+vi.setConfig({ testTimeout: 30_000 });
 
 const CONFIG = "supabase/config.toml";
 const FUNCTIONS_ENV = "supabase/functions/.env";
@@ -266,7 +268,7 @@ describe("dev-start.sh when several checkouts start", () => {
     expect(slotOf(second)).toBeGreaterThan(0);
     expect(slotOf(first)).not.toBe(slotOf(second));
     expect(existsSync(join(project, LOCK))).toBe(false);
-  }, 30_000);
+  });
 
   it.each([undefined, 4])(
     "stops on a slot marker that a sibling also has (forced: %s)",
@@ -288,6 +290,83 @@ describe("dev-start.sh when several checkouts start", () => {
     expect(readFileSync(join(second, CONFIG), "utf8")).toBe(config);
   });
 
+  it("refuses to force slot 0, the one of the main checkout, in a linked worktree", () => {
+    setup(config);
+    stub("docker", `touch "${join(sandbox, "docker-was-called")}"`);
+    const worktree = addWorktree("linked");
+    expect(() => devStart(0, worktree)).toThrow(/Slot 0 belongs to the main checkout.*1-9/);
+    expect(readFileSync(join(worktree, CONFIG), "utf8")).toBe(config);
+    expect(existsSync(join(sandbox, "docker-was-called"))).toBe(false);
+    expect(existsSync(join(project, LOCK))).toBe(false);
+  });
+
+  it("skips a slot that kept the data of a removed worktree, and takes it only when forced", () => {
+    setup(config);
+    const [removed, worktree] = worktreesWithTheSameFirstSlot();
+    devStart(undefined, removed);
+    const slot = slotOf(removed);
+    git("worktree", "remove", "--force", removed);
+    stub("docker", `[ "$1 $2" = "volume ls" ] && echo supabase_db_pareto-${slot}`);
+    stub("supabase", "");
+
+    devStart(undefined, worktree);
+    expect(slotOf(worktree)).toBeGreaterThan(0);
+    expect(slotOf(worktree)).not.toBe(slot);
+
+    const back = addWorktree("back");
+    devStart(slot, back);
+    expect(slotOf(back)).toBe(slot);
+  });
+
+  it("starts Docker before it chooses a slot, so it sees the databases that come up with it", () => {
+    setup(config);
+    const [removed, worktree] = worktreesWithTheSameFirstSlot();
+    devStart(undefined, removed);
+    const slot = slotOf(removed);
+    git("worktree", "remove", "--force", removed);
+    const started = join(sandbox, "docker-started");
+    for (const command of ["open", "sudo", "systemctl"]) stub(command, `touch "${started}"`);
+    stub("sleep", "");
+    stub(
+      "docker",
+      `[ -f "${started}" ] || exit 1
+case "$*" in "volume ls "*) echo supabase_db_pareto-${slot} ;; esac`,
+    );
+    stub("supabase", "");
+
+    devStart(undefined, worktree);
+    expect(slotOf(worktree)).toBeGreaterThan(0);
+    expect(slotOf(worktree)).not.toBe(slot);
+  });
+
+  it("says how to free a slot, and that it deletes data, when removed worktrees left all taken", () => {
+    setup(config);
+    const names = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((slot) => `supabase_db_pareto-${slot}`);
+    stub("docker", `[ "$1 $2" = "volume ls" ] && printf '%s\\n' ${names.join(" ")}`);
+    expect(() => devStart(undefined, addWorktree("tenth"))).toThrow(
+      /already removed.*deletes its data.*supabase stop --no-backup --project-id pareto-N/,
+    );
+  });
+
+  it("says how to return to the same slot when the config has to be restored", () => {
+    setup(config);
+    const worktree = addWorktree("restored");
+    devStart(3, worktree);
+    expect(() => devStart(5, worktree)).toThrow(/SUPABASE_WORKTREE_SLOT=5 pnpm dev:start/);
+  });
+
+  it("offers only slots 1-9 when a port is busy", () => {
+    setup(config);
+    const worktree = addWorktree("busy");
+    const portIsBusy = (port: number) =>
+      stub("lsof", `case "$*" in *-ti:${port}*) echo 1; exit 0 ;; *cwd*) exit 0 ;; esac; exit 1`);
+    portIsBusy(FORK.app + 2);
+    expect(() => devStart(2, worktree)).toThrow(/use a free slot \(1-9\)/);
+    stub("docker", "");
+    portIsBusy(FORK.api + 20);
+    expect(() => devStart(2, worktree)).toThrow(/use a free slot \(1-9\)/);
+  });
+
   it("names the folder to delete when a killed run left the lock", () => {
     setup(config);
     stub("sleep", "");
@@ -305,7 +384,7 @@ describe("dev-start.sh when several checkouts start", () => {
     run.child.kill("SIGTERM");
     await stopped;
     expect(existsSync(join(project, LOCK))).toBe(false);
-  }, 30_000);
+  });
 
   it("needs no lock outside git", () => {
     setup(config);

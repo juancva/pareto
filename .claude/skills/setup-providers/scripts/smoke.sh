@@ -131,6 +131,7 @@ local_publishable_key() {
 }
 
 smoke_email_local() {
+  local SUPABASE_API_URL="http://127.0.0.1:$(config_port "$CONFIG_TOML" api port)"
   echo "[smoke_email] mode=local (Mailpit ${MAILPIT_URL})"
 
   if [ "$(parse_supabase_status 2>/dev/null || echo error)" != "local_running" ]; then

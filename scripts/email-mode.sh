@@ -46,6 +46,8 @@ if [ "$mode" = "resend" ] && ! grep -Eq '^EMAIL_REDIRECT_TO="?[^"[:space:]]+' "$
   echo "✗ Resend mode needs EMAIL_REDIRECT_TO (your own inbox) in $EF_ENV: outside production every email goes there. Aborting."; exit 1
 fi
 
+(cd "$ROOT" && assert_own_database supabase/config.toml)
+
 tmp="$(mktemp)"
 sed "s/^LOCAL_EMAIL_CAPTURE=.*/LOCAL_EMAIL_CAPTURE=$target/" "$EF_ENV" > "$tmp" && mv "$tmp" "$EF_ENV"
 

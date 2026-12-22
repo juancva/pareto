@@ -54,11 +54,11 @@ is_valid_slot() { [[ "$1" =~ ^[0-9]$ ]]; }
 
 slot_in_use_by_other() {
   local slot="$1"
-  local our_target
-  our_target="supabase_db_$(config_project_id "$CONFIG")-${slot}"
+  local slot_database
+  slot_database="supabase_db_$(config_project_id "$CONFIG")-${slot}"
 
-  if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$our_target"; then
-    return 1
+  if docker volume ls --format '{{.Name}}' 2>/dev/null | grep -qx "$slot_database"; then
+    return 0
   fi
 
   local p
@@ -83,19 +83,22 @@ sibling_worktree_with_slot() {
   done < <(git worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p')
 }
 
-is_linked_worktree() {
-  local git_dir common_dir
-  git_dir=$(git rev-parse --git-dir 2>/dev/null) || return 1
-  common_dir=$(git rev-parse --git-common-dir)
-  [ ! "$git_dir" -ef "$common_dir" ]
+assert_forced_slot_is_valid() {
+  if [ -z "${SUPABASE_WORKTREE_SLOT:-}" ]; then
+    return
+  fi
+  if ! is_valid_slot "$SUPABASE_WORKTREE_SLOT"; then
+    echo -e "${RED}SUPABASE_WORKTREE_SLOT=${SUPABASE_WORKTREE_SLOT} is invalid: must be a single digit, 1-9 in a worktree (0 is the main checkout).${NC}" >&2
+    exit 1
+  fi
+  if [ "$SUPABASE_WORKTREE_SLOT" = "0" ] && is_linked_worktree; then
+    echo -e "${RED}Slot 0 belongs to the main checkout. In a worktree use a slot 1-9, or leave SUPABASE_WORKTREE_SLOT out to get a free one.${NC}" >&2
+    exit 1
+  fi
 }
 
 detect_worktree_slot() {
   if [ -n "${SUPABASE_WORKTREE_SLOT:-}" ]; then
-    if ! is_valid_slot "$SUPABASE_WORKTREE_SLOT"; then
-      echo -e "${RED}SUPABASE_WORKTREE_SLOT=${SUPABASE_WORKTREE_SLOT} is invalid: must be a single digit 0-9.${NC}" >&2
-      exit 1
-    fi
     echo "$SUPABASE_WORKTREE_SLOT"
     return
   fi
@@ -125,17 +128,50 @@ detect_worktree_slot() {
   done
 
   echo -e "${RED}All Supabase local slots 1-9 are occupied or pinned.${NC}" >&2
-  echo -e "${YELLOW}Stop an unused worktree with: supabase stop --project-id $(config_project_id "$CONFIG")-N${NC}" >&2
+  echo -e "${YELLOW}For a worktree already removed, this frees its slot and deletes its data: supabase stop --no-backup --project-id $(config_project_id "$CONFIG")-N${NC}" >&2
   echo -e "${YELLOW}Or force one with: SUPABASE_WORKTREE_SLOT=N pnpm dev:start${NC}" >&2
   exit 1
 }
+
+assert_forced_slot_is_valid
+
+echo -n "  Docker Desktop ......... "
+if ! docker info > /dev/null 2>&1; then
+  echo -e "${RED}FAIL${NC} - not running"
+  if [[ "$OSTYPE" == darwin* ]]; then
+    echo "    Opening Docker Desktop..."
+    open -a Docker
+  elif command -v cmd.exe >/dev/null 2>&1; then
+    echo "    Starting Docker Desktop via WSL2..."
+    cmd.exe /c "start" "Docker Desktop" 2>/dev/null || true
+  elif command -v systemctl >/dev/null 2>&1; then
+    echo "    Starting Docker via systemctl (may require sudo)..."
+    sudo systemctl start docker 2>/dev/null || true
+  else
+    echo "    Start Docker manually, then re-run this script."
+    exit 1
+  fi
+  WAIT=0
+  while ! docker info > /dev/null 2>&1; do
+    sleep 2
+    WAIT=$((WAIT + 2))
+    if [ $WAIT -ge 120 ]; then
+      echo -e "    ${RED}Docker did not start after 120s. Open it manually and retry.${NC}"
+      exit 1
+    fi
+  done
+  echo -e "    ${GREEN}OK - ready (${WAIT}s)${NC}"
+else
+  echo -e "${GREEN}OK - running${NC}"
+fi
 
 lock_slot_choice
 WORKTREE_SLOT=$(detect_worktree_slot)
 export SUPABASE_WORKTREE_SLOT="$WORKTREE_SLOT"
 
 print_config_restore_steps() {
-  echo -e "    ${YELLOW}Save any edit of yours in it, restore it, then run pnpm dev:start again:${NC}" >&2
+  local start="${1:+SUPABASE_WORKTREE_SLOT=$1 }pnpm dev:start"
+  echo -e "    ${YELLOW}Save any edit of yours in it, restore it, then run ${start}:${NC}" >&2
   echo -e "    ${YELLOW}  git update-index --no-skip-worktree $CONFIG${NC}" >&2
   echo -e "    ${YELLOW}  git checkout $CONFIG${NC}" >&2
 }
@@ -170,7 +206,7 @@ assert_shifted_from_committed_config() {
     echo -e "    ${RED}$CONFIG does not have the ports of slot ${slot}.${NC}" >&2
     echo "    It has:   $actual_ports" >&2
     echo "    Expected: $expected_ports" >&2
-    print_config_restore_steps
+    print_config_restore_steps "$slot"
     exit 1
   fi
 }
@@ -191,7 +227,7 @@ apply_slot_offset_to_config() {
 
   if head -1 "$config" 2>/dev/null | grep -q "^# WORKTREE_SLOT="; then
     echo -e "    ${RED}$config carries a different slot marker.${NC}" >&2
-    print_config_restore_steps
+    print_config_restore_steps "$slot"
     exit 1
   fi
 
@@ -247,36 +283,6 @@ if [ "$WORKTREE_SLOT" != "0" ]; then
 fi
 echo "========================================="
 echo ""
-
-echo -n "  Docker Desktop ......... "
-if ! docker info > /dev/null 2>&1; then
-  echo -e "${RED}FAIL${NC} - not running"
-  if [[ "$OSTYPE" == darwin* ]]; then
-    echo "    Opening Docker Desktop..."
-    open -a Docker
-  elif command -v cmd.exe >/dev/null 2>&1; then
-    echo "    Starting Docker Desktop via WSL2..."
-    cmd.exe /c "start" "Docker Desktop" 2>/dev/null || true
-  elif command -v systemctl >/dev/null 2>&1; then
-    echo "    Starting Docker via systemctl (may require sudo)..."
-    sudo systemctl start docker 2>/dev/null || true
-  else
-    echo "    Start Docker manually, then re-run this script."
-    exit 1
-  fi
-  WAIT=0
-  while ! docker info > /dev/null 2>&1; do
-    sleep 2
-    WAIT=$((WAIT + 2))
-    if [ $WAIT -ge 120 ]; then
-      echo -e "    ${RED}Docker did not start after 120s. Open it manually and retry.${NC}"
-      exit 1
-    fi
-  done
-  echo -e "    ${GREEN}OK - ready (${WAIT}s)${NC}"
-else
-  echo -e "${GREEN}OK - running${NC}"
-fi
 
 # GoTrue and the edge runtime read these from the shell at `supabase start`, not from the file.
 echo -n "  Function env ........... "
@@ -342,7 +348,7 @@ else
   sleep 2
   if lsof -ti:"${API_PORT}" -sTCP:LISTEN >/dev/null 2>&1; then
     echo -e "    ${RED}FAIL - port ${API_PORT} (Supabase API) is already in use by another process or project.${NC}" >&2
-    echo -e "    ${YELLOW}Stop it yourself, or use a free slot (0-9): SUPABASE_WORKTREE_SLOT=N pnpm dev:start${NC}" >&2
+    echo -e "    ${YELLOW}Stop it yourself, or use a free slot (1-9): SUPABASE_WORKTREE_SLOT=N pnpm dev:start${NC}" >&2
     exit 1
   fi
   if ! pnpm supabase:start; then
@@ -447,7 +453,7 @@ for pid in $PORT_PIDS; do
     "$(pwd -P)"/*) ;;
     *)
       echo -e "${RED}FAIL - in use by another project (${PID_CWD:-pid $pid}).${NC}" >&2
-      echo -e "    ${YELLOW}Stop it yourself, or use a free slot (0-9): SUPABASE_WORKTREE_SLOT=N pnpm dev:start${NC}" >&2
+      echo -e "    ${YELLOW}Stop it yourself, or use a free slot (1-9): SUPABASE_WORKTREE_SLOT=N pnpm dev:start${NC}" >&2
       exit 1
       ;;
   esac

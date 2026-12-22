@@ -76,7 +76,23 @@ print_local_addresses() {
   echo "MAILPIT_HOST=supabase_inbucket_${project_id}"
 }
 
+is_linked_worktree() {
+  local git_dir common_dir
+  git_dir=$(git rev-parse --git-dir 2>/dev/null) || return 1
+  common_dir=$(git rev-parse --git-common-dir)
+  [ ! "$git_dir" -ef "$common_dir" ]
+}
+
+assert_own_database() {
+  if is_linked_worktree && ! head -1 "$1" | grep -q '^# WORKTREE_SLOT=[1-9] '; then
+    echo "This worktree has no slot yet, so $1 points at the database of the main checkout. Run pnpm dev:start here first." >&2
+    return 1
+  fi
+}
+
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   set -euo pipefail
-  print_local_addresses "$(dirname "$0")/../supabase/config.toml"
+  cd "$(dirname "$0")/.."
+  if [ "${1:-}" = "--own-database" ]; then assert_own_database supabase/config.toml; fi
+  print_local_addresses supabase/config.toml
 fi
