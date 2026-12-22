@@ -43,7 +43,9 @@ export function useRealtimeChannel({
 
   // Ref so the channel closure reads the latest key without re-mounting on each render.
   const invalidateKeyRef = useRef(invalidateKey);
-  invalidateKeyRef.current = invalidateKey;
+  useEffect(() => {
+    invalidateKeyRef.current = invalidateKey;
+  });
 
   useEffect(() => {
     const supabase = createClient();

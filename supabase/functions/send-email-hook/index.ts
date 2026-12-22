@@ -90,7 +90,7 @@ type SendEmailHookPayload = {
 
 type TemplateChoice = {
   subject: string;
-  // deno-lint-ignore no-explicit-any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each template has its own props; Deno rejects ReactElement<unknown>
   element: React.ReactElement<any>;
 };
 
@@ -104,10 +104,12 @@ function maskEmail(email: string): string {
 }
 
 /** Validate the parsed payload has the fields we depend on. Returns null if valid. */
-function validatePayload(body: unknown): { ok: true; payload: SendEmailHookPayload } | {
-  ok: false;
-  reason: string;
-} {
+function validatePayload(body: unknown):
+  | { ok: true; payload: SendEmailHookPayload }
+  | {
+      ok: false;
+      reason: string;
+    } {
   if (!body || typeof body !== "object") return { ok: false, reason: "body_not_object" };
   const b = body as Record<string, unknown>;
   const user = b.user as Record<string, unknown> | undefined;
@@ -190,11 +192,15 @@ export async function handler(req: Request): Promise<Response> {
 
   // 3. Signature verification — the SOLE auth. Fail closed.
   const secret = Deno.env.get("SEND_EMAIL_HOOK_SECRET") ?? "";
-  const verification = await verifyStandardWebhook(rawBody, {
-    id: req.headers.get("webhook-id"),
-    timestamp: req.headers.get("webhook-timestamp"),
-    signature: req.headers.get("webhook-signature"),
-  }, secret);
+  const verification = await verifyStandardWebhook(
+    rawBody,
+    {
+      id: req.headers.get("webhook-id"),
+      timestamp: req.headers.get("webhook-timestamp"),
+      signature: req.headers.get("webhook-signature"),
+    },
+    secret,
+  );
   if (!verification.valid) {
     // reason is safe to log (no secret, no token).
     logger.error("send-email-hook", "signature verification failed", {
@@ -236,10 +242,11 @@ export async function handler(req: Request): Promise<Response> {
   // sends one operative token in token_hash and leaves token_hash_new EMPTY (""), so
   // prefer token_hash_new only when non-empty (?? would keep "" and break the link).
   // The new_email fallback never fires post-validation (the guard above ensures it).
-  const recipient = actionType === "email_change" ? user.new_email ?? user.email : user.email;
-  const linkToken = actionType === "email_change" && email_data.token_hash_new?.trim()
-    ? email_data.token_hash_new
-    : email_data.token_hash;
+  const recipient = actionType === "email_change" ? (user.new_email ?? user.email) : user.email;
+  const linkToken =
+    actionType === "email_change" && email_data.token_hash_new?.trim()
+      ? email_data.token_hash_new
+      : email_data.token_hash;
   const maskedTo = maskEmail(recipient);
 
   // 5. Idempotency: link token + action. Replay within TTL -> 200 without resend.
@@ -264,12 +271,7 @@ export async function handler(req: Request): Promise<Response> {
     // GoTrue populates with its own auth API origin (e.g. 127.0.0.1:54321). Using the
     // env var also makes the link environment-correct per deployment (Bug 1).
     const siteUrl = Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? email_data.site_url ?? "";
-    const actionUrl = buildActionUrl(
-      actionType,
-      linkToken,
-      siteUrl,
-      email_data.redirect_to,
-    );
+    const actionUrl = buildActionUrl(actionType, linkToken, siteUrl, email_data.redirect_to);
 
     // 7. + 8. Brand, From, template, render, send.
     const brand = await getBrand();

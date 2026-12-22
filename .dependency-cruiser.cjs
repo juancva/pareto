@@ -17,9 +17,10 @@ module.exports = {
     // --------------- Architecture rules ---------------
     {
       name: "no-circular",
-      severity: "warn",
+      severity: "error",
       comment: "Circular dependencies make flow-tracing unreliable.",
-      from: {},
+      // components/ui is third-party code replaced on upgrade, never edited here.
+      from: { pathNot: "^apps/web/components/ui/" },
       to: { circular: true },
     },
     {

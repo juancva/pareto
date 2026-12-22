@@ -7,13 +7,7 @@ import { logError } from "@/lib/logging";
 // They are re-exported here for back-compat with existing import paths.
 // Importing them from THIS file (which pulls in server-only via @/lib/logging)
 // would re-introduce the client/server boundary bug fixed by the extraction.
-export {
-  PUBLIC_AUTH_ROUTES,
-  PUBLIC_ROUTES,
-  PUBLIC_FILES,
-  isPublicRoute,
-  isApiRoute,
-} from "@/lib/auth/routes";
+export { PUBLIC_ROUTES, PUBLIC_FILES, isPublicRoute, isApiRoute } from "@/lib/auth/routes";
 import { isPublicRoute, isApiRoute } from "@/lib/auth/routes";
 import { isUnderAdmin } from "@/lib/routes";
 import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";

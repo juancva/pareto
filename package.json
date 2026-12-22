@@ -9,13 +9,13 @@
     "clean:next": "rm -rf apps/web/.next",
     "build": "turbo run build",
     "start": "turbo run start --filter=@repo/web",
-    "lint": "turbo run lint",
+    "lint": "eslint . --cache --cache-location node_modules/.cache/eslint/",
     "test": "turbo run test",
     "test:critical": "turbo run test:critical",
     "test:pr": "turbo run test:pr",
     "test:ci": "turbo run test:ci",
     "test:all": "turbo run test:all",
-    "test:functions": "deno test --allow-env --allow-net --allow-read --node-modules-dir=auto --no-check supabase/functions/",
+    "test:functions": "deno test --allow-env --allow-net --allow-read --node-modules-dir=none --no-check supabase/functions/",
     "restore": "pnpm install --frozen-lockfile",
     "email:status": "bash scripts/email-mode.sh status",
     "email:mailpit": "bash scripts/email-mode.sh mailpit",
@@ -35,11 +35,18 @@
     "depcruise": "depcruise --config .dependency-cruiser.cjs",
     "depcruise:check": "depcruise --config .dependency-cruiser.cjs --output-type err apps/web packages",
     "depcruise:metrics": "bash scripts/depcruise-run.sh",
-    "prepare": "husky"
+    "prepare": "husky",
+    "knip": "knip"
   },
   "devDependencies": {
     "dependency-cruiser": "^17.4.3",
+    "eslint": "^9",
+    "eslint-config-next": "16.5.3",
     "husky": "^9.1.7",
+    "knip": "^6.57.0",
+    "lint-staged": "^16.4.0",
+    "prettier": "^3.8.1",
+    "prettier-plugin-tailwindcss": "^0.8.0",
     "tsx": "^4.19.2",
     "turbo": "latest",
     "typescript": "^5"
@@ -58,7 +65,7 @@
   },
   "packageManager": "pnpm@10.11.0",
   "lint-staged": {
-    "*.{ts,tsx}": [
+    "*.{ts,tsx,js,mjs}": [
       "eslint --fix",
       "prettier --write"
     ],

@@ -10,9 +10,6 @@
       "cache": false,
       "persistent": true
     },
-    "lint": {
-      "outputs": []
-    },
     "typecheck": {
       "dependsOn": ["^typecheck"],
       "outputs": []
@@ -21,7 +18,15 @@
       "outputs": []
     },
     "@repo/web#test": {
-      "inputs": ["app/**", "components/**", "lib/**", "tests/**", "vitest.config.ts", "vitest.setup.ts", "package.json"],
+      "inputs": [
+        "app/**",
+        "components/**",
+        "lib/**",
+        "tests/**",
+        "vitest.config.ts",
+        "vitest.setup.ts",
+        "package.json"
+      ],
       "outputs": ["coverage/**"],
       "cache": true
     },
@@ -40,12 +45,23 @@
       "outputs": []
     },
     "@repo/validators#test:critical": {
-      "inputs": ["src/**", "__tests__/validate-password.test.ts", "__tests__/password-schemas.test.ts", "package.json"],
+      "inputs": [
+        "src/**",
+        "__tests__/validate-password.test.ts",
+        "__tests__/password-schemas.test.ts",
+        "package.json"
+      ],
       "outputs": []
     },
     "@repo/hooks#test:critical": {
       "dependsOn": ["^build"],
-      "inputs": ["src/**", "__tests__/use-realtime-channel.test.ts", "__tests__/use-profile.test.ts", "__tests__/use-realtime-profile.test.ts", "package.json"],
+      "inputs": [
+        "src/**",
+        "__tests__/use-realtime-channel.test.ts",
+        "__tests__/use-profile.test.ts",
+        "__tests__/use-realtime-profile.test.ts",
+        "package.json"
+      ],
       "outputs": []
     },
     "@repo/utils#test:critical": {

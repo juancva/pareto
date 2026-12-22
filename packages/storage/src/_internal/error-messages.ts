@@ -2,24 +2,22 @@
  * Maps raw Supabase / storage errors to user-friendly copy.
  * L3 lesson from avatar upload: never surface raw SDK errors to the user.
  * Shared by all storage adapters.
- *
- * Public constants (VALIDATION_ERROR_PREFIXES) live in ../errors.ts.
- * This file only exports toUploadUserMessage (the internal mapper).
  */
-
-export { VALIDATION_ERROR_PREFIXES } from "../errors";
 
 /** Patterns to detect Supabase error codes and messages. */
 const PATTERNS: Array<{ test: (err: unknown) => boolean; message: string }> = [
   {
     // Row-Level Security violation
     test: (err) =>
-      hasErrorCode(err, "42501") || containsMessage(err, "RLS") || containsMessage(err, "row-level security"),
+      hasErrorCode(err, "42501") ||
+      containsMessage(err, "RLS") ||
+      containsMessage(err, "row-level security"),
     message: "You don't have permission to perform this action.",
   },
   {
     // Storage bucket not found
-    test: (err) => containsMessage(err, "Bucket not found") || containsMessage(err, "bucket not found"),
+    test: (err) =>
+      containsMessage(err, "Bucket not found") || containsMessage(err, "bucket not found"),
     message: "Storage is unavailable. Please try again later.",
   },
   {
@@ -48,7 +46,12 @@ const PATTERNS: Array<{ test: (err: unknown) => boolean; message: string }> = [
 ];
 
 function hasErrorCode(err: unknown, code: string): boolean {
-  return typeof err === "object" && err !== null && "code" in err && (err as { code: unknown }).code === code;
+  return (
+    typeof err === "object" &&
+    err !== null &&
+    "code" in err &&
+    (err as { code: unknown }).code === code
+  );
 }
 
 function containsMessage(err: unknown, substr: string): boolean {

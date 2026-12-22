@@ -1,5 +1,4 @@
-import DOMPurify from "isomorphic-dompurify";
-import type { Config } from "dompurify";
+import DOMPurify, { type Config } from "isomorphic-dompurify";
 
 /**
  * Permissive whitelist matching what Tiptap (the rich-text editor used by

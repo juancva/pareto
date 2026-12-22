@@ -23,13 +23,6 @@ function lastPathSegment(pathname: string): string {
   return parts[parts.length - 1] ?? "";
 }
 
-/**
- * Legacy top-level account URL. This `/account` page still exists as a direct-URL
- * destination, but no nav links point to it — the live account area is the
- * area-relative twin PORTAL_ROUTES.account / ADMIN_ROUTES.account.
- */
-export const ACCOUNT_ROUTE = "/account" as const;
-
 export const PORTAL_ROUTES = {
   dashboard: "/portal/dashboard",
   account: "/portal/account",

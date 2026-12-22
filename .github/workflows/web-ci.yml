@@ -22,6 +22,11 @@ on:
       - '.npmrc'
       - 'turbo.json'
       - '.nvmrc'
+      - 'scripts/**'
+      - 'eslint.config.mjs'
+      - 'eslint-suppressions.json'
+      - 'knip.json'
+      - '.dependency-cruiser.cjs'
       - '.github/workflows/web-ci.yml'
   push:
     branches: [dev]
@@ -40,6 +45,11 @@ on:
       - '.npmrc'
       - 'turbo.json'
       - '.nvmrc'
+      - 'scripts/**'
+      - 'eslint.config.mjs'
+      - 'eslint-suppressions.json'
+      - 'knip.json'
+      - '.dependency-cruiser.cjs'
       - '.github/workflows/web-ci.yml'
 
 permissions:
@@ -122,7 +132,13 @@ jobs:
           echo "✓ Scope check passed: no @pareto/ references outside historical docs"
 
       - name: Lint
-        run: pnpm turbo lint --filter=@repo/web...
+        run: pnpm lint
+
+      - name: Import cycles and package boundaries
+        run: pnpm depcruise:check
+
+      - name: Unused files, exports and dependencies
+        run: pnpm knip
 
       - name: Typecheck
         run: pnpm turbo typecheck --filter=@repo/web...

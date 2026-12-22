@@ -26,7 +26,6 @@
   "dependencies": {
     "@repo/db": "workspace:*",
     "@repo/types": "workspace:*",
-    "@repo/utils": "workspace:*",
     "@tanstack/react-query": "^5.100.9"
   }
 }

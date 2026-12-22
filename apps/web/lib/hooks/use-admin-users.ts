@@ -8,7 +8,7 @@ import { adminUsersKeys } from "@repo/hooks";
 import { sendPasswordResetEmailAction } from "@/lib/admin/server-actions";
 
 // Re-export query hook and types so existing web imports keep working.
-export { useAdminUsers, type AdminUser, type AdminUsersParams } from "@repo/hooks";
+export { useAdminUsers, type AdminUser } from "@repo/hooks";
 
 /* ------------------------------------------------------------------ */
 /*  Web-only mutations (call Server Actions — cannot move to packages) */
