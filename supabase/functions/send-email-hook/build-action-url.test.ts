@@ -31,13 +31,13 @@ Deno.test("signup -> /confirm?type=signup with default next", () => {
   assertEquals(url.searchParams.get("next"), "/portal/dashboard");
 });
 
-Deno.test("signup preserves next/welcome/consent from redirect_to", () => {
+Deno.test("signup keeps only next and welcome from redirect_to", () => {
   const redirectTo =
-    "http://127.0.0.1:3000/welcome?next=%2Fportal%2Fonboarding&welcome=1&consent=marketing";
+    "http://127.0.0.1:3000/welcome?next=%2Fportal%2Fonboarding&welcome=1&other=marketing";
   const url = new URL(buildActionUrl("signup", TH, SITE, redirectTo));
   assertEquals(url.searchParams.get("next"), "/portal/onboarding");
   assertEquals(url.searchParams.get("welcome"), "1");
-  assertEquals(url.searchParams.get("consent"), "marketing");
+  assertEquals([...url.searchParams.keys()], ["token_hash", "type", "next", "welcome"]);
 });
 
 Deno.test("signup with redirect_to but no forwarded params falls back to default next", () => {
@@ -45,7 +45,6 @@ Deno.test("signup with redirect_to but no forwarded params falls back to default
   const url = new URL(buildActionUrl("signup", TH, SITE, redirectTo));
   assertEquals(url.searchParams.get("next"), "/portal/dashboard");
   assertEquals(url.searchParams.get("welcome"), null);
-  assertEquals(url.searchParams.get("consent"), null);
 });
 
 Deno.test("signup ignores unparseable redirect_to", () => {

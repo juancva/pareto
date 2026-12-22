@@ -125,15 +125,25 @@ describe("completeSignup", () => {
     );
   });
 
-  it("records nothing from /callback, which never showed the terms, and raises an alert", async () => {
-    await run("consent=3,2", SESSION, "auth/callback");
-    expect(mockRpc).not.toHaveBeenCalled();
-    expect(mockLogError).toHaveBeenCalledExactlyOnceWith(
-      "auth/callback",
-      "The consent was not recorded",
-      expect.anything(),
-      { alert: true },
-    );
+  it.each(["welcome=1", "welcome=1&consent=3,2"])(
+    "records nothing for a sign-up link that lands on /callback, and raises an alert (%s)",
+    async (query) => {
+      await run(query, SESSION, "auth/callback");
+      expect(mockRpc).not.toHaveBeenCalled();
+      expect(mockLogError).toHaveBeenCalledExactlyOnceWith(
+        "auth/callback",
+        "The consent was not recorded",
+        expect.anything(),
+        { alert: true },
+      );
+    },
+  );
+
+  it("raises no alert on /callback when no terms are published or nobody signed up", async () => {
+    await run("next=/portal", SESSION, "auth/callback");
+    published.clear();
+    await run("welcome=1", SESSION, "auth/callback");
+    expect(mockLogError).not.toHaveBeenCalled();
   });
 
   it("records nothing when a page was unpublished after it was shown, and raises an alert", async () => {

@@ -52,8 +52,7 @@ export default async function Page({
   } = await supabase.auth.getUser();
 
   const copy = COPY_BY_TYPE[link.type];
-  const shownVersions =
-    isSignupLink(link.type) && params.has("consent") ? await getShownVersions() : null;
+  const shownVersions = isSignupLink(link.type) ? await getShownVersions() : null;
   const fields = {
     token_hash: link.tokenHash,
     type: link.type,

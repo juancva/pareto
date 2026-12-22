@@ -6,7 +6,7 @@ export function isLinkAction(action: string): action is LinkAction {
   return LINK_ACTIONS.some((known) => known === action);
 }
 
-const FORWARDED_SIGNUP_PARAMS = ["next", "welcome", "consent"] as const;
+const FORWARDED_SIGNUP_PARAMS = ["next", "welcome"] as const;
 
 const DEFAULT_SIGNUP_NEXT = "/portal/dashboard";
 
@@ -33,9 +33,6 @@ export function buildActionUrl(
     if (forwarded.welcome !== undefined) {
       url.searchParams.set("welcome", forwarded.welcome);
     }
-    if (forwarded.consent !== undefined) {
-      url.searchParams.set("consent", forwarded.consent);
-    }
   }
 
   return url.toString();
@@ -44,7 +41,6 @@ export function buildActionUrl(
 function extractForwardedParams(redirectTo: string | null | undefined): {
   next?: string;
   welcome?: string;
-  consent?: string;
 } {
   if (!redirectTo) return {};
   let params: URLSearchParams;
@@ -53,7 +49,7 @@ function extractForwardedParams(redirectTo: string | null | undefined): {
   } catch {
     return {};
   }
-  const result: { next?: string; welcome?: string; consent?: string } = {};
+  const result: { next?: string; welcome?: string } = {};
   for (const name of FORWARDED_SIGNUP_PARAMS) {
     const value = params.get(name);
     if (value !== null) result[name] = value;

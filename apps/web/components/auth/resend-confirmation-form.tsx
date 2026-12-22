@@ -45,7 +45,7 @@ export function ResendConfirmationForm({ asksForTerms }: { asksForTerms: boolean
     defaultValues: { email: "" },
     onSubmit: async ({ email }) => {
       setRequestedEmail(null);
-      await sendConfirmation(email, signupRedirectTo(returnUrl, { consent: termsAccepted }));
+      await sendConfirmation(email, signupRedirectTo(returnUrl));
       setRequestedEmail(email);
       cooldown.start();
     },

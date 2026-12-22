@@ -82,10 +82,7 @@ export function SignUpForm({ shownVersions, className, ...props }: SignUpFormPro
         setTermsError(true);
         return;
       }
-      const { session } = await createAccount(
-        values,
-        signupRedirectTo(returnUrl, { consent: asksForTerms }),
-      );
+      const { session } = await createAccount(values, signupRedirectTo(returnUrl));
       if (!session) {
         router.push(authPageHref("/sign-up-success", { returnUrl }));
         return;

@@ -112,7 +112,7 @@ describe("asking for a new confirmation link", () => {
     expect(mockResend).not.toHaveBeenCalled();
   });
 
-  it("records the acceptance of the terms only from someone who ticked them", async () => {
+  it("sends the link only to someone who ticked the terms", async () => {
     legal.isPublished = true;
     mockResend.mockResolvedValue({ error: null });
     await openError("confirmation-expired");
@@ -123,7 +123,6 @@ describe("asking for a new confirmation link", () => {
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: BUTTON }));
     await screen.findByText(/new link is on its way/);
-    expect(sentLink().searchParams.get("consent")).toBe("1");
   });
 
   it("asks for the terms that are published while the form is open", async () => {
@@ -136,13 +135,13 @@ describe("asking for a new confirmation link", () => {
     expect(screen.getByLabelText("Email")).toHaveValue("maria@example.com");
   });
 
-  it("sends no acceptance when the app has no terms", async () => {
+  it("asks for no terms when the app has none", async () => {
     mockResend.mockResolvedValue({ error: null });
     await openError("confirmation-expired");
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     requestLinkFor("maria@example.com");
     await screen.findByText(/new link is on its way/);
-    expect(sentLink().searchParams.has("consent")).toBe(false);
+    expect(mockResend).toHaveBeenCalledOnce();
   });
 
   it.each([

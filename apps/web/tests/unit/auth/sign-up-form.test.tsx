@@ -128,7 +128,7 @@ describe("SignUpForm", () => {
       );
     });
 
-    it("asks the emailed link for the consent when the email must be confirmed first", async () => {
+    it("leaves the consent to the emailed link when the email must be confirmed first", async () => {
       mockSignUp.mockResolvedValue({
         data: { user: signedIn.data.user, session: null },
         error: null,
@@ -136,7 +136,7 @@ describe("SignUpForm", () => {
       submitSignUp("3,2");
       await waitFor(() => expect(mockPush).toHaveBeenCalled());
       const link = new URL(mockSignUp.mock.calls[0]![0].options.emailRedirectTo);
-      expect(link.searchParams.get("consent")).toBe("1");
+      expect(Object.fromEntries(link.searchParams)).toEqual({ next: "/portal/team", welcome: "1" });
       expect(mockRecordConsent).not.toHaveBeenCalled();
     });
 

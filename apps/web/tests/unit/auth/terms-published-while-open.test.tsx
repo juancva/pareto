@@ -115,7 +115,7 @@ const pagesWithTerms: Record<string, () => ReactNode | Promise<ReactNode>> = {
   "/login": LoginPage,
   "/confirm": () =>
     ConfirmPage({
-      searchParams: Promise.resolve({ token_hash: "hash", type: "signup", consent: "1" }),
+      searchParams: Promise.resolve({ token_hash: "hash", type: "signup" }),
     }),
   "/sign-up-success": SignUpSuccessPage,
   "/error": () => ErrorPage({ searchParams: Promise.resolve({ reason: "confirmation-expired" }) }),
