@@ -19,14 +19,6 @@
       "count": 1
     }
   },
-  "supabase/functions/resend-webhook/index.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "supabase/functions/send-email-hook/index.ts": {
     "local/no-comments": {
       "count": 2
