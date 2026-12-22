@@ -23,6 +23,7 @@ DECLARE
     'public.broadcast_profile_change()',
     'public.enforce_append_only()',
     'public.record_legal_page_version()',
+    'public.validate_legal_page_text()',
     'public.protect_profile_fields()',
     'public.set_audit_user()',
     'public.set_updated_at()',
@@ -197,14 +198,15 @@ BEGIN
     END;
   END LOOP;
 
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_trigger
-    WHERE tgrelid = 'public.legal_pages'::regclass
-      AND tgname = 'record_legal_pages_version' AND tgenabled = 'O'
-  ) THEN
-    RAISE EXCEPTION
-      'POST-SQUASH HARDENING REGRESSED (Class F): trigger record_legal_pages_version is missing or disabled. A published legal text can change without a new version, so a consent no longer names one text.';
-  END IF;
+  FOREACH sig IN ARRAY ARRAY['record_legal_pages_version', 'validate_legal_pages_text'] LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_trigger
+      WHERE tgrelid = 'public.legal_pages'::regclass AND tgname = sig AND tgenabled = 'O'
+    ) THEN
+      RAISE EXCEPTION
+        'POST-SQUASH HARDENING REGRESSED (Class F): trigger % on legal_pages is missing or disabled. A published legal text can change without a new version, or be empty, so a consent no longer names one text.', sig;
+    END IF;
+  END LOOP;
   IF EXISTS (
     SELECT 1 FROM public.legal_pages lp
     WHERE lp.is_published AND lp.deleted_at IS NULL

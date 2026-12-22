@@ -16,7 +16,13 @@ vi.mock("@repo/db", () => ({
 }));
 vi.mock("@/lib/actions/admin/upsert-legal-page", () => ({ upsertLegalPageAction: vi.fn() }));
 vi.mock("@/components/admin/legal-page-editor", () => ({
-  LegalPageEditor: ({ initialContent }: { initialContent: string }) => <p>{initialContent}</p>,
+  LegalPageEditor: ({
+    initialContent,
+    updatedAt,
+  }: {
+    initialContent: string;
+    updatedAt: string | null;
+  }) => <p>{initialContent === "" && updatedAt === null ? "editor: new" : initialContent}</p>,
 }));
 
 import { LegalTabContent } from "@/components/admin/settings-tabs/legal-tab";
@@ -51,11 +57,11 @@ function openTab() {
 beforeEach(() => vi.clearAllMocks());
 
 describe("legal page in the admin settings", () => {
-  it("says it is loading, not that the content is missing", () => {
+  it("says it is loading instead of opening an empty editor", () => {
     rpc.mockReturnValue(new Promise(() => {}));
     openTab();
     expect(screen.getByRole("status", { name: "Loading Terms of Service" })).toBeInTheDocument();
-    expect(screen.queryByText(/content found/)).not.toBeInTheDocument();
+    expect(screen.queryByText("editor: new")).not.toBeInTheDocument();
   });
 
   it("says why it did not load, and loads it on retry", async () => {
@@ -64,16 +70,16 @@ describe("legal page in the admin settings", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Could not load Terms of Service");
     expect(alert).not.toHaveTextContent("raw");
-    expect(screen.queryByText(/content found/)).not.toBeInTheDocument();
+    expect(screen.queryByText("editor: new")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("The terms")).toBeInTheDocument();
   });
 
-  it("says that the content is missing only when the server answers without it", async () => {
+  it("opens an empty editor when nobody has written the page yet", async () => {
     rpc.mockResolvedValue({ data: [], error: null });
     openTab();
-    expect(await screen.findByText(/No Terms of Service content found/)).toBeInTheDocument();
+    expect(await screen.findByText("editor: new")).toBeInTheDocument();
   });
 
   it("keeps the editor open when a later refresh fails", async () => {

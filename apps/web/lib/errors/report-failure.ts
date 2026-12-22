@@ -10,6 +10,7 @@ const FIXED_BY_THE_PERSON: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
   "invalid_email",
   "weak_password",
   "same_password",
+  "legal_page_empty",
   "file_type_unsupported",
   "file_empty",
   "file_over_limit",

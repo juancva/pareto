@@ -144,6 +144,28 @@ describe.skipIf(!RUN)("versions of the legal pages (integration)", () => {
     expect(await storedVersions()).toEqual(before);
   });
 
+  it.each(["", "  ", "<p></p>", "<p>&nbsp;</p>", "<p>\u00a0<br></p>"])(
+    "refuses to publish %j and keeps the page as it was",
+    async (empty) => {
+      const before = await visitor.rpc("get_legal_page", { p_slug: "terms" });
+      const versions = await storedVersions();
+      expect((await save(empty)).error?.code).toBe(REFUSED);
+      const after = await visitor.rpc("get_legal_page", { p_slug: "terms" });
+      expect(after.data).toEqual(before.data);
+      expect(await storedVersions()).toEqual(versions);
+    },
+  );
+
+  it("creates the page when it does not exist, as in a new production database", async () => {
+    const { error: removal } = await service.from("legal_pages").delete().eq("slug", "terms");
+    expect(removal).toBeNull();
+    const last = (await storedVersions()).at(-1)?.version;
+
+    expect((await save("")).error?.code).toBe(REFUSED);
+    expect((await visitor.rpc("get_legal_page", { p_slug: "terms" })).data).toBeNull();
+    expect(await publish(newText())).toBe(Number(last) + 1);
+  });
+
   it("numbers publications made at the same time one after the other", async () => {
     const before = await shownVersion();
     const texts = Array.from({ length: 8 }, newText);

@@ -34,6 +34,8 @@ export const ERROR_TEXT = {
   organization_needs_owner:
     "This is the only owner of an organization with other members. Make another member an owner first.",
 
+  legal_page_empty: "Write the text of the page before you publish it.",
+
   file_type_unsupported: "This file type is not supported.",
   file_empty: "File is empty.",
   file_over_limit: "File must be smaller than {maxMb} MB.",
