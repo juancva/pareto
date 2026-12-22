@@ -106,6 +106,21 @@ describe("useRealtimeProfile — TOKEN_REFRESHED re-subscribe (Finding #2)", () 
     expect(mockChannel).toHaveBeenCalledTimes(2);
   });
 
+  it("refetches the profile once when the connection drops and comes back", async () => {
+    const { Wrapper, queryClient } = makeWrapper();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    renderHook(() => useRealtimeProfile(), { wrapper: Wrapper });
+    await vi.waitFor(() => expect(mockSubscribe).toHaveBeenCalled());
+    const emitStatus = (status: string) => mockSubscribe.mock.calls[0][0]?.(status);
+
+    emitStatus("SUBSCRIBED");
+    expect(invalidate).not.toHaveBeenCalled();
+
+    emitStatus("CHANNEL_ERROR");
+    emitStatus("SUBSCRIBED");
+    expect(invalidate).toHaveBeenCalledOnce();
+  });
+
   it("removes channel and unsubscribes auth listener on unmount", async () => {
     const { Wrapper } = makeWrapper();
     const { unmount } = renderHook(() => useRealtimeProfile(), { wrapper: Wrapper });
@@ -159,8 +174,8 @@ describe("useRealtimeProfile — app_role claim sync on profile_updated (ADR-012
 
     const broadcastCall = mockOn.mock.calls.find((call) => call[0] === "broadcast");
     expect(broadcastCall).toBeDefined();
-    const handler = broadcastCall![2] as () => void;
-    handler();
+    const handler = broadcastCall![2] as (message: { event: string }) => void;
+    handler({ event: "profile_updated" });
 
     await vi.waitFor(() => expect(mockRpc).toHaveBeenCalledWith("get_my_profile"));
     await vi.waitFor(() => expect(mockGetClaims).toHaveBeenCalledTimes(2));
@@ -191,6 +206,21 @@ describe("useRealtimeProfile — app_role claim sync on profile_updated (ADR-012
     await vi.waitFor(() => expect(mockRefreshSession).toHaveBeenCalledTimes(1));
   });
 
+  it("asks for a new session once when the claim never catches up, even across reconnections", async () => {
+    mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-123" } } });
+    mockRpc.mockResolvedValue({ data: rawProfile("standard"), error: null });
+
+    await fireProfileUpdated();
+    await vi.waitFor(() => expect(mockRefreshSession).toHaveBeenCalledTimes(1));
+
+    const emitStatus = mockSubscribe.mock.calls[0][0] as (status: string) => void;
+    emitStatus("CHANNEL_ERROR");
+    emitStatus("SUBSCRIBED");
+    await vi.waitFor(() => expect(mockGetClaims).toHaveBeenCalledTimes(3));
+
+    expect(mockRefreshSession).toHaveBeenCalledTimes(1);
+  });
+
   it("does not throw and skips the refresh when the profile fetch fails (claim is an optimization)", async () => {
     mockRpc.mockResolvedValue({ data: null, error: { message: "boom", code: "XX000" } });
 
@@ -199,8 +229,8 @@ describe("useRealtimeProfile — app_role claim sync on profile_updated (ADR-012
     await vi.waitFor(() => expect(mockOn).toHaveBeenCalled());
 
     const broadcastCall = mockOn.mock.calls.find((call) => call[0] === "broadcast");
-    const handler = broadcastCall![2] as () => void;
-    handler();
+    const handler = broadcastCall![2] as (message: { event: string }) => void;
+    handler({ event: "profile_updated" });
 
     await vi.waitFor(() => expect(mockRpc).toHaveBeenCalledWith("get_my_profile"));
     expect(mockRefreshSession).not.toHaveBeenCalled();

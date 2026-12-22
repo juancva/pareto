@@ -11,17 +11,19 @@ const {
   mockOnAuthStateChange,
   mockInvalidateQueries,
 } = vi.hoisted(() => {
-  let _broadcastCallback: (() => void) | null = null;
+  let _broadcastCallback: ((message: { event: string }) => void) | null = null;
   let _authListener: ((event: string) => void) | null = null;
   const mockUnsubscribeAuth = vi.fn();
 
   const mockSubscribe = vi.fn().mockReturnThis();
-  const mockOn = vi.fn((type: string, _filter: unknown, cb: () => void) => {
-    if (type === "broadcast") {
-      _broadcastCallback = cb;
-    }
-    return { on: mockOn, subscribe: mockSubscribe };
-  });
+  const mockOn = vi.fn(
+    (type: string, _filter: unknown, cb: (message: { event: string }) => void) => {
+      if (type === "broadcast") {
+        _broadcastCallback = cb;
+      }
+      return { on: mockOn, subscribe: mockSubscribe };
+    },
+  );
   const mockChannel = vi.fn(() => ({ on: mockOn, subscribe: mockSubscribe }));
   const mockRemoveChannel = vi.fn();
 
@@ -30,8 +32,8 @@ const {
     return { data: { subscription: { unsubscribe: mockUnsubscribeAuth } } };
   });
 
-  (globalThis as Record<string, unknown>).__fireBroadcast = () => {
-    if (_broadcastCallback) _broadcastCallback();
+  (globalThis as Record<string, unknown>).__fireBroadcast = (event = "settings_changed") => {
+    if (_broadcastCallback) _broadcastCallback({ event });
   };
   (globalThis as Record<string, unknown>).__fireAuthEvent = (event: string) => {
     if (_authListener) _authListener(event);
@@ -69,13 +71,15 @@ function makeWrapper() {
 }
 
 function rewireHelpers() {
-  let _broadcastCallback: (() => void) | null = null;
+  let _broadcastCallback: ((message: { event: string }) => void) | null = null;
   let _authListener: ((event: string) => void) | null = null;
 
-  mockOn.mockImplementation((type: string, _filter: unknown, cb: () => void) => {
-    if (type === "broadcast") _broadcastCallback = cb;
-    return { on: mockOn, subscribe: mockSubscribe };
-  });
+  mockOn.mockImplementation(
+    (type: string, _filter: unknown, cb: (message: { event: string }) => void) => {
+      if (type === "broadcast") _broadcastCallback = cb;
+      return { on: mockOn, subscribe: mockSubscribe };
+    },
+  );
 
   mockOnAuthStateChange.mockImplementation((cb: (event: string) => void) => {
     _authListener = cb;
@@ -88,8 +92,8 @@ function rewireHelpers() {
     };
   });
 
-  (globalThis as Record<string, unknown>).__fireBroadcast = () => {
-    if (_broadcastCallback) _broadcastCallback();
+  (globalThis as Record<string, unknown>).__fireBroadcast = (event = "settings_changed") => {
+    if (_broadcastCallback) _broadcastCallback({ event });
   };
   (globalThis as Record<string, unknown>).__fireAuthEvent = (event: string) => {
     if (_authListener) _authListener(event);
@@ -102,7 +106,7 @@ describe("useRealtimeChannel", () => {
     rewireHelpers();
   });
 
-  it("subscribes to the named channel with the given event on mount", () => {
+  it("subscribes to the named private channel on mount", () => {
     const { Wrapper } = makeWrapper();
 
     renderHook(
@@ -116,11 +120,6 @@ describe("useRealtimeChannel", () => {
     );
 
     expect(mockChannel).toHaveBeenCalledWith("app-settings", { config: { private: true } });
-    expect(mockOn).toHaveBeenCalledWith(
-      "broadcast",
-      { event: "settings_changed" },
-      expect.any(Function),
-    );
     expect(mockSubscribe).toHaveBeenCalled();
   });
 
@@ -144,6 +143,88 @@ describe("useRealtimeChannel", () => {
     });
 
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: key });
+  });
+
+  it("ignores other events on the same channel", () => {
+    const { Wrapper } = makeWrapper();
+    renderHook(
+      () => useRealtimeChannel({ channel: "users", event: "changed", invalidateKey: ["users"] }),
+      { wrapper: Wrapper },
+    );
+
+    const fireBroadcast = (globalThis as Record<string, unknown>).__fireBroadcast as (
+      event: string,
+    ) => void;
+    fireBroadcast("other_event");
+
+    expect(mockInvalidateQueries).not.toHaveBeenCalled();
+  });
+
+  it("shares one connection per channel and refetches every subscriber after a drop", () => {
+    const { Wrapper } = makeWrapper();
+    const useKey = (key: string) =>
+      useRealtimeChannel({ channel: "settings", event: "changed", invalidateKey: [key] });
+    const first = renderHook(() => useKey("first"), { wrapper: Wrapper });
+    const second = renderHook(() => useKey("second"), { wrapper: Wrapper });
+    expect(mockChannel).toHaveBeenCalledOnce();
+
+    const emitStatus = mockSubscribe.mock.calls[0][0] as (status: string) => void;
+    emitStatus("SUBSCRIBED");
+    emitStatus("CHANNEL_ERROR");
+    emitStatus("SUBSCRIBED");
+    expect(mockInvalidateQueries.mock.calls).toEqual([
+      [{ queryKey: ["first"] }],
+      [{ queryKey: ["second"] }],
+    ]);
+
+    first.unmount();
+    expect(mockRemoveChannel).not.toHaveBeenCalled();
+    second.unmount();
+    expect(mockRemoveChannel).toHaveBeenCalledOnce();
+  });
+
+  it("refetches after signing back in, but not when only the token was renewed", () => {
+    const { Wrapper } = makeWrapper();
+    renderHook(
+      () => useRealtimeChannel({ channel: "users", event: "changed", invalidateKey: ["users"] }),
+      { wrapper: Wrapper },
+    );
+    const fireAuthEvent = (globalThis as Record<string, unknown>).__fireAuthEvent as (
+      event: string,
+    ) => void;
+    const emitStatus = (connection: number, status: string) =>
+      (mockSubscribe.mock.calls[connection][0] as (status: string) => void)(status);
+    mockRemoveChannel.mockImplementation(() =>
+      emitStatus(mockSubscribe.mock.calls.length - 1, "CLOSED"),
+    );
+
+    emitStatus(0, "SUBSCRIBED");
+    fireAuthEvent("TOKEN_REFRESHED");
+    emitStatus(1, "SUBSCRIBED");
+    expect(mockInvalidateQueries).not.toHaveBeenCalled();
+
+    fireAuthEvent("SIGNED_OUT");
+    fireAuthEvent("SIGNED_IN");
+    emitStatus(2, "SUBSCRIBED");
+    expect(mockInvalidateQueries).toHaveBeenCalledOnce();
+    mockRemoveChannel.mockReset();
+  });
+
+  it("refetches once when the connection drops and comes back, not on the first connection", () => {
+    const { Wrapper } = makeWrapper();
+    renderHook(
+      () => useRealtimeChannel({ channel: "users", event: "changed", invalidateKey: ["users"] }),
+      { wrapper: Wrapper },
+    );
+    const emitStatus = mockSubscribe.mock.calls[0][0] as (status: string) => void;
+
+    emitStatus("SUBSCRIBED");
+    expect(mockInvalidateQueries).not.toHaveBeenCalled();
+
+    emitStatus("CHANNEL_ERROR");
+    emitStatus("CHANNEL_ERROR");
+    emitStatus("SUBSCRIBED");
+    expect(mockInvalidateQueries).toHaveBeenCalledExactlyOnceWith({ queryKey: ["users"] });
   });
 
   it("reads invalidateKey via ref so a new array reference each render does NOT re-mount the channel", () => {
@@ -235,32 +316,14 @@ describe("useRealtimeChannel", () => {
     expect(mockRemoveChannel).toHaveBeenCalled();
   });
 
-  it("auth listener callback is synchronous (no await inside the event handler)", () => {
+  it("returns nothing to the auth client, which would deadlock waiting for a promise", () => {
     const { Wrapper } = makeWrapper();
-    const calls: string[] = [];
-
-    mockOnAuthStateChange.mockImplementation((cb: (event: string) => void) => {
-      calls.push("listener-registered");
-      const wrappedCb = (event: string) => {
-        calls.push("before-cb");
-        cb(event);
-        calls.push("after-cb");
-      };
-      (globalThis as Record<string, unknown>).__fireAuthEvent = (e: string) => wrappedCb(e);
-      return {
-        data: { subscription: { unsubscribe: vi.fn() } },
-      };
-    });
-
     renderHook(() => useRealtimeChannel({ channel: "x", event: "y", invalidateKey: ["x"] }), {
       wrapper: Wrapper,
     });
 
-    act(() => {
-      const fire = (globalThis as Record<string, unknown>).__fireAuthEvent as (e: string) => void;
-      fire("TOKEN_REFRESHED");
-    });
+    const onAuthEvent = mockOnAuthStateChange.mock.calls[0][0] as (event: string) => unknown;
 
-    expect(calls).toEqual(["listener-registered", "before-cb", "after-cb"]);
+    expect(onAuthEvent("TOKEN_REFRESHED")).toBeUndefined();
   });
 });
