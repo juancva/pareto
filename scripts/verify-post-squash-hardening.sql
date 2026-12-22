@@ -174,7 +174,7 @@ BEGIN
   END IF;
   IF NOT has_table_privilege('supabase_auth_admin', 'public.profiles', 'SELECT') THEN
     RAISE EXCEPTION
-      'POST-SQUASH HARDENING REGRESSED (Class G): supabase_auth_admin lost SELECT on profiles. The hook fails open: app_role claim silently absent, admins bounced off /admin. Re-apply 20260607130000_custom_access_token_hook.';
+      'POST-SQUASH HARDENING REGRESSED (Class G): supabase_auth_admin lost SELECT on profiles. The hook fails open: app_role claim silently absent, role routing falls back to the database. Re-apply 20260607130000_custom_access_token_hook.';
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_policies

@@ -295,15 +295,19 @@ describe("updateSession", () => {
   });
 
   describe("supabaseResponse cookie contract", () => {
-    it("sends the refreshed session cookie to the browser and to the page it renders", async () => {
+    function writeSessionCookie(value: string, claims: Record<string, unknown> | null) {
       mockGetClaims.mockImplementation(async () => {
         const { cookies } = vi.mocked(createServerClient).mock.lastCall![2];
         await cookies.setAll!(
-          [{ name: "sb-auth-token", value: "refreshed", options: { path: "/", httpOnly: true } }],
+          [{ name: "sb-auth-token", value, options: { path: "/", httpOnly: true } }],
           {},
         );
-        return { data: { claims: { sub: "user-xyz" } } };
+        return { data: { claims } };
       });
+    }
+
+    it("sends the refreshed session cookie to the browser and to the page it renders", async () => {
+      writeSessionCookie("refreshed", { sub: "user-xyz" });
 
       const res = await updateSession(makeRequest("/portal/dashboard"));
 
@@ -316,7 +320,7 @@ describe("updateSession", () => {
     });
   });
 
-  describe("admin edge-gate (ADR-0129 — app_role claim, fail-safe)", () => {
+  describe("admin edge-gate (ADR-0129 — app_role claim)", () => {
     it("passes an admin claim through to /admin/*", async () => {
       mockGetClaims.mockResolvedValue({
         data: { claims: { sub: "admin-1", app_role: "admin" } },
@@ -341,14 +345,12 @@ describe("updateSession", () => {
       expect(new URL(res.headers.get("location")!).pathname).toBe(DEFAULT_AUTHENTICATED_ROUTE);
     });
 
-    it("redirects an ABSENT app_role claim away from /admin/* (fail-safe)", async () => {
+    it("lets an ABSENT app_role claim through, so the server guard reads the real role", async () => {
       mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-2" } } });
-      const req = makeRequest("/admin");
 
-      const res = await updateSession(req);
+      const res = await updateSession(makeRequest("/admin/users"));
 
-      expect(res.status).toBe(307);
-      expect(new URL(res.headers.get("location")!).pathname).toBe(DEFAULT_AUTHENTICATED_ROUTE);
+      expect(res.headers.get("location")).toBeNull();
     });
 
     it("drops any leftover query string when bouncing a non-admin off /admin/*", async () => {

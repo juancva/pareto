@@ -189,10 +189,8 @@ exposes no stable toggle for it as of 2026-06):
    `public.custom_access_token_hook` > Enable. The migration already created the function + grants.
 2. Verify: `SUPABASE_API_URL=https://<ref>.supabase.co SMOKE_CLAIM_EMAIL=<real-user> SMOKE_CLAIM_PASSWORD=<pwd> bash scripts/smoke.sh smoke_app_role_claim` (defaults target local with seed creds).
 
-If skipped, **admins are locked out of `/admin`**: the proxy edge-gate is fail-safe (absent
-claim = non-admin, ADR-0129), so it bounces real admins to the portal until the hook is enabled.
-Standard users and login redirects keep working (`requireRole` + `resolveRedirectByRole` remain
-the floor), which hides the breakage. ALWAYS surface this step in the final summary as a
+If skipped, nobody loses access (`requireRole` + `resolveRedirectByRole` read the role from the
+database, ADR-0129), but every login and `/admin` visit pays that query. ALWAYS surface this step in the final summary as a
 `next action` when it cannot be verified.
 
 ### Step 5: Final summary

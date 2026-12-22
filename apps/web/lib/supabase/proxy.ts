@@ -46,11 +46,8 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  if (
-    user &&
-    isUnderAdmin(request.nextUrl.pathname) &&
-    (user as { app_role?: string }).app_role !== "admin"
-  ) {
+  const roleClaim = (user as { app_role?: string } | undefined)?.app_role;
+  if (isUnderAdmin(request.nextUrl.pathname) && roleClaim && roleClaim !== "admin") {
     const url = request.nextUrl.clone();
     url.pathname = DEFAULT_AUTHENTICATED_ROUTE;
     url.search = "";

@@ -70,7 +70,7 @@ A deactivated user's token stays valid until it expires (one hour). `requireActi
 
 **Email.** Follow [integrations/email-resend.md](integrations/email-resend.md). Until you verify a domain, Resend delivers only to the account owner and reports success for the rest.
 
-**Role claim.** `/admin` needs the `app_role` claim in the token, which a database hook adds (ADR-0129). The local config enables the hook; a remote project does not read that config. In the Supabase dashboard open Authentication, Hooks, "Customize Access Token (JWT) Claims" and select `public.custom_access_token_hook`. If you skip it, every admin is sent to the portal while other users notice nothing. Check it:
+**Role claim.** A database hook adds the `app_role` claim to the token (ADR-0129). The local config enables the hook; a remote project does not read that config. In the Supabase dashboard open Authentication, Hooks, "Customize Access Token (JWT) Claims" and select `public.custom_access_token_hook`. If you skip it, nobody loses access, but each login and each visit to `/admin` waits for the database to read the role. Check it:
 
 ```bash
 bash .claude/skills/setup-providers/scripts/smoke.sh smoke_app_role_claim
