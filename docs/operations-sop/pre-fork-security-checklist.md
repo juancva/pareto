@@ -1,85 +1,17 @@
----
-TITLE: Pre-Fork Security Checklist
-AI_CONTEXT: Load when preparing a fork of this template for first non-local deploy, after a major template upgrade, or during a fork-readiness audit.
-DEPENDENCIES:
-  - ./secret-rotation-log.md
-TECH: [global, supabase, nextjs, expo, vercel, resend]
----
+# Security checklist before the first deploy
 
-# Pre-Fork Security Checklist
+Every project made from this template goes through this once, before its first deploy to a place other people can reach. Go back to it after you pull a large template update.
 
-Mandatory items every fork MUST verify before its first non-local deploy. Each item is a documented failure mode discovered in past forks. Skipping any item ships a known security or DX trap.
+| #   | Check                                                                                        | How                                                                                                         | If you skip it                                                |
+| --- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| 1   | `ALLOWED_ORIGINS` has your production origins                                                | `supabase secrets list --project-ref <ref>` shows it                                                        | Every Edge Function that a browser calls fails                |
+| 2   | `RESEND_FROM_EMAIL` uses your verified domain, in Vercel and in the function secrets         | Reset a password and look at the sender                                                                     | No email arrives                                              |
+| 3   | Open signup is a decision                                                                    | `enable_signup` in the production block of `supabase/config.toml`, and the dashboard                        | Strangers can register in an invite-only app                  |
+| 4   | `[remotes.production.auth.*]` has production values for confirmation, sessions and redirects | Compare with [fork-guide.md](../fork-guide.md#production)                                                   | Local values ship: no email confirmation and 24 hour sessions |
+| 5   | The hosted project has the same auth settings as that block                                  | Dashboard: Authentication. Look at redirect URLs, rate limits, password rules and OAuth providers           | The file says one thing and production does another           |
+| 6   | The `app_role` and send-email hooks are on                                                   | [fork-guide.md](../fork-guide.md#connect-the-providers), [email-resend.md](../integrations/email-resend.md) | Admins cannot enter, or emails go out unbranded and capped    |
+| 7   | Public buckets are public on purpose                                                         | `[storage.buckets.*]` in `supabase/config.toml`. `avatars` and `app-assets` are public                      | Anyone with the URL can see a profile picture                 |
+| 8   | No development value reached production                                                      | `vercel env ls production` has no local URL, no test key and no `LOCAL_EMAIL_CAPTURE`                       | Failures that only happen in production                       |
+| 9   | The seed users do not exist in production                                                    | Search `@example.com` in `auth.users`                                                                       | An admin account with a password published in this repo       |
 
-## When to run
-
-- Fork prepares its first deploy to a non-local Supabase project, Vercel preview, or EAS preview build.
-- A template release is tagged (template author verifies before publishing).
-- After a major template upgrade (release notes mention "security" or "config").
-- During a fork-readiness audit.
-
-Skip individual items only with an authorization comment:
-```
-// pre-fork-skip: {item-number} — {reason} — authorized by {name} on {YYYY-MM-DD}
-```
-
-## Mandatory items
-
-| # | Item | File / Surface | Verification command | Failure mode if skipped |
-|---|------|----------------|---------------------|--------------------------|
-| 1 | `ALLOWED_ORIGINS` set as Supabase secret with prod origins | Supabase Dashboard secrets + `supabase/functions/_shared/cors.ts` | `supabase secrets list --project-ref <ref>` shows `ALLOWED_ORIGINS` | All Edge Functions return 500 on first call |
-| 2 | `RESEND_FROM_EMAIL` set to a Resend-verified domain (not `noreply@example.com`) | Edge Function env + `apps/web/.env.local` (or production env) | `grep -n example.com supabase/functions/_shared/email.ts apps/web/lib/email/index.ts` returns only fallback defaults | Resend rejects every transactional email |
-| 3 | `enable_signup` evaluated and set per business model | `supabase/config.toml` `[auth] enable_signup` and `[remotes.production.auth]` override | `grep -n 'enable_signup' supabase/config.toml` shows value + comment naming the business choice | Open signup ships by default; invite-only apps leak access |
-| 4 | Vendor placeholders replaced (site URL, package.json metadata) | `apps/web/.env.example`, `package.json` | `grep -rn "<template-owner>\|example.com\|your-app" apps/ package.json` returns 0 hits | Broken redirect URLs |
-| 5 | `.env.local` (dev) NOT copied verbatim into production env | `apps/web/.env.local` vs Vercel production env | `diff` confirms dev-only toggles (`SUPABASE_AUTH_REQUIRE_EMAIL_CONFIRM=false`, etc.) absent from prod | Dev auth toggles ship to prod, weakening auth |
-| 6 | `[remotes.production.auth.sessions]`, `auth.rate_limit`, `auth.captcha` overrides reviewed | `supabase/config.toml` production block | `grep -n 'remotes.production.auth' supabase/config.toml` shows uncommented blocks with prod values | Inherits dev rate limits and 24h session timebox |
-| 7 | Supabase Dashboard JWT expiry, SMTP, OAuth providers configured (not local defaults) | Supabase Dashboard | Manual check: Auth -> Email Templates; Auth -> Providers; Project Settings -> JWT signing keys rotated | Default 1h JWT + default email templates + no OAuth = broken UX day 1 |
-| 8 | Storage buckets evaluated: `avatars` `public=true` either justified in code OR flipped private with signed URLs | `supabase/config.toml` `[storage.buckets]` + ADR for each public bucket | `grep -A2 '\[storage.buckets' supabase/config.toml` shows `public` flag with inline comment | Public bucket leaks PII via path enumeration |
-
-Items 1-6 are blocking (can be scripted). Items 7-8 are manual (require human judgment per fork's business model).
-
-## Verification script
-
-Wire into `scripts/pre-deploy-check.sh`. Run before every prod deploy.
-
-```bash
-#!/usr/bin/env bash
-set -e
-
-# Item 1: ALLOWED_ORIGINS set
-supabase secrets list --project-ref "$SUPABASE_PROJECT_REF" | grep -q '^ALLOWED_ORIGINS$' \
-  || { echo "FAIL: ALLOWED_ORIGINS not set"; exit 1; }
-
-# Item 2: No example.com sender in production env
-grep -n 'RESEND_FROM_EMAIL=' apps/web/.env.production 2>/dev/null \
-  | grep -q example.com && { echo "FAIL: example.com sender in prod"; exit 1; } || true
-
-# Item 3: enable_signup explicitly declared
-grep -nE '^\s*enable_signup\s*=' supabase/config.toml \
-  || { echo "FAIL: enable_signup not declared"; exit 1; }
-
-# Item 4: Vendor placeholders absent
-grep -rn 'pareto-owner\|example\.com\|your-app\|your-company' \
-  apps/web/.env.example package.json 2>/dev/null \
-  && { echo "FAIL: vendor placeholders remain"; exit 1; } || true
-
-# Item 6: Production auth overrides exist
-grep -nE '\[remotes\.production\.auth\.(sessions|rate_limit|captcha)\]' supabase/config.toml \
-  | wc -l | grep -qE '^\s*[3-9]\s*$' \
-  || { echo "FAIL: production auth overrides missing"; exit 1; }
-
-echo "✅ Pre-fork security checks passed"
-```
-
-## Anti-patterns
-
-- A checklist that lists items WITHOUT verification commands. The command is the gate; prose is documentation.
-- Authorization comments that skip an item without naming an approver or reason.
-- A "TODO before prod" comment in code. Defer to this checklist or remove the code path.
-- Silently omitting items that "don't apply" — comment the row out with the reason instead.
-- Skipping the verify step because "we ran it last week". Secrets and env vars change; verify every deploy.
-
-## Cross-references
-
-- Secret rotation schedule: `./secret-rotation-log.md`
-- ADR-0091: fork-time `index.yml` filtering
-- `PROJECT_STANDARDS.md` (security section covers CORS, RLS, auth hardening mechanisms)
+Then run [release-checklist.md](release-checklist.md). Secrets: [secret-rotation.md](secret-rotation.md).

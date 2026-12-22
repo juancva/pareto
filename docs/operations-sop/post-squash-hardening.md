@@ -1,9 +1,3 @@
----
-TITLE: Post-Squash Hardening Verification
-AI_CONTEXT: Run this procedure after every squash-to-main. It asserts that what pg_dump drops on squash (grants, topic ACLs, cron jobs, required settings) is still present. Load when squashing dev to main or debugging a regressed baseline.
-TECH: [supabase, domain]
----
-
 # Post-Squash Hardening Verification
 
 `supabase db dump` (pg_dump) silently drops, on every squash: function EXECUTE grants,

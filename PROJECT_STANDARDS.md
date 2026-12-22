@@ -17,11 +17,13 @@ Load the relevant reference doc(s) before implementing or reviewing:
 | [Testing tooling](docs/standards/testing-tooling.md)               | Vitest and agent-browser suites, RLS integration tests, test-user @example.com, the test:* scripts, lint and size limits                    |
 | [Integrations](docs/standards/integrations.md)                     | Email (Resend, built); Stripe and AI provider (rules only, not built)                                                                       |
 | [Monorepo conventions](docs/standards/monorepo-conventions.md)     | Workspace structure, @repo/* scope, turbo, platform-package-rules, env-management, tsconfig, typescript strictness                          |
+| [Canonical modules](docs/standards/canonical-modules.md)           | Before a new list, feed, form, dialog or detail view: which existing module to imitate                                                      |
 
 ## How this document relates to the rest of the config
 
 - **Edit-time guard rules** (`.claude/rules/*` with `paths:`) stay as deterministic nets; their
   content is mirrored here. The rule fires on file edits; this document is the explanation + pattern.
-- **AGENTS.md** keeps facts (routes, commands, proxy.ts) + 1-line policy anchors; the HOW is here.
+- **DESIGN.md** holds the tokens, the look and the rebrand steps.
+- **CLAUDE.md** (also `AGENTS.md`) keeps facts (routes, commands, proxy.ts) + 1-line policy anchors; the HOW is here.
 - **Runbooks/procedures** live in `docs/operations-sop/`, not here.
-- **WHY/WHAT** (domain, decisions) live in `docs/` + `GLOSSARY.md` + ADRs.
+- **WHY/WHAT** (domain, decisions) live in `GLOSSARY.md` and `docs/adr/`.

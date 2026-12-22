@@ -1,0 +1,52 @@
+# Release checklist
+
+Run it before a production deploy, and the smoke test right after. Before the first one, do [pre-fork-security-checklist.md](pre-fork-security-checklist.md) too.
+
+## Before
+
+**Environment**
+
+- [ ] Every variable in `apps/web/.env.example` that you use is set in Vercel for production (`vercel env ls production`), with no local URL and no test key
+- [ ] `LOCAL_EMAIL_CAPTURE` is not set in production, neither in Vercel nor in the Supabase secrets. If it is, no auth email goes out
+- [ ] The domain resolves to Vercel over HTTPS
+
+**Database**
+
+- [ ] CI is green on the commit you release
+- [ ] Migrations are applied (`supabase db push --project-ref <ref>`), and the seed was not run
+- [ ] New tables have row security, tested with a user from another organization
+- [ ] Backups are on in the Supabase dashboard
+- [ ] Edge Functions that changed are deployed
+
+**Auth and email**
+
+- [ ] The `app_role` hook and the send-email hook are enabled in the dashboard
+- [ ] The sending domain is verified in Resend, with SPF, DKIM and DMARC
+
+**App**
+
+- [ ] Legal pages have real text
+- [ ] No page you want indexed has `robots: { index: false }`, and `/sitemap.xml` lists it
+- [ ] The main journey works on a real phone
+
+**Payments, if you added them**
+
+- [ ] Live keys, restricted to what the app needs
+- [ ] The webhook is registered in live mode, and one real purchase and refund reached the database
+
+## Smoke test
+
+In a private window, with a test account, never a real customer's:
+
+1. Sign up with a new address. The confirmation email arrives from your domain, and its link opens your domain.
+2. Log in as a standard user. You land on `/portal/dashboard`.
+3. Log in as an admin. You land on `/admin/dashboard`, and `/admin/users` lists users. If you land on the portal, the `app_role` hook is off.
+4. Reset the password from `/forgot-password`.
+5. Complete the main journey of the product.
+6. Look at `system_logs` for new errors.
+
+Then delete the test account. If a step fails, stop and roll back in Vercel; migrations do not roll back by themselves.
+
+## First day
+
+Watch `system_logs`, failed email deliveries in Resend, and 429 responses in the Vercel logs. There is no health endpoint, uptime check or error alert in the template: add the ones your product needs.

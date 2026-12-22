@@ -125,6 +125,13 @@ $$;
 
 `search_path` requirements for all functions: see [database.md](database.md).
 
+### Project baseline
+
+- Tenant and admin checks in policies use the `SECURITY DEFINER` helpers `get_my_organization_id()` and `is_admin()`. They read `profiles` without going through its own policy, which would recurse.
+- SELECT policies filter soft-deleted rows themselves, so no caller can forget to.
+- Nobody inserts into `profiles`: the signup trigger creates the row.
+- `anon` gets EXECUTE only on functions a visitor needs. Supabase grants it by default on new functions, so revoke it. An `anon` grant on a logging function lets anyone fill the tables or write false audit entries.
+
 ---
 
 ## 3. Response Envelopes (canonical SSoT)
@@ -232,6 +239,10 @@ Route groups: auth pages in `apps/web/app/(auth)/` (URLs at root: `/login`, not 
 Protected routes in `apps/web/app/(app)/` (prefix `/portal/` and `/admin/`).
 There is no `/protected` route in this project.
 
+`proxy.ts` is not the security boundary: it redirects early for the user's sake. Every protected page and action checks the user again, and RLS decides on the data.
+
+Redirect targets from the URL go through `validateRedirectUrl()` (`apps/web/lib/auth/redirect.ts`), in every form and route. Recognize Supabase auth errors with `isAuthError()`, never with `"status" in err`, which matches any HTTP error.
+
 ---
 
 ## 6. Realtime Channels Mechanism
@@ -322,6 +333,8 @@ Server component fetches a mutable entity, who renders it?
 ```
 
 Broadcast trigger DDL lives in the realtime migrations under `supabase/migrations/`.
+
+The `supabase_realtime` publication has no tables on purpose: all realtime here is broadcast on private topics, sent by triggers. A `postgres_changes` subscription therefore receives nothing and reports no error.
 
 ---
 

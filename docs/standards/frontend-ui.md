@@ -92,7 +92,7 @@ button:not(:disabled),
 
 ---
 
-## 6. Modals, sheets, drawers (ADR-0053/0084)
+## 6. Modals, sheets, drawers
 
 `AlertDialog` destructive confirm · `Dialog` focused form · `Sheet` right detail · `Drawer` mobile bottom (not installed: add it with `pnpm dlx shadcn@latest add drawer` when needed).
 
@@ -114,7 +114,7 @@ useEffect(() => () => setOpen(false), []);
 
 ## 8. Forms
 
-One Zod schema per form in `schemas/`; client = UX, server = security, both use the same schema. RHF for 3+ fields; `useActionState` for 1-2 field actions. `onTouched` default. `aria-required` always; asterisk `aria-hidden`.
+One Zod schema per form in `schemas/`; client = UX, server = security, both use the same schema. RHF for 3+ fields; `useActionState` for 1-2 field actions. Validate with `mode: "onTouched"`: the first error appears when the user leaves the field, not while typing, and then updates live. `aria-required` always; asterisk `aria-hidden`.
 
 Field persistence: `onSubmit` only; defer file bytes; toggles `onChange` (ADR-0120). Re-entrancy: `isLoading` early return + `useRef` mirror; reset in `finally`. Controlled-input sync: gate `useEffect` with `document.activeElement !== inputRef.current` to avoid wiping in-progress typing.
 
@@ -179,7 +179,7 @@ Audit log: the RPC or Server Action that makes the change writes the row. Never 
 
 ## 11. Navigation
 
-`use-nav-state.ts` resolver for area-relative twin routes (admin/portal render one shared component). User-menu in `useNavMenuItems`. Breadcrumbs drop leading area segment (ADR-0116). Mobile: `useSidebar().setOpenMobile(false)` on navigation.
+Pages that exist in both areas (`/admin/account`, `/portal/account`) render one shared component, and `use-nav-state.ts` resolves their links: the area the user is in wins. Admins get no link to the portal; it is for standard users. Never answer an area redirect with `permanent: true`: browsers cache it for good, and the route may need a page later. User-menu in `useNavMenuItems`. Breadcrumbs leave out the area root, because it is not a page the user chose. Mobile: `useSidebar().setOpenMobile(false)` on navigation.
 
 Tabs overflow: `TabsList`, `max-w-full justify-start overflow-x-auto overflow-y-hidden no-scrollbar`; triggers `flex-none`. Default `justify-center flex-1` hides first tab at narrow widths.
 
@@ -220,5 +220,6 @@ First above-the-fold `<Image>` in every marketing route MUST set `priority` + `s
 - **Toast (sonner):** one `<Toaster>` root, `top-right` always (bottom blocked by mobile nav). Toast = action confirmation only, not form validation or page-load errors. Destructive: soft delete + 6 s undo.
 - **`Button asChild` + `Link` in RSC** renders empty HTML (Slot.Root); add `"use client"`.
 - **`browser-image-compression` hangs on SVG:** early-return `if (file.type === 'image/svg+xml')`.
-- **`sessionStorage` persists across auth:** clear filters on logout.
+- **`sessionStorage` persists across auth:** clear filters on logout, or the next user on that tab sees them. Clamp a restored page number to the pages that exist.
+- **A component whose root differs between loading and loaded** (skeleton or form) and sits inside a streamed `Suspense` needs the mounted gate of section 7. `HydrationBoundary` fills the cache but does not prevent the mismatch.
 - **UI text capitalization:** sentence case default (nav/buttons/labels/toasts); proper nouns/acronyms keep caps; UGC never re-cased.

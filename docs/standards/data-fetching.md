@@ -178,6 +178,10 @@ const { data } = useQuery({
 
 Never duplicate mapping logic in the page.
 
+The mapper also turns a stored file path into its public URL with `getPublicStorageUrl()`, so no component builds storage URLs. A file in a private bucket stays a path in the DTO, and its consumer asks for a signed URL when it needs one, because signed URLs expire inside the cache.
+
+Two hooks never share a `queryKey` with different `queryFn`s: they overwrite each other's cache. Derive with `select` instead.
+
 ---
 
 ## Mutation input validation (Zod at the boundary)

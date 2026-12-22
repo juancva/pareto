@@ -1,6 +1,6 @@
 # Monorepo conventions
 
-Stack: Turborepo + pnpm workspaces. ADR-0059. This file covers workspace layout, import guards, env management, and TypeScript wiring. Cross-links: the user skill `standards` -> `~/.agents/skills/standards/reference/code-quality.md` (TypeScript PRINCIPLE), [backend-layers.md](backend-layers.md) (RPC/EF/SA hierarchy).
+Stack: Turborepo + pnpm workspaces. This file covers workspace layout, import guards, env management, and TypeScript wiring. Cross-links: the user skill `standards` -> `~/.agents/skills/standards/reference/code-quality.md` (TypeScript PRINCIPLE), [backend-layers.md](backend-layers.md) (RPC/EF/SA hierarchy).
 
 ---
 
@@ -30,13 +30,14 @@ Key invariants:
 - Root `package.json` carries devDeps only; never app-level deps.
 - Type generation target: `packages/types/src/database.types.ts`. `pnpm supabase:gen:types` also copies it to `supabase/functions/_shared/`.
 
-### Top-5 most-violated rules ⚠️
+### Most violated rules
 
 1. **Tests have one home per workspace.** Web: `apps/web/tests/`. Packages: `__tests__/`. Edge Functions: next to the source. Detail: [testing-tooling.md](testing-tooling.md).
 2. **`.env.example` lives in `apps/{app}/`, not at repo root.** The web app uses `apps/web/.env.example`.
 3. **Every `tsconfig.json` extends `packages/config/typescript/*`.** No standalone tsconfig in any package or app.
 4. **No empty directories.**
-5. **Root directory clean.** No ghost `.next/`, stale `node_modules/`, or app-level lock files at root.
+5. **Packages never read environment variables of one app.** The app reads them and passes the value.
+6. **Root directory clean.** No ghost `.next/`, stale `node_modules/`, or app-level lock files at root.
 
 ---
 

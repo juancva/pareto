@@ -43,6 +43,8 @@ posthog.capture("error", { message: error.message });
 | `logIntegration({ service, direction, … })`   | Recommended   | external API calls                                                                                                   |
 | `logAnalytics({ userId, eventName, … })`      | Recommended   | key business events                                                                                                  |
 
+The log tables accept writes from the server only: their RPCs reject `anon` and `authenticated`. In a Client Component use `reportError()`.
+
 Skipping `logError()` in a server catch block is a defect. The other three are best-effort, instrument them whenever possible.
 
 ---
@@ -64,6 +66,8 @@ resetUser(): void
 Track userId (UUID) only. **Never track PII** (email, phone, name) in events.
 
 ---
+
+`captureException` of `posthog-node` takes the distinct id second and the properties third. Properties passed second are lost without an error.
 
 ## 4. Parameter sanitizer
 

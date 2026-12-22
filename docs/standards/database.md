@@ -239,7 +239,7 @@ SELECT al.id FROM audit_logs al JOIN profiles p ON al.user_id = p.id WHERE p.fir
 
 Other: N+1 (loop query → JOIN or `.in()` ≤100), `select('*')` (name columns), `DISTINCT` (fix the JOIN), UPDATE/DELETE without WHERE, `COUNT(*)` for existence (use `LIMIT 1`).
 
-**Silent RLS UPDATE failure** (ADR-0072):
+**Silent RLS UPDATE failure**:
 
 ```ts
 // ❌ RLS block → HTTP 200 + empty array; error is null
@@ -329,6 +329,8 @@ Handle `23505` (unique violation) with a user-friendly message, not a raw DB err
 | Cross-table business rules | BEFORE trigger   | Queries other tables, raises exception |
 | Row-level access           | RLS              | Who can read/write                     |
 
+`TRIM` text input before you check it for emptiness: `' '` is not equal to `''`.
+
 If data corruption equals financial loss, enforce at DB layer. Both layers must agree.
 
 ---
@@ -347,6 +349,10 @@ CREATE TRIGGER validate_status_transition BEFORE UPDATE ON orders FOR EACH ROW
 One function per purpose; reuse across tables (`set_updated_at()`).
 
 ---
+
+## Tables Written on Every Request
+
+`user_activity` is its own table, not a column in `profiles`: updating `profiles` on each request would rewrite its search indexes every time. It has `fillfactor = 80` and no secondary index, so updates stay in place. Do not add an index on `last_active_at` to sort by it. Three times depend on each other: `touch_user_activity()` writes at most once a minute, the heartbeat calls it every 60 seconds, and the "active now" dot lasts 2 minutes. Keep the dot longer than the heartbeat, or it blinks.
 
 ## Batch Limits
 
