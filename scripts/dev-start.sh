@@ -2,7 +2,7 @@
 
 set -eo pipefail
 
-if sed --version 2>/dev/null | grep -q GNU; then
+if [[ "$(sed --version 2>/dev/null)" == *GNU* ]]; then
   sedi() { sed -i "$@"; }
 else
   sedi() { sed -i '' "$@"; }
@@ -54,10 +54,11 @@ is_valid_slot() { [[ "$1" =~ ^[0-9]$ ]]; }
 
 slot_in_use_by_other() {
   local slot="$1"
-  local slot_database
+  local slot_database volumes
   slot_database="supabase_db_$(config_project_id "$CONFIG")-${slot}"
 
-  if docker volume ls --format '{{.Name}}' 2>/dev/null | grep -qx "$slot_database"; then
+  volumes=$(docker volume ls --format '{{.Name}}' 2>/dev/null) || volumes=""
+  if grep -qxF "$slot_database" <<< "$volumes"; then
     return 0
   fi
 
@@ -340,7 +341,8 @@ source "$FUNCTIONS_ENV" || true
 set +a
 
 echo -n "  Supabase local ......... "
-if docker ps --format '{{.Names}}' | grep -q "^supabase_db_${PROJECT_NAME}$"; then
+RUNNING_CONTAINERS=$(docker ps --format '{{.Names}}') || RUNNING_CONTAINERS=""
+if grep -qxF "supabase_db_${PROJECT_NAME}" <<< "$RUNNING_CONTAINERS"; then
   echo -e "${GREEN}OK - running${NC}"
 else
   echo -e "${YELLOW}starting...${NC}"

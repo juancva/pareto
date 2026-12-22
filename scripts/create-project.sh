@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if sed --version 2>/dev/null | grep -q GNU; then
+if [[ "$(sed --version 2>/dev/null)" == *GNU* ]]; then
   sedi() { sed -i "$@"; }
 else
   sedi() { sed -i '' "$@"; }
