@@ -93,7 +93,11 @@ is_linked_worktree() {
 detect_worktree_slot() {
   if [ -n "${SUPABASE_WORKTREE_SLOT:-}" ]; then
     if ! is_valid_slot "$SUPABASE_WORKTREE_SLOT"; then
-      echo -e "${RED}SUPABASE_WORKTREE_SLOT=${SUPABASE_WORKTREE_SLOT} is invalid: must be a single digit 0-9.${NC}" >&2
+      echo -e "${RED}SUPABASE_WORKTREE_SLOT=${SUPABASE_WORKTREE_SLOT} is invalid: must be a single digit, 1-9 in a worktree (0 is the main checkout).${NC}" >&2
+      exit 1
+    fi
+    if [ "$SUPABASE_WORKTREE_SLOT" = "0" ] && is_linked_worktree; then
+      echo -e "${RED}Slot 0 belongs to the main checkout. In a worktree use a slot 1-9, or leave SUPABASE_WORKTREE_SLOT out to get a free one.${NC}" >&2
       exit 1
     fi
     echo "$SUPABASE_WORKTREE_SLOT"
@@ -342,7 +346,7 @@ else
   sleep 2
   if lsof -ti:"${API_PORT}" -sTCP:LISTEN >/dev/null 2>&1; then
     echo -e "    ${RED}FAIL - port ${API_PORT} (Supabase API) is already in use by another process or project.${NC}" >&2
-    echo -e "    ${YELLOW}Stop it yourself, or use a free slot (0-9): SUPABASE_WORKTREE_SLOT=N pnpm dev:start${NC}" >&2
+    echo -e "    ${YELLOW}Stop it yourself, or use a free slot (1-9): SUPABASE_WORKTREE_SLOT=N pnpm dev:start${NC}" >&2
     exit 1
   fi
   if ! pnpm supabase:start; then
@@ -447,7 +451,7 @@ for pid in $PORT_PIDS; do
     "$(pwd -P)"/*) ;;
     *)
       echo -e "${RED}FAIL - in use by another project (${PID_CWD:-pid $pid}).${NC}" >&2
-      echo -e "    ${YELLOW}Stop it yourself, or use a free slot (0-9): SUPABASE_WORKTREE_SLOT=N pnpm dev:start${NC}" >&2
+      echo -e "    ${YELLOW}Stop it yourself, or use a free slot (1-9): SUPABASE_WORKTREE_SLOT=N pnpm dev:start${NC}" >&2
       exit 1
       ;;
   esac

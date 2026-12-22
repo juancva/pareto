@@ -288,6 +288,28 @@ describe("dev-start.sh when several checkouts start", () => {
     expect(readFileSync(join(second, CONFIG), "utf8")).toBe(config);
   });
 
+  it("refuses to force slot 0, the one of the main checkout, in a linked worktree", () => {
+    setup(config);
+    stub("docker", `touch "${join(sandbox, "docker-was-called")}"`);
+    const worktree = addWorktree("linked");
+    expect(() => devStart(0, worktree)).toThrow(/Slot 0 belongs to the main checkout.*1-9/);
+    expect(readFileSync(join(worktree, CONFIG), "utf8")).toBe(config);
+    expect(existsSync(join(sandbox, "docker-was-called"))).toBe(false);
+    expect(existsSync(join(project, LOCK))).toBe(false);
+  });
+
+  it("offers only slots 1-9 when a port is busy", () => {
+    setup(config);
+    const worktree = addWorktree("busy");
+    const portIsBusy = (port: number) =>
+      stub("lsof", `case "$*" in *-ti:${port}*) echo 1; exit 0 ;; *cwd*) exit 0 ;; esac; exit 1`);
+    portIsBusy(FORK.app + 2);
+    expect(() => devStart(2, worktree)).toThrow(/use a free slot \(1-9\)/);
+    stub("docker", "");
+    portIsBusy(FORK.api + 20);
+    expect(() => devStart(2, worktree)).toThrow(/use a free slot \(1-9\)/);
+  });
+
   it("names the folder to delete when a killed run left the lock", () => {
     setup(config);
     stub("sleep", "");
