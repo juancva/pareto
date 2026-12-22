@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
+import { ERROR_TEXT } from "@repo/db/errors";
 import { AvatarUploader } from "@/components/admin/avatar-uploader";
 
 describe("AvatarUploader", () => {
@@ -20,6 +21,6 @@ describe("AvatarUploader", () => {
     fireEvent.change(container.querySelector("input[type=file]")!, { target: { files: [svg] } });
 
     expect(onFileStaged).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toHaveTextContent("Accepted formats");
+    expect(screen.getByRole("alert")).toHaveTextContent(ERROR_TEXT.image_invalid);
   });
 });

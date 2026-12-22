@@ -54,7 +54,7 @@ describe("withAction - guards", () => {
   });
 
   it("returns guard error without invoking fn", async () => {
-    mockRequireAuth.mockResolvedValue(actionFail("auth_required", "Sign in"));
+    mockRequireAuth.mockResolvedValue(actionFail("auth_required"));
     const fn = vi.fn();
     const result = await withAction("test", {}, fn);
     expect(fn).not.toHaveBeenCalled();
@@ -89,11 +89,11 @@ describe("withAction - error mapping", () => {
     expect(result.error?.code).toBe("forbidden");
   });
 
-  it("maps PostgREST PGRST301 to forbidden", async () => {
+  it("tells an expired token (PGRST301) apart from a missing permission", async () => {
     const result = await withAction("test", {}, async () => {
       throw Object.assign(new Error("rls denied"), { code: "PGRST301" });
     });
-    expect(result.error?.code).toBe("forbidden");
+    expect(result.error?.code).toBe("auth_required");
   });
 
   it("maps generic throw to unexpected and logs with namespace", async () => {
@@ -101,15 +101,16 @@ describe("withAction - error mapping", () => {
       throw new Error("boom");
     });
     expect(result.error?.code).toBe("unexpected");
-    expect(mockLogError).toHaveBeenCalledWith("action.test-name", "boom", undefined);
+    expect(mockLogError).toHaveBeenCalledWith(
+      "action.test-name",
+      "boom",
+      expect.objectContaining({ code: "unexpected", reference: result.error?.reference }),
+    );
   });
 
   it("passes through ActionError returned from fn (no double wrap)", async () => {
-    const result = await withAction("test", {}, async () =>
-      actionFail("invalid_input", "Bad shape"),
-    );
-    expect(result.error?.code).toBe("invalid_input");
-    expect(result.error?.message).toBe("Bad shape");
+    const result = await withAction("test", {}, async () => actionFail("invalid_input"));
+    expect(result).toEqual({ data: null, error: { code: "invalid_input" } });
   });
 
   it("does NOT call revalidatePath on error", async () => {

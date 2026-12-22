@@ -9,40 +9,6 @@
       "count": 1
     }
   },
-  "apps/web/components/account/change-email-dialog.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/components/account/change-password-dialog.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/components/account/profile-form.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/components/admin/admin-audit-log-table.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/components/admin/admin-users-table.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "apps/web/components/admin/audit-log/detail-sheet.tsx": {
     "max-lines-per-function": {
       "count": 1
@@ -58,66 +24,13 @@
       "count": 1
     }
   },
-  "apps/web/components/admin/edit-user-dialog.tsx": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/components/admin/legal-page-editor.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/components/admin/reset-password-dialog.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/components/admin/settings-tabs/legal-tab.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "apps/web/components/admin/settings-tabs/notifications-tab.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/components/admin/settings-tabs/sign-in-methods-card.tsx": {
     "max-lines-per-function": {
       "count": 1
     }
   },
   "apps/web/components/auth/auth-button.tsx": {
     "complexity": {
-      "count": 1
-    }
-  },
-  "apps/web/components/auth/forgot-password-form.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/components/auth/login-form.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/components/auth/magic-link-form.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/components/auth/sign-up-form.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/components/auth/update-password-form.tsx": {
-    "max-lines-per-function": {
       "count": 1
     }
   },
@@ -149,11 +62,6 @@
       "count": 1
     }
   },
-  "apps/web/lib/actions/with-action.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "apps/web/lib/logging/index.ts": {
     "max-params": {
       "count": 1
@@ -175,16 +83,6 @@
     }
   },
   "packages/hooks/src/queries/admin-audit-logs.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "packages/storage/src/_internal/compress-image.ts": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
-  "packages/storage/src/file.ts": {
     "complexity": {
       "count": 1
     }

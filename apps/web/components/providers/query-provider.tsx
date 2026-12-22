@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 import { useForgetPreviousUser } from "@/lib/auth/use-forget-previous-user";
 import { defaultQueryOptions } from "@/lib/query-defaults";
-import { reportError } from "@/lib/observability";
+import { reportFailure } from "@/lib/errors/report-failure";
 
 const ReactQueryDevtools =
   process.env.NODE_ENV === "development"
@@ -21,8 +21,7 @@ function QueryProvider({ children }: { children: React.ReactNode }) {
       new QueryClient({
         queryCache: new QueryCache({
           onError: (error, query) => {
-            reportError(error, {
-              context: "react-query",
+            reportFailure("react-query", error, {
               queryKey: query.queryKey,
               queryHash: query.queryHash,
             });

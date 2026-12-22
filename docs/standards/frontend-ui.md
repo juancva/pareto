@@ -118,6 +118,8 @@ useEffect(() => () => setOpen(false), []);
 
 One Zod schema per form in `schemas/`; client = UX, server = security, both use the same schema. RHF for 3+ fields; `useActionState` for 1-2 field actions. Validate with `mode: "onTouched"`: the first error appears when the user leaves the field, not while typing, and then updates live. `aria-required` always; asterisk `aria-hidden`.
 
+**Where an error goes**, first that fits: the field it is about; an Alert inside the form or dialog, which stays open; a toast, when the action has no form; the error screen (`ErrorState`) with Retry and the reference, when the content could not load. Text always from `errorText()` (`observability-logging.md` section 5).
+
 Field persistence: in a form with a Save button nothing persists before Save, files included, and if the upload fails the other fields are not saved either. A single toggle without a Save button may save `onChange`. Re-entrancy: `isLoading` early return + `useRef` mirror; reset in `finally`. Controlled-input sync: gate `useEffect` with `document.activeElement !== inputRef.current` to avoid wiping in-progress typing.
 
 ---
@@ -220,7 +222,7 @@ First above-the-fold `<Image>` in every marketing route MUST set `priority` + `s
 - **SVG + dark mode:** inline React SVG `fill="currentColor"` for theme-adaptive logos; `next/image` for photos. Decorative `aria-hidden`; meaningful `aria-label` on parent.
 - **Semantic HTML `@layer base`:** element defaults in `apps/web/app/globals.css`. Do NOT base-style `<p>`, Radix `TooltipContent` uses naked `<p>` (dark, `text-xs`); opt into prose via `.prose`.
 - **Transactional emails:** [integrations.md](integrations.md) § Transactional email.
-- **Toast (sonner):** one `<Toaster>` root, `top-right` always (bottom blocked by mobile nav). Toast = action confirmation only, not form validation or page-load errors. Destructive: soft delete + 6 s undo.
+- **Toast (sonner):** one `<Toaster>` root, `top-right` always (bottom blocked by mobile nav). Toast = the result of an action without a form, not form validation or page-load errors. Destructive: soft delete + 6 s undo.
 - **`Button asChild` + `Link` in RSC** renders empty HTML (Slot.Root); add `"use client"`.
 - **`browser-image-compression` hangs on SVG:** early-return `if (file.type === 'image/svg+xml')`. Keep `useWebWorker: false` in `packages/storage`: the worker hangs inside a Radix dialog.
 - **`sessionStorage` persists across auth:** clear filters on logout, or the next user on that tab sees them. Clamp a restored page number to the pages that exist.

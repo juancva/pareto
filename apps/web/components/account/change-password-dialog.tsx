@@ -3,15 +3,15 @@
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { isAuthError } from "@supabase/supabase-js";
 import { createClient } from "@repo/db";
-import { handleAuthError } from "@repo/db/errors";
-import { logAuthEvent } from "@/lib/auth/server-actions";
+import { errorText, toAppError, type AppErrorCode } from "@repo/db/errors";
 import {
   changePasswordWithCurrentSchema,
   type ChangePasswordWithCurrentValues,
 } from "@repo/validators";
-import { AlertCircle } from "lucide-react";
+import { confirmCurrentPassword } from "@/lib/auth/confirm-current-password";
+import { logAuthEvent } from "@/lib/auth/server-actions";
+import { reportFailure } from "@/lib/errors/report-failure";
 import { toast } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,18 +23,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Form } from "@/components/ui/form";
 import { Separator } from "@/components/ui/separator";
-import { PasswordInput } from "@/components/auth/password-input";
+import { AuthFormError } from "@/components/auth/auth-form-error";
+import { ConfirmPasswordField } from "@/components/auth/confirm-password-field";
+import { CurrentPasswordField } from "@/components/auth/current-password-field";
 import { PasswordFieldGroup } from "@/components/auth/password-field-group";
 
 interface ChangePasswordDialogProps {
@@ -43,9 +36,35 @@ interface ChangePasswordDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
+const FIELD_BY_CODE: Partial<Record<AppErrorCode, keyof ChangePasswordWithCurrentValues>> = {
+  wrong_current_password: "currentPassword",
+  weak_password: "password",
+  same_password: "password",
+};
+
+async function changePassword(
+  email: string,
+  { currentPassword, password }: ChangePasswordWithCurrentValues,
+): Promise<{ otherSessionsClosed: boolean }> {
+  await confirmCurrentPassword({ email, password: currentPassword }, "password_reauth_failed");
+
+  const { auth } = createClient();
+  const { error } = await auth.updateUser({ password });
+  if (error) {
+    logAuthEvent("password_update_failed").catch(() => {});
+    throw toAppError(error);
+  }
+  logAuthEvent("password_changed").catch(() => {});
+
+  const { error: signOutError } = await auth.signOut({ scope: "others" });
+  if (signOutError) logAuthEvent("password_signout_others_failed").catch(() => {});
+  return { otherSessionsClosed: !signOutError };
+}
+
 export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswordDialogProps) {
   const form = useForm<ChangePasswordWithCurrentValues>({
     resolver: zodResolver(changePasswordWithCurrentSchema),
+    mode: "onTouched",
     defaultValues: { currentPassword: "", password: "", confirmPassword: "" },
   });
 
@@ -67,41 +86,16 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
     }
 
     try {
-      const supabase = createClient();
-
-      const { error: reauthError } = await supabase.auth.signInWithPassword({
-        email,
-        password: values.currentPassword,
-      });
-      if (reauthError) {
-        logAuthEvent("password_reauth_failed").catch(() => {});
-        form.setError("currentPassword", { message: "Current password is incorrect" });
-        return;
-      }
-
-      const { error } = await supabase.auth.updateUser({ password: values.password });
-      if (error) throw error;
-
-      const { error: signOutError } = await supabase.auth.signOut({ scope: "others" });
-
-      logAuthEvent("password_changed").catch(() => {});
-      if (signOutError) {
-        logAuthEvent("password_signout_others_failed").catch(() => {});
-        toast.success("Password updated. Sign out of other devices manually.");
-      } else {
-        toast.success("Password updated. All other sessions have been signed out.");
-      }
+      const { otherSessionsClosed } = await changePassword(email, values);
+      toast.success(
+        otherSessionsClosed
+          ? "Password updated. All other sessions have been signed out."
+          : "Password updated. Sign out of other devices manually.",
+      );
       onOpenChange(false);
     } catch (err: unknown) {
-      logAuthEvent("password_update_failed").catch(() => {});
-      if (isAuthError(err)) {
-        const code = err.code ?? "";
-        if (code === "weak_password" || code === "same_password") {
-          form.setError("password", { message: handleAuthError(err) });
-          return;
-        }
-      }
-      form.setError("root", { message: handleAuthError(err) });
+      const failure = reportFailure("change-password", err);
+      form.setError(FIELD_BY_CODE[failure.code] ?? "root", { message: errorText(failure) });
     }
   };
 
@@ -115,57 +109,22 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6" noValidate>
-            {form.formState.errors.root && (
-              <Alert variant="destructive" role="alert">
-                <AlertCircle className="h-4 w-4" aria-hidden="true" />
-                <AlertDescription>{form.formState.errors.root.message}</AlertDescription>
-              </Alert>
-            )}
-
-            <FormField
+            <AuthFormError form={form} />
+            <CurrentPasswordField
               control={form.control}
               name="currentPassword"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Current password</FormLabel>
-                  <FormDescription>
-                    Just confirming it&rsquo;s you before we change your password.
-                  </FormDescription>
-                  <FormControl>
-                    <PasswordInput
-                      autoComplete="current-password"
-                      autoFocus
-                      aria-required="true"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+              description="Just confirming it’s you before we change your password."
+              autoFocus
             />
 
             <Separator />
 
             <div className="flex flex-col gap-4">
-              <PasswordFieldGroup
-                control={form.control}
-                name="password"
-                label="New password"
-                required
-              />
-
-              <FormField
+              <PasswordFieldGroup control={form.control} name="password" required />
+              <ConfirmPasswordField
                 control={form.control}
                 name="confirmPassword"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Confirm new password</FormLabel>
-                    <FormControl>
-                      <PasswordInput autoComplete="new-password" aria-required="true" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                label="Confirm new password"
               />
             </div>
 

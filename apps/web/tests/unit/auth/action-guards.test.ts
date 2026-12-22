@@ -69,15 +69,15 @@ describe("requireActiveUserAction", () => {
     expect(mockRpc).not.toHaveBeenCalled();
   });
 
-  it("returns auth_required and logs when get_my_profile errors", async () => {
+  it("does not ask to sign in again when get_my_profile fails: refuses, and logs the cause", async () => {
     mockGetUser.mockResolvedValue({ data: { user: FAKE_USER } });
     mockRpc.mockResolvedValue({ data: null, error: { message: "boom", code: "X" } });
     const result = await requireActiveUserAction();
-    expect("error" in result && result.error?.code).toBe("auth_required");
+    expect("error" in result && result.error?.code).toBe("unexpected");
     expect(mockLogError).toHaveBeenCalledWith(
       "action-guards/get_my_profile",
       "boom",
-      expect.objectContaining({ code: "X" }),
+      expect.objectContaining({ code: "unexpected", providerCode: "X" }),
     );
   });
 

@@ -4,14 +4,15 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
 import { toAppError } from "@repo/db/errors";
 import { adminUsersKeys } from "@repo/hooks";
-import { reportError } from "@/lib/observability";
+import { unwrapAction } from "@/lib/actions/types";
+import { reportFailure } from "@/lib/errors/report-failure";
 import { changeUserEmailAction } from "@/lib/admin/server-actions";
-import { adminActionErrorMessage } from "@/lib/admin/errors";
 
 interface UpdateProfileInput {
   userId: string;
-  firstName: string;
-  lastName: string;
+  expectedUpdatedAt: string;
+  firstName?: string;
+  lastName?: string;
   avatarUrl?: string;
   clearAvatar?: boolean;
 }
@@ -28,39 +29,32 @@ export function useAdminUpdateProfile() {
         p_last_name: input.lastName,
         p_avatar_url: input.avatarUrl,
         p_clear_avatar: input.clearAvatar ?? false,
+        p_expected_updated_at: input.expectedUpdatedAt,
       });
       if (error) throw toAppError(error);
-      return data;
+      return data as { id: string; updated_at: string };
     },
-    onSuccess: () => {
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
     },
-    onError: (err) => reportError(err),
+    onError: (err) => reportFailure("admin.update-profile", err),
   });
 }
 
 interface UpdateEmailInput {
   userId: string;
   newEmail: string;
+  expectedUpdatedAt: string;
 }
 
 export function useAdminUpdateEmail() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (input: UpdateEmailInput) => {
-      const result = await changeUserEmailAction({
-        userId: input.userId,
-        newEmail: input.newEmail,
-      });
-      if (result.error) {
-        throw new Error(adminActionErrorMessage(result.error));
-      }
-      return result.data;
-    },
-    onSuccess: () => {
+    mutationFn: async (input: UpdateEmailInput) => unwrapAction(await changeUserEmailAction(input)),
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
     },
-    onError: (err) => reportError(err),
+    onError: (err) => reportFailure("admin.update-email", err),
   });
 }

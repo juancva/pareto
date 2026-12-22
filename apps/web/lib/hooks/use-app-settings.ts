@@ -1,7 +1,8 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { reportError } from "@/lib/observability";
+import { unwrapAction } from "@/lib/actions/types";
+import { reportFailure } from "@/lib/errors/report-failure";
 import { appSettingsKeys } from "@repo/hooks";
 import { upsertAppSettingAction } from "@/lib/actions/app-settings";
 
@@ -13,6 +14,7 @@ export interface UpsertAppSettingParams {
   description?: string;
   valueType?: "string" | "integer" | "boolean" | "json";
   isPublic?: boolean;
+  expectedUpdatedAt?: string;
 }
 
 function useUpsertAppSetting() {
@@ -21,15 +23,16 @@ function useUpsertAppSetting() {
   return useMutation({
     mutationFn: async (params: UpsertAppSettingParams) => {
       const result = await upsertAppSettingAction(params);
-      if (result.error) {
-        throw new Error(result.error.message);
+      if (result.error?.code === "conflict") {
+        await queryClient.invalidateQueries(
+          { queryKey: appSettingsKeys.all },
+          { throwOnError: true },
+        );
       }
-      return result;
+      return unwrapAction(result);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: appSettingsKeys.all });
-    },
-    onError: (err) => reportError(err),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: appSettingsKeys.all }),
+    onError: (err) => reportFailure("app-settings.upsert", err),
   });
 }
 

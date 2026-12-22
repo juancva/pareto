@@ -15,7 +15,7 @@ describe("withUploadTimeout", () => {
 
     vi.advanceTimersByTime(1001);
 
-    await expect(race).rejects.toThrow("Upload timed out");
+    await expect(race).rejects.toMatchObject({ code: "upload_timeout" });
 
     vi.useRealTimers();
   });

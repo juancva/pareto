@@ -48,12 +48,12 @@ describe.skipIf(!RUN)("OTP confirm route E2E (/confirm)", () => {
   );
 
   it(
-    "confirming a bad token_hash redirects to /error?reason=otp-failed",
+    "confirming a bad token_hash offers a new confirmation link",
     async () => {
       await open(`${APP_URL}/confirm?token_hash=not-a-real-token&type=signup`);
       await waitForSelector("button[type=submit]");
       await click("button[type=submit]");
-      await waitForUrlContains("/error?reason=otp-failed");
+      await waitForUrlContains("/error?reason=confirmation-expired");
     },
     E2E_TEST_TIMEOUT_MS,
   );

@@ -2,13 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, act, waitFor } from "@testing-library/react";
 import { z } from "zod/v4";
 
-const { mockHandleAuthError } = vi.hoisted(() => ({
-  mockHandleAuthError: vi.fn((err) => `mapped: ${(err as Error).message}`),
-}));
-
-vi.mock("@repo/db/errors", () => ({
-  handleAuthError: mockHandleAuthError,
-}));
+vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 
 import { useAuthForm } from "@/lib/auth/use-auth-form";
 
@@ -26,6 +20,7 @@ describe("useAuthForm", () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
     const { result } = renderHook(() =>
       useAuthForm({
+        source: "test-form",
         schema,
         defaultValues: { email: "u@test.dev", password: "abcdefgh" },
         onSubmit,
@@ -44,11 +39,12 @@ describe("useAuthForm", () => {
     expect(result.current.form.formState.errors.root).toBeUndefined();
   });
 
-  it("surfaces thrown error on form.errors.root via handleAuthError", async () => {
-    const error = new Error("Invalid login");
+  it("shows the text of the code on the form, never the raw text of the provider", async () => {
+    const error = Object.assign(new Error("raw provider text"), { code: "invalid_credentials" });
     const onSubmit = vi.fn().mockRejectedValue(error);
     const { result } = renderHook(() => {
       const hook = useAuthForm({
+        source: "test-form",
         schema,
         defaultValues: { email: "u@test.dev", password: "abcdefgh" },
         onSubmit,
@@ -61,14 +57,14 @@ describe("useAuthForm", () => {
       await result.current.submit();
     });
 
-    expect(mockHandleAuthError).toHaveBeenCalledWith(error);
-    expect(result.current.form.formState.errors.root?.message).toBe("mapped: Invalid login");
+    expect(result.current.form.formState.errors.root?.message).toBe("Invalid email or password.");
   });
 
   it("does NOT call onSubmit when schema validation fails", async () => {
     const onSubmit = vi.fn();
     const { result } = renderHook(() =>
       useAuthForm({
+        source: "test-form",
         schema,
         defaultValues: { email: "not-an-email", password: "short" },
         onSubmit,
@@ -93,6 +89,7 @@ describe("useAuthForm", () => {
 
     const { result } = renderHook(() =>
       useAuthForm({
+        source: "test-form",
         schema,
         defaultValues: { email: "u@test.dev", password: "abcdefgh" },
         onSubmit,
@@ -129,6 +126,7 @@ describe("useAuthForm", () => {
 
     const { result } = renderHook(() =>
       useAuthForm({
+        source: "test-form",
         schema,
         defaultValues: { email: "u@test.dev", password: "abcdefgh" },
         onSubmit,

@@ -1,0 +1,103 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
+
+const { mockSignIn, mockUpdateUser, mockSignOut } = vi.hoisted(() => ({
+  mockSignIn: vi.fn(),
+  mockUpdateUser: vi.fn(),
+  mockSignOut: vi.fn(),
+}));
+
+vi.mock("@repo/db", () => ({
+  createClient: () => ({
+    auth: { signInWithPassword: mockSignIn, updateUser: mockUpdateUser, signOut: mockSignOut },
+  }),
+}));
+vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
+vi.mock("@/lib/auth/server-actions", () => ({ logAuthEvent: vi.fn(() => Promise.resolve()) }));
+vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+import { ChangeEmailDialog } from "@/components/account/change-email-dialog";
+import { ChangePasswordDialog } from "@/components/account/change-password-dialog";
+
+const onOpenChange = vi.fn();
+const type = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+function submitNewPassword() {
+  render(<ChangePasswordDialog email="maria@example.com" open onOpenChange={onOpenChange} />);
+  type("Current password", "OldPassw0rd");
+  type("New password", "NewPassw0rd");
+  type("Confirm new password", "NewPassw0rd");
+  fireEvent.click(screen.getByRole("button", { name: "Update password" }));
+}
+
+function submitNewEmail() {
+  render(<ChangeEmailDialog currentEmail="maria@example.com" open onOpenChange={onOpenChange} />);
+  type("Current password", "OldPassw0rd");
+  type("New email address", "new@example.com");
+  fireEvent.click(screen.getByRole("button", { name: "Change email" }));
+}
+
+const fieldIsWrong = (label: string) =>
+  screen.getByLabelText(label).getAttribute("aria-invalid") === "true";
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mockSignIn.mockResolvedValue({ error: null });
+  mockUpdateUser.mockResolvedValue({ error: null });
+  mockSignOut.mockResolvedValue({ error: null });
+});
+
+describe.each([
+  ["change password", submitNewPassword],
+  ["change email", submitNewEmail],
+])("%s: confirming the current password", (_name, submit) => {
+  it("marks the field when the password is wrong", async () => {
+    mockSignIn.mockResolvedValue({ error: new AuthApiError("raw", 400, "invalid_credentials") });
+    submit();
+
+    expect(await screen.findByText("Current password is incorrect.")).toBeInTheDocument();
+    expect(fieldIsWrong("Current password")).toBe(true);
+    expect(mockUpdateUser).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["too many attempts", new AuthApiError("raw", 429, "over_request_rate_limit"), /too many/i],
+    ["a lost connection", new AuthRetryableFetchError("raw", 0), /network error/i],
+    ["a deactivated account", new AuthApiError("raw", 400, "user_banned"), /deactivated/i],
+    ["an unknown failure", new Error("raw"), /Reference: [0-9A-F]{8}/],
+  ])("does not blame the password for %s", async (_what, error, text) => {
+    mockSignIn.mockResolvedValue({ error });
+    submit();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(text);
+    expect(fieldIsWrong("Current password")).toBe(false);
+    expect(mockUpdateUser).not.toHaveBeenCalled();
+  });
+});
+
+describe("after the current password is confirmed", () => {
+  it("marks the new password when the server finds it weak", async () => {
+    mockUpdateUser.mockResolvedValue({ error: new AuthApiError("raw", 422, "weak_password") });
+    submitNewPassword();
+    await waitFor(() => expect(fieldIsWrong("New password")).toBe(true));
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("closes when the password is changed", async () => {
+    submitNewPassword();
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+  });
+
+  it("marks the new email when another account has it", async () => {
+    mockUpdateUser.mockResolvedValue({ error: new AuthApiError("raw", 422, "email_exists") });
+    submitNewEmail();
+    await waitFor(() => expect(fieldIsWrong("New email address")).toBe(true));
+  });
+
+  it("says where the confirmation was sent", async () => {
+    submitNewEmail();
+    expect(await screen.findByText("Confirmation sent")).toBeInTheDocument();
+  });
+});

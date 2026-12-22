@@ -3,7 +3,7 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 
-const mockConsoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+vi.spyOn(console, "error").mockImplementation(() => {});
 
 const { mockRpc, mockToAppError } = vi.hoisted(() => ({
   mockRpc: vi.fn(),
@@ -18,7 +18,6 @@ vi.mock("@repo/db", () => ({
 
 vi.mock("@repo/db/errors", () => ({
   toAppError: mockToAppError,
-  FALLBACK_MESSAGE: "Something went wrong. Please try again.",
 }));
 
 vi.mock("@repo/db/storage", () => ({
@@ -141,15 +140,13 @@ describe("useProfile", () => {
     const malformed = { id: "user-abc", email: "maria@example.com", app_role: "unknown" };
     mockRpc.mockResolvedValue({ data: malformed, error: null });
     const { Wrapper } = makeWrapper();
-    mockConsoleError.mockClear();
 
     const { result } = renderHook(() => useProfile(), { wrapper: Wrapper });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(mockConsoleError).toHaveBeenCalledWith(expect.stringContaining("[pareto/hooks]"), {
-      shape: ["id", "email", "app_role"],
-    });
-    expect(JSON.stringify(mockConsoleError.mock.calls)).not.toContain("maria@example.com");
+    expect(mockToAppError).toHaveBeenCalledWith(
+      new Error("Unexpected profile shape from get_my_profile: id, email, app_role"),
+    );
   });
 
   it("caches data under profileKeys.mine() query key", async () => {

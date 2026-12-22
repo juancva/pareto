@@ -33,6 +33,7 @@ export interface AdminUser {
   orgRole: "owner" | "admin" | "member";
   isActive: boolean;
   createdAt: string;
+  updatedAt: string;
   deactivatedAt: string | null;
   lastSignInAt: string | null;
   lastActiveAt: string | null;
@@ -69,6 +70,7 @@ export function toAdminUser(raw: AdminUserRaw, client: ParetoClient): AdminUser 
     orgRole: raw.org_role,
     isActive: raw.is_active,
     createdAt: raw.created_at,
+    updatedAt: raw.updated_at,
     deactivatedAt: raw.deactivated_at,
     lastSignInAt: raw.last_sign_in_at,
     lastActiveAt: raw.last_active_at,

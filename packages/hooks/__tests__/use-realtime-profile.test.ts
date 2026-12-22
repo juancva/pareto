@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 
 const {
@@ -10,6 +10,7 @@ const {
   mockSubscribe,
   mockOnAuthStateChange,
   mockGetClaims,
+  mockGetSession,
   mockRefreshSession,
   mockRpc,
 } = vi.hoisted(() => {
@@ -25,6 +26,7 @@ const {
   const mockGetClaims = vi.fn().mockResolvedValue({
     data: { claims: { sub: "user-123" } },
   });
+  const mockGetSession = vi.fn();
   const mockRefreshSession = vi.fn().mockResolvedValue({ data: {}, error: null });
   const mockRpc = vi.fn().mockResolvedValue({ data: null, error: null });
 
@@ -39,6 +41,7 @@ const {
     mockSubscribe,
     mockOnAuthStateChange,
     mockGetClaims,
+    mockGetSession,
     mockRefreshSession,
     mockRpc,
   };
@@ -52,6 +55,7 @@ vi.mock("@repo/db", () => ({
     auth: {
       getClaims: mockGetClaims,
       onAuthStateChange: mockOnAuthStateChange,
+      getSession: mockGetSession,
       refreshSession: mockRefreshSession,
     },
   })),
@@ -63,8 +67,12 @@ function fireAuthEvent(event: string) {
   ((globalThis as Record<string, unknown>).__fireAuthEvent as (event: string) => void)(event);
 }
 
-function makeWrapper() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function makeWrapper(onError?: (error: Error) => void) {
+  const queryCache = new QueryCache({ onError });
+  const queryClient = new QueryClient({
+    queryCache,
+    defaultOptions: { queries: { retry: false } },
+  });
   const Wrapper = ({ children }: { children: React.ReactNode }) =>
     React.createElement(QueryClientProvider, { client: queryClient }, children);
   return { Wrapper, queryClient };
@@ -221,11 +229,12 @@ describe("useRealtimeProfile — app_role claim sync on profile_updated (ADR-012
     mockGetClaims.mockResolvedValue({
       data: { claims: { sub: "user-123", app_role: "standard" } },
     });
+    mockGetSession.mockResolvedValue({ data: { session: {} }, error: null });
     mockRefreshSession.mockResolvedValue({ data: {}, error: null });
   });
 
-  async function fireProfileUpdated() {
-    const { Wrapper } = makeWrapper();
+  async function fireProfileUpdated(onError?: (error: Error) => void) {
+    const { Wrapper } = makeWrapper(onError);
     renderHook(() => useRealtimeProfile(), { wrapper: Wrapper });
     await vi.waitFor(() => expect(mockOn).toHaveBeenCalled());
 
@@ -261,6 +270,45 @@ describe("useRealtimeProfile — app_role claim sync on profile_updated (ADR-012
     await fireProfileUpdated();
 
     await vi.waitFor(() => expect(mockRefreshSession).toHaveBeenCalledTimes(1));
+  });
+
+  it("reports a role refresh that Supabase answers with an error", async () => {
+    const onError = vi.fn();
+    const failure = new Error("refresh token revoked");
+    mockRpc.mockResolvedValue({ data: rawProfile("admin"), error: null });
+    mockRefreshSession.mockResolvedValue({ data: {}, error: failure });
+
+    await fireProfileUpdated(onError);
+
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledOnce());
+    expect(onError.mock.calls[0][0]).toBe(failure);
+  });
+
+  it("does not report the refresh that fails because the person signed out", async () => {
+    const onError = vi.fn();
+    mockRpc.mockResolvedValue({ data: rawProfile("admin"), error: null });
+    mockRefreshSession.mockImplementation(async () => {
+      fireAuthEvent("SIGNED_OUT");
+      mockGetSession.mockResolvedValue({ data: { session: null }, error: null });
+      return { data: {}, error: new Error("Auth session missing!") };
+    });
+
+    await fireProfileUpdated(onError);
+
+    await vi.waitFor(() => expect(mockRefreshSession).toHaveBeenCalledOnce());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("tries again on the next profile change after a refresh failed", async () => {
+    mockRpc.mockResolvedValue({ data: rawProfile("admin"), error: null });
+    mockRefreshSession.mockResolvedValue({ data: {}, error: new Error("offline") });
+
+    await fireProfileUpdated();
+    await vi.waitFor(() => expect(mockRefreshSession).toHaveBeenCalledTimes(1));
+    mockOn.mock.calls[0][2]({ event: "profile_updated" });
+
+    await vi.waitFor(() => expect(mockRefreshSession).toHaveBeenCalledTimes(2));
   });
 
   it("asks for a new session once when the claim never catches up, even across reconnections", async () => {

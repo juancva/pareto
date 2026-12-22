@@ -63,11 +63,15 @@ describe("uploadAvatar", () => {
     expect(path).toBe("user-123/avatar.webp");
   });
 
-  it("throws a user-friendly message when storage returns an error", async () => {
+  it("never shows the raw text of a storage error", async () => {
     const storageError = new Error("Bucket not found");
     mockUpload.mockResolvedValue({ error: storageError });
 
-    await expect(uploadAvatar(makeJpegFile(), "user-123")).rejects.toThrow("unavailable");
+    await expect(uploadAvatar(makeJpegFile(), "user-123")).rejects.toMatchObject({
+      code: "unexpected",
+      message: "Something went wrong. Please try again.",
+      cause: storageError,
+    });
   });
 
   it("throws when file has invalid magic bytes", async () => {

@@ -264,6 +264,26 @@ describe("sanitize: freeform-string regex scrub (defense in depth)", () => {
   it("scrubMessage strips emails and JWTs from freeform text (exported helper)", () => {
     expect(scrubMessage("Resend error for user@x.com")).toBe(`Resend error for ${REDACTED}`);
   });
+
+  it.each([
+    [
+      "Failed to parse URL from /api/x?token_hash=abc&type=recovery",
+      `Failed to parse URL from /api/x?${REDACTED}`,
+    ],
+    [
+      "GET https://app.test/confirm?code=a)b'c#access_token=d failed",
+      `GET https://app.test/confirm?${REDACTED} failed`,
+    ],
+    ["Invalid URL: https://app.test#access_token=abc", `Invalid URL: https://app.test#${REDACTED}`],
+    ['Bad link "/x?code=abc" (and /y?code=def)', `Bad link "/x?${REDACTED}" (and /y?${REDACTED})`],
+  ])("scrubMessage strips the query and the fragment of a URL: %s", (message, scrubbed) => {
+    expect(scrubMessage(message)).toBe(scrubbed);
+  });
+
+  it("scrubMessage leaves questions and paths without a query alone", () => {
+    const message = "Why did /api/x fail? See docs/errors, issue #12, or ask: read/write?";
+    expect(scrubMessage(message)).toBe(message);
+  });
 });
 
 describe("sanitize: stringified-JSON bypass closure", () => {

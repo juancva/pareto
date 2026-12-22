@@ -1,26 +1,11 @@
 import DOMPurify, { type Config } from "isomorphic-dompurify";
 
+import { RICH_TEXT_LINK_REGEXP, RICH_TEXT_TAGS } from "@/lib/rich-text/formats";
+
 const LEGAL_PAGE_HTML_CONFIG: Config = {
-  ALLOWED_TAGS: [
-    "h1",
-    "h2",
-    "h3",
-    "h4",
-    "h5",
-    "h6",
-    "p",
-    "strong",
-    "em",
-    "u",
-    "a",
-    "ul",
-    "ol",
-    "li",
-    "blockquote",
-    "br",
-  ],
+  ALLOWED_TAGS: RICH_TEXT_TAGS,
   ALLOWED_ATTR: ["href"],
-  ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto):)/i,
+  ALLOWED_URI_REGEXP: RICH_TEXT_LINK_REGEXP,
 };
 
 export function sanitizeHtml(html: string): string {

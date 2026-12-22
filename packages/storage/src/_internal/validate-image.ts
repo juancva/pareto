@@ -1,3 +1,5 @@
+import { AppError } from "@repo/db/errors";
+
 const MAGIC_BYTES: Record<string, number[]> = {
   "image/jpeg": [0xff, 0xd8, 0xff],
   "image/png": [0x89, 0x50, 0x4e, 0x47],
@@ -21,6 +23,6 @@ export async function validateImageMagicBytes(file: File): Promise<void> {
       bytes[11] === 0x50);
 
   if (!isValid) {
-    throw new Error("File is not a valid image. Accepted formats: JPEG, PNG, WebP, GIF.");
+    throw new AppError("image_invalid");
   }
 }

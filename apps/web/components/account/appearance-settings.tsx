@@ -4,13 +4,14 @@ import { useState, useEffect } from "react";
 import { useTheme } from "next-themes";
 import { LaptopIcon, MoonIcon, SunIcon } from "lucide-react";
 import { toast } from "@/components/ui/sonner";
+import { errorText } from "@repo/db/errors";
 import { useUpdateProfile } from "@repo/hooks";
 import { isThemePreference } from "@repo/types/auth";
 import { ThemeOptionsSkeleton } from "@/components/account/account-page-skeleton";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { reportError } from "@/lib/observability";
+import { reportFailure } from "@/lib/errors/report-failure";
 
 export function AppearanceSettings() {
   const { theme, setTheme } = useTheme();
@@ -32,13 +33,10 @@ export function AppearanceSettings() {
           toast.success("Theme updated");
         },
         onError: (error) => {
-          toast.error("Couldn't save theme preference", {
-            description: "Theme is applied on this device but won't sync to others.",
-          });
-          reportError(error, {
-            scope: "appearance-settings.persist-theme",
+          const failure = reportFailure("appearance-settings.persist-theme", error, {
             themePreference: value,
           });
+          toast.error("Theme applied on this device only", { description: errorText(failure) });
         },
       },
     );

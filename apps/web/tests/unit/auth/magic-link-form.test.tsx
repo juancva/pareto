@@ -1,15 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { AuthApiError } from "@supabase/supabase-js";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
 
 const { mockSignInWithOtp } = vi.hoisted(() => ({ mockSignInWithOtp: vi.fn() }));
 
 vi.mock("@repo/db", () => ({
   createClient: () => ({ auth: { signInWithOtp: mockSignInWithOtp } }),
 }));
+vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
 vi.mock("@/lib/auth/server-actions", () => ({ logAuthEvent: vi.fn().mockResolvedValue({}) }));
 
+import { reportError } from "@/lib/observability";
 import { MagicLinkForm } from "@/components/auth/magic-link-form";
 
 async function screenAfterRequesting(email: string) {
@@ -36,6 +38,57 @@ describe("MagicLinkForm", () => {
     const rejected = await screenAfterRequesting("someone@example.com");
 
     expect(rejected).toBe(accepted);
+  });
+
+  it.each([
+    ["over_email_send_rate_limit", 429],
+    ["user_banned", 403],
+    ["unexpected_failure", 500],
+  ])(
+    "logs %s, and keeps the neutral text because it depends on the account",
+    async (code, status) => {
+      mockSignInWithOtp.mockResolvedValueOnce({ error: new AuthApiError("raw", status, code) });
+      const text = await screenAfterRequesting("someone@example.com");
+
+      expect(text).not.toContain("raw");
+      expect(reportError).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ source: "magic-link", providerCode: code }),
+      );
+      expect(JSON.stringify(vi.mocked(reportError).mock.calls)).not.toContain("someone@");
+    },
+  );
+
+  it.each([
+    ["the limit of requests", new AuthApiError("raw", 429, "over_request_rate_limit"), /too many/i],
+    ["a lost connection", new AuthRetryableFetchError("raw", 0), /network error/i],
+  ])("says %s, which is the same for every email", async (_what, error, text) => {
+    mockSignInWithOtp.mockResolvedValueOnce({ error });
+    render(<MagicLinkForm onSwitchToPassword={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "someone@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send magic link" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(text);
+    expect(screen.queryByText(/is associated with an account/)).not.toBeInTheDocument();
+  });
+
+  it("logs a failed resend, and does not show what depends on the account", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    mockSignInWithOtp
+      .mockResolvedValueOnce({ error: null })
+      .mockResolvedValueOnce({ error: new AuthApiError("raw", 429, "over_email_send_rate_limit") });
+    render(<MagicLinkForm onSwitchToPassword={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "a@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send magic link" }));
+    await screen.findByRole("button", { name: /resend in/i });
+    for (let second = 0; second < 60; second++) await act(() => vi.advanceTimersByTimeAsync(1000));
+
+    fireEvent.click(screen.getByRole("button", { name: "Resend magic link" }));
+
+    await screen.findByRole("button", { name: /resend in/i });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(reportError).toHaveBeenCalledOnce();
+    vi.useRealTimers();
   });
 });
 

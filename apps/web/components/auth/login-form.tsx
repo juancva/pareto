@@ -3,15 +3,18 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AlertCircle } from "lucide-react";
+import type { Control } from "react-hook-form";
+import type { AuthError } from "@supabase/supabase-js";
 import { cn } from "@repo/utils";
 import { createClient } from "@repo/db";
+import { reportHiddenFailure } from "@/lib/errors/report-failure";
 import { logAuthEvent } from "@/lib/auth/server-actions";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { loginSchema, type LoginValues } from "@repo/validators";
+import { authPageHref } from "@/lib/auth/auth-page-href";
 import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import { resolveDestination, getAppRoleClaim } from "@/lib/auth/resolve-destination";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Form,
   FormControl,
@@ -23,8 +26,14 @@ import {
 import { PasswordInput } from "@/components/auth/password-input";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AuthFormError } from "@/components/auth/auth-form-error";
+import { EmailField } from "@/components/auth/email-field";
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
 import { BLOCKING_REASONS, REASON_MESSAGES } from "@/lib/auth/login-reasons";
+
+function reportIfBanned(error: AuthError): AuthError {
+  if (error.code === "user_banned") reportHiddenFailure("login", error);
+  return error;
+}
 
 interface LoginFormProps extends React.ComponentPropsWithoutRef<"div"> {
   supportEmail?: string;
@@ -41,11 +50,11 @@ export function LoginForm({
   const rawReturn = searchParams.get("return-url") ?? searchParams.get("returnUrl");
   const returnUrl = validateRedirectUrl(rawReturn, DEFAULT_AUTHENTICATED_ROUTE);
 
-  const reason = searchParams.get("reason");
-  const reasonData = reason ? (REASON_MESSAGES[reason] ?? null) : null;
-  const isBlocking = reason ? BLOCKING_REASONS.has(reason) : false;
+  const reason = searchParams.get("reason") ?? "";
+  const notice = REASON_MESSAGES.get(reason);
 
   const { form, isSubmitting, submit } = useAuthForm<LoginValues>({
+    source: "login",
     schema: loginSchema,
     defaultValues: {
       email: searchParams.get("email") ?? "",
@@ -54,7 +63,7 @@ export function LoginForm({
     onSubmit: async ({ email, password }) => {
       const supabase = createClient();
       const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) throw error;
+      if (error) throw reportIfBanned(error);
       logAuthEvent("login").catch(() => {});
 
       const role = await getAppRoleClaim(supabase);
@@ -63,39 +72,12 @@ export function LoginForm({
     },
   });
 
-  const emailTrimmed = form.watch("email").trim();
+  const email = form.watch("email").trim();
 
-  const signUpHref = (() => {
-    const params = new URLSearchParams();
-    if (emailTrimmed) params.set("email", emailTrimmed);
-    if (returnUrl !== DEFAULT_AUTHENTICATED_ROUTE) params.set("return-url", returnUrl);
-    const q = params.toString();
-    return `/sign-up${q ? `?${q}` : ""}`;
-  })();
-
-  const forgotPasswordHref = (() => {
-    const params = new URLSearchParams();
-    if (emailTrimmed) params.set("email", emailTrimmed);
-    const q = params.toString();
-    return `/forgot-password${q ? `?${q}` : ""}`;
-  })();
-
-  if (isBlocking && reasonData) {
+  if (notice && BLOCKING_REASONS.has(reason)) {
     return (
       <div className={cn("flex flex-col gap-6", className)} {...props}>
-        <Alert>
-          <AlertCircle className="h-4 w-4" />
-          <AlertTitle>{reasonData.title}</AlertTitle>
-          <AlertDescription>
-            {reasonData.description}{" "}
-            <a href={`mailto:${supportEmail}`} className="underline underline-offset-4">
-              Contact support →
-            </a>
-          </AlertDescription>
-        </Alert>
-        <Button variant="outline" asChild>
-          <Link href="/login">Sign in with a different account</Link>
-        </Button>
+        <BlockedNotice message={notice} supportEmail={supportEmail} />
       </div>
     );
   }
@@ -108,52 +90,20 @@ export function LoginForm({
           Enter your email below to login to your account
         </p>
       </div>
+      {notice && (
+        <Alert>
+          <AlertCircle className="size-4" aria-hidden="true" />
+          <AlertTitle>{notice.title}</AlertTitle>
+          <AlertDescription>{notice.description}</AlertDescription>
+        </Alert>
+      )}
       <Form {...form}>
-        <form onSubmit={submit}>
+        <form onSubmit={submit} noValidate>
           <div className="flex flex-col gap-6">
-            <FormField
+            <EmailField control={form.control} name="email" autoFocus />
+            <LoginPasswordField
               control={form.control}
-              name="email"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Email</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="email"
-                      autoFocus
-                      autoComplete="email"
-                      aria-required="true"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="password"
-              render={({ field }) => (
-                <FormItem>
-                  <div className="flex items-center">
-                    <FormLabel>Password</FormLabel>
-                    <Link
-                      href={forgotPasswordHref}
-                      className="text-foreground ml-auto inline-block text-sm underline-offset-4 hover:underline"
-                    >
-                      Forgot your password?
-                    </Link>
-                  </div>
-                  <FormControl>
-                    <PasswordInput
-                      autoComplete="current-password"
-                      aria-required="true"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+              forgotPasswordHref={authPageHref("/forgot-password", { email })}
             />
             <AuthFormError form={form} />
             <Button type="submit" className="w-full" disabled={isSubmitting}>
@@ -162,7 +112,10 @@ export function LoginForm({
           </div>
           <div className="mt-4 text-center text-sm">
             Don&apos;t have an account?{" "}
-            <Link href={signUpHref} className="underline underline-offset-4">
+            <Link
+              href={authPageHref("/sign-up", { email, returnUrl })}
+              className="underline underline-offset-4"
+            >
               Sign up
             </Link>
           </div>
@@ -170,5 +123,61 @@ export function LoginForm({
         </form>
       </Form>
     </div>
+  );
+}
+
+interface BlockedNoticeProps {
+  message: { title: string; description: string };
+  supportEmail: string;
+}
+
+function BlockedNotice({ message, supportEmail }: BlockedNoticeProps) {
+  return (
+    <>
+      <Alert>
+        <AlertCircle className="h-4 w-4" />
+        <AlertTitle>{message.title}</AlertTitle>
+        <AlertDescription>
+          {message.description}{" "}
+          <a href={`mailto:${supportEmail}`} className="underline underline-offset-4">
+            Contact support →
+          </a>
+        </AlertDescription>
+      </Alert>
+      <Button variant="outline" asChild>
+        <Link href="/logout">Sign in with a different account</Link>
+      </Button>
+    </>
+  );
+}
+
+interface LoginPasswordFieldProps {
+  control: Control<LoginValues>;
+  forgotPasswordHref: string;
+}
+
+function LoginPasswordField({ control, forgotPasswordHref }: LoginPasswordFieldProps) {
+  return (
+    <FormField
+      control={control}
+      name="password"
+      render={({ field }) => (
+        <FormItem>
+          <div className="flex items-center">
+            <FormLabel>Password</FormLabel>
+            <Link
+              href={forgotPasswordHref}
+              className="text-foreground ml-auto inline-block text-sm underline-offset-4 hover:underline"
+            >
+              Forgot your password?
+            </Link>
+          </div>
+          <FormControl>
+            <PasswordInput autoComplete="current-password" aria-required="true" {...field} />
+          </FormControl>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
   );
 }

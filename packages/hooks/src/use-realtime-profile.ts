@@ -35,22 +35,42 @@ function startProfileRealtime(queryClient: QueryClient): () => void {
   let stopped = false;
   let roleAlreadyRequested: string | null = null;
 
-  const syncRoleClaim = async () => {
-    try {
-      const profile = await queryClient.fetchQuery(profileQueryOptions(supabase));
-      if (!profile || stopped) return;
-      const { data } = await supabase.auth.getClaims();
-      if (!data) return;
-      if (profile.appRole === data.claims.app_role) {
-        roleAlreadyRequested = null;
-      } else if (profile.appRole !== roleAlreadyRequested) {
-        roleAlreadyRequested = profile.appRole;
-        const { error } = await supabase.auth.refreshSession();
-        if (error) roleAlreadyRequested = null;
-      }
-    } catch {
+  const requestNewSession = async () => {
+    const { error } = await supabase.auth.refreshSession();
+    if (!error) return;
+    const { data, error: sessionError } = await supabase.auth.getSession();
+    const signedOut = !data.session && !sessionError;
+    if (!signedOut) throw error;
+  };
+
+  const refreshRoleClaim = async (role: string) => {
+    const { data } = await supabase.auth.getClaims();
+    if (!data) return role;
+    if (role === data.claims.app_role) {
       roleAlreadyRequested = null;
+    } else if (role !== roleAlreadyRequested) {
+      roleAlreadyRequested = role;
+      try {
+        await requestNewSession();
+      } catch (error) {
+        roleAlreadyRequested = null;
+        throw error;
+      }
     }
+    return role;
+  };
+
+  const syncRoleClaim = async () => {
+    const { queryKey } = profileQueryOptions(supabase);
+    await queryClient.prefetchQuery(profileQueryOptions(supabase));
+    const role = queryClient.getQueryData(queryKey)?.appRole;
+    if (!role || stopped) return;
+    await queryClient.prefetchQuery({
+      queryKey: [...profileKeys.all, "role-claim", role],
+      queryFn: () => refreshRoleClaim(role),
+      staleTime: 0,
+      gcTime: 0,
+    });
   };
 
   const unsubscribe = subscribeToBroadcast({

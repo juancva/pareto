@@ -57,10 +57,6 @@ export default defineConfig([
   {
     settings: { next: { rootDir: "apps/web/" }, react: { version: "19" } },
   },
-  {
-    files: ["apps/web/components/ui/minimal-tiptap/**"],
-    rules: { "react-hooks/set-state-in-effect": "off" },
-  },
 
   {
     files: ["**/*.{ts,tsx}"],

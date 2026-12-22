@@ -1,4 +1,5 @@
 import { createClient } from "@repo/db";
+import { AppError, toAppError } from "@repo/db/errors";
 import type { ParetoClient } from "@repo/db/types";
 import {
   AVATARS_BUCKET,
@@ -9,7 +10,6 @@ import {
 } from "./_internal/constants";
 import { validateImageMagicBytes } from "./_internal/validate-image";
 import { compressImage } from "./_internal/compress-image";
-import { toUploadUserMessage } from "./_internal/error-messages";
 import { withUploadTimeout } from "./_internal/timeout";
 import { withRetry, defaultShouldRetryUpload } from "./_internal/with-retry";
 import { logStorageOperation, extractStatusCode } from "./_internal/log-storage-operation";
@@ -25,7 +25,7 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
     data: { session },
   } = await client().auth.getSession();
   if (!session?.access_token) {
-    throw new Error("Session expired. Please sign in again.");
+    throw new AppError("auth_required");
   }
 
   await validateImageMagicBytes(file);
@@ -75,7 +75,7 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
   });
 
   if (error) {
-    throw new Error(toUploadUserMessage(error));
+    throw toAppError(error);
   }
 
   return path;

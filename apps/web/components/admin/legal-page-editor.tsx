@@ -1,40 +1,29 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { RichTextEditor } from "@/components/rich-text-editor";
-import { toast } from "@/components/ui/sonner";
+import { useRef, useState } from "react";
 import { Eye, Loader2 } from "lucide-react";
-import { LegalPageConflictError } from "@repo/hooks";
+import { errorText, toAppError } from "@repo/db/errors";
+import { ConflictDialog } from "@/components/admin/conflict-dialog";
 import { LastUpdatedCaption } from "@/components/last-updated-caption";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { FormAlert } from "@/components/form-alert";
+import { RichTextEditor } from "@/components/rich-text-editor";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { toast } from "@/components/ui/sonner";
+import { reportFailure } from "@/lib/errors/report-failure";
+import { useLegalPageDraft } from "@/lib/hooks/use-legal-page-draft";
+import type { LegalPageInput } from "@/lib/hooks/use-save-legal-page";
 
-type LegalPageEditorProps = {
-  slug: "terms" | "privacy";
+type LegalSlug = LegalPageInput["slug"];
+
+interface LegalPageEditorProps {
+  slug: LegalSlug;
   initialContent: string;
   updatedAt: string | null;
-  updatedByName: string | null;
-  showUpdatedBy?: boolean;
-  onSave: (data: {
-    slug: "terms" | "privacy";
-    title: string;
-    contentHtml: string;
-    isPublished: boolean;
-    expectedUpdatedAt: string | null;
-  }) => Promise<{ updatedAt: string }>;
-};
+  onSave: (data: LegalPageInput) => Promise<{ updatedAt: string }>;
+}
 
-const SLUG_LABELS: Record<string, { title: string; description: string }> = {
+const SLUG_LABELS: Record<LegalSlug, { title: string; description: string }> = {
   terms: {
     title: "Terms of Service",
     description: "Define the terms and conditions for using your application.",
@@ -45,102 +34,90 @@ const SLUG_LABELS: Record<string, { title: string; description: string }> = {
   },
 };
 
-export function LegalPageEditor({
-  slug,
-  initialContent,
-  updatedAt,
-  updatedByName,
-  showUpdatedBy = false,
-  onSave,
-}: LegalPageEditorProps) {
+function PreviewLink({ slug }: { slug: LegalSlug }) {
+  return (
+    <Button variant="outline" size="sm" asChild>
+      <a
+        href={`/legal/${slug}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`Preview ${SLUG_LABELS[slug].title} (opens in new tab)`}
+      >
+        <Eye className="mr-1.5 size-4" aria-hidden />
+        Preview
+      </a>
+    </Button>
+  );
+}
+
+function useLegalPageForm({ slug, initialContent, updatedAt, onSave }: LegalPageEditorProps) {
+  const { title } = SLUG_LABELS[slug];
   const savingRef = useRef(false);
-
-  const [content, setContent] = useState(initialContent);
-  const [expectedUpdatedAt, setExpectedUpdatedAt] = useState<string | null>(updatedAt);
   const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [conflictOpen, setConflictOpen] = useState(false);
+  const draft = useLegalPageDraft({ content: initialContent, updatedAt });
 
-  useEffect(() => {
-    if (!isSaving && !conflictOpen && content === initialContent) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset editor baseline on prop change when clean
-      setExpectedUpdatedAt(updatedAt);
-    }
-  }, [updatedAt, content, initialContent, isSaving, conflictOpen]);
-
-  const label = SLUG_LABELS[slug];
-
-  async function handleSave() {
+  async function save() {
     if (savingRef.current) return;
     savingRef.current = true;
     setIsSaving(true);
+    setSaveError(null);
+    const { content, expectedUpdatedAt } = draft;
     try {
-      const result = await onSave({
+      const saved = await onSave({
         slug,
-        title: label?.title ?? slug,
+        title,
         contentHtml: content,
         isPublished: true,
         expectedUpdatedAt,
       });
-      setExpectedUpdatedAt(result.updatedAt);
-      toast.success(`${label?.title ?? slug} saved successfully.`);
-    } catch (err) {
-      if (err instanceof LegalPageConflictError) {
-        if (err.currentUpdatedAt) {
-          setExpectedUpdatedAt(err.currentUpdatedAt);
-        }
-        setConflictOpen(true);
-      } else {
-        toast.error(`Failed to save ${label?.title ?? slug}. Please try again.`);
-      }
+      draft.markSaved({ content, updatedAt: saved.updatedAt });
+      toast.success(`${title} saved successfully.`);
+    } catch (error) {
+      if (toAppError(error).code === "conflict") setConflictOpen(true);
+      else setSaveError(errorText(reportFailure("legal-page.save", error, { slug })));
     } finally {
       savingRef.current = false;
       setIsSaving(false);
     }
   }
 
-  function handleConflictResolve() {
-    setContent(initialContent);
-    setExpectedUpdatedAt(updatedAt);
-    setConflictOpen(false);
-  }
+  return { draft, save, isSaving, saveError, conflictOpen, setConflictOpen };
+}
+
+export function LegalPageEditor(props: LegalPageEditorProps) {
+  const { slug, updatedAt } = props;
+  const { title, description } = SLUG_LABELS[slug];
+  const { draft, save, isSaving, saveError, conflictOpen, setConflictOpen } =
+    useLegalPageForm(props);
 
   return (
     <>
       <Card>
         <CardHeader>
-          <CardTitle>{label?.title}</CardTitle>
-          <CardDescription>{label?.description}</CardDescription>
+          <CardTitle>{title}</CardTitle>
+          <CardDescription>{description}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <RichTextEditor
-            content={content}
-            onChange={setContent}
-            placeholder={`Write your ${label?.title?.toLowerCase() ?? "legal page"} here...`}
+            key={draft.revision}
+            content={draft.content}
+            onChange={draft.setDraft}
+            placeholder={`Write your ${title.toLowerCase()} here...`}
           />
 
+          <FormAlert message={saveError} />
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <LastUpdatedCaption
               updatedAt={updatedAt}
-              updatedByName={updatedByName}
-              showBy={showUpdatedBy}
+              showBy={false}
               mode="auto"
               absolutePreset="datetime"
             />
-
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" asChild>
-                <a
-                  href={`/legal/${slug}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`Preview ${label?.title ?? slug} (opens in new tab)`}
-                >
-                  <Eye className="mr-1.5 size-4" aria-hidden />
-                  Preview
-                </a>
-              </Button>
-
-              <Button size="sm" onClick={handleSave} disabled={isSaving || conflictOpen}>
+              <PreviewLink slug={slug} />
+              <Button size="sm" onClick={save} disabled={isSaving || conflictOpen}>
                 {isSaving && <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden />}
                 Save
               </Button>
@@ -149,22 +126,12 @@ export function LegalPageEditor({
         </CardContent>
       </Card>
 
-      <AlertDialog open={conflictOpen} onOpenChange={setConflictOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Another admin edited this page</AlertDialogTitle>
-            <AlertDialogDescription>
-              Someone else saved changes while you were editing. Loading the latest version will
-              replace your in-progress edits. You can keep editing and try again later if you want
-              to compare first.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel autoFocus>Keep editing</AlertDialogCancel>
-            <AlertDialogAction onClick={handleConflictResolve}>Load latest</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConflictDialog
+        title="Another admin edited this page"
+        open={conflictOpen}
+        onOpenChange={setConflictOpen}
+        onLoadLatest={draft.loadLatest}
+      />
     </>
   );
 }
