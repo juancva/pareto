@@ -137,9 +137,10 @@ $$;
 - Tenant and admin checks in policies use the `SECURITY DEFINER` helpers `get_my_organization_id()` and `is_admin()`. They read `profiles` without going through its own policy, which would recurse.
 - Roles change only through `update_member_role()` and `update_user_app_role()`. `protect_profile_fields()` rejects a direct update of either role column from any role except `service_role`.
 - SELECT policies filter soft-deleted rows themselves, so no caller can forget to.
+- A `user_files` row points only at `files` or `temp`, inside its owner's folder. A trigger enforces it, because a `CHECK ... NOT VALID` also runs on every later update of an old row and would block the deletion of its user.
 - Nobody inserts into `profiles`: the signup trigger creates the row.
 - A user reads only their own `profiles` row. Other members come from `get_organization_members()`, which returns only the columns a colleague may see.
-- `update_member_role()` locks the organization row before it counts owners, so two owners who demote each other at once cannot leave it without one. The `keep_organization_owner` triggers do the same when an owner is deleted or deactivated, and refuse with `ORG01` while other active members remain. To close an organization, remove its members first. Supabase Auth hides that code behind "Database error deleting user".
+- `update_member_role()` locks the organization row before it counts owners, so two owners who demote each other at once cannot leave it without one. The `keep_organization_owner` triggers do the same when an owner is deleted or deactivated, and refuse with `ORG01` while other active members remain; for a deletion, deactivated members count too, because one could be reactivated. To close an organization, delete its members first. Whatever changes an owner locks the organization before the profile, or two calls can deadlock. Supabase Auth hides that code behind "Database error deleting user".
 - `anon` gets EXECUTE only on functions a visitor needs. Supabase grants it by default on new functions, so revoke it. An `anon` grant on a logging function lets anyone fill the tables or write false audit entries.
 
 ### Accepted risks
