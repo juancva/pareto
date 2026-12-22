@@ -4,7 +4,10 @@ Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
 Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key");
 Deno.env.set("SUPABASE_ANON_KEY", "test-anon-key");
 
-import { assertEquals } from "jsr:@std/assert@1";
+import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
+
+import { captureConsole } from "../_shared/capture-console.ts";
+import { type FetchRoutes, withStubbedFetch } from "../_shared/stub-fetch.ts";
 
 const { handler } = await import("./index.ts");
 
@@ -174,4 +177,88 @@ Deno.test("the signature is checked over the raw bytes, not over re-serialized J
     }),
   );
   assertEquals(res.status, 200);
+});
+
+const RECORD_PATH = "/rest/v1/rpc/record_email_event";
+
+async function deliver(ip: string, event: unknown, answer: FetchRoutes[string]) {
+  Deno.env.set("RESEND_WEBHOOK_SECRET", SECRET);
+  const ts = nowTs();
+  const body = JSON.stringify(event);
+  const svixSignature = await svixSign("msg_record", ts, body);
+  let response = new Response();
+  let recorded: unknown[] = [];
+  const logged = await captureConsole(() =>
+    withStubbedFetch({ [RECORD_PATH]: answer }, async (requests) => {
+      response = await handler(
+        makeRequest({ ip, svixId: "msg_record", svixTimestamp: ts, svixSignature, body }),
+      );
+      recorded = requests.map((request) => JSON.parse(request.body));
+    }),
+  );
+  return { status: response.status, json: await response.json(), recorded, logged, ts };
+}
+
+const opened = {
+  type: "email.opened",
+  created_at: "2026-01-01T00:00:00Z",
+  data: { email_id: "e1" },
+};
+
+Deno.test("a tracked event is recorded with the time of the provider", async () => {
+  const result = await deliver("10.0.1.1", opened, () => Response.json(true));
+  assertEquals(result.status, 200);
+  assertEquals(result.json, { data: { recorded: true }, error: null });
+  assertEquals(result.recorded, [
+    {
+      p_svix_id: "msg_record",
+      p_email_id: "e1",
+      p_event_type: "opened",
+      p_occurred_at: opened.created_at,
+      p_payload: opened,
+    },
+  ]);
+});
+
+Deno.test("an event without its own time takes the time of the signature", async () => {
+  const { created_at: _, ...undated } = opened;
+  const { recorded, ts } = await deliver("10.0.1.2", undated, () => Response.json(true));
+  const [{ p_occurred_at }] = recorded as Array<{ p_occurred_at: string }>;
+  assertEquals(p_occurred_at, new Date(Number(ts) * 1000).toISOString());
+});
+
+Deno.test("a repeated event answers 200 and says it was not recorded again", async () => {
+  const { status, json } = await deliver("10.0.1.3", opened, () => Response.json(false));
+  assertEquals(status, 200);
+  assertEquals(json.data, { recorded: false });
+});
+
+Deno.test("an event that cannot be recorded answers 500, so the provider retries", async () => {
+  const failures = [
+    () => Response.json({ code: "XX000", message: "down" }, { status: 500 }),
+    () => {
+      throw new TypeError("connection refused");
+    },
+  ];
+  for (const fail of failures) {
+    const { status, json, logged } = await deliver("10.0.1.4", opened, fail);
+    assertEquals(status, 500);
+    assertEquals(json.error.code, "DB_001");
+    assertStringIncludes(logged, "type=opened svixId=msg_record");
+  }
+});
+
+Deno.test("a signed body that is not JSON answers 400", async () => {
+  Deno.env.set("RESEND_WEBHOOK_SECRET", SECRET);
+  const ts = nowTs();
+  const res = await handler(
+    makeRequest({
+      ip: "10.0.1.5",
+      svixId: "msg_text",
+      svixTimestamp: ts,
+      svixSignature: await svixSign("msg_text", ts, "not json"),
+      body: "not json",
+    }),
+  );
+  assertEquals(res.status, 400);
 });

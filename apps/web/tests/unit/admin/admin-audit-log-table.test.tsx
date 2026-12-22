@@ -123,6 +123,21 @@ describe("AdminAuditLogTable paging", () => {
     expect(next()).toBeDisabled();
   });
 
+  it("jumps from the last page to the first, and offers no page it has no cursor for", async () => {
+    await renderFirstPage("?page-size=1");
+    expect(screen.getByText("Showing 1 of 3 results")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Go to page 3" })).toBeDisabled();
+    for (const row of ["page.two", "page.three"]) {
+      fireEvent.click(next());
+      await answerAll();
+      await screen.findByRole("row", { name: `View audit log: ${row}` });
+    }
+    expect(screen.getByRole("button", { name: "Go to page 2" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Go to first page" }));
+    expect(screen.getByRole("row", { name: "View audit log: page.one" })).toBeVisible();
+    expect(currentPage()).toBe("1");
+  });
+
   it("starts a changed filter at its first page, never at the old cursor", async () => {
     await renderFirstPage("?page-size=1&action=user.role_changed");
     fireEvent.click(next());
