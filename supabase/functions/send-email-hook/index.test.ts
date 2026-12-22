@@ -13,7 +13,7 @@ Deno.env.set("SEND_EMAIL_HOOK_SECRET", SECRET);
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
 import { captureConsole } from "../_shared/capture-console.ts";
-import { withStubbedFetch } from "../_shared/stub-fetch.ts";
+import { type CapturedRequest, type FetchRoutes, withStubbedFetch } from "../_shared/stub-fetch.ts";
 
 const { handler } = await import("./index.ts");
 
@@ -135,44 +135,42 @@ Deno.test("email_change without new_email returns 400 (fail-closed)", async () =
   assertEquals(res.status, 400);
 });
 
+async function deliver(payload: unknown, routes: FetchRoutes = {}) {
+  let status = 0;
+  let requests: CapturedRequest[] = [];
+  const healthyRoutes: FetchRoutes = {
+    "/rest/v1/rpc/get_public_app_settings": () =>
+      Response.json([{ key: "app_name", value: "Pareto" }]),
+    "/rest/v1/rpc/log_email": () => new Response(null, { status: 204 }),
+    "/emails": () => Response.json({ id: "email_1" }),
+  };
+  await withStubbedFetch({ ...healthyRoutes, ...routes }, async (captured) => {
+    status = (await handler(await signedRequest(JSON.stringify(payload)))).status;
+    requests = captured;
+  });
+  const bodiesOf = (target: string) =>
+    requests.filter(({ path }) => path === target).map(({ body }) => JSON.parse(body));
+  return { status, emails: bodiesOf("/emails"), records: bodiesOf("/rest/v1/rpc/log_email") };
+}
+
 for (const action of ["signup", "invite", "recovery", "magiclink", "email_change"]) {
   Deno.test(`renders and sends the ${action} email`, async () => {
-    const realFetch = globalThis.fetch;
-    const sent: { to: unknown; html: string }[] = [];
-    const records: Record<string, unknown>[] = [];
-    globalThis.fetch = async (input, init) => {
-      const request = new Request(input, init);
-      if (request.url.includes("/rpc/get_public_app_settings")) {
-        return Response.json([{ key: "app_name", value: "Pareto" }]);
-      }
-      if (request.url.includes("/rpc/log_email")) {
-        records.push(await request.json());
-        return new Response(null, { status: 204 });
-      }
-      sent.push(await request.json());
-      return Response.json({ id: "email_1" });
-    };
-    try {
-      const body = JSON.stringify({
-        user: { email: "old@b.com", new_email: "new@b.com" },
-        email_data: {
-          token_hash: `th-${action}`,
-          email_action_type: action,
-          site_url: "http://x",
-        },
-      });
-      const res = await handler(await signedRequest(body));
-      assertEquals(res.status, 200);
-      assertEquals(sent.length, 1);
-      assertStringIncludes(sent[0].html, "Pareto");
-      assertStringIncludes(sent[0].html, `th-${action}`);
-      assertEquals(records.length, 1);
-      assertEquals(records[0].p_template, action);
-      assertEquals(records[0].p_user_id, undefined, "Auth has not committed the new user yet");
-      assertEquals(JSON.stringify(records).includes("th-"), false);
-    } finally {
-      globalThis.fetch = realFetch;
-    }
+    const { status, emails, records } = await deliver({
+      user: { email: "old@b.com", new_email: "new@b.com" },
+      email_data: {
+        token_hash: `th-${action}`,
+        email_action_type: action,
+        site_url: "http://x",
+      },
+    });
+    assertEquals(status, 200);
+    assertEquals(emails.length, 1);
+    assertStringIncludes(emails[0].html, "Pareto");
+    assertStringIncludes(emails[0].html, `th-${action}`);
+    assertEquals(records.length, 1);
+    assertEquals(records[0].p_template, action);
+    assertEquals(records[0].p_user_id, undefined, "Auth has not committed the new user yet");
+    assertEquals(JSON.stringify(records).includes("th-"), false);
   });
 }
 

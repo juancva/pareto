@@ -158,7 +158,7 @@ export async function sendViaTransport(payload: TransportPayload): Promise<Trans
   const { to, result } = await deliver(payload);
   if (result.data) {
     const { subject, template, userId } = payload;
-    await recordSentEmail({ to, subject, template, userId, providerId: result.data.id });
+    recordSentEmail({ to, subject, template, userId, providerId: result.data.id });
   }
   return result;
 }

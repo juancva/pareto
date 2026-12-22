@@ -154,7 +154,7 @@ The hook has a template for every action it accepts, `invite` included: Supabase
 
 `send-welcome-email` verifies the session like the storage functions do and writes only to that user, at the address Supabase Auth returns. It takes no parameters. The app waits at most three seconds for it, and a failure is logged without stopping the signup. It sends nothing when `has_welcome_email` finds an earlier one or the `email_welcome_enabled` flag is off. Two requests at the same moment both pass that check, so each send carries the `Idempotency-Key` `welcome-email/<user id>`: for 24 hours Resend sends one email per key and ignores the rest.
 
-`email_logs` holds every email that was sent. The transport writes the row after the send: recipient, subject, template and provider id, never the body, a link or a token. A row that cannot be written is logged and changes nothing else. Auth emails carry no `user_id`, because Supabase Auth calls the hook before it commits the new user.
+`email_logs` holds every email that was sent. The transport writes the row after the send, in the background, so Supabase Auth and the app do not wait for it: recipient, subject, template and provider id, never the body, a link or a token. A row that cannot be written is logged and changes nothing else. Auth emails carry no `user_id`, because Supabase Auth calls the hook before it commits the new user.
 
 The hook's only authentication is the webhook signature with its time window, so `verify_jwt` is off for it. It remembers sent emails in memory, so a retry that lands on another instance can send twice; that is accepted. `email_logs` is append-only, so the delivery status is computed from `email_events`.
 

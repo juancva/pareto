@@ -1,6 +1,8 @@
 import { logger } from "./logger.ts";
 import { createServiceClient } from "./supabase-client.ts";
 
+declare const EdgeRuntime: { waitUntil(work: Promise<unknown>): void };
+
 export type SentEmail = {
   to: string;
   subject: string;
@@ -12,7 +14,11 @@ export type SentEmail = {
 const ALREADY_RECORDED = "23505";
 const MAX_WAIT_MS = 2000;
 
-export async function recordSentEmail(email: SentEmail): Promise<void> {
+export function recordSentEmail(email: SentEmail): void {
+  EdgeRuntime.waitUntil(writeRecord(email));
+}
+
+async function writeRecord(email: SentEmail): Promise<void> {
   const reportFailure = (error: string) =>
     logger.error("email-record", "a sent email could not be recorded", {
       template: email.template,

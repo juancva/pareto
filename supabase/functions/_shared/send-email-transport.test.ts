@@ -112,21 +112,25 @@ Deno.test("a sent email is recorded without its content", async () => {
   setEmailEnv({ ENV: "production", RESEND_API_KEY: "test-resend-key" });
   const link = "https://app.example.com/confirm?token_hash=secret-token";
   await captureConsole(() =>
-    withStubbedFetch({ "/emails": sent, [LOG_EMAIL_PATH]: recorded }, async (requests) => {
-      await sendViaTransport({ ...message, html: `<a href="${link}">Go</a>`, text: link });
-      const records = requests.filter(({ path }) => path === LOG_EMAIL_PATH);
-      assertEquals(
-        records.map(({ body }) => JSON.parse(body)),
-        [
-          {
-            p_to_email: message.to,
-            p_subject: message.subject,
-            p_template: "recovery",
-            p_provider_id: "email_1",
-          },
-        ],
-      );
-    }),
+    withStubbedFetch(
+      { "/emails": sent, [LOG_EMAIL_PATH]: recorded },
+      async (requests, backgroundWork) => {
+        await sendViaTransport({ ...message, html: `<a href="${link}">Go</a>`, text: link });
+        await backgroundWork();
+        const records = requests.filter(({ path }) => path === LOG_EMAIL_PATH);
+        assertEquals(
+          records.map(({ body }) => JSON.parse(body)),
+          [
+            {
+              p_to_email: message.to,
+              p_subject: message.subject,
+              p_template: "recovery",
+              p_provider_id: "email_1",
+            },
+          ],
+        );
+      },
+    ),
   );
 });
 
@@ -143,6 +147,18 @@ Deno.test(
     );
   },
 );
+
+Deno.test("the caller has its answer before a slow record is written", async () => {
+  setEmailEnv({ ENV: "production", RESEND_API_KEY: "test-resend-key" });
+  const slowRecord = Promise.withResolvers<Response>();
+  const routes = { "/emails": sent, [LOG_EMAIL_PATH]: () => slowRecord.promise };
+  await captureConsole(() =>
+    withStubbedFetch(routes, async () => {
+      assertEquals((await sendViaTransport(message)).data, { id: "email_1" });
+      slowRecord.resolve(recorded());
+    }),
+  );
+});
 
 Deno.test("a record that fails does not turn a sent email into a failure", async () => {
   setEmailEnv({ ENV: "production", RESEND_API_KEY: "test-resend-key" });
