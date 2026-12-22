@@ -6,10 +6,14 @@ export const onRequestError: Instrumentation.onRequestError = async (error, requ
   if (wasLoggedByFailPage(error)) return;
 
   const { logError } = await import("@/lib/logging");
-  const { message, digest } = Object(error) as Partial<Error & { digest: string }>;
-  await logError(`next/${context.routeType}`, message ?? String(error), {
-    reference: digest,
-    route: context.routePath,
-    method: request.method,
-  });
+  const { message, digest }: { message?: unknown; digest?: unknown } = Object(error);
+  await logError(
+    `next/${context.routeType}`,
+    typeof message === "string" ? message : String(error),
+    {
+      reference: digest,
+      route: context.routePath,
+      method: request.method,
+    },
+  );
 };

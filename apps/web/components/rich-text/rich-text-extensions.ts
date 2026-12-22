@@ -1,6 +1,6 @@
 import { OrderedList } from "@tiptap/extension-list";
 import { Typography } from "@tiptap/extension-typography";
-import type { Mark } from "@tiptap/react";
+import { Mark } from "@tiptap/react";
 import { Placeholder, Selection } from "@tiptap/extensions";
 import { StarterKit, type StarterKitOptions } from "@tiptap/starter-kit";
 
@@ -62,7 +62,9 @@ function keepOnlySavedLinks(link: Mark) {
 const StarterKitWithSavedLinks = StarterKit.extend({
   addExtensions() {
     return (this.parent?.() ?? []).map((extension) =>
-      extension.name === "link" ? keepOnlySavedLinks(extension as Mark) : extension,
+      extension instanceof Mark && extension.name === "link"
+        ? keepOnlySavedLinks(extension)
+        : extension,
     );
   },
 });

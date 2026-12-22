@@ -40,7 +40,7 @@ export function LegalTabContent() {
     <TabsContent value="legal" className="flex flex-col gap-6">
       <Tabs
         value={subtab}
-        onValueChange={(value) => setSubtab(value as LegalSubtab)}
+        onValueChange={(value) => setSubtab(LEGAL_SUBTABS.find((known) => known === value) ?? null)}
         className="gap-6"
       >
         <TabsList

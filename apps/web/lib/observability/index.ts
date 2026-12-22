@@ -16,13 +16,17 @@ async function withPostHog(serverFn: ServerFn, clientFn: ClientFn): Promise<void
   }
 }
 
+function textId(context: Record<string, unknown> | undefined): string | undefined {
+  return typeof context?.distinctId === "string" ? context.distinctId : undefined;
+}
+
 export function reportError(error: unknown, context?: Record<string, unknown>): Promise<void> {
   const safeError = scrubError(error);
   const safeContext = scrubContext(context);
   return withPostHog(
     async ({ getPostHogServer }) => {
       const posthog = getPostHogServer();
-      const distinctId = (safeContext?.distinctId as string) ?? "anonymous";
+      const distinctId = textId(safeContext) ?? "anonymous";
       await posthog?.captureExceptionImmediate(safeError, distinctId, safeContext);
     },
     (m) => {
@@ -36,9 +40,10 @@ export function trackEvent(name: string, properties?: Record<string, unknown>): 
   return withPostHog(
     async ({ getPostHogServer }) => {
       const posthog = getPostHogServer();
-      if (!posthog || !safeProps?.distinctId) return;
+      const distinctId = textId(safeProps);
+      if (!posthog || !distinctId) return;
       await posthog.captureImmediate({
-        distinctId: safeProps.distinctId as string,
+        distinctId,
         event: name,
         properties: safeProps,
       });

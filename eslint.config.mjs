@@ -6,6 +6,9 @@ import { noComments } from "./scripts/eslint/no-comments.mjs";
 const codeLines = { skipBlankLines: true, skipComments: true };
 
 const vendoredUi = ["apps/web/components/ui/**"];
+const tests = ["apps/web/tests/**", "**/__tests__/**", "**/*.test.{ts,tsx}", "**/test.ts"];
+const checkTheValue =
+  "This hides a wrong value from the compiler. Check it: isRecord() or typeof, or change the type.";
 
 const tailwindPalette =
   "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose";
@@ -84,7 +87,7 @@ export default defineConfig([
   },
   {
     files: ["apps/web/**/*.{ts,tsx}", "packages/**/*.{ts,tsx}"],
-    ignores: [...vendoredUi, "apps/web/tests/**", "**/__tests__/**", "**/*.test.{ts,tsx}"],
+    ignores: [...vendoredUi, ...tests],
     rules: {
       "no-restricted-syntax": [
         "error",
@@ -97,6 +100,33 @@ export default defineConfig([
           `JSXAttribute[name.name=${colorProp}] > JSXExpressionContainer > ConditionalExpression > ${namedColorValue}`,
           `Property[key.name=${colorProp}] > ConditionalExpression > ${namedColorValue}`,
         ].map((selector) => ({ selector, message: useSemanticToken })),
+      ],
+    },
+  },
+  {
+    files: ["apps/web/**/*.{ts,tsx}", "packages/**/*.{ts,tsx}"],
+    ignores: vendoredUi,
+    languageOptions: { parserOptions: { projectService: true } },
+    rules: { "@typescript-eslint/switch-exhaustiveness-check": "error" },
+  },
+  {
+    files: ["apps/web/**/*.{ts,tsx}", "packages/**/*.{ts,tsx}"],
+    ignores: [...vendoredUi, ...tests],
+    rules: {
+      "@typescript-eslint/no-unsafe-type-assertion": "error",
+      "@typescript-eslint/no-non-null-assertion": "error",
+    },
+  },
+  {
+    files: ["supabase/functions/**/*.{ts,tsx}"],
+    ignores: tests,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...[
+          "TSAsExpression:not([typeAnnotation.typeName.name='const'])",
+          "TSNonNullExpression",
+        ].map((selector) => ({ selector, message: checkTheValue })),
       ],
     },
   },

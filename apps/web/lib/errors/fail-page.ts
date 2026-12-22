@@ -10,6 +10,6 @@ export function failPage(source: string, cause: unknown): PageFailure {
 }
 
 export function wasLoggedByFailPage(error: unknown): boolean {
-  const { digest, reference, code } = Object(error) as Partial<PageFailure>;
+  const { digest, reference, code }: { [key in keyof PageFailure]?: unknown } = Object(error);
   return digest !== undefined && digest === (reference ?? code);
 }

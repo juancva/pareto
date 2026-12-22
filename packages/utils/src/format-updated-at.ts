@@ -57,8 +57,10 @@ export type FormatUpdatedAtPhraseOptions = {
   timeZone: string;
 };
 
-function isBlank(iso: string | null | undefined): boolean {
-  return iso == null || String(iso).trim() === "";
+function toValidDate(iso: string | null | undefined): Date | null {
+  if (!iso?.trim()) return null;
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
 function absolutePiece(
@@ -71,7 +73,7 @@ function absolutePiece(
       return formatDate(d, timeZone);
     case "dateLong":
       return formatDateLong(d, timeZone);
-    default:
+    case "datetime":
       return formatDateTime(d, timeZone);
   }
 }
@@ -80,10 +82,8 @@ export function formatUpdatedAtPhrase(
   iso: string | null | undefined,
   options: FormatUpdatedAtPhraseOptions,
 ): string | null {
-  if (isBlank(iso)) return null;
-
-  const d = new Date(iso as string);
-  if (Number.isNaN(d.getTime())) return null;
+  const d = toValidDate(iso);
+  if (!d) return null;
 
   const now = options.now ?? new Date();
   const preset = options.absolutePreset ?? "datetime";

@@ -25,9 +25,8 @@ export function AdminSettingsTabs({ initialAppName }: AdminSettingsTabsProps) {
 
   const handleTabChange = useCallback(
     (value: string) => {
-      if ((ADMIN_SETTINGS_TABS as readonly string[]).includes(value)) {
-        void setTab(value as (typeof ADMIN_SETTINGS_TABS)[number]);
-      }
+      const chosen = ADMIN_SETTINGS_TABS.find((known) => known === value);
+      if (chosen) void setTab(chosen);
     },
     [setTab],
   );

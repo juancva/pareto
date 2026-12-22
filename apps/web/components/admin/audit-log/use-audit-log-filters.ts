@@ -23,13 +23,12 @@ function toDateRange(from: string | null, to: string | null): DateRange | undefi
 
 export function useAuditLogFilters() {
   const [filters, setFilters] = useQueryStates(adminAuditLogsSearchParams, { history: "replace" });
+  const { "page-size": _pageSize, ...narrowingFilters } = filters;
 
   return {
     filters,
     dateRange: toDateRange(filters["date-from"], filters["date-to"]),
-    hasActiveFilters: Object.keys(NO_FILTERS).some((key) =>
-      Boolean(filters[key as keyof typeof NO_FILTERS]),
-    ),
+    hasActiveFilters: Object.values(narrowingFilters).some(Boolean),
     changeSearch: (value: string) => void setFilters({ search: value || null }),
     changeAction: (value: string) => void setFilters({ action: value === "all" ? null : value }),
     changeEntityType: (value: string) =>

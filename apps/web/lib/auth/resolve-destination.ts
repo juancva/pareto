@@ -7,8 +7,8 @@ import { resolveRedirectByRole } from "@/lib/auth/redirect-by-role";
 export async function getAppRoleClaim(supabase: SupabaseClient): Promise<string | null> {
   try {
     const { data } = await supabase.auth.getClaims();
-    const role = (data?.claims as { app_role?: string } | undefined)?.app_role;
-    return role ?? null;
+    const role: unknown = data?.claims.app_role;
+    return typeof role === "string" ? role : null;
   } catch {
     return null;
   }

@@ -47,6 +47,7 @@ export async function withAction<T, L extends GuardLevel = "auth">(
     const ctx = await checkGuard(options.guard ?? "auth", name);
     if ("error" in ctx) return ctx;
 
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- checkGuard(level) returns the context of L, which TypeScript cannot follow through a conditional type
     const result = await fn(ctx as GuardContext<L>);
     if (isActionError(result)) return result;
 
