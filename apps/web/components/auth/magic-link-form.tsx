@@ -96,7 +96,7 @@ function RequestMagicLink({
       </div>
 
       <Form {...form}>
-        <form onSubmit={submit}>
+        <form onSubmit={submit} noValidate>
           <div className="flex flex-col gap-6">
             <EmailField control={form.control} name="email" autoFocus />
             <AuthFormError form={form} />

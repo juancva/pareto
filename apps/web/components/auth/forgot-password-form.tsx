@@ -88,7 +88,7 @@ function RequestResetCard({ onRequested }: { onRequested: (email: string) => voi
       </CardHeader>
       <CardContent>
         <Form {...form}>
-          <form onSubmit={submit}>
+          <form onSubmit={submit} noValidate>
             <div className="flex flex-col gap-6">
               <EmailField control={form.control} name="email" autoFocus />
               <AuthFormError form={form} />

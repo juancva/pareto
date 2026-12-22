@@ -60,16 +60,6 @@
       "count": 1
     }
   },
-  "apps/web/components/auth/login-form.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/components/auth/sign-up-form.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "apps/web/components/data-table/cursor-pagination.tsx": {
     "max-params": {
       "count": 1
