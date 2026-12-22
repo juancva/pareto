@@ -6,7 +6,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "supabase:gen:types": "supabase gen types typescript --local > ../../packages/types/src/database.types.ts",
+    "supabase:gen:types": "bash ../../scripts/gen-types.sh",
     "test": "vitest run tests/unit/",
     "test:unit": "vitest run tests/unit/",
     "test:unit:watch": "vitest tests/unit/",

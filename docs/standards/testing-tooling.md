@@ -37,13 +37,13 @@ SSR_SMOKE=1 pnpm --filter @repo/web test:ssr        # titles and og tags of a bu
 
 Everything below lives in `.github/workflows/web-ci.yml`, except the first two rows.
 
-| Gate              | Trigger                        | Must pass                                                                                                                          | Blocks                                   |
-| ----------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| Agent edit        | Claude Code edits a TS/JS file | ESLint on that file (`.claude/hooks/lint-edited-file.sh`)                                                                          | Nothing; returns the errors to the agent |
-| Pre-commit        | `git commit`                   | ESLint + Prettier on staged files                                                                                                  | Local commit                             |
-| `ci` job          | PR to `dev`, push to `dev`     | Scope check, lint, import rules (`pnpm depcruise:check`), unused code (`pnpm knip`), types, unit tests, Edge Function tests, build | Merge to `dev`                           |
-| `integration` job | same                           | Integration suite on a local Supabase in the runner                                                                                | Merge to `dev`                           |
-| `e2e` job         | same                           | E2E suite                                                                                                                          | Push to `dev`. On a PR it only reports   |
+| Gate              | Trigger                        | Must pass                                                                                                                                                     | Blocks                                   |
+| ----------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| Agent edit        | Claude Code edits a TS/JS file | ESLint on that file (`.claude/hooks/lint-edited-file.sh`)                                                                                                     | Nothing; returns the errors to the agent |
+| Pre-commit        | `git commit`                   | ESLint + Prettier on staged files                                                                                                                             | Local commit                             |
+| `ci` job          | PR to `dev`, push to `dev`     | Scope check, lint, migration markers (below), import rules (`pnpm depcruise:check`), unused code (`pnpm knip`), types, unit tests, Edge Function tests, build | Merge to `dev`                           |
+| `integration` job | same                           | Generated types match the migrations, then the integration suite, on a local Supabase in the runner                                                           | Merge to `dev`                           |
+| `e2e` job         | same                           | E2E suite                                                                                                                                                     | Push to `dev`. On a PR it only reports   |
 
 Rules:
 
@@ -70,6 +70,8 @@ One config for the whole repo: `eslint.config.mjs` at the root covers `apps/`, `
 
 Put the reason in a name, a type or a test that fails when the handling is removed. A comment survives only when all three are true: a competent agent would otherwise make a harmful edit; the cause is outside our code (vendor, platform, protocol); and no name, type, test, lint rule or error message can carry it. It is one short sentence with no prefix, and the owner approves it as a count for `local/no-comments` in `eslint-suppressions.json`. Record an approved one with `pnpm lint --suppress-rule local/no-comments`: this is the only use of that flag, and the diff must show only the approved counts. The same test applies to SQL, shell, CSS, YAML and TOML, where only review enforces it.
 
+**One SQL comment is required.** A migration that defines a function or view that already exists starts from its newest definition and names it on its own line: `-- replaces <name> from <migration file>`. `scripts/check-migration-markers.mjs` fails in CI without it. Migrations up to `20261222060000` are exempt.
+
 ---
 
 ## RLS and RPC tests
@@ -87,7 +89,8 @@ expect(data).toHaveLength(1); // only their own row
 - INSERT blocked by RLS returns error `42501`.
 - UPDATE and DELETE blocked by RLS do **not** return an error: HTTP 200 and 0 rows. Check the row afterwards with the admin client.
 - Every INSERT policy with a business condition has a paired UPDATE test. Missing parity is privilege escalation.
-- `security-definer-grants.integration.test.ts` fails when a `SECURITY DEFINER` function is callable by a role it should not be. Its `ANON` and `AUTHENTICATED` lists are the reviewed grants: add a function there only when the grant is intended, never to make a change pass.
+- `callable-functions.integration.test.ts` holds one row per function that `anon` or `authenticated` may execute, with the personas allowed to use it, and calls each function as every persona. A new callable function without a row fails. Add the row only when the grant is intended, never to make a change pass. Its two `STILL_` lists name known gaps: a fix turns the test red until the name is removed, and nothing may be added.
+- `tables-have-rls.integration.test.ts` fails when a `public` table has row level security off.
 
 ---
 

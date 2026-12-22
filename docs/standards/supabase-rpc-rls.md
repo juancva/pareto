@@ -379,7 +379,7 @@ npx supabase gen types typescript --project-id "$SUPABASE_PROJECT_REF" \
   > packages/types/src/database.types.ts   # remote (always use --project-id)
 ```
 
-Regenerate after every migration. Commit `database.types.ts` alongside the migration.
+The script uses the CLI version pinned in `.github/workflows/web-ci.yml`, whatever version is installed, and CI fails when either copy differs from the migrations. Regenerate after every migration. Commit `database.types.ts` alongside the migration.
 Never edit the generated file manually.
 
 ```ts

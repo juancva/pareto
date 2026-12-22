@@ -29,7 +29,7 @@
     "supabase:db:diff": "supabase db diff",
     "supabase:db:push": "supabase db push",
     "supabase:db:lint": "supabase db lint",
-    "supabase:gen:types": "supabase gen types typescript --local > packages/types/src/database.types.ts && cp packages/types/src/database.types.ts supabase/functions/_shared/database.types.ts",
+    "supabase:gen:types": "bash scripts/gen-types.sh",
     "typecheck": "turbo run typecheck",
     "typecheck:web": "turbo run typecheck --filter=@repo/web",
     "depcruise": "depcruise --config .dependency-cruiser.cjs",

@@ -112,6 +112,9 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      - name: Migrations that redefine a function name their source
+        run: node scripts/check-migration-markers.mjs
+
       - name: Import cycles and package boundaries
         run: pnpm depcruise:check
 
@@ -161,6 +164,11 @@ jobs:
 
       - name: Start Supabase (migrations + seed)
         run: npx supabase@$SUPABASE_CLI start
+
+      - name: Generated types match the migrations
+        run: |
+          pnpm supabase:gen:types
+          git diff --exit-code -- packages/types/src/database.types.ts supabase/functions/_shared/database.types.ts
 
       - name: Capture local Supabase keys
         run: npx supabase@$SUPABASE_CLI status -o env | grep -E '^(SERVICE_ROLE_KEY|PUBLISHABLE_KEY|API_URL)=' | tr -d '"' >> "$GITHUB_ENV"
