@@ -38,7 +38,6 @@ async function assertCanModifyUser(
     return { ok: false, error: "internal_error" };
   }
   if (!data) {
-    // WHY: generateLink works without a profile row, so allowing this case would skip the admin check.
     void logError("assertCanModifyUser", "target_profile_missing", {
       key: "id" in target ? "id" : "email",
     });
@@ -81,7 +80,6 @@ export async function generateRecoveryLinkAction(
     const { data, error } = await supabase.auth.admin.generateLink({
       type: "recovery",
       email: parsed.data.email,
-      // WHY: /callback runs on the server and would lose the #access_token hash.
       options: { redirectTo: `${env.NEXT_PUBLIC_SITE_URL}/update-password` },
     });
     if (error || !data?.properties?.action_link) {

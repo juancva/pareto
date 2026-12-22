@@ -65,7 +65,6 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
-      // WHY: another tab can emit SIGNED_IN for a different user.
       if (
         event === "SIGNED_IN" &&
         pendingConsentRef.current &&
@@ -99,7 +98,6 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
         email: values.email,
         password: values.password,
         options: {
-          // WHY: /callback must exchange the PKCE code first, or the proxy sends the user to login.
           emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL}/callback?next=${encodeURIComponent(returnUrl)}&welcome=1${
             CONSENT_CONFIG.enabled && termsAccepted ? "&consent=1" : ""
           }`,
@@ -112,8 +110,8 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
 
       pendingUserIdRef.current = data.user?.id ?? null;
 
-      // WHY: for a registered email Supabase returns empty identities instead of an error.
-      if (data.user && data.user.identities?.length === 0) {
+      const emailAlreadyRegistered = data.user && data.user.identities?.length === 0;
+      if (emailAlreadyRegistered) {
         pendingConsentRef.current = false;
         pendingUserIdRef.current = null;
         formInstance.setError("root", {

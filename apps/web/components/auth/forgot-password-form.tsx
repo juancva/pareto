@@ -38,7 +38,6 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: `${env.NEXT_PUBLIC_SITE_URL}/update-password`,
       });
-      // WHY: always show success, so the UI does not reveal whether the email is registered.
       if (!error) {
         logAuthEvent("password_reset_requested").catch(() => {});
       }

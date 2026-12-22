@@ -121,7 +121,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const result = await sendEmail({ to: user.email!, subject, react: reactElement, text });
 
   if (result.error) {
-    // WHY: a failed welcome row would take the unique slot and block every retry.
     void logError(
       SOURCE,
       `sendEmail failed: ${result.error.code}`,

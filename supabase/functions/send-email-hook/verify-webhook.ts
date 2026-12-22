@@ -11,7 +11,6 @@ export type WebhookHeaders = {
 
 export type VerifyResult = { valid: true } | { valid: false; reason: string };
 
-// WHY: compare every byte, because an early return leaks the signature through timing.
 function timingSafeEqual(a: string, b: string): boolean {
   const aBytes = ENCODER.encode(a);
   const bBytes = ENCODER.encode(b);
@@ -73,7 +72,6 @@ export async function verifyStandardWebhook(
     );
     expected = btoa(String.fromCharCode(...mac));
   } catch {
-    // WHY: do not log this error, because it can echo the secret.
     return { valid: false, reason: "secret_decode_failed" };
   }
 

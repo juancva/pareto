@@ -10,7 +10,7 @@ export async function compressImage(file: File, opts?: CompressImageOptions): Pr
   const compressed = await imageCompression(file, {
     maxSizeMB: opts?.maxSizeMB ?? 1,
     maxWidthOrHeight: opts?.maxWidthOrHeight ?? 1920,
-    // WHY: a web worker hangs forever inside a Radix Dialog portal under Turbopack.
+    // A web worker hangs forever inside a Radix Dialog portal under Turbopack.
     useWebWorker: false,
     fileType: opts?.fileType ?? "image/webp",
   });

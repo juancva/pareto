@@ -29,7 +29,6 @@ export async function completeSignup({
     await recordSignupConsent(request, supabase, source);
   }
 
-  // WHY: redirect() ends the request and kills any fetch that is not awaited.
   if (searchParams.get("welcome") === "1" && session?.access_token) {
     const result = await triggerWelcomeEmail(session.access_token, origin);
     if (!result.ok) {

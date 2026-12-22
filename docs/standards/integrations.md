@@ -62,7 +62,7 @@ Money amounts in cents (`$29.00 = 2900`). Integer rule: `fintech-principles.md`.
 
 ### Idempotency keys + Connect charge model
 
-Always pass `{ idempotencyKey: \`pi_${orderId}_${userId}\` }` as the second arg to Stripe mutations. WHY: retries are inevitable; no key = double charge.
+Always pass `{ idempotencyKey: \`pi_${orderId}_${userId}\` }` as the second arg to Stripe mutations. Retries are inevitable, and without a key each retry charges again.
 
 Connect: use pure destination charge, do NOT combine `on_behalf_of` + `transfer_data.destination` pointing to the same account (ambiguous dashboard, hard to audit).
 

@@ -20,7 +20,6 @@ export const PUBLIC_AUTH_ROUTES: readonly string[] = [
   ...TERMINAL_AUTH_ROUTES,
 ];
 
-// WHY: these match by prefix, so every child path also becomes public.
 export const PUBLIC_ROUTES: readonly string[] = ["/", "/legal", ...MARKETING_PUBLIC_PREFIXES];
 
 export const PUBLIC_FILES: readonly string[] = [
@@ -41,7 +40,6 @@ export function isPublicRoute(pathname: string): boolean {
   );
 }
 
-// WHY: API routes authenticate themselves and must answer 401 JSON, not a login redirect.
 export function isApiRoute(pathname: string): boolean {
   return pathname === "/api" || pathname.startsWith("/api/");
 }

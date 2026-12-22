@@ -42,9 +42,7 @@ function startProfileRealtime(queryClient: QueryClient): () => void {
       if (profile.appRole !== claimRole) {
         await supabase.auth.refreshSession();
       }
-    } catch {
-      // WHY: a stale claim is safe; the server-side requireRole check still decides access.
-    }
+    } catch {}
   };
 
   const setup = async () => {
@@ -75,7 +73,7 @@ function startProfileRealtime(queryClient: QueryClient): () => void {
 
   setup();
 
-  // WHY: keep this listener synchronous; awaiting a Supabase call inside onAuthStateChange can deadlock the client.
+  // Keep this listener synchronous; awaiting a Supabase call inside onAuthStateChange can deadlock the client.
   const {
     data: { subscription: authSubscription },
   } = supabase.auth.onAuthStateChange((event) => {

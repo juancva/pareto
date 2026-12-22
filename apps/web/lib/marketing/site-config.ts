@@ -5,7 +5,6 @@ export const MARKETING_LOGO = {
 
 export const MARKETING_ROUTES: Record<string, { path: string; label: string }> = {};
 
-// WHY: the proxy matches by prefix, so every child path also becomes public.
 export const MARKETING_PUBLIC_PREFIXES: readonly string[] = Object.values(MARKETING_ROUTES).map(
   (r) => r.path,
 );

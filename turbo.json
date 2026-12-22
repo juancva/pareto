@@ -25,7 +25,9 @@
         "tests/**",
         "vitest.config.ts",
         "vitest.setup.ts",
-        "package.json"
+        "package.json",
+        "$TURBO_ROOT$/scripts/eslint/**",
+        "$TURBO_ROOT$/supabase/functions/_shared/**"
       ],
       "outputs": ["coverage/**"],
       "cache": true

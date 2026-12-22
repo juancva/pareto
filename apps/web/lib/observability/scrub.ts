@@ -13,7 +13,6 @@ export function scrubContext(
 
 const MAX_CAUSE_DEPTH = 5;
 
-// WHY: PostHog also sends `stack` and `cause`, which can echo user data.
 export function scrubError(error: unknown, depth = 0): unknown {
   if (!(error instanceof Error)) return scrubPII(error);
   if (depth >= MAX_CAUSE_DEPTH) return undefined;

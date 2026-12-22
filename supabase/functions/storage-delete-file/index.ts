@@ -12,7 +12,6 @@ const RATE_LIMIT_CONFIG = { maxRequests: 20, windowSeconds: 60 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// WHY: never call setSession here; concurrent requests in the isolate share this client.
 const adminSupabase = createServiceClient();
 const trackError = makeTrackError(SOURCE, adminSupabase);
 
@@ -80,12 +79,10 @@ export async function handler(req: Request): Promise<Response> {
 
   const { fileId } = body;
 
-  // WHY: answer 404, not 400, so callers cannot probe which ids exist.
   if (typeof fileId !== "string" || !UUID_RE.test(fileId)) {
     return envelopeError("not_found", "File not found.", 404, { origin });
   }
 
-  // WHY: soft-delete the row first, so a storage failure never leaves a visible broken file.
   try {
     const { data, error } = await supabase.rpc("soft_delete_user_file", {
       p_file_id: fileId,

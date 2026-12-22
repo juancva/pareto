@@ -32,7 +32,7 @@ const user = {
 
 describe("EditUserDialog a11y (FE-C1)", () => {
   it("renders the form with noValidate so custom validation is the only surface", () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- partial user fixture
     const { baseElement } = render(<EditUserDialog user={user as any} onClose={vi.fn()} />);
 
     const form = baseElement.querySelector("form");

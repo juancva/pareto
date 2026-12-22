@@ -289,7 +289,7 @@ The `NODE_ENV` check enables dead-code elimination at build time; `dynamic()` ke
 
 ## Skip / authorized bypass
 
-RSC-only (no factory): marketing/static pages, one-shot Server Action reads, test fixtures. Any other bypass of a canonical hook carries a `WHY: ` comment above the query that says which constraint forces it. The lint rule `local/why-comments-only` rejects every other marker.
+RSC-only (no factory): marketing/static pages, one-shot Server Action reads, test fixtures. Any other bypass of a canonical hook needs the owner's approval, recorded as a count for that file in `eslint-suppressions.json` (`testing-tooling.md` § Lint and size limits). A comment alone does not authorize it. No lint rule detects a raw query, so review checks this.
 
 ---
 

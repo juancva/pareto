@@ -44,7 +44,6 @@ export function UpdatePasswordForm({
   useEffect(() => {
     const supabase = createClient();
 
-    // WHY: unlock only after a recovery link, or any open session could change the password.
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
@@ -55,7 +54,6 @@ export function UpdatePasswordForm({
       }
     });
 
-    // WHY: @supabase/ssr reads only ?code=, so hash tokens from admin links are adopted by hand.
     const adoptHashSession = async (): Promise<boolean> => {
       if (typeof window === "undefined") return false;
       const hash = window.location.hash.startsWith("#") ? window.location.hash.slice(1) : "";

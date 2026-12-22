@@ -118,7 +118,6 @@ export async function handler(req: Request): Promise<Response> {
   }
   const rawBody = capped.raw;
 
-  // WHY: verify_jwt is off for this function, so this signature is the only authentication.
   const secret = Deno.env.get("SEND_EMAIL_HOOK_SECRET") ?? "";
   const verification = await verifyStandardWebhook(
     rawBody,
@@ -151,7 +150,6 @@ export async function handler(req: Request): Promise<Response> {
   const { user, email_data } = validated.payload;
   const actionType = email_data.email_action_type as EmailActionType;
 
-  // WHY: never fall back to the old address; the link must prove control of the new mailbox.
   if (actionType === "email_change" && (!user.new_email || user.new_email.trim() === "")) {
     logger.error("send-email-hook", "email_change payload missing new_email", {
       action: actionType,
@@ -178,7 +176,7 @@ export async function handler(req: Request): Promise<Response> {
   }
 
   try {
-    // WHY: GoTrue's site_url points at its own API, not at the web app that serves /confirm.
+    // GoTrue's site_url points at its own API, not at the web app that serves /confirm.
     const siteUrl = Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? email_data.site_url ?? "";
     const actionUrl = buildActionUrl(actionType, linkToken, siteUrl, email_data.redirect_to);
 
@@ -209,7 +207,7 @@ export async function handler(req: Request): Promise<Response> {
       return jsonResponse(502, { error: "Email could not be sent" });
     }
 
-    // WHY: record only after a confirmed send, or a failed send blocks GoTrue's retry.
+    // Record only after a confirmed send, or a failed send blocks GoTrue's retry.
     recordSent(dedupStore, dedupKey, now);
     logger.info("send-email-hook", "email sent", { action: actionType, to: maskedTo });
     return jsonResponse(200, {});

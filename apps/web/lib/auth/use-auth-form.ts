@@ -39,7 +39,7 @@ export function useAuthForm<T extends FieldValues>(
   const [isSubmitting, setIsSubmitting] = useState(false);
   const isSubmittingRef = useRef(false);
 
-  // eslint-disable-next-line react-hooks/refs
+  // eslint-disable-next-line react-hooks/refs -- the ref is read when the form submits, not during render
   const submit = form.handleSubmit(async (values) => {
     if (isSubmittingRef.current) return;
     isSubmittingRef.current = true;

@@ -1,41 +1,11 @@
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import { defineConfig, globalIgnores } from "eslint/config";
+import { noComments } from "./scripts/eslint/no-comments.mjs";
 
 const codeLines = { skipBlankLines: true, skipComments: true };
 
 const vendoredUi = ["apps/web/components/ui/**"];
-
-const toolDirective =
-  /^\s*(eslint|global|exported|@ts-|deno-(lint|fmt|types)|@deno-types|@vitest-|@jsx|prettier-ignore|(v8|c8|istanbul) ignore|\/\s*<reference|[@#]__PURE__|realtime: skipped)/;
-const jsTypeAnnotation = /^\*\s*@(type|satisfies|param|returns|typedef|import)\b/;
-
-const whyCommentsOnly = {
-  meta: {
-    type: "suggestion",
-    schema: [],
-    messages: {
-      noComment:
-        "Delete this comment and let the code say it. Keep one only for a constraint the code cannot show, as `WHY: ` plus one short sentence.",
-    },
-  },
-  create(context) {
-    const isJsFile = /\.[cm]?js$/.test(context.filename);
-    const isAllowed = ({ type, value }) =>
-      type === "Shebang" ||
-      value.trimStart().startsWith("WHY: ") ||
-      toolDirective.test(value) ||
-      (isJsFile && jsTypeAnnotation.test(value));
-
-    return {
-      Program() {
-        for (const comment of context.sourceCode.getAllComments()) {
-          if (!isAllowed(comment)) context.report({ loc: comment.loc, messageId: "noComment" });
-        }
-      },
-    };
-  },
-};
 
 export default defineConfig([
   globalIgnores([
@@ -97,7 +67,8 @@ export default defineConfig([
   {
     files: ["**/*.{ts,tsx,js,mjs,cjs}"],
     ignores: vendoredUi,
-    plugins: { local: { rules: { "why-comments-only": whyCommentsOnly } } },
-    rules: { "local/why-comments-only": "error" },
+    plugins: { local: { rules: { "no-comments": noComments } } },
+    linterOptions: { reportUnusedDisableDirectives: "error" },
+    rules: { "local/no-comments": "error" },
   },
 ]);

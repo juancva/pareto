@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/user-avatar";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
-// WHY: `image/*` would also accept SVG, which can carry scripts.
 const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
 export interface AvatarUploaderProps {

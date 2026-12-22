@@ -25,9 +25,7 @@ export function logStorageOperation(
         () => undefined,
         () => undefined,
       );
-  } catch {
-    // WHY: a failed log write must never break an upload.
-  }
+  } catch {}
 }
 
 export function extractStatusCode(err: unknown): number | null {

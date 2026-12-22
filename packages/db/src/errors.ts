@@ -31,7 +31,6 @@ export const AUTH_ERROR_MESSAGES: Record<string, string> = {
   session_not_found: "Your session has expired. Please request a new reset link.",
   flow_state_not_found: "Your reset link has expired. Please request a new one.",
   flow_state_expired: "Your reset link has expired. Please request a new one.",
-  // WHY: show this message only on the empty-identities sign-up path; elsewhere it reveals which emails are registered.
   user_already_exists: "An account with this email already exists.",
   over_email_send_rate_limit:
     "We just sent you an email. Please wait about a minute before requesting another.",

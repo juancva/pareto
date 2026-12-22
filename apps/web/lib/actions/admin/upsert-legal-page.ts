@@ -40,7 +40,6 @@ interface UpsertLegalPageRpcRow {
   updated_by_name: string | null;
 }
 
-// WHY: the RPC stores HTML verbatim, so this server-side sanitizing is the only XSS barrier.
 export async function upsertLegalPageAction(raw: unknown) {
   const parsed = upsertLegalPageSchema.safeParse(raw);
   if (!parsed.success) {
@@ -71,7 +70,6 @@ export async function upsertLegalPageAction(raw: unknown) {
       if (error) throw error;
       const row = data as unknown as UpsertLegalPageRpcRow;
 
-      // WHY: revalidateTag would serve the stale page once more; updateTag expires it at once.
       updateTag(LEGAL_PAGES_TAG);
 
       void logAudit({

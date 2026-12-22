@@ -40,7 +40,6 @@ export interface RateLimitResult {
   resetAt: number;
 }
 
-// WHY: clients can forge every x-forwarded-for hop except the last one.
 export function extractClientIp(req: Request): string | null {
   const cf = req.headers.get("cf-connecting-ip")?.trim();
   if (cf) return cf;
@@ -76,7 +75,6 @@ export function checkRateLimit(key: string, config: RateLimitConfig): RateLimitR
 
   if (!entry || now > entry.resetAt) {
     const resetAt = now + windowMs;
-    // WHY: delete before set, so a flood of new keys evicts its own entries and not active users.
     store.delete(key);
     store.set(key, { count: 1, resetAt });
     return { allowed: true, remaining: config.maxRequests - 1, resetAt };

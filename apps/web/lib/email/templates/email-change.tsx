@@ -52,7 +52,6 @@ export function EmailChangeEmail({
         </Text>
       ) : null}
       <EmailText>
-        {/* WHY: this copy must not reveal whether an account exists. */}
         This link expires in 24 hours. If you did not request this change, please contact us
         immediately.
       </EmailText>

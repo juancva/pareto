@@ -34,7 +34,7 @@ export async function updateSession(request: NextRequest) {
     },
   );
 
-  // WHY: code between createServerClient and getClaims can log users out at random.
+  // Code between createServerClient and getClaims can log users out at random.
   const { data } = await supabase.auth.getClaims();
   const user = data?.claims;
 
@@ -46,7 +46,6 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // WHY: this is only a fast path; the admin layout and RLS are the security boundary.
   if (
     user &&
     isUnderAdmin(request.nextUrl.pathname) &&
@@ -69,6 +68,5 @@ export async function updateSession(request: NextRequest) {
     });
   }
 
-  // WHY: return this same response, or the refreshed session cookies are lost.
   return supabaseResponse;
 }

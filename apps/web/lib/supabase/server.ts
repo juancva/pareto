@@ -2,7 +2,6 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { env } from "@/lib/env";
 
-// WHY: create one client per request; a shared one leaks a session into another user's request.
 export async function createClient() {
   const cookieStore = await cookies();
 
@@ -20,7 +19,7 @@ export async function createClient() {
               cookieStore.set(name, value, options),
             );
           } catch {
-            // WHY: Server Components cannot write cookies; proxy.ts refreshes the session instead.
+            // Server Components cannot write cookies; proxy.ts refreshes the session instead.
           }
         },
       },

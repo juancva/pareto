@@ -25,7 +25,6 @@ export function RealtimeRefreshListener({
   useEffect(() => {
     const supabase = createClient();
 
-    // WHY: the broadcast fires before the server action clears the cache, so an immediate refresh reloads stale data.
     let refreshTimer: ReturnType<typeof setTimeout> | null = null;
     const scheduleRefresh = () => {
       if (refreshTimer) clearTimeout(refreshTimer);

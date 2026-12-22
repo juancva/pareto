@@ -10,7 +10,6 @@ export default defineConfig({
     setupFiles: ["./vitest.setup.ts"],
     passWithNoTests: true,
     pool: "threads",
-    // WHY: E2E specs share one browser, so parallel files would collide.
     fileParallelism: process.env.E2E === "1" ? false : true,
     globalSetup: process.env.E2E === "1" ? ["./tests/e2e/global-setup.ts"] : [],
     ...(process.env.E2E === "1" ? { hookTimeout: 40000, testTimeout: 60000 } : {}),

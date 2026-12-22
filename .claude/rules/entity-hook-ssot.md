@@ -16,7 +16,7 @@ Flag when ALL of these are true:
 1. Editing a `.ts` or `.tsx` file under `apps/web/**` (NOT `packages/**`, tests, migrations, or server-side files)
 2. The file contains `supabase.rpc("get_` or `supabase.from("` targeting a listed entity
 3. The file does NOT import the canonical hook for that entity from `@repo/hooks`
-4. No `WHY: ` comment above the query explains the bypass
+4. The file has no approved `local/no-comments` count in `eslint-suppressions.json` for this bypass
 
 ## READ-path entities (trigger on these)
 
@@ -36,7 +36,7 @@ Flag when ALL of these are true:
 - File is a `"use server"` module (Server Actions)
 - Query is a mutation: RPC name contains `update_`, `delete_`, `create_`, `deactivate_`, `reactivate_`, `change_`, `reset_`
 - Query is fire-and-forget: RPC name contains `touch_`, `track_`, `log_`, `record_`
-- A `WHY: ` comment above the query names the constraint that forces the bypass
+- The owner approved the bypass: the file has a `local/no-comments` count in `eslint-suppressions.json` for the sentence above the query that names the constraint. A comment without that count authorizes nothing
 - File already imports the canonical hook AND the raw call is for a different purpose (seeding, testing)
 - Live Query seeding code (`setQueryData`/`prefetchQuery` + `dehydrate` in a layout or a seed helper like `lib/auth/profile-cache.ts`): it populates the SAME cache slot the canonical hook reads; exempt per `.claude/rules/realtime-rsc-boundary.md`
 
@@ -47,8 +47,8 @@ Flag when ALL of these are true:
 Use `{useX}()` from `@repo/hooks` instead. All DTO mapping, URL derivation,
 and realtime subscriptions are handled by the hook.
 
-If a constraint forces the raw call, say it above the query:
-// WHY: {constraint in one short sentence}
+If a constraint outside our code forces the raw call, stop and ask the owner to approve
+an entry in `eslint-suppressions.json`. A comment alone does not authorize it.
 ```
 
 ## Trigger B: raw DTO cast in a Server Component (should-fix)

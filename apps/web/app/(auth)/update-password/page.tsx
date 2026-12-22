@@ -11,7 +11,7 @@ export default async function Page({
 }: {
   searchParams: Promise<{ code?: string; recovery?: string }>;
 }) {
-  // WHY: @supabase/ssr strips ?code= in the browser before the form can read it.
+  // @supabase/ssr strips ?code= in the browser before the form can read it.
   const { code, recovery } = await searchParams;
   const cameViaRecovery = Boolean(code || recovery);
 

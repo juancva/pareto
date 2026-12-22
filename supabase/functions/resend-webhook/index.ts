@@ -27,7 +27,6 @@ const EVENT_TYPE_MAP: Record<string, string> = {
 
 const TEXT_ENCODER = new TextEncoder();
 
-// WHY: compare every byte, because an early return leaks the signature through timing.
 function timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) return false;
   let diff = 0;
@@ -108,7 +107,6 @@ export async function handler(req: Request): Promise<Response> {
     return envelopeError("VAL_001", "Method not allowed", 405, { origin });
   }
 
-  // WHY: rate limit before the HMAC, or attackers get unlimited signature guesses.
   const rlKey = rateLimitKeyFromRequest(req, "resend-webhook");
   if (!rlKey) {
     return envelopeError("VAL_006", "Missing client IP header", 400, { origin });
@@ -128,7 +126,6 @@ export async function handler(req: Request): Promise<Response> {
     );
   }
 
-  // WHY: the signature covers the raw bytes, so verify before parsing JSON.
   const cap = await readWithBodyCap(req, MAX_BODY_BYTES);
   if (!cap.ok) {
     return envelopeError("VAL_005", "Payload too large", 413, { origin });
@@ -182,7 +179,6 @@ export async function handler(req: Request): Promise<Response> {
   const emailId =
     event.data && typeof event.data.email_id === "string" ? event.data.email_id : null;
 
-  // WHY: answer 200 to unknown events, or Resend retries them forever.
   const mappedType = eventType ? EVENT_TYPE_MAP[eventType] : undefined;
   if (!mappedType || !emailId) {
     console.warn(

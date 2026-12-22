@@ -5,7 +5,6 @@ const ALLOWED_ORIGINS =
     .map((o) => o.trim())
     .filter(Boolean) ?? [];
 
-// WHY: treat an unset ENV as production, so a misconfigured deploy fails closed.
 if (!ALLOWED_ORIGINS.length && Deno.env.get("ENV") !== "development") {
   throw new Error(
     "ALLOWED_ORIGINS must be set when ENV is not 'development'. " +

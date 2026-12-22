@@ -64,7 +64,6 @@ export default function EmailChangeEmail({
           >
             {newEmail}
           </Text>
-          {/* WHY: this copy must not reveal whether an account exists. */}
           <Text style={styles.paragraph}>
             This link expires in 24 hours. If you did not request this change, please contact us
             immediately.

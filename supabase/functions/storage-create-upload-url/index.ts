@@ -16,7 +16,6 @@ const SOURCE = "storage-create-upload-url";
 
 const RATE_LIMIT_CONFIG = { maxRequests: 20, windowSeconds: 60 };
 
-// WHY: never call setSession here; concurrent requests in the isolate share this client.
 const adminSupabase = createServiceClient();
 const trackError = makeTrackError(SOURCE, adminSupabase);
 

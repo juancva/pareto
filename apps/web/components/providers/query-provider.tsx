@@ -19,7 +19,6 @@ function QueryProvider({ children }: { children: React.ReactNode }) {
     () =>
       new QueryClient({
         queryCache: new QueryCache({
-          // WHY: pass queryKey as an array; the scrubber cannot redact personal data inside a JSON string.
           onError: (error, query) => {
             reportError(error, {
               context: "react-query",

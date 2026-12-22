@@ -83,7 +83,6 @@ export function profileQueryOptions(client: ParetoClient) {
       if (error) throw toAppError(error);
       if (!data) return null;
       if (!isProfileRaw(data)) {
-        // WHY: log only the keys, because the values contain personal data.
         console.error("[pareto/hooks] Unexpected profile shape from get_my_profile RPC", {
           shape: Object.keys((data ?? {}) as Record<string, unknown>),
         });

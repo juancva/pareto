@@ -67,7 +67,6 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
         return;
       }
 
-      // WHY: swallow this error, so the UI does not reveal whether the email is registered.
       try {
         const { error } = await sendMagicLink(email);
         if (error && error.status === 429) throw error;

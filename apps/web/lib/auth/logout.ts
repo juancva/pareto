@@ -10,9 +10,7 @@ export function performLogout(): Promise<void> {
         credentials: "include",
         keepalive: true,
       });
-    } catch {
-      // WHY: the redirect must happen even when the network is down.
-    }
+    } catch {}
   })();
 
   inFlightLogout = request;

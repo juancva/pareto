@@ -19,7 +19,7 @@ const securityHeaders = [
     value: "max-age=63072000; includeSubDomains; preload",
   },
   {
-    // WHY: Next.js hydration scripts need 'unsafe-inline' until the app uses nonces.
+    // Next.js hydration scripts need 'unsafe-inline' until the app uses nonces.
     key: "Content-Security-Policy",
     value: (() => {
       const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";

@@ -76,7 +76,6 @@ export async function upsertAppSettingAction(raw: unknown) {
       },
     });
 
-    // WHY: revalidateTag would serve the stale settings once more; updateTag expires them at once.
     if (input.isPublic) {
       updateTag(PUBLIC_APP_SETTINGS_TAG);
     }

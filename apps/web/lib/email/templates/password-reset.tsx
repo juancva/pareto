@@ -37,7 +37,6 @@ export function PasswordResetEmail({
         choose a new password.
       </EmailText>
       <EmailText>
-        {/* WHY: this copy must not reveal whether an account exists. */}
         This link expires in 1 hour. If you did not request a password reset, you can safely ignore
         this email. Your password will not change.
       </EmailText>

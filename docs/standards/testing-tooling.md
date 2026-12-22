@@ -59,9 +59,16 @@ Rules:
 
 One config for the whole repo: `eslint.config.mjs` at the root covers `apps/`, `packages/`, `supabase/functions/` and `scripts/`. Limits, as errors: file 800 code lines, function 80, cyclomatic complexity 15, nesting 4, parameters 4. Test files skip the function limit; `components/ui/` (third-party) skips all of them. Reasoning and how to split: `standards` → `code-quality.md` § Size and complexity limits.
 
-`eslint-suppressions.json` holds the violations that existed when the limits arrived. It only shrinks: after splitting a function run `pnpm lint --prune-suppressions` and commit the file. Never run `--suppress-all` or `--suppress-rule` to get a change through. It counts violations per file and rule, so a listed function can still grow: when you touch one, split it.
+`eslint-suppressions.json` holds the violations that existed when the limits arrived. It only shrinks: after splitting a function run `pnpm lint --prune-suppressions` and commit the file. Never run `--suppress-all` or `--suppress-rule` to get a change through; the one exception is an approved comment, below. It counts violations per file and rule, so a listed function can still grow: when you touch one, split it.
 
-**No comments.** The local rule `local/why-comments-only` (in `eslint.config.mjs`) rejects every comment except two kinds: directives a tool reads (`eslint-*`, `@ts-*`, `@vitest-*`, `realtime: skipped`, `@type` in JS files) and `WHY: ` plus one short sentence. Use `WHY: ` only for a constraint the code cannot show and whose loss would cause a harmful edit: a security reason, a vendor bug, a required order. The same policy applies to SQL, shell, CSS, YAML and TOML, where no linter checks it.
+**No comments.** The local rule `local/no-comments` (in `scripts/eslint/no-comments.mjs`) rejects every comment except complete tool directives. `components/ui/` is exempt. What it accepts:
+
+- `eslint-disable*` that names its rules and ends in ` -- reason`. A disable that no longer hides anything is an error, and `local/no-comments` cannot be disabled inline.
+- `@ts-expect-error`, `@vitest-environment`, `deno-lint-ignore`, `prettier-ignore` and the other directives listed in the rule.
+- `realtime: skipped: {reason}: authorized by {name} on {YYYY-MM-DD}`, on one line.
+- `/** @type {...} */` and its relatives, in JS files only.
+
+Put the reason in a name, a type or a test that fails when the handling is removed. A comment survives only when all three are true: a competent agent would otherwise make a harmful edit; the cause is outside our code (vendor, platform, protocol); and no name, type, test, lint rule or error message can carry it. It is one short sentence with no prefix, and the owner approves it as a count for `local/no-comments` in `eslint-suppressions.json`. Record an approved one with `pnpm lint --suppress-rule local/no-comments`: this is the only use of that flag, and the diff must show only the approved counts. The same test applies to SQL, shell, CSS, YAML and TOML, where only review enforces it.
 
 ---
 

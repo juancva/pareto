@@ -15,7 +15,7 @@ export function CookieConsentBanner() {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- consent is only readable in the browser, after hydration
     if (getConsentStatus() === null) setVisible(true);
 
     return subscribeToConsentChanges((status) => {

@@ -85,7 +85,7 @@ Hierarchy: **RPC > Edge Function > Route Handler > Server Action**. Use the simp
 - **Path aliases:** Always `@/` (never relative `../`)
 - **Semantic CSS tokens:** `bg-background`, `text-foreground` (never `bg-white`, `text-black`)
 - **Named exports** for all components. `export default` only where Next.js needs it (pages, layouts)
-- **Comments:** only tool directives and `WHY: `, enforced by lint
+- **Comments:** none, only complete tool directives, enforced by lint
 - **Env vars:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 
 ## Security Rules (CRITICAL, inviolable)

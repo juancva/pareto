@@ -4,6 +4,11 @@
       "count": 1
     }
   },
+  "apps/web/app/(auth)/update-password/page.tsx": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
   "apps/web/app/api/auth/post-signup-email/route.ts": {
     "complexity": {
       "count": 1
@@ -180,8 +185,33 @@
       "count": 1
     }
   },
+  "apps/web/lib/supabase/proxy.ts": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "apps/web/lib/supabase/server.ts": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "apps/web/next.config.ts": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
   "packages/hooks/src/queries/admin-audit-logs.ts": {
     "complexity": {
+      "count": 1
+    }
+  },
+  "packages/hooks/src/use-realtime-profile.ts": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "packages/storage/src/_internal/compress-image.ts": {
+    "local/no-comments": {
       "count": 1
     }
   },
@@ -236,6 +266,9 @@
   "supabase/functions/send-email-hook/index.ts": {
     "complexity": {
       "count": 1
+    },
+    "local/no-comments": {
+      "count": 2
     },
     "max-lines-per-function": {
       "count": 1
