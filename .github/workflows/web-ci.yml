@@ -162,6 +162,9 @@ jobs:
       - name: Bake GoTrue email templates
         run: bash .claude/skills/setup-providers/scripts/build-auth-templates.sh "Pareto" "support@example.com"
 
+      - name: Write the storage functions env
+        run: echo "ALLOWED_ORIGINS=http://localhost:3000" > supabase/functions/.env
+
       - name: Start Supabase (migrations + seed)
         run: npx supabase@$SUPABASE_CLI start
 
