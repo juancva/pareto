@@ -173,6 +173,16 @@ describe("generateRecoveryLinkAction", () => {
         }),
       );
     });
+
+    it("sends the link to a page that reads the #access_token hash in the browser", async () => {
+      await generateRecoveryLinkAction({ email: "user@example.com" });
+
+      expect(mockGenerateLink).toHaveBeenCalledWith(
+        expect.objectContaining({
+          options: { redirectTo: "https://example.test/update-password" },
+        }),
+      );
+    });
   });
 
   describe("input validation", () => {

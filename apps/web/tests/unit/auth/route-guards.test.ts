@@ -20,6 +20,7 @@ vi.mock("@/lib/logging", () => ({
 }));
 
 import { requireActiveUser, requireRole } from "@/lib/auth/guards";
+import AdminLayout from "@/app/(app)/admin/layout";
 
 const mockRedirect = vi.mocked(redirect);
 
@@ -188,5 +189,15 @@ describe("requireRole", () => {
     } catch {}
 
     expect(mockRedirect).toHaveBeenCalledWith("/portal/dashboard");
+  });
+});
+
+describe("AdminLayout", () => {
+  it("turns a non-admin away by itself, without relying on the proxy", async () => {
+    vi.clearAllMocks();
+    makeRedirectThrow();
+    mockRpc.mockResolvedValueOnce({ data: ACTIVE_PROFILE, error: null });
+
+    await expect(AdminLayout({ children: null })).rejects.toThrow("/portal/dashboard");
   });
 });

@@ -137,19 +137,19 @@ describe("useProfile", () => {
     expect(mockToAppError).toHaveBeenCalledWith(dbErr);
   });
 
-  it("calls console.error and throws FALLBACK when response fails shape guard", async () => {
-    const malformed = { id: "user-abc", email: 123, app_role: "unknown" };
+  it("logs only the keys of a malformed profile, never its personal data", async () => {
+    const malformed = { id: "user-abc", email: "maria@example.com", app_role: "unknown" };
     mockRpc.mockResolvedValue({ data: malformed, error: null });
     const { Wrapper } = makeWrapper();
     mockConsoleError.mockClear();
 
     const { result } = renderHook(() => useProfile(), { wrapper: Wrapper });
 
-    await waitFor(() => result.current.isError);
-    expect(mockConsoleError).toHaveBeenCalledWith(
-      expect.stringContaining("[pareto/hooks]"),
-      expect.objectContaining({ shape: Object.keys(malformed) }),
-    );
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(mockConsoleError).toHaveBeenCalledWith(expect.stringContaining("[pareto/hooks]"), {
+      shape: ["id", "email", "app_role"],
+    });
+    expect(JSON.stringify(mockConsoleError.mock.calls)).not.toContain("maria@example.com");
   });
 
   it("caches data under profileKeys.mine() query key", async () => {

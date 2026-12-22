@@ -1,0 +1,88 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+
+type AuthListener = (event: string, session: { user: { id: string } } | null) => void;
+
+const { mockSignUp, mockPush, mockLogAuthEvent, auth } = vi.hoisted(() => ({
+  mockSignUp: vi.fn(),
+  mockPush: vi.fn(),
+  mockLogAuthEvent: vi.fn(),
+  auth: { listener: null as AuthListener | null },
+}));
+
+vi.mock("@repo/db", () => ({
+  createClient: () => ({
+    auth: {
+      signUp: mockSignUp,
+      onAuthStateChange: (listener: AuthListener) => {
+        auth.listener = listener;
+        return { data: { subscription: { unsubscribe: vi.fn() } } };
+      },
+    },
+  }),
+}));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: mockPush }),
+  useSearchParams: () => new URLSearchParams("return-url=/portal/team"),
+}));
+vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
+vi.mock("@/lib/auth/server-actions", () => ({
+  logAuthEvent: mockLogAuthEvent,
+  recordConsent: vi.fn(),
+}));
+vi.mock("@/components/auth/oauth-buttons", () => ({ OAuthButtons: () => null }));
+
+import { SignUpForm } from "@/components/auth/sign-up-form";
+
+function submitSignUp() {
+  render(<SignUpForm />);
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "new@example.com" } });
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: "Str0ngPass!" } });
+  fireEvent.change(screen.getByLabelText("Confirm password"), {
+    target: { value: "Str0ngPass!" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
+}
+
+describe("SignUpForm", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockLogAuthEvent.mockResolvedValue({});
+    mockSignUp.mockResolvedValue({
+      data: { user: { id: "new-user", identities: [{ id: "identity" }] }, session: null },
+      error: null,
+    });
+  });
+
+  it("sends the confirmation link through /callback, which signs the user in before the target page", async () => {
+    submitSignUp();
+
+    await waitFor(() => expect(mockSignUp).toHaveBeenCalledOnce());
+    const link = new URL(mockSignUp.mock.calls[0]![0].options.emailRedirectTo);
+    expect(link.origin + link.pathname).toBe("https://app.example.com/callback");
+    expect(link.searchParams.get("next")).toBe("/portal/team");
+  });
+
+  it("shows an error instead of the success page when the email is already registered", async () => {
+    mockSignUp.mockResolvedValue({
+      data: { user: { id: "decoy", identities: [] }, session: null },
+      error: null,
+    });
+
+    submitSignUp();
+
+    expect(await screen.findByText(/Unable to create account/)).toBeInTheDocument();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it("completes the sign-up only for its own user, not for one who signs in on another tab", async () => {
+    submitSignUp();
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/sign-up-success"));
+
+    act(() => auth.listener?.("SIGNED_IN", { user: { id: "someone-else" } }));
+    expect(mockLogAuthEvent).not.toHaveBeenCalled();
+
+    act(() => auth.listener?.("SIGNED_IN", { user: { id: "new-user" } }));
+    expect(mockLogAuthEvent).toHaveBeenCalledExactlyOnceWith("signup");
+  });
+});

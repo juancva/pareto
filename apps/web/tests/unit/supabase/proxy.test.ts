@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest, NextResponse } from "next/server";
+import { createServerClient } from "@supabase/ssr";
 
 const { mockGetClaims } = vi.hoisted(() => ({
   mockGetClaims: vi.fn(),
@@ -294,14 +295,24 @@ describe("updateSession", () => {
   });
 
   describe("supabaseResponse cookie contract", () => {
-    it("returns a response that has the cookies from the supabase client (contract: always return supabaseResponse)", async () => {
-      mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-xyz" } } });
-      const req = makeRequest("/portal/dashboard");
+    it("sends the refreshed session cookie to the browser and to the page it renders", async () => {
+      mockGetClaims.mockImplementation(async () => {
+        const { cookies } = vi.mocked(createServerClient).mock.lastCall![2];
+        await cookies.setAll!(
+          [{ name: "sb-auth-token", value: "refreshed", options: { path: "/", httpOnly: true } }],
+          {},
+        );
+        return { data: { claims: { sub: "user-xyz" } } };
+      });
 
-      const res = await updateSession(req);
+      const res = await updateSession(makeRequest("/portal/dashboard"));
 
-      expect(res).toBeInstanceOf(NextResponse);
-      expect(typeof res.cookies).toBe("object");
+      expect(res.cookies.get("sb-auth-token")).toMatchObject({
+        value: "refreshed",
+        path: "/",
+        httpOnly: true,
+      });
+      expect(res.headers.get("x-middleware-request-cookie")).toContain("sb-auth-token=refreshed");
     });
   });
 

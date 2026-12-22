@@ -69,6 +69,38 @@ function setWindowHash(hash: string) {
   });
 }
 
+describe("UpdatePasswordForm: who may change the password", () => {
+  function emitAuthEvent(event: string, session: unknown) {
+    mockOnAuthStateChange.mockImplementation((callback: (e: string, s: unknown) => void) => {
+      callback(event, session);
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    });
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetSession.mockResolvedValue({ data: { session: { user: {} } }, error: null });
+    setWindowHash("");
+  });
+
+  it("stays locked for an ordinary open session", async () => {
+    emitAuthEvent("INITIAL_SESSION", { user: {} });
+
+    render(<UpdatePasswordForm />);
+
+    expect(await screen.findByRole("heading", { name: /link expired/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /save new password/i })).not.toBeInTheDocument();
+  });
+
+  it("unlocks after a recovery link", async () => {
+    emitAuthEvent("PASSWORD_RECOVERY", { user: {} });
+
+    render(<UpdatePasswordForm />);
+
+    expect(await screen.findByRole("button", { name: /save new password/i })).toBeInTheDocument();
+  });
+});
+
 describe("UpdatePasswordForm — adoptHashSession", () => {
   beforeEach(() => {
     vi.clearAllMocks();

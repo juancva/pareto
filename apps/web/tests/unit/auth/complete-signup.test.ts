@@ -87,6 +87,24 @@ describe("completeSignup", () => {
     );
   });
 
+  it("waits for the welcome request, which a redirect would otherwise cut off", async () => {
+    let finishRequest!: (result: { ok: boolean }) => void;
+    mockTriggerWelcomeEmail.mockReturnValue(
+      new Promise((resolve) => {
+        finishRequest = resolve;
+      }),
+    );
+    const onDone = vi.fn();
+
+    const signup = run("welcome=1").then(onDone);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(onDone).not.toHaveBeenCalled();
+
+    finishRequest({ ok: true });
+    await signup;
+    expect(onDone).toHaveBeenCalledOnce();
+  });
+
   it("does not trigger the welcome email without a session", async () => {
     await run("welcome=1", null);
     expect(mockTriggerWelcomeEmail).not.toHaveBeenCalled();
