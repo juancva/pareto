@@ -196,8 +196,7 @@ After running the script, verify everything works:
 ```bash
 cd ~/code/<project-name>
 pnpm install
-supabase start
-pnpm supabase:reset      # applies migrations + seed
+pnpm dev:start           # creates local secrets, applies migrations + seed, starts Next.js
 
 # Verify it compiles and passes checks
 pnpm typecheck           # TypeScript across the monorepo (NOT `npx tsc --noEmit`:

@@ -212,7 +212,11 @@ sedi -e "s|127.0.0.1:3000|127.0.0.1:${DEV_PORT}|g" \
      -e "s|localhost:3000|localhost:${DEV_PORT}|g" "$CONFIG_TOML"
 
 # Update DEV_PORT default and package filter in dev-start.sh
-sedi "s/DEV_PORT:-3000/DEV_PORT:-${DEV_PORT}/" "$TARGET_DIR/scripts/dev-start.sh"
+sedi "s/DEV_PORT_DEFAULT=\$((3000 +/DEV_PORT_DEFAULT=\$((${DEV_PORT} +/" "$TARGET_DIR/scripts/dev-start.sh"
+grep -q "DEV_PORT_DEFAULT=\$((${DEV_PORT} +" "$TARGET_DIR/scripts/dev-start.sh" || {
+  echo "ERROR: could not set the dev port in scripts/dev-start.sh. Aborting."
+  exit 1
+}
 # Note: @repo/ is the neutral workspace scope — no rename needed on fork.
 
 # Update .env.local.example with correct ports
@@ -286,9 +290,7 @@ echo ""
 echo "Next steps:"
 echo "  cd $TARGET_DIR"
 echo "  pnpm install"
-echo "  supabase start"
-echo "  supabase db reset"
-echo "  pnpm dev:start"
+echo "  pnpm dev:start   # creates local secrets, starts Supabase and Next.js"
 echo ""
 echo "Then customize:"
 echo "  1. CLAUDE.md (fill in <FILL_IN> placeholders: project purpose, routes, PM tool)"
