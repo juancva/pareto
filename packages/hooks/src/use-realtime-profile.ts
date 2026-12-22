@@ -33,16 +33,26 @@ function startProfileRealtime(queryClient: QueryClient): () => void {
   let cancelled = false;
   let signedOut = false;
 
+  const refreshRoleClaim = async (role: string) => {
+    const { data } = await supabase.auth.getClaims();
+    const claimRole = (data?.claims as { app_role?: string } | undefined)?.app_role ?? null;
+    if (role === claimRole) return role;
+    const { error } = await supabase.auth.refreshSession();
+    if (error && !signedOut) throw error;
+    return role;
+  };
+
   const syncRoleClaim = async () => {
-    try {
-      const profile = await queryClient.fetchQuery(profileQueryOptions(supabase));
-      if (!profile || cancelled || signedOut) return;
-      const { data } = await supabase.auth.getClaims();
-      const claimRole = (data?.claims as { app_role?: string } | undefined)?.app_role ?? null;
-      if (profile.appRole !== claimRole) {
-        await supabase.auth.refreshSession();
-      }
-    } catch {}
+    const { queryKey } = profileQueryOptions(supabase);
+    await queryClient.prefetchQuery(profileQueryOptions(supabase));
+    const role = queryClient.getQueryData(queryKey)?.appRole;
+    if (!role || cancelled || signedOut) return;
+    await queryClient.prefetchQuery({
+      queryKey: [...profileKeys.all, "role-claim", role],
+      queryFn: () => refreshRoleClaim(role),
+      staleTime: 0,
+      gcTime: 0,
+    });
   };
 
   const setup = async () => {
