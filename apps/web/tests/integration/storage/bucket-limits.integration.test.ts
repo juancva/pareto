@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createClient } from "@supabase/supabase-js";
-import { FILE_UPLOAD_MAX_SIZE_BYTES, FILE_UPLOAD_MIME_TYPES } from "@/lib/storage/constants";
+import { FILE_UPLOAD_MAX_SIZE_BYTES, FILE_UPLOAD_MIME_TYPES } from "@repo/storage";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");

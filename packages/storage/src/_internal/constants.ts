@@ -1,7 +1,6 @@
 export const AVATARS_BUCKET = "avatars";
 export const FILES_BUCKET = "files";
 export const TEMP_BUCKET = "temp";
-export const SIGNED_URL_EXPIRY_SECONDS = 3600;
 
 export const ALLOWED_UPLOAD_BUCKETS = new Set([FILES_BUCKET, TEMP_BUCKET]);
 
@@ -32,15 +31,6 @@ export const MIME_EXTENSIONS: Record<string, string> = {
   "image/webp": "webp",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
-};
-
-export const MIME_LABELS: Record<string, string> = {
-  "application/pdf": "PDF",
-  "image/jpeg": "JPG",
-  "image/png": "PNG",
-  "image/webp": "WebP",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "DOCX",
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "XLSX",
 };
 
 export const AVATAR_CACHE_CONTROL = "60";
