@@ -19,6 +19,16 @@ vi.mock("browser-image-compression", () => ({
 
 import { makeJpegFile, makePngFile } from "./_internal/test-helpers";
 
+function httpError(context: Response): Error {
+  const error = new Error("Edge Function returned a non-2xx status code");
+  return Object.assign(error, { name: "FunctionsHttpError", context });
+}
+
+function refusal(code: string, status: number) {
+  const envelope = { data: null, error: { code, message: "Text of the function" } };
+  return { data: null, error: httpError(new Response(JSON.stringify(envelope), { status })) };
+}
+
 function makeFile(name = "document.pdf", type = "application/pdf", sizeBytes = 1024): File {
   const content = new Uint8Array(sizeBytes);
   return new File([content], name, { type });
@@ -171,17 +181,24 @@ describe("uploadFile", () => {
     expect(imageCompression).not.toHaveBeenCalled();
   });
 
-  it("throws user-friendly message when EF returns an error envelope", async () => {
+  it.each([
+    ["invalid_mime", 400, "file_type_unsupported"],
+    ["rate_limit_exceeded", 429, "rate_limited"],
+  ])("explains the %s that the function answers with status %i", async (code, status, expected) => {
+    mockInvoke.mockResolvedValueOnce(refusal(code, status));
+
+    const file = makeFile("doc.pdf", "application/pdf", 512);
+    await expect(uploadFile(file)).rejects.toMatchObject({ code: expected });
+  });
+
+  it("falls back to the general text when the failure has no envelope to read", async () => {
     mockInvoke.mockResolvedValueOnce({
-      data: {
-        data: null,
-        error: { code: "invalid_mime", message: "This file type is not allowed." },
-      },
-      error: null,
+      data: null,
+      error: httpError(new Response("<html>Bad gateway</html>", { status: 502 })),
     });
 
     const file = makeFile("doc.pdf", "application/pdf", 512);
-    await expect(uploadFile(file)).rejects.toMatchObject({ code: "file_type_unsupported" });
+    await expect(uploadFile(file)).rejects.toMatchObject({ code: "unexpected" });
   });
 
   it("throws user-friendly message when EF invoke itself errors", async () => {
@@ -302,10 +319,7 @@ describe("linkFile", () => {
   });
 
   it("throws when EF returns error envelope", async () => {
-    mockInvoke.mockResolvedValueOnce({
-      data: { data: null, error: { code: "not_found", message: "File not found." } },
-      error: null,
-    });
+    mockInvoke.mockResolvedValueOnce(refusal("not_found", 404));
 
     await expect(linkFile("f-id", { type: "documents", id: "e-id" })).rejects.toMatchObject({
       code: "not_found",
@@ -340,10 +354,7 @@ describe("deleteFile", () => {
   });
 
   it("throws when EF returns error envelope", async () => {
-    mockInvoke.mockResolvedValueOnce({
-      data: { data: null, error: { code: "not_found", message: "File not found." } },
-      error: null,
-    });
+    mockInvoke.mockResolvedValueOnce(refusal("not_found", 404));
 
     await expect(deleteFile("f-id")).rejects.toMatchObject({ code: "not_found" });
   });
