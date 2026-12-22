@@ -273,6 +273,8 @@ A signed-in person who opens `/login` goes to their destination. The proxy decid
 
 Redirect targets from the URL go through `validateRedirectUrl()` (`apps/web/lib/auth/redirect.ts`), in every form and route. It is the only validator: it accepts relative paths, parses them instead of matching a blocklist that encoding can bypass, and returns a safe default otherwise. It rejects the pages that ask for credentials again, such as `/login`, because they would loop. The parameter is `return-url`. An expired session keeps it; a deliberate logout does not, because on a shared device the path can reveal what the previous person was doing.
 
+Logging out ends only the session of that browser: pass `{ scope: "local" }` to `signOut()`, whose default ends the sessions of the person on every device. The `local` scope still revokes that session on the server.
+
 Recognize Supabase auth errors with `isAuthError()`, never with `"status" in err`, which matches any HTTP error.
 
 ### Role claim

@@ -33,7 +33,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const { data: userData } = await supabase.auth.getUser();
     userIdBeforeSignOut = userData.user?.id ?? null;
 
-    const { error } = await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut({ scope: "local" });
     if (error) {
       void logError("auth.logout", "signOut returned error", { message: error.message });
     }
