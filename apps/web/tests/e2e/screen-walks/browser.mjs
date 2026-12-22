@@ -37,6 +37,8 @@ const PAGE_FACTS = `(() => {
     h1: [...document.querySelectorAll('h1')].filter(shown).map((el) => el.innerText),
     skeletons: [...document.querySelectorAll('[data-slot=skeleton]')].filter(shown).length,
     scrollWidth: doc.scrollWidth, clientWidth: doc.clientWidth, wide: doc.scrollWidth > doc.clientWidth ? wide : [],
+    mainWide: (() => { const main = document.querySelector('main'); return main && main.scrollWidth > main.clientWidth + 1 ? [main.scrollWidth, main.clientWidth] : null; })(),
+    dialogOut: [...document.querySelectorAll('[role=dialog], [role=alertdialog], [role=menu]')].filter(shown).map((el) => el.getBoundingClientRect()).filter((r) => r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight).map((r) => [r.left, r.top, r.right, r.bottom]),
     textLength: document.body.innerText.trim().length,
   };
 })()`;
@@ -75,12 +77,13 @@ export class Browser {
 
   async open(target) {
     await this.start();
-    await this.run(["open", target.startsWith("http") ? target : `${APP}${target}`], 60_000);
     await this.declineCookies();
+    await this.run(["open", target.startsWith("http") ? target : `${APP}${target}`], 60_000);
   }
 
   async declineCookies() {
     if (this.declined) return;
+    await this.run(["open", `${APP}/legal/terms`], 60_000);
     const banner = '[aria-label="Cookie consent"] button:first-of-type';
     await until("the cookie banner", () => this.has(banner), 6000).catch(() => undefined);
     if (await this.has(banner)) {

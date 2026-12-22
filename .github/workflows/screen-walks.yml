@@ -17,7 +17,7 @@ env:
   SEND_EMAIL_HOOK_SECRET: "v1,whsec_cGFyZXRvLWNpLXBsYWNlaG9sZGVyLW5vdC1hLXJlYWwtc2VjcmV0LTAwMA=="
   PROXY_PORT: "55321"
   PROXY_URL: "http://127.0.0.1:55321"
-  WALK_FILTER: "smoke"
+  WALK_FILTER: ""
 
 jobs:
   walks:
@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [auth]
+        group: [auth, links, account, admin, strict]
     env:
       WALK_GROUP: ${{ matrix.group }}
     steps:
@@ -76,7 +76,18 @@ jobs:
           sed -i '/^\[auth.email\]$/,/^\[/ s/^enable_confirmations = false$/enable_confirmations = true/' supabase/config.toml
           sed -i '/^\[auth.email\]$/,/^\[/ s/^double_confirm_changes = false$/double_confirm_changes = true/' supabase/config.toml
           test "$(git diff --numstat supabase/config.toml | cut -f1)" = 6
+          cat >> supabase/config.toml <<'TOML'
+
+          [auth.external.github]
+          enabled = true
+          client_id = "stand-in"
+          secret = "stand-in"
+          redirect_uri = ""
+          url = "http://host.docker.internal:55400"
+          TOML
           echo 'NEXT_PUBLIC_AUTH_PROVIDERS=apple,github' >> "$GITHUB_ENV"
+          echo '127.0.0.1 host.docker.internal' | sudo tee -a /etc/hosts > /dev/null
+          node apps/web/tests/e2e/screen-walks/fake-github.mjs > /dev/null 2>&1 &
 
       - name: Start Supabase (migrations + seed)
         run: npx supabase@$SUPABASE_CLI start
