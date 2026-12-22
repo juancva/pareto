@@ -14,7 +14,7 @@ vi.mock("@/components/auth/auth-split-layout", () => ({
 
 import AuthErrorPage from "@/app/(auth)/error/page";
 import SignUpSuccessPage from "@/app/(auth)/sign-up-success/page";
-import { logBrowserFailure } from "@/lib/errors/log-browser-failure";
+import { reportError } from "@/lib/observability";
 
 const BUTTON = "Send a new link";
 
@@ -70,7 +70,8 @@ describe("asking for a new confirmation link", () => {
     await screen.findByText(/new link is on its way/);
 
     expect(second.container.textContent).toBe(accepted);
-    expect(logBrowserFailure).toHaveBeenCalledWith(
+    expect(reportError).toHaveBeenCalledWith(
+      expect.anything(),
       expect.objectContaining({
         source: "resend-confirmation",
         providerCode: "over_email_send_rate_limit",

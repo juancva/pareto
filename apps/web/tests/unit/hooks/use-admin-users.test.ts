@@ -28,7 +28,8 @@ vi.mock("@repo/db", () => ({
   })),
 }));
 
-vi.mock("@repo/db/errors", () => ({
+vi.mock("@repo/db/errors", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   toAppError: mockToAppError,
 }));
 

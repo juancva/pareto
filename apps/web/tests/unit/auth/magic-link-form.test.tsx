@@ -11,7 +11,7 @@ vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
 vi.mock("@/lib/auth/server-actions", () => ({ logAuthEvent: vi.fn().mockResolvedValue({}) }));
 
-import { logBrowserFailure } from "@/lib/errors/log-browser-failure";
+import { reportError } from "@/lib/observability";
 import { MagicLinkForm } from "@/components/auth/magic-link-form";
 
 async function screenAfterRequesting(email: string) {
@@ -51,10 +51,11 @@ describe("MagicLinkForm", () => {
       const text = await screenAfterRequesting("someone@example.com");
 
       expect(text).not.toContain("raw");
-      expect(logBrowserFailure).toHaveBeenCalledWith(
+      expect(reportError).toHaveBeenCalledWith(
+        expect.anything(),
         expect.objectContaining({ source: "magic-link", providerCode: code }),
       );
-      expect(JSON.stringify(vi.mocked(logBrowserFailure).mock.calls)).not.toContain("someone@");
+      expect(JSON.stringify(vi.mocked(reportError).mock.calls)).not.toContain("someone@");
     },
   );
 
@@ -86,7 +87,7 @@ describe("MagicLinkForm", () => {
 
     await screen.findByRole("button", { name: /resend in/i });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(logBrowserFailure).toHaveBeenCalledOnce();
+    expect(reportError).toHaveBeenCalledOnce();
     vi.useRealTimers();
   });
 });

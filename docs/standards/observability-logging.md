@@ -99,11 +99,11 @@ Tests at `apps/web/tests/unit/logging/sanitizer.test.ts` are mandatory (P1 prior
 | Server Action              | `withAction`, or `failAction(source, error)` outside it             | Logs the detail and returns `{ code, reference? }`, never a text                              |
 | Hook over an action        | `unwrapAction(await action(...))` (`apps/web/lib/actions/types.ts`) | Throws the `AppError` of a refused action                                                     |
 | Client `catch`             | `errorText(reportFailure(source, error))`                           | Reports once and gives the text to show. If the hook already reports, only `errorText(error)` |
-| Failure kept from the user | `reportHiddenFailure(source, error)`                                | Logs also the codes that `reportFailure` skips because the person fixes them alone            |
+| Failure kept from the user | `reportHiddenFailure(source, error)`                                | Reports also the codes that `reportFailure` skips because the person fixes them alone         |
 
 `reportFailure` and `failAction` live in `apps/web/lib/errors/`.
 
-- **Unknown failure:** the code is `unexpected`, the text is generic, and it carries a short reference. The same reference is in the `context` of the row in `system_logs`: `select * from system_logs where context->>'reference' = 'AB12CD34'`
+- **Unknown failure:** the code is `unexpected`, the text is generic, and it carries a short reference. A failure on the server has it in `system_logs`: `select * from system_logs where context->>'reference' = 'AB12CD34'`. A failure in the browser has it in PostHog, as the `reference` property; without PostHog it leaves no record, because no endpoint takes error reports from a browser
 - **Generic text** for account existence, permissions and internal failures. **Specific text** for what the person can fix
 - **New failure:** add the code to `ERROR_TEXT` and, if a provider sends it, one line to `PROVIDER_CODES`. An Edge Function keeps its own envelope codes; map them there too
 - `apps/web/lib/email/` keeps its own `EMAIL_NNN` codes for the server log; they never reach a person

@@ -9,7 +9,6 @@ vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.
 import AppErrorScreen from "@/app/error";
 import AccountErrorScreen from "@/app/(account)/account/error";
 import AuthErrorPage from "@/app/(auth)/error/page";
-import { logBrowserFailure } from "@/lib/errors/log-browser-failure";
 
 const RAW = "relation profiles does not exist";
 
@@ -25,7 +24,10 @@ describe.each([
 
     const reference = screen.getByRole("alert").textContent?.match(/Reference: ([0-9A-F]{8})/)?.[1];
     expect(screen.getByRole("alert")).not.toHaveTextContent(RAW);
-    expect(logBrowserFailure).toHaveBeenCalledWith(expect.objectContaining({ reference }));
+    expect(mockReportError).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ reference }),
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(retry).toHaveBeenCalledOnce();

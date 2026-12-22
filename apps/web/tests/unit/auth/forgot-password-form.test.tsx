@@ -11,7 +11,7 @@ vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
 vi.mock("@/lib/auth/server-actions", () => ({ logAuthEvent: vi.fn().mockResolvedValue({}) }));
 
-import { logBrowserFailure } from "@/lib/errors/log-browser-failure";
+import { reportError } from "@/lib/observability";
 import { ForgotPasswordForm } from "@/components/auth/forgot-password-form";
 
 async function screenAfterRequesting(email: string) {
@@ -52,10 +52,11 @@ describe("ForgotPasswordForm", () => {
       const text = await screenAfterRequesting("someone@example.com");
 
       expect(text).not.toContain("raw");
-      expect(logBrowserFailure).toHaveBeenCalledWith(
+      expect(reportError).toHaveBeenCalledWith(
+        expect.anything(),
         expect.objectContaining({ source: "forgot-password", providerCode: code }),
       );
-      expect(JSON.stringify(vi.mocked(logBrowserFailure).mock.calls)).not.toContain("someone@");
+      expect(JSON.stringify(vi.mocked(reportError).mock.calls)).not.toContain("someone@");
     },
   );
 

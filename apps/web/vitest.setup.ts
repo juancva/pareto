@@ -14,7 +14,3 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
   redirect: vi.fn(),
 }));
-
-vi.mock("@/lib/errors/log-browser-failure", () => ({
-  logBrowserFailure: vi.fn(() => Promise.resolve()),
-}));
