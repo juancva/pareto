@@ -108,6 +108,25 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
     expect(editAfter.error?.code).toBe(DENIED);
   });
 
+  it.each([
+    ["analytics_events", { event_name: "lifecycle.test" }],
+    ["email_logs", { to_email: "leaving@example.com", subject: "Hi", template: "lifecycle" }],
+  ])("deleting a user keeps their %s row without their id", async (table, values) => {
+    const leaving = await createUser(`with-${table.replace("_", "-")}`);
+    const row = await service
+      .from(table)
+      .insert({ user_id: leaving.id, ...values })
+      .select()
+      .single();
+    expect(row.error).toBeNull();
+
+    expect((await service.auth.admin.deleteUser(leaving.id)).error).toBeNull();
+    users.splice(users.indexOf(leaving), 1);
+
+    const after = await service.from(table).select().eq("id", row.data.id).single();
+    expect(after.data).toEqual({ ...row.data, user_id: null });
+  });
+
   it("lets only the trusted server record a consent", async () => {
     const forged = await first.client.rpc("record_consent", {
       p_user_id: first.id,
@@ -165,6 +184,35 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
     const activity = await service.from("user_activity").select().eq("user_id", paused.id);
     expect(activity.data).toEqual([]);
     await service.storage.from("avatars").remove([`${paused.id}/avatar.webp`]);
+  });
+
+  it("refuses every app asset write from a deactivated admin", async () => {
+    const admin = await createUser("paused-admin");
+    await setProfile(admin, { app_role: "admin" });
+    const assets = admin.client.storage.from("app-assets");
+    const image = (content: string) => new Blob([content], { type: "image/png" });
+    const existing = `lifecycle-${randomUUID()}.png`;
+    const added = `lifecycle-${randomUUID()}.png`;
+    expect((await assets.upload(existing, image("original"))).error).toBeNull();
+
+    try {
+      await setProfile(admin, { is_active: false, deactivated_at: new Date().toISOString() });
+
+      const answers = {
+        insert: (await assets.upload(added, image("added"))).error?.message ?? "allowed",
+        update: (await assets.update(existing, image("changed"))).error?.message ?? "allowed",
+        removed: (await assets.remove([existing])).data?.map(({ name }) => name),
+      };
+      expect(answers).toEqual({
+        insert: expect.stringMatching(/row-level security/),
+        update: expect.stringMatching(/row-level security/),
+        removed: [],
+      });
+      const kept = await service.storage.from("app-assets").download(existing);
+      expect(await kept.data?.text()).toBe("original");
+    } finally {
+      await service.storage.from("app-assets").remove([existing, added]);
+    }
   });
 
   it.each(["files", "temp"])("refuses an unsigned upload to the %s bucket", async (bucket) => {

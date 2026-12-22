@@ -42,7 +42,11 @@ function run(
   });
   return completeSignup({
     flags: new URLSearchParams(query),
-    requestHeaders: new Headers({ "user-agent": "vitest", "x-forwarded-for": "203.0.113.42" }),
+    requestHeaders: new Headers({
+      host: "claimed.example",
+      "user-agent": "vitest",
+      "x-forwarded-for": "203.0.113.42",
+    }),
     supabase: supabase as unknown as Params["supabase"],
     session: session as Params["session"],
     source,
@@ -52,6 +56,7 @@ function run(
 describe("completeSignup", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubGlobal("fetch", mockFetch);
     published.set("terms", 3).set("privacy", 2);
     mockReadLegalPage.mockImplementation(async (slug: string) => {
       const version = published.get(slug);
@@ -60,7 +65,10 @@ describe("completeSignup", () => {
     mockRpc.mockResolvedValue({ data: null, error: null });
     answerWelcome(() => Response.json({ data: { sent: true }, error: null }));
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
   it("does nothing on /callback without the signup flags", async () => {
     await run("next=/portal", SESSION, "auth/callback");
@@ -206,7 +214,7 @@ describe("completeSignup", () => {
     expect(welcomeCalls()).toHaveLength(1);
   });
 
-  it("asks for the welcome email with the session of the user and names nobody", async () => {
+  it("sends the session of the user only to the welcome function, and names nobody", async () => {
     await run("welcome=1&consent=3,2");
     const [call, ...others] = welcomeCalls();
     expect(others).toEqual([]);
