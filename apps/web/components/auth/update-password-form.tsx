@@ -5,18 +5,19 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { cn } from "@repo/utils";
 import { createClient } from "@repo/db";
-import { AppError, toAppError } from "@repo/db/errors";
+import { AppError, errorText, toAppError } from "@repo/db/errors";
 import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import { getAppRoleClaim, resolveDestination } from "@/lib/auth/resolve-destination";
 import { logAuthEvent } from "@/lib/auth/server-actions";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
-import { useRecoverySession } from "@/lib/auth/use-recovery-session";
+import { useRecoverySession, type RecoverySession } from "@/lib/auth/use-recovery-session";
 import { updatePasswordSchema, type UpdatePasswordValues } from "@repo/validators";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "@/components/ui/sonner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Form } from "@/components/ui/form";
+import { ErrorState } from "@/components/error-state";
 import { AuthFormError } from "@/components/auth/auth-form-error";
 import { ConfirmPasswordField } from "@/components/auth/confirm-password-field";
 import { PasswordFieldGroup } from "@/components/auth/password-field-group";
@@ -40,18 +41,33 @@ export function UpdatePasswordForm({
   className,
   ...props
 }: React.ComponentPropsWithoutRef<"div"> & { cameViaRecovery?: boolean }) {
-  const hasSession = useRecoverySession(cameViaRecovery);
+  const { hasSession, failure } = useRecoverySession(cameViaRecovery);
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
-      {hasSession === null ? (
-        <LoadingCard />
-      ) : !hasSession ? (
-        <LinkExpiredCard />
-      ) : (
-        <NewPasswordCard />
-      )}
+      <RecoveryStep hasSession={hasSession} failure={failure} />
     </div>
+  );
+}
+
+function RecoveryStep({ hasSession, failure }: RecoverySession) {
+  if (hasSession) return <NewPasswordCard />;
+  if (failure) return <LinkNotCheckedCard failure={failure} />;
+  return hasSession === null ? <LoadingCard /> : <LinkExpiredCard />;
+}
+
+function LinkNotCheckedCard({ failure }: { failure: AppError }) {
+  return (
+    <Card>
+      <CardContent className="pt-6">
+        <h1 className="sr-only">Reset your password</h1>
+        <ErrorState
+          title="We could not check your link"
+          description={errorText(failure)}
+          onRetry={() => window.location.reload()}
+        />
+      </CardContent>
+    </Card>
   );
 }
 

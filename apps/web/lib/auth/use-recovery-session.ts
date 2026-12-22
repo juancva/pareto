@@ -3,6 +3,19 @@
 import { useEffect, useState } from "react";
 import type { ParetoClient } from "@repo/db/types";
 import { createClient } from "@repo/db";
+import { toAppError, type AppError, type AppErrorCode } from "@repo/db/errors";
+import { reportFailure } from "@/lib/errors/report-failure";
+
+const LINK_NOT_CHECKED: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
+  "network",
+  "unavailable",
+  "rate_limited",
+]);
+
+export interface RecoverySession {
+  hasSession: boolean | null;
+  failure: AppError | null;
+}
 
 function recoveryTokensInHash(): { access_token: string; refresh_token: string } | null {
   const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
@@ -16,13 +29,18 @@ async function adoptHashSession(supabase: ParetoClient): Promise<boolean> {
   const tokens = recoveryTokensInHash();
   if (!tokens) return false;
   const { error } = await supabase.auth.setSession(tokens);
-  if (error) return false;
+  if (error) {
+    const failure = toAppError(error);
+    if (LINK_NOT_CHECKED.has(failure.code)) throw reportFailure("recovery-session", failure);
+    return false;
+  }
   window.history.replaceState(null, "", window.location.pathname);
   return true;
 }
 
-export function useRecoverySession(cameViaRecovery: boolean): boolean | null {
+export function useRecoverySession(cameViaRecovery: boolean): RecoverySession {
   const [hasSession, setHasSession] = useState<boolean | null>(null);
+  const [failure, setFailure] = useState<AppError | null>(null);
 
   useEffect(() => {
     const supabase = createClient();
@@ -36,14 +54,16 @@ export function useRecoverySession(cameViaRecovery: boolean): boolean | null {
       }
     });
 
-    void adoptHashSession(supabase).then(async (adopted) => {
-      if (adopted) return setHasSession(true);
-      await supabase.auth.getSession();
-      setHasSession((current) => current ?? false);
-    });
+    adoptHashSession(supabase)
+      .then(async (adopted) => {
+        if (adopted) return setHasSession(true);
+        await supabase.auth.getSession();
+        setHasSession((current) => current ?? false);
+      })
+      .catch((error: unknown) => setFailure(toAppError(error)));
 
     return () => subscription.unsubscribe();
   }, [cameViaRecovery]);
 
-  return hasSession;
+  return { hasSession, failure };
 }

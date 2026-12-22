@@ -55,6 +55,9 @@ vi.mock("@/lib/auth/server-actions", () => ({
   logAuthEvent: mockLogAuthEvent,
 }));
 
+import { AuthRetryableFetchError } from "@supabase/supabase-js";
+import { ERROR_TEXT } from "@repo/db/errors";
+import { reportError } from "@/lib/observability";
 import { toast } from "@/components/ui/sonner";
 import { UpdatePasswordForm } from "@/components/auth/update-password-form";
 
@@ -238,6 +241,23 @@ describe("UpdatePasswordForm — adoptHashSession", () => {
 
     expect(mockSetSession).toHaveBeenCalledOnce();
     expect(mockReplaceState).not.toHaveBeenCalled();
+  });
+
+  it("does not call a link expired when it could not be checked, and reports it", async () => {
+    setWindowHash("#access_token=tok_access&refresh_token=tok_refresh&type=recovery");
+    const offline = new AuthRetryableFetchError("Failed to fetch", 0);
+    mockSetSession.mockResolvedValue({ data: { session: null }, error: offline });
+    setupAuthStateNoSession();
+
+    render(<UpdatePasswordForm />);
+
+    expect(await screen.findByText(ERROR_TEXT.network)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByText(/expired/i)).not.toBeInTheDocument();
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      offline,
+      expect.objectContaining({ source: "recovery-session", code: "network" }),
+    );
   });
 
   it("skips adoption entirely when there is no hash fragment and does not call setSession", async () => {
