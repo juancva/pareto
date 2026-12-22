@@ -3,9 +3,9 @@
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { isAuthError } from "@supabase/supabase-js";
 import { createClient } from "@repo/db";
-import { handleAuthError } from "@repo/db/errors";
+import { ERROR_TEXT, errorText } from "@repo/db/errors";
+import { reportFailure } from "@/lib/errors/report-failure";
 import { logAuthEvent } from "@/lib/auth/server-actions";
 import {
   changePasswordWithCurrentSchema,
@@ -75,7 +75,7 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
       });
       if (reauthError) {
         logAuthEvent("password_reauth_failed").catch(() => {});
-        form.setError("currentPassword", { message: "Current password is incorrect" });
+        form.setError("currentPassword", { message: ERROR_TEXT.wrong_current_password });
         return;
       }
 
@@ -94,14 +94,10 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
       onOpenChange(false);
     } catch (err: unknown) {
       logAuthEvent("password_update_failed").catch(() => {});
-      if (isAuthError(err)) {
-        const code = err.code ?? "";
-        if (code === "weak_password" || code === "same_password") {
-          form.setError("password", { message: handleAuthError(err) });
-          return;
-        }
-      }
-      form.setError("root", { message: handleAuthError(err) });
+      const failure = reportFailure("change-password", err);
+      const isAboutTheNewPassword =
+        failure.code === "weak_password" || failure.code === "same_password";
+      form.setError(isAboutTheNewPassword ? "password" : "root", { message: errorText(failure) });
     }
   };
 

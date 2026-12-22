@@ -3,41 +3,31 @@
 import { z } from "zod/v4";
 
 import { env } from "@/lib/env";
+import { actionFail, actionOk, type ActionResult } from "@/lib/actions/types";
+import { failAction, type CodeOverrides } from "@/lib/errors/fail-action";
 import { logAudit, logError } from "@/lib/logging";
 import { requireAdminAction } from "@/lib/auth/action-guards";
 import { createServiceClient } from "@/lib/supabase/service";
 import { recordRefusal } from "@/lib/audit/record-refusal";
 import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 
-export type AdminUserActionError =
-  | "forbidden"
-  | "invalid_input"
-  | "cannot_modify_admin"
-  | "email_exists"
-  | "invalid_email"
-  | "internal_error";
-
-type AdminUserActionResult<T> =
-  { data: T; error: null } | { data: null; error: AdminUserActionError };
+const ADMIN_AUTH_CODES: CodeOverrides = {
+  user_not_found: "not_found",
+  validation_failed: "invalid_email",
+};
 
 async function assertCanModifyUser(
   attemptedAction: string,
   actorUserId: string,
   target: { id: string } | { email: string },
-): Promise<
-  | { ok: true; targetUserId: string }
-  | { ok: false; error: "cannot_modify_admin" | "internal_error" }
-> {
+): Promise<ActionResult<{ targetUserId: string }>> {
   const supabase = createServiceClient();
   const query = supabase.from("profiles").select("id, app_role");
   const lookup = "id" in target ? query.eq("id", target.id) : query.eq("email", target.email);
   const { data, error } = await lookup.maybeSingle();
 
   if (error) {
-    void logError("assertCanModifyUser", error.message, {
-      key: "id" in target ? "id" : "email",
-    });
-    return { ok: false, error: "internal_error" };
+    return failAction("assertCanModifyUser", error);
   }
   if (!data) {
     void logError("assertCanModifyUser", "target_profile_missing", {
@@ -49,10 +39,10 @@ async function assertCanModifyUser(
       reason: "target_not_found",
       targetUserId: "id" in target ? target.id : undefined,
     });
-    return { ok: false, error: "cannot_modify_admin" };
+    return actionFail("cannot_modify_admin");
   }
 
-  if (data.id === actorUserId) return { ok: true, targetUserId: data.id };
+  if (data.id === actorUserId) return actionOk({ targetUserId: data.id });
 
   if (data.app_role === "admin") {
     await recordRefusal({
@@ -61,16 +51,9 @@ async function assertCanModifyUser(
       reason: "cannot_modify_admin",
       targetUserId: data.id,
     });
-    return { ok: false, error: "cannot_modify_admin" };
+    return actionFail("cannot_modify_admin");
   }
-  return { ok: true, targetUserId: data.id };
-}
-
-function mapAuthError(err: { code?: string; message?: string } | null): AdminUserActionError {
-  const code = err?.code;
-  if (code === "email_exists") return "email_exists";
-  if (code === "email_address_invalid" || code === "validation_failed") return "invalid_email";
-  return "internal_error";
+  return actionOk({ targetUserId: data.id });
 }
 
 const recoveryLinkInputSchema = z.object({
@@ -79,19 +62,17 @@ const recoveryLinkInputSchema = z.object({
 
 export async function generateRecoveryLinkAction(
   input: unknown,
-): Promise<AdminUserActionResult<{ actionLink: string }>> {
+): Promise<ActionResult<{ actionLink: string }>> {
   const parsed = recoveryLinkInputSchema.safeParse(input);
-  if (!parsed.success) {
-    return { data: null, error: "invalid_input" };
-  }
+  if (!parsed.success) return actionFail("invalid_input");
 
   const ctx = await requireAdminAction("generateRecoveryLinkAction");
-  if ("error" in ctx) return { data: null, error: "forbidden" };
+  if ("error" in ctx) return ctx;
 
   const guard = await assertCanModifyUser("generateRecoveryLinkAction", ctx.user.id, {
     email: parsed.data.email,
   });
-  if (!guard.ok) return { data: null, error: guard.error };
+  if (guard.error) return guard;
 
   try {
     const supabase = createServiceClient();
@@ -100,26 +81,22 @@ export async function generateRecoveryLinkAction(
       email: parsed.data.email,
     });
     if (error || !data?.properties?.hashed_token) {
-      void logError("generateRecoveryLinkAction", error?.message ?? "no_hashed_token", {
-        code: error?.code,
-      });
-      return { data: null, error: mapAuthError(error) };
+      return failAction("generateRecoveryLinkAction", error ?? "no_hashed_token", ADMIN_AUTH_CODES);
     }
 
     await logAudit({
       userId: ctx.user.id,
       action: AUDIT_ACTIONS.USER_PASSWORD_RESET_LINK_GENERATED_BY_ADMIN,
       entityType: ENTITY_TYPES.USER,
-      entityId: guard.targetUserId,
+      entityId: guard.data.targetUserId,
     });
 
     const confirmUrl = new URL("/confirm", env.NEXT_PUBLIC_SITE_URL);
     confirmUrl.searchParams.set("token_hash", data.properties.hashed_token);
     confirmUrl.searchParams.set("type", "recovery");
-    return { data: { actionLink: confirmUrl.toString() }, error: null };
+    return actionOk({ actionLink: confirmUrl.toString() });
   } catch (err) {
-    void logError("generateRecoveryLinkAction", err instanceof Error ? err.message : String(err));
-    return { data: null, error: "internal_error" };
+    return failAction("generateRecoveryLinkAction", err);
   }
 }
 
@@ -129,19 +106,17 @@ const sendResetEmailInputSchema = z.object({
 
 export async function sendPasswordResetEmailAction(
   input: unknown,
-): Promise<AdminUserActionResult<{ ok: true }>> {
+): Promise<ActionResult<{ ok: true }>> {
   const parsed = sendResetEmailInputSchema.safeParse(input);
-  if (!parsed.success) {
-    return { data: null, error: "invalid_input" };
-  }
+  if (!parsed.success) return actionFail("invalid_input");
 
   const ctx = await requireAdminAction("sendPasswordResetEmailAction");
-  if ("error" in ctx) return { data: null, error: "forbidden" };
+  if ("error" in ctx) return ctx;
 
   const guard = await assertCanModifyUser("sendPasswordResetEmailAction", ctx.user.id, {
     email: parsed.data.email,
   });
-  if (!guard.ok) return { data: null, error: guard.error };
+  if (guard.error) return guard;
 
   try {
     const supabase = createServiceClient();
@@ -149,23 +124,19 @@ export async function sendPasswordResetEmailAction(
       redirectTo: `${env.NEXT_PUBLIC_SITE_URL}/update-password`,
     });
     if (error) {
-      void logError("sendPasswordResetEmailAction", error.message, {
-        code: error.code,
-      });
-      return { data: null, error: mapAuthError(error) };
+      return failAction("sendPasswordResetEmailAction", error, ADMIN_AUTH_CODES);
     }
 
     await logAudit({
       userId: ctx.user.id,
       action: AUDIT_ACTIONS.USER_PASSWORD_RESET_EMAIL_SENT_BY_ADMIN,
       entityType: ENTITY_TYPES.USER,
-      entityId: guard.targetUserId,
+      entityId: guard.data.targetUserId,
     });
 
-    return { data: { ok: true }, error: null };
+    return actionOk({ ok: true });
   } catch (err) {
-    void logError("sendPasswordResetEmailAction", err instanceof Error ? err.message : String(err));
-    return { data: null, error: "internal_error" };
+    return failAction("sendPasswordResetEmailAction", err);
   }
 }
 
@@ -188,59 +159,50 @@ async function closeSessionsOfOther(targetUserId: string, actorId: string): Prom
   );
 }
 
-export async function changeUserEmailAction(
-  input: unknown,
-): Promise<AdminUserActionResult<{ ok: true }>> {
+export async function changeUserEmailAction(input: unknown): Promise<ActionResult<{ ok: true }>> {
   const parsed = changeEmailInputSchema.safeParse(input);
-  if (!parsed.success) {
-    return { data: null, error: "invalid_input" };
-  }
+  if (!parsed.success) return actionFail("invalid_input");
 
   const ctx = await requireAdminAction("changeUserEmailAction");
-  if ("error" in ctx) return { data: null, error: "forbidden" };
+  if ("error" in ctx) return ctx;
 
   const guard = await assertCanModifyUser("changeUserEmailAction", ctx.user.id, {
     id: parsed.data.userId,
   });
-  if (!guard.ok) return { data: null, error: guard.error };
+  if (guard.error) return guard;
 
   try {
     const supabase = createServiceClient();
 
     const { data: existing, error: lookupError } = await supabase.auth.admin.getUserById(
-      guard.targetUserId,
+      guard.data.targetUserId,
     );
     if (lookupError || !existing?.user) {
-      void logError("changeUserEmailAction", lookupError?.message ?? "user_not_found", {
-        code: lookupError?.code,
-      });
-      return { data: null, error: "internal_error" };
+      return failAction("changeUserEmailAction", lookupError ?? "user_not_found", ADMIN_AUTH_CODES);
     }
     const oldEmail = existing.user.email ?? null;
 
-    const { error } = await supabase.auth.admin.updateUserById(guard.targetUserId, {
+    const { error } = await supabase.auth.admin.updateUserById(guard.data.targetUserId, {
       email: parsed.data.newEmail,
     });
     if (error) {
-      void logError("changeUserEmailAction", error.message, { code: error.code });
-      return { data: null, error: mapAuthError(error) };
+      return failAction("changeUserEmailAction", error, ADMIN_AUTH_CODES);
     }
 
-    await closeSessionsOfOther(guard.targetUserId, ctx.user.id);
+    await closeSessionsOfOther(guard.data.targetUserId, ctx.user.id);
 
     await logAudit({
       userId: ctx.user.id,
       action: AUDIT_ACTIONS.USER_EMAIL_CHANGED_BY_ADMIN,
       entityType: ENTITY_TYPES.USER,
-      entityId: guard.targetUserId,
+      entityId: guard.data.targetUserId,
       beforeData: { email: oldEmail },
       afterData: { email: parsed.data.newEmail },
       unsafeAuditFullEmail: true,
     });
 
-    return { data: { ok: true }, error: null };
+    return actionOk({ ok: true });
   } catch (err) {
-    void logError("changeUserEmailAction", err instanceof Error ? err.message : String(err));
-    return { data: null, error: "internal_error" };
+    return failAction("changeUserEmailAction", err);
   }
 }

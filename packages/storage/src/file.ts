@@ -1,21 +1,21 @@
 import { createClient } from "@repo/db";
+import { AppError, toAppError } from "@repo/db/errors";
+import { callStorageFunction } from "./_internal/call-storage-function";
 import {
   FILES_BUCKET,
   FILE_UPLOAD_MAX_SIZE_BYTES,
   FILE_UPLOAD_MIME_TYPES,
-} from "./_internal/constants";
-import { validateImageMagicBytes } from "./_internal/validate-image";
-import { compressImage } from "./_internal/compress-image";
-import { toUploadUserMessage } from "./_internal/error-messages";
-import { withUploadTimeout } from "./_internal/timeout";
-import { withRetry, defaultShouldRetryUpload } from "./_internal/with-retry";
-import {
   UPLOAD_MAX_RETRIES,
   UPLOAD_RETRY_DELAYS_MS,
   UPLOAD_TIMEOUT_MIN_MS,
   UPLOAD_TIMEOUT_MAX_MS,
 } from "./_internal/constants";
-import { unwrapEnvelopeOrThrow } from "./_internal/types";
+import { validateImageMagicBytes } from "./_internal/validate-image";
+import { compressImage } from "./_internal/compress-image";
+import { withUploadTimeout } from "./_internal/timeout";
+import { withRetry, defaultShouldRetryUpload } from "./_internal/with-retry";
+
+const BYTES_PER_MB = 1_048_576;
 
 function uploadTimeoutMs(fileSizeBytes: number): number {
   return Math.min(UPLOAD_TIMEOUT_MAX_MS, Math.max(UPLOAD_TIMEOUT_MIN_MS, fileSizeBytes / 1_000));
@@ -34,88 +34,42 @@ export interface UploadFileOptions {
   entityType?: string;
 }
 
-function isImageMime(mime: string): boolean {
-  return mime.startsWith("image/");
+function isImage(file: File): boolean {
+  return file.type.startsWith("image/");
 }
 
-export async function uploadFile(file: File, opts?: UploadFileOptions): Promise<FileUploadResult> {
-  const bucket = opts?.bucket ?? FILES_BUCKET;
-  const allowedMime = opts?.mime ?? FILE_UPLOAD_MIME_TYPES;
-  const maxSize = opts?.maxSize ?? FILE_UPLOAD_MAX_SIZE_BYTES;
-  const compressIfImage = opts?.compressIfImage ?? true;
-  const entityType = opts?.entityType;
+function assertAllowedType(file: File, allowedMime: readonly string[]): void {
+  if (!allowedMime.includes(file.type)) throw new AppError("file_type_unsupported");
+}
 
-  if (!allowedMime.includes(file.type as (typeof FILE_UPLOAD_MIME_TYPES)[number])) {
-    throw new Error("This file type is not supported.");
-  }
-  if (file.size <= 0) {
-    throw new Error("File is empty.");
-  }
+async function assertUploadable(
+  file: File,
+  allowedMime: readonly string[],
+  maxSize: number,
+): Promise<void> {
+  assertAllowedType(file, allowedMime);
+  if (file.size <= 0) throw new AppError("file_empty");
   if (file.size > maxSize) {
-    const maxMB = Math.round(maxSize / 1_048_576);
-    throw new Error(`File must be smaller than ${maxMB} MB.`);
+    throw new AppError("file_over_limit", {
+      values: { maxMb: Math.round(maxSize / BYTES_PER_MB) },
+    });
   }
+  if (isImage(file)) await validateImageMagicBytes(file);
+}
 
-  if (isImageMime(file.type)) {
-    await validateImageMagicBytes(file);
-  }
-
-  let fileToUpload: File = file;
-  if (compressIfImage && isImageMime(file.type)) {
-    fileToUpload = await compressImage(file);
-    if (!allowedMime.includes(fileToUpload.type as (typeof FILE_UPLOAD_MIME_TYPES)[number])) {
-      throw new Error(
-        "The compressed image format is not allowed. Disable compressIfImage or include image/webp in `mime`.",
-      );
-    }
-  }
-
-  const supabase = createClient();
-
-  const createUrlFn = supabase.functions.invoke("storage-create-upload-url", {
-    body: {
-      bucket,
-      fileName: fileToUpload.name,
-      mimeType: fileToUpload.type,
-      fileSize: fileToUpload.size,
-      entityType,
-    },
-  });
-
-  const timeout = uploadTimeoutMs(fileToUpload.size);
-  const { data: urlData, error: urlError } = await withUploadTimeout(
-    (_signal) => createUrlFn,
-    timeout,
-  );
-
-  if (urlError) {
-    throw new Error(toUploadUserMessage(urlError));
-  }
-
-  const envelope = unwrapEnvelopeOrThrow<{ token: string; path: string; fileId: string }>(
-    urlData,
-    "Could not prepare the upload.",
-  );
-
-  if (!envelope?.data?.token || !envelope.data.path || !envelope.data.fileId) {
-    const efMessage = (urlData as { error?: { message?: string } } | null)?.error?.message;
-    throw new Error(
-      efMessage
-        ? toUploadUserMessage(new Error(efMessage))
-        : "Could not prepare the upload. Please try again.",
-    );
-  }
-
-  const { token, path, fileId } = envelope.data;
-
-  const { error: uploadError } = await withRetry(
+async function sendToSignedUrl(
+  bucket: string,
+  { path, token }: { path: string; token: string },
+  file: File,
+): Promise<void> {
+  const { error } = await withRetry(
     () =>
       withUploadTimeout(
-        (_signal) =>
-          supabase.storage.from(bucket).uploadToSignedUrl(path, token, fileToUpload, {
-            contentType: fileToUpload.type,
-          }),
-        timeout,
+        () =>
+          createClient()
+            .storage.from(bucket)
+            .uploadToSignedUrl(path, token, file, { contentType: file.type }),
+        uploadTimeoutMs(file.size),
       ),
     {
       maxAttempts: UPLOAD_MAX_RETRIES + 1,
@@ -123,49 +77,54 @@ export async function uploadFile(file: File, opts?: UploadFileOptions): Promise<
       shouldRetry: defaultShouldRetryUpload,
     },
   );
+  if (error) throw toAppError(error);
+}
 
-  if (uploadError) {
-    throw new Error(toUploadUserMessage(uploadError));
+export async function uploadFile(
+  file: File,
+  {
+    bucket = FILES_BUCKET,
+    mime = FILE_UPLOAD_MIME_TYPES,
+    maxSize = FILE_UPLOAD_MAX_SIZE_BYTES,
+    compressIfImage = true,
+    entityType,
+  }: UploadFileOptions = {},
+): Promise<FileUploadResult> {
+  await assertUploadable(file, mime, maxSize);
+
+  const fileToUpload = compressIfImage && isImage(file) ? await compressImage(file) : file;
+  assertAllowedType(fileToUpload, mime);
+
+  const target = await callStorageFunction<{ token: string; path: string; fileId: string }>(
+    "storage-create-upload-url",
+    {
+      bucket,
+      fileName: fileToUpload.name,
+      mimeType: fileToUpload.type,
+      fileSize: fileToUpload.size,
+      entityType,
+    },
+    uploadTimeoutMs(fileToUpload.size),
+  );
+  if (!target?.token || !target.path || !target.fileId) {
+    throw new AppError("unexpected", { cause: new Error("Upload URL answer is incomplete") });
   }
 
-  return { fileId, path };
+  await sendToSignedUrl(bucket, target, fileToUpload);
+  return { fileId: target.fileId, path: target.path };
 }
 
 export async function linkFile(
   fileId: string,
   entity: { type: string; id: string },
 ): Promise<void> {
-  const supabase = createClient();
-
-  const { data, error } = await withUploadTimeout(
-    (_signal) =>
-      supabase.functions.invoke("storage-confirm-file", {
-        body: { fileId, entityType: entity.type, entityId: entity.id },
-      }),
+  await callStorageFunction(
+    "storage-confirm-file",
+    { fileId, entityType: entity.type, entityId: entity.id },
     UPLOAD_TIMEOUT_MIN_MS,
   );
-
-  if (error) {
-    throw new Error(toUploadUserMessage(error));
-  }
-
-  unwrapEnvelopeOrThrow<Record<string, never>>(data, "Could not confirm the file.");
 }
 
 export async function deleteFile(fileId: string): Promise<void> {
-  const supabase = createClient();
-
-  const { data, error } = await withUploadTimeout(
-    (_signal) =>
-      supabase.functions.invoke("storage-delete-file", {
-        body: { fileId },
-      }),
-    UPLOAD_TIMEOUT_MIN_MS,
-  );
-
-  if (error) {
-    throw new Error(toUploadUserMessage(error));
-  }
-
-  unwrapEnvelopeOrThrow<Record<string, never>>(data, "Could not delete the file.");
+  await callStorageFunction("storage-delete-file", { fileId }, UPLOAD_TIMEOUT_MIN_MS);
 }

@@ -181,13 +181,13 @@ describe("uploadFile", () => {
     });
 
     const file = makeFile("doc.pdf", "application/pdf", 512);
-    await expect(uploadFile(file)).rejects.toThrow("This file type is not allowed.");
+    await expect(uploadFile(file)).rejects.toMatchObject({ code: "file_type_unsupported" });
   });
 
   it("throws user-friendly message when EF invoke itself errors", async () => {
     mockInvoke.mockResolvedValueOnce({
       data: null,
-      error: { message: "FunctionsFetchError: Failed to fetch" },
+      error: { name: "FunctionsFetchError", message: "Failed to send a request" },
     });
 
     const file = makeFile("doc.pdf", "application/pdf", 512);
@@ -203,7 +203,7 @@ describe("uploadFile", () => {
       error: null,
     });
     mockUploadToSignedUrl.mockResolvedValueOnce({
-      error: { message: "Payload too large", status: 413 },
+      error: { message: "The object exceeded the maximum size", statusCode: "413" },
     });
 
     const file = makeFile("doc.pdf", "application/pdf", 512);
@@ -293,7 +293,7 @@ describe("linkFile", () => {
   it("throws user-friendly message when EF invoke errors", async () => {
     mockInvoke.mockResolvedValueOnce({
       data: null,
-      error: { message: "Failed to fetch" },
+      error: { name: "FunctionsFetchError", message: "Failed to send a request" },
     });
 
     await expect(linkFile("f-id", { type: "documents", id: "e-id" })).rejects.toThrow(
@@ -307,9 +307,9 @@ describe("linkFile", () => {
       error: null,
     });
 
-    await expect(linkFile("f-id", { type: "documents", id: "e-id" })).rejects.toThrow(
-      "File not found.",
-    );
+    await expect(linkFile("f-id", { type: "documents", id: "e-id" })).rejects.toMatchObject({
+      code: "not_found",
+    });
   });
 });
 
@@ -333,7 +333,7 @@ describe("deleteFile", () => {
   it("throws user-friendly message when EF invoke errors", async () => {
     mockInvoke.mockResolvedValueOnce({
       data: null,
-      error: { message: "Failed to fetch" },
+      error: { name: "FunctionsFetchError", message: "Failed to send a request" },
     });
 
     await expect(deleteFile("f-id")).rejects.toThrow(/Network error/i);
@@ -345,6 +345,6 @@ describe("deleteFile", () => {
       error: null,
     });
 
-    await expect(deleteFile("f-id")).rejects.toThrow("File not found.");
+    await expect(deleteFile("f-id")).rejects.toMatchObject({ code: "not_found" });
   });
 });

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { cn, triggerWelcomeEmail } from "@repo/utils";
 import { env } from "@/lib/env";
 import { createClient } from "@repo/db";
+import { AppError } from "@repo/db/errors";
 import { reportError } from "@/lib/observability";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { signUpSchema, type SignUpValues } from "@repo/validators";
@@ -87,7 +88,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
       password: "",
       confirmPassword: "",
     },
-    onSubmit: async (values, formInstance) => {
+    onSubmit: async (values) => {
       if (CONSENT_CONFIG.enabled && !termsAccepted) {
         setTermsError(true);
         return;
@@ -114,10 +115,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
       if (emailAlreadyRegistered) {
         pendingConsentRef.current = false;
         pendingUserIdRef.current = null;
-        formInstance.setError("root", {
-          message: "Unable to create account. Please try a different email or log in.",
-        });
-        return;
+        throw new AppError("sign_up_refused");
       }
 
       if (data.session) {

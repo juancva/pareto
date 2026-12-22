@@ -14,11 +14,7 @@ const updateNotificationFlagSchema = z.object({
 
 export async function updateNotificationFlagAction(raw: unknown) {
   const parsed = updateNotificationFlagSchema.safeParse(raw);
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    const path = issue?.path.join(".") || "input";
-    return actionFail("invalid_input", `${path}: ${issue?.message ?? "invalid"}`);
-  }
+  if (!parsed.success) return actionFail("invalid_input");
   const { key, value } = parsed.data;
 
   return withAction("notification-flags.update", { guard: "admin" }, async ({ supabase, user }) => {

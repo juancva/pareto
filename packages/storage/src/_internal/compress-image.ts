@@ -1,3 +1,7 @@
+import { AppError } from "@repo/db/errors";
+
+const WEB_WORKER_HANGS_INSIDE_A_DIALOG = true;
+
 export interface CompressImageOptions {
   maxSizeMB?: number;
   maxWidthOrHeight?: number;
@@ -10,13 +14,12 @@ export async function compressImage(file: File, opts?: CompressImageOptions): Pr
   const compressed = await imageCompression(file, {
     maxSizeMB: opts?.maxSizeMB ?? 1,
     maxWidthOrHeight: opts?.maxWidthOrHeight ?? 1920,
-    // A web worker hangs forever inside a Radix Dialog portal under Turbopack.
-    useWebWorker: false,
+    useWebWorker: !WEB_WORKER_HANGS_INSIDE_A_DIALOG,
     fileType: opts?.fileType ?? "image/webp",
   });
 
   if (compressed.size === 0) {
-    throw new Error("Image compression produced an empty file.");
+    throw new AppError("image_invalid");
   }
 
   if (compressed.size > file.size) {

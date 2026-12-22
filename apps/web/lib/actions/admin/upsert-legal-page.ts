@@ -42,12 +42,7 @@ interface UpsertLegalPageRpcRow {
 
 export async function upsertLegalPageAction(raw: unknown) {
   const parsed = upsertLegalPageSchema.safeParse(raw);
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    const path = issue?.path.join(".") || "input";
-    const message = issue?.message ?? "Invalid input.";
-    return actionFail("invalid_input", `${path}: ${message}`);
-  }
+  if (!parsed.success) return actionFail("invalid_input");
   const input = parsed.data;
 
   const safeHtml = sanitizeLegalPageHtml(input.contentHtml);

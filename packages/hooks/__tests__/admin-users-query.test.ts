@@ -8,7 +8,6 @@ const { mockRpc, mockToAppError } = vi.hoisted(() => ({
 vi.mock("@repo/db", () => ({ createClient: vi.fn(() => ({ rpc: mockRpc })) }));
 vi.mock("@repo/db/errors", () => ({
   toAppError: mockToAppError,
-  FALLBACK_MESSAGE: "Something went wrong. Please try again.",
 }));
 vi.mock("@repo/db/storage", () => ({
   getPublicStorageUrl: vi.fn(() => "https://example.test/avatar.png"),

@@ -4,9 +4,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
 import { toAppError } from "@repo/db/errors";
 import { adminUsersKeys } from "@repo/hooks";
-import { reportError } from "@/lib/observability";
+import { unwrapAction } from "@/lib/actions/types";
+import { reportFailure } from "@/lib/errors/report-failure";
 import { changeUserEmailAction } from "@/lib/admin/server-actions";
-import { adminActionErrorMessage } from "@/lib/admin/errors";
 
 interface UpdateProfileInput {
   userId: string;
@@ -35,7 +35,7 @@ export function useAdminUpdateProfile() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
     },
-    onError: (err) => reportError(err),
+    onError: (err) => reportFailure("admin.update-profile", err),
   });
 }
 
@@ -48,19 +48,11 @@ export function useAdminUpdateEmail() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (input: UpdateEmailInput) => {
-      const result = await changeUserEmailAction({
-        userId: input.userId,
-        newEmail: input.newEmail,
-      });
-      if (result.error) {
-        throw new Error(adminActionErrorMessage(result.error));
-      }
-      return result.data;
-    },
+    mutationFn: async ({ userId, newEmail }: UpdateEmailInput) =>
+      unwrapAction(await changeUserEmailAction({ userId, newEmail })),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
     },
-    onError: (err) => reportError(err),
+    onError: (err) => reportFailure("admin.update-email", err),
   });
 }

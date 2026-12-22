@@ -17,7 +17,9 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { generateRecoveryLinkAction } from "@/lib/admin/server-actions";
 import { useResetUserPassword, type AdminUser } from "@/lib/hooks/use-admin-users";
-import { reportError } from "@/lib/observability";
+import { errorText } from "@repo/db/errors";
+import { unwrapAction } from "@/lib/actions/types";
+import { reportFailure } from "@/lib/errors/report-failure";
 import { RecoveryLinkView } from "@/components/admin/recovery-link-view";
 
 type Props = {
@@ -45,19 +47,7 @@ export function ResetPasswordDialog({ user, onClose }: Props) {
           toast.success(`Password reset email sent to ${user.email}`);
           onClose();
         },
-        onError: (err) => {
-          const message = err instanceof Error ? err.message : "";
-          if (message === "cannot_modify_admin") {
-            toast.error("You cannot reset another admin's password.");
-            onClose();
-            return;
-          }
-          if (/rate.?limit|too.?many/i.test(message)) {
-            toast.error("Too many reset attempts. Please wait a minute and try again.");
-          } else {
-            toast.error("Could not send the reset email. Please try again.");
-          }
-        },
+        onError: (err) => toast.error(errorText(err)),
       },
     );
   };
@@ -65,26 +55,11 @@ export function ResetPasswordDialog({ user, onClose }: Props) {
   const handleGetLink = async () => {
     setIsGeneratingLink(true);
     try {
-      const res = await generateRecoveryLinkAction({ email: user.email });
-      if (res.error || !res.data) {
-        if (res.error === "cannot_modify_admin") {
-          toast.error("You cannot reset another admin's password.");
-          onClose();
-        } else {
-          void reportError(new Error("generate_recovery_link_failed"), {
-            scope: "admin.reset-password",
-            res_error: res.error,
-            user_id: user.id,
-          });
-          toast.error("Could not generate link. Please try again.");
-        }
-        return;
-      }
-      setLink(res.data.actionLink);
+      const { actionLink } = unwrapAction(await generateRecoveryLinkAction({ email: user.email }));
+      setLink(actionLink);
       setView("link");
     } catch (err) {
-      toast.error("Could not generate link. Please try again.");
-      void reportError(err);
+      toast.error(errorText(reportFailure("admin.recovery-link", err, { userId: user.id })));
     } finally {
       setIsGeneratingLink(false);
     }

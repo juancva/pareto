@@ -8,6 +8,9 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/sonner";
+import { errorText } from "@repo/db/errors";
+import { unwrapAction } from "@/lib/actions/types";
+import { reportFailure } from "@/lib/errors/report-failure";
 import { upsertAppSettingAction } from "@/lib/actions/app-settings";
 
 interface GeneralTabContentProps {
@@ -27,14 +30,17 @@ export function GeneralTabContent({ initialAppName }: GeneralTabContentProps) {
     e.preventDefault();
     if (!isValid || !isDirty || isPending) return;
     startTransition(async () => {
-      const result = await upsertAppSettingAction({
-        key: "app_name",
-        value: trimmed,
-        valueType: "string",
-        isPublic: true,
-      });
-      if (result.error) {
-        toast.error(result.error.message ?? "Could not save app name. Try again.");
+      try {
+        unwrapAction(
+          await upsertAppSettingAction({
+            key: "app_name",
+            value: trimmed,
+            valueType: "string",
+            isPublic: true,
+          }),
+        );
+      } catch (err) {
+        toast.error(errorText(reportFailure("general-tab.app-name", err)));
         return;
       }
       appNameField.setValue(trimmed);

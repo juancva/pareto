@@ -18,7 +18,7 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:critical": "vitest run __tests__/errors-zod-sanitization.test.ts"
+    "test:critical": "vitest run __tests__/errors.test.ts"
   },
   "devDependencies": {
     "@supabase/supabase-js": "^2.49.8",

@@ -9,9 +9,9 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AvatarUploader } from "@/components/admin/avatar-uploader";
 import { useProfile, useUpdateProfile, useServerSyncedField } from "@repo/hooks";
-import { handleError } from "@repo/db/errors";
-import { reportError } from "@/lib/observability";
-import { getUploadErrorMessage, uploadAvatar } from "@repo/storage";
+import { errorText } from "@repo/db/errors";
+import { reportFailure } from "@/lib/errors/report-failure";
+import { uploadAvatar } from "@repo/storage";
 
 const profileSchema = z.object({
   firstName: z
@@ -118,10 +118,7 @@ export function ProfileForm() {
       try {
         uploadedAvatarPath = await uploadAvatar(stagedAvatarFile, profile.id);
       } catch (err: unknown) {
-        reportError(err instanceof Error ? err : new Error("Avatar upload failed"), {
-          source: "profile-form",
-        });
-        setSubmitError(getUploadErrorMessage(err));
+        setSubmitError(errorText(reportFailure("profile-form.avatar", err)));
         return;
       } finally {
         setIsSavingAvatar(false);
@@ -144,10 +141,7 @@ export function ProfileForm() {
       setAvatarRemoved(false);
       toast.success("Profile updated.");
     } catch (err: unknown) {
-      reportError(err instanceof Error ? err : new Error("Profile update failed"), {
-        source: "profile-form",
-      });
-      setSubmitError(handleError(err));
+      setSubmitError(errorText(reportFailure("profile-form", err)));
     }
   };
 

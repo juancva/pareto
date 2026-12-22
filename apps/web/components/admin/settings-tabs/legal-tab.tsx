@@ -6,6 +6,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LegalPageEditor } from "@/components/admin/legal-page-editor";
 import { useLegalPages, LegalPageConflictError, legalKeys } from "@repo/hooks";
 import { useQueryClient } from "@tanstack/react-query";
+import { ERROR_TEXT } from "@repo/db/errors";
+import { unwrapAction } from "@/lib/actions/types";
 import { upsertLegalPageAction } from "@/lib/actions/admin/upsert-legal-page";
 
 const LEGAL_SUBTABS = ["terms", "privacy"] as const;
@@ -38,14 +40,12 @@ export function LegalTabContent() {
     expectedUpdatedAt: string | null;
   }) => {
     const result = await upsertLegalPageAction(data);
-    if (result.error) {
-      if (result.error.code === "conflict") {
-        throw new LegalPageConflictError(null, result.error.message);
-      }
-      throw new Error(result.error.message);
+    if (result.error?.code === "conflict") {
+      throw new LegalPageConflictError(null, ERROR_TEXT.conflict);
     }
+    const { updatedAt } = unwrapAction(result);
     queryClient.invalidateQueries({ queryKey: legalKeys.all });
-    return { updatedAt: result.data.updatedAt };
+    return { updatedAt };
   };
   const [subtab, setSubtab] = useQueryState(
     "subtab",

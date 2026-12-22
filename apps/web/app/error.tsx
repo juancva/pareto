@@ -13,12 +13,12 @@ function isChunkError(error: Error): boolean {
 
 export default function Error({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
-  useReportBoundaryError(error);
+  const description = useReportBoundaryError(error);
 
   if (isChunkError(error)) {
     return (
@@ -34,7 +34,7 @@ export default function Error({
 
   return (
     <div className="flex min-h-[50vh] flex-col items-center justify-center">
-      <ErrorState onRetry={reset} />
+      <ErrorState description={description} onRetry={retry} />
     </div>
   );
 }

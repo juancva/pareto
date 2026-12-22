@@ -34,8 +34,9 @@ import {
 import { AvatarUploader } from "@/components/admin/avatar-uploader";
 import { useAdminUpdateProfile, useAdminUpdateEmail } from "@/lib/hooks/use-admin-update-user";
 import { useUpdateUserRole } from "@/lib/hooks/use-admin-users";
-import { getUploadErrorMessage, uploadAvatar } from "@repo/storage";
-import { reportError } from "@/lib/observability";
+import { uploadAvatar } from "@repo/storage";
+import { errorText } from "@repo/db/errors";
+import { reportFailure } from "@/lib/errors/report-failure";
 import { adminEditUserSchema } from "@repo/validators";
 import type { AdminUser } from "@repo/hooks";
 
@@ -131,11 +132,8 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
       try {
         uploadedAvatarPath = await uploadAvatar(stagedAvatarFile, user.id);
       } catch (err) {
-        reportError(err instanceof Error ? err : new Error("Avatar upload failed"), {
-          source: "edit-user-dialog",
-          userId: user.id,
-        });
-        setSubmitError(getUploadErrorMessage(err, "Could not upload avatar. Please try again."));
+        const failure = reportFailure("edit-user-dialog.avatar", err, { userId: user.id });
+        setSubmitError(errorText(failure));
         return;
       } finally {
         setIsUploadingAvatar(false);
@@ -175,10 +173,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
       return;
     }
 
-    const message = failures
-      .map((f) => (f.reason instanceof Error ? f.reason.message : String(f.reason)))
-      .join(" / ");
-    setSubmitError(message || "Something went wrong. Please try again.");
+    setSubmitError(failures.map((failure) => errorText(failure.reason)).join(" "));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {

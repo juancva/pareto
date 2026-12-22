@@ -5,7 +5,8 @@ import { z } from "zod/v4";
 import { Mail } from "lucide-react";
 import { cn } from "@repo/utils";
 import { createClient } from "@repo/db";
-import { handleAuthError } from "@repo/db/errors";
+import { errorText } from "@repo/db/errors";
+import { reportFailure } from "@/lib/errors/report-failure";
 import { env } from "@/lib/env";
 import { logAuthEvent } from "@/lib/auth/server-actions";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
@@ -91,7 +92,7 @@ export function MagicLinkForm({ className, onSwitchToPassword, ...props }: Magic
       if (error && error.status === 429) throw error;
       setResendCooldown(RESEND_COOLDOWN_SECONDS);
     } catch (err: unknown) {
-      form.setError("root", { message: handleAuthError(err) });
+      form.setError("root", { message: errorText(reportFailure("magic-link", err)) });
     } finally {
       setIsResending(false);
     }

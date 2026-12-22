@@ -1,7 +1,8 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { reportError } from "@/lib/observability";
+import { unwrapAction } from "@/lib/actions/types";
+import { reportFailure } from "@/lib/errors/report-failure";
 import { appSettingsKeys } from "@repo/hooks";
 import { upsertAppSettingAction } from "@/lib/actions/app-settings";
 
@@ -19,17 +20,12 @@ function useUpsertAppSetting() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (params: UpsertAppSettingParams) => {
-      const result = await upsertAppSettingAction(params);
-      if (result.error) {
-        throw new Error(result.error.message);
-      }
-      return result;
-    },
+    mutationFn: async (params: UpsertAppSettingParams) =>
+      unwrapAction(await upsertAppSettingAction(params)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: appSettingsKeys.all });
     },
-    onError: (err) => reportError(err),
+    onError: (err) => reportFailure("app-settings.upsert", err),
   });
 }
 

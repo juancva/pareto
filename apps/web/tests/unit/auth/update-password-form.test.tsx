@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const {
   mockOnAuthStateChange,
   mockGetSession,
   mockSetSession,
+  mockUpdateUser,
   mockRouterPush,
   mockLogAuthEvent,
   mockReplaceState,
@@ -12,6 +13,7 @@ const {
   mockOnAuthStateChange: vi.fn(),
   mockGetSession: vi.fn(),
   mockSetSession: vi.fn(),
+  mockUpdateUser: vi.fn(),
   mockRouterPush: vi.fn(),
   mockLogAuthEvent: vi.fn(),
   mockReplaceState: vi.fn(),
@@ -23,7 +25,7 @@ vi.mock("@repo/db", () => ({
       onAuthStateChange: mockOnAuthStateChange,
       getSession: mockGetSession,
       setSession: mockSetSession,
-      updateUser: vi.fn().mockResolvedValue({ error: null }),
+      updateUser: mockUpdateUser,
     },
   })),
 }));
@@ -42,6 +44,7 @@ vi.mock("next/navigation", () => ({
   redirect: vi.fn(),
 }));
 
+vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/auth/server-actions", () => ({
   logAuthEvent: mockLogAuthEvent,
 }));
@@ -98,6 +101,22 @@ describe("UpdatePasswordForm: who may change the password", () => {
     render(<UpdatePasswordForm />);
 
     expect(await screen.findByRole("button", { name: /save new password/i })).toBeInTheDocument();
+  });
+
+  it("asks for a new link, not for a login, when the recovery session ran out", async () => {
+    emitAuthEvent("PASSWORD_RECOVERY", { user: {} });
+    mockUpdateUser.mockResolvedValue({ error: { code: "session_not_found", message: "raw" } });
+
+    render(<UpdatePasswordForm />);
+    fireEvent.change(await screen.findByLabelText("New password"), {
+      target: { value: "Abcdefg1" },
+    });
+    fireEvent.change(screen.getByLabelText("Confirm new password"), {
+      target: { value: "Abcdefg1" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /save new password/i }));
+
+    expect(await screen.findByText(/request a new one/i)).toBeInTheDocument();
   });
 });
 

@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { isAuthError } from "@supabase/supabase-js";
 import { createClient } from "@repo/db";
-import { handleAuthError } from "@repo/db/errors";
+import { ERROR_TEXT, errorText } from "@repo/db/errors";
+import { reportFailure } from "@/lib/errors/report-failure";
 import { logAuthEvent } from "@/lib/auth/server-actions";
 import { changeEmailWithCurrentSchema, type ChangeEmailWithCurrentValues } from "@repo/validators";
 import { AlertCircle, Mail } from "lucide-react";
@@ -84,7 +84,7 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
       });
       if (reauthError) {
         logAuthEvent("email_reauth_failed").catch(() => {});
-        form.setError("currentPassword", { message: "Current password is incorrect" });
+        form.setError("currentPassword", { message: ERROR_TEXT.wrong_current_password });
         return;
       }
 
@@ -95,14 +95,9 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
       setPendingEmail(values.email);
     } catch (err: unknown) {
       logAuthEvent("email_update_failed").catch(() => {});
-      if (isAuthError(err)) {
-        const code = err.code ?? "";
-        if (code === "email_exists") {
-          form.setError("email", { message: handleAuthError(err) });
-          return;
-        }
-      }
-      form.setError("root", { message: handleAuthError(err) });
+      const failure = reportFailure("change-email", err);
+      const field = failure.code === "email_exists" ? "email" : "root";
+      form.setError(field, { message: errorText(failure) });
     }
   };
 

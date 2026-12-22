@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { cn } from "@repo/utils";
 import { createClient } from "@repo/db";
+import { ERROR_TEXT } from "@repo/db/errors";
+import { reportFailure } from "@/lib/errors/report-failure";
 import { validateRedirectUrl } from "@/lib/auth/redirect";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -78,7 +80,8 @@ export function OAuthButtons({ returnUrl, className }: OAuthButtonsProps) {
     });
 
     if (oauthError) {
-      setError("Sign in failed. Please try again.");
+      reportFailure("oauth-buttons", oauthError, { provider });
+      setError(ERROR_TEXT.oauth_failed);
       setLoadingProvider(null);
     }
   };

@@ -47,12 +47,7 @@ const upsertAppSettingSchema = z.discriminatedUnion("key", [
 
 export async function upsertAppSettingAction(raw: unknown) {
   const parsed = upsertAppSettingSchema.safeParse(raw);
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    const path = issue?.path.join(".") || "input";
-    const message = issue?.message ?? "Invalid input.";
-    return actionFail("invalid_input", `${path}: ${message}`);
-  }
+  if (!parsed.success) return actionFail("invalid_input");
   const input = parsed.data;
 
   return withAction("app-settings.upsert", { guard: "admin" }, async ({ supabase, user }) => {

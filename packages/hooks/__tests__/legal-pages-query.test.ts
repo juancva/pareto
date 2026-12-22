@@ -14,7 +14,6 @@ vi.mock("@repo/db", () => ({
 
 vi.mock("@repo/db/errors", () => ({
   toAppError: mockToAppError,
-  FALLBACK_MESSAGE: "Something went wrong. Please try again.",
 }));
 
 import { legalPagesQueryOptions, toLegalPage, mapLegalPages } from "../src/queries/legal";

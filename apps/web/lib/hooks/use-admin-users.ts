@@ -3,7 +3,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
 import { toAppError } from "@repo/db/errors";
-import { reportError } from "@/lib/observability";
+import { unwrapAction } from "@/lib/actions/types";
+import { reportFailure } from "@/lib/errors/report-failure";
 import { adminUsersKeys } from "@repo/hooks";
 import { sendPasswordResetEmailAction } from "@/lib/admin/server-actions";
 
@@ -25,7 +26,7 @@ function useUpdateUserRole() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
     },
-    onError: (err) => reportError(err),
+    onError: (err) => reportFailure("admin.update-role", err),
   });
 }
 
@@ -46,7 +47,7 @@ function useDeactivateUser() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
     },
-    onError: (err) => reportError(err),
+    onError: (err) => reportFailure("admin.deactivate-user", err),
   });
 }
 
@@ -65,20 +66,15 @@ function useReactivateUser() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
     },
-    onError: (err) => reportError(err),
+    onError: (err) => reportFailure("admin.reactivate-user", err),
   });
 }
 
 function useResetUserPassword() {
   return useMutation({
-    mutationFn: async ({ email }: { userId: string; email: string }) => {
-      const res = await sendPasswordResetEmailAction({ email });
-      if (res.error || !res.data) {
-        throw new Error(res.error ?? "internal_error");
-      }
-      return res.data;
-    },
-    onError: (err) => reportError(err),
+    mutationFn: async ({ email }: { userId: string; email: string }) =>
+      unwrapAction(await sendPasswordResetEmailAction({ email })),
+    onError: (err) => reportFailure("admin.reset-password", err),
   });
 }
 

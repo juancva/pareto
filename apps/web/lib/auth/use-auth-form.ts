@@ -11,7 +11,8 @@ import {
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { ZodType } from "zod/v4";
 
-import { handleAuthError } from "@repo/db/errors";
+import { errorText } from "@repo/db/errors";
+import { reportFailure } from "@/lib/errors/report-failure";
 
 interface UseAuthFormOptions<T extends FieldValues> {
   schema: ZodType<T>;
@@ -47,8 +48,7 @@ export function useAuthForm<T extends FieldValues>(
     try {
       await opts.onSubmit(values as T, form);
     } catch (err) {
-      const message = handleAuthError(err);
-      form.setError("root" as never, { message });
+      form.setError("root" as never, { message: errorText(reportFailure("auth-form", err)) });
     } finally {
       isSubmittingRef.current = false;
       setIsSubmitting(false);

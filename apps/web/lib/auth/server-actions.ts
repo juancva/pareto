@@ -56,10 +56,10 @@ export async function logAuthEvent(type: unknown): Promise<void> {
 
 export async function recordConsent(documentType: ConsentDocumentType, documentVersion: string) {
   const parsedType = consentDocumentTypeSchema.safeParse(documentType);
-  if (!parsedType.success) return actionFail("invalid_input", "Invalid document type");
+  if (!parsedType.success) return actionFail("invalid_input");
 
   const parsedVersion = consentVersionSchema.safeParse(documentVersion);
-  if (!parsedVersion.success) return actionFail("invalid_input", "Invalid document version");
+  if (!parsedVersion.success) return actionFail("invalid_input");
 
   return withAction("auth.record_consent", { guard: "auth" }, async ({ supabase }) => {
     const headerStore = await headers();

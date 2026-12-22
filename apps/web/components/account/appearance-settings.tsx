@@ -10,7 +10,7 @@ import { ThemeOptionsSkeleton } from "@/components/account/account-page-skeleton
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { reportError } from "@/lib/observability";
+import { reportFailure } from "@/lib/errors/report-failure";
 
 export function AppearanceSettings() {
   const { theme, setTheme } = useTheme();
@@ -35,10 +35,7 @@ export function AppearanceSettings() {
           toast.error("Couldn't save theme preference", {
             description: "Theme is applied on this device but won't sync to others.",
           });
-          reportError(error, {
-            scope: "appearance-settings.persist-theme",
-            themePreference: value,
-          });
+          reportFailure("appearance-settings.persist-theme", error, { themePreference: value });
         },
       },
     );

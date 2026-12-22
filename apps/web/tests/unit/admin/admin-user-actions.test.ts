@@ -67,8 +67,8 @@ const ADMIN_CTX = {
 };
 
 const FORBIDDEN_CTX = {
-  error: "forbidden" as const,
-  message: "You do not have permission to perform this action.",
+  data: null,
+  error: { code: "forbidden" },
 };
 
 beforeEach(() => {
@@ -111,7 +111,7 @@ describe("generateRecoveryLinkAction", () => {
 
       const res = await generateRecoveryLinkAction({ email: "user@example.com" });
 
-      expect(res).toEqual({ data: null, error: "forbidden" });
+      expect(res.error?.code).toBe("forbidden");
       expect(mockGenerateLink).not.toHaveBeenCalled();
       expect(mockLogAudit).not.toHaveBeenCalled();
     });
@@ -126,7 +126,7 @@ describe("generateRecoveryLinkAction", () => {
 
       const res = await generateRecoveryLinkAction({ email: "other-admin@example.com" });
 
-      expect(res).toEqual({ data: null, error: "cannot_modify_admin" });
+      expect(res.error?.code).toBe("cannot_modify_admin");
       expect(mockGenerateLink).not.toHaveBeenCalled();
       expect(mockLogAudit).toHaveBeenCalledExactlyOnceWith({
         userId: ADMIN_ACTOR,
@@ -157,7 +157,7 @@ describe("generateRecoveryLinkAction", () => {
 
       const res = await generateRecoveryLinkAction({ email: "phantom@example.com" });
 
-      expect(res).toEqual({ data: null, error: "cannot_modify_admin" });
+      expect(res.error?.code).toBe("cannot_modify_admin");
       expect(mockGenerateLink).not.toHaveBeenCalled();
       expect(mockLogAudit).toHaveBeenCalledExactlyOnceWith({
         userId: ADMIN_ACTOR,
@@ -176,7 +176,7 @@ describe("generateRecoveryLinkAction", () => {
 
       const res = await generateRecoveryLinkAction({ email: "user@example.com" });
 
-      expect(res).toEqual({ data: null, error: "internal_error" });
+      expect(res.error?.code).toBe("unexpected");
       expect(mockGenerateLink).not.toHaveBeenCalled();
     });
   });
@@ -190,7 +190,7 @@ describe("generateRecoveryLinkAction", () => {
 
     const res = await generateRecoveryLinkAction({ email: "other-admin@example.com" });
 
-    expect(res).toEqual({ data: null, error: "cannot_modify_admin" });
+    expect(res.error?.code).toBe("cannot_modify_admin");
     expect(mockGenerateLink).not.toHaveBeenCalled();
   });
 
@@ -217,7 +217,7 @@ describe("generateRecoveryLinkAction", () => {
     it("rejects malformed email without contacting Supabase", async () => {
       const res = await generateRecoveryLinkAction({ email: "not-an-email" });
 
-      expect(res).toEqual({ data: null, error: "invalid_input" });
+      expect(res.error?.code).toBe("invalid_input");
       expect(mockRequireAdminAction).not.toHaveBeenCalled();
       expect(mockGenerateLink).not.toHaveBeenCalled();
     });
@@ -231,7 +231,7 @@ describe("sendPasswordResetEmailAction", () => {
 
       const res = await sendPasswordResetEmailAction({ email: "user@example.com" });
 
-      expect(res).toEqual({ data: null, error: "forbidden" });
+      expect(res.error?.code).toBe("forbidden");
       expect(mockResetPasswordForEmail).not.toHaveBeenCalled();
       expect(mockLogAudit).not.toHaveBeenCalled();
     });
@@ -246,7 +246,7 @@ describe("sendPasswordResetEmailAction", () => {
 
       const res = await sendPasswordResetEmailAction({ email: "other-admin@example.com" });
 
-      expect(res).toEqual({ data: null, error: "cannot_modify_admin" });
+      expect(res.error?.code).toBe("cannot_modify_admin");
       expect(mockResetPasswordForEmail).not.toHaveBeenCalled();
       expect(mockLogAudit).toHaveBeenCalledExactlyOnceWith({
         userId: ADMIN_ACTOR,
@@ -265,7 +265,7 @@ describe("sendPasswordResetEmailAction", () => {
 
       const res = await sendPasswordResetEmailAction({ email: "phantom@example.com" });
 
-      expect(res).toEqual({ data: null, error: "cannot_modify_admin" });
+      expect(res.error?.code).toBe("cannot_modify_admin");
       expect(mockResetPasswordForEmail).not.toHaveBeenCalled();
       expect(mockLogAudit).toHaveBeenCalledExactlyOnceWith({
         userId: ADMIN_ACTOR,
@@ -300,14 +300,14 @@ describe("sendPasswordResetEmailAction", () => {
     it("rejects malformed email without contacting Supabase", async () => {
       const res = await sendPasswordResetEmailAction({ email: "not-an-email" });
 
-      expect(res).toEqual({ data: null, error: "invalid_input" });
+      expect(res.error?.code).toBe("invalid_input");
       expect(mockRequireAdminAction).not.toHaveBeenCalled();
       expect(mockResetPasswordForEmail).not.toHaveBeenCalled();
     });
   });
 
   describe("error mapping", () => {
-    it("maps an SDK error to internal_error and skips the audit row", async () => {
+    it("says the email limit was reached, and skips the audit row", async () => {
       mockResetPasswordForEmail.mockResolvedValue({
         data: null,
         error: { message: "rate limit", code: "over_email_send_rate_limit" },
@@ -315,7 +315,12 @@ describe("sendPasswordResetEmailAction", () => {
 
       const res = await sendPasswordResetEmailAction({ email: "user@example.com" });
 
-      expect(res).toEqual({ data: null, error: "internal_error" });
+      expect(res.error?.code).toBe("email_rate_limited");
+      expect(mockLogError).toHaveBeenCalledWith(
+        "sendPasswordResetEmailAction",
+        "rate limit",
+        expect.objectContaining({ providerCode: "over_email_send_rate_limit" }),
+      );
       expect(mockLogAudit).not.toHaveBeenCalled();
     });
   });
@@ -331,7 +336,7 @@ describe("changeUserEmailAction", () => {
         newEmail: "new@example.com",
       });
 
-      expect(res).toEqual({ data: null, error: "forbidden" });
+      expect(res.error?.code).toBe("forbidden");
       expect(mockUpdateUserById).not.toHaveBeenCalled();
       expect(mockLogAudit).not.toHaveBeenCalled();
     });
@@ -349,7 +354,7 @@ describe("changeUserEmailAction", () => {
         newEmail: "new@example.com",
       });
 
-      expect(res).toEqual({ data: null, error: "cannot_modify_admin" });
+      expect(res.error?.code).toBe("cannot_modify_admin");
       expect(mockUpdateUserById).not.toHaveBeenCalled();
       expect(mockLogAudit).toHaveBeenCalledExactlyOnceWith({
         userId: ADMIN_ACTOR,
@@ -385,7 +390,7 @@ describe("changeUserEmailAction", () => {
         newEmail: "new@example.com",
       });
 
-      expect(res).toEqual({ data: null, error: "cannot_modify_admin" });
+      expect(res.error?.code).toBe("cannot_modify_admin");
       expect(mockUpdateUserById).not.toHaveBeenCalled();
       expect(mockLogAudit).toHaveBeenCalledExactlyOnceWith({
         userId: ADMIN_ACTOR,
@@ -459,8 +464,22 @@ describe("changeUserEmailAction", () => {
         newEmail: "taken@example.com",
       });
 
-      expect(res).toEqual({ data: null, error: "email_exists" });
+      expect(res.error?.code).toBe("email_exists");
       expect(mockLogAudit).not.toHaveBeenCalled();
+    });
+
+    it("says the user is gone, not that a password is wrong, when Auth does not know the id", async () => {
+      mockGetUserById.mockResolvedValue({
+        data: null,
+        error: { code: "user_not_found", message: "User not found" },
+      });
+
+      const res = await changeUserEmailAction({
+        userId: STANDARD_TARGET,
+        newEmail: "new@example.com",
+      });
+
+      expect(res.error?.code).toBe("not_found");
     });
 
     it("maps validation_failed to invalid_email", async () => {
@@ -474,10 +493,10 @@ describe("changeUserEmailAction", () => {
         newEmail: "weird@example.com",
       });
 
-      expect(res).toEqual({ data: null, error: "invalid_email" });
+      expect(res.error?.code).toBe("invalid_email");
     });
 
-    it("falls back to internal_error for unknown SDK codes", async () => {
+    it("logs an unknown SDK error under the reference it returns", async () => {
       mockUpdateUserById.mockResolvedValue({
         data: null,
         error: { code: "unexpected_thing", message: "boom" },
@@ -488,7 +507,12 @@ describe("changeUserEmailAction", () => {
         newEmail: "new@example.com",
       });
 
-      expect(res).toEqual({ data: null, error: "internal_error" });
+      expect(res.error).toEqual({ code: "unexpected", reference: expect.any(String) });
+      expect(mockLogError).toHaveBeenCalledWith(
+        "changeUserEmailAction",
+        "boom",
+        expect.objectContaining({ reference: res.error?.reference }),
+      );
     });
   });
 });

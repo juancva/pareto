@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { ParetoClient } from "@repo/db/types";
-import { toAppError, FALLBACK_MESSAGE } from "@repo/db/errors";
+import { toAppError } from "@repo/db/errors";
 import { getPublicStorageUrl, STORAGE_BUCKETS } from "@repo/db/storage";
 import {
   isThemePreference,
@@ -83,10 +83,8 @@ export function profileQueryOptions(client: ParetoClient) {
       if (error) throw toAppError(error);
       if (!data) return null;
       if (!isProfileRaw(data)) {
-        console.error("[pareto/hooks] Unexpected profile shape from get_my_profile RPC", {
-          shape: Object.keys((data ?? {}) as Record<string, unknown>),
-        });
-        throw new Error(FALLBACK_MESSAGE);
+        const shape = Object.keys(data).join(", ");
+        throw toAppError(new Error(`Unexpected profile shape from get_my_profile: ${shape}`));
       }
       return toProfile(data, client);
     },

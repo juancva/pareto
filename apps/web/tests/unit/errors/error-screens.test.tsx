@@ -1,0 +1,61 @@
+import { Suspense } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+
+const { mockReportError } = vi.hoisted(() => ({ mockReportError: vi.fn() }));
+vi.mock("@/lib/observability", () => ({ reportError: mockReportError }));
+
+import AppErrorScreen from "@/app/error";
+import AccountErrorScreen from "@/app/(account)/account/error";
+import AuthErrorPage from "@/app/(auth)/error/page";
+import { logBrowserFailure } from "@/lib/errors/log-browser-failure";
+
+const RAW = "relation profiles does not exist";
+
+beforeEach(() => vi.clearAllMocks());
+
+describe.each([
+  ["app", AppErrorScreen],
+  ["account", AccountErrorScreen],
+])("%s error screen", (_name, Screen) => {
+  it("offers a retry and a reference that finds the log line, without the raw text", () => {
+    const retry = vi.fn();
+    render(<Screen error={new Error(RAW)} retry={retry} />);
+
+    const reference = screen.getByRole("alert").textContent?.match(/Reference: ([0-9A-F]{8})/)?.[1];
+    expect(screen.getByRole("alert")).not.toHaveTextContent(RAW);
+    expect(logBrowserFailure).toHaveBeenCalledWith(expect.objectContaining({ reference }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it("shows the digest of a server error, which is what the server log has", () => {
+    render(<Screen error={Object.assign(new Error(RAW), { digest: "123456" })} retry={vi.fn()} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Reference: 123456");
+  });
+});
+
+describe("auth error page", () => {
+  async function open(params: Record<string, string>) {
+    await act(async () => {
+      render(
+        <Suspense>
+          <AuthErrorPage searchParams={Promise.resolve(params)} />
+        </Suspense>,
+      );
+    });
+  }
+
+  it.each([
+    [{ reason: "oauth-failed" }, "Authentication failed"],
+    [{ error_code: "otp_expired", error: "access_denied" }, "has expired"],
+    [{ reason: "constructor" }, "Something went wrong"],
+    [{ reason: RAW }, "Something went wrong"],
+  ])("%o reads as %s", async (params, text) => {
+    await open(params);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(text);
+    expect(alert).not.toHaveTextContent(RAW);
+  });
+});

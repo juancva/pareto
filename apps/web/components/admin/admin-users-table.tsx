@@ -42,6 +42,7 @@ import {
   type AdminUser,
 } from "@/lib/hooks/use-admin-users";
 import { adminUsersSearchParams, toAdminUsersParams } from "@/app/(app)/admin/users/search-params";
+import { errorText } from "@repo/db/errors";
 import { ErrorState } from "@/components/error-state";
 import { EditUserDialog } from "@/components/admin/edit-user-dialog";
 import { ResetPasswordDialog } from "@/components/admin/reset-password-dialog";
@@ -63,7 +64,7 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
   const [editTarget, setEditTarget] = useState<AdminUser | null>(null);
   const [resetPwdTarget, setResetPwdTarget] = useState<AdminUser | null>(null);
 
-  const { data, isLoading, isError, refetch } = useAdminUsers(toAdminUsersParams(filters));
+  const { data, isLoading, error, refetch } = useAdminUsers(toAdminUsersParams(filters));
 
   const hasActiveFilters = !!(filters.search || filters.role || filters.status);
   const deactivate = useDeactivateUser();
@@ -227,9 +228,13 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
       : "Reactivate user"
     : "";
 
-  if (isError) {
+  if (error) {
     return (
-      <ErrorState description="Failed to load users. Please try again." onRetry={() => refetch()} />
+      <ErrorState
+        title="Failed to load users"
+        description={errorText(error)}
+        onRetry={() => refetch()}
+      />
     );
   }
 
