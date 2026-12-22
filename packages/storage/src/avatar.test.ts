@@ -32,7 +32,12 @@ vi.mock("browser-image-compression", () => ({
   default: vi.fn((file: File) => Promise.resolve(file)),
 }));
 
-import { uploadAvatar, removeOlderAvatars, getPublicAvatarUrl } from "./avatar";
+import {
+  uploadAvatar,
+  removeUnsavedAvatar,
+  removeUnusedAvatars,
+  getPublicAvatarUrl,
+} from "./avatar";
 import { makeJpegFile, makePngFile, withArrayBuffer } from "./_internal/test-helpers";
 
 const reportLogFailure = vi.fn();
@@ -166,41 +171,77 @@ describe("uploadAvatar", () => {
   });
 });
 
-describe("removeOlderAvatars", () => {
-  const stored = (name: string, second: number) => ({
-    name,
-    created_at: `2026-01-01T00:00:0${second}Z`,
-  });
+describe("the photos that nobody uses", () => {
+  const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const stored = (name: string, minutes: number) => ({ name, created_at: minutesAgo(minutes) });
+  const savedIs = (path: string | null) => vi.fn().mockResolvedValue(path);
 
   beforeEach(() => {
     vi.clearAllMocks();
     mockRemove.mockResolvedValue({ error: null });
   });
 
-  it("removes what the saved photo replaced and keeps one that another tab is uploading", async () => {
-    mockList.mockResolvedValue({
-      data: [stored("avatar.webp", 1), stored("saved.webp", 2), stored("newer.webp", 3)],
-      error: null,
+  const replace = (readSavedPath: () => Promise<string | null>, savedPath: string | null) =>
+    removeUnusedAvatars({
+      userId: "user-123",
+      savedPath,
+      replacedUrl: "https://cdn.example.com/avatars/user-123/replaced.webp?v=1",
+      readSavedPath,
     });
 
-    await removeOlderAvatars("user-123", "user-123/saved.webp");
-    expect(mockRemove).toHaveBeenCalledExactlyOnceWith(["user-123/avatar.webp"]);
+  const FILES = [
+    stored("old.webp", 11),
+    stored("replaced.webp", 1),
+    stored("another-tab.webp", 9),
+    stored("saved.webp", 20),
+  ];
+
+  it("removes the replaced photo and older ones, and keeps one that another tab is uploading", async () => {
+    mockList.mockResolvedValue({ data: FILES, error: null });
+    await replace(savedIs("user-123/saved.webp"), "user-123/saved.webp");
+    expect(mockRemove).toHaveBeenCalledExactlyOnceWith([
+      "user-123/old.webp",
+      "user-123/replaced.webp",
+    ]);
+  });
+
+  it("removes the stored photos once the profile has none", async () => {
+    mockList.mockResolvedValue({ data: [FILES[1], FILES[2]], error: null });
+    await replace(savedIs(null), null);
+    expect(mockRemove).toHaveBeenCalledExactlyOnceWith(["user-123/replaced.webp"]);
   });
 
   it.each([
-    ["it is the only one", [stored("saved.webp", 2)]],
-    ["the saved photo is not in the list", [stored("avatar.webp", 1)]],
-  ])("removes nothing when %s", async (_when, data) => {
-    mockList.mockResolvedValue({ data, error: null });
-    await removeOlderAvatars("user-123", "user-123/saved.webp");
+    ["the profile now has another photo", "user-123/another-tab.webp"],
+    ["the profile now has no photo", null],
+  ])("removes nothing when %s", async (_when, current) => {
+    mockList.mockResolvedValue({ data: FILES, error: null });
+    await replace(savedIs(current), "user-123/saved.webp");
     expect(mockRemove).not.toHaveBeenCalled();
   });
 
-  it("says so when an old photo could not be removed", async () => {
+  it("removes nothing when there is nothing else, or the profile cannot be read", async () => {
+    mockList.mockResolvedValue({ data: [FILES[3]], error: null });
+    await replace(savedIs("user-123/saved.webp"), "user-123/saved.webp");
+    mockList.mockResolvedValue({ data: FILES, error: null });
+    const unreadable = vi.fn().mockRejectedValue(new Error("offline"));
+    await expect(replace(unreadable, "user-123/saved.webp")).rejects.toThrow("offline");
+    expect(mockRemove).not.toHaveBeenCalled();
+  });
+
+  it("says so when the photos cannot be listed", async () => {
     mockList.mockResolvedValue({ data: null, error: { statusCode: "403", message: "raw" } });
-    await expect(removeOlderAvatars("user-123", "user-123/saved.webp")).rejects.toMatchObject({
-      code: "forbidden",
-    });
+    await expect(replace(savedIs(null), null)).rejects.toMatchObject({ code: "forbidden" });
+  });
+
+  it("removes an uploaded photo that the profile did not take", async () => {
+    await removeUnsavedAvatar("user-123/new.webp", savedIs("user-123/saved.webp"));
+    expect(mockRemove).toHaveBeenCalledExactlyOnceWith(["user-123/new.webp"]);
+  });
+
+  it("keeps it when the save did arrive and only its answer was lost", async () => {
+    await removeUnsavedAvatar("user-123/new.webp", savedIs("user-123/new.webp"));
+    expect(mockRemove).not.toHaveBeenCalled();
   });
 });
 
