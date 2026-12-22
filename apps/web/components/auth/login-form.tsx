@@ -36,11 +36,13 @@ function reportIfBanned(error: AuthError): AuthError {
 
 interface LoginFormProps extends React.ComponentPropsWithoutRef<"div"> {
   supportEmail?: string;
+  shownVersions: string | null;
 }
 
 export function LoginForm({
   className,
   supportEmail = "support@example.com",
+  shownVersions,
   ...props
 }: LoginFormProps) {
   const router = useRouter();
@@ -117,7 +119,7 @@ export function LoginForm({
               Sign up
             </Link>
           </div>
-          <OAuthButtons returnUrl={returnUrl} className="mt-4" />
+          <OAuthButtons shownVersions={shownVersions} returnUrl={returnUrl} className="mt-4" />
         </form>
       </Form>
     </div>

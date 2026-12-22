@@ -115,7 +115,7 @@ export function SignUpForm({ shownVersions, className, ...props }: SignUpFormPro
             </Button>
           </div>
           <LoginLink href={authPageHref("/login", { email, returnUrl })} />
-          <OAuthButtons returnUrl={returnUrl} className="mt-4" />
+          <OAuthButtons shownVersions={shownVersions} returnUrl={returnUrl} className="mt-4" />
         </form>
       </Form>
     </div>

@@ -5,11 +5,12 @@ import { cn } from "@repo/utils";
 import { createClient } from "@repo/db";
 import { ERROR_TEXT } from "@repo/db/errors";
 import { reportFailure } from "@/lib/errors/report-failure";
+import { ContinuingAcceptsTerms } from "@/components/auth/terms-consent";
+import { CONFIGURED_PROVIDERS, type OAuthProvider } from "@/lib/auth/oauth-providers";
 import { validateRedirectUrl } from "@/lib/auth/redirect";
+import { rememberShownTerms } from "@/lib/auth/shown-terms-cookie";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-
-type OAuthProvider = "apple" | "github";
 
 const PROVIDER_LABELS: Record<OAuthProvider, string> = {
   apple: "Apple",
@@ -49,17 +50,13 @@ const PROVIDER_ICONS: Record<OAuthProvider, React.ReactNode> = {
   github: <GithubIcon className="h-4 w-4" />,
 };
 
-const CONFIGURED_PROVIDERS = (process.env.NEXT_PUBLIC_AUTH_PROVIDERS ?? "")
-  .split(",")
-  .map((p) => p.trim().toLowerCase())
-  .filter((p): p is OAuthProvider => p === "apple" || p === "github");
-
 interface OAuthButtonsProps {
+  shownVersions: string | null;
   returnUrl?: string;
   className?: string;
 }
 
-export function OAuthButtons({ returnUrl, className }: OAuthButtonsProps) {
+export function OAuthButtons({ shownVersions, returnUrl, className }: OAuthButtonsProps) {
   const [loadingProvider, setLoadingProvider] = useState<OAuthProvider | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -69,6 +66,7 @@ export function OAuthButtons({ returnUrl, className }: OAuthButtonsProps) {
     if (loadingProvider) return;
     setError(null);
     setLoadingProvider(provider);
+    if (shownVersions) rememberShownTerms(shownVersions);
 
     const supabase = createClient();
     const callbackUrl = new URL("/callback", window.location.origin);
@@ -112,6 +110,8 @@ export function OAuthButtons({ returnUrl, className }: OAuthButtonsProps) {
           </Button>
         ))}
       </div>
+
+      {shownVersions && <ContinuingAcceptsTerms />}
 
       <p role="alert" aria-live="assertive" className="text-destructive text-center text-sm">
         {error ?? ""}

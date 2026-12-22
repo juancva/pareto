@@ -24,7 +24,7 @@ import { reportError } from "@/lib/observability";
 
 function openLogin(search = "") {
   address.search = search;
-  render(<LoginForm />);
+  render(<LoginForm shownVersions={null} />);
 }
 
 async function logInRefusedWith(error: AuthApiError) {

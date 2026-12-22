@@ -3,10 +3,21 @@ import { logError } from "@/lib/logging";
 import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import { resolveDestination, getAppRoleClaim } from "@/lib/auth/resolve-destination";
 import { completeSignup } from "@/lib/auth/complete-signup";
+import { recordOAuthConsent } from "@/lib/auth/record-oauth-consent";
+import { SHOWN_TERMS_COOKIE } from "@/lib/auth/shown-terms-cookie";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { type NextRequest } from "next/server";
 
+async function takeShownTerms(): Promise<string | undefined> {
+  const cookieStore = await cookies();
+  const shownVersions = cookieStore.get(SHOWN_TERMS_COOKIE.name)?.value;
+  cookieStore.delete({ ...SHOWN_TERMS_COOKIE });
+  return shownVersions;
+}
+
 export async function GET(request: NextRequest) {
+  const versionsFromCookie = await takeShownTerms();
   const { searchParams } = new URL(request.url);
   const code = searchParams.get("code");
   const next = validateRedirectUrl(searchParams.get("next"), DEFAULT_AUTHENTICATED_ROUTE);
@@ -27,6 +38,7 @@ export async function GET(request: NextRequest) {
       session: data.session,
       source: "auth/callback",
     });
+    await recordOAuthConsent({ supabase, versionsFromCookie, requestHeaders: request.headers });
     const role = await getAppRoleClaim(supabase);
     redirect(await resolveDestination({ role, returnUrl: next, supabase }));
   }

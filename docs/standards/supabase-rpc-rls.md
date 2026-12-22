@@ -286,6 +286,10 @@ The token carries `app_role` (ADR-0129). The name matters: `role` is reserved an
 - The update-password page reads the recovery signal from the URL on the server, because the browser client removes it. Without the signal the form stays locked, so a normal session cannot use it.
 - Sign-up adds `consent=1` to the link, but anyone can request a link for the address of another person, so the link proves nothing. `/confirm` shows the current terms, says that continuing accepts them, and submits the versions it showed. Only then `record_consent`, which only `service_role` can execute, records them; it refuses a version that is not the one published now (ADR-0141). If the terms changed while the page was open, nothing is recorded and an alert is raised. `/callback` shows no terms, so it records nothing and raises the same alert. A sign-up link lands there when the `send-email-hook` is off, so consent depends on that hook. A template that drops the query parameters drops the consent without an error.
 
+### Consent of an OAuth sign-in
+
+The buttons on `/login` and `/sign-up` show that continuing accepts the terms, and the click keeps the versions it showed in the cookie `shown-terms`: ten minutes, `SameSite=Lax`, only for `/callback`. `/callback` always clears it and uses it only when the `amr` claim of the new session says `oauth`, so an email link cannot spend it. It records what the person had not accepted yet. Without the cookie, or with an old version, it records nothing, and raises an alert only if the person has no consent for the published versions. The versions never travel in the address, because anybody can write one.
+
 ---
 
 ## 6. Realtime Channels Mechanism
