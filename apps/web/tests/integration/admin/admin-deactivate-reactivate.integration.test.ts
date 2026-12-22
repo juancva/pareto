@@ -80,7 +80,7 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
       .from("audit_logs")
       .delete()
       .in("action", ["user.deactivated", "user.reactivated"])
-      .eq("entity_id", adminBId)
+      .in("entity_id", [adminBId, standardCId])
       .then(
         () => undefined,
         () => undefined,
@@ -179,6 +179,55 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
       entity_type: "user",
       after_data: { is_active: true },
     });
+  });
+
+  it("ends the sessions and pending links for good, even after a reactivation", async () => {
+    const email = `c6-standard-c-${runTag}@example.com`;
+    const recoveryLink = async () => {
+      const { data, error } = await service.auth.admin.generateLink({ type: "recovery", email });
+      if (error) throw error;
+      return data.properties.hashed_token;
+    };
+    const open = (tokenHash: string) =>
+      makeAnonClient().auth.verifyOtp({ type: "recovery", token_hash: tokenHash });
+
+    expect((await standardC.auth.refreshSession()).error).toBeNull();
+    expect((await open(await recoveryLink())).error).toBeNull();
+    const pendingLink = await recoveryLink();
+
+    const deactivated = await adminA.rpc("deactivate_user", { p_user_id: standardCId });
+    expect(deactivated.error).toBeNull();
+    expect(deactivated.data).toMatchObject({ status: "ok" });
+    const reactivated = await adminA.rpc("reactivate_user", { p_user_id: standardCId });
+    expect(reactivated.error).toBeNull();
+    expect(reactivated.data).toMatchObject({ status: "ok" });
+
+    expect((await standardC.auth.refreshSession()).error).not.toBeNull();
+    const opened = await open(pendingLink);
+    expect(opened.error).not.toBeNull();
+    expect(opened.data.session).toBeNull();
+
+    const signedInAgain = await makeAnonClient().auth.signInWithPassword({
+      email,
+      password: TEST_PASSWORD,
+    });
+    expect(signedInAgain.error).toBeNull();
+  });
+
+  it("lets a deactivated person sign in only to learn that the account is deactivated", async () => {
+    const { error } = await adminA.rpc("deactivate_user", { p_user_id: standardCId });
+    expect(error).toBeNull();
+
+    const client = makeAnonClient();
+    const signIn = await client.auth.signInWithPassword({
+      email: `c6-standard-c-${runTag}@example.com`,
+      password: TEST_PASSWORD,
+    });
+    expect(signIn.error).toBeNull();
+
+    const profile = await client.rpc("get_my_profile");
+    expect(profile.error).toBeNull();
+    expect(profile.data).toMatchObject({ is_active: false });
   });
 
   it("refuses to deactivate the LAST active admin (lockout guard)", async () => {
