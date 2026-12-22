@@ -1,3 +1,4 @@
+import { downloadableFileName } from "../_shared/file-name.ts";
 import { isNotAuthorized } from "../_shared/is-not-authorized.ts";
 import {
   ALLOWED_UPLOAD_BUCKETS,
@@ -17,23 +18,6 @@ interface UploadRequest {
   mimeType: string;
   fileSize: number;
   entityType: string | undefined;
-}
-
-function sanitizeFileName(raw: string): string {
-  const dotIndex = raw.lastIndexOf(".");
-  const ext = dotIndex > 0 ? raw.slice(dotIndex + 1).toLowerCase() : "";
-  const base = dotIndex > 0 ? raw.slice(0, dotIndex) : raw;
-
-  const cleaned = base
-    .replace(/[^\w\s.-]/g, "")
-    .replace(/[\s_]+/g, "-")
-    .replace(/-{2,}/g, "-")
-    .replace(/^-|-$/g, "")
-    .toLowerCase()
-    .slice(0, 100);
-
-  const safeName = cleaned || "file";
-  return ext ? `${safeName}.${ext}` : safeName;
 }
 
 const isOneOf = (allowed: ReadonlySet<string>, value: unknown): value is string =>
@@ -70,7 +54,7 @@ async function createRow(
     p_user_id: userId,
     p_bucket: bucket,
     p_storage_path: storagePath,
-    p_file_name: sanitizeFileName(fileName),
+    p_file_name: downloadableFileName(fileName, mimeType),
     p_file_size: fileSize,
     p_mime_type: mimeType,
     p_entity_type: entityType,

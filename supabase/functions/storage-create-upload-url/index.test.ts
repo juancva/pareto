@@ -4,7 +4,7 @@ Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
 Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key");
 Deno.env.set("SUPABASE_ANON_KEY", "test-anon-key");
 
-import { assertEquals } from "jsr:@std/assert@1";
+import { assertEquals, assertMatch } from "jsr:@std/assert@1";
 
 import { fakeUserJwt, withStubbedFetch } from "../_shared/stub-fetch.ts";
 
@@ -123,5 +123,18 @@ Deno.test({
 
     assertEquals(authorization, "Bearer test-service-role-key");
     assertEquals(row.p_user_id, USER_ID);
+  },
+});
+
+Deno.test({
+  name: "the row keeps the original name and the path never contains it",
+  sanitizeOps: false,
+  sanitizeResources: false,
+  async fn() {
+    const fileName = "Año nuevo ñandú.png";
+    const { row } = await createdRow({ ...PNG, fileName });
+
+    assertEquals(row.p_file_name, fileName);
+    assertMatch(String(row.p_storage_path), new RegExp(`^${USER_ID}/general/[0-9a-f-]{36}\\.png$`));
   },
 });
