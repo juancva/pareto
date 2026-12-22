@@ -8,7 +8,7 @@ set -euo pipefail
 # project starts with ~10 ADRs (architectural inviolables) instead of ~95
 # (full Pareto-as-product history).
 #
-# Usage: ./scripts/create-project-light.sh <project-name> [--no-github] [--no-squash]
+# Usage: ./scripts/create-project-light.sh <project-name> [--no-github]
 #
 # Examples:
 #   ./scripts/create-project-light.sh my-saas
@@ -25,7 +25,7 @@ PARETO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 PROJECT_NAME="${1:-}"
 
 if [[ -z "$PROJECT_NAME" ]]; then
-  echo "Usage: ./scripts/create-project-light.sh <project-name> [--no-github] [--no-squash]"
+  echo "Usage: ./scripts/create-project-light.sh <project-name> [--no-github]"
   echo ""
   echo "Fork-light: inherits ~10 foundational ADRs, archives the rest."
   echo "See: scripts/fork-profiles/foundational-adrs.txt"
@@ -40,7 +40,7 @@ fi
 
 TARGET_DIR="$HOME/code/$PROJECT_NAME"
 
-# Delegate the heavy lifting (copy, port assignment, squash, git init, GitHub).
+# Delegate the heavy lifting (copy, port assignment, git init, GitHub).
 echo "=== Running create-project.sh (full profile baseline) ==="
 "$SCRIPT_DIR/create-project.sh" "$@"
 

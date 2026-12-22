@@ -3,16 +3,6 @@
  * All types are derived from the DB schema — update here when schema changes.
  */
 
-import type { SupabaseClient } from "@supabase/supabase-js";
-
-/**
- * JWT claims shape returned by supabase.auth.getClaims().
- * Derived from the library return type to stay in sync automatically.
- */
-export type JwtClaims = NonNullable<
-  NonNullable<Awaited<ReturnType<SupabaseClient["auth"]["getClaims"]>>["data"]>["claims"]
->;
-
 /** Legal document types for consent recording. SSoT: DB CHECK constraint in user_consents table. */
 export type ConsentDocumentType = "terms_of_service" | "privacy_policy";
 

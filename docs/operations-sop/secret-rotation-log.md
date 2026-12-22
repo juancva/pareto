@@ -92,7 +92,7 @@ vercel --prod
 
 - "We rotate when we remember to." The schedule is the mechanism.
 - One-key rotation (delete-then-create). Causes downtime; the two-key window exists to prevent this.
-- Rotating without propagating to ALL consumers. The mobile app reading from EAS Secrets is a common miss for forks.
+- Rotating without propagating to ALL consumers.
 - A rotation log entry without the two-key window duration.
 - Webhook signing secret rotated WITHOUT verifying the new URL is signed by the new secret. Mismatch is silent: webhook returns 200 but payload is dropped.
 - Stripe live mode key in `apps/web/.env.local` for dev work. Use test mode locally.

@@ -2,7 +2,7 @@
 
 Mechanisms for Stripe payments, AI/LLM stack, transactional email (Resend), and RevenueCat IAP.
 
-Siblings: `backend-layers.md` (where webhooks live), `mobile.md` (RevenueCat mobile context).
+Siblings: `backend-layers.md` (where webhooks live).
 User-skill cross-ref: `fintech-principles.md` (money as integer, idempotency principle, append-only audit).
 
 ---
@@ -157,7 +157,7 @@ export async function sendEmail(params: SendEmailParams) {
 }
 ```
 
-⚠️ ADR-0080: any `SendEmailParams` change lands in BOTH the Node adapter AND the Deno adapter (`supabase/functions/send-email/index.ts`) in the same PR. `text?` must be in both (ADR-0121).
+⚠️ ADR-0080: any `SendEmailParams` change lands in BOTH the Node adapter AND the Deno adapter (`supabase/functions/_shared/email.ts`) in the same PR. `text?` must be in both (ADR-0121).
 
 ### Welcome vs confirmation
 
@@ -180,31 +180,3 @@ Email design system (EmailLayout, tokens, GoTrue bake pipeline): `email-design` 
 - SPF/DKIM/DMARC on day 1; verified custom domain required.
 - Separate providers/domains for transactional vs marketing.
 - Include `html` + `text` on every send; bounce -> `email_verified = false`; complaint -> `email_opt_out = true`.
-
----
-
-## RevenueCat (Mobile IAP)
-
-### Server-verification-only
-
-```ts
-// BAD, client SDK cache is spoofable
-if ((await Purchases.getCustomerInfo()).entitlements.active['premium']) { ... }
-
-// GOOD, query DB via RPC; RLS blocks unauthenticated reads
-const { data: hasAccess } = await supabase.rpc('check_active_entitlement', {
-  p_entitlement_id: 'premium',
-})
-```
-
-### Webhook: signature + idempotency
-
-Pattern: HMAC verify (`x-revenuecat-signature`) -> 401 on mismatch -> dedupe `event.id` against `revenuecat_event_id TEXT UNIQUE` column -> upsert `subscriptions` table.
-
-Schema pointer: `subscriptions` table in migrations. RLS: users `SELECT` own rows; writes via `service_role` only.
-
-- `REVENUECAT_WEBHOOK_SECRET` in Supabase Vault; NEVER `EXPO_PUBLIC_*`.
-- Dev Client required (native StoreKit/Billing; Expo Go incompatible).
-- Sandbox keys never used in production.
-
-Full mobile context: `mobile.md`.

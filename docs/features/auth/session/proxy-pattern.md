@@ -30,13 +30,13 @@ Next.js 16 uses `proxy.ts` at the root (NOT `middleware.ts`) to refresh Supabase
 
 | Variant | File | When to use |
 |---|---|---|
-| Browser | `lib/supabase/client.ts` | Client components, browser-only |
+| Browser | `@repo/db` (`packages/db/src/client.ts`) | Client components, browser-only |
 | Server | `lib/supabase/server.ts` | Server components, Route Handlers |
 | Proxy | `lib/supabase/proxy.ts` | Session refresh (called from proxy.ts) |
 | Service | `lib/supabase/service.ts` | Admin operations, bypasses RLS |
-| Mobile | `packages/db/client.native.ts` | Expo (expo-secure-store, singleton OK) |
+| Anon | `lib/supabase/anon.ts` | Cache-safe public reads, no cookies |
 
-Web: new client per request. Mobile: singleton OK.
+Create a new client per request on the server.
 
 ## Side effects (extensions added after session refresh)
 

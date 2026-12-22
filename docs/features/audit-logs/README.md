@@ -20,7 +20,6 @@ Append-only record of meaningful state changes. Every entry captures who did wha
 - **Table:** `public.audit_logs` (created in baseline migration `20260519015130_squashed_baseline.sql`)
 - **RPC writer:** `log_audit_event(p_user_id, p_action, p_entity_type, p_entity_id, p_before_data, p_after_data, p_ip_address)` (SECURITY DEFINER, service_role only)
 - **App wrapper:** `logAudit()` in `apps/web/lib/logging/index.ts`
-- **Admin wrapper:** `logAdminAction()` in `apps/web/lib/admin/server-actions.ts` (adds admin context)
 - **SSoT constants:** `AUDIT_ACTIONS` + `ENTITY_TYPES` in `apps/web/lib/audit/types.ts`
 - **Hook:** `useAdminAuditLogs()` in `packages/hooks/src/use-admin-audit-logs.ts` (cursor pagination + realtime)
 - **UI:** `apps/web/app/(app)/admin/audit-logs/`
@@ -40,7 +39,7 @@ Append-only record of meaningful state changes. Every entry captures who did wha
 | `magic_link_request` | Magic link sent | `auth` | No |
 | `profile.created` | DB trigger on signup | `user` | Yes |
 | `user.profile_updated` | Self-service profile edit | `user` | Yes |
-| `user.role_changed` | Admin changes user role | `user` | Yes (old/new role) |
+| `user.role_changed` | `update_user_app_role` and `update_member_role` RPCs. Before 2026-12-22 these rows were `profile.app_role.update` / `profile.org_role.update` | `user` | Yes (old/new role) |
 | `user.deactivated` / `user.reactivated` | Admin deactivate/reactivate | `user` | Yes |
 | `user.email_changed_by_admin` | Admin changes user email | `user` | Yes (old/new email) |
 | `user.password_reset_email_sent_by_admin` | Admin triggers password reset email | `user` | No |
@@ -64,19 +63,13 @@ Read access: admins only (RLS policy `audit_logs_select_admin` gated on `is_admi
      afterData: { ...newState },
    });
    ```
-4. **For admin actions**, use `logAdminAction()` instead (auto-fills the admin context and matches the helper used elsewhere in `lib/hooks/use-admin-users.ts`).
+4. **When the change happens inside an RPC** (roles, deactivate, reactivate), the RPC inserts the audit row in the same transaction. Do not also log from the browser.
 5. **For auth events** (login, signup, password changes), use `logAuthEvent()`. It resolves the user from the session cookie and validates the event name against `AUTH_EVENT_ACTIONS`.
 6. **Verify in `/admin/audit-logs`** with a fresh seed reset and the action triggered manually. The row should appear in real time (Realtime broadcast).
 
 ## Retention
 
-Not yet implemented. Recommended cadence when forks scale up:
-
-- `audit_logs`: 3 years (compliance baseline).
-- `system_logs`: 90 days (mirrors the comment on the table).
-- `analytics_events`: 1 year (product analytics).
-
-Implement via `pg_cron` job. Add it when row count crosses ~1M or compliance becomes a stated requirement; until then, keep it as `DEBT` in `docs/product/app-snapshot.md`.
+`audit_logs` is kept forever (ADR-0122). The other log tables are purged daily by `pg_cron`: `system_logs` and `integration_logs` after 90 days; `analytics_events`, `email_logs` and `email_events` after 180 days.
 
 ## RLS
 

@@ -107,9 +107,9 @@ describe("upsertAppSettingAction — discriminated union (Wave 3A)", () => {
     expect(mockRpc).not.toHaveBeenCalled();
   });
 
-  it("rejects alert_email with empty string", async () => {
+  it("rejects support_email with empty string", async () => {
     const result = await upsertAppSettingAction({
-      key: "alert_email",
+      key: "support_email",
       value: "",
     });
     expect(result.data).toBeNull();

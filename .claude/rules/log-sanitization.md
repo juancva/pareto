@@ -1,6 +1,6 @@
 ---
 description: "Sanitize PII/secrets before logError/logAudit/logIntegration/logAnalytics calls. PII in logs is a silent compliance risk not visible until audit."
-paths: ["apps/web/**/*.ts", "apps/web/**/*.tsx", "apps/mobile/**/*.ts", "apps/mobile/**/*.tsx", "packages/**/*.ts"]
+paths: ["apps/web/**/*.ts", "apps/web/**/*.tsx", "packages/**/*.ts"]
 standards:
   - global/logging-parameter-sanitizer
 ---

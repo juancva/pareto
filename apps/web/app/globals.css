@@ -281,18 +281,6 @@
   }
 }
 
-/* Indeterminate progress: used by FileUpload when the signed-URL upload
-   exposes no byte-level events (ADR-0090). The prefers-reduced-motion block
-   above neutralizes the animation for users who opted out. */
-@keyframes indeterminate {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(400%);
-  }
-}
-
 /* Sonner overrides */
 [data-sonner-toast] [data-close-button] {
   left: unset !important;

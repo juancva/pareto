@@ -155,7 +155,7 @@ User lifecycle and tenant lifecycle are documented as NOT IMPLEMENTED. Only sign
 - Auth (email/password), 14 tables, 42 RPC functions + 3 RLS helpers (`get_my_organization_id`, `is_admin`, `is_org_admin`).
 - Storage (`avatars` public + `app-assets` public + `files`/`temp` private via EF chain).
 - Realtime broadcast on 6 entities (profiles, admin users, audit logs, legal pages, app_settings, notifications). `private=true` on send; admin-topic ACL narrowed to `service_role`.
-- Edge Functions: `send-email` (service role), `send-push` (service role), `storage-create-upload-url`, `storage-confirm-file`, `storage-delete-file` (Bearer JWT).
+- Edge Functions: `storage-create-upload-url`, `storage-confirm-file`, `storage-delete-file` (Bearer JWT).
 
 ### Resend (opt-in)
 
@@ -194,5 +194,4 @@ All seeded at status `not-tested`. TestSprite is expected to confirm or discover
 ## App Health (current baseline)
 
 - No known bugs in web.
-- Pre-existing mobile login test failure (1/36 in `pnpm test:critical`) is accepted baseline; not in scope for web TestSprite runs.
 - No E2E test framework yet (TestSprite + Playwright extraction is the answer this PRD enables).

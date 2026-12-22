@@ -36,8 +36,8 @@ tag on save and the mutation handler calls `router.refresh()`.
 | Outgoing emails (brand name) | `apps/web/lib/email/get-brand.ts` | `app_name` via service client (no cache) |
 | Support email (login, etc.) | `apps/web/app/(auth)/login/page.tsx` | `support_email` |
 
-Editable keys today (Zod-validated in `upsertAppSettingAction`): `app_name`, `support_email`,
-`alert_email`. A fork adding a new key MUST add a variant to the discriminated union there.
+Editable keys today (Zod-validated in `upsertAppSettingAction`): `app_name`, `support_email`.
+A fork adding a new key MUST add a variant to the discriminated union there.
 
 ### Live propagation across sessions
 

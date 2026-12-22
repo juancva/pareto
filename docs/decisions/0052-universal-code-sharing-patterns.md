@@ -14,7 +14,7 @@ TECH: [nextjs, expo, supabase, nativewind]
 
 ## Status
 
-Accepted (2026-04-01)
+Superseded by 0137 (accepted 2026-04-01)
 
 ## Context
 

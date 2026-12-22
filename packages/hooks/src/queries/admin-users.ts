@@ -60,7 +60,7 @@ export interface AdminUsersResponse {
   totalPages: number;
 }
 
-/** Parameters for admin users query. All fields are optional: mobile callers
+/** Parameters for admin users query. All fields are optional: callers
  *  may invoke useAdminUsers() with no arguments. */
 export interface AdminUsersParams {
   page?: number;

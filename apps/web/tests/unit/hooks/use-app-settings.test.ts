@@ -1,5 +1,5 @@
 /**
- * Unit tests for useAppSettings, usePublicAppSettings, useUpsertAppSetting hooks.
+ * Unit tests for useAppSettings, useUpsertAppSetting hooks.
  * Verifies RPC names, params, query keys, and mutation behavior.
  * P1: admin settings management hooks.
  */
@@ -51,11 +51,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
   };
 });
 
-import {
-  useAppSettings,
-  usePublicAppSettings,
-  useUpsertAppSetting,
-} from "@/lib/hooks/use-app-settings";
+import { useAppSettings, useUpsertAppSetting } from "@/lib/hooks/use-app-settings";
 import { appSettingsKeys } from "@repo/hooks";
 
 function makeWrapper() {
@@ -132,45 +128,6 @@ describe("useAppSettings", () => {
 
     await waitFor(() => result.current.isError);
     expect(result.current.error).toBeDefined();
-  });
-});
-
-describe("usePublicAppSettings", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("calls get_public_app_settings RPC", async () => {
-    mockRpc.mockResolvedValue({ data: MOCK_SETTINGS, error: null });
-    const { Wrapper } = makeWrapper();
-
-    renderHook(() => usePublicAppSettings(), { wrapper: Wrapper });
-
-    await waitFor(() => expect(mockRpc).toHaveBeenCalled());
-    expect(mockRpc).toHaveBeenCalledWith("get_public_app_settings");
-  });
-
-  it("uses appSettingsKeys.public as the query key", async () => {
-    mockRpc.mockResolvedValue({ data: MOCK_SETTINGS, error: null });
-    const { Wrapper, queryClient } = makeWrapper();
-
-    renderHook(() => usePublicAppSettings(), { wrapper: Wrapper });
-
-    await waitFor(() => expect(mockRpc).toHaveBeenCalled());
-
-    const cachedData = queryClient.getQueryData(appSettingsKeys.public);
-    expect(cachedData).toBeDefined();
-  });
-
-  it("returns empty array when RPC returns null data", async () => {
-    mockRpc.mockResolvedValue({ data: null, error: null });
-    const { Wrapper } = makeWrapper();
-
-    const { result } = renderHook(() => usePublicAppSettings(), { wrapper: Wrapper });
-
-    await waitFor(() => expect(mockRpc).toHaveBeenCalled());
-    await waitFor(() => result.current.isSuccess);
-    expect(result.current.data).toEqual([]);
   });
 });
 

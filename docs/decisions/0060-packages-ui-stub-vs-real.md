@@ -15,7 +15,7 @@ TECH: [react-native, expo, nextjs, tailwind]
 
 ## Status
 
-Accepted (2026-04-08)
+Superseded by 0137 (accepted 2026-04-08)
 
 ## Context
 

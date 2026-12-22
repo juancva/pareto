@@ -63,7 +63,7 @@ Ask via `AskUserQuestion` (single select):
 | Convex | Not implemented yet. Go to Step 3. |
 | Other | Not implemented yet. Go to Step 3. |
 
-Then collect the project name (kebab-case, becomes `~/code/<name>`) and confirm the `create-project.sh` flags: squash migrations ON by default (ADR-0095/0096), GitHub repo creation ON by default. Surface both so the user can opt out (`--no-squash`, `--no-github`).
+Then collect the project name (kebab-case, becomes `~/code/<name>`) and confirm GitHub repo creation, ON by default (`--no-github` opts out).
 
 Recording the choice happens AFTER `create-project.sh` runs (the fork dir must exist first). See "Recording the backend choice" below.
 
@@ -73,9 +73,9 @@ Run, in this exact order, confirming the heavyweight checkpoint (project creatio
 
 1. **Scaffold (checkpoint).** From the template dir:
    ```bash
-   ./scripts/create-project.sh <name>        # add --no-squash and/or --no-github per Step 1
+   ./scripts/create-project.sh <name>        # add --no-github per Step 1
    ```
-   This copies the template to `~/code/<name>`, squashes migrations, inits git (+ GitHub), and prints the assigned ports.
+   This copies the template to `~/code/<name>`, inits git (+ GitHub), and prints the assigned ports.
 2. **Record the backend choice** in the fork (see below).
 3. **Add the AGENTS.md pointer** in the fork (see below).
 4. **First boot** (run inside the fork):
@@ -91,8 +91,7 @@ Run, in this exact order, confirming the heavyweight checkpoint (project creatio
    ```bash
    pnpm typecheck
    ```
-6. **Mobile env (optional, ADR-0061).** Point the user to `pnpm sync-env:mobile` to populate `apps/mobile/.env.local` from the web env.
-7. **Brand + remote + security.** Point the user to, in this order:
+6. **Brand + remote + security.** Point the user to, in this order:
    - `docs/fork-checklist-brand.md` (replace app name, color, font, radius, logo).
    - `/setup-providers` (Supabase remote + Vercel + Resend + email activation).
    - `~/.agents/skills/standards/reference/security-principles.md` before any non-local deploy.
@@ -126,7 +125,7 @@ Backend: chosen at fork time via /start-here. Value in `.pareto/setup-state.json
 
 ## Tooling
 
-Default driver is the **CLI** per `~/.claude/CLAUDE.md` § Tool integration (CLI over MCP; the repo rule file moved to `_archived/.claude/rules/tool-cli-first-policy.md`): this skill drives `create-project.sh`, `supabase`, and `pnpm` CLIs directly. No MCP. `/setup-providers` owns its own browser/CLI policy for remote wiring; this skill only points to it.
+Default driver is the **CLI** per `~/.claude/CLAUDE.md` § Tool integration (CLI over MCP): this skill drives `create-project.sh`, `supabase`, and `pnpm` CLIs directly. No MCP. `/setup-providers` owns its own browser/CLI policy for remote wiring; this skill only points to it.
 
 ## Smoke
 

@@ -23,7 +23,7 @@ TECH: [frontend, domain]
 | **Font**                          | Geist Sans                                                     | `--font-sans` (variable name changed in v4 migration)                            |
 | **Theme provider**                | `next-themes` (`defaultTheme="system"`)                        | Same                                                                             |
 | **Sidebar tokens**                | Not included                                                   | **Defined (8 tokens)**                                                           |
-| **Extra UI deps**                 | None                                                           | sonner, cmdk, react-day-picker, react-hook-form, zod, unified `radix-ui` package |
+| **Extra UI deps**                 | None                                                           | sonner, react-day-picker, react-hook-form, zod, unified `radix-ui` package |
 | **Color format**                  | HSL                                                            | **OKLCH** (Pareto is ahead of upstream on this)                               |
 | **`components.json` style field** | `"new-york"` (legacy)                                          | **`"radix-vega"`** (current format)                                              |
 
@@ -31,7 +31,7 @@ TECH: [frontend, domain]
 
 Components present in Pareto but not in the upstream starter:
 
-alert, alert-dialog, avatar, calendar, command, dialog, form, input-group (custom), pagination, popover, scroll-area, select, separator, sheet, skeleton, sonner, switch, table, tabs, textarea, tooltip, user-avatar (custom)
+alert, alert-dialog, avatar, calendar, dialog, form, pagination, popover, select, separator, sheet, skeleton, sonner, switch, table, tabs, textarea, tooltip, user-avatar (custom)
 
 ## What Pareto Changed
 
@@ -40,7 +40,7 @@ alert, alert-dialog, avatar, calendar, command, dialog, form, input-group (custo
 3. **shadcn preset migration**: from legacy `new-york/HSL/neutral` to current `radix-vega/OKLCH/stone` (preset code `b1Z5tkzpI`).
 4. **Radius scale**: from `calc(var(--radius) - Npx)` to proportional `calc(var(--radius) * N)`.
 5. **Radix consolidation**: from individual `@radix-ui/*` packages to unified `radix-ui` package.
-6. **Additional dependencies**: form handling (react-hook-form, zod), toast (sonner), command palette (cmdk), date picker (react-day-picker).
+6. **Additional dependencies**: form handling (react-hook-form, zod), toast (sonner), date picker (react-day-picker).
 
 ## What Pareto Kept Unchanged
 

@@ -33,10 +33,6 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=[your-supabase-publishable-or-anon-key]
 
 Hosted values: [Supabase Dashboard > Project Settings > API](https://supabase.com/dashboard/project/_?showConnect=true). Local values: output of `pnpm supabase:status`.
 
-**Expo:** use `apps/mobile/.env.local` from `apps/mobile/.env.example`, or run **`pnpm sync-env:mobile`** after `apps/web/.env.local` exists (copies `NEXT_PUBLIC_SUPABASE_*` into `EXPO_PUBLIC_*`). See `docs/database/supabase-foundation.md` (Environment Strategy) for dashboard naming (`EXPO_PUBLIC_SUPABASE_KEY` vs this template’s `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`).
-
-**Physical device:** `127.0.0.1:54321` is fine for simulators on the same computer. For a **real phone**, use your dev machine’s **LAN IP** for the Supabase API URL in both web and mobile env files, or point both apps at a hosted Supabase project. See `docs/database/supabase-foundation.md` §12.
-
 Note: `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` is the new name for the legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Both work during the transition period. See `docs/standards/monorepo-conventions.md`.
 
 Root `.env.example` lists all optional variables (PostHog, Resend, OAuth, and so on) across apps.

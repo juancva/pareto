@@ -1,6 +1,6 @@
 # Backend layer selection
 
-Stack expression of the universal principle "writes go through a validated server boundary." The layer you pick determines RLS enforcement, rollback safety, and mobile reach. Choose the **simplest layer that covers the need**; escalate only with a concrete reason.
+Stack expression of the universal principle "writes go through a validated server boundary." The layer you pick determines RLS enforcement, rollback safety, and which clients can call it. Choose the **simplest layer that covers the need**; escalate only with a concrete reason.
 
 ADR: `docs/decisions/0062-backend-layer-selection.md`
 
@@ -20,25 +20,24 @@ Each level is a superset of cost and complexity. Never skip left without a reaso
 
 | Case | Layer | Why |
 |---|---|---|
-| CRUD / logic expressible in SQL | **RPC** | RLS enforced; zero backend code; no cold start; universal web+mobile |
-| Business logic for web AND mobile, not SQL-pure | **Edge Function** | Single source; decoupled from Vercel deploy; survives rollbacks |
+| CRUD / logic expressible in SQL | **RPC** | RLS enforced; zero backend code; no cold start; callable from any client |
+| Business logic, not SQL-pure | **Edge Function** | Single source; decoupled from Vercel deploy; survives rollbacks |
 | Webhooks (Stripe, Resend, RevenueCat, Twilio) | **Edge Function** ✅ | Stable URL; raw body; rollback-safe (billing critical) |
 | Cron / scheduled jobs | **pg_cron or Edge Function** | Single location; logs in Supabase |
 | AI streaming, tool calls, agents | **Route Handler** + Vercel AI SDK + AI Gateway | Node ecosystem; streaming; multi-provider fallback; best observability |
 | Heavy Node-only SDK (Puppeteer, Sharp) | **Route Handler** (Fluid Compute) | Node 24 LTS; 300s timeout; full npm |
 | Public endpoints (health, OG, sitemap) | **Route Handler** | Edge cache, ISR |
-| Web-only form, zero mobile plan | **Server Action** | Only if it passes the 2-year test |
-| Mobile-only external API proxy | **Expo Router API Route** | Rare; use only when Edge Function does not apply |
+| Form only the web app will ever call | **Server Action** | Only if it passes the 2-year test |
 
-**Mental model:** SQL-expressible → RPC. Code shared by web AND mobile → Edge Function. AI streaming or heavy SDK → Route Handler. 100% web-only for 2 years → Server Action.
+**Mental model:** SQL-expressible → RPC. Business logic outside SQL → Edge Function. AI streaming or heavy SDK → Route Handler. Only the web app calls it for 2 years → Server Action.
 
 ---
 
 ## ❌ Inviolable NEVER rules
 
 ```ts
-// NEVER: webhook inside apps/web/app/api/ when mobile exists
-// A Vercel rollback kills billing callbacks for mobile users on the old deploy.
+// NEVER: webhook inside apps/web/app/api/
+// A Vercel rollback kills billing callbacks.
 // Recovery: 30 seconds (Edge Function) vs. lost payments (Route Handler).
 // ✅ Correct: supabase/functions/stripe-webhook/index.ts
 
@@ -50,32 +49,32 @@ export async function GET() {
 // ✅ Correct: supabase.rpc('get_user_orders', { p_user_id: userId })
 
 // NEVER: Server Action without the 2-year test
-// Server Actions are RSC-bound and cookie-based; Expo cannot call them.
-// If this flow ever needs mobile, you will rewrite it as an Edge Function.
+// Server Actions are RSC-bound and cookie-based; no client outside the web app can call them.
+// If another client ever needs this flow, you will rewrite it as an Edge Function.
 ```
 
 ---
 
 ## The 2-year test for Server Actions
 
-Only use a Server Action if you can assert with >=95% certainty the feature will still be **web-only** in 2 years. If uncertain: Edge Function or RPC.
+Only use a Server Action if you can assert with >=95% certainty the **web app will still be the only caller** in 2 years. If uncertain: Edge Function or RPC.
 
 ---
 
-## Mutation routing (web-only vs. cross-platform)
+## Mutation routing (web-only vs. any client)
 
 The matrix above answers "which layer." This table answers "which layer + which audit posture" for mutations.
 
 | Mutation reach | Audit need | Layer | Location | Audit mechanism |
 |---|---|---|---|---|
 | Web-only (passes 2-year test) | Strict (compliance, fintech, role changes) | **Server Action** | `apps/web/lib/actions/**` | `logAudit()` post-`rpc()`, atomic, ADR-0077 |
-| Cross-platform, SQL-pure | Strict | **Edge Function** | `supabase/functions/{name}/index.ts` | `logAudit` RPC inside function, atomic |
-| Cross-platform, SQL-pure | Best-effort | **RPC from hook** | `packages/hooks/src/`, ADR-0081 | Fire-and-forget thin SA in `onSuccess`; document tradeoff in hook comment |
-| Cross-platform, not SQL-pure | Best-effort | **Edge Function** | same | same |
-| Cross-platform | None (intentional) | **RPC from hook** | `packages/hooks/src/` | Document gap as a deferred ADR (ADR-0082 pattern) |
+| Any client, SQL-pure | Strict | **Edge Function** | `supabase/functions/{name}/index.ts` | `logAudit` RPC inside function, atomic |
+| Any client, SQL-pure | Best-effort | **RPC from hook** | `packages/hooks/src/`, ADR-0081 | Fire-and-forget thin SA in `onSuccess`; document tradeoff in hook comment |
+| Any client, not SQL-pure | Best-effort | **Edge Function** | same | same |
+| Any client | None (intentional) | **RPC from hook** | `packages/hooks/src/` | Document gap as a deferred ADR (ADR-0082 pattern) |
 
 **Decision rule (apply in order):**
-1. Will it ever run from mobile? No: Server Action is on the table (subject to 2-year test).
+1. Will a client other than the web app ever call it? No: Server Action is on the table (subject to 2-year test).
 2. SQL-pure? Yes: call an RPC; audit posture is the only variable.
 3. Compliance/fintech/admin-role requires audit? Yes: audit must be **atomic** (Server Action or Edge Function); fire-and-forget is not strict.
 4. Best-effort audit acceptable? Yes: RPC from hook + fire-and-forget SA in `onSuccess`. Comment the tradeoff.
@@ -86,8 +85,8 @@ The matrix above answers "which layer." This table answers "which layer + which 
 ## Mutation anti-patterns
 
 ```ts
-// BAD: cross-platform mutation written as Server Action "because the previous one was"
-// The previous one was web-only. This one will be called from mobile in 6 weeks.
+// BAD: mutation another client will call, written as Server Action "because the previous one was"
+// The previous one was web-only. This one will be called from outside the web app in 6 weeks.
 
 // BAD: RPC hook in packages/hooks/ that mutates auth/role/money with no audit and no ADR
 // This is the silent-gap pattern. Add fire-and-forget audit, promote to strict, or record the gap.
@@ -159,7 +158,7 @@ This is the stack expression of the "deep modules" and "RPC-first" pillars in `~
 // RPC: default for SQL-pure reads and writes
 const { data } = await supabase.rpc('get_user_orders', { p_user_id: userId })
 
-// Edge Function: business logic shared by web + mobile
+// Edge Function: business logic that does not fit in SQL
 const { data } = await supabase.functions.invoke('process-order', { body: { orderId } })
 
 // Route Handler: AI streaming with Vercel AI SDK + Gateway
@@ -219,5 +218,4 @@ Replace "Edge Function" with: **Cloudflare Worker (Hono)** (closest analog), **R
 - DB function-security (SECURITY DEFINER, search_path): `database.md`
 - Stripe signature / replay / amount validation: `integrations.md`
 - Webhook dedup table and 4-step process: see the Webhooks section above
-- Mobile cannot call Server Actions: `mobile.md`
 - Session proxy pattern: `supabase-rpc-rls.md`

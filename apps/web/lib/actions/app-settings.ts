@@ -43,13 +43,6 @@ const supportEmailVariant = z.object({
   ...stringValueShared,
 });
 
-const alertEmailVariant = z.object({
-  key: z.literal("alert_email"),
-  value: emailValueSchema,
-  valueType: z.literal("string").optional(),
-  ...stringValueShared,
-});
-
 // Login-method availability flag. Pinned public + boolean via defaults so a
 // caller cannot accidentally hide the row from get_public_app_settings (the
 // login page reads it as anon; isPublic=false would silently re-enable the
@@ -65,7 +58,6 @@ const magicLinkEnabledVariant = z.object({
 const upsertAppSettingSchema = z.discriminatedUnion("key", [
   appNameVariant,
   supportEmailVariant,
-  alertEmailVariant,
   magicLinkEnabledVariant,
 ]);
 

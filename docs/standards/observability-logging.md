@@ -55,7 +55,6 @@ reportError(error: Error, context?: Record<string, unknown>): void
 trackEvent(name: string, properties?: Record<string, unknown>): void
 identifyUser(userId: string, traits?: Record<string, unknown>): void
 resetUser(): void
-isFeatureEnabled(flag: string): boolean
 
 // Event naming: domain.action, lowercase dot-separated
 // ✅ GOOD: 'order.created', 'auth.failed', 'file.uploaded'
@@ -128,7 +127,7 @@ NNN    = sequential within domain (3 digits)
 | 429 | Rate limit | `RATE_*` |
 | 500 | Unexpected server error | `SYS_*` |
 
-**200 + null rule:** optional lookups (e.g., `GET /sessions/latest?provider=X`) return 200 + null, not 404. Mobile clients treat 404 as an error. Document the null contract in the endpoint description.
+**200 + null rule:** optional lookups (e.g., `GET /sessions/latest?provider=X`) return 200 + null, not 404. Clients treat 404 as an error. Document the null contract in the endpoint description.
 
 ### Error object shape
 

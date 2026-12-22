@@ -3,13 +3,13 @@
  * All application code should import from here — never from posthog-js or posthog-node directly.
  * Internal implementation: PostHog. If a fork needs Sentry, modify only the internal files.
  *
- * Every PII-bearing payload (error context, event properties, identify traits)
- * is scrubbed via scrubContext() before crossing the SDK boundary so emails,
+ * Every PII-bearing payload (error message/stack/cause, error context, event properties, identify traits)
+ * is scrubbed via scrubContext()/scrubError() before crossing the SDK boundary so emails,
  * JWTs, and UUIDs in URL paths never reach PostHog.
  */
 
 import { isObservabilityEnabled } from "./environment";
-import { scrubContext } from "./scrub";
+import { scrubContext, scrubError } from "./scrub";
 
 const isServer = typeof window === "undefined";
 
@@ -35,17 +35,18 @@ function withPostHog(serverFn: ServerFn, clientFn: ClientFn | null): void {
 // ---------- Error reporting ----------
 
 export function reportError(error: unknown, context?: Record<string, unknown>) {
+  const safeError = scrubError(error);
   const safeContext = scrubContext(context);
   withPostHog(
     ({ getPostHogServer }) => {
       const posthog = getPostHogServer();
       // posthog-node signature: captureException(error, distinctId?, additionalProperties?)
       const distinctId = (safeContext?.distinctId as string) ?? "anonymous";
-      posthog?.captureException(error, distinctId, safeContext);
+      posthog?.captureException(safeError, distinctId, safeContext);
     },
     (m) => {
       // posthog-js signature: captureException(error, additionalProperties?)
-      m.default.captureException(error, safeContext);
+      m.default.captureException(safeError, safeContext);
     },
   );
 }
@@ -93,12 +94,3 @@ export function resetUser() {
     },
   );
 }
-
-// ---------- Feature flags (client) ----------
-
-export { getFeatureFlag, isFeatureEnabled } from "./flags";
-
-// ---------- Feature flags (server) ----------
-// Server-only flag helpers are NOT re-exported from the barrel to avoid
-// pulling posthog-node (which uses node:async_hooks) into the client bundle.
-// Import directly: import { getFeatureFlagServer } from "@/lib/observability/flags-server";

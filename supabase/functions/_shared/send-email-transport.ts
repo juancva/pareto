@@ -6,7 +6,6 @@
  *   2. Resend (production) otherwise — reuses supabase/functions/_shared/email.ts
  *
  * ADR-0080: Two-adapters parity. This module is consumed ONLY by the send-email-hook.
- * The existing send-email Edge Function continues to use _shared/email.ts directly.
  * Node twin for the Resend path: apps/web/lib/email/index.ts.
  *
  * ── Mailpit SMTP (local only) ────────────────────────────────────────────────

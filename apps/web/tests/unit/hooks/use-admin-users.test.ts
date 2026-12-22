@@ -1,12 +1,9 @@
 /**
  * Unit tests for lib/hooks/use-admin-users.ts
- * P1 — admin mutations call logAdminAction server action on success, which is the audit trail.
+ * P1 - admin mutations call the right RPC and surface its errors.
  *
- * useAdminUsers: calls get_admin_users RPC with filter params, maps snake_case to camelCase.
- * useUpdateUserRole: calls update_user_app_role RPC and fires logAdminAction with before/after data.
- * useDeactivateUser / useReactivateUser: call respective RPCs; the RPC writes the
- * audit row in its own transaction (migration 20260611130000), so the hook must
- * NOT fire logAdminAction (that would double-write the audit trail).
+ * The RPCs write the audit row in their own transaction; that row is covered by
+ * tests/integration/rls/role-change-rpcs.integration.test.ts.
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -14,22 +11,19 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 
-const { mockRpc, mockLogAdminAction, mockToAppError, mockReportError, mockChannel } = vi.hoisted(
-  () => {
-    const channelStub = {
-      on: vi.fn().mockReturnThis(),
-      subscribe: vi.fn().mockReturnThis(),
-      unsubscribe: vi.fn().mockResolvedValue(undefined),
-    };
-    return {
-      mockRpc: vi.fn(),
-      mockLogAdminAction: vi.fn().mockResolvedValue(undefined),
-      mockToAppError: vi.fn((err: unknown) => new Error(String(err))),
-      mockReportError: vi.fn(),
-      mockChannel: vi.fn(() => channelStub),
-    };
-  },
-);
+const { mockRpc, mockToAppError, mockReportError, mockChannel } = vi.hoisted(() => {
+  const channelStub = {
+    on: vi.fn().mockReturnThis(),
+    subscribe: vi.fn().mockReturnThis(),
+    unsubscribe: vi.fn().mockResolvedValue(undefined),
+  };
+  return {
+    mockRpc: vi.fn(),
+    mockToAppError: vi.fn((err: unknown) => new Error(String(err))),
+    mockReportError: vi.fn(),
+    mockChannel: vi.fn(() => channelStub),
+  };
+});
 
 // auth mock needed for use-realtime-admin-users.ts (onAuthStateChange TOKEN_REFRESHED guard)
 vi.mock("@repo/db", () => ({
@@ -51,9 +45,7 @@ vi.mock("@/lib/observability", () => ({
   reportError: mockReportError,
 }));
 
-vi.mock("@/lib/admin/server-actions", () => ({
-  logAdminAction: mockLogAdminAction,
-}));
+vi.mock("@/lib/admin/server-actions", () => ({}));
 
 import {
   useAdminUsers,
@@ -214,22 +206,6 @@ describe("useUpdateUserRole", () => {
     });
   });
 
-  it("fires logAdminAction on success with before/after role data", async () => {
-    mockRpc.mockResolvedValue({ data: { id: "user-111", app_role: "admin" }, error: null });
-    const { Wrapper } = makeWrapper();
-
-    const { result } = renderHook(() => useUpdateUserRole(), { wrapper: Wrapper });
-    result.current.mutate({ userId: "user-111", newRole: "admin" });
-
-    await waitFor(() => result.current.isSuccess);
-    expect(mockLogAdminAction).toHaveBeenCalledWith(
-      expect.objectContaining({
-        entityId: "user-111",
-        afterData: { app_role: "admin" },
-      }),
-    );
-  });
-
   it("throws toAppError when RPC returns an error", async () => {
     const dbErr = { code: "42501", message: "denied", details: "", hint: "" };
     mockRpc.mockResolvedValue({ data: null, error: dbErr });
@@ -273,20 +249,6 @@ describe("useDeactivateUser", () => {
     expect(mockRpc).toHaveBeenCalledWith("deactivate_user", { p_user_id: "user-444" });
   });
 
-  it("does NOT fire logAdminAction (audit row is written by the RPC)", async () => {
-    mockRpc.mockResolvedValue({
-      data: { status: "ok", user_id: "user-444" },
-      error: null,
-    });
-    const { Wrapper } = makeWrapper();
-
-    const { result } = renderHook(() => useDeactivateUser(), { wrapper: Wrapper });
-    result.current.mutate("user-444");
-
-    await waitFor(() => result.current.isSuccess);
-    expect(mockLogAdminAction).not.toHaveBeenCalled();
-  });
-
   it("throws toAppError when RPC returns an error", async () => {
     const dbErr = { code: "42501", message: "denied", details: "", hint: "" };
     mockRpc.mockResolvedValue({ data: null, error: dbErr });
@@ -314,20 +276,6 @@ describe("useReactivateUser", () => {
 
     await waitFor(() => expect(mockRpc).toHaveBeenCalled());
     expect(mockRpc).toHaveBeenCalledWith("reactivate_user", { p_user_id: "user-666" });
-  });
-
-  it("does NOT fire logAdminAction (audit row is written by the RPC)", async () => {
-    mockRpc.mockResolvedValue({
-      data: { status: "ok", user_id: "user-666" },
-      error: null,
-    });
-    const { Wrapper } = makeWrapper();
-
-    const { result } = renderHook(() => useReactivateUser(), { wrapper: Wrapper });
-    result.current.mutate("user-666");
-
-    await waitFor(() => result.current.isSuccess);
-    expect(mockLogAdminAction).not.toHaveBeenCalled();
   });
 
   it("throws toAppError when RPC returns an error", async () => {

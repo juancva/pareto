@@ -1,14 +1,15 @@
 ---
 TITLE: Post-Squash Hardening Verification
-AI_CONTEXT: Run this procedure after every squash-to-main. It asserts that the three security primitives pg_dump drops on squash are still present. Load when squashing dev to main or debugging a regressed baseline.
+AI_CONTEXT: Run this procedure after every squash-to-main. It asserts that what pg_dump drops on squash (grants, topic ACLs, cron jobs, required settings) is still present. Load when squashing dev to main or debugging a regressed baseline.
 TECH: [supabase, domain]
 ---
 
 # Post-Squash Hardening Verification
 
-`supabase db dump` (pg_dump) silently drops three security primitives on every squash:
-function EXECUTE grants, anon least-privilege revokes, and broadcast-topic ACLs. This
-already shipped twice (squashes on 2026-05-19 and 2026-05-24). This runbook is the
+`supabase db dump` (pg_dump) silently drops, on every squash: function EXECUTE grants,
+anon least-privilege revokes, broadcast-topic ACLs, the `cron.job` rows that schedule the
+log purge, and the `app_settings` rows the code requires. Grants regressed in two squashes
+(2026-05-19, 2026-05-24); the cron jobs were missing until 2026-12-22. This runbook is the
 manual guard plus its automated probe.
 
 Mechanism (which grants, why pg_dump drops them): the `PROJECT_STANDARDS.md`

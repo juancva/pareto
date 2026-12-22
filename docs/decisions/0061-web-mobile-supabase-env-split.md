@@ -9,7 +9,7 @@ DEPENDENCIES:
 # 0061. Web and Mobile Supabase Env Split With Shared Project
 
 **Date:** 2026-04-09
-**Status:** accepted
+**Status:** superseded by 0137
 
 ## Context and Problem Statement
 

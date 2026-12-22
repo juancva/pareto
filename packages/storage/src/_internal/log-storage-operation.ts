@@ -1,15 +1,14 @@
 /**
  * Fire-and-forget integration logging for client-side storage operations.
  *
- * Storage uploads bypass every server layer (browser/RN -> Supabase Storage
+ * Storage uploads bypass every server layer (browser -> Supabase Storage
  * directly), so the always-on logIntegration() wrapper in apps/web/lib/logging
  * (server-only, service client) can never observe them. This helper calls the
  * log_storage_integration RPC instead: SECURITY DEFINER, authenticated-only,
  * operation allowlisted server-side -- see the RPC migration header for the
  * security rationale of this narrow client-side write path.
  *
- * Shared by avatar.ts (web) and avatar.native.ts (RN) per the ADR-0080
- * two-adapters rule: one logging seam, no per-platform drift.
+ * Shared by avatar.ts and file.ts (ADR-0080): one logging seam.
  *
  * Outhouse principle: logging must never crash or slow the upload flow.
  * The RPC call is fire-and-forget and every failure path is swallowed.

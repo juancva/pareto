@@ -1,9 +1,7 @@
 /**
  * Shared Supabase client types for @repo/db.
  *
- * Platform-specific client creation lives in:
- *   - client.web.ts (browser, uses @supabase/ssr createBrowserClient)
- *   - client.native.ts (Expo, uses expo-secure-store -- Phase 3)
+ * The browser client lives in client.ts (@supabase/ssr createBrowserClient).
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";

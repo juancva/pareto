@@ -133,7 +133,7 @@ jobs:
 
   # Integration tests against a REAL local Supabase started on the runner.
   # Blocking gate (P0/P1 per docs/standards/testing-tooling.md). ubuntu-latest
-  # has Docker, which `supabase start` needs (macOS runners do not: see mobile-e2e.yml).
+  # has Docker, which `supabase start` needs.
   # Local keys are the well-known demo JWTs (public, not secrets); captured from
   # `supabase status -o env` so they survive any future key-format change.
   integration:

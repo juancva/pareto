@@ -1,4 +1,4 @@
-// P1: cross-platform welcome-email trigger helper (web + mobile both import it).
+// P1: welcome-email trigger helper.
 // Contract: never throws; non-ok / network failure -> { ok: false }.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { triggerWelcomeEmail } from "../src/index";

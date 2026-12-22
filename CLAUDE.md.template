@@ -13,8 +13,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```bash
 pnpm dev:start          # Full startup: Docker + Supabase + kill port 3000 + dev server
 pnpm dev                # Web dev server only (assumes Supabase running)
-pnpm dev:mobile         # Expo dev server (mobile, separate terminal)
-pnpm dev:all            # Web + mobile in parallel via Turbo
 pnpm build              # Production build
 pnpm lint               # ESLint
 pnpm supabase:gen:types # Generate database.types.ts from local schema
@@ -32,7 +30,6 @@ pnpm dlx shadcn@latest add <component-name>
 pnpm supabase:start     # Start local Supabase
 pnpm supabase:reset     # Reset DB with migrations + seed
 pnpm supabase:status    # Show local URLs and keys
-pnpm sync-env:mobile    # Mirror apps/web/.env.local to apps/mobile/.env.local
 ```
 
 Package manager is **pnpm** (lockfile enforced).
@@ -45,13 +42,12 @@ Package manager is **pnpm** (lockfile enforced).
 
 ```
 apps/web/           -- Next.js 16 (App Router, proxy.ts session)
-apps/mobile/        -- Expo SDK 55 (optional, delete if not needed)
-packages/config/    -- TS configs, design tokens (SSoT)
+packages/config/    -- TS configs
 packages/types/     -- database.types.ts, auth types
 packages/validators/ -- Zod schemas
 packages/utils/     -- cn(), format helpers
-packages/db/        -- Supabase client (.web.ts/.native.ts)
-packages/hooks/     -- TanStack Query hooks (universal)
+packages/db/        -- Supabase client, error helpers
+packages/hooks/     -- TanStack Query hooks
 supabase/           -- Migrations, seed, edge functions
 ```
 
@@ -70,18 +66,17 @@ Hierarchy: **RPC > Edge Function > Route Handler > Server Action**. Use the simp
 | Case | Layer |
 |---|---|
 | SQL-expressible CRUD/logic | RPC |
-| Cross-platform business logic | Edge Function |
+| Business logic not expressible in SQL | Edge Function |
 | Webhooks (Stripe, Resend, etc.) | Edge Function (rollback-safe) |
 | AI streaming | Route Handler + Vercel AI SDK |
-| Web-only form, zero mobile plan | Server Action |
+| Form only the web app will ever call | Server Action |
 
 ## Key Conventions
 
 - **Path aliases:** Always `@/` (never relative `../`)
 - **Semantic CSS tokens:** `bg-background`, `text-foreground` (never `bg-white`, `text-black`)
 - **Named exports** for all components (no `export default`)
-- **Env vars (web):** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-- **Env vars (mobile):** `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+- **Env vars:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 
 ## Security Rules (CRITICAL, inviolable)
 

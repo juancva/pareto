@@ -46,7 +46,7 @@ Everything needed to make the boilerplate usable as a real project base. Build i
 | **Testing setup** | Vitest (unit + integration), Playwright (E2E), Vercel Agent Browser / TestSprite (AI-assisted E2E). Set up in Phase 1 so every feature is tested from the start. |
 | **Multi-tenant architecture** | `tenant_id` column + RLS + JWT claims. Architectural decision that affects every table — retrofitting later is extremely painful. Zero cost if a project doesn't need it. |
 | **Route protection (advanced)** | Kick deactivated users (Realtime), role-based guards, return URL after redirect, expired session handling. |
-| **Observability layer** | `lib/observability/` with `reportError()`, `trackEvent()`, `isFeatureEnabled()` (PostHog feature flags), error boundaries. Centralized layer consumed by every feature — no direct PostHog imports outside this folder. Prerequisite for the build order (DB → API → hook → component → states → **observability** → tests). |
+| **Observability layer** | `lib/observability/` with `reportError()`, `trackEvent()`, error boundaries. Centralized layer consumed by every feature — no direct PostHog imports outside this folder. Prerequisite for the build order (DB → API → hook → component → states → **observability** → tests). |
 
 ### Core Features
 

@@ -156,9 +156,8 @@ await runFlow({ flow: FLOW, runDir: RUN_DIR }, async ({ step }) => {
 
   // --- Audit log assert for role change ---
   await step('db: assert audit_log ROLE_CHANGED', async () => {
-    await new Promise((r) => setTimeout(r, 1000)); // brief wait for async audit write
-    const log = await findAuditLogForTarget(targetUser.id, 'role.changed');
-    assert(log, 'audit_log row for role.changed not found');
+    const log = await findAuditLogForTarget(targetUser.id, 'user.role_changed');
+    assert(log, 'audit_log row for user.role_changed not found');
   });
 
   // --- Revert role back to standard ---

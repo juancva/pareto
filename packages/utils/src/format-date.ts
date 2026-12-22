@@ -4,12 +4,6 @@ const shortDateFormatter = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
 });
 
-const shortTimeFormatter = new Intl.DateTimeFormat("en-US", {
-  hour: "numeric",
-  minute: "2-digit",
-  hour12: true,
-});
-
 const dateTimeFormatter = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
@@ -35,12 +29,6 @@ export function formatDate(value: Date | string | number | null | undefined): st
 export function formatDateLong(value: Date | string | number | null | undefined): string {
   const d = toDate(value);
   return d ? longDateFormatter.format(d) : "";
-}
-
-/** Format a time as "10:30 AM". Accepts Date, ISO string, timestamp, null, or undefined. */
-export function formatTime(value: Date | string | number | null | undefined): string {
-  const d = toDate(value);
-  return d ? shortTimeFormatter.format(d) : "";
 }
 
 /** Format as "Jan 5, 2026, 10:30 AM". Accepts Date, ISO string, timestamp, null, or undefined. */

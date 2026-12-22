@@ -10,7 +10,7 @@ STATUS: active
 
 # Test Coverage Matrix
 
-Test framework: **Vitest** (configured in Phase 1B). Config: `vitest.config.ts`. Setup: `vitest.setup.ts`. Test client helper: `tests/utils/supabase-test-client.ts`.
+Test framework: **Vitest** (configured in Phase 1B). Config: `vitest.config.ts`. Setup: `vitest.setup.ts`.
 
 Run: `pnpm test:critical` (P0 only, deploy gate) | `pnpm test:pr` (all unit, PR gate) | `pnpm test:ci` (P0 + key P1) | `pnpm test:all` (full suite).
 
@@ -25,7 +25,9 @@ Run: `pnpm test:critical` (P0 only, deploy gate) | `pnpm test:pr` (all unit, PR 
 | `update-password-form.test.tsx` | `UpdatePasswordForm` component — Zod password validation rendered, bcrypt 72-byte cap enforced, whitespace rejection displayed; Slice 1 S1-S13 regression guard            | P0       | pass   | `tests/unit/auth/update-password-form.test.tsx` |
 | `logout.test.ts`            | `performLogout()` — POST contract (credentials+keepalive), always resolves without throwing, concurrent-call dedupe (Strict Mode double-effect regression) + fresh POST after settle; 6 tests | P0       | pass   | `tests/unit/auth/logout.test.ts`            |
 | `rate-limit.test.ts`        | `lib/security/rate-limit.ts` + Deno `_shared/rate-limit.ts` parity — LRU-on-write under flood, `MAX_STORE_SIZE` eviction order, Node/Deno semantic alignment; 16 tests        | P0       | pass   | `tests/unit/security/rate-limit.test.ts`    |
-| `security-definer-grants.test.ts` | SECURITY DEFINER smoke test — no public RPC callable by anon/authenticated outside the explicit allow-list; wired into `pnpm test:critical`; prevents post-squash regression | P0 | pass | `tests/unit/security/security-definer-grants.test.ts` |
+| `security-definer-grants.integration.test.ts` | Exact list of SECURITY DEFINER functions callable by `anon` and `authenticated`; fails on a new exposure and on an over-revoke | P0 | pass | `tests/integration/rls/security-definer-grants.integration.test.ts` |
+| `role-change-rpcs.integration.test.ts` | Role and organization-name RPCs: who may call them, owner protection, one audit row per change | P0 | pass | `tests/integration/rls/role-change-rpcs.integration.test.ts` |
+| `notification-flag-rpc.integration.test.ts` | The welcome email switch saves for admins and rejects others | P1 | pass | `tests/integration/rls/notification-flag-rpc.integration.test.ts` |
 | `password-schemas.test.ts`  | Zod password schemas — valid/invalid passwords, confirm mismatch, schema reuse across forms, bcrypt 72-byte cap (max 72), and the error-message contract (empty -> "required", any other failure -> generic "does not meet all requirements"; never the word "whitespace", never a standalone length message: the checklist owns the 8-char rule) | P0 | pass | `packages/validators/__tests__/password-schemas.test.ts` |
 | `redirect.test.ts`          | `validateRedirectUrl()` open-redirect prevention — same-origin pass, external domain block, URL encoding tricks; 19 tests                                                      | P0       | pass   | `tests/unit/auth/redirect.test.ts`          |
 | `auth-route-taxonomy.test.ts` | Auth route taxonomy guard — `RELOGIN_AUTH_ROUTES`/`TERMINAL_AUTH_ROUTES` disjoint, `PUBLIC_AUTH_ROUTES` exact union, `validateRedirectUrl()` rejects every relogin route (exact/`?`/`/` variants) and accepts every terminal route as `return-url`; 21 tests | P0       | pass   | `tests/unit/auth/auth-route-taxonomy.test.ts` |
@@ -39,13 +41,12 @@ Run: `pnpm test:critical` (P0 only, deploy gate) | `pnpm test:pr` (all unit, PR 
 | `sanitizer.test.ts`            | Log sanitizer module — recursive redaction for 20+ sensitive key patterns, partial email masking, full redaction under `LOG_STRICT_PII`, nested array handling, idempotency on safe objects; 33 tests | P1 | pass | `tests/unit/logging/sanitizer.test.ts` |
 | `logging.test.ts`              | Server-side logging module — each of 7 functions calls correct RPC with expected params; failed RPC does NOT propagate (logging never crashes app flow); alertable escalation `logError({ alert: true })` pages PostHog once with the same sanitized payload, no double page on RPC failure (ADR-0135) | P1 | pass | `tests/unit/logging/logging.test.ts`                   |
 | `scrub-parity.test.ts`         | Unified scrub core cross-sink parity (ADR-0135 acceptance) — same dirty payload through `DB_POLICY` and `POSTHOG_POLICY`: key-redaction + pattern-redaction in both sinks; deliberate UUID divergence (DB preserves, PostHog redacts); 7 tests | P1 | pass | `tests/unit/sanitization/scrub-parity.test.ts` |
-| `core-rpcs.test.ts`            | Core RPC response shape and error handling — `get_my_profile`, `get_app_settings` hook integration at module boundary                                                 | P1       | pass   | `tests/unit/rpcs/core-rpcs.test.ts`                    |
 | `avatars.test.ts`              | Storage utilities — `uploadAvatar()` compression + upsert, `removeAvatar()` no-op behavior, `getAvatarPublicUrl()` path construction; 7 tests                         | P1       | pass   | `tests/unit/storage/avatars.test.ts`                   |
 | `send-email.test.ts`           | Email infrastructure — `sendEmail()` dev fallback (no API key), successful send via Resend mock, error handling and integration_logs logging                          | P1       | pass   | `tests/unit/email/send-email.test.ts`                  |
 | `consent.test.ts`              | `lib/consent/` — `getConsentStatus`, `setConsentStatus`, `subscribeToConsentChanges`; localStorage-backed, cross-tab sync, GDPR gate; 17 tests                        | P1       | pass   | `tests/unit/consent/consent.test.ts`                   |
 | `supabase-errors.test.ts`      | `toAppError()` — PostgrestError code-to-message mapping, user-friendly fallback, `isAuthError()` classification; 12 tests                                             | P1       | pass   | `tests/unit/errors/supabase-errors.test.ts`            |
 | `use-admin-audit-logs.test.ts` | `useAdminAuditLogs` hook — cursor pagination params, 5 filter params passed correctly to `get_admin_audit_logs` RPC; 7 tests                                          | P1       | pass   | `tests/unit/hooks/use-admin-audit-logs.test.ts`        |
-| `use-admin-users.test.ts`      | `useAdminUsers` + mutation hooks — RPC call shapes, `logAdminAction` server action called on success, snake_case→camelCase mapping; 16 tests                          | P1       | pass   | `tests/unit/hooks/use-admin-users.test.ts`             |
+| `use-admin-users.test.ts`      | `useAdminUsers` + mutation hooks — RPC call shapes, snake_case→camelCase mapping; 16 tests                          | P1       | pass   | `tests/unit/hooks/use-admin-users.test.ts`             |
 | `use-app-settings.test.ts`     | `useAppSettings`, `usePublicAppSettings`, `useUpsertAppSetting` — RPC names, query keys, mutation behavior; 11 tests                                                  | P1       | pass   | `tests/unit/hooks/use-app-settings.test.ts`            |
 | `use-profile.test.ts`          | `useProfile` hook — `get_my_profile` RPC call, shape guard, snake_case→camelCase transform, `pollIntervalMs` poll opt-in/default-off; 17 tests                        | P1       | pass   | `packages/hooks/__tests__/use-profile.test.ts`         |
 | `deactivation-guard.test.tsx`  | `DeactivationGuard` — once-only kick (toast + signOut + redirect), no kick while loading/active, redirect on signOut failure, 10s poll wired into `useProfile`; 5 tests | P1       | pass   | `tests/unit/components/deactivation-guard.test.tsx`    |
@@ -66,14 +67,6 @@ Run: `pnpm test:critical` (P0 only, deploy gate) | `pnpm test:pr` (all unit, PR 
 | `cn.test.ts`               | `cn()` utility — class merging via clsx + tailwind-merge, conflict resolution; 9 tests                                                                                                            | P2       | pass   | `tests/unit/utils/cn.test.ts`                        |
 | `pagination-pages.test.ts` | `getOffsetPaginationItems` — edge cases (0/1/small pageCount), last-page suppression, compact rail in middle of large set, near-end inclusion, cursor virtual pages, custom siblingCount; 8 tests | P1       | pass   | `tests/unit/lib/data-table/pagination-pages.test.ts` |
 | `cursor-pagination-helpers.test.ts` | `getCursorVirtualPageCount` + `canActivateCursorPageIndex` + `getTrustedCursorTotalCount` — virtual rail math, adjacent-page activation, stale-estimate trust gate (regression: total 0 under real rows); 7 tests | P2       | pass   | `tests/unit/components/data-table/cursor-pagination-helpers.test.ts` |
-
-## Test Helpers (not test files themselves)
-
-Shared fixtures and utilities imported by test files. Not counted as test files but are part of the test infrastructure.
-
-| Helper        | What It Provides                                                                                                                                                                                                        | File                        |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| `security.ts` | SQL injection payloads, XSS vectors, and path traversal strings for security-focused assertions. `inspectErrorForLeaks()` checks that error messages do not expose raw stack traces, DB identifiers, or internal paths. | `tests/helpers/security.ts` |
 
 ## E2E Tests
 
@@ -369,12 +362,12 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 - Notes: Covers avatar upload and general file upload via the three storage Edge Functions. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
 
 ### Flow: email-send-tracking
-- Source: `supabase/functions/send-email/index.ts`
+- Source: `apps/web/app/api/auth/post-signup-email/route.ts`
 - Category: Cross-cutting
 - Priority: P1
 - Status: not-tested
 - Last Run: -
-- Notes: Verifies email dispatch via `send-email` Edge Function and that `email_logs` records the attempt. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Notes: Verifies email dispatch via the welcome-email route and that `email_logs` records the attempt. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
 
 ### Flow: logging-observability-gates
 - Source: `apps/web/lib/logging/index.ts`
@@ -409,7 +402,7 @@ Re-ran the 9 BLOCKED/inconclusive flows isolated (`supabase stop && start` to cl
 
 ## Fase 3 coverage additions (audit-cert, 2026-06-03)
 
-Closed the 13 coverage gaps from `docs/qa/2026-06-02-audit-cert-findings.md`. New test files:
+Closed 13 coverage gaps. New test files:
 
 | Layer | File | Covers |
 |---|---|---|
@@ -417,7 +410,7 @@ Closed the 13 coverage gaps from `docs/qa/2026-06-02-audit-cert-findings.md`. Ne
 | Unit P0 | `apps/web/tests/unit/auth/logout-route.test.ts` | POST /api/auth/logout (CSRF gate, audit, fail-safe), 8 cases |
 | Unit (added) | `tests/unit/errors/supabase-errors.test.ts` | +40001 concurrent_modification mapping (EC1) |
 | Integration P0 | `apps/web/tests/integration/rls/multi-user-rls.integration.test.ts` | +admin-positive audit_logs read (was restrictive-only) |
-| Edge (Deno) P1 | `supabase/functions/{send-email,storage-create-upload-url,storage-confirm-file,storage-delete-file}/index.test.ts` | guard-order (method, auth, rate-limit, body cap, validation) |
+| Edge (Deno) P1 | `supabase/functions/{storage-create-upload-url,storage-confirm-file,storage-delete-file}/index.test.ts` | guard-order (method, auth, rate-limit, body cap, validation) |
 | E2E P1 | `apps/web/tests/e2e/redirects.spec.ts` | /portal->dashboard, /admin->users |
 | E2E P2 | `apps/web/tests/e2e/error-page.spec.ts` | /error reason->message render |
 | E2E P0 | `apps/web/tests/e2e/auth/otp-confirm.spec.ts` | /confirm negatives + real-token positive |
@@ -438,7 +431,7 @@ ADR-0080 declared the storage allowlists MUST-match across runtimes, but nothing
 | Layer | File | Covers |
 |---|---|---|
 | Integration P1 (`SUPABASE_INTEGRATION=1`) | `apps/web/tests/integration/admin/admin-deactivate-reactivate.integration.test.ts` | `deactivate_user`/`reactivate_user` against real local Supabase: non-admin caller rejected (authz inside the RPC), self-deactivation rejected, happy paths flip `is_active` + write the audit row atomically, last-admin lockout guard (kill criterion: removing the guard from the SQL fails the suite; message-specific assertion). NOT covered: `no_change` idempotent envelope. |
-| Unit P1 (PR gate) | `apps/web/tests/unit/hooks/use-admin-users.test.ts` | Updated: hooks must NOT fire client-side `logAdminAction` for deactivate/reactivate (audit row now written by the RPC; a client call would double-write) |
+| Unit P1 (PR gate) | `apps/web/tests/unit/hooks/use-admin-users.test.ts` | Admin mutations call the right RPC and surface its errors; the audit row is written by the RPC |
 
 **EF Deno runner (known limitation):** `pnpm test:functions` runs with `--node-modules-dir=auto --no-check`. The `auto` flag is required because pnpm's symlinked `node_modules` is not followed by Deno's `npm:` resolution; `--no-check` is required because that flag then exposes pnpm's `@types/react`, which conflicts with `send-email-hook`'s React Email render type-check. Net: EF tests validate guard-order at RUNTIME; per-file type-checking is still available via `deno check <file>`. send-email-hook's react import is pinned to the exact lockfile version so the runner does not clobber `node_modules/react`.
 

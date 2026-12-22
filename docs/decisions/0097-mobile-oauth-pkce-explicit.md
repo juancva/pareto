@@ -1,6 +1,6 @@
 # ADR-0097: Mobile OAuth — Explicit PKCE flowType in Native Supabase Client
 
-**Status:** Accepted
+**Status:** Superseded by 0137
 **Date:** 2026-05-22
 **Deciders:** juancva
 **Tech:** supabase, expo, mobile, oauth

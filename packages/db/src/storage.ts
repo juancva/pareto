@@ -2,7 +2,7 @@ import type { ParetoClient } from "./types";
 
 /**
  * Canonical bucket name constants. Single source of truth for bucket IDs
- * shared between web and mobile. Mirrors the [storage.buckets.*] sections
+ * Mirrors the [storage.buckets.*] sections
  * in supabase/config.toml and the bucket creation migrations.
  */
 export const STORAGE_BUCKETS = {

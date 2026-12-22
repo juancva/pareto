@@ -4,8 +4,6 @@
   "scripts": {
     "preinstall": "npx only-allow pnpm",
     "dev": "turbo run dev --filter=@repo/web",
-    "dev:mobile": "turbo run dev --filter=@repo/mobile",
-    "dev:all": "turbo run dev",
     "dev:start": "./scripts/dev-start.sh",
     "dev:fresh": "rm -rf apps/web/.next && pnpm dev",
     "clean:next": "rm -rf apps/web/.next",
@@ -34,9 +32,6 @@
     "supabase:gen:types": "supabase gen types typescript --local > packages/types/src/database.types.ts && cp packages/types/src/database.types.ts supabase/functions/_shared/database.types.ts",
     "typecheck": "turbo run typecheck",
     "typecheck:web": "turbo run typecheck --filter=@repo/web",
-    "typecheck:mobile": "turbo run typecheck --filter=@repo/mobile",
-    "test:mobile": "turbo run test --filter=@repo/mobile",
-    "sync-env:mobile": "node scripts/sync-mobile-env.mjs",
     "depcruise": "depcruise --config .dependency-cruiser.cjs",
     "depcruise:check": "depcruise --config .dependency-cruiser.cjs --output-type err apps/web packages",
     "depcruise:metrics": "bash scripts/depcruise-run.sh",

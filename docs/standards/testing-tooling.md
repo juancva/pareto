@@ -12,8 +12,6 @@ Mechanism reference for the Pareto test stack. Philosophy (Pareto 80/20, TDD-for
 | **MSW** | Network mocking | Mock external HTTP boundaries in Vitest (Stripe, Resend, 3rd-party APIs) |
 | **pgTAP** + supabase-test-helpers | DB / RLS | Per-policy proofs, role-switching, INSERT/UPDATE parity |
 | **Playwright** | E2E + visual regression | 3-5 critical web flows; cross-browser only when Safari/Firefox required |
-| **RNTL** + jest-expo/ios | Mobile unit | React Native component behavior (not layout) |
-| **Maestro** | Mobile E2E | Declarative YAML flows, nightly CI |
 | **claude-in-chrome / agent-browser** | Manual QA | Quick visual QA, form testing, before/after evidence screenshots |
 
 Async Server Components (`await` in RSC) are Playwright-only; the jsdom environment cannot await them.
@@ -273,7 +271,7 @@ Rules:
 
 | Type | Pattern | Where |
 |---|---|---|
-| A. Deterministic seed | `persona@example.com` | `supabase/seed.sql` + `tests/fixtures/test-users.ts` |
+| A. Deterministic seed | `persona@example.com` | `supabase/seed.sql` |
 | B. AI-generated realistic | `{base}+{tag}@{working_domain}` | `.claude/test-identity.local.yml` (gitignored) |
 | C. QA human | real address | local, never committed |
 | D. Ephemeral E2E | `e2e-${RUN_ID}@example.com` | test code only, never seeded |
@@ -391,38 +389,7 @@ Run in CI after `next build`, before deploy. A build that passes TypeScript but 
 
 ---
 
-## Mobile testing
-
-| Tier | Gate | Examples |
-|---|---|---|
-| P0 (deploy gate) | CI blocks deploy | login, sign-up, OAuth PKCE, push token register |
-| P1 (PR gate) | PR blocks merge | profile edit, form validation, business logic |
-| P2 (periodic) | Nightly/manual | loading skeletons, error states, edge cases |
-
-Component tests: RNTL (`@testing-library/react-native`) + `jest-expo/ios` preset. Test location: `apps/mobile/__tests__/{feature}/`. Mocks in `apps/mobile/__mocks__/` (Jest auto-resolves).
-
-Key gotchas:
-- Use `jest-expo/ios` (single platform) to avoid failures from `jest-expo/universal`.
-- `transformIgnorePatterns` must allowlist `@rn-primitives`, `nativewind`, `cva`, `clsx`.
-- `react-test-renderer` version must exactly match React version.
-- `AppState active` trigger: call `supabase.auth.startAutoRefresh()` on foreground.
-
-Maestro E2E: declarative YAML, nightly CI (macOS runner + iOS simulator = expensive, not per-PR).
-
-```yaml
-# apps/mobile/e2e/login.yaml
-appId: ${MAESTRO_APP_ID:-com.pareto.mobile}
----
-- launchApp
-- tapOn: "you@example.com"
-- inputText: ${MAESTRO_TEST_EMAIL:-admin@example.com}
-- tapOn: "Your password"
-- inputText: ${MAESTRO_TEST_PASSWORD:-Ab12345678.}
-- tapOn: "Sign in"
-- assertVisible:
-    text: "Dashboard"
-    timeout: 10000
-```
+## Shared packages
 
 Shared packages (`packages/hooks`, `packages/validators`, `packages/utils`) use Vitest, same as web.
 

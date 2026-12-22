@@ -59,7 +59,7 @@ Standard: `frontend/content-area-layout` Section 10.
 
 ### 11. Sheet/Drawer content-fit (should-fix)
 
-`<SheetContent side="right|left">` with fewer than 3 distinct sections or no scrollable container. Suggest bottom Drawer (content-fit) or enrich content. Skip: 5+ field forms, scrollable lists/tables, multi-expandable sections, sidebar-layout sheets (verify `w-full sm:max-w-lg`).
+`<SheetContent side="right|left">` with fewer than 3 distinct sections or no scrollable container. Suggest bottom Drawer (content-fit; add it with `pnpm dlx shadcn@latest add drawer`) or enrich content. Skip: 5+ field forms, scrollable lists/tables, multi-expandable sections, sidebar-layout sheets (verify `w-full sm:max-w-lg`).
 
 ### 12. Overlay backdrop contrast (should-fix)
 

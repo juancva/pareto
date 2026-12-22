@@ -10,12 +10,14 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { redirect } from "next/navigation";
 import { type NextRequest } from "next/server";
 
-const { mockExchangeCodeForSession, mockGetClaims, mockRpc, mockLogError } = vi.hoisted(() => ({
-  mockExchangeCodeForSession: vi.fn(),
-  mockGetClaims: vi.fn(),
-  mockRpc: vi.fn(),
-  mockLogError: vi.fn(),
-}));
+const { mockExchangeCodeForSession, mockGetClaims, mockRpc, mockLogError, mockCompleteSignup } =
+  vi.hoisted(() => ({
+    mockExchangeCodeForSession: vi.fn(),
+    mockGetClaims: vi.fn(),
+    mockRpc: vi.fn(),
+    mockLogError: vi.fn(),
+    mockCompleteSignup: vi.fn(),
+  }));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
@@ -38,6 +40,10 @@ vi.mock("@/lib/env", () => ({
     NEXT_PUBLIC_SITE_URL: "https://example.test",
     NEXT_PUBLIC_OBSERVABILITY_ENABLED: false,
   },
+}));
+
+vi.mock("@/lib/auth/complete-signup", () => ({
+  completeSignup: mockCompleteSignup,
 }));
 
 import { GET } from "@/app/(auth)/callback/route";
@@ -71,7 +77,7 @@ describe("GET /callback", () => {
 
   describe("successful code exchange", () => {
     it("redirects to DEFAULT_AUTHENTICATED_ROUTE on successful exchange", async () => {
-      mockExchangeCodeForSession.mockResolvedValue({ error: null });
+      mockExchangeCodeForSession.mockResolvedValue({ data: { session: null }, error: null });
 
       try {
         await GET(makeRequest({ code: "valid-oauth-code" }));
@@ -83,7 +89,7 @@ describe("GET /callback", () => {
     });
 
     it("redirects to validated next param when provided", async () => {
-      mockExchangeCodeForSession.mockResolvedValue({ error: null });
+      mockExchangeCodeForSession.mockResolvedValue({ data: { session: null }, error: null });
 
       try {
         await GET(makeRequest({ code: "valid-oauth-code", next: "/account" }));
@@ -95,7 +101,7 @@ describe("GET /callback", () => {
     });
 
     it("falls back to DEFAULT_AUTHENTICATED_ROUTE when next param is an external URL", async () => {
-      mockExchangeCodeForSession.mockResolvedValue({ error: null });
+      mockExchangeCodeForSession.mockResolvedValue({ data: { session: null }, error: null });
 
       try {
         await GET(makeRequest({ code: "valid-oauth-code", next: "https://evil.com" }));
@@ -107,7 +113,7 @@ describe("GET /callback", () => {
     });
 
     it("routes an admin claim to the admin dashboard (ADR-0129)", async () => {
-      mockExchangeCodeForSession.mockResolvedValue({ error: null });
+      mockExchangeCodeForSession.mockResolvedValue({ data: { session: null }, error: null });
       mockGetClaims.mockResolvedValue({ data: { claims: { app_role: "admin" } } });
 
       try {
@@ -120,7 +126,7 @@ describe("GET /callback", () => {
     });
 
     it("respects an explicit non-default next even for an admin claim", async () => {
-      mockExchangeCodeForSession.mockResolvedValue({ error: null });
+      mockExchangeCodeForSession.mockResolvedValue({ data: { session: null }, error: null });
       mockGetClaims.mockResolvedValue({ data: { claims: { app_role: "admin" } } });
 
       try {
@@ -133,7 +139,7 @@ describe("GET /callback", () => {
     });
 
     it("passes the code to exchangeCodeForSession", async () => {
-      mockExchangeCodeForSession.mockResolvedValue({ error: null });
+      mockExchangeCodeForSession.mockResolvedValue({ data: { session: null }, error: null });
 
       try {
         await GET(makeRequest({ code: "pkce-code-xyz" }));
@@ -142,6 +148,32 @@ describe("GET /callback", () => {
       }
 
       expect(mockExchangeCodeForSession).toHaveBeenCalledWith("pkce-code-xyz");
+    });
+  });
+
+  describe("signup completion", () => {
+    it("completes the signup with the exchanged session, before redirecting", async () => {
+      const session = { access_token: "jwt" };
+      mockExchangeCodeForSession.mockResolvedValue({ data: { session }, error: null });
+      const request = makeRequest({ code: "valid-oauth-code", consent: "1", welcome: "1" });
+
+      await GET(request).catch(() => {});
+
+      expect(mockCompleteSignup).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ request, session, source: "auth/callback" }),
+      );
+      expect(mockCompleteSignup.mock.invocationCallOrder[0]).toBeLessThan(
+        mockRedirect.mock.invocationCallOrder[0],
+      );
+    });
+
+    it("does not complete the signup when the exchange fails", async () => {
+      mockExchangeCodeForSession.mockResolvedValue({
+        data: { session: null },
+        error: { message: "bad", code: "bad" },
+      });
+      await GET(makeRequest({ code: "x", consent: "1", welcome: "1" })).catch(() => {});
+      expect(mockCompleteSignup).not.toHaveBeenCalled();
     });
   });
 

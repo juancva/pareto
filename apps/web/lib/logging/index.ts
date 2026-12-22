@@ -42,7 +42,10 @@ async function callRpc(
     // guard against typo regressions (e.g. log_error->log_event). Args are
     // cast to never because the shared helper cannot express per-function arg
     // shapes; validation happens at each typed call site (logError, logAudit…).
-    await supabase.rpc(fnName, params as never);
+    const { error } = await supabase.rpc(fnName, params as never);
+    // supabase-js resolves with { error } instead of throwing; route it to the
+    // same fallback below so a rejected log write is not lost silently.
+    if (error) throw new Error(`RPC ${fnName} failed`, { cause: error });
   } catch (err) {
     // PostHog fallback (separate system from DB logging, no recursion risk).
     // Suppressed on the alert path: logError({ alert: true }) already paged

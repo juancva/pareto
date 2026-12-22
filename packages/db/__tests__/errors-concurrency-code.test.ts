@@ -12,8 +12,8 @@
  * @dependencies packages/db/src/errors.ts
  */
 
-import { describe, it, expect, beforeEach } from "vitest";
-import { toAppError, handleError, setErrorReporter } from "../src/errors";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { toAppError, handleError } from "../src/errors";
 import type { PostgrestError } from "@supabase/supabase-js";
 
 const CONCURRENCY_MESSAGE = "This record was changed by someone else. Reload and try again.";
@@ -23,12 +23,9 @@ function makePgError(code: string): PostgrestError {
 }
 
 describe("40001 concurrent-modification mapping (EC1)", () => {
-  let reported: unknown[];
+  const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 
-  beforeEach(() => {
-    reported = [];
-    setErrorReporter((error) => reported.push(error));
-  });
+  beforeEach(() => consoleError.mockClear());
 
   it("toAppError maps 40001 to the reload-and-retry message", () => {
     const err = toAppError(makePgError("40001"));
@@ -37,7 +34,7 @@ describe("40001 concurrent-modification mapping (EC1)", () => {
 
   it("treats 40001 as an expected code (no observability noise)", () => {
     toAppError(makePgError("40001"));
-    expect(reported).toHaveLength(0);
+    expect(consoleError).not.toHaveBeenCalled();
   });
 
   it("handleError preserves the 40001 message through the allowlist", () => {

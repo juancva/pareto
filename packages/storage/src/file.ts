@@ -1,23 +1,6 @@
 /**
  * File upload adapter (Adapter 2 of the two-adapters storage module).
- * Sibling: packages/storage/src/avatar.ts (Adapter 1; has avatar.native.ts).
- *
- * PLATFORM (ARCH-S4-C01): this module is WEB-ONLY. It depends on the Web File
- * API (`file.slice().arrayBuffer()` in validate-image.ts magic-byte check) and
- * has no .native.ts sibling yet. React Native's `expo-image-picker` returns
- * `{uri, name, type}` asset objects cast as File; calling `.slice()` on those
- * throws a runtime error under Hermes.
- *
- * Today no mobile screen consumes this adapter; only `uploadAvatar` is mobile-
- * safe (it has `avatar.native.ts`). When the first mobile feature needs
- * generic file uploads, create `file.native.ts` with the Hermes-safe
- * `fetch + FormData` pattern from `avatar.native.ts` and split
- * `validate-image.ts` into `.web.ts` / `.native.ts`.
- *
- * Mobile callers MUST import only `uploadAvatar`. Importing `uploadFile`,
- * `linkFile`, or `deleteFile` from `apps/mobile/` will compile but crash at
- * runtime on Hermes. The package.json exports do not restrict at build time
- * yet (would break web tree-shaking).
+ * Sibling: packages/storage/src/avatar.ts (Adapter 1).
  *
  * Cross-reference: when fixing a bug or adding a lesson here, check if the
  * same fix applies to avatar.ts. Both adapters share the same _internal
@@ -54,7 +37,7 @@ import {
 import { unwrapEnvelopeOrThrow } from "./_internal/types";
 
 /**
- * Dynamic timeout: 30 s floor, ~1 s per KB for large files (mobile slow-link),
+ * Dynamic timeout: 30 s floor, ~1 s per KB for large files (slow links),
  * capped at 5 min so the browser tab never hangs indefinitely.
  */
 function uploadTimeoutMs(fileSizeBytes: number): number {

@@ -68,6 +68,23 @@ describe("logError", () => {
     // Verify observability was notified
     expect(mockReportError).toHaveBeenCalledOnce();
   });
+
+  it("reports a RESOLVED { error } through the same fallback as a thrown one", async () => {
+    // supabase.rpc resolves with { error } on Postgres/PostgREST failures; it does not throw.
+    mockRpc.mockResolvedValueOnce({
+      data: null,
+      error: { message: "permission denied for function log_event", code: "42501" },
+    });
+
+    await expect(logError("system", "Crash")).resolves.toBeUndefined();
+
+    expect(mockRpc).toHaveBeenCalledOnce(); // no recursion into the failing sink
+    expect(mockReportError).toHaveBeenCalledOnce();
+    const [err, context] = mockReportError.mock.calls[0];
+    expect((err as Error).message).toBe("RPC log_event failed");
+    expect((err as Error).cause).toMatchObject({ code: "42501" });
+    expect(context).toEqual({ fnName: "log_event" });
+  });
 });
 
 describe("logError — alertable escalation ({ alert: true })", () => {
@@ -110,6 +127,14 @@ describe("logError — alertable escalation ({ alert: true })", () => {
     await expect(logError("system", "Crash", {}, { alert: true })).resolves.toBeUndefined();
     // The alert page already went out; callRpc's internal fallback is suppressed.
     expect(mockReportError).toHaveBeenCalledOnce();
+  });
+
+  it("pages exactly ONCE when alert: true AND the RPC resolves with { error }", async () => {
+    mockRpc.mockResolvedValueOnce({ data: null, error: { message: "denied", code: "42501" } });
+
+    await expect(logError("system", "Crash", {}, { alert: true })).resolves.toBeUndefined();
+    expect(mockReportError).toHaveBeenCalledOnce();
+    expect((mockReportError.mock.calls[0][0] as Error).message).toBe("Crash");
   });
 
   it("still pages once via fallback when the sanitizer throws before the alert page", async () => {

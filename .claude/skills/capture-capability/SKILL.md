@@ -101,7 +101,6 @@ Then confirm: "Capability '{name}' documented at {tier} tier."
 | 13  | Documentation System (DAC)          | docs/, index.yml, technical inventory, /update-docs                     |
 | 14  | Coding Standards (skills)           | Standards count, domains, enforcement rules                             |
 | 15  | AI Developer Ecosystem              | Skills, agents, rules, hooks, AGENTS.md                                 |
-| 16  | Feature Registry & Code Patterns    | features/registry.json, Server Actions, form patterns                   |
 | 17  | Configuration & Infrastructure      | next.config.ts, env vars, proxy.ts, monorepo structure                  |
 | 18  | Performance Patterns                | React Query caching, lazy loading, image optimization                   |
 | 19  | Error Handling and Resilience       | Error boundaries, toast patterns, empty states, dev fallbacks           |
@@ -133,7 +132,7 @@ Use this to detect capabilities that AI tends to miss.
 - New auth flow (PKCE OAuth, magic link, SSO)
 - New database table with RLS + trigger
 - New Supabase client variant
-- New route guard (`requireAuth`, `requireRole`, `requireActiveUser`)
+- New route guard (`requireRole`, `requireActiveUser`)
 - New logging RPC (service_role, append-only)
 - New error handling pattern in `proxy.ts`
 - New security policy (rate limiting, CSP header, CSRF protection)
@@ -163,7 +162,7 @@ Use this to detect capabilities that AI tends to miss.
 - pnpm script that automates a recurring task (`dev:start`, `supabase:gen:types`, `squash-to-main`)
 - Reusable Zod schema in `packages/validators/`
 - Query key factory (`lib/query-keys/`)
-- Responsive pattern (`useIsMobile`, Dialog to Drawer on mobile)
+- Responsive pattern (`useIsMobile`)
 - WebP compression pipeline (client-side `browser-image-compression` + server transforms)
 - Dev fallback for missing env var (email logs to console, Supabase runs locally)
 - Password UI components (`PasswordInput` eye toggle, `PasswordStrengthMeter`, `PasswordRequirementsChecklist`)
@@ -182,7 +181,6 @@ Use this to detect capabilities that AI tends to miss.
 - `PlaceholderData` pattern on searchable tables (prevents SearchInput focus loss)
 - `useEffect` controlled input sync guard (check `document.activeElement` before clearing)
 - Margin-free reusable components (parent sets spacing, component never sets `mt-*`/`mb-*`)
-- `ResponsiveDialog` component (Dialog desktop, bottom Drawer mobile)
 - `PageShell` layout wrapper (no double padding)
 - Worktree safety (`.worktreeinclude` copies `.env.local` into worktrees)
 - `cn()` wrapper (class merging with Tailwind Merge + clsx)
@@ -198,7 +196,7 @@ Use this to detect capabilities that AI tends to miss.
 - New `verification` path in template-capabilities.md frontmatter
 - Documented gotcha (CSP local dev, Turbopack cache, Fluid compute, set_config PG17)
 - Non-obvious `package.json` script (what it does and when to use it)
-- New `packages/` module in the monorepo (purpose, platform compatibility)
+- New `packages/` module in the monorepo (purpose, consumers)
 
 ### Proactive Detection Checklist
 
@@ -209,8 +207,6 @@ When auditing, also scan for:
 - [ ] Anti-patterns documented in standards but not surfaced in the doc ("what NOT to do")
 - [ ] a11y patterns (ARIA attributes, keyboard handlers, focus management, touch targets)
 - [ ] Dark mode defaults (CSS vars, `next-themes` defaultTheme="system", `dark:` variants)
-- [ ] Mobile-first patterns (NativeWind, expo-secure-store, `EXPO_PUBLIC_*` env vars)
-- [ ] Platform resolution file pairs (`.web.ts` / `.native.ts`)
 - [ ] RPC injection prevention (`SET search_path` on every function)
 - [ ] Idempotency keys for financial operations
 - [ ] Append-only audit trail tables (never overwrite, corrections as new rows)

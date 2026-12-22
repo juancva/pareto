@@ -79,9 +79,3 @@ export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
 export type UpdatePasswordValues = z.infer<typeof updatePasswordSchema>;
 export type ChangePasswordWithCurrentValues = z.infer<typeof changePasswordWithCurrentSchema>;
 export type ChangeEmailWithCurrentValues = z.infer<typeof changeEmailWithCurrentSchema>;
-
-// Canonical input type aliases (used by mobile and other consumers)
-export type LoginInput = LoginValues;
-export type SignUpInput = SignUpValues;
-export type ForgotPasswordInput = ForgotPasswordValues;
-export type UpdatePasswordInput = UpdatePasswordValues;

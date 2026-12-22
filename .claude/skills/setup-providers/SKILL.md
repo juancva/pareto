@@ -33,11 +33,11 @@ See `references/gotchas.md` for the full set. Top 3:
 - Local-only iteration (no remote providers needed): just run `pnpm dev:start` directly
 - All three providers already configured and working: nothing to do
 - Upgrading an existing fork's framework versions: out of scope
-- Production deploy / DNS / Stripe / mobile-only setup: out of scope (deferred to v2; see ADR-0106)
+- Production deploy / DNS / Stripe setup: out of scope (deferred to v2; see ADR-0106)
 
 ## Browser engine
 
-Default: `agent-browser` (per the `browser-engine-policy` skill (`~/.agents/skills/browser-engine-policy/SKILL.md`; the repo rule file moved to `_archived/.claude/rules/`) and ADR-0105).
+Default: `agent-browser` (per the `browser-engine-policy` skill (`~/.agents/skills/browser-engine-policy/SKILL.md`) and ADR-0105).
 Fallback to `claude --chrome` ONLY if one of the 4 signals fires: (a) captcha in flow, (b) 2FA visible code required, (c) extracting UI state that already depends on a logged-in human session, (d) provider blocks headless. Cite the signal at the call site.
 
 ## State file schema
@@ -163,7 +163,7 @@ Local GoTrue reload gotcha: `supabase db reset` does NOT reload GoTrue's `config
   ```
 - **No:** skip cleanly. Email still works (welcome + auth send without it). Do not deploy `resend-webhook`.
 
-**4. Deploy.** `supabase functions deploy send-email --project-ref <ref>` always; `resend-webhook` only if Track C was enabled above.
+**4. Deploy.** `resend-webhook`, only if Track C was enabled above. The welcome email runs in the web app and needs no Edge Function.
 
 ### Step 4c: Auth hook enable (remote, manual)
 
@@ -217,8 +217,8 @@ Dry-run smoke: `/setup-providers --dry-run` prints 3 providers with status `pend
 
 - Plan: `~/.claude/plans/ya-enchanted-bird.md`
 - Email activation (Step 3b + 4b): ADR-0111 `docs/decisions/0111-email-activation-and-dry-strategy.md`; transport split + Mailpit-local: ADR-0109. Bake script: `scripts/build-auth-templates.sh`.
-- Tooling CLI-first (resend CLI for webhooks + smoke): `~/.claude/CLAUDE.md` § Tool integration (CLI over MCP; the repo rule file moved to `_archived/.claude/rules/tool-cli-first-policy.md`)
-- Browser policy: the `browser-engine-policy` skill (`~/.agents/skills/browser-engine-policy/SKILL.md`; the repo rule file moved to `_archived/.claude/rules/`) + `docs/decisions/0105-browser-engine-policy.md`
+- Tooling CLI-first (resend CLI for webhooks + smoke): `~/.claude/CLAUDE.md` § Tool integration (CLI over MCP)
+- Browser policy: the `browser-engine-policy` skill (`~/.agents/skills/browser-engine-policy/SKILL.md`) + `docs/decisions/0105-browser-engine-policy.md`
 - v1 scope decision: `docs/decisions/0107-setup-providers-v1-scope.md` (Phase 4.5 of plan)
 - Sub-skills (dispatched via `--as-substep`): `.claude/skills/setup-supabase/`, `.claude/skills/setup-vercel/`, `.claude/skills/setup-resend/`. DNS detail: `.claude/skills/setup-resend/reference/dns.md`.
 - Env injection pattern: `scripts/dev-start.sh:369-423`

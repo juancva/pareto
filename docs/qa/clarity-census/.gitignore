@@ -1,5 +1,0 @@
-# Transient census run state (resumable locally; not durable in git).
-# The durable deliverables are report-<date>.md + cleanup-plan.md.
-state.yml
-state.lock
-*.yml.tmp

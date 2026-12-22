@@ -1,6 +1,6 @@
 # Frontend UI (web: Next.js + shadcn)
 
-> Cross-links: [data-fetching.md](data-fetching.md) · [mobile.md](mobile.md) · [database.md](database.md)
+> Cross-links: [data-fetching.md](data-fetching.md) · [database.md](database.md)
 
 ---
 
@@ -55,7 +55,7 @@ Template/boilerplate exception: extract at 2 occurrences for universally recurri
 
 **Card ownership:** parent wraps in `<Card>`; children do not self-wrap except semantically complete units (document reason). `Card` with only `CardContent`: add `py-0` to avoid double-padding.
 
-**Monorepo:** UI is NOT shared. Web = shadcn (`apps/web/`); mobile = reusables (`apps/mobile/`). Share only: hooks (`packages/hooks/`), validators, types, platform-split logic (`.web.ts`/`.native.ts`).
+**Monorepo:** UI lives in `apps/web/` (shadcn). Packages hold hooks (`packages/hooks/`), validators and types, never UI components.
 
 ---
 
@@ -91,7 +91,7 @@ button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
 
 ## 6. Modals, sheets, drawers (ADR-0053/0084)
 
-`AlertDialog` destructive confirm · `Dialog` focused form · `Sheet` right detail · `Drawer` mobile bottom · `ResponsiveDialog` context-adaptive.
+`AlertDialog` destructive confirm · `Dialog` focused form · `Sheet` right detail · `Drawer` mobile bottom (not installed: add it with `pnpm dlx shadcn@latest add drawer` when needed).
 
 Rules: no nested modals (state machine to sequence); every `DialogContent`/`SheetContent` needs `DialogTitle` + `DialogDescription` (`sr-only` when visual title exists); destructive trigger muted on main surface.
 
@@ -159,7 +159,7 @@ Settings tabs: `?tab=` via nuqs from day one, never `useState`. Values kebab-cas
 
 Destructive actions: `AlertDialog` only (title + email/name + consequences + `isPending` confirm). Never `window.confirm()`.
 
-Audit log client → server: `Client → logAdminAction (Server Action) → logAudit() RPC`. Never import `logAudit` in `"use client"`.
+Audit log: the RPC or Server Action that makes the change writes the row. Never import `logAudit` in `"use client"`.
 
 ---
 
