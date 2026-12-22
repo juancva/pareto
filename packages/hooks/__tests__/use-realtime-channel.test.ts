@@ -183,31 +183,57 @@ describe("useRealtimeChannel", () => {
     expect(mockRemoveChannel).toHaveBeenCalledOnce();
   });
 
-  it("refetches after signing back in, but not when only the token was renewed", () => {
+  function renderUsersChannel() {
     const { Wrapper } = makeWrapper();
     renderHook(
       () => useRealtimeChannel({ channel: "users", event: "changed", invalidateKey: ["users"] }),
       { wrapper: Wrapper },
     );
-    const fireAuthEvent = (globalThis as Record<string, unknown>).__fireAuthEvent as (
-      event: string,
-    ) => void;
-    const emitStatus = (connection: number, status: string) =>
-      (mockSubscribe.mock.calls[connection][0] as (status: string) => void)(status);
-    mockRemoveChannel.mockImplementation(() =>
-      emitStatus(mockSubscribe.mock.calls.length - 1, "CLOSED"),
-    );
+    return {
+      fireAuthEvent: (globalThis as Record<string, unknown>).__fireAuthEvent as (
+        event: string,
+      ) => void,
+      emitStatus: (connection: number, status: string) =>
+        (mockSubscribe.mock.calls[connection][0] as (status: string) => void)(status),
+    };
+  }
 
+  it.each(["SIGNED_IN", "TOKEN_REFRESHED"])("keeps a healthy channel open on %s", (event) => {
+    const { fireAuthEvent, emitStatus } = renderUsersChannel();
     emitStatus(0, "SUBSCRIBED");
-    fireAuthEvent("TOKEN_REFRESHED");
-    emitStatus(1, "SUBSCRIBED");
-    expect(mockInvalidateQueries).not.toHaveBeenCalled();
 
-    fireAuthEvent("SIGNED_OUT");
+    fireAuthEvent(event);
+
+    expect(mockChannel).toHaveBeenCalledOnce();
+    expect(mockRemoveChannel).not.toHaveBeenCalled();
+    expect(mockInvalidateQueries).not.toHaveBeenCalled();
+  });
+
+  it("refetches once when the tab regains focus before the drop is reported", () => {
+    const { fireAuthEvent, emitStatus } = renderUsersChannel();
+    emitStatus(0, "SUBSCRIBED");
+
     fireAuthEvent("SIGNED_IN");
-    emitStatus(2, "SUBSCRIBED");
+    emitStatus(0, "CHANNEL_ERROR");
+    emitStatus(mockSubscribe.mock.calls.length - 1, "SUBSCRIBED");
+
     expect(mockInvalidateQueries).toHaveBeenCalledOnce();
-    mockRemoveChannel.mockReset();
+  });
+
+  it.each([
+    ["the user signs out", "SIGNED_OUT"],
+    ["the server closes the channel", "CLOSED"],
+  ])("reopens and refetches on the next sign-in after %s", (_reason, ending) => {
+    const { fireAuthEvent, emitStatus } = renderUsersChannel();
+    emitStatus(0, "SUBSCRIBED");
+
+    if (ending === "CLOSED") emitStatus(0, ending);
+    else fireAuthEvent(ending);
+    fireAuthEvent("SIGNED_IN");
+    expect(mockChannel).toHaveBeenCalledTimes(2);
+    emitStatus(1, "SUBSCRIBED");
+
+    expect(mockInvalidateQueries).toHaveBeenCalledOnce();
   });
 
   it("refetches once when the connection drops and comes back, not on the first connection", () => {
@@ -272,30 +298,6 @@ describe("useRealtimeChannel", () => {
     });
 
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ["settings", "v2"] });
-  });
-
-  it("removes old channel and re-subscribes on TOKEN_REFRESHED", () => {
-    const { Wrapper } = makeWrapper();
-
-    renderHook(
-      () =>
-        useRealtimeChannel({ channel: "audit-log", event: "log_added", invalidateKey: ["audit"] }),
-      { wrapper: Wrapper },
-    );
-
-    expect(mockChannel).toHaveBeenCalledTimes(1);
-    const firstChannelInstance = mockChannel.mock.results[0].value;
-
-    act(() => {
-      const fireAuthEvent = (globalThis as Record<string, unknown>).__fireAuthEvent as (
-        e: string,
-      ) => void;
-      fireAuthEvent("TOKEN_REFRESHED");
-    });
-
-    expect(mockRemoveChannel).toHaveBeenCalledWith(firstChannelInstance);
-    expect(mockChannel).toHaveBeenCalledTimes(2);
-    expect(mockSubscribe).toHaveBeenCalledTimes(2);
   });
 
   it("unsubscribes the auth listener and removes the channel on unmount", () => {

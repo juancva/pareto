@@ -40,6 +40,7 @@ function connect(channel: BroadcastChannel): SharedConnection {
   const supabase = createClient();
   const listeners = new Set<BroadcastListener>();
   let active: ReturnType<typeof supabase.channel> | null = null;
+  let activeName: string | null = null;
   let latestAttempt = 0;
   let mayHaveMissedEvents = false;
 
@@ -58,8 +59,10 @@ function connect(channel: BroadcastChannel): SharedConnection {
       if (!data?.claims.sub || attempt !== latestAttempt) return;
       name = name(data.claims.sub);
     }
+    if (active && name === activeName) return;
     close();
 
+    activeName = name;
     const opened = supabase.channel(name, { config: { private: true } });
     active = opened;
     opened
@@ -72,6 +75,7 @@ function connect(channel: BroadcastChannel): SharedConnection {
         if (opened !== active) return;
         const recovered = status === "SUBSCRIBED" && mayHaveMissedEvents;
         mayHaveMissedEvents = status !== "SUBSCRIBED";
+        if (status === "CLOSED") active = null;
         if (recovered) listeners.forEach(({ onChange }) => onChange());
       });
   };

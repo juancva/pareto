@@ -289,11 +289,12 @@ The realtime-by-default policy anchor stays in AGENTS.md. This section is the me
 
 `subscribeToBroadcast` (`packages/hooks/src/subscribe-to-broadcast.ts`) is the only code that opens a channel. `useRealtimeChannel`, `useRealtimeProfile` and `RealtimeRefreshListener` call it. It takes a channel name, or a function that builds the name from the user id, and shares one connection per channel.
 
-| What happens                                 | Action                                                                                |
-| -------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `TOKEN_REFRESHED`, `SIGNED_IN`               | Re-subscribe. No refetch: `SIGNED_IN` also fires each time the tab regains focus      |
-| `SIGNED_OUT`                                 | Close the channel. Refetch after the next sign-in                                     |
-| `CHANNEL_ERROR`, `TIMED_OUT`, then connected | Refetch once. Supabase rejoins by itself, but does not resend events missed meanwhile |
+| What happens                                 | Action                                                                                                                                                                                             |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TOKEN_REFRESHED`, `SIGNED_IN`               | Keep the open channel: Supabase sends it the new token and uses it to rejoin. Open one if none is open, or if the user id changed the name. `SIGNED_IN` also fires each time the tab regains focus |
+| `SIGNED_OUT`                                 | Close the channel. The next sign-in reopens it and refetches                                                                                                                                       |
+| `CHANNEL_ERROR`, `TIMED_OUT`, then connected | Refetch once. Supabase rejoins by itself, but does not resend events missed meanwhile                                                                                                              |
+| `CLOSED` by the server                       | Supabase does not rejoin. The next `SIGNED_IN` or `TOKEN_REFRESHED` reopens the channel and refetches                                                                                              |
 
 The first connection does not refetch. A change made between the initial fetch and that connection stays unseen until the next event or refetch.
 

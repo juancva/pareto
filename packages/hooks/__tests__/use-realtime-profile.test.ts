@@ -66,7 +66,7 @@ function makeWrapper() {
   return { Wrapper, queryClient };
 }
 
-describe("useRealtimeProfile — TOKEN_REFRESHED re-subscribe (Finding #2)", () => {
+describe("useRealtimeProfile — connection lifecycle", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (globalThis as Record<string, unknown>).__fireAuthEvent = undefined;
@@ -88,7 +88,7 @@ describe("useRealtimeProfile — TOKEN_REFRESHED re-subscribe (Finding #2)", () 
     expect(mockSubscribe).toHaveBeenCalled();
   });
 
-  it("removes and recreates channel on TOKEN_REFRESHED", async () => {
+  it("moves to the channel of another user who signs in without a sign-out", async () => {
     const { Wrapper } = makeWrapper();
     renderHook(() => useRealtimeProfile(), { wrapper: Wrapper });
 
@@ -98,12 +98,30 @@ describe("useRealtimeProfile — TOKEN_REFRESHED re-subscribe (Finding #2)", () 
     const fireEvent = (globalThis as Record<string, unknown>).__fireAuthEvent as
       ((event: string) => void) | undefined;
     expect(fireEvent).toBeDefined();
-    fireEvent!("TOKEN_REFRESHED");
+    mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-456" } } });
+    fireEvent!("SIGNED_IN");
 
     await vi.waitFor(() => expect(mockChannel).toHaveBeenCalledTimes(2));
 
     expect(mockRemoveChannel).toHaveBeenCalledWith(firstChannel);
-    expect(mockChannel).toHaveBeenCalledTimes(2);
+    expect(mockChannel).toHaveBeenLastCalledWith("user:user-456:profile", {
+      config: { private: true },
+    });
+  });
+
+  it("keeps the channel open when the same user regains focus", async () => {
+    const { Wrapper } = makeWrapper();
+    renderHook(() => useRealtimeProfile(), { wrapper: Wrapper });
+    await vi.waitFor(() => expect(mockChannel).toHaveBeenCalledOnce());
+
+    const fireEvent = (globalThis as Record<string, unknown>).__fireAuthEvent as (
+      event: string,
+    ) => void;
+    fireEvent("SIGNED_IN");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(mockGetClaims).toHaveBeenCalledTimes(2);
+    expect(mockChannel).toHaveBeenCalledOnce();
   });
 
   it("refetches the profile once when the connection drops and comes back", async () => {
