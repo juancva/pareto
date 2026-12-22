@@ -190,6 +190,8 @@ DROP removes all grants, always re-GRANT after. Use `RETURNS TABLE(...)` over `R
 
 **Before any migration:** check `pg_policies` for RLS dependencies, `pg_depend` for column deps, FK references if dropping.
 
+**A migration that rewrites rows** is tested on rows in the old shape, inserted before it runs. CI migrates before it seeds, so a wrong rewrite can still pass there.
+
 **New object grants** (Supabase 2026: no auto-grant to Data API):
 
 ```sql
