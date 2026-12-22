@@ -13,7 +13,7 @@ vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.
 
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
 
-it("asks the provider to return to the configured origin, whatever host served the page", async () => {
+it("asks the provider to return to the host the person is on, where the PKCE verifier cookie lives", async () => {
   mockSignInWithOAuth.mockResolvedValue({ error: null });
   render(<OAuthButtons returnUrl="/portal/team" />);
 
@@ -22,7 +22,7 @@ it("asks the provider to return to the configured origin, whatever host served t
   await waitFor(() =>
     expect(mockSignInWithOAuth).toHaveBeenCalledExactlyOnceWith({
       provider: "github",
-      options: { redirectTo: "https://app.example.com/callback?next=%2Fportal%2Fteam" },
+      options: { redirectTo: `${window.location.origin}/callback?next=%2Fportal%2Fteam` },
     }),
   );
 });
