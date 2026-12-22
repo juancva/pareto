@@ -1,15 +1,14 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
-import type { Database } from "./database.types.ts";
+import type { Database, Json } from "./database.types.ts";
 import { logger } from "./logger.ts";
+
+type LogContext = { [key: string]: Json | undefined };
 
 export function makeTrackError(
   source: string,
   admin: SupabaseClient<Database>,
-): (message: string, context: Record<string, unknown>) => Promise<void> {
-  return async function trackError(
-    message: string,
-    context: Record<string, unknown>,
-  ): Promise<void> {
+): (message: string, context: LogContext) => Promise<void> {
+  return async function trackError(message: string, context: LogContext): Promise<void> {
     logger.error(source, message, context);
     try {
       await admin.rpc("log_event", {

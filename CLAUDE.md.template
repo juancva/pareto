@@ -25,11 +25,11 @@ pnpm build              # Production build
 pnpm lint               # ESLint
 pnpm supabase:gen:types # Generate database.types.ts from local schema
 
-# Testing tiers
-pnpm test:critical      # P0 only (auth) - deploy gate
-pnpm test:pr            # All unit tests - PR gate
-pnpm test:ci            # P0 + key P1 - CI
-pnpm test:all           # Full suite incl. integration/E2E
+# Tests
+pnpm test:critical      # Auth, sessions, security, realtime and validators
+pnpm test               # Unit tests of every workspace, what CI runs
+pnpm test:functions     # Edge Functions (Deno)
+                        # Integration and E2E: docs/standards/testing-tooling.md
 
 # Add shadcn/ui components (never copy-paste)
 pnpm dlx shadcn@latest add <component-name>

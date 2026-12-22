@@ -58,6 +58,7 @@ concurrency:
 env:
   SUPABASE_CLI: '3.7.0'
   DENO: '2.9.10'
+  AGENT_BROWSER: '0.45.1'
   # GoTrue does not start without this value; it is a public placeholder, not a secret.
   SEND_EMAIL_HOOK_SECRET: 'v1,whsec_cGFyZXRvLWNpLXBsYWNlaG9sZGVyLW5vdC1hLXJlYWwtc2VjcmV0LTAwMA=='
 
@@ -76,6 +77,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
@@ -146,6 +149,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
@@ -189,11 +194,13 @@ jobs:
     name: E2E tests (agent-browser, blocking on push-to-dev)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    continue-on-error: ${{ github.event_name == 'pull_request' }}
+    if: github.event_name == 'push'
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
@@ -228,7 +235,7 @@ jobs:
         run: npx supabase@$SUPABASE_CLI status -o env | grep -E '^(SERVICE_ROLE_KEY|PUBLISHABLE_KEY|API_URL)=' | tr -d '"' >> "$GITHUB_ENV"
 
       - name: Install agent-browser
-        run: npm install -g agent-browser
+        run: npm install -g agent-browser@$AGENT_BROWSER
 
       - name: Build web app (NEXT_PUBLIC_* inlined at build time)
         env:

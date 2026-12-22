@@ -7,6 +7,28 @@ const codeLines = { skipBlankLines: true, skipComments: true };
 
 const vendoredUi = ["apps/web/components/ui/**"];
 
+const tailwindPalette =
+  "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose";
+const colorUtility =
+  "bg|text|border|ring|inset-ring|ring-offset|from|via|to|fill|stroke|shadow|inset-shadow|drop-shadow|text-shadow|outline|decoration|divide|placeholder|accent|caret";
+const namedColor =
+  "black|white|gray|grey|silver|red|maroon|crimson|tomato|coral|orange|gold|yellow|olive|lime|green|teal|cyan|aqua|blue|navy|indigo|violet|purple|magenta|fuchsia|pink|brown";
+const hexColor = "#(?:[\\da-fA-F]{8}|[\\da-fA-F]{6}|[\\da-fA-F]{3,4})(?![\\w-])";
+const hardCodedColor = [
+  `(?:^|[^\\w-])(?:${colorUtility})(?:-[xytrblse])?-(?:(?:${tailwindPalette})-\\d{2,3}|white|black)(?![\\w-])`,
+  `(?:^|[^\\w-])(?:${colorUtility})(?:-[xytrblse])?-\\[(?:color:)?(?:${namedColor})\\]`,
+  `--color-(?:(?:${tailwindPalette})-\\d{2,3}|white|black)(?![\\w-])`,
+  `^\\s*${hexColor}\\s*$`,
+  `(?:-\\[|[_:,]|(?:px|\\b0|solid|dashed|dotted|color:)\\s|gradient\\(.*)${hexColor}`,
+  `(?:\\[[\\w-]+:|(?:solid|dashed|dotted)\\s)(?:${namedColor})(?![\\w-])`,
+  "(?:^|[^a-zA-Z])(?:rgba?|hsla?|hwb|oklch|oklab|lch|lab|color)\\(",
+].join("|");
+const insideLink = ":matches(JSXAttribute[name.name='href'], Property[key.name='href']) *";
+const colorProp = "/^(fill|stroke|background|color|\\w+Color)$/";
+const namedColorValue = `Literal[value=/^(?:${namedColor})$/]`;
+const useSemanticToken =
+  "Hard-coded color. Use a semantic token from apps/web/app/globals.css, or add one there first (DESIGN.md).";
+
 export default defineConfig([
   globalIgnores([
     "**/node_modules/",
@@ -63,6 +85,30 @@ export default defineConfig([
   {
     files: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}", "**/test.ts"],
     rules: { "max-lines-per-function": "off" },
+  },
+  {
+    files: ["apps/web/**/*.{ts,tsx}", "packages/**/*.{ts,tsx}"],
+    ignores: [
+      ...vendoredUi,
+      "apps/web/lib/email/**",
+      "apps/web/tests/**",
+      "**/__tests__/**",
+      "**/*.test.{ts,tsx}",
+    ],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...[
+          `Literal[value=/${hardCodedColor}/]:not(${insideLink})`,
+          `TemplateElement[value.raw=/${hardCodedColor}/]:not(${insideLink})`,
+          `JSXAttribute[name.name=${colorProp}] > ${namedColorValue}`,
+          `JSXAttribute[name.name=${colorProp}] > JSXExpressionContainer > ${namedColorValue}`,
+          `Property[key.name=${colorProp}] > ${namedColorValue}`,
+          `JSXAttribute[name.name=${colorProp}] > JSXExpressionContainer > ConditionalExpression > ${namedColorValue}`,
+          `Property[key.name=${colorProp}] > ConditionalExpression > ${namedColorValue}`,
+        ].map((selector) => ({ selector, message: useSemanticToken })),
+      ],
+    },
   },
   {
     files: ["**/*.{ts,tsx,js,mjs,cjs}"],

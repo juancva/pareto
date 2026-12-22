@@ -105,7 +105,7 @@ HAVING COUNT(*) FILTER (WHERE p.cmd='UPDATE')>0
    AND COUNT(*) FILTER (WHERE p.cmd='INSERT')=0;
 ```
 
-### FORCE ROW LEVEL SECURITY on sensitive tables
+### FORCE ROW LEVEL SECURITY on every table
 
 ```sql
 -- ✅ the owner of the table must also pass the policies. Superusers and roles with BYPASSRLS,

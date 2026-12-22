@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const { mockSignInWithOAuth } = vi.hoisted(() => {
   process.env.NEXT_PUBLIC_AUTH_PROVIDERS = "github";
@@ -26,3 +28,24 @@ it("asks the provider to return to the host the person is on, where the PKCE ver
     }),
   );
 });
+
+function providersOfferedInEnvExample(): string[] {
+  const envExample = readFileSync(join(__dirname, "../../../.env.example"), "utf8");
+  const offered = envExample.match(/^# Supported values: ([a-z, ]+)/m);
+  if (!offered) throw new Error(".env.example no longer lists the OAuth providers");
+  return offered[1].split(",").map((provider) => provider.trim());
+}
+
+it.each(providersOfferedInEnvExample())(
+  "shows a button for %s, which .env.example offers",
+  async (provider) => {
+    cleanup();
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_AUTH_PROVIDERS", provider);
+    const { OAuthButtons: ConfiguredButtons } = await import("@/components/auth/oauth-buttons");
+    render(<ConfiguredButtons />);
+
+    expect(screen.getByRole("button", { name: new RegExp(provider, "i") })).toBeDefined();
+    vi.unstubAllEnvs();
+  },
+);

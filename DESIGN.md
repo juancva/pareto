@@ -63,7 +63,7 @@ Then use `bg-brand text-brand-foreground`.
 
 ## Component rules
 
-- Only semantic tokens. No hex, no `bg-blue-500`, no `text-black`. One exception: the backdrop of a dialog or sheet uses `bg-black/50`, because `foreground` turns light in dark mode and would wash the page out instead of dimming it.
+- Only semantic tokens. No hex, no `bg-blue-500`, no `text-black`: lint rejects them. One exception, inside `components/ui/`: the backdrop of a dialog or sheet uses `bg-black/50`, because `foreground` turns light in dark mode and would wash the page out instead of dimming it.
 - `components/ui/` is managed by the shadcn CLI. Add with `pnpm dlx shadcn@latest add <name>` from `apps/web`; change looks through tokens, variants and `cn()`, not by editing the file.
 - Headings, links and lists get their base style from `globals.css`. `<p>` does not, on purpose: tooltips render a bare `<p>`. Use `prose` for long text.
 - Look for an existing component before building one. The order is in [frontend-ui.md](docs/standards/frontend-ui.md) section 1.

@@ -182,16 +182,18 @@ const changeEmailInputSchema = z.object({
   newEmail: z.email(),
 });
 
-async function readSessionId(ctx: ActiveUserContext): Promise<string | undefined> {
-  const { data } = await ctx.supabase.auth.getClaims();
-  return data?.claims.session_id;
+async function readSessionId(ctx: ActiveUserContext): Promise<string> {
+  const { data, error } = await ctx.supabase.auth.getClaims();
+  if (!data?.claims.session_id) {
+    throw new Error("The current session has no id", { cause: error });
+  }
+  return data.claims.session_id;
 }
 
-async function closeSessionsExceptOwn(targetUserId: string, ctx: ActiveUserContext): Promise<void> {
-  const isSelf = targetUserId === ctx.user.id;
+async function closeSessions(targetUserId: string, keptSessionId?: string): Promise<void> {
   const { error } = await createServiceClient().rpc("close_user_sessions", {
     p_user_id: targetUserId,
-    ...(isSelf ? { p_kept_session_id: await readSessionId(ctx) } : {}),
+    ...(keptSessionId && { p_kept_session_id: keptSessionId }),
   });
   if (!error) return;
   void logError(
@@ -231,6 +233,8 @@ export async function changeUserEmailAction(
       return { data: null, error: "internal_error" };
     }
     const oldEmail = existing.user.email ?? null;
+    const isSelf = guard.targetUserId === ctx.user.id;
+    const keptSessionId = isSelf ? await readSessionId(ctx) : undefined;
 
     const { error } = await supabase.auth.admin.updateUserById(guard.targetUserId, {
       email: parsed.data.newEmail,
@@ -240,7 +244,7 @@ export async function changeUserEmailAction(
       return { data: null, error: mapAuthError(error) };
     }
 
-    await closeSessionsExceptOwn(guard.targetUserId, ctx);
+    await closeSessions(guard.targetUserId, keptSessionId);
 
     await logAudit({
       userId: ctx.user.id,

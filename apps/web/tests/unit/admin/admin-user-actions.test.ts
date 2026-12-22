@@ -10,6 +10,7 @@ const {
   mockProfileSelect,
   mockResetPasswordForEmail,
   mockRpc,
+  mockGetClaims,
 } = vi.hoisted(() => ({
   mockRequireAdminAction: vi.fn(),
   mockLogAudit: vi.fn(),
@@ -20,6 +21,7 @@ const {
   mockProfileSelect: vi.fn(),
   mockResetPasswordForEmail: vi.fn(),
   mockRpc: vi.fn(),
+  mockGetClaims: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/action-guards", () => ({
@@ -67,7 +69,7 @@ const ADMIN_CTX = {
   profile: { id: ADMIN_ACTOR, app_role: "admin", is_active: true },
   supabase: {
     auth: {
-      getClaims: () => Promise.resolve({ data: { claims: { session_id: ADMIN_SESSION } } }),
+      getClaims: mockGetClaims,
     },
   },
 };
@@ -80,6 +82,7 @@ const FORBIDDEN_CTX = {
 beforeEach(() => {
   vi.clearAllMocks();
   mockRpc.mockResolvedValue({ error: null });
+  mockGetClaims.mockResolvedValue({ data: { claims: { session_id: ADMIN_SESSION } }, error: null });
   mockRequireAdminAction.mockResolvedValue(ADMIN_CTX);
   mockLogAudit.mockResolvedValue(undefined);
   mockLogError.mockResolvedValue(undefined);
@@ -437,6 +440,20 @@ describe("changeUserEmailAction", () => {
         p_user_id: ADMIN_ACTOR,
         p_kept_session_id: ADMIN_SESSION,
       });
+    });
+
+    it("leaves the admin's own email alone when the session to keep is unknown", async () => {
+      mockProfileSelect.mockResolvedValue({
+        data: { id: ADMIN_ACTOR, app_role: "admin" },
+        error: null,
+      });
+      mockGetClaims.mockResolvedValue({ data: null, error: new Error("keys unavailable") });
+      const res = await changeUserEmailAction({
+        userId: ADMIN_ACTOR,
+        newEmail: "self-new@example.com",
+      });
+      expect(res).toEqual({ data: null, error: "internal_error" });
+      expect(mockUpdateUserById).not.toHaveBeenCalled();
     });
 
     it("calls updateUserById and writes the audit row with new_email", async () => {

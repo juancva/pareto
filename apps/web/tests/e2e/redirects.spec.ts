@@ -49,14 +49,14 @@ describe.skipIf(!RUN)("Route index redirects (E2E)", () => {
   );
 
   it(
-    "/admin redirects an authenticated admin to /admin/users",
+    "/admin redirects an authenticated admin to /admin/dashboard",
     async () => {
       fixture = await provisionOAuthFixture({ appRole: "admin" });
 
       await installSession(fixture);
       await open(`${APP_URL}/admin`);
-      const final = await waitForUrlContains("/admin/users", 20_000);
-      expect(final.startsWith("/admin/users")).toBe(true);
+      const final = await waitForUrlContains("/admin/dashboard", 20_000);
+      expect(final.startsWith("/admin/dashboard")).toBe(true);
     },
     E2E_TEST_TIMEOUT_MS,
   );

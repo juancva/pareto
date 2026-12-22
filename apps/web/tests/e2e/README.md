@@ -11,7 +11,7 @@ Default `pnpm test` and `pnpm test:critical` skip this directory; the gate is
 pnpm supabase:start
 pnpm --filter @repo/web dev
 
-# 2. Verify agent-browser is on PATH (v0.22+):
+# 2. Verify agent-browser is on PATH, in the version CI pins (AGENT_BROWSER in web-ci.yml):
 agent-browser --version
 
 # 3. Run the suite:
