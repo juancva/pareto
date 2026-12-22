@@ -300,13 +300,13 @@ describe("dev-start.sh when several checkouts start", () => {
     expect(existsSync(join(project, LOCK))).toBe(false);
   });
 
-  it("skips a slot whose database still runs, and takes it only when forced", () => {
+  it("skips a slot that kept the data of a removed worktree, and takes it only when forced", () => {
     setup(config);
     const [removed, worktree] = worktreesWithTheSameFirstSlot();
     devStart(undefined, removed);
     const slot = slotOf(removed);
     git("worktree", "remove", "--force", removed);
-    stub("docker", `[ "$1" = ps ] && echo supabase_db_pareto-${slot}`);
+    stub("docker", `[ "$1 $2" = "volume ls" ] && echo supabase_db_pareto-${slot}`);
     stub("supabase", "");
 
     devStart(undefined, worktree);
@@ -330,13 +330,22 @@ describe("dev-start.sh when several checkouts start", () => {
     stub(
       "docker",
       `[ -f "${started}" ] || exit 1
-case "$*" in "ps -a "*) echo supabase_db_pareto-${slot} ;; esac`,
+case "$*" in "volume ls "*) echo supabase_db_pareto-${slot} ;; esac`,
     );
     stub("supabase", "");
 
     devStart(undefined, worktree);
     expect(slotOf(worktree)).toBeGreaterThan(0);
     expect(slotOf(worktree)).not.toBe(slot);
+  });
+
+  it("says how to free a slot, and that it deletes data, when removed worktrees left all taken", () => {
+    setup(config);
+    const names = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((slot) => `supabase_db_pareto-${slot}`);
+    stub("docker", `[ "$1 $2" = "volume ls" ] && printf '%s\\n' ${names.join(" ")}`);
+    expect(() => devStart(undefined, addWorktree("tenth"))).toThrow(
+      /already removed.*deletes its data.*supabase stop --no-backup --project-id pareto-N/,
+    );
   });
 
   it("says how to return to the same slot when the config has to be restored", () => {

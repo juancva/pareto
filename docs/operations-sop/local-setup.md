@@ -58,7 +58,7 @@ git update-index --no-skip-worktree supabase/config.toml
 git checkout supabase/config.toml
 ```
 
-To return to that slot, start with `SUPABASE_WORKTREE_SLOT=N pnpm dev:start`: a plain `pnpm dev:start` skips a slot whose database still runs, yours too.
+To return to that slot, start with `SUPABASE_WORKTREE_SLOT=N pnpm dev:start`: a plain `pnpm dev:start` skips a slot that still has a database, running or stopped, yours too.
 
 A worktree whose `supabase/config.toml` has no slot marker, `# WORKTREE_SLOT=N`, in its first line still has the `project_id` of the main checkout. Every Supabase command there, `pnpm supabase:reset` and `supabase stop` too, acts on the main checkout's database. Run `pnpm dev:start` first.
 

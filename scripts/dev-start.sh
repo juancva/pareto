@@ -57,7 +57,7 @@ slot_in_use_by_other() {
   local slot_database
   slot_database="supabase_db_$(config_project_id "$CONFIG")-${slot}"
 
-  if docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx "$slot_database"; then
+  if docker volume ls --format '{{.Name}}' 2>/dev/null | grep -qx "$slot_database"; then
     return 0
   fi
 
@@ -128,7 +128,7 @@ detect_worktree_slot() {
   done
 
   echo -e "${RED}All Supabase local slots 1-9 are occupied or pinned.${NC}" >&2
-  echo -e "${YELLOW}Stop an unused worktree with: supabase stop --project-id $(config_project_id "$CONFIG")-N${NC}" >&2
+  echo -e "${YELLOW}For a worktree already removed, this frees its slot and deletes its data: supabase stop --no-backup --project-id $(config_project_id "$CONFIG")-N${NC}" >&2
   echo -e "${YELLOW}Or force one with: SUPABASE_WORKTREE_SLOT=N pnpm dev:start${NC}" >&2
   exit 1
 }
