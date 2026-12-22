@@ -25,8 +25,6 @@ export const TABLE_PAGE_SIZE_OPTIONS = [10, 20, 30, 50] as const;
 
 export const SHOW_ADMIN_ROWS_PER_PAGE_SELECT = true;
 
-export const FIXED_ADMIN_TABLE_PAGE_SIZE = 10 as const;
-
 export const TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS =
   "box-border min-h-11 min-w-28 shrink-0 justify-center lg:h-9 lg:min-h-9 lg:w-auto lg:min-w-0 lg:justify-start [&_span]:block";
 

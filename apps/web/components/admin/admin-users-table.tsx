@@ -128,7 +128,7 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
           onPaginationChange={table.handlePaginationChange}
           sorting={table.sorting}
           onSortingChange={table.handleSortingChange}
-          paginationSeed={{
+          pagination={{
             pageIndex: filters.page - 1,
             pageSize: filters["page-size"],
           }}
