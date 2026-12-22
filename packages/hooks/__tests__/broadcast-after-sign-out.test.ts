@@ -159,11 +159,11 @@ describe("a signed-in page after the person signs out", () => {
     const { listen, signOut } = await signedInPage();
     listen((userId) => `user:${userId}:profile`, "profile_updated");
     await vi.advanceTimersByTimeAsync(1_000);
-    const joinsWhileSignedIn = joinsOf(PROFILE_TOPIC);
+    expect(joinsOf(PROFILE_TOPIC)).toEqual([userToken]);
 
     await signOut();
     await vi.advanceTimersByTimeAsync(120_000);
 
-    expect(joinsOf(PROFILE_TOPIC)).toEqual(joinsWhileSignedIn);
+    expect(joinsOf(PROFILE_TOPIC)).toEqual([userToken]);
   });
 });
