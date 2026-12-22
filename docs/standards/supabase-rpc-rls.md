@@ -174,6 +174,8 @@ Flat sibling keys, no nested `pagination` object:
 
 `total_pages = ceil(total/page_size)`; use `1` when `total` is 0.
 `total` = filtered count (entire result set, not just this page).
+A page past the end returns the last page, and `page` says which one: count first, then clamp the offset
+(`get_admin_users`). A count taken from the returned rows is 0 there.
 
 ### Cursor pagination (feeds, large streams)
 

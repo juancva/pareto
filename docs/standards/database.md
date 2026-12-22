@@ -265,7 +265,7 @@ if (error || !updated) throw new Error('Update failed or blocked by RLS');
 
 | Scenario                      | Strategy                                                                         |
 | ----------------------------- | -------------------------------------------------------------------------------- |
-| Offset pagination             | `COUNT(*) OVER()`, single query                                                  |
+| Offset pagination             | Count the matching rows in a CTE, then clamp the page (`get_admin_users`)        |
 | Cursor first page + filters   | Separate `COUNT(*)`, cache in frontend, reset on filter change                   |
 | Cursor first page, no filters | `pg_class.reltuples` (instant); fallback `COUNT(*)` if result `< 0` (unANALYZEd) |
 | Cursor subsequent pages       | Skip; return `null`                                                              |
