@@ -19,14 +19,16 @@ const FIXED_IN_THE_EMAIL_FIELD: ReadonlySet<AppErrorCode> = new Set<AppErrorCode
 ]);
 
 export function useEditUserForm(user: AdminUser, onClose: () => void) {
+  const { saveUser, isSaving, readSaved, changedParts, isPromotionWithNewEmail } =
+    useSaveUser(user);
   const form = useForm<AdminEditUserInput>({
-    resolver: zodResolver(adminEditUserSchema),
+    resolver: (values, context, options) =>
+      zodResolver(adminEditUserSchema(readSaved()))(values, context, options),
     mode: "onTouched",
     defaultValues: valuesOf(user),
   });
   const [avatar, setAvatar] = useState(NO_AVATAR_CHANGE);
   const [awaitingEmailConfirm, setAwaitingEmailConfirm] = useState<AdminEditUserInput | null>(null);
-  const { saveUser, isSaving, changedParts, isPromotionWithNewEmail } = useSaveUser(user);
 
   const explain = (failure: PartsFailure<UserPart>) => {
     const { saved, notSaved, error } = failure;

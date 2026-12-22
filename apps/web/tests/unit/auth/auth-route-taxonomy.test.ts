@@ -9,8 +9,18 @@ describe("auth route taxonomy", () => {
     expect(overlap).toEqual([]);
   });
 
-  it("PUBLIC_AUTH_ROUTES is exactly the union of both lists", () => {
-    expect(PUBLIC_AUTH_ROUTES).toEqual([...RELOGIN_AUTH_ROUTES, ...TERMINAL_AUTH_ROUTES]);
+  it("opens exactly these auth pages to a visitor without a session", () => {
+    expect([...PUBLIC_AUTH_ROUTES].sort()).toEqual([
+      "/callback",
+      "/confirm",
+      "/error",
+      "/forgot-password",
+      "/login",
+      "/logout",
+      "/sign-up",
+      "/sign-up-success",
+      "/update-password",
+    ]);
   });
 });
 

@@ -101,8 +101,11 @@ log_redacted() {
   echo "[INFO] ${message} | ${var_name}: ${status}"
 }
 
-SUPABASE_API_URL="${SUPABASE_API_URL:-http://127.0.0.1:54321}"
-MAILPIT_URL="${MAILPIT_URL:-http://127.0.0.1:54324}"
+# shellcheck source=scripts/local-ports.sh
+source "${PROJECT_ROOT}/scripts/local-ports.sh"
+CONFIG_TOML="${PROJECT_ROOT}/supabase/config.toml"
+SUPABASE_API_URL="${SUPABASE_API_URL:-http://127.0.0.1:$(config_port "$CONFIG_TOML" api port)}"
+MAILPIT_URL="${MAILPIT_URL:-http://127.0.0.1:$(config_port "$CONFIG_TOML" local_smtp port)}"
 
 read_app_name() {
   local key name

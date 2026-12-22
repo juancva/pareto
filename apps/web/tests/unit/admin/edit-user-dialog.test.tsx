@@ -133,6 +133,73 @@ describe("EditUserDialog", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  describe("a person without a saved name", () => {
+    const nameless: AdminUser = { ...user, firstName: null, lastName: null };
+
+    it("can get another role and email, and no name is written", async () => {
+      const { onClose } = renderDialog({ ...nameless, appRole: "admin" });
+      chooseRole("Standard");
+      type("Email", "new@example.com");
+      save();
+      fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
+
+      await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+      expect(callsTo("update_user_app_role")).toHaveLength(1);
+      expect(changeEmail).toHaveBeenCalledOnce();
+      expect(callsTo("admin_update_user_profile")).toEqual([]);
+    });
+
+    it("can get only a first name, and the last name is not written", async () => {
+      const { onClose } = renderDialog(nameless);
+      type("First name", "Grace");
+      save();
+
+      await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+      expect(callsTo("admin_update_user_profile")).toEqual([
+        expect.objectContaining({ p_first_name: "Grace", p_last_name: undefined }),
+      ]);
+    });
+
+    it("cannot lose a name that was saved while the dialog was open", async () => {
+      changeEmail.mockResolvedValueOnce({ data: null, error: { code: "email_exists" } });
+      renderDialog(nameless);
+      type("First name", "Grace");
+      type("Email", "taken@example.com");
+      save();
+      fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
+      await screen.findByText(/Saved: name and photo/);
+      rpc.mockClear();
+
+      type("First name", "");
+      save();
+      expect(
+        await screen.findByText("First name must be at least 2 characters"),
+      ).toBeInTheDocument();
+      expect(rpc).not.toHaveBeenCalled();
+    });
+  });
+
+  it("writes no name when only the photo changed", async () => {
+    const { onClose } = renderDialog();
+    fireEvent.click(screen.getByRole("button", { name: "Stage photo" }));
+    save();
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(callsTo("admin_update_user_profile").at(-1)).toMatchObject({
+      p_first_name: undefined,
+      p_last_name: undefined,
+      p_avatar_url: "path/to/avatar",
+    });
+  });
+
+  it("refuses to blank a saved name", async () => {
+    renderDialog();
+    type("Last name", "");
+    save();
+    expect(await screen.findByText("Last name must be at least 2 characters")).toBeInTheDocument();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it("sends the version that was on screen when the dialog opened", async () => {
     const { onClose } = renderDialog();
     type("First name", "Grace");

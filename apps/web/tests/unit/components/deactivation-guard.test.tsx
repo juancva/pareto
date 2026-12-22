@@ -11,7 +11,7 @@ vi.mock("@repo/db", () => ({
   createClient: () => ({ auth: { signOut } }),
 }));
 vi.mock("@repo/hooks", () => ({
-  useProfile: (options?: unknown) => useProfileMock(options),
+  useProfile: useProfileMock,
 }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { error: toastError } }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
@@ -78,12 +78,5 @@ describe("DeactivationGuard", () => {
     render(<DeactivationGuard />);
 
     await vi.waitFor(() => expect(locationReplace).toHaveBeenCalledTimes(1));
-  });
-
-  it("wires the polling fallback into useProfile", () => {
-    setProfile(true);
-    render(<DeactivationGuard />);
-
-    expect(useProfileMock).toHaveBeenCalledWith({ pollIntervalMs: 10_000 });
   });
 });

@@ -81,6 +81,13 @@ describe("POST /api/auth/logout — origin/referer CSRF gate", () => {
   });
 });
 
+describe("POST /api/auth/logout, scope", () => {
+  it("ends the session of this browser and leaves the other devices signed in", async () => {
+    await POST(makeRequest({ origin: "https://example.test" }));
+    expect(mockSignOut).toHaveBeenCalledExactlyOnceWith({ scope: "local" });
+  });
+});
+
 describe("POST /api/auth/logout — audit attribution", () => {
   it("writes a LOGOUT audit row for the pre-signOut user with IP", async () => {
     await POST(makeRequest({ origin: "https://example.test" }));

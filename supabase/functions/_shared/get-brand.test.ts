@@ -27,10 +27,16 @@ Deno.test("derives the local URL in dev", () => {
 });
 
 Deno.test("rewrites the local Docker gateway host so host email clients can resolve it", () => {
+  Deno.env.set("LOCAL_API_URL", "http://127.0.0.1:54341");
   assertEquals(
     buildEmailLogoUrl("http://kong:8000"),
-    "http://127.0.0.1:54321/storage/v1/object/public/app-assets/branding/email-logo.png",
+    "http://127.0.0.1:54341/storage/v1/object/public/app-assets/branding/email-logo.png",
   );
+  Deno.env.delete("LOCAL_API_URL");
+});
+
+Deno.test("shows the wordmark when the local API address is unknown", () => {
+  assertEquals(buildEmailLogoUrl("http://kong:8000"), undefined);
 });
 
 Deno.test("returns undefined for an empty/absent base URL (wordmark fallback)", () => {

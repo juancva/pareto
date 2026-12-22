@@ -25,11 +25,7 @@
     },
     "@repo/storage#typecheck": {
       "dependsOn": ["^typecheck"],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/apps/web/lib/storage/constants.ts",
-        "$TURBO_ROOT$/supabase/functions/_shared/storage-constants.ts"
-      ],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/supabase/functions/_shared/storage-constants.ts"],
       "outputs": []
     },
     "workspace-sources": {
@@ -45,6 +41,8 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/eslint.config.mjs",
         "$TURBO_ROOT$/scripts/**",
+        "$TURBO_ROOT$/.github/workflows/web-ci.yml",
+        "$TURBO_ROOT$/supabase/config.toml",
         "$TURBO_ROOT$/supabase/functions/**",
         "$TURBO_ROOT$/supabase/migrations/**"
       ],
@@ -52,11 +50,7 @@
     },
     "@repo/storage#test": {
       "dependsOn": ["workspace-sources"],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/apps/web/lib/storage/constants.ts",
-        "$TURBO_ROOT$/supabase/functions/_shared/storage-constants.ts"
-      ],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/supabase/functions/_shared/storage-constants.ts"],
       "outputs": ["coverage/**"]
     },
     "test:critical": {

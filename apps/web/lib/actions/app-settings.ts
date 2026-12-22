@@ -7,8 +7,6 @@ import { AUTH_MAGIC_LINK_KEY } from "@/lib/settings/flags";
 import type { Database } from "@repo/types";
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
-import { logAudit } from "@/lib/logging";
-import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 
 const stringValueShared = {
   description: z.string().max(500).optional(),
@@ -52,7 +50,7 @@ export async function upsertAppSettingAction(raw: unknown) {
   if (!parsed.success) return actionFail("invalid_input");
   const input = parsed.data;
 
-  return withAction("app-settings.upsert", { guard: "admin" }, async ({ supabase, user }) => {
+  return withAction("app-settings.upsert", { guard: "admin" }, async ({ supabase }) => {
     const { error } = await supabase.rpc("upsert_app_setting", {
       p_key: input.key,
       p_value: input.value as Database["public"]["Tables"]["app_settings"]["Row"]["value"],
@@ -62,17 +60,6 @@ export async function upsertAppSettingAction(raw: unknown) {
       p_expected_updated_at: input.expectedUpdatedAt,
     });
     if (error) throw error;
-
-    void logAudit({
-      userId: user.id,
-      action: AUDIT_ACTIONS.SETTING_UPDATED,
-      entityType: ENTITY_TYPES.SETTING,
-      entityId: input.key,
-      afterData: {
-        value: input.value,
-        isPublic: input.isPublic ?? false,
-      },
-    });
 
     if (input.isPublic) {
       updateTag(PUBLIC_APP_SETTINGS_TAG);

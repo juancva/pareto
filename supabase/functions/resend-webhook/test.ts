@@ -275,3 +275,40 @@ Deno.test("a signed body that is not JSON answers 400", async () => {
   );
   assertEquals(res.status, 400);
 });
+
+async function refusal(ip: string, secret: string, overrides: ReqOpts = {}) {
+  Deno.env.set("RESEND_WEBHOOK_SECRET", secret);
+  const ts = overrides.svixTimestamp ?? nowTs();
+  const res = await handler(
+    makeRequest({
+      ip,
+      svixId: "msg_refused",
+      svixTimestamp: ts,
+      svixSignature: await svixSign("msg_refused", ts, "{}"),
+      body: "{}",
+      ...overrides,
+    }),
+  );
+  return [res.status, (await res.json()).error?.message];
+}
+
+Deno.test("each refusal says what is wrong with the request, never with the secret", async () => {
+  const stale = String(Number(nowTs()) - 301);
+  const refusals: Array<[string, ReqOpts, string]> = [
+    [SECRET, { svixId: undefined }, "Missing Svix signature headers"],
+    [SECRET, { svixTimestamp: "soon" }, "Invalid Svix timestamp"],
+    [SECRET, { svixTimestamp: stale }, "Webhook timestamp outside tolerance"],
+    [SECRET, { svixSignature: "v1,x" }, "Signature verification failed"],
+    ["whsec_%not-base64%", {}, "Signature verification failed"],
+  ];
+  for (const [secret, overrides, message] of refusals) {
+    assertEquals(await refusal("10.0.2.1", secret, overrides), [401, message]);
+  }
+});
+
+Deno.test("accepts the secret with or without whsec_, and no other prefix", async () => {
+  const bare = SECRET.slice("whsec_".length);
+  assertEquals((await refusal("10.0.2.2", SECRET))[0], 200);
+  assertEquals((await refusal("10.0.2.2", bare))[0], 200);
+  assertEquals((await refusal("10.0.2.2", `v1,${SECRET}`))[0], 401);
+});

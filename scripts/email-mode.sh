@@ -3,6 +3,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 EF_ENV="$ROOT/supabase/functions/.env"
+# shellcheck source=scripts/local-ports.sh
+source "$ROOT/scripts/local-ports.sh"
 mode="${1:-status}"
 
 read_capture() {
@@ -12,7 +14,7 @@ read_capture() {
 print_status() {
   local v; v="$(read_capture)"
   if [ "$v" = "true" ]; then
-    echo "email mode: MAILPIT (capture) — auth/welcome mail goes to http://127.0.0.1:54324, no real send"
+    echo "email mode: MAILPIT (capture) — auth/welcome mail goes to http://127.0.0.1:$(config_port "$ROOT/supabase/config.toml" local_smtp port), no real send"
   elif [ "$v" = "false" ]; then
     echo "email mode: RESEND (real inbox): every email goes to EMAIL_REDIRECT_TO. Flip to mailpit before e2e."
   else

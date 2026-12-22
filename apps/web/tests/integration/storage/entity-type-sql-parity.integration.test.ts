@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { ALLOWED_ENTITY_TYPES } from "@/lib/storage/constants";
+import { ALLOWED_ENTITY_TYPES } from "@repo/storage";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 

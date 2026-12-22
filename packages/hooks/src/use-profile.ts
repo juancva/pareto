@@ -9,20 +9,10 @@ import { profileKeys } from "./query-keys/profile";
 import { useRealtimeProfile } from "./use-realtime-profile";
 import { profileQueryOptions } from "./queries/profile";
 
-interface UseProfileOptions {
-  pollIntervalMs?: number;
-}
-
-function useProfile({ pollIntervalMs }: UseProfileOptions = {}) {
+function useProfile() {
   useRealtimeProfile();
 
-  return useQuery({
-    ...profileQueryOptions(createClient()),
-    ...(pollIntervalMs !== undefined && {
-      refetchInterval: pollIntervalMs,
-      refetchOnWindowFocus: "always" as const,
-    }),
-  });
+  return useQuery(profileQueryOptions(createClient()));
 }
 
 interface UpdateProfileParams {

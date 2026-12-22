@@ -6,13 +6,13 @@ import { checkRateLimit, rateLimitHeaders, type RateLimitResult } from "./rate-l
 import { createAuthClient, createServiceClient } from "./supabase-client.ts";
 import { makeTrackError } from "./track-error.ts";
 
-const RATE_LIMIT_PER_USER = { maxRequests: 20, windowSeconds: 60 };
 const MAX_BODY_BYTES = 32_000;
 
 type ServiceClient = ReturnType<typeof createServiceClient>;
 
 export interface UserCall {
   userId: string;
+  confirmedEmail: string | null;
   body: Record<string, unknown>;
   supabase: ReturnType<typeof createAuthClient>;
   admin: ServiceClient;
@@ -48,7 +48,7 @@ function tooManyRequests(limit: RateLimitResult, origin: string | null): Respons
 
 function parseObject(raw: string): Record<string, unknown> | null {
   try {
-    const value: unknown = JSON.parse(raw);
+    const value: unknown = JSON.parse(raw || "{}");
     return isRecord(value) ? value : null;
   } catch {
     return null;
@@ -57,7 +57,7 @@ function parseObject(raw: string): Record<string, unknown> | null {
 
 async function openCall(
   req: Request,
-  source: string,
+  { source, maxRequestsPerMinute }: { source: string; maxRequestsPerMinute: number },
   shared: Pick<UserCall, "admin" | "trackError">,
 ): Promise<UserCall | Response> {
   const origin = req.headers.get("Origin");
@@ -70,9 +70,12 @@ async function openCall(
   const supabase = createAuthClient(authHeader);
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) return answers.fail("unauthorized", "Unauthorized", 401);
-  const userId = data.user.id;
+  const { id: userId, email, email_confirmed_at } = data.user;
 
-  const limit = checkRateLimit(`${source}:${userId}`, RATE_LIMIT_PER_USER);
+  const limit = checkRateLimit(`${source}:${userId}`, {
+    maxRequests: maxRequestsPerMinute,
+    windowSeconds: 60,
+  });
   if (!limit.allowed) return tooManyRequests(limit, origin);
 
   const capped = await readWithBodyCap(req, MAX_BODY_BYTES);
@@ -80,12 +83,14 @@ async function openCall(
   const body = parseObject(capped.raw);
   if (!body) return answers.fail("invalid_body", "Invalid JSON body", 400);
 
-  return { userId, body, supabase, ...shared, ...answers };
+  const confirmedEmail = (email_confirmed_at && email) || null;
+  return { userId, confirmedEmail, body, supabase, ...shared, ...answers };
 }
 
 export function userEndpoint(
   source: string,
   handle: (call: UserCall) => Promise<Response>,
+  { maxRequestsPerMinute = 20 } = {},
 ): (req: Request) => Promise<Response> {
   const admin = createServiceClient();
   const trackError = makeTrackError(source, admin);
@@ -96,7 +101,7 @@ export function userEndpoint(
     }
     if (req.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
 
-    const call = await openCall(req, source, { admin, trackError });
+    const call = await openCall(req, { source, maxRequestsPerMinute }, { admin, trackError });
     if (call instanceof Response) return call;
     try {
       return await handle(call);

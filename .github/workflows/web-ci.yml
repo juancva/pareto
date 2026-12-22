@@ -69,9 +69,7 @@ jobs:
     timeout-minutes: 15
 
     env:
-      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'http://127.0.0.1:54321' }}
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-key-replaced-in-real-deploys' }}
-      NEXT_PUBLIC_SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000' }}
       NEXT_PUBLIC_OBSERVABILITY_ENABLED: "false"
 
     steps:
@@ -138,7 +136,13 @@ jobs:
       - name: Edge Function tests
         run: pnpm test:functions
 
+      - name: Read the local addresses from supabase/config.toml
+        run: bash scripts/local-ports.sh >> "$GITHUB_ENV"
+
       - name: Build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || env.SUPABASE_URL }}
+          NEXT_PUBLIC_SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL || env.APP_URL }}
         run: pnpm turbo build --filter=@repo/web
 
   integration:
@@ -164,8 +168,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Read the local addresses from supabase/config.toml
+        run: bash scripts/local-ports.sh >> "$GITHUB_ENV"
+
       - name: Write the storage functions env
-        run: echo "ALLOWED_ORIGINS=http://localhost:3000" > supabase/functions/.env
+        run: echo "ALLOWED_ORIGINS=${APP_URL}" > supabase/functions/.env
 
       - name: Start Supabase (migrations + seed)
         run: npx supabase@$SUPABASE_CLI start
@@ -211,16 +218,20 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Read the local addresses from supabase/config.toml
+        run: bash scripts/local-ports.sh >> "$GITHUB_ENV"
+
       - name: Write the function env (ADR-0126)
         run: |
           cat > supabase/functions/.env <<EOF
           SEND_EMAIL_HOOK_SECRET=${SEND_EMAIL_HOOK_SECRET}
           LOCAL_EMAIL_CAPTURE=true
-          MAILPIT_HOST=supabase_inbucket_pareto
+          MAILPIT_HOST=${MAILPIT_HOST}
           MAILPIT_PORT=1025
-          NEXT_PUBLIC_SITE_URL=http://localhost:3000
+          NEXT_PUBLIC_SITE_URL=${APP_URL}
+          LOCAL_API_URL=${SUPABASE_URL}
           RESEND_FROM_EMAIL=Pareto CI <noreply@localhost>
-          ALLOWED_ORIGINS=http://localhost:3000
+          ALLOWED_ORIGINS=${APP_URL}
           EOF
 
       - name: Start Supabase (migrations + seed)
@@ -236,7 +247,7 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ env.API_URL }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
-          NEXT_PUBLIC_SITE_URL: http://localhost:3000
+          NEXT_PUBLIC_SITE_URL: ${{ env.APP_URL }}
           NEXT_PUBLIC_OBSERVABILITY_ENABLED: "false"
         run: pnpm --filter @repo/web build
 
@@ -245,10 +256,11 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: ${{ env.API_URL }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
+          PORT: ${{ env.APP_PORT }}
         run: |
           pnpm --filter @repo/web start &
           for i in $(seq 1 30); do
-            curl -sf http://localhost:3000 >/dev/null && echo "server up" && exit 0
+            curl -sf "$APP_URL" >/dev/null && echo "server up" && exit 0
             sleep 2
           done
           echo "server did not become ready in 60s" >&2
@@ -258,7 +270,6 @@ jobs:
         env:
           CI: "true"
           E2E: "1"
-          APP_URL: http://localhost:3000
           SUPABASE_URL: ${{ env.API_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
           SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
