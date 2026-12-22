@@ -80,15 +80,55 @@ describe("GeneralTabContent", () => {
     );
   });
 
-  it("shows the conflict and keeps the draft", async () => {
-    upsert.mockResolvedValue({ data: null, error: { code: "conflict", message: "Changed." } });
-    await renderTab();
-    fireEvent.change(input(), { target: { value: "My draft" } });
-    fireEvent.click(save());
+  describe("when another admin saved first", () => {
+    async function saveAndConflict() {
+      upsert.mockImplementationOnce(async () => {
+        server = { value: "Globex", updated_at: "version-2" };
+        return { data: null, error: { code: "conflict", message: "Changed." } };
+      });
+      await renderTab();
+      fireEvent.change(input(), { target: { value: "My draft" } });
+      fireEvent.click(save());
+      await screen.findByRole("alertdialog");
+      expect(refresh).not.toHaveBeenCalled();
+    }
 
-    await waitFor(() => expect(toastError).toHaveBeenCalledWith("Changed."));
-    expect(input().value).toBe("My draft");
-    expect(refresh).not.toHaveBeenCalled();
+    it("keeps the draft and its version when the admin keeps editing", async () => {
+      await saveAndConflict();
+      fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+      expect(input().value).toBe("My draft");
+
+      fireEvent.click(save());
+      await waitFor(() => expect(upsert).toHaveBeenCalledTimes(2));
+      expect(upsert.mock.lastCall?.[0]).toMatchObject({ expectedUpdatedAt: "version-1" });
+    });
+
+    it("loads the other name, and the next save works without a reload", async () => {
+      await saveAndConflict();
+      fireEvent.click(screen.getByRole("button", { name: "Load latest" }));
+      expect(input().value).toBe("Globex");
+
+      fireEvent.change(input(), { target: { value: "Hooli" } });
+      fireEvent.click(save());
+      await waitFor(() => expect(upsert).toHaveBeenCalledTimes(2));
+      expect(upsert.mock.lastCall?.[0]).toMatchObject({
+        value: "Hooli",
+        expectedUpdatedAt: "version-2",
+      });
+    });
+
+    it("does not offer the latest name when it could not be read", async () => {
+      upsert.mockImplementationOnce(async () => {
+        rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "down" } });
+        return { data: null, error: { code: "conflict", message: "Changed." } };
+      });
+      await renderTab();
+      fireEvent.change(input(), { target: { value: "My draft" } });
+      fireEvent.click(save());
+      await waitFor(() => expect(toastError).toHaveBeenCalled());
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      expect(input().value).toBe("My draft");
+    });
   });
 
   it("disables Save after saving and starts the next edit from the saved version", async () => {

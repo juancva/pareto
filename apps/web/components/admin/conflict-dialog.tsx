@@ -11,26 +11,23 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-interface LegalPageConflictDialogProps {
+interface ConflictDialogProps {
+  title: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onLoadLatest: () => void;
 }
 
-export function LegalPageConflictDialog({
-  open,
-  onOpenChange,
-  onLoadLatest,
-}: LegalPageConflictDialogProps) {
+export function ConflictDialog({ title, open, onOpenChange, onLoadLatest }: ConflictDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Another admin edited this page</AlertDialogTitle>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>
-            Someone else saved changes while you were editing. Loading the latest version will
-            replace your in-progress edits. You can keep editing and try again later if you want to
-            compare first.
+            Someone else saved changes while you were editing, so yours cannot be saved. Loading the
+            latest version replaces your edits. To keep a copy, choose Keep editing and copy your
+            text first.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

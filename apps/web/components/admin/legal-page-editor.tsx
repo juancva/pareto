@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { Eye, Loader2 } from "lucide-react";
 import { LegalPageConflictError } from "@repo/hooks";
-import { LegalPageConflictDialog } from "@/components/admin/legal-page-conflict-dialog";
+import { ConflictDialog } from "@/components/admin/conflict-dialog";
 import { LastUpdatedCaption } from "@/components/last-updated-caption";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { Button } from "@/components/ui/button";
@@ -123,7 +123,8 @@ export function LegalPageEditor(props: LegalPageEditorProps) {
         </CardContent>
       </Card>
 
-      <LegalPageConflictDialog
+      <ConflictDialog
+        title="Another admin edited this page"
         open={conflictOpen}
         onOpenChange={setConflictOpen}
         onLoadLatest={draft.loadLatest}

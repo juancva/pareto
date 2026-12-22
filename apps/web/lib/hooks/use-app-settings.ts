@@ -16,12 +16,26 @@ export interface UpsertAppSettingParams {
   expectedUpdatedAt?: string;
 }
 
+export class AppSettingConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AppSettingConflictError";
+  }
+}
+
 function useUpsertAppSetting() {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (params: UpsertAppSettingParams) => {
       const result = await upsertAppSettingAction(params);
+      if (result.error?.code === "conflict") {
+        await queryClient.invalidateQueries(
+          { queryKey: appSettingsKeys.all },
+          { throwOnError: true },
+        );
+        throw new AppSettingConflictError(result.error.message);
+      }
       if (result.error) {
         throw new Error(result.error.message);
       }

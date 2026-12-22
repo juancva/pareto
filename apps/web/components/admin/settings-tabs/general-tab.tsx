@@ -2,12 +2,17 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { ConflictDialog } from "@/components/admin/conflict-dialog";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/sonner";
-import { useAppSettings, useUpsertAppSetting } from "@/lib/hooks/use-app-settings";
+import {
+  AppSettingConflictError,
+  useAppSettings,
+  useUpsertAppSetting,
+} from "@/lib/hooks/use-app-settings";
 
 const APP_NAME_KEY = "app_name";
 
@@ -25,6 +30,7 @@ function useAppNameForm(initialAppName: string) {
   const { data: settings } = useAppSettings();
   const upsert = useUpsertAppSetting();
   const [draft, setDraft] = useState<AppNameDraft | null>(null);
+  const [conflictOpen, setConflictOpen] = useState(false);
 
   const setting = settings?.find(({ key }) => key === APP_NAME_KEY);
   const savedName = typeof setting?.value === "string" ? setting.value : initialAppName;
@@ -55,17 +61,25 @@ function useAppNameForm(initialAppName: string) {
           router.refresh();
           toast.success("App name updated.");
         },
-        onError: (error) => toast.error(error.message || "Could not save app name. Try again."),
+        onError: (error) => {
+          if (error instanceof AppSettingConflictError) setConflictOpen(true);
+          else toast.error(error.message || "Could not save app name. Try again.");
+        },
       },
     );
   };
 
   const isReady = settings !== undefined && !upsert.isPending;
-  return { name, setName, save, isValid, canSave, isReady, isSaving: upsert.isPending };
+  const conflict = {
+    open: conflictOpen,
+    onOpenChange: setConflictOpen,
+    onLoadLatest: () => setDraft(null),
+  };
+  return { name, setName, save, isValid, canSave, isReady, isSaving: upsert.isPending, conflict };
 }
 
 export function GeneralTabContent({ initialAppName }: GeneralTabContentProps) {
-  const { name, setName, save, isValid, canSave, isReady, isSaving } =
+  const { name, setName, save, isValid, canSave, isReady, isSaving, conflict } =
     useAppNameForm(initialAppName);
 
   const handleSubmit = (event: FormEvent) => {
@@ -106,6 +120,7 @@ export function GeneralTabContent({ initialAppName }: GeneralTabContentProps) {
             </Button>
           </div>
         </form>
+        <ConflictDialog title="Another admin changed the application name" {...conflict} />
       </CardContent>
     </Card>
   );
