@@ -105,7 +105,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   // 1. Authenticate: accept Bearer token (mobile) or session cookie (web).
   //    Always calls getUser() — validates against Supabase Auth; does not trust
-  //    JWT claims locally. Pattern mirrors apps/web/app/api/ai/chat/route.ts.
+  //    JWT claims locally.
   const supabase = await createClient();
   const authHeader = req.headers.get("Authorization");
   const bearerToken = authHeader?.startsWith("Bearer ")

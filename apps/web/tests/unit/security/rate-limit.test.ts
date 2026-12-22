@@ -13,7 +13,7 @@
  * silently. The Deno file uses only Web Standard APIs (Request, Map,
  * Date.now), so vitest can import and exercise it under jsdom unchanged.
  *
- * The rate limiter is a security primitive consumed by /api/ai/chat (Node)
+ * The rate limiter is a security primitive consumed by /api/auth/post-signup-email (Node)
  * and supabase/functions/send-email (Deno). Regressions here are
  * silent and exploitable, so we test the contract on both adapters.
  */

@@ -57,7 +57,7 @@ Mobile equivalent: same confirm-and-redirect flow via Expo PKCE; OAuth uses `exp
 | Password (email + password) | implemented | `apps/web/components/auth/*` forms; `apps/web/app/(auth)/*` routes | [`password-auth.md`](./password-auth.md) |
 | OAuth (Apple, GitHub, Google) | implemented (provider config gated by env) | `apps/web/components/auth/oauth-buttons.tsx`; callback in `apps/web/app/(auth)/callback/route.ts` | [`oauth/`](./oauth/) |
 | Magic link (passwordless) | implemented | `apps/web/components/auth/magic-link-form.tsx`; confirm route shared with password reset | [`magic-link/`](./magic-link/) |
-| MFA (TOTP + backup codes) | not-implemented | scaffold-only; ships as docs and shadcn primitives, no enrollment UI | [`mfa/`](./mfa/) |
+| MFA (TOTP + backup codes) | not-implemented | scaffold-only; ships as docs and shadcn primitives, no enrollment UI | `mfa/` |
 | Session management | not-implemented as a UI surface | proxy pattern is implemented and battle-tested; this folder documents the "kick-out" and refresh strategies for forks that ship session UI later | [`session/`](./session/) |
 
 ## Forms and components
@@ -114,5 +114,5 @@ Account-scoped flows (profile, email change, password change, sessions list, dan
 - Sign-up, login, or password reset forms -> [`password-auth.md`](./password-auth.md)
 - Adding a new OAuth provider -> [`oauth/`](./oauth/)
 - Debugging a magic link redirect -> [`magic-link/`](./magic-link/)
-- Implementing MFA in a fork -> [`mfa/`](./mfa/) (scaffold + plan, not shipped)
-- Touching `proxy.ts` or session refresh -> [`session/proxy-pattern.md`](./session/proxy-pattern.md) and [`session/refresh-strategy.md`](./session/refresh-strategy.md)
+- Implementing MFA in a fork -> `mfa/` (scaffold + plan, not shipped)
+- Touching `proxy.ts` or session refresh -> [`session/proxy-pattern.md`](./session/proxy-pattern.md) and `session/refresh-strategy.md`

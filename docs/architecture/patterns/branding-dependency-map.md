@@ -3,7 +3,6 @@ TITLE: Branding Dependency Map (app name + logo)
 AI_CONTEXT: Load when changing the app name/logo, building admin-managed branding, or forking the template. Answers "what else depends on the brand identity and where do I change it".
 DEPENDENCIES:
   - docs/standards/supabase-rpc-rls.md
-  - ../../features/multi-tenant/branding/README.md
 TECH:
   - supabase
   - nextjs

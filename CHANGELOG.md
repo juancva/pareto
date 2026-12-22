@@ -3,8 +3,8 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), [Semantic Versioning](https://semver.org/).
 
-> **Forking this template?** Development history is archived at
-> `docs/archive/dev-history/changelog-dev-history.md`.
+> **Forking this template?** Development history lives in git:
+> `git show 925772ea:docs/archive/dev-history/changelog-dev-history.md`.
 > Your project changelog starts below from your fork date.
 
 ## [Unreleased]
@@ -13,6 +13,7 @@ Capabilities developed since the [1.0.0] baseline. All items below are included 
 the template when you fork.
 
 ### Removed
+- **Unused docs and the AI chat endpoint**: `docs/archive/`, `docs/research/`, 125 feature docs that only said "not implemented", the `.cursor/rules/` mirrors of `.claude/rules/`, and `/api/ai/chat` (no screen called it) with its `ai` and `@openrouter/ai-sdk-provider` dependencies. Recover any of them from commit `925772ea`.
 - **`agent-os/` standards tree + planning workflow** (ADR-0133, Phase B): the file-based `agent-os/standards/` system (~210 standard files), the `agent-os/specs` planning workflow, and the 5 dead commands (`/inject-standards`, `/discover-standards`, `/index-standards`, `/plan-product`, `/shape-spec`) were deleted. Standards now live as two auto-invoked progressive-disclosure skills: `standards` (universal, in `~/.claude`) and `project-standards` (this stack). Deletion was gated by a green coverage map: every standard file was verified to land in a skill reference, a `docs/operations-sop/` runbook, an ADR, or `CLAUDE.md` before removal; 4 orphans (`mutation-validation`, `optimistic-updates`, `devtools-production-gating` into `data-fetching.md`; `cors-shared-module` into `backend-layers.md`) were absorbed first. `worktree-db-isolation` was confirmed already covered by ADR-0102. Known consequence (deferred to roadmap): the `plan-status.yml` specs/planning workflow is retired. No agent-os plugin was installed. Historical refs in ADRs/research/archive/CHANGELOG are intentionally left as immutable records (D4). Verified: tsc + lint 0 errors, no live scripts reference `agent-os`.
 - **In-app notifications + push delivery feature** (ADR-0131): removed wholesale because the rail was producer-less: no product flow ever created a notification, so every fork inherited a permanently empty header bell. Dropped: `notifications` + `push_tokens` tables and 9 RPCs (migration `20260610042022_remove_notifications_feature.sql`), `send-push` Edge Function, 5 hooks + query factories/keys in `packages/hooks`, `NotificationBell`/`NotificationList` (web), mobile bell + inbox screen + push registration + deep-link handling, `createNotification()` server utility, `expo-notifications`/`expo-device` deps, and all related tests/docs/security allow-list entries. NOT removed: the email notification-flags subsystem (`email_welcome_enabled`, `get_notification_flags`/`update_notification_flag`, `useNotificationFlags`, admin Notifications tab, `lib/notifications/flag-keys.ts`), which gates transactional emails and is unrelated to the inbox. Re-introduction MUST ship with at least one real producer (ADR-0131). Verified: db reset + typegen clean, 695 web + 70 mobile + 75 Deno tests green, tsc + lint 0 errors.
 
@@ -25,6 +26,7 @@ the template when you fork.
 - **Workspace scope neutral `@repo/*`** (ADR-0127): renamed the internal monorepo package scope from `@pareto/*` to `@repo/*` (Turborepo convention). The scope is brand-neutral so forks never need to rename it: nothing to rename, nothing to break. Removed the broken partial-rename line in `create-project.sh` (it renamed `@pareto/web` only in `dev-start.sh`, leaving the rest pointing at a non-existent package). Added a CI regression guard (`web-ci.yml` step `Scope regression check`) that fails if `@pareto/` reappears outside historical docs, a `.claude/rules/workspace-scope-neutral.md` rule, and a `FORK-GUIDE.md` section. Historical docs (ADRs, archive, research, qa, security) intentionally keep `@pareto/` as immutable records.
 
 ### Security
+- **Role-change RPCs**: `update_member_role` now rejects a deactivated caller whose session is still valid. `update_member_role` and `update_user_app_role` record the caller in `audit_logs.user_id`; they used to record the person whose role changed.
 - **Next.js 16.2.9 -> 16.5.3**: closes the five critical remote-code-execution advisories `pnpm audit` reported against the locked version, plus its high-severity ones. `cross-spawn` and `shell-quote` get pnpm overrides because their critical versions arrive only through Expo tooling.
 
 ### Added
@@ -60,6 +62,7 @@ the template when you fork.
 - **`send-email-hook` templates floated `npm:react@19`** (BUG-008, edge): Fase 3 pinned `index.ts` to the exact `19.2.0` to stop the `pnpm test:functions` (`--node-modules-dir=auto`) react clobber, but the 4 Deno templates it imports still floated `@19`, leaving the footgun open. Fix: all 5 files in the hook module graph pin `19.2.0`.
 
 ### Security
+- **Role-change RPCs**: `update_member_role` now rejects a deactivated caller whose session is still valid. `update_member_role` and `update_user_app_role` record the caller in `audit_logs.user_id`; they used to record the person whose role changed.
 - Logging/audit subsystem hardening (ADR-0122, ADR-0123): retention purge with per-table windows (system/integration 90d, analytics/email/email_events 180d; `audit_logs` + `user_consents` KEEP-forever) via `purge_*` SECURITY DEFINER fns + pg_cron. The `enforce_append_only` purge bypass (`app.purge_context`) is whitelisted to the 5 purgeable tables only, so the KEEP-forever forensic + consent tables raise `42501` on UPDATE/DELETE even under the purge GUC (closed a gap where the bypass was table-agnostic). `REVOKE` of all 6 write privileges `FROM PUBLIC` (in addition to anon/authenticated) on the 7 append-only log tables; `verify-post-squash-hardening.sql` Class F now also asserts the PUBLIC revoke via `aclexplode`, and `verify-append-only-keep-tables.sql` proves the KEEP guarantee. `bulk_insert_notifications` now gates with fail-closed `assert_internal_role`. Email-change audit stores the full old+new email in `audit_logs` for forensic completeness (`unsafeAuditFullEmail`, ADR-0123; right-to-erasure obligation tracked as DEBT-017). Admin audit-logs UI: a11y pass (filters stay reachable while loading, focus returns to the triggering row on detail-sheet close, keyboard-scrollable JSON, `--warning` badge text now meets WCAG AA contrast).
 - Post-squash REVOKE guard: `verify-post-squash-hardening.sql` probe documents which REVOKEs to re-apply after every `pg_dump`-based migration squash.
 - FORCE RLS on `legal_pages` + `user_activity` tables.
@@ -130,6 +133,7 @@ the template when you fork.
 - `admin-audit-log-table.tsx` 552 -> 314 lines; `admin-settings-tabs.tsx` 372 -> 66 lines.
 
 ### Removed
+- **Unused docs and the AI chat endpoint**: `docs/archive/`, `docs/research/`, 125 feature docs that only said "not implemented", the `.cursor/rules/` mirrors of `.claude/rules/`, and `/api/ai/chat` (no screen called it) with its `ai` and `@openrouter/ai-sdk-provider` dependencies. Recover any of them from commit `925772ea`.
 - `stripe_webhook_events` table + `check_and_record_webhook_event()` RPC (template is auth-only; Stripe pattern docs preserved in `docs/integrations/stripe-integration.md`). ADR-0094.
 - `logAIUsage()` function (the backing RPC was never migrated; silently failing on every AI prompt). ADR-0094.
 

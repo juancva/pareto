@@ -22,7 +22,6 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
-    "@openrouter/ai-sdk-provider": "^2.5.1",
     "@repo/config": "workspace:*",
     "@repo/db": "workspace:*",
     "@repo/hooks": "workspace:*",
@@ -52,7 +51,6 @@
     "@tiptap/pm": "^3.22.2",
     "@tiptap/react": "^3.22.2",
     "@tiptap/starter-kit": "^3.22.2",
-    "ai": "^6.0.158",
     "browser-image-compression": "^2.0.2",
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",

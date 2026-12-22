@@ -50,9 +50,9 @@ Failure branches: size exceeds limit -> client error before request; MIME type r
 
 | Sub-domain | Status | Deep doc |
 | ---------- | ------ | -------- |
-| Storage buckets, policies, size limits | not-implemented | [`storage/`](./storage/) |
-| File associations (entity linking) | not-implemented | [`associations/`](./associations/) |
-| Auto-clean (orphan detection + cleanup jobs) | not-implemented | [`auto-clean/`](./auto-clean/) |
+| Storage buckets, policies, size limits | not-implemented | `storage/` |
+| File associations (entity linking) | not-implemented | `associations/` |
+| Auto-clean (orphan detection + cleanup jobs) | not-implemented | `auto-clean/` |
 
 ## Tests
 

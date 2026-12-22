@@ -165,7 +165,7 @@ describe("isPublicRoute", () => {
       expect(isApiRoute("/api")).toBe(true);
     });
 
-    it.each(["/api/ai/chat", "/api/health", "/api/v1/users"])(
+    it.each(["/api/example", "/api/health", "/api/v1/users"])(
       "returns true for nested API path: %s",
       (path) => {
         expect(isApiRoute(path)).toBe(true);
@@ -272,9 +272,9 @@ describe("updateSession", () => {
   });
 
   describe("unauthenticated session on API route (must not redirect)", () => {
-    it("does not redirect /api/ai/chat when no session — handler enforces 401", async () => {
+    it("does not redirect /api/example when no session — handler enforces 401", async () => {
       mockGetClaims.mockResolvedValue({ data: { claims: null } });
-      const req = makeRequest("/api/ai/chat");
+      const req = makeRequest("/api/example");
 
       const res = await updateSession(req);
 

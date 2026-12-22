@@ -53,10 +53,10 @@ Failure branches: RPC returns error on role update -> toast error, no state chan
 | Domain | Status | Where it lives | Deep doc |
 | ------ | ------ | -------------- | -------- |
 | Dashboard | placeholder | `apps/web/app/(app)/admin/dashboard/` | (in-progress) |
-| User management | not-implemented | `apps/web/app/(app)/admin/users/` | [`user-management/`](./user-management/) |
-| App settings | not-implemented | `apps/web/app/(app)/admin/settings/` | [`app-settings/`](./app-settings/) |
-| Role management | not-implemented | gated by `app_role` in `(app)/admin/layout` | [`role-management/`](./role-management/) |
-| Email templates | not-implemented | scaffold only | [`email-templates/`](./email-templates/) |
+| User management | not-implemented | `apps/web/app/(app)/admin/users/` | `user-management/` |
+| App settings | not-implemented | `apps/web/app/(app)/admin/settings/` | `app-settings/` |
+| Role management | not-implemented | gated by `app_role` in `(app)/admin/layout` | `role-management/` |
+| Email templates | not-implemented | scaffold only | `email-templates/` |
 
 ## Routes shipped as placeholders
 
@@ -87,7 +87,7 @@ Source of truth: [`../../context/domain-rules/roles-permissions.md`](../../conte
 
 ## When to use which deep doc
 
-- Listing or searching users -> [`user-management/`](./user-management/)
-- CRUD for global config -> [`app-settings/`](./app-settings/)
-- Assigning or revoking roles -> [`role-management/`](./role-management/)
-- Managing transactional email templates -> [`email-templates/`](./email-templates/)
+- Listing or searching users -> `user-management/`
+- CRUD for global config -> `app-settings/`
+- Assigning or revoking roles -> `role-management/`
+- Managing transactional email templates -> `email-templates/`
