@@ -35,8 +35,6 @@ export const ENTITY_TYPES = {
   AUTH: "auth",
 } as const;
 
-export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
-
 export const AUTH_EVENT_ACTIONS = [
   AUDIT_ACTIONS.LOGIN,
   AUDIT_ACTIONS.SIGNUP,
