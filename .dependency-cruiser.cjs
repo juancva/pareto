@@ -48,6 +48,20 @@ module.exports = {
       from: { path: "^packages/" },
       to: { path: "^apps/" },
     },
+    {
+      name: "package-internals-from-app",
+      severity: "error",
+      comment: "Import a package through its entry points, never its internal folders.",
+      from: { pathNot: "^packages/" },
+      to: { path: "^packages/[^/]+/src/[^/]+/" },
+    },
+    {
+      name: "package-internals-across-packages",
+      severity: "error",
+      comment: "Import another package through its entry points, never its internal folders.",
+      from: { path: "^packages/([^/]+)/" },
+      to: { path: "^packages/[^/]+/src/[^/]+/", pathNot: "^packages/$1/" },
+    },
   ],
 
   options: {
