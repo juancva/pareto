@@ -180,7 +180,7 @@ const { data } = useQuery({
 ## DTO mapping: no raw casts in RSC
 
 ❌ `const users = rawRows as AdminUser[]`, snake_case/camelCase drift, fields silently `undefined`.
-✅ `const users = rawRows.map((r) => toAdminUser(r, client))`, import the mapper from the factory.
+✅ `await queryClient.prefetchQuery(adminUsersQueryOptions(client, params))`: the factory parses and maps the rows, and its mapper stays private.
 
 Never duplicate mapping logic in the page.
 
