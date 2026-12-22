@@ -48,44 +48,14 @@ slot_pinned_by_sibling_worktree() {
        head -1 "$wt/supabase/config.toml" 2>/dev/null | grep -qF "WORKTREE_SLOT=${slot}"; then
       return 0
     fi
-  done < <(git worktree list --porcelain 2>/dev/null | awk '/^worktree /{print $2}')
+  done < <(git worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p')
   return 1
 }
 
-is_under_trees_convention() {
-  [ "$(basename "$(dirname "$1")")" = "trees" ]
-}
-
-candidate_slot_from_path() {
-  local root basename_root
-  root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-  basename_root=$(basename "$root")
-
-  if ! is_under_trees_convention "$root"; then
-    echo "0"
-    return
-  fi
-
-  local phase_num
-  phase_num=$(echo "$basename_root" | grep -oE '^phase-[0-9]+' | grep -oE '[0-9]+' | head -1 || true)
-  if [ -n "$phase_num" ] && [ "$phase_num" -gt 0 ]; then
-    echo "$((phase_num % 10))"
-    return
-  fi
-
-  local trailing_num
-  trailing_num=$(echo "$basename_root" | grep -oE '[0-9]+$' || true)
-  if [ -n "$trailing_num" ] && [ "$trailing_num" -gt 0 ]; then
-    echo "$((trailing_num % 10))"
-    return
-  fi
-
-  local hash_slot
-  hash_slot=$(printf '%s' "$basename_root" | shasum 2>/dev/null | cut -c1-7 || true)
-  if [[ ! "$hash_slot" =~ ^[0-9a-f]{7}$ ]]; then
-    hash_slot="0000001"
-  fi
-  echo "$(( (0x${hash_slot} % 9) + 1 ))"
+is_linked_worktree() {
+  local git_dirs
+  git_dirs=$(git rev-parse --path-format=absolute --git-dir --git-common-dir 2>/dev/null) || return 1
+  [ "$(sed -n 1p <<< "$git_dirs")" != "$(sed -n 2p <<< "$git_dirs")" ]
 }
 
 detect_worktree_slot() {
@@ -107,16 +77,15 @@ detect_worktree_slot() {
     fi
   fi
 
-  local candidate
-  candidate=$(candidate_slot_from_path)
-  if [ "$candidate" = "0" ]; then
+  if ! is_linked_worktree; then
     echo "0"
     return
   fi
 
-  local s i
+  local path_hash i s
+  path_hash=$(pwd -P | cksum | cut -d' ' -f1)
   for i in $(seq 0 8); do
-    s=$(( ((candidate - 1 + i) % 9) + 1 ))
+    s=$(( (path_hash + i) % 9 + 1 ))
     if ! slot_in_use_by_other "$s" && ! slot_pinned_by_sibling_worktree "$s"; then
       echo "$s"
       return
@@ -125,7 +94,7 @@ detect_worktree_slot() {
 
   echo -e "${RED}All Supabase local slots 1-9 are occupied or pinned.${NC}" >&2
   echo -e "${YELLOW}Stop an unused worktree with: supabase stop --project-id $(config_project_id "$CONFIG")-N${NC}" >&2
-  echo -e "${YELLOW}Or pin a free slot with: SUPABASE_WORKTREE_SLOT=N in apps/web/.env.local${NC}" >&2
+  echo -e "${YELLOW}Or force one with: SUPABASE_WORKTREE_SLOT=N pnpm dev:start${NC}" >&2
   exit 1
 }
 

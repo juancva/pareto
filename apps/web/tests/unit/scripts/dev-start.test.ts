@@ -185,5 +185,38 @@ describe.each(CHECKOUT_CONFIGS)(
         expect(read(CONFIG)).toBe(marked);
       });
     });
+
+    describe("in a linked worktree, without SUPABASE_WORKTREE_SLOT", () => {
+      const addWorktree = (path: string, ...flags: string[]) => {
+        git("worktree", "add", "-q", "--detach", ...flags, join(sandbox, path));
+        return join(sandbox, path);
+      };
+
+      it("gives it its own slot wherever it lives, and none to the main checkout", () => {
+        setup(configWith(checkoutConfig, FORK));
+        const worktree = addWorktree("elsewhere/.claude/worktrees/my-feature");
+        const output = devStart(undefined, worktree);
+
+        const config = readFileSync(join(worktree, CONFIG), "utf8");
+        const slot = Number(/^# WORKTREE_SLOT=([1-9]) /.exec(config)?.[1]);
+        expect(slot).toBeGreaterThan(0);
+        expect(config).toContain(`project_id = "pareto-${slot}"`);
+        expect(output).toContain(`next dev on ${FORK.app + slot}`);
+
+        expect(devStart()).toContain(`next dev on ${FORK.app}\n`);
+        expect(read(CONFIG)).toBe(configWith(checkoutConfig, FORK));
+      });
+
+      it("skips the slots that other worktrees took", () => {
+        setup(configWith(checkoutConfig, FORK));
+        for (const taken of [1, 2, 3, 4, 5, 6, 8, 9]) {
+          addWorktree(`other ${taken}`, "--no-checkout");
+          write(`other ${taken}/${CONFIG}`, `# WORKTREE_SLOT=${taken} (managed)\n`);
+        }
+        const worktree = addWorktree("mine");
+        devStart(undefined, worktree);
+        expect(readFileSync(join(worktree, CONFIG), "utf8")).toMatch(/^# WORKTREE_SLOT=7 /);
+      });
+    });
   },
 );
