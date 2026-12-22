@@ -6,10 +6,8 @@ import { useProfile } from "@repo/hooks";
 import { toast } from "@/components/ui/sonner";
 import { reportError } from "@/lib/observability";
 
-const DEACTIVATION_POLL_MS = 10_000;
-
 export function DeactivationGuard() {
-  const { data: profile } = useProfile({ pollIntervalMs: DEACTIVATION_POLL_MS });
+  const { data: profile } = useProfile();
   const kicked = useRef(false);
 
   useEffect(() => {
