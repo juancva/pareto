@@ -2,7 +2,7 @@ import "server-only";
 
 import type { Session } from "@supabase/supabase-js";
 import { CONSENT_CONFIG } from "@/lib/auth/consent-config";
-import { isPublishedVersion, writeConsent } from "@/lib/auth/record-consent";
+import { readPublishedDocuments, writeConsent } from "@/lib/auth/record-consent";
 import { requestWelcomeEmail } from "@/lib/auth/request-welcome-email";
 import { logError } from "@/lib/logging";
 import type { createClient } from "@/lib/supabase/server";
@@ -51,15 +51,9 @@ async function recordSignupConsent(
   const reportLostConsent = (context: Record<string, unknown>) =>
     void logError(source, "Failed to record consent post-confirmation", context, { alert: true });
 
-  const [termsVersion = "", privacyVersion = "", ...extra] = acceptedVersions.split(",");
-  const documents = [
-    { documentType: "terms_of_service", documentVersion: termsVersion },
-    { documentType: "privacy_policy", documentVersion: privacyVersion },
-  ] as const;
-  const arePublished = documents.every((document) =>
-    isPublishedVersion(document.documentType, document.documentVersion),
-  );
-  if (!userId || !arePublished || extra.length > 0) {
+  const documents = readPublishedDocuments(acceptedVersions);
+  const sawTheTerms = source === "auth/confirm";
+  if (!sawTheTerms || !userId || !documents) {
     reportLostConsent({ hasSession: Boolean(userId), versions: acceptedVersions.slice(0, 50) });
     return;
   }

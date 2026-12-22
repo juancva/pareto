@@ -10,6 +10,8 @@ const CONFIRM_LINK_TYPES: readonly EmailOtpType[] = [
   "email",
 ];
 
+export const isSignupLink = (type: EmailOtpType): boolean => type === "signup" || type === "email";
+
 export interface ConfirmLink {
   tokenHash: string;
   type: EmailOtpType;
