@@ -11,8 +11,6 @@ export function getPostHogServer(): PostHog | null {
   if (!instance) {
     instance = new PostHog(config.key, {
       host: config.host,
-      flushAt: 1,
-      flushInterval: 0,
       requestTimeout: 3_000,
       fetchRetryCount: 1,
     });

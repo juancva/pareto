@@ -9,7 +9,6 @@ vi.mock("@repo/db", () => ({
 }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
-vi.mock("@/lib/auth/server-actions", () => ({ logAuthEvent: vi.fn().mockResolvedValue({}) }));
 
 import { reportError } from "@/lib/observability";
 import { MagicLinkForm } from "@/components/auth/magic-link-form";

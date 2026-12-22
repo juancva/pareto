@@ -1,6 +1,9 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import type { ReactNode } from "react";
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { columns } from "@/app/(app)/admin/audit-logs/columns";
 import { AUDIT_ACTION_OPTIONS, ENTITY_TYPE_OPTIONS } from "@/lib/audit/types";
 
 const MIGRATIONS_DIR = join(__dirname, "../../../../../supabase/migrations");
@@ -36,4 +39,25 @@ describe("audit log filters", () => {
       expect(ENTITY_TYPE_OPTIONS.map(({ value }) => value)).toContain(entityType);
     },
   );
+
+  describe.each([
+    "password_reset_requested",
+    "password_reset_completed",
+    "magic_link_request",
+    "profile.created",
+    "user.signup",
+    "user.deleted",
+  ])("%s, which nothing writes any more", (action) => {
+    it("is not offered", () => {
+      expect(AUDIT_ACTION_OPTIONS.map(({ value }) => value)).not.toContain(action);
+    });
+
+    it("still names an old row", () => {
+      const cell = columns.find(({ id }) => id === "action")?.cell as (
+        context: unknown,
+      ) => ReactNode;
+      render(cell({ row: { original: { action } } }));
+      expect(screen.getByText(action.split(".").at(-1)!)).toBeInTheDocument();
+    });
+  });
 });
