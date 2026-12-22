@@ -18,6 +18,43 @@ export interface AvatarUploaderProps {
   onAvatarRemoved: () => void;
 }
 
+function fileProblem(file: File): AppError | null {
+  if (file.size > MAX_FILE_SIZE_MB * 1024 * 1024) {
+    return new AppError("file_over_limit", { values: { maxMb: MAX_FILE_SIZE_MB } });
+  }
+  return ACCEPTED_IMAGE_TYPES.includes(file.type) ? null : new AppError("image_invalid");
+}
+
+function useUnsavedPhoto(savedUrl: string | null) {
+  const [unsaved, setUnsaved] = useState<{ url: string | null } | null>(null);
+  const [validationError, setValidationError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setUnsaved(null);
+    setValidationError(null);
+  }, [savedUrl]);
+
+  useEffect(() => {
+    const objectUrl = unsaved?.url;
+    if (!objectUrl) return;
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [unsaved]);
+
+  const choose = (file: File): boolean => {
+    const problem = fileProblem(file);
+    setValidationError(problem && errorText(problem));
+    if (!problem) setUnsaved({ url: URL.createObjectURL(file) });
+    return !problem;
+  };
+
+  const remove = () => {
+    setUnsaved({ url: null });
+    setValidationError(null);
+  };
+
+  return { previewUrl: unsaved ? unsaved.url : savedUrl, validationError, choose, remove };
+}
+
 export function AvatarUploader({
   currentAvatarUrl,
   firstName,
@@ -26,72 +63,20 @@ export function AvatarUploader({
   onFileStaged,
   onAvatarRemoved,
 }: AvatarUploaderProps) {
-  const [stagedObjectUrl, setStagedObjectUrl] = useState<string | null>(null);
-  const [removed, setRemoved] = useState(false);
-  const [validationError, setValidationError] = useState<string | null>(null);
+  const { previewUrl, validationError, choose, remove } = useUnsavedPhoto(currentAvatarUrl);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const stagedObjectUrlRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    setStagedObjectUrl((prev) => {
-      if (prev) {
-        URL.revokeObjectURL(prev);
-        stagedObjectUrlRef.current = null;
-      }
-      return null;
-    });
-    setRemoved(false);
-    setValidationError(null);
-  }, [currentAvatarUrl]);
-
-  useEffect(() => {
-    return () => {
-      if (stagedObjectUrlRef.current) URL.revokeObjectURL(stagedObjectUrlRef.current);
-    };
-  }, []);
-
-  const previewUrl: string | null = removed ? null : (stagedObjectUrl ?? currentAvatarUrl);
-
-  const hasAvatar = !removed && (currentAvatarUrl !== null || stagedObjectUrl !== null);
+  const hasAvatar = previewUrl !== null;
 
   const handleSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
-    if (!file) return;
-
-    if (file.size > MAX_FILE_SIZE_MB * 1024 * 1024) {
-      setValidationError(
-        errorText(new AppError("file_over_limit", { values: { maxMb: MAX_FILE_SIZE_MB } })),
-      );
-      return;
-    }
-
-    if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
-      setValidationError(errorText(new AppError("image_invalid")));
-      return;
-    }
-
-    if (stagedObjectUrlRef.current) URL.revokeObjectURL(stagedObjectUrlRef.current);
-
-    const url = URL.createObjectURL(file);
-    stagedObjectUrlRef.current = url;
-    setStagedObjectUrl(url);
-    setRemoved(false);
-    setValidationError(null);
-    onFileStaged(file);
+    if (file && choose(file)) onFileStaged(file);
   };
 
   const openFilePicker = () => fileInputRef.current?.click();
 
   const handleRemove = () => {
-    if (stagedObjectUrlRef.current) {
-      URL.revokeObjectURL(stagedObjectUrlRef.current);
-      stagedObjectUrlRef.current = null;
-      setStagedObjectUrl(null);
-    }
-    setRemoved(true);
-    setValidationError(null);
+    remove();
     onAvatarRemoved();
   };
 
@@ -137,7 +122,7 @@ export function AvatarUploader({
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif"
+          accept={ACCEPTED_IMAGE_TYPES.join(",")}
           aria-hidden="true"
           className="sr-only"
           tabIndex={-1}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 
 import { Separator } from "@/components/ui/separator";
 import { UserAvatar } from "@/components/user-avatar";
@@ -30,11 +30,6 @@ export function AuditLogDetailSheet({
   entry,
   onCloseAutoFocus,
 }: AuditLogDetailSheetProps) {
-  const labelId = useId();
-  const timeZone = useViewerTimeZone();
-  const beforeLabelId = `${labelId}-before`;
-  const afterLabelId = `${labelId}-after`;
-
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
@@ -51,67 +46,7 @@ export function AuditLogDetailSheet({
 
         {entry && (
           <div className="flex flex-col gap-6 px-4 pb-4">
-            <div className="flex flex-col gap-3">
-              <div className="flex items-start gap-2">
-                <span className="text-muted-foreground w-20 shrink-0 pt-0.5 text-sm">Action</span>
-                <Badge variant={getActionVariant(entry.action)}>{entry.action}</Badge>
-              </div>
-
-              <div className="flex items-start gap-2">
-                <span className="text-muted-foreground w-20 shrink-0 pt-0.5 text-sm">User</span>
-                {entry.userId ? (
-                  <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <UserAvatar
-                        src={entry.userAvatarUrl}
-                        firstName={entry.userFirstName ?? undefined}
-                        lastName={entry.userLastName ?? undefined}
-                        email={entry.userEmail ?? undefined}
-                        size="sm"
-                        className="size-6 shrink-0"
-                      />
-                      <span className="truncate text-sm">
-                        {[entry.userFirstName, entry.userLastName].filter(Boolean).join(" ") ||
-                          "Unknown"}
-                      </span>
-                    </div>
-                    {entry.userEmail && (
-                      <span className="text-muted-foreground w-full text-xs break-all">
-                        {entry.userEmail}
-                      </span>
-                    )}
-                  </div>
-                ) : (
-                  <span className="text-muted-foreground text-sm italic">System</span>
-                )}
-              </div>
-
-              <div className="flex items-start gap-2">
-                <span className="text-muted-foreground w-20 shrink-0 pt-0.5 text-sm">Time</span>
-                <span className="min-w-0 flex-1 text-sm">
-                  {formatExactDateTime(entry.createdAt, timeZone) || "Unknown date"}
-                </span>
-              </div>
-
-              <div className="flex items-start gap-2">
-                <span className="text-muted-foreground w-20 shrink-0 pt-0.5 text-sm">Entity</span>
-                <span className="min-w-0 flex-1 text-sm break-words">
-                  {entry.entityType ?? "N/A"}
-                  {entry.entityId && (
-                    <span className="text-muted-foreground ml-1">({entry.entityId})</span>
-                  )}
-                </span>
-              </div>
-
-              {entry.ipAddress && (
-                <div className="flex items-start gap-2">
-                  <span className="text-muted-foreground w-20 shrink-0 pt-0.5 text-sm">IP</span>
-                  <span className="min-w-0 flex-1 font-mono text-sm break-all">
-                    {entry.ipAddress}
-                  </span>
-                </div>
-              )}
-            </div>
+            <EntryFacts entry={entry} />
 
             <Separator />
 
@@ -119,44 +54,103 @@ export function AuditLogDetailSheet({
               <h3 className="text-sm font-medium">Changes</h3>
 
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                <div>
-                  <p id={beforeLabelId} className="text-muted-foreground mb-1 text-xs">
-                    Before
-                  </p>
-                  {entry.beforeData ? (
-                    <pre
-                      aria-labelledby={beforeLabelId}
-                      tabIndex={0}
-                      className="bg-muted max-h-64 overflow-auto rounded-md p-4 text-xs"
-                    >
-                      {JSON.stringify(entry.beforeData, null, 2)}
-                    </pre>
-                  ) : (
-                    <p className="text-muted-foreground text-sm">N/A</p>
-                  )}
-                </div>
-
-                <div>
-                  <p id={afterLabelId} className="text-muted-foreground mb-1 text-xs">
-                    After
-                  </p>
-                  {entry.afterData ? (
-                    <pre
-                      aria-labelledby={afterLabelId}
-                      tabIndex={0}
-                      className="bg-muted max-h-64 overflow-auto rounded-md p-4 text-xs"
-                    >
-                      {JSON.stringify(entry.afterData, null, 2)}
-                    </pre>
-                  ) : (
-                    <p className="text-muted-foreground text-sm">N/A</p>
-                  )}
-                </div>
+                <Snapshot label="Before" data={entry.beforeData} />
+                <Snapshot label="After" data={entry.afterData} />
               </div>
             </div>
           </div>
         )}
       </SheetContent>
     </Sheet>
+  );
+}
+
+function EntryFacts({ entry }: { entry: AuditLogEntry }) {
+  const timeZone = useViewerTimeZone();
+
+  return (
+    <div className="flex flex-col gap-3">
+      <Fact label="Action">
+        <Badge variant={getActionVariant(entry.action)}>{entry.action}</Badge>
+      </Fact>
+      <Fact label="User">
+        <EntryUser entry={entry} />
+      </Fact>
+      <Fact label="Time">
+        <span className="min-w-0 flex-1 text-sm">
+          {formatExactDateTime(entry.createdAt, timeZone) || "Unknown date"}
+        </span>
+      </Fact>
+      <Fact label="Entity">
+        <span className="min-w-0 flex-1 text-sm break-words">
+          {entry.entityType ?? "N/A"}
+          {entry.entityId && <span className="text-muted-foreground ml-1">({entry.entityId})</span>}
+        </span>
+      </Fact>
+      {entry.ipAddress && (
+        <Fact label="IP">
+          <span className="min-w-0 flex-1 font-mono text-sm break-all">{entry.ipAddress}</span>
+        </Fact>
+      )}
+    </div>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-start gap-2">
+      <span className="text-muted-foreground w-20 shrink-0 pt-0.5 text-sm">{label}</span>
+      {children}
+    </div>
+  );
+}
+
+function EntryUser({ entry }: { entry: AuditLogEntry }) {
+  if (!entry.userId) {
+    return <span className="text-muted-foreground text-sm italic">System</span>;
+  }
+
+  return (
+    <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <div className="flex min-w-0 items-center gap-2">
+        <UserAvatar
+          src={entry.userAvatarUrl}
+          firstName={entry.userFirstName ?? undefined}
+          lastName={entry.userLastName ?? undefined}
+          email={entry.userEmail ?? undefined}
+          size="sm"
+          className="size-6 shrink-0"
+        />
+        <span className="truncate text-sm">
+          {[entry.userFirstName, entry.userLastName].filter(Boolean).join(" ") || "Unknown"}
+        </span>
+      </div>
+      {entry.userEmail && (
+        <span className="text-muted-foreground w-full text-xs break-all">{entry.userEmail}</span>
+      )}
+    </div>
+  );
+}
+
+function Snapshot({ label, data }: { label: string; data: AuditLogEntry["beforeData"] }) {
+  const labelId = useId();
+
+  return (
+    <div>
+      <p id={labelId} className="text-muted-foreground mb-1 text-xs">
+        {label}
+      </p>
+      {data ? (
+        <pre
+          aria-labelledby={labelId}
+          tabIndex={0}
+          className="bg-muted max-h-64 overflow-auto rounded-md p-4 text-xs"
+        >
+          {JSON.stringify(data, null, 2)}
+        </pre>
+      ) : (
+        <p className="text-muted-foreground text-sm">N/A</p>
+      )}
+    </div>
   );
 }

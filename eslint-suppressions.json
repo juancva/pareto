@@ -4,69 +4,6 @@
       "count": 1
     }
   },
-  "apps/web/components/account/account-tabs.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/components/admin/audit-log/detail-sheet.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/components/admin/audit-log/filters.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/components/admin/avatar-uploader.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/components/admin/settings-tabs/notifications-tab.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/components/auth/auth-button.tsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "apps/web/components/data-table/cursor-pagination.tsx": {
-    "max-params": {
-      "count": 1
-    }
-  },
-  "apps/web/components/data-table/data-table.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/components/data-table/search-input.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/components/marketing/hero10.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/components/marketing/navbar.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/lib/logging/index.ts": {
-    "max-params": {
-      "count": 1
-    }
-  },
   "apps/web/lib/supabase/proxy.ts": {
     "local/no-comments": {
       "count": 1
@@ -79,24 +16,6 @@
   },
   "apps/web/next.config.ts": {
     "local/no-comments": {
-      "count": 1
-    }
-  },
-  "packages/hooks/src/queries/admin-audit-logs.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "supabase/functions/_shared/email.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "supabase/functions/resend-webhook/index.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
       "count": 1
     }
   },

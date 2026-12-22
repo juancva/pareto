@@ -34,19 +34,14 @@ describe("getCursorVirtualPageCount", () => {
 });
 
 describe("canActivateCursorPageIndex", () => {
-  it("allows current, adjacent prev/next, and first when go-to-first enabled", () => {
-    expect(canActivateCursorPageIndex(2, 2, true, true, true)).toBe(true);
-    expect(canActivateCursorPageIndex(1, 2, true, true, true)).toBe(true);
-    expect(canActivateCursorPageIndex(3, 2, true, true, true)).toBe(true);
-    expect(canActivateCursorPageIndex(0, 2, true, true, true)).toBe(true);
+  it("allows the first, the previous, the current and the next page", () => {
+    const reachable = [0, 1, 2, 3, 4, 5].filter((page) =>
+      canActivateCursorPageIndex(page, 3, true),
+    );
+    expect(reachable).toEqual([0, 2, 3, 4]);
   });
 
-  it("does not allow first-page jump when go-to-first disabled", () => {
-    expect(canActivateCursorPageIndex(0, 2, true, true, false)).toBe(false);
-  });
-
-  it("does not allow non-adjacent indices except first when enabled", () => {
-    expect(canActivateCursorPageIndex(0, 3, true, true, true)).toBe(true);
-    expect(canActivateCursorPageIndex(1, 3, true, true, true)).toBe(false);
+  it("does not allow the next page before its cursor is known", () => {
+    expect(canActivateCursorPageIndex(4, 3, false)).toBe(false);
   });
 });
