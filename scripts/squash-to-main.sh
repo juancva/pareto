@@ -2,6 +2,10 @@
 set -euo pipefail
 
 # `supabase migration squash` orders tables wrongly, so this script dumps the schema by hand.
+# shellcheck source=scripts/local-ports.sh
+source "$(dirname "$0")/local-ports.sh"
+assert_own_database supabase/config.toml
+
 CURRENT_BRANCH=$(git branch --show-current)
 if [ "$CURRENT_BRANCH" != "dev" ]; then
   echo "Error: must be on 'dev' branch (currently on '$CURRENT_BRANCH')"
