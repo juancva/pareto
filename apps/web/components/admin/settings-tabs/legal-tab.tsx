@@ -1,10 +1,10 @@
 "use client";
 
 import { useQueryState, parseAsStringLiteral } from "nuqs";
-import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LegalPageEditor } from "@/components/admin/legal-page-editor";
-import { useLegalPages, LegalPageConflictError, legalKeys } from "@repo/hooks";
+import { LegalPageLoader } from "@/components/admin/settings-tabs/legal-page-loader";
+import { LegalPageConflictError, legalKeys } from "@repo/hooks";
 import { useQueryClient } from "@tanstack/react-query";
 import { ERROR_TEXT } from "@repo/db/errors";
 import { unwrapAction } from "@/lib/actions/types";
@@ -12,25 +12,7 @@ import { upsertLegalPageAction } from "@/lib/actions/admin/upsert-legal-page";
 
 const LEGAL_SUBTABS = ["terms", "privacy"] as const;
 
-function LegalPageMissingState({ slug }: { slug: "terms" | "privacy" }) {
-  const labels = {
-    terms: "Terms of Service",
-    privacy: "Privacy Policy",
-  } as const;
-  return (
-    <Card className="py-0">
-      <CardContent className="py-8 text-center">
-        <p className="text-muted-foreground text-sm">
-          No {labels[slug]} content found. Check that the database seed ran correctly, or contact an
-          administrator.
-        </p>
-      </CardContent>
-    </Card>
-  );
-}
-
 export function LegalTabContent() {
-  const { data: legalPages } = useLegalPages();
   const queryClient = useQueryClient();
   const handleSave = async (data: {
     slug: "terms" | "privacy";
@@ -51,9 +33,6 @@ export function LegalTabContent() {
     "subtab",
     parseAsStringLiteral(LEGAL_SUBTABS).withDefault("terms").withOptions({ clearOnDefault: true }),
   );
-
-  const termsPage = legalPages?.find((p) => p.slug === "terms");
-  const privacyPage = legalPages?.find((p) => p.slug === "privacy");
 
   return (
     <TabsContent value="legal" className="flex flex-col gap-6">
@@ -82,30 +61,30 @@ export function LegalTabContent() {
         </TabsList>
 
         <TabsContent value="terms">
-          {termsPage ? (
-            <LegalPageEditor
-              slug="terms"
-              initialContent={termsPage.contentHtml}
-              updatedAt={termsPage.updatedAt}
-              updatedByName={termsPage.updatedByName ?? null}
-              onSave={handleSave}
-            />
-          ) : (
-            <LegalPageMissingState slug="terms" />
-          )}
+          <LegalPageLoader slug="terms">
+            {(page) => (
+              <LegalPageEditor
+                slug="terms"
+                initialContent={page.contentHtml}
+                updatedAt={page.updatedAt}
+                updatedByName={page.updatedByName ?? null}
+                onSave={handleSave}
+              />
+            )}
+          </LegalPageLoader>
         </TabsContent>
         <TabsContent value="privacy">
-          {privacyPage ? (
-            <LegalPageEditor
-              slug="privacy"
-              initialContent={privacyPage.contentHtml}
-              updatedAt={privacyPage.updatedAt}
-              updatedByName={privacyPage.updatedByName ?? null}
-              onSave={handleSave}
-            />
-          ) : (
-            <LegalPageMissingState slug="privacy" />
-          )}
+          <LegalPageLoader slug="privacy">
+            {(page) => (
+              <LegalPageEditor
+                slug="privacy"
+                initialContent={page.contentHtml}
+                updatedAt={page.updatedAt}
+                updatedByName={page.updatedByName ?? null}
+                onSave={handleSave}
+              />
+            )}
+          </LegalPageLoader>
         </TabsContent>
       </Tabs>
     </TabsContent>
