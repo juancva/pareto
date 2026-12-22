@@ -116,7 +116,6 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 | 19 | admin-users | Admin | P1 | tested | 2026-05-25 |
 | 20 | admin-audit-logs | Admin | P1 | tested | 2026-05-25 |
 | 21 | admin-settings | Admin | P1 | tested | 2026-05-25 |
-| 22 | api-ai-chat | API | P1 | partial | 2026-06-03 |
 | 23 | api-auth-logout | API | P0 | tested | 2026-06-03 |
 | 24 | api-oauth-otp-callbacks | API | P0 | tested | 2026-06-03 |
 | 25 | rls-app-role-enforcement | Cross-cutting | P0 | tested | 2026-06-03 |
@@ -320,14 +319,6 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 - Runners: TestSprite TC015 (update app name, pass), TC025 (conflict on stale save, pass)
 - Notes: App-name update + optimistic-concurrency conflict both validated. TC025 passed on an isolated clean stack; its prior BLOCKED was login rate-limit contamination. See "TestSprite run 2026-05-25" note below.
 
-### Flow: api-ai-chat
-- Source: `apps/web/app/api/ai/chat/route.ts`
-- Category: API
-- Priority: P1
-- Status: not-tested
-- Last Run: -
-- Notes: Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
-
 ### Flow: api-auth-logout
 - Source: `apps/web/app/api/auth/logout/route.ts`
 - Category: API
@@ -430,7 +421,6 @@ Closed the 13 coverage gaps from `docs/qa/2026-06-02-audit-cert-findings.md`. Ne
 | E2E P1 | `apps/web/tests/e2e/redirects.spec.ts` | /portal->dashboard, /admin->users |
 | E2E P2 | `apps/web/tests/e2e/error-page.spec.ts` | /error reason->message render |
 | E2E P0 | `apps/web/tests/e2e/auth/otp-confirm.spec.ts` | /confirm negatives + real-token positive |
-| E2E P2 | `apps/web/tests/e2e/api-ai-chat.spec.ts` | auth 401 + 503 degradation (+ AI_CHAT_LIVE=1 streaming) |
 
 ## Storage constants parity (C5, 2026-06-11)
 

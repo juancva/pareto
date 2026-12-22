@@ -58,9 +58,9 @@ Failure branches: mutation fails before `logAudit()` call -> no orphan log entry
 
 | Sub-domain | Status | Deep doc |
 | ---------- | ------ | -------- |
-| Audit trail (`audit_logs` table, `logAudit()`) | not-implemented | [`audit-trail/`](./audit-trail/) |
-| Analytics events (PostHog via `lib/observability/`) | not-implemented | [`analytics-events/`](./analytics-events/) |
-| System events (errors, integrations, background jobs) | not-implemented | [`events/`](./events/) |
+| Audit trail (`audit_logs` table, `logAudit()`) | not-implemented | `audit-trail/` |
+| Analytics events (PostHog via `lib/observability/`) | not-implemented | `analytics-events/` |
+| System events (errors, integrations, background jobs) | not-implemented | `events/` |
 
 ## Tests
 

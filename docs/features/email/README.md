@@ -43,8 +43,8 @@ Decision rationale: `docs/decisions/0111-email-activation-and-dry-strategy.md`.
 | AUTH emails (confirmation, password reset) | ✅ shipped (branded templates) | [`auth/README.md`](./auth/README.md) |
 | Provider config (Resend SMTP + native integration) | ✅ shipped | [`../../infrastructure/email-provider/README.md`](../../infrastructure/email-provider/README.md) |
 | Delivery events (Resend webhook) | ✅ shipped (configurable: off by default for forks that skip delivery tracking) | [`../../infrastructure/email-provider/resend/webhook.md`](../../infrastructure/email-provider/resend/webhook.md) |
-| Marketing (campaigns, lists) | scaffold only | [`marketing/`](./marketing/) |
-| Unsubscribe flow | scaffold only | [`marketing/unsubscribe.md`](./marketing/unsubscribe.md) |
+| Marketing (campaigns, lists) | scaffold only | `marketing/` |
+| Unsubscribe flow | scaffold only | `marketing/unsubscribe.md` |
 | React Email design-system (EmailLayout + 6 primitives) | ✅ shipped | [`templates/react-email.md`](./templates/react-email.md) |
 
 ## Design-system

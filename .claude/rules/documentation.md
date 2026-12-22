@@ -4,7 +4,6 @@ paths:
   - "docs/**"
   - "**/*.md"
   - "CLAUDE.md.template"
-  - ".cursor/rules/**"
   - "docs-local/**"
 ---
 
