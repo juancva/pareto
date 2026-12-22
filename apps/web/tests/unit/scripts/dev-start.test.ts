@@ -368,6 +368,29 @@ case "$*" in "volume ls "*) echo supabase_db_pareto-${slot} ;; esac`,
     expect(existsSync(join(sandbox, "supabase-calls"))).toBe(false);
   });
 
+  const withProjectId = (id: string) => config.replace(/^project_id = .*/m, `project_id = "${id}"`);
+
+  it.each([undefined, 2])(
+    "refuses a project_id that Supabase would cut, before it starts anything (forced: %s)",
+    (forced) => {
+      setup(withProjectId("a".repeat(39)));
+      stub("docker", `touch "${join(sandbox, "docker-was-called")}"`);
+      const worktree = addWorktree("long-name");
+      expect(() => devStart(forced, worktree)).toThrow(/project_id .*39 characters.*38/);
+      expect(readFileSync(join(worktree, CONFIG), "utf8")).toBe(withProjectId("a".repeat(39)));
+      expect(existsSync(join(worktree, FUNCTIONS_ENV))).toBe(false);
+      expect(existsSync(join(sandbox, "docker-was-called"))).toBe(false);
+    },
+  );
+
+  it("accepts a project_id of 38 characters, also once it carries the slot", () => {
+    setup(withProjectId("a".repeat(38)));
+    const worktree = addWorktree("longest-name");
+    devStart(2, worktree);
+    expect(devStart(undefined, worktree)).toContain(`next dev on ${FORK.app + 2}`);
+    expect(readFileSync(join(worktree, CONFIG), "utf8")).toContain(`"${"a".repeat(38)}-2"`);
+  });
+
   it("says how to return to the same slot when the config has to be restored", () => {
     setup(config);
     const worktree = addWorktree("restored");

@@ -134,7 +134,15 @@ detect_worktree_slot() {
   exit 1
 }
 
+assert_config_project_id_fits() {
+  local project_id slot
+  project_id=$(config_project_id "$CONFIG")
+  slot=$(sed -nE '1s/^# WORKTREE_SLOT=([0-9]+) .*/\1/p' "$CONFIG")
+  assert_project_id_fits "project_id in $CONFIG" "${project_id%"${slot:+-$slot}"}"
+}
+
 assert_forced_slot_is_valid
+assert_config_project_id_fits
 
 echo -n "  Docker Desktop ......... "
 if ! docker info > /dev/null 2>&1; then

@@ -4,6 +4,16 @@ config_project_id() {
   sed -nE 's/^project_id = "([^"]+)".*/\1/p' "$1" | head -1
 }
 
+LONGEST_PROJECT_ID=38
+
+assert_project_id_fits() {
+  local what="$1" id="$2"
+  if [ "${#id}" -gt "$LONGEST_PROJECT_ID" ]; then
+    echo "The $what \"$id\" has ${#id} characters. Shorten it to $LONGEST_PROJECT_ID or fewer: Supabase cuts ids at 40, so the -N of a worktree would be lost and it would share the database of the main checkout." >&2
+    return 1
+  fi
+}
+
 config_port() {
   awk -F'[[:space:]]*=[[:space:]]*' -v section="[$2]" -v key="$3" '
     /^\[/ { inside = ($0 == section); next }
