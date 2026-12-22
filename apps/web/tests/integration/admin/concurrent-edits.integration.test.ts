@@ -167,20 +167,90 @@ describe.skipIf(!RUN)("two admins edit the same thing (integration)", () => {
   });
 
   describe("legal page", () => {
-    it("refuses a save based on an old version", async () => {
-      const read = () =>
-        service.from("legal_pages").select("content_html, updated_at").eq("slug", "terms").single();
-      const before = await read();
-      const { error } = await service.rpc("upsert_legal_page", {
+    interface SavedPage {
+      title: string;
+      content_html: string;
+      updated_at: string;
+    }
+    let original: SavedPage;
+
+    async function read() {
+      const { data, error } = await service
+        .from("legal_pages")
+        .select("title, content_html, updated_at")
+        .eq("slug", "terms")
+        .is("deleted_at", null)
+        .maybeSingle<SavedPage>();
+      if (error) throw new Error(`page lookup failed: ${error.message}`);
+      return data;
+    }
+
+    const save = (admin: TestUser, text: string, expected?: string, title = "Terms of Service") =>
+      service.rpc("upsert_legal_page", {
         p_slug: "terms",
-        p_title: "Overwritten",
-        p_content_html: "<p>Overwritten</p>",
+        p_title: title,
+        p_content_html: text,
         p_is_published: true,
-        p_expected_updated_at: LONG_AGO,
-        p_actor_id: first.userId,
+        p_expected_updated_at: expected,
+        p_actor_id: admin.userId,
       });
+
+    async function removePage() {
+      const { error } = await service.from("legal_pages").delete().eq("slug", "terms");
+      expect(error).toBeNull();
+    }
+
+    beforeAll(async () => {
+      const page = await read();
+      if (!page) throw new Error("the seed has no terms page");
+      original = page;
+    });
+
+    afterAll(async () => {
+      const page = await read();
+      const { error } = await save(first, original.content_html, page?.updated_at, original.title);
+      if (error) throw new Error(`restore failed: ${error.message}`);
+    });
+
+    it.each([
+      ["an old version", LONG_AGO],
+      ["an editor that saw no page", undefined],
+    ])("refuses a save based on %s", async (_case, expected) => {
+      const before = await read();
+      const { error } = await save(first, "<p>Overwritten</p>", expected);
       expect(error?.code).toBe(CONFLICT);
-      expect((await read()).data).toEqual(before.data);
+      expect(await read()).toEqual(before);
+    });
+
+    it("refuses the second first save and keeps the first", async () => {
+      await removePage();
+      expect((await save(first, "<p>From first</p>")).error).toBeNull();
+      expect((await save(second, "<p>From second</p>")).error?.code).toBe(CONFLICT);
+      expect((await read())?.content_html).toBe("<p>From first</p>");
+    });
+
+    it("lets only one of two simultaneous first saves through", async () => {
+      await removePage();
+      const results = await Promise.all([
+        save(first, "<p>From first</p>"),
+        save(second, "<p>From second</p>"),
+      ]);
+      expect(results.map(({ error }) => error?.code ?? "saved").sort()).toEqual([
+        CONFLICT,
+        "saved",
+      ]);
+    });
+
+    it("lets a deleted page be written again from the empty editor", async () => {
+      const seen = (await read())?.updated_at;
+      const { error } = await service
+        .from("legal_pages")
+        .update({ deleted_at: new Date().toISOString() })
+        .eq("slug", "terms");
+      expect(error).toBeNull();
+      expect((await save(second, "<p>Old editor</p>", seen)).error?.code).toBe(CONFLICT);
+      expect((await save(first, "<p>Again</p>")).error).toBeNull();
+      expect((await read())?.content_html).toBe("<p>Again</p>");
     });
   });
 });

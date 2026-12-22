@@ -61,8 +61,11 @@ function renderTab() {
   render(<LegalTabContent />, { wrapper });
 }
 
-async function saveAndConflict(reload: { data: unknown; error: unknown }) {
-  rpc.mockResolvedValue({ data: [page("<p>v1</p>", "2026-05-02T01:00:00Z")], error: null });
+async function saveAndConflict(
+  reload: { data: unknown; error: unknown },
+  loaded = [page("<p>v1</p>", "2026-05-02T01:00:00Z")],
+) {
+  rpc.mockResolvedValue({ data: loaded, error: null });
   upsert.mockImplementation(async () => {
     rpc.mockResolvedValue(reload);
     return { data: null, error: { code: "conflict", message: "Changed." } };
@@ -79,6 +82,23 @@ it("offers the other admin's text after a conflict, without waiting for Realtime
   });
   fireEvent.click(await screen.findByRole("button", { name: "Load latest" }));
   await waitFor(() => expect(screen.getByLabelText("Text")).toHaveValue("<p>theirs</p>"));
+});
+
+it("offers the first text of another admin when both opened a page that did not exist", async () => {
+  await saveAndConflict({ data: [page("<p>theirs</p>", "2026-05-02T02:00:00Z")], error: null }, []);
+  expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+    "Another admin edited this page",
+  );
+  expect(upsert).toHaveBeenLastCalledWith(expect.objectContaining({ expectedUpdatedAt: null }));
+
+  fireEvent.click(screen.getByRole("button", { name: "Load latest" }));
+  await waitFor(() => expect(screen.getByLabelText("Text")).toHaveValue("<p>theirs</p>"));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(upsert).toHaveBeenLastCalledWith(
+      expect.objectContaining({ expectedUpdatedAt: "2026-05-02T02:00:00Z" }),
+    ),
+  );
 });
 
 it("does not offer the latest text when it could not be read", async () => {

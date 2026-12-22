@@ -327,7 +327,7 @@ CREATE UNIQUE INDEX unique_active_sub ON subscriptions(user_id) WHERE deleted_at
 
 When two people can edit the same row, detect the conflict with the `updated_at` the form loaded:
 
-- The RPC takes `p_expected_updated_at timestamptz DEFAULT NULL`, reads the row `FOR UPDATE`, and raises `concurrent_modification` with `ERRCODE = '40001'` when the values differ. Copy `admin_update_user_profile`.
+- The RPC takes `p_expected_updated_at timestamptz DEFAULT NULL`, reads the row `FOR UPDATE`, and raises `concurrent_modification` with `ERRCODE = '40001'` when the values differ. Copy `admin_update_user_profile`. When the form can also create the row, no value means "I saw no row": compare with `IS DISTINCT FROM` and take an advisory lock on the key first, because there is no row to lock yet. Copy `upsert_legal_page`.
 - The form keeps the `updated_at` from when the edit started, not the newest one that Realtime brings. After its own save it continues from the `updated_at` that the RPC returned. Copy `apps/web/lib/hooks/use-save-user.ts`.
 - `toAppError` and `withAction` already turn `40001` into a message for the user.
 
