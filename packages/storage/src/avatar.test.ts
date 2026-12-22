@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const { mockUpload, mockGetPublicUrl, mockGetSession, mockList, mockRemove, mockRpc } = vi.hoisted(
   () => ({
     mockUpload: vi.fn().mockResolvedValue({ error: null }),
-    mockGetPublicUrl: vi.fn(() => ({ data: { publicUrl: "" } })),
+    mockGetPublicUrl: vi.fn((_path: string) => ({ data: { publicUrl: "" } })),
     mockGetSession: vi.fn().mockResolvedValue({
       data: { session: { access_token: "test-token" } },
     }),
@@ -174,19 +174,22 @@ describe("uploadAvatar", () => {
 describe("the photos that nobody uses", () => {
   const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
   const stored = (name: string, minutes: number) => ({ name, created_at: minutesAgo(minutes) });
-  const savedIs = (path: string | null) => vi.fn().mockResolvedValue(path);
+  const urlOf = (path: string) => `https://cdn.example.com/avatars/${path}`;
+  const savedIs = (path: string | null) =>
+    vi.fn().mockResolvedValue(path && `${urlOf(path)}?v=2026-01-01`);
 
   beforeEach(() => {
     vi.clearAllMocks();
     mockRemove.mockResolvedValue({ error: null });
+    mockGetPublicUrl.mockImplementation((path: string) => ({ data: { publicUrl: urlOf(path) } }));
   });
 
-  const replace = (readSavedPath: () => Promise<string | null>, savedPath: string | null) =>
+  const replace = (readSavedUrl: () => Promise<string | null>, savedPath: string | null) =>
     removeUnusedAvatars({
       userId: "user-123",
       savedPath,
       replacedUrl: "https://cdn.example.com/avatars/user-123/replaced.webp?v=1",
-      readSavedPath,
+      readSavedUrl,
     });
 
   const FILES = [

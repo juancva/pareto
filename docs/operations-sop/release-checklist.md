@@ -18,6 +18,25 @@ Run it before a production deploy, and the smoke test right after. Before the fi
 - [ ] New tables have row security, tested with a user from another organization
 - [ ] Backups are on in the Supabase dashboard
 - [ ] Edge Functions that changed are deployed, right after the migrations they need
+- [ ] If the project already has files, look for the ones the daily job would remove, before you create the Vault secrets of the next step. Database backups do not include Storage, so a removed file is gone. This only reads:
+
+  ```sql
+  SELECT o.bucket_id, o.name, o.created_at
+  FROM storage.objects o
+  WHERE o.bucket_id IN ('files', 'temp')
+    AND NOT EXISTS (
+      SELECT 1
+      FROM public.user_files f
+      WHERE f.bucket = o.bucket_id
+        AND f.storage_path = o.name
+        AND f.is_confirmed
+        AND f.deleted_at IS NULL
+    )
+  ORDER BY o.created_at;
+  ```
+
+  For each file in use, confirm its `user_files` row or add a confirmed one. Its path must start with the id of its user; if it does not, move the file first
+
 - [ ] The Vault holds `project_url` and `service_role_key` (the legacy JWT, not `sb_secret_`), created once per project with `select vault.create_secret('<value>', '<name>')`. Without them the daily job cannot remove leftover uploads from storage, and says so in `system_logs`. The answers of that call are in `net._http_response`
 
 **Auth and email**

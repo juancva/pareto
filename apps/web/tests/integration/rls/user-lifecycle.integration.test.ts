@@ -268,7 +268,7 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
           is_active: true,
           deactivated_at: null,
         });
-        const results = await Promise.all([
+        const [demotion, deactivation] = await Promise.all([
           owner.client.rpc("update_member_role", {
             p_user_id: colleague.id,
             p_new_role: "member",
@@ -276,7 +276,8 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
           }),
           admin.client.rpc("deactivate_user", { p_user_id: colleague.id }),
         ]);
-        expect(results.map(({ error }) => error?.code)).not.toContain("40P01");
+        expect(deactivation.error).toBeNull();
+        expect(demotion.error?.code).not.toBe("40P01");
       }
     });
 

@@ -180,18 +180,33 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
       expect({ remaining: await remaining(), answers }).toEqual({ remaining: [], answers: "" });
     }
 
+    const SECRET_NAMES = "('project_url', 'service_role_key')";
+    let previousSecrets: Record<string, string>;
+
+    function setSecrets(secrets: Record<string, string | undefined>) {
+      const quoted = (value = "") => `'${value.replaceAll("'", "''")}'`;
+      const creations = Object.entries(secrets).map(
+        ([name, value]) => `select vault.create_secret(${quoted(value)}, ${quoted(name)});`,
+      );
+      runSqlLocally(
+        `begin; delete from vault.secrets where name in ${SECRET_NAMES}; ${creations.join(" ")} commit;`,
+      );
+    }
+
     beforeAll(() => {
-      const secrets = {
+      previousSecrets = JSON.parse(
+        runSqlLocally(
+          `select coalesce(json_object_agg(name, decrypted_secret), '{}')
+           from vault.decrypted_secrets where name in ${SECRET_NAMES}`,
+        ),
+      );
+      setSecrets({
         project_url: GATEWAY_INSIDE_DOCKER,
         service_role_key: process.env.SUPABASE_SERVICE_ROLE_KEY,
-      };
-      for (const [name, value] of Object.entries(secrets)) {
-        runSqlLocally(
-          `select vault.create_secret('${value}', '${name}')
-           where not exists (select 1 from vault.secrets where name = '${name}')`,
-        );
-      }
+      });
     });
+
+    afterAll(() => setSecrets(previousSecrets));
 
     it("removes from storage what no live row uses, and only for the server", async () => {
       const request = () => call("storage-create-upload-url", { ...UPLOAD, bucket: "files" });

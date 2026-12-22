@@ -52,6 +52,7 @@ Deno.test({
               '{"prefixes":["u/a.pdf","u/c.pdf"]}',
             ],
             ["/storage/v1/object/temp", "Bearer key-of-the-caller", '{"prefixes":["u/b.pdf"]}'],
+            [LEFTOVERS, "Bearer key-of-the-caller", "{}"],
           ],
         );
       },
@@ -99,5 +100,43 @@ Deno.test({
         assertEquals(paths.includes("/rest/v1/rpc/log_event"), true);
       },
     );
+  },
+});
+
+async function removedPathsPerBatch(batches: (batch: number) => string[]) {
+  const removed: string[][] = [];
+  let batch = 0;
+  await withStubbedFetch(
+    {
+      [LEFTOVERS]: () =>
+        Response.json(batches(batch++).map((path) => ({ bucket: "files", storage_path: path }))),
+      "/storage/v1/object/files": () => Response.json([]),
+    },
+    async (requests) => {
+      assertEquals((await call()).status, 200);
+      for (const { path, body } of requests) {
+        if (path.startsWith("/storage/")) removed.push(JSON.parse(body).prefixes);
+      }
+    },
+  );
+  return removed;
+}
+
+Deno.test({
+  name: "goes on with the next batch, and tries a file that stays only once",
+  sanitizeOps: false,
+  sanitizeResources: false,
+  async fn() {
+    const batches = [["stuck", "a"], ["stuck", "b"], ["stuck"]];
+    assertEquals(await removedPathsPerBatch((batch) => batches[batch]), [["stuck", "a"], ["b"]]);
+  },
+});
+
+Deno.test({
+  name: "stops at ten batches",
+  sanitizeOps: false,
+  sanitizeResources: false,
+  async fn() {
+    assertEquals((await removedPathsPerBatch((batch) => [`file-${batch}`])).length, 10);
   },
 });
