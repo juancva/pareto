@@ -113,7 +113,7 @@ BEGIN
     );
   IF storage_public_count > 0 THEN
     RAISE EXCEPTION
-      'POST-SQUASH HARDENING REGRESSED (Class C): % storage write policies accept signed-out or deactivated users. Restore them TO authenticated with public.is_active_user() in each condition.', storage_public_count;
+      'POST-SQUASH HARDENING REGRESSED (Class C): % storage write policies accept signed-out or deactivated users. Restore them TO authenticated, each checking public.is_active_user(), or public.is_admin() for app-assets.', storage_public_count;
   END IF;
 
   FOREACH sig IN ARRAY d1_no_anon_no_auth LOOP
