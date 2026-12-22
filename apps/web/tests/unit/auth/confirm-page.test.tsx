@@ -24,8 +24,6 @@ vi.mock("@/lib/supabase/server", () => ({
     .mockResolvedValue({ auth: { verifyOtp: mockVerifyOtp, getUser: mockGetUser } }),
 }));
 vi.mock("@/lib/auth/consent-config", () => ({ CONSENT_CONFIG: consentConfig }));
-vi.mock("@/lib/env", () => ({ env: { PREVIOUS_TERMS_VERSIONS: "3.0" } }));
-vi.mock("@/lib/supabase/service", () => ({ createServiceClient: vi.fn() }));
 vi.mock("@/lib/logging", () => ({ logError: mockLogError }));
 vi.mock("@/lib/auth/confirm-action", () => ({ confirmEmailLinkAction: mockConfirmAction }));
 vi.mock("@/components/auth/auth-split-layout", () => ({
@@ -73,12 +71,12 @@ describe("/confirm page", () => {
     expect(mockConfirmAction).not.toHaveBeenCalled();
   });
 
-  it("submits everything the emailed link carried", async () => {
+  it("submits what the emailed link carried, with the versions the page shows", async () => {
     await openLink({
       token_hash: "hash",
       type: "signup",
       next: "/portal/account",
-      consent: "3.1,2.0",
+      consent: "1",
       welcome: "1",
     });
 
@@ -92,7 +90,7 @@ describe("/confirm page", () => {
   });
 
   it("says that continuing accepts the terms, before it records that they were accepted", async () => {
-    await openLink({ token_hash: "hash", type: "signup", consent: "3.1,2.0" });
+    await openLink({ token_hash: "hash", type: "signup", consent: "1" });
 
     expect(screen.getByText(/By continuing, you accept/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Terms of service" })).toHaveAttribute(
@@ -106,24 +104,18 @@ describe("/confirm page", () => {
     expect(submittedFields().consent).toBe("3.1,2.0");
   });
 
-  it("asks for the version it links to when the terms changed after the sign-up", async () => {
-    await openLink({ token_hash: "hash", type: "signup", consent: "3.0,2.0" });
-    expect(screen.getByText(/By continuing, you accept/)).toBeInTheDocument();
-    expect(submittedFields().consent).toBe("3.1,2.0");
-  });
-
   it.each([
     ["the link asks for no consent", { type: "signup" }],
-    ["the link names a version never published", { type: "signup", consent: "9.9,2.0" }],
-    ["the link is not a sign-up", { type: "magiclink", consent: "3.1,2.0" }],
+    ["the link is not a sign-up", { type: "magiclink", consent: "1" }],
   ])("mentions no terms when %s", async (_case, params) => {
     await openLink({ token_hash: "hash", ...params });
     expect(screen.queryByText(/you accept/)).not.toBeInTheDocument();
+    expect(submittedFields()).not.toHaveProperty("consent");
   });
 
   it("mentions no terms when the app has none", async () => {
     consentConfig.enabled = false;
-    await openLink({ token_hash: "hash", type: "signup", consent: "3.1,2.0" });
+    await openLink({ token_hash: "hash", type: "signup", consent: "1" });
     expect(screen.queryByText(/you accept/)).not.toBeInTheDocument();
   });
 

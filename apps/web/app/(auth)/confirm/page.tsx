@@ -8,7 +8,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { isSignupLink } from "@/lib/auth/confirm-link";
 import { CONSENT_CONFIG } from "@/lib/auth/consent-config";
 import { currentVersions } from "@/lib/auth/current-versions";
-import { readPublishedDocuments } from "@/lib/auth/record-consent";
 import { requireConfirmLink } from "@/lib/auth/require-confirm-link";
 import { createClient } from "@/lib/supabase/server";
 
@@ -55,17 +54,12 @@ export default async function Page({
   } = await supabase.auth.getUser();
 
   const copy = COPY_BY_TYPE[link.type];
-  const requestedConsent = params.get("consent");
-  const asksForConsent =
-    CONSENT_CONFIG.enabled &&
-    isSignupLink(link.type) &&
-    readPublishedDocuments(requestedConsent) !== null;
-  const consent = asksForConsent ? currentVersions() : requestedConsent;
+  const asksForConsent = CONSENT_CONFIG.enabled && isSignupLink(link.type) && params.has("consent");
   const fields = {
     token_hash: link.tokenHash,
     type: link.type,
     next: link.next,
-    ...(consent && { consent }),
+    ...(asksForConsent && { consent: currentVersions() }),
     ...(params.get("welcome") === "1" && { welcome: "1" }),
   };
 

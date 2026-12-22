@@ -8,7 +8,6 @@ const { mockLogError, mockRpc, consentConfig } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/logging", () => ({ logError: mockLogError }));
-vi.mock("@/lib/env", () => ({ env: { PREVIOUS_TERMS_VERSIONS: "3.0, 2.9" } }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceClient: () => ({ rpc: mockRpc }) }));
 vi.mock("@/lib/auth/consent-config", () => ({ CONSENT_CONFIG: consentConfig }));
 
@@ -59,7 +58,7 @@ describe("completeSignup", () => {
     expect(mockFetch).not.toHaveBeenCalled();
   });
 
-  it("records the versions the link carries, for the user of the session", async () => {
+  it("records the versions the page showed, for the user of the session", async () => {
     await run("consent=3.1,2.0");
     expect(mockRpc.mock.calls).toEqual([
       [
@@ -79,9 +78,17 @@ describe("completeSignup", () => {
     ]);
   });
 
-  it("keeps the version a person accepted before the terms changed", async () => {
-    await run("consent=2.9,2.0");
-    expect(mockRpc.mock.calls[0]?.[1]).toMatchObject({ p_document_version: "2.9" });
+  it("records nothing for a page left open while the terms changed, and raises an alert", async () => {
+    consentConfig.termsVersion = "3.2";
+    await run("consent=3.1,2.0");
+    consentConfig.termsVersion = "3.1";
+    expect(mockRpc).not.toHaveBeenCalled();
+    expect(mockLogError).toHaveBeenCalledExactlyOnceWith(
+      "auth/confirm",
+      "Failed to record consent post-confirmation",
+      expect.anything(),
+      { alert: true },
+    );
   });
 
   it.each(["1", "9.9,8.8", "2.0,3.1", "3.1", "3.1,2.0,1.0"])(
