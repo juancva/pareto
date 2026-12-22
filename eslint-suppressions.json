@@ -48,14 +48,6 @@
       "count": 1
     }
   },
-  "apps/web/components/admin/edit-user-dialog.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "apps/web/components/admin/legal-page-editor.tsx": {
     "max-lines-per-function": {
       "count": 1
