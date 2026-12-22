@@ -54,7 +54,7 @@ const ATTRIBUTES_READ_AS_TEXT = ["aria-label", "alt", "title"];
 
 export function hidePersonInAttribute(name: string, value: string): string {
   if (ATTRIBUTES_READ_AS_TEXT.includes(name)) return EVENT_POLICY.redactionToken;
-  return scrubText(value, EVENT_POLICY);
+  return name === "href" ? scrubAddresses(value) : scrubText(value, EVENT_POLICY);
 }
 
 export const PRIVATE_CAPTURE_OPTIONS = {
