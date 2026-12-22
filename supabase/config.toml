@@ -104,6 +104,7 @@ enable_signup = true
 double_confirm_changes = false
 enable_confirmations = false
 secure_password_change = false
+require_current_password = true
 max_frequency = "60s"
 otp_length = 6
 otp_expiry = 3600

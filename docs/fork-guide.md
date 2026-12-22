@@ -92,6 +92,7 @@ additional_redirect_urls = ["https://<FILL_IN_PROD_DOMAIN>/**"]
 [remotes.production.auth.email]
 enable_confirmations = true
 secure_password_change = true
+require_current_password = true
 max_frequency = "60s"
 
 [remotes.production.auth.sessions]

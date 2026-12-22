@@ -74,6 +74,8 @@ const PROVIDER_CODES: ReadonlyMap<unknown, AppErrorCode> = new Map([
   ["validation_failed", "invalid_input"],
   ["weak_password", "weak_password"],
   ["same_password", "same_password"],
+  ["current_password_required", "wrong_current_password"],
+  ["current_password_invalid", "wrong_current_password"],
   ["over_request_rate_limit", "rate_limited"],
   ["over_email_send_rate_limit", "email_rate_limited"],
   ["otp_expired", "link_expired"],

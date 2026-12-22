@@ -49,7 +49,7 @@ async function changePassword(
   await confirmCurrentPassword({ email, password: currentPassword }, "password_reauth_failed");
 
   const { auth } = createClient();
-  const { error } = await auth.updateUser({ password });
+  const { error } = await auth.updateUser({ password, current_password: currentPassword });
   if (error) {
     void reportAuthEvent("password_update_failed");
     throw toAppError(error);

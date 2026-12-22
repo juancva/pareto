@@ -66,7 +66,11 @@ describe.skipIf(!RUN)("password and email changes recorded by the database (inte
     const client = await signIn(FIRST_PASSWORD);
     expect(await recorded("password_changed")).toEqual([]);
 
-    expect((await client.auth.updateUser({ password: SECOND_PASSWORD })).error).toBeNull();
+    const changed = await client.auth.updateUser({
+      password: SECOND_PASSWORD,
+      current_password: FIRST_PASSWORD,
+    });
+    expect(changed.error).toBeNull();
     expect(await recorded("password_changed")).toEqual([ROW_WITHOUT_VALUES]);
 
     const byAdmin = await service.auth.admin.updateUserById(userId, { password: THIRD_PASSWORD });
