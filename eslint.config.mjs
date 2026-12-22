@@ -125,6 +125,7 @@ export default defineConfig([
         "error",
         ...[
           "TSAsExpression:not([typeAnnotation.typeName.name='const'])",
+          "TSTypeAssertion:not([typeAnnotation.typeName.name='const'])",
           "TSNonNullExpression",
         ].map((selector) => ({ selector, message: checkTheValue })),
       ],

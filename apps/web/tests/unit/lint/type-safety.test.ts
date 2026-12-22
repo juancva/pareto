@@ -16,6 +16,7 @@ async function brokenRules(code: string, filePath: string) {
 }
 
 const cast = "export const read = (reply: unknown) => reply as { id: string };\n";
+const angleCast = "export const read = (reply: unknown) => <{ id: string }>reply;\n";
 const nonNull = "export const read = (name: string | null) => name!.length;\n";
 const missingCase = `export function label(theme: "light" | "dark") {
   switch (theme) {
@@ -29,6 +30,7 @@ it.each([
   ["a cast in the app", cast, WEB, "@typescript-eslint/no-unsafe-type-assertion"],
   ["a cast in a package", cast, PACKAGE, "@typescript-eslint/no-unsafe-type-assertion"],
   ["a cast in an Edge Function", cast, EDGE_FUNCTION, "no-restricted-syntax"],
+  ["an angle bracket cast in an Edge Function", angleCast, EDGE_FUNCTION, "no-restricted-syntax"],
   ["a non-null assertion in the app", nonNull, WEB, "@typescript-eslint/no-non-null-assertion"],
   ["a non-null assertion in an Edge Function", nonNull, EDGE_FUNCTION, "no-restricted-syntax"],
   ["a missing case", missingCase, WEB, "@typescript-eslint/switch-exhaustiveness-check"],
