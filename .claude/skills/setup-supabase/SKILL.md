@@ -95,7 +95,18 @@ If the list is empty AND the local repo has migrations in `supabase/migrations/`
 
 If the remote already has migrations: ASK. Do not auto-push (risk of destructive ordering).
 
-### Step 6: Update `.claude/rules/supabase-project.md`
+### Step 6: Set `ALLOWED_ORIGINS` for the Edge Functions
+
+Without it `storage-*` and `resend-webhook` do not start, so uploads fail. State the project ref, show the origins, and get a yes first:
+
+```bash
+supabase secrets set ALLOWED_ORIGINS="http://localhost:3000" --project-ref <ref>
+```
+
+- Every origin whose browser calls this project, comma-separated: scheme and host, no path, no trailing slash, never `*`. Leave `localhost` out of a production project.
+- The command replaces the whole value. Once the deployed URL exists, run it again with the full list (`/setup-vercel` step 4).
+
+### Step 7: Update `.claude/rules/supabase-project.md`
 
 Read the file first. Locate the `## Preview / Staging` section. Verify it still has `<FILL_IN>` placeholders. If yes, replace:
 
@@ -105,7 +116,7 @@ Read the file first. Locate the `## Preview / Staging` section. Verify it still 
 
 If the section already has real values (not FILL_IN), ASK before overwriting. Production section stays FILL_IN regardless.
 
-### Step 7: Update state
+### Step 8: Update state
 
 Via `.claude/skills/setup-providers/scripts/state.sh`:
 
@@ -122,6 +133,7 @@ After flow:
 - `bash "$(git rev-parse --show-toplevel)/.claude/skills/setup-providers/scripts/smoke.sh" check_env_var NEXT_PUBLIC_SUPABASE_URL` returns SET
 - Sign-up form on `http://localhost:3000/sign-up` (run `pnpm dev`) creates a row in remote `auth.users` (visible at `https://<ref>.supabase.co/project/<ref>/auth/users`)
 - `supabase projects list` shows the project ref linked
+- `supabase secrets list --project-ref <ref>` lists `ALLOWED_ORIGINS`
 
 ## Cross-references
 
