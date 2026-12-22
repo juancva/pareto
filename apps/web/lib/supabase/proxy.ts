@@ -8,6 +8,12 @@ import { isPublicRoute, isApiRoute } from "@/lib/auth/routes";
 import { isUnderAdmin } from "@/lib/routes";
 import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 
+function redirectWithSession(url: URL, sessionResponse: NextResponse): NextResponse {
+  const response = NextResponse.redirect(url);
+  sessionResponse.cookies.getAll().forEach((cookie) => response.cookies.set(cookie));
+  return response;
+}
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
@@ -43,7 +49,7 @@ export async function updateSession(request: NextRequest) {
     url.pathname = "/login";
     const returnPath = request.nextUrl.pathname + request.nextUrl.search;
     url.searchParams.set("return-url", returnPath);
-    return NextResponse.redirect(url);
+    return redirectWithSession(url, supabaseResponse);
   }
 
   const roleClaim = (user as { app_role?: string } | undefined)?.app_role;
@@ -51,7 +57,7 @@ export async function updateSession(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = DEFAULT_AUTHENTICATED_ROUTE;
     url.search = "";
-    return NextResponse.redirect(url);
+    return redirectWithSession(url, supabaseResponse);
   }
 
   if (user && !isApiRoute(request.nextUrl.pathname) && !isPublicRoute(request.nextUrl.pathname)) {

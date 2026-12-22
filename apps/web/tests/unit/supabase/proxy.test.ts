@@ -306,6 +306,28 @@ describe("updateSession", () => {
       });
     }
 
+    it("keeps the refreshed session when it redirects a non-admin away from /admin", async () => {
+      writeSessionCookie("refreshed", { sub: "user-1", app_role: "standard" });
+
+      const res = await updateSession(makeRequest("/admin/users"));
+
+      expect(res.status).toBe(307);
+      expect(res.cookies.get("sb-auth-token")).toMatchObject({
+        value: "refreshed",
+        path: "/",
+        httpOnly: true,
+      });
+    });
+
+    it("clears a dead session in the browser when it redirects to /login", async () => {
+      writeSessionCookie("", null);
+
+      const res = await updateSession(makeRequest("/portal/dashboard"));
+
+      expect(res.status).toBe(307);
+      expect(res.cookies.get("sb-auth-token")).toMatchObject({ value: "", path: "/" });
+    });
+
     it("sends the refreshed session cookie to the browser and to the page it renders", async () => {
       writeSessionCookie("refreshed", { sub: "user-xyz" });
 
