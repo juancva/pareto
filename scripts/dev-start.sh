@@ -13,21 +13,24 @@ GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 NC='\033[0m'
 
+# shellcheck source=scripts/local-ports.sh
+source "$(dirname "$0")/local-ports.sh"
+CONFIG="supabase/config.toml"
+
 is_valid_slot() { [[ "$1" =~ ^[0-9]$ ]]; }
 
 slot_in_use_by_other() {
   local slot="$1"
-  local our_target="supabase_db_pareto-${slot}"
-  [ "$slot" = "0" ] && our_target="supabase_db_pareto"
+  local our_target
+  our_target="supabase_db_$(config_project_id "$CONFIG")-${slot}"
 
   if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$our_target"; then
     return 1
   fi
 
   local p
-  for p in $((54321 + slot * 10)) $((54322 + slot * 10)) $((54320 + slot * 10)) \
-           $((54323 + slot * 10)) $((54324 + slot * 10)) $((54327 + slot * 10)) \
-           $((54329 + slot * 10)) $((8083  + slot * 10)); do
+  for p in $(config_all_ports "$CONFIG"); do
+    p=$((p + slot * 10))
     if lsof -ti:"${p}" >/dev/null 2>&1; then
       return 0
     fi
@@ -121,7 +124,7 @@ detect_worktree_slot() {
   done
 
   echo -e "${RED}All Supabase local slots 1-9 are occupied or pinned.${NC}" >&2
-  echo -e "${YELLOW}Stop an unused worktree with: supabase stop --project-id pareto-N${NC}" >&2
+  echo -e "${YELLOW}Stop an unused worktree with: supabase stop --project-id $(config_project_id "$CONFIG")-N${NC}" >&2
   echo -e "${YELLOW}Or pin a free slot with: SUPABASE_WORKTREE_SLOT=N in apps/web/.env.local${NC}" >&2
   exit 1
 }
@@ -129,32 +132,51 @@ detect_worktree_slot() {
 WORKTREE_SLOT=$(detect_worktree_slot)
 export SUPABASE_WORKTREE_SLOT="$WORKTREE_SLOT"
 
+print_config_restore_steps() {
+  echo -e "    ${YELLOW}Save any edit of yours in it, restore it, then run pnpm dev:start again:${NC}" >&2
+  echo -e "    ${YELLOW}  git update-index --no-skip-worktree $CONFIG${NC}" >&2
+  echo -e "    ${YELLOW}  git checkout $CONFIG${NC}" >&2
+}
+
+assert_shifted_from_committed_config() {
+  local slot="$1" expected actual_ports expected_ports
+  expected=$(mktemp)
+  if ! git show "HEAD:$CONFIG" > "$expected" 2>/dev/null; then
+    rm -f "$expected"
+    return
+  fi
+  shift_config_ports "$expected" "$slot"
+  actual_ports=$(config_main_ports "$CONFIG")
+  expected_ports=$(config_main_ports "$expected")
+  rm -f "$expected"
+  if [ "$actual_ports" != "$expected_ports" ]; then
+    echo -e "    ${RED}$CONFIG does not have the ports of slot ${slot}.${NC}" >&2
+    echo "    It has:   $actual_ports" >&2
+    echo "    Expected: $expected_ports" >&2
+    print_config_restore_steps
+    exit 1
+  fi
+}
+
 apply_slot_offset_to_config() {
   local slot="$1"
-  local config="supabase/config.toml"
+  local config="$CONFIG"
   local marker="# WORKTREE_SLOT=${slot} (managed by scripts/dev-start.sh, do NOT commit)"
 
   if [ ! -f "$config" ]; then
     return
   fi
 
-  if head -1 "$config" 2>/dev/null | grep -qF "WORKTREE_SLOT=${slot}"; then
+  if head -1 "$config" 2>/dev/null | grep -qF "WORKTREE_SLOT=${slot} "; then
+    assert_shifted_from_committed_config "$slot"
     return
   fi
 
   if head -1 "$config" 2>/dev/null | grep -q "^# WORKTREE_SLOT="; then
-    echo -e "    ${RED}supabase/config.toml carries a different slot marker.${NC}"
-    echo -e "    ${YELLOW}If you changed SUPABASE_WORKTREE_SLOT, restore config.toml first:${NC}"
-    echo -e "    ${YELLOW}  git update-index --no-skip-worktree supabase/config.toml${NC}"
-    echo -e "    ${YELLOW}  git checkout supabase/config.toml${NC}"
-    echo -e "    ${YELLOW}then re-run pnpm dev:start to apply the new slot.${NC}"
+    echo -e "    ${RED}$config carries a different slot marker.${NC}" >&2
+    print_config_restore_steps
     exit 1
   fi
-
-  local offset=$((slot * 10))
-  local base_api=54321 base_db=54322 base_shadow=54320 base_studio=54323
-  local base_inbucket=54324 base_smtp=54325 base_pooler=54329 base_analytics=54327
-  local base_inspector=8083
 
   local tmp
   tmp=$(mktemp) || { echo -e "${RED}mktemp failed${NC}" >&2; exit 1; }
@@ -162,33 +184,8 @@ apply_slot_offset_to_config() {
 
   printf '%s\n' "$marker" > "$tmp"
   cat "$config" >> "$tmp"
-
-  sedi -E "/^\[api\]/,/^\[/ s/^port = ${base_api}$/port = $((base_api + offset))/" "$tmp"
-  sedi -E "/^\[db\]/,/^\[/ s/^port = ${base_db}$/port = $((base_db + offset))/" "$tmp"
-  sedi -E "/^\[db\]/,/^\[/ s/^shadow_port = ${base_shadow}$/shadow_port = $((base_shadow + offset))/" "$tmp"
-  sedi -E "/^\[db.pooler\]/,/^\[/ s/^port = ${base_pooler}$/port = $((base_pooler + offset))/" "$tmp"
-  sedi -E "/^\[studio\]/,/^\[/ s/^port = ${base_studio}$/port = $((base_studio + offset))/" "$tmp"
-  sedi -E "/^\[local_smtp\]/,/^\[/ s/^port = ${base_inbucket}$/port = $((base_inbucket + offset))/" "$tmp"
-  sedi -E "/^\[local_smtp\]/,/^\[/ s/^smtp_port = ${base_smtp}$/smtp_port = $((base_smtp + offset))/" "$tmp"
-  sedi -E "/^\[analytics\]/,/^\[/ s/^port = ${base_analytics}$/port = $((base_analytics + offset))/" "$tmp"
-  sedi -E "/^\[edge_runtime\]/,/^\[/ s/^inspector_port = ${base_inspector}$/inspector_port = $((base_inspector + offset))/" "$tmp"
+  shift_config_ports "$tmp" "$slot"
   sedi -E "s/^project_id = \"([^\"]+)\"$/project_id = \"\1-${slot}\"/" "$tmp"
-
-  local out_of_range
-  out_of_range=$(grep -nE '^[[:space:]]*(port|shadow_port|inspector_port) = [0-9]+' "$tmp" | \
-    awk -F'= ' -v offset="$offset" '
-      {
-        port = $2 + 0
-        if ((port >= 54320 + offset && port <= 54329 + offset) || port == 8083 + offset) { next }
-        print
-      }')
-  if [ -n "$out_of_range" ]; then
-    echo -e "    ${RED}post-rewrite assertion failed for slot ${slot}:${NC}" >&2
-    echo "$out_of_range" >&2
-    echo -e "    ${RED}A port line did not match any known base value.${NC}" >&2
-    echo -e "    ${RED}The Supabase CLI may have added a section; update scripts/dev-start.sh.${NC}" >&2
-    exit 1
-  fi
 
   mv "$tmp" "$config"
   trap - EXIT INT TERM
@@ -214,14 +211,19 @@ if [ "$WORKTREE_SLOT" != "0" ]; then
   apply_slot_offset_to_config "$WORKTREE_SLOT"
 fi
 
-PROJECT_NAME=$(grep -E '^project_id' supabase/config.toml 2>/dev/null | sed -E 's/project_id = "(.*)"/\1/' || basename "$(pwd)")
-DEV_PORT_DEFAULT=$((3000 + WORKTREE_SLOT))
+PROJECT_NAME=$(config_project_id "$CONFIG")
+API_PORT=$(config_port "$CONFIG" api port)
+DEV_PORT_DEFAULT=$(config_app_port "$CONFIG")
+if [ -z "$PROJECT_NAME" ] || [ -z "$API_PORT" ] || [ -z "$DEV_PORT_DEFAULT" ]; then
+  echo -e "${RED}$CONFIG needs a project_id, a port in [api] and a local site_url with a port in [auth].${NC}" >&2
+  exit 1
+fi
 DEV_PORT="${DEV_PORT:-$DEV_PORT_DEFAULT}"
 echo ""
 echo "========================================="
 echo "  $PROJECT_NAME: Dev Environment Startup"
 if [ "$WORKTREE_SLOT" != "0" ]; then
-  echo "  Worktree slot: ${WORKTREE_SLOT} (Supabase API :$((54321 + WORKTREE_SLOT * 10)), Next :${DEV_PORT})"
+  echo "  Worktree slot: ${WORKTREE_SLOT} (Supabase API :${API_PORT}, Next :${DEV_PORT})"
   echo "  Note: supabase/config.toml is skip-worktree'd. Undo with:"
   echo "    git update-index --no-skip-worktree supabase/config.toml \\"
   echo "      && git checkout supabase/config.toml"
@@ -274,8 +276,8 @@ if [ ! -f "$FUNCTIONS_ENV" ]; then
 SEND_EMAIL_HOOK_SECRET=${GENERATED_SECRET}
 LOCAL_EMAIL_CAPTURE=true
 RESEND_FROM_EMAIL=onboarding@resend.dev
-NEXT_PUBLIC_SITE_URL=http://localhost:3000
-ALLOWED_ORIGINS=http://localhost:3000
+NEXT_PUBLIC_SITE_URL=http://localhost:${DEV_PORT}
+ALLOWED_ORIGINS=http://localhost:${DEV_PORT}
 ENVEOF
   fi
   echo -e "${GREEN}OK - created (secret generated)${NC}"
@@ -286,14 +288,31 @@ else
   echo -e "${GREEN}OK - exists${NC}"
 fi
 
-SMTP_PORT=$(grep -E '^smtp_port = ' supabase/config.toml | grep -oE '[0-9]+' || true)
-if [ -n "$SMTP_PORT" ] && ! grep -qx "MAILPIT_PORT=${SMTP_PORT}" "$FUNCTIONS_ENV"; then
-  sedi '/^MAILPIT_PORT=/d' "$FUNCTIONS_ENV"
-  printf '\nMAILPIT_PORT=%s\n' "$SMTP_PORT" >> "$FUNCTIONS_ENV"
-fi
+set_functions_env() {
+  local key="$1" value="$2"
+  if ! grep -qx "${key}=${value}" "$FUNCTIONS_ENV"; then
+    sedi "/^${key}=/d" "$FUNCTIONS_ENV"
+    printf '\n%s=%s\n' "$key" "$value" >> "$FUNCTIONS_ENV"
+  fi
+}
 
-# shellcheck disable=SC1090
+SMTP_PORT=$(config_port "$CONFIG" local_smtp smtp_port)
+[ -n "$SMTP_PORT" ] && set_functions_env MAILPIT_PORT "$SMTP_PORT"
+
+set_local_address_port() {
+  local key="$1" port="$2" env_file="$3"
+  sedi -E "s#^(${key}=\"?http://(localhost|127\.0\.0\.1)):[0-9]+(/?\"?)\$#\1:${port}\3#" "$env_file"
+}
+
+if ! grep -q '^LOCAL_API_URL=.' "$FUNCTIONS_ENV"; then
+  set_functions_env LOCAL_API_URL "http://127.0.0.1:${API_PORT}"
+fi
+set_local_address_port LOCAL_API_URL "$API_PORT" "$FUNCTIONS_ENV"
+set_local_address_port NEXT_PUBLIC_SITE_URL "$DEV_PORT" "$FUNCTIONS_ENV"
+set_local_address_port ALLOWED_ORIGINS "$DEV_PORT" "$FUNCTIONS_ENV"
+
 set -a
+# shellcheck disable=SC1090
 source "$FUNCTIONS_ENV" || true
 set +a
 
@@ -304,9 +323,8 @@ else
   echo -e "${YELLOW}starting...${NC}"
   supabase stop --project-id "$PROJECT_NAME" > /dev/null 2>&1 || true
   sleep 2
-  MY_API_PORT=$(grep -A5 '^\[api\]' supabase/config.toml | grep -E '^\s*port\s*=' | head -1 | grep -oE '[0-9]+' || true)
-  if [ -n "$MY_API_PORT" ] && lsof -ti:"${MY_API_PORT}" -sTCP:LISTEN >/dev/null 2>&1; then
-    echo -e "    ${RED}FAIL - port ${MY_API_PORT} (Supabase API) is already in use by another process or project.${NC}" >&2
+  if lsof -ti:"${API_PORT}" -sTCP:LISTEN >/dev/null 2>&1; then
+    echo -e "    ${RED}FAIL - port ${API_PORT} (Supabase API) is already in use by another process or project.${NC}" >&2
     echo -e "    ${YELLOW}Stop it yourself, or use a free slot (0-9): SUPABASE_WORKTREE_SLOT=N pnpm dev:start${NC}" >&2
     exit 1
   fi
@@ -318,7 +336,6 @@ else
 fi
 
 if [ -d "supabase/functions/send-email-hook" ]; then
-  API_PORT=$(grep -A5 '^\[api\]' supabase/config.toml | grep -E '^\s*port\s*=' | head -1 | grep -oE '[0-9]+' || echo "54321")
   HOOK_URL="http://127.0.0.1:${API_PORT}/functions/v1/send-email-hook"
   echo -n "  send-email-hook ........ "
   for i in $(seq 1 10); do
@@ -333,7 +350,7 @@ if [ -d "supabase/functions/send-email-hook" ]; then
     fi
     sleep 1
   done
-  unset API_PORT HOOK_URL
+  unset HOOK_URL
 fi
 
 echo -n "  Environment (.env.local)  "
@@ -343,6 +360,10 @@ if [ ! -f apps/web/.env.local ]; then
     cp apps/web/.env.example apps/web/.env.local
     echo "    Copied apps/web/.env.example -> apps/web/.env.local"
   fi
+fi
+
+if [ -f apps/web/.env.local ]; then
+  set_local_address_port NEXT_PUBLIC_SITE_URL "$DEV_PORT" apps/web/.env.local
 fi
 
 SUPABASE_ENV=$(pnpm supabase status -o env 2>/dev/null || true)

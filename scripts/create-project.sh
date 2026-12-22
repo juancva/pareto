@@ -8,6 +8,8 @@ else
 fi
 
 PARETO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=scripts/local-ports.sh
+source "$PARETO_DIR/scripts/local-ports.sh"
 PROJECT_NAME="${1:-}"
 CREATE_GITHUB=true
 
@@ -89,73 +91,47 @@ echo "Cleanup complete."
 echo ""
 echo "=== Step 2.5: Assigning unique ports ==="
 
-MAX_API_PORT=54321
+CONFIG_TOML="$TARGET_DIR/supabase/config.toml"
+TEMPLATE_API_PORT=$(config_port "$CONFIG_TOML" api port)
+TEMPLATE_DEV_PORT=$(config_app_port "$CONFIG_TOML")
+
+MAX_API_PORT=$TEMPLATE_API_PORT
 for toml in "$HOME/code/"*/supabase/config.toml; do
   [ -f "$toml" ] || continue
   [[ "$toml" == *"/pareto/"* ]] && continue
   [[ "$toml" == *"/$PROJECT_NAME/"* ]] && continue
-  PORT_VAL=$(grep -A5 '^\[api\]' "$toml" 2>/dev/null | grep -E '^\s*port\s*=' | head -1 | grep -oE '[0-9]+' || true)
+  PORT_VAL=$(config_port "$toml" api port)
   if [ -n "$PORT_VAL" ] && [ "$PORT_VAL" -gt "$MAX_API_PORT" ]; then
     MAX_API_PORT=$PORT_VAL
   fi
 done
 
-SLOT=$(( (MAX_API_PORT - 54321) / 10 + 1 ))
-OFFSET=$(( SLOT * 10 ))
-DEV_PORT=$(( 3000 + SLOT ))
+SLOT=$(( (MAX_API_PORT - TEMPLATE_API_PORT) / 10 + 1 ))
 
-echo "  Port slot: $SLOT (offset +$OFFSET)"
+echo "  Port slot: $SLOT (offset +$(( SLOT * 10 )))"
 
-API_PORT_CHECK=$(( 54321 + OFFSET ))
+shift_config_ports "$CONFIG_TOML" "$SLOT"
+API_PORT=$(config_port "$CONFIG_TOML" api port)
+DB_PORT=$(config_port "$CONFIG_TOML" db port)
+STUDIO_PORT=$(config_port "$CONFIG_TOML" studio port)
+DEV_PORT=$(config_app_port "$CONFIG_TOML")
+
 for toml in "$HOME/code/"*/supabase/config.toml; do
   [ -f "$toml" ] || continue
   [[ "$toml" == *"/pareto/"* ]] && continue
   [[ "$toml" == *"/$PROJECT_NAME/"* ]] && continue
-  if grep -q "port = $API_PORT_CHECK" "$toml"; then
-    echo "ERROR: Port $API_PORT_CHECK already in use by $toml. Aborting."
+  if grep -q "port = $API_PORT" "$toml"; then
+    echo "ERROR: Port $API_PORT already in use by $toml. Aborting."
     exit 1
   fi
 done
 
-CONFIG_TOML="$TARGET_DIR/supabase/config.toml"
-sedi \
-  -e "s/shadow_port = 54320/shadow_port = $(( 54320 + OFFSET ))/" \
-  -e "s/port = 54321/port = $(( 54321 + OFFSET ))/g" \
-  -e "s/port = 54322/port = $(( 54322 + OFFSET ))/" \
-  -e "s/port = 54323/port = $(( 54323 + OFFSET ))/" \
-  -e "s/port = 54324/port = $(( 54324 + OFFSET ))/" \
-  -e "s/port = 54325/port = $(( 54325 + OFFSET ))/" \
-  -e "s/port = 54326/port = $(( 54326 + OFFSET ))/" \
-  -e "s/port = 54327/port = $(( 54327 + OFFSET ))/" \
-  -e "s/port = 54329/port = $(( 54329 + OFFSET ))/" \
-  -e "s/inspector_port = 8083/inspector_port = $(( 8083 + OFFSET ))/" \
-  "$CONFIG_TOML"
-
-sedi -e "s|127.0.0.1:3000|127.0.0.1:${DEV_PORT}|g" \
-     -e "s|localhost:3000|localhost:${DEV_PORT}|g" "$CONFIG_TOML"
-
-sedi "s/DEV_PORT_DEFAULT=\$((3000 +/DEV_PORT_DEFAULT=\$((${DEV_PORT} +/" "$TARGET_DIR/scripts/dev-start.sh"
-grep -q "DEV_PORT_DEFAULT=\$((${DEV_PORT} +" "$TARGET_DIR/scripts/dev-start.sh" || {
-  echo "ERROR: could not set the dev port in scripts/dev-start.sh. Aborting."
-  exit 1
-}
-
-if [ -f "$TARGET_DIR/.env.local.example" ]; then
+for env_example in apps/web/.env.example supabase/functions/.env.example; do
   sedi \
-    -e "s|localhost:3000|localhost:${DEV_PORT}|g" \
-    -e "s|127.0.0.1:54321|127.0.0.1:$(( 54321 + OFFSET ))|g" \
-    "$TARGET_DIR/.env.local.example"
-fi
-if [ -f "$TARGET_DIR/apps/web/.env.example" ]; then
-  sedi \
-    -e "s|localhost:3000|localhost:${DEV_PORT}|g" \
-    -e "s|127.0.0.1:54321|127.0.0.1:$(( 54321 + OFFSET ))|g" \
-    "$TARGET_DIR/apps/web/.env.example"
-fi
-
-API_PORT=$(( 54321 + OFFSET ))
-DB_PORT=$(( 54322 + OFFSET ))
-STUDIO_PORT=$(( 54323 + OFFSET ))
+    -e "s|localhost:${TEMPLATE_DEV_PORT}|localhost:${DEV_PORT}|g" \
+    -e "s|127.0.0.1:${TEMPLATE_API_PORT}|127.0.0.1:${API_PORT}|g" \
+    "$TARGET_DIR/$env_example"
+done
 
 echo "  Supabase API:  127.0.0.1:${API_PORT}"
 echo "  Supabase DB:   127.0.0.1:${DB_PORT}"

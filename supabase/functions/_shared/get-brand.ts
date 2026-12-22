@@ -7,7 +7,11 @@ export function buildEmailLogoUrl(supabaseUrl: string | null | undefined): strin
   if (!supabaseUrl || typeof supabaseUrl !== "string" || supabaseUrl.trim() === "") {
     return undefined;
   }
-  const base = supabaseUrl.trim().replace(/\/$/, "").replace("//kong:8000", "//127.0.0.1:54321");
+  const isDockerGateway = supabaseUrl.includes("//kong:8000");
+  const base = (isDockerGateway ? Deno.env.get("LOCAL_API_URL") : supabaseUrl)
+    ?.trim()
+    .replace(/\/$/, "");
+  if (!base) return undefined;
   return `${base}/storage/v1/object/public/${EMAIL_LOGO_PATH}`;
 }
 

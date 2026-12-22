@@ -7,9 +7,8 @@ Default `pnpm test` and `pnpm test:critical` skip this directory; the gate is
 ## Run
 
 ```bash
-# 1. Start the local stack (each in its own terminal, or backgrounded):
-pnpm supabase:start
-pnpm --filter @repo/web dev
+# 1. Start the local stack in its own terminal, on the ports of supabase/config.toml:
+pnpm dev:start
 
 # 2. Verify agent-browser is on PATH, in the version CI pins (AGENT_BROWSER in web-ci.yml):
 agent-browser --version
