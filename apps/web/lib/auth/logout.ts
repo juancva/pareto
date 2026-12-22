@@ -1,4 +1,7 @@
 import { createClient } from "@repo/db";
+import { reportError } from "@/lib/observability";
+
+const reportLogoutError = (error: unknown) => reportError(error, { source: "logout" });
 
 let inFlightLogout: Promise<void> | null = null;
 
@@ -7,15 +10,21 @@ export function performLogout(): Promise<void> {
 
   const request = (async () => {
     try {
-      await fetch("/api/auth/logout", {
+      const response = await fetch("/api/auth/logout", {
         method: "POST",
         credentials: "include",
         keepalive: true,
       });
-    } catch {}
+      if (!response.ok) throw new Error(`The logout route answered ${response.status}`);
+    } catch (error) {
+      reportLogoutError(error);
+    }
     try {
-      await createClient().auth.signOut({ scope: "local" });
-    } catch {}
+      const { error } = await createClient().auth.signOut({ scope: "local" });
+      if (error) throw error;
+    } catch (error) {
+      reportLogoutError(error);
+    }
   })();
 
   inFlightLogout = request;

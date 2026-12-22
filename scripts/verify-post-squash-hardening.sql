@@ -39,7 +39,7 @@ DECLARE
     'public.purge_email_events()',
     'public.only_unlinks_deleted_users(jsonb, jsonb, text[])',
     'public.require_active_user()',
-    'public.close_user_sessions(uuid)',
+    'public.close_user_sessions(uuid, uuid)',
     'public.get_client_table_privileges()'
   ];
   d2_no_anon_keep_auth text[] := ARRAY[
@@ -105,12 +105,15 @@ BEGIN
 
   SELECT count(*) INTO storage_public_count
   FROM pg_policies
-  WHERE schemaname = 'storage' AND tablename = 'objects'
-    AND policyname IN ('User can upload own avatar', 'User can update own avatar', 'User can delete own avatar')
-    AND roles = '{public}';
+  WHERE schemaname = 'storage' AND tablename = 'objects' AND cmd <> 'SELECT'
+    AND (
+      roles <> '{authenticated}'
+      OR concat(qual, with_check) !~
+        CASE WHEN concat(qual, with_check) ~ '''app-assets''' THEN 'is_admin' ELSE 'is_active_user' END
+    );
   IF storage_public_count > 0 THEN
     RAISE EXCEPTION
-      'POST-SQUASH HARDENING REGRESSED (Class C): % avatar storage policies regressed to {public} role instead of {authenticated}.', storage_public_count;
+      'POST-SQUASH HARDENING REGRESSED (Class C): % storage write policies accept signed-out or deactivated users. Restore them TO authenticated with public.is_active_user() in each condition.', storage_public_count;
   END IF;
 
   FOREACH sig IN ARRAY d1_no_anon_no_auth LOOP

@@ -3,7 +3,7 @@
 import { QueryClient, QueryCache, QueryClientProvider } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { useState } from "react";
-import { useForgetPreviousAccount } from "@/lib/auth/use-forget-previous-account";
+import { useForgetPreviousUser } from "@/lib/auth/use-forget-previous-user";
 import { defaultQueryOptions } from "@/lib/query-defaults";
 import { reportError } from "@/lib/observability";
 
@@ -31,7 +31,7 @@ function QueryProvider({ children }: { children: React.ReactNode }) {
         defaultOptions: defaultQueryOptions,
       }),
   );
-  useForgetPreviousAccount(queryClient);
+  useForgetPreviousUser(queryClient);
 
   return (
     <QueryClientProvider client={queryClient}>

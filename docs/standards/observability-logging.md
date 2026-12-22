@@ -111,6 +111,7 @@ NNN    = sequential within domain (3 digits)
 | `PAY`   | Payments        | 402/422     | `PAY_001`, Payment failed             |
 | `RATE`  | Rate limiting   | 429         | `RATE_001`, Too many requests         |
 | `SYS`   | System/internal | 500         | `SYS_001`, Service unavailable        |
+| `EMAIL` | Email delivery  | none        | `EMAIL_004`, Provider not configured  |
 
 ### HTTP status decision guide
 

@@ -347,7 +347,7 @@ If data corruption equals financial loss, enforce at DB layer. Both layers must 
 
 ## Trigger Naming
 
-`set_{table}_{field}` | `sync_{data}_to_{dest}` | `validate_{constraint}` | `enforce_{policy}` | `broadcast_{table}_{change}`
+`set_{table}_{field}` | `sync_{data}_to_{dest}` | `validate_{constraint}` | `enforce_{policy}` | `broadcast_{table}_{change}` | `on_auth_user_{event}` (triggers on `auth.users`)
 
 ```sql
 -- ✅ WHEN clause: skip when irrelevant column unchanged

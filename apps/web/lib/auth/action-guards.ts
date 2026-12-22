@@ -1,7 +1,7 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 
 import { createClient } from "@/lib/supabase/server";
-import { recordRefusal } from "@/lib/audit/record-refusal";
+import { recordRefusal, type RefusalReason } from "@/lib/audit/record-refusal";
 import { logError } from "@/lib/logging";
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { actionFail, type ActionError } from "@/lib/actions/types";
@@ -31,12 +31,13 @@ export async function requireAuthAction(): Promise<AuthContext | ActionError> {
 async function refuse(
   user: User,
   attemptedAction: string | undefined,
-  refusal: ActionError,
+  reason: Extract<RefusalReason, "deactivated" | "forbidden">,
+  message: string,
 ): Promise<ActionError> {
   if (attemptedAction) {
-    await recordRefusal({ actorId: user.id, attemptedAction, reason: refusal.error.code });
+    await recordRefusal({ actorId: user.id, attemptedAction, reason });
   }
-  return refusal;
+  return actionFail(reason, message);
 }
 
 export async function requireActiveUserAction(
@@ -54,11 +55,7 @@ export async function requireActiveUserAction(
   }
   const profile = result.profile;
   if (!profile.is_active) {
-    return refuse(
-      auth.user,
-      attemptedAdminAction,
-      actionFail("deactivated", "Your account is deactivated."),
-    );
+    return refuse(auth.user, attemptedAdminAction, "deactivated", "Your account is deactivated.");
   }
   return { ...auth, profile };
 }
@@ -73,7 +70,8 @@ export async function requireRoleAction(
     return refuse(
       ctx.user,
       attemptedAction,
-      actionFail("forbidden", "You do not have permission to perform this action."),
+      "forbidden",
+      "You do not have permission to perform this action.",
     );
   }
   return ctx;
