@@ -197,6 +197,21 @@ it("keeps what was typed on /sign-up, asks for each new version and records the 
   await waitFor(() => expect(mockRecordConsent).toHaveBeenCalledExactlyOnceWith("2,2"));
 });
 
+it.each(["/confirm", "/login"])(
+  "%s says that the terms changed after it showed them",
+  async (path) => {
+    published.version = 1;
+    await open(path);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+
+    await publish(2);
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "The terms changed while this page was open. Read them before you continue.",
+    );
+  },
+);
+
 it("does not use the one-time code of /confirm when it refreshes", async () => {
   await open("/confirm");
   await publish(1);

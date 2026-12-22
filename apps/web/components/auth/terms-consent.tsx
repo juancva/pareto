@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { Checkbox } from "@/components/ui/checkbox";
 
@@ -31,11 +32,19 @@ function LegalLinks() {
   );
 }
 
-export function ContinuingAcceptsTerms() {
+export function ContinuingAcceptsTerms({ shownVersions }: { shownVersions: string }) {
+  const [firstShownVersions] = useState(shownVersions);
+
   return (
-    <p className="text-muted-foreground text-sm">
-      By continuing, you accept the <LegalLinks />.
-    </p>
+    <div className="flex flex-col gap-2">
+      <p className="text-muted-foreground text-sm">
+        By continuing, you accept the <LegalLinks />.
+      </p>
+      <p role="status" className="text-sm font-medium empty:hidden">
+        {shownVersions !== firstShownVersions &&
+          "The terms changed while this page was open. Read them before you continue."}
+      </p>
+    </div>
   );
 }
 

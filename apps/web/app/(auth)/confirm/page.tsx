@@ -74,7 +74,7 @@ export default async function Page({
           <ConfirmLinkForm
             buttonLabel={copy.button}
             fields={fields}
-            terms={shownVersions && <ContinuingAcceptsTerms />}
+            terms={shownVersions && <ContinuingAcceptsTerms shownVersions={shownVersions} />}
             warning={
               signedInUser && (
                 <Alert>

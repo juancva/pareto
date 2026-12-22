@@ -111,7 +111,7 @@ export function OAuthButtons({ shownVersions, returnUrl, className }: OAuthButto
         ))}
       </div>
 
-      {shownVersions && <ContinuingAcceptsTerms />}
+      {shownVersions && <ContinuingAcceptsTerms shownVersions={shownVersions} />}
 
       <p role="alert" aria-live="assertive" className="text-destructive text-center text-sm">
         {error ?? ""}
