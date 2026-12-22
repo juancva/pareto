@@ -54,6 +54,7 @@ vi.mock("@/components/admin/avatar-uploader", () => ({
 import { AppError, ERROR_TEXT } from "@repo/db/errors";
 import { toast } from "@/components/ui/sonner";
 import { EditUserDialog } from "@/components/admin/edit-user-dialog";
+import { RAW_ADMIN_USER, rawUsersPage } from "../../utils/raw-admin-user";
 
 const user: AdminUser = {
   id: "00000000-0000-0000-0000-000000000001",
@@ -70,27 +71,6 @@ const user: AdminUser = {
   lastSignInAt: null,
   lastActiveAt: null,
 };
-
-const SAVED_WITH_PHOTO = {
-  id: user.id,
-  email: user.email,
-  first_name: "Test",
-  last_name: "User",
-  avatar_url: "path/to/avatar",
-  app_role: "standard",
-  org_role: "member",
-  is_active: true,
-  created_at: user.createdAt,
-  updated_at: "version-2",
-  deactivated_at: null,
-  last_sign_in_at: null,
-  last_active_at: null,
-};
-
-const pageOf = (rows: unknown[]) => ({
-  data: { data: rows, total: rows.length, page: 1, page_size: 10, total_pages: 1 },
-  error: null,
-});
 
 const adminUser: AdminUser = { ...user, appRole: "admin" };
 
@@ -272,13 +252,15 @@ describe("EditUserDialog", () => {
       readSavedUrl: expect.any(Function),
     });
     const [{ readSavedUrl }] = removeUnusedAvatars.mock.calls[0] ?? [];
-    rpc.mockResolvedValue(pageOf([SAVED_WITH_PHOTO]));
+    rpc.mockResolvedValue(
+      rawUsersPage([{ ...RAW_ADMIN_USER, id: user.id, avatar_url: "path/to/avatar" }]),
+    );
     expect(await readSavedUrl()).toMatch(/\/path\/to\/avatar\?v=/);
     expect(rpc).toHaveBeenLastCalledWith(
       "get_admin_users",
       expect.objectContaining({ p_search: user.id }),
     );
-    rpc.mockResolvedValue(pageOf([]));
+    rpc.mockResolvedValue(rawUsersPage([]));
     await expect(readSavedUrl()).rejects.toMatchObject({ code: "not_found" });
   });
 

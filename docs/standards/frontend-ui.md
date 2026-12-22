@@ -147,7 +147,7 @@ Filter layout: 1-3 inline · 4-6 hybrid (inline + `Filters(N)` Sheet) · 7+ full
 
 **Pagination:**
 
-- Offset (admin/search): `DataTablePagination` (`FIXED_ADMIN_TABLE_PAGE_SIZE` = 10; generic default = 20). Controls `basis-full justify-between` below `lg`.
+- Offset (admin/search): `DataTable` with `DataTablePagination`, 10 rows by default. `DataTable` never sorts, filters or pages by itself: the RPC does. Controls `basis-full justify-between` below `lg`.
 - Cursor (audit logs/feeds): `CursorPagination`. Never offset for append-only tables.
 - Response envelope contract: [data-fetching.md](data-fetching.md) (flat snake_case).
 

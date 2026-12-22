@@ -27,6 +27,7 @@ vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.
 import { toast } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AdminUsersTable } from "@/components/admin/admin-users-table";
+import { RAW_ADMIN_USER, rawUsersPage } from "../../utils/raw-admin-user";
 
 class ResizeObserverStub {
   observe() {}
@@ -35,19 +36,10 @@ class ResizeObserverStub {
 }
 
 const user = (id: string, email: string) => ({
+  ...RAW_ADMIN_USER,
   id,
   email,
-  first_name: "Maria",
-  last_name: "Garcia",
-  avatar_url: null,
   app_role: id === ADMIN ? "admin" : "standard",
-  org_role: "member",
-  is_active: true,
-  created_at: "2025-02-01T00:00:00Z",
-  updated_at: "2025-02-01T00:00:00Z",
-  deactivated_at: null,
-  last_sign_in_at: null,
-  last_active_at: null,
 });
 
 type Answer = { data: unknown; error: unknown };
@@ -55,12 +47,7 @@ let deactivate: () => Promise<Answer>;
 
 function openTableOf(row: ReturnType<typeof user>) {
   mockRpc.mockImplementation((name: string) =>
-    name === "deactivate_user"
-      ? deactivate()
-      : Promise.resolve({
-          data: { data: [row], total: 1, page: 1, page_size: 10, total_pages: 1 },
-          error: null,
-        }),
+    name === "deactivate_user" ? deactivate() : Promise.resolve(rawUsersPage([row])),
   );
   render(
     <NuqsTestingAdapter>

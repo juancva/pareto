@@ -26,6 +26,11 @@ const resolvePolicy = (opts?: SanitizeOpts): ScrubPolicy => {
   return emailKeyMode === DB_POLICY.emailKeyMode ? DB_POLICY : { ...DB_POLICY, emailKeyMode };
 };
 
+export function sanitize(
+  input: Record<string, unknown>,
+  opts?: SanitizeOpts,
+): Record<string, unknown>;
+export function sanitize(input: unknown, opts?: SanitizeOpts): unknown;
 export function sanitize(input: unknown, opts?: SanitizeOpts): unknown {
   return scrub(input, resolvePolicy(opts));
 }

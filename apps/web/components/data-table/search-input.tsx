@@ -15,21 +15,17 @@ interface SearchInputProps {
   className?: string;
 }
 
-export function SearchInput({
-  onChange,
-  placeholder = "Search...",
-  "aria-label": ariaLabel = "Search",
-  defaultValue = "",
-  minLength = 3,
-  className,
-}: SearchInputProps) {
+type DebouncedSearchOptions = Required<
+  Pick<SearchInputProps, "onChange" | "defaultValue" | "minLength">
+>;
+
+function useDebouncedSearch({ onChange, defaultValue, minLength }: DebouncedSearchOptions) {
   const [value, setValue] = useState(defaultValue);
-  const hintId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
   const onChangeRef = useRef(onChange);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const isFirstRender = useRef(true);
   const lastFiredRef = useRef(defaultValue);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     onChangeRef.current = onChange;
@@ -41,49 +37,47 @@ export function SearchInput({
     }
   }, [defaultValue]);
 
+  const fire = useCallback((search: string) => {
+    onChangeRef.current(search);
+    lastFiredRef.current = search;
+  }, []);
+
   useEffect(() => {
     if (isFirstRender.current) {
       isFirstRender.current = false;
       return;
     }
 
-    const shouldFire = value.length === 0 || value.length >= minLength;
-    const droppedBelowThreshold =
-      value.length > 0 && value.length < minLength && lastFiredRef.current.length >= minLength;
+    const isTooShort = value.length > 0 && value.length < minLength;
+    if (isTooShort && lastFiredRef.current.length < minLength) return;
 
-    if (droppedBelowThreshold) {
-      timerRef.current = setTimeout(() => {
-        onChangeRef.current("");
-        lastFiredRef.current = "";
-      }, 300);
-      return () => clearTimeout(timerRef.current);
-    }
-
-    if (!shouldFire) return;
-
-    timerRef.current = setTimeout(() => {
-      onChangeRef.current(value);
-      lastFiredRef.current = value;
-    }, 300);
+    timerRef.current = setTimeout(() => fire(isTooShort ? "" : value), 300);
     return () => clearTimeout(timerRef.current);
-  }, [value, minLength]);
+  }, [value, minLength, fire]);
 
-  const handleClear = useCallback(() => {
+  const clear = () => {
     clearTimeout(timerRef.current);
     setValue("");
-    onChangeRef.current("");
-    lastFiredRef.current = "";
-  }, []);
+    fire("");
+  };
 
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      if (e.key === "Escape") {
-        handleClear();
-      }
-    },
-    [handleClear],
-  );
+  return { value, setValue, clear, inputRef };
+}
 
+export function SearchInput({
+  onChange,
+  placeholder = "Search...",
+  "aria-label": ariaLabel = "Search",
+  defaultValue = "",
+  minLength = 3,
+  className,
+}: SearchInputProps) {
+  const { value, setValue, clear, inputRef } = useDebouncedSearch({
+    onChange,
+    defaultValue,
+    minLength,
+  });
+  const hintId = useId();
   const showHint = value.length > 0 && value.length < minLength;
 
   return (
@@ -95,7 +89,9 @@ export function SearchInput({
           placeholder={placeholder}
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          onKeyDown={handleKeyDown}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") clear();
+          }}
           className="pr-8 pl-8"
           aria-label={ariaLabel}
           aria-describedby={showHint ? hintId : undefined}
@@ -103,7 +99,7 @@ export function SearchInput({
         {value.length > 0 && (
           <button
             type="button"
-            onClick={handleClear}
+            onClick={clear}
             className="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-1 transition-colors focus-visible:ring-2 focus-visible:outline-none"
             aria-label="Clear search"
           >

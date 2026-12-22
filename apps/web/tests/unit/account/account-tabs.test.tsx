@@ -1,14 +1,26 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
+
+type DialogProps = { open: boolean; onOpenChange: (open: boolean) => void };
 
 vi.mock("@/components/account/profile-form", () => ({
   ProfileForm: () => <div data-testid="profile-form" />,
 }));
 vi.mock("@/components/account/change-password-dialog", () => ({
-  ChangePasswordDialog: () => <div data-testid="change-password-dialog" />,
+  ChangePasswordDialog: ({ open, onOpenChange }: DialogProps) =>
+    open ? (
+      <div role="dialog" aria-label="Change password">
+        <button onClick={() => onOpenChange(false)}>Close</button>
+      </div>
+    ) : null,
 }));
 vi.mock("@/components/account/change-email-dialog", () => ({
-  ChangeEmailDialog: () => <div data-testid="change-email-dialog" />,
+  ChangeEmailDialog: ({ open, onOpenChange }: DialogProps) =>
+    open ? (
+      <div role="dialog" aria-label="Change email">
+        <button onClick={() => onOpenChange(false)}>Close</button>
+      </div>
+    ) : null,
 }));
 vi.mock("@/components/account/appearance-settings", () => ({
   AppearanceSettings: () => <div data-testid="appearance-settings" />,
@@ -81,5 +93,19 @@ describe("AccountTabs — renders all three tab triggers", () => {
     expect(screen.getByRole("tab", { name: /profile/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /security/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /appearance/i })).toBeInTheDocument();
+  });
+});
+
+describe("AccountTabs — security", () => {
+  it.each([
+    ["change-password-trigger", "Change password"],
+    ["change-email-trigger", "Change email"],
+  ])("%s opens only its dialog, which can be closed", (trigger, dialog) => {
+    render(<AccountTabs email="user@example.com" activeTab="security" basePath="/admin/account" />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByTestId(trigger));
+    expect(screen.getByRole("dialog")).toHaveAccessibleName(dialog);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
