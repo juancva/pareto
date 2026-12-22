@@ -1,27 +1,7 @@
-/**
- * Shared error tracking helper for storage Edge Functions.
- *
- * Combines structured console logging (logger) with DB persistence (log_event RPC)
- * so every error has both an immediate observable signal and a durable audit trail.
- * The RPC call is best-effort: failures are logged but never rethrown, so error
- * tracking can never cascade into the handler that called it.
- *
- * Usage:
- *   import { makeTrackError } from "../_shared/track-error.ts";
- *   const trackError = makeTrackError(SOURCE, adminSupabase);
- *   await trackError("something failed", { user_id, error: err.message });
- */
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import type { Database } from "./database.types.ts";
 import { logger } from "./logger.ts";
 
-/**
- * Returns a trackError function bound to a specific source name and adminSupabase
- * client. Callers create this once at module level alongside createServiceClient().
- *
- * @param source  - Function name / source label (e.g. "storage-delete-file").
- * @param admin   - Service-role Supabase client (no auth state, log_event only).
- */
 export function makeTrackError(
   source: string,
   admin: SupabaseClient<Database>,

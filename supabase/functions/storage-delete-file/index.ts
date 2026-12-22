@@ -1,23 +1,3 @@
-/**
- * storage-delete-file
- *
- * Replaces the `deleteFile` Server Action for cross-platform use.
- * Soft-deletes a file: marks the DB row deleted_at FIRST, then removes the
- * Storage object. If Storage cleanup fails post-soft_delete, the file is
- * already invisible to the user (deleted_at) and a janitor cron can retry.
- *
- * Order rationale: orphan-storage is recoverable via janitor;
- * orphan-row visible to the user is not. Always make the DB the source of truth.
- *
- * Rate limit: 20 uploads/min per user (key: "storage:{userId}").
- * Auth: Bearer JWT from Authorization header; validated via getUser().
- *
- * Input:  { fileId }
- * Output: { data: { deleted: true }, error: null }
- *
- * ADR-0062, ADR-0089, ADR-0090.
- */
-
 import { corsHeaders } from "../_shared/cors.ts";
 import { envelopeOk, envelopeError } from "../_shared/envelope.ts";
 import { createAuthClient, createServiceClient } from "../_shared/supabase-client.ts";
@@ -32,13 +12,10 @@ const RATE_LIMIT_CONFIG = { maxRequests: 20, windowSeconds: 60 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// service-only: do not setSession on this client. Shared across concurrent
-// requests in the same Deno isolate; only used for log_event RPC writes
-// to system_logs (no auth state attached).
+// WHY: never call setSession here; concurrent requests in the isolate share this client.
 const adminSupabase = createServiceClient();
 const trackError = makeTrackError(SOURCE, adminSupabase);
 
-// Core handler (exported for tests; no top-level Deno.serve when under test).
 export async function handler(req: Request): Promise<Response> {
   const origin = req.headers.get("Origin");
 
@@ -50,7 +27,6 @@ export async function handler(req: Request): Promise<Response> {
     return new Response("Method Not Allowed", { status: 405 });
   }
 
-  // 1. Auth
   const authHeader = req.headers.get("Authorization");
   if (!authHeader?.startsWith("Bearer ")) {
     return envelopeError("unauthorized", "Missing or invalid Authorization header", 401, {
@@ -68,7 +44,6 @@ export async function handler(req: Request): Promise<Response> {
     return envelopeError("unauthorized", "Unauthorized", 401, { origin });
   }
 
-  // 2. Rate limit (per-operation key so a create flood cannot starve deletes)
   const rateLimitKey = `storage:delete:${user.id}`;
   const rateLimitResult = checkRateLimit(rateLimitKey, RATE_LIMIT_CONFIG);
   const rlHeaders = { ...corsHeaders(origin), ...rateLimitHeaders(rateLimitResult) };
@@ -91,16 +66,11 @@ export async function handler(req: Request): Promise<Response> {
     );
   }
 
-  // 3. Body size cap (before JSON parse; OOM defense per slice-3 S3-EC01).
-  //    delete-file accepts only {fileId} as a UUID. 32 KB matches the storage
-  //    -create-upload-url / -confirm-file cap; 8 KB would also work but the
-  //    common cap simplifies the per-EF reasoning.
   const cap = await readWithBodyCap(req, 32_000);
   if (!cap.ok) {
     return envelopeError("payload_too_large", "Request payload too large", 413, { origin });
   }
 
-  // 3b. Parse body
   let body: { fileId?: unknown };
   try {
     body = JSON.parse(cap.raw);
@@ -110,15 +80,12 @@ export async function handler(req: Request): Promise<Response> {
 
   const { fileId } = body;
 
-  // 4. Validate.
-  // Note: invalid UUID format maps to 404 (not 400) on purpose. Same code as
-  // P0002 below so callers cannot distinguish "garbage input" from "valid UUID
-  // not owned by me", which defeats enumeration probes.
+  // WHY: answer 404, not 400, so callers cannot probe which ids exist.
   if (typeof fileId !== "string" || !UUID_RE.test(fileId)) {
     return envelopeError("not_found", "File not found.", 404, { origin });
   }
 
-  // 5. Business logic: soft delete in DB FIRST (C2 fix order)
+  // WHY: soft-delete the row first, so a storage failure never leaves a visible broken file.
   try {
     const { data, error } = await supabase.rpc("soft_delete_user_file", {
       p_file_id: fileId,
@@ -151,15 +118,11 @@ export async function handler(req: Request): Promise<Response> {
       return envelopeError("unexpected", "An unexpected error occurred.", 500, { origin });
     }
 
-    // Storage cleanup AFTER DB soft delete (C2 fix order).
-    // If this fails, the user already sees the file as removed; a janitor cron
-    // can retry. Return success to the client regardless.
     const { error: storageError } = await supabase.storage
       .from(payload.bucket)
       .remove([payload.storage_path]);
 
     if (storageError) {
-      // Best-effort: log critical but do not fail the response
       trackError("storage cleanup failed post-soft_delete (orphan_storage)", {
         user_id: user.id,
         fileId,
@@ -170,8 +133,6 @@ export async function handler(req: Request): Promise<Response> {
       });
     }
 
-    // Audit log. Fire-and-forget: do not block the happy-path response on log
-    // RPC latency. Failures still surface via logger.warn for observability.
     adminSupabase
       .rpc("log_event", {
         p_level: "info",

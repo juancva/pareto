@@ -1,17 +1,8 @@
-/**
- * Dedup helpers — unit tests.
- *
- * Verifies the core idempotency invariant: a key is suppressed only within
- * the TTL window, AND only after recordSent is called (a failed send must
- * NOT suppress the retry).
- *
- * Run: deno test supabase/functions/send-email-hook/ --allow-env --allow-net --allow-read --node-modules-dir=auto
- */
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 
 import { pruneExpired, recordSent, shouldSuppress } from "./dedup.ts";
 
-const TTL = 5 * 60 * 1000; // 5 min, same as production constant
+const TTL = 5 * 60 * 1000;
 
 Deno.test("shouldSuppress: key never recorded → not suppressed", () => {
   const store = new Map<string, number>();
@@ -27,7 +18,7 @@ Deno.test("shouldSuppress: key recorded within TTL → suppressed", () => {
 
 Deno.test("shouldSuppress: key recorded, TTL expired → not suppressed", () => {
   const store = new Map<string, number>();
-  const seenAt = Date.now() - TTL - 1; // one ms past expiry
+  const seenAt = Date.now() - TTL - 1;
   recordSent(store, "key1", seenAt);
   assertEquals(shouldSuppress(store, "key1", Date.now(), TTL), false);
 });

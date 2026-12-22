@@ -1,11 +1,3 @@
-/**
- * Unit tests for buildActionUrl: the correctness surface of every auth email.
- *
- * Run: deno test supabase/functions/send-email-hook/build-action-url.test.ts
- *
- * A wrong URL here means a user clicks a link that does not verify their token.
- * Each test pins one action-type -> /confirm contract.
- */
 import { assertEquals, assertThrows } from "jsr:@std/assert@1";
 
 import { buildActionUrl } from "./build-action-url.ts";
@@ -89,6 +81,5 @@ Deno.test("empty siteUrl throws", () => {
 Deno.test("token_hash is URL-encoded", () => {
   const weird = "abc/def+ghi=";
   const url = new URL(buildActionUrl("magiclink", weird, SITE, null));
-  // Decoded value must round-trip exactly.
   assertEquals(url.searchParams.get("token_hash"), weird);
 });

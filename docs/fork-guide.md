@@ -10,7 +10,7 @@ have to sequence them by hand.
 
 - **Supabase (fully supported):** it runs `create-project.sh`, boots the fork with `pnpm dev:start`
   (env + correct port), verifies with `pnpm typecheck`, then points you to brand + `/setup-providers`
-  + the pre-fork security checklist. End state: app on localhost with working login.
+  - the pre-fork security checklist. End state: app on localhost with working login.
 - **GCP / Convex / other:** it tells you that backend is not implemented yet, leaves a clean working
   base (no strip), and opens a `/handoff` planning thread to design it.
 
@@ -41,10 +41,10 @@ ahead of time is speculative scaffolding the template deliberately avoids.
 
 Pareto ships two fork profiles. Pick one based on how much template history you want to inherit.
 
-| Profile | Command | ADRs in `docs/decisions/` | When to choose |
-|---------|---------|---------------------------|----------------|
-| **Full** (default) | `./scripts/create-project.sh <name>` | ~94 (all Pareto-as-product history) | Long-term product, multi-team, want full decision context to learn from |
-| **Light** | `./scripts/create-project-light.sh <name>` | ~10 (foundational only) | Proof-of-concept, side project, solo dev who wants a clean slate |
+| Profile            | Command                                    | ADRs in `docs/decisions/`           | When to choose                                                          |
+| ------------------ | ------------------------------------------ | ----------------------------------- | ----------------------------------------------------------------------- |
+| **Full** (default) | `./scripts/create-project.sh <name>`       | ~94 (all Pareto-as-product history) | Long-term product, multi-team, want full decision context to learn from |
+| **Light**          | `./scripts/create-project-light.sh <name>` | ~10 (foundational only)             | Proof-of-concept, side project, solo dev who wants a clean slate        |
 
 Both profiles share the same code, standards, agents, rules, and migrations. The only difference is the ADR set:
 
@@ -71,15 +71,15 @@ The full command handles everything: copy, cleanup, git init, and GitHub repo cr
 
 ## Pre-requisites
 
-| Tool           | Check command        | Install                              |
-| -------------- | -------------------- | ------------------------------------ |
-| Docker Desktop | `docker info`        | docker.com                           |
-| Supabase CLI   | `supabase --version` | `brew install supabase/tap/supabase` |
-| GitHub CLI     | `gh auth status`     | `brew install gh`                    |
-| pnpm           | `pnpm --version`     | `npm install -g pnpm`                |
-| jq (optional)  | `jq --version`       | `brew install jq`                    |
-| stripe-cli (optional) | `stripe --version` | `brew install stripe/stripe-cli/stripe` |
-| cloudflared (optional) | `cloudflared --version` | `brew install cloudflared` |
+| Tool                   | Check command           | Install                                 |
+| ---------------------- | ----------------------- | --------------------------------------- |
+| Docker Desktop         | `docker info`           | docker.com                              |
+| Supabase CLI           | `supabase --version`    | `brew install supabase/tap/supabase`    |
+| GitHub CLI             | `gh auth status`        | `brew install gh`                       |
+| pnpm                   | `pnpm --version`        | `npm install -g pnpm`                   |
+| jq (optional)          | `jq --version`          | `brew install jq`                       |
+| stripe-cli (optional)  | `stripe --version`      | `brew install stripe/stripe-cli/stripe` |
+| cloudflared (optional) | `cloudflared --version` | `brew install cloudflared`              |
 
 ## What the Script Does
 
@@ -97,8 +97,8 @@ Decide them consciously at fork time, before Phase D (domain schema), because th
 far cheaper to set now than to retrofit later. The template ships a sensible default for
 each; opt in only when your product needs the alternative.
 
-| Decision | Template default | Opt in if... | Blueprint |
-| --- | --- | --- | --- |
+| Decision                                                                                       | Template default                                                           | Opt in if...                                                                                | Blueprint                                      |
+| ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------- |
 | **Multi-org per user** (one user belongs to many organizations, with a different role in each) | Single-org per user (`org_role` on `profiles`; one org created per signup) | Your product is a collaboration tool, marketplace, agency, or anything with an org switcher | `docs/specs/multi-org-readiness.md` (ADR-0118) |
 
 How to opt in: read the blueprint's re-evaluation note first, then hand it to
@@ -114,11 +114,11 @@ refactor against the live code. The default needs no action.
 
 ### Must customize (Phase B)
 
-| File                             | What to change                                            |
-| -------------------------------- | --------------------------------------------------------- |
-| `CLAUDE.md`                                  | Fill in `<FILL_IN>` placeholders (project purpose, routes, PM tool). Auto-generated from template by the script. |
-| `package.json`                               | Description (name already set by script)                               |
-| `supabase/config.toml`                       | Verify project_id (already set by script)                              |
+| File                   | What to change                                                                                                   |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `CLAUDE.md`            | Fill in `<FILL_IN>` placeholders (project purpose, routes, PM tool). Auto-generated from template by the script. |
+| `package.json`         | Description (name already set by script)                                                                         |
+| `supabase/config.toml` | Verify project_id (already set by script)                                                                        |
 
 ### Branding assets (logo, favicon, email logo)
 
@@ -126,29 +126,29 @@ Pareto apps are **single-brand**: the brand lives in fixed assets, not a runtime
 exactly three brand assets, each in a known place. Replace these three files and your brand is set
 across app, browser tab, and emails (ADR-0130).
 
-| Asset | File to change | Format | Notes |
-| ----- | -------------- | ------ | ----- |
-| App logo (sidebar, auth, marketing) | `apps/web/components/pareto-logo.tsx` | SVG (inline) | One component, shared by all four web surfaces — edit the SVG and every surface updates. Stays fixed in code (not DB-driven). |
-| Favicon (browser tab) | `apps/web/app/icon.*` / `apps/web/app/favicon.ico` | square PNG/ICO | Static file; Next.js serves it cached. |
-| Email logo | `supabase/storage/app-assets/branding/email-logo.png` | **horizontal PNG** | Email clients do not render SVG, so this is a PNG. Served from Supabase Storage; `getBrand` derives the public URL from `SUPABASE_URL`. After replacing it, run `supabase db reset` (local) so the bucket re-seeds; on remote it uploads on the next `db push`/deploy. |
+| Asset                               | File to change                                        | Format             | Notes                                                                                                                                                                                                                                                                  |
+| ----------------------------------- | ----------------------------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App logo (sidebar, auth, marketing) | `apps/web/components/pareto-logo.tsx`                 | SVG (inline)       | One component, shared by all four web surfaces — edit the SVG and every surface updates. Stays fixed in code (not DB-driven).                                                                                                                                          |
+| Favicon (browser tab)               | `apps/web/app/icon.*` / `apps/web/app/favicon.ico`    | square PNG/ICO     | Static file; Next.js serves it cached.                                                                                                                                                                                                                                 |
+| Email logo                          | `supabase/storage/app-assets/branding/email-logo.png` | **horizontal PNG** | Email clients do not render SVG, so this is a PNG. Served from Supabase Storage; `getBrand` derives the public URL from `SUPABASE_URL`. After replacing it, run `supabase db reset` (local) so the bucket re-seeds; on remote it uploads on the next `db push`/deploy. |
 
 The email logo is intentionally NOT in `app_settings` (a fixed logo is a constant, not a setting).
 If you ever go white-label (per-tenant logos), re-introduce a setting then — see ADR-0130.
 
 ### Do NOT modify
 
-| Path                    | Why                                              |
-| ----------------------- | ------------------------------------------------ |
-| `components/ui/`        | shadcn/ui primitives (read-only by convention)   |
-| `docs/decisions/`       | Architecture Decision Records (~94 in Full, ~11 in Light; rest under `docs/archive/fork-light-adrs-archive/`) |
+| Path              | Why                                                                                                           |
+| ----------------- | ------------------------------------------------------------------------------------------------------------- |
+| `components/ui/`  | shadcn/ui primitives (read-only by convention)                                                                |
+| `docs/decisions/` | Architecture Decision Records (~94 in Full, ~11 in Light; rest under `docs/archive/fork-light-adrs-archive/`) |
 
 ### Typical customization phases
 
-| Phase | What                                               | Session |
-| ----- | -------------------------------------------------- | ------- |
-| B     | Project identity (CLAUDE.md placeholders)           | 1       |
-| C+E   | Provider wiring (Supabase remote + Vercel + Resend) via `/setup-providers` | 1 |
-| D     | Domain schema (your project's tables + RLS + seed) | 1-2     |
+| Phase | What                                                                       | Session |
+| ----- | -------------------------------------------------------------------------- | ------- |
+| B     | Project identity (CLAUDE.md placeholders)                                  | 1       |
+| C+E   | Provider wiring (Supabase remote + Vercel + Resend) via `/setup-providers` | 1       |
+| D     | Domain schema (your project's tables + RLS + seed)                         | 1-2     |
 
 #### Phase C+E: Provider wiring
 
@@ -220,7 +220,30 @@ Required vars (the dev server fails fast if missing): `NEXT_PUBLIC_SUPABASE_URL`
 dev, prod URL in production: it drives canonical URLs in JSON-LD, OG tags, sitemap, and auth
 email redirects).
 
-Going to production: uncomment the `[remotes.production]` block in `supabase/config.toml` per its inline checklist (gates dev-only auth defaults), and walk `~/.agents/skills/standards/reference/security-principles.md` (ALLOWED_ORIGINS, prod auth overrides, verified sending domain) before the first non-local deploy.
+Going to production: add the block below to `supabase/config.toml` (it replaces the relaxed local auth defaults), and walk `~/.agents/skills/standards/reference/security-principles.md` (ALLOWED_ORIGINS, prod auth overrides, verified sending domain) before the first non-local deploy.
+
+1. Set `project_id` to the production project ref and replace `<FILL_IN_PROD_DOMAIN>`.
+2. Tighten the session limits for sensitive data: fintech or healthcare `8h` / `30m`, internal admin tools `12h` / `1h`, consumer SaaS `24h` / `8h`.
+3. Invite-only app: also set `enable_signup = false` under `[remotes.production.auth]` and `[remotes.production.auth.email]`.
+4. Run `supabase db push --project-ref <prod-ref>`, then check in the dashboard that "Confirm email" is ON and that the rate limits are the production values.
+
+```toml
+[remotes.production]
+project_id = "<FILL_IN_PROD_REF>"
+
+[remotes.production.auth]
+site_url = "https://<FILL_IN_PROD_DOMAIN>"
+additional_redirect_urls = ["https://<FILL_IN_PROD_DOMAIN>/**"]
+
+[remotes.production.auth.email]
+enable_confirmations = true
+secure_password_change = true
+max_frequency = "60s"
+
+[remotes.production.auth.sessions]
+timebox = "8h"
+inactivity_timeout = "30m"
+```
 
 ### `app_role` JWT claim (auth hook): manual enable on remote
 

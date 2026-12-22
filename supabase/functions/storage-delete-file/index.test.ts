@@ -1,11 +1,3 @@
-/**
- * P1: storage-delete-file guard ordering (CORS, method, auth). This EF soft-deletes
- * a user file (storage object + DB row); the boundary that matters is rejecting
- * unauthenticated callers before any deletion. The delete happy path needs a live
- * user + an owned file and is covered by the gated integration layer, not here.
- *
- * Runtime: Deno. STORAGE_DELETE_FILE_TEST=1 suppresses top-level Deno.serve.
- */
 Deno.env.set("STORAGE_DELETE_FILE_TEST", "1");
 Deno.env.set("ENV", "development");
 Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");

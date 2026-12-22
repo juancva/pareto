@@ -1,9 +1,3 @@
-/**
- * Structured logger for Deno Edge Functions.
- * Outputs JSON to stdout (captured by Supabase logging infrastructure).
- * Edge Functions cannot import lib/logging/ (Node runtime); this is the Deno equivalent.
- */
-
 type LogLevel = "info" | "warn" | "error";
 
 interface LogEntry {

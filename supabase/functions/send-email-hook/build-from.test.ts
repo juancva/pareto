@@ -1,7 +1,3 @@
-/**
- * Unit tests for buildFrom: From-header composition.
- * Run: deno test supabase/functions/send-email-hook/build-from.test.ts
- */
 import { assertEquals, assertThrows } from "jsr:@std/assert@1";
 
 import { buildFrom } from "./build-from.ts";

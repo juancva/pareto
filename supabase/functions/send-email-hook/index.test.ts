@@ -1,17 +1,3 @@
-/**
- * P0 deploy gate: send-email-hook guard ordering (method, body cap, signature,
- * payload validation). These are the boundaries whose failure would let the hook
- * send arbitrary email or fail silently. The happy-path (render + transport) is
- * NOT covered here because it needs getBrand() (a live service-role DB call) and
- * a transport; that path is exercised by the B5 smoke test against local Supabase.
- *
- * Runtime: Deno. Run:
- *   deno test --allow-env --allow-net supabase/functions/send-email-hook/index.test.ts
- *
- * Env is set before importing index.ts: _shared/supabase-client.ts validates
- * SUPABASE_* at module load, and SEND_EMAIL_HOOK_TEST suppresses Deno.serve so
- * the test process can exit. Dynamic import runs after these assignments.
- */
 Deno.env.set("SEND_EMAIL_HOOK_TEST", "1");
 Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
 Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key");
@@ -44,7 +30,6 @@ function nowTs(): string {
   return String(Math.floor(Date.now() / 1000));
 }
 
-/** Build a POST Request with signed headers for the given body. */
 async function signedRequest(body: string, id = "msg_" + Math.random()): Promise<Request> {
   const ts = nowTs();
   return new Request("http://localhost/send-email-hook", {
@@ -92,8 +77,6 @@ Deno.test("tampered body returns 401 (signature over raw body)", async () => {
     email_data: { token_hash: "th", email_action_type: "signup", site_url: "http://x" },
   });
   const req = await signedRequest(body);
-  // Tamper after signing by building a new request with a different body but
-  // copying the signature headers.
   const tampered = new Request("http://localhost/send-email-hook", {
     method: "POST",
     headers: req.headers,
@@ -130,10 +113,6 @@ Deno.test("valid signature but missing user email returns 400", async () => {
   assertEquals(res.status, 400);
 });
 
-// Bug 1 (DEBT-018): an email_change confirmation must reach the NEW mailbox to prove
-// the user controls it (double_confirm_changes=false). If GoTrue omits new_email we
-// fail-closed with a 400 instead of silently sending the confirm link to the OLD
-// address. This guard runs before getBrand/transport, so it needs no live DB.
 Deno.test("email_change without new_email returns 400 (fail-closed)", async () => {
   const body = JSON.stringify({
     user: { email: "old@b.com" },

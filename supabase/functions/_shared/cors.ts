@@ -1,8 +1,3 @@
-/**
- * Centralized CORS module for all Edge Functions.
- * Origin whitelisting from ALLOWED_ORIGINS env var. Never wildcards.
- */
-
 const ALLOWED_ORIGINS =
   Deno.env
     .get("ALLOWED_ORIGINS")
@@ -10,11 +5,7 @@ const ALLOWED_ORIGINS =
     .map((o) => o.trim())
     .filter(Boolean) ?? [];
 
-// Strict CORS enforcement applies whenever ENV is NOT explicitly "development".
-// This prevents forks deployed to staging/preview without setting ENV=production
-// from silently bypassing origin checks. Only local development (ENV=development)
-// is exempt; every other environment (production, staging, preview, unset) must
-// declare ALLOWED_ORIGINS or the function will refuse to start.
+// WHY: treat an unset ENV as production, so a misconfigured deploy fails closed.
 if (!ALLOWED_ORIGINS.length && Deno.env.get("ENV") !== "development") {
   throw new Error(
     "ALLOWED_ORIGINS must be set when ENV is not 'development'. " +

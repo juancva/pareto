@@ -1,17 +1,3 @@
-/**
- * Unit tests for buildEmailLogoUrl: the email logo is a CONSTANT derived from the
- * Supabase Storage base URL (ADR-0130), NOT a runtime setting. Twin of the Node
- * coverage in apps/web/tests/unit/email/get-brand.test.ts (ADR-0080).
- *
- * getBrand() itself is not unit-tested here: it needs a live service-role DB call
- * (covered by the B5 smoke test). buildEmailLogoUrl is the pure, testable seam.
- *
- * Env is set before importing get-brand.ts: _shared/supabase-client.ts validates
- * SUPABASE_* at module load. Dynamic import runs after these assignments (a static
- * import would hoist above them). Same pattern as send-email-hook/index.test.ts.
- *
- * Run: deno test --allow-env supabase/functions/_shared/get-brand.test.ts
- */
 Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
 Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key");
 Deno.env.set("SUPABASE_ANON_KEY", "test-anon-key");

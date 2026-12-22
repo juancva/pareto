@@ -1,21 +1,3 @@
-/**
- * storage-create-upload-url
- *
- * Replaces the `createUploadUrl` Server Action for cross-platform use.
- * Validates inputs, generates a signed upload URL, and creates an unconfirmed
- * user_files row via create_user_file RPC.
- *
- * Rate limit: 20 uploads/min per user (key: "storage:{userId}").
- * Auth: Bearer JWT from Authorization header; validated via getUser().
- *
- * Input:  { bucket, fileName, mimeType, fileSize, entityType? }
- * Output: { data: { token, path, fileId }, error: null }
- *
- * Cross-platform: callable from web (supabase.functions.invoke) and mobile
- * (@repo/db supabase.functions.invoke). Both auto-attach the session token.
- * ADR-0062, ADR-0089, ADR-0090.
- */
-
 import { corsHeaders } from "../_shared/cors.ts";
 import { envelopeOk, envelopeError } from "../_shared/envelope.ts";
 import { createAuthClient, createServiceClient } from "../_shared/supabase-client.ts";
@@ -34,9 +16,7 @@ const SOURCE = "storage-create-upload-url";
 
 const RATE_LIMIT_CONFIG = { maxRequests: 20, windowSeconds: 60 };
 
-// service-only: do not setSession on this client. Shared across concurrent
-// requests in the same Deno isolate; only used for log_event RPC writes
-// to system_logs (no auth state attached).
+// WHY: never call setSession here; concurrent requests in the isolate share this client.
 const adminSupabase = createServiceClient();
 const trackError = makeTrackError(SOURCE, adminSupabase);
 
@@ -57,7 +37,6 @@ function sanitizeFileName(raw: string): string {
   return ext ? `${safeName}.${ext}` : safeName;
 }
 
-// Core handler (exported for tests; no top-level Deno.serve when under test).
 export async function handler(req: Request): Promise<Response> {
   const origin = req.headers.get("Origin");
 
@@ -69,7 +48,6 @@ export async function handler(req: Request): Promise<Response> {
     return new Response("Method Not Allowed", { status: 405 });
   }
 
-  // 1. Auth
   const authHeader = req.headers.get("Authorization");
   if (!authHeader?.startsWith("Bearer ")) {
     return envelopeError("unauthorized", "Missing or invalid Authorization header", 401, {
@@ -87,8 +65,6 @@ export async function handler(req: Request): Promise<Response> {
     return envelopeError("unauthorized", "Unauthorized", 401, { origin });
   }
 
-  // 2. Rate limit (per-operation key to prevent a single op from exhausting
-  // the bucket for sibling ops like delete/confirm)
   const rateLimitKey = `storage:create:${user.id}`;
   const rateLimitResult = checkRateLimit(rateLimitKey, RATE_LIMIT_CONFIG);
   const rlHeaders = { ...corsHeaders(origin), ...rateLimitHeaders(rateLimitResult) };
@@ -111,17 +87,18 @@ export async function handler(req: Request): Promise<Response> {
     );
   }
 
-  // 3. Body size cap (before JSON parse; OOM defense per slice-3 S3-EC01).
-  //    Storage create-upload-url accepts {bucket, fileName, mimeType, fileSize,
-  //    entityType?} — no field can legitimately be > ~4 KB combined. 32 KB is
-  //    8x the headroom and matches the storage-delete-file/-confirm-file cap.
   const cap = await readWithBodyCap(req, 32_000);
   if (!cap.ok) {
     return envelopeError("payload_too_large", "Request payload too large", 413, { origin });
   }
 
-  // 3b. Parse body
-  let body: { bucket?: unknown; fileName?: unknown; mimeType?: unknown; fileSize?: unknown; entityType?: unknown };
+  let body: {
+    bucket?: unknown;
+    fileName?: unknown;
+    mimeType?: unknown;
+    fileSize?: unknown;
+    entityType?: unknown;
+  };
   try {
     body = JSON.parse(cap.raw);
   } catch {
@@ -130,38 +107,28 @@ export async function handler(req: Request): Promise<Response> {
 
   const { bucket, fileName, mimeType, fileSize, entityType } = body;
 
-  // 4. Validate
   if (typeof bucket !== "string" || !ALLOWED_UPLOAD_BUCKETS.has(bucket)) {
     return envelopeError("invalid_bucket", "Invalid storage bucket.", 400, { origin });
   }
-  if (entityType !== undefined && (typeof entityType !== "string" || !ALLOWED_ENTITY_TYPES.has(entityType))) {
+  if (
+    entityType !== undefined &&
+    (typeof entityType !== "string" || !ALLOWED_ENTITY_TYPES.has(entityType))
+  ) {
     return envelopeError("invalid_entity_type", "Invalid entity type.", 400, { origin });
   }
   if (typeof mimeType !== "string" || !ALLOWED_MIME_TYPES.has(mimeType)) {
     return envelopeError("invalid_mime", "This file type is not allowed.", 400, { origin });
   }
-  if (
-    typeof fileSize !== "number" ||
-    fileSize <= 0 ||
-    fileSize > FILE_UPLOAD_MAX_SIZE_BYTES
-  ) {
+  if (typeof fileSize !== "number" || fileSize <= 0 || fileSize > FILE_UPLOAD_MAX_SIZE_BYTES) {
     const maxMB = Math.round(FILE_UPLOAD_MAX_SIZE_BYTES / 1_048_576);
-    return envelopeError(
-      "invalid_size",
-      `File size must be between 1 byte and ${maxMB} MB.`,
-      400,
-      { origin },
-    );
+    return envelopeError("invalid_size", `File size must be between 1 byte and ${maxMB} MB.`, 400, {
+      origin,
+    });
   }
   if (typeof fileName !== "string" || !fileName) {
     return envelopeError("invalid_file_name", "fileName is required.", 400, { origin });
   }
 
-  // 5. Business logic.
-  // Order: create_user_file RPC FIRST (DB row + ownership check via SECURITY
-  // DEFINER), then mint the signed upload URL. If the RPC fails, no orphan
-  // signed URL exists. If signed URL minting fails after the RPC succeeds, the
-  // orphan row is is_confirmed=false + queryable (janitor cleanup pattern).
   try {
     const safeName = sanitizeFileName(fileName);
     const ext = MIME_EXTENSIONS[mimeType] ?? "bin";
@@ -183,7 +150,6 @@ export async function handler(req: Request): Promise<Response> {
         error: rpcError.message,
         code: rpcError.code,
       });
-      // Map specific Postgres error codes
       if (rpcError.code === "42501") {
         return envelopeError("forbidden", "Not authorized.", 403, { origin });
       }
@@ -221,10 +187,7 @@ export async function handler(req: Request): Promise<Response> {
       );
     }
 
-    return envelopeOk(
-      { token: signedData.token, path: storagePath, fileId },
-      { origin },
-    );
+    return envelopeOk({ token: signedData.token, path: storagePath, fileId }, { origin });
   } catch (err) {
     trackError("Unexpected error in storage-create-upload-url", {
       user_id: user.id,

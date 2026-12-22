@@ -1,13 +1,3 @@
-/**
- * Resend wrapper for Deno Edge Functions.
- * Same pattern as lib/email/ but for the Deno runtime (cannot import from lib/).
- * Logging goes to stdout via logger (captured by Supabase platform logs).
- *
- * ADR-0080: Two-adapters policy. This Deno adapter and the Node adapter
- * (apps/web/lib/email/index.ts) MUST keep the same caller-facing semantics.
- * Any change to recipient handling, error codes, or guards must land in both
- * files in the same review cycle.
- */
 import { Resend } from "npm:resend@6";
 
 import { logger } from "./logger.ts";
@@ -16,14 +6,7 @@ export type SendEmailParams = {
   to: string | string[];
   subject: string;
   html: string;
-  /**
-   * Plain-text fallback. HTML-only emails receive spam-filter penalties.
-   * ADR-0080: text? parity with Node adapter (apps/web/lib/email/index.ts).
-   */
   text?: string;
-  /** Override the sender address. Format: "Name <addr@domain>" or bare "addr@domain".
-   *  When omitted, falls back to RESEND_FROM_EMAIL env var.
-   *  ADR-0080: same optional param exists in the Node adapter (apps/web/lib/email/index.ts). */
   from?: string;
   tags?: Array<{ name: string; value: string }>;
 };
@@ -33,11 +16,6 @@ export type SendEmailResult = {
   error: { code: string; message: string } | null;
 };
 
-/**
- * Sends an email via Resend from an Edge Function.
- * Returns { data, error } envelope with sanitized public messages.
- * Internal errors are logged to stdout for Supabase platform log capture.
- */
 export async function sendEmail({
   to,
   subject,
@@ -47,8 +25,6 @@ export async function sendEmail({
   tags,
 }: SendEmailParams): Promise<SendEmailResult> {
   const apiKey = Deno.env.get("RESEND_API_KEY");
-  // fromOverride (from caller, e.g. the hook passing "AppName <addr>") takes precedence;
-  // else require RESEND_FROM_EMAIL. ADR-0080: same precedence rule as the Node adapter.
   const fromEnv = Deno.env.get("RESEND_FROM_EMAIL");
   if (!fromOverride && !fromEnv) {
     throw new Error("RESEND_FROM_EMAIL is required. Set it via `supabase secrets set`.");

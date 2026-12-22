@@ -1,19 +1,3 @@
-/**
- * Confirmation / signup email template for the GoTrue send-email hook.
- *
- * ADR-0080: Two-adapters parity. This Deno template is the hook-path equivalent
- * of the Node GoTrue baked-HTML confirmation template. When Fase 2 creates
- * apps/web/lib/email/components/EmailLayout.tsx and a confirmation template,
- * this file MUST stay visually identical to that Node version.
- *
- * Key differences from the GoTrue SMTP baked-HTML path:
- *   - actionUrl is the REAL pre-built URL passed by B2 (not a GoTrue {{ .ConfirmationURL }} placeholder).
- *   - No {{ .Token }} / {{ .TokenHash }} placeholders — the hook builds the URL itself.
- *   - logoUrl is an OPTIONAL prop; when absent, a text wordmark is shown instead of an image.
- *     Never render <Img src=""> — that breaks in most clients and causes spam flags.
- */
-// react-email pinned to 1.0.10 — SAME major as the Node templates (apps/web ^1.0.10)
-// for ADR-0080 render parity. Verified rendering in the Supabase edge runtime (Deno).
 import {
   Body,
   Button,
@@ -32,19 +16,12 @@ import React from "npm:react@19.2.0";
 
 import { styles } from "../../_shared/email-styles.ts";
 
-// F1: COLOR_TEXT_SECONDARY (~9:1 contrast) for the fallback action URL.
-// The URL carries the auth token — must be readable if CTA button fails.
-// Support-email links remain COLOR_TEXT_MUTED (truly supplementary).
 const COLOR_TEXT_SECONDARY = "#4a4a4a";
 
 export type ConfirmationEmailProps = {
-  /** Display name of the application (e.g. "Pareto"). */
   appName: string;
-  /** The full pre-built confirmation URL (token embedded by B2). */
   actionUrl: string;
-  /** Optional absolute URL of the brand logo (PNG/SVG, ≥2× for retina, ≤40px display height). */
   logoUrl?: string;
-  /** Support email shown in footer. */
   supportEmail?: string;
 };
 
@@ -60,9 +37,6 @@ export default function ConfirmationEmail({
       <Preview>Confirm your {appName} account</Preview>
       <Body style={styles.body}>
         <Container style={styles.container}>
-          {/* Brand header: logo image when available, text wordmark as fallback.
-              NEVER render <Img src=""> — an empty src causes broken-image icons
-              in clients and is a common spam trigger. */}
           <Section style={styles.header}>
             {logoUrl ? (
               <Img src={logoUrl} height={40} alt={appName} />

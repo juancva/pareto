@@ -1,11 +1,3 @@
-/**
- * P1: storage-create-upload-url guard ordering (CORS, method, auth). This EF mints
- * a signed upload URL; the boundary that matters is rejecting unauthenticated
- * callers before any storage/DB work. The signed-URL happy path needs a live user
- * + storage and is covered by the gated integration layer, not here.
- *
- * Runtime: Deno. STORAGE_CREATE_UPLOAD_URL_TEST=1 suppresses top-level Deno.serve.
- */
 Deno.env.set("STORAGE_CREATE_UPLOAD_URL_TEST", "1");
 Deno.env.set("ENV", "development");
 Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");

@@ -1,11 +1,3 @@
-/**
- * P1: storage-confirm-file guard ordering (CORS, method, auth). This EF promotes a
- * staged upload to a tracked file row; the boundary that matters is rejecting
- * unauthenticated callers before any DB write. The confirm happy path needs a live
- * user + a staged object and is covered by the gated integration layer, not here.
- *
- * Runtime: Deno. STORAGE_CONFIRM_FILE_TEST=1 suppresses top-level Deno.serve.
- */
 Deno.env.set("STORAGE_CONFIRM_FILE_TEST", "1");
 Deno.env.set("ENV", "development");
 Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");

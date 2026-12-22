@@ -1,20 +1,3 @@
-/**
- * storage-confirm-file
- *
- * Replaces the `confirmFileUpload` Server Action for cross-platform use.
- * Links a previously uploaded file to an entity. Idempotent: re-confirming
- * the same (entity_type, entity_id) returns success without re-logging audit.
- * Different entity returns conflict (40001).
- *
- * Rate limit: 20 uploads/min per user (key: "storage:{userId}").
- * Auth: Bearer JWT from Authorization header; validated via getUser().
- *
- * Input:  { fileId, entityType, entityId }
- * Output: { data: { confirmed: true }, error: null }
- *
- * ADR-0062, ADR-0089, ADR-0090.
- */
-
 import { corsHeaders } from "../_shared/cors.ts";
 import { envelopeOk, envelopeError } from "../_shared/envelope.ts";
 import { createAuthClient, createServiceClient } from "../_shared/supabase-client.ts";
@@ -30,13 +13,10 @@ const RATE_LIMIT_CONFIG = { maxRequests: 20, windowSeconds: 60 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// service-only: do not setSession on this client. Shared across concurrent
-// requests in the same Deno isolate; only used for log_event RPC writes
-// to system_logs (no auth state attached).
+// WHY: never call setSession here; concurrent requests in the isolate share this client.
 const adminSupabase = createServiceClient();
 const trackError = makeTrackError(SOURCE, adminSupabase);
 
-// Core handler (exported for tests; no top-level Deno.serve when under test).
 export async function handler(req: Request): Promise<Response> {
   const origin = req.headers.get("Origin");
 
@@ -48,7 +28,6 @@ export async function handler(req: Request): Promise<Response> {
     return new Response("Method Not Allowed", { status: 405 });
   }
 
-  // 1. Auth
   const authHeader = req.headers.get("Authorization");
   if (!authHeader?.startsWith("Bearer ")) {
     return envelopeError("unauthorized", "Missing or invalid Authorization header", 401, {
@@ -66,8 +45,6 @@ export async function handler(req: Request): Promise<Response> {
     return envelopeError("unauthorized", "Unauthorized", 401, { origin });
   }
 
-  // 2. Rate limit (per-operation key to prevent a single op from exhausting
-  // the bucket for sibling ops like create/delete)
   const rateLimitKey = `storage:confirm:${user.id}`;
   const rateLimitResult = checkRateLimit(rateLimitKey, RATE_LIMIT_CONFIG);
   const rlHeaders = { ...corsHeaders(origin), ...rateLimitHeaders(rateLimitResult) };
@@ -90,15 +67,11 @@ export async function handler(req: Request): Promise<Response> {
     );
   }
 
-  // 3. Body size cap (before JSON parse; OOM defense per slice-3 S3-EC01).
-  //    confirm-file accepts {fileId, entityType, entityId} — all UUIDs/short
-  //    strings. 32 KB matches the storage-create-upload-url / -delete-file cap.
   const cap = await readWithBodyCap(req, 32_000);
   if (!cap.ok) {
     return envelopeError("payload_too_large", "Request payload too large", 413, { origin });
   }
 
-  // 3b. Parse body
   let body: { fileId?: unknown; entityType?: unknown; entityId?: unknown };
   try {
     body = JSON.parse(cap.raw);
@@ -108,10 +81,7 @@ export async function handler(req: Request): Promise<Response> {
 
   const { fileId, entityType, entityId } = body;
 
-  // 4. Validate.
-  // Note: invalid UUID format maps to 404 (not 400) on purpose. Same code as
-  // P0002 below so callers cannot distinguish "garbage input" from "valid UUID
-  // not owned by me", which defeats enumeration probes.
+  // WHY: answer 404, not 400, so callers cannot probe which ids exist.
   if (typeof fileId !== "string" || !UUID_RE.test(fileId)) {
     return envelopeError("not_found", "File not found.", 404, { origin });
   }
@@ -122,7 +92,6 @@ export async function handler(req: Request): Promise<Response> {
     return envelopeError("invalid_entity_id", "Invalid entity ID format.", 400, { origin });
   }
 
-  // 5. Business logic
   try {
     const { data, error } = await supabase.rpc("confirm_user_file", {
       p_file_id: fileId,
@@ -131,7 +100,6 @@ export async function handler(req: Request): Promise<Response> {
     });
 
     if (error) {
-      // Different entity already confirmed (RAISE EXCEPTION ERRCODE 40001)
       if (error.code === "40001") {
         return envelopeError(
           "already_confirmed_different",
@@ -140,11 +108,9 @@ export async function handler(req: Request): Promise<Response> {
           { origin },
         );
       }
-      // Not found / not owned (P0002)
       if (error.code === "P0002") {
         return envelopeError("not_found", "File not found.", 404, { origin });
       }
-      // RLS violation
       if (error.code === "42501") {
         return envelopeError("forbidden", "Not authorized.", 403, { origin });
       }
@@ -168,8 +134,6 @@ export async function handler(req: Request): Promise<Response> {
       return envelopeError("unexpected", "An unexpected error occurred.", 500, { origin });
     }
 
-    // Audit log for first-time confirms (not idempotent re-confirms).
-    // Fire-and-forget: do not block the happy-path response on log RPC latency.
     if (!result.was_idempotent) {
       adminSupabase
         .rpc("log_event", {

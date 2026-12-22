@@ -1,15 +1,3 @@
--- Closes the permission, settings and retention gaps found in the 2026-12-21 audit.
--- CREATE OR REPLACE keeps the current grants.
---
--- 1. update_member_role: an org admin could demote an owner while another owner existed.
--- 2. update_my_organization_name: any active member could rename the organization.
--- 3. Role RPCs are the only audit writer for role changes, under the action the audit
---    log filter knows (user.role_changed). Older rows keep their original action.
--- 4. Every SECURITY DEFINER function runs with an empty search_path (ADR-0101).
--- Grants, required settings and the purge schedule: next migration.
-
--- ===== 1, 3, 4. Role RPCs =====
-
 CREATE OR REPLACE FUNCTION public.update_member_role(p_user_id uuid, p_new_role text, p_org_id uuid)
  RETURNS json
  LANGUAGE plpgsql
@@ -61,7 +49,6 @@ BEGIN
     RAISE EXCEPTION 'User not found in organization' USING ERRCODE = 'P0002';
   END IF;
 
-  -- Owner-only in both directions: an org admin can neither promote to nor demote an owner.
   IF v_target_current_role = 'owner' AND p_new_role <> 'owner' THEN
     IF v_caller_org_role <> 'owner' THEN
       RAISE EXCEPTION 'Only owners can demote an owner' USING ERRCODE = '42501';
@@ -80,7 +67,6 @@ BEGIN
     END IF;
   END IF;
 
-  -- No-op early return.
   IF v_target_current_role = p_new_role THEN
     RETURN json_build_object(
       'id',              p_user_id,
@@ -110,7 +96,6 @@ BEGIN
     RAISE EXCEPTION 'Failed to update role' USING ERRCODE = 'P0002';
   END IF;
 
-  -- Direct INSERT, see update_user_app_role for rationale.
   INSERT INTO public.audit_logs (
     user_id, action, entity_type, entity_id, before_data, after_data
   ) VALUES (
@@ -153,7 +138,6 @@ BEGIN
     RAISE EXCEPTION 'Cannot demote the last active admin' USING ERRCODE = '42501';
   END IF;
 
-  -- Lock + read for FOR UPDATE consistency (avoids before/after race with concurrent admin).
   SELECT app_role INTO v_target_current_role
   FROM public.profiles
   WHERE id = p_user_id AND deleted_at IS NULL
@@ -163,7 +147,6 @@ BEGIN
     RAISE EXCEPTION 'User not found' USING ERRCODE = 'P0002';
   END IF;
 
-  -- Narrow bypass: app_role only.
   PERFORM set_config('app.bypass_columns', 'app_role', true);
 
   UPDATE public.profiles
@@ -173,8 +156,6 @@ BEGIN
 
   PERFORM set_config('app.bypass_columns', '', true);
 
-  -- Direct INSERT (skips assert_internal_role gate which would reject authenticated callers).
-  -- This RPC is SECURITY DEFINER owned by postgres, so INSERT privilege is held.
   INSERT INTO public.audit_logs (
     user_id, action, entity_type, entity_id, before_data, after_data
   ) VALUES (
@@ -190,8 +171,6 @@ BEGIN
 END;
 $function$;
 
--- ===== 2. Organization name =====
-
 CREATE OR REPLACE FUNCTION public.update_my_organization_name(p_name text) RETURNS json
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
@@ -203,14 +182,12 @@ DECLARE
   v_org_role  text;
   v_result    json;
 BEGIN
-  -- Explicit auth check (SECURITY DEFINER bypasses RLS)
   v_uid := (SELECT auth.uid());
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Not authenticated'
       USING ERRCODE = '28000';
   END IF;
 
-  -- Check active status
   SELECT is_active, organization_id, org_role
     INTO v_is_active, v_org_id, v_org_role
   FROM public.profiles
@@ -225,7 +202,6 @@ BEGIN
     RAISE EXCEPTION 'Org admin access required' USING ERRCODE = '42501';
   END IF;
 
-  -- Validate name
   p_name := NULLIF(TRIM(p_name), '');
   IF p_name IS NULL OR length(p_name) < 2 OR length(p_name) > 100 THEN
     RAISE EXCEPTION 'Organization name must be between 2 and 100 characters'
@@ -254,8 +230,6 @@ BEGIN
   RETURN v_result;
 END;
 $$;
-
--- ===== 4. Purge functions (bodies are already schema-qualified) =====
 
 ALTER FUNCTION public.purge_system_logs()      SET search_path = '';
 ALTER FUNCTION public.purge_integration_logs() SET search_path = '';
