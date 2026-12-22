@@ -88,4 +88,34 @@ describe("AvatarUploader", () => {
     expect(removeButton()).toBeNull();
     expect(revoked()).toEqual(["blob:one.png"]);
   });
+
+  it("forgets an unsaved photo for good, even when the first saved photo comes back", () => {
+    const { rerender } = render(uploader(null));
+    choose(png("one.png"));
+    expect(removeButton()).toBeInTheDocument();
+
+    rerender(uploader("https://example.com/new.png"));
+    rerender(uploader(null));
+    expect(removeButton()).toBeNull();
+    expect(revoked()).toEqual(["blob:one.png"]);
+  });
+
+  it("drops the error of a refused file when the saved photo changes", () => {
+    const { rerender } = render(uploader(null));
+    choose(new File(["x"], "a.txt", { type: "text/plain" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(ERROR_TEXT.image_invalid);
+
+    rerender(uploader("https://example.com/new.png"));
+    expect(screen.getByRole("alert")).toBeEmptyDOMElement();
+  });
+
+  it("keeps the keyboard focus when the saved photo changes", () => {
+    const { rerender } = render(uploader("https://example.com/old.png"));
+    const change = screen.getByRole("button", { name: "Change photo" });
+    change.focus();
+    choose(png("one.png"));
+
+    rerender(uploader("https://example.com/new.png"));
+    expect(change).toHaveFocus();
+  });
 });

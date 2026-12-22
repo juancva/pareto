@@ -9,7 +9,7 @@
     "clean:next": "rm -rf apps/web/.next",
     "build": "turbo run build",
     "start": "turbo run start --filter=@repo/web",
-    "lint": "eslint . --cache --cache-location node_modules/.cache/eslint/",
+    "lint": "eslint . --max-warnings 0 --cache --cache-location node_modules/.cache/eslint/",
     "test": "turbo run test",
     "test:critical": "turbo run test:critical",
     "test:functions": "deno test --config supabase/functions/deno.json --no-lock --allow-env --allow-net --allow-read --node-modules-dir=none supabase/functions/",
@@ -63,7 +63,7 @@
   "packageManager": "pnpm@10.11.0",
   "lint-staged": {
     "*.{ts,tsx,js,mjs}": [
-      "eslint --fix",
+      "eslint --fix --max-warnings 0 --no-warn-ignored",
       "prettier --write"
     ],
     "*.{json,md,css}": [
