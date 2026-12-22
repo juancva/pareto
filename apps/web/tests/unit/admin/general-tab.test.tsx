@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 
 const { mockUpsert } = vi.hoisted(() => ({ mockUpsert: vi.fn() }));
 
@@ -37,7 +37,8 @@ describe("GeneralTabContent server sync", () => {
     const { rerender } = render(<GeneralTabContent initialAppName="Acme" />);
     fireEvent.change(input(), { target: { value: "  Initech " } });
     fireEvent.click(save());
-    await waitFor(() => expect(input().value).toBe("Initech"));
+    await screen.findByRole("button", { name: "Save" });
+    expect(input().value).toBe("Initech");
     expect(save().disabled).toBe(true);
 
     rerender(<GeneralTabContent initialAppName="Initech" />);
