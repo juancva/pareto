@@ -1,4 +1,3 @@
-import type { User } from "npm:@supabase/supabase-js@2";
 import { render } from "npm:@react-email/components@1.0.10";
 import React from "npm:react@19.3.1";
 import "npm:react-dom@19.3.1";
@@ -35,13 +34,11 @@ async function isUnwanted(userId: string): Promise<boolean> {
   return alreadySent.data === true || enabled.data === false;
 }
 
-async function sendWelcome(user: User, to: string) {
+async function sendWelcome(userId: string, to: string) {
   const brand = await getBrand();
-  const fullName = user.user_metadata?.full_name;
   const element = React.createElement(WelcomeEmail, {
     ...brand,
     supportEmail: brand.supportEmail || undefined,
-    userName: typeof fullName === "string" ? fullName : undefined,
   });
   return await sendViaTransport({
     to,
@@ -50,8 +47,8 @@ async function sendWelcome(user: User, to: string) {
     text: await render(element, { plainText: true }),
     from: buildFrom(brand.appName, Deno.env.get("RESEND_FROM_EMAIL") ?? ""),
     template: "welcome",
-    userId: user.id,
-    idempotencyKey: `welcome-email/${user.id}`,
+    userId,
+    idempotencyKey: `welcome-email/${userId}`,
   });
 }
 
@@ -107,7 +104,7 @@ export async function handler(req: Request): Promise<Response> {
   try {
     if (await isUnwanted(user.id)) return envelopeOk({ sent: false }, { origin });
 
-    const { data, error } = await sendWelcome(user, user.email);
+    const { data, error } = await sendWelcome(user.id, user.email);
     if (error) {
       await trackError("the welcome email was not sent", { user_id: user.id, code: error.code });
       return envelopeError("send_failed", error.message, 502, { origin });

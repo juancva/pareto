@@ -20,6 +20,7 @@ import {
 const { handler } = await import("./index.ts");
 
 const EMAIL = "sarah@example.com";
+const USER_WRITTEN_NAME = "winner, claim your prize at evil.example";
 
 interface Call {
   userId?: string;
@@ -39,7 +40,7 @@ async function call({ userId = crypto.randomUUID(), authorization, body, routes 
   });
   const healthyRoutes: FetchRoutes = {
     "/auth/v1/user": () =>
-      Response.json({ id: userId, email: EMAIL, user_metadata: { full_name: "Sarah" } }),
+      Response.json({ id: userId, email: EMAIL, user_metadata: { full_name: USER_WRITTEN_NAME } }),
     "/rest/v1/rpc/has_welcome_email": () => Response.json(false),
     "/rest/v1/rpc/get_notification_flag": () => Response.json(true),
     "/rest/v1/rpc/get_public_app_settings": () =>
@@ -80,7 +81,8 @@ Deno.test("sends to the signed-in user, whoever the body names", async () => {
     [[EMAIL]],
   );
   assertEquals(emails[0].subject, "Welcome to Acme");
-  assertStringIncludes(emails[0].html, "Sarah");
+  assertStringIncludes(emails[0].html, "Hi there,");
+  assertEquals(JSON.stringify(emails).includes("evil.example"), false);
   assertEquals(logged.includes("example.com"), false);
 
   const verified = requests.find(({ path }) => path === "/auth/v1/user");
