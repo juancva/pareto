@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { getEnvironment, isObservabilityEnabled } from "@/lib/observability/environment";
 import { readPostHogConfig } from "@/lib/observability/posthog-config";
+import { PRIVATE_CAPTURE_OPTIONS } from "@/lib/observability/scrub-event";
 import { getConsentStatus, subscribeToConsentChanges, CONSENT_GRANTED_EVENT } from "@/lib/consent";
 
 export function PostHogProvider({ children }: { children: React.ReactNode }) {
@@ -25,6 +26,7 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
       posthog.init(config.key, {
         api_host: config.host,
         defaults: "2026-01-30",
+        ...PRIVATE_CAPTURE_OPTIONS,
       });
       posthog.register({ environment: getEnvironment() });
       initedRef.current = true;
