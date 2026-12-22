@@ -15,7 +15,7 @@ print_status() {
   if [ "$v" = "true" ]; then
     echo "email mode: MAILPIT (capture) — auth/welcome mail goes to http://127.0.0.1:54324, no real send"
   elif [ "$v" = "false" ]; then
-    echo "email mode: RESEND (real inbox) — auth/welcome mail is sent for real. Flip to mailpit before e2e."
+    echo "email mode: RESEND (real inbox): every email goes to EMAIL_REDIRECT_TO. Flip to mailpit before e2e."
   else
     echo "email mode: UNKNOWN (LOCAL_EMAIL_CAPTURE='${v:-unset}' in supabase/functions/.env)"
   fi
@@ -44,6 +44,10 @@ if [ "$mode" = "resend" ] && ! grep -q '^RESEND_API_KEY=re_' "$EF_ENV"; then
   else
     echo "✗ Resend mode needs RESEND_API_KEY (re_...) in $EF_ENV or $WEB_ENV. Aborting."; exit 1
   fi
+fi
+
+if [ "$mode" = "resend" ] && ! grep -Eq '^EMAIL_REDIRECT_TO="?[^"[:space:]]+' "$EF_ENV"; then
+  echo "✗ Resend mode needs EMAIL_REDIRECT_TO (your own inbox) in $EF_ENV: outside production every email goes there. Aborting."; exit 1
 fi
 
 tmp="$(mktemp)"

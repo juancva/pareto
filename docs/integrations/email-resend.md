@@ -38,11 +38,14 @@ A hosted project does not read these values from the file by itself. Check them 
    ```bash
    supabase functions deploy send-email-hook --project-ref <ref>
    supabase secrets set --project-ref <ref> \
+     ENV=production \
      SEND_EMAIL_HOOK_SECRET="v1,whsec_$(openssl rand -base64 32)" \
      RESEND_API_KEY=<key> \
      RESEND_FROM_EMAIL=no-reply@mail.yourapp.com \
      NEXT_PUBLIC_SITE_URL=https://yourapp.com
    ```
+
+   `ENV=production` belongs in the production project only. In a preview or staging project leave it out and set `EMAIL_REDIRECT_TO=<your inbox>`: every email then goes to that address. With neither, nothing is sent and the function logs `EMAIL_REDIRECT_TO`.
 
    Then in the dashboard open Authentication, Hooks, Send Email, enter the function URL and the same `SEND_EMAIL_HOOK_SECRET`. `NEXT_PUBLIC_SITE_URL` is the address of the app: the links in the emails are built from it.
 
@@ -52,7 +55,7 @@ A hosted project does not read these values from the file by itself. Check them 
 
 ## Local and tests
 
-`LOCAL_EMAIL_CAPTURE=true` sends every email to Mailpit (http://127.0.0.1:54324) and none to real people. Switch with `pnpm email:mailpit` and `pnpm email:resend`, which keep `apps/web/.env.local` and `supabase/functions/.env` in step.
+`LOCAL_EMAIL_CAPTURE=true` sends every email to Mailpit (http://127.0.0.1:54324) and none to real people. In `resend` mode every email goes to `EMAIL_REDIRECT_TO`, never to the user. Switch with `pnpm email:mailpit` and `pnpm email:resend`, which keep `apps/web/.env.local` and `supabase/functions/.env` in step.
 
 **Never set it in production.** The hook would try to reach a local mail server, and every auth email would fail.
 
@@ -65,6 +68,7 @@ A hosted project does not read these values from the file by itself. Check them 
 | Symptom                                             | Cause                                                                                |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | Log says `RESEND_API_KEY is not set`                | The key is missing in Vercel or in the function secrets, so nothing was sent         |
+| Log says `Nothing was sent: outside production`     | `ENV=production` is missing in production, or `EMAIL_REDIRECT_TO` anywhere else      |
 | Success, but nothing arrives                        | The domain is not verified, or it is in spam. The first mail to a new inbox often is |
 | Links open port 54321 or the wrong site             | `NEXT_PUBLIC_SITE_URL` in the function secrets                                       |
 | A change in `supabase/functions/.env` has no effect | The local functions read it only at start: `supabase stop && pnpm dev:start`         |

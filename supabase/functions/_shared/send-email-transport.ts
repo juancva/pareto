@@ -115,20 +115,26 @@ async function sendViaMailpit(payload: TransportPayload): Promise<TransportResul
   }
 }
 
-export async function sendViaTransport(payload: TransportPayload): Promise<TransportResult> {
-  const useMailpit = Deno.env.get("LOCAL_EMAIL_CAPTURE") === "true";
+function allowedRecipient(intended: string): string | null {
+  if (Deno.env.get("ENV") === "production") return intended;
+  return Deno.env.get("EMAIL_REDIRECT_TO")?.trim() || null;
+}
 
-  if (useMailpit) {
-    return sendViaMailpit(payload);
+export async function sendViaTransport(payload: TransportPayload): Promise<TransportResult> {
+  if (Deno.env.get("LOCAL_EMAIL_CAPTURE") === "true") return sendViaMailpit(payload);
+
+  const to = allowedRecipient(payload.to);
+  if (!to) {
+    logger.error(
+      "email-transport",
+      "Nothing was sent: outside production (ENV=production) email goes only to EMAIL_REDIRECT_TO, and it is not set.",
+      { subject: payload.subject },
+    );
+    return {
+      data: null,
+      error: { code: "EMAIL_005", message: "Email could not be sent. Please try again." },
+    };
   }
 
-  const result = await sendViaResend({
-    to: payload.to,
-    subject: payload.subject,
-    html: payload.html,
-    from: payload.from,
-    text: payload.text,
-  });
-
-  return result;
+  return sendViaResend({ ...payload, to });
 }

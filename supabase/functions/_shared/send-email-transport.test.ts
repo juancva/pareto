@@ -11,9 +11,15 @@ const message = {
   from: "App <noreply@example.com>",
 };
 
+function setEmailEnv(vars: Record<string, string>): void {
+  for (const name of ["ENV", "RESEND_API_KEY", "LOCAL_EMAIL_CAPTURE", "EMAIL_REDIRECT_TO"]) {
+    if (vars[name]) Deno.env.set(name, vars[name]);
+    else Deno.env.delete(name);
+  }
+}
+
 Deno.test("without a provider key or local capture, delivery fails and is logged", async () => {
-  Deno.env.delete("RESEND_API_KEY");
-  Deno.env.delete("LOCAL_EMAIL_CAPTURE");
+  setEmailEnv({ ENV: "production" });
 
   const logged = await captureConsole(() =>
     withStubbedFetch({}, async (requests) => {
@@ -27,8 +33,7 @@ Deno.test("without a provider key or local capture, delivery fails and is logged
 });
 
 Deno.test("the logs never show who received the email", async () => {
-  Deno.env.set("RESEND_API_KEY", "test-resend-key");
-  Deno.env.delete("LOCAL_EMAIL_CAPTURE");
+  setEmailEnv({ ENV: "production", RESEND_API_KEY: "test-resend-key" });
   const providerAnswers = [
     () => Response.json({ id: "email_1" }),
     () =>
@@ -50,3 +55,35 @@ Deno.test("the logs never show who received the email", async () => {
     assertEquals(logged.includes("example.com"), false);
   }
 });
+
+async function recipientsReached(env: Record<string, string>) {
+  setEmailEnv({ RESEND_API_KEY: "test-resend-key", ...env });
+  let reached: unknown[] = [];
+  let errorCode: string | undefined;
+  const logged = await captureConsole(() =>
+    withStubbedFetch({ "/emails": () => Response.json({ id: "email_1" }) }, async (requests) => {
+      errorCode = (await sendViaTransport(message)).error?.code;
+      reached = requests.flatMap((request) => JSON.parse(request.body).to);
+    }),
+  );
+  return { reached, errorCode, logged };
+}
+
+Deno.test("production writes to the real recipient, even with a leftover redirect", async () => {
+  const env = { ENV: "production", EMAIL_REDIRECT_TO: "team@example.com" };
+  assertEquals((await recipientsReached(env)).reached, [message.to]);
+});
+
+for (const ENV of ["", "development", "staging"]) {
+  Deno.test(`ENV="${ENV}" writes only to the redirect address`, async () => {
+    const { reached } = await recipientsReached({ ENV, EMAIL_REDIRECT_TO: "team@example.com" });
+    assertEquals(reached, ["team@example.com"]);
+  });
+
+  Deno.test(`ENV="${ENV}" without a redirect address sends nothing and says why`, async () => {
+    const { reached, errorCode, logged } = await recipientsReached({ ENV });
+    assertEquals(reached, []);
+    assertEquals(errorCode, "EMAIL_005");
+    assertStringIncludes(logged, "EMAIL_REDIRECT_TO");
+  });
+}

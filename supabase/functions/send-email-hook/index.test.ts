@@ -1,4 +1,5 @@
 Deno.env.set("SEND_EMAIL_HOOK_TEST", "1");
+Deno.env.set("ENV", "production");
 Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
 Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key");
 Deno.env.set("SUPABASE_ANON_KEY", "test-anon-key");
