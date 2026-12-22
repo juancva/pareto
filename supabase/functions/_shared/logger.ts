@@ -8,6 +8,8 @@ interface LogEntry {
   timestamp: string;
 }
 
+const EMAIL_ADDRESS = /[\w.+\-]+@[\w-]+(?:\.[\w-]+)*/g;
+
 function log(level: LogLevel, source: string, message: string, context?: Record<string, unknown>) {
   const entry: LogEntry = {
     level,
@@ -16,7 +18,7 @@ function log(level: LogLevel, source: string, message: string, context?: Record<
     timestamp: new Date().toISOString(),
     ...(context && { context }),
   };
-  const output = JSON.stringify(entry);
+  const output = JSON.stringify(entry).replace(EMAIL_ADDRESS, "[REDACTED]");
   if (level === "error") console.error(output);
   else if (level === "warn") console.warn(output);
   else console.log(output);

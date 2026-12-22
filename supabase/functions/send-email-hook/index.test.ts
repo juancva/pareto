@@ -11,6 +11,9 @@ Deno.env.set("SEND_EMAIL_HOOK_SECRET", SECRET);
 
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
+import { captureConsole } from "../_shared/capture-console.ts";
+import { withStubbedFetch } from "../_shared/stub-fetch.ts";
+
 const { handler } = await import("./index.ts");
 
 async function sign(id: string, ts: string, body: string): Promise<string> {
@@ -162,3 +165,25 @@ for (const action of ["signup", "recovery", "magiclink", "email_change"]) {
     }
   });
 }
+
+Deno.test("the hook logs name the action, never the recipient", async () => {
+  const body = JSON.stringify({
+    user: { email: "sarah@example.com" },
+    email_data: { token_hash: "th-logs", email_action_type: "recovery", site_url: "http://x" },
+  });
+  const logged = await captureConsole(() =>
+    withStubbedFetch(
+      {
+        "/rest/v1/rpc/get_public_app_settings": () =>
+          Response.json([{ key: "app_name", value: "Pareto" }]),
+        "/emails": () => Response.json({ id: "email_1" }),
+      },
+      async () => {
+        assertEquals((await handler(await signedRequest(body))).status, 200);
+        assertEquals((await handler(await signedRequest(body))).status, 200);
+      },
+    ),
+  );
+  assertStringIncludes(logged, "duplicate suppressed");
+  assertEquals(logged.includes("example.com"), false);
+});

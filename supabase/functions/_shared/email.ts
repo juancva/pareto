@@ -67,14 +67,13 @@ export async function sendEmail({
 
     if (error) {
       logger.error("email", `Resend API error: ${error.message}`, {
-        to: recipients,
         subject,
         durationMs,
       });
       logger.info("integration:resend", "outbound email failed", {
         direction: "outbound",
         statusCode: (error as { statusCode?: number }).statusCode ?? 0,
-        requestSummary: `Send to ${recipients.join(", ")}: ${subject}`,
+        requestSummary: `Send: ${subject}`,
         responseSummary: error.message,
         durationMs,
       });
@@ -88,7 +87,7 @@ export async function sendEmail({
     logger.info("integration:resend", "outbound email sent", {
       direction: "outbound",
       statusCode: 200,
-      requestSummary: `Send to ${recipients.join(", ")}: ${subject}`,
+      requestSummary: `Send: ${subject}`,
       responseSummary: `id=${id}`,
       durationMs,
     });
@@ -99,14 +98,13 @@ export async function sendEmail({
     const message = err instanceof Error ? err.message : String(err);
 
     logger.error("email", `Resend send exception: ${message}`, {
-      to: recipients,
       subject,
       durationMs,
     });
     logger.info("integration:resend", "outbound email exception", {
       direction: "outbound",
       statusCode: 500,
-      requestSummary: `Send to ${recipients.join(", ")}: ${subject}`,
+      requestSummary: `Send: ${subject}`,
       responseSummary: message,
       durationMs,
     });

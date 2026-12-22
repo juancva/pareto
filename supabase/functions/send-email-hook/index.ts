@@ -40,12 +40,6 @@ type TemplateChoice = {
   element: React.ReactElement<any>;
 };
 
-function maskEmail(email: string): string {
-  const at = email.indexOf("@");
-  if (at === -1) return "***";
-  return `***${email.slice(at)}`;
-}
-
 function validatePayload(body: unknown):
   | { ok: true; payload: SendEmailHookPayload }
   | {
@@ -163,7 +157,6 @@ export async function handler(req: Request): Promise<Response> {
     actionType === "email_change" && email_data.token_hash_new?.trim()
       ? email_data.token_hash_new
       : email_data.token_hash;
-  const maskedTo = maskEmail(recipient);
 
   const now = Date.now();
   if (dedupStore.size > 256) pruneExpired(dedupStore, now, DEDUP_TTL_MS);
@@ -171,7 +164,6 @@ export async function handler(req: Request): Promise<Response> {
   if (shouldSuppress(dedupStore, dedupKey, now, DEDUP_TTL_MS)) {
     logger.info("send-email-hook", "duplicate suppressed", {
       action: actionType,
-      to: maskedTo,
     });
     return jsonResponse(200, {});
   }
@@ -202,7 +194,6 @@ export async function handler(req: Request): Promise<Response> {
     if (result.error) {
       logger.error("send-email-hook", "transport reported failure", {
         action: actionType,
-        to: maskedTo,
         code: result.error.code,
       });
       return jsonResponse(502, { error: "Email could not be sent" });
@@ -210,13 +201,12 @@ export async function handler(req: Request): Promise<Response> {
 
     // Record only after a confirmed send, or a failed send blocks GoTrue's retry.
     recordSent(dedupStore, dedupKey, now);
-    logger.info("send-email-hook", "email sent", { action: actionType, to: maskedTo });
+    logger.info("send-email-hook", "email sent", { action: actionType });
     return jsonResponse(200, {});
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     logger.error("send-email-hook", "unhandled failure while sending", {
       action: actionType,
-      to: maskedTo,
       error: message,
     });
     return jsonResponse(500, { error: "Internal error" });
