@@ -24,9 +24,8 @@ export async function completeSignup({
   source,
 }: CompleteSignupParams): Promise<void> {
   const isNewAccount = flags.get("welcome") === "1";
-  const pageShowsTerms = source === "auth/confirm";
-  const shownVersions = (pageShowsTerms && flags.get("consent")) || undefined;
-  if (shownVersions || (isNewAccount && !pageShowsTerms)) {
+  const shownVersions = (source === "auth/confirm" && flags.get("consent")) || undefined;
+  if (shownVersions || isNewAccount) {
     await recordShownConsent({ source, shownVersions, userId: session?.user.id, requestHeaders });
   }
 

@@ -125,26 +125,33 @@ describe("completeSignup", () => {
     );
   });
 
-  it.each(["welcome=1", "welcome=1&consent=3,2"])(
-    "records nothing for a sign-up link that lands on /callback, and raises an alert (%s)",
-    async (query) => {
-      await run(query, SESSION, "auth/callback");
+  it.each([
+    ["welcome=1", "auth/callback"],
+    ["welcome=1&consent=3,2", "auth/callback"],
+    ["welcome=1", "auth/confirm"],
+  ] as const)(
+    "records nothing for a new account that was shown no terms, and raises an alert (%s on %s)",
+    async (query, source) => {
+      await run(query, SESSION, source);
       expect(mockRpc).not.toHaveBeenCalled();
       expect(mockLogError).toHaveBeenCalledExactlyOnceWith(
-        "auth/callback",
+        source,
         "The consent was not recorded",
-        expect.anything(),
+        expect.objectContaining({ versions: "none" }),
         { alert: true },
       );
     },
   );
 
-  it("raises no alert on /callback when no terms are published or nobody signed up", async () => {
-    await run("next=/portal", SESSION, "auth/callback");
-    published.clear();
-    await run("welcome=1", SESSION, "auth/callback");
-    expect(mockLogError).not.toHaveBeenCalled();
-  });
+  it.each(["auth/callback", "auth/confirm"] as const)(
+    "raises no alert on %s when no terms are published or the account is not new",
+    async (source) => {
+      await run("next=/portal", SESSION, source);
+      published.clear();
+      await run("welcome=1", SESSION, source);
+      expect(mockLogError).not.toHaveBeenCalled();
+    },
+  );
 
   it("records nothing when a page was unpublished after it was shown, and raises an alert", async () => {
     published.delete("privacy");
@@ -194,7 +201,7 @@ describe("completeSignup", () => {
   });
 
   it("asks for the welcome email with the session of the user and names nobody", async () => {
-    await run("welcome=1");
+    await run("welcome=1&consent=3,2");
     const [call, ...others] = welcomeCalls();
     expect(others).toEqual([]);
     expect(call?.url).toBe(WELCOME_URL);
@@ -204,13 +211,13 @@ describe("completeSignup", () => {
   });
 
   it("does not ask for the welcome email without a session", async () => {
-    await run("welcome=1", null);
+    await run("welcome=1&consent=3,2", null);
     expect(mockFetch).not.toHaveBeenCalled();
   });
 
   it("reports a refused welcome email without throwing", async () => {
     answerWelcome(() => Response.json({ data: null, error: {} }, { status: 502 }));
-    await expect(run("welcome=1")).resolves.toBeUndefined();
+    await expect(run("welcome=1&consent=3,2")).resolves.toBeUndefined();
     expect(mockLogError).toHaveBeenCalledExactlyOnceWith(
       "auth/confirm",
       "The welcome email was not sent",
@@ -228,7 +235,7 @@ describe("completeSignup", () => {
         }),
     );
     const onDone = vi.fn();
-    void run("welcome=1").then(onDone);
+    void run("welcome=1&consent=3,2").then(onDone);
 
     await vi.advanceTimersByTimeAsync(2_900);
     expect(onDone).not.toHaveBeenCalled();
