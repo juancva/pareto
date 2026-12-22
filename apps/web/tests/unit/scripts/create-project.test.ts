@@ -142,6 +142,13 @@ done`;
     expect(() => createProject("new-app")).toThrow(/would pass port 65535.*65400/);
   });
 
+  it("are not given to a name that Supabase would cut, and nothing is written", () => {
+    expect(() => createProject("a".repeat(39))).toThrow(/project name .*39 characters.*38/);
+    expect(existsSync(join(sandbox, "home"))).toBe(false);
+    createProject("a".repeat(38));
+    expect(existsSync(configOf("a".repeat(38)))).toBe(true);
+  });
+
   it("are free in every worktree slot of two projects created in a row", () => {
     createProject("first-app");
     createProject("second-app");

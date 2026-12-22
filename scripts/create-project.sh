@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if sed --version 2>/dev/null | grep -q GNU; then
+if [[ "$(sed --version 2>/dev/null)" == *GNU* ]]; then
   sedi() { sed -i "$@"; }
 else
   sedi() { sed -i '' "$@"; }
@@ -28,6 +28,8 @@ if [[ -z "$PROJECT_NAME" ]]; then
   echo "  --no-github   Skip GitHub repo creation"
   exit 1
 fi
+
+assert_project_id_fits "project name" "$PROJECT_NAME"
 
 TARGET_DIR="$HOME/code/$PROJECT_NAME"
 
