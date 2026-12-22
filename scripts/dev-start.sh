@@ -153,7 +153,7 @@ apply_slot_offset_to_config() {
 
   local offset=$((slot * 10))
   local base_api=54321 base_db=54322 base_shadow=54320 base_studio=54323
-  local base_inbucket=54324 base_pooler=54329 base_analytics=54327
+  local base_inbucket=54324 base_smtp=54325 base_pooler=54329 base_analytics=54327
   local base_inspector=8083
 
   local tmp
@@ -169,6 +169,7 @@ apply_slot_offset_to_config() {
   sedi -E "/^\[db.pooler\]/,/^\[/ s/^port = ${base_pooler}$/port = $((base_pooler + offset))/" "$tmp"
   sedi -E "/^\[studio\]/,/^\[/ s/^port = ${base_studio}$/port = $((base_studio + offset))/" "$tmp"
   sedi -E "/^\[local_smtp\]/,/^\[/ s/^port = ${base_inbucket}$/port = $((base_inbucket + offset))/" "$tmp"
+  sedi -E "/^\[local_smtp\]/,/^\[/ s/^smtp_port = ${base_smtp}$/smtp_port = $((base_smtp + offset))/" "$tmp"
   sedi -E "/^\[analytics\]/,/^\[/ s/^port = ${base_analytics}$/port = $((base_analytics + offset))/" "$tmp"
   sedi -E "/^\[edge_runtime\]/,/^\[/ s/^inspector_port = ${base_inspector}$/inspector_port = $((base_inspector + offset))/" "$tmp"
   sedi -E "s/^project_id = \"([^\"]+)\"$/project_id = \"\1-${slot}\"/" "$tmp"
@@ -283,6 +284,12 @@ ENVEOF
   echo -e "    ${YELLOW}Never commit this file (it contains a real secret value).${NC}"
 else
   echo -e "${GREEN}OK - exists${NC}"
+fi
+
+SMTP_PORT=$(grep -E '^smtp_port = ' supabase/config.toml | grep -oE '[0-9]+' || true)
+if [ -n "$SMTP_PORT" ] && ! grep -qx "MAILPIT_PORT=${SMTP_PORT}" "$FUNCTIONS_ENV"; then
+  sedi '/^MAILPIT_PORT=/d' "$FUNCTIONS_ENV"
+  printf '\nMAILPIT_PORT=%s\n' "$SMTP_PORT" >> "$FUNCTIONS_ENV"
 fi
 
 # shellcheck disable=SC1090
