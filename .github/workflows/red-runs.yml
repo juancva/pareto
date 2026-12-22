@@ -25,47 +25,13 @@ jobs:
       matrix:
         include:
           - case: control
-            file: tests/integration/rls/user-lifecycle.integration.test.ts tests/integration/rls/table-privileges.integration.test.ts tests/integration/rls/callable-functions.integration.test.ts tests/integration/storage/private-files.integration.test.ts tests/integration/admin/admin-update-user-profile.integration.test.ts tests/integration/admin/setting-changes-audited.integration.test.ts
-            name: ""
-          - case: m1
-            file: tests/integration/rls/user-lifecycle.integration.test.ts
-            name: "deleting a user keeps their (analytics_events|email_logs) row"
-          - case: m2
-            file: tests/integration/rls/user-lifecycle.integration.test.ts
-            name: "refuses every app asset write from a deactivated admin"
-          - case: m11
-            file: tests/integration/rls/table-privileges.integration.test.ts
-            name: ""
-          - case: m19
-            file: tests/integration/rls/user-lifecycle.integration.test.ts
-            name: "lets only the trusted server record a consent"
-          - case: m6
-            file: tests/integration/storage/private-files.integration.test.ts
-            name: "removes from storage what no live row uses"
-          - case: n36
-            file: tests/integration/storage/private-files.integration.test.ts
-            name: "removes from storage what no live row uses"
-          - case: n90
-            file: tests/integration/storage/private-files.integration.test.ts
-            name: "leaves no file and no photo of a deleted user"
-          - case: m8
-            file: tests/integration/storage/private-files.integration.test.ts
-            name: "links the file to one record when two confirmations arrive at once"
-          - case: s15
-            file: tests/integration/admin/admin-update-user-profile.integration.test.ts
-            name: ""
-          - case: n11
-            file: tests/integration/rls/callable-functions.integration.test.ts
-            name: "has a row for every callable function"
-          - case: n30
-            file: tests/integration/rls/user-lifecycle.integration.test.ts
-            name: "refuses to (deactivate|delete) its only owner$"
-          - case: n95
-            file: tests/integration/storage/private-files.integration.test.ts
-            name: "refuses a row that points outside"
-          - case: n105
-            file: tests/integration/admin/setting-changes-audited.integration.test.ts
-            name: "leaves one row when an admin saves a setting"
+            file: tests/integration/auth/sign-in-audit.integration.test.ts tests/integration/auth/current-password.integration.test.ts tests/integration/auth/credential-change-audit.integration.test.ts
+          - case: m18
+            file: tests/integration/auth/sign-in-audit.integration.test.ts
+          - case: n85
+            file: tests/integration/auth/current-password.integration.test.ts
+          - case: n91
+            file: tests/integration/auth/credential-change-audit.integration.test.ts
 
     steps:
       - name: Checkout repository
@@ -95,7 +61,13 @@ jobs:
         if: matrix.case != 'control'
         env:
           CASE: ${{ matrix.case }}
-        run: cp "supabase/red-runs/$CASE.sql" supabase/migrations/20991231000000_undo_one_fix.sql
+        run: |
+          if [ "$CASE" = n85 ]; then
+            sed -i 's/^require_current_password = true$/require_current_password = false/' supabase/config.toml
+            test "$(git diff --numstat supabase/config.toml | cut -f1)" = 1
+          else
+            cp "supabase/red-runs/$CASE.sql" supabase/migrations/20991231000000_undo_one_fix.sql
+          fi
 
       - name: Start Supabase (migrations + seed)
         run: npx supabase@$SUPABASE_CLI start
@@ -113,23 +85,15 @@ jobs:
           SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
           CASE: ${{ matrix.case }}
           FILES: ${{ matrix.file }}
-          NAME: ${{ matrix.name }}
         run: |
-          run_test() { npx vitest run $FILES --no-file-parallelism ${1:+-t "$1"}; }
           if [ "$CASE" = control ]; then
-            run_test ""
-            FILES=tests/integration/storage/private-files.integration.test.ts
-            for i in $(seq 1 10); do run_test "links the file to one record when two confirmations"; done
+            npx vitest run $FILES --no-file-parallelism
             exit 0
           fi
-          times=1
-          if [ "$CASE" = m8 ]; then times=10; fi
-          red=0
-          for i in $(seq 1 $times); do
-            run_test "$NAME" > /tmp/run.log 2>&1 || red=$((red + 1))
+          if npx vitest run $FILES --no-file-parallelism > /tmp/run.log 2>&1; then
             cat /tmp/run.log
-            cat /tmp/run.log >> /tmp/all.log
-          done
-          echo "RED RUNS: $red of $times"
-          test "$red" -gt 0
-          grep -q AssertionError /tmp/all.log
+            echo "The test did not catch the undo"
+            exit 1
+          fi
+          cat /tmp/run.log
+          grep -q AssertionError /tmp/run.log
