@@ -153,21 +153,40 @@ describe("EditUserDialog", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("carries the new version from the names to the photo", async () => {
+  it("uploads the photo after the version check and then saves everything at once", async () => {
     const { onClose } = renderDialog();
+    type("First name", "Grace");
     fireEvent.click(screen.getByRole("button", { name: "Stage photo" }));
     save();
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(
-      callsTo("admin_update_user_profile").map((args) => [
-        args.p_expected_updated_at,
-        args.p_avatar_url,
-      ]),
-    ).toEqual([
-      ["version-1", undefined],
-      ["version-2", "path/to/avatar"],
+    const [check, write] = rpc.mock.invocationCallOrder;
+    const [upload] = uploadAvatar.mock.invocationCallOrder;
+    expect([check, upload, write]).toEqual([check, upload, write].toSorted((a, b) => a - b));
+    expect(callsTo("admin_update_user_profile")).toEqual([
+      expect.objectContaining({ p_expected_updated_at: "version-1", p_first_name: undefined }),
+      expect.objectContaining({
+        p_expected_updated_at: "version-2",
+        p_first_name: "Grace",
+        p_avatar_url: "path/to/avatar",
+      }),
     ]);
+  });
+
+  it("saves no field when the photo cannot be uploaded", async () => {
+    uploadAvatar.mockRejectedValue(new Error("network"));
+    const { onClose } = renderDialog();
+    type("First name", "Grace");
+    fireEvent.click(screen.getByRole("button", { name: "Stage photo" }));
+    save();
+
+    expect(
+      await screen.findByText("Could not upload avatar. Please try again."),
+    ).toBeInTheDocument();
+    expect(callsTo("admin_update_user_profile").map((args) => args.p_first_name)).toEqual([
+      undefined,
+    ]);
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("retries only what is missing, from the version that its own save produced", async () => {

@@ -42,15 +42,21 @@ export function useSaveUser(user: AdminUser) {
     savedRef.current.updatedAt = updated_at;
   }
 
+  const claimProfile = () => saveProfile({});
+
+  async function replaceAvatar(file: File) {
+    await claimProfile();
+    return uploadAvatarOrExplain(file, user.id);
+  }
+
   async function saveInOrder(values: AdminEditUserInput, avatar: AvatarChange) {
+    const avatarUrl = avatar.kind === "upload" ? await replaceAvatar(avatar.file) : undefined;
     await saveProfile({
       firstName: values.firstName,
       lastName: values.lastName,
+      avatarUrl,
       clearAvatar: avatar.kind === "remove",
     });
-    if (avatar.kind === "upload") {
-      await saveProfile({ avatarUrl: await uploadAvatarOrExplain(avatar.file, user.id) });
-    }
     if (values.appRole !== savedRef.current.appRole) {
       const { updated_at } = await updateRole({ userId: user.id, newRole: values.appRole });
       savedRef.current.updatedAt = updated_at;
