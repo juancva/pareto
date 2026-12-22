@@ -18,13 +18,16 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/sonner";
-import { useAppSettings, useUpsertAppSetting } from "@/lib/hooks/use-app-settings";
+import {
+  AppSettingConflictError,
+  useAppSettings,
+  useUpsertAppSetting,
+} from "@/lib/hooks/use-app-settings";
 import { AUTH_MAGIC_LINK_KEY, parseBooleanSetting } from "@/lib/settings/flags";
 
-export function SignInMethodsCard() {
+function useMagicLinkSetting() {
   const { data, isLoading, isError } = useAppSettings();
   const upsert = useUpsertAppSetting();
-  const [confirmingDisable, setConfirmingDisable] = useState(false);
 
   const setting = data?.find(({ key }) => key === AUTH_MAGIC_LINK_KEY);
   const enabled = parseBooleanSetting(setting?.value);
@@ -42,12 +45,23 @@ export function SignInMethodsCard() {
         onSuccess: () => {
           toast.success(value ? "Magic-link sign-in enabled." : "Magic-link sign-in disabled.");
         },
-        onError: () => {
-          toast.error("Could not update magic-link sign-in. Try again.");
+        onError: (error) => {
+          toast.error(
+            error instanceof AppSettingConflictError
+              ? error.message
+              : "Could not update magic-link sign-in. Try again.",
+          );
         },
       },
     );
   };
+
+  return { enabled, isLoading, isError, isSaving: upsert.isPending, setFlag };
+}
+
+export function SignInMethodsCard() {
+  const { enabled, isLoading, isError, isSaving, setFlag } = useMagicLinkSetting();
+  const [confirmingDisable, setConfirmingDisable] = useState(false);
 
   return (
     <Card>
@@ -81,7 +95,7 @@ export function SignInMethodsCard() {
               className="shrink-0"
               id={AUTH_MAGIC_LINK_KEY}
               checked={enabled}
-              disabled={upsert.isPending}
+              disabled={isSaving}
               onCheckedChange={(value) => {
                 if (value) {
                   setFlag(true);

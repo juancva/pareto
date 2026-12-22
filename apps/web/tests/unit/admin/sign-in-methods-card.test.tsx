@@ -3,7 +3,11 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-const { upsert, rpc } = vi.hoisted(() => ({ upsert: vi.fn(), rpc: vi.fn() }));
+const { upsert, rpc, toastError } = vi.hoisted(() => ({
+  upsert: vi.fn(),
+  rpc: vi.fn(),
+  toastError: vi.fn(),
+}));
 
 vi.mock("@repo/db", () => ({
   createClient: () => {
@@ -16,7 +20,7 @@ vi.mock("@repo/db", () => ({
 }));
 vi.mock("@/lib/actions/app-settings", () => ({ upsertAppSettingAction: upsert }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
-vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: toastError } }));
 
 import { SignInMethodsCard } from "@/components/admin/settings-tabs/sign-in-methods-card";
 
@@ -54,4 +58,10 @@ it("asks first and then disables the method on the version that is on screen", a
   expect(upsert).toHaveBeenCalledWith(
     expect.objectContaining({ value: false, expectedUpdatedAt: "version-1" }),
   );
+});
+
+it("says that another admin changed it when the version is old", async () => {
+  upsert.mockResolvedValue({ data: null, error: { code: "conflict", message: "Changed." } });
+  fireEvent.click(await renderCard(false));
+  await waitFor(() => expect(toastError).toHaveBeenCalledExactlyOnceWith("Changed."));
 });
