@@ -60,7 +60,12 @@ git checkout supabase/config.toml
 
 To return to that slot, start with `SUPABASE_WORKTREE_SLOT=N pnpm dev:start`: a plain `pnpm dev:start` skips a slot whose database still runs, yours too.
 
-Before you remove a worktree, run `supabase stop --no-backup` in it: this stops its database and deletes its local data.
+A worktree whose `supabase/config.toml` has no slot marker, `# WORKTREE_SLOT=N`, in its first line still has the `project_id` of the main checkout. Every Supabase command there, `pnpm supabase:reset` and `supabase stop` too, acts on the main checkout's database. Run `pnpm dev:start` first.
+
+Before you remove a worktree, look at that first line:
+
+- **With the marker:** run `supabase stop --no-backup --project-id <project_id>`, with the `project_id` of that file, which ends in `-N`. This stops the worktree's database and deletes its local data.
+- **Without it:** run nothing, the worktree has no database of its own. The exception is one where you just undid the change: start it on its slot again, which puts the marker back, and follow the first case.
 
 ## When something does not start
 
