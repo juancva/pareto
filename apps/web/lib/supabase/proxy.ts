@@ -23,19 +23,14 @@ function opensLogin({ method, nextUrl }: NextRequest): boolean {
   return method === "GET" && nextUrl.pathname === "/login" && !refusedByAGuard;
 }
 
-function staysSignedInOnThisHost({ origin, pathname }: URL, current: URL): boolean {
-  const nextWouldSendItAsAnotherHost = pathname.startsWith("//");
-  const endsTheVisit = /^\/(login|logout)(\/|$)/.test(pathname);
-  return origin === current.origin && !nextWouldSendItAsAnotherHost && !endsTheVisit;
-}
-
 function destinationAfterLogin({ nextUrl }: NextRequest, role: string | undefined): URL {
   const home = role === "admin" ? ADMIN_ROUTES.dashboard : DEFAULT_AUTHENTICATED_ROUTE;
   const requested = new URL(
     validateRedirectUrl(nextUrl.searchParams.get("return-url"), home),
     nextUrl,
   );
-  return staysSignedInOnThisHost(requested, nextUrl) ? requested : new URL(home, nextUrl);
+  const endsTheSession = /^\/logout(\/|$)/.test(requested.pathname);
+  return endsTheSession ? new URL(home, nextUrl) : requested;
 }
 
 export async function updateSession(request: NextRequest) {
