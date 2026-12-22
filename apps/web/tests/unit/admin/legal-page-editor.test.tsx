@@ -43,7 +43,6 @@ const baseProps = {
   slug: "terms" as const,
   initialContent: "<p>v1</p>",
   updatedAt: "2026-05-02T01:00:00Z",
-  updatedByName: "Admin A",
 };
 
 describe("LegalPageEditor", () => {

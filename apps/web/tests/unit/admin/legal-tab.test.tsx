@@ -4,7 +4,11 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 
-const { rpc, upsert } = vi.hoisted(() => ({ rpc: vi.fn(), upsert: vi.fn() }));
+const { rpc, upsert, toastError } = vi.hoisted(() => ({
+  rpc: vi.fn(),
+  upsert: vi.fn(),
+  toastError: vi.fn(),
+}));
 
 vi.mock("@repo/db", () => ({
   createClient: () => {
@@ -16,7 +20,7 @@ vi.mock("@repo/db", () => ({
   },
 }));
 vi.mock("@/lib/actions/admin/upsert-legal-page", () => ({ upsertLegalPageAction: upsert }));
-vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: toastError } }));
 vi.mock("@/components/rich-text-editor", () => ({
   RichTextEditor: ({ content, onChange }: { content: string; onChange: (v: string) => void }) => (
     <textarea
@@ -42,12 +46,7 @@ const page = (contentHtml: string, updatedAt: string) => ({
 
 beforeEach(() => vi.clearAllMocks());
 
-it("offers the other admin's text after a conflict, without waiting for Realtime", async () => {
-  rpc.mockResolvedValue({ data: [page("<p>v1</p>", "2026-05-02T01:00:00Z")], error: null });
-  upsert.mockImplementation(async () => {
-    rpc.mockResolvedValue({ data: [page("<p>theirs</p>", "2026-05-02T02:00:00Z")], error: null });
-    return { data: null, error: { code: "conflict", message: "Changed." } };
-  });
+function renderTab() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <NuqsTestingAdapter>
@@ -57,9 +56,31 @@ it("offers the other admin's text after a conflict, without waiting for Realtime
     </NuqsTestingAdapter>
   );
   render(<LegalTabContent />, { wrapper });
+}
 
+async function saveAndConflict(reload: { data: unknown; error: unknown }) {
+  rpc.mockResolvedValue({ data: [page("<p>v1</p>", "2026-05-02T01:00:00Z")], error: null });
+  upsert.mockImplementation(async () => {
+    rpc.mockResolvedValue(reload);
+    return { data: null, error: { code: "conflict", message: "Changed." } };
+  });
+  renderTab();
   fireEvent.change(await screen.findByLabelText("Text"), { target: { value: "<p>mine</p>" } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
+}
+
+it("offers the other admin's text after a conflict, without waiting for Realtime", async () => {
+  await saveAndConflict({
+    data: [page("<p>theirs</p>", "2026-05-02T02:00:00Z")],
+    error: null,
+  });
   fireEvent.click(await screen.findByRole("button", { name: "Load latest" }));
   await waitFor(() => expect(screen.getByLabelText("Text")).toHaveValue("<p>theirs</p>"));
+});
+
+it("does not offer the latest text when it could not be read", async () => {
+  await saveAndConflict({ data: null, error: { code: "42501", message: "down" } });
+  await waitFor(() => expect(toastError).toHaveBeenCalled());
+  expect(screen.queryByRole("button", { name: "Load latest" })).toBeNull();
+  expect(screen.getByLabelText("Text")).toHaveValue("<p>mine</p>");
 });

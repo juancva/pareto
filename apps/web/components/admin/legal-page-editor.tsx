@@ -18,8 +18,6 @@ interface LegalPageEditorProps {
   slug: LegalSlug;
   initialContent: string;
   updatedAt: string | null;
-  updatedByName: string | null;
-  showUpdatedBy?: boolean;
   onSave: (data: LegalPageInput) => Promise<{ updatedAt: string }>;
 }
 
@@ -85,7 +83,7 @@ function useLegalPageForm({ slug, initialContent, updatedAt, onSave }: LegalPage
 }
 
 export function LegalPageEditor(props: LegalPageEditorProps) {
-  const { slug, updatedAt, updatedByName, showUpdatedBy = false } = props;
+  const { slug, updatedAt } = props;
   const { title, description } = SLUG_LABELS[slug];
   const { draft, save, isSaving, conflictOpen, setConflictOpen } = useLegalPageForm(props);
 
@@ -107,8 +105,7 @@ export function LegalPageEditor(props: LegalPageEditorProps) {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <LastUpdatedCaption
               updatedAt={updatedAt}
-              updatedByName={updatedByName}
-              showBy={showUpdatedBy}
+              showBy={false}
               mode="auto"
               absolutePreset="datetime"
             />

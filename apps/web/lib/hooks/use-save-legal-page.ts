@@ -18,7 +18,7 @@ export function useSaveLegalPage() {
   return async (input: LegalPageInput) => {
     const result = await upsertLegalPageAction(input);
     if (result.error?.code === "conflict") {
-      await queryClient.invalidateQueries({ queryKey: legalKeys.all });
+      await queryClient.invalidateQueries({ queryKey: legalKeys.all }, { throwOnError: true });
       throw new LegalPageConflictError(result.error.message);
     }
     if (result.error) throw new Error(result.error.message);

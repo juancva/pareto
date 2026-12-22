@@ -39,7 +39,6 @@ function LegalSubtabPanel({ slug }: { slug: LegalSubtab }) {
       slug={slug}
       initialContent={page.contentHtml}
       updatedAt={page.updatedAt}
-      updatedByName={page.updatedByName ?? null}
       onSave={saveLegalPage}
     />
   );
