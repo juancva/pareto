@@ -45,6 +45,3 @@ testsprite_tests
 .claude/settings.local.json
 .claude/agent-memory
 .claude/worktrees
-
-# Security findings (Pareto-internal audit ledger)
-docs/security
