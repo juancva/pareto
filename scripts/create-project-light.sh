@@ -93,7 +93,7 @@ role model, backend layers, database logging, role claim, audit of role changes.
 ## What lives here
 
 Everything else. These decisions still describe how the code you inherited
-works, so the code and the standards may cite them by number.
+works, so a doc or a script may cite them by number.
 
 ## Upstream reference
 

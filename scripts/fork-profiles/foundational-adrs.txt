@@ -7,7 +7,8 @@
 # All other ADRs are moved to docs/archive/fork-light-adrs-archive/.
 #
 # Curation principle: keep architectural decisions that constrain ANY app built
-# on this stack. Archive decisions about one feature.
+# on this stack, and every decision that CLAUDE.md, .claude/rules or
+# docs/standards cite. Archive the rest.
 #
 # Edit this file BEFORE running scripts/create-project-light.sh to customize
 # what your fork inherits.
@@ -15,7 +16,12 @@
 0009  # squash into main, new projects copy the migrations
 0022  # database logging always on, PostHog optional
 0062  # backend layers
+0085  # consent log
+0112  # sign-up without email confirmation
 0118  # one organization per user, both roles on the profile
+0122  # log retention
+0126  # auth emails through the send-email hook
 0129  # app role in the token
 0137  # web-only monorepo, neutral package scope
 0139  # role and status changes audited in the same transaction
+0140  # clients write only through functions
