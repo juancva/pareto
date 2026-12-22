@@ -19,6 +19,8 @@ const CONFIG = "supabase/config.toml";
 const FUNCTIONS_ENV = "supabase/functions/.env";
 const APP_ENV = "apps/web/.env.local";
 
+const MARKER = "# WORKTREE_SLOT=2 (managed by scripts/dev-start.sh, do NOT commit)";
+
 const TEMPLATE = { api: 54321, inspector: 8083, app: 3000 };
 const FORK = { api: 54341, inspector: 8103, app: 3002 };
 type Ports = typeof TEMPLATE;
@@ -53,6 +55,13 @@ function setup(ports: Ports, edit = (config: string) => config) {
       copyFileSync(join(REPO_ROOT, file), join(project, file));
     }
   }
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: project });
+  git("init", "-q");
+  git("add", CONFIG);
+  git(
+    ...["-c", "user.name=Test", "-c", "user.email=test@example.com"],
+    ...["commit", "-q", "-m", "config"],
+  );
 }
 
 function devStart(slot: number): string {
@@ -145,27 +154,35 @@ describe("dev-start.sh", () => {
     expect(read(FUNCTIONS_ENV)).toContain(chosen);
   });
 
-  it("keeps the port of an external mail server", () => {
-    const smtp = '\n[auth.email.smtp]\nhost = "smtp.example.com"\nport = 587\n';
-    setup(FORK, (config) => config + smtp);
+  it("sets the function env API address, and keeps the one a developer chose", () => {
+    setup(FORK);
+    const phone = "LOCAL_API_URL=http://192.168.1.20:54321\n";
+    write(`project/${FUNCTIONS_ENV}`, phone);
     devStart(2);
-    expect(read(CONFIG)).toContain(smtp);
+    expect(read(FUNCTIONS_ENV).match(/^LOCAL_API_URL=.*\n/gm)).toEqual([phone]);
+
+    write(`project/${FUNCTIONS_ENV}`, "LOCAL_API_URL=http://localhost:54321\n");
+    devStart(2);
+    expect(read(FUNCTIONS_ENV)).toContain(`LOCAL_API_URL=http://localhost:${FORK.api + 20}\n`);
   });
 
-  it("stops when a Supabase port sits in a section it does not know", () => {
-    setup(FORK, (config) => `${config}\n[new_service]\nport = ${FORK.api + 7}\n`);
-    const before = read(CONFIG);
-    expect(() => devStart(2)).toThrow(/new_service|does not shift/);
-    expect(read(CONFIG)).toBe(before);
+  it("moves any other Supabase port, and keeps the port of an external mail server", () => {
+    const smtp = '\n[auth.email.smtp]\nhost = "smtp.example.com"\nport = 587\n';
+    const extra = (offset: number) =>
+      `\n[new_service]\npop3_port = ${FORK.api + 5 + offset}\nport = ${FORK.api + 7 + offset}\n`;
+    setup(FORK, (config) => config + smtp + extra(0));
+    devStart(2);
+    expect(read(CONFIG)).toContain(smtp + extra(20));
   });
 
-  it("stops on a worktree config whose email hook was left on another port", () => {
-    setup(TEMPLATE, (config) =>
-      `# WORKTREE_SLOT=2 (managed by scripts/dev-start.sh, do NOT commit)\n${config}`.replace(
-        "port = 54321",
-        "port = 54341",
-      ),
-    );
-    expect(() => devStart(2)).toThrow(/not its API port/);
+  it.each([
+    ["left the email hook behind", TEMPLATE, "port = 54321", "port = 54341"],
+    ["did not move the ports of a fork", FORK, 'project_id = "pareto"', 'project_id = "pareto-2"'],
+  ])("stops on a worktree config where the old script %s", (_what, ports, before, after) => {
+    setup(ports);
+    const marked = `${MARKER}\n${read(CONFIG)}`.replace(before, after);
+    write(`project/${CONFIG}`, marked);
+    expect(() => devStart(2)).toThrow(/git checkout supabase\/config\.toml/);
+    expect(read(CONFIG)).toBe(marked);
   });
 });

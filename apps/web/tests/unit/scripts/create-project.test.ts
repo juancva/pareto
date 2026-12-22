@@ -21,12 +21,19 @@ const FILES_WITH_PORTS = [
   "apps/web/.env.example",
   ".github/workflows/web-ci.yml",
 ];
-const TEMPLATE_VALUE =
-  /\b5432\d\b|\b8083\b|(?:localhost|127\.0\.0\.1):3000\b|supabase_\w+_pareto\b/;
+const TEMPLATE = { api: 54321, app: 3000 };
+const MOVED_TEMPLATE = { api: 55321, app: 4000 };
 
-describe("create-project.sh", () => {
+describe.each([
+  ["the committed ports", TEMPLATE],
+  ["a template on other ports", MOVED_TEMPLATE],
+])("create-project.sh from %s", (_name, base) => {
+  const templateValue = new RegExp(
+    `\\b${String(base.api).slice(0, 4)}\\d\\b|\\b8083\\b|(?:localhost|127\\.0\\.0\\.1):${base.app}\\b|supabase_\\w+_pareto\\b`,
+  );
   let sandbox: string;
   let project: string;
+  let output: string;
 
   const write = (path: string, content: string) => {
     mkdirSync(dirname(path), { recursive: true });
@@ -53,6 +60,12 @@ describe("create-project.sh", () => {
     ]) {
       mkdirSync(dirname(join(template, file)), { recursive: true });
       copyFileSync(join(REPO_ROOT, file), join(template, file));
+    }
+    for (const file of FILES_WITH_PORTS) {
+      const content = readFileSync(join(template, file), "utf8")
+        .replaceAll("5432", String(base.api).slice(0, 4))
+        .replaceAll(":3000", `:${base.app}`);
+      write(join(template, file), content);
     }
 
     for (const command of ["docker", "supabase", "pnpm"]) {
@@ -82,10 +95,11 @@ describe("create-project.sh", () => {
       'project_id = "local-only"\n[api]\nport = 54999\n',
     );
 
-    execFileSync("bash", [join(template, "scripts/create-project.sh"), "new-app", "--no-github"], {
-      env,
-      stdio: "pipe",
-    });
+    output = execFileSync(
+      "bash",
+      [join(template, "scripts/create-project.sh"), "new-app", "--no-github"],
+      { env, stdio: "pipe", encoding: "utf8" },
+    );
   }, 30_000);
 
   afterAll(() => rmSync(sandbox, { recursive: true, force: true }));
@@ -116,13 +130,23 @@ describe("create-project.sh", () => {
   it.each(FILES_WITH_PORTS)("leaves no template port in %s", (file) => {
     const leftovers = readFileSync(join(project, file), "utf8")
       .split("\n")
-      .filter((line) => TEMPLATE_VALUE.test(line));
+      .filter((line) => templateValue.test(line));
     expect(leftovers).toEqual([]);
   });
 
   it("points the email hook at the API port", () => {
     const config = readFileSync(join(project, "supabase/config.toml"), "utf8");
-    expect(config).toMatch(/\[api\]\nenabled = true\nport = 54331\n/);
-    expect(config).toContain("host.docker.internal:54331/functions/v1/send-email-hook");
+    expect(config).toContain(`[api]\nenabled = true\nport = ${base.api + 10}\n`);
+    expect(config).toContain(`host.docker.internal:${base.api + 10}/functions/v1/send-email-hook`);
+  });
+
+  it("gives the example env file and the summary the assigned addresses", () => {
+    const appEnv = readFileSync(join(project, "apps/web/.env.example"), "utf8");
+    expect(appEnv).toContain(`NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:${base.api + 10}\n`);
+    expect(appEnv).toContain(`NEXT_PUBLIC_SITE_URL=http://localhost:${base.app + 1}\n`);
+    expect(output).toContain(`Supabase API: 127.0.0.1:${base.api + 10}\n`);
+    expect(output).toContain(`Supabase DB:  127.0.0.1:${base.api + 11}\n`);
+    expect(output).toContain(`Studio:       127.0.0.1:${base.api + 12}\n`);
+    expect(output).toContain(`Next.js:      localhost:${base.app + 1}\n`);
   });
 });

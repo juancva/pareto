@@ -138,6 +138,26 @@ print_config_restore_steps() {
   echo -e "    ${YELLOW}  git checkout $CONFIG${NC}" >&2
 }
 
+assert_shifted_from_committed_config() {
+  local slot="$1" expected actual_ports expected_ports
+  expected=$(mktemp)
+  if ! git show "HEAD:$CONFIG" > "$expected" 2>/dev/null; then
+    rm -f "$expected"
+    return
+  fi
+  shift_config_ports "$expected" "$slot"
+  actual_ports=$(config_main_ports "$CONFIG")
+  expected_ports=$(config_main_ports "$expected")
+  rm -f "$expected"
+  if [ "$actual_ports" != "$expected_ports" ]; then
+    echo -e "    ${RED}$CONFIG does not have the ports of slot ${slot}.${NC}" >&2
+    echo "    It has:   $actual_ports" >&2
+    echo "    Expected: $expected_ports" >&2
+    print_config_restore_steps
+    exit 1
+  fi
+}
+
 apply_slot_offset_to_config() {
   local slot="$1"
   local config="$CONFIG"
@@ -148,13 +168,7 @@ apply_slot_offset_to_config() {
   fi
 
   if head -1 "$config" 2>/dev/null | grep -qF "WORKTREE_SLOT=${slot} "; then
-    local hook_port
-    hook_port=$(config_email_hook_port "$config")
-    if [ -n "$hook_port" ] && [ "$hook_port" != "$(config_port "$config" api port)" ]; then
-      echo -e "    ${RED}$config sends auth emails to port ${hook_port}, which is not its API port.${NC}" >&2
-      print_config_restore_steps
-      exit 1
-    fi
+    assert_shifted_from_committed_config "$slot"
     return
   fi
 
@@ -284,15 +298,18 @@ set_functions_env() {
 
 SMTP_PORT=$(config_port "$CONFIG" local_smtp smtp_port)
 [ -n "$SMTP_PORT" ] && set_functions_env MAILPIT_PORT "$SMTP_PORT"
-set_functions_env LOCAL_API_URL "http://127.0.0.1:${API_PORT}"
 
-point_local_address_at_app() {
-  local key="$1" env_file="$2"
-  sedi -E "s#^(${key}=\"?http://(localhost|127\.0\.0\.1)):[0-9]+(/?\"?)\$#\1:${DEV_PORT}\3#" "$env_file"
+set_local_address_port() {
+  local key="$1" port="$2" env_file="$3"
+  sedi -E "s#^(${key}=\"?http://(localhost|127\.0\.0\.1)):[0-9]+(/?\"?)\$#\1:${port}\3#" "$env_file"
 }
 
-point_local_address_at_app NEXT_PUBLIC_SITE_URL "$FUNCTIONS_ENV"
-point_local_address_at_app ALLOWED_ORIGINS "$FUNCTIONS_ENV"
+if ! grep -q '^LOCAL_API_URL=.' "$FUNCTIONS_ENV"; then
+  set_functions_env LOCAL_API_URL "http://127.0.0.1:${API_PORT}"
+fi
+set_local_address_port LOCAL_API_URL "$API_PORT" "$FUNCTIONS_ENV"
+set_local_address_port NEXT_PUBLIC_SITE_URL "$DEV_PORT" "$FUNCTIONS_ENV"
+set_local_address_port ALLOWED_ORIGINS "$DEV_PORT" "$FUNCTIONS_ENV"
 
 set -a
 # shellcheck disable=SC1090
@@ -346,7 +363,7 @@ if [ ! -f apps/web/.env.local ]; then
 fi
 
 if [ -f apps/web/.env.local ]; then
-  point_local_address_at_app NEXT_PUBLIC_SITE_URL apps/web/.env.local
+  set_local_address_port NEXT_PUBLIC_SITE_URL "$DEV_PORT" apps/web/.env.local
 fi
 
 SUPABASE_ENV=$(pnpm supabase status -o env 2>/dev/null || true)

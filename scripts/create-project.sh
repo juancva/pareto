@@ -91,7 +91,11 @@ echo "Cleanup complete."
 echo ""
 echo "=== Step 2.5: Assigning unique ports ==="
 
-MAX_API_PORT=54321
+CONFIG_TOML="$TARGET_DIR/supabase/config.toml"
+TEMPLATE_API_PORT=$(config_port "$CONFIG_TOML" api port)
+TEMPLATE_DEV_PORT=$(config_app_port "$CONFIG_TOML")
+
+MAX_API_PORT=$TEMPLATE_API_PORT
 for toml in "$HOME/code/"*/supabase/config.toml; do
   [ -f "$toml" ] || continue
   [[ "$toml" == *"/pareto/"* ]] && continue
@@ -102,36 +106,32 @@ for toml in "$HOME/code/"*/supabase/config.toml; do
   fi
 done
 
-SLOT=$(( (MAX_API_PORT - 54321) / 10 + 1 ))
-OFFSET=$(( SLOT * 10 ))
-DEV_PORT=$(( 3000 + SLOT ))
+SLOT=$(( (MAX_API_PORT - TEMPLATE_API_PORT) / 10 + 1 ))
 
-echo "  Port slot: $SLOT (offset +$OFFSET)"
+echo "  Port slot: $SLOT (offset +$(( SLOT * 10 )))"
 
-API_PORT_CHECK=$(( 54321 + OFFSET ))
+shift_config_ports "$CONFIG_TOML" "$SLOT"
+API_PORT=$(config_port "$CONFIG_TOML" api port)
+DB_PORT=$(config_port "$CONFIG_TOML" db port)
+STUDIO_PORT=$(config_port "$CONFIG_TOML" studio port)
+DEV_PORT=$(config_app_port "$CONFIG_TOML")
+
 for toml in "$HOME/code/"*/supabase/config.toml; do
   [ -f "$toml" ] || continue
   [[ "$toml" == *"/pareto/"* ]] && continue
   [[ "$toml" == *"/$PROJECT_NAME/"* ]] && continue
-  if grep -q "port = $API_PORT_CHECK" "$toml"; then
-    echo "ERROR: Port $API_PORT_CHECK already in use by $toml. Aborting."
+  if grep -q "port = $API_PORT" "$toml"; then
+    echo "ERROR: Port $API_PORT already in use by $toml. Aborting."
     exit 1
   fi
 done
 
-CONFIG_TOML="$TARGET_DIR/supabase/config.toml"
-shift_config_ports "$CONFIG_TOML" "$SLOT"
-
 for env_example in apps/web/.env.example supabase/functions/.env.example; do
   sedi \
-    -e "s|localhost:3000|localhost:${DEV_PORT}|g" \
-    -e "s|127.0.0.1:54321|127.0.0.1:$(( 54321 + OFFSET ))|g" \
+    -e "s|localhost:${TEMPLATE_DEV_PORT}|localhost:${DEV_PORT}|g" \
+    -e "s|127.0.0.1:${TEMPLATE_API_PORT}|127.0.0.1:${API_PORT}|g" \
     "$TARGET_DIR/$env_example"
 done
-
-API_PORT=$(( 54321 + OFFSET ))
-DB_PORT=$(( 54322 + OFFSET ))
-STUDIO_PORT=$(( 54323 + OFFSET ))
 
 echo "  Supabase API:  127.0.0.1:${API_PORT}"
 echo "  Supabase DB:   127.0.0.1:${DB_PORT}"

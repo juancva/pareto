@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
 
-PORT_SECTIONS='^[[](api|db|db[.]pooler|studio|local_smtp|analytics|edge_runtime)[]]'
-PORT_LINE='^[[:space:]]*([a-z_]+_)?port[[:space:]]*=[[:space:]]*[0-9]+'
-
 config_project_id() {
   sed -nE 's/^project_id = "([^"]+)".*/\1/p' "$1" | head -1
 }
@@ -14,9 +11,9 @@ config_port() {
 }
 
 config_all_ports() {
-  awk -F= -v sections="$PORT_SECTIONS" -v port_line="$PORT_LINE" '
-    /^\[/ { inside = ($0 ~ sections); next }
-    inside && $0 ~ port_line { print $2 + 0 }' "$1"
+  awk -F= -v api="$(config_port "$1" api port)" '
+    $0 !~ /^[[:space:]]*[a-z0-9_]*port[[:space:]]*=[[:space:]]*[0-9]/ { next }
+    $1 ~ /inspector_port/ || ($2 + 0 >= api - 1 && $2 + 0 <= api + 8) { print $2 + 0 }' "$1"
 }
 
 config_app_port() {
@@ -27,15 +24,9 @@ config_email_hook_port() {
   sed -nE 's#^uri = "http://host\.docker\.internal:([0-9]+)/functions/v1/.*#\1#p' "$1" | head -1
 }
 
-print_unshifted_supabase_ports() {
-  awk -F= -v api="$2" -v sections="$PORT_SECTIONS" -v port_line="$PORT_LINE" '
-    /^\[/ { inside = ($0 ~ sections); next }
-    !inside && $0 ~ port_line && $2 + 0 >= api - 1 && $2 + 0 <= api + 8 { print NR ": " $0 }' "$1"
-}
-
 shift_config_ports() {
   local config="$1" slot="$2"
-  local api_port app_port unshifted shifted
+  local api_port app_port port shifted
   api_port=$(config_port "$config" api port)
   app_port=$(config_app_port "$config")
   if [ -z "$api_port" ] || [ -z "$app_port" ]; then
@@ -43,40 +34,46 @@ shift_config_ports() {
     return 1
   fi
 
-  unshifted=$(print_unshifted_supabase_ports "$config" "$api_port")
-  if [ -n "$unshifted" ]; then
-    echo "$config has a Supabase port in a section that scripts/local-ports.sh does not shift:" >&2
-    echo "$unshifted" >&2
-    return 1
-  fi
+  local edits=(
+    -e "s#(127\.0\.0\.1|localhost):${app_port}([^0-9]|\$)#\1:$((app_port + slot))\2#g"
+    -e "s#(host\.docker\.internal):[0-9]+(/functions/v1/)#\1:$((api_port + slot * 10))\2#g"
+  )
+  for port in $(config_all_ports "$config"); do
+    edits+=(-e "s/^([[:space:]]*[a-z0-9_]*port[[:space:]]*=[[:space:]]*)${port}([^0-9]|\$)/\1$((port + slot * 10))\2/")
+  done
 
   shifted=$(mktemp) || return 1
-  awk -v offset="$((slot * 10))" -v sections="$PORT_SECTIONS" -v port_line="$PORT_LINE" '
-    /^\[/ { inside = ($0 ~ sections) }
-    inside && match($0, port_line) {
-      rest = substr($0, RLENGTH + 1)
-      declaration = substr($0, 1, RLENGTH)
-      match(declaration, /[0-9]+$/)
-      print substr(declaration, 1, RSTART - 1) (substr(declaration, RSTART) + offset) rest
-      next
-    }
-    { print }' "$config" |
-    sed -E \
-      -e "s#(127\.0\.0\.1|localhost):${app_port}([^0-9]|\$)#\1:$((app_port + slot))\2#g" \
-      -e "s#(host\.docker\.internal):[0-9]+(/functions/v1/)#\1:$((api_port + slot * 10))\2#g" \
-      > "$shifted" || { rm -f "$shifted"; return 1; }
+  sed -E "${edits[@]}" "$config" > "$shifted" || { rm -f "$shifted"; return 1; }
   cat "$shifted" > "$config"
   rm -f "$shifted"
 }
 
+config_main_ports() {
+  echo "API $(config_port "$1" api port), app $(config_app_port "$1"), email hook $(config_email_hook_port "$1")"
+}
+
 print_local_addresses() {
-  local app_port
+  local project_id app_port api_port mailpit_port
+  project_id=$(config_project_id "$1")
   app_port=$(config_app_port "$1")
+  api_port=$(config_port "$1" api port)
+  mailpit_port=$(config_port "$1" local_smtp port)
+
+  local missing=""
+  [ -n "$app_port" ] || missing+=" APP_PORT (a local site_url with a port in [auth]);"
+  [ -n "$api_port" ] || missing+=" SUPABASE_URL (port in [api]);"
+  [ -n "$mailpit_port" ] || missing+=" MAILPIT_URL (port in [local_smtp]);"
+  [ -n "$project_id" ] || missing+=" MAILPIT_HOST (project_id);"
+  if [ -n "$missing" ]; then
+    echo "$1 does not give:$missing" >&2
+    return 1
+  fi
+
   echo "APP_PORT=${app_port}"
   echo "APP_URL=http://localhost:${app_port}"
-  echo "SUPABASE_URL=http://127.0.0.1:$(config_port "$1" api port)"
-  echo "MAILPIT_URL=http://127.0.0.1:$(config_port "$1" local_smtp port)"
-  echo "MAILPIT_HOST=supabase_inbucket_$(config_project_id "$1")"
+  echo "SUPABASE_URL=http://127.0.0.1:${api_port}"
+  echo "MAILPIT_URL=http://127.0.0.1:${mailpit_port}"
+  echo "MAILPIT_HOST=supabase_inbucket_${project_id}"
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then

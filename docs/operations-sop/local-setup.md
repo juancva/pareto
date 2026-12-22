@@ -49,7 +49,7 @@ How to write one: [../standards/database.md](../standards/database.md).
 
 ## Several worktrees at once
 
-Each git worktree gets its own Supabase and its own ports, so one does not stop the other or change its tables. Data is not shared between them, and memory allows about three or four at once. `dev:start` picks a slot from 0 to 9, adds ten times the slot to the Supabase ports and the slot to the app port. The base ports are the ones in `supabase/config.toml`; `dev:start` also writes the local addresses of both env files from them, and leaves any other address you set. Force one with `SUPABASE_WORKTREE_SLOT=N pnpm dev:start`.
+Each git worktree gets its own Supabase and its own ports, so one does not stop the other or change its tables. Data is not shared between them, and memory allows about three or four at once. `dev:start` picks a slot from 0 to 9, adds ten times the slot to the Supabase ports and the slot to the app port. The base ports are the ones in `supabase/config.toml`; `dev:start` also writes the local addresses of both env files from them. In `supabase/functions/.env`, and in `NEXT_PUBLIC_SITE_URL` of `apps/web/.env.local`, it changes only a `localhost` or `127.0.0.1` address and leaves any other. `NEXT_PUBLIC_SUPABASE_URL` in `apps/web/.env.local` always becomes the local URL. Force one with `SUPABASE_WORKTREE_SLOT=N pnpm dev:start`.
 
 In a worktree the script rewrites `supabase/config.toml` and hides that change from git. Do not commit the file from there. The same setting hides real changes to the file that arrive from `dev`: when one arrives, undo it, pull, and start again. To undo it:
 
