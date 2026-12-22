@@ -7,6 +7,37 @@ import { cn } from "@repo/utils";
 
 const STACK_LOGO_CLASS = "brightness-0 opacity-[0.82] dark:invert dark:opacity-[0.88]";
 
+const STACK_LOGOS = [
+  {
+    src: "/marketing/logos/shadcn-ui-wordmark.svg",
+    alt: "shadcn/ui",
+    width: 120,
+    height: 24,
+    heightClass: "h-6",
+  },
+  {
+    src: "/marketing/logos/vercel-wordmark.svg",
+    alt: "Vercel",
+    width: 100,
+    height: 20,
+    heightClass: "h-5",
+  },
+  {
+    src: "/marketing/logos/supabase-wordmark.svg",
+    alt: "Supabase",
+    width: 140,
+    height: 24,
+    heightClass: "h-6",
+  },
+  {
+    src: "/marketing/logos/tailwind-wordmark-light.svg",
+    alt: "Tailwind CSS",
+    width: 140,
+    height: 20,
+    heightClass: "h-5",
+  },
+];
+
 interface Hero10Props {
   badge?: string;
   title?: string;
@@ -59,42 +90,16 @@ const Hero10 = ({
             <div className="mt-12 flex flex-col items-center gap-4 lg:mt-16">
               <p className="text-muted-foreground text-center text-sm">{logosHeading}</p>
               <div className="grid grid-cols-2 place-items-center items-center justify-center gap-6 md:grid-cols-4 md:gap-4">
-                <Image
-                  src="/marketing/logos/shadcn-ui-wordmark.svg"
-                  alt="shadcn/ui"
-                  width={120}
-                  height={24}
-                  priority
-                  sizes="120px"
-                  className={cn(STACK_LOGO_CLASS, "h-6 w-auto")}
-                />
-                <Image
-                  src="/marketing/logos/vercel-wordmark.svg"
-                  alt="Vercel"
-                  width={100}
-                  height={20}
-                  priority
-                  sizes="100px"
-                  className={cn(STACK_LOGO_CLASS, "h-5 w-auto")}
-                />
-                <Image
-                  src="/marketing/logos/supabase-wordmark.svg"
-                  alt="Supabase"
-                  width={140}
-                  height={24}
-                  priority
-                  sizes="140px"
-                  className={cn(STACK_LOGO_CLASS, "h-6 w-auto")}
-                />
-                <Image
-                  src="/marketing/logos/tailwind-wordmark-light.svg"
-                  alt="Tailwind CSS"
-                  width={140}
-                  height={20}
-                  priority
-                  sizes="140px"
-                  className={cn(STACK_LOGO_CLASS, "h-5 w-auto")}
-                />
+                {STACK_LOGOS.map(({ heightClass, ...logo }) => (
+                  <Image
+                    key={logo.src}
+                    {...logo}
+                    alt={logo.alt}
+                    priority
+                    sizes={`${logo.width}px`}
+                    className={cn(STACK_LOGO_CLASS, heightClass, "w-auto")}
+                  />
+                ))}
               </div>
             </div>
           </div>

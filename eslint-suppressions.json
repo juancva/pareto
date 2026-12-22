@@ -4,16 +4,6 @@
       "count": 1
     }
   },
-  "apps/web/components/marketing/hero10.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/components/marketing/navbar.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "apps/web/lib/logging/index.ts": {
     "max-params": {
       "count": 1
