@@ -668,7 +668,7 @@ Bucket naming follows entity-based convention (name describes content, not acces
 
 ### 9.4 Upload Edge Functions
 
-Storage upload, confirm, and delete operations run as Deno Edge Functions, not Server Actions (ADR-0090, supersedes ADR-0064 Decision 2). Cross-platform: same EF serves web (`@repo/storage` package) and mobile (`@repo/storage` consumed via Expo).
+Storage upload, confirm, and delete operations run as Deno Edge Functions, not Server Actions (ADR-0090, supersedes ADR-0064 Decision 2). The web app calls them through the `@repo/storage` package.
 
 | Edge Function | Purpose | Rate Limit |
 | --- | --- | --- |
@@ -678,7 +678,7 @@ Storage upload, confirm, and delete operations run as Deno Edge Functions, not S
 
 All three authenticate via Bearer JWT + `supabase.auth.getUser()`, follow the `_examples/business-logic/index.ts` pattern, and use `_shared/rate-limit.ts` with key `storage:{user.id}`. Client invocation goes through `supabase.functions.invoke()` which auto-attaches the session token.
 
-For implementation patterns (signed URLs, resumable uploads, image transforms), see `docs/standards/supabase-rpc-rls.md`. For the cross-platform upload module, see `docs/architecture/technical-inventory/utilities.md` (`packages/storage/`).
+For implementation patterns (signed URLs, resumable uploads, image transforms), see `docs/standards/supabase-rpc-rls.md`. For the shared upload module, see `docs/architecture/technical-inventory/utilities.md` (`packages/storage/`).
 
 ---
 
@@ -691,7 +691,7 @@ Steps to get a project forked from this pareto running end-to-end:
 3. Link or start Supabase:
    - Local: `pnpm supabase:start` (Docker required)
    - Hosted: `supabase link --project-ref <ref>`
-4. Env files: copy `apps/web/.env.example` to **`apps/web/.env.local`** and fill URL + keys from `pnpm supabase:status`. For Expo, copy `apps/mobile/.env.example` to **`apps/mobile/.env.local`** with the same URL and anon (publishable) key (`EXPO_PUBLIC_*`).
+4. Env files: copy `apps/web/.env.example` to **`apps/web/.env.local`** and fill URL + keys from `pnpm supabase:status`.
 5. Reset DB with migrations + seed: `pnpm supabase:reset`
 6. Test users are auto-seeded (3 users): `admin@example.com` / `Ab12345678.` (app_role: admin, org_role: owner, Northwind), `owner@example.com` / `Ab12345678.` (app_role: standard, org_role: owner, Acme), `member@example.com` / `Ab12345678.` (app_role: standard, org_role: member, Northwind). Seed also inserts ~1000 `audit_logs` rows (`entity_id` prefix `seed-audit-bulk-`) for local admin audit log pagination and filter QA.
 7. Generate TypeScript types: `pnpm supabase:gen:types` (writes `packages/types/src/database.types.ts`)
@@ -710,12 +710,6 @@ Steps to get a project forked from this pareto running end-to-end:
 | Production  | Hosted (prod project)     | Live traffic                                         | Never reset — run additive migrations only           |
 
 **Local workflow:** Author migrations as `.sql` files in `supabase/migrations/`. Run `supabase db reset` to apply from scratch. Studio at http://127.0.0.1:54323, Inbucket (email) at http://127.0.0.1:54324.
-
-**Expo (mobile) client env:** Put Supabase URL and the public (anon / publishable) key in `apps/mobile/.env.local`, not the repo root. Required names in this template: `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (validated in `apps/mobile/src/lib/env.ts` and `packages/db/src/client.native.ts`). The Supabase dashboard “Connect” snippet for Expo may label the key as `EXPO_PUBLIC_SUPABASE_KEY`; use the same string value here under `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` so it stays aligned with web (`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`). Hosted projects may show the newer `sb_publishable_…` key shape; local CLI usually prints a JWT-style anon key. Both work as the client key for `supabase-js` as long as the role is the public key. For local Docker, copy **Project URL** and **anon key** from `pnpm supabase status` (or Studio Settings > API).
-
-**Keep web and mobile Supabase keys in sync:** after changing `apps/web/.env.local`, run **`pnpm sync-env:mobile`** to regenerate `apps/mobile/.env.local` from the web file (script: `scripts/sync-mobile-env.mjs`).
-
-**Physical device + local API URL:** `http://127.0.0.1:54321` works from the iOS Simulator or Android Emulator on the same machine. A **physical phone** cannot reach the host’s loopback. Use your machine’s **LAN IP** (for example `http://192.168.x.x:54321`) in both `apps/web/.env.local` and `apps/mobile/.env.local` for that workflow, or use a tunnel (for example `supabase link` + hosted project, or ngrok-style forwarding). Ensure Supabase `config.toml` `api` / Studio allows that host if you customize CORS or external URLs.
 
 **Squash-to-main workflow:** Before merging `dev` → `main`, run `supabase migration squash` to consolidate migrations, then `supabase db reset` to verify clean state. See `scripts/squash-to-main.sh` and `docs/decisions/0009-supabase-local-branch-strategy-squash.md`. **Gotcha:** after squashing, the resulting file includes a pg_dump header `SELECT pg_catalog.set_config('search_path', '', false)` where `false` = session-level (not transaction-local). If the Supabase CLI reuses the same DB session for migration then seed, unqualified table references in `seed.sql` fail with "relation does not exist". Fix: add `RESET search_path;` as the very last line of the squashed migration file before running `db reset`.
 

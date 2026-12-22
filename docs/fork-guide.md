@@ -44,12 +44,12 @@ Pareto ships two fork profiles. Pick one based on how much template history you 
 | Profile | Command | ADRs in `docs/decisions/` | When to choose |
 |---------|---------|---------------------------|----------------|
 | **Full** (default) | `./scripts/create-project.sh <name>` | ~94 (all Pareto-as-product history) | Long-term product, multi-team, want full decision context to learn from |
-| **Light** | `./scripts/create-project-light.sh <name>` | ~11 (foundational only) | Proof-of-concept, side project, solo dev who wants a clean slate |
+| **Light** | `./scripts/create-project-light.sh <name>` | ~10 (foundational only) | Proof-of-concept, side project, solo dev who wants a clean slate |
 
 Both profiles share the same code, standards, agents, rules, and migrations. The only difference is the ADR set:
 
 - **Full** preserves every architectural decision (logging primitives, RLS, monorepo, plus phase scoping, UI placement, feature roadmap, etc.).
-- **Light** keeps only architectural inviolables (~11 ADRs: logging, RLS, backend layer, monorepo contract, entity-hook SSoT, redirect security, cross-platform parity, etc.). The rest moves to `docs/archive/fork-light-adrs-archive/` with an INDEX.md you can re-promote from.
+- **Light** keeps only architectural inviolables (~10 ADRs: logging, RLS, backend layer, monorepo contract, entity-hook SSoT, redirect security, etc.). The rest moves to `docs/archive/fork-light-adrs-archive/` with an INDEX.md you can re-promote from.
 
 The foundational set is customizable: edit `scripts/fork-profiles/foundational-adrs.txt` (one ADR ID per line, comments allowed) before running `create-project-light.sh`.
 
@@ -222,7 +222,7 @@ Required vars (the dev server fails fast if missing): `NEXT_PUBLIC_SUPABASE_URL`
 dev, prod URL in production: it drives canonical URLs in JSON-LD, OG tags, sitemap, and auth
 email redirects).
 
-Optional mobile: run `pnpm sync-env:mobile` to populate `apps/mobile/.env.local` from the web env (no manual copy needed). Going to production: uncomment the `[remotes.production]` block in `supabase/config.toml` per its inline checklist (gates dev-only auth defaults), and walk `~/.agents/skills/standards/reference/security-principles.md` (ALLOWED_ORIGINS, prod auth overrides, verified sending domain) before the first non-local deploy.
+Going to production: uncomment the `[remotes.production]` block in `supabase/config.toml` per its inline checklist (gates dev-only auth defaults), and walk `~/.agents/skills/standards/reference/security-principles.md` (ALLOWED_ORIGINS, prod auth overrides, verified sending domain) before the first non-local deploy.
 
 ### `app_role` JWT claim (auth hook): manual enable on remote
 
@@ -257,8 +257,6 @@ Local gotchas (both produce a login that works but a JWT with NO `app_role`):
 ```bash
 bash .claude/skills/setup-providers/scripts/smoke.sh smoke_app_role_claim
 ```
-
-**Mobile production builds (EXPO_TOKEN):** To publish real builds to the App Store and Google Play, add an `EXPO_TOKEN` secret to your GitHub repo (Settings > Secrets and variables > Actions > New repository secret). Without it, the Mobile Production Build workflow passes with a warning but publishes nothing. The token is a personal access token from your [Expo account dashboard](https://expo.dev/settings/access-tokens).
 
 **Check in browser:**
 

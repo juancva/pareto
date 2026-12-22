@@ -10,7 +10,7 @@ let _reporter: ErrorReporter = (error, context) => {
 
 /**
  * Override the default console reporter with a platform-specific impl
- * (e.g. apps/mobile/src/lib/observability `reportError` at app startup).
+ * (e.g. apps/web/lib/observability `reportError` at app startup).
  * Calling without arguments resets to the default.
  */
 export function setErrorReporter(fn?: ErrorReporter): void {

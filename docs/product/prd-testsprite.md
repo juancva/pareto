@@ -194,5 +194,4 @@ All seeded at status `not-tested`. TestSprite is expected to confirm or discover
 ## App Health (current baseline)
 
 - No known bugs in web.
-- Pre-existing mobile login test failure (1/36 in `pnpm test:critical`) is accepted baseline; not in scope for web TestSprite runs.
 - No E2E test framework yet (TestSprite + Playwright extraction is the answer this PRD enables).

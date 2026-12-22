@@ -36,7 +36,6 @@ Files moving from root to `packages/` during monorepo migration.
 | Source                   | Target             | Notes                                                       |
 | ------------------------ | ------------------ | ----------------------------------------------------------- |
 | `lib/supabase/client.ts` | `client.web.ts`    | createBrowserClient from @supabase/ssr                      |
-| (new)                    | `client.native.ts` | createClient from @supabase/supabase-js + expo-secure-store |
 | `lib/supabase/errors.ts` | `errors.ts`        | Error mapping utilities, portable                           |
 
 ## packages/hooks (@repo/hooks)
@@ -53,4 +52,3 @@ Files moving from root to `packages/` during monorepo migration.
 | ----------------------- | ---------------------------------------------------------- |
 | `typescript/base.json`  | Shared strict tsconfig                                     |
 | `typescript/react.json` | Extends base, adds JSX                                     |
-| `tailwind/tokens.ts`    | Design token SSoT: OKLCH values extracted from globals.css |

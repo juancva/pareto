@@ -48,7 +48,7 @@ See [shadcn-ecosystem.md](./shadcn-ecosystem.md) for the full ecosystem map.
 ## Current State (Pareto)
 
 - **No brand colors.** The stone palette is the shadcn/ui default, ready for customization in each fork. Replace OKLCH values in `globals.css` `@theme inline {}` block to apply brand colors.
-- **33 components installed:** alert, alert-dialog, avatar, badge, button, calendar, card, checkbox, command, dialog, dropdown-menu, empty, field, form, input, input-group (custom), label, pagination, popover, scroll-area, select, separator, sheet, skeleton, sonner, spinner, switch, table, tabs, textarea, toggle, toggle-group, tooltip, user-avatar (custom).
+- **34 components installed:** accordion, alert, alert-dialog, avatar, badge, breadcrumb, button, calendar, card, checkbox, dialog, dropdown-menu, empty, form, input, label, navigation-menu, pagination, popover, radio-group, select, separator, sheet, sidebar, skeleton, sonner, spinner, switch, table, tabs, textarea, toggle, toggle-group, tooltip. Add others with `pnpm dlx shadcn@latest add <name>`.
 - **`components/ui/` is read-only.** Customize via props, `cn()`, CSS variables, or wrapper components. Never edit the generated source directly.
 
 ## shadcn/ui Evolved in Dec 2025 (Migration Complete)
@@ -97,7 +97,6 @@ Wrappers built on top of `components/ui/` primitives, ready to drop in. Inventor
 | `<PageShell>` | `components/page-shell.tsx` | Standard `app/(app)/` page wrapper (handles padding, max-width, h1, description, separator). Avoids the `mx-auto flex w-full ... gap-* px-* py-*` repetition flagged by design-system-enforcement Check 6. |
 | `<DataTablePagination>` / `<CursorPagination>` | `components/data-table/` | Pagination footers for offset (admin tables) and cursor (feeds) flows. Margin-free per Check 6; parent uses `flex flex-col gap-4`. |
 | `<UserAvatar>` | `components/ui/user-avatar.tsx` | shadcn Avatar wrapper that handles fallback initials + cache-busting on URL change. |
-| `<ColorPicker>` | `components/color-picker.tsx` | Hex picker (`react-colorful` + Popover) with focus-guarded external value sync (Check 23). |
 
 Search order before building custom: shadcn primitive -> composed component above -> Supabase UI -> Vercel AI Elements -> Magic UI -> custom (with `/find-ui-components` evidence + user approval).
 
@@ -128,13 +127,8 @@ Never claim a CSS/UI fix done without capturing a screenshot (agent-browser head
 - Layout rhythm: navbar/footer `py-*` ratio 1:1 to 1:3 max. Standard: `frontend/marketing-layout-rhythm`.
 - Tailwind v4 container: declare `@utility container { margin-inline: auto; width: 100%; max-width: ... }` in globals.css. Standard: `frontend/tailwind-v4-container`.
 
-## Mobile design system
-
-Mobile uses react-native-reusables + NativeWind + SafeAreaView + expo-router. All UI/UX skills are platform-aware: files in `apps/mobile/` and `.native.tsx` route to native checklist (`react-native-review-checklist`). Mobile visual QA: `/mobile-visual-qa` (xcrun + multimodal).
-
 ## Visual QA
 
 | Platform | Skill | What it does |
 |----------|-------|-------------|
 | Web | `/visual-qa` + `/visual-qa-loop` + `/audit-ui-ux` | Headless browser screenshots at 3 viewports; 7-dimension scoring; iterative fix loop |
-| Mobile | `/mobile-visual-qa` | iOS Simulator screenshots via `xcrun simctl` + Claude multimodal; 7 mobile dimensions; optional `--loop` NativeWind fix cycle |

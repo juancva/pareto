@@ -48,8 +48,6 @@ Hub doc for the auth surface of this template. Every flow below has its own deep
 
 Failure branches: email already registered -> inline form error; token expired -> `/error` route with retry CTA; RPC failure on role lookup -> fall back to default route (login still succeeds).
 
-Mobile equivalent: same confirm-and-redirect flow via Expo PKCE; OAuth uses `expo-web-browser` + deep link back to the app. See [`docs/standards/mobile.md`](../../standards/mobile.md) and the mobile coverage note in the Tests section below.
-
 ## Status at a glance
 
 | Flow | Status | Where it lives | Deep doc |
@@ -99,7 +97,6 @@ Account-scoped flows (profile, email change, password change, sessions list, dan
 ## Tests
 
 - Unit + integration tests live in `apps/web/tests/unit/auth/` (password schemas, redirect-by-role, callback route, server actions, form guards).
-- Mobile auth screens (login, sign-up, forgot-password, OAuth PKCE) have RNTL coverage under `apps/mobile/`.
 - Gap: OAuth callback has no end-to-end test. Pre-deploy gate: `pnpm test:critical`.
 - Tier definitions, commands, and gap list: [`../../qa/testing-strategy.md`](../../qa/testing-strategy.md).
 

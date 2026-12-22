@@ -1,6 +1,6 @@
 ---
 TITLE: Observability Architecture
-AI_CONTEXT: Load when working on error tracking, analytics, feature flags, or PostHog integration
+AI_CONTEXT: Load when working on error tracking, analytics, or PostHog integration
 DEPENDENCIES:
   - ../technical-inventory/db-functions.md
   - ../../decisions/0005-posthog-first-sentry-phase-two.md
@@ -35,13 +35,6 @@ Sentry is planned as a Phase 2 complement for production apps (not installed in 
 ## Provider setup
 
 `PostHogProvider` lives at `components/providers/posthog-provider.tsx` and wraps the root layout. It initializes `posthog-js` with project-level configuration.
-
-## Feature flags
-
-`lib/observability/flags.ts` provides two helpers:
-
-- `getFeatureFlag(flagKey)` -- client-side evaluation
-- `getFeatureFlagServer(flagKey)` -- server-side evaluation (uses `posthog-node`)
 
 ## Source maps
 

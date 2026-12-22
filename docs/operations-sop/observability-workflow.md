@@ -15,7 +15,7 @@ Observability integrates into every development phase. Instrument first, ship se
 All observability goes through the centralized layer: `apps/web/lib/observability/` (or equivalent package path).
 Never import `posthog-js`, `posthog-node`, or `@sentry/*` directly outside that folder.
 
-Available functions: `reportError()`, `trackEvent()`, `identifyUser()`, `resetUser()`, `isFeatureEnabled()`.
+Available functions: `reportError()`, `trackEvent()`, `identifyUser()`, `resetUser()`.
 
 ---
 
@@ -28,7 +28,6 @@ Every new feature includes observability before it is considered complete.
 - [ ] Async operations: `try/catch` with `reportError(error, { source: 'feature-name' })`
 - [ ] Key user actions: `trackEvent('domain.action', { entityId })`
 - [ ] New routes: `apps/web/app/**/error.tsx` boundary that calls `reportError()`
-- [ ] Gradual rollout: `isFeatureEnabled('flag-name')` from `apps/web/lib/observability/flags`
 - [ ] User identification: `identifyUser()` on login, `resetUser()` on logout (already in auth flow)
 
 ### DB logging (server-side, always-on)

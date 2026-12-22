@@ -42,7 +42,7 @@ Start with 5 core dimensions. Add extras only on real signal (YAGNI).
 
 State colors: `green` = clean and current; `yellow` = known gaps tracked; `red` = blocks ship.
 
-Optional extras (only with concrete signal): Design system, Performance, Mobile parity, Build/CI, Observability.
+Optional extras (only with concrete signal): Design system, Performance, Build/CI, Observability.
 
 ---
 

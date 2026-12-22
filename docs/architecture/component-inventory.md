@@ -50,7 +50,6 @@ Pages that came with the Supabase starter template.
 | `components/sign-up-form.tsx` | Email/password signup + validation | Auth form | Card, Button, Input, Label | Yes | Yes (OAuth row removed per ADR-0027) | Keep |
 | `components/forgot-password-form.tsx` | Password reset request with success state | Auth form | Card, Button, Input, Label | Yes | Minimal | Keep |
 | `components/update-password-form.tsx` | New password with session detection | Auth form | Card, Button, Input, Label | Yes | Yes (rewritten with validation) | Keep; see section 6 |
-| `components/theme-switcher.tsx` | Light/dark/system dropdown | Utility | Button, DropdownMenu | Yes | No | Keep |
 
 ---
 
@@ -125,15 +124,13 @@ All built from scratch after the template.
 | calendar | (none) | Unused |
 | card | Auth forms, account, sign-up-success, error | **Used** |
 | checkbox | (none) | Unused |
-| command | (none) | Unused |
 | dialog | change-password-dialog, change-email-dialog | **Used** |
-| dropdown-menu | theme-switcher | **Used** |
+| dropdown-menu | nav-user | **Used** |
 | form | (none; forms use manual Zod) | Unused |
 | input | Auth forms, account forms | **Used** |
 | label | Auth forms, account forms | **Used** |
 | pagination | (none) | Unused |
 | popover | (none) | Unused |
-| scroll-area | (none) | Unused |
 | select | (none) | Unused |
 | separator | account page | **Used** |
 | sheet | (none) | Unused |

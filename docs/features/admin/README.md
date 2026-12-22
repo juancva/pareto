@@ -60,7 +60,7 @@ Failure branches: RPC returns error on role update -> toast error, no state chan
 
 ## Routes shipped as placeholders
 
-- `/admin/dashboard` (web: `apps/web/app/(app)/admin/dashboard/page.tsx` + `components/dashboard/dashboard-home.tsx`; mobile: `apps/mobile/src/app/(app)/admin/dashboard.tsx`). Welcome screen for admins; no data, no business logic. Role gating is enforced one level up in `(app)/admin/layout` (web) and `admin/_layout.tsx` (mobile). Tested for routing only (`apps/mobile/__tests__/admin/dashboard.test.tsx`). Forks replace `DashboardHome` (and its mobile mirror) with their own admin landing once they have something real to show.
+- `/admin/dashboard` (`apps/web/app/(app)/admin/dashboard/page.tsx` + `components/dashboard/dashboard-home.tsx`). Welcome screen for admins; no data, no business logic. Role gating is enforced one level up in `(app)/admin/layout`. Forks replace `DashboardHome` with their own admin landing once they have something real to show.
 
 ## Access control
 
@@ -71,7 +71,6 @@ Source of truth: [`../../context/domain-rules/roles-permissions.md`](../../conte
 ## Tests
 
 - Routing and role-gating tests live in `apps/web/tests/unit/admin/` (layout redirect, role check).
-- Mobile admin dashboard has RNTL routing coverage under `apps/mobile/__tests__/admin/`.
 - Gap: no end-to-end test for user management mutations (role update, deactivate). Forks that implement those flows should add P1 tests.
 - Tier definitions, commands, and gap list: [`../../qa/testing-strategy.md`](../../qa/testing-strategy.md).
 

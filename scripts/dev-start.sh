@@ -549,7 +549,6 @@ fi
 echo ""
 echo "========================================="
 echo -e "  ${GREEN}Starting Next.js dev server...${NC}"
-echo "  Mobile? Open another terminal: pnpm dev:mobile"
 echo "========================================="
 echo ""
 PORT=${DEV_PORT} pnpm --filter @repo/web dev

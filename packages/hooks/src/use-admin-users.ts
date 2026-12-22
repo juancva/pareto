@@ -9,7 +9,7 @@ import { adminUsersQueryOptions, type AdminUsersParams } from "./queries/admin-u
 
 /** Fetches the admin users list with pagination, search, role, and status
  *  filters. Includes a Realtime subscription that invalidates on user_updated
- *  events. Params are optional — mobile callers may invoke with no arguments
+ *  events. Params are optional — callers may invoke with no arguments
  *  and will receive the first page with default settings. The DTO types
  *  (AdminUser, AdminUsersResponse) are exported from ./queries/admin-users. */
 export function useAdminUsers(params?: AdminUsersParams) {

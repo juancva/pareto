@@ -10,7 +10,7 @@ Keep `docs/architecture/technical-inventory/` in sync with the code whenever an 
 
 You just CREATED, materially CHANGED, or DELETED (via Write or Edit) a file that is one of:
 - Function/service (`.xs`, `.ts`, `.js`, `.py`)
-- React / React Native component (`.tsx`)
+- React component (`.tsx`)
 - React hook (`packages/hooks/**`, `use-*.ts(x)`)
 - API endpoint / Route Handler / Edge Function
 - Database function / RPC / stored procedure
@@ -59,7 +59,7 @@ Want me to remove the inventory entry?
 | Artifact type | Inventory file |
 |---------------|---------------|
 | Functions / services / helpers | `functions.md` |
-| React / React Native components | `components.md` (or closest match) |
+| React components | `components.md` (or closest match) |
 | React hooks | `hooks.md` (or closest match) |
 | API endpoints / routes | `api-endpoints.md` |
 | Scheduled tasks / cron jobs | `tasks.md` |

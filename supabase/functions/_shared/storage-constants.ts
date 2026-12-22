@@ -4,7 +4,7 @@
  * Why this lives in _shared (not @repo/storage):
  * Deno EFs cannot import from the monorepo's TS packages. The same
  * allowlist is mirrored in:
- *  - packages/storage/src/_internal/constants.ts (TS, client + future native)
+ *  - packages/storage/src/_internal/constants.ts (TS, client)
  *  - supabase/migrations/.../is_valid_entity_type (SQL, last line of defense)
  *
  * Forks adding a new entity type must edit all three locations until a

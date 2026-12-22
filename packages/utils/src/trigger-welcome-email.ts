@@ -1,9 +1,6 @@
 /**
  * Shared helper to trigger the welcome email Route Handler.
- * Used by both web (sign-up-form.tsx) and mobile (apps/mobile sign-up screen).
- *
- * Cross-platform contract: this helper lives in packages/utils so both surfaces
- * import the same implementation. ADR-0089 (cross-platform parity).
+ * Used by sign-up-form.tsx and the /callback route.
  *
  * In-memory upgrade note: the Route Handler uses in-memory rate limiting
  * (per-instance, resets on cold start). This is defense-in-depth; the DB partial
@@ -24,7 +21,7 @@ export type TriggerWelcomeEmailResult = {
  * `{ ok: false }` so callers can fire-and-forget without try/catch.
  *
  * @param accessToken - Supabase session access_token from the signed-in session.
- * @param baseUrl - The origin of the web app (e.g. window.location.origin or EXPO_PUBLIC_SITE_URL).
+ * @param baseUrl - The origin of the web app (e.g. window.location.origin).
  */
 export async function triggerWelcomeEmail(
   accessToken: string,

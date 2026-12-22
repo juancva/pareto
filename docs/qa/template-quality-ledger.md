@@ -33,7 +33,6 @@ Standard: `~/.claude/skills/standards/reference/process-discipline.md`
 Not tracked yet. Add a row when one of these accumulates concrete pending items:
 - Design system
 - Performance
-- Mobile parity (currently tracked in app-snapshot, watching for promotion)
 - Build / CI
 - Observability
 

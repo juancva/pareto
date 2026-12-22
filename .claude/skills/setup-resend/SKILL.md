@@ -35,7 +35,7 @@ Category 5: scaffolds the Resend + DNS + SMTP triangle for the fork.
 
 ## Browser engine
 
-Default: `agent-browser` (per the `browser-engine-policy` skill (`~/.agents/skills/browser-engine-policy/SKILL.md`; the repo rule file moved to `_archived/.claude/rules/`)). Used for API key creation in the Resend dashboard (no public CLI for key creation: signal c per ADR-0105). Fall back to `claude --chrome` only if 2FA is required (signal b).
+Default: `agent-browser` (per the `browser-engine-policy` skill (`~/.agents/skills/browser-engine-policy/SKILL.md`)). Used for API key creation in the Resend dashboard (no public CLI for key creation: signal c per ADR-0105). Fall back to `claude --chrome` only if 2FA is required (signal b).
 
 ## Flow
 
@@ -128,4 +128,4 @@ agent-browser cookies clear --session pareto-setup-resend
 - Orchestrator: `.claude/skills/setup-providers/SKILL.md`
 - DNS reference: `reference/dns.md`
 - Protect pre-built code rule: `~/.claude/rules/protect-prebuilt-code.md`
-- Browser engine: the `browser-engine-policy` skill (`~/.agents/skills/browser-engine-policy/SKILL.md`; the repo rule file moved to `_archived/.claude/rules/`)
+- Browser engine: the `browser-engine-policy` skill (`~/.agents/skills/browser-engine-policy/SKILL.md`)

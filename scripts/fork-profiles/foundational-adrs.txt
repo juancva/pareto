@@ -23,4 +23,3 @@
 0062  # backend layer selection (RPC > Edge > Route > Server Action)
 0072  # revoke anon grants on privileged RPCs (RLS silent-failure class)
 0088  # entity-hook SSoT (data layer convention)
-0089  # cross-platform feature parity (web/mobile parity flow)

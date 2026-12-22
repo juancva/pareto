@@ -50,41 +50,6 @@ files:
     priority: medium
     status: active
     tech: [domain]
-  - path: decisions/0002-testing-in-phase-one.md
-    context: "Load when evaluating testing strategy or phase placement of testing infrastructure."
-    priority: medium
-    status: active
-    tech: [domain]
-  - path: decisions/0003-multi-tenant-in-phase-one.md
-    context: "Load when designing DB schema, RLS policies, or evaluating multi-tenancy timing."
-    priority: medium
-    status: active
-    tech: [domain]
-  - path: decisions/0004-phase-one-scope-user-location-sms-impersonation.md
-    context: "Load when evaluating which features belong in Phase 1 vs later phases."
-    priority: medium
-    status: active
-    tech: [domain]
-  - path: decisions/0005-posthog-first-sentry-phase-two.md
-    context: "Load when making observability decisions, choosing between PostHog and Sentry, or designing lib/observability/."
-    priority: medium
-    status: active
-    tech: [domain]
-  - path: decisions/0006-builder-specialization.md
-    context: "Load when deciding which agent to use for a task, or when evaluating whether to create a new specialized agent. ADR 0006: Builder Specialization."
-    priority: medium
-    status: active
-    tech: [domain]
-  - path: decisions/0007-ai-build-loop-v3-review-enhancement.md
-    context: "Load when modifying the AI Build Loop, /full-review command, reviewer agents, or /deslop and /simplify skills. ADR 0007: Review Enhancement."
-    priority: medium
-    status: active
-    tech: [domain]
-  - path: decisions/0008-re-scope-phase-one-pareto-filter.md
-    context: "Load when discussing Phase 1 scope, feature prioritization, or Pareto filtering. ADR 0008: Re-scope Phase One."
-    priority: medium
-    status: active
-    tech: [domain]
   - path: decisions/0009-supabase-local-branch-strategy-squash.md
     context: "Load when discussing development workflow, branch strategy, migration management, or local dev setup. ADR 0009: Supabase Local + Branch Strategy."
     priority: medium
@@ -135,11 +100,6 @@ files:
     priority: medium
     status: active
     tech: [supabase]
-  - path: decisions/0019-progressive-testing-strategy.md
-    context: "Load when planning testing phases, adding test tools, or questioning why Playwright/E2E isn't in Phase 1B. ADR 0019: Progressive Testing Strategy."
-    priority: medium
-    status: active
-    tech: [domain]
   - path: decisions/0020-db-first-logging-philosophy.md
     context: "Load when implementing logging, configuring observability, choosing between PostHog and DB logging, or setting up a new project's logging strategy. ADR 0020: DB-First Logging Philosophy."
     priority: medium
@@ -235,11 +195,6 @@ files:
     priority: medium
     status: active
     tech: [frontend, supabase]
-  - path: decisions/0040-shadcn-skills-user-level.md
-    context: "Load when evaluating shadcn skill setup, component code generation quality, or design system tooling decisions. ADR 0040: shadcn Skills user-level."
-    priority: medium
-    status: active
-    tech: [frontend]
   - path: decisions/0041-url-parser-redirect-validation.md
     context: "Load when modifying redirect logic, auth callback flows, return-url handling, or adding new post-auth destinations. ADR 0041: URL-parser validation."
     priority: medium
@@ -270,26 +225,21 @@ files:
     priority: medium
     status: active
     tech: [database, supabase]
-  - path: decisions/0058-mobile-migration-before-band-b.md
-    context: "Load when planning mobile/RN work order vs. feature expansion phases, or when deciding whether new features should be built before or after Expo/monorepo migration. ADR 0058: Mobile migration as Phase 20 before Band B."
-    priority: medium
-    status: active
-    tech: [nextjs, mobile, domain]
   - path: decisions/0059-monorepo-structure-lock-contract.md
     context: "Load when proposing folder structure changes, adding new packages or apps, or planning features that might affect the workspace topology. ADR 0059: Monorepo Structure Lock Contract."
     priority: medium
     status: active
-    tech: [nextjs, expo, domain]
+    tech: [nextjs, domain]
   - path: decisions/0061-web-mobile-supabase-env-split.md
     context: "Load when configuring Supabase env for Next.js and Expo, syncing keys between apps, or debugging mobile connectivity to local Supabase. ADR 0061: Web and Mobile Supabase Env Split With Shared Project."
     priority: medium
-    status: active
+    status: superseded
     tech: [nextjs, expo, supabase]
   - path: decisions/0062-backend-layer-selection.md
-    context: "Load when choosing where to implement backend logic (SQL RPC, Supabase Edge Function, Next.js Route Handler, or Server Action). Also load when reviewing webhook placement, AI streaming endpoints, or cross-platform feature design. ADR 0062: Backend Layer Selection Hierarchy."
+    context: "Load when choosing where to implement backend logic (SQL RPC, Supabase Edge Function, Next.js Route Handler, or Server Action). Also load when reviewing webhook placement, AI streaming endpoints, or logic shared by several clients. ADR 0062: Backend Layer Selection Hierarchy."
     priority: high
     status: active
-    tech: [nextjs, supabase, expo, domain]
+    tech: [nextjs, supabase, domain]
   - path: decisions/0023-datatable-in-boilerplate.md
     context: "Load when evaluating DataTable inclusion, TanStack Table integration, or deciding what table features belong in the base boilerplate. ADR 0023: Include DataTable as boilerplate feature."
     priority: medium
@@ -323,17 +273,17 @@ files:
   - path: decisions/0050-react-native-adoption-expo.md
     context: "Load when adding mobile support, choosing React Native libraries, or deciding on code sharing strategy between web and mobile. ADR 0050: React Native Adoption and Technology Choices."
     priority: medium
-    status: active
+    status: superseded
     tech: [expo, react-native]
   - path: decisions/0051-monorepo-turborepo-pnpm-workspaces.md
     context: "Load when configuring workspaces, adding packages, or troubleshooting monorepo build and resolution issues. ADR 0051: Monorepo Structure (Turborepo + pnpm Workspaces)."
     priority: medium
     status: active
-    tech: [nextjs, expo, turborepo]
+    tech: [nextjs, turborepo]
   - path: decisions/0052-universal-code-sharing-patterns.md
     context: "Load when implementing platform-specific logic, configuring Metro/Webpack resolution, or sharing design tokens between web and mobile. ADR 0052: Universal Code Sharing Patterns."
     priority: medium
-    status: active
+    status: superseded
     tech: [nextjs, expo, supabase, nativewind]
   - path: decisions/0055-search-minlength-standard.md
     context: "Load when implementing or reviewing SearchInput usage, pg_trgm indexes, or search UX patterns. ADR 0055: Search Input Minimum 3 Characters Standard."
@@ -343,13 +293,8 @@ files:
   - path: decisions/0060-packages-ui-stub-vs-real.md
     context: "Load when considering adding shared UI components to packages/ui, evaluating cross-platform component libraries, or deciding whether to implement Tamagui/react-native-web. ADR 0060: packages/ui Intentional Stub -- Shared Token Strategy Over Shared Components."
     priority: medium
-    status: active
+    status: superseded
     tech: [expo, react-native, nextjs, frontend]
-  - path: decisions/0063-monorepo-structure-audit-cleanup.md
-    context: "Load when auditing monorepo structure, diagnosing ghost build artifacts, or resolving test duplication across workspaces. ADR 0063: Monorepo Structure Audit and Cleanup."
-    priority: medium
-    status: active
-    tech: [nextjs, expo, domain]
   - path: decisions/0065-route-group-index-page-convention.md
     context: "Load when creating Next.js App Router route groups with child routes. ADR 0065: every route group must have a page.tsx that redirects or renders a landing."
     priority: medium
@@ -399,17 +344,17 @@ files:
     context: "Load when creating a new domain hook, deciding where a hook lives (packages/ vs apps/), or enforcing entity-hook SSoT. ADR 0088: every domain entity has one canonical hook in packages/hooks/src/; all clients go through it."
     priority: medium
     status: active
-    tech: [domain, nextjs, expo]
+    tech: [domain, nextjs]
   - path: decisions/0089-cross-platform-feature-parity.md
     context: "Load when porting a web feature to mobile, adding logic to apps/ that should be in packages/, or reviewing cross-platform architecture. ADR 0089: web-first parity flow; DB/RPC/hooks/validators/types in packages/, UI per surface."
     priority: medium
-    status: active
+    status: superseded
     tech: [nextjs, expo, domain]
   - path: decisions/0090-storage-shared-core-and-edge-functions.md
     context: "Load when working on file uploads, avatar uploads, packages/storage/, or storage Edge Functions. Supersedes ADR-0064 Decision 2: Server Actions replaced by three storage Edge Functions; shared core in packages/storage/src/_internal/."
     priority: high
     status: active
-    tech: [supabase, nextjs, expo]
+    tech: [supabase, nextjs]
   - path: decisions/0093-handle-error-allowlist-defense-in-depth.md
     context: "Load when modifying handleError(), toAppError(), error-mapping helpers in packages/db/src/errors.ts, or reviewing info-disclosure risk. ADR-0093: handleError returns err.message only when it appears in USER_FACING_MESSAGES allowlist."
     priority: medium
@@ -438,7 +383,7 @@ files:
   - path: decisions/0097-mobile-oauth-pkce-explicit.md
     context: "Load when implementing OAuth flows in the mobile app, creating/reviewing packages/db/src/client.native.ts, or debugging silent OAuth failures on iOS/Android. ADR-0097: mobile OAuth MUST explicitly set flowType: 'pkce' in createClient() — vanilla factory defaults to implicit flow which silently fails on React Native. Codified from slice 8 review."
     priority: medium
-    status: active
+    status: superseded
     tech: [supabase, expo, mobile]
   - path: decisions/0098-realtime-hooks-4-event-lifecycle.md
     context: "Load when writing or reviewing any hook that subscribes to Supabase Realtime (useRealtimeChannel, useRealtimeProfile, useRealtimeAdminUsers, useRealtimeAuditLogs, useRealtimeLegalPages). ADR-0098: every realtime hook MUST handle 4 auth events (TOKEN_REFRESHED, SIGNED_IN, SIGNED_OUT, USER_UPDATED) plus SIGNED_OUT-during-setup race guard. Hooks using useRealtimeChannel factory get all 5 guards automatically. Standard: supabase/realtime-auth-event-lifecycle.md."
@@ -470,16 +415,6 @@ files:
     priority: medium
     status: active
     tech: [nextjs, database, domain]
-  - path: decisions/0103-fork-light-profile.md
-    context: "Load when forking Pareto, choosing a fork profile, or curating which ADRs ship with a new project. ADR-0103: ship two fork profiles (full vs light); only filter ADRs (not standards/rules) to avoid breaking cross-refs."
-    priority: medium
-    status: active
-    tech: [domain]
-  - path: decisions/0104-ecosystem-knowledge-harvest-routing.md
-    context: "Load when harvesting external knowledge (a course, article, or another project's learnings) into the ecosystem and deciding whether it belongs in user-level ~/.claude, the Pareto template, or both. ADR-0104: route by type (behavior to user-level, code-pattern to Pareto standards); propagate important behavior into Pareto for forkers; one home per principle per repo."
-    priority: medium
-    status: active
-    tech: [domain]
   - path: decisions/0105-browser-engine-policy.md
     context: "Load when a skill or agent drives a real browser (form fill, OAuth, signup, DNS dashboard, scrape post-auth UI). ADR-0105: agent-browser headless is default; claude --chrome fallback only on 4 signals (captcha, OTP, post-auth UI, provider blocks headless)."
     priority: high
@@ -509,7 +444,7 @@ files:
     context: "Load when working on transactional email, AUTH email delivery, welcome email idempotency, branded email templates, Resend webhook, or email_events tracking. ADR-0111: locks 8 decisions covering three-track architecture (Route Handler + Auth SMTP + optional webhook), DRY trigger via packages/utils, append-only email_logs + email_events design, and getBrand() two-adapters pattern."
     priority: high
     status: active
-    tech: [resend, supabase, nextjs, expo]
+    tech: [resend, supabase, nextjs]
   - path: decisions/0110-email-link-auth-flow.md
     context: "Load when working on signup confirmation, password recovery, or consent recording for email-confirmed users. ADR-0110: emailRedirectTo routes through /callback for PKCE exchange; update-password form reads searchParams.code server-side (cameViaRecovery prop) to gate recovery correctly; /callback records consent after confirmation via consent=1 tag on the link."
     priority: high
@@ -546,7 +481,7 @@ files:
     status: active
     tech: [supabase, domain]
   - path: decisions/0119-test-identity-conventions.md
-    context: "Load when working with seed data, test users, E2E fixtures, env vars for test credentials, or any file that creates/references test email addresses. ADR-0119: seed migrated from @test.com (real ICANN domain, causes hard bounces) to @example.com (RFC 2606-reserved, IANA-controlled, zero bounce risk). Canonical password Password123!, env var TEST_USER_EMAIL/TEST_USER_PASSWORD. Plus-addressing grammar for Type B accounts. Mailpit (port 54324) for local mail capture. Typed registry apps/web/tests/fixtures/test-users.ts. AI resolution rule ~/.claude/rules/test-identity-resolution.md."
+    context: "Load when working with seed data, test users, E2E fixtures, env vars for test credentials, or any file that creates/references test email addresses. ADR-0119: seed migrated from @test.com (real ICANN domain, causes hard bounces) to @example.com (RFC 2606-reserved, IANA-controlled, zero bounce risk). Canonical password Password123!, env var TEST_USER_EMAIL/TEST_USER_PASSWORD. Plus-addressing grammar for Type B accounts. Mailpit (port 54324) for local mail capture. AI resolution rule ~/.claude/rules/test-identity-resolution.md."
     priority: medium
     status: active
     tech: [supabase, global]
@@ -596,7 +531,7 @@ files:
     context: "Load when asked about the notifications feature, the bell icon, push delivery, or why notifications/push_tokens tables are absent. ADR-0131: the producer-less in-app notifications + push rail (2 tables, 9 RPCs, send-push EF, hooks, bell UI, mobile push registration) was removed wholesale on 2026-06-10; the email notification-flags subsystem (email_welcome_enabled, admin Notifications tab) is unrelated and stays. Re-introduction MUST ship with at least one real producer."
     priority: medium
     status: active
-    tech: [supabase, nextjs, expo]
+    tech: [supabase, nextjs]
   - path: decisions/0132-realtime-rsc-boundary-two-primitives.md
     context: "Load when a server component fetches a mutable entity, when wiring realtime past the hook layer, or when choosing between hook consumption and router.refresh. ADR-0132: two named primitives -- Live Query (default: client component reads the canonical hook, RSC seeds via queryOptions factory + HydrationBoundary; mutable data NEVER travels as a static RSC prop) and Live Refresh (RSC-pure/anon surfaces: generic RealtimeRefreshListener + debounced router.refresh + tag-cached fetch + updateTag in the action; Next 16 revalidateTag is SWR and silently serves stale to the first refresh). Never both on the same UI. Exemplars: NavUser (A), legal pages (B)."
     tech: [supabase, nextjs]
@@ -622,6 +557,11 @@ files:
     priority: medium
     status: active
     tech: [supabase, nextjs]
+  - path: decisions/0137-web-only-template.md
+    context: "Load when asked about mobile, Expo or React Native support, or why the monorepo ships a single app. ADR-0137: the template ships web-only; recover the Expo app from the git tag archive/mobile-expo. Supersedes 0050, 0052, 0060, 0061, 0089, 0097."
+    priority: high
+    status: active
+    tech: [nextjs, domain]
   - path: operations-sop/testing-testsprite-setup.md
     context: "Load when setting up TestSprite on a fork, running autonomous E2E test generation, or debugging the bootstrap wizard unblock flow. Covers prerequisites, API key placement, the /testsprite prd/run/absorb workflow, and the user-scope vs. repo-scope skill migration note."
     priority: medium
@@ -648,7 +588,7 @@ files:
     context: "DRY Guard -- check before creating any new Edge Function."
     priority: critical
     status: active
-    tech: [supabase, nextjs, expo]
+    tech: [supabase, nextjs]
   - path: architecture/technical-inventory/hooks.md
     context: "DRY Guard -- check before creating any new React hook."
     priority: critical
@@ -680,57 +620,22 @@ files:
     status: active
     tech: [nextjs, supabase]
   - path: architecture/monorepo-topology.md
-    context: "Load when understanding workspace structure, adding new packages, or debugging cross-platform imports. Canonical reference for package purposes, dependency graph, and structure lock contract."
+    context: "Load when understanding workspace structure, adding new packages, or debugging workspace imports. Canonical reference for package purposes, dependency graph, and structure lock contract."
     priority: high
     status: active
-    tech: [nextjs, expo]
+    tech: [nextjs]
   - path: architecture/monorepo/structure.md
     context: "Load when proposing folder structure changes, adding new apps/packages, or verifying the structure lock contract (ADR-0059). Canonical layout with top-5 most-violated rules."
     priority: high
     status: active
-    tech: [nextjs, expo, domain]
-  - path: architecture/monorepo/migration-playbook.md
-    context: "Load when working on the Turborepo monorepo, shared packages, Expo mobile app, or cross-platform code. Includes 13 gotchas from Phase 3 implementation."
-    priority: high
-    status: active
-    tech: [nextjs, expo, domain]
+    tech: [nextjs, domain]
   - path: architecture/monorepo/shared-code-inventory.md
     context: "Load during monorepo migration or when deciding where a shared utility should live. Maps source files to target packages."
     priority: medium
     status: active
-    tech: [nextjs, expo, domain]
-  - path: architecture/monorepo/web-only-inventory.md
-    context: "Load during monorepo migration or when auditing platform boundaries. Lists every file that stays in apps/web/ and cannot be shared."
-    priority: medium
-    status: active
-    tech: [nextjs]
-  - path: architecture/monorepo/mobile-audit-checklist.md
-    context: "Load before monorepo migration or when verifying no mobile-incompatible patterns crept into shared code. Pre-Phase-1 audit checklist."
-    priority: medium
-    status: active
-    tech: [nextjs, expo, domain]
-  - path: architecture/mobile/expo-architecture.md
-    context: "Load when building mobile features, debugging Metro/NativeWind issues, or understanding the mobile app structure. Covers Expo Router, NativeWind, shared packages, and dev workflow."
-    priority: high
-    status: active
-    tech: [expo]
-  - path: architecture/mobile/native-auth-flow.md
-    context: "Load when implementing or debugging mobile auth. Covers the 3-part pattern (getSession + onAuthStateChange + AppState), expo-secure-store persistence, and PKCE OAuth via expo-web-browser."
-    priority: high
-    status: active
-    tech: [expo, supabase]
-  - path: architecture/mobile/eas-build-strategy.md
-    context: "Load when configuring EAS builds, dev client vs Expo Go, or setting up CI/CD for mobile. Covers build profiles, channels, and OTA updates."
-    priority: medium
-    status: active
-    tech: [expo]
-  - path: architecture/mobile/expo-router-structure.md
-    context: "Load when adding routes, route groups, or layouts in apps/mobile. Covers the (app)/(auth) group split, +not-found, and ErrorBoundary conventions."
-    priority: medium
-    status: active
-    tech: [expo]
+    tech: [nextjs, domain]
   - path: architecture/patterns/observability-architecture.md
-    context: "Load when working on error tracking, analytics, feature flags, or PostHog integration."
+    context: "Load when working on error tracking, analytics, or PostHog integration."
     priority: medium
     status: active
     tech: [posthog, nextjs]
@@ -973,7 +878,7 @@ files:
     status: active
     tech: [supabase, resend, nextjs]
   - path: features/email/transactional/welcome.md
-    context: "Load when working on the welcome email flow (Track A). Triggered by triggerWelcomeEmail() in packages/utils (DRY: shared by web + mobile). Three-layer idempotency: has_welcome_email() pre-check + partial unique index + 23505 catch. Fire-and-forget; does not block signup. Tests: pending P6."
+    context: "Load when working on the welcome email flow (Track A). Triggered by triggerWelcomeEmail() in packages/utils . Three-layer idempotency: has_welcome_email() pre-check + partial unique index + 23505 catch. Fire-and-forget; does not block signup. Tests: pending P6."
     priority: medium
     status: active
     tech: [resend, nextjs, supabase]

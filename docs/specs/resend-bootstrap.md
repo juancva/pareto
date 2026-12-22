@@ -50,7 +50,7 @@ When a developer forks Pareto and adds `RESEND_API_KEY` to `apps/web/.env.local`
 
 **AC:**
 - Templates are pure React Email components with named props (`recipientName`, `confirmUrl`, `appName`).
-- Templates use design tokens from `packages/config/tailwind/tokens.ts`, not hardcoded colors.
+- Templates use design tokens from `apps/web/app/globals.css`, not hardcoded colors.
 - Templates render and pass through `@react-email/render`; a vitest snapshot test exists per template.
 - Edge Function imports templates via static import; no template content lives in the function file.
 
@@ -73,7 +73,7 @@ When a developer forks Pareto and adds `RESEND_API_KEY` to `apps/web/.env.local`
 2. `supabase/functions/send-email/index.ts`: handles all 5 `email_action_type` values, StandardWebhooks verify, response-first pattern (200 fast then async Resend send if > 500ms).
 3. `supabase/functions/send-welcome/index.ts`: separate function for post-confirmation welcome.
 4. Migration `supabase/migrations/<timestamp>_welcome_email_trigger.sql`: trigger function on `auth.users` UPDATE.
-5. `packages/emails/`: 5 auth templates + `Welcome.tsx`. Naming: PascalCase.tsx, default export. Tokens via inline styles from `tokens.ts`.
+5. `packages/emails/`: 5 auth templates + `Welcome.tsx`. Naming: PascalCase.tsx, default export. Tokens via inline styles.
 6. Render tests: vitest snapshots in `packages/emails/__tests__/`.
 7. `webhook_logs` migration (if not already present from prior features).
 8. `lib/env.ts` extension: add `RESEND_API_KEY` to server schema.
@@ -98,7 +98,7 @@ When a developer forks Pareto and adds `RESEND_API_KEY` to `apps/web/.env.local`
 - **Standards (extended/new in Fase 1+2 of meta-plan):** all listed in frontmatter `DEPENDENCIES`.
 - **Existing skill reference:** `~/.agents/skills/resend/send-email/references/supabase-edge-functions.md` is the source-of-truth code reference. Builder must consult it.
 - **External:** Resend account with full-access API key; Supabase project (local or remote); React Email + `@react-email/components` package (to add).
-- **Project:** `lib/auth/redirect.ts`, `lib/logging/`, `packages/config/tailwind/tokens.ts` already exist and are SSoT for redirects, logging, and design tokens.
+- **Project:** `lib/auth/redirect.ts`, `lib/logging/`, `apps/web/app/globals.css` already exist and are SSoT for redirects, logging, and design tokens.
 
 ## Risks
 
@@ -116,5 +116,5 @@ When a developer forks Pareto and adds `RESEND_API_KEY` to `apps/web/.env.local`
 
 ## Open Questions (resolve during Fase 2.2 standard creation, not blocking spec)
 
-- `packages/emails/` vs `apps/web/emails/`? Recommend `packages/emails/` for cross-platform (mobile can reuse rendered HTML). Decided in `frontend/transactional-email-templates.md` standard.
+- `packages/emails/` vs `apps/web/emails/`? Recommend `packages/emails/` so other packages can reuse the rendered HTML. Decided in `frontend/transactional-email-templates.md` standard.
 - Use `resend.apiKeys.create()` to generate a sending-only key for the Edge Function runtime, or reuse the full-access key? Recommend generating restricted key (least privilege); deferred to follow-up thread to keep v1 scope tight.

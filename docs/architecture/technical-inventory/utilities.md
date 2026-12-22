@@ -12,11 +12,11 @@ TECH:
 
 ## Supabase Clients
 
-Six client variants for different execution contexts. See `docs/standards/backend-layers.md`.
+Five client variants for different execution contexts. See `docs/standards/backend-layers.md`.
 
 | Client  | File                      | When to Use                                                                                                                                                                                            |
 | ------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Browser | `lib/supabase/client.ts`  | `"use client"` components. Uses `createBrowserClient()` from `@supabase/ssr`.                                                                                                                          |
+| Browser | `@repo/db`                | `"use client"` components. Uses `createBrowserClient()` from `@supabase/ssr`.                                                                                                                          |
 | Server  | `lib/supabase/server.ts`  | Server Components, Route Handlers, Server Actions. Uses `createServerClient()` with `cookies()`. Always create a new instance per function call (Fluid compute requirement).                           |
 | Proxy   | `lib/supabase/proxy.ts`   | Called by `proxy.ts` middleware only. Handles session refresh via `getClaims()`, auth gate redirect (preserves `returnUrl` query param), and cookie bridging.                                          |
 | Service | `lib/supabase/service.ts` | Server-only. Uses `SUPABASE_SERVICE_ROLE_KEY` — bypasses RLS. Exclusively for logging RPCs and future admin tasks. Never expose to browser or client components.                                       |
@@ -32,16 +32,16 @@ Six client variants for different execution contexts. See `docs/standards/backen
 
 | Export | File | Description |
 | ------ | ---- | ----------- |
-| `getPublicStorageUrl(bucket, path)` | `packages/db/src/storage.ts` | Composes a permanent public URL for a Supabase Storage object using only the project URL and bucket/path. No async call, no client instance required. Platform-agnostic (web + mobile). Exported as `@repo/db/storage`. Use in hook mappers to compose avatar and asset URLs at the data layer. Replaces signed-URL generation for public buckets. ADR-0087. |
+| `getPublicStorageUrl(bucket, path)` | `packages/db/src/storage.ts` | Composes a permanent public URL for a Supabase Storage object using only the project URL and bucket/path. No async call, no client instance required. Exported as `@repo/db/storage`. Use in hook mappers to compose avatar and asset URLs at the data layer. Replaces signed-URL generation for public buckets. ADR-0087. |
 | `toAppError(error)` | `packages/db/src/errors.ts` | Maps a `PostgrestError` to a user-friendly `Error` via the `ERROR_MESSAGES` lookup (covers PG codes `23505`, `23503`, `42501`, `42883`, `22023`, `28000`, `P0002`, `PGRST116`, `PGRST301`). Falls back to `FALLBACK_MESSAGE` and logs the original via `reportError` for unmapped codes. Exported as `@repo/db/errors`. |
 | `toAuthError(error)` | `packages/db/src/errors.ts` | Maps a Supabase `AuthError` to a user-friendly `Error` via the `AUTH_ERROR_MESSAGES` lookup (covers `invalid_credentials`, `email_not_confirmed`, `user_not_found`, `email_exists`, `weak_password`, `over_request_rate_limit`, `same_password`, `otp_expired`, `session_not_found`, `flow_state_*`, `user_already_exists`, `over_email_send_rate_limit`). **`AUTH_ERROR_MESSAGES` is now exported** (was internal) — consumers can reference the map directly. |
-| `handleAuthError(err)` | `packages/db/src/errors.ts` | Catch-block helper for auth flows. Returns `toAuthError(err).message` if `isAuthError(err)`; otherwise reports and returns `FALLBACK_MESSAGE`. Used by all four mobile auth screens (login, sign-up, forgot-password, update-password) and web auth forms. |
+| `handleAuthError(err)` | `packages/db/src/errors.ts` | Catch-block helper for auth flows. Returns `toAuthError(err).message` if `isAuthError(err)`; otherwise reports and returns `FALLBACK_MESSAGE`. Used by the web auth forms. |
 | `handleError(err)` | `packages/db/src/errors.ts` | Unified catch-block helper for forms that hit both auth and PostgREST surfaces (e.g., `ProfileForm`). Routes `AuthError` to `toAuthError`; for plain `Error`, returns `err.message` ONLY if it appears in `USER_FACING_MESSAGES` (allowlist derived from `ERROR_MESSAGES` + `AUTH_ERROR_MESSAGES` + `FALLBACK_MESSAGE`); unmapped messages are replaced with `FALLBACK_MESSAGE` and reported. Defense-in-depth against info-disclosure regressions in future hooks. ADR-0093. |
 | `FALLBACK_MESSAGE` | `packages/db/src/errors.ts` | Canonical user-facing string for unexpected errors. `"Something went wrong. Please try again."` Exported so call sites can reference it explicitly. |
 
 ## Shared storage package (`packages/storage/src/`)
 
-Cross-platform upload module. Web + mobile import from `@repo/storage`. Server-side calls go through three Edge Functions (`storage-create-upload-url`, `storage-confirm-file`, `storage-delete-file`). ADR-0090.
+Shared upload module, imported from `@repo/storage`. Server-side calls go through three Edge Functions (`storage-create-upload-url`, `storage-confirm-file`, `storage-delete-file`). ADR-0090.
 
 | Export | File | Description |
 | ------ | ---- | ----------- |
@@ -51,7 +51,7 @@ Cross-platform upload module. Web + mobile import from `@repo/storage`. Server-s
 | `linkFile(fileId, entity)` | `packages/storage/src/file.ts` | Confirms a previously uploaded file by linking it to an entity (e.g. `{ type: "invoice", id }`) via `storage-confirm-file` EF. Idempotent. |
 | `deleteFile(fileId)` | `packages/storage/src/file.ts` | Soft-deletes a file via `storage-delete-file` EF. |
 | `_internal/validateImageMagicBytes` | `packages/storage/src/_internal/validate-image.ts` | Magic-byte image validation (JPEG, PNG, WebP, GIF). Used by both adapters when content is image; rejects browser MIME lies. |
-| `_internal/compressImage` | `packages/storage/src/_internal/compress-image.ts` (web) + `compress-image.native.ts` (mobile stub) | Platform-resolved image compressor. Web uses `browser-image-compression` (`useWebWorker:false`, L1 lesson). Mobile stub returns the input File unchanged until a mobile caller uploads images (DEBT-013, ADR-0090 Amendment). |
+| `_internal/compressImage` | `packages/storage/src/_internal/compress-image.ts` | Image compressor. Uses `browser-image-compression` (`useWebWorker:false`, L1 lesson). |
 | `getUploadErrorMessage(err, fallback?)` | `packages/storage/src/errors.ts` | Maps `uploadAvatar` / adapter errors to UI copy. Trusts messages already sanitized by `toUploadUserMessage` (checked against `UPLOAD_USER_FACING_MESSAGES` allowlist + `VALIDATION_ERROR_PREFIXES`). Falls back to `"Upload failed. Please try again."`. Exported from `@repo/storage`. |
 | `UPLOAD_USER_FACING_MESSAGES` | `packages/storage/src/errors.ts` | Readonly allowlist of exact upload error strings safe to display in the UI. Used by `getUploadErrorMessage` and by `errors.test.ts` to assert no raw internal messages leak. |
 | `_internal/toUploadUserMessage` | `packages/storage/src/_internal/error-messages.ts` | Maps Supabase error codes (RLS, payload-too-large, bucket-not-found, network, timeout) to user-friendly copy. |
@@ -65,12 +65,6 @@ Cross-platform upload module. Web + mobile import from `@repo/storage`. Server-s
 | `formatDateLong` | `packages/utils/src/format-date.ts` | Long month date string (e.g. "January 5, 2026") via `Intl`, `en-US`. |
 | `formatRelativeTime` | `packages/utils/src/format-updated-at.ts` | Relative phrase (e.g. "2 hours ago") via `Intl.RelativeTimeFormat`, `en-US`. |
 | `formatUpdatedAtPhrase` | `packages/utils/src/format-updated-at.ts` | Full "Last updated …" sentence for `layout: "admin"` \| `"public"`; supports optional editor name, absolute/relative/auto, and `dateLong` preset for public legal pages. |
-
-## Monorepo DX scripts (repo root)
-
-| Entry point | File | Description |
-| ----------- | ---- | ----------- |
-| `pnpm sync-env:mobile` | `scripts/sync-mobile-env.mjs` | Reads `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from `apps/web/.env.local` and writes `apps/mobile/.env.local` with `EXPO_PUBLIC_*` equivalents. Run after rotating web keys. ADR-0061. |
 
 ## Routes (pathname SSoT)
 
@@ -121,21 +115,16 @@ Central configuration toggles for fork customization. Import from here — never
 
 ## Validation Helpers (Zod)
 
-`lib/validation/string-validation.ts` was deleted (Phase 0 dead-weight cleanup, 2026-05-19): `trimmedString` and `nonWhitespaceString` had zero callers. If a future feature needs trimmed-string Zod helpers, define them inline in `packages/validators/src/` to keep them cross-platform.
+`lib/validation/string-validation.ts` was deleted (Phase 0 dead-weight cleanup, 2026-05-19): `trimmedString` and `nonWhitespaceString` had zero callers. If a future feature needs trimmed-string Zod helpers, define them inline in `packages/validators/src/`.
 
 ## Shared Validators Package (`packages/validators/src/`)
 
-Cross-platform Zod schemas shared between web (`apps/web/`) and mobile (`apps/mobile/`). Consumed via `@repo/validators` workspace import.
+Zod schemas consumed by `apps/web/` via `@repo/validators` workspace import.
 
 | Export | File | Description |
 | ------ | ---- | ----------- |
-| `loginSchema` / `LoginInput` | `packages/validators/src/auth-schemas.ts` | Email + password login fields. Used by mobile `(auth)/login.tsx` via `safeParse`. |
-| `signUpSchema` / `SignUpInput` | `packages/validators/src/auth-schemas.ts` | Email + password + confirmPassword. Includes `.refine()` equality check. Used by mobile `(auth)/sign-up.tsx`. |
-| `forgotPasswordSchema` / `ForgotPasswordInput` | `packages/validators/src/auth-schemas.ts` | Email-only. Used by mobile `(auth)/forgot-password.tsx`. |
-| `updatePasswordSchema` / `UpdatePasswordInput` | `packages/validators/src/auth-schemas.ts` | Password + confirmPassword with refine equality check. Used by mobile `(auth)/update-password.tsx`. |
-| `passwordSchema` / `signUpPasswordSchema` / `updatePasswordSchema` | `packages/validators/src/password-schemas.ts` | Web auth form password fields. See web utilities section above. |
-
-**Note:** `auth-schemas.ts` is imported by mobile auth screens but is not yet present in `packages/validators/src/`. The schemas are referenced by mobile code (`loginSchema`, `signUpSchema`, etc.). This file needs to be created and re-exported from `packages/validators/src/index.ts`. [doc-critical: missing file]
+| `emailSchema`, `passwordSchema` | `packages/validators/src/password-schemas.ts` | Shared field schemas used by the auth forms. |
+| `loginSchema`, `signUpSchema`, `forgotPasswordSchema`, `updatePasswordSchema`, `changePasswordWithCurrentSchema`, `changeEmailWithCurrentSchema` | `packages/validators/src/password-schemas.ts` | Auth and account form schemas, each with an inferred `*Values` type. |
 
 ## Admin Display Utilities
 
@@ -241,7 +230,7 @@ Server-side guards for protected pages and role-gated routes. Never call from `p
 
 ## File Management
 
-File management operations migrated from Server Actions to Edge Functions in ADR-0090. The three Server Actions (`createUploadUrl`, `confirmFileUpload`, `deleteFile`) at `lib/storage/file-actions.ts` were deleted. Cross-platform replacements live in `@repo/storage` (`uploadFile`, `linkFile`, `deleteFile`) and call Edge Functions (`storage-create-upload-url`, `storage-confirm-file`, `storage-delete-file`). See `docs/architecture/technical-inventory/edge-functions.md` (storage section) for the Edge Function specs and `db-functions.md` for the underlying RPCs.
+File management operations migrated from Server Actions to Edge Functions in ADR-0090. The three Server Actions (`createUploadUrl`, `confirmFileUpload`, `deleteFile`) at `lib/storage/file-actions.ts` were deleted. Replacements live in `@repo/storage` (`uploadFile`, `linkFile`, `deleteFile`) and call Edge Functions (`storage-create-upload-url`, `storage-confirm-file`, `storage-delete-file`). See `docs/architecture/technical-inventory/edge-functions.md` (storage section) for the Edge Function specs and `db-functions.md` for the underlying RPCs.
 
 ## Observability Utilities
 
@@ -253,12 +242,8 @@ Centralized API — all code uses these functions, never PostHog/Sentry directly
 | `trackEvent(name, properties?)`               | `lib/observability/index.ts`        | Tracks custom events. Server-side requires `properties.distinctId` — silently no-ops if missing.                                                                                                |
 | `identifyUser(userId, traits?)`               | `lib/observability/index.ts`        | Associates the current user with a distinct ID and optional trait properties.                                                                                                                   |
 | `resetUser()`                                 | `lib/observability/index.ts`        | Resets PostHog user identity (client-side only). Call on logout.                                                                                                                                |
-| `getFeatureFlag(flagKey)`                     | `lib/observability/flags.ts`        | Client-only async feature flag check; guards on `isObservabilityEnabled()` + `window`; returns `boolean \| string \| undefined`.                                                                |
-| `isFeatureEnabled(flagKey)`                   | `lib/observability/flags.ts`        | Client-only async boolean check if flag is active; returns `false` when observability is off.                                                                                                   |
 | `getEnvironment()`                            | `lib/observability/environment.ts`  | Returns current deployment tier (`development` \| `preview` \| `production`) using `VERCEL_ENV` or `NODE_ENV`.                                                                                  |
 | `isObservabilityEnabled()`                    | `lib/observability/environment.ts`  | Returns `true` in preview/production or when `NEXT_PUBLIC_OBSERVABILITY_ENABLED=true`; `false` in localhost by default. Used to gate all PostHog calls.                                         |
-| `getFeatureFlagServer(flagKey, distinctId)`   | `lib/observability/flags-server.ts` | Server-side async feature flag check via `posthog-node`; returns `undefined` when PostHog key is absent.                                                                                        |
-| `isFeatureEnabledServer(flagKey, distinctId)` | `lib/observability/flags-server.ts` | Server-side async boolean check if flag is active.                                                                                                                                              |
 
 ### Internal Observability Files (do not import directly)
 
@@ -308,19 +293,6 @@ Applied automatically inside `lib/logging/index.ts` before every RPC call. Call 
 ### PostHog applier (`lib/observability/scrub.ts`, isomorphic)
 
 Runs inside `lib/observability/index.ts` on every context before it crosses the PostHog SDK boundary. Exports `scrubPII(value)` and `scrubContext(context)` = `scrub(..., POSTHOG_POLICY)`.
-
-## Mobile Utilities (Expo — `apps/mobile/src/lib/`)
-
-Mobile-only utilities. Platform: `[expo]`.
-
-| Function / Export | File | Description |
-| ----------------- | ---- | ----------- |
-| `reportError(error, context?)` | `apps/mobile/src/lib/observability/index.ts` | Console-backed observability shim. Calls `console.error`. Phase 6+ will swap for `posthog-react-native` without changing callers. |
-| `trackEvent(name, properties?)` | `apps/mobile/src/lib/observability/index.ts` | Console-backed event tracking shim. Calls `console.log`. |
-| `pickAvatar()` | `apps/mobile/src/lib/storage/avatar.native.ts` | Pick-only: prompts the user to pick an image via `expo-image-picker`, validates MIME type (JPEG/PNG/WebP) and 5 MB cap. Returns the picked asset for the caller to stage; does NOT upload. Used by the account screen to implement staged-until-save behavior (ADR-0120). Never throws. |
-| `pickAndUploadAvatar(userId, accessToken)` | `apps/mobile/src/lib/storage/avatar.native.ts` | Pick + upload in one call (kept for backward-compat use cases). Calls `pickAvatar()` then uploads to `avatars/{userId}/avatar.{ext}` via Supabase Storage REST API with `FormData {uri, name, type}` (Hermes-compatible). `upsert: true`, stable filename per extension. Returns storage path. Handles 401 with session-expired message. Never throws. |
-| ~~`resolveAvatarUrl(path)`~~ | ~~`apps/mobile/src/lib/storage/resolve-avatar-url.ts`~~ | **Deleted (Phase 0, 2026-05-19).** Was a no-op shim; `useProfile` already composes the avatar URL via `getPublicStorageUrl` (`@repo/db/storage`) in the hook mapper. |
-| ~~`friendlyAuthError(error)`~~ | ~~`apps/mobile/src/lib/auth/error-messages.ts`~~ | **Deleted (Phase 1, 2026-05-19).** Replaced by the canonical `handleAuthError` from `@repo/db/errors` — all four mobile auth screens now use the shared error handler instead of the mobile-only duplicate. |
 
 ## Related Standards
 

@@ -6,7 +6,7 @@
  *   - The @/ path alias -> apps/web/ (via tsconfig paths + enhancedResolveOptions.alias)
  *   - packages/* workspace imports (via tsconfig paths)
  *
- * Excludes: node_modules, build output (.next, dist), test files, mobile app, Supabase Deno fns.
+ * Excludes: node_modules, build output (.next, dist), test files, Supabase Deno fns.
  *
  * Used by /clarity-census skill for indirection metrics (ADR-0114).
  */
@@ -58,9 +58,6 @@ module.exports = {
     {
       // Deps point INWARD: shared packages/* must never import app code.
       // A packages/* file reaching into apps/* inverts the dependency direction
-      // and breaks the cross-platform contract (web + mobile both consume
-      // packages/, so an apps/web import would not resolve on mobile). This was
-      // implicit before; declared here as a living doc (AR-n1).
       name: "packages-no-apps",
       severity: "error",
       comment: "packages/* must not import from apps/* — dependencies point inward.",
@@ -104,8 +101,6 @@ module.exports = {
         "\\.stories\\.(ts|tsx)$",
         "__tests__",
         "packages/types/src/database\\.types\\.ts",
-        // Expo mobile (separate RN resolver needed)
-        "^apps/mobile",
       ],
     },
 

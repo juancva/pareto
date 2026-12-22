@@ -54,7 +54,7 @@ All auth forms follow the same implementation pattern:
 
 1. `"use client"` directive
 2. Local state: `useState` for form fields, error message, and loading flag
-3. `createClient()` from `lib/supabase/client.ts` (browser client)
+3. `createClient()` from `@repo/db` (browser client)
 4. `try/catch` around SDK call with `error instanceof Error ? error.message` handling
 5. `router.push()` on success, `setError()` on failure
 6. Loading state disables submit button and shows spinner text

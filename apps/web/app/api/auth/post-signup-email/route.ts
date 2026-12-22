@@ -2,9 +2,7 @@
 //
 // Why Route Handler (not Edge Function, not RPC):
 //   - Renders a React Email JSX component (requires Node runtime).
-//   - Serves both web (cookie session) and mobile (Bearer token) via the same
-//     HTTP endpoint. Mobile calls supabase.functions.invoke() only for Deno EFs;
-//     for JSX email rendering the Node Route Handler is the right layer.
+//   - Accepts a cookie session or a Bearer token on the same HTTP endpoint.
 //   Standard: docs/standards/backend-layers.md (JSX rendering → Route Handler).
 //
 // Idempotency: email_logs is APPEND-ONLY (trigger blocks UPDATE/DELETE).
@@ -103,7 +101,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const origin = req.headers.get("origin");
   const cors = corsHeaders(origin);
 
-  // 1. Authenticate: accept Bearer token (mobile) or session cookie (web).
+  // 1. Authenticate: accept Bearer token or session cookie.
   //    Always calls getUser() — validates against Supabase Auth; does not trust
   //    JWT claims locally.
   const supabase = await createClient();

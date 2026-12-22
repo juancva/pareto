@@ -127,16 +127,13 @@ Quick navigation for fork developers. Start with **Foundation** to understand th
 | [0053](0053-overlay-component-consistency.md) | Overlay component consistency (Sheet, Dialog, AlertDialog) |
 | [0076](0076-intent-to-migrate-base-ui.md) | Intent to migrate to Base UI (gates defined) |
 
-### Monorepo & Mobile
+### Monorepo
 
 | ADR | Decision |
 |-----|----------|
-| [0050](0050-react-native-adoption.md) | React Native adoption: Expo + NativeWind |
 | [0051](0051-monorepo-structure.md) | Monorepo structure: Turborepo + pnpm |
 | [0059](0059-monorepo-structure-lock-contract.md) | Monorepo structure lock contract (11 rules) |
-| [0060](0060-packages-ui-intentional-stub.md) | packages/ui intentional stub (tokens only) |
-| [0061](0061-web-mobile-supabase-env-split.md) | Web/mobile Supabase env variable split |
-| [0089](0089-cross-platform-feature-parity.md) | Cross-platform feature parity (web-first flow) |
+| [0137](0137-web-only-template.md) | Web-only template |
 
 ### Security & Patterns
 
@@ -158,5 +155,11 @@ Quick navigation for fork developers. Start with **Foundation** to understand th
 | [0013](archive/0013-two-tier-role-system.md) (archived) | [ADR-0028](0028-simplify-role-system-inline-org-role.md) |
 | [0034](0034-custom-guc-trigger-bypass.md) | Migration 20260516195038 (PG17 compat) |
 | [0036](archive/0036-stay-radix-defer-base-ui.md) (archived) | [ADR-0076](0076-intent-migrate-base-ui.md) |
+| [0050](0050-react-native-adoption-expo.md) | [ADR-0137](0137-web-only-template.md) |
+| [0052](0052-universal-code-sharing-patterns.md) | [ADR-0137](0137-web-only-template.md) |
+| [0060](0060-packages-ui-stub-vs-real.md) | [ADR-0137](0137-web-only-template.md) |
+| [0061](0061-web-mobile-supabase-env-split.md) | [ADR-0137](0137-web-only-template.md) |
+| [0089](0089-cross-platform-feature-parity.md) | [ADR-0137](0137-web-only-template.md) |
+| [0097](0097-mobile-oauth-pkce-explicit.md) | [ADR-0137](0137-web-only-template.md) |
 
 See [archive/README.md](archive/README.md) for the archive policy.

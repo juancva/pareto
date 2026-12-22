@@ -180,12 +180,6 @@ Never duplicate mapping logic in the page.
 
 ---
 
-## Mobile React Query client
-
-`refetchOnWindowFocus: false` is MANDATORY (`window` does not exist in RN). Set `staleTime: CACHE_TIERS.STABLE` (conservative for battery). Replace window-focus with `AppState` + `focusManager`; offline with `NetInfo` + `onlineManager`. Extract both into `setupQueryClientBridges()` with a `bridgesInstalled` flag (prevents Fast Refresh double-subscription); call from root `useEffect`. Seed initial online state via `NetInfo.fetch()` before subscribing; use `isConnected !== false` so unknown defaults to online, not offline.
-
----
-
 ## Mutation input validation (Zod at the boundary)
 
 Validate mutation inputs with Zod at the system boundary (form submission, external webhook). Skip validation for internal, already-typed flows: re-validating typed data is noise, not safety.
@@ -271,7 +265,7 @@ The `NODE_ENV` check enables dead-code elimination at build time; `dynamic()` ke
 2. `packages/hooks/src/use-{entity}.ts`, thin hook: `useRealtimeChannel(...)` + `useQuery({entity}QueryOptions(createClient(), params))`.
 3. Export both from `packages/hooks/src/index.ts`.
 4. For Hybrid pages: add `search-params.ts` SSoT; prefetch with the same factory.
-5. For mutations: `packages/hooks/src/use-update-{entity}.ts` (or `apps/web/lib/hooks/` if web-only until mobile needs it).
+5. For mutations: `packages/hooks/src/use-update-{entity}.ts` (or `apps/web/lib/hooks/` if it depends on Next.js or web-only code).
 
 ---
 

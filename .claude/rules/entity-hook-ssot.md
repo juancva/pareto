@@ -1,7 +1,6 @@
 ---
 paths:
   - "apps/web/**"
-  - "apps/mobile/**"
 standards:
   - global/entity-hook-ssot
   - global/data-fetching-strategy
@@ -17,7 +16,7 @@ Standard (SSoT): the `PROJECT_STANDARDS.md` (`data-fetching`)
 
 Flag when ALL of these are true:
 
-1. Editing a `.ts` or `.tsx` file under `apps/web/**` or `apps/mobile/**` (NOT `packages/**`, tests, migrations, or server-side files)
+1. Editing a `.ts` or `.tsx` file under `apps/web/**` (NOT `packages/**`, tests, migrations, or server-side files)
 2. The file contains `supabase.rpc("get_` or `supabase.from("` targeting a listed entity
 3. The file does NOT import the canonical hook for that entity from `@repo/hooks`
 4. No authorized-skip comment is present above the query

@@ -93,12 +93,3 @@ export function resetUser() {
     },
   );
 }
-
-// ---------- Feature flags (client) ----------
-
-export { getFeatureFlag, isFeatureEnabled } from "./flags";
-
-// ---------- Feature flags (server) ----------
-// Server-only flag helpers are NOT re-exported from the barrel to avoid
-// pulling posthog-node (which uses node:async_hooks) into the client bundle.
-// Import directly: import { getFeatureFlagServer } from "@/lib/observability/flags-server";

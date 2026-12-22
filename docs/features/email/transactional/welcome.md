@@ -1,6 +1,6 @@
 ---
 TITLE: Welcome Email — Transactional Send
-AI_CONTEXT: Load when implementing or debugging the post-signup welcome email flow. Covers Route Handler, DRY trigger, idempotency design, and web/mobile parity.
+AI_CONTEXT: Load when implementing or debugging the post-signup welcome email flow. Covers Route Handler, trigger, and idempotency design.
 DEPENDENCIES:
   - ../README.md
   - ../../../architecture/technical-inventory/routes.md
@@ -20,9 +20,8 @@ Transactional welcome email sent immediately after sign-up. Part of email Track 
 ## Flow
 
 ```
-sign-up-form.tsx (web) ──┐
-                          ├─→ triggerWelcomeEmail(accessToken, baseUrl)
-sign-up.tsx (mobile) ────┘       [packages/utils/src/email.ts]
+sign-up-form.tsx ───────────→ triggerWelcomeEmail(accessToken, baseUrl)
+                                 [packages/utils/src/trigger-welcome-email.ts]
                                            │
                                            ▼
                           POST /api/auth/post-signup-email
@@ -58,14 +57,14 @@ sign-up.tsx (mobile) ────┘       [packages/utils/src/email.ts]
 
 `log_email()` signature (8 args): `(p_to_email, p_subject, p_template, p_provider_id, p_status, p_error_message, p_metadata, p_user_id)`. The `p_user_id` arg was added in migration `20260525185828_welcome_email_idempotency.sql` to enable the pre-check RPC and the partial unique index.
 
-## DRY trigger (web + mobile parity)
+## Trigger
 
-`triggerWelcomeEmail(accessToken: string, baseUrl: string)` in `packages/utils/src/email.ts`:
+`triggerWelcomeEmail(accessToken: string, baseUrl: string)` in `packages/utils/src/trigger-welcome-email.ts`:
 - Calls `POST /api/auth/post-signup-email` with `Authorization: Bearer <accessToken>`.
-- `baseUrl` is passed so the util is environment-agnostic (web passes `process.env.NEXT_PUBLIC_SITE_URL`; mobile passes its own base URL).
+- `baseUrl` is passed so the util is environment-agnostic (the web app passes `process.env.NEXT_PUBLIC_SITE_URL`).
 - Fire-and-forget from sign-up forms: failure is logged but does not block the user session or redirect.
 
-CORS: `POST /api/auth/post-signup-email` allows the mobile app origin via `ALLOWED_ORIGINS` env var (comma-separated allowlist). Checked against the `Origin` request header.
+CORS: `POST /api/auth/post-signup-email` allows the origins listed in the `ALLOWED_ORIGINS` env var (comma-separated allowlist). Checked against the `Origin` request header.
 
 ## Brand
 
@@ -75,12 +74,11 @@ CORS: `POST /api/auth/post-signup-email` allows the mobile app origin via `ALLOW
 
 | File | Role |
 |------|------|
-| `packages/utils/src/email.ts` | `triggerWelcomeEmail()` DRY shared trigger |
+| `packages/utils/src/trigger-welcome-email.ts` | `triggerWelcomeEmail()` trigger |
 | `apps/web/app/api/auth/post-signup-email/route.ts` | Route Handler (Node runtime, Bearer JWT) |
 | `apps/web/lib/email/index.ts` | `sendEmail()` Node adapter |
 | `apps/web/lib/email/get-brand.ts` | `getBrand()` Node adapter |
-| `apps/web/components/auth/sign-up-form.tsx` | Web caller |
-| `apps/mobile/src/app/(auth)/sign-up.tsx` | Mobile caller |
+| `apps/web/components/auth/sign-up-form.tsx` | Caller |
 | `apps/web/lib/security/rate-limit.ts` | In-memory token bucket (DEBT-016: upgrade path to RPC-based on first multi-region deploy) |
 | `supabase/migrations/20260525185828_welcome_email_idempotency.sql` | `has_welcome_email`, `log_email` 8-arg, partial unique index |
 

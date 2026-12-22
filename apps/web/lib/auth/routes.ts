@@ -99,7 +99,7 @@ export function isPublicRoute(pathname: string): boolean {
  * Route Handlers under `/api/*` self-authenticate (cookie or `Authorization: Bearer`).
  * The proxy must NOT redirect them to `/login` because:
  *   - JSON clients receive HTML instead of a 401 envelope they can act on.
- *   - Mobile/external clients sending Bearer tokens have no session cookie, so the
+ *   - External clients sending Bearer tokens have no session cookie, so the
  *     cookie-based getClaims() always returns null even when the JWT is valid.
  * Each handler returns its own 401/403.
  */

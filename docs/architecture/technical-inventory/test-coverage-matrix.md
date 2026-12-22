@@ -10,7 +10,7 @@ STATUS: active
 
 # Test Coverage Matrix
 
-Test framework: **Vitest** (configured in Phase 1B). Config: `vitest.config.ts`. Setup: `vitest.setup.ts`. Test client helper: `tests/utils/supabase-test-client.ts`.
+Test framework: **Vitest** (configured in Phase 1B). Config: `vitest.config.ts`. Setup: `vitest.setup.ts`.
 
 Run: `pnpm test:critical` (P0 only, deploy gate) | `pnpm test:pr` (all unit, PR gate) | `pnpm test:ci` (P0 + key P1) | `pnpm test:all` (full suite).
 
@@ -66,14 +66,6 @@ Run: `pnpm test:critical` (P0 only, deploy gate) | `pnpm test:pr` (all unit, PR 
 | `cn.test.ts`               | `cn()` utility — class merging via clsx + tailwind-merge, conflict resolution; 9 tests                                                                                                            | P2       | pass   | `tests/unit/utils/cn.test.ts`                        |
 | `pagination-pages.test.ts` | `getOffsetPaginationItems` — edge cases (0/1/small pageCount), last-page suppression, compact rail in middle of large set, near-end inclusion, cursor virtual pages, custom siblingCount; 8 tests | P1       | pass   | `tests/unit/lib/data-table/pagination-pages.test.ts` |
 | `cursor-pagination-helpers.test.ts` | `getCursorVirtualPageCount` + `canActivateCursorPageIndex` + `getTrustedCursorTotalCount` — virtual rail math, adjacent-page activation, stale-estimate trust gate (regression: total 0 under real rows); 7 tests | P2       | pass   | `tests/unit/components/data-table/cursor-pagination-helpers.test.ts` |
-
-## Test Helpers (not test files themselves)
-
-Shared fixtures and utilities imported by test files. Not counted as test files but are part of the test infrastructure.
-
-| Helper        | What It Provides                                                                                                                                                                                                        | File                        |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| `security.ts` | SQL injection payloads, XSS vectors, and path traversal strings for security-focused assertions. `inspectErrorForLeaks()` checks that error messages do not expose raw stack traces, DB identifiers, or internal paths. | `tests/helpers/security.ts` |
 
 ## E2E Tests
 
@@ -409,7 +401,7 @@ Re-ran the 9 BLOCKED/inconclusive flows isolated (`supabase stop && start` to cl
 
 ## Fase 3 coverage additions (audit-cert, 2026-06-03)
 
-Closed the 13 coverage gaps from `docs/qa/2026-06-02-audit-cert-findings.md`. New test files:
+Closed 13 coverage gaps. New test files:
 
 | Layer | File | Covers |
 |---|---|---|

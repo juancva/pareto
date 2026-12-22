@@ -1,8 +1,7 @@
 # Spec: Fork Onboarding + Backend Checkpoint
 
 Date: 2026-05-31
-Source: grill-me session + /research (2026 best practices) + live fork test gap report
-  (`docs/qa/2026-05-31-fork-test-supabase-gaps.md`).
+Source: grill-me session + /research (2026 best practices) + a live fork test.
 Quality bar: Staff-grade Pareto (80/20). No enterprise, no runtime backend abstraction.
 
 ## Problem (walked back from the request)

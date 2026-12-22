@@ -91,8 +91,7 @@ Run, in this exact order, confirming the heavyweight checkpoint (project creatio
    ```bash
    pnpm typecheck
    ```
-6. **Mobile env (optional, ADR-0061).** Point the user to `pnpm sync-env:mobile` to populate `apps/mobile/.env.local` from the web env.
-7. **Brand + remote + security.** Point the user to, in this order:
+6. **Brand + remote + security.** Point the user to, in this order:
    - `docs/fork-checklist-brand.md` (replace app name, color, font, radius, logo).
    - `/setup-providers` (Supabase remote + Vercel + Resend + email activation).
    - `~/.agents/skills/standards/reference/security-principles.md` before any non-local deploy.
@@ -126,7 +125,7 @@ Backend: chosen at fork time via /start-here. Value in `.pareto/setup-state.json
 
 ## Tooling
 
-Default driver is the **CLI** per `~/.claude/CLAUDE.md` § Tool integration (CLI over MCP; the repo rule file moved to `_archived/.claude/rules/tool-cli-first-policy.md`): this skill drives `create-project.sh`, `supabase`, and `pnpm` CLIs directly. No MCP. `/setup-providers` owns its own browser/CLI policy for remote wiring; this skill only points to it.
+Default driver is the **CLI** per `~/.claude/CLAUDE.md` § Tool integration (CLI over MCP): this skill drives `create-project.sh`, `supabase`, and `pnpm` CLIs directly. No MCP. `/setup-providers` owns its own browser/CLI policy for remote wiring; this skill only points to it.
 
 ## Smoke
 

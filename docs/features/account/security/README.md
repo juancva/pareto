@@ -11,7 +11,7 @@ STATUS: implemented
 
 # Account Security
 
-The Security tab renders two centered shadcn `Dialog` modals (not `ResponsiveDialog`):
+The Security tab renders two centered shadcn `Dialog` modals:
 
 1. **Password** : `ChangePasswordDialog`. Re-auth + `updateUser({ password })` + signOut others (OWASP).
 2. **Email address** : `ChangeEmailDialog`. Re-auth + `updateUser({ email })` + Supabase email confirmation flow.
@@ -24,7 +24,7 @@ The Security tab renders two centered shadcn `Dialog` modals (not `ResponsiveDia
 - Revokes other sessions on success via `signOut({ scope: "others" })` (OWASP best practice).
 - Fields: `currentPassword` (autoFocus) + `PasswordFieldGroup` + `confirmPassword`.
 - Logs `password_reauth_failed` and `password_changed` events.
-- Plain `Dialog` (centered modal). Account security forms are always accessed on desktop-like surfaces, so no Drawer fallback.
+- Plain `Dialog` (centered modal). Account security forms are always accessed on desktop-like surfaces.
 
 ## ChangeEmailDialog
 

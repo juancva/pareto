@@ -1,6 +1,6 @@
 # Monorepo conventions
 
-Stack: Turborepo + pnpm workspaces. ADR-0059. This file covers workspace layout, import guards, env management, and TypeScript wiring. Cross-links: [mobile.md](mobile.md) (Expo sync-env, EAS), the user skill `standards` -> `~/.agents/skills/standards/reference/code-quality.md` (TypeScript PRINCIPLE), [backend-layers.md](backend-layers.md) (RPC/EF/SA hierarchy).
+Stack: Turborepo + pnpm workspaces. ADR-0059. This file covers workspace layout, import guards, env management, and TypeScript wiring. Cross-links: the user skill `standards` -> `~/.agents/skills/standards/reference/code-quality.md` (TypeScript PRINCIPLE), [backend-layers.md](backend-layers.md) (RPC/EF/SA hierarchy).
 
 ---
 
@@ -9,14 +9,13 @@ Stack: Turborepo + pnpm workspaces. ADR-0059. This file covers workspace layout,
 ```
 root/
 ├── apps/
-│   ├── web/              # Next.js (App Router)
-│   └── mobile/           # Expo
+│   └── web/              # Next.js (App Router)
 ├── packages/
-│   ├── config/           # TS/ESLint configs, design tokens, zero runtime deps
+│   ├── config/           # TS configs, zero runtime deps
 │   ├── types/            # Pure TS interfaces + database.types.ts (codegen)
-│   ├── validators/       # Zod schemas shared web+mobile
+│   ├── validators/       # Zod schemas
 │   ├── utils/            # Platform-agnostic utilities (clsx, tailwind-merge only)
-│   ├── db/               # Supabase client factory (.web.ts / .native.ts)
+│   ├── db/               # Supabase client factory, error helpers
 │   └── hooks/            # TanStack Query hooks
 ├── supabase/             # Migrations, seed, edge functions, repo root, NOT inside any app
 ├── pnpm-workspace.yaml
@@ -32,9 +31,9 @@ Key invariants:
 ### Top-5 most-violated rules ⚠️
 
 1. **Tests live with code.** `Feature.test.ts` colocated with source; `__tests__/` for multi-file integration.
-2. **`.env.example` lives in `apps/{app}/`, not at repo root.** Both `apps/web/.env.example` and `apps/mobile/.env.example` are separate files.
+2. **`.env.example` lives in `apps/{app}/`, not at repo root.** The web app uses `apps/web/.env.example`.
 3. **Every `tsconfig.json` extends `@repo/config/typescript/*`.** No standalone tsconfig in any package or app.
-4. **No empty directories.** Stub packages need `package.json` + `README.md` documenting WHY they are empty (see ADR-0060 for `packages/ui`).
+4. **No empty directories.** Stub packages need `package.json` + `README.md` documenting WHY they are empty.
 5. **Root directory clean.** No ghost `.next/`, stale `node_modules/`, or app-level lock files at root.
 
 ---
@@ -96,46 +95,44 @@ Why: running inside a subdirectory bypasses Turbo's cache graph and breaks depen
 
 ## Platform package rules (import guard)
 
-Prevents platform-specific code from leaking into shared packages.
+Prevents app-specific code from leaking into shared packages.
 
 | Package | Allowed deps | ❌ NEVER |
 |---|---|---|
 | `packages/config` | None (zero runtime) | Any runtime dep |
 | `packages/types` | None (zero runtime) | Any runtime dep |
-| `packages/validators` | `zod` (import from `zod/v4`) | Platform-specific |
-| `packages/utils` | `clsx`, `tailwind-merge` | Platform-specific |
-| `packages/db` | `@supabase/supabase-js` direct | `next`, `react-native` |
-| `packages/hooks` | `@tanstack/react-query`, `@repo/db`, `@repo/types`, `@repo/utils` | `next`, `react-native` |
+| `packages/validators` | `zod` (import from `zod/v4`) | App-specific |
+| `packages/utils` | `clsx`, `tailwind-merge` | App-specific |
+| `packages/db` | `@supabase/supabase-js`, `@supabase/ssr` (optional peer) | `next` |
+| `packages/hooks` | `@tanstack/react-query`, `@repo/db`, `@repo/types`, `@repo/utils` | `next` |
 
 **Forbidden in any `packages/*`:**
-`next`, `next-themes`, `@supabase/ssr` (direct), `posthog-js`, `posthog-node`, any `expo-*` (direct), `react-dom`, `react-native`, `nuqs`, any `@radix-ui/*`.
+`next`, `next-themes`, `@supabase/ssr` (except in `packages/db`), `posthog-js`, `posthog-node`, `react-dom`, `nuqs`, any `@radix-ui/*`.
 
-### Platform adapters via optional peers
+### Adapters via optional peers
 
-`packages/db` needs platform-specific auth adapters. Declare them as optional peers, not direct or devDeps.
+`packages/db` needs the cookie-based auth adapter that the app installs. Declare it as an optional peer, not a direct dependency.
 
 ```jsonc
 // packages/db/package.json
 {
   "dependencies": { "@supabase/supabase-js": "^2.x" },
   "peerDependencies": {
-    "@supabase/ssr": ">=0.1.0",
-    "expo-secure-store": "*"
+    "@supabase/ssr": ">=0.1.0"
   },
   "peerDependenciesMeta": {
-    "@supabase/ssr": { "optional": true },
-    "expo-secure-store": { "optional": true }
+    "@supabase/ssr": { "optional": true }
   }
 }
 ```
 
-`apps/web` installs `@supabase/ssr`. `apps/mobile` installs `expo-secure-store`. The package itself imports neither directly.
+`apps/web` installs `@supabase/ssr`. Only `packages/db/src/client.web.ts` imports it.
 
 ❌ BAD: installing optional peers as `devDependencies` inside the package (installs them globally, defeats isolation).
 
 ### Edit-time enforcement
 
-Three path-scoped `.claude/rules/` guards enforce these constraints deterministically at edit time: `monorepo-import-guard` (forbidden-dep matrix), `expo-env-prefix` (mobile env prefix), `platform-file-pair` (`.web.ts`/`.native.ts` pairing). This section is the explanation counterpart; the rule files enforce it.
+The path-scoped rule `.claude/rules/monorepo-import-guard.md` enforces the forbidden-dep matrix at edit time. This section is the explanation counterpart.
 
 ---
 
@@ -147,10 +144,7 @@ Each app owns its own env file. Never place `.env.local` at repo root.
 
 ```
 apps/web/.env.local     # NEXT_PUBLIC_* + server-only vars
-apps/mobile/.env.local  # EXPO_PUBLIC_* vars
 ```
-
-Both may point to the same Supabase project but use different prefixes.
 
 ### Prefix rules
 
@@ -187,39 +181,6 @@ export const env = createEnv({
 
 ❌ BAD: `process.env.NEXT_PUBLIC_SUPABASE_URL!` (crashes at runtime, not build).
 ✅ GOOD: `import { env } from "@/env"`, validated at build, fully typed.
-
-### Mobile: plain Zod (t3-env is Next.js-only)
-
-```ts
-// apps/mobile/lib/env.ts
-import { z } from "zod";
-
-const envSchema = z.object({
-  EXPO_PUBLIC_SUPABASE_URL: z.string().url(),
-  EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
-});
-
-function getEnv() {
-  const parsed = envSchema.safeParse({
-    EXPO_PUBLIC_SUPABASE_URL: process.env.EXPO_PUBLIC_SUPABASE_URL,
-    EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-  });
-  if (!parsed.success) {
-    console.error("Missing env vars:", parsed.error.flatten().fieldErrors);
-    throw new Error("Invalid environment variables. Check .env.local");
-  }
-  return parsed.data;
-}
-
-export const env = getEnv();
-```
-
-Side-effect import in root layout to trigger validation at startup:
-
-```ts
-// apps/mobile/app/_layout.tsx
-import "@/lib/env"; // fail-fast validation at startup
-```
 
 ### Dev vs prod config split
 
@@ -290,7 +251,7 @@ The PRINCIPLE (why strict, `satisfies` vs `as`, `unknown` + narrowing) lives in 
 ❌ BAD: `import { foo } from "../../../lib/utils"`
 ✅ GOOD: `import { foo } from "@/lib/utils"` within an app; `import { foo } from "@repo/utils"` cross-package.
 
-`@/` resolves to the app root (`apps/web/` or `apps/mobile/`). Never use relative paths going up more than one level.
+`@/` resolves to the app root (`apps/web/`). Never use relative paths going up more than one level.
 
 ---
 

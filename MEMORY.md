@@ -12,7 +12,6 @@ Seed users (from `supabase/seed.sql`; loaded on `pnpm supabase:reset`):
 | owner | owner@example.com | Ab12345678. | standard | owner | Acme | ...0011 |
 | member | member@example.com | Ab12345678. | standard | member | Northwind | ...0012 |
 
-Typed registry: `apps/web/tests/fixtures/test-users.ts` — includes `relatedTables` per persona.
 Convention + grammar: `docs/standards/testing-tooling.md`.
 Real-mail capture (confirmation flows): Mailpit at `http://127.0.0.1:54324` (Supabase CLI, port 54324).
 Env var canon: `TEST_USER_EMAIL` / `TEST_USER_PASSWORD` (aliases: SMOKE_TEST_*, QA_ADMIN_*, MAESTRO_TEST_*).

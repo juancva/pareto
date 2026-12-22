@@ -4,14 +4,14 @@
 
 Staff-grade quality bar: **Clarity Triad** + **Foundations axis** (judge code as Code-as-Context for the FUTURE, not conformity to current code; pre-existing bad patterns are CaC-debt): full definition + 7 binary proxies in the `standards` skill (`architecture-fundamentals`); clarity-census audit per ADR-0114.
 
-Template: Next.js (App Router) + Supabase + Expo Turborepo monorepo. Current feature set + status (SoT): `docs/product/app-snapshot.md`. Roadmap: `docs/product/roadmap-ideas.md`.
+Template: Next.js (App Router) + Supabase Turborepo monorepo, web-only (ADR-0137). Current feature set + status (SoT): `docs/product/app-snapshot.md`. Roadmap: `docs/product/roadmap-ideas.md`.
 **Target apps:** SaaS, marketplaces, internal tools, admin dashboards, portals, community, booking, CRM/ERP, e-commerce, fintech.
 
 ## Backend Layer Selection
 
-Hierarchy **RPC > Edge Function > Route Handler > Server Action** (matrix + patterns: `PROJECT_STANDARDS.md` `backend-layers`, ADR-0062). **Entity hook SSoT** (one canonical hook per entity in `packages/hooks/src/`, ADR-0088) and **cross-platform parity** (web-first; DB/RPC/hooks/validators/types in `packages/`, UI per surface; order migration -> typegen -> validator -> hook -> web UI -> mobile UI, ADR-0089): detail in `PROJECT_STANDARDS.md` (`data-fetching`, `mobile`) + the matching `paths:` rules.
+Hierarchy **RPC > Edge Function > Route Handler > Server Action** (matrix + patterns: `PROJECT_STANDARDS.md` `backend-layers`, ADR-0062). **Entity hook SSoT** (one canonical hook per entity in `packages/hooks/src/`, ADR-0088) and **build order** (migration -> typegen -> validator -> hook -> UI; hooks, validators and types live in `packages/`): detail in `PROJECT_STANDARDS.md` (`data-fetching`, `monorepo-conventions`) + the matching `paths:` rules.
 
-**Off-limits (anchors):** webhooks in `apps/web/app/api/` if mobile exists; SQL-pure logic in Route Handlers/Server Actions; Server Actions without >=95% web-only-for-2-years certainty. Why + patterns: `backend-layers` reference, rule `backend-layer-selection.md`.
+**Off-limits (anchors):** webhooks in `apps/web/app/api/`; SQL-pure logic in Route Handlers/Server Actions; Server Actions without >=95% certainty that only the web app calls them for 2 years. Why + patterns: `backend-layers` reference, rule `backend-layer-selection.md`.
 
 ## Commands
 

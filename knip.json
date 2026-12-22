@@ -11,28 +11,36 @@
         "app/**/opengraph-image.tsx",
         "app/**/twitter-image.tsx",
         "app/**/icon.tsx",
-        "middleware.ts",
         "instrumentation.ts",
-        "next.config.{js,ts,mjs}"
+        "next.config.{js,ts,mjs}",
+        "proxy.ts",
+        "tests/e2e/global-setup.ts"
       ],
-      "project": ["**/*.{ts,tsx}!"],
+      "project": [
+        "**/*.{ts,tsx}!"
+      ],
       "ignore": [
         "components/ui/**",
         "**/*.d.ts",
         "lib/email/templates/**"
       ]
     },
-    "apps/mobile": {
-      "entry": ["app/**/*.{ts,tsx}", "App.{ts,tsx}", "metro.config.js"],
-      "project": ["**/*.{ts,tsx}!"]
-    },
     "supabase/functions/*": {
-      "entry": ["index.ts"],
-      "project": ["**/*.ts"]
+      "entry": [
+        "index.ts"
+      ],
+      "project": [
+        "**/*.ts"
+      ]
     },
     "packages/*": {
-      "entry": ["src/index.ts", "src/index.tsx"],
-      "project": ["src/**/*.{ts,tsx}!"]
+      "entry": [
+        "src/index.ts",
+        "src/index.tsx"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx}!"
+      ]
     }
   },
   "ignoreWorkspaces": [
@@ -41,10 +49,10 @@
     "supabase/functions/_shared"
   ],
   "ignore": [
-    "scripts/qa/**",
-    "**/*.native.ts",
-    "**/*.native.tsx"
+    "scripts/qa/**"
   ],
   "ignoreExportsUsedInFile": true,
-  "ignoreBinaries": ["supabase", "eas", "expo"]
+  "ignoreBinaries": [
+    "supabase"
+  ]
 }

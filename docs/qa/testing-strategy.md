@@ -24,7 +24,7 @@ How this template gates code by test priority. Pareto-style: 80% of regression r
 | Full | `pnpm test:all` | Everything under `apps/web/tests/` | Optional pre-release sweep. |
 | Package | `turbo run test` (root `pnpm test`) | `apps/**` + `packages/**` via Turbo | Local development. |
 
-Counts (2026-05-18): 72 test files (39 in `apps/web/tests/unit/`, 19 across `packages/*`, 14 in `apps/mobile/`).
+Counts (2026-05-18): 58 test files (39 in `apps/web/tests/unit/`, 19 across `packages/*`).
 
 ## Tier definitions
 
@@ -49,7 +49,6 @@ Domain logic that, if broken, ships a bug to users but does not corrupt data or 
 ```
 apps/web/tests/unit/         39 files: auth, security, rpcs, logging, hooks, components, ...
 packages/<name>/__tests__/   19 files: hooks (6), validators (2), utils (4), storage (7)
-apps/mobile/__tests__/       14 files: auth, navigation, storage
 supabase/                    Edge Function smoke via `pnpm test:edge` (where present)
 ```
 
@@ -60,7 +59,6 @@ The test-coverage matrix at `docs/architecture/technical-inventory/test-coverage
 1. Touches auth, session, OAuth, RLS, `SECURITY DEFINER` function, rate limit, or webhook signature verification, place the test under `apps/web/tests/unit/auth/` or `tests/unit/security/`. It runs in P0.
 2. Touches an RPC, a hook, a server action, a domain validator, a logging path, or a route handler that is not security-critical, place under `apps/web/tests/unit/<domain>/`. It runs in P1.
 3. Touches a `packages/*` module (hook, validator, utility, storage adapter), the test lives next to the source in `packages/<name>/__tests__/`. Runs via Turbo (`pnpm test`), not via P0/P1 (see DEBT-016 below).
-4. Touches mobile, the test goes in `apps/mobile/__tests__/`. Run via `pnpm test:mobile`. Not in `:pr` or `:critical`.
 
 ## Known gaps
 

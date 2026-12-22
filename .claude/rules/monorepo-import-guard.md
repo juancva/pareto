@@ -8,38 +8,37 @@ When editing any file in `packages/**`, flag immediately if the file imports fro
 
 ## Forbidden imports in packages/
 
-| Import                                                    | Why forbidden                                                                               |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `next`                                                    | Next.js is web-only; packages must be platform-agnostic                                     |
-| `next/headers`                                            | Server-only Next.js API                                                                     |
-| `next/navigation`                                         | Web routing, not portable                                                                   |
-| `next-themes`                                             | CSS-based theming, web-only                                                                 |
-| `@supabase/ssr` (as direct import)                        | Uses cookies; mobile uses AsyncStorage. Only allowed via platform resolution in packages/db |
-| `posthog-js`                                              | Web PostHog SDK; mobile uses posthog-react-native                                           |
-| `posthog-node`                                            | Server-only                                                                                 |
-| `react-dom`                                               | Web renderer                                                                                |
-| `react-native` (as direct import in non-.native.ts files) | Only allowed in .native.ts files                                                            |
+| Import                             | Why forbidden                                                         |
+| ---------------------------------- | --------------------------------------------------------------------- |
+| `next`                             | Couples shared packages to the Next.js app                            |
+| `next/headers`                     | Server-only Next.js API                                               |
+| `next/navigation`                  | Next.js routing belongs in `apps/web`                                 |
+| `next-themes`                      | Theming belongs in `apps/web`                                         |
+| `@supabase/ssr` (as direct import) | Cookie-bound client. Only allowed in `packages/db/src/client.web.ts`  |
+| `posthog-js`                       | Observability goes through `apps/web/lib/observability/`              |
+| `posthog-node`                     | Server-only                                                           |
+| `react-dom`                        | Rendering belongs in `apps/web`                                       |
 
 ## Forbidden browser globals in packages/
 
 Also flag direct usage of these browser globals in `packages/**` files:
 
-| Global           | Why forbidden                                  |
-| ---------------- | ---------------------------------------------- |
-| `window`         | Browser-only, undefined in React Native        |
-| `document`       | DOM API, does not exist in RN                  |
-| `localStorage`   | Web Storage API; mobile uses expo-secure-store |
-| `sessionStorage` | Web Storage API; no mobile equivalent          |
+| Global           | Why forbidden                      |
+| ---------------- | ---------------------------------- |
+| `window`         | Undefined during server rendering  |
+| `document`       | Undefined during server rendering  |
+| `localStorage`   | Undefined during server rendering  |
+| `sessionStorage` | Undefined during server rendering  |
 
-Exception: `typeof window !== 'undefined'` guard is acceptable for SSR checks in `.web.ts` files only.
+Exception: `typeof window !== 'undefined'` guard is acceptable for SSR checks.
 
 ## What to do
 
-1. If editing a shared file in `packages/` and you need a platform-specific import: split into `.web.ts` / `.native.ts` pair
+1. If editing a shared file in `packages/` and you need a Next.js or browser-only import: move that code to `apps/web/`, or pass the dependency in as an argument
 2. If the import is for types only: use `import type` (type-only imports are safe)
 3. Reference: the `PROJECT_STANDARDS.md` (`monorepo-conventions`)
 
 ## Scope
 
 - Applies to: `packages/**/*.ts`, `packages/**/*.tsx`
-- Does NOT apply to: `apps/web/**`, `apps/mobile/**`, test files
+- Does NOT apply to: `apps/web/**`, test files

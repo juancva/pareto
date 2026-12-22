@@ -20,9 +20,8 @@ All hooks are client-only (`"use client"`). Each creates a fresh `createClient()
 
 | Scope | Path | Available in |
 | ----- | ---- | ------------ |
-| **Universal** | `packages/hooks/src/` | Web + Mobile (no browser globals, no Next.js APIs) |
+| **Universal** | `packages/hooks/src/` | Any workspace package or app (no browser globals, no Next.js APIs) |
 | **Web-only** | `apps/web/lib/hooks/` | Next.js app only (may use `next/headers`, observability, cookies) |
-| **Mobile-only** | `apps/mobile/src/lib/` | Expo / React Native only |
 
 ## Utility Helpers
 
@@ -41,7 +40,7 @@ All hooks are client-only (`"use client"`). Each creates a fresh `createClient()
 
 ## Hooks — Universal (`packages/hooks/src/`)
 
-These hooks are platform-agnostic and exported from `@repo/hooks`. Safe to use in both `apps/web` and `apps/mobile`.
+These hooks are framework-agnostic and exported from `@repo/hooks`.
 
 ### P0 — Shipped
 
@@ -94,7 +93,7 @@ Canonical pattern (ADR-0113, standard `global/data-fetching-strategy`): each ent
 
 | Hook                                        | Type    | Description                                                                                                                                                                                                                                                                                                                                 | File                                              |
 | ------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| `useServerSyncedField(externalValue, opts?)` | utility | Syncs a server-sourced value into a controlled input without overwriting text the user is actively typing. Checks `document.activeElement` before applying the incoming `externalValue`; if the field is focused, the update is skipped. Prevents the React bug where a parent refetch clears a field mid-keystroke. Used by `ColorPicker` and `LegalPageEditor`. | `packages/hooks/src/use-server-synced-field.ts` |
+| `useServerSyncedField(externalValue, opts?)` | utility | Syncs a server-sourced value into a controlled input without overwriting text the user is actively typing. Checks `document.activeElement` before applying the incoming `externalValue`; if the field is focused, the update is skipped. Prevents the React bug where a parent refetch clears a field mid-keystroke. Used by `ProfileForm`. | `packages/hooks/src/use-server-synced-field.ts` |
 
 ### Admin Settings Hooks (Universal)
 
@@ -122,7 +121,7 @@ Canonical pattern (ADR-0113, standard `global/data-fetching-strategy`): each ent
 
 | Hook                                  | Type    | Description                                                                                                                                                                                                                                                                                                                                                    | File                                   |
 | ------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| `useHorizontalOverflow(ref, enabled)` | utility | Client-only. DOM-only hook (not cross-platform). `true` when `scrollWidth` exceeds `clientWidth` by more than **8px** (meaningful overflow). Subscribes via `ResizeObserver` (element + first child) and `window.resize`. Used by `Table` when `horizontalOverflowHint` is set. Moved from `packages/hooks/` to `apps/web/hooks/` (Phase 0: DOM-only, mobile cannot use it). | `apps/web/hooks/use-horizontal-overflow.ts` |
+| `useHorizontalOverflow(ref, enabled)` | utility | Client-only. DOM-only hook. `true` when `scrollWidth` exceeds `clientWidth` by more than **8px** (meaningful overflow). Subscribes via `ResizeObserver` (element + first child) and `window.resize`. Used by `Table` when `horizontalOverflowHint` is set. Moved from `packages/hooks/` to `apps/web/hooks/` (Phase 0: DOM-only). | `apps/web/hooks/use-horizontal-overflow.ts` |
 
 ### Navigation Hooks (Web-only)
 
@@ -133,7 +132,7 @@ Canonical pattern (ADR-0113, standard `global/data-fetching-strategy`): each ent
 
 ## Hooks — Web-only (`apps/web/lib/hooks/`)
 
-These hooks depend on Next.js APIs, the web observability layer, or browser-only behavior. They are NOT exported from `@repo/hooks` and must not be used in `apps/mobile`.
+These hooks depend on Next.js APIs, the web observability layer, or browser-only behavior. They are NOT exported from `@repo/hooks`.
 
 ### Data Hooks (Web-only)
 
@@ -154,20 +153,6 @@ These hooks depend on Next.js APIs, the web observability layer, or browser-only
 | Hook                                  | Type    | Description                                                                                                                                                                                                                                                                                                                                                    | File                                   |
 | ------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
 | `useIsMobile()`                       | utility | Returns `true` when the viewport width is below the mobile breakpoint (768px). Uses `window.matchMedia` with a `resize` event listener. Used by the Sidebar primitive to collapse automatically on mobile.                                                                                                                                                     | `apps/web/lib/hooks/use-mobile.ts`                  |
-| `useIsomorphicLayoutEffect()`         | utility | Uses `React.useLayoutEffect` in browser, `React.useEffect` during SSR. Avoids the "useLayoutEffect does nothing on the server" warning in Next.js.                                                                                                                                                                                                             | `apps/web/lib/hooks/use-isomorphic-layout-effect.ts` |
-| `useAsRef(props)`                     | utility | Stores latest props in a ref to avoid stale closure problems in callbacks. Uses `useIsomorphicLayoutEffect` internally.                                                                                                                                                                                                                                         | `apps/web/lib/hooks/use-as-ref.ts`     |
-| `useLazyRef(fn)`                      | utility | Lazy-initializes a ref by calling `fn()` only on the first render. Avoids expensive initialization on every render while keeping the result in a ref.                                                                                                                                                                                                           | `apps/web/lib/hooks/use-lazy-ref.ts`   |
-| `useFileUpload()`                     | utility | Manages file upload state (progress, error, cancel). Uploads to Supabase Storage via `createClient()`. Returns `upload`, `progress`, `error`, and `abort` helpers.                                                                                                                                                                                              | `apps/web/lib/hooks/use-file-upload.ts`|
-
-## Mobile Form Primitives (`apps/mobile/src/components/forms/`)
-
-Margin-free form UI primitives for React Native. Parent composes via `flex flex-col gap-*` (standard: `frontend/component-patterns`).
-
-| Component | Description | File |
-| --------- | ----------- | ---- |
-| `FormField` | Label + input + error layout wrapper. Accepts `label`, `error`, and `children`. | `apps/mobile/src/components/forms/form-field.tsx` |
-| `FormInput` | NativeWind-styled text input with RN TextInput semantics. Forwards all TextInput props. | `apps/mobile/src/components/forms/form-input.tsx` |
-| `FormError` | Error message display. Hidden when error is falsy. | `apps/mobile/src/components/forms/form-error.tsx` |
 
 ## Related Standards
 

@@ -10,7 +10,7 @@ import { reportError } from "@/lib/observability";
 import { updateNotificationFlagAction } from "@/lib/actions/notification-flags";
 
 // Read-path hook moved to @repo/hooks (useNotificationFlags).
-// Only the web-only mutation wrapper lives here until mobile needs it.
+// Only the mutation wrapper lives here (it calls a Server Action).
 
 const DEFAULT_FLAGS: NotificationFlags = {
   email_welcome_enabled: true,
