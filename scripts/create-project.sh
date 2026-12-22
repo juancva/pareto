@@ -94,8 +94,11 @@ echo "=== Step 2.5: Assigning unique ports ==="
 CONFIG_TOML="$TARGET_DIR/supabase/config.toml"
 TEMPLATE_API_PORT=$(config_port "$CONFIG_TOML" api port)
 TEMPLATE_DEV_PORT=$(config_app_port "$CONFIG_TOML")
+TEMPLATE_INSPECTOR_PORT=$(config_port "$CONFIG_TOML" edge_runtime inspector_port)
 
 MAX_API_PORT=$TEMPLATE_API_PORT
+USED_DEV_PORTS=""
+USED_INSPECTOR_PORTS=""
 for toml in "$HOME/code/"*/supabase/config.toml; do
   [ -f "$toml" ] || continue
   [[ "$toml" == *"/pareto/"* ]] && continue
@@ -104,11 +107,30 @@ for toml in "$HOME/code/"*/supabase/config.toml; do
   if [ -n "$PORT_VAL" ] && [ "$PORT_VAL" -gt "$MAX_API_PORT" ]; then
     MAX_API_PORT=$PORT_VAL
   fi
+  USED_DEV_PORTS+=" $(config_app_port "$toml")"
+  USED_INSPECTOR_PORTS+=" $(config_port "$toml" edge_runtime inspector_port)"
 done
 
-SLOT=$(( (MAX_API_PORT - TEMPLATE_API_PORT) / 10 + 1 ))
+ranges_overlap() {
+  local start="$1" size="$2" used
+  shift 2
+  for used in "$@"; do
+    if [ $((used - start)) -gt "-$size" ] && [ $((used - start)) -lt "$size" ]; then
+      return 0
+    fi
+  done
+  return 1
+}
 
-echo "  Port slot: $SLOT (offset +$(( SLOT * 10 )))"
+BLOCK=$(( (MAX_API_PORT - TEMPLATE_API_PORT + 99) / 100 + 1 ))
+# shellcheck disable=SC2086
+while ranges_overlap $((TEMPLATE_DEV_PORT + BLOCK * 10)) 10 $USED_DEV_PORTS ||
+  ranges_overlap $((TEMPLATE_INSPECTOR_PORT + BLOCK * 100)) 100 $USED_INSPECTOR_PORTS; do
+  BLOCK=$((BLOCK + 1))
+done
+SLOT=$((BLOCK * 10))
+
+echo "  Port block: $BLOCK (offset +$(( SLOT * 10 )), with room for worktree slots 0-9)"
 
 shift_config_ports "$CONFIG_TOML" "$SLOT"
 API_PORT=$(config_port "$CONFIG_TOML" api port)
