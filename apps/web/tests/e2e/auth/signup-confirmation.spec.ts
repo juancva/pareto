@@ -12,6 +12,7 @@ import {
 } from "./helpers/agent-browser";
 import { clearMailpit, getEmailLink } from "./helpers/mailpit";
 import { consentsOf, publishedVersions } from "./helpers/legal-consent";
+import { countRecordedSignups } from "./helpers/recorded-signups";
 import { createAdminClient } from "./helpers/supabase-admin";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
@@ -89,6 +90,7 @@ describe.skipIf(!RUN)("Signup confirmation E2E (TC004)", () => {
       if (!createdUser) throw new Error("the signed-up user is not in auth.users");
       createdUserId = createdUser.id;
       expect(await consentsOf(adminClient, createdUserId)).toEqual([]);
+      expect(await countRecordedSignups(adminClient, createdUserId)).toBe(0);
 
       await open(confirmLink);
       await waitForSelector("button[type=submit]");
@@ -99,6 +101,7 @@ describe.skipIf(!RUN)("Signup confirmation E2E (TC004)", () => {
       expect(await consentsOf(adminClient, createdUserId)).toEqual(
         await publishedVersions(adminClient),
       );
+      expect(await countRecordedSignups(adminClient, createdUserId)).toBe(1);
 
       if (createdUserId) {
         let welcomeSent = false;

@@ -14,6 +14,7 @@ DECLARE
     'public.auto_create_profile()',
     'public.sync_profile_email()',
     'public.record_sign_in()',
+    'public.record_signup()',
     'public.record_auth_change()',
     'public.record_consent(uuid, text, text, inet, text)',
     'public.broadcast_admin_users_change()',
@@ -272,14 +273,15 @@ BEGIN
 
   FOREACH sig IN ARRAY ARRAY[
     'on_auth_user_created', 'on_auth_user_email_changed',
-    'on_auth_user_password_changed', 'on_auth_user_email_confirmed'
+    'on_auth_user_password_changed', 'on_auth_user_email_confirmed',
+    'on_auth_user_created_confirmed', 'on_auth_user_first_confirmed'
   ] LOOP
     IF NOT EXISTS (
       SELECT 1 FROM pg_trigger
       WHERE tgrelid = 'auth.users'::regclass AND tgname = sig AND NOT tgisinternal
     ) THEN
       RAISE EXCEPTION
-        'POST-SQUASH HARDENING REGRESSED (Class K): trigger % on auth.users is missing. Profiles stop following their auth user, or password and email changes leave no audit row.', sig;
+        'POST-SQUASH HARDENING REGRESSED (Class K): trigger % on auth.users is missing. Profiles stop following their auth user, or sign-ups, password changes and email changes leave no audit row.', sig;
     END IF;
   END LOOP;
   IF NOT EXISTS (

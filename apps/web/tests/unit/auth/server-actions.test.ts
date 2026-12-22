@@ -7,7 +7,6 @@ const {
   mockHeaders,
   mockLogError,
   mockLogAudit,
-  mockLogAnalytics,
   mockReadLegalPage,
 } = vi.hoisted(() => ({
   mockRpc: vi.fn(),
@@ -16,7 +15,6 @@ const {
   mockHeaders: vi.fn(),
   mockLogError: vi.fn(),
   mockLogAudit: vi.fn(),
-  mockLogAnalytics: vi.fn(),
   mockReadLegalPage: vi.fn(),
 }));
 
@@ -39,7 +37,6 @@ vi.mock("next/headers", () => ({
 vi.mock("@/lib/logging", () => ({
   logError: mockLogError,
   logAudit: mockLogAudit,
-  logAnalytics: mockLogAnalytics,
 }));
 
 import { recordConsent, logAuthEvent } from "@/lib/auth/server-actions";
@@ -169,16 +166,16 @@ describe("logAuthEvent", () => {
     mockGetUser.mockResolvedValue({ data: { user: { id: "user-abc-123" } } });
   });
 
-  it("calls logAudit with the user id and event type for a non-analytics event", async () => {
+  it("calls logAudit with the user id and event type", async () => {
     await logAuthEvent("password_update_failed");
 
     expect(mockLogAudit).toHaveBeenCalledWith(
       expect.objectContaining({ userId: "user-abc-123", action: "password_update_failed" }),
     );
-    expect(mockLogAnalytics).not.toHaveBeenCalled();
   });
 
   it.each([
+    "signup",
     "login",
     "password_changed",
     "email_changed",
@@ -188,18 +185,10 @@ describe("logAuthEvent", () => {
     await logAuthEvent(event);
 
     expect(mockLogAudit).not.toHaveBeenCalled();
-    expect(mockLogAnalytics).not.toHaveBeenCalled();
     expect(mockLogError).toHaveBeenCalledWith("logAuthEvent", "invalid_input", expect.any(Object));
   });
 
-  it("calls both logAudit and logAnalytics for signup event", async () => {
-    await logAuthEvent("signup");
-
-    expect(mockLogAudit).toHaveBeenCalled();
-    expect(mockLogAnalytics).toHaveBeenCalledWith(expect.objectContaining({ eventName: "signup" }));
-  });
-
-  it.each(["signup", "not-an-event"])(
+  it.each(["password_update_failed", "not-an-event"])(
     "writes nothing for %s from a signed-out caller, who could flood the tables",
     async (event) => {
       mockGetUser.mockResolvedValue({ data: { user: null } });
@@ -207,7 +196,6 @@ describe("logAuthEvent", () => {
       await logAuthEvent(event);
 
       expect(mockLogAudit).not.toHaveBeenCalled();
-      expect(mockLogAnalytics).not.toHaveBeenCalled();
       expect(mockLogError).not.toHaveBeenCalled();
     },
   );
@@ -215,7 +203,7 @@ describe("logAuthEvent", () => {
   it("swallows errors and calls logError when supabase throws", async () => {
     mockGetUser.mockRejectedValue(new Error("Supabase unavailable"));
 
-    await expect(logAuthEvent("signup")).resolves.toBeUndefined();
+    await expect(logAuthEvent("password_update_failed")).resolves.toBeUndefined();
     expect(mockLogError).toHaveBeenCalledWith(
       "logAuthEvent",
       "Supabase unavailable",
@@ -229,7 +217,6 @@ describe("logAuthEvent", () => {
     ).resolves.toBeUndefined();
 
     expect(mockLogAudit).not.toHaveBeenCalled();
-    expect(mockLogAnalytics).not.toHaveBeenCalled();
     expect(mockLogError).toHaveBeenCalledWith("logAuthEvent", "invalid_input", expect.any(Object));
   });
 

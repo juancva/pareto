@@ -14,7 +14,7 @@ import { authPageHref } from "@/lib/auth/auth-page-href";
 import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import { requestWelcomeEmail } from "@/lib/auth/request-welcome-email";
 import { signupRedirectTo } from "@/lib/auth/signup-redirect";
-import { useCompleteSignup } from "@/lib/auth/use-complete-signup";
+import { recordConsent } from "@/lib/auth/server-actions";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { AuthFormError } from "@/components/auth/auth-form-error";
@@ -43,6 +43,16 @@ async function sendWelcomeEmail(): Promise<void> {
   if (error) reportFailure("sign-up.welcome-email", error);
 }
 
+async function recordSignupConsent(shownVersions: string): Promise<void> {
+  const failure = await recordConsent(shownVersions).then(
+    ({ error }) => error,
+    (thrown: unknown) => thrown,
+  );
+  if (failure) {
+    reportFailure("sign-up.consent", new Error("The consent was not recorded"), { failure });
+  }
+}
+
 interface SignUpFormProps extends React.ComponentPropsWithoutRef<"div"> {
   shownVersions: string | null;
 }
@@ -57,7 +67,6 @@ export function SignUpForm({ shownVersions, className, ...props }: SignUpFormPro
 
   const [termsAccepted, setTermsAccepted] = useState(!asksForTerms);
   const [termsError, setTermsError] = useState(false);
-  const signup = useCompleteSignup(shownVersions);
 
   const { form, isSubmitting, submit } = useAuthForm<SignUpValues>({
     source: "sign-up",
@@ -72,16 +81,15 @@ export function SignUpForm({ shownVersions, className, ...props }: SignUpFormPro
         setTermsError(true);
         return;
       }
-      const { user, session } = await createAccount(
+      const { session } = await createAccount(
         values,
         signupRedirectTo(returnUrl, { consent: asksForTerms }),
       );
       if (!session) {
-        signup.completeOnSignInOf(user?.id ?? null);
         router.push(authPageHref("/sign-up-success", { returnUrl }));
         return;
       }
-      signup.complete();
+      if (shownVersions) void recordSignupConsent(shownVersions);
       void sendWelcomeEmail();
       router.push(returnUrl);
     },

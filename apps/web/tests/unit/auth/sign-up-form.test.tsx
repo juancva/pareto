@@ -1,28 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-type AuthListener = (event: string, session: { user: { id: string } } | null) => void;
-
-const { mockInvoke, mockSignUp, mockPush, mockLogAuthEvent, mockRecordConsent, auth } = vi.hoisted(
-  () => ({
-    mockInvoke: vi.fn(),
-    mockSignUp: vi.fn(),
-    mockPush: vi.fn(),
-    mockLogAuthEvent: vi.fn(),
-    mockRecordConsent: vi.fn(),
-    auth: { listener: null as AuthListener | null },
-  }),
-);
+const { mockInvoke, mockSignUp, mockPush, mockRecordConsent } = vi.hoisted(() => ({
+  mockInvoke: vi.fn(),
+  mockSignUp: vi.fn(),
+  mockPush: vi.fn(),
+  mockRecordConsent: vi.fn(),
+}));
 
 vi.mock("@repo/db", () => ({
   createClient: () => ({
-    auth: {
-      signUp: mockSignUp,
-      onAuthStateChange: (listener: AuthListener) => {
-        auth.listener = listener;
-        return { data: { subscription: { unsubscribe: vi.fn() } } };
-      },
-    },
+    auth: { signUp: mockSignUp },
     functions: { invoke: mockInvoke },
   }),
 }));
@@ -33,7 +21,6 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
 vi.mock("@/lib/auth/server-actions", () => ({
-  logAuthEvent: mockLogAuthEvent,
   recordConsent: mockRecordConsent,
 }));
 vi.mock("@/components/auth/oauth-buttons", () => ({ OAuthButtons: () => null }));
@@ -66,7 +53,6 @@ vi.stubGlobal(
 describe("SignUpForm", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockLogAuthEvent.mockResolvedValue({});
     mockSignUp.mockResolvedValue({
       data: { user: { id: "new-user", identities: [{ id: "identity" }] }, session: null },
       error: null,
@@ -185,19 +171,6 @@ describe("SignUpForm", () => {
 
     expect(await screen.findByText(ERROR_TEXT.sign_up_refused)).toBeInTheDocument();
     expect(mockPush).not.toHaveBeenCalled();
-  });
-
-  it("completes the sign-up only for its own user, not for one who signs in on another tab", async () => {
-    submitSignUp();
-    await waitFor(() =>
-      expect(mockPush).toHaveBeenCalledWith("/sign-up-success?return-url=%2Fportal%2Fteam"),
-    );
-
-    act(() => auth.listener?.("SIGNED_IN", { user: { id: "someone-else" } }));
-    expect(mockLogAuthEvent).not.toHaveBeenCalled();
-
-    act(() => auth.listener?.("SIGNED_IN", { user: { id: "new-user" } }));
-    expect(mockLogAuthEvent).toHaveBeenCalledExactlyOnceWith("signup");
   });
 
   it("reports an account that could not be created, without the person's data", async () => {

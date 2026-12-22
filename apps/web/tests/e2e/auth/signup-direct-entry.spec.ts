@@ -11,6 +11,7 @@ import {
   close,
 } from "./helpers/agent-browser";
 import { consentsOf, publishedVersions } from "./helpers/legal-consent";
+import { countRecordedSignups } from "./helpers/recorded-signups";
 import { createAdminClient } from "./helpers/supabase-admin";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
@@ -99,6 +100,7 @@ describe.skipIf(!RUN)("Signup direct-entry E2E (zero-friction default)", () => {
       await expect
         .poll(() => consentsOf(adminClient, createdUser!.id), { timeout: 15_000, interval: 500 })
         .toEqual(await publishedVersions(adminClient));
+      expect(await countRecordedSignups(adminClient, createdUser!.id)).toBe(1);
     },
     E2E_TEST_TIMEOUT_MS,
   );

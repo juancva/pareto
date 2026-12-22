@@ -3,13 +3,8 @@
 import { headers } from "next/headers";
 import { z } from "zod/v4";
 import { createClient } from "@/lib/supabase/server";
-import { logError, logAudit, logAnalytics } from "@/lib/logging";
-import {
-  AUDIT_ACTIONS,
-  AUTH_EVENT_ACTIONS,
-  ENTITY_TYPES,
-  type AuthEventAction,
-} from "@/lib/audit/types";
+import { logError, logAudit } from "@/lib/logging";
+import { AUTH_EVENT_ACTIONS, ENTITY_TYPES, type AuthEventAction } from "@/lib/audit/types";
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
 import { writeConsents } from "@/lib/auth/record-consent";
@@ -18,10 +13,6 @@ import { readCurrentDocuments, versionsOf } from "@/lib/legal/published-document
 const authEventTypeSchema = z.enum([...AUTH_EVENT_ACTIONS] as [
   AuthEventAction,
   ...AuthEventAction[],
-]);
-
-const ANALYTICS_EVENTS: ReadonlySet<AuthEventAction> = new Set<AuthEventAction>([
-  AUDIT_ACTIONS.SIGNUP,
 ]);
 
 export async function logAuthEvent(type: unknown): Promise<void> {
@@ -36,11 +27,7 @@ export async function logAuthEvent(type: unknown): Promise<void> {
       return;
     }
 
-    const userId = data.user.id;
-    void logAudit({ userId, action: parsed.data, entityType: ENTITY_TYPES.AUTH });
-    if (ANALYTICS_EVENTS.has(parsed.data)) {
-      void logAnalytics({ eventName: parsed.data, userId });
-    }
+    void logAudit({ userId: data.user.id, action: parsed.data, entityType: ENTITY_TYPES.AUTH });
   } catch (err) {
     void logError("logAuthEvent", err instanceof Error ? err.message : String(err), {
       received: typeof type,
