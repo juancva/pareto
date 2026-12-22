@@ -96,7 +96,6 @@ jobs:
             --include='*.cjs' --include='*.sh' --include='*.md' \
             | grep -v node_modules | grep -v '\.git/' \
             | grep -v 'pnpm-lock.yaml' \
-            | grep -vE '(^|/)docs/index\.yml' \
             | grep -vE 'trees/' \
             | grep -vE '\.github/workflows/web-ci\.yml' \
             | grep -vE '\.c(ursor|laude)/rules/workspace-scope-neutral\.(mdc|md)' \

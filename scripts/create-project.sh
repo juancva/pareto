@@ -67,40 +67,6 @@ fi
 
 rm -rf "$TARGET_DIR/dogfood-output"
 
-if [[ -f "$TARGET_DIR/docs/index.yml" ]]; then
-  TMP_INDEX=$(mktemp)
-  python3 - "$PARETO_DIR/.templateignore" "$TARGET_DIR/docs/index.yml" "$TMP_INDEX" <<'PYEOF'
-import sys, re
-ignore_file, index_file, out_file = sys.argv[1], sys.argv[2], sys.argv[3]
-ignored = set()
-with open(ignore_file) as f:
-    for line in f:
-        line = line.strip()
-        if not line or line.startswith('#'):
-            continue
-        if line.startswith('docs/'):
-            ignored.add(line[len('docs/'):])
-with open(index_file) as f:
-    lines = f.readlines()
-out, i = [], 0
-while i < len(lines):
-    m = re.match(r'^(\s*)- path:\s*(\S+)', lines[i])
-    if m:
-        indent, path = m.group(1), m.group(2)
-        if any(path == ig or path.startswith(ig.rstrip('/') + '/') for ig in ignored):
-            i += 1
-            while i < len(lines) and lines[i].startswith(indent + '    '):
-                i += 1
-            continue
-    out.append(lines[i])
-    i += 1
-with open(out_file, 'w') as f:
-    f.writelines(out)
-PYEOF
-  mv "$TMP_INDEX" "$TARGET_DIR/docs/index.yml"
-  echo "Filtered docs/index.yml: stripped entries matching .templateignore."
-fi
-
 if command -v jq >/dev/null 2>&1; then
   tmp=$(mktemp)
   jq --arg name "$PROJECT_NAME" '.name = $name | .description = ""' "$TARGET_DIR/package.json" > "$tmp"
