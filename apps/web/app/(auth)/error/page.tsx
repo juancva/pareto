@@ -6,8 +6,14 @@ import { Button } from "@/components/ui/button";
 import { ERROR_TEXT, type AppErrorCode } from "@repo/db/errors";
 import { ResendConfirmationForm } from "@/components/auth/resend-confirmation-form";
 import { ErrorState } from "@/components/error-state";
+import { getShownVersions } from "@/lib/legal/published-documents";
 
 export const metadata: Metadata = { title: "Error" };
+
+async function ResendConfirmation() {
+  const asksForTerms = (await getShownVersions()) !== null;
+  return <ResendConfirmationForm asksForTerms={asksForTerms} />;
+}
 
 const CODE_BY_REASON = new Map<string, AppErrorCode>([
   ["access_denied", "access_denied"],
@@ -30,7 +36,7 @@ async function ErrorContent({
   return (
     <>
       <ErrorState title="Sorry, something went wrong" description={ERROR_TEXT[code]} />
-      {reason === "confirmation-expired" && <ResendConfirmationForm />}
+      {reason === "confirmation-expired" && <ResendConfirmation />}
     </>
   );
 }

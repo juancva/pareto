@@ -8,10 +8,10 @@ import {
   fill,
   click,
   check,
-  getCount,
   close,
 } from "./helpers/agent-browser";
 import { clearMailpit, getEmailLink } from "./helpers/mailpit";
+import { consentsOf, publishedVersions } from "./helpers/legal-consent";
 import { createAdminClient } from "./helpers/supabase-admin";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
@@ -73,9 +73,7 @@ describe.skipIf(!RUN)("Signup confirmation E2E (TC004)", () => {
       await fill("input[name=password]", password);
       await fill("input[name=confirmPassword]", password);
 
-      if ((await getCount("#terms")) > 0) {
-        await check("#terms");
-      }
+      await check("#terms");
 
       await click("button[type=submit]");
       await waitNetworkIdle();
@@ -88,7 +86,9 @@ describe.skipIf(!RUN)("Signup confirmation E2E (TC004)", () => {
 
       const { data: userLookup } = await adminClient.auth.admin.listUsers();
       const createdUser = userLookup?.users?.find((u: User) => u.email === email);
-      if (createdUser) createdUserId = createdUser.id;
+      if (!createdUser) throw new Error("the signed-up user is not in auth.users");
+      createdUserId = createdUser.id;
+      expect(await consentsOf(adminClient, createdUserId)).toEqual([]);
 
       await open(confirmLink);
       await waitForSelector("button[type=submit]");
@@ -96,6 +96,9 @@ describe.skipIf(!RUN)("Signup confirmation E2E (TC004)", () => {
       const location = await waitForUrlContains("/portal/dashboard");
 
       expect(location.startsWith("/portal/dashboard")).toBe(true);
+      expect(await consentsOf(adminClient, createdUserId)).toEqual(
+        await publishedVersions(adminClient),
+      );
 
       if (createdUserId) {
         let welcomeSent = false;

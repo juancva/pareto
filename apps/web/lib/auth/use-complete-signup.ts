@@ -1,22 +1,20 @@
 import { useCallback, useEffect, useRef } from "react";
 import { createClient } from "@repo/db";
-import { CONSENT_CONFIG } from "@/lib/auth/consent-config";
 import { reportAuthEvent } from "@/lib/auth/report-auth-event";
 import { recordConsent } from "@/lib/auth/server-actions";
 import { reportFailure } from "@/lib/errors/report-failure";
 
-async function recordSignupConsent(): Promise<void> {
-  const results = await Promise.allSettled([
-    recordConsent("terms_of_service", CONSENT_CONFIG.termsVersion),
-    recordConsent("privacy_policy", CONSENT_CONFIG.privacyVersion),
-  ]);
-  const failed = results.filter((r) => r.status === "rejected" || r.value.error !== null);
-  if (failed.length > 0) {
-    reportFailure("sign-up.consent", new Error("The consent was not recorded"), { failed });
+async function recordSignupConsent(shownVersions: string): Promise<void> {
+  const failure = await recordConsent(shownVersions).then(
+    ({ error }) => error,
+    (thrown: unknown) => thrown,
+  );
+  if (failure) {
+    reportFailure("sign-up.consent", new Error("The consent was not recorded"), { failure });
   }
 }
 
-export function useCompleteSignup() {
+export function useCompleteSignup(shownVersions: string | null) {
   const awaitedUserIdRef = useRef<string | null>(null);
   const isCompletedRef = useRef(false);
 
@@ -24,9 +22,9 @@ export function useCompleteSignup() {
     awaitedUserIdRef.current = null;
     if (isCompletedRef.current) return;
     isCompletedRef.current = true;
-    if (CONSENT_CONFIG.enabled) void recordSignupConsent();
+    if (shownVersions) void recordSignupConsent(shownVersions);
     void reportAuthEvent("signup");
-  }, []);
+  }, [shownVersions]);
 
   const completeOnSignInOf = useCallback((userId: string | null) => {
     awaitedUserIdRef.current = userId;

@@ -25,7 +25,7 @@ import { SignUpForm } from "@/components/auth/sign-up-form";
 
 const FORMS: [name: string, form: ReactElement, submit: string][] = [
   ["login", <LoginForm key="login" />, "Login"],
-  ["sign up", <SignUpForm key="sign-up" />, "Sign up"],
+  ["sign up", <SignUpForm key="sign-up" shownVersions={null} />, "Sign up"],
   ["forgot password", <ForgotPasswordForm key="forgot" />, "Send reset email"],
   ["magic link", <MagicLinkForm key="magic" onSwitchToPassword={vi.fn()} />, "Send magic link"],
 ];

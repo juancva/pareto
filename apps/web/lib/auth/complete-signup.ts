@@ -1,10 +1,10 @@
 import "server-only";
 
 import type { Session } from "@supabase/supabase-js";
-import { CONSENT_CONFIG } from "@/lib/auth/consent-config";
-import { currentDocuments, currentVersions } from "@/lib/auth/current-versions";
-import { writeConsent } from "@/lib/auth/record-consent";
+import { errorDetail } from "@repo/db/errors";
+import { writeConsents } from "@/lib/auth/record-consent";
 import { requestWelcomeEmail } from "@/lib/auth/request-welcome-email";
+import { readCurrentDocuments, versionsOf } from "@/lib/legal/published-documents";
 import { logError } from "@/lib/logging";
 import type { createClient } from "@/lib/supabase/server";
 
@@ -26,7 +26,7 @@ export async function completeSignup({
   source,
 }: CompleteSignupParams): Promise<void> {
   const acceptedVersions = flags.get("consent");
-  if (acceptedVersions && CONSENT_CONFIG.enabled) {
+  if (acceptedVersions) {
     await recordSignupConsent(acceptedVersions, session?.user.id, requestHeaders, source);
   }
 
@@ -52,18 +52,23 @@ async function recordSignupConsent(
   const reportLostConsent = (context: Record<string, unknown>) =>
     void logError(source, "Failed to record consent post-confirmation", context, { alert: true });
 
-  const sawCurrentTerms = source === "auth/confirm" && acceptedVersions === currentVersions();
-  if (!sawCurrentTerms || !userId) {
-    reportLostConsent({ hasSession: Boolean(userId), versions: acceptedVersions.slice(0, 50) });
-    return;
-  }
+  try {
+    const documents = await readCurrentDocuments();
+    if (!documents) return;
 
-  for (const document of currentDocuments()) {
-    const { error } = await writeConsent({ userId, ...document }, requestHeaders).catch(
-      (thrown: unknown) => ({ error: { message: String(thrown) } }),
-    );
-    if (error) {
-      reportLostConsent({ documentType: document.documentType, error: error.message });
+    const sawCurrentTerms = source === "auth/confirm" && acceptedVersions === versionsOf(documents);
+    if (!sawCurrentTerms || !userId) {
+      reportLostConsent({ hasSession: Boolean(userId), versions: acceptedVersions.slice(0, 50) });
+      return;
     }
+
+    for (const lost of await writeConsents({ userId, documents, requestHeaders })) {
+      reportLostConsent({
+        documentType: lost.documentType,
+        error: errorDetail(lost.error).message,
+      });
+    }
+  } catch (error) {
+    reportLostConsent({ error: errorDetail(error).message });
   }
 }

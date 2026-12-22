@@ -245,6 +245,37 @@ export type Database = {
         };
         Relationships: [];
       };
+      legal_page_versions: {
+        Row: {
+          content_html: string;
+          id: string;
+          published_at: string;
+          published_by: string | null;
+          slug: string;
+          title: string;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          content_html: string;
+          id?: string;
+          published_at?: string;
+          published_by?: string | null;
+          slug: string;
+          title: string;
+          version: number;
+        };
+        Update: {
+          content_html?: string;
+          id?: string;
+          published_at?: string;
+          published_by?: string | null;
+          slug?: string;
+          title?: string;
+          version?: number;
+        };
+        Relationships: [];
+      };
       legal_pages: {
         Row: {
           content_html: string;
@@ -259,6 +290,7 @@ export type Database = {
           title: string;
           updated_at: string;
           updated_by: string | null;
+          version: number | null;
         };
         ComputedFields: never;
         Insert: {
@@ -274,6 +306,7 @@ export type Database = {
           title: string;
           updated_at?: string;
           updated_by?: string | null;
+          version?: number | null;
         };
         Update: {
           content_html?: string;
@@ -288,6 +321,7 @@ export type Database = {
           title?: string;
           updated_at?: string;
           updated_by?: string | null;
+          version?: number | null;
         };
         Relationships: [];
       };

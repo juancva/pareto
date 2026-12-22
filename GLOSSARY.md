@@ -70,8 +70,12 @@ _Avoid_: Configuration, preferences
 A legal text the platform publishes: the terms or the privacy policy.
 _Avoid_: Policy, document
 
+**Legal Version**:
+The exact text of a Legal Page that was published at one moment, with a number that grows each time the title or the text changes.
+_Avoid_: Revision, draft
+
 **Legal Consent**:
-Proof that a User accepted a specific version of a legal text.
+Proof that a User accepted a specific Legal Version.
 _Avoid_: Consent on its own, Cookie Consent
 
 **Cookie Consent**:

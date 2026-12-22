@@ -8,6 +8,7 @@ const {
   mockLogError,
   mockLogAudit,
   mockLogAnalytics,
+  mockReadLegalPage,
 } = vi.hoisted(() => ({
   mockRpc: vi.fn(),
   mockUserRpc: vi.fn(),
@@ -16,6 +17,7 @@ const {
   mockLogError: vi.fn(),
   mockLogAudit: vi.fn(),
   mockLogAnalytics: vi.fn(),
+  mockReadLegalPage: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -25,8 +27,9 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceClient: () => ({ rpc: mockRpc }) }));
-vi.mock("@/lib/env", () => ({
-  env: { NEXT_PUBLIC_TERMS_VERSION: "v2.0", NEXT_PUBLIC_PRIVACY_VERSION: "v1.3" },
+vi.mock("@/lib/legal/get-legal-page", () => ({
+  getLegalPage: vi.fn(),
+  readLegalPage: mockReadLegalPage,
 }));
 
 vi.mock("next/headers", () => ({
@@ -62,43 +65,60 @@ describe("recordConsent", () => {
       }),
     );
     mockRpc.mockResolvedValue({ error: null });
+    mockReadLegalPage.mockImplementation(async (slug: string) => ({
+      version: slug === "terms" ? 3 : 2,
+    }));
     mockUserRpc.mockResolvedValue({ data: RAW_PROFILE, error: null });
   });
 
-  it("returns ActionSuccess when RPC succeeds", async () => {
-    const result = await recordConsent("terms_of_service", "v2.0");
-    expect(result).toEqual({ data: null, error: null });
+  it("records both documents as the trusted server, for the signed-in user", async () => {
+    expect(await recordConsent("3,2")).toEqual({ data: null, error: null });
+
+    const evidence = {
+      p_user_id: "user-123",
+      p_ip_address: "203.0.113.42",
+      p_user_agent: "Mozilla/5.0 (test)",
+    };
+    expect(mockRpc.mock.calls).toEqual([
+      [
+        "record_consent",
+        { ...evidence, p_document_type: "terms_of_service", p_document_version: "3" },
+      ],
+      [
+        "record_consent",
+        { ...evidence, p_document_type: "privacy_policy", p_document_version: "2" },
+      ],
+    ]);
   });
 
-  it("refuses a version that is not the current one", async () => {
-    const result = await recordConsent("terms_of_service", "v9.9");
-    expect(result.error?.code).toBe("invalid_input");
+  it.each(["2,2", "3,1", "2,3", "3", "", null, { terms: 3 }])(
+    "records nothing for %j, which is not what is published now",
+    async (shownVersions) => {
+      const result = await recordConsent(shownVersions);
+      expect(result.error?.code).toBe("invalid_input");
+      expect(mockRpc).not.toHaveBeenCalled();
+    },
+  );
+
+  it("records nothing while one of the pages is not published", async () => {
+    mockReadLegalPage.mockImplementation(async (slug: string) =>
+      slug === "terms" ? { version: 3 } : null,
+    );
+    expect((await recordConsent("3,2")).error?.code).toBe("invalid_input");
     expect(mockRpc).not.toHaveBeenCalled();
   });
 
   it("refuses a deactivated user", async () => {
     mockUserRpc.mockResolvedValue({ data: { ...RAW_PROFILE, is_active: false }, error: null });
-    const result = await recordConsent("terms_of_service", "v2.0");
+    const result = await recordConsent("3,2");
     expect(result.error?.code).toBe("deactivated");
     expect(mockRpc).not.toHaveBeenCalled();
-  });
-
-  it("records it as the trusted server, for the signed-in user", async () => {
-    await recordConsent("privacy_policy", "v1.3");
-
-    expect(mockRpc).toHaveBeenCalledWith("record_consent", {
-      p_user_id: "user-123",
-      p_document_type: "privacy_policy",
-      p_document_version: "v1.3",
-      p_ip_address: "203.0.113.42",
-      p_user_agent: "Mozilla/5.0 (test)",
-    });
   });
 
   it("passes undefined for ip_address when no IP headers are present", async () => {
     mockHeaders.mockResolvedValue(makeHeaders({}));
 
-    await recordConsent("terms_of_service", "v2.0");
+    await recordConsent("3,2");
 
     expect(mockRpc).toHaveBeenCalledWith(
       "record_consent",
@@ -109,7 +129,7 @@ describe("recordConsent", () => {
   it("returns ActionError when RPC returns an error (mapped by withAction)", async () => {
     mockRpc.mockResolvedValue({ error: { message: "RLS policy violation" } });
 
-    const result = await recordConsent("terms_of_service", "v2.0");
+    const result = await recordConsent("3,2");
 
     expect(result.error).not.toBeNull();
     expect(result.error?.code).toBe("unexpected");
@@ -123,7 +143,7 @@ describe("recordConsent", () => {
   it("returns ActionError when an exception is thrown (network error, etc.)", async () => {
     mockRpc.mockRejectedValue(new Error("Network timeout"));
 
-    const result = await recordConsent("terms_of_service", "v2.0");
+    const result = await recordConsent("3,2");
 
     expect(result.error).not.toBeNull();
     expect(result.error?.code).toBe("unexpected");
@@ -134,7 +154,7 @@ describe("recordConsent", () => {
     const longUserAgent = "A".repeat(600);
     mockHeaders.mockResolvedValue(makeHeaders({ "user-agent": longUserAgent }));
 
-    await recordConsent("terms_of_service", "v2.0");
+    await recordConsent("3,2");
 
     expect(mockRpc).toHaveBeenCalledWith(
       "record_consent",

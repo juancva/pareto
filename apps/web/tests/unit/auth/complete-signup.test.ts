@@ -1,15 +1,21 @@
 import { createClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockLogError, mockRpc, consentConfig } = vi.hoisted(() => ({
+const { mockLogError, mockRpc, mockReadLegalPage, published } = vi.hoisted(() => ({
   mockLogError: vi.fn(),
   mockRpc: vi.fn(),
-  consentConfig: { enabled: true, termsVersion: "3.1", privacyVersion: "2.0" },
+  mockReadLegalPage: vi.fn(),
+  published: new Map<string, number>(),
 }));
 
 vi.mock("@/lib/logging", () => ({ logError: mockLogError }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceClient: () => ({ rpc: mockRpc }) }));
-vi.mock("@/lib/auth/consent-config", () => ({ CONSENT_CONFIG: consentConfig }));
+vi.mock("@/lib/legal/get-legal-page", () => ({
+  getLegalPage: () => {
+    throw new Error("a cached page cannot decide what was accepted");
+  },
+  readLegalPage: mockReadLegalPage,
+}));
 
 import { completeSignup } from "@/lib/auth/complete-signup";
 
@@ -46,7 +52,11 @@ function run(
 describe("completeSignup", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    consentConfig.enabled = true;
+    published.set("terms", 3).set("privacy", 2);
+    mockReadLegalPage.mockImplementation(async (slug: string) => {
+      const version = published.get(slug);
+      return version === undefined ? null : { slug, version };
+    });
     mockRpc.mockResolvedValue({ data: null, error: null });
     answerWelcome(() => Response.json({ data: { sent: true }, error: null }));
   });
@@ -59,29 +69,28 @@ describe("completeSignup", () => {
   });
 
   it("records the versions the page showed, for the user of the session", async () => {
-    await run("consent=3.1,2.0");
+    await run("consent=3,2");
     expect(mockRpc.mock.calls).toEqual([
       [
         "record_consent",
         {
           p_user_id: "user-123",
           p_document_type: "terms_of_service",
-          p_document_version: "3.1",
+          p_document_version: "3",
           p_ip_address: "203.0.113.42",
           p_user_agent: "vitest",
         },
       ],
       [
         "record_consent",
-        expect.objectContaining({ p_document_type: "privacy_policy", p_document_version: "2.0" }),
+        expect.objectContaining({ p_document_type: "privacy_policy", p_document_version: "2" }),
       ],
     ]);
   });
 
   it("records nothing for a page left open while the terms changed, and raises an alert", async () => {
-    consentConfig.termsVersion = "3.2";
-    await run("consent=3.1,2.0");
-    consentConfig.termsVersion = "3.1";
+    published.set("terms", 4);
+    await run("consent=3,2");
     expect(mockRpc).not.toHaveBeenCalled();
     expect(mockLogError).toHaveBeenCalledExactlyOnceWith(
       "auth/confirm",
@@ -91,7 +100,7 @@ describe("completeSignup", () => {
     );
   });
 
-  it.each(["1", "9.9,8.8", "2.0,3.1", "3.1", "3.1,2.0,1.0"])(
+  it.each(["1", "9,8", "2,3", "3", "3,2,1"])(
     "records nothing and raises an alert for consent=%s",
     async (consent) => {
       await run(`consent=${consent}`);
@@ -106,7 +115,7 @@ describe("completeSignup", () => {
   );
 
   it("raises an alert when there is no session to attribute the consent to", async () => {
-    await run("consent=3.1,2.0", null);
+    await run("consent=3,2", null);
     expect(mockRpc).not.toHaveBeenCalled();
     expect(mockLogError).toHaveBeenCalledWith(
       "auth/confirm",
@@ -117,7 +126,7 @@ describe("completeSignup", () => {
   });
 
   it("records nothing from /callback, which never showed the terms, and raises an alert", async () => {
-    await run("consent=3.1,2.0", SESSION, "auth/callback");
+    await run("consent=3,2", SESSION, "auth/callback");
     expect(mockRpc).not.toHaveBeenCalled();
     expect(mockLogError).toHaveBeenCalledExactlyOnceWith(
       "auth/callback",
@@ -127,15 +136,15 @@ describe("completeSignup", () => {
     );
   });
 
-  it("skips consent when the consent feature is disabled", async () => {
-    consentConfig.enabled = false;
-    await run("consent=3.1,2.0");
+  it("skips consent when one of the two pages is not published", async () => {
+    published.delete("privacy");
+    await run("consent=3,2");
     expect(mockRpc).not.toHaveBeenCalled();
   });
 
   it("alerts on a consent failure and still sends the welcome email", async () => {
     mockRpc.mockResolvedValue({ data: null, error: { message: "refused" } });
-    await run("consent=3.1,2.0&welcome=1");
+    await run("consent=3,2&welcome=1");
     expect(mockLogError).toHaveBeenCalledTimes(2);
     expect(mockLogError).toHaveBeenCalledWith(
       "auth/confirm",
@@ -150,8 +159,21 @@ describe("completeSignup", () => {
     mockRpc.mockImplementation(() => {
       throw new Error("SUPABASE_SERVICE_ROLE_KEY is required for service client");
     });
-    await expect(run("consent=3.1,2.0&welcome=1")).resolves.toBeUndefined();
+    await expect(run("consent=3,2&welcome=1")).resolves.toBeUndefined();
     expect(mockLogError).toHaveBeenCalledTimes(2);
+    expect(welcomeCalls()).toHaveLength(1);
+  });
+
+  it("finishes the sign-up when the published versions cannot be read, and raises an alert", async () => {
+    mockReadLegalPage.mockRejectedValue(new Error("database down"));
+    await expect(run("consent=3,2&welcome=1")).resolves.toBeUndefined();
+    expect(mockRpc).not.toHaveBeenCalled();
+    expect(mockLogError).toHaveBeenCalledExactlyOnceWith(
+      "auth/confirm",
+      "Failed to record consent post-confirmation",
+      { error: "database down" },
+      { alert: true },
+    );
     expect(welcomeCalls()).toHaveLength(1);
   });
 

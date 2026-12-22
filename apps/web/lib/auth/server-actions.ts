@@ -12,11 +12,8 @@ import {
 } from "@/lib/audit/types";
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
-import { currentDocuments } from "@/lib/auth/current-versions";
-import { writeConsent } from "@/lib/auth/record-consent";
-import type { ConsentDocumentType } from "@repo/types/auth";
-
-const consentDocumentTypeSchema = z.enum(["terms_of_service", "privacy_policy"]);
+import { writeConsents } from "@/lib/auth/record-consent";
+import { readCurrentDocuments, versionsOf } from "@/lib/legal/published-documents";
 
 const authEventTypeSchema = z.enum([...AUTH_EVENT_ACTIONS] as [
   AuthEventAction,
@@ -51,21 +48,17 @@ export async function logAuthEvent(type: unknown): Promise<void> {
   }
 }
 
-export async function recordConsent(documentType: ConsentDocumentType, documentVersion: string) {
-  const type = consentDocumentTypeSchema.safeParse(documentType);
-  const isCurrent = currentDocuments().some(
-    (current) => current.documentType === type.data && current.documentVersion === documentVersion,
-  );
-  if (!type.success || !isCurrent) {
-    return actionFail("invalid_input");
-  }
-
+export async function recordConsent(shownVersions: unknown) {
   return withAction("auth.record_consent", { guard: "active" }, async ({ user }) => {
-    const { error } = await writeConsent(
-      { userId: user.id, documentType: type.data, documentVersion },
-      await headers(),
-    );
-    if (error) throw error;
+    const documents = await readCurrentDocuments();
+    if (!documents || shownVersions !== versionsOf(documents)) return actionFail("invalid_input");
+
+    const [lost] = await writeConsents({
+      userId: user.id,
+      documents,
+      requestHeaders: await headers(),
+    });
+    if (lost) throw lost.error;
     return null;
   });
 }

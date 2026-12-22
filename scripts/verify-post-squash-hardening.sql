@@ -22,6 +22,7 @@ DECLARE
     'public.broadcast_legal_pages_change()',
     'public.broadcast_profile_change()',
     'public.enforce_append_only()',
+    'public.record_legal_page_version()',
     'public.protect_profile_fields()',
     'public.set_audit_user()',
     'public.set_updated_at()',
@@ -164,7 +165,7 @@ BEGIN
       'CLIENT WRITE POLICY REGRESSED (Class F): the files or temp bucket accepts an upload without a signed URL. Drop the files_ and temp_ write policies on storage.objects (ADR-0140).';
   END IF;
 
-  FOREACH sig IN ARRAY ARRAY['audit_logs', 'user_consents'] LOOP
+  FOREACH sig IN ARRAY ARRAY['audit_logs', 'user_consents', 'legal_page_versions'] LOOP
     IF NOT EXISTS (
       SELECT 1 FROM pg_trigger
       WHERE tgrelid = format('public.%I', sig)::regclass
@@ -179,6 +180,10 @@ BEGIN
       IF sig = 'audit_logs' THEN
         INSERT INTO public.audit_logs (action) VALUES ('hardening.probe');
         DELETE FROM public.audit_logs WHERE action = 'hardening.probe';
+      ELSIF sig = 'legal_page_versions' THEN
+        INSERT INTO public.legal_page_versions (slug, version, title, content_html)
+        VALUES ('terms', 2147483647, 'hardening.probe', 'hardening.probe');
+        DELETE FROM public.legal_page_versions WHERE title = 'hardening.probe';
       ELSE
         INSERT INTO public.user_consents (document_type, document_version)
         VALUES ('terms_of_service', 'hardening.probe');
@@ -191,6 +196,27 @@ BEGIN
         IF SQLERRM NOT LIKE '%append-only%' THEN RAISE; END IF;
     END;
   END LOOP;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_trigger
+    WHERE tgrelid = 'public.legal_pages'::regclass
+      AND tgname = 'record_legal_pages_version' AND tgenabled = 'O'
+  ) THEN
+    RAISE EXCEPTION
+      'POST-SQUASH HARDENING REGRESSED (Class F): trigger record_legal_pages_version is missing or disabled. A published legal text can change without a new version, so a consent no longer names one text.';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.legal_pages lp
+    WHERE lp.is_published AND lp.deleted_at IS NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM public.legal_page_versions v
+        WHERE v.slug = lp.slug AND v.version = lp.version
+          AND v.title = lp.title AND v.content_html = lp.content_html
+      )
+  ) THEN
+    RAISE EXCEPTION
+      'POST-SQUASH HARDENING REGRESSED (Class F): a published legal page has no version with its text. Save the page again, or backfill legal_page_versions.';
+  END IF;
 
   IF NOT has_function_privilege('supabase_auth_admin', 'public.custom_access_token_hook(jsonb)', 'EXECUTE') THEN
     RAISE EXCEPTION

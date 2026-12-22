@@ -3,22 +3,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { AuthApiError } from "@supabase/supabase-js";
 
-const { mockResend, consentConfig, address } = vi.hoisted(() => ({
+const { mockResend, legal, address } = vi.hoisted(() => ({
   mockResend: vi.fn(),
-  consentConfig: {
-    enabled: false,
-    termsVersion: "3.1",
-    privacyVersion: "2.0",
-    termsUrl: "/legal/terms",
-    privacyUrl: "/legal/privacy",
-  },
+  legal: { isPublished: false },
   address: { search: "" },
 }));
 
 vi.mock("@repo/db", () => ({ createClient: () => ({ auth: { resend: mockResend } }) }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
-vi.mock("@/lib/auth/consent-config", () => ({ CONSENT_CONFIG: consentConfig }));
+vi.mock("@/lib/legal/get-legal-page", () => ({
+  getLegalPage: async () => (legal.isPublished ? { version: 1 } : null),
+  readLegalPage: vi.fn(),
+}));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(address.search) }));
 vi.mock("@/components/auth/auth-split-layout", () => ({
   AuthSplitLayout: ({ children }: { children: React.ReactNode }) => children,
@@ -61,7 +58,7 @@ function sentLink(): URL {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  consentConfig.enabled = false;
+  legal.isPublished = false;
   address.search = "";
 });
 
@@ -109,14 +106,14 @@ describe("asking for a new confirmation link", () => {
   });
 
   it("is offered after signing up, and checks the email first", async () => {
-    render(<SignUpSuccessPage />);
+    render(await SignUpSuccessPage());
     requestLinkFor("maria");
     expect(await screen.findByText("Please enter a valid email")).toBeInTheDocument();
     expect(mockResend).not.toHaveBeenCalled();
   });
 
   it("records the acceptance of the terms only from someone who ticked them", async () => {
-    consentConfig.enabled = true;
+    legal.isPublished = true;
     mockResend.mockResolvedValue({ error: null });
     await openError("confirmation-expired");
     requestLinkFor("maria@example.com");
@@ -144,7 +141,7 @@ describe("asking for a new confirmation link", () => {
   ])("with %s, the new link leads to %s", async (search, destination) => {
     address.search = search;
     mockResend.mockResolvedValue({ error: null });
-    render(<SignUpSuccessPage />);
+    render(await SignUpSuccessPage());
     requestLinkFor("maria@example.com");
     await screen.findByText(/new link is on its way/);
     expect(sentLink().searchParams.get("next")).toBe(destination);

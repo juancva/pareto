@@ -67,10 +67,11 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
 
   it("deleting a user keeps their evidence and clears only the reference", async () => {
     const leaving = await createUser("leaving");
+    const page = await service.from("legal_pages").select("version").eq("slug", "privacy").single();
     const { error: consentError } = await service.rpc("record_consent", {
       p_user_id: leaving.id,
       p_document_type: "privacy_policy",
-      p_document_version: "1",
+      p_document_version: String(page.data?.version),
     });
     expect(consentError).toBeNull();
     const audit = await service
