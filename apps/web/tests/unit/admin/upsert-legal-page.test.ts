@@ -169,6 +169,26 @@ describe("upsertLegalPageAction — audit trail", () => {
     expect(mockUpdateTag).toHaveBeenCalledWith("legal-pages");
   });
 
+  it("audits and refreshes a saved page even when the reply is malformed", async () => {
+    mockRpc.mockResolvedValueOnce({ data: { slug: "terms" }, error: null });
+
+    const result = await upsertLegalPageAction({
+      slug: "terms",
+      title: "Terms v3",
+      contentHtml: "<p>saved</p>",
+      isPublished: false,
+      expectedUpdatedAt: null,
+    });
+
+    expect(result.error?.code).toBe("unexpected");
+    expect(mockUpdateTag).toHaveBeenCalledWith("legal-pages");
+    expect(mockLogAudit).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        afterData: { slug: "terms", title: "Terms v3", isPublished: false },
+      }),
+    );
+  });
+
   it("does not write an audit entry when the RPC fails", async () => {
     mockRpc.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
 

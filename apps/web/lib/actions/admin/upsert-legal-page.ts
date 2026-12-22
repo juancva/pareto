@@ -40,7 +40,6 @@ export async function upsertLegalPageAction(raw: unknown) {
 
     const { data, error } = await service.rpc("upsert_legal_page", rpcArgs);
     if (error) throw error;
-    const row = parseReply(legalPageSchema, data, "upsert_legal_page");
 
     updateTag(LEGAL_PAGES_TAG);
 
@@ -50,12 +49,12 @@ export async function upsertLegalPageAction(raw: unknown) {
       entityType: ENTITY_TYPES.SETTING,
       entityId: `legal_page:${input.slug}`,
       afterData: {
-        slug: row.slug,
-        title: row.title,
-        isPublished: row.is_published,
+        slug: input.slug,
+        title: input.title,
+        isPublished: input.isPublished,
       },
     });
 
-    return toLegalPage(row);
+    return toLegalPage(parseReply(legalPageSchema, data, "upsert_legal_page"));
   });
 }
