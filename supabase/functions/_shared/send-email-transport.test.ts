@@ -177,3 +177,20 @@ Deno.test("a record that fails does not turn a sent email into a failure", async
     assertStringIncludes(logged, "could not be recorded");
   }
 });
+
+Deno.test("local capture without MAILPIT_PORT fails and says how to set it", async () => {
+  setEmailEnv({ LOCAL_EMAIL_CAPTURE: "true" });
+  Deno.env.delete("MAILPIT_PORT");
+
+  let result: Awaited<ReturnType<typeof sendViaTransport>> | undefined;
+  const logged = await captureConsole(async () => {
+    result = await sendViaTransport(message);
+  });
+
+  assertEquals(result?.data, null);
+  assertEquals(result?.error?.code, "EMAIL_TRANSPORT_LOCAL");
+  for (const text of [result?.error?.message ?? "", logged]) {
+    assertStringIncludes(text, "MAILPIT_PORT");
+    assertStringIncludes(text, "pnpm dev:start");
+  }
+});
