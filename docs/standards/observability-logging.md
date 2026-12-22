@@ -45,6 +45,8 @@ posthog.capture("error", { message: error.message });
 
 The log tables accept writes from the server only: their RPCs reject `anon` and `authenticated`. In a Client Component use `reportFailure()`.
 
+`void logError(...)` is safe: the module hands each write to Next's `after()`, so the server stays alive until the row is written. Do not call `after()` around a logging call.
+
 Skipping `logError()` in a server catch block is a defect. The other three are best-effort, instrument them whenever possible.
 
 ---

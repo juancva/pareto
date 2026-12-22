@@ -1,5 +1,6 @@
 import "server-only";
 
+import { after } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { reportError } from "@/lib/observability";
 import { sanitize, scrubMessage } from "@/lib/logging/sanitizer";
@@ -18,7 +19,25 @@ function sanitizeContext(context?: Record<string, unknown>): Record<string, unkn
   return sanitize(context) as Record<string, unknown>;
 }
 
-async function callRpc(
+function keepServerAliveUntil(write: Promise<void>): void {
+  try {
+    after(write);
+  } catch {
+    return;
+  }
+}
+
+function callRpc(
+  fnName: LoggingRpcName,
+  buildParams: () => Record<string, unknown>,
+  opts?: { suppressReportFallback?: boolean },
+): Promise<void> {
+  const write = writeRow(fnName, buildParams, opts);
+  keepServerAliveUntil(write);
+  return write;
+}
+
+async function writeRow(
   fnName: LoggingRpcName,
   buildParams: () => Record<string, unknown>,
   opts?: { suppressReportFallback?: boolean },
