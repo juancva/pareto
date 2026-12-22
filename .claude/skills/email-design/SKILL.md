@@ -38,8 +38,6 @@ A template lives next to the function that sends it and runs in Deno. Wrap it in
 - Brand values come from `getBrand()`, which reads `app_settings`. Without a logo the layout shows the app name; without a postal address it shows none.
 - Plain text is mandatory on every send: pass `text`, made with `render(element, { plainText: true })`. HTML-only emails get a spam penalty.
 
-The confirmation, password-reset, email-change and magic-link templates are older than `EmailLayout` and repeat its markup.
-
 When you edit an auth template:
 
 - Keep the anti-enumeration copy in `password-reset` and `email-change`: the text must not reveal whether an account exists.

@@ -22,6 +22,7 @@ export type EmailLayoutProps = {
   logoUrl?: string;
   supportEmail?: string;
   postalAddress?: string;
+  footer?: React.ReactNode;
   children?: React.ReactNode;
 };
 
@@ -32,6 +33,7 @@ export function EmailLayout({
   logoUrl,
   supportEmail,
   postalAddress,
+  footer,
   children,
 }: EmailLayoutProps) {
   return (
@@ -50,18 +52,20 @@ export function EmailLayout({
           <Heading style={styles.heading}>{title}</Heading>
           {children}
           <Hr style={styles.hr} />
-          <Text style={styles.footer}>
-            {appName}
-            {postalAddress ? `, ${postalAddress}` : null}
-            {supportEmail ? (
-              <>
-                {". Need help? "}
-                <Link href={`mailto:${supportEmail}`} style={styles.linkMuted}>
-                  {supportEmail}
-                </Link>
-              </>
-            ) : null}
-          </Text>
+          {footer ?? (
+            <Text style={styles.footer}>
+              {appName}
+              {postalAddress ? `, ${postalAddress}` : null}
+              {supportEmail ? (
+                <>
+                  {". Need help? "}
+                  <Link href={`mailto:${supportEmail}`} style={styles.linkMuted}>
+                    {supportEmail}
+                  </Link>
+                </>
+              ) : null}
+            </Text>
+          )}
         </Container>
       </Body>
     </Html>
