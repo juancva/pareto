@@ -1,16 +1,19 @@
 // @vitest-environment node
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import {
   chmodSync,
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   CHECKOUT_CONFIGS,
@@ -58,9 +61,9 @@ function setup(config: string) {
   git("commit", "-q", "-m", "config");
 }
 
-function devStart(slot?: number, cwd = project): string {
+function devStartOptions(slot?: number, cwd = project) {
   const { DEV_PORT: _devPort, SUPABASE_WORKTREE_SLOT: _slot, ...parentEnv } = process.env;
-  return execFileSync("bash", ["scripts/dev-start.sh"], {
+  return {
     cwd,
     env: {
       ...parentEnv,
@@ -68,10 +71,32 @@ function devStart(slot?: number, cwd = project): string {
       GIT_CEILING_DIRECTORIES: sandbox,
       ...(slot === undefined ? {} : { SUPABASE_WORKTREE_SLOT: String(slot) }),
     },
+    encoding: "utf8" as const,
+  };
+}
+
+function devStart(slot?: number, cwd = project): string {
+  return execFileSync("bash", ["scripts/dev-start.sh"], {
+    ...devStartOptions(slot, cwd),
     stdio: "pipe",
-    encoding: "utf8",
   });
 }
+
+const devStartInBackground = (slot?: number, cwd = project) =>
+  promisify(execFile)("bash", ["scripts/dev-start.sh"], devStartOptions(slot, cwd));
+
+function stub(command: string, body: string) {
+  write(`bin/${command}`, `#!/bin/sh\n${body}\nexit 0\n`);
+  chmodSync(join(sandbox, "bin", command), 0o755);
+}
+
+const addWorktree = (path: string, ...flags: string[]) => {
+  git("worktree", "add", "-q", "--detach", ...flags, join(sandbox, path));
+  return join(sandbox, path);
+};
+
+const slotOf = (checkout: string) =>
+  Number(/^# WORKTREE_SLOT=(\d) /.exec(readFileSync(join(checkout, CONFIG), "utf8"))?.[1]);
 
 beforeEach(() => {
   sandbox = mkdtempSync(join(tmpdir(), "dev-start-"));
@@ -82,10 +107,7 @@ beforeEach(() => {
     lsof: "exit 1",
     pnpm: 'if [ "$1" = --filter ]; then echo "next dev on $PORT"; else printf "PUBLISHABLE_KEY=a\\nSECRET_KEY=b\\nAPI_URL=c\\n"; fi',
   };
-  for (const [command, body] of Object.entries(stubs)) {
-    write(`bin/${command}`, `#!/bin/sh\n${body}\nexit 0\n`);
-    chmodSync(join(sandbox, "bin", command), 0o755);
-  }
+  for (const [command, body] of Object.entries(stubs)) stub(command, body);
 });
 
 afterEach(() => rmSync(sandbox, { recursive: true, force: true }));
@@ -187,11 +209,6 @@ describe.each(CHECKOUT_CONFIGS)(
     });
 
     describe("in a linked worktree, without SUPABASE_WORKTREE_SLOT", () => {
-      const addWorktree = (path: string, ...flags: string[]) => {
-        git("worktree", "add", "-q", "--detach", ...flags, join(sandbox, path));
-        return join(sandbox, path);
-      };
-
       it("gives it its own slot wherever it lives, and none to the main checkout", () => {
         setup(configWith(checkoutConfig, FORK));
         const worktree = addWorktree("elsewhere/.claude/worktrees/my-feature");
@@ -220,3 +237,94 @@ describe.each(CHECKOUT_CONFIGS)(
     });
   },
 );
+
+describe("dev-start.sh when several checkouts start", () => {
+  const LOCK = ".git/dev-start-slot.lock";
+  const config = configWith(readCheckout(CONFIG), FORK);
+
+  function worktreesWithTheSameFirstSlot(): [string, string] {
+    const seen = new Map<number, string>();
+    for (let index = 0; ; index += 1) {
+      const name = `worktree-${index}`;
+      const input = `${join(realpathSync(sandbox), name)}\n`;
+      const slot = parseInt(execFileSync("cksum", { input, encoding: "utf8" })) % 9;
+      const other = seen.get(slot);
+      if (other) return [addWorktree(other), addWorktree(name)];
+      seen.set(slot, name);
+    }
+  }
+
+  it("gives different slots to two worktrees that start together on the same first slot", async () => {
+    setup(config);
+    stub("lsof", "sleep 0.05; exit 1");
+    const [first, second] = worktreesWithTheSameFirstSlot();
+    await Promise.all([
+      devStartInBackground(undefined, first),
+      devStartInBackground(undefined, second),
+    ]);
+    expect(slotOf(first)).toBeGreaterThan(0);
+    expect(slotOf(second)).toBeGreaterThan(0);
+    expect(slotOf(first)).not.toBe(slotOf(second));
+    expect(existsSync(join(project, LOCK))).toBe(false);
+  }, 30_000);
+
+  it.each([undefined, 4])(
+    "stops on a slot marker that a sibling also has (forced: %s)",
+    (forced) => {
+      setup(config);
+      const [first, second] = [addWorktree("first"), addWorktree("second")];
+      devStart(4, first);
+      copyFileSync(join(first, CONFIG), join(second, CONFIG));
+      expect(() => devStart(forced, second)).toThrow(/git checkout supabase\/config\.toml/);
+      expect(existsSync(join(project, LOCK))).toBe(false);
+    },
+  );
+
+  it("refuses to force a slot that a sibling has", () => {
+    setup(config);
+    const [first, second] = [addWorktree("first"), addWorktree("second")];
+    devStart(4, first);
+    expect(() => devStart(4, second)).toThrow(/Slot 4 belongs to .*first/);
+    expect(readFileSync(join(second, CONFIG), "utf8")).toBe(config);
+  });
+
+  it("names the folder to delete when a killed run left the lock", () => {
+    setup(config);
+    stub("sleep", "");
+    mkdirSync(join(project, LOCK));
+    expect(() => devStart()).toThrow(join(realpathSync(project), LOCK));
+    expect(existsSync(join(project, LOCK))).toBe(true);
+  });
+
+  it("releases the lock when it is stopped while it chooses a slot", async () => {
+    setup(config);
+    stub("lsof", "sleep 0.05; exit 1");
+    const run = devStartInBackground(undefined, addWorktree("stopped"));
+    const stopped = expect(run).rejects.toThrow();
+    await expect.poll(() => existsSync(join(project, LOCK)), { timeout: 5_000 }).toBe(true);
+    run.child.kill("SIGTERM");
+    await stopped;
+    expect(existsSync(join(project, LOCK))).toBe(false);
+  }, 30_000);
+
+  it("needs no lock outside git", () => {
+    setup(config);
+    stub("git", "exit 128");
+    expect(devStart()).toContain(`next dev on ${FORK.app}\n`);
+  });
+
+  it("keeps the main checkout on slot 0 with a git that has no --path-format", () => {
+    setup(config);
+    const realGit = execFileSync("bash", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+    stub(
+      "git",
+      `for arg in "$@"; do
+  shift
+  case "$arg" in --path-format=*) echo "$arg" ;; *) set -- "$@" "$arg" ;; esac
+done
+exec "${realGit}" "$@"`,
+    );
+    expect(devStart()).toContain(`next dev on ${FORK.app}\n`);
+    expect(read(CONFIG)).toBe(config);
+  });
+});

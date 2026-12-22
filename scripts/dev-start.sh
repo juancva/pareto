@@ -17,6 +17,39 @@ NC='\033[0m'
 source "$(dirname "$0")/local-ports.sh"
 CONFIG="supabase/config.toml"
 
+SLOT_LOCK=""
+CONFIG_TMP=""
+
+clean_up_slot_choice() {
+  if [ -n "$CONFIG_TMP" ]; then rm -f "$CONFIG_TMP"; fi
+  if [ -n "$SLOT_LOCK" ]; then rmdir "$SLOT_LOCK" 2>/dev/null || true; fi
+}
+
+lock_slot_choice() {
+  local git_dir lock
+  git_dir=$(git rev-parse --git-common-dir 2>/dev/null) || return 0
+  lock="$(cd "$git_dir" && pwd -P)/dev-start-slot.lock"
+  trap clean_up_slot_choice EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  for _ in $(seq 1 30); do
+    if mkdir "$lock" 2>/dev/null; then
+      SLOT_LOCK="$lock"
+      return
+    fi
+    sleep 1
+  done
+  echo -e "${RED}Another pnpm dev:start has been choosing a slot for 30 seconds.${NC}" >&2
+  echo -e "${YELLOW}If none is running, delete this folder and try again: ${lock}${NC}" >&2
+  exit 1
+}
+
+unlock_slot_choice() {
+  clean_up_slot_choice
+  SLOT_LOCK=""
+  trap - EXIT INT TERM
+}
+
 is_valid_slot() { [[ "$1" =~ ^[0-9]$ ]]; }
 
 slot_in_use_by_other() {
@@ -38,24 +71,23 @@ slot_in_use_by_other() {
   return 1
 }
 
-slot_pinned_by_sibling_worktree() {
+sibling_worktree_with_slot() {
   local slot="$1" wt my_root
-  my_root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+  my_root=$(git rev-parse --show-toplevel 2>/dev/null) || return 0
   while IFS= read -r wt; do
-    [ -z "$wt" ] && continue
-    [ "$wt" = "$my_root" ] && continue
-    if [ -f "$wt/supabase/config.toml" ] && \
-       head -1 "$wt/supabase/config.toml" 2>/dev/null | grep -qF "WORKTREE_SLOT=${slot}"; then
-      return 0
+    if [ ! "$wt" -ef "$my_root" ] && \
+       head -1 "$wt/$CONFIG" 2>/dev/null | grep -qF "WORKTREE_SLOT=${slot} "; then
+      echo "$wt"
+      return
     fi
   done < <(git worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p')
-  return 1
 }
 
 is_linked_worktree() {
-  local git_dirs
-  git_dirs=$(git rev-parse --path-format=absolute --git-dir --git-common-dir 2>/dev/null) || return 1
-  [ "$(sed -n 1p <<< "$git_dirs")" != "$(sed -n 2p <<< "$git_dirs")" ]
+  local git_dir common_dir
+  git_dir=$(git rev-parse --git-dir 2>/dev/null) || return 1
+  common_dir=$(git rev-parse --git-common-dir)
+  [ ! "$git_dir" -ef "$common_dir" ]
 }
 
 detect_worktree_slot() {
@@ -86,7 +118,7 @@ detect_worktree_slot() {
   path_hash=$(pwd -P | cksum | cut -d' ' -f1)
   for i in $(seq 0 8); do
     s=$(( (path_hash + i) % 9 + 1 ))
-    if ! slot_in_use_by_other "$s" && ! slot_pinned_by_sibling_worktree "$s"; then
+    if ! slot_in_use_by_other "$s" && [ -z "$(sibling_worktree_with_slot "$s")" ]; then
       echo "$s"
       return
     fi
@@ -98,6 +130,7 @@ detect_worktree_slot() {
   exit 1
 }
 
+lock_slot_choice
 WORKTREE_SLOT=$(detect_worktree_slot)
 export SUPABASE_WORKTREE_SLOT="$WORKTREE_SLOT"
 
@@ -105,6 +138,21 @@ print_config_restore_steps() {
   echo -e "    ${YELLOW}Save any edit of yours in it, restore it, then run pnpm dev:start again:${NC}" >&2
   echo -e "    ${YELLOW}  git update-index --no-skip-worktree $CONFIG${NC}" >&2
   echo -e "    ${YELLOW}  git checkout $CONFIG${NC}" >&2
+}
+
+assert_slot_is_ours() {
+  local slot="$1" sibling
+  sibling=$(sibling_worktree_with_slot "$slot")
+  if [ -z "$sibling" ]; then
+    return
+  fi
+  echo -e "    ${RED}Slot ${slot} belongs to ${sibling}. Two checkouts cannot share a database.${NC}" >&2
+  if head -1 "$CONFIG" | grep -q "^# WORKTREE_SLOT="; then
+    print_config_restore_steps
+  else
+    echo -e "    ${YELLOW}Run pnpm dev:start without SUPABASE_WORKTREE_SLOT to get a free slot.${NC}" >&2
+  fi
+  exit 1
 }
 
 assert_shifted_from_committed_config() {
@@ -147,17 +195,15 @@ apply_slot_offset_to_config() {
     exit 1
   fi
 
-  local tmp
-  tmp=$(mktemp) || { echo -e "${RED}mktemp failed${NC}" >&2; exit 1; }
-  trap 'rm -f "$tmp"' EXIT INT TERM
+  CONFIG_TMP=$(mktemp) || { echo -e "${RED}mktemp failed${NC}" >&2; exit 1; }
 
-  printf '%s\n' "$marker" > "$tmp"
-  cat "$config" >> "$tmp"
-  shift_config_ports "$tmp" "$slot"
-  sedi -E "s/^project_id = \"([^\"]+)\"$/project_id = \"\1-${slot}\"/" "$tmp"
+  printf '%s\n' "$marker" > "$CONFIG_TMP"
+  cat "$config" >> "$CONFIG_TMP"
+  shift_config_ports "$CONFIG_TMP" "$slot"
+  sedi -E "s/^project_id = \"([^\"]+)\"$/project_id = \"\1-${slot}\"/" "$CONFIG_TMP"
 
-  mv "$tmp" "$config"
-  trap - EXIT INT TERM
+  mv "$CONFIG_TMP" "$config"
+  CONFIG_TMP=""
 
   if ! git update-index --skip-worktree "$config" 2>/dev/null; then
     echo -e "    ${YELLOW}WARNING: git update-index --skip-worktree FAILED on $config.${NC}" >&2
@@ -177,8 +223,10 @@ if [ "$WORKTREE_SLOT" = "0" ] && [ -f supabase/config.toml ] && \
 fi
 
 if [ "$WORKTREE_SLOT" != "0" ]; then
+  assert_slot_is_ours "$WORKTREE_SLOT"
   apply_slot_offset_to_config "$WORKTREE_SLOT"
 fi
+unlock_slot_choice
 
 PROJECT_NAME=$(config_project_id "$CONFIG")
 API_PORT=$(config_port "$CONFIG" api port)
