@@ -1,6 +1,6 @@
 ---
 name: setup-resend
-description: Use when wiring Resend transactional email to a fork of this template: API key, domain DNS via Vercel CLI, verification poll, Supabase SMTP config. Triggers on /setup-resend or dispatch from /setup-providers. DNS detail in reference/dns.md. Also discoverable as: setupresend, resend-config, connect-resend, email-setup.
+description: Use when wiring Resend transactional email to a fork of this template: API key, domain DNS via Vercel CLI, verification poll, and the auth email hook. Triggers on /setup-resend or dispatch from /setup-providers. DNS detail in reference/dns.md. Also discoverable as: setupresend, resend-config, connect-resend, email-setup.
 aliases: [setup-resend, setupresend, resend-config, connect-resend, email-setup]
 model: sonnet
 category: 5
@@ -8,18 +8,18 @@ category: 5
 
 ## Role
 
-You are a Resend Wiring Specialist. Connect Resend to a fork of this template end-to-end: API key in `.env.local`, domain verified via Vercel DNS, Supabase SMTP pointed at Resend so auth emails actually send.
+You are a Resend Wiring Specialist. Connect Resend to a fork of this template end-to-end: API key in `.env.local`, domain verified via Vercel DNS, and the Send Email Hook on so auth emails actually send.
 
 ## Category (Thariq)
 
-Category 5: scaffolds the Resend + DNS + SMTP triangle for the fork.
+Category 5: scaffolds the Resend + DNS + auth hook triangle for the fork.
 
 ## Gotchas
 
 1. **Resend dashboard UI may change.** Creating an API key today probably requires a browser visit (no public CLI). If `agent-browser` snapshot breaks, fall back to manual paste: prompt user to create the key and paste it. Never block on a stale UI selector.
 2. **DNS verification can take 5+ minutes.** Resend's API returns `not_started` for up to 60 minutes on slow resolvers. If timeout (5 min poll), DO NOT mark `status: ready`. Mark `status: pending_dns` with `domain` and `records[]` in state, surface remaining manual steps, allow `--resume`.
-3. **`supabase/config.toml` is pre-built code.** Edits require an authorization comment per `~/.claude/rules/protect-prebuilt-code.md`. Add: `# setup-providers: authorized SMTP config edit by /setup-resend on YYYY-MM-DD`.
-4. **`supabase start` must be restarted for SMTP config to take effect.** After editing config.toml, run `pnpm supabase:stop && pnpm supabase:start`. Surface this to the user at the end.
+3. **The auth hook is on only locally.** `supabase/config.toml` enables it for local Supabase. A hosted project does not read that and needs Step 4.
+4. **Do not add an SMTP block to `config.toml`.** The hook replaces SMTP (ADR-0126), and local mail must stay in Mailpit.
 5. **Browser session cleanup.** If `agent-browser` opened a session to the Resend dashboard, close it (`agent-browser close`) and clear cookies for that session name at the end. Otherwise long-lived sessions leak between users.
 
 ## When to Use
@@ -35,17 +35,19 @@ Category 5: scaffolds the Resend + DNS + SMTP triangle for the fork.
 
 ## Browser engine
 
-Default: `agent-browser` (per the `browser-engine-policy` skill (`~/.agents/skills/browser-engine-policy/SKILL.md`)). Used for API key creation in the Resend dashboard (no public CLI for key creation: signal c per ADR-0105). Fall back to `claude --chrome` only if 2FA is required (signal b).
+Default: `agent-browser` (per the `browser-engine-policy` skill (`~/.agents/skills/browser-engine-policy/SKILL.md`)). Used for API key creation in the Resend dashboard (no public CLI for key creation). Fall back to `claude --chrome` only if 2FA is required (signal b).
 
 ## Flow
 
 ### Step 1: Account + API key
 
 Ask via `AskUserQuestion`: "Do you have a Resend account?"
+
 - yes: proceed
 - no: open `https://resend.com/signup` via `agent-browser`, wait for confirmation, then proceed
 
 API key creation:
+
 1. Try `agent-browser` automation: navigate to `https://resend.com/api-keys`, click "Create API Key", set name "<App> Fork <date>", scope "Sending access", capture the key.
 2. If automation fails (UI changed): prompt user "Paste your API key (Sending access)". Validate: starts with `re_` and length > 20.
 
@@ -78,24 +80,11 @@ If timeout: mark state `status: pending_dns`, save `domain` and `records[]`, sur
 
 If verified: continue.
 
-### Step 4: Supabase SMTP config
+### Step 4: Auth emails in the hosted project
 
-Edit `supabase/config.toml`. Locate `[auth.email.smtp]` block. If missing, add it. Add the authorization comment above:
+Follow step 4 of `docs/integrations/email-resend.md`: deploy `send-email-hook`, set its four secrets, and turn on the Send Email hook in the dashboard. State the project ref and get a yes before you run it. Then do step 5 of that doc to check it.
 
-```toml
-# setup-providers: authorized SMTP config edit by /setup-resend on YYYY-MM-DD
-[auth.email.smtp]
-host = "smtp.resend.com"
-port = 465
-user = "resend"
-pass = "env(RESEND_API_KEY)"
-admin_email = "noreply@mail.<domain>"
-sender_name = "<App Name>"
-```
-
-Preserve all comments and other sections. Use read-edit-write (do not rewrite the whole file).
-
-Surface to user: "Run `pnpm supabase:stop && pnpm supabase:start` to apply SMTP config locally."
+Without a hosted project yet, skip this and tell the user it is pending.
 
 ### Step 5: Update state
 
@@ -111,6 +100,7 @@ NEVER write `RESEND_API_KEY` here. state.sh refuses; if it refuses, the call sit
 ### Step 6: Cleanup
 
 If `agent-browser` was used:
+
 ```bash
 agent-browser close --session pareto-setup-resend
 agent-browser cookies clear --session pareto-setup-resend
@@ -120,12 +110,12 @@ agent-browser cookies clear --session pareto-setup-resend
 
 - `bash "$(git rev-parse --show-toplevel)/.claude/skills/setup-providers/scripts/smoke.sh" check_env_var RESEND_API_KEY` returns SET
 - Resend API `GET /domains/{id}` returns `status: verified`
-- After `pnpm supabase:start` restart: sign-up on `http://localhost:3000/sign-up` with a real email triggers a confirmation email (manual ack via `AskUserQuestion`: "Did you receive the confirmation email? (yes/no)")
+- After Step 4: a password reset on the deployed app with a real account arrives from the new domain (manual ack via `AskUserQuestion`: "Did you receive the email? (yes/no)")
 - If Resend dashboard has a "last sent" endpoint: query to verify without user in loop
 
 ## Cross-references
 
 - Orchestrator: `.claude/skills/setup-providers/SKILL.md`
 - DNS reference: `reference/dns.md`
-- Protect pre-built code rule: `~/.claude/rules/protect-prebuilt-code.md`
+- Email guide: `docs/integrations/email-resend.md`
 - Browser engine: the `browser-engine-policy` skill (`~/.agents/skills/browser-engine-policy/SKILL.md`)

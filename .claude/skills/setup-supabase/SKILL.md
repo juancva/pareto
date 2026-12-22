@@ -40,12 +40,14 @@ Default: `agent-browser` (per the `browser-engine-policy` skill (`~/.agents/skil
 ### Step 1: Account check
 
 Ask via `AskUserQuestion`: "Do you have a Supabase account?"
+
 - yes: run `supabase login` (CLI opens browser tab for auth; user pastes token). Proceed.
 - no: open `https://supabase.com/dashboard` via `agent-browser` for guided signup. Wait for confirmation, then `supabase login`.
 
 ### Step 2: Create or pick a project
 
 Ask: "Create new project for this fork, or link an existing one?"
+
 - create: ask for org slug, project name, region (default `us-east-1`), DB password (mask in prompt). Run `supabase projects create "<name>" --org-id <org> --region <region> --db-password "<pwd>"`. Capture `project_ref` from output.
 - link: ask for `project_ref` directly. Validate with `supabase projects api-keys --project-ref <ref>` (non-zero exit means wrong ref or no access).
 
@@ -60,12 +62,14 @@ If repo already linked to a different ref, `supabase link` will overwrite `.supa
 ### Step 4: Pull remote keys
 
 **VERIFY at build time:** confirm the exact CLI flags via `supabase projects api-keys --help` BEFORE relying on output structure. Expected:
+
 ```bash
 supabase projects api-keys --project-ref <ref> --output json
 ```
+
 Parse with `jq`: `.[] | select(.name == "anon") | .api_key` for the publishable key, same with `service_role`.
 
-Inject 3 vars into `apps/web/.env.local` using the read-replace-atomic-write pattern from `scripts/dev-start.sh:369-423`. Match by KEY name, preserve all other lines:
+Inject 3 vars into `apps/web/.env.local` using the read-replace-atomic-write pattern from `scripts/dev-start.sh`. Match by KEY name, preserve all other lines:
 
 - `NEXT_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co`
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<anon_key>`
@@ -82,6 +86,7 @@ chmod 600 apps/web/.env.local
 ### Step 5: Push migrations (guarded)
 
 Pre-check:
+
 ```bash
 supabase migration list --remote --project-ref <ref>
 ```
@@ -93,6 +98,7 @@ If the remote already has migrations: ASK. Do not auto-push (risk of destructive
 ### Step 6: Update `.claude/rules/supabase-project.md`
 
 Read the file first. Locate the `## Preview / Staging` section. Verify it still has `<FILL_IN>` placeholders. If yes, replace:
+
 - `Project ID:` <- `<ref>`
 - `URL:` <- `https://<ref>.supabase.co`
 - `Anon Key:` <- the publishable key
@@ -112,13 +118,13 @@ NEVER write the keys here. state.sh refuses; if it refuses, the call site has a 
 ## Smoke
 
 After flow:
+
 - `bash "$(git rev-parse --show-toplevel)/.claude/skills/setup-providers/scripts/smoke.sh" check_env_var NEXT_PUBLIC_SUPABASE_URL` returns SET
 - Sign-up form on `http://localhost:3000/sign-up` (run `pnpm dev`) creates a row in remote `auth.users` (visible at `https://<ref>.supabase.co/project/<ref>/auth/users`)
 - `supabase projects list` shows the project ref linked
 
 ## Cross-references
 
-- Plan: `~/.claude/plans/ya-enchanted-bird.md` Phase 2
 - Orchestrator: `.claude/skills/setup-providers/SKILL.md`
-- Env injection pattern source: `scripts/dev-start.sh:369-423`
+- Env injection pattern source: `scripts/dev-start.sh`
 - Project rule: `.claude/rules/supabase-project.md`

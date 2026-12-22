@@ -8,17 +8,12 @@ paths:
 # Supabase Standards
 
 ## Query Access (MANDATORY)
+
 Edge Functions and application code MUST use `supabase.rpc('function')` for data access.
 **NEVER** use `supabase.from('table')` for base tables.
 
-## Project Targeting Safety (MANDATORY)
-
-1. **Default target is ALWAYS local** unless the user explicitly says "staging", "preview", or "prod".
-2. **Before ANY destructive operation** (`execute_sql`, `apply_migration`, `supabase db push`, `supabase secrets set`): state which project you're targeting and get user confirmation.
-3. **Prod operations require explicit user confirmation** — never assume prod intent.
-4. **MCP `SUPABASE_ACCESS_TOKEN` is account-scoped** — it can reach ALL projects in the account. You must self-enforce correct targeting.
-
 ## Prod Operations Checklist (MANDATORY before ANY prod operation)
+
 1. Confirm project ref matches prod (NOT dev)
 2. State the operation and expected impact to the user
 3. Get explicit "yes" confirmation from the user
@@ -26,12 +21,14 @@ Edge Functions and application code MUST use `supabase.rpc('function')` for data
 5. Never batch multiple destructive operations — one at a time
 
 ## Environment & Deployment (MANDATORY)
+
 - Never add prod secrets to `.env.local` — dev keys only
 - **NEVER push migrations or deploy Edge Functions to prod from a local machine**
 - Migrations flow: local → dev → prod via CI only
 - Dev deploy: manual `supabase db push` / `functions deploy` is acceptable
 
 ## RLS Policy Economy (MANDATORY)
+
 - **Fewer, well-designed policies > many granular policies.** Overly restrictive RLS breaks legitimate operations silently (HTTP 200, 0 rows).
 - Before creating a new policy, check existing policies on the table: `SELECT policyname, cmd, qual, with_check FROM pg_policies WHERE tablename = '<table>'`
 - Prefer reusable helper functions (`is_admin()`, `is_owner()`) over inline conditions duplicated across policies
@@ -39,5 +36,10 @@ Edge Functions and application code MUST use `supabase.rpc('function')` for data
 - **Test both positive AND negative cases** — verify authorized users CAN access and unauthorized users CANNOT
 - When in doubt, start with minimal policies and expand. It's easier to add access than to debug silent 0-row failures
 
-## Project-Specific References
-See project `.claude/rules/supabase-project.md` for project IDs, URLs, keys, and doc references.
+## After a migration, function or policy change (MANDATORY)
+
+Run `pnpm supabase:migration:up`, `pnpm supabase:gen:types` and the integration tests, and call the changed function as a user who may and one who may not. Do not leave it as a suggestion.
+
+## Project targeting
+
+`.claude/rules/supabase-project.md`.

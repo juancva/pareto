@@ -6,13 +6,21 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 <FILL_IN: 1-2 sentences describing what this app does and who it serves>
 
-**Quality bar:** Staff-grade Pareto (Staff Engineer-level quality, Pareto effort: 80% of cases with 20% effort, but that 20% is excellent).
+## Where things are
+
+- How to build here: `PROJECT_STANDARDS.md`, the index of `docs/standards/`.
+- Which module to imitate: `docs/standards/canonical-modules.md`.
+- Domain words: `GLOSSARY.md`. Replace the template's terms with yours.
+- Tokens and look: `DESIGN.md`.
+- Why it is built this way: `docs/adr/`. A new decision is a new file.
+- Setup, release and secrets: `docs/operations-sop/`.
+
+Do not write docs that restate the code. If a change makes a doc false, fix it in the same commit.
 
 ## Commands
 
 ```bash
-pnpm dev:start          # Full startup: Docker + Supabase + kill port 3000 + dev server
-pnpm dev                # Web dev server only (assumes Supabase running)
+pnpm dev:start          # Full startup: Docker + Supabase + dev server, on this project's port
 pnpm build              # Production build
 pnpm lint               # ESLint
 pnpm supabase:gen:types # Generate database.types.ts from local schema
@@ -36,7 +44,7 @@ Package manager is **pnpm** (lockfile enforced).
 
 ## Architecture
 
-**Stack:** Next.js 16 (App Router) + Supabase (auth, DB) + React 19 + Tailwind + shadcn/ui + TypeScript strict
+**Stack:** Next.js 16 (App Router) + Supabase (auth, DB) + React 19 + Tailwind v4 + shadcn/ui + TypeScript strict
 
 ### Monorepo Structure
 
@@ -48,6 +56,7 @@ packages/validators/ -- Zod schemas
 packages/utils/     -- cn(), format helpers
 packages/db/        -- Supabase client, error helpers
 packages/hooks/     -- TanStack Query hooks
+packages/storage/   -- Uploads and avatars
 supabase/           -- Migrations, seed, edge functions
 ```
 
@@ -75,14 +84,15 @@ Hierarchy: **RPC > Edge Function > Route Handler > Server Action**. Use the simp
 
 - **Path aliases:** Always `@/` (never relative `../`)
 - **Semantic CSS tokens:** `bg-background`, `text-foreground` (never `bg-white`, `text-black`)
-- **Named exports** for all components (no `export default`)
+- **Named exports** for all components. `export default` only where Next.js needs it (pages, layouts)
+- **Comments:** only tool directives and `WHY: `, enforced by lint
 - **Env vars:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 
 ## Security Rules (CRITICAL, inviolable)
 
 - **RLS INSERT/UPDATE parity:** business logic on INSERT MUST also be on UPDATE. Missing = privilege escalation.
 - **Least privilege:** RLS restrictive by default; expand only with explicit justification.
-- **Public routes:** `PUBLIC_ROUTES` (prefix) + `PUBLIC_FILES` (exact) in `lib/supabase/proxy.ts`. Everything else needs auth.
+- **Public routes:** `PUBLIC_ROUTES` (prefix) + `PUBLIC_FILES` (exact) in `apps/web/lib/auth/routes.ts`. Everything else needs auth.
 - **Never trust frontend:** business logic in Edge Functions or RPC, never client-side.
 - **Never commit secrets:** `.env` gitignored; never hardcode keys.
 - **Redirect validation:** use `validateRedirectUrl()` from `lib/auth/redirect.ts`. Canonical param: `return-url`.
@@ -94,7 +104,7 @@ Every UI displaying mutable data MUST subscribe via Supabase Realtime (`useRealt
 
 ## Logging Strategy
 
-DB-first via `lib/logging/`. Mandatory: `logError()` in all try/catch. Recommended: `logAudit()` (mutations/admin), `logAnalytics()` (business events), `logIntegration()` (external APIs). Opt-in PostHog via `lib/observability/`.
+DB-first via `lib/logging/`. Mandatory: `logError()` in every server `catch` that handles an error. Recommended: `logAudit()` (mutations/admin), `logAnalytics()` (business events), `logIntegration()` (external APIs). Opt-in PostHog via `lib/observability/`.
 
 ## Design System
 
@@ -108,7 +118,7 @@ shadcn/ui (radix-vega, OKLCH). Install via CLI, never copy-paste. `components/ui
 main (clean, production)  <--  dev (functional features)  <--  feat/*
 ```
 
-Never commit directly to `main`. Quality gates before merging to `dev`: `npx tsc --noEmit && pnpm lint` (0 new errors).
+Never commit directly to `main`. Quality gates before merging to `dev`: `pnpm typecheck && pnpm lint && pnpm test` (0 errors).
 
 ## PM Tool
 

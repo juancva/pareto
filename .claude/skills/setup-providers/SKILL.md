@@ -33,11 +33,11 @@ See `references/gotchas.md` for the full set. Top 3:
 - Local-only iteration (no remote providers needed): just run `pnpm dev:start` directly
 - All three providers already configured and working: nothing to do
 - Upgrading an existing fork's framework versions: out of scope
-- Production deploy / DNS / Stripe setup: out of scope (deferred to v2; see ADR-0106)
+- Production deploy / DNS / Stripe setup: out of scope
 
 ## Browser engine
 
-Default: `agent-browser` (per the `browser-engine-policy` skill (`~/.agents/skills/browser-engine-policy/SKILL.md`) and ADR-0105).
+Default: `agent-browser` (per the `browser-engine-policy` skill (`~/.agents/skills/browser-engine-policy/SKILL.md`)).
 Fallback to `claude --chrome` ONLY if one of the 4 signals fires: (a) captcha in flow, (b) 2FA visible code required, (c) extracting UI state that already depends on a logged-in human session, (d) provider blocks headless. Cite the signal at the call site.
 
 ## State file schema
@@ -50,9 +50,24 @@ Location: `.pareto/setup-state.json` (gitignored). Metadata only; no secrets.
   "started_at": "ISO8601",
   "backend": "supabase|gcp|convex|other|null",
   "providers": {
-    "supabase": { "status": "pending|ready|skipped|error|external", "project_ref": null, "url": null, "last_smoke_at": null },
-    "vercel":   { "status": "pending|ready|skipped|error|external", "project_id": null, "preview_url": null, "last_smoke_at": null },
-    "resend":   { "status": "pending|ready|skipped|error|pending_dns", "domain": null, "domain_verified_at": null, "last_smoke_at": null }
+    "supabase": {
+      "status": "pending|ready|skipped|error|external",
+      "project_ref": null,
+      "url": null,
+      "last_smoke_at": null
+    },
+    "vercel": {
+      "status": "pending|ready|skipped|error|external",
+      "project_id": null,
+      "preview_url": null,
+      "last_smoke_at": null
+    },
+    "resend": {
+      "status": "pending|ready|skipped|error|pending_dns",
+      "domain": null,
+      "domain_verified_at": null,
+      "last_smoke_at": null
+    }
   }
 }
 ```
@@ -60,6 +75,7 @@ Location: `.pareto/setup-state.json` (gitignored). Metadata only; no secrets.
 `backend` is set by `/start-here` at fork-creation time (the chosen data layer); `null`/absent if the fork was created without `/start-here`. Metadata only, like the rest of the file.
 
 Statuses:
+
 - `pending`: not started
 - `ready`: provider wired and smoke passed
 - `skipped`: user explicitly skipped
@@ -84,6 +100,7 @@ chmod +x .claude/skills/setup-providers/scripts/*.sh
 ### Step 2: Idempotency scan
 
 Run `scripts/smoke.sh check_existing_config`. It returns one of:
+
 - `supabase_external` if `NEXT_PUBLIC_SUPABASE_URL` is non-localhost
 - `vercel_linked` if `.vercel/` exists
 - `resend_configured` if `RESEND_API_KEY` is present in `.env.local`
@@ -100,15 +117,16 @@ Email content (auth templates + welcome) is brand-driven, never hardcoded. Colle
 
 `AskUserQuestion` x3, each seeded with the current value so the user can accept the default:
 
-| Prompt | `app_settings` key | Used by |
-|---|---|---|
-| App name (e.g. "Acme") | `app_name` | welcome email + baked auth templates |
-| Support email (e.g. "support@acme.com") | `support_email` | baked auth templates footer |
-| Sending domain (e.g. "mail.acme.com") | (none; -> env) | derives `RESEND_FROM_EMAIL=noreply@<domain>` |
+| Prompt                                  | `app_settings` key | Used by                                      |
+| --------------------------------------- | ------------------ | -------------------------------------------- |
+| App name (e.g. "Acme")                  | `app_name`         | every email                                  |
+| Support email (e.g. "support@acme.com") | `support_email`    | email footer                                 |
+| Sending domain (e.g. "mail.acme.com")   | (none; -> env)     | derives `RESEND_FROM_EMAIL=noreply@<domain>` |
 
 The rows already exist (seeded in `supabase/seed.sql` with defaults `"Pareto"` / `"support@example.com"`, `is_public=true`). You are UPDATING them. Skip any prompt whose value is already non-default unless `--force`.
 
 Persist them:
+
 - **Local:** direct SQL, because `upsert_app_setting()` gates on `is_admin()` and a fresh local DB has no admin session:
   ```bash
   psql "$SMOKE_DB_URL" -c "SELECT upsert_app_setting('app_name', to_jsonb('Acme'::text), NULL, 'string', true);" \
@@ -132,25 +150,15 @@ For each provider in order `supabase → vercel → resend`:
 
 Sequential is mandatory: Vercel needs Supabase env vars before it can deploy; Resend needs Vercel for DNS (if Vercel manages domain).
 
-### Step 4b: Email activation (templates + transport + optional webhook)
+### Step 4b: Email activation
 
-Runs after Resend is `ready`. Local stays Mailpit throughout (ADR-0109): nothing here points local at Resend.
+Runs after Resend is `ready`. Local mail stays in Mailpit throughout: nothing here points local at Resend. Full procedure and failure table: `docs/integrations/email-resend.md`.
 
-**1. Bake auth templates.** GoTrue cannot inject brand at render time, so brand is baked into the `.html` outputs (gitignored; sources `.html.tmpl` are tracked):
+**1. Auth emails (signup confirm, recovery, email change, magic link).** The Send Email Hook sends them (ADR-0126). `supabase/config.toml` enables it only for local, so a remote project needs step 4 of `docs/integrations/email-resend.md`: deploy `send-email-hook`, set its secrets, and turn the hook on in the dashboard. Until then Supabase sends unbranded mail, capped at about 2 per hour. When you cannot verify it, list it as a `next action` in the final summary.
 
-```bash
-bash .claude/skills/setup-providers/scripts/build-auth-templates.sh
-# reads app_name + support_email from get_public_app_settings() (Step 3b)
-```
+**2. Welcome email.** Connect the **native Resend -> Vercel integration**, or set `RESEND_API_KEY` and `RESEND_FROM_EMAIL` by hand. Mark them **Production-only**: Preview deploys must never send real mail.
 
-Local GoTrue reload gotcha: `supabase db reset` does NOT reload GoTrue's `config.toml` (the `[auth.email.template.*]` content_path). After a (re-)bake, run `supabase stop && supabase start` so GoTrue serves the new templates locally. A fresh `pnpm dev:start` already starts GoTrue clean.
-
-**2. Transport wiring (forker default = native integrations).** Neither integration touches `config.toml`, so local Mailpit is preserved.
-
-- **Auth SMTP** (signup confirm, recovery, email change, magic link): connect the **native Resend -> Supabase integration** (1-click OAuth on the linked project). Scriptable alternative (only if the forker prefers it, and only then is `SUPABASE_ACCESS_TOKEN` required): Management API `PATCH /v1/projects/{ref}/config/auth` with the Resend SMTP block.
-- **App email key** (`RESEND_API_KEY` for the welcome seam): connect the **native Resend -> Vercel integration** and mark the key **Production-only** (Preview deploys must never send real mail).
-
-**3. Track C webhook (OPTIONAL).** Prompt: "Enable email delivery webhooks? (delivery/bounce/open observability; also the reusable secure-webhook reference)."
+**3. Track C webhook (OPTIONAL).** Prompt: "Enable email delivery webhooks? (stores deliveries, bounces and complaints; nothing acts on them yet)."
 
 - **Yes:**
   ```bash
@@ -163,7 +171,13 @@ Local GoTrue reload gotcha: `supabase db reset` does NOT reload GoTrue's `config
   ```
 - **No:** skip cleanly. Email still works (welcome + auth send without it). Do not deploy `resend-webhook`.
 
-**4. Deploy.** `resend-webhook`, only if Track C was enabled above. The welcome email runs in the web app and needs no Edge Function.
+**4. Fallback templates.** Supabase uses `supabase/templates/*.html` only when the hook is off. They are baked, because GoTrue cannot read the brand. Pass the brand as arguments:
+
+```bash
+bash .claude/skills/setup-providers/scripts/build-auth-templates.sh "<App Name>" "<support email>"
+```
+
+After a bake run `supabase stop && supabase start`: `supabase db reset` does not reload GoTrue.
 
 ### Step 4c: Auth hook enable (remote, manual)
 
@@ -187,39 +201,40 @@ Print a 3-row table: provider, status, next action (if any). Surface unresolved 
 
 ## Flags
 
-| Flag | Effect |
-|---|---|
-| `--dry-run` | List 3 providers with status `pending`, show steps that WOULD run, write nothing |
-| `--resume` | Skip providers already at `status: ready` in the state file |
-| `--only=supabase\|vercel\|resend` | Run a single provider; skip the others |
-| `--only=templates` | Re-bake auth email templates only (Step 4b.1) after a brand change; skips all providers |
-| `--only=brand` | Re-run brand prompts (Step 3b) only; skips all providers |
-| `--force` | Overwrite existing config without prompting (DANGEROUS; use only when re-provisioning) |
+| Flag                              | Effect                                                                                         |
+| --------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `--dry-run`                       | List 3 providers with status `pending`, show steps that WOULD run, write nothing               |
+| `--resume`                        | Skip providers already at `status: ready` in the state file                                    |
+| `--only=supabase\|vercel\|resend` | Run a single provider; skip the others                                                         |
+| `--only=templates`                | Re-bake the fallback auth templates only (Step 4b.4) after a brand change; skips all providers |
+| `--only=brand`                    | Re-run brand prompts (Step 3b) only; skips all providers                                       |
+| `--force`                         | Overwrite existing config without prompting (DANGEROUS; use only when re-provisioning)         |
 
 ## Smoke
 
 After full run:
+
 - `.pareto/setup-state.json` exists with all 3 providers at `status: ready` (or `pending_dns` for Resend if DNS still propagating)
 - `apps/web/.env.local` has: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`
 - `pnpm dev:start` boots without "Missing env var" warnings
 - Sign-up form on `http://localhost:3000/sign-up` creates a row in remote Supabase auth.users AND triggers a Resend email to the test address
 
 Email smoke (after Step 4b):
-- Local: `bash scripts/smoke.sh smoke_email local` -> signs up a throwaway address, asserts the baked brand string lands in Mailpit (`:54324`). Proves templates + local transport.
+
+- Local: `bash scripts/smoke.sh smoke_email local` -> signs up a throwaway address, asserts the brand string lands in Mailpit (`:54324`). Proves templates + local transport.
 - Staging (opt-in, sends real mail): `RESEND_API_KEY=... RESEND_FROM_EMAIL=... bash scripts/smoke.sh smoke_email staging` -> sends a branded test to `delivered@resend.dev` via the Resend CLI and reads it back. Proves the remote transport.
 
 JWT claim smoke (after Step 4c, or anytime locally):
+
 - `bash scripts/smoke.sh smoke_app_role_claim` -> logs in (seed creds by default) and FAILS LOUDLY when the JWT lacks the `app_role` claim, with the exact remediation per environment (local: `supabase stop && supabase start`; remote: manual dashboard enable). See `references/gotchas.md` G6.
 
 Dry-run smoke: `/setup-providers --dry-run` prints 3 providers with status `pending`, lists planned steps, does NOT touch `.env.local`, `.vercel/`, or `.pareto/`.
 
 ## Cross-references
 
-- Plan: `~/.claude/plans/ya-enchanted-bird.md`
-- Email activation (Step 3b + 4b): ADR-0111 `docs/decisions/0111-email-activation-and-dry-strategy.md`; transport split + Mailpit-local: ADR-0109. Bake script: `scripts/build-auth-templates.sh`.
+- Email (Step 3b + 4b): `docs/integrations/email-resend.md`, ADR-0126. Bake script: `scripts/build-auth-templates.sh`.
 - Tooling CLI-first (resend CLI for webhooks + smoke): `~/.claude/CLAUDE.md` § Tool integration (CLI over MCP)
-- Browser policy: the `browser-engine-policy` skill (`~/.agents/skills/browser-engine-policy/SKILL.md`) + `docs/decisions/0105-browser-engine-policy.md`
-- v1 scope decision: `docs/decisions/0107-setup-providers-v1-scope.md` (Phase 4.5 of plan)
+- Browser policy: the `browser-engine-policy` skill (`~/.agents/skills/browser-engine-policy/SKILL.md`)
 - Sub-skills (dispatched via `--as-substep`): `.claude/skills/setup-supabase/`, `.claude/skills/setup-vercel/`, `.claude/skills/setup-resend/`. DNS detail: `.claude/skills/setup-resend/reference/dns.md`.
-- Env injection pattern: `scripts/dev-start.sh:369-423`
+- Env injection pattern: `scripts/dev-start.sh`
 - Gotchas detail: `references/gotchas.md`

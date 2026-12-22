@@ -1,8 +1,6 @@
 ---
 description: "Sanitize PII/secrets before logError/logAudit/logIntegration/logAnalytics calls. PII in logs is a silent compliance risk not visible until audit."
 paths: ["apps/web/**/*.ts", "apps/web/**/*.tsx", "packages/**/*.ts"]
-standards:
-  - global/logging-parameter-sanitizer
 ---
 
 # Log Sanitization
@@ -61,7 +59,7 @@ Use sanitize() from @/lib/logging/sanitizer or manually redact before logging.
 
 ## Reference implementation
 
-Pareto equivalent: `apps/web/lib/logging/sanitizer.ts`. Full HOW: the `PROJECT_STANDARDS.md` (`observability-logging`).
+Pareto equivalent: `apps/web/lib/logging/sanitizer.ts`. Full HOW: `PROJECT_STANDARDS.md` (`observability-logging`).
 
 ## Skip when
 
@@ -71,7 +69,7 @@ Pareto equivalent: `apps/web/lib/logging/sanitizer.ts`. Full HOW: the `PROJECT_S
 
 ## SSoT standard
 
-The `PROJECT_STANDARDS.md` (`observability-logging`).
+`PROJECT_STANDARDS.md` (`observability-logging`).
 
 ## Cross-refs
 

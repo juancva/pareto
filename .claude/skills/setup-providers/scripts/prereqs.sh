@@ -25,8 +25,8 @@ print_optional_checks() {
     echo "       Install: brew install resend/cli/resend"
   fi
   if [ -z "${SUPABASE_ACCESS_TOKEN:-}" ]; then
-    echo "[NOTE] SUPABASE_ACCESS_TOKEN not set (optional). Only needed if you wire Auth SMTP via"
-    echo "       the Management API instead of the native Resend<->Supabase integration (the default)."
+    echo "[NOTE] SUPABASE_ACCESS_TOKEN not set (optional). Only needed if you turn the auth email"
+    echo "       hook off and wire Auth SMTP through the Management API instead."
   fi
 }
 

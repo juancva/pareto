@@ -2,9 +2,6 @@
 description: "Every new public table/function in a migration needs an explicit GRANT (Supabase no longer auto-exposes to the Data API). Missing GRANT = invisible to the Data API (404 / 42501)."
 paths:
   - "supabase/migrations/**"
-standards:
-  - database/migration-safety
-  - supabase/rls-pragmatic
 ---
 
 # Data API Grant Alignment
@@ -52,7 +49,7 @@ When a migration adds a `CREATE TABLE public.X` with no `GRANT ... ON TABLE publ
 [data-api-grant: should-fix] New table public.X has no explicit GRANT.
 Since Supabase's new default, it will be invisible to the Data API (404 / 42501).
 Add GRANT per role (authenticated CRUD, service_role CRUD, anon SELECT only if public)
-and ENABLE RLS + at least one policy. See the `PROJECT_STANDARDS.md` (`database`).
+and ENABLE RLS + at least one policy. See `PROJECT_STANDARDS.md` (`database`).
 ```
 
 Escalate to `critical` when the table holds user data and a fork would reasonably read it via
@@ -86,7 +83,7 @@ migration ships into a fork.
 
 ## Cross-references
 
-- Standard SSoT: the `PROJECT_STANDARDS.md` (`database`) ("New Object Grants")
+- Standard SSoT: `PROJECT_STANDARDS.md` (`database`) ("New Object Grants")
 - Aligned default migration: `supabase/migrations/*_data_api_grant_alignment.sql`
-- RLS pragmatics: the `PROJECT_STANDARDS.md` (`supabase-rpc-rls`)
+- RLS pragmatics: `PROJECT_STANDARDS.md` (`supabase-rpc-rls`)
 - Supabase source: https://supabase.com/docs/guides/api/securing-your-api

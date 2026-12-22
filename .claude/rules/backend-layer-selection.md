@@ -5,7 +5,7 @@ paths: ["apps/**", "supabase/**"]
 
 # Backend Layer Selection
 
-Enforced hierarchy: **RPC > Edge Function > Route Handler > Server Action**. Full matrix, decision tree, code patterns: the `PROJECT_STANDARDS.md` (`backend-layers`). ADR: `docs/decisions/0062-backend-layer-selection.md`.
+Enforced hierarchy: **RPC > Edge Function > Route Handler > Server Action**. Full matrix, decision tree, code patterns: `PROJECT_STANDARDS.md` (`backend-layers`). ADR: `docs/adr/0062-backend-layer-selection.md`.
 
 ## NEVER (inviolable)
 

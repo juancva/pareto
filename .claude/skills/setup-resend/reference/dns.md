@@ -38,11 +38,11 @@ Confirm each command exits 0 before continuing.
 
 **Other providers** (Cloudflare, Namecheap, manual): show the table and wait for confirmation.
 
-| # | Type | Name                    | Value                                 | Priority |
-|---|------|-------------------------|---------------------------------------|----------|
-| 1 | TXT  | resend._domainkey.mail  | `<dkim_value from API>`               | -        |
-| 2 | MX   | send.mail               | feedback-smtp.us-east-1.amazonses.com | 10       |
-| 3 | TXT  | send.mail               | v=spf1 include:amazonses.com ~all     | -        |
+| #   | Type | Name                   | Value                                 | Priority |
+| --- | ---- | ---------------------- | ------------------------------------- | -------- |
+| 1   | TXT  | resend._domainkey.mail | `<dkim_value from API>`               | -        |
+| 2   | MX   | send.mail              | feedback-smtp.us-east-1.amazonses.com | 10       |
+| 3   | TXT  | send.mail              | v=spf1 include:amazonses.com ~all     | -        |
 
 - **Cloudflare:** Dashboard > DNS > Add record. Proxy status must be DNS only (orange cloud OFF)
   for MX and DKIM.
@@ -60,12 +60,12 @@ curl -s -X POST 'https://api.resend.com/domains/<DOMAIN_ID>/verify' \
 
 ## Troubleshooting
 
-| Error | Cause | Fix |
-|-------|-------|-----|
-| 403 on domain creation | key lacks Sending access | Resend dashboard > API Keys > edit permissions |
-| `domain_already_exists` | registered in a prior run | GET domains, reuse records, skip creation |
+| Error                      | Cause                                 | Fix                                                                  |
+| -------------------------- | ------------------------------------- | -------------------------------------------------------------------- |
+| 403 on domain creation     | key lacks Sending access              | Resend dashboard > API Keys > edit permissions                       |
+| `domain_already_exists`    | registered in a prior run             | GET domains, reuse records, skip creation                            |
 | verify stuck `not_started` | propagation delay or record-name typo | `dig TXT resend._domainkey.mail.<domain>`, compare with API response |
-| `vercel dns add` non-zero | domain not on Vercel / CLI not authed | `vercel whoami`, else manual entry |
+| `vercel dns add` non-zero  | domain not on Vercel / CLI not authed | `vercel whoami`, else manual entry                                   |
 
 Resend API docs: https://resend.com/docs/api-reference/domains
-Full SOP: `docs/operations-sop/email-resend-setup.md`
+Email guide: `docs/integrations/email-resend.md`

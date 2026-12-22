@@ -1,7 +1,8 @@
 ---
 name: start-here
 description: "Use when you cloned this template and want a working fork. Asks the backend (Supabase; else GCP/Convex/other degrade to a handoff), then orchestrates the fork modules. Triggers on: /start-here, first fork run. Also: starthere, fork-onboarding."
-aliases: [start-here, starthere, fork-onboarding, onboard-fork, new-fork, begin-fork, clone-template]
+aliases:
+  [start-here, starthere, fork-onboarding, onboard-fork, new-fork, begin-fork, clone-template]
 category: 4
 model: sonnet
 ---
@@ -56,12 +57,12 @@ CLAUDE.md.template). It creates a sibling project under ~/code/<name>.
 
 Ask via `AskUserQuestion` (single select):
 
-| Option | Meaning |
-|---|---|
-| Supabase (recommended) | Fully supported. Go to Step 2. |
-| GCP | Not implemented yet. Go to Step 3. |
-| Convex | Not implemented yet. Go to Step 3. |
-| Other | Not implemented yet. Go to Step 3. |
+| Option                 | Meaning                            |
+| ---------------------- | ---------------------------------- |
+| Supabase (recommended) | Fully supported. Go to Step 2.     |
+| GCP                    | Not implemented yet. Go to Step 3. |
+| Convex                 | Not implemented yet. Go to Step 3. |
+| Other                  | Not implemented yet. Go to Step 3. |
 
 Then collect the project name (kebab-case, becomes `~/code/<name>`) and confirm GitHub repo creation, ON by default (`--no-github` opts out).
 
@@ -77,14 +78,12 @@ Run, in this exact order, confirming the heavyweight checkpoint (project creatio
    ```
    This copies the template to `~/code/<name>`, inits git (+ GitHub), and prints the assigned ports.
 2. **Record the backend choice** in the fork (see below).
-3. **Add the AGENTS.md pointer** in the fork (see below).
+3. **Add the CLAUDE.md pointer** in the fork (see below).
 4. **First boot** (run inside the fork):
    ```bash
    cd ~/code/<name>
    pnpm install
-   supabase start
-   supabase db reset
-   pnpm dev:start            # injects apps/web/.env.local from `supabase status` + boots on the assigned port
+   pnpm dev:start            # starts Supabase, writes apps/web/.env.local, boots on the assigned port
    ```
    Use `pnpm dev:start`, never plain `pnpm dev`: plain `dev` defaults to port 3000, which mismatches the fork's SITE_URL + Supabase redirect URLs and breaks login (`dev-start.sh` honors the assigned port + injects env).
 5. **Verify** (the CORRECT command, not `npx tsc --noEmit`):
@@ -92,9 +91,9 @@ Run, in this exact order, confirming the heavyweight checkpoint (project creatio
    pnpm typecheck
    ```
 6. **Brand + remote + security.** Point the user to, in this order:
-   - `docs/fork-checklist-brand.md` (replace app name, color, font, radius, logo).
-   - `/setup-providers` (Supabase remote + Vercel + Resend + email activation).
-   - `~/.agents/skills/standards/reference/security-principles.md` before any non-local deploy.
+   - `DESIGN.md`, section Rebrand (replace app name, color, font, radius, logo).
+   - `/setup-providers`, run inside the fork (Supabase remote + Vercel + Resend + email activation).
+   - `docs/operations-sop/pre-fork-security-checklist.md` before any non-local deploy.
 
 End state to confirm out loud: app running on `localhost:<assigned port>`, login works, env auto-generated, typecheck clean.
 
@@ -102,12 +101,12 @@ End state to confirm out loud: app running on `localhost:<assigned port>`, login
 
 1. **Say it plainly:** "The <backend> path is not implemented yet. v1 does not strip the Supabase data layer; you get the full working base and a planning handoff to design <backend> on top."
 2. **Scaffold the base** anyway (same `create-project.sh <name>` checkpoint as Step 2.1) so the user has a clean, working monorepo + design system + tooling to build on.
-3. **Record the backend choice** in the fork (see below) + **add the AGENTS.md pointer**.
-4. **Fire `/handoff`** to spawn a fresh planning thread. Pass it a curated resume task: "Design and wire the <backend> data layer for the fork at ~/code/<name>; the Supabase layer is present but unused (OQ1: leave-in-place)." Include READ FIRST pointers: `docs/specs/fork-onboarding/spec.md` (Out of scope + OQ1), `docs/standards/backend-layers.md`, and the recorded backend in `~/code/<name>/.pareto/setup-state.json`.
+3. **Record the backend choice** in the fork (see below) + **add the CLAUDE.md pointer**.
+4. **Fire `/handoff`** to spawn a fresh planning thread. Pass it a curated resume task: "Design and wire the <backend> data layer for the fork at ~/code/<name>; the Supabase layer is present but unused." Include READ FIRST pointers: `docs/standards/backend-layers.md`, and the recorded backend in `~/code/<name>/.pareto/setup-state.json`.
 
 ## Recording the backend choice
 
-Storage is the EXISTING `.pareto/setup-state.json` (the setup-providers state file), written THROUGH the template's `state.sh`. The fork does not carry `state.sh` (`.claude/skills` is excluded from forks), so use the template's copy and target the fork dir via `PROJECT_ROOT`:
+Storage is the EXISTING `.pareto/setup-state.json` (the setup-providers state file), written THROUGH the template's `state.sh`. You run this from the template, so use its copy and target the fork dir via `PROJECT_ROOT`:
 
 ```bash
 STATE_SH=".claude/skills/setup-providers/scripts/state.sh"
@@ -136,8 +135,7 @@ Default driver is the **CLI** per `~/.claude/CLAUDE.md` § Tool integration (CLI
 
 ## Cross-references
 
-- Spec: `docs/specs/fork-onboarding/spec.md` (OQ1/OQ2/OQ3 locked). The old specs/planning workflow was retired (ADR-0133); replacement on roadmap.
-- Composed modules (do not rebuild): `scripts/create-project.sh`, `scripts/dev-start.sh`, `.claude/skills/setup-providers/`, `/handoff`, `docs/fork-checklist-brand.md`.
+- Composed modules (do not rebuild): `scripts/create-project.sh`, `scripts/dev-start.sh`, `.claude/skills/setup-providers/`, `/handoff`, `DESIGN.md`.
 - State helper: `.claude/skills/setup-providers/scripts/state.sh` (run with `PROJECT_ROOT` set to the fork dir).
-- Fork docs front-door: `docs/fork-guide.md` (Phase 3 wires `/start-here` as step 0).
-- Security gate: `~/.agents/skills/standards/reference/security-principles.md`.
+- Fork docs front-door: `docs/fork-guide.md`.
+- Security gate: `docs/operations-sop/pre-fork-security-checklist.md`.

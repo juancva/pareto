@@ -42,6 +42,7 @@ Default: `agent-browser` (per the `browser-engine-policy` skill (`~/.agents/skil
 ```bash
 vercel login
 ```
+
 CLI sends a magic link to the user's email. User clicks; CLI completes.
 
 If user has no account: open `https://vercel.com/signup` via `agent-browser` for guided signup, then `vercel login`.
@@ -49,6 +50,7 @@ If user has no account: open `https://vercel.com/signup` via `agent-browser` for
 ### Step 2: Link
 
 Ask: "Create new Vercel project or link existing?"
+
 - new: run `vercel link` (interactive: pick scope, name). Capture `project_id` from `.vercel/project.json`.
 - existing: run `vercel link --project <name>` non-interactively.
 
@@ -57,6 +59,7 @@ If `.vercel/project.json` already exists, ASK before re-linking.
 ### Step 3: Push env vars
 
 Required vars for the `preview` environment (and `production`, but production is v2):
+
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 - `SUPABASE_SERVICE_ROLE_KEY`
@@ -65,6 +68,7 @@ Required vars for the `preview` environment (and `production`, but production is
 **VERIFY at build time:** confirm working non-interactive command. Two candidates:
 
 Option A (stdin pipe):
+
 ```bash
 for key in NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY SUPABASE_SERVICE_ROLE_KEY; do
   value="$(grep -E "^${key}=" apps/web/.env.local | cut -d= -f2- | sed 's/^"//;s/"$//')"
@@ -73,12 +77,13 @@ done
 ```
 
 Option B (file-based):
+
 ```bash
 cp apps/web/.env.local .vercel/.env.preview.local
 vercel env push preview
 ```
 
-Pick whichever works against the installed CLI version. Document which one in implementation-notes.md.
+Pick whichever works against the installed CLI version.
 
 ### Step 4: First preview deploy
 
@@ -87,6 +92,7 @@ vercel deploy
 ```
 
 Capture the preview URL from stdout. Update `NEXT_PUBLIC_SITE_URL`:
+
 ```bash
 echo "<preview_url>" | vercel env add NEXT_PUBLIC_SITE_URL preview
 vercel deploy  # re-deploy so SSR has the right SITE_URL
@@ -109,10 +115,7 @@ Project ID is NOT a secret (it is in `.vercel/project.json` which gets gitignore
 - `vercel env ls preview` shows all 4 keys present (the command itself does NOT print values, only key names: safe to capture)
 - Visiting `<preview_url>` in a browser loads the landing page (SSR not failing on missing env vars)
 
-If `/api/health` exists in the project: `curl --max-time 30 <preview_url>/api/health` returns 200 with expected payload.
-
 ## Cross-references
 
-- Plan: `~/.claude/plans/ya-enchanted-bird.md` Phase 3
 - Orchestrator: `.claude/skills/setup-providers/SKILL.md`
 - Sibling sub-skill (Supabase, must finish first): `.claude/skills/setup-supabase/SKILL.md`

@@ -1,15 +1,13 @@
 # Supabase Projects
 
-> **This is a template project.** Replace all `<FILL_IN>` placeholders with real values when forking.
-> See `docs/fork-guide.md` for the full fork checklist.
+> After you fork, replace every `<FILL_IN>`. See `docs/fork-guide.md`.
 
 **Default target is ALWAYS local** unless user says "preview", "staging", or "prod".
 
 ## Local (default)
 
-- **Project ID:** `pareto` (from `supabase/config.toml`)
-- **URL:** `http://127.0.0.1:54321`
-- **Anon Key:** run `pnpm supabase:status` and copy the `anon key`
+- **Project ID:** `project_id` in `supabase/config.toml`
+- **URL and keys:** `pnpm supabase:status`. Each project has its own ports
 
 ## Preview / Staging
 

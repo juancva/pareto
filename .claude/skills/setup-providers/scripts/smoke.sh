@@ -275,7 +275,7 @@ smoke_app_role_claim() {
   echo "  Local:  GoTrue loads the hook env ONLY on 'supabase stop && supabase start' (NOT 'db reset' / 'docker restart')."
   echo "          Orphan reset? 'pkill -f \"supabase db reset\"' before re-checking."
   echo "  Remote: enable manually in Dashboard > Authentication > Hooks (config.toml covers local only)."
-  echo "  Detail: docs/fork-guide.md ('app_role JWT claim') + ADR-0129."
+  echo "  Detail: docs/fork-guide.md ('Role claim') + ADR-0129."
   return 1
 }
 

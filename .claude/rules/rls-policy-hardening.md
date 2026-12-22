@@ -2,14 +2,12 @@
 description: "RLS write-time hardening on migrations: INSERT/UPDATE policy parity (missing = privilege escalation) + FORCE ROW LEVEL SECURITY on sensitive tables (owners/superuser must also pass policies)."
 paths:
   - "supabase/migrations/**"
-standards:
-  - supabase/rls-pragmatic
 ---
 
 # RLS Policy Hardening
 
 Fires when a migration writes RLS (`CREATE POLICY`, `ALTER TABLE ... ENABLE/FORCE ROW LEVEL SECURITY`).
-Full HOW: the `PROJECT_STANDARDS.md` (`supabase-rpc-rls`). Grants + `ENABLE` RLS are a separate
+Full HOW: `PROJECT_STANDARDS.md` (`supabase-rpc-rls`). Grants + `ENABLE` RLS are a separate
 concern, enforced by `.claude/rules/data-api-grant-alignment.md`.
 
 ## INSERT/UPDATE parity (inviolable)
@@ -41,7 +39,7 @@ New sensitive tables MUST match that pattern.
 [rls-hardening: critical] {file}
 - UPDATE policy has a business WITH CHECK but INSERT policy is open (or missing): privilege-escalation gap.
 - Sensitive table has ENABLE RLS but no FORCE ROW LEVEL SECURITY: owner/superuser writes bypass policies.
-Fix per the `PROJECT_STANDARDS.md` (`supabase-rpc-rls`).
+Fix per `PROJECT_STANDARDS.md` (`supabase-rpc-rls`).
 ```
 
 ## Skip when

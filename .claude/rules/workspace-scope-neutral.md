@@ -11,6 +11,6 @@ paths:
 
 # Workspace Scope Neutral
 
-The workspace scope is `@repo/*` by design (ADR-0127). Never introduce `@pareto/` or a product-branded scope. Full rationale: the `PROJECT_STANDARDS.md` (`monorepo-conventions`).
+The workspace scope is `@repo/*` by design (ADR-0127). Never introduce `@pareto/` or a product-branded scope. Full rationale: `PROJECT_STANDARDS.md` (`monorepo-conventions`).
 
 A CI step in `.github/workflows/web-ci.yml` (`Scope regression check`) fails if `@pareto/` reappears outside historical docs paths.

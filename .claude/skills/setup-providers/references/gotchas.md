@@ -9,11 +9,10 @@ Non-obvious traps the orchestrator (and its sub-skills) MUST avoid.
 **Correct pattern:** secrets go to `apps/web/.env.local` (gitignored). State file is metadata only: project refs, URLs, timestamps, statuses. `scripts/state.sh state_write` refuses values matching `eyJ[A-Za-z0-9]{10,}`, `(sk|pk|rk)-[A-Za-z0-9]{10,}`, or `_key|passw|\.token|\.secret`. If a refusal triggers, orchestrator surfaces the refusal and aborts.
 **First seen:** 2026-05-24 (build-time, per plan review).
 
-### G2: Sub-skills not yet implemented
+### G2: Sub-skill missing
 
-**Symptom:** `/setup-providers` crashes with "skill not found" when invoked before Phases 2-4 of `ya-enchanted-bird.md` are built.
-**Why it happens:** the orchestrator is Phase 1; sub-skills land later.
-**Correct pattern:** before dispatching `/setup-{provider}`, check `~/.agents/skills/setup-{provider}/` or `.claude/skills/setup-{provider}/`. If missing, surface: `Sub-skill /setup-{provider} not yet implemented. Plan reference: ya-enchanted-bird.md Phase {N}.` Mark provider `pending`, continue to next. Do not fabricate steps.
+**Symptom:** `/setup-providers` crashes with "skill not found" when a sub-skill is absent.
+**Correct pattern:** before dispatching `/setup-{provider}`, check `~/.agents/skills/setup-{provider}/` or `.claude/skills/setup-{provider}/`. If missing, surface: `Sub-skill /setup-{provider} not found.` Mark provider `pending`, continue to next. Do not fabricate steps.
 **First seen:** 2026-05-24.
 
 ### G3: Idempotency silent overwrite
@@ -41,5 +40,5 @@ Non-obvious traps the orchestrator (and its sub-skills) MUST avoid.
 
 **Symptom:** login works everywhere, but the JWT carries no `app_role` claim: **admins get bounced out of `/admin` by the proxy edge-gate** (fail-safe: absent claim = non-admin, ADR-0129) while standard users and login redirects keep working (those degrade to DB round-trips), so the breakage hides until an admin complains.
 **Why it happens:** two distinct causes. (a) Local: GoTrue reads `GOTRUE_HOOK_CUSTOM_ACCESS_TOKEN_*` only at `supabase start`; a `db reset` or `docker restart` does NOT reload it. (b) Remote: `config.toml` does not apply; the hook must be enabled manually in Dashboard > Authentication > Hooks (Step 4c). Bonus trap: an orphan `supabase db reset` (abandoned on timeout) keeps running in the background and races the schema in and out — `pkill -f "supabase db reset"` before re-checking.
-**Correct pattern:** after any hook/config change locally run `supabase stop && supabase start`; on remote walk Step 4c. Always verify with `scripts/smoke.sh smoke_app_role_claim` (fails loudly with per-environment remediation). Full detail: `docs/fork-guide.md` ("`app_role` JWT claim").
+**Correct pattern:** after any hook/config change locally run `supabase stop && supabase start`; on remote walk Step 4c. Always verify with `scripts/smoke.sh smoke_app_role_claim` (fails loudly with per-environment remediation). Full detail: `docs/fork-guide.md` ("Role claim").
 **First seen:** 2026-06-08 (role-jwt-routing Phase 1 verification).

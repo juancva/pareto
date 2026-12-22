@@ -5,6 +5,6 @@ paths:
 
 # Edge Function Standards
 
-Enforced patterns: dual error coverage (external service + DB fallback), shared utilities from `supabase/functions/_shared/`, response-first webhook pattern. Full HOW: the `PROJECT_STANDARDS.md` (`backend-layers`, `integrations`).
+Enforced patterns: dual error coverage (external service + DB fallback), shared utilities from `supabase/functions/_shared/`, response-first webhook pattern. Full HOW: `PROJECT_STANDARDS.md` (`backend-layers`, `integrations`).
 
 **Response-First (inviolable):** return 200 to the webhook provider BEFORE non-critical work (emails, analytics, cleanup).
