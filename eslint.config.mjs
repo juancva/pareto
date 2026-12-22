@@ -31,6 +31,20 @@ const colorProp = "/^(fill|stroke|background|color|\\w+Color)$/";
 const namedColorValue = `Literal[value=/^(?:${namedColor})$/]`;
 const useSemanticToken =
   "Hard-coded color. Use a semantic token from apps/web/app/globals.css, or add one there first (DESIGN.md).";
+const hardCodedColors = [
+  `Literal[value=/${hardCodedColor}/]:not(${insideLink})`,
+  `TemplateElement[value.raw=/${hardCodedColor}/]:not(${insideLink})`,
+  `JSXAttribute[name.name=${colorProp}] > ${namedColorValue}`,
+  `JSXAttribute[name.name=${colorProp}] > JSXExpressionContainer > ${namedColorValue}`,
+  `Property[key.name=${colorProp}] > ${namedColorValue}`,
+  `JSXAttribute[name.name=${colorProp}] > JSXExpressionContainer > ConditionalExpression > ${namedColorValue}`,
+  `Property[key.name=${colorProp}] > ConditionalExpression > ${namedColorValue}`,
+].map((selector) => ({ selector, message: useSemanticToken }));
+const openChannel = {
+  selector: "CallExpression[callee.property.name='channel']",
+  message:
+    "Only subscribeToBroadcast opens a channel. Use useRealtimeChannel for a query, or RealtimeRefreshListener for a server-rendered page.",
+};
 
 export default defineConfig([
   globalIgnores([
@@ -89,19 +103,12 @@ export default defineConfig([
     files: ["apps/web/**/*.{ts,tsx}", "packages/**/*.{ts,tsx}"],
     ignores: [...vendoredUi, ...tests],
     rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...[
-          `Literal[value=/${hardCodedColor}/]:not(${insideLink})`,
-          `TemplateElement[value.raw=/${hardCodedColor}/]:not(${insideLink})`,
-          `JSXAttribute[name.name=${colorProp}] > ${namedColorValue}`,
-          `JSXAttribute[name.name=${colorProp}] > JSXExpressionContainer > ${namedColorValue}`,
-          `Property[key.name=${colorProp}] > ${namedColorValue}`,
-          `JSXAttribute[name.name=${colorProp}] > JSXExpressionContainer > ConditionalExpression > ${namedColorValue}`,
-          `Property[key.name=${colorProp}] > ConditionalExpression > ${namedColorValue}`,
-        ].map((selector) => ({ selector, message: useSemanticToken })),
-      ],
+      "no-restricted-syntax": ["error", ...hardCodedColors, openChannel],
     },
+  },
+  {
+    files: ["packages/hooks/src/subscribe-to-broadcast.ts"],
+    rules: { "no-restricted-syntax": ["error", ...hardCodedColors] },
   },
   {
     files: ["apps/web/**/*.{ts,tsx}", "packages/**/*.{ts,tsx}"],
@@ -128,6 +135,7 @@ export default defineConfig([
           "TSTypeAssertion:not([typeAnnotation.typeName.name='const'])",
           "TSNonNullExpression",
         ].map((selector) => ({ selector, message: checkTheValue })),
+        openChannel,
       ],
     },
   },
