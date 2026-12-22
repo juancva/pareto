@@ -115,6 +115,13 @@ describe("recordConsent", () => {
     expectAlert(expect.objectContaining({ versions: "3,2" }));
   });
 
+  it("stays quiet for a person who was asked for no terms while none are published", async () => {
+    mockReadLegalPage.mockResolvedValue(null);
+    expect(await recordConsent(null)).toEqual({ data: null, error: null });
+    expect(mockRpc).not.toHaveBeenCalled();
+    expect(mockLogError).not.toHaveBeenCalled();
+  });
+
   it("refuses a deactivated user", async () => {
     mockUserRpc.mockResolvedValue({ data: { ...RAW_PROFILE, is_active: false }, error: null });
     const result = await recordConsent("3,2");
