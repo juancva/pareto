@@ -264,6 +264,8 @@ There is no `/protected` route in this project.
 
 `proxy.ts` is not the security boundary: it redirects early for the user's sake. Every protected page and action checks the user again, and RLS decides on the data.
 
+A signed-in person who opens `/login` goes to their destination. The proxy decides it with the token alone, so a page guard that refuses a live session must send it to `/login` with a `reason`; without one the two redirects loop. When the profile cannot be read, the guard refuses the page with an error and Retry, not with a login.
+
 Redirect targets from the URL go through `validateRedirectUrl()` (`apps/web/lib/auth/redirect.ts`), in every form and route. It is the only validator: it accepts relative paths, parses them instead of matching a blocklist that encoding can bypass, and returns a safe default otherwise. It rejects the pages that ask for credentials again, such as `/login`, because they would loop. The parameter is `return-url`. An expired session keeps it; a deliberate logout does not, because on a shared device the path can reveal what the previous person was doing.
 
 Recognize Supabase auth errors with `isAuthError()`, never with `"status" in err`, which matches any HTTP error.

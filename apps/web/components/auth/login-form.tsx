@@ -132,7 +132,7 @@ function BlockedNotice({ message, supportEmail }: BlockedNoticeProps) {
         </AlertDescription>
       </Alert>
       <Button variant="outline" asChild>
-        <Link href="/login">Sign in with a different account</Link>
+        <Link href="/logout">Sign in with a different account</Link>
       </Button>
     </>
   );

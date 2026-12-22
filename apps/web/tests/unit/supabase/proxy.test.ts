@@ -32,9 +32,9 @@ import {
 import { MARKETING_PUBLIC_PREFIXES } from "@/lib/marketing/site-config";
 import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 
-function makeRequest(pathname: string): NextRequest {
+function makeRequest(pathname: string, method = "GET"): NextRequest {
   const url = new URL(`http://localhost:3000${pathname}`);
-  return new NextRequest(url.toString());
+  return new NextRequest(url.toString(), { method });
 }
 
 describe("isPublicRoute", () => {
@@ -292,6 +292,40 @@ describe("updateSession", () => {
         expect(res.headers.get("location")).toBeNull();
       },
     );
+  });
+
+  describe("a signed-in person who opens /login", () => {
+    async function locationFor(path: string, app_role?: string, method?: string) {
+      mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-1", app_role } } });
+      const location = (await updateSession(makeRequest(path, method))).headers.get("location");
+      return location?.replace("http://localhost:3000", "") ?? null;
+    }
+
+    it.each([
+      ["/login", "standard", "/portal/dashboard"],
+      ["/login", "admin", "/admin/dashboard"],
+      ["/login", undefined, "/portal/dashboard"],
+      [
+        "/login?email=a%40b.co&return-url=%2Fportal%2Faccount%3Ftab%3D1",
+        "admin",
+        "/portal/account?tab=1",
+      ],
+      ["/login?return-url=https%3A%2F%2Fevil.com", "standard", "/portal/dashboard"],
+      ["/login?return-url=%2Flogin", "standard", "/portal/dashboard"],
+    ])("goes from %s as %s to %s", async (path, role, destination) => {
+      expect(await locationFor(path, role)).toBe(destination);
+    });
+
+    it.each(["deactivated", "session-ended"])(
+      "stays when a guard sent them there because of %s, or it would loop",
+      async (reason) => {
+        expect(await locationFor(`/login?reason=${reason}`, "standard")).toBeNull();
+      },
+    );
+
+    it("keeps the server actions that the login page sends once it signed in", async () => {
+      expect(await locationFor("/login", "standard", "POST")).toBeNull();
+    });
   });
 
   describe("supabaseResponse cookie contract", () => {

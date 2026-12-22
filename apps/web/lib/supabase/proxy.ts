@@ -5,8 +5,8 @@ import { logError } from "@/lib/logging";
 
 export { PUBLIC_ROUTES, PUBLIC_FILES, isPublicRoute, isApiRoute } from "@/lib/auth/routes";
 import { isPublicRoute, isApiRoute } from "@/lib/auth/routes";
-import { isUnderAdmin } from "@/lib/routes";
-import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
+import { ADMIN_ROUTES, isUnderAdmin } from "@/lib/routes";
+import { DEFAULT_AUTHENTICATED_ROUTE, validateRedirectUrl } from "@/lib/auth/redirect";
 
 function redirectWithSession(
   url: URL,
@@ -16,6 +16,16 @@ function redirectWithSession(
   const response = NextResponse.redirect(url, { headers: noStoreHeaders });
   sessionResponse.cookies.getAll().forEach((cookie) => response.cookies.set(cookie));
   return response;
+}
+
+function opensLogin({ method, nextUrl }: NextRequest): boolean {
+  const refusedByAGuard = nextUrl.searchParams.has("reason");
+  return method === "GET" && nextUrl.pathname === "/login" && !refusedByAGuard;
+}
+
+function destinationAfterLogin({ nextUrl }: NextRequest, role: string | undefined): URL {
+  const home = role === "admin" ? ADMIN_ROUTES.dashboard : DEFAULT_AUTHENTICATED_ROUTE;
+  return new URL(validateRedirectUrl(nextUrl.searchParams.get("return-url"), home), nextUrl);
 }
 
 export async function updateSession(request: NextRequest) {
@@ -62,6 +72,11 @@ export async function updateSession(request: NextRequest) {
   }
 
   const roleClaim = (user as { app_role?: string } | undefined)?.app_role;
+  if (user && opensLogin(request)) {
+    const url = destinationAfterLogin(request, roleClaim);
+    return redirectWithSession(url, supabaseResponse, noStoreHeaders);
+  }
+
   if (isUnderAdmin(request.nextUrl.pathname) && roleClaim && roleClaim !== "admin") {
     const url = request.nextUrl.clone();
     url.pathname = DEFAULT_AUTHENTICATED_ROUTE;
