@@ -3,9 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { AuthApiError } from "@supabase/supabase-js";
 
-const { mockResend, legal, address } = vi.hoisted(() => ({
+const { mockResend, address } = vi.hoisted(() => ({
   mockResend: vi.fn(),
-  legal: { isPublished: false },
   address: { search: "" },
 }));
 
@@ -13,7 +12,7 @@ vi.mock("@repo/db", () => ({ createClient: () => ({ auth: { resend: mockResend }
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
 vi.mock("@/lib/legal/get-legal-page", () => ({
-  getLegalPage: async () => (legal.isPublished ? { version: 1 } : null),
+  getLegalPage: async () => ({ version: 1 }),
   readLegalPage: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(address.search) }));
@@ -58,7 +57,6 @@ function sentLink(): URL {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  legal.isPublished = false;
   address.search = "";
 });
 
@@ -106,39 +104,20 @@ describe("asking for a new confirmation link", () => {
   });
 
   it("is offered after signing up, and checks the email first", async () => {
-    render(await SignUpSuccessPage());
+    render(<SignUpSuccessPage />);
     requestLinkFor("maria");
     expect(await screen.findByText("Please enter a valid email")).toBeInTheDocument();
     expect(mockResend).not.toHaveBeenCalled();
   });
 
-  it("sends the link only to someone who ticked the terms", async () => {
-    legal.isPublished = true;
+  it.each([
+    ["an expired confirmation", () => openError("confirmation-expired")],
+    ["a finished sign-up", async () => render(<SignUpSuccessPage />)],
+  ])("asks for no terms after %s, because /confirm asks for them", async (_case, open) => {
     mockResend.mockResolvedValue({ error: null });
-    await openError("confirmation-expired");
-    requestLinkFor("maria@example.com");
-    expect(screen.getByRole("button", { name: BUTTON })).toBeDisabled();
-    expect(mockResend).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole("checkbox"));
-    fireEvent.click(screen.getByRole("button", { name: BUTTON }));
-    await screen.findByText(/new link is on its way/);
-  });
-
-  it("asks for the terms that are published while the form is open", async () => {
-    const { rerender } = render(await SignUpSuccessPage());
-    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "maria@example.com" } });
-    legal.isPublished = true;
-    rerender(await SignUpSuccessPage());
-    expect(screen.getByRole("checkbox")).not.toBeChecked();
-    expect(screen.getByRole("button", { name: BUTTON })).toBeDisabled();
-    expect(screen.getByLabelText("Email")).toHaveValue("maria@example.com");
-  });
-
-  it("asks for no terms when the app has none", async () => {
-    mockResend.mockResolvedValue({ error: null });
-    await openError("confirmation-expired");
+    await open();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /terms/i })).not.toBeInTheDocument();
     requestLinkFor("maria@example.com");
     await screen.findByText(/new link is on its way/);
     expect(mockResend).toHaveBeenCalledOnce();
@@ -150,7 +129,7 @@ describe("asking for a new confirmation link", () => {
   ])("with %s, the new link leads to %s", async (search, destination) => {
     address.search = search;
     mockResend.mockResolvedValue({ error: null });
-    render(await SignUpSuccessPage());
+    render(<SignUpSuccessPage />);
     requestLinkFor("maria@example.com");
     await screen.findByText(/new link is on its way/);
     expect(sentLink().searchParams.get("next")).toBe(destination);

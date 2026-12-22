@@ -92,13 +92,11 @@ vi.mock("@/components/auth/auth-split-layout", () => ({
 }));
 
 import ConfirmPage from "@/app/(auth)/confirm/page";
-import ErrorPage from "@/app/(auth)/error/page";
 import ForgotPasswordPage from "@/app/(auth)/forgot-password/page";
 import AuthLayout from "@/app/(auth)/layout";
 import LoginPage from "@/app/(auth)/login/page";
 import LogoutPage from "@/app/(auth)/logout/page";
 import SignUpPage from "@/app/(auth)/sign-up/page";
-import SignUpSuccessPage from "@/app/(auth)/sign-up-success/page";
 import UpdatePasswordPage from "@/app/(auth)/update-password/page";
 
 vi.stubGlobal(
@@ -117,8 +115,6 @@ const pagesWithTerms: Record<string, () => ReactNode | Promise<ReactNode>> = {
     ConfirmPage({
       searchParams: Promise.resolve({ token_hash: "hash", type: "signup" }),
     }),
-  "/sign-up-success": SignUpSuccessPage,
-  "/error": () => ErrorPage({ searchParams: Promise.resolve({ reason: "confirmation-expired" }) }),
 };
 
 async function open(path: string) {
