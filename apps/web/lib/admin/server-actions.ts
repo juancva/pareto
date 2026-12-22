@@ -98,10 +98,9 @@ export async function generateRecoveryLinkAction(
     const { data, error } = await supabase.auth.admin.generateLink({
       type: "recovery",
       email: parsed.data.email,
-      options: { redirectTo: `${env.NEXT_PUBLIC_SITE_URL}/update-password` },
     });
-    if (error || !data?.properties?.action_link) {
-      void logError("generateRecoveryLinkAction", error?.message ?? "no_action_link", {
+    if (error || !data?.properties?.hashed_token) {
+      void logError("generateRecoveryLinkAction", error?.message ?? "no_hashed_token", {
         code: error?.code,
       });
       return { data: null, error: mapAuthError(error) };
@@ -114,7 +113,10 @@ export async function generateRecoveryLinkAction(
       entityId: guard.targetUserId,
     });
 
-    return { data: { actionLink: data.properties.action_link }, error: null };
+    const confirmUrl = new URL("/confirm", env.NEXT_PUBLIC_SITE_URL);
+    confirmUrl.searchParams.set("token_hash", data.properties.hashed_token);
+    confirmUrl.searchParams.set("type", "recovery");
+    return { data: { actionLink: confirmUrl.toString() }, error: null };
   } catch (err) {
     void logError("generateRecoveryLinkAction", err instanceof Error ? err.message : String(err));
     return { data: null, error: "internal_error" };

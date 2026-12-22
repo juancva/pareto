@@ -78,7 +78,12 @@ beforeEach(() => {
     error: null,
   });
   mockGenerateLink.mockResolvedValue({
-    data: { properties: { action_link: "https://example.test/recovery?token=abc" } },
+    data: {
+      properties: {
+        action_link: "https://auth.example.test/verify?token=abc",
+        hashed_token: "hash+abc",
+      },
+    },
     error: null,
   });
   mockUpdateUserById.mockResolvedValue({ data: { user: { id: STANDARD_TARGET } }, error: null });
@@ -186,11 +191,11 @@ describe("generateRecoveryLinkAction", () => {
   });
 
   describe("happy path", () => {
-    it("returns the action link and writes the audit row with the server-resolved entityId", async () => {
+    it("returns a /confirm link that opening does not spend, and writes the audit row with the server-resolved entityId", async () => {
       const res = await generateRecoveryLinkAction({ email: "user@example.com" });
 
       expect(res).toEqual({
-        data: { actionLink: "https://example.test/recovery?token=abc" },
+        data: { actionLink: "https://example.test/confirm?token_hash=hash%2Babc&type=recovery" },
         error: null,
       });
       expect(mockLogAudit).toHaveBeenCalledWith(
@@ -199,16 +204,6 @@ describe("generateRecoveryLinkAction", () => {
           action: "user.password_reset_link_generated_by_admin",
           entityType: "user",
           entityId: STANDARD_TARGET,
-        }),
-      );
-    });
-
-    it("sends the link to a page that reads the #access_token hash in the browser", async () => {
-      await generateRecoveryLinkAction({ email: "user@example.com" });
-
-      expect(mockGenerateLink).toHaveBeenCalledWith(
-        expect.objectContaining({
-          options: { redirectTo: "https://example.test/update-password" },
         }),
       );
     });
