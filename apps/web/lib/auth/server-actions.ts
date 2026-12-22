@@ -12,7 +12,8 @@ import {
 } from "@/lib/audit/types";
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
-import { isPublishedVersion, writeConsent } from "@/lib/auth/record-consent";
+import { currentDocuments } from "@/lib/auth/current-versions";
+import { writeConsent } from "@/lib/auth/record-consent";
 import type { ConsentDocumentType } from "@repo/types/auth";
 
 const consentDocumentTypeSchema = z.enum(["terms_of_service", "privacy_policy"]);
@@ -52,7 +53,10 @@ export async function logAuthEvent(type: unknown): Promise<void> {
 
 export async function recordConsent(documentType: ConsentDocumentType, documentVersion: string) {
   const type = consentDocumentTypeSchema.safeParse(documentType);
-  if (!type.success || !isPublishedVersion(type.data, documentVersion)) {
+  const isCurrent = currentDocuments().some(
+    (current) => current.documentType === type.data && current.documentVersion === documentVersion,
+  );
+  if (!type.success || !isCurrent) {
     return actionFail("invalid_input");
   }
 

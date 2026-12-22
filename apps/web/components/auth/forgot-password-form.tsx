@@ -8,7 +8,6 @@ import { createClient } from "@repo/db";
 import { forgotPasswordSchema, type ForgotPasswordValues } from "@repo/validators";
 import { env } from "@/lib/env";
 import { requestAccountEmail } from "@/lib/auth/request-account-email";
-import { reportAuthEvent } from "@/lib/auth/report-auth-event";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { AuthFormError } from "@/components/auth/auth-form-error";
 import { EmailField } from "@/components/auth/email-field";
@@ -68,12 +67,11 @@ function RequestResetCard({ onRequested }: { onRequested: (email: string) => voi
     schema: forgotPasswordSchema,
     defaultValues: { email: searchParams.get("email") ?? "" },
     onSubmit: async ({ email }) => {
-      const { accepted } = await requestAccountEmail("forgot-password", () =>
+      await requestAccountEmail("forgot-password", () =>
         createClient().auth.resetPasswordForEmail(email, {
           redirectTo: `${env.NEXT_PUBLIC_SITE_URL}/update-password`,
         }),
       );
-      if (accepted) void reportAuthEvent("password_reset_requested");
       onRequested(email);
     },
   });

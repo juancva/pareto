@@ -30,7 +30,7 @@ while [ "$OFFSET" -le "$COUNT" ]; do
       CASE WHEN gs.n % 20 = 0 THEN NULL
       ELSE b.ids[1 + ((gs.n - 1) % array_length(b.ids, 1))]
       END,
-      (ARRAY['profile.created','user.profile_updated','user.signup',
+      (ARRAY['login','user.profile_updated','signup',
              'user.deactivated','user.reactivated','user.role_changed',
              'setting.updated'])[1 + ((gs.n - 1) % 7)],
       (ARRAY['user','setting','organization'])[1 + ((gs.n - 1) % 3)],

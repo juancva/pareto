@@ -28,7 +28,7 @@ docker exec "$CONTAINER" psql -U postgres -d postgres -c "
     ELSE b.ids[1 + ((gs.n - 1) % array_length(b.ids, 1))]
     END,
     (ARRAY[
-      'profile.created', 'user.profile_updated', 'user.signup',
+      'login', 'user.profile_updated', 'signup',
       'user.deactivated', 'user.reactivated', 'user.role_changed',
       'setting.updated'
     ])[1 + ((gs.n - 1) % 7)],

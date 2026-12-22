@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
@@ -29,11 +29,11 @@ describe.skipIf(!RUN)("password and email changes recorded by the database (inte
     return client;
   };
 
-  const recorded = async (action: string) => {
+  const recorded = async (action: string, ofUser = userId) => {
     const { data, error } = await service
       .from("audit_logs")
       .select("entity_type, entity_id, before_data, after_data")
-      .eq("user_id", userId)
+      .eq("user_id", ofUser)
       .eq("action", action);
     expect(error).toBeNull();
     return data;
@@ -98,5 +98,46 @@ describe.skipIf(!RUN)("password and email changes recorded by the database (inte
     const { error } = await service.auth.admin.updateUserById(userId, { email: newAddress() });
     expect(error).toBeNull();
     expect(await recorded("email_changed")).toEqual(before);
+  });
+
+  describe("an invited person", () => {
+    let invitedId: string;
+    let inviteTokenHash: string;
+
+    beforeEach(async () => {
+      const { data, error } = await service.auth.admin.generateLink({
+        type: "invite",
+        email: newAddress(),
+      });
+      if (error || !data.user) throw new Error(`invite failed: ${error?.message}`);
+      invitedId = data.user.id;
+      inviteTokenHash = data.properties.hashed_token;
+    });
+
+    afterEach(async () => {
+      await deleteTestUser(service, invitedId);
+    });
+
+    it("leaves no row for the random password of an accepted invite, and one for the chosen one", async () => {
+      const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+      const accepted = await client.auth.verifyOtp({ type: "invite", token_hash: inviteTokenHash });
+      expect(accepted.error).toBeNull();
+      expect(await recorded("password_changed", invitedId)).toEqual([]);
+
+      expect((await client.auth.updateUser({ password: SECOND_PASSWORD })).error).toBeNull();
+      expect(await recorded("password_changed", invitedId)).toEqual([ROW_WITHOUT_VALUES]);
+    });
+
+    it("leaves a row for the first password of someone who joined without the invite link", async () => {
+      const joined = await service.auth.admin.updateUserById(invitedId, { email_confirm: true });
+      expect(joined.error).toBeNull();
+      expect(await recorded("password_changed", invitedId)).toEqual([]);
+
+      const first = await service.auth.admin.updateUserById(invitedId, {
+        password: FIRST_PASSWORD,
+      });
+      expect(first.error).toBeNull();
+      expect(await recorded("password_changed", invitedId)).toEqual([ROW_WITHOUT_VALUES]);
+    });
   });
 });

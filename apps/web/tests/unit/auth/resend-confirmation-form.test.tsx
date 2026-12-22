@@ -126,7 +126,7 @@ describe("asking for a new confirmation link", () => {
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: BUTTON }));
     await screen.findByText(/new link is on its way/);
-    expect(sentLink().searchParams.get("consent")).toBe("3.1,2.0");
+    expect(sentLink().searchParams.get("consent")).toBe("1");
   });
 
   it("sends no acceptance when the app has no terms", async () => {

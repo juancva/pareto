@@ -69,7 +69,7 @@ describe("recordConsent", () => {
     expect(result).toEqual({ data: null, error: null });
   });
 
-  it("refuses a version the app never published", async () => {
+  it("refuses a version that is not the current one", async () => {
     const result = await recordConsent("terms_of_service", "v9.9");
     expect(result.error?.code).toBe("invalid_input");
     expect(mockRpc).not.toHaveBeenCalled();
@@ -157,20 +157,19 @@ describe("logAuthEvent", () => {
     expect(mockLogAnalytics).not.toHaveBeenCalled();
   });
 
-  it.each(["login", "password_changed", "password_reset_completed", "email_changed"])(
-    "refuses %s from the browser, because the database records it",
-    async (event) => {
-      await logAuthEvent(event);
+  it.each([
+    "login",
+    "password_changed",
+    "email_changed",
+    "password_reset_requested",
+    "magic_link_request",
+  ])("refuses %s from the browser", async (event) => {
+    await logAuthEvent(event);
 
-      expect(mockLogAudit).not.toHaveBeenCalled();
-      expect(mockLogAnalytics).not.toHaveBeenCalled();
-      expect(mockLogError).toHaveBeenCalledWith(
-        "logAuthEvent",
-        "invalid_input",
-        expect.any(Object),
-      );
-    },
-  );
+    expect(mockLogAudit).not.toHaveBeenCalled();
+    expect(mockLogAnalytics).not.toHaveBeenCalled();
+    expect(mockLogError).toHaveBeenCalledWith("logAuthEvent", "invalid_input", expect.any(Object));
+  });
 
   it("calls both logAudit and logAnalytics for signup event", async () => {
     await logAuthEvent("signup");
@@ -179,7 +178,7 @@ describe("logAuthEvent", () => {
     expect(mockLogAnalytics).toHaveBeenCalledWith(expect.objectContaining({ eventName: "signup" }));
   });
 
-  it.each(["signup", "password_reset_requested", "not-an-event"])(
+  it.each(["signup", "not-an-event"])(
     "writes nothing for %s from a signed-out caller, who could flood the tables",
     async (event) => {
       mockGetUser.mockResolvedValue({ data: { user: null } });

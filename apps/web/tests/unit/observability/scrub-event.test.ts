@@ -80,6 +80,7 @@ it.each([
   ["alt", "Avatar for Maria"],
   ["title", "Maria"],
   ["href", "mailto:maria@example.com"],
+  ["href", "/sign-up?email=maria%40example.com"],
 ])("hides the person that a recorded %s names", (name, value) => {
   expect(hidePersonInAttribute(name, value)).not.toMatch(/maria/i);
 });
