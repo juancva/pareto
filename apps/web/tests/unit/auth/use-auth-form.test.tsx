@@ -20,6 +20,7 @@ describe("useAuthForm", () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
     const { result } = renderHook(() =>
       useAuthForm({
+        source: "test-form",
         schema,
         defaultValues: { email: "u@test.dev", password: "abcdefgh" },
         onSubmit,
@@ -43,6 +44,7 @@ describe("useAuthForm", () => {
     const onSubmit = vi.fn().mockRejectedValue(error);
     const { result } = renderHook(() => {
       const hook = useAuthForm({
+        source: "test-form",
         schema,
         defaultValues: { email: "u@test.dev", password: "abcdefgh" },
         onSubmit,
@@ -62,6 +64,7 @@ describe("useAuthForm", () => {
     const onSubmit = vi.fn();
     const { result } = renderHook(() =>
       useAuthForm({
+        source: "test-form",
         schema,
         defaultValues: { email: "not-an-email", password: "short" },
         onSubmit,
@@ -86,6 +89,7 @@ describe("useAuthForm", () => {
 
     const { result } = renderHook(() =>
       useAuthForm({
+        source: "test-form",
         schema,
         defaultValues: { email: "u@test.dev", password: "abcdefgh" },
         onSubmit,
@@ -122,6 +126,7 @@ describe("useAuthForm", () => {
 
     const { result } = renderHook(() =>
       useAuthForm({
+        source: "test-form",
         schema,
         defaultValues: { email: "u@test.dev", password: "abcdefgh" },
         onSubmit,

@@ -77,6 +77,7 @@ function RequestMagicLink({
   onSwitchToPassword: () => void;
 }) {
   const { form, isSubmitting, submit } = useAuthForm<MagicLinkValues>({
+    source: "magic-link",
     schema: magicLinkSchema,
     defaultValues: { email: "" },
     onSubmit: async ({ email }) => {

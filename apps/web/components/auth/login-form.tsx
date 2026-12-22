@@ -48,6 +48,7 @@ export function LoginForm({
   const isBlocking = reason ? BLOCKING_REASONS.has(reason) : false;
 
   const { form, isSubmitting, submit } = useAuthForm<LoginValues>({
+    source: "login",
     schema: loginSchema,
     defaultValues: {
       email: searchParams.get("email") ?? "",

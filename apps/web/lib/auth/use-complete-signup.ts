@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { createClient } from "@repo/db";
 import { CONSENT_CONFIG } from "@/lib/auth/consent-config";
 import { logAuthEvent, recordConsent } from "@/lib/auth/server-actions";
-import { reportError } from "@/lib/observability";
+import { reportFailure } from "@/lib/errors/report-failure";
 
 async function recordSignupConsent(): Promise<void> {
   const results = await Promise.allSettled([
@@ -11,7 +11,7 @@ async function recordSignupConsent(): Promise<void> {
   ]);
   const failed = results.filter((r) => r.status === "rejected" || r.value.error !== null);
   if (failed.length > 0) {
-    reportError(new Error("Failed to record consent during signup"), { failed });
+    reportFailure("sign-up.consent", new Error("The consent was not recorded"), { failed });
   }
 }
 

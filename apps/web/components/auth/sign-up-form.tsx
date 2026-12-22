@@ -8,7 +8,7 @@ import { cn, triggerWelcomeEmail } from "@repo/utils";
 import { env } from "@/lib/env";
 import { createClient } from "@repo/db";
 import { AppError } from "@repo/db/errors";
-import { reportError } from "@/lib/observability";
+import { reportFailure } from "@/lib/errors/report-failure";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { signUpSchema, type SignUpValues } from "@repo/validators";
 import { authPageHref } from "@/lib/auth/auth-page-href";
@@ -38,13 +38,9 @@ async function createAccount({ email, password }: SignUpValues, emailRedirectTo:
   return data;
 }
 
-function sendWelcomeEmail(accessToken: string): void {
-  void triggerWelcomeEmail(accessToken, new URL(env.NEXT_PUBLIC_SITE_URL).origin).catch(
-    (e: unknown) =>
-      reportError(e instanceof Error ? e : new Error(String(e)), {
-        context: "welcome-email-trigger",
-      }),
-  );
+async function sendWelcomeEmail(accessToken: string): Promise<void> {
+  const { ok } = await triggerWelcomeEmail(accessToken, new URL(env.NEXT_PUBLIC_SITE_URL).origin);
+  if (!ok) reportFailure("sign-up.welcome-email", new Error("The welcome email was not sent"));
 }
 
 export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {
@@ -59,6 +55,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
   const signup = useCompleteSignup();
 
   const { form, isSubmitting, submit } = useAuthForm<SignUpValues>({
+    source: "sign-up",
     schema: signUpSchema,
     defaultValues: {
       email: searchParams.get("email") ?? "",
@@ -80,7 +77,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
         return;
       }
       signup.complete();
-      sendWelcomeEmail(session.access_token);
+      void sendWelcomeEmail(session.access_token);
       router.push(returnUrl);
     },
   });

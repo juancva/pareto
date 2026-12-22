@@ -40,6 +40,7 @@ export function ResendConfirmationForm() {
   const [requestedEmail, setRequestedEmail] = useState<string | null>(null);
 
   const { form, isSubmitting, submit } = useAuthForm<ResendValues>({
+    source: "resend-confirmation",
     schema: resendSchema,
     defaultValues: { email: "" },
     onSubmit: async ({ email }) => {

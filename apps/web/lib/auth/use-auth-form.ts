@@ -15,6 +15,7 @@ import { errorText } from "@repo/db/errors";
 import { reportFailure } from "@/lib/errors/report-failure";
 
 interface UseAuthFormOptions<T extends FieldValues> {
+  source: string;
   schema: ZodType<T>;
   defaultValues?: DefaultValues<T>;
   onSubmit: (values: T, form: UseFormReturn<T>) => Promise<void>;
@@ -48,7 +49,7 @@ export function useAuthForm<T extends FieldValues>(
     try {
       await opts.onSubmit(values as T, form);
     } catch (err) {
-      form.setError("root" as never, { message: errorText(reportFailure("auth-form", err)) });
+      form.setError("root" as never, { message: errorText(reportFailure(opts.source, err)) });
     } finally {
       isSubmittingRef.current = false;
       setIsSubmitting(false);

@@ -63,6 +63,7 @@ function CheckYourEmailCard({ email }: { email: string }) {
 function RequestResetCard({ onRequested }: { onRequested: (email: string) => void }) {
   const searchParams = useSearchParams();
   const { form, isSubmitting, submit } = useAuthForm<ForgotPasswordValues>({
+    source: "forgot-password",
     schema: forgotPasswordSchema,
     defaultValues: { email: searchParams.get("email") ?? "" },
     onSubmit: async ({ email }) => {

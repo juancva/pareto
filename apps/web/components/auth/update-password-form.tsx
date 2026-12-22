@@ -119,6 +119,7 @@ function PasswordUpdatedCard() {
 
 function NewPasswordCard({ onSaved }: { onSaved: () => void }) {
   const { form, isSubmitting, submit } = useAuthForm<UpdatePasswordValues>({
+    source: "update-password",
     schema: updatePasswordSchema,
     defaultValues: { password: "", confirmPassword: "" },
     onSubmit: async ({ password }) => {
