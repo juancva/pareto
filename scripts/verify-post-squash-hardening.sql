@@ -106,7 +106,11 @@ BEGIN
   SELECT count(*) INTO storage_public_count
   FROM pg_policies
   WHERE schemaname = 'storage' AND tablename = 'objects' AND cmd <> 'SELECT'
-    AND (roles <> '{authenticated}' OR concat(qual, with_check) !~ 'is_active_user|is_admin');
+    AND (
+      roles <> '{authenticated}'
+      OR concat(qual, with_check) !~
+        CASE WHEN concat(qual, with_check) ~ '''app-assets''' THEN 'is_admin' ELSE 'is_active_user' END
+    );
   IF storage_public_count > 0 THEN
     RAISE EXCEPTION
       'POST-SQUASH HARDENING REGRESSED (Class C): % storage write policies accept signed-out or deactivated users. Re-apply the storage policies of 20261222173735_block_writes_from_deactivated_users.', storage_public_count;
