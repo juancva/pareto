@@ -88,7 +88,7 @@ Without a hosted project yet, skip this and tell the user it is pending.
 
 ### Step 5: Update state
 
-Via `scripts/state.sh` from orchestrator:
+Via `.claude/skills/setup-providers/scripts/state.sh`:
 
 ```bash
 bash "$(git rev-parse --show-toplevel)/.claude/skills/setup-providers/scripts/state.sh" write '.providers.resend' \

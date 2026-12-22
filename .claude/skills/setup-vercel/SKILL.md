@@ -100,7 +100,7 @@ vercel deploy  # re-deploy so SSR has the right SITE_URL
 
 ### Step 5: Update state
 
-Via the orchestrator's `scripts/state.sh`:
+Via `.claude/skills/setup-providers/scripts/state.sh`:
 
 ```bash
 bash "$(git rev-parse --show-toplevel)/.claude/skills/setup-providers/scripts/state.sh" write '.providers.vercel' \

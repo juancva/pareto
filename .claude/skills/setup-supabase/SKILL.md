@@ -107,7 +107,7 @@ If the section already has real values (not FILL_IN), ASK before overwriting. Pr
 
 ### Step 7: Update state
 
-Via `scripts/state.sh` from the orchestrator (sibling skill `setup-providers`):
+Via `.claude/skills/setup-providers/scripts/state.sh`:
 
 ```bash
 bash "$(git rev-parse --show-toplevel)/.claude/skills/setup-providers/scripts/state.sh" write '.providers.supabase' '{"status":"ready","project_ref":"<ref>","url":"https://<ref>.supabase.co","last_smoke_at":"<iso8601>"}'
