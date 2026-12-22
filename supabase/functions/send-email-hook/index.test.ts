@@ -139,10 +139,15 @@ for (const action of ["signup", "recovery", "magiclink", "email_change"]) {
   Deno.test(`renders and sends the ${action} email`, async () => {
     const realFetch = globalThis.fetch;
     const sent: { to: unknown; html: string }[] = [];
+    const records: Record<string, unknown>[] = [];
     globalThis.fetch = async (input, init) => {
       const request = new Request(input, init);
       if (request.url.includes("/rpc/get_public_app_settings")) {
         return Response.json([{ key: "app_name", value: "Pareto" }]);
+      }
+      if (request.url.includes("/rpc/log_email")) {
+        records.push(await request.json());
+        return new Response(null, { status: 204 });
       }
       sent.push(await request.json());
       return Response.json({ id: "email_1" });
@@ -161,6 +166,10 @@ for (const action of ["signup", "recovery", "magiclink", "email_change"]) {
       assertEquals(sent.length, 1);
       assertStringIncludes(sent[0].html, "Pareto");
       assertStringIncludes(sent[0].html, `th-${action}`);
+      assertEquals(records.length, 1);
+      assertEquals(records[0].p_template, action);
+      assertEquals(records[0].p_user_id, undefined, "Auth has not committed the new user yet");
+      assertEquals(JSON.stringify(records).includes("th-"), false);
     } finally {
       globalThis.fetch = realFetch;
     }
@@ -177,6 +186,7 @@ Deno.test("the hook logs name the action, never the recipient", async () => {
       {
         "/rest/v1/rpc/get_public_app_settings": () =>
           Response.json([{ key: "app_name", value: "Pareto" }]),
+        "/rest/v1/rpc/log_email": () => new Response(null, { status: 204 }),
         "/emails": () => Response.json({ id: "email_1" }),
       },
       async () => {

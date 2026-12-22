@@ -1,5 +1,6 @@
 import { sendEmail as sendViaResend } from "./email.ts";
 import { logger } from "./logger.ts";
+import { recordSentEmail } from "./record-sent-email.ts";
 
 export type TransportPayload = {
   to: string;
@@ -7,6 +8,8 @@ export type TransportPayload = {
   html: string;
   text?: string;
   from: string;
+  template: string;
+  userId?: string;
 };
 
 export type TransportResult = {
@@ -115,13 +118,17 @@ async function sendViaMailpit(payload: TransportPayload): Promise<TransportResul
   }
 }
 
+type Delivery = { to: string; result: TransportResult };
+
 function allowedRecipient(intended: string): string | null {
   if (Deno.env.get("ENV") === "production") return intended;
   return Deno.env.get("EMAIL_REDIRECT_TO")?.trim() || null;
 }
 
-export async function sendViaTransport(payload: TransportPayload): Promise<TransportResult> {
-  if (Deno.env.get("LOCAL_EMAIL_CAPTURE") === "true") return sendViaMailpit(payload);
+async function deliver(payload: TransportPayload): Promise<Delivery> {
+  if (Deno.env.get("LOCAL_EMAIL_CAPTURE") === "true") {
+    return { to: payload.to, result: await sendViaMailpit(payload) };
+  }
 
   const to = allowedRecipient(payload.to);
   if (!to) {
@@ -130,11 +137,19 @@ export async function sendViaTransport(payload: TransportPayload): Promise<Trans
       "Nothing was sent: outside production (ENV=production) email goes only to EMAIL_REDIRECT_TO, and it is not set.",
       { subject: payload.subject },
     );
-    return {
-      data: null,
-      error: { code: "EMAIL_005", message: "Email could not be sent. Please try again." },
-    };
+    const error = { code: "EMAIL_005", message: "Email could not be sent. Please try again." };
+    return { to: payload.to, result: { data: null, error } };
   }
 
-  return sendViaResend({ ...payload, to });
+  const { subject, html, text, from } = payload;
+  return { to, result: await sendViaResend({ to, subject, html, text, from }) };
+}
+
+export async function sendViaTransport(payload: TransportPayload): Promise<TransportResult> {
+  const { to, result } = await deliver(payload);
+  if (result.data) {
+    const { subject, template, userId } = payload;
+    await recordSentEmail({ to, subject, template, userId, providerId: result.data.id });
+  }
+  return result;
 }

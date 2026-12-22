@@ -150,7 +150,7 @@ await logAnalytics({ event: "ai.completion", metadata: { ...usage, model: settin
 
 The hook has no template for the `invite` action and answers 500 to it; add one before you use Supabase invites. There is no database trigger that sends email. The welcome route needs a session, sends at most once per user (`has_welcome_email`) and obeys the `email_welcome_enabled` flag.
 
-`email_logs` holds welcome emails; the route writes the row with the `log_email` RPC. Auth emails are not written there: the hook only writes function logs.
+`email_logs` holds every email that was sent. The transport (`supabase/functions/_shared/send-email-transport.ts`) writes the row after the send: recipient, subject, template and provider id, never the body, a link or a token. A row that cannot be written is logged and changes nothing else. Auth emails carry no `user_id`, because Supabase Auth calls the hook before it commits the new user.
 
 ⚠️ The Node adapter (`apps/web/lib/email/index.ts`) and the Deno adapter (`supabase/functions/_shared/email.ts`) are twins. A change to one lands in the other in the same PR. The same holds for `get-brand.ts`. Why: [backend-layers.md](backend-layers.md) § Code that exists twice.
 

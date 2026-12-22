@@ -1,15 +1,25 @@
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
 import { captureConsole } from "./capture-console.ts";
-import { sendViaTransport } from "./send-email-transport.ts";
 import { withStubbedFetch } from "./stub-fetch.ts";
+
+Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
+Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key");
+Deno.env.set("SUPABASE_ANON_KEY", "test-anon-key");
+
+const { sendViaTransport } = await import("./send-email-transport.ts");
 
 const message = {
   to: "sarah@example.com",
   subject: "Reset your password",
   html: "<p>Hello</p>",
   from: "App <noreply@example.com>",
+  template: "recovery",
 };
+
+const LOG_EMAIL_PATH = "/rest/v1/rpc/log_email";
+const sent = () => Response.json({ id: "email_1" });
+const recorded = () => new Response(null, { status: 204 });
 
 function setEmailEnv(vars: Record<string, string>): void {
   for (const name of ["ENV", "RESEND_API_KEY", "LOCAL_EMAIL_CAPTURE", "EMAIL_REDIRECT_TO"]) {
@@ -35,7 +45,7 @@ Deno.test("without a provider key or local capture, delivery fails and is logged
 Deno.test("the logs never show who received the email", async () => {
   setEmailEnv({ ENV: "production", RESEND_API_KEY: "test-resend-key" });
   const providerAnswers = [
-    () => Response.json({ id: "email_1" }),
+    sent,
     () =>
       Response.json(
         { name: "validation_error", message: `Invalid to field: ${message.to}` },
@@ -45,9 +55,9 @@ Deno.test("the logs never show who received the email", async () => {
 
   for (const answer of providerAnswers) {
     const logged = await captureConsole(() =>
-      withStubbedFetch({ "/emails": answer }, async (requests) => {
+      withStubbedFetch({ "/emails": answer, [LOG_EMAIL_PATH]: recorded }, async (requests) => {
         await sendViaTransport(message);
-        assertEquals(requests.length, 1);
+        assertEquals(requests.filter(({ path }) => path === "/emails").length, 1);
       }),
     );
     assertStringIncludes(logged, message.subject);
@@ -61,9 +71,11 @@ async function recipientsReached(env: Record<string, string>) {
   let reached: unknown[] = [];
   let errorCode: string | undefined;
   const logged = await captureConsole(() =>
-    withStubbedFetch({ "/emails": () => Response.json({ id: "email_1" }) }, async (requests) => {
+    withStubbedFetch({ "/emails": sent, [LOG_EMAIL_PATH]: recorded }, async (requests) => {
       errorCode = (await sendViaTransport(message)).error?.code;
-      reached = requests.flatMap((request) => JSON.parse(request.body).to);
+      reached = requests
+        .filter(({ path }) => path === "/emails")
+        .flatMap(({ body }) => JSON.parse(body).to);
     }),
   );
   return { reached, errorCode, logged };
@@ -87,3 +99,57 @@ for (const ENV of ["", "development", "staging"]) {
     assertStringIncludes(logged, "EMAIL_REDIRECT_TO");
   });
 }
+
+Deno.test("a sent email is recorded without its content", async () => {
+  setEmailEnv({ ENV: "production", RESEND_API_KEY: "test-resend-key" });
+  const link = "https://app.example.com/confirm?token_hash=secret-token";
+  await captureConsole(() =>
+    withStubbedFetch({ "/emails": sent, [LOG_EMAIL_PATH]: recorded }, async (requests) => {
+      await sendViaTransport({ ...message, html: `<a href="${link}">Go</a>`, text: link });
+      const records = requests.filter(({ path }) => path === LOG_EMAIL_PATH);
+      assertEquals(
+        records.map(({ body }) => JSON.parse(body)),
+        [
+          {
+            p_to_email: message.to,
+            p_subject: message.subject,
+            p_template: "recovery",
+            p_provider_id: "email_1",
+          },
+        ],
+      );
+    }),
+  );
+});
+
+Deno.test(
+  "an email that was not sent is not recorded, so a retry is not taken for a repeat",
+  async () => {
+    setEmailEnv({ ENV: "production", RESEND_API_KEY: "test-resend-key" });
+    const rejected = () => Response.json({ message: "down" }, { status: 500 });
+    await captureConsole(() =>
+      withStubbedFetch({ "/emails": rejected }, async (requests) => {
+        await sendViaTransport(message);
+        assertEquals(requests.filter(({ path }) => path === LOG_EMAIL_PATH).length, 0);
+      }),
+    );
+  },
+);
+
+Deno.test("a record that fails does not turn a sent email into a failure", async () => {
+  setEmailEnv({ ENV: "production", RESEND_API_KEY: "test-resend-key" });
+  const failures = [
+    () => Response.json({ message: "database is down" }, { status: 500 }),
+    () => {
+      throw new TypeError("connection refused");
+    },
+  ];
+  for (const fail of failures) {
+    const logged = await captureConsole(() =>
+      withStubbedFetch({ "/emails": sent, [LOG_EMAIL_PATH]: fail }, async () => {
+        assertEquals((await sendViaTransport(message)).data, { id: "email_1" });
+      }),
+    );
+    assertStringIncludes(logged, "could not be recorded");
+  }
+});

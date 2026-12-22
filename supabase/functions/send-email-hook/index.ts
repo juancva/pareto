@@ -190,7 +190,14 @@ export async function handler(req: Request): Promise<Response> {
     const html = await render(element);
     const text = await render(element, { plainText: true });
 
-    const result = await sendViaTransport({ to: recipient, subject, html, text, from });
+    const result = await sendViaTransport({
+      to: recipient,
+      subject,
+      html,
+      text,
+      from,
+      template: actionType,
+    });
     if (result.error) {
       logger.error("send-email-hook", "transport reported failure", {
         action: actionType,
