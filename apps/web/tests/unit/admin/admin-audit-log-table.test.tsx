@@ -34,8 +34,9 @@ vi.stubGlobal(
 );
 Element.prototype.scrollTo = vi.fn();
 window.scrollTo = vi.fn();
+Element.prototype.scrollIntoView = vi.fn();
 
-type RpcArgs = { p_cursor?: string; p_action?: string };
+type RpcArgs = { p_cursor?: string; p_action?: string; p_entity_type?: string };
 
 const PAGE_AFTER: Record<string, { row: string; next: string | null }> = {
   first: { row: "page.one", next: "cursor-1" },
@@ -83,7 +84,15 @@ beforeEach(() => {
         answerPending.push(() =>
           resolve({
             data: {
-              data: [{ id: page.row, action: page.row, created_at: "2026-01-01T00:00:00Z" }],
+              data: [
+                {
+                  id: page.row,
+                  action: page.row,
+                  before_data: { app_role: "standard" },
+                  after_data: { app_role: "admin" },
+                  created_at: "2026-01-01T00:00:00Z",
+                },
+              ],
               has_more: page.next !== null,
               next_cursor: page.next,
               total_count: args.p_cursor ? null : 3,
@@ -150,5 +159,44 @@ describe("AdminAuditLogTable paging", () => {
     expect(requests().filter((args) => !args.p_action)).toEqual([
       expect.objectContaining({ p_cursor: undefined }),
     ]);
+  });
+});
+
+describe("AdminAuditLogTable filters", () => {
+  it.each([
+    ["Filter by action", "Role Changed", { p_action: "user.role_changed" }],
+    ["Filter by entity type", "Organization", { p_entity_type: "organization" }],
+  ])("%s asks only for that filter, and All removes it", async (label, option, asked) => {
+    const choose = async (name: string | RegExp) => {
+      fireEvent.keyDown(screen.getByRole("combobox", { name: label }), { key: "Enter" });
+      fireEvent.keyDown(screen.getByRole("option", { name }), { key: "Enter" });
+      await answerAll();
+    };
+    const unfiltered = { p_action: undefined, p_entity_type: undefined };
+    await renderFirstPage();
+    expect(requests().at(-1)).toMatchObject(unfiltered);
+
+    await choose(option);
+    expect(requests().at(-1)).toMatchObject({ ...unfiltered, ...asked });
+    expect(screen.getByRole("combobox", { name: label })).toHaveTextContent(option);
+
+    await choose(/^All /);
+    expect(screen.getByRole("combobox", { name: label })).toHaveTextContent(/^All /);
+    expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+  });
+});
+
+describe("AdminAuditLogTable detail", () => {
+  it("labels both snapshots and lets the keyboard scroll them", async () => {
+    await renderFirstPage();
+    fireEvent.click(screen.getByRole("row", { name: "View audit log: page.one" }));
+    for (const [label, role] of [
+      ["Before", "standard"],
+      ["After", "admin"],
+    ]) {
+      const snapshot = screen.getByLabelText(label);
+      expect(snapshot).toHaveTextContent(`"app_role": "${role}"`);
+      expect(snapshot).toHaveAttribute("tabindex", "0");
+    }
   });
 });
