@@ -129,6 +129,15 @@ describe("RichTextEditor", () => {
     expect(textbox.querySelector("a")).toBeNull();
   });
 
+  it("replaces the selected text instead of linking it to a scheme that saving drops", async () => {
+    const { textbox, savedHtml } = await renderEditor("<p>Policy</p>");
+    const { editor } = textbox as HTMLElement & { editor: Editor };
+    editor.commands.selectAll();
+    editor.view.pasteText("ftp://example.com/a", new Event("paste") as ClipboardEvent);
+    expect(textbox.querySelector("a")).toBeNull();
+    expect(savedHtml()).toBe("<p>ftp://example.com/a</p>");
+  });
+
   it("refuses a link that saving would drop", async () => {
     await renderEditor("");
     fireEvent.click(screen.getByRole("button", { name: "Link" }));

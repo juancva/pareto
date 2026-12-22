@@ -15,6 +15,9 @@ type StarterKitFormat = Exclude<
 
 const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
+const canBecomeSavedLink = (url: string) =>
+  RICH_TEXT_LINK_REGEXP.test(url) || !HAS_SCHEME.test(url);
+
 const SAVED_FORMATS = {
   paragraph: { HTMLAttributes: { class: "text-node" } },
   hardBreak: {},
@@ -26,7 +29,7 @@ const SAVED_FORMATS = {
     enableClickSelection: true,
     openOnClick: false,
     defaultProtocol: "https",
-    isAllowedUri: (url: string) => RICH_TEXT_LINK_REGEXP.test(url) || !HAS_SCHEME.test(url),
+    isAllowedUri: canBecomeSavedLink,
     HTMLAttributes: { class: "link", target: null, rel: null },
   },
   bulletList: { HTMLAttributes: { class: "list-node" } },
@@ -49,12 +52,17 @@ const SAVED_LINK_RULE = {
     RICH_TEXT_LINK_REGEXP.test(element.getAttribute("href") ?? "") ? null : false,
 } as const;
 
+function keepOnlySavedLinks(link: Mark) {
+  const { shouldAutoLink } = link.options;
+  return link.extend({ parseHTML: () => [SAVED_LINK_RULE] }).configure({
+    shouldAutoLink: (url: string) => canBecomeSavedLink(url) && shouldAutoLink(url),
+  });
+}
+
 const StarterKitWithSavedLinks = StarterKit.extend({
   addExtensions() {
     return (this.parent?.() ?? []).map((extension) =>
-      extension.name === "link"
-        ? (extension as Mark).extend({ parseHTML: () => [SAVED_LINK_RULE] })
-        : extension,
+      extension.name === "link" ? keepOnlySavedLinks(extension as Mark) : extension,
     );
   },
 });
