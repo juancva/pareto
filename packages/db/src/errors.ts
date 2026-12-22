@@ -110,6 +110,10 @@ export class AppError extends Error {
   }
 }
 
+export function isErrorCode(value: string): value is AppErrorCode {
+  return Object.hasOwn(ERROR_TEXT, value);
+}
+
 export function toAppError(error: unknown): AppError {
   return error instanceof AppError ? error : new AppError(codeOf(error), { cause: error });
 }

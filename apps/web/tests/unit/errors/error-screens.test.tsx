@@ -39,6 +39,15 @@ describe.each([
   });
 });
 
+it("says that the service is unavailable when a guard refused the page for that", () => {
+  const redacted = Object.assign(new Error(RAW), { digest: "unavailable" });
+  render(<AppErrorScreen error={redacted} retry={vi.fn()} />);
+
+  expect(screen.getByRole("alert")).toHaveTextContent("This service is unavailable");
+  expect(screen.getByRole("alert")).not.toHaveTextContent("Reference");
+  expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+});
+
 describe("auth error page", () => {
   async function open(params: Record<string, string>) {
     await act(async () => {
