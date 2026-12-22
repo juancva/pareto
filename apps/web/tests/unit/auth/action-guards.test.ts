@@ -152,6 +152,24 @@ describe("requireRoleAction: refusals leave a record", () => {
     expect(mockLogError).toHaveBeenCalledOnce();
   });
 
+  it("stops recording a flood of the same refusal, and keeps refusing", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: "flooding-actor" } } });
+    mockRpc.mockResolvedValue({ data: ACTIVE_STANDARD, error: null });
+
+    const results = [];
+    for (let i = 0; i < 50; i++) results.push(await requireRoleAction("admin", "users.export"));
+
+    expect(mockLogAudit.mock.calls.length).toBeGreaterThan(0);
+    expect(mockLogAudit.mock.calls.length).toBeLessThan(50);
+    expect(results.every((r) => "error" in r && r.error?.code === "forbidden")).toBe(true);
+
+    mockLogAudit.mockClear();
+    await requireRoleAction("admin", "legal-pages.upsert");
+    mockGetUser.mockResolvedValue({ data: { user: { id: "another-actor" } } });
+    await requireRoleAction("admin", "users.export");
+    expect(mockLogAudit).toHaveBeenCalledTimes(2);
+  });
+
   it("records nothing when the action is allowed", async () => {
     mockGetUser.mockResolvedValue({ data: { user: FAKE_USER } });
     mockRpc.mockResolvedValue({ data: ACTIVE_ADMIN, error: null });
