@@ -1,82 +1,64 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
 import type { AdminUser } from "@repo/hooks";
 import { adminEditUserSchema, type AdminEditUserInput } from "@repo/validators";
 import { toast } from "@/components/ui/sonner";
 import { useSaveUser, type AvatarChange } from "@/lib/hooks/use-save-user";
 
-type FieldErrors = Partial<Record<keyof AdminEditUserInput, string>>;
-
-const FIELDS = ["firstName", "lastName", "email", "appRole"] as const;
-
-function findFieldErrors(values: AdminEditUserInput): FieldErrors {
-  const { error } = adminEditUserSchema.safeParse(values);
-  const errors: FieldErrors = {};
-  for (const issue of error?.issues ?? []) {
-    errors[issue.path[0] as keyof FieldErrors] ??= issue.message;
-  }
-  return errors;
-}
-
 export function useEditUserForm(user: AdminUser, onClose: () => void) {
-  const [initialValues] = useState<AdminEditUserInput>({
-    firstName: user.firstName ?? "",
-    lastName: user.lastName ?? "",
-    email: user.email,
-    appRole: user.appRole,
+  const form = useForm<AdminEditUserInput>({
+    resolver: zodResolver(adminEditUserSchema),
+    mode: "onTouched",
+    defaultValues: {
+      firstName: user.firstName ?? "",
+      lastName: user.lastName ?? "",
+      email: user.email,
+      appRole: user.appRole,
+    },
   });
-  const [values, setValues] = useState(initialValues);
   const [avatar, setAvatar] = useState<AvatarChange>({ kind: "none" });
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const [isConfirmingEmail, setIsConfirmingEmail] = useState(false);
+  const [awaitingEmailConfirm, setAwaitingEmailConfirm] = useState<AdminEditUserInput | null>(null);
   const { saveUser, isSaving } = useSaveUser(user);
+  const { isDirty } = form.formState;
 
-  const hasChanges =
-    avatar.kind !== "none" || FIELDS.some((field) => values[field] !== initialValues[field]);
-
-  const save = async () => {
-    setSubmitError(null);
+  const save = async (values: AdminEditUserInput) => {
     try {
       await saveUser(values, avatar);
       toast.success("Changes saved.");
       onClose();
     } catch (error) {
-      setSubmitError(
-        error instanceof Error ? error.message : "Something went wrong. Please try again.",
-      );
+      form.setError("root", {
+        message: error instanceof Error ? error.message : "Something went wrong. Please try again.",
+      });
     }
-    setIsConfirmingEmail(false);
+    setAwaitingEmailConfirm(null);
   };
+
+  const submitValid = form.handleSubmit(async (values) => {
+    if (values.email !== user.email) setAwaitingEmailConfirm(values);
+    else await save(values);
+  });
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (isSaving) return;
-    if (!hasChanges) {
+    if (!isDirty && avatar.kind === "none") {
       toast.info("No changes to save.");
       return;
     }
-    const errors = findFieldErrors(values);
-    setFieldErrors(errors);
-    if (Object.keys(errors).length > 0) return;
-    if (values.email !== user.email) setIsConfirmingEmail(true);
-    else await save();
+    await submitValid(event);
   };
 
   return {
-    values,
-    setField: <Field extends keyof AdminEditUserInput>(
-      field: Field,
-      value: AdminEditUserInput[Field],
-    ) => setValues((current) => ({ ...current, [field]: value })),
+    form,
     setAvatar,
-    fieldErrors,
-    submitError,
     submit,
-    save,
     isSaving,
-    isConfirmingEmail,
-    cancelEmailChange: () => setIsConfirmingEmail(false),
+    awaitingEmailConfirm,
+    confirmEmailChange: () => awaitingEmailConfirm && save(awaitingEmailConfirm),
+    cancelEmailChange: () => setAwaitingEmailConfirm(null),
   };
 }

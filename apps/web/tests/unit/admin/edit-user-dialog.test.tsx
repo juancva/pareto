@@ -94,6 +94,21 @@ describe("EditUserDialog", () => {
     expect(screen.getByRole("dialog").querySelector("form")).toHaveAttribute("novalidate");
   });
 
+  it("shows the first error when the admin leaves the field, then updates it while typing", async () => {
+    renderDialog();
+    type("First name", "G");
+    expect(screen.queryByText("First name must be at least 2 characters")).toBeNull();
+    fireEvent.blur(screen.getByLabelText("First name"));
+    expect(await screen.findByText("First name must be at least 2 characters")).toBeInTheDocument();
+    expect(screen.getByLabelText("First name")).toBeInvalid();
+
+    type("First name", "Grace");
+    await waitFor(() =>
+      expect(screen.queryByText("First name must be at least 2 characters")).toBeNull(),
+    );
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it("sends the version that was on screen when the dialog opened", async () => {
     const { onClose } = renderDialog();
     type("First name", "Grace");
