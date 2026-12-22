@@ -3,10 +3,12 @@ import { redirect } from "next/navigation";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 import { ConfirmLinkButton } from "@/components/auth/confirm-link-button";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { confirmEmailLinkAction } from "@/lib/auth/confirm-action";
 import { parseConfirmLink } from "@/lib/auth/confirm-link";
 import { logError } from "@/lib/logging";
+import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Confirm it's you" };
 
@@ -57,6 +59,11 @@ export default async function Page({
     redirect("/error?reason=invalid-params");
   }
 
+  const supabase = await createClient();
+  const {
+    data: { user: signedInUser },
+  } = await supabase.auth.getUser();
+
   const copy = COPY_BY_TYPE[link.type];
   const signupFlags = ["consent", "welcome"].filter((flag) => params.get(flag) === "1");
 
@@ -68,7 +75,16 @@ export default async function Page({
           <CardTitle className="text-2xl">Confirm it&rsquo;s you</CardTitle>
           <CardDescription>{copy.description}</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="flex flex-col gap-4">
+          {signedInUser && (
+            <Alert>
+              <AlertDescription>
+                You are signed in as {signedInUser.email ?? "another account"}. If this link belongs
+                to a different account, continuing replaces that session. Continue only if you asked
+                for this link.
+              </AlertDescription>
+            </Alert>
+          )}
           <form action={confirmEmailLinkAction}>
             <input type="hidden" name="token_hash" value={link.tokenHash} />
             <input type="hidden" name="type" value={link.type} />

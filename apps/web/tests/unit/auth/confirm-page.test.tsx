@@ -2,14 +2,17 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { redirect } from "next/navigation";
 
-const { mockVerifyOtp, mockLogError, mockConfirmAction } = vi.hoisted(() => ({
+const { mockVerifyOtp, mockGetUser, mockLogError, mockConfirmAction } = vi.hoisted(() => ({
   mockVerifyOtp: vi.fn(),
+  mockGetUser: vi.fn(),
   mockLogError: vi.fn(),
   mockConfirmAction: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: vi.fn().mockResolvedValue({ auth: { verifyOtp: mockVerifyOtp } }),
+  createClient: vi
+    .fn()
+    .mockResolvedValue({ auth: { verifyOtp: mockVerifyOtp, getUser: mockGetUser } }),
 }));
 vi.mock("@/lib/logging", () => ({ logError: mockLogError }));
 vi.mock("@/lib/auth/confirm-action", () => ({ confirmEmailLinkAction: mockConfirmAction }));
@@ -33,6 +36,7 @@ function submittedFields(): Record<string, FormDataEntryValue> {
 describe("/confirm page", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockGetUser.mockResolvedValue({ data: { user: null }, error: null });
     mockRedirect.mockImplementation((url) => {
       throw new Error(String(url));
     });
@@ -69,6 +73,20 @@ describe("/confirm page", () => {
       consent: "1",
       welcome: "1",
     });
+  });
+
+  it("warns which account is open and that the link may replace it", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { email: "maria@example.com" } }, error: null });
+    await openLink({ token_hash: "hash", type: "magiclink" });
+
+    expect(screen.getByRole("alert")).toHaveTextContent(/signed in as maria@example\.com/i);
+    expect(screen.getByRole("alert")).toHaveTextContent(/replaces/i);
+    expect(mockVerifyOtp).not.toHaveBeenCalled();
+  });
+
+  it("shows no warning when nobody is signed in", async () => {
+    await openLink({ token_hash: "hash", type: "magiclink" });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("never forwards an external destination", async () => {
