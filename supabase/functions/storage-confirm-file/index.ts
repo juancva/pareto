@@ -14,6 +14,9 @@ function explainRefusal(call: UserCall, fileId: string, error: { code: string; m
       409,
     );
   }
+  if (error.code === "55000") {
+    return call.fail("upload_incomplete", "The file did not finish uploading.", 409);
+  }
   if (error.code === "P0002") return call.fail("not_found", "File not found.", 404);
   if (isNotAuthorized(error)) return call.fail("forbidden", "Not authorized.", 403);
 

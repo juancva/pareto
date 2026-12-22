@@ -109,3 +109,23 @@ Deno.test({
     );
   },
 });
+
+Deno.test({
+  name: "a file that did not reach storage gets its own answer, not a generic failure",
+  sanitizeOps: false,
+  sanitizeResources: false,
+  async fn() {
+    await withStubbedFetch(
+      {
+        "/auth/v1/user": signedInUser,
+        "/rest/v1/rpc/confirm_user_file": () =>
+          Response.json({ code: "55000", message: "missing" }, { status: 500 }),
+      },
+      async () => {
+        const res = await handler(signedInRequest({ ...ENTITY, fileId: FILE_ID }));
+        assertEquals(res.status, 409);
+        assertEquals((await res.json()).error.code, "upload_incomplete");
+      },
+    );
+  },
+});
