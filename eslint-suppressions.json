@@ -4,11 +4,6 @@
       "count": 1
     }
   },
-  "apps/web/components/auth/auth-button.tsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "apps/web/components/data-table/cursor-pagination.tsx": {
     "max-params": {
       "count": 1
