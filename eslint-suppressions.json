@@ -103,9 +103,6 @@
   "supabase/functions/send-email-hook/index.ts": {
     "local/no-comments": {
       "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "supabase/functions/storage-confirm-file/index.ts": {

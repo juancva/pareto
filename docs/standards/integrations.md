@@ -150,7 +150,11 @@ await logAnalytics({ event: "ai.completion", metadata: { ...usage, model: settin
 
 Every email leaves through `supabase/functions/_shared/send-email-transport.ts`. The web app sends none.
 
-The hook has a template for every action it accepts, `invite` included: Supabase sends that one when you invite a user from its dashboard or `auth.admin.inviteUserByEmail`. There is no screen for it. After a user confirms an email change, Supabase Auth's own `email_changed` notification makes the hook write to the old address. An address changed by an admin does not trigger it. There is no database trigger that sends email.
+With `double_confirm_changes` on in `supabase/config.toml`, an email change sends two emails: Supabase Auth names the hashes backwards, so `token_hash_new` goes to the current address and `token_hash` to the new one. With it off, only the new address gets a link. If one of the two fails the hook answers 502, and a retry within five minutes with the same hashes repeats only that one. Reauthentication sends the six-digit code and no link.
+
+The hook has a template for every action it accepts. For any other, such as the password, phone, identity or MFA notifications, it sends nothing, logs `no_template_for_action` and answers 422. Those notifications are off in `supabase/config.toml`; Supabase Auth completes the change even when the hook refuses one, so add the template before you turn one on.
+
+`invite` has a template too: Supabase sends that one when you invite a user from its dashboard or `auth.admin.inviteUserByEmail`. There is no screen for it. After a user confirms an email change, Supabase Auth's own `email_changed` notification makes the hook write to the old address. An address changed by an admin does not trigger it. There is no database trigger that sends email.
 
 `send-welcome-email` verifies the session like the storage functions do and writes only to that user, at the address Supabase Auth returns, once it is confirmed. It takes no parameters and prints no text the user wrote: anyone can sign up with another person's address, so a name in the email would carry a stranger's message. The app waits at most three seconds for it, and a failure is logged without stopping the signup. It sends nothing when `has_welcome_email` finds an earlier one or the `email_welcome_enabled` flag is off. Two requests at the same moment both pass that check, so each send carries the `Idempotency-Key` `welcome-email/<user id>`: for 24 hours Resend sends one email per key and ignores the rest.
 

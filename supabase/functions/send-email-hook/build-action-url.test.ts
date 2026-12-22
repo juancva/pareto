@@ -24,12 +24,6 @@ Deno.test("email_change -> /confirm?type=email_change", () => {
   assertEquals(url.searchParams.get("token_hash"), TH);
 });
 
-Deno.test("reauthentication maps to magiclink (route has no reauth confirm type)", () => {
-  const url = new URL(buildActionUrl("reauthentication", TH, SITE, null));
-  assertEquals(url.searchParams.get("type"), "magiclink");
-  assertEquals(url.searchParams.get("token_hash"), TH);
-});
-
 Deno.test("signup -> /confirm?type=signup with default next", () => {
   const url = new URL(buildActionUrl("signup", TH, SITE, null));
   assertEquals(url.searchParams.get("type"), "signup");
