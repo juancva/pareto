@@ -1,5 +1,6 @@
 import { OrderedList } from "@tiptap/extension-list";
 import { Typography } from "@tiptap/extension-typography";
+import type { Mark } from "@tiptap/react";
 import { Placeholder, Selection } from "@tiptap/extensions";
 import { StarterKit, type StarterKitOptions } from "@tiptap/starter-kit";
 
@@ -11,6 +12,8 @@ type StarterKitFormat = Exclude<
   "document" | "dropcursor" | "gapcursor" | "listKeymap" | "text" | "trailingNode" | "undoRedo"
 >;
 
+const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+
 const SAVED_FORMATS = {
   paragraph: { HTMLAttributes: { class: "text-node" } },
   hardBreak: {},
@@ -21,7 +24,8 @@ const SAVED_FORMATS = {
   link: {
     enableClickSelection: true,
     openOnClick: false,
-    isAllowedUri: (url: string) => RICH_TEXT_LINK_REGEXP.test(url),
+    defaultProtocol: "https",
+    isAllowedUri: (url: string) => RICH_TEXT_LINK_REGEXP.test(url) || !HAS_SCHEME.test(url),
     HTMLAttributes: { class: "link", target: null, rel: null },
   },
   bulletList: { HTMLAttributes: { class: "list-node" } },
@@ -38,9 +42,25 @@ const UNSAVED_FORMATS = {
 
 const PlainOrderedList = OrderedList.extend({ addAttributes: () => ({}) });
 
+const SAVED_LINK_RULE = {
+  tag: "a[href]",
+  getAttrs: (element: HTMLElement) =>
+    RICH_TEXT_LINK_REGEXP.test(element.getAttribute("href") ?? "") ? null : false,
+} as const;
+
+const StarterKitWithSavedLinks = StarterKit.extend({
+  addExtensions() {
+    return (this.parent?.() ?? []).map((extension) =>
+      extension.name === "link"
+        ? (extension as Mark).extend({ parseHTML: () => [SAVED_LINK_RULE] })
+        : extension,
+    );
+  },
+});
+
 export function createRichTextExtensions(placeholder: string) {
   return [
-    StarterKit.configure({
+    StarterKitWithSavedLinks.configure({
       ...SAVED_FORMATS,
       ...UNSAVED_FORMATS,
       orderedList: false,

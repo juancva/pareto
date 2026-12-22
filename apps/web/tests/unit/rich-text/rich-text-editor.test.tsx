@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import type { Editor } from "@tiptap/react";
 
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -103,6 +104,29 @@ describe("RichTextEditor", () => {
     fireEvent.change(screen.getByLabelText("Text (optional)"), { target: { value: "Policy" } });
     fireEvent.click(screen.getByRole("button", { name: "Save link" }));
     expect(savedHtml()).toBe('<p><a href="https://example.com/a">Policy</a></p>');
+  });
+
+  it.each([
+    ["example.com", "https://example.com"],
+    ["legal@example.com", "mailto:legal@example.com"],
+    ["http://example.com/a", "http://example.com/a"],
+  ])("keeps the link made by typing or pasting %s", async (text, href) => {
+    const { textbox, savedHtml } = await renderEditor("");
+    const { editor } = textbox as HTMLElement & { editor: Editor };
+    const { view } = editor;
+    for (const character of `${text} `) view.dispatch(view.state.tr.insertText(character));
+    expect(savedHtml()).toContain(`<a href="${href}">${text}</a>`);
+
+    editor.commands.clearContent();
+    view.pasteText(text, new Event("paste") as ClipboardEvent);
+    expect(savedHtml()).toBe(`<p><a href="${href}">${text}</a></p>`);
+  });
+
+  it("makes no link from a scheme that saving drops", async () => {
+    const { textbox } = await renderEditor("");
+    const { view } = (textbox as HTMLElement & { editor: Editor }).editor;
+    view.pasteText("ftp://example.com/a ", new Event("paste") as ClipboardEvent);
+    expect(textbox.querySelector("a")).toBeNull();
   });
 
   it("refuses a link that saving would drop", async () => {
