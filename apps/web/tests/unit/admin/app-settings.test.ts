@@ -43,6 +43,7 @@ beforeEach(() => {
 });
 
 import { upsertAppSettingAction } from "@/lib/actions/app-settings";
+import { updateNotificationFlagAction } from "@/lib/actions/notification-flags";
 
 describe("upsertAppSettingAction — discriminated union (Wave 3A)", () => {
   it("accepts a valid app_name string value", async () => {
@@ -188,37 +189,16 @@ describe("upsertAppSettingAction — auth_magic_link_enabled variant", () => {
   });
 });
 
-describe("upsertAppSettingAction — audit trail", () => {
-  it("writes a fire-and-forget audit entry post-rpc with the key as entityId", async () => {
-    await upsertAppSettingAction({
-      key: "app_name",
-      value: "Pareto",
-      isPublic: true,
+describe("audit trail of a setting", () => {
+  it("is written by the database functions, so the actions add no second row", async () => {
+    const saved = await upsertAppSettingAction({ key: "app_name", value: "Pareto" });
+    const switched = await updateNotificationFlagAction({
+      key: "email_welcome_enabled",
+      value: true,
     });
 
-    expect(mockLogAudit).toHaveBeenCalledWith(
-      expect.objectContaining({
-        userId: "u1",
-        action: "setting.updated",
-        entityType: "setting",
-        entityId: "app_name",
-        afterData: expect.objectContaining({
-          value: "Pareto",
-          isPublic: true,
-        }),
-      }),
-    );
-  });
-
-  it("does not write an audit entry when the RPC fails", async () => {
-    mockRpc.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
-
-    await upsertAppSettingAction({
-      key: "app_name",
-      value: "Pareto",
-      isPublic: true,
-    });
-
+    expect([saved.error, switched.error]).toEqual([null, null]);
+    expect(mockRpc).toHaveBeenCalledTimes(2);
     expect(mockLogAudit).not.toHaveBeenCalled();
   });
 });

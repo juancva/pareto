@@ -69,13 +69,14 @@ The matrix above picks the layer. This table says who writes the audit row.
 | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
 | A role or an account status                                                       | The RPC itself, in the same transaction (ADR-0139): `update_user_app_role`, `update_member_role`, `deactivate_user`, `reactivate_user` | Nothing is lost: the change and its row succeed or fail together |
 | Another user's name or photo, changed by an admin                                 | Also the RPC (`admin_update_user_profile`), because the browser calls it directly and no server code runs after it                     | Same                                                             |
+| An app setting or a notification flag                                             | Also the RPC (`upsert_app_setting`, `update_notification_flag`), for the same reason                                                   | Same                                                             |
 | Anything else that goes through a Server Action or a Route Handler                | The server code, with `logAudit()` after the change succeeds. It can add what only the server knows, such as the IP address            | The change stays and the row is lost. Accepted                   |
 | The user's own profile or organization name, through an RPC called by the browser | Nobody. `update_my_profile` and `update_my_organization_name` are not audited                                                          | A fork that needs full coverage (SOC 2, HIPAA) must add it       |
 
 **Rules:**
 
 1. Only the web app will ever make the change? A Server Action is possible, if it passes the 2-year test. Otherwise call an RPC, or an Edge Function when SQL cannot express it.
-2. A new RPC that changes a role or an account status inserts its own audit row. Do the same for money.
+2. A new RPC that changes a role, an account status or an app setting inserts its own audit row. Do the same for money.
 3. Inside an RPC, insert into `public.audit_logs` directly. `log_audit_event` accepts only internal roles, so it rejects a call that started with a signed-in user.
 4. Write the row in one place: an RPC that inserts it has no `logAudit()` after it.
 
