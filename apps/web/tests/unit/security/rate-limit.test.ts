@@ -190,6 +190,21 @@ describe("checkRateLimit (Deno _shared/rate-limit.ts)", () => {
     expect(result.allowed).toBe(true);
     expect(result.remaining).toBe(4);
   });
+
+  it("evicts flood keys, not a returning user whose window just expired and restarted", async () => {
+    const { checkRateLimit } = await freshDenoLimiter();
+    const userConfig = { maxRequests: 5, windowSeconds: 10 };
+    const floodConfig = { maxRequests: 5, windowSeconds: 3_600 };
+
+    checkRateLimit("returning-user", userConfig);
+    for (let i = 0; i < 9_999; i++) checkRateLimit(`flood-${i}`, floodConfig);
+
+    vi.advanceTimersByTime(11_000);
+    checkRateLimit("returning-user", userConfig);
+    checkRateLimit("flood-overflow", floodConfig);
+
+    expect(checkRateLimit("returning-user", userConfig).remaining).toBe(3);
+  });
 });
 
 describe("rateLimitKeyFromRequest (Deno helper)", () => {

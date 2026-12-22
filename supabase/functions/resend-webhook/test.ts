@@ -139,3 +139,39 @@ Deno.test("valid signature, unknown event type returns 200 ignored (no DB)", asy
   assertEquals(json.error, null);
   assertEquals(json.data.ignored, true);
 });
+
+Deno.test("signature guesses use up the caller's rate limit", async () => {
+  Deno.env.set("RESEND_WEBHOOK_SECRET", SECRET);
+  const guess = () =>
+    handler(
+      makeRequest({
+        ip: "10.0.0.8",
+        svixId: "msg_guess",
+        svixTimestamp: nowTs(),
+        svixSignature: "v1," + btoa("wrong"),
+        body: "{}",
+      }),
+    );
+
+  const statuses: number[] = [];
+  for (let i = 0; i < 61; i++) statuses.push((await guess()).status);
+
+  assertEquals(new Set(statuses.slice(0, 60)), new Set([401]));
+  assertEquals(statuses[60], 429);
+});
+
+Deno.test("the signature is checked over the raw bytes, not over re-serialized JSON", async () => {
+  Deno.env.set("RESEND_WEBHOOK_SECRET", SECRET);
+  const ts = nowTs();
+  const body = '{ "type": "email.not_tracked",\n  "data": { "email_id": "e1" } }';
+  const res = await handler(
+    makeRequest({
+      ip: "10.0.0.9",
+      svixId: "msg_raw",
+      svixTimestamp: ts,
+      svixSignature: await svixSign("msg_raw", ts, body),
+      body,
+    }),
+  );
+  assertEquals(res.status, 200);
+});

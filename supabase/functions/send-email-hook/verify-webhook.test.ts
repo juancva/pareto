@@ -140,3 +140,23 @@ Deno.test("non-v1 signature version is ignored", async () => {
   const result = await verifyStandardWebhook(BODY, headers, SECRET);
   assertEquals(result, { valid: false, reason: "signature_mismatch" });
 });
+
+Deno.test("an undecodable secret is rejected and nothing about it is logged", async () => {
+  const methods = ["log", "info", "warn", "error", "debug"] as const;
+  const originals = methods.map((method) => console[method]);
+  const logged: unknown[] = [];
+  for (const method of methods) console[method] = (...args: unknown[]) => logged.push(args);
+
+  try {
+    const result = await verifyStandardWebhook(
+      BODY,
+      { id: "msg_1", timestamp: nowTs(), signature: "v1,x" },
+      "v1,whsec_%not-base64%",
+    );
+    assertEquals(result, { valid: false, reason: "secret_decode_failed" });
+  } finally {
+    methods.forEach((method, index) => (console[method] = originals[index]));
+  }
+
+  assertEquals(logged, []);
+});
