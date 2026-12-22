@@ -133,7 +133,7 @@ WORKTREE_SLOT=$(detect_worktree_slot)
 export SUPABASE_WORKTREE_SLOT="$WORKTREE_SLOT"
 
 print_config_restore_steps() {
-  echo -e "    ${YELLOW}Restore it, then run pnpm dev:start again:${NC}" >&2
+  echo -e "    ${YELLOW}Save any edit of yours in it, restore it, then run pnpm dev:start again:${NC}" >&2
   echo -e "    ${YELLOW}  git update-index --no-skip-worktree $CONFIG${NC}" >&2
   echo -e "    ${YELLOW}  git checkout $CONFIG${NC}" >&2
 }
