@@ -2,9 +2,10 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { open, setCookie, waitForUrlContains, close } from "./auth/helpers/agent-browser";
 import { provisionOAuthFixture, type FixtureHandle } from "./auth/fixtures/oauth-session";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { suiteAddress } from "../utils/suite-address";
 
 const RUN = requireSuiteEnv("E2E");
-const APP_URL = process.env.APP_URL ?? "http://localhost:3000";
+const APP_URL = suiteAddress("APP_URL");
 const E2E_TEST_TIMEOUT_MS = 60_000;
 
 async function assertAppReachable(): Promise<void> {

@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
-const SUPABASE_URL = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
+const SUPABASE_URL = suiteAddress("SUPABASE_URL");
 const SETTING_KEY = `audited_${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
 const FLAG_KEY = "email_welcome_enabled";
 const LONG_AGO = "2001-01-01T00:00:00Z";

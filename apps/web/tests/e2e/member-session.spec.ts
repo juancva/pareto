@@ -11,9 +11,10 @@ import {
 import { createAdminClient } from "./auth/helpers/supabase-admin";
 import { provisionOAuthFixture, type FixtureHandle } from "./auth/fixtures/oauth-session";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { suiteAddress } from "../utils/suite-address";
 
 const RUN = requireSuiteEnv("E2E");
-const APP_URL = process.env.APP_URL ?? "http://localhost:3000";
+const APP_URL = suiteAddress("APP_URL");
 const E2E_TEST_TIMEOUT_MS = 90_000;
 const PROFILE_PATH = "/portal/account/profile";
 const DECLINE_COOKIES = '[aria-label="Cookie consent"] button:first-of-type';

@@ -6,9 +6,10 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { runSqlLocally } from "@/tests/utils/run-sql";
+import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
-const SUPABASE_URL = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
+const SUPABASE_URL = suiteAddress("SUPABASE_URL");
 const CONTENT = "%PDF";
 const UPLOAD = {
   fileName: "Año 1 (versión final).pdf",
@@ -18,7 +19,7 @@ const UPLOAD = {
 };
 
 const newClient = (key: string | undefined) =>
-  createClient(SUPABASE_URL, key ?? "", {
+  createClient(SUPABASE_URL, key || "unset", {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 

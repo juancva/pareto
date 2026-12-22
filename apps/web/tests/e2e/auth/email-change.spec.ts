@@ -12,9 +12,10 @@ import { clearMailpit, getEmailLink } from "./helpers/mailpit";
 import { createAdminClient } from "./helpers/supabase-admin";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("E2E");
-const APP_URL = process.env.APP_URL ?? "http://localhost:3000";
+const APP_URL = suiteAddress("APP_URL");
 
 const E2E_TEST_TIMEOUT_MS = 120_000;
 

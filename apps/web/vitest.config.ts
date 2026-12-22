@@ -2,8 +2,9 @@ import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import path from "path";
 import { setLocalAddresses } from "./tests/utils/set-local-addresses";
+import { isSuiteOn } from "./tests/utils/suite-address";
 
-if (process.env.E2E === "1" || process.env.SUPABASE_INTEGRATION === "1") setLocalAddresses();
+if (isSuiteOn()) setLocalAddresses();
 
 export default defineConfig({
   plugins: [react()],
