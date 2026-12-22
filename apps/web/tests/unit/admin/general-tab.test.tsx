@@ -48,7 +48,7 @@ it("drops the message of a failed save once a later one works", async () => {
   fireEvent.change(input(), { target: { value: "Initech" } });
   fireEvent.click(save());
   await screen.findByRole("alert");
-  fireEvent.click(save());
+  fireEvent.click(await screen.findByRole("button", { name: "Save" }));
   await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
 });
 
