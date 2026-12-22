@@ -16,16 +16,18 @@ export function validateRedirectUrl(url: string | null, fallback?: string): stri
 
   if (/[\x00-\x1F\x7F]/.test(url)) return safeFallback;
 
+  let resolvedPath: string;
   try {
     const parsed = new URL(url, "http://n");
     if (parsed.host !== "n") return safeFallback;
+    resolvedPath = parsed.pathname;
   } catch {
     return safeFallback;
   }
 
-  if (
-    RELOGIN_AUTH_ROUTES.some((r) => url === r || url.startsWith(`${r}?`) || url.startsWith(`${r}/`))
-  ) {
+  if (resolvedPath.startsWith("//")) return safeFallback;
+
+  if (RELOGIN_AUTH_ROUTES.some((r) => resolvedPath === r || resolvedPath.startsWith(`${r}/`))) {
     return safeFallback;
   }
 
