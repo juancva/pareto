@@ -57,7 +57,7 @@ slot_in_use_by_other() {
   local slot_database
   slot_database="supabase_db_$(config_project_id "$CONFIG")-${slot}"
 
-  if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$slot_database"; then
+  if docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx "$slot_database"; then
     return 0
   fi
 
@@ -90,16 +90,22 @@ is_linked_worktree() {
   [ ! "$git_dir" -ef "$common_dir" ]
 }
 
+assert_forced_slot_is_valid() {
+  if [ -z "${SUPABASE_WORKTREE_SLOT:-}" ]; then
+    return
+  fi
+  if ! is_valid_slot "$SUPABASE_WORKTREE_SLOT"; then
+    echo -e "${RED}SUPABASE_WORKTREE_SLOT=${SUPABASE_WORKTREE_SLOT} is invalid: must be a single digit, 1-9 in a worktree (0 is the main checkout).${NC}" >&2
+    exit 1
+  fi
+  if [ "$SUPABASE_WORKTREE_SLOT" = "0" ] && is_linked_worktree; then
+    echo -e "${RED}Slot 0 belongs to the main checkout. In a worktree use a slot 1-9, or leave SUPABASE_WORKTREE_SLOT out to get a free one.${NC}" >&2
+    exit 1
+  fi
+}
+
 detect_worktree_slot() {
   if [ -n "${SUPABASE_WORKTREE_SLOT:-}" ]; then
-    if ! is_valid_slot "$SUPABASE_WORKTREE_SLOT"; then
-      echo -e "${RED}SUPABASE_WORKTREE_SLOT=${SUPABASE_WORKTREE_SLOT} is invalid: must be a single digit, 1-9 in a worktree (0 is the main checkout).${NC}" >&2
-      exit 1
-    fi
-    if [ "$SUPABASE_WORKTREE_SLOT" = "0" ] && is_linked_worktree; then
-      echo -e "${RED}Slot 0 belongs to the main checkout. In a worktree use a slot 1-9, or leave SUPABASE_WORKTREE_SLOT out to get a free one.${NC}" >&2
-      exit 1
-    fi
     echo "$SUPABASE_WORKTREE_SLOT"
     return
   fi
@@ -133,6 +139,38 @@ detect_worktree_slot() {
   echo -e "${YELLOW}Or force one with: SUPABASE_WORKTREE_SLOT=N pnpm dev:start${NC}" >&2
   exit 1
 }
+
+assert_forced_slot_is_valid
+
+echo -n "  Docker Desktop ......... "
+if ! docker info > /dev/null 2>&1; then
+  echo -e "${RED}FAIL${NC} - not running"
+  if [[ "$OSTYPE" == darwin* ]]; then
+    echo "    Opening Docker Desktop..."
+    open -a Docker
+  elif command -v cmd.exe >/dev/null 2>&1; then
+    echo "    Starting Docker Desktop via WSL2..."
+    cmd.exe /c "start" "Docker Desktop" 2>/dev/null || true
+  elif command -v systemctl >/dev/null 2>&1; then
+    echo "    Starting Docker via systemctl (may require sudo)..."
+    sudo systemctl start docker 2>/dev/null || true
+  else
+    echo "    Start Docker manually, then re-run this script."
+    exit 1
+  fi
+  WAIT=0
+  while ! docker info > /dev/null 2>&1; do
+    sleep 2
+    WAIT=$((WAIT + 2))
+    if [ $WAIT -ge 120 ]; then
+      echo -e "    ${RED}Docker did not start after 120s. Open it manually and retry.${NC}"
+      exit 1
+    fi
+  done
+  echo -e "    ${GREEN}OK - ready (${WAIT}s)${NC}"
+else
+  echo -e "${GREEN}OK - running${NC}"
+fi
 
 lock_slot_choice
 WORKTREE_SLOT=$(detect_worktree_slot)
@@ -252,36 +290,6 @@ if [ "$WORKTREE_SLOT" != "0" ]; then
 fi
 echo "========================================="
 echo ""
-
-echo -n "  Docker Desktop ......... "
-if ! docker info > /dev/null 2>&1; then
-  echo -e "${RED}FAIL${NC} - not running"
-  if [[ "$OSTYPE" == darwin* ]]; then
-    echo "    Opening Docker Desktop..."
-    open -a Docker
-  elif command -v cmd.exe >/dev/null 2>&1; then
-    echo "    Starting Docker Desktop via WSL2..."
-    cmd.exe /c "start" "Docker Desktop" 2>/dev/null || true
-  elif command -v systemctl >/dev/null 2>&1; then
-    echo "    Starting Docker via systemctl (may require sudo)..."
-    sudo systemctl start docker 2>/dev/null || true
-  else
-    echo "    Start Docker manually, then re-run this script."
-    exit 1
-  fi
-  WAIT=0
-  while ! docker info > /dev/null 2>&1; do
-    sleep 2
-    WAIT=$((WAIT + 2))
-    if [ $WAIT -ge 120 ]; then
-      echo -e "    ${RED}Docker did not start after 120s. Open it manually and retry.${NC}"
-      exit 1
-    fi
-  done
-  echo -e "    ${GREEN}OK - ready (${WAIT}s)${NC}"
-else
-  echo -e "${GREEN}OK - running${NC}"
-fi
 
 # GoTrue and the edge runtime read these from the shell at `supabase start`, not from the file.
 echo -n "  Function env ........... "

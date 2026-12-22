@@ -318,6 +318,27 @@ describe("dev-start.sh when several checkouts start", () => {
     expect(slotOf(back)).toBe(slot);
   });
 
+  it("starts Docker before it chooses a slot, so it sees the databases that come up with it", () => {
+    setup(config);
+    const [removed, worktree] = worktreesWithTheSameFirstSlot();
+    devStart(undefined, removed);
+    const slot = slotOf(removed);
+    git("worktree", "remove", "--force", removed);
+    const started = join(sandbox, "docker-started");
+    for (const command of ["open", "sudo", "systemctl"]) stub(command, `touch "${started}"`);
+    stub("sleep", "");
+    stub(
+      "docker",
+      `[ -f "${started}" ] || exit 1
+case "$*" in "ps -a "*) echo supabase_db_pareto-${slot} ;; esac`,
+    );
+    stub("supabase", "");
+
+    devStart(undefined, worktree);
+    expect(slotOf(worktree)).toBeGreaterThan(0);
+    expect(slotOf(worktree)).not.toBe(slot);
+  });
+
   it("says how to return to the same slot when the config has to be restored", () => {
     setup(config);
     const worktree = addWorktree("restored");
