@@ -2,10 +2,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
-const SUPABASE_URL = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
+const SUPABASE_URL = suiteAddress("SUPABASE_URL");
 const PASSWORD = "Ab12345678.";
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 

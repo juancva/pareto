@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
+import { suiteAddress } from "../utils/suite-address";
 
 const BIN = process.env.AGENT_BROWSER_BIN ?? "agent-browser";
-const APP_URL = process.env.APP_URL ?? "http://localhost:3000";
+const APP_URL = suiteAddress("APP_URL");
 
 export async function setup(): Promise<void> {
   try {

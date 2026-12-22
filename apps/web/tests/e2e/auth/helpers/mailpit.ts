@@ -1,4 +1,6 @@
-const MAILPIT_BASE = process.env.MAILPIT_URL;
+import { suiteAddress } from "../../../utils/suite-address";
+
+const MAILPIT_BASE = suiteAddress("MAILPIT_URL");
 
 export interface MailpitAddress {
   Name: string;

@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
@@ -17,7 +18,7 @@ const REFUSED = { code: "42501", message: expect.stringContaining("is append-onl
 
 describe.skipIf(!RUN)("evidence cannot be rewritten, even by service_role (integration)", () => {
   const service = createClient(
-    process.env.SUPABASE_URL ?? "http://127.0.0.1:54321",
+    suiteAddress("SUPABASE_URL"),
     process.env.SUPABASE_SERVICE_ROLE_KEY || "unset",
     { auth: { persistSession: false, autoRefreshToken: false } },
   );

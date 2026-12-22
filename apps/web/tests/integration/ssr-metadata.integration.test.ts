@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { suiteAddress } from "../utils/suite-address";
 
 const RUN = process.env.SSR_SMOKE === "1";
-const BASE_URL = process.env.TEST_BASE_URL ?? "http://localhost:3000";
+const BASE_URL = suiteAddress("APP_URL");
 
 type Route = {
   path: string;

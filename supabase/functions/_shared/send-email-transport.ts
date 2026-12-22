@@ -22,7 +22,13 @@ function resolveMailpitHost(): string {
   return Deno.env.get("MAILPIT_HOST") ?? "host.docker.internal";
 }
 
-const MAILPIT_PORT = Number(Deno.env.get("MAILPIT_PORT")) || 54325;
+const SET_MAILPIT_PORT =
+  "Check `smtp_port` under `[local_smtp]` in supabase/config.toml, then run " +
+  "`supabase stop && pnpm dev:start`: it copies that port to MAILPIT_PORT.";
+
+function captureFailed(message: string): TransportResult {
+  return { data: null, error: { code: "EMAIL_TRANSPORT_LOCAL", message } };
+}
 
 async function rawSmtpSend(host: string, port: number, payload: TransportPayload): Promise<void> {
   const stripCRLF = (s: string) => s.replace(/[\r\n]+/g, " ").trim();
@@ -80,10 +86,16 @@ async function rawSmtpSend(host: string, port: number, payload: TransportPayload
 
 async function sendViaMailpit(payload: TransportPayload): Promise<TransportResult> {
   const host = resolveMailpitHost();
+  const port = Number(Deno.env.get("MAILPIT_PORT"));
+  if (!port) {
+    const message = `MAILPIT_PORT is not set, so no email was captured. ${SET_MAILPIT_PORT}`;
+    logger.error("email-transport:mailpit", message, { subject: payload.subject });
+    return captureFailed(message);
+  }
   const startTime = Date.now();
 
   try {
-    await rawSmtpSend(host, MAILPIT_PORT, payload);
+    await rawSmtpSend(host, port, payload);
 
     const durationMs = Date.now() - startTime;
     const devId = `mailpit_${Date.now()}`;
@@ -101,7 +113,7 @@ async function sendViaMailpit(payload: TransportPayload): Promise<TransportResul
 
     logger.error("email-transport:mailpit", "Mailpit SMTP send failed", {
       host,
-      port: MAILPIT_PORT,
+      port,
       subject: payload.subject,
       durationMs,
       error: message,
@@ -109,13 +121,10 @@ async function sendViaMailpit(payload: TransportPayload): Promise<TransportResul
 
     const userMessage =
       message.includes("Connection refused") || message.includes("ECONNREFUSED")
-        ? `Mailpit SMTP unreachable at ${host}:${MAILPIT_PORT}. Did you uncomment smtp_port = 54325 in config.toml and restart Supabase local?`
+        ? `Mailpit SMTP unreachable at ${host}:${port}. ${SET_MAILPIT_PORT}`
         : "Local email capture failed. Check Mailpit SMTP config.";
 
-    return {
-      data: null,
-      error: { code: "EMAIL_TRANSPORT_LOCAL", message: userMessage },
-    };
+    return captureFailed(userMessage);
   }
 }
 

@@ -1,8 +1,9 @@
 import { createClient, type Session } from "@supabase/supabase-js";
 import { MAX_CHUNK_SIZE, createChunks } from "@supabase/ssr";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
+import { suiteAddress } from "../../../utils/suite-address";
 
-const SUPABASE_URL = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
+const SUPABASE_URL = suiteAddress("SUPABASE_URL");
 
 const PUBLISHABLE_KEY =
   process.env.SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH";

@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import { FILE_UPLOAD_MAX_SIZE_BYTES, FILE_UPLOAD_MIME_TYPES } from "@repo/storage";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
-const SUPABASE_URL = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
+const SUPABASE_URL = suiteAddress("SUPABASE_URL");
 const FIVE_MB = 5 * 1024 * 1024;
 
 const PRIVATE_FILES = {

@@ -1,12 +1,13 @@
 import { expect, it } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
 it.skipIf(!RUN)("every public table has row level security on (integration)", async () => {
   const service = createClient(
-    process.env.SUPABASE_URL ?? "http://127.0.0.1:54321",
+    suiteAddress("SUPABASE_URL"),
     process.env.SUPABASE_SERVICE_ROLE_KEY ?? "",
     { auth: { persistSession: false, autoRefreshToken: false } },
   );
