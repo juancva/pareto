@@ -193,14 +193,15 @@ DROP removes all grants, always re-GRANT after. Use `RETURNS TABLE(...)` over `R
 **New object grants** (Supabase 2026: no auto-grant to Data API):
 
 ```sql
--- ✅ Every new table: enable RLS + explicit grants; missing = 404 / 42501. Clients only read
+-- ✅ Every new table: enable and force RLS + explicit grants; missing = 404 / 42501. Clients only read
 ALTER TABLE public.your_table ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.your_table FORCE ROW LEVEL SECURITY;
 GRANT SELECT ON TABLE public.your_table TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.your_table TO service_role;
 -- anon ONLY with a matching anon-facing RLS policy
 
 -- ✅ New RPC: EXECUTE is no longer auto-granted
-REVOKE EXECUTE ON FUNCTION public.your_fn(...) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION public.your_fn(...) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.your_fn(...) TO authenticated;
 ```
 
