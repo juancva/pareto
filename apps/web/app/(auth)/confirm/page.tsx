@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 import { ConfirmLinkForm } from "@/components/auth/confirm-link-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { parseConfirmLink } from "@/lib/auth/confirm-link";
-import { logError } from "@/lib/logging";
+import { requireConfirmLink } from "@/lib/auth/require-confirm-link";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Confirm it's you" };
@@ -44,19 +42,7 @@ export default async function Page({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const params = new URLSearchParams();
-  for (const [name, value] of Object.entries(await searchParams)) {
-    if (typeof value === "string") params.set(name, value);
-  }
-
-  const link = parseConfirmLink(params);
-  if (!link) {
-    void logError("auth/confirm", "Missing or invalid OTP params", {
-      rawType: params.get("type")?.slice(0, 50) ?? null,
-      hasTokenHash: params.has("token_hash"),
-    });
-    redirect("/error?reason=invalid-params");
-  }
+  const { link, params } = requireConfirmLink(Object.entries(await searchParams));
 
   const supabase = await createClient();
   const {

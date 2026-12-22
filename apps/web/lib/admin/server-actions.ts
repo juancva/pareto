@@ -4,7 +4,7 @@ import { z } from "zod/v4";
 
 import { env } from "@/lib/env";
 import { logAudit, logError } from "@/lib/logging";
-import { requireAdminAction } from "@/lib/auth/action-guards";
+import { requireAdminAction, type ActiveUserContext } from "@/lib/auth/action-guards";
 import { createServiceClient } from "@/lib/supabase/service";
 import { recordRefusal } from "@/lib/audit/record-refusal";
 import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
@@ -17,11 +17,19 @@ export type AdminUserActionError =
   | "invalid_email"
   | "internal_error";
 
+const ATTEMPTED = {
+  recoveryLink: "admin-users.generate-recovery-link",
+  resetEmail: "admin-users.send-password-reset",
+  changeEmail: "admin-users.change-email",
+} as const;
+
+type AttemptedAction = (typeof ATTEMPTED)[keyof typeof ATTEMPTED];
+
 type AdminUserActionResult<T> =
   { data: T; error: null } | { data: null; error: AdminUserActionError };
 
 async function assertCanModifyUser(
-  attemptedAction: string,
+  attemptedAction: AttemptedAction,
   actorUserId: string,
   target: { id: string } | { email: string },
 ): Promise<
@@ -85,10 +93,10 @@ export async function generateRecoveryLinkAction(
     return { data: null, error: "invalid_input" };
   }
 
-  const ctx = await requireAdminAction("generateRecoveryLinkAction");
+  const ctx = await requireAdminAction(ATTEMPTED.recoveryLink);
   if ("error" in ctx) return { data: null, error: "forbidden" };
 
-  const guard = await assertCanModifyUser("generateRecoveryLinkAction", ctx.user.id, {
+  const guard = await assertCanModifyUser(ATTEMPTED.recoveryLink, ctx.user.id, {
     email: parsed.data.email,
   });
   if (!guard.ok) return { data: null, error: guard.error };
@@ -135,10 +143,10 @@ export async function sendPasswordResetEmailAction(
     return { data: null, error: "invalid_input" };
   }
 
-  const ctx = await requireAdminAction("sendPasswordResetEmailAction");
+  const ctx = await requireAdminAction(ATTEMPTED.resetEmail);
   if ("error" in ctx) return { data: null, error: "forbidden" };
 
-  const guard = await assertCanModifyUser("sendPasswordResetEmailAction", ctx.user.id, {
+  const guard = await assertCanModifyUser(ATTEMPTED.resetEmail, ctx.user.id, {
     email: parsed.data.email,
   });
   if (!guard.ok) return { data: null, error: guard.error };
@@ -174,10 +182,16 @@ const changeEmailInputSchema = z.object({
   newEmail: z.email(),
 });
 
-async function closeSessionsOfOther(targetUserId: string, actorId: string): Promise<void> {
-  if (targetUserId === actorId) return;
+async function readSessionId(ctx: ActiveUserContext): Promise<string | undefined> {
+  const { data } = await ctx.supabase.auth.getClaims();
+  return data?.claims.session_id;
+}
+
+async function closeSessionsExceptOwn(targetUserId: string, ctx: ActiveUserContext): Promise<void> {
+  const isSelf = targetUserId === ctx.user.id;
   const { error } = await createServiceClient().rpc("close_user_sessions", {
     p_user_id: targetUserId,
+    ...(isSelf ? { p_kept_session_id: await readSessionId(ctx) } : {}),
   });
   if (!error) return;
   void logError(
@@ -196,10 +210,10 @@ export async function changeUserEmailAction(
     return { data: null, error: "invalid_input" };
   }
 
-  const ctx = await requireAdminAction("changeUserEmailAction");
+  const ctx = await requireAdminAction(ATTEMPTED.changeEmail);
   if ("error" in ctx) return { data: null, error: "forbidden" };
 
-  const guard = await assertCanModifyUser("changeUserEmailAction", ctx.user.id, {
+  const guard = await assertCanModifyUser(ATTEMPTED.changeEmail, ctx.user.id, {
     id: parsed.data.userId,
   });
   if (!guard.ok) return { data: null, error: guard.error };
@@ -226,7 +240,7 @@ export async function changeUserEmailAction(
       return { data: null, error: mapAuthError(error) };
     }
 
-    await closeSessionsOfOther(guard.targetUserId, ctx.user.id);
+    await closeSessionsExceptOwn(guard.targetUserId, ctx);
 
     await logAudit({
       userId: ctx.user.id,
