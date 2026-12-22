@@ -64,14 +64,13 @@ Plain-text is mandatory on every send: pass `text` alongside `react`/`html`, gen
 
 ### Auth templates (Send Email Hook, Deno)
 
-What users receive comes from `supabase/functions/send-email-hook/templates/*.tsx`. They run in Deno, so they cannot import `EmailLayout`: they share the styles in `supabase/functions/_shared/email-styles.ts` and show the logo, or the app name when there is no logo.
+What users receive comes from `supabase/functions/send-email-hook/templates/*.tsx`. They run in Deno, so they cannot import `EmailLayout` from `apps/web`: they share the styles in `supabase/functions/_shared/email-styles.ts` and show the logo, or the app name when there is no logo.
 
 When you edit them:
 
 - Use the shared styles; no new inline hex.
 - Keep the anti-enumeration copy in `password-reset` and `email-change`: the text must not reveal whether an account exists.
 - Keep the action URL as it arrives in `actionUrl`. Never enable Resend click-tracking on auth emails: it rewrites the link and breaks the one-time token.
-- `invite` has no template; the hook answers 500 to it.
 
 ### Baked GoTrue templates (fallback, not what users receive)
 

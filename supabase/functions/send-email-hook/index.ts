@@ -16,6 +16,7 @@ import ConfirmationEmail from "./templates/confirmation.tsx";
 import MagicLinkEmail from "./templates/magic-link.tsx";
 import PasswordResetEmail from "./templates/password-reset.tsx";
 import EmailChangeEmail from "./templates/email-change.tsx";
+import InviteEmail from "./templates/invite.tsx";
 
 const MAX_BODY_BYTES = 32_768;
 
@@ -93,8 +94,11 @@ function selectTemplate(
         subject: "Confirm your new email",
         element: React.createElement(EmailChangeEmail, { ...props, newEmail }),
       };
-    default:
-      throw new Error(`No template for email_action_type "${actionType}"`);
+    case "invite":
+      return {
+        subject: "You have been invited",
+        element: React.createElement(InviteEmail, props),
+      };
   }
 }
 

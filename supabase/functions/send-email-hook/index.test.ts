@@ -135,7 +135,7 @@ Deno.test("email_change without new_email returns 400 (fail-closed)", async () =
   assertEquals(res.status, 400);
 });
 
-for (const action of ["signup", "recovery", "magiclink", "email_change"]) {
+for (const action of ["signup", "invite", "recovery", "magiclink", "email_change"]) {
   Deno.test(`renders and sends the ${action} email`, async () => {
     const realFetch = globalThis.fetch;
     const sent: { to: unknown; html: string }[] = [];
