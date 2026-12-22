@@ -1,8 +1,9 @@
-import { NEW_PASSWORD, PASSWORD, createUser, faults, sleep, sql, until } from "../backend.mjs";
-import { dropLive, failRpc, findUser, photo, restoreLive, rowAction, saveAppName, signedIn, signedInAdmin } from "../actions.mjs";
+import { NEW_PASSWORD, PASSWORD, changeProfile, createUser, faults, sleep, sql, until } from "../backend.mjs";
+import { dropLive, failRpc, findUser, photo, restoreLive, rowAction, saveAppName, signedIn, signedInAdmin, userMenu } from "../actions.mjs";
 
-const headerName = (page) => page.js("document.querySelector('[aria-label^=\"Open user menu\"]')?.getAttribute('aria-label')");
-const headerPhoto = (page) => page.js("document.querySelector('[aria-label^=\"Open user menu\"] img')?.src ?? null");
+const menuButton = `document.querySelector(${JSON.stringify(userMenu)})`;
+const headerName = (page) => page.js(`((el) => el ? (el.getAttribute('aria-label') ?? '') + ' ' + el.innerText : '')(${menuButton})`).then(String);
+const headerPhoto = (page) => page.js(`${menuButton}?.querySelector('img')?.src ?? null`);
 const objectsOf = (id) => Number(sql(`select count(*) from storage.objects where bucket_id='avatars' and name like '%${id}%'`));
 const avatarOf = (id) => sql(`select coalesce(avatar_url,'') from public.profiles where id='${id}'`);
 
@@ -51,7 +52,7 @@ export const walks = [
       sql(`update public.profiles set first_name=null, last_name=null where id='${nameless.id}'`);
       const other = make();
       await other.login(nameless.email);
-      await other.press('[aria-label^="Open user menu"]');
+      await other.press(userMenu);
       await sleep(400);
       await other.shot("menu-without-name");
       const menu = await other.js("document.querySelector('[role=menu]').innerText");
@@ -66,7 +67,7 @@ export const walks = [
     async run({ make, check }) {
       const member = await createUser("member-name");
       const org = sql("select organization_id from public.profiles where email='admin@example.com'");
-      sql(`update public.profiles set organization_id='${org}', org_role='member' where id='${member.id}'`);
+      await changeProfile(member.id, { organization_id: org, org_role: "member" });
       const before = sql(`select name from public.organizations where id='${org}'`);
       const page = make();
       await page.login(member.email);
@@ -124,7 +125,7 @@ export const walks = [
       await faults.clear();
       await openProfile(page);
       await page.shot("first-photo-after-failed-replacement");
-      const works = await page.js("(async () => { const img = document.querySelector('[aria-label^=\"Open user menu\"] img'); return !!img && (await fetch(img.src)).ok })()");
+      const works = await page.js(`(async () => { const img = ${menuButton}?.querySelector('img'); return !!img && img.complete && img.naturalWidth > 0 })()`);
       check("the first photo still loads", works === true, works);
 
       await page.run(["upload", 'input[type="file"]', photo(`${device}-blue`, [40, 60, 200])]);
@@ -266,7 +267,7 @@ export const walks = [
       await sleep(3000);
       check("starts with the standard role", (await claimOf(page)) === "standard", await claimOf(page));
       await faults.add({ id: "refresh", path: "/auth/v1/token\\?grant_type=refresh_token", who: "browser", status: 500, body: JSON.stringify({ code: 500, error_code: "unexpected_failure", msg: "forced" }), times: 1 });
-      sql(`update public.profiles set app_role='admin' where id='${user.id}'`);
+      await changeProfile(user.id, { app_role: "admin" });
       await until("the forced failure", async () => (await faults.hits()).some(({ id }) => id === "refresh"), 20_000);
       await until("the new role in the open session", async () => (await claimOf(page)) === "admin", 60_000);
       note("refresh requests refused", (await faults.hits()).length);

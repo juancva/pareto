@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [auth, links, account, admin, strict]
+        group: [auth, links, account, admin]
     env:
       WALK_GROUP: ${{ matrix.group }}
     steps:

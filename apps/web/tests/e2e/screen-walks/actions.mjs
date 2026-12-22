@@ -45,6 +45,8 @@ export async function signedIn(make, label, options = {}, browserOptions = {}) {
 export const signedInAdmin = (make, label, browserOptions) =>
   signedIn(make, label, { role: "admin", name: ["Ada", "Admin"] }, browserOptions);
 
+export const userMenu = '[aria-label^="Open user menu"], [data-sidebar="footer"] button';
+
 const editor = ".ProseMirror";
 
 export async function openLegal(page, slug) {

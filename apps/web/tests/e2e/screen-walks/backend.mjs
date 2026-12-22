@@ -52,6 +52,21 @@ async function auth(path, method, body) {
   return value;
 }
 
+export async function changeProfile(id, fields) {
+  const response = await fetch(`${API}/rest/v1/profiles?id=eq.${id}`, {
+    method: "PATCH",
+    headers: {
+      apikey: SERVICE_KEY,
+      authorization: `Bearer ${SERVICE_KEY}`,
+      "content-type": "application/json",
+      prefer: "return=representation",
+    },
+    body: JSON.stringify(fields),
+  });
+  const rows = await response.json();
+  if (!response.ok || rows.length !== 1) throw new Error(`profile change: ${JSON.stringify(rows)}`);
+}
+
 export function newEmail(label) {
   return `walk-${label}-${randomUUID().slice(0, 8)}@example.com`;
 }
@@ -63,9 +78,7 @@ export async function createUser(label, { role = "standard", confirmed = true, n
     password: PASSWORD,
     email_confirm: confirmed,
   });
-  sql(
-    `update public.profiles set app_role='${role}', first_name='${name[0]}', last_name='${name[1]}' where id='${user.id}'`,
-  );
+  await changeProfile(user.id, { app_role: role, first_name: name[0], last_name: name[1] });
   return { id: user.id, email };
 }
 

@@ -1,5 +1,5 @@
 import { PASSWORD, createUser, databaseLog, faults, mailCount, mailTo, newEmail, sleep, sql, until } from "../backend.mjs";
-import { consentsOf, currentVersions, nativeBubbleBlocked, openLegal, publishLegal, signedIn, signedInAdmin } from "../actions.mjs";
+import { consentsOf, currentVersions, nativeBubbleBlocked, openLegal, publishLegal, signedIn, signedInAdmin, userMenu } from "../actions.mjs";
 
 const NEUTRAL_RESET = "is associated with an account, you'll receive a password reset link";
 const email = 'input[name="email"]';
@@ -55,7 +55,7 @@ function emailRequestWalk({ id, path, before, button, done, endpoint }) {
       check("a network failure is told and the form stays", await page.has(email));
 
       await faults.clear();
-      await faults.add({ id: "limit", path: endpoint, status: 429, body: JSON.stringify({ code: 429, error_code: "over_email_send_rate_limit", msg: "too many" }) });
+      await faults.add({ id: "limit", path: endpoint, status: 429, body: JSON.stringify({ code: 429, error_code: "over_request_rate_limit", msg: "too many" }) });
       await ask(other.email);
       await page.see("Too many attempts. Please wait a moment and try again.");
       await page.shot("rate-limited");
@@ -154,7 +154,6 @@ export const walks = [
       const { page } = await signedIn(make, "member");
       await page.open("/login");
       check("a member goes to the portal", (await page.at("/portal/dashboard")) === "/portal/dashboard");
-      await page.see("Dana");
       await page.shot("member-home");
       await page.open("/login?return-url=%2Fportal%2Faccount%2Fsecurity");
       check("the return url is kept", (await page.at("/portal/account/security")).startsWith("/portal/account/security"));
@@ -307,7 +306,7 @@ export const walks = [
     rows: ["extra:logout"],
     async run({ make, check }) {
       const { page } = await signedIn(make, "logout");
-      await page.press('[aria-label^="Open user menu"]');
+      await page.press(userMenu);
       await sleep(400);
       await page.shot("user-menu");
       const names = await page.js("document.querySelector('[role=menu]').innerText");

@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import { NEW_PASSWORD, PASSWORD, actionLink, createUser, faults, linkIn, mailTo, newEmail, sleep, sql, until } from "../backend.mjs";
 import { consentsOf, currentVersions, publishLegal, signedIn, signedInAdmin } from "../actions.mjs";
 
@@ -17,7 +18,41 @@ async function recoverySession(address) {
   return `/update-password#access_token=${access_token}&refresh_token=${refresh_token}&type=recovery`;
 }
 
+async function withDevServer(run) {
+  const server = spawn("pnpm", ["--filter", "@repo/web", "exec", "next", "dev", "-p", "3001"], { stdio: "ignore", detached: true });
+  try {
+    await until("the development server", () => fetch("http://localhost:3001/login").then((r) => r.ok, () => false), 90_000);
+    await run("http://localhost:3001");
+  } finally {
+    process.kill(-server.pid);
+  }
+}
+
 export const walks = [
+  {
+    id: "console-in-development",
+    rows: ["N47"],
+    devices: ["desktop"],
+    async run({ make, check, note }) {
+      const user = await createUser("console");
+      const link = await actionLink("magiclink", user.email);
+      await withDevServer(async (origin) => {
+        const page = make();
+        await page.start();
+        for (const path of ["/login", "/legal/terms", "/sign-up"]) {
+          await page.run(["open", `${origin}${path}`], 60_000);
+          await sleep(4000);
+        }
+        await page.run(["open", `${origin}${link}`], 60_000);
+        await sleep(4000);
+        await page.shot("confirm-in-development");
+        const log = `${await page.run(["console"])}\n${await page.run(["errors"])}`;
+        note("console of the development build", log.slice(-1500));
+        check("no console error about a script tag", !/script tag/i.test(log), log.slice(-1500));
+        check("no console error at all", !/\[error\]/i.test(log), log.slice(-1500));
+      });
+    },
+  },
   {
     id: "recovery-by-email",
     rows: ["N44", "U10"],
@@ -110,15 +145,15 @@ export const walks = [
   {
     id: "confirm-loading",
     rows: ["N47"],
-    async run({ make, check }) {
+    async run({ make, check, note }) {
       const { page } = await signedIn(make, "loading");
       const link = await actionLink("magiclink", (await createUser("loading")).email);
       await faults.add({ id: "slow", path: "/auth/v1/user", who: "server", delayMs: 7000 });
-      const opening = page.open(link).catch(() => undefined);
-      await sleep(3000);
+      await page.js(`setTimeout(() => location.assign(${JSON.stringify(link)}), 50) > 0`);
+      await sleep(2500);
       const facts = await page.shot("skeleton").catch((error) => ({ error: error.message }));
+      note("while loading", facts);
       check("a skeleton shows while /confirm loads", facts.skeletons > 0, facts);
-      await opening;
       await page.see("Confirm it", 20_000);
       const ready = await page.shot("loaded");
       check("one h1", ready.h1.length === 1, ready.h1);

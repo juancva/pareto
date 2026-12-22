@@ -158,7 +158,7 @@ export class Browser {
 
   async press(selector) {
     await until(selector, () => this.has(selector), 12_000);
-    await this.run(["click", selector]);
+    await until(`a click on ${selector}`, () => this.run(["click", selector]).then(() => true, () => false), 10_000);
   }
 
   async fill(selector, value) {
