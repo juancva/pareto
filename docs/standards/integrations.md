@@ -141,8 +141,14 @@ Write it to `system_logs` with `logInfo()` (ADR-0022), not to a separate `events
 
 ```ts
 const { text, usage } = await generateText({ model: provider("primary"), prompt });
-await logInfo("ai/completion", "Tokens used", { ...usage, model: settings.ai_model });
+await logInfo("ai/completion", "Tokens used", {
+  input: usage.inputTokens,
+  output: usage.outputTokens,
+  model: settings.ai_model,
+});
 ```
+
+The sanitizer hides every key that contains `token`, so name the counts without that word.
 
 ---
 
