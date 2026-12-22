@@ -97,8 +97,15 @@ TEMPLATE_DEV_PORT=$(config_app_port "$CONFIG_TOML")
 TEMPLATE_INSPECTOR_PORT=$(config_port "$CONFIG_TOML" edge_runtime inspector_port)
 
 MAX_API_PORT=$TEMPLATE_API_PORT
-USED_DEV_PORTS=""
-USED_INSPECTOR_PORTS=""
+USED_RANGES=""
+
+worktree_ranges() {
+  local app_port
+  app_port=$(config_app_port "$1")
+  sed -nE 's/^[[:space:]]*[a-z0-9_]*port[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p' "$1" | awk '{ print $1, $1 + 90 }'
+  if [ -n "$app_port" ]; then echo "$app_port $((app_port + 9))"; fi
+}
+
 for toml in "$HOME/code/"*/supabase/config.toml; do
   [ -f "$toml" ] || continue
   [[ "$toml" == *"/pareto/"* ]] && continue
@@ -107,27 +114,26 @@ for toml in "$HOME/code/"*/supabase/config.toml; do
   if [ -n "$PORT_VAL" ] && [ "$PORT_VAL" -gt "$MAX_API_PORT" ]; then
     MAX_API_PORT=$PORT_VAL
   fi
-  USED_DEV_PORTS+=" $(config_app_port "$toml")"
-  USED_INSPECTOR_PORTS+=" $(config_port "$toml" edge_runtime inspector_port)"
+  USED_RANGES+=$(worktree_ranges "$toml")$'\n'
 done
 
-ranges_overlap() {
-  local start="$1" size="$2" used
-  shift 2
-  for used in "$@"; do
-    if [ $((used - start)) -gt "-$size" ] && [ $((used - start)) -lt "$size" ]; then
-      return 0
-    fi
-  done
-  return 1
+is_block_taken() {
+  awk -v api=$((TEMPLATE_API_PORT + $1 * 100)) \
+    -v inspector=$((TEMPLATE_INSPECTOR_PORT + $1 * 100)) \
+    -v app=$((TEMPLATE_DEV_PORT + $1 * 10)) '
+    function overlaps(first, last) { return NF && $1 <= last && $2 >= first }
+    overlaps(api - 1, api + 98) || overlaps(inspector, inspector + 90) || overlaps(app, app + 9) { taken = 1 }
+    END { exit !taken }' <<< "$USED_RANGES"
 }
 
 BLOCK=$(( (MAX_API_PORT - TEMPLATE_API_PORT + 99) / 100 + 1 ))
-# shellcheck disable=SC2086
-while ranges_overlap $((TEMPLATE_DEV_PORT + BLOCK * 10)) 10 $USED_DEV_PORTS ||
-  ranges_overlap $((TEMPLATE_INSPECTOR_PORT + BLOCK * 100)) 100 $USED_INSPECTOR_PORTS; do
+while is_block_taken "$BLOCK"; do
   BLOCK=$((BLOCK + 1))
 done
+if [ $((TEMPLATE_API_PORT + BLOCK * 100 + 98)) -gt 65535 ]; then
+  echo "ERROR: The next free block of ports would pass port 65535. The highest API port under ~/code is $MAX_API_PORT: lower it in that project, delete $TARGET_DIR and try again." >&2
+  exit 1
+fi
 SLOT=$((BLOCK * 10))
 
 echo "  Port block: $BLOCK (offset +$(( SLOT * 10 )), with room for worktree slots 0-9)"
@@ -137,16 +143,6 @@ API_PORT=$(config_port "$CONFIG_TOML" api port)
 DB_PORT=$(config_port "$CONFIG_TOML" db port)
 STUDIO_PORT=$(config_port "$CONFIG_TOML" studio port)
 DEV_PORT=$(config_app_port "$CONFIG_TOML")
-
-for toml in "$HOME/code/"*/supabase/config.toml; do
-  [ -f "$toml" ] || continue
-  [[ "$toml" == *"/pareto/"* ]] && continue
-  [[ "$toml" == *"/$PROJECT_NAME/"* ]] && continue
-  if grep -q "port = $API_PORT" "$toml"; then
-    echo "ERROR: Port $API_PORT already in use by $toml. Aborting."
-    exit 1
-  fi
-done
 
 for env_example in apps/web/.env.example supabase/functions/.env.example; do
   sedi \

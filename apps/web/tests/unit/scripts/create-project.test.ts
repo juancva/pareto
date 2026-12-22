@@ -59,9 +59,12 @@ describe("the ports of a new project", () => {
     app: TEMPLATE_PORTS.app + offset / 10,
   });
   const configOf = (name: string) => join(sandbox, "home/code", name, "supabase/config.toml");
-  const addProject = (name: string, ports: Ports) => {
+  const addProject = (name: string, ports: Ports, extra = "") => {
     mkdirSync(dirname(configOf(name)), { recursive: true });
-    writeFileSync(configOf(name), configWith(readCheckout("supabase/config.toml"), ports, name));
+    writeFileSync(
+      configOf(name),
+      configWith(readCheckout("supabase/config.toml"), ports, name) + extra,
+    );
   };
   const portsWithWorktrees = (name: string) => {
     const script = `source scripts/local-ports.sh
@@ -126,6 +129,17 @@ done`;
       const taken = new Set(portsWithWorktrees(`existing-${index}`));
       expect(own.filter((port) => taken.has(port))).toEqual([]);
     }
+  });
+
+  it("leave out any other port that an existing project uses", () => {
+    addProject("existing", at(100), `\n[new_service]\nport = ${TEMPLATE_PORTS.api + 250}\n`);
+    createProject("new-app");
+    expect(portsWithWorktrees("new-app")).toContain(String(TEMPLATE_PORTS.api + 400));
+  });
+
+  it("stop with a clear message when the block would pass the last port", () => {
+    addProject("existing", { ...at(0), api: 65400 });
+    expect(() => createProject("new-app")).toThrow(/would pass port 65535.*65400/);
   });
 
   it("are free in every worktree slot of two projects created in a row", () => {
