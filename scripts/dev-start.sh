@@ -83,13 +83,6 @@ sibling_worktree_with_slot() {
   done < <(git worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p')
 }
 
-is_linked_worktree() {
-  local git_dir common_dir
-  git_dir=$(git rev-parse --git-dir 2>/dev/null) || return 1
-  common_dir=$(git rev-parse --git-common-dir)
-  [ ! "$git_dir" -ef "$common_dir" ]
-}
-
 assert_forced_slot_is_valid() {
   if [ -z "${SUPABASE_WORKTREE_SLOT:-}" ]; then
     return

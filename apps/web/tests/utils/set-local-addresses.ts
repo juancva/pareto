@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 
-const SCRIPT = resolve(__dirname, "../../../../scripts/local-ports.sh");
+const REPO_ROOT = resolve(__dirname, "../../../..");
 
 const SUPABASE_SUITES = ["E2E", "SUPABASE_INTEGRATION"];
 const WRITTEN_BY_SUPABASE_SUITES = ["SUPABASE_URL", "MAILPIT_URL"];
@@ -17,9 +17,14 @@ function assertOwnAddress(name: string, inherited: string, own: string): void {
   );
 }
 
-export function setLocalAddresses(env: Record<string, string | undefined> = process.env): void {
-  const output = execFileSync("bash", [SCRIPT], { encoding: "utf8" });
+export function setLocalAddresses(
+  env: Record<string, string | undefined> = process.env,
+  checkout = REPO_ROOT,
+): void {
+  const script = resolve(checkout, "scripts/local-ports.sh");
   const usesSupabase = SUPABASE_SUITES.some((flag) => env[flag] === "1");
+  const args = usesSupabase ? [script, "--own-database"] : [script];
+  const output = execFileSync("bash", args, { encoding: "utf8", stdio: "pipe" });
   for (const [, name, value] of output.matchAll(/^(\w+)=(.+)$/gm)) {
     if (!name || !value) continue;
     const inherited = env[name];
