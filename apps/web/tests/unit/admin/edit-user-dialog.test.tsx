@@ -137,6 +137,45 @@ describe("EditUserDialog", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  describe("after a demotion that was saved and an email that was refused", () => {
+    async function demoteAndFailEmail() {
+      changeEmail.mockResolvedValueOnce({ data: null, error: "email_exists" });
+      renderDialog(adminUser);
+      chooseRole("Standard");
+      type("Email", "taken@example.com");
+      save();
+      fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
+      await screen.findByText("This email is already in use.");
+      rpc.mockClear();
+      changeEmail.mockClear();
+    }
+
+    it("refuses to promote again with a new email, before any write", async () => {
+      await demoteAndFailEmail();
+      chooseRole("Admin");
+      save();
+
+      expect(
+        await screen.findByText("Save the new email first, then make this user an admin."),
+      ).toBeInTheDocument();
+      expect(rpc).not.toHaveBeenCalled();
+      expect(changeEmail).not.toHaveBeenCalled();
+    });
+
+    it("promotes again when the email goes back to the saved one", async () => {
+      await demoteAndFailEmail();
+      chooseRole("Admin");
+      type("Email", adminUser.email);
+      save();
+
+      await waitFor(() =>
+        expect(callsTo("update_user_app_role")).toEqual([
+          expect.objectContaining({ p_new_role: "admin" }),
+        ]),
+      );
+    });
+  });
+
   it("writes nothing else when another admin saved first", async () => {
     rpc.mockResolvedValue(conflict);
     const { onClose } = renderDialog(adminUser);

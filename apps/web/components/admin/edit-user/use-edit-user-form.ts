@@ -23,8 +23,8 @@ export function useEditUserForm(user: AdminUser, onClose: () => void) {
   });
   const [avatar, setAvatar] = useState<AvatarChange>({ kind: "none" });
   const [awaitingEmailConfirm, setAwaitingEmailConfirm] = useState<AdminEditUserInput | null>(null);
-  const { saveUser, isSaving } = useSaveUser(user);
-  const { isDirty } = form.formState;
+  const { saveUser, isSaving, isPromotionWithNewEmail } = useSaveUser(user);
+  const { isDirty, isSubmitted } = form.formState;
 
   const save = async (values: AdminEditUserInput) => {
     try {
@@ -40,10 +40,10 @@ export function useEditUserForm(user: AdminUser, onClose: () => void) {
   };
 
   const submitValid = form.handleSubmit(async (values) => {
-    if (values.email === user.email) {
-      await save(values);
-    } else if (values.appRole === "admin" && user.appRole !== "admin") {
+    if (isPromotionWithNewEmail(values)) {
       form.setError("email", { message: EMAIL_BEFORE_PROMOTION });
+    } else if (values.email === user.email) {
+      await save(values);
     } else {
       setAwaitingEmailConfirm(values);
     }
@@ -52,7 +52,7 @@ export function useEditUserForm(user: AdminUser, onClose: () => void) {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (isSaving) return;
-    if (!isDirty && avatar.kind === "none") {
+    if (!isDirty && !isSubmitted && avatar.kind === "none") {
       toast.info("No changes to save.");
       return;
     }

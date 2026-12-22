@@ -85,5 +85,10 @@ export function useSaveUser(user: AdminUser) {
     }
   }
 
-  return { saveUser, isSaving };
+  function isPromotionWithNewEmail({ appRole, email }: AdminEditUserInput) {
+    const saved = savedRef.current;
+    return appRole === "admin" && saved.appRole !== "admin" && email !== saved.email;
+  }
+
+  return { saveUser, isSaving, isPromotionWithNewEmail };
 }
