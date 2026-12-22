@@ -1,11 +1,3 @@
-/**
- * Web Supabase client for Pareto.
- *
- * Uses @supabase/ssr createBrowserClient (cookie-based session for Next.js).
- * Reads env vars directly from process.env — validation is handled by
- * @t3-oss/env-nextjs in apps/web/lib/env.ts.
- */
-
 import { createBrowserClient } from "@supabase/ssr";
 import type { Database } from "@repo/types/database";
 

@@ -1,28 +1,9 @@
-/**
- * Shared helper to trigger the welcome email Route Handler.
- * Used by sign-up-form.tsx and lib/auth/complete-signup.ts (/callback and /confirm).
- *
- * In-memory upgrade note: the Route Handler uses in-memory rate limiting
- * (per-instance, resets on cold start). This is defense-in-depth; the DB partial
- * unique index (email_logs_welcome_per_user) is the real idempotency guard.
- * Upgrade to a distributed rate limiter when multi-region prod OR first abuse
- * incident occurs (see apps/web/lib/security/rate-limit.ts comment).
- */
-
 export type TriggerWelcomeEmailResult = {
   ok: boolean;
   skipped?: boolean;
   provider_id?: string;
 };
 
-/**
- * Fires the welcome email Route Handler as a best-effort call.
- * Never throws: network errors and non-ok responses are returned as
- * `{ ok: false }` so callers can fire-and-forget without try/catch.
- *
- * @param accessToken - Supabase session access_token from the signed-in session.
- * @param baseUrl - The origin of the web app (e.g. window.location.origin).
- */
 export async function triggerWelcomeEmail(
   accessToken: string,
   baseUrl: string,
@@ -41,7 +22,6 @@ export async function triggerWelcomeEmail(
     const body = (await res.json()) as TriggerWelcomeEmailResult;
     return body;
   } catch {
-    // Network error or parse failure — treat as non-fatal.
     return { ok: false };
   }
 }

@@ -1,8 +1,3 @@
-/**
- * Unit tests for _internal/log-storage-operation.ts
- * P2 — storage utility coverage. Sibling suites: timeout.test.ts, error-messages.test.ts.
- */
-
 import { describe, it, expect, vi } from "vitest";
 
 import { logStorageOperation, extractStatusCode } from "./log-storage-operation";
@@ -26,7 +21,7 @@ describe("logStorageOperation", () => {
       p_operation: "avatar_upload",
       p_success: true,
       p_status_code: 200,
-      p_duration_ms: 1235, // rounded
+      p_duration_ms: 1235,
     });
   });
 
@@ -59,7 +54,6 @@ describe("logStorageOperation", () => {
     const rpc = vi.fn().mockRejectedValue(new Error("network"));
 
     logStorageOperation(clientWithRpc(rpc), "avatar_upload", { success: true, durationMs: 1 });
-    // Flush microtasks; an unhandled rejection would fail the test run.
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(rpc).toHaveBeenCalled();

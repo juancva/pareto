@@ -1,27 +1,3 @@
-/**
- * Storage constants cross-runtime parity (ADR-0080 two-adapters rule).
- *
- * @priority P1 - security-relevant: drift between the client allowlists and the
- *   Edge Function allowlists produces a confused trust boundary (client validates
- *   one set, EF accepts another).
- * @type Unit (pure import + compare; no Supabase, no network)
- * @gate none - runs in the default `pnpm test` / PR gate
- *
- * The mirrored copies (each declares MUST-match in its header, but nothing
- * enforced it until this test):
- *   1. packages/storage/src/_internal/constants.ts        (TS, client)
- *   2. supabase/functions/_shared/storage-constants.ts    (Deno, EFs - pure TS,
- *      no Deno-specific imports, so Vitest can import it directly)
- *   3. apps/web/lib/storage/constants.ts                  (TS, web UI copy)
- *   4. SQL is_valid_entity_type (NOT importable here; covered by the
- *      integration half: apps/web/tests/integration/storage/)
- *
- * Naming asymmetry is intentional and preserved: the Deno file calls its MIME
- * allowlist ALLOWED_MIME_TYPES (a Set); both TS files call it
- * FILE_UPLOAD_MIME_TYPES (a readonly array). This test compares CONTENT, not
- * names or container types.
- */
-
 import { describe, expect, it } from "vitest";
 
 import * as pkg from "./constants";
@@ -44,10 +20,6 @@ describe("storage constants parity (ADR-0080)", () => {
   });
 
   it("avatars bucket stays OUT of ALLOWED_UPLOAD_BUCKETS (documented bypass)", () => {
-    // Profile photos bypass the storage-create-upload-url EF and go through the
-    // direct upload path in packages/storage/src/avatar.ts. A future "fix" that
-    // adds avatars to the upload-URL allowlist would silently skip that path's
-    // per-user folder + 5 MB image contract. Do NOT "correct" this.
     expect(pkg.ALLOWED_UPLOAD_BUCKETS.has(pkg.AVATARS_BUCKET)).toBe(false);
     expect(deno.ALLOWED_UPLOAD_BUCKETS.has("avatars")).toBe(false);
     expect(web.ALLOWED_UPLOAD_BUCKETS.has(web.AVATARS_BUCKET)).toBe(false);

@@ -1,4 +1,3 @@
-/** Derives display initials from profile name fields with a fallback cascade. */
 export function getInitials(
   firstName?: string | null,
   lastName?: string | null,

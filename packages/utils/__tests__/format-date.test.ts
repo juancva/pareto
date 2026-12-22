@@ -1,8 +1,3 @@
-/**
- * Unit tests for packages/utils/src/format-date.ts.
- * P2: utility, happy path + invalid-input branches + boundary values.
- */
-
 import { describe, it, expect } from "vitest";
 import { formatDate, formatDateLong, formatDateTime } from "../src/format-date";
 

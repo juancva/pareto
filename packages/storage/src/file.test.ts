@@ -1,18 +1,4 @@
-/**
- * Unit tests for packages/storage/src/file.ts
- * P2 — storage utility coverage.
- *
- * Mocks only external seams: @repo/db (supabase client) and
- * browser-image-compression (the npm dependency). Internal _internal/
- * modules run with real implementations; image tests use real magic bytes
- * so validateImageMagicBytes exercises actual byte-inspection logic.
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
-
-// ----------------------------------------------------------------
-// Mocks — must be hoisted before any import that pulls the module
-// ----------------------------------------------------------------
 
 const mockInvoke = vi.fn();
 const mockUploadToSignedUrl = vi.fn();
@@ -27,36 +13,19 @@ vi.mock("@repo/db", () => ({
   }),
 }));
 
-// Mock at the external npm seam; compressImage wraps this internally.
 vi.mock("browser-image-compression", () => ({
   default: vi.fn((file: File) => Promise.resolve(file)),
 }));
 
-// ----------------------------------------------------------------
-// Helpers
-// ----------------------------------------------------------------
-
 import { makeJpegFile, makePngFile } from "./_internal/test-helpers";
 
-function makeFile(
-  name = "document.pdf",
-  type = "application/pdf",
-  sizeBytes = 1024,
-): File {
+function makeFile(name = "document.pdf", type = "application/pdf", sizeBytes = 1024): File {
   const content = new Uint8Array(sizeBytes);
   return new File([content], name, { type });
 }
 
-// ----------------------------------------------------------------
-// Import after mocks
-// ----------------------------------------------------------------
-
 import imageCompression from "browser-image-compression";
 import { uploadFile, linkFile, deleteFile } from "./file";
-
-// ----------------------------------------------------------------
-// uploadFile
-// ----------------------------------------------------------------
 
 describe("uploadFile", () => {
   beforeEach(() => {
@@ -84,12 +53,9 @@ describe("uploadFile", () => {
         body: expect.objectContaining({ bucket: "files", mimeType: "application/pdf" }),
       }),
     );
-    expect(mockUploadToSignedUrl).toHaveBeenCalledWith(
-      "uid/general/abc.pdf",
-      "tok123",
-      file,
-      { contentType: "application/pdf" },
-    );
+    expect(mockUploadToSignedUrl).toHaveBeenCalledWith("uid/general/abc.pdf", "tok123", file, {
+      contentType: "application/pdf",
+    });
   });
 
   it("rejects unsupported MIME type before any network call", async () => {
@@ -101,15 +67,13 @@ describe("uploadFile", () => {
   it("rejects empty file before any network call", async () => {
     const file = makeFile("empty.pdf", "application/pdf", 0);
     Object.defineProperty(file, "size", { value: 0 });
-    // file.ts:86-87 short-circuits with "File is empty." BEFORE the size
-    // guard runs; the "smaller than" assertion belongs to the oversize case.
     await expect(uploadFile(file)).rejects.toThrow("empty");
     expect(mockInvoke).not.toHaveBeenCalled();
   });
 
   it("rejects oversized file before any network call", async () => {
     const file = makeFile("big.pdf", "application/pdf", 1024);
-    Object.defineProperty(file, "size", { value: 60 * 1024 * 1024 }); // 60 MB
+    Object.defineProperty(file, "size", { value: 60 * 1024 * 1024 });
     await expect(uploadFile(file)).rejects.toThrow("smaller than");
     expect(mockInvoke).not.toHaveBeenCalled();
   });
@@ -156,7 +120,6 @@ describe("uploadFile", () => {
     });
     mockUploadToSignedUrl.mockResolvedValueOnce({ error: null });
 
-    // Plain Uint8Array, no magic bytes — would fail image validation if checked
     const file = makeFile("doc.pdf", "application/pdf", 512);
     const result = await uploadFile(file);
 
@@ -291,15 +254,12 @@ describe("uploadFile", () => {
       },
       error: null,
     });
-    // First attempt: simulated network drop (plain Error, no status -> retryable).
-    // Second attempt: success.
     mockUploadToSignedUrl
       .mockRejectedValueOnce(new Error("network down"))
       .mockResolvedValueOnce({ error: null });
 
     const file = makeFile("retry.pdf", "application/pdf", 512);
     const promise = uploadFile(file);
-    // Advance past the 1s retry delay (UPLOAD_RETRY_DELAYS_MS[0]).
     await vi.advanceTimersByTimeAsync(1100);
     const result = await promise;
 
@@ -308,10 +268,6 @@ describe("uploadFile", () => {
     vi.useRealTimers();
   });
 });
-
-// ----------------------------------------------------------------
-// linkFile
-// ----------------------------------------------------------------
 
 describe("linkFile", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -356,10 +312,6 @@ describe("linkFile", () => {
     );
   });
 });
-
-// ----------------------------------------------------------------
-// deleteFile
-// ----------------------------------------------------------------
 
 describe("deleteFile", () => {
   beforeEach(() => vi.clearAllMocks());

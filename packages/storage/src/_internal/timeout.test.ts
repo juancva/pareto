@@ -1,8 +1,3 @@
-/**
- * Unit tests for withUploadTimeout.
- * P2 — storage utility coverage.
- */
-
 import { describe, it, expect, vi } from "vitest";
 import { withUploadTimeout } from "./timeout";
 

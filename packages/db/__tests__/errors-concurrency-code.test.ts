@@ -1,17 +1,3 @@
-/**
- * Tests for the 40001 (serialization_failure / concurrent update) mapping
- * (audit-cert EC1). The optimistic-concurrency code must map to a clear,
- * user-facing "reload and retry" message and survive the handleError allowlist
- * (not be replaced with the generic FALLBACK), so a future RPC raising 40001
- * does not surface a raw error or a silent lost update.
- *
- * @priority P1
- * @type Unit
- * @critical-path No
- * @runtime ~5ms
- * @dependencies packages/db/src/errors.ts
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { toAppError, handleError } from "../src/errors";
 import type { PostgrestError } from "@supabase/supabase-js";
@@ -19,7 +5,13 @@ import type { PostgrestError } from "@supabase/supabase-js";
 const CONCURRENCY_MESSAGE = "This record was changed by someone else. Reload and try again.";
 
 function makePgError(code: string): PostgrestError {
-  return { code, message: "could not serialize access", details: "", hint: "", name: "PostgrestError" } as PostgrestError;
+  return {
+    code,
+    message: "could not serialize access",
+    details: "",
+    hint: "",
+    name: "PostgrestError",
+  } as PostgrestError;
 }
 
 describe("40001 concurrent-modification mapping (EC1)", () => {

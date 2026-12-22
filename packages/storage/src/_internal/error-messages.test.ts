@@ -1,8 +1,3 @@
-/**
- * Unit tests for toUploadUserMessage.
- * P2 — storage utility coverage.
- */
-
 import { describe, it, expect } from "vitest";
 import { toUploadUserMessage } from "./error-messages";
 
@@ -26,9 +21,7 @@ describe("toUploadUserMessage", () => {
   });
 
   it("maps timeout message to timeout copy", () => {
-    expect(toUploadUserMessage(new Error("Upload timed out after 30000ms"))).toContain(
-      "timed out",
-    );
+    expect(toUploadUserMessage(new Error("Upload timed out after 30000ms"))).toContain("timed out");
   });
 
   it("returns fallback for unknown errors", () => {

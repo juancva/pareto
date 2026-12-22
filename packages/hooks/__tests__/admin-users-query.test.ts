@@ -1,16 +1,3 @@
-/**
- * Unit tests for adminUsersQueryOptions pagination-field fallback (audit-cert C1).
- * A partial envelope (RPC returns data but omits total/page/page_size/total_pages)
- * must map to 0, never NaN/undefined, so the pagination UI never renders NaN.
- * Mirrors the sibling notifications factory (?? 0).
- *
- * @priority P1
- * @type Unit
- * @critical-path No
- *
- * @repo/db, errors, and storage are mocked; no real Supabase connection.
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const { mockRpc, mockToAppError } = vi.hoisted(() => ({
@@ -47,7 +34,6 @@ describe("adminUsersQueryOptions pagination fallback (C1)", () => {
     expect(result.page).toBe(0);
     expect(result.pageSize).toBe(0);
     expect(result.totalPages).toBe(0);
-    // Guard against the original bug: NaN/undefined leaking into the UI.
     for (const v of [result.total, result.page, result.pageSize, result.totalPages]) {
       expect(Number.isNaN(v)).toBe(false);
       expect(v).not.toBeUndefined();

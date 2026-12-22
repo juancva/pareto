@@ -1,16 +1,3 @@
-/**
- * Unit tests for use-realtime-channel.ts
- * P0 — this is the universal broadcast hook that replaced four inline realtime hooks.
- * Its invalidation contract and TOKEN_REFRESHED re-subscribe are critical for data freshness.
- *
- * Public surface tested:
- *   - useRealtimeChannel({ channel, event, invalidateKey }): void
- *
- * Mock strategy: mock @repo/db createClient at the JS SDK boundary.
- * No real Supabase connection. Capture the broadcast callback and auth listener
- * via the mock so we can fire events in-test.
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -43,7 +30,6 @@ const {
     return { data: { subscription: { unsubscribe: mockUnsubscribeAuth } } };
   });
 
-  // Global helpers to fire events from tests
   (globalThis as Record<string, unknown>).__fireBroadcast = () => {
     if (_broadcastCallback) _broadcastCallback();
   };
@@ -76,7 +62,6 @@ import { useRealtimeChannel } from "../src/use-realtime-channel";
 
 function makeWrapper() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  // Inject mock invalidateQueries to assert it's called correctly
   queryClient.invalidateQueries = mockInvalidateQueries;
   const Wrapper = ({ children }: { children: React.ReactNode }) =>
     React.createElement(QueryClientProvider, { client: queryClient }, children);
@@ -96,7 +81,9 @@ function rewireHelpers() {
     _authListener = cb;
     return {
       data: {
-        subscription: { unsubscribe: (globalThis as Record<string, unknown>).__mockUnsubscribeAuth },
+        subscription: {
+          unsubscribe: (globalThis as Record<string, unknown>).__mockUnsubscribeAuth,
+        },
       },
     };
   });
@@ -119,12 +106,21 @@ describe("useRealtimeChannel", () => {
     const { Wrapper } = makeWrapper();
 
     renderHook(
-      () => useRealtimeChannel({ channel: "app-settings", event: "settings_changed", invalidateKey: ["settings"] }),
+      () =>
+        useRealtimeChannel({
+          channel: "app-settings",
+          event: "settings_changed",
+          invalidateKey: ["settings"],
+        }),
       { wrapper: Wrapper },
     );
 
     expect(mockChannel).toHaveBeenCalledWith("app-settings", { config: { private: true } });
-    expect(mockOn).toHaveBeenCalledWith("broadcast", { event: "settings_changed" }, expect.any(Function));
+    expect(mockOn).toHaveBeenCalledWith(
+      "broadcast",
+      { event: "settings_changed" },
+      expect.any(Function),
+    );
     expect(mockSubscribe).toHaveBeenCalled();
   });
 
@@ -133,7 +129,12 @@ describe("useRealtimeChannel", () => {
     const key = ["settings", "all"] as const;
 
     renderHook(
-      () => useRealtimeChannel({ channel: "app-settings", event: "settings_changed", invalidateKey: key }),
+      () =>
+        useRealtimeChannel({
+          channel: "app-settings",
+          event: "settings_changed",
+          invalidateKey: key,
+        }),
       { wrapper: Wrapper },
     );
 
@@ -150,7 +151,12 @@ describe("useRealtimeChannel", () => {
     let key = ["settings"] as readonly unknown[];
 
     const { rerender } = renderHook(
-      () => useRealtimeChannel({ channel: "app-settings", event: "settings_changed", invalidateKey: key }),
+      () =>
+        useRealtimeChannel({
+          channel: "app-settings",
+          event: "settings_changed",
+          invalidateKey: key,
+        }),
       { wrapper: Wrapper },
     );
 
@@ -167,7 +173,12 @@ describe("useRealtimeChannel", () => {
     let key: readonly unknown[] = ["settings", "v1"];
 
     const { rerender } = renderHook(
-      () => useRealtimeChannel({ channel: "app-settings", event: "settings_changed", invalidateKey: key }),
+      () =>
+        useRealtimeChannel({
+          channel: "app-settings",
+          event: "settings_changed",
+          invalidateKey: key,
+        }),
       { wrapper: Wrapper },
     );
 
@@ -186,7 +197,8 @@ describe("useRealtimeChannel", () => {
     const { Wrapper } = makeWrapper();
 
     renderHook(
-      () => useRealtimeChannel({ channel: "audit-log", event: "log_added", invalidateKey: ["audit"] }),
+      () =>
+        useRealtimeChannel({ channel: "audit-log", event: "log_added", invalidateKey: ["audit"] }),
       { wrapper: Wrapper },
     );
 
@@ -194,7 +206,9 @@ describe("useRealtimeChannel", () => {
     const firstChannelInstance = mockChannel.mock.results[0].value;
 
     act(() => {
-      const fireAuthEvent = (globalThis as Record<string, unknown>).__fireAuthEvent as (e: string) => void;
+      const fireAuthEvent = (globalThis as Record<string, unknown>).__fireAuthEvent as (
+        e: string,
+      ) => void;
       fireAuthEvent("TOKEN_REFRESHED");
     });
 
@@ -207,11 +221,13 @@ describe("useRealtimeChannel", () => {
     const { Wrapper } = makeWrapper();
 
     const { unmount } = renderHook(
-      () => useRealtimeChannel({ channel: "users", event: "user_updated", invalidateKey: ["users"] }),
+      () =>
+        useRealtimeChannel({ channel: "users", event: "user_updated", invalidateKey: ["users"] }),
       { wrapper: Wrapper },
     );
 
-    const unsubscribeSpy = (globalThis as Record<string, unknown>).__mockUnsubscribeAuth as ReturnType<typeof vi.fn>;
+    const unsubscribeSpy = (globalThis as Record<string, unknown>)
+      .__mockUnsubscribeAuth as ReturnType<typeof vi.fn>;
 
     unmount();
 
@@ -236,10 +252,9 @@ describe("useRealtimeChannel", () => {
       };
     });
 
-    renderHook(
-      () => useRealtimeChannel({ channel: "x", event: "y", invalidateKey: ["x"] }),
-      { wrapper: Wrapper },
-    );
+    renderHook(() => useRealtimeChannel({ channel: "x", event: "y", invalidateKey: ["x"] }), {
+      wrapper: Wrapper,
+    });
 
     act(() => {
       const fire = (globalThis as Record<string, unknown>).__fireAuthEvent as (e: string) => void;

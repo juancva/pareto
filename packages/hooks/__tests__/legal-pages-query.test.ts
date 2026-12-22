@@ -1,10 +1,3 @@
-/**
- * Unit tests for legalPagesQueryOptions factory and toLegalPage mapper.
- * P1 — legal pages are on the admin settings critical path.
- *
- * @repo/db and @repo/db/errors are mocked; no real Supabase connection needed.
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -28,7 +21,6 @@ import { legalPagesQueryOptions, toLegalPage, mapLegalPages } from "../src/queri
 import type { LegalPageRaw } from "../src/queries/legal";
 import { useQuery } from "@tanstack/react-query";
 
-// Minimal mock ParetoClient that satisfies the RpcCaller narrowing inside the factory
 function makeMockClient() {
   return { rpc: mockRpc } as unknown as Parameters<typeof legalPagesQueryOptions>[0];
 }
@@ -66,8 +58,6 @@ const RAW_PRIVACY: LegalPageRaw = {
   updated_by_name: null,
 };
 
-// ─── toLegalPage mapper ───────────────────────────────────────────────────────
-
 describe("toLegalPage", () => {
   it("maps all snake_case fields to camelCase DTO", () => {
     const page = toLegalPage(RAW_TERMS);
@@ -90,8 +80,6 @@ describe("toLegalPage", () => {
   });
 });
 
-// ─── mapLegalPages ────────────────────────────────────────────────────────────
-
 describe("mapLegalPages", () => {
   it("maps an array of raw pages to DTOs", () => {
     const pages = mapLegalPages([RAW_TERMS, RAW_PRIVACY]);
@@ -105,8 +93,6 @@ describe("mapLegalPages", () => {
   });
 });
 
-// ─── legalPagesQueryOptions factory ──────────────────────────────────────────
-
 describe("legalPagesQueryOptions", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -119,10 +105,9 @@ describe("legalPagesQueryOptions", () => {
     mockRpc.mockResolvedValue({ data: [RAW_TERMS], error: null });
     const { Wrapper } = makeWrapper();
 
-    const { result } = renderHook(
-      () => useQuery(legalPagesQueryOptions(makeMockClient())),
-      { wrapper: Wrapper },
-    );
+    const { result } = renderHook(() => useQuery(legalPagesQueryOptions(makeMockClient())), {
+      wrapper: Wrapper,
+    });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(mockRpc).toHaveBeenCalledWith("get_all_legal_pages");
@@ -134,10 +119,9 @@ describe("legalPagesQueryOptions", () => {
     mockRpc.mockResolvedValue({ data: null, error: null });
     const { Wrapper } = makeWrapper();
 
-    const { result } = renderHook(
-      () => useQuery(legalPagesQueryOptions(makeMockClient())),
-      { wrapper: Wrapper },
-    );
+    const { result } = renderHook(() => useQuery(legalPagesQueryOptions(makeMockClient())), {
+      wrapper: Wrapper,
+    });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toEqual([]);
@@ -148,10 +132,9 @@ describe("legalPagesQueryOptions", () => {
     mockRpc.mockResolvedValue({ data: null, error: dbErr });
     const { Wrapper } = makeWrapper();
 
-    const { result } = renderHook(
-      () => useQuery(legalPagesQueryOptions(makeMockClient())),
-      { wrapper: Wrapper },
-    );
+    const { result } = renderHook(() => useQuery(legalPagesQueryOptions(makeMockClient())), {
+      wrapper: Wrapper,
+    });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(mockToAppError).toHaveBeenCalledWith(dbErr);
@@ -161,10 +144,9 @@ describe("legalPagesQueryOptions", () => {
     mockRpc.mockResolvedValue({ data: [RAW_TERMS, RAW_PRIVACY], error: null });
     const { Wrapper } = makeWrapper();
 
-    const { result } = renderHook(
-      () => useQuery(legalPagesQueryOptions(makeMockClient())),
-      { wrapper: Wrapper },
-    );
+    const { result } = renderHook(() => useQuery(legalPagesQueryOptions(makeMockClient())), {
+      wrapper: Wrapper,
+    });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toHaveLength(2);

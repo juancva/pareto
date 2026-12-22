@@ -1,9 +1,3 @@
-/**
- * Unit tests for packages/storage/src/avatar.ts
- * P2 — storage utility coverage.
- * Ported from apps/web/tests/unit/storage/avatars.test.ts.
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const { mockUpload, mockGetPublicUrl, mockGetSession, mockRpc } = vi.hoisted(() => ({
@@ -104,7 +98,6 @@ describe("uploadAvatar", () => {
       .mockResolvedValueOnce({ error: null });
 
     const promise = uploadAvatar(makeJpegFile(), "user-retry");
-    // Advance past the 1s first-retry delay (UPLOAD_RETRY_DELAYS_MS[0]).
     await vi.advanceTimersByTimeAsync(1100);
     await promise;
 
@@ -112,9 +105,6 @@ describe("uploadAvatar", () => {
     vi.useRealTimers();
   });
 
-  // Integration logging (log_storage_integration RPC, fire-and-forget).
-  // Storage uploads bypass the server, so this RPC is the only seam where
-  // integration_logs can record them. See _internal/log-storage-operation.ts.
   it("logs a success outcome via log_storage_integration after upload", async () => {
     await uploadAvatar(makeJpegFile(), "user-123");
 
@@ -176,4 +166,3 @@ describe("getPublicAvatarUrl", () => {
     expect(mockGetPublicUrl).toHaveBeenCalledWith("user-123/avatar.webp");
   });
 });
-

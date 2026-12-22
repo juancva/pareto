@@ -1,16 +1,3 @@
-/**
- * Shared test helpers for @repo/storage tests.
- *
- * Internal to the package (not exported from index.ts). Used by avatar.test.ts
- * and file.test.ts so magic-byte validation can run against real byte payloads
- * (the browser File/Blob mock in jsdom does not faithfully implement arrayBuffer()).
- */
-
-/**
- * Attaches a custom arrayBuffer() to a File so magic-byte validation reads the
- * supplied bytes instead of the jsdom Blob implementation. Mutates and returns
- * the File for chaining inside test factory helpers (makeJpegFile, etc.).
- */
 export function withArrayBuffer(file: File, bytes: Uint8Array): File {
   const proxy = file as File & { slice: File["slice"] };
   const originalSlice = proxy.slice.bind(proxy);

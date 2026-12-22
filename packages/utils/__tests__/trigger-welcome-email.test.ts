@@ -1,5 +1,3 @@
-// P1: welcome-email trigger helper.
-// Contract: never throws; non-ok / network failure -> { ok: false }.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { triggerWelcomeEmail } from "../src/index";
 
@@ -15,9 +13,11 @@ describe("triggerWelcomeEmail", () => {
   });
 
   it("POSTs to /api/auth/post-signup-email with the bearer token", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ ok: true, provider_id: "abc" }), { status: 200 }),
-    );
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ ok: true, provider_id: "abc" }), { status: 200 }),
+      );
     vi.stubGlobal("fetch", fetchMock);
 
     await triggerWelcomeEmail(token, baseUrl);
@@ -33,9 +33,11 @@ describe("triggerWelcomeEmail", () => {
   it("returns the parsed body on a 200 (sent)", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
-        new Response(JSON.stringify({ ok: true, provider_id: "prov_1" }), { status: 200 }),
-      ),
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(JSON.stringify({ ok: true, provider_id: "prov_1" }), { status: 200 }),
+        ),
     );
 
     const result = await triggerWelcomeEmail(token, baseUrl);
@@ -45,9 +47,11 @@ describe("triggerWelcomeEmail", () => {
   it("passes through skipped:true (idempotent no-send)", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
-        new Response(JSON.stringify({ ok: true, skipped: true }), { status: 200 }),
-      ),
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(JSON.stringify({ ok: true, skipped: true }), { status: 200 }),
+        ),
     );
 
     const result = await triggerWelcomeEmail(token, baseUrl);
@@ -55,10 +59,7 @@ describe("triggerWelcomeEmail", () => {
   });
 
   it("returns { ok: false } on a non-ok response (does not throw)", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(new Response("error", { status: 500 })),
-    );
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("error", { status: 500 })));
 
     const result = await triggerWelcomeEmail(token, baseUrl);
     expect(result).toEqual({ ok: false });

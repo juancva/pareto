@@ -1,11 +1,3 @@
-/**
- * Admin audit logs entity: raw types, DTO, mapper, and queryOptions factory.
- *
- * NO "use client" directive — this module is imported by both Server Components
- * (for prefetch) and the browser hook (use-admin-audit-logs.ts). The client
- * receives the Supabase client as an argument; this module never imports
- * next/headers or any cookie-bound server client (monorepo-import-guard).
- */
 import { queryOptions } from "@tanstack/react-query";
 import type { ParetoClient } from "@repo/db/types";
 import { toAppError } from "@repo/db/errors";
@@ -15,9 +7,6 @@ import type { PaginatedCursorEnvelope } from "@repo/types";
 import { adminAuditLogsKeys } from "../query-keys/admin";
 import { CACHE_TIERS } from "../query-config";
 
-// ─── Raw shape (snake_case, mirrors get_admin_audit_logs RPC) ────────────────
-
-/** Raw shape from get_admin_audit_logs RPC (snake_case). */
 interface AuditLogEntryRaw {
   id: string;
   user_id: string | null;
@@ -35,9 +24,6 @@ interface AuditLogEntryRaw {
   created_at: string;
 }
 
-// ─── DTO (camelCase, public contract) ────────────────────────────────────────
-
-/** CamelCase DTO for UI consumption. */
 export interface AuditLogEntry {
   id: string;
   userId: string | null;
@@ -61,15 +47,6 @@ export interface AuditLogsResponse {
   totalCount: number | undefined;
 }
 
-/**
- * Default page size for the admin audit logs table. SSoT shared by the factory
- * default below AND the nuqs `page-size` URL default (apps/web search-params).
- * Both must use this constant so the RSC prefetch queryKey and the client
- * refetch queryKey agree; a divergence causes a skeleton flash + double fetch.
- * Intentionally 10 (matches FIXED_ADMIN_TABLE_PAGE_SIZE in the web pagination
- * UI); the RPC's own `p_page_size DEFAULT 20` is only a fallback for param-less
- * direct callers and is never reached from the app (callers always pass this).
- */
 export const ADMIN_AUDIT_LOGS_DEFAULT_PAGE_SIZE = 10;
 
 export interface AuditLogParams {
@@ -83,8 +60,6 @@ export interface AuditLogParams {
   dateTo?: string | null;
 }
 
-// ─── Mapper ──────────────────────────────────────────────────────────────────
-
 export function toAuditLogEntry(raw: AuditLogEntryRaw, client: ParetoClient): AuditLogEntry {
   return {
     id: raw.id,
@@ -93,7 +68,12 @@ export function toAuditLogEntry(raw: AuditLogEntryRaw, client: ParetoClient): Au
     userLastName: raw.user_last_name,
     userEmail: raw.user_email,
     userAvatarUrl: raw.user_avatar_url
-      ? getPublicStorageUrl(client, STORAGE_BUCKETS.AVATARS, raw.user_avatar_url, raw.user_updated_at)
+      ? getPublicStorageUrl(
+          client,
+          STORAGE_BUCKETS.AVATARS,
+          raw.user_avatar_url,
+          raw.user_updated_at,
+        )
       : null,
     action: raw.action,
     entityType: raw.entity_type,
@@ -105,21 +85,6 @@ export function toAuditLogEntry(raw: AuditLogEntryRaw, client: ParetoClient): Au
   };
 }
 
-// ─── queryOptions factory ─────────────────────────────────────────────────────
-
-/**
- * Canonical queryOptions factory for the admin audit logs (cursor-paginated).
- *
- * Accepts a ParetoClient so callers decide the client type:
- *  - Server Component (RSC):  pass the cookie-bound server client for prefetch.
- *  - Browser hook:            pass createClient() from @repo/db.
- *
- * Param normalization lives HERE so the queryKey for the server prefetch is
- * identical to the one the browser useQuery produces. The cursor is client-only
- * navigation state (React state, not URL): a server prefetch always targets the
- * first page (cursor null), which is the cursor the table mounts with, so the
- * keys match and hydration is a no-op.
- */
 export function adminAuditLogsQueryOptions(client: ParetoClient, params?: AuditLogParams) {
   const filters = {
     cursor: params?.cursor ?? null,
@@ -147,7 +112,6 @@ export function adminAuditLogsQueryOptions(client: ParetoClient, params?: AuditL
       });
       if (error) throw toAppError(error);
 
-      // RPC returns Json (generated types have no signature for this envelope shape).
       const raw = data as unknown as PaginatedCursorEnvelope<AuditLogEntryRaw> & {
         total_count: number | null;
       };
@@ -159,9 +123,6 @@ export function adminAuditLogsQueryOptions(client: ParetoClient, params?: AuditL
         totalCount: raw.total_count ?? undefined,
       };
     },
-    // S4-S01: FRESH tier (30s), not REALTIME (0ms). The Realtime broadcast in the
-    // hook invalidates on insert; staleTime is the failsafe for channel drops.
-    // REALTIME (0ms) caused double-invalidation: every remount refetched.
     staleTime: CACHE_TIERS.FRESH,
     placeholderData: (prev: AuditLogsResponse | undefined) => prev,
   });

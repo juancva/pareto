@@ -1,15 +1,3 @@
-/**
- * Unit tests for CACHE_TIERS in @repo/hooks.
- * P1 — incorrect cache values silently degrade UX (stale data shown too long)
- * or hammer the DB (staleTime=0 on non-realtime queries).
- *
- * Rules verified:
- *   - All expected tiers exist
- *   - staleTime > 0 for non-realtime tiers (REALTIME is the only intentional 0)
- *   - GC >= every staleTime (data must not be evicted before it goes stale)
- *   - Tiers are ordered: REALTIME < FRESH < STANDARD < STABLE
- */
-
 import { describe, it, expect } from "vitest";
 import { CACHE_TIERS } from "../src/index";
 
@@ -60,7 +48,6 @@ describe("CACHE_TIERS", () => {
   });
 
   it("values are in milliseconds (STABLE should be at least 60 seconds)", () => {
-    // Guards against accidental use of seconds instead of milliseconds
     expect(CACHE_TIERS.STABLE).toBeGreaterThanOrEqual(60_000);
   });
 

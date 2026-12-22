@@ -1,7 +1,6 @@
 import { z } from "zod/v4";
 import { PASSWORD_RULES } from "./validate-password";
 
-// z.string().email() is deprecated in Zod v4 but z.email().min(1) shows wrong error for empty input
 export const emailSchema = z
   .string()
   .min(1, "Email is required")
@@ -11,11 +10,6 @@ export const emailSchema = z
 export const passwordSchema = z
   .string()
   .min(1, "Password is required")
-  // No explicit .min(8): the 8-char minimum is enforced by PASSWORD_RULES (.{8,}) and surfaced
-  // live by the requirements checklist. A separate min(8) message would duplicate that checklist
-  // row, so length failures fall through to the generic "does not meet all requirements" below.
-  // S1-S13: bcrypt silently truncates at 72 bytes; cap here to prevent false-sense of
-  // entropy on long passwords and to surface the limit as a clear validation error.
   .max(72, "Password must be 72 characters or fewer")
   .refine(
     (p) => PASSWORD_RULES.every((r) => r.regex.test(p)),
@@ -24,7 +18,6 @@ export const passwordSchema = z
 
 export const loginSchema = z.object({
   email: emailSchema,
-  // S1-S13: bcrypt DoS prevention — reject payloads above the 72-byte truncation limit
   password: z.string().min(1, "Password is required").max(72),
 });
 

@@ -1,13 +1,5 @@
-/**
- * Maps raw Supabase / storage errors to user-friendly copy.
- * L3 lesson from avatar upload: never surface raw SDK errors to the user.
- * Shared by all storage adapters.
- */
-
-/** Patterns to detect Supabase error codes and messages. */
 const PATTERNS: Array<{ test: (err: unknown) => boolean; message: string }> = [
   {
-    // Row-Level Security violation
     test: (err) =>
       hasErrorCode(err, "42501") ||
       containsMessage(err, "RLS") ||
@@ -15,13 +7,11 @@ const PATTERNS: Array<{ test: (err: unknown) => boolean; message: string }> = [
     message: "You don't have permission to perform this action.",
   },
   {
-    // Storage bucket not found
     test: (err) =>
       containsMessage(err, "Bucket not found") || containsMessage(err, "bucket not found"),
     message: "Storage is unavailable. Please try again later.",
   },
   {
-    // Payload too large
     test: (err) =>
       containsMessage(err, "Payload too large") ||
       containsMessage(err, "payload too large") ||
@@ -30,7 +20,6 @@ const PATTERNS: Array<{ test: (err: unknown) => boolean; message: string }> = [
     message: "The file is too large. Please use a smaller file.",
   },
   {
-    // Network / fetch errors
     test: (err) =>
       err instanceof TypeError ||
       containsMessage(err, "Failed to fetch") ||
@@ -39,7 +28,6 @@ const PATTERNS: Array<{ test: (err: unknown) => boolean; message: string }> = [
     message: "Network error. Check your connection and try again.",
   },
   {
-    // Timeout
     test: (err) => containsMessage(err, "timed out") || containsMessage(err, "Upload timed out"),
     message: "The upload timed out. Please try again.",
   },
@@ -72,10 +60,6 @@ function isStatusCode(err: unknown, code: number): boolean {
   );
 }
 
-/**
- * Maps a raw error from Supabase storage or the upload flow to a
- * user-friendly string. Always returns a non-empty string.
- */
 export function toUploadUserMessage(error: unknown): string {
   for (const { test, message } of PATTERNS) {
     if (test(error)) return message;

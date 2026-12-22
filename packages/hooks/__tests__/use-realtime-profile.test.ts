@@ -1,18 +1,8 @@
-/**
- * Unit tests for useRealtimeProfile.
- * P1 — realtime re-subscribe on TOKEN_REFRESHED is critical for mobile users
- * who background the app and return to stale data (Finding #2).
- *
- * Mock strategy: mock @repo/db to capture the onAuthStateChange listener
- * and verify that TOKEN_REFRESHED triggers removeChannel + new subscribe.
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 
-// Mocks must be hoisted before imports.
 const {
   mockRemoveChannel,
   mockChannel,
@@ -38,7 +28,6 @@ const {
   const mockRefreshSession = vi.fn().mockResolvedValue({ data: {}, error: null });
   const mockRpc = vi.fn().mockResolvedValue({ data: null, error: null });
 
-  // Expose a helper to fire the listener in tests
   (globalThis as Record<string, unknown>).__fireAuthEvent = (event: string) => {
     if (_authListener) _authListener(event, null);
   };
@@ -68,7 +57,6 @@ vi.mock("@repo/db", () => ({
   })),
 }));
 
-// Import after mock setup
 import { useRealtimeProfile } from "../src/use-realtime-profile";
 
 function makeWrapper() {
@@ -81,9 +69,7 @@ function makeWrapper() {
 describe("useRealtimeProfile — TOKEN_REFRESHED re-subscribe (Finding #2)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // Reset auth listener between tests
     (globalThis as Record<string, unknown>).__fireAuthEvent = undefined;
-    // Re-wire listener capture in the mock
     mockOnAuthStateChange.mockImplementation((cb: (event: string, session: unknown) => void) => {
       (globalThis as Record<string, unknown>).__fireAuthEvent = (event: string) => cb(event, null);
       return { data: { subscription: { unsubscribe: vi.fn() } } };
@@ -95,9 +81,10 @@ describe("useRealtimeProfile — TOKEN_REFRESHED re-subscribe (Finding #2)", () 
     const { Wrapper } = makeWrapper();
     renderHook(() => useRealtimeProfile(), { wrapper: Wrapper });
 
-    // Wait for async getClaims to resolve
     await vi.waitFor(() => expect(mockChannel).toHaveBeenCalled());
-    expect(mockChannel).toHaveBeenCalledWith("user:user-123:profile", { config: { private: true } });
+    expect(mockChannel).toHaveBeenCalledWith("user:user-123:profile", {
+      config: { private: true },
+    });
     expect(mockSubscribe).toHaveBeenCalled();
   });
 
@@ -105,23 +92,17 @@ describe("useRealtimeProfile — TOKEN_REFRESHED re-subscribe (Finding #2)", () 
     const { Wrapper } = makeWrapper();
     renderHook(() => useRealtimeProfile(), { wrapper: Wrapper });
 
-    // Wait for initial subscription
     await vi.waitFor(() => expect(mockChannel).toHaveBeenCalledTimes(1));
     const firstChannel = mockChannel.mock.results[0].value;
 
-    // Fire TOKEN_REFRESHED
     const fireEvent = (globalThis as Record<string, unknown>).__fireAuthEvent as
-      | ((event: string) => void)
-      | undefined;
+      ((event: string) => void) | undefined;
     expect(fireEvent).toBeDefined();
     fireEvent!("TOKEN_REFRESHED");
 
-    // Wait for re-subscribe (getClaims is async so we need to await)
     await vi.waitFor(() => expect(mockChannel).toHaveBeenCalledTimes(2));
 
-    // Old channel should have been removed
     expect(mockRemoveChannel).toHaveBeenCalledWith(firstChannel);
-    // New channel created
     expect(mockChannel).toHaveBeenCalledTimes(2);
   });
 
@@ -131,7 +112,8 @@ describe("useRealtimeProfile — TOKEN_REFRESHED re-subscribe (Finding #2)", () 
 
     await vi.waitFor(() => expect(mockChannel).toHaveBeenCalled());
 
-    const unsubscribeSpy = mockOnAuthStateChange.mock.results[0].value.data.subscription.unsubscribe;
+    const unsubscribeSpy =
+      mockOnAuthStateChange.mock.results[0].value.data.subscription.unsubscribe;
     unmount();
 
     expect(unsubscribeSpy).toHaveBeenCalled();
@@ -140,8 +122,6 @@ describe("useRealtimeProfile — TOKEN_REFRESHED re-subscribe (Finding #2)", () 
 });
 
 describe("useRealtimeProfile — app_role claim sync on profile_updated (ADR-0129)", () => {
-  // Raw shape returned by the get_my_profile RPC (must pass isProfileRaw).
-  // avatar_url stays null so toProfile never touches the storage API.
   const rawProfile = (appRole: "admin" | "standard") => ({
     id: "user-123",
     organization_id: null,
@@ -172,8 +152,6 @@ describe("useRealtimeProfile — app_role claim sync on profile_updated (ADR-012
     mockRefreshSession.mockResolvedValue({ data: {}, error: null });
   });
 
-  /** Mounts the hook, waits for the subscription, fires the broadcast handler,
-   *  and waits for the claim comparison to settle (getClaims: 1x setup + 1x sync). */
   async function fireProfileUpdated() {
     const { Wrapper } = makeWrapper();
     renderHook(() => useRealtimeProfile(), { wrapper: Wrapper });

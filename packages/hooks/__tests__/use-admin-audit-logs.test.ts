@@ -1,11 +1,3 @@
-/**
- * Unit tests for lib/hooks/use-admin-audit-logs.ts
- * P1 — audit log hook must pass correct cursor pagination and filter params to the RPC.
- *
- * useAdminAuditLogs: calls get_admin_audit_logs with cursor pagination and filters,
- * transforms snake_case to camelCase, defaults pageSize to 10.
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -24,7 +16,6 @@ vi.mock("@repo/db/errors", () => ({
   toAppError: mockToAppError,
 }));
 
-// Silence realtime side-effect — not the focus of these tests
 vi.mock("../src/use-realtime-channel", () => ({
   useRealtimeChannel: vi.fn(),
 }));
@@ -64,8 +55,6 @@ const RPC_RESPONSE = {
   has_more: false,
   next_cursor: null,
 };
-
-// ─── useAdminAuditLogs ────────────────────────────────────────────────────────
 
 describe("useAdminAuditLogs", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -199,7 +188,6 @@ describe("useAdminAuditLogs", () => {
   });
 
   it("uses CACHE_TIERS.STABLE stale time", () => {
-    // CACHE_TIERS.STABLE is the correct tier for admin data (not REALTIME)
     expect(CACHE_TIERS.STABLE).toBeGreaterThan(0);
   });
 });

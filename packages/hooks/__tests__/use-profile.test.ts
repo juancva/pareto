@@ -1,11 +1,3 @@
-/**
- * Unit tests for useProfile, useUpdateProfile, useUpdateOrganizationName
- * from @repo/hooks.
- * P1 — profile hooks are on the critical path for every authenticated page.
- *
- * @repo/db and @repo/db/errors are mocked; no real Supabase connection needed.
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -29,9 +21,6 @@ vi.mock("@repo/db/errors", () => ({
   FALLBACK_MESSAGE: "Something went wrong. Please try again.",
 }));
 
-// getPublicStorageUrl needs a real supabase.storage namespace; the rpc-only
-// mock above does not provide one. Stub it to a deterministic URL so the
-// profile mapper can build the avatar URL without touching the SDK.
 vi.mock("@repo/db/storage", () => ({
   getPublicStorageUrl: vi.fn(
     (_client: unknown, _bucket: string, path: string) => `mock://avatars/${path}`,
@@ -39,7 +28,6 @@ vi.mock("@repo/db/storage", () => ({
   STORAGE_BUCKETS: { AVATARS: "avatars" },
 }));
 
-// Silence realtime side-effect — not the focus of these tests
 vi.mock("../src/use-realtime-profile", () => ({
   useRealtimeProfile: vi.fn(),
 }));
@@ -75,8 +63,6 @@ const VALID_PROFILE_RAW = {
   updated_at: "2025-03-01T12:00:00Z",
   org_role: "member" as const,
 };
-
-// ─── useProfile ──────────────────────────────────────────────────────────────
 
 describe("useProfile", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -160,9 +146,6 @@ describe("useProfile", () => {
     const { result } = renderHook(() => useProfile(), { wrapper: Wrapper });
 
     await waitFor(() => result.current.isError);
-    // Source logs Object.keys() to avoid leaking PII (email, names, org id) to
-    // console transports / session-replay tools. Assert on the shape contract:
-    // tag prefix + a `shape` array of the malformed object's top-level keys.
     expect(mockConsoleError).toHaveBeenCalledWith(
       expect.stringContaining("[pareto/hooks]"),
       expect.objectContaining({ shape: Object.keys(malformed) }),
@@ -175,9 +158,6 @@ describe("useProfile", () => {
 
     const { result } = renderHook(() => useProfile(), { wrapper: Wrapper });
 
-    // Wait for the query to settle, then assert the cache holds the result
-    // under the canonical key. Polling mockRpc fires too early; React Query
-    // commits to its cache asynchronously after the queryFn resolves.
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(queryClient.getQueryData(profileKeys.mine())).toBeDefined();
   });
@@ -193,8 +173,6 @@ describe("useProfile", () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     const callsAfterFirstFetch = mockRpc.mock.calls.length;
 
-    // The interval (50ms) must trigger at least one more fetch. Real timers:
-    // fake timers fight React Query's internal scheduling in jsdom.
     await waitFor(() => expect(mockRpc.mock.calls.length).toBeGreaterThan(callsAfterFirstFetch), {
       timeout: 2000,
     });
@@ -213,8 +191,6 @@ describe("useProfile", () => {
     expect(mockRpc.mock.calls.length).toBe(callsAfterFirstFetch);
   });
 });
-
-// ─── useUpdateProfile ────────────────────────────────────────────────────────
 
 describe("useUpdateProfile", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -246,10 +222,6 @@ describe("useUpdateProfile", () => {
     result.current.mutate({ firstName: null });
 
     await waitFor(() => expect(mockRpc).toHaveBeenCalled());
-    // Source uses `?? undefined`, so when firstName=null the param is sent as
-    // undefined (key present, value undefined; JSON serializer omits it).
-    // RPC has p_first_name DEFAULT NULL, so the effective semantics match the
-    // prior `?? null` contract.
     const [, params] = mockRpc.mock.calls[0]!;
     expect(params).toMatchObject({ p_clear_first_name: true });
     expect((params as Record<string, unknown>).p_first_name).toBeUndefined();
@@ -264,9 +236,6 @@ describe("useUpdateProfile", () => {
 
     await waitFor(() => expect(mockRpc).toHaveBeenCalled());
     const [, params] = mockRpc.mock.calls[0]!;
-    // Pin the full clear-flag contract: every nullable field must report
-    // clear=false when its value is unset, so a future refactor that drops
-    // a flag for one column gets caught here.
     expect(params).toMatchObject({
       p_timezone: "UTC",
       p_clear_timezone: false,
@@ -306,8 +275,6 @@ describe("useUpdateProfile", () => {
   });
 });
 
-// ─── useUpdateOrganizationName ────────────────────────────────────────────────
-
 describe("useUpdateOrganizationName", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -335,13 +302,6 @@ describe("useUpdateOrganizationName", () => {
     await waitFor(() => result.current.isError);
     expect(mockToAppError).toHaveBeenCalledWith(dbErr);
   });
-
-  // C3 (audit-cert): useUpdateOrganizationName no longer carries an onError
-  // console.error (aligned with useUpdateProfile — neither logs; the calling
-  // component surfaces the thrown error). The prior "calls console.error on
-  // mutation error" test was removed with the hook change. The RPC-error path
-  // is still covered by "maps RPC error via toAppError" above (toAppError call +
-  // isError state); only the now-absent logging assertion was dropped.
 
   it("invalidates profileKeys.mine() on successful mutation", async () => {
     mockRpc.mockResolvedValue({ data: null, error: null });

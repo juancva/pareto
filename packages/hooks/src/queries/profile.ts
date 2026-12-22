@@ -1,5 +1,3 @@
-// Server-safe module (no "use client"): types + mapper + queryOptions factory.
-// Imported by both the client hook (use-profile.ts) and any RSC prefetch.
 import { queryOptions } from "@tanstack/react-query";
 import type { ParetoClient } from "@repo/db/types";
 import { toAppError, FALLBACK_MESSAGE } from "@repo/db/errors";
@@ -15,7 +13,6 @@ import {
 import { profileKeys } from "../query-keys/profile";
 import { CACHE_TIERS } from "../query-config";
 
-/** CamelCase DTO for UI consumption. Equivalent to ProfileDetail tier (see lib/types/dto-tiers.ts). */
 interface Profile {
   id: string;
   organizationId: string | null;
@@ -77,8 +74,6 @@ function toProfile(raw: ProfileRaw, supabase: ParetoClient): Profile {
   };
 }
 
-/** Fetches the current user's profile with app and org-level role. Shared by the
- *  client hook and any server prefetch: same key + same mapper = no shape drift. */
 export function profileQueryOptions(client: ParetoClient) {
   return queryOptions({
     queryKey: profileKeys.mine(),
@@ -88,7 +83,7 @@ export function profileQueryOptions(client: ParetoClient) {
       if (error) throw toAppError(error);
       if (!data) return null;
       if (!isProfileRaw(data)) {
-        // Log only the shape (keys), never values: data includes email, names, org id (PII).
+        // WHY: log only the keys, because the values contain personal data.
         console.error("[pareto/hooks] Unexpected profile shape from get_my_profile RPC", {
           shape: Object.keys((data ?? {}) as Record<string, unknown>),
         });

@@ -1,31 +1,3 @@
-/**
- * Integration test for the storage Edge Function chain.
- *
- * Validates the HTTP path through:
- *   uploadFile adapter → storage-create-upload-url EF → create_user_file RPC (allowlist)
- *   linkFile adapter   → storage-confirm-file EF      → confirm_user_file RPC (allowlist)
- *   deleteFile adapter → storage-delete-file EF       → soft_delete_user_file RPC
- *
- * SKIPPED BY DEFAULT. Requires a real Supabase project (local or remote) with:
- *   - Edge Functions deployed (`supabase functions deploy` or `supabase start` from
- *     the project root where supabase/functions/ contains the storage-* dirs)
- *   - Migration `20260517163827_storage_entity_type_allowlist_in_rpc.sql` applied
- *   - A test user with credentials (admin@example.com / Ab12345678. by default for local)
- *
- * Gate via env var to keep `pnpm test` clean:
- *   SUPABASE_INTEGRATION=1 pnpm --filter @repo/storage test edge-functions.integration
- *
- * Env vars (all optional, with local defaults):
- *   SUPABASE_URL              http://127.0.0.1:54321
- *   SUPABASE_PUBLISHABLE_KEY  sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH (local default)
- *   TEST_USER_EMAIL           admin@example.com
- *   TEST_USER_PASSWORD        Ab12345678.
- *
- * For staging/preview: override all 4 env vars before running.
- *
- * Tracked in App Health: this test exists but is NOT wired to CI yet (follow-up).
- */
-
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 
 const RUN = process.env.SUPABASE_INTEGRATION === "1";
@@ -77,16 +49,11 @@ interface UploadUrlResponse {
 }
 
 interface ConfirmResponse {
-  // EF intentionally exposes only { confirmed }; the RPC's was_idempotent flag is
-  // not surfaced to the caller (caller does not need to distinguish first-confirm
-  // from re-confirm at the boundary).
   data?: { confirmed: boolean };
   error?: { code: string; message: string };
 }
 
 interface DeleteResponse {
-  // EF performs storage object cleanup internally; the caller does not receive
-  // bucket/path because no caller needs them for follow-up work.
   data?: { deleted: boolean };
   error?: { code: string; message: string };
 }
@@ -100,8 +67,6 @@ describe.skipIf(!RUN)("storage Edge Functions (integration)", () => {
   });
 
   afterAll(async () => {
-    // Best-effort cleanup. Soft-delete every file created in this run so we don't
-    // leave orphan user_files rows behind. Storage object cleanup is the RPC's job.
     for (const fileId of createdFileIds) {
       await callEf(jwt, "storage-delete-file", { fileId }).catch(() => {});
     }
@@ -120,7 +85,6 @@ describe.skipIf(!RUN)("storage Edge Functions (integration)", () => {
       expect(status).toBe(200);
       expect(body.error).toBeFalsy();
       expect(body.data?.token).toBeTruthy();
-      // Storage path follows {user_id}/{entity_type}/{uuid}.{ext}
       expect(body.data?.path).toMatch(/\.pdf$/);
       expect(body.data?.fileId).toMatch(/^[0-9a-f-]{36}$/);
 
@@ -199,7 +163,6 @@ describe.skipIf(!RUN)("storage Edge Functions (integration)", () => {
     });
 
     it("rejects an invalid entityType with the allowlist error (defense in depth)", async () => {
-      // Use a fresh file because the existing one is already confirmed.
       const { body: created } = await callEf<UploadUrlResponse>(jwt, "storage-create-upload-url", {
         bucket: "files",
         fileName: "reject-confirm.pdf",

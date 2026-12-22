@@ -7,10 +7,6 @@ function toInstant(value: Date | string | number): number {
   return d.getTime();
 }
 
-/**
- * Human-readable relative time (e.g. "2 hours ago", "yesterday") using en-US.
- * Returns empty string if the value is not a valid date.
- */
 export function formatRelativeTime(
   value: Date | string | number,
   options?: { now?: Date },
@@ -53,12 +49,9 @@ export type UpdatedAtPhraseLayout = "admin" | "public";
 
 export type FormatUpdatedAtPhraseOptions = {
   mode: "absolute" | "relative" | "auto";
-  /** Used when mode is absolute, or when auto picks absolute. Default "datetime". */
   absolutePreset?: "datetime" | "date" | "dateLong";
   updatedBy?: string | null;
-  /** For mode "auto": relative wording when the timestamp is within this many full days. Default 7. */
   thresholdDays?: number;
-  /** Fixed clock for tests. */
   now?: Date;
   layout: UpdatedAtPhraseLayout;
 };
@@ -78,10 +71,6 @@ function absolutePiece(preset: "datetime" | "date" | "dateLong", d: Date): strin
   }
 }
 
-/**
- * Single sentence for "last updated" (admin or public legal copy).
- * Returns null when there is no timestamp or the value is not parseable.
- */
 export function formatUpdatedAtPhrase(
   iso: string | null | undefined,
   options: FormatUpdatedAtPhraseOptions,

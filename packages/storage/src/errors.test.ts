@@ -1,8 +1,3 @@
-/**
- * Unit tests for getUploadErrorMessage.
- * P1 — guards the user-facing error allowlist (no raw-error leak to UI).
- */
-
 import { describe, it, expect } from "vitest";
 import {
   getUploadErrorMessage,
@@ -22,17 +17,15 @@ describe("getUploadErrorMessage", () => {
   });
 
   it("returns a message matching a validation prefix (dynamic suffix)", () => {
-    // VALIDATION_ERROR_PREFIXES includes "File must be smaller than" as a prefix.
-    expect(VALIDATION_ERROR_PREFIXES.some((p) => "File must be smaller than 5 MB.".startsWith(p))).toBe(
-      true,
-    );
+    expect(
+      VALIDATION_ERROR_PREFIXES.some((p) => "File must be smaller than 5 MB.".startsWith(p)),
+    ).toBe(true);
     expect(getUploadErrorMessage(new Error("File must be smaller than 5 MB."))).toBe(
       "File must be smaller than 5 MB.",
     );
   });
 
   it("returns the fallback for a short raw error that is NOT on the allowlist (regression guard)", () => {
-    // A raw Postgrest/RLS error is short (<=200 chars) but must NEVER leak to the UI.
     const raw = new Error("new row violates row-level security policy for table objects");
     expect(getUploadErrorMessage(raw)).toBe("Upload failed. Please try again.");
   });

@@ -1,15 +1,5 @@
-/**
- * Unit tests for validatePassword() in @repo/validators.
- * P0 — used server-side and client-side before any profile mutation.
- *
- * validatePassword returns null on success, an error string on failure.
- * PASSWORD_RULES exports the 4 requirements array (used for UI checklist rendering).
- */
-
 import { describe, it, expect } from "vitest";
 import { validatePassword, PASSWORD_RULES } from "../src/index";
-
-// ─── validatePassword ────────────────────────────────────────────────────────
 
 describe("validatePassword", () => {
   it("returns null for a valid password meeting all rules", () => {
@@ -66,8 +56,6 @@ describe("validatePassword", () => {
   });
 });
 
-// ─── PASSWORD_RULES ──────────────────────────────────────────────────────────
-
 describe("PASSWORD_RULES", () => {
   it("exports exactly 4 rules", () => {
     expect(PASSWORD_RULES).toHaveLength(4);
@@ -79,5 +67,4 @@ describe("PASSWORD_RULES", () => {
       expect(rule.regex).toBeInstanceOf(RegExp);
     }
   });
-
 });
