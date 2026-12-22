@@ -41,6 +41,14 @@ export function envExampleWith(env: string, to: Ports): string {
     .replace(/\b127\.0\.0\.1:\d+/g, `127.0.0.1:${to.api}`);
 }
 
+export function exampleLinesThatDisagree(config: string, env: string): string[] {
+  const own = portsOf(config);
+  const slot = Number(/^# WORKTREE_SLOT=(\d)/.exec(config)?.[1] ?? 0);
+  const committed = { ...own, api: own.api - slot * 10, app: own.app - slot };
+  const expected = envExampleWith(env, committed).split("\n");
+  return env.split("\n").filter((line, index) => line !== expected[index]);
+}
+
 export const readCheckout = (file: string) => readFileSync(resolve(REPO_ROOT, file), "utf8");
 
 const ownConfig = readCheckout("supabase/config.toml");
