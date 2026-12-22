@@ -26,13 +26,18 @@ export function SignInMethodsCard() {
   const upsert = useUpsertAppSetting();
   const [confirmingDisable, setConfirmingDisable] = useState(false);
 
-  const enabled = parseBooleanSetting(
-    data?.find((setting) => setting.key === AUTH_MAGIC_LINK_KEY)?.value,
-  );
+  const setting = data?.find(({ key }) => key === AUTH_MAGIC_LINK_KEY);
+  const enabled = parseBooleanSetting(setting?.value);
 
   const setFlag = (value: boolean) => {
     upsert.mutate(
-      { key: AUTH_MAGIC_LINK_KEY, value, valueType: "boolean", isPublic: true },
+      {
+        key: AUTH_MAGIC_LINK_KEY,
+        value,
+        valueType: "boolean",
+        isPublic: true,
+        expectedUpdatedAt: setting?.updatedAt,
+      },
       {
         onSuccess: () => {
           toast.success(value ? "Magic-link sign-in enabled." : "Magic-link sign-in disabled.");
@@ -88,24 +93,40 @@ export function SignInMethodsCard() {
           </div>
         )}
 
-        <AlertDialog open={confirmingDisable} onOpenChange={setConfirmingDisable}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Disable magic-link sign-in?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Users will no longer see the &ldquo;Sign in without password&rdquo; option on the
-                login page and will need their password to sign in. Magic links already sent keep
-                working. You can re-enable this at any time.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction onClick={() => setFlag(false)}>Disable</AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <DisableMagicLinkDialog
+          open={confirmingDisable}
+          onOpenChange={setConfirmingDisable}
+          onConfirm={() => setFlag(false)}
+        />
       </CardContent>
     </Card>
+  );
+}
+
+interface DisableMagicLinkDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onConfirm: () => void;
+}
+
+function DisableMagicLinkDialog({ open, onOpenChange, onConfirm }: DisableMagicLinkDialogProps) {
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Disable magic-link sign-in?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Users will no longer see the &ldquo;Sign in without password&rdquo; option on the login
+            page and will need their password to sign in. Magic links already sent keep working. You
+            can re-enable this at any time.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={onConfirm}>Disable</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
