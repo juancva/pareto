@@ -24,7 +24,6 @@ const authEventTypeSchema = z.enum([...AUTH_EVENT_ACTIONS] as [
 ]);
 
 const ANALYTICS_EVENTS: ReadonlySet<AuthEventAction> = new Set<AuthEventAction>([
-  AUDIT_ACTIONS.LOGIN,
   AUDIT_ACTIONS.SIGNUP,
 ]);
 

@@ -130,15 +130,12 @@ describe("logAuthEvent", () => {
     expect(mockLogAnalytics).not.toHaveBeenCalled();
   });
 
-  it("calls both logAudit and logAnalytics for login event", async () => {
+  it("refuses a sign-in reported by the browser", async () => {
     await logAuthEvent("login");
 
-    expect(mockLogAudit).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: "user-abc-123", action: "login" }),
-    );
-    expect(mockLogAnalytics).toHaveBeenCalledWith(
-      expect.objectContaining({ eventName: "login", userId: "user-abc-123" }),
-    );
+    expect(mockLogAudit).not.toHaveBeenCalled();
+    expect(mockLogAnalytics).not.toHaveBeenCalled();
+    expect(mockLogError).toHaveBeenCalledWith("logAuthEvent", "invalid_input", expect.any(Object));
   });
 
   it("calls both logAudit and logAnalytics for signup event", async () => {
@@ -159,17 +156,17 @@ describe("logAuthEvent", () => {
   it("calls logAnalytics with undefined userId when unauthenticated + analytics event", async () => {
     mockGetUser.mockResolvedValue({ data: { user: null } });
 
-    await logAuthEvent("login");
+    await logAuthEvent("signup");
 
     expect(mockLogAnalytics).toHaveBeenCalledWith(
-      expect.objectContaining({ eventName: "login", userId: undefined }),
+      expect.objectContaining({ eventName: "signup", userId: undefined }),
     );
   });
 
   it("swallows errors and calls logError when supabase throws", async () => {
     mockGetUser.mockRejectedValue(new Error("Supabase unavailable"));
 
-    await expect(logAuthEvent("login")).resolves.toBeUndefined();
+    await expect(logAuthEvent("signup")).resolves.toBeUndefined();
     expect(mockLogError).toHaveBeenCalledWith(
       "logAuthEvent",
       "Supabase unavailable",
