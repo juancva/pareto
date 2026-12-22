@@ -66,6 +66,20 @@ describe("validateRedirectUrl", () => {
     it("returns default when url contains %0d (URL-encoded carriage return)", () => {
       expect(validateRedirectUrl("/path%0devil")).toBe(DEFAULT_AUTHENTICATED_ROUTE);
     });
+
+    it.each(["/.//evil.com", "/x/..//evil.com", "/%2e//evil.com"])(
+      "returns default when %s becomes another host after the browser resolves its dots",
+      (url) => {
+        expect(validateRedirectUrl(url)).toBe(DEFAULT_AUTHENTICATED_ROUTE);
+      },
+    );
+
+    it.each(["/./login", "/x/../login?return-url=/account"])(
+      "returns default when %s resolves to a sign-in page",
+      (url) => {
+        expect(validateRedirectUrl(url)).toBe(DEFAULT_AUTHENTICATED_ROUTE);
+      },
+    );
   });
 
   describe("null / empty / falsy inputs", () => {
