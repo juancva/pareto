@@ -139,7 +139,7 @@ $$;
 - SELECT policies filter soft-deleted rows themselves, so no caller can forget to.
 - Nobody inserts into `profiles`: the signup trigger creates the row.
 - A user reads only their own `profiles` row. Other members come from `get_organization_members()`, which returns only the columns a colleague may see.
-- `update_member_role()` locks the organization row before it counts owners, so two owners who demote each other at once cannot leave it without one.
+- `update_member_role()` locks the organization row before it counts owners, so two owners who demote each other at once cannot leave it without one. The `keep_organization_owner` triggers do the same when an owner is deleted or deactivated, and refuse with `ORG01` while other active members remain. To close an organization, remove its members first. Supabase Auth hides that code behind "Database error deleting user".
 - `anon` gets EXECUTE only on functions a visitor needs. Supabase grants it by default on new functions, so revoke it. An `anon` grant on a logging function lets anyone fill the tables or write false audit entries.
 
 ### Accepted risks

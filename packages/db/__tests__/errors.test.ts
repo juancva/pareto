@@ -57,6 +57,7 @@ describe("one stable code per failure", () => {
     ["28000", "auth_required"],
     ["40001", "conflict"],
     ["P0002", "not_found"],
+    ["ORG01", "organization_needs_owner"],
     ["PGRST116", "not_found"],
     ["PGRST301", "auth_required"],
     ["PGRST000", "unavailable"],

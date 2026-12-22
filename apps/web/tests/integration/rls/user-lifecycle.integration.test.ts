@@ -3,13 +3,14 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { deleteTestUser } from "@/tests/utils/delete-test-user";
+import { deleteTestColleagues, deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const SUPABASE_URL = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
 const PASSWORD = "Ab12345678.";
 const DENIED = "42501";
+const NEEDS_OWNER = "ORG01";
 
 const newClient = (key: string | undefined) =>
   createClient(SUPABASE_URL, key ?? "", {
@@ -57,9 +58,12 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
     await setProfile(second, { organization_id: orgId, org_role: "owner" });
   });
 
-  afterAll(async () => {
-    for (const { id } of users) await deleteTestUser(service, id);
-  });
+  afterAll(() =>
+    deleteTestColleagues(
+      service,
+      users.map(({ id }) => id),
+    ),
+  );
 
   it("deleting a user keeps their evidence and clears only the reference", async () => {
     const leaving = await createUser("leaving");
@@ -159,5 +163,69 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
       const results = await Promise.all([demote(first, second), demote(second, first)]);
       expect(results.filter(({ error }) => !error)).toHaveLength(1);
     }
+  });
+
+  describe("an organization with members keeps an owner", () => {
+    const refusal = { code: NEEDS_OWNER };
+    let owner: TestUser;
+    let member: TestUser;
+    let admin: TestUser;
+
+    const deactivate = (user: TestUser) =>
+      service
+        .from("profiles")
+        .update({ is_active: false, deactivated_at: new Date().toISOString() })
+        .eq("id", user.id);
+
+    async function isActive(user: TestUser) {
+      const { data } = await service.from("profiles").select("is_active").eq("id", user.id);
+      return data?.[0]?.is_active;
+    }
+
+    beforeAll(async () => {
+      owner = await createUser("owner");
+      member = await createUser("member");
+      admin = await createUser("admin");
+      await setProfile(admin, { app_role: "admin" });
+      const { data } = await service
+        .from("profiles")
+        .select("organization_id")
+        .eq("id", owner.id)
+        .single();
+      await setProfile(member, { organization_id: data?.organization_id, org_role: "member" });
+    });
+
+    it("refuses to deactivate its only owner", async () => {
+      const byAdmin = await admin.client.rpc("deactivate_user", { p_user_id: owner.id });
+      expect(byAdmin.error).toMatchObject(refusal);
+      expect((await deactivate(owner)).error).toMatchObject(refusal);
+      expect(await isActive(owner)).toBe(true);
+    });
+
+    it("refuses to delete its only owner", async () => {
+      expect((await service.auth.admin.deleteUser(owner.id)).error).not.toBeNull();
+      expect(await isActive(owner)).toBe(true);
+    });
+
+    it("lets only one of two owners leave at the same time", async () => {
+      const third = await createUser("third");
+      const { data } = await service
+        .from("profiles")
+        .select("organization_id")
+        .eq("id", owner.id)
+        .single();
+      await setProfile(third, { organization_id: data?.organization_id, org_role: "owner" });
+
+      for (let round = 0; round < 10; round += 1) {
+        const back = { is_active: true, deactivated_at: null };
+        await setProfile(owner, back);
+        await setProfile(third, back);
+        const results = await Promise.all([deactivate(owner), deactivate(third)]);
+        expect(results.map(({ error }) => error?.code ?? "left").sort()).toEqual([
+          NEEDS_OWNER,
+          "left",
+        ]);
+      }
+    });
   });
 });

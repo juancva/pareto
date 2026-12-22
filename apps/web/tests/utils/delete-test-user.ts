@@ -5,3 +5,13 @@ export async function deleteTestUser(service: SupabaseClient, userId: string | n
   const { error } = await service.auth.admin.deleteUser(userId);
   if (error) throw new Error(`could not delete test user ${userId}: ${error.message}`);
 }
+
+export async function deleteTestColleagues(
+  service: SupabaseClient,
+  userIds: (string | undefined)[],
+) {
+  const ids = userIds.filter((id) => id !== undefined);
+  const { error } = await service.from("profiles").update({ org_role: "owner" }).in("id", ids);
+  if (error) throw new Error(`could not free the test organization: ${error.message}`);
+  for (const id of ids) await deleteTestUser(service, id);
+}

@@ -31,6 +31,8 @@ export const ERROR_TEXT = {
   cannot_modify_admin: "You can't change another admin's account.",
   cannot_change_own_role: "You can't change your own role. Ask another admin to do it.",
   cannot_deactivate_self: "You can't deactivate your own account.",
+  organization_needs_owner:
+    "This is the only owner of an organization with other members. Make another member an owner first.",
 
   file_type_unsupported: "This file type is not supported.",
   file_empty: "File is empty.",
@@ -51,6 +53,7 @@ const PROVIDER_CODES: ReadonlyMap<unknown, AppErrorCode> = new Map([
   ["28000", "auth_required"],
   ["40001", "conflict"],
   ["P0002", "not_found"],
+  ["ORG01", "organization_needs_owner"],
   ["PGRST116", "not_found"],
   ["PGRST000", "unavailable"],
   ["PGRST001", "unavailable"],

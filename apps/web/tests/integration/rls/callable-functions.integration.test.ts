@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { deleteTestUser } from "@/tests/utils/delete-test-user";
+import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -148,9 +148,7 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
     });
   });
 
-  afterAll(async () => {
-    for (const id of Object.values(fixture.ids)) await deleteTestUser(service, id);
-  });
+  afterAll(() => deleteTestColleagues(service, Object.values(fixture.ids)));
 
   async function isDenied(name: string, persona: Persona) {
     const callerId = persona === "signedOut" ? UNKNOWN_ID : fixture.ids[persona];
