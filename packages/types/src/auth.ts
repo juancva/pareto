@@ -1,8 +1,10 @@
 export type ConsentDocumentType = "terms_of_service" | "privacy_policy";
 
-export type AppRole = "admin" | "standard";
+export const APP_ROLES = ["admin", "standard"] as const;
+export type AppRole = (typeof APP_ROLES)[number];
 
-export type OrgRole = "owner" | "admin" | "member";
+export const ORG_ROLES = ["owner", "admin", "member"] as const;
+export type OrgRole = (typeof ORG_ROLES)[number];
 
 export type ThemePreference = "light" | "dark" | "system";
 

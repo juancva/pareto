@@ -4,7 +4,14 @@ import type { ParetoClient } from "@repo/db/types";
 import { toAppError } from "@repo/db/errors";
 import { parseReply } from "@repo/db/parse-reply";
 import { getPublicStorageUrl, STORAGE_BUCKETS } from "@repo/db/storage";
-import type { AppRole, OrgRole, ThemePreference, UserProfile } from "@repo/types/auth";
+import {
+  APP_ROLES,
+  ORG_ROLES,
+  type AppRole,
+  type OrgRole,
+  type ThemePreference,
+  type UserProfile,
+} from "@repo/types/auth";
 
 import { profileKeys } from "../query-keys/profile";
 import { CACHE_TIERS } from "../query-config";
@@ -37,12 +44,12 @@ export const profileSchema: z.ZodType<UserProfile> = z.object({
   avatar_url: z.string().nullable(),
   timezone: z.string().nullable(),
   theme_preference: z.enum(["light", "dark", "system"]).catch("light"),
-  app_role: z.enum(["admin", "standard"]),
+  app_role: z.enum(APP_ROLES),
   is_active: z.boolean(),
   deactivated_at: z.string().nullable(),
   created_at: z.string(),
   updated_at: z.string(),
-  org_role: z.enum(["owner", "admin", "member"]),
+  org_role: z.enum(ORG_ROLES),
 });
 
 export function toProfile(raw: UserProfile, supabase: ParetoClient): Profile {

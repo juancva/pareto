@@ -4,6 +4,7 @@ import type { ParetoClient } from "@repo/db/types";
 import { toAppError } from "@repo/db/errors";
 import { parseReply } from "@repo/db/parse-reply";
 import { getPublicStorageUrl, STORAGE_BUCKETS } from "@repo/db/storage";
+import { APP_ROLES, ORG_ROLES, type AppRole, type OrgRole } from "@repo/types/auth";
 
 import { adminUsersKeys } from "../query-keys/admin";
 import { CACHE_TIERS } from "../query-config";
@@ -15,8 +16,8 @@ const adminUserSchema = z.object({
   first_name: z.string().nullable(),
   last_name: z.string().nullable(),
   avatar_url: z.string().nullable(),
-  app_role: z.enum(["admin", "standard"]),
-  org_role: z.enum(["owner", "admin", "member"]),
+  app_role: z.enum(APP_ROLES),
+  org_role: z.enum(ORG_ROLES),
   is_active: z.boolean(),
   created_at: z.string(),
   updated_at: z.string(),
@@ -40,8 +41,8 @@ export interface AdminUser {
   firstName: string | null;
   lastName: string | null;
   avatarUrl: string | null;
-  appRole: "admin" | "standard";
-  orgRole: "owner" | "admin" | "member";
+  appRole: AppRole;
+  orgRole: OrgRole;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;

@@ -6,6 +6,7 @@ import { AppError, toAppError, type AppErrorCode } from "@repo/db/errors";
 import { unwrapAction } from "@/lib/actions/types";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { parseReply } from "@repo/db/parse-reply";
+import type { AppRole } from "@repo/types/auth";
 import { adminUsersKeys, savedUserSchema, userStatusChangeSchema } from "@repo/hooks";
 import { sendPasswordResetEmailAction } from "@/lib/admin/server-actions";
 
@@ -20,7 +21,7 @@ async function refusalOf(error: unknown, userId: string, onOwnAccount: AppErrorC
 
 interface UpdateRoleInput {
   userId: string;
-  newRole: "admin" | "standard";
+  newRole: AppRole;
   expectedUpdatedAt: string;
 }
 
