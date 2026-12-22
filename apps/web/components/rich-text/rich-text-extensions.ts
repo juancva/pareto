@@ -4,7 +4,8 @@ import type { Mark } from "@tiptap/react";
 import { Placeholder, Selection } from "@tiptap/extensions";
 import { StarterKit, type StarterKitOptions } from "@tiptap/starter-kit";
 
-import { ResetMarksOnEnter, UnsetAllMarks } from "@/components/ui/minimal-tiptap/extensions";
+import { ResetMarksOnEnter } from "@/components/ui/minimal-tiptap/extensions/reset-marks-on-enter";
+import { UnsetAllMarks } from "@/components/ui/minimal-tiptap/extensions/unset-all-marks";
 import { RICH_TEXT_LINK_REGEXP, type RichTextFormat } from "@/lib/rich-text/formats";
 
 type StarterKitFormat = Exclude<
