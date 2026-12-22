@@ -22,7 +22,7 @@
         "lib/email/components/index.ts"
       ],
       "project": ["**/*.{ts,tsx}!"],
-      "ignore": ["components/ui/**", "**/*.d.ts"],
+      "ignore": ["components/ui/*", "**/*.d.ts"],
       "ignoreDependencies": ["tailwindcss", "tw-animate-css", "@tailwindcss/typography", "shadcn"]
     },
     "packages/*": {
