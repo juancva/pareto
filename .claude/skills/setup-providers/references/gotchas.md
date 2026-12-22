@@ -32,7 +32,7 @@ Non-obvious traps the orchestrator (and its sub-skills) MUST avoid.
 ### G5: `supabase status --output env` returns LOCAL keys
 
 **Symptom:** orchestrator pulls Supabase keys via `supabase status --output env` after `supabase link` and writes localhost-only values to a remote-targeted `.env.local`.
-**Why it happens:** `supabase status` reports the local stack state, even after `link`. Remote keys come from a different command (verify at Phase 2 build: candidate is `supabase projects api-keys --project-ref {ref}`).
+**Why it happens:** `supabase status` reports the local stack state, even after `link`. Remote keys come from a different command (verify at Phase 2 build: candidate is `supabase projects api-keys --remote={ref}`).
 **Correct pattern:** in Phase 2, the sub-skill builder validates the correct command against `supabase --help` output BEFORE coding the step. Do not assume.
 **First seen:** 2026-05-24 (flagged in plan review).
 

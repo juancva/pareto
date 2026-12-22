@@ -166,8 +166,8 @@ Runs after Resend is `ready`. Local mail stays in Mailpit throughout: nothing he
     --endpoint "https://<ref>.supabase.co/functions/v1/resend-webhook" \
     --events email.delivered,email.bounced,email.complained,email.opened
   # capture the signing secret it returns (whsec_...), then:
-  supabase secrets set RESEND_WEBHOOK_SECRET=<secret> --project-ref <ref>
-  supabase functions deploy resend-webhook --project-ref <ref>
+  supabase secrets set RESEND_WEBHOOK_SECRET=<secret> --remote=<ref>
+  supabase functions deploy resend-webhook --remote=<ref>
   ```
 - **No:** skip cleanly. Email still works (welcome + auth send without it). Do not deploy `resend-webhook`.
 
