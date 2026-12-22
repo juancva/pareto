@@ -7,3 +7,6 @@ export const UUID_RE =
 
 export const URL_QUERY_OR_FRAGMENT_RE =
   /(?<=\/[^\s?#"<>]*[?#])(?:(?!(?::\d+:\d+)?\)?(?:[\s"<>]|$))[^\s"<>])+/g;
+
+export const URL_CREDENTIAL_RE =
+  /(?<=[?&#](?:code|token|token_hash|access_token|refresh_token)=)["<]?[^\s&#"<>]+/gi;
