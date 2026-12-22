@@ -1,15 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { AuthApiError } from "@supabase/supabase-js";
+import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
 
 const { mockResetPasswordForEmail } = vi.hoisted(() => ({ mockResetPasswordForEmail: vi.fn() }));
 
 vi.mock("@repo/db", () => ({
   createClient: () => ({ auth: { resetPasswordForEmail: mockResetPasswordForEmail } }),
 }));
+vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
 vi.mock("@/lib/auth/server-actions", () => ({ logAuthEvent: vi.fn().mockResolvedValue({}) }));
 
+import { logBrowserFailure } from "@/lib/errors/log-browser-failure";
 import { ForgotPasswordForm } from "@/components/auth/forgot-password-form";
 
 async function screenAfterRequesting(email: string) {
@@ -35,5 +37,38 @@ describe("ForgotPasswordForm", () => {
     const rejected = await screenAfterRequesting("someone@example.com");
 
     expect(rejected).toBe(accepted);
+  });
+
+  it.each([
+    ["over_email_send_rate_limit", 429],
+    ["user_banned", 403],
+    ["unexpected_failure", 500],
+  ])(
+    "logs %s, and keeps the neutral text because it depends on the account",
+    async (code, status) => {
+      mockResetPasswordForEmail.mockResolvedValueOnce({
+        error: new AuthApiError("raw", status, code),
+      });
+      const text = await screenAfterRequesting("someone@example.com");
+
+      expect(text).not.toContain("raw");
+      expect(logBrowserFailure).toHaveBeenCalledWith(
+        expect.objectContaining({ source: "forgot-password", providerCode: code }),
+      );
+      expect(JSON.stringify(vi.mocked(logBrowserFailure).mock.calls)).not.toContain("someone@");
+    },
+  );
+
+  it.each([
+    ["the limit of requests", new AuthApiError("raw", 429, "over_request_rate_limit"), /too many/i],
+    ["a lost connection", new AuthRetryableFetchError("raw", 0), /network error/i],
+  ])("says %s, which is the same for every email", async (_what, error, text) => {
+    mockResetPasswordForEmail.mockResolvedValueOnce({ error });
+    render(<ForgotPasswordForm />);
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "someone@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send reset email" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(text);
+    expect(screen.queryByText(/is associated with an account/)).not.toBeInTheDocument();
   });
 });

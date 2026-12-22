@@ -99,17 +99,7 @@
       "count": 1
     }
   },
-  "apps/web/components/auth/forgot-password-form.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "apps/web/components/auth/login-form.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "apps/web/components/auth/magic-link-form.tsx": {
     "max-lines-per-function": {
       "count": 1
     }
