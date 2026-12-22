@@ -17,7 +17,7 @@ Run it before a production deploy, and the smoke test right after. Before the fi
 - [ ] Migrations are applied (`supabase db push --remote=<ref>`), and the seed was not run
 - [ ] New tables have row security, tested with a user from another organization
 - [ ] Backups are on in the Supabase dashboard
-- [ ] Edge Functions that changed are deployed, right after the migrations they need
+- [ ] Every Edge Function is deployed, with no function name (`supabase functions deploy --remote=<ref>`), right after the migrations they need. Uploads use the storage functions, and the daily job calls `storage-remove-leftovers`
 - [ ] If the project already has files, look for the ones the daily job would remove, before you create the Vault secrets of the next step. Database backups do not include Storage, so a removed file is gone. This only reads:
 
   ```sql
