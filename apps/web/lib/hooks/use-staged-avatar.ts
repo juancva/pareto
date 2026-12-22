@@ -1,11 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { uploadAvatar } from "@repo/storage";
+import { removeOlderAvatars, uploadAvatar } from "@repo/storage";
+import { reportHiddenFailure } from "@/lib/errors/report-failure";
 
 type StagedAvatar = { kind: "unchanged" } | { kind: "removed" } | { kind: "new"; file: File };
 
 const UNCHANGED: StagedAvatar = { kind: "unchanged" };
+
+export async function forgetReplacedAvatars(userId: string, savedPath: string): Promise<void> {
+  await removeOlderAvatars(userId, savedPath).catch((error: unknown) =>
+    reportHiddenFailure("avatar.remove-older", error, { userId }),
+  );
+}
 
 export function useStagedAvatar(userId: string) {
   const [staged, setStaged] = useState<StagedAvatar>(UNCHANGED);

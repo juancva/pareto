@@ -4,10 +4,11 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { AdminUser } from "@repo/hooks";
 
-const { rpc, changeEmail, uploadAvatar, toastSuccess } = vi.hoisted(() => ({
+const { rpc, changeEmail, uploadAvatar, removeOlderAvatars, toastSuccess } = vi.hoisted(() => ({
   rpc: vi.fn(),
   changeEmail: vi.fn(),
   uploadAvatar: vi.fn(),
+  removeOlderAvatars: vi.fn(),
   toastSuccess: vi.fn(),
 }));
 
@@ -19,6 +20,7 @@ vi.mock("@/lib/admin/server-actions", () => ({
 vi.mock("@repo/storage", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/storage")>()),
   uploadAvatar,
+  removeOlderAvatars,
 }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/components/ui/sonner", () => ({
@@ -88,6 +90,7 @@ beforeEach(() => {
   }));
   changeEmail.mockResolvedValue({ data: { status: "ok" }, error: null });
   uploadAvatar.mockResolvedValue("path/to/avatar");
+  removeOlderAvatars.mockResolvedValue(undefined);
 });
 
 describe("EditUserDialog", () => {
@@ -215,6 +218,28 @@ describe("EditUserDialog", () => {
         p_avatar_url: "path/to/avatar",
       }),
     ]);
+  });
+
+  it("removes the old photo only once the profile points at the new one", async () => {
+    const { onClose } = renderDialog();
+    fireEvent.click(screen.getByRole("button", { name: "Stage photo" }));
+    save();
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(removeOlderAvatars).toHaveBeenCalledExactlyOnceWith(user.id, "path/to/avatar");
+  });
+
+  it("keeps the current photo when another admin saves during the upload", async () => {
+    renderDialog();
+    fireEvent.click(screen.getByRole("button", { name: "Stage photo" }));
+    uploadAvatar.mockImplementation(async () => {
+      rpc.mockResolvedValue(conflict);
+      return "path/to/avatar";
+    });
+    save();
+
+    expect(await screen.findByText(/Not saved: name and photo/)).toBeInTheDocument();
+    expect(removeOlderAvatars).not.toHaveBeenCalled();
   });
 
   it("changes the role and the email only on the version that its own save produced", async () => {

@@ -1,7 +1,7 @@
 import { createClient } from "@repo/db";
 import { AppError, toAppError } from "@repo/db/errors";
 import type { ParetoClient } from "@repo/db/types";
-import { AVATARS_BUCKET, UPSERT_CACHE_CONTROL, UPLOAD_TIMEOUT_MIN_MS } from "./_internal/constants";
+import { AVATARS_BUCKET, AVATAR_CACHE_CONTROL, UPLOAD_TIMEOUT_MIN_MS } from "./_internal/constants";
 import { validateImageMagicBytes } from "./_internal/validate-image";
 import { compressImage } from "./_internal/compress-image";
 import { sendUpload } from "./_internal/send-upload";
@@ -29,7 +29,7 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
     fileType: "image/webp",
   });
 
-  const path = `${userId}/avatar.webp`;
+  const path = `${userId}/${crypto.randomUUID()}.webp`;
 
   const startedAt = Date.now();
   const logOutcome = (error: unknown) =>
@@ -43,9 +43,9 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
     await sendUpload(
       () =>
         client().storage.from(AVATARS_BUCKET).upload(path, compressed, {
-          upsert: true,
+          upsert: false,
           contentType: "image/webp",
-          cacheControl: UPSERT_CACHE_CONTROL,
+          cacheControl: AVATAR_CACHE_CONTROL,
         }),
       UPLOAD_TIMEOUT_MIN_MS,
     );
@@ -56,6 +56,21 @@ export async function uploadAvatar(file: File, userId: string): Promise<string> 
   logOutcome(null);
 
   return path;
+}
+
+export async function removeOlderAvatars(userId: string, savedPath: string): Promise<void> {
+  const bucket = client().storage.from(AVATARS_BUCKET);
+  const { data: files, error: listError } = await bucket.list(userId);
+  if (listError) throw toAppError(listError);
+
+  const pathOf = (file: { name: string }) => `${userId}/${file.name}`;
+  const savedAt = files.find((file) => pathOf(file) === savedPath)?.created_at;
+  if (!savedAt) return;
+
+  const older = files.filter(({ created_at }) => created_at && created_at < savedAt).map(pathOf);
+  if (older.length === 0) return;
+  const { error } = await bucket.remove(older);
+  if (error) throw toAppError(error);
 }
 
 export function getPublicAvatarUrl(path: string): string {

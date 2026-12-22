@@ -8,6 +8,7 @@ import { reportFailure } from "@/lib/errors/report-failure";
 import { savePartsInOrder, type PartsFailure, type SavePart } from "@/lib/errors/save-parts";
 import { useAdminUpdateEmail, useAdminUpdateProfile } from "@/lib/hooks/use-admin-update-user";
 import { useUpdateUserRole } from "@/lib/hooks/use-admin-users";
+import { forgetReplacedAvatars } from "@/lib/hooks/use-staged-avatar";
 
 export type AvatarChange = { kind: "none" } | { kind: "remove" } | { kind: "upload"; file: File };
 export type UserPart = "profile" | "role" | "email";
@@ -77,7 +78,10 @@ export function useSaveUser(user: AdminUser) {
       {
         key: "profile",
         label: "name and photo",
-        save: () => saveProfile({ firstName, lastName, avatarUrl, clearAvatar }),
+        save: async () => {
+          await saveProfile({ firstName, lastName, avatarUrl, clearAvatar });
+          if (avatarUrl) await forgetReplacedAvatars(user.id, avatarUrl);
+        },
       },
       { key: "role", label: "role", save: () => saveRole(appRole) },
       { key: "email", label: "email", save: () => saveEmail(email) },
