@@ -55,6 +55,8 @@ One config for the whole repo: `eslint.config.mjs` at the root covers `apps/`, `
 
 `eslint-suppressions.json` holds the violations that existed when the limits arrived. It only shrinks: after splitting a function run `pnpm lint --prune-suppressions` and commit the file. Never run `--suppress-all` or `--suppress-rule` to get a change through. It counts violations per file and rule, so a listed function can still grow: when you touch one, split it.
 
+**No comments.** The local rule `local/why-comments-only` (in `eslint.config.mjs`) rejects every comment except two kinds: directives a tool reads (`eslint-*`, `@ts-*`, `@vitest-*`, `realtime: skipped`, `@type` in JS files) and `WHY: ` plus one short sentence. Use `WHY: ` only for a constraint the code cannot show and whose loss would cause a harmful edit: a security reason, a vendor bug, a required order. The same policy applies to SQL, shell, CSS, YAML and TOML, where no linter checks it.
+
 ---
 
 ## Toolchain setup
