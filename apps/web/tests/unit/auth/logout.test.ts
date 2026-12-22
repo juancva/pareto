@@ -1,4 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+
+const { mockSignOut } = vi.hoisted(() => ({ mockSignOut: vi.fn() }));
+vi.mock("@repo/db", () => ({ createClient: () => ({ auth: { signOut: mockSignOut } }) }));
+
 import { performLogout } from "@/lib/auth/logout";
 
 describe("performLogout", () => {
@@ -6,6 +10,7 @@ describe("performLogout", () => {
   let fetchMock: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
+    mockSignOut.mockResolvedValue({ error: null });
     fetchMock = vi.fn().mockResolvedValue({ ok: true });
     globalThis.fetch = fetchMock as unknown as typeof fetch;
   });
@@ -45,6 +50,26 @@ describe("performLogout", () => {
       throw new Error("Synchronous client error");
     });
 
+    await expect(performLogout()).resolves.toBeUndefined();
+  });
+
+  it("signs out the browser client after the server, so every open tab hears it", async () => {
+    await performLogout();
+
+    expect(mockSignOut).toHaveBeenCalledExactlyOnceWith({ scope: "local" });
+    expect(fetchMock.mock.invocationCallOrder[0]).toBeLessThan(
+      mockSignOut.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("still signs out this browser when the server cannot be reached", async () => {
+    fetchMock.mockRejectedValue(new Error("offline"));
+    await performLogout();
+    expect(mockSignOut).toHaveBeenCalledOnce();
+  });
+
+  it("resolves without throwing when the browser client fails", async () => {
+    mockSignOut.mockRejectedValue(new Error("storage blocked"));
     await expect(performLogout()).resolves.toBeUndefined();
   });
 
