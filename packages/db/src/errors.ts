@@ -37,6 +37,7 @@ export const ERROR_TEXT = {
   file_over_limit: "File must be smaller than {maxMb} MB.",
   file_too_large: "The file is too large. Please use a smaller file.",
   image_invalid: "File is not a valid image. Accepted formats: JPEG, PNG, WebP, GIF.",
+  upload_incomplete: "The file did not finish uploading. Please upload it again.",
   upload_timeout: "The upload timed out. Please try again.",
 } as const;
 
@@ -85,6 +86,9 @@ const PROVIDER_CODES: ReadonlyMap<unknown, AppErrorCode> = new Map([
   ["invalid_size", "file_too_large"],
   ["invalid_mime", "file_type_unsupported"],
   ["rate_limit_exceeded", "rate_limited"],
+  ["signed_url_failed", "unavailable"],
+  ["upload_incomplete", "upload_incomplete"],
+  ["already_confirmed_different", "conflict"],
 ]);
 
 const EMPTY_CODE_OF_A_FAILED_FETCH = "";

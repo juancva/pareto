@@ -24,11 +24,11 @@ export interface FileUploadResult {
 }
 
 export interface UploadFileOptions {
+  entity: { type: string; id: string };
   bucket?: "files" | "temp";
   mime?: readonly string[];
   maxSize?: number;
   compressIfImage?: boolean;
-  entityType?: string;
 }
 
 function isImage(file: File): boolean {
@@ -57,12 +57,12 @@ async function assertUploadable(
 export async function uploadFile(
   file: File,
   {
+    entity,
     bucket = FILES_BUCKET,
     mime = FILE_UPLOAD_MIME_TYPES,
     maxSize = FILE_UPLOAD_MAX_SIZE_BYTES,
     compressIfImage = true,
-    entityType,
-  }: UploadFileOptions = {},
+  }: UploadFileOptions,
 ): Promise<FileUploadResult> {
   await assertUploadable(file, mime, maxSize);
 
@@ -73,10 +73,10 @@ export async function uploadFile(
     "storage-create-upload-url",
     {
       bucket,
-      fileName: fileToUpload.name,
+      fileName: file.name,
       mimeType: fileToUpload.type,
       fileSize: fileToUpload.size,
-      entityType,
+      entityType: entity.type,
     },
     uploadTimeoutMs(fileToUpload.size),
   );
@@ -95,18 +95,13 @@ export async function uploadFile(
   ).catch((error: unknown) => {
     throw toAppError(error);
   });
-  return { fileId: target.fileId, path: target.path };
-}
 
-export async function linkFile(
-  fileId: string,
-  entity: { type: string; id: string },
-): Promise<void> {
   await callStorageFunction(
     "storage-confirm-file",
-    { fileId, entityType: entity.type, entityId: entity.id },
+    { fileId: target.fileId, entityType: entity.type, entityId: entity.id },
     UPLOAD_TIMEOUT_MIN_MS,
   );
+  return { fileId: target.fileId, path: target.path };
 }
 
 export async function deleteFile(fileId: string): Promise<void> {
