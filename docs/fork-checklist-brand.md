@@ -30,7 +30,7 @@ If the fork runtime-overrides app name via `app_settings.app_name` (existing key
 ## What you do NOT change
 
 - `organizations.name` in DB seed (`Northwind`, `Acme`): these are DEMO organizations for local development, not the app brand. Keep or replace as desired; they are not user-facing in the template.
-- `app_settings.app_name` row in seed (`"Pareto"`): runtime fallback used by the edge function and `usePublicAppSettings()`. Replace with the new app name as a single SQL update.
+- `app_settings.app_name` row in seed (`"Pareto"`): used by emails, the login page and the page titles. Replace with the new app name as a single SQL update.
 
 ## Why this is fork-time, not runtime UI
 

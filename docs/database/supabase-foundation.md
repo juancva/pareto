@@ -531,7 +531,7 @@ Supabase requires email confirmation by default. Pareto now ships with email con
 
 Not enabled in the base template. Google OAuth was removed in ADR-0027 to keep the base minimal. Install as a feature module when your fork needs social login.
 
-See `features/social-auth/README.md` for the manual install guide (or `npx shadcn@latest add https://supabase.com/ui/r/social-auth.json` for the Supabase UI block).
+Supabase UI block: `npx shadcn@latest add https://supabase.com/ui/r/social-auth.json`.
 
 ### Session Lifetime (iter-5)
 
@@ -676,7 +676,7 @@ Storage upload, confirm, and delete operations run as Deno Edge Functions, not S
 | `storage-confirm-file` | Link file to entity via `confirm_user_file` RPC | 20 req/min per user |
 | `storage-delete-file` | Soft delete via `soft_delete_user_file` RPC + Storage cleanup | 20 req/min per user |
 
-All three authenticate via Bearer JWT + `supabase.auth.getUser()`, follow the `_examples/business-logic/index.ts` pattern, and use `_shared/rate-limit.ts` with key `storage:{user.id}`. Client invocation goes through `supabase.functions.invoke()` which auto-attaches the session token.
+All three authenticate via Bearer JWT + `supabase.auth.getUser()`, and use `_shared/rate-limit.ts` with key `storage:{user.id}`. Client invocation goes through `supabase.functions.invoke()` which auto-attaches the session token.
 
 For implementation patterns (signed URLs, resumable uploads, image transforms), see `docs/standards/supabase-rpc-rls.md`. For the shared upload module, see `docs/architecture/technical-inventory/utilities.md` (`packages/storage/`).
 

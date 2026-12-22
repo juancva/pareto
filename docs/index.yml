@@ -562,6 +562,11 @@ files:
     priority: high
     status: active
     tech: [nextjs, domain]
+  - path: decisions/0138-new-projects-keep-migrations.md
+    context: "Load when changing scripts/create-project.sh or when a new project misses grants, cron jobs or app_settings rows. ADR-0138: new projects copy the migrations unchanged."
+    priority: medium
+    status: active
+    tech: [supabase, database]
   - path: operations-sop/testing-testsprite-setup.md
     context: "Load when setting up TestSprite on a fork, running autonomous E2E test generation, or debugging the bootstrap wizard unblock flow. Covers prerequisites, API key placement, the /testsprite prd/run/absorb workflow, and the user-scope vs. repo-scope skill migration note."
     priority: medium

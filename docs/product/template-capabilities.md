@@ -112,8 +112,8 @@ Complete auth flows, not just a login form.
 - **Legal pages:** `/legal/terms` (9 sections) and `/legal/privacy` (7 sections, GDPR/CCPA rights) with canonical URLs. Cookie consent banner links to `/legal/privacy`.
 - **Auth form skeletons:** Suspense fallback on all 4 auth pages via `AuthFormSkeleton` (`apps/web/components/auth/auth-form-skeleton.tsx`)
 - **User-friendly error messages:** maps Supabase auth error codes to clear, actionable text (login form, signup form, password reset)
-- **Auth guards:** `requireAuth()` (JWT check), `requireActiveUser()` (deactivation check), `requireRole()` (role-based access)
-- **Guard caching strategy:** `requireActiveUser()` is wrapped in React `cache()` — multiple Server Components in one render tree share a single DB call. `requireAuth()` is intentionally uncached (JWT-only, zero network overhead). `requireRole()` delegates to `requireActiveUser()` and inherits its cache.
+- **Auth guards:** `requireActiveUser()` (deactivation check), `requireRole()` (role-based access)
+- **Guard caching strategy:** `requireActiveUser()` is wrapped in React `cache()` — multiple Server Components in one render tree share a single DB call. `requireRole()` delegates to `requireActiveUser()` and inherits its cache.
 - **Zero-friction signup default (`enable_confirmations = false`):** out of the box, sign-up immediately returns a session — user lands on `/portal/dashboard` without an email step. The confirmation-ON path is a config toggle (set `enable_confirmations = true` in `supabase/config.toml`), fully covered by `signup-confirmation.spec.ts`.
 - **Required-field `aria-required` indicators:** all required fields carry `aria-required="true"`. Shadcn `Label` and `FormLabel` extended with additive `required?` prop (renders a visual asterisk when mixed required/optional forms ship). Per `form-patterns.md` "mark the minority": current forms are all-required so no visual asterisk renders; assistive tech announces required status correctly. Check #32 in `design-system-enforcement.md` prevents regression.
 - **Centralized error-mapping API** (`lib/supabase/errors.ts`): `toAppError()` maps PostgREST error codes (23505 unique violation, 23503 FK violation, 42501 RLS, PGRST116 not found, etc.) to user-friendly strings; `toAuthError()` covers Auth error codes; `handleAuthError()` handles unknown catch-block throws. Unexpected codes forward to PostHog via `reportError()`.
@@ -403,7 +403,7 @@ Established patterns used across the template.
 - **Error handling:** user-friendly messages for auth, loading/error/empty states for every async operation
 - **Auth guards:** composable guards for JWT check, active user, role-based access
 - **17+ React Query hooks** split by ADR-0088 (entity-hook SSoT): shared queries live in `packages/hooks/`, web-only mutations live in `apps/web/lib/hooks/`. CACHE_TIERS stale-time presets, optimistic updates, query key factories. Verify: `docs/architecture/technical-inventory/hooks.md`
-  - **Shared queries (`packages/hooks/`):** `useProfile`, `useUpdateProfile`, `useAppSettings`, `usePublicAppSettings`, `useAdminUsers`, `useAdminAuditLogs`, `useLegalPages`, `useNotificationFlags`, `useHorizontalOverflow`, `useServerSyncedField`, `useRealtimeChannel`, `useRealtimeProfile`
+  - **Shared queries (`packages/hooks/`):** `useProfile`, `useUpdateProfile`, `useAppSettings`, `useAdminUsers`, `useAdminAuditLogs`, `useLegalPages`, `useNotificationFlags`, `useHorizontalOverflow`, `useServerSyncedField`, `useRealtimeChannel`, `useRealtimeProfile`
   - **Web-only mutations (`apps/web/lib/hooks/`):** `useAdminUpdateProfile`, `useAdminUpdateEmail`, `useUpsertAppSetting`, `useUpdateUserRole`, `useDeactivateUser`, `useReactivateUser`, `useUpdateOrganizationName`. Kept in the app because they serve the admin surface.
   - **`useRealtimeChannel` (universal broadcast invalidation):** replaces the 4 near-clone realtime hooks (ADR-0078). Pass `channel`, `event`, `invalidateKey`; the hook handles `TOKEN_REFRESHED` re-subscribe, `SIGNED_OUT` teardown, and `private: true` ACL flag.
   - **`useServerSyncedField` (controlled input helper):** syncs a field value from the server without clobbering an active user input. The `document.activeElement` guard prevents the classic React bug where a parent refetch wipes what the user is typing.
@@ -465,7 +465,7 @@ Systematic error handling from day one, not added after the first production inc
 
 Architectural patterns that keep the codebase maintainable as it grows.
 
-- **Auth guards** (`lib/auth/guards.ts`): `requireAuth()`, `requireActiveUser()`, `requireRole()` as composable guard clauses for server-side route protection
+- **Auth guards** (`lib/auth/guards.ts`): `requireActiveUser()`, `requireRole()` as composable guard clauses for server-side route protection
 - **DTO tiers:** max 3 response shapes (Ref, Summary, Detail) via `Pick`/`Omit` from `Database` types. No leaking full DB rows to UI.
 - **Dependency direction:** UI components -> hooks -> RPC/services -> database. Never the reverse.
 - **RPC-first:** no `supabase.from()` from frontend; all data access through RPC functions or Edge Functions

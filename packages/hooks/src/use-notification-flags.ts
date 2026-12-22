@@ -14,8 +14,8 @@ import {
  * app-settings-updates broadcast channel so a second admin session sees
  * toggles flip without a manual refresh.
  *
- * Used only by the admin Notifications tab. The send-email edge function
- * reads flags directly via the service-role-only get_notification_flag RPC.
+ * Used only by the admin Notifications tab. The welcome-email route reads
+ * flags directly via the service-role-only get_notification_flag RPC.
  */
 export function useNotificationFlags() {
   useRealtimeChannel({

@@ -64,7 +64,7 @@ The test-coverage matrix at `docs/architecture/technical-inventory/test-coverage
 
 Tracked as `BUG-003`..`BUG-005` and `DEBT-016` in `docs/product/app-snapshot.md` App Health. Listed here for context:
 
-- BUG-004: RLS is verified by mocked-RPC unit tests (`apps/web/tests/unit/rpcs/core-rpcs.test.ts`), not by a real Supabase smoke. A policy regression that still parses and shapes correctly will pass `:pr`. Storage Edge Functions have an integration test gated behind `SUPABASE_INTEGRATION=1` (`packages/storage/src/_internal/edge-functions.integration.test.ts`) as a model for what the other domains lack.
+- BUG-004: `:pr` does not cover RLS; the integration suite (`apps/web/tests/integration/`) does, for the flows it lists. Storage Edge Functions have an integration test gated behind `SUPABASE_INTEGRATION=1` (`packages/storage/src/_internal/edge-functions.integration.test.ts`) as a model for what the other domains lack.
 - BUG-005: OAuth callback (`apps/web/app/(auth)/callback/route.ts`) has unit coverage but no end-to-end test. The full Google/Github redirect, PKCE exchange, and session cookie set is not exercised by any automated browser run. ADR-0021 nominates `agent-browser` as the primary E2E tool; nothing is wired yet.
 - DEBT-016: `pnpm test:critical` does not include `packages/`. A regression in `useProfile`, `validate-password`, or `compress-image` passes the deploy gate. The current workaround is local `pnpm test` (which Turbo wires through every package). The fix is either: (a) extend `apps/web` `test:critical` to invoke critical package suites, or (b) add `pnpm test:critical` scripts to each package and aggregate via Turbo (`turbo run test:critical`).
 

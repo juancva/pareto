@@ -526,13 +526,26 @@ fi
 
 # 4. Free dev port if occupied
 echo -n "  Port ${DEV_PORT} .............. "
-PORT_PIDS=$(lsof -ti:${DEV_PORT} 2>/dev/null || true)
+# Listeners only: a plain port match also returns browsers connected to it.
+PORT_PIDS=$(lsof -ti:"${DEV_PORT}" -sTCP:LISTEN 2>/dev/null || true)
+for pid in $PORT_PIDS; do
+  # Only free the port from this repo's own dev server.
+  PID_CWD=$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+  case "$PID_CWD/" in
+    "$(pwd -P)"/*) ;;
+    *)
+      echo -e "${RED}FAIL - in use by another project (${PID_CWD:-pid $pid}).${NC}" >&2
+      echo -e "    ${YELLOW}Stop it yourself, or use a free slot (0-9): SUPABASE_WORKTREE_SLOT=N pnpm dev:start${NC}" >&2
+      exit 1
+      ;;
+  esac
+done
 if [ -n "$PORT_PIDS" ]; then
   PID_COUNT=$(echo "$PORT_PIDS" | wc -l | tr -d ' ')
   echo -e "${YELLOW}occupied (${PID_COUNT} process(es))${NC}"
   echo "$PORT_PIDS" | xargs kill 2>/dev/null || true
   sleep 1
-  REMAINING=$(lsof -ti:${DEV_PORT} 2>/dev/null || true)
+  REMAINING=$(lsof -ti:"${DEV_PORT}" -sTCP:LISTEN 2>/dev/null || true)
   if [ -n "$REMAINING" ]; then
     echo "$REMAINING" | xargs kill -9 2>/dev/null || true
     sleep 1

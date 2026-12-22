@@ -76,6 +76,15 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     return data;
   }
 
+  async function auditCount() {
+    const { count, error } = await admin
+      .from("audit_logs")
+      .select("id", { count: "exact", head: true })
+      .eq("entity_id", member.userId);
+    if (error) throw new Error(`audit count failed: ${error.message}`);
+    return count ?? 0;
+  }
+
   beforeAll(async () => {
     admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false },
@@ -104,6 +113,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
   });
 
   it("records the caller, not the target, when an org role changes", async () => {
+    const before = await auditCount();
     const { error } = await owner.client.rpc("update_member_role", {
       p_user_id: member.userId,
       p_new_role: "admin",
@@ -111,6 +121,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     });
     expect(error).toBeNull();
 
+    expect(await auditCount()).toBe(before + 1);
     const row = await latestAudit("user.role_changed");
     expect(row.user_id).toBe(owner.userId);
     expect(row.entity_type).toBe("user");
@@ -121,12 +132,14 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
   it("records the caller, not the target, when an app role changes", async () => {
     await updateProfile(owner.userId, { app_role: "admin" });
 
+    const before = await auditCount();
     const { error } = await owner.client.rpc("update_user_app_role", {
       p_user_id: member.userId,
       p_new_role: "admin",
     });
     expect(error).toBeNull();
 
+    expect(await auditCount()).toBe(before + 1);
     const row = await latestAudit("user.role_changed");
     expect(row.user_id).toBe(owner.userId);
     expect(row.entity_id).toBe(member.userId);

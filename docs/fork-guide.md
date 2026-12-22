@@ -63,12 +63,11 @@ cd ~/code/pareto
 ./scripts/create-project-light.sh <project-name>      # Light profile
 ```
 
-The full command handles everything: copy, cleanup, migration squash, git init, and GitHub repo creation. The light command wraps the full command and adds the ADR archive step on top (one extra commit on the initial main branch).
+The full command handles everything: copy, cleanup, git init, and GitHub repo creation. The light command wraps the full command and adds the ADR archive step on top (one extra commit on the initial main branch).
 
 **Flags (both scripts):**
 
 - `--no-github`: skip GitHub repo creation (local only)
-- `--no-squash`: keep all migrations as-is (don't squash to 3)
 
 ## Pre-requisites
 
@@ -87,7 +86,7 @@ The full command handles everything: copy, cleanup, migration squash, git init, 
 1. **Copies pareto** using rsync with exclusions from `.templateignore`
 2. **Cleans pareto-specific files** (dogfood-output, MEMORY.md)
 3. **Updates project identity** (package.json name, supabase config.toml project_id)
-4. **Squashes migrations** (57 iterative files into 3 clean domain-organized files)
+4. **Keeps the migrations** as they are (ADR-0138)
 5. **Initializes git** with a clean commit on main
 6. **Creates GitHub repo** (private) and pushes main + dev branches
 
@@ -198,7 +197,7 @@ After running the script, verify everything works:
 cd ~/code/<project-name>
 pnpm install
 supabase start
-pnpm supabase:reset      # applies squashed migrations + seed
+pnpm supabase:reset      # applies migrations + seed
 
 # Verify it compiles and passes checks
 pnpm typecheck           # TypeScript across the monorepo (NOT `npx tsc --noEmit`:
@@ -280,15 +279,12 @@ rm -rf dogfood-output
 # 3. Update identity
 # Edit package.json name, supabase/config.toml project_id
 
-# 4. Squash migrations (optional, see script source for details)
-# Or use --no-squash to keep all 57 migrations
-
-# 5. Init git
+# 4. Init git
 git init -b main
 git add .
 git commit -m "chore: initial setup from pareto"
 
-# 6. GitHub (optional)
+# 5. GitHub (optional)
 gh repo create <project-name> --private --source=. --push
 git checkout -b dev
 git push -u origin dev

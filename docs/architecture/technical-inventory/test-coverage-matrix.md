@@ -41,7 +41,6 @@ Run: `pnpm test:critical` (P0 only, deploy gate) | `pnpm test:pr` (all unit, PR 
 | `sanitizer.test.ts`            | Log sanitizer module — recursive redaction for 20+ sensitive key patterns, partial email masking, full redaction under `LOG_STRICT_PII`, nested array handling, idempotency on safe objects; 33 tests | P1 | pass | `tests/unit/logging/sanitizer.test.ts` |
 | `logging.test.ts`              | Server-side logging module — each of 7 functions calls correct RPC with expected params; failed RPC does NOT propagate (logging never crashes app flow); alertable escalation `logError({ alert: true })` pages PostHog once with the same sanitized payload, no double page on RPC failure (ADR-0135) | P1 | pass | `tests/unit/logging/logging.test.ts`                   |
 | `scrub-parity.test.ts`         | Unified scrub core cross-sink parity (ADR-0135 acceptance) — same dirty payload through `DB_POLICY` and `POSTHOG_POLICY`: key-redaction + pattern-redaction in both sinks; deliberate UUID divergence (DB preserves, PostHog redacts); 7 tests | P1 | pass | `tests/unit/sanitization/scrub-parity.test.ts` |
-| `core-rpcs.test.ts`            | Core RPC response shape and error handling — `get_my_profile`, `get_app_settings` hook integration at module boundary                                                 | P1       | pass   | `tests/unit/rpcs/core-rpcs.test.ts`                    |
 | `avatars.test.ts`              | Storage utilities — `uploadAvatar()` compression + upsert, `removeAvatar()` no-op behavior, `getAvatarPublicUrl()` path construction; 7 tests                         | P1       | pass   | `tests/unit/storage/avatars.test.ts`                   |
 | `send-email.test.ts`           | Email infrastructure — `sendEmail()` dev fallback (no API key), successful send via Resend mock, error handling and integration_logs logging                          | P1       | pass   | `tests/unit/email/send-email.test.ts`                  |
 | `consent.test.ts`              | `lib/consent/` — `getConsentStatus`, `setConsentStatus`, `subscribeToConsentChanges`; localStorage-backed, cross-tab sync, GDPR gate; 17 tests                        | P1       | pass   | `tests/unit/consent/consent.test.ts`                   |
@@ -363,12 +362,12 @@ Status enum: `tested` | `partial` | `not-tested` | `broken`.
 - Notes: Covers avatar upload and general file upload via the three storage Edge Functions. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
 
 ### Flow: email-send-tracking
-- Source: `supabase/functions/send-email/index.ts`
+- Source: `apps/web/app/api/auth/post-signup-email/route.ts`
 - Category: Cross-cutting
 - Priority: P1
 - Status: not-tested
 - Last Run: -
-- Notes: Verifies email dispatch via `send-email` Edge Function and that `email_logs` records the attempt. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
+- Notes: Verifies email dispatch via the welcome-email route and that `email_logs` records the attempt. Seeded skeleton; awaiting TestSprite discovery (Phase 3-4).
 
 ### Flow: logging-observability-gates
 - Source: `apps/web/lib/logging/index.ts`
@@ -411,7 +410,7 @@ Closed 13 coverage gaps. New test files:
 | Unit P0 | `apps/web/tests/unit/auth/logout-route.test.ts` | POST /api/auth/logout (CSRF gate, audit, fail-safe), 8 cases |
 | Unit (added) | `tests/unit/errors/supabase-errors.test.ts` | +40001 concurrent_modification mapping (EC1) |
 | Integration P0 | `apps/web/tests/integration/rls/multi-user-rls.integration.test.ts` | +admin-positive audit_logs read (was restrictive-only) |
-| Edge (Deno) P1 | `supabase/functions/{send-email,storage-create-upload-url,storage-confirm-file,storage-delete-file}/index.test.ts` | guard-order (method, auth, rate-limit, body cap, validation) |
+| Edge (Deno) P1 | `supabase/functions/{storage-create-upload-url,storage-confirm-file,storage-delete-file}/index.test.ts` | guard-order (method, auth, rate-limit, body cap, validation) |
 | E2E P1 | `apps/web/tests/e2e/redirects.spec.ts` | /portal->dashboard, /admin->users |
 | E2E P2 | `apps/web/tests/e2e/error-page.spec.ts` | /error reason->message render |
 | E2E P0 | `apps/web/tests/e2e/auth/otp-confirm.spec.ts` | /confirm negatives + real-token positive |

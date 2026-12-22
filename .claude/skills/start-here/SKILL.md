@@ -63,7 +63,7 @@ Ask via `AskUserQuestion` (single select):
 | Convex | Not implemented yet. Go to Step 3. |
 | Other | Not implemented yet. Go to Step 3. |
 
-Then collect the project name (kebab-case, becomes `~/code/<name>`) and confirm the `create-project.sh` flags: squash migrations ON by default (ADR-0095/0096), GitHub repo creation ON by default. Surface both so the user can opt out (`--no-squash`, `--no-github`).
+Then collect the project name (kebab-case, becomes `~/code/<name>`) and confirm GitHub repo creation, ON by default (`--no-github` opts out).
 
 Recording the choice happens AFTER `create-project.sh` runs (the fork dir must exist first). See "Recording the backend choice" below.
 
@@ -73,9 +73,9 @@ Run, in this exact order, confirming the heavyweight checkpoint (project creatio
 
 1. **Scaffold (checkpoint).** From the template dir:
    ```bash
-   ./scripts/create-project.sh <name>        # add --no-squash and/or --no-github per Step 1
+   ./scripts/create-project.sh <name>        # add --no-github per Step 1
    ```
-   This copies the template to `~/code/<name>`, squashes migrations, inits git (+ GitHub), and prints the assigned ports.
+   This copies the template to `~/code/<name>`, inits git (+ GitHub), and prints the assigned ports.
 2. **Record the backend choice** in the fork (see below).
 3. **Add the AGENTS.md pointer** in the fork (see below).
 4. **First boot** (run inside the fork):

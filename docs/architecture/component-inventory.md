@@ -91,7 +91,7 @@ All built from scratch after the template.
 
 | File | Purpose | Dependencies |
 |------|---------|-------------|
-| `lib/auth/guards.ts` | `requireAuth()`, `requireActiveUser()`, `requireRole()` | supabase/server, auth/types |
+| `lib/auth/guards.ts` | `requireActiveUser()`, `requireRole()` | supabase/server, auth/types |
 | `lib/auth/validate-password.ts` | Password policy (8+ chars, upper, lower, number) | None |
 | `lib/auth/types.ts` | AppRole, UserProfile, AuthGuardResult | @supabase/supabase-js |
 | `lib/supabase/errors.ts` | `toAppError()`, `handleAuthError()` | @supabase/supabase-js, observability |
@@ -105,7 +105,7 @@ All built from scratch after the template.
 | `lib/query-config.ts` | CACHE_TIERS (staleTime constants) | None |
 | `lib/query-keys/profile.ts` | Query key factory for profile | None |
 | `lib/query-keys/app-settings.ts` | Query key factory for app settings | None |
-| `lib/types/dto-tiers.ts` | ProfileRef, ProfileSummary, ProfileDetail | database.types |
+| `lib/types/dto-tiers.ts` | ProfileDetail | database.types |
 | `lib/utils/initials.ts` | getInitials(firstName, lastName, email) | None |
 
 ---

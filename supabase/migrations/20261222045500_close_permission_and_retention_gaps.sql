@@ -6,9 +6,7 @@
 -- 3. Role RPCs are the only audit writer for role changes, under the action the audit
 --    log filter knows (user.role_changed). Older rows keep their original action.
 -- 4. Every SECURITY DEFINER function runs with an empty search_path (ADR-0101).
--- 5. Grants match each function's own caller check.
--- 6. app_settings rows the code requires exist without the development seed.
--- 7. Retention purge is scheduled again (ADR-0122); the squash dropped the cron jobs.
+-- Grants, required settings and the purge schedule: next migration.
 
 -- ===== 1, 3, 4. Role RPCs =====
 
@@ -264,42 +262,3 @@ ALTER FUNCTION public.purge_integration_logs() SET search_path = '';
 ALTER FUNCTION public.purge_analytics_events() SET search_path = '';
 ALTER FUNCTION public.purge_email_logs()       SET search_path = '';
 ALTER FUNCTION public.purge_email_events()     SET search_path = '';
-
--- ===== 5. Grants =====
-
-REVOKE EXECUTE ON FUNCTION public.log_storage_integration(text, boolean, integer, integer) FROM PUBLIC, anon;
-REVOKE EXECUTE ON FUNCTION public.bulk_insert_notifications(jsonb) FROM PUBLIC, anon, authenticated;
-
--- ===== 6. Required settings =====
-
-INSERT INTO public.app_settings (key, value, description, value_type, is_public)
-VALUES
-  ('app_name', '"Pareto"'::jsonb, 'Application display name', 'string', true),
-  ('postal_address', '""'::jsonb, 'Physical mailing address for email footers (CAN-SPAM compliance). Empty = omit footer address.', 'string', true),
-  ('auth_magic_link_enabled', 'true'::jsonb, 'Whether the login page offers magic-link (passwordless) sign-in.', 'boolean', true),
-  ('email_welcome_enabled', 'true'::jsonb, 'Whether new users receive the welcome email.', 'boolean', false)
-ON CONFLICT (key) DO NOTHING;
-
--- ===== 7. Retention schedule (UTC, staggered) =====
-
-DO $$
-DECLARE
-  jobs text[][] := ARRAY[
-    ARRAY['purge-system-logs',      '0 3 * * *',  'SELECT public.purge_system_logs()'],
-    ARRAY['purge-integration-logs', '10 3 * * *', 'SELECT public.purge_integration_logs()'],
-    ARRAY['purge-analytics-events', '20 3 * * *', 'SELECT public.purge_analytics_events()'],
-    ARRAY['purge-email-logs',       '30 3 * * *', 'SELECT public.purge_email_logs()'],
-    ARRAY['purge-email-events',     '40 3 * * *', 'SELECT public.purge_email_events()']
-  ];
-  j text[];
-BEGIN
-  IF to_regnamespace('cron') IS NULL THEN
-    RAISE NOTICE 'pg_cron is not installed: retention purge is NOT scheduled.';
-    RETURN;
-  END IF;
-
-  -- cron.schedule with an existing job name replaces that job.
-  FOREACH j SLICE 1 IN ARRAY jobs LOOP
-    PERFORM cron.schedule(j[1], j[2], j[3]);
-  END LOOP;
-END $$;

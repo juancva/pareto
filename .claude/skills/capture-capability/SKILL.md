@@ -132,7 +132,7 @@ Use this to detect capabilities that AI tends to miss.
 - New auth flow (PKCE OAuth, magic link, SSO)
 - New database table with RLS + trigger
 - New Supabase client variant
-- New route guard (`requireAuth`, `requireRole`, `requireActiveUser`)
+- New route guard (`requireRole`, `requireActiveUser`)
 - New logging RPC (service_role, append-only)
 - New error handling pattern in `proxy.ts`
 - New security policy (rate limiting, CSP header, CSRF protection)

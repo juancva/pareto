@@ -303,7 +303,7 @@ BEGIN
   ] LOOP
     IF NOT EXISTS (SELECT 1 FROM cron.job WHERE jobname = sig AND active) THEN
       RAISE EXCEPTION
-        'POST-SQUASH HARDENING REGRESSED (Class I): cron job % is missing or inactive. Re-apply the schedule in 20261222045500_close_permission_and_retention_gaps.', sig;
+        'POST-SQUASH HARDENING REGRESSED (Class I): cron job % is missing or inactive. Re-apply the schedule in 20261222045600_reapply_after_squash.', sig;
     END IF;
   END LOOP;
 
@@ -312,7 +312,7 @@ BEGIN
   FOREACH sig IN ARRAY ARRAY['app_name', 'email_welcome_enabled'] LOOP
     IF NOT EXISTS (SELECT 1 FROM public.app_settings WHERE key = sig AND deleted_at IS NULL) THEN
       RAISE EXCEPTION
-        'POST-SQUASH HARDENING REGRESSED (Class J): app_settings row % is missing. Re-apply the insert in 20261222045500_close_permission_and_retention_gaps.', sig;
+        'POST-SQUASH HARDENING REGRESSED (Class J): app_settings row % is missing. Re-apply the insert in 20261222045600_reapply_after_squash.', sig;
     END IF;
   END LOOP;
 
