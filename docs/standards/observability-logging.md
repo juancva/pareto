@@ -12,7 +12,7 @@
 | DB logging    | `apps/web/lib/logging/`       | Always-on        | Persists to `system_logs`; no vendor dep; queryable via SQL |
 | Observability | `apps/web/lib/observability/` | Opt-in (PostHog) | Error tracking, product analytics, session replay           |
 
-The browser cannot write to the log tables: `log_event()` runs only for `service_role`, so nobody can flood them with a public key. Browser code reports a failure with `reportFailure()` (§ 5), whose Server Action writes one scrubbed, size-limited row, rate limited per IP.
+The browser cannot write to the log tables: `log_event()` runs only for `service_role`, so nobody can flood them with a public key. Browser code reports a failure with `reportFailure()` (§ 5), which sends it to PostHog. No endpoint takes logs from a browser, so without PostHog a browser failure leaves no record.
 
 PostHog is **OFF on localhost** by default. Set `NEXT_PUBLIC_OBSERVABILITY_ENABLED=true` for QA sessions.
 
@@ -104,6 +104,7 @@ Tests at `apps/web/tests/unit/logging/sanitizer.test.ts` are mandatory (P1 prior
 `reportFailure` and `failAction` live in `apps/web/lib/errors/`.
 
 - **Unknown failure:** the code is `unexpected`, the text is generic, and it carries a short reference. A failure on the server has it in `system_logs`: `select * from system_logs where context->>'reference' = 'AB12CD34'`. A failure in the browser has it in PostHog, as the `reference` property; without PostHog it leaves no record, because no endpoint takes error reports from a browser
+- **Uncaught error on the server** (a Server Component, a Route Handler): `onRequestError` in `apps/web/instrumentation.ts` logs it in `system_logs` with Next's digest as the `reference`, which is the one the error screen shows. A page that must throw a known failure throws `failPage(source, error)`, which logs it first. An error that happens in the browser goes to PostHog only
 - **Generic text** for account existence, permissions and internal failures. **Specific text** for what the person can fix
 - **New failure:** add the code to `ERROR_TEXT` and, if a provider sends it, one line to `PROVIDER_CODES`. An Edge Function keeps its own envelope codes; map them there too
 - `apps/web/lib/email/` keeps its own `EMAIL_NNN` codes for the server log; they never reach a person
@@ -147,7 +148,7 @@ There is no health endpoint, no `health_check` RPC and no correlation id (`x-req
 
 - [ ] Every server `catch` that handles an error: `logError()`, with `{ alert: true }` when a person must know. Never `reportError()` as well
 - [ ] Every key user action: `trackEvent('domain.action', { entityId })`
-- [ ] Every new route: `error.tsx` boundary with `useReportBoundaryError()`, Retry and the reference
+- [ ] Every new route: `error.tsx` boundary with `useReportBoundaryError()`, Retry and the reference. `app/global-error.tsx` covers a crash of the root layout
 - [ ] No direct `posthog-js`/`posthog-node`/`@sentry/*` outside `lib/observability/`
 - [ ] No PII in event properties (userId UUID only)
 - [ ] Every error text comes from `errorText()`; raw errors never reach the UI
