@@ -24,10 +24,7 @@ export default function EmailChangeEmail({ actionUrl, newEmail, ...brand }: Emai
             If the button above does not work, copy and paste this URL into your browser:
           </Text>
           <Text style={styles.footer}>
-            <Link
-              href={actionUrl}
-              style={{ ...styles.link, wordBreak: "break-all" } as React.CSSProperties}
-            >
+            <Link href={actionUrl} style={{ ...styles.link, wordBreak: "break-all" }}>
               {actionUrl}
             </Link>
           </Text>

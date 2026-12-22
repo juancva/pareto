@@ -1,9 +1,12 @@
 import { isNotAuthorized } from "../_shared/is-not-authorized.ts";
+import { isRecord } from "../_shared/is-record.ts";
 import { isUuid } from "../_shared/is-uuid.ts";
 import { logFileEvent } from "../_shared/log-file-event.ts";
 import { userEndpoint, type UserCall } from "../_shared/user-endpoint.ts";
 
 const SOURCE = "storage-delete-file";
+
+const isFilled = (value: unknown): value is string => typeof value === "string" && value !== "";
 
 function explainRefusal(call: UserCall, fileId: string, error: { code: string; message: string }) {
   if (error.code === "P0002") return call.fail("not_found", "File not found.", 404);
@@ -25,8 +28,8 @@ async function deleteFile(call: UserCall): Promise<Response> {
   const { data, error } = await call.supabase.rpc("soft_delete_user_file", { p_file_id: fileId });
   if (error) return explainRefusal(call, fileId, error);
 
-  const row = data as { deleted: boolean; bucket: string; storage_path: string } | null;
-  if (!row?.deleted || !row.bucket || !row.storage_path) {
+  const { deleted, bucket, storage_path } = isRecord(data) ? data : {};
+  if (deleted !== true || !isFilled(bucket) || !isFilled(storage_path)) {
     call.trackError("soft_delete_user_file returned unexpected payload", {
       user_id: call.userId,
       fileId,
@@ -35,10 +38,8 @@ async function deleteFile(call: UserCall): Promise<Response> {
     return call.failUnexpectedly();
   }
 
-  const object = { file_id: fileId, bucket: row.bucket, storage_path: row.storage_path };
-  const { error: storageError } = await call.admin.storage
-    .from(row.bucket)
-    .remove([row.storage_path]);
+  const object = { file_id: fileId, bucket, storage_path };
+  const { error: storageError } = await call.admin.storage.from(bucket).remove([storage_path]);
   if (storageError) {
     call.trackError("storage cleanup failed post-soft_delete (orphan_storage)", {
       user_id: call.userId,

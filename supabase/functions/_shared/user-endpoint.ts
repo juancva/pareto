@@ -1,6 +1,7 @@
 import { readWithBodyCap } from "./body-cap.ts";
 import { corsHeaders } from "./cors.ts";
 import { envelopeError, envelopeOk } from "./envelope.ts";
+import { isRecord } from "./is-record.ts";
 import { checkRateLimit, rateLimitHeaders, type RateLimitResult } from "./rate-limit.ts";
 import { createAuthClient, createServiceClient } from "./supabase-client.ts";
 import { makeTrackError } from "./track-error.ts";
@@ -48,7 +49,7 @@ function tooManyRequests(limit: RateLimitResult, origin: string | null): Respons
 function parseObject(raw: string): Record<string, unknown> | null {
   try {
     const value: unknown = JSON.parse(raw);
-    return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : null;
+    return isRecord(value) ? value : null;
   } catch {
     return null;
   }

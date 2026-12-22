@@ -3,7 +3,7 @@ const LINK_ACTIONS = ["signup", "recovery", "magiclink", "email_change", "invite
 export type LinkAction = (typeof LINK_ACTIONS)[number];
 
 export function isLinkAction(action: string): action is LinkAction {
-  return (LINK_ACTIONS as readonly string[]).includes(action);
+  return LINK_ACTIONS.some((known) => known === action);
 }
 
 const FORWARDED_SIGNUP_PARAMS = ["next", "welcome", "consent"] as const;

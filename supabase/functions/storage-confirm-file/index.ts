@@ -1,4 +1,5 @@
 import { isNotAuthorized } from "../_shared/is-not-authorized.ts";
+import { isRecord } from "../_shared/is-record.ts";
 import { isUuid } from "../_shared/is-uuid.ts";
 import { logFileEvent } from "../_shared/log-file-event.ts";
 import { ALLOWED_ENTITY_TYPES } from "../_shared/storage-constants.ts";
@@ -47,8 +48,7 @@ async function confirmFile(call: UserCall): Promise<Response> {
   });
   if (error) return explainRefusal(call, fileId, error);
 
-  const result = data as { confirmed: boolean; was_idempotent: boolean } | null;
-  if (!result?.confirmed) {
+  if (!isRecord(data) || data.confirmed !== true) {
     call.trackError("confirm_user_file returned unexpected payload", {
       user_id: call.userId,
       fileId,
@@ -57,7 +57,7 @@ async function confirmFile(call: UserCall): Promise<Response> {
     return call.failUnexpectedly();
   }
 
-  if (!result.was_idempotent) {
+  if (data.was_idempotent !== true) {
     logFileEvent(call, SOURCE, "file_confirmed", {
       file_id: fileId,
       entity_type: entityType,
