@@ -2,11 +2,13 @@
 
 import { useEffect, useState, type SyntheticEvent } from "react";
 import { z } from "zod";
-import { ERROR_TEXT, errorText } from "@repo/db/errors";
+import { createClient } from "@repo/db";
+import { AppError, ERROR_TEXT, errorText, toAppError } from "@repo/db/errors";
 import { useProfile, useServerSyncedField, useUpdateProfile, type Profile } from "@repo/hooks";
 import { firstErrorByField } from "@/lib/errors/field-errors";
 import { reportFailure } from "@/lib/errors/report-failure";
-import { forgetReplacedAvatars, useStagedAvatar } from "@/lib/hooks/use-staged-avatar";
+import { useStagedAvatar } from "@/lib/hooks/use-staged-avatar";
+import { saveWithAvatar } from "@/lib/storage/save-with-avatar";
 import { AvatarUploader } from "@/components/admin/avatar-uploader";
 import { ErrorState } from "@/components/error-state";
 import { FormAlert } from "@/components/form-alert";
@@ -73,6 +75,14 @@ function ProfileFormSkeleton() {
   );
 }
 
+async function readMyAvatarPath(): Promise<string | null> {
+  const { data, error } = await createClient().rpc("get_my_profile");
+  if (error) throw toAppError(error);
+  const profile = data as { avatar_url: string | null } | null;
+  if (!profile) throw new AppError("not_found");
+  return profile.avatar_url;
+}
+
 function useProfileEditor(profile: Profile) {
   const updateProfile = useUpdateProfile();
   const firstName = useServerSyncedField(profile.firstName ?? undefined, "");
@@ -84,8 +94,15 @@ function useProfileEditor(profile: Profile) {
 
   const save = async (names: z.infer<typeof profileSchema>) => {
     const avatarUrl = avatar.isRemoved ? null : await avatar.upload();
-    await updateProfile.mutateAsync({ ...names, avatarUrl });
-    if (avatarUrl) await forgetReplacedAvatars(profile.id, avatarUrl);
+    await saveWithAvatar(
+      {
+        userId: profile.id,
+        savedPath: avatarUrl,
+        replacedUrl: profile.avatarUrl,
+        readSavedPath: readMyAvatarPath,
+      },
+      () => updateProfile.mutateAsync({ ...names, avatarUrl }),
+    );
     firstName.resetDirty();
     lastName.resetDirty();
     avatar.reset();

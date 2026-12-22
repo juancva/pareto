@@ -26,7 +26,7 @@ async function isUnwanted(userId: string): Promise<boolean> {
   ]);
   const error = alreadySent.error ?? enabled.error;
   if (error) {
-    await trackError("could not check whether to send, sending anyway", {
+    trackError("could not check whether to send, sending anyway", {
       user_id: userId,
       error: error.message,
     });
@@ -108,12 +108,12 @@ export async function handler(req: Request): Promise<Response> {
 
     const { data, error } = await sendWelcome(user.id, user.email);
     if (error) {
-      await trackError("the welcome email was not sent", { user_id: user.id, code: error.code });
+      trackError("the welcome email was not sent", { user_id: user.id, code: error.code });
       return envelopeError("send_failed", error.message, 502, { origin });
     }
     return envelopeOk({ sent: data !== null }, { origin });
   } catch (err) {
-    await trackError("unhandled failure while sending", {
+    trackError("unhandled failure while sending", {
       user_id: user.id,
       error: err instanceof Error ? err.message : String(err),
     });

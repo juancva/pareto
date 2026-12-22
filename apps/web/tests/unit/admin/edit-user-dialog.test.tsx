@@ -4,13 +4,15 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { AdminUser } from "@repo/hooks";
 
-const { rpc, changeEmail, uploadAvatar, removeOlderAvatars, toastSuccess } = vi.hoisted(() => ({
-  rpc: vi.fn(),
-  changeEmail: vi.fn(),
-  uploadAvatar: vi.fn(),
-  removeOlderAvatars: vi.fn(),
-  toastSuccess: vi.fn(),
-}));
+const { rpc, changeEmail, uploadAvatar, removeUnusedAvatars, removeUnsavedAvatar, toastSuccess } =
+  vi.hoisted(() => ({
+    rpc: vi.fn(),
+    changeEmail: vi.fn(),
+    uploadAvatar: vi.fn(),
+    removeUnusedAvatars: vi.fn(),
+    removeUnsavedAvatar: vi.fn(),
+    toastSuccess: vi.fn(),
+  }));
 
 vi.mock("@repo/db", () => ({ createClient: () => ({ rpc }) }));
 vi.mock("@/lib/admin/server-actions", () => ({
@@ -20,17 +22,23 @@ vi.mock("@/lib/admin/server-actions", () => ({
 vi.mock("@repo/storage", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/storage")>()),
   uploadAvatar,
-  removeOlderAvatars,
+  removeUnusedAvatars,
+  removeUnsavedAvatar,
 }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/components/ui/sonner", () => ({
   toast: { success: toastSuccess, error: vi.fn(), info: vi.fn() },
 }));
 vi.mock("@/components/admin/avatar-uploader", () => ({
-  AvatarUploader: ({ onFileStaged }: { onFileStaged: (file: File) => void }) => (
-    <button type="button" onClick={() => onFileStaged(new File(["x"], "face.png"))}>
-      Stage photo
-    </button>
+  AvatarUploader: (props: { onFileStaged: (file: File) => void; onAvatarRemoved: () => void }) => (
+    <>
+      <button type="button" onClick={() => props.onFileStaged(new File(["x"], "face.png"))}>
+        Stage photo
+      </button>
+      <button type="button" onClick={props.onAvatarRemoved}>
+        Remove photo
+      </button>
+    </>
   ),
 }));
 
@@ -90,7 +98,8 @@ beforeEach(() => {
   }));
   changeEmail.mockResolvedValue({ data: { status: "ok" }, error: null });
   uploadAvatar.mockResolvedValue("path/to/avatar");
-  removeOlderAvatars.mockResolvedValue(undefined);
+  removeUnusedAvatars.mockResolvedValue(undefined);
+  removeUnsavedAvatar.mockResolvedValue(undefined);
 });
 
 describe("EditUserDialog", () => {
@@ -226,10 +235,36 @@ describe("EditUserDialog", () => {
     save();
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(removeOlderAvatars).toHaveBeenCalledExactlyOnceWith(user.id, "path/to/avatar");
+    expect(removeUnusedAvatars).toHaveBeenCalledExactlyOnceWith({
+      userId: user.id,
+      savedPath: "path/to/avatar",
+      replacedUrl: null,
+      readSavedPath: expect.any(Function),
+    });
+    const [{ readSavedPath }] = removeUnusedAvatars.mock.calls[0];
+    rpc.mockResolvedValue({
+      data: { data: [{ id: user.id, avatar_url: "path/to/avatar" }] },
+      error: null,
+    });
+    expect(await readSavedPath()).toBe("path/to/avatar");
+    expect(rpc).toHaveBeenLastCalledWith("get_admin_users", { p_search: user.id });
+    rpc.mockResolvedValue({ data: { data: [] }, error: null });
+    await expect(readSavedPath()).rejects.toMatchObject({ code: "not_found" });
   });
 
-  it("keeps the current photo when another admin saves during the upload", async () => {
+  it("removes the stored photo once the profile has none", async () => {
+    const avatarUrl = "https://cdn.example.com/avatars/old.webp";
+    const { onClose } = renderDialog({ ...user, avatarUrl });
+    fireEvent.click(screen.getByRole("button", { name: "Remove photo" }));
+    save();
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(removeUnusedAvatars).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ userId: user.id, savedPath: null, replacedUrl: avatarUrl }),
+    );
+  });
+
+  it("keeps the current photo and removes the new one when another admin saves during the upload", async () => {
     renderDialog();
     fireEvent.click(screen.getByRole("button", { name: "Stage photo" }));
     uploadAvatar.mockImplementation(async () => {
@@ -239,7 +274,11 @@ describe("EditUserDialog", () => {
     save();
 
     expect(await screen.findByText(/Not saved: name and photo/)).toBeInTheDocument();
-    expect(removeOlderAvatars).not.toHaveBeenCalled();
+    expect(removeUnusedAvatars).not.toHaveBeenCalled();
+    expect(removeUnsavedAvatar).toHaveBeenCalledExactlyOnceWith(
+      "path/to/avatar",
+      expect.any(Function),
+    );
   });
 
   it("changes the role and the email only on the version that its own save produced", async () => {

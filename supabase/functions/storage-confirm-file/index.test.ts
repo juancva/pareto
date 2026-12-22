@@ -95,9 +95,9 @@ Deno.test({
           Response.json({ confirmed: true, was_idempotent: false }),
         "/rest/v1/rpc/log_event": () => Response.json(null),
       },
-      async (requests) => {
+      async (requests, backgroundWork) => {
         const res = await handler(signedInRequest({ ...ENTITY, fileId: FILE_ID }));
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        await backgroundWork();
 
         assertEquals(res.status, 200);
         const audit = requests.filter(({ path }) => path === "/rest/v1/rpc/log_event");

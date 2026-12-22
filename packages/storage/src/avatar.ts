@@ -12,6 +12,7 @@ import {
 } from "./_internal/log-storage-operation";
 
 const AVATAR_MAX_DIMENSION = 400;
+const UNSAVED_AVATAR_GRACE_MS = 10 * 60_000;
 
 function client(): ParetoClient {
   return createClient();
@@ -71,18 +72,44 @@ export async function uploadAvatar(
   return path;
 }
 
-export async function removeOlderAvatars(userId: string, savedPath: string): Promise<void> {
-  const bucket = client().storage.from(AVATARS_BUCKET);
-  const { data: files, error: listError } = await bucket.list(userId);
-  if (listError) throw toAppError(listError);
+interface UnusedAvatars {
+  userId: string;
+  savedPath: string | null;
+  replacedUrl: string | null;
+  readSavedPath: () => Promise<string | null>;
+}
 
-  const pathOf = (file: { name: string }) => `${userId}/${file.name}`;
-  const savedAt = files.find((file) => pathOf(file) === savedPath)?.created_at;
-  if (!savedAt) return;
+export async function removeUnusedAvatars({
+  userId,
+  savedPath,
+  replacedUrl,
+  readSavedPath,
+}: UnusedAvatars): Promise<void> {
+  const { data: files, error } = await client().storage.from(AVATARS_BUCKET).list(userId);
+  if (error) throw toAppError(error);
 
-  const older = files.filter(({ created_at }) => created_at && created_at < savedAt).map(pathOf);
-  if (older.length === 0) return;
-  const { error } = await bucket.remove(older);
+  const unsavedSince = Date.now() - UNSAVED_AVATAR_GRACE_MS;
+  const unused = files
+    .map(({ name, created_at }) => ({ path: `${userId}/${name}`, created_at }))
+    .filter(({ path }) => path !== savedPath)
+    .filter(
+      ({ path, created_at }) =>
+        replacedUrl?.includes(path) || (created_at && Date.parse(created_at) < unsavedSince),
+    )
+    .map(({ path }) => path);
+  if (unused.length === 0 || (await readSavedPath()) !== savedPath) return;
+  await removeAvatars(unused);
+}
+
+export async function removeUnsavedAvatar(
+  path: string,
+  readSavedPath: () => Promise<string | null>,
+): Promise<void> {
+  if ((await readSavedPath()) !== path) await removeAvatars([path]);
+}
+
+async function removeAvatars(paths: string[]): Promise<void> {
+  const { error } = await client().storage.from(AVATARS_BUCKET).remove(paths);
   if (error) throw toAppError(error);
 }
 

@@ -59,7 +59,7 @@ Deno.test({
 });
 
 const deletedRow = () =>
-  Response.json({ deleted: true, bucket: "avatars", storage_path: `${USER_ID}/a.png` });
+  Response.json({ deleted: true, bucket: "files", storage_path: `${USER_ID}/a.png` });
 
 Deno.test({
   name: "a malformed file id gets the same answer as an id that does not exist",
@@ -105,7 +105,7 @@ Deno.test({
           .filter((path) => path.includes("soft_delete_user_file") || path.includes("/storage/"));
         assertEquals(deletionSteps, [
           "/rest/v1/rpc/soft_delete_user_file",
-          "/storage/v1/object/avatars",
+          "/storage/v1/object/files",
         ]);
       },
     );
@@ -124,9 +124,9 @@ Deno.test({
         "/storage/v1/object/": () => Response.json([]),
         "/rest/v1/rpc/log_event": () => Response.json(null),
       },
-      async (requests) => {
+      async (requests, backgroundWork) => {
         await handler(signedInRequest({ fileId: FILE_ID }));
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        await backgroundWork();
 
         const audit = requests.filter(({ path }) => path === "/rest/v1/rpc/log_event");
         assertEquals(

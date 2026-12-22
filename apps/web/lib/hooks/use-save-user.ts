@@ -1,6 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { createClient } from "@repo/db";
+import { AppError, toAppError } from "@repo/db/errors";
 import type { AdminUser } from "@repo/hooks";
 import type { AdminEditUserInput } from "@repo/validators";
 import { uploadAvatar } from "@repo/storage";
@@ -9,7 +11,7 @@ import { savePartsInOrder, type PartsFailure, type SavePart } from "@/lib/errors
 import { reportLostUploadLog } from "@/lib/storage/report-lost-upload-log";
 import { useAdminUpdateEmail, useAdminUpdateProfile } from "@/lib/hooks/use-admin-update-user";
 import { useUpdateUserRole } from "@/lib/hooks/use-admin-users";
-import { forgetReplacedAvatars } from "@/lib/hooks/use-staged-avatar";
+import { saveWithAvatar } from "@/lib/storage/save-with-avatar";
 
 export type AvatarChange = { kind: "none" } | { kind: "remove" } | { kind: "upload"; file: File };
 export type UserPart = "profile" | "role" | "email";
@@ -43,6 +45,14 @@ function useUpdatesInSequence({ id: userId, updatedAt }: AdminUser) {
       continueFrom(await updateRole({ newRole, ...target() })),
     saveEmail: (newEmail: string) => updateEmail({ newEmail, ...target() }),
   };
+}
+
+async function readAvatarPathOf(userId: string): Promise<string | null> {
+  const { data, error } = await createClient().rpc("get_admin_users", { p_search: userId });
+  if (error) throw toAppError(error);
+  const [found] = (data as { data: { avatar_url: string | null }[] }).data;
+  if (!found) throw new AppError("not_found");
+  return found.avatar_url;
 }
 
 export function useSaveUser(user: AdminUser) {
@@ -79,10 +89,16 @@ export function useSaveUser(user: AdminUser) {
       {
         key: "profile",
         label: "name and photo",
-        save: async () => {
-          await saveProfile({ firstName, lastName, avatarUrl, clearAvatar });
-          if (avatarUrl) await forgetReplacedAvatars(user.id, avatarUrl);
-        },
+        save: () =>
+          saveWithAvatar(
+            {
+              userId: user.id,
+              savedPath: clearAvatar ? null : avatarUrl,
+              replacedUrl: user.avatarUrl,
+              readSavedPath: () => readAvatarPathOf(user.id),
+            },
+            () => saveProfile({ firstName, lastName, avatarUrl, clearAvatar }),
+          ),
       },
       { key: "role", label: "role", save: () => saveRole(appRole) },
       { key: "email", label: "email", save: () => saveEmail(email) },

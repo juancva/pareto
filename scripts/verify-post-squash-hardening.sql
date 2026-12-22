@@ -45,7 +45,8 @@ DECLARE
     'public.get_client_table_privileges()',
     'public.create_user_file(uuid, text, text, text, bigint, text, text)',
     'public.get_leftover_uploads()',
-    'public.keep_organization_owner()'
+    'public.keep_organization_owner()',
+    'public.keep_file_in_owner_folder()'
   ];
   d2_no_anon_keep_auth text[] := ARRAY[
     'public.is_admin()',

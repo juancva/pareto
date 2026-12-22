@@ -244,6 +244,42 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
       expect(await isActive(owner)).toBe(true);
     });
 
+    it("refuses to delete its only owner while a deactivated member could come back", async () => {
+      expect((await deactivate(member)).error).toBeNull();
+      expect((await service.auth.admin.deleteUser(owner.id)).error).not.toBeNull();
+      expect((await deactivate(owner)).error).toBeNull();
+      expect((await service.auth.admin.deleteUser(owner.id)).error).not.toBeNull();
+      await setProfile(owner, { is_active: true, deactivated_at: null });
+      await setProfile(member, { is_active: true, deactivated_at: null });
+    });
+
+    it("demotes and deactivates the same owner at once without a deadlock", async () => {
+      const colleague = await createUser("colleague");
+      const { data } = await service
+        .from("profiles")
+        .select("organization_id")
+        .eq("id", owner.id)
+        .single();
+      const organizationId = data?.organization_id;
+      for (let round = 0; round < 15; round += 1) {
+        await setProfile(colleague, {
+          organization_id: organizationId,
+          org_role: "owner",
+          is_active: true,
+          deactivated_at: null,
+        });
+        const results = await Promise.all([
+          owner.client.rpc("update_member_role", {
+            p_user_id: colleague.id,
+            p_new_role: "member",
+            p_org_id: organizationId,
+          }),
+          admin.client.rpc("deactivate_user", { p_user_id: colleague.id }),
+        ]);
+        expect(results.map(({ error }) => error?.code)).not.toContain("40P01");
+      }
+    });
+
     it("lets only one of two owners leave at the same time", async () => {
       const third = await createUser("third");
       const { data } = await service
