@@ -45,7 +45,7 @@ posthog.capture("error", { message: error.message });
 
 The log tables accept writes from the server only: their RPCs reject `anon` and `authenticated`. In a Client Component use `reportFailure()`.
 
-`void logError(...)` is safe: the module hands each write to Next's `after()`, so the server stays alive until the row is written. Do not call `after()` around a logging call.
+`void logError(...)` is safe: the module hands each write to Next's `after()`, so the server stays alive until the row is written and its alert is delivered. Do not call `after()` around a logging call.
 
 Skipping `logError()` in a server catch block is a defect. The other three are best-effort, instrument them whenever possible.
 
@@ -55,10 +55,10 @@ Skipping `logError()` in a server catch block is a defect. The other three are b
 
 ```ts
 // Available exports (apps/web/lib/observability/index.ts)
-reportError(error: unknown, context?: Record<string, unknown>): void
-trackEvent(name: string, properties?: Record<string, unknown>): void
-identifyUser(userId: string, traits?: Record<string, unknown>): void
-resetUser(): void
+reportError(error: unknown, context?: Record<string, unknown>): Promise<void>
+trackEvent(name: string, properties?: Record<string, unknown>): Promise<void>
+identifyUser(userId: string, traits?: Record<string, unknown>): Promise<void>
+resetUser(): Promise<void>
 
 // Event naming: domain.action, lowercase dot-separated
 // ✅ GOOD: 'order.created', 'auth.failed', 'file.uploaded'
@@ -69,7 +69,9 @@ Track userId (UUID) only. **Never track PII** (email, phone, name) in events.
 
 ---
 
-`captureException` of `posthog-node` takes the distinct id second and the properties third. Properties passed second are lost without an error.
+On the server these promises end when PostHog received the event, and they never reject. Outside the logging module, pass them to `keepServerAliveUntil()` (`apps/web/lib/logging/keep-server-alive.ts`), or the response can end first and lose the event.
+
+`captureExceptionImmediate` of `posthog-node` takes the distinct id second and the properties third. Properties passed second are lost without an error.
 
 ## 4. Parameter sanitizer
 

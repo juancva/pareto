@@ -1,8 +1,8 @@
 import "server-only";
 
-import { after } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { reportError } from "@/lib/observability";
+import { keepServerAliveUntil } from "@/lib/logging/keep-server-alive";
 import { sanitize, scrubMessage } from "@/lib/logging/sanitizer";
 import type {
   AuditEventPayload,
@@ -19,20 +19,12 @@ function sanitizeContext(context?: Record<string, unknown>): Record<string, unkn
   return sanitize(context) as Record<string, unknown>;
 }
 
-function keepServerAliveUntil(write: Promise<void>): void {
-  try {
-    after(write);
-  } catch {
-    return;
-  }
-}
-
 function callRpc(
   fnName: LoggingRpcName,
   buildParams: () => Record<string, unknown>,
-  opts?: { suppressReportFallback?: boolean },
+  alert?: Promise<void>,
 ): Promise<void> {
-  const write = writeRow(fnName, buildParams, opts);
+  const write = writeRow(fnName, buildParams, alert);
   keepServerAliveUntil(write);
   return write;
 }
@@ -40,7 +32,7 @@ function callRpc(
 async function writeRow(
   fnName: LoggingRpcName,
   buildParams: () => Record<string, unknown>,
-  opts?: { suppressReportFallback?: boolean },
+  alert?: Promise<void>,
 ): Promise<void> {
   try {
     const params = buildParams();
@@ -48,13 +40,14 @@ async function writeRow(
     const { error } = await supabase.rpc(fnName, params as never);
     if (error) throw new Error(`RPC ${fnName} failed`, { cause: error });
   } catch (err) {
-    if (!opts?.suppressReportFallback) {
-      reportError(err instanceof Error ? err : new Error(`RPC ${fnName} failed`), { fnName });
+    if (!alert) {
+      await reportError(err instanceof Error ? err : new Error(`RPC ${fnName} failed`), { fnName });
     }
     if (process.env.NODE_ENV !== "production") {
       console.error(`[logging] ${fnName} failed:`, err);
     }
   }
+  await alert;
 }
 
 export interface LogErrorOpts {
@@ -78,8 +71,8 @@ function logSystem(
 
   try {
     const params = buildParams();
-    reportError(new Error(params.p_message), { source, ...params.p_context });
-    return callRpc("log_event", () => params, { suppressReportFallback: true });
+    const alert = reportError(new Error(params.p_message), { source, ...params.p_context });
+    return callRpc("log_event", () => params, alert);
   } catch {
     return callRpc("log_event", buildParams);
   }

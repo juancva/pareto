@@ -13,6 +13,8 @@ export function getPostHogServer(): PostHog | null {
       host: config.host,
       flushAt: 1,
       flushInterval: 0,
+      requestTimeout: 3_000,
+      fetchRetryCount: 1,
     });
   }
 

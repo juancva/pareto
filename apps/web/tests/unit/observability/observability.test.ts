@@ -27,9 +27,9 @@ const {
   const mockCaptureServer = vi.fn();
   const mockIdentifyServer = vi.fn();
   const mockGetPostHogServer = vi.fn(() => ({
-    captureException: mockCaptureExceptionServer,
-    capture: mockCaptureServer,
-    identify: mockIdentifyServer,
+    captureExceptionImmediate: mockCaptureExceptionServer,
+    captureImmediate: mockCaptureServer,
+    identifyImmediate: mockIdentifyServer,
   }));
 
   return {

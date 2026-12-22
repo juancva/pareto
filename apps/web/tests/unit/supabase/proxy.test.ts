@@ -2,8 +2,15 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
-const { mockGetClaims } = vi.hoisted(() => ({
+const { mockGetClaims, mockRpc, mockAfter } = vi.hoisted(() => ({
   mockGetClaims: vi.fn(),
+  mockRpc: vi.fn(),
+  mockAfter: vi.fn(),
+}));
+
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  after: mockAfter,
 }));
 
 vi.mock("@supabase/ssr", () => ({
@@ -11,7 +18,7 @@ vi.mock("@supabase/ssr", () => ({
     auth: {
       getClaims: mockGetClaims,
     },
-    rpc: vi.fn(() => Promise.resolve({ error: null })),
+    rpc: mockRpc,
   })),
 }));
 
@@ -182,6 +189,7 @@ describe("isPublicRoute", () => {
 describe("updateSession", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockRpc.mockResolvedValue({ error: null });
   });
 
   describe("authenticated session", () => {
@@ -204,6 +212,26 @@ describe("updateSession", () => {
 
       expect(res.headers.get("location")).toBeNull();
     });
+  });
+
+  it("keeps the server alive until the activity of the person is saved, without waiting for it", async () => {
+    let finishWrite!: (result: { error: null }) => void;
+    mockRpc.mockReturnValue(
+      new Promise((resolve) => {
+        finishWrite = resolve;
+      }),
+    );
+    mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-123" } } });
+
+    await updateSession(makeRequest("/portal/dashboard"));
+
+    expect(mockAfter).toHaveBeenCalledOnce();
+    const onSaved = vi.fn();
+    const keptAlive = (mockAfter.mock.calls[0]![0] as Promise<void>).then(onSaved);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(onSaved).not.toHaveBeenCalled();
+    finishWrite({ error: null });
+    await keptAlive;
   });
 
   describe("unauthenticated session on protected route", () => {
