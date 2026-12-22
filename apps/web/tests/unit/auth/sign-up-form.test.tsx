@@ -107,7 +107,9 @@ describe("SignUpForm", () => {
 
   it("completes the sign-up only for its own user, not for one who signs in on another tab", async () => {
     submitSignUp();
-    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/sign-up-success"));
+    await waitFor(() =>
+      expect(mockPush).toHaveBeenCalledWith("/sign-up-success?return-url=%2Fportal%2Fteam"),
+    );
 
     act(() => auth.listener?.("SIGNED_IN", { user: { id: "someone-else" } }));
     expect(mockLogAuthEvent).not.toHaveBeenCalled();

@@ -73,7 +73,7 @@ export function SignUpForm({ className, ...props }: React.ComponentPropsWithoutR
       );
       if (!session) {
         signup.completeOnSignInOf(user?.id ?? null);
-        router.push("/sign-up-success");
+        router.push(authPageHref("/sign-up-success", { returnUrl }));
         return;
       }
       signup.complete();

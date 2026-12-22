@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { completeSignup } from "@/lib/auth/complete-signup";
+import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import { requireConfirmLink } from "@/lib/auth/require-confirm-link";
 import { getAppRoleClaim, resolveDestination } from "@/lib/auth/resolve-destination";
 import { logError } from "@/lib/logging";
@@ -21,6 +22,13 @@ async function closeOtherSessions(supabase: ServerClient): Promise<void> {
   );
 }
 
+function expiredConfirmationHref(next: string): string {
+  const page = "/error?reason=confirmation-expired";
+  return next === DEFAULT_AUTHENTICATED_ROUTE
+    ? page
+    : `${page}&return-url=${encodeURIComponent(next)}`;
+}
+
 interface ConfirmedLink {
   destination: string;
 }
@@ -36,7 +44,7 @@ export async function confirmEmailLinkAction(
   const { data, error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
   if (error) {
     void logError("auth/confirm", error.message, { type });
-    redirect(`/error?reason=${isSignup ? "confirmation-expired" : "otp-failed"}`);
+    redirect(isSignup ? expiredConfirmationHref(next) : "/error?reason=otp-failed");
   }
 
   if (type === "recovery") {

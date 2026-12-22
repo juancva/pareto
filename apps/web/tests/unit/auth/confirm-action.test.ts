@@ -180,6 +180,19 @@ describe("confirmEmailLinkAction", () => {
       expect(mockRedirect).toHaveBeenCalledWith("/error?reason=confirmation-expired");
     });
 
+    it("keeps where the person was going, so the new link still takes them there", async () => {
+      mockVerifyOtp.mockResolvedValue({ error: { message: "Token has expired" } });
+      const form = makeForm({
+        token_hash: "expiredhash",
+        type: "signup",
+        next: "/portal/team?a=1",
+      });
+      await confirmLink(form).catch(() => {});
+      expect(mockRedirect).toHaveBeenCalledWith(
+        "/error?reason=confirmation-expired&return-url=%2Fportal%2Fteam%3Fa%3D1",
+      );
+    });
+
     it("logs the verifyOtp error before redirecting", async () => {
       mockVerifyOtp.mockResolvedValue({ error: { message: "Invalid token" } });
 

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -31,7 +32,9 @@ export default function Page() {
               <p className="text-muted-foreground text-sm">
                 Did the link expire or never arrive? Ask for a new one.
               </p>
-              <ResendConfirmationForm />
+              <Suspense>
+                <ResendConfirmationForm />
+              </Suspense>
             </div>
           </CardContent>
         </Card>
