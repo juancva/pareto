@@ -86,7 +86,8 @@ describe.skipIf(!RUN)("password and email changes recorded by the database (inte
 
     const confirmed = await newClient(process.env.SUPABASE_PUBLISHABLE_KEY).auth.verifyOtp({
       type: "email_change",
-      token_hash: data.properties!.hashed_token,
+      email: newEmail,
+      token: data.properties!.email_otp,
     });
     expect(confirmed.error).toBeNull();
     email = newEmail;
