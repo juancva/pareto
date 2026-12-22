@@ -16,7 +16,7 @@ const securityHeaders = [
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   {
     key: "Strict-Transport-Security",
-    value: "max-age=63072000; includeSubDomains; preload",
+    value: "max-age=63072000",
   },
   {
     // Next.js hydration scripts need 'unsafe-inline' until the app uses nonces.
