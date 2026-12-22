@@ -2,10 +2,11 @@
 
 import { useRef, useState, useEffect } from "react";
 import { Pencil } from "lucide-react";
+import { AppError, errorText } from "@repo/db/errors";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/user-avatar";
 
-const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const MAX_FILE_SIZE_MB = 5;
 const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
 export interface AvatarUploaderProps {
@@ -59,13 +60,15 @@ export function AvatarUploader({
     e.target.value = "";
     if (!file) return;
 
-    if (file.size > MAX_FILE_SIZE) {
-      setValidationError("File must be smaller than 5 MB.");
+    if (file.size > MAX_FILE_SIZE_MB * 1024 * 1024) {
+      setValidationError(
+        errorText(new AppError("file_over_limit", { values: { maxMb: MAX_FILE_SIZE_MB } })),
+      );
       return;
     }
 
     if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
-      setValidationError("Accepted formats: JPEG, PNG, WebP, GIF.");
+      setValidationError(errorText(new AppError("image_invalid")));
       return;
     }
 

@@ -17,19 +17,39 @@ const save = () => screen.getByRole("button", { name: "Save" }) as HTMLButtonEle
 
 describe("GeneralTabContent when the save fails", () => {
   it.each([
-    ["the server refuses it", () => mockUpsert.mockResolvedValue(actionFail("forbidden"))],
-    ["the request never arrives", () => mockUpsert.mockRejectedValue(new Error("Failed to fetch"))],
-  ])("says so when %s, and keeps the draft", async (_when, arrange) => {
+    [
+      "the server refuses it",
+      () => mockUpsert.mockResolvedValue(actionFail("forbidden")),
+      "You don't have permission to perform this action.",
+    ],
+    [
+      "the request never arrives",
+      () => mockUpsert.mockRejectedValue(new Error("Failed to fetch")),
+      "Something went wrong. Please try again.",
+    ],
+  ])("says so inside the form when %s, and keeps the draft", async (_when, arrange, text) => {
     arrange();
     render(<GeneralTabContent initialAppName="Acme" />);
     fireEvent.change(input(), { target: { value: "Initech" } });
     fireEvent.click(save());
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
-    expect(vi.mocked(toast.error).mock.calls[0][0]).not.toContain("fetch");
+    expect(await screen.findByRole("alert")).toHaveTextContent(text);
+    expect(input().form).toContainElement(screen.getByRole("alert"));
+    expect(toast.error).not.toHaveBeenCalled();
     expect(input().value).toBe("Initech");
     expect(toast.success).not.toHaveBeenCalled();
   });
+});
+
+it("drops the message of a failed save once a later one works", async () => {
+  mockUpsert.mockResolvedValueOnce(actionFail("forbidden"));
+  mockUpsert.mockResolvedValueOnce({ data: null, error: null });
+  render(<GeneralTabContent initialAppName="Acme" />);
+  fireEvent.change(input(), { target: { value: "Initech" } });
+  fireEvent.click(save());
+  await screen.findByRole("alert");
+  fireEvent.click(save());
+  await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
 });
 
 describe("GeneralTabContent server sync", () => {

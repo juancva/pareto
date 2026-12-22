@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useEffect, useRef } from "react";
 import { useQueryStates } from "nuqs";
+import { errorText } from "@repo/db/errors";
 import type { DateRange } from "react-day-picker";
 
 import { Button } from "@/components/ui/button";
@@ -44,7 +45,7 @@ export function AdminAuditLogTable() {
   const filterPageSize = filters["page-size"];
   const filterSearch = filters.search;
 
-  const { data, isLoading, isError, refetch } = useAdminAuditLogs({
+  const { data, isLoading, isError, error, refetch } = useAdminAuditLogs({
     cursor: currentCursor,
     pageSize: filterPageSize,
     search: filterSearch,
@@ -197,7 +198,8 @@ export function AdminAuditLogTable() {
       <div className="flex min-w-0 flex-col gap-4">
         {isError ? (
           <ErrorState
-            description="Failed to load audit logs. Please try again."
+            title="Could not load the audit log"
+            description={errorText(error)}
             onRetry={() => refetch()}
           />
         ) : isLoading && !data ? (

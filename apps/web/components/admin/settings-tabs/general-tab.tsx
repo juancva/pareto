@@ -1,9 +1,10 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useServerSyncedField } from "@repo/hooks";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { FormAlert } from "@/components/form-alert";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,7 @@ export function GeneralTabContent({ initialAppName }: GeneralTabContentProps) {
   const router = useRouter();
   const appNameField = useServerSyncedField(initialAppName, initialAppName);
   const [isPending, startTransition] = useTransition();
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const trimmed = appNameField.value.trim();
   const isValid = trimmed.length >= 1 && trimmed.length <= 100;
@@ -40,9 +42,10 @@ export function GeneralTabContent({ initialAppName }: GeneralTabContentProps) {
           }),
         );
       } catch (err) {
-        toast.error(errorText(reportFailure("general-tab.app-name", err)));
+        setSaveError(errorText(reportFailure("general-tab.app-name", err)));
         return;
       }
+      setSaveError(null);
       appNameField.setValue(trimmed);
       appNameField.resetDirty();
       router.refresh();
@@ -77,6 +80,7 @@ export function GeneralTabContent({ initialAppName }: GeneralTabContentProps) {
               Between 1 and 100 characters.
             </p>
           </div>
+          <FormAlert message={saveError} />
           <div className="flex justify-end">
             <Button type="submit" disabled={!isValid || !isDirty || isPending}>
               {isPending ? "Saving…" : "Save"}

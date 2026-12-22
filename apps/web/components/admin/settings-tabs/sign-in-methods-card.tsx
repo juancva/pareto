@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/sonner";
+import { errorText } from "@repo/db/errors";
 import { useAppSettings, useUpsertAppSetting } from "@/lib/hooks/use-app-settings";
 import { AUTH_MAGIC_LINK_KEY, parseBooleanSetting } from "@/lib/settings/flags";
 
@@ -37,8 +38,8 @@ export function SignInMethodsCard() {
         onSuccess: () => {
           toast.success(value ? "Magic-link sign-in enabled." : "Magic-link sign-in disabled.");
         },
-        onError: () => {
-          toast.error("Could not update magic-link sign-in. Try again.");
+        onError: (error) => {
+          toast.error("Could not update magic-link sign-in", { description: errorText(error) });
         },
       },
     );
