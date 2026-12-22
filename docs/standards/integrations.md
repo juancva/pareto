@@ -35,7 +35,7 @@ try {
   await processEvent(event);
 } catch (err) {
   await markEvent(event.id, "failed");
-  await trackError("stripe event failed", { event_id: event.id, error: String(err) });
+  trackError("stripe event failed", { event_id: event.id, error: String(err) });
   return new Response("Failed", { status: 500 });
 }
 await markEvent(event.id, "processed");
