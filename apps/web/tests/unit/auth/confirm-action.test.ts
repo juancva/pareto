@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { redirect } from "next/navigation";
-import { type NextRequest } from "next/server";
 
 const { mockVerifyOtp, mockGetClaims, mockRpc, mockLogError, mockCompleteSignup } = vi.hoisted(
   () => ({
@@ -19,6 +18,9 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
+const requestHeaders = new Headers({ "user-agent": "vitest" });
+vi.mock("next/headers", () => ({ headers: () => Promise.resolve(requestHeaders) }));
+
 vi.mock("@/lib/logging", () => ({
   logError: mockLogError,
 }));
@@ -27,7 +29,7 @@ vi.mock("@/lib/auth/complete-signup", () => ({
   completeSignup: mockCompleteSignup,
 }));
 
-import { GET } from "@/app/(auth)/confirm/route";
+import { confirmEmailLinkAction } from "@/lib/auth/confirm-action";
 
 const mockRedirect = vi.mocked(redirect);
 
@@ -39,15 +41,13 @@ function makeRedirectThrow() {
   });
 }
 
-function makeRequest(params: Record<string, string>): NextRequest {
-  const url = new URL("http://localhost:3000/confirm");
-  for (const [k, v] of Object.entries(params)) {
-    url.searchParams.set(k, v);
-  }
-  return { url: url.toString() } as unknown as NextRequest;
+function makeForm(params: Record<string, string>): FormData {
+  const form = new FormData();
+  for (const [k, v] of Object.entries(params)) form.set(k, v);
+  return form;
 }
 
-describe("GET /confirm", () => {
+describe("confirmEmailLinkAction", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     makeRedirectThrow();
@@ -59,8 +59,8 @@ describe("GET /confirm", () => {
       mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: null });
 
       try {
-        await GET(
-          makeRequest({
+        await confirmEmailLinkAction(
+          makeForm({
             token_hash: "abc123hash",
             type: "signup",
             next: "/portal/dashboard",
@@ -76,7 +76,7 @@ describe("GET /confirm", () => {
       mockGetClaims.mockResolvedValue({ data: { claims: { app_role: "admin" } } });
 
       try {
-        await GET(makeRequest({ token_hash: "abc123hash", type: "signup" }));
+        await confirmEmailLinkAction(makeForm({ token_hash: "abc123hash", type: "signup" }));
       } catch {}
 
       expect(mockRedirect).toHaveBeenCalledWith("/admin/dashboard");
@@ -87,7 +87,7 @@ describe("GET /confirm", () => {
       mockGetClaims.mockResolvedValue({ data: { claims: { app_role: "admin" } } });
 
       try {
-        await GET(makeRequest({ token_hash: "abc123hash", type: "recovery" }));
+        await confirmEmailLinkAction(makeForm({ token_hash: "abc123hash", type: "recovery" }));
       } catch {}
 
       expect(mockRedirect).toHaveBeenCalledWith("/update-password?recovery=1");
@@ -97,7 +97,7 @@ describe("GET /confirm", () => {
       mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: null });
 
       try {
-        await GET(makeRequest({ token_hash: "abc123hash", type: "recovery" }));
+        await confirmEmailLinkAction(makeForm({ token_hash: "abc123hash", type: "recovery" }));
       } catch {}
 
       expect(mockRedirect).toHaveBeenCalledWith("/update-password?recovery=1");
@@ -107,8 +107,8 @@ describe("GET /confirm", () => {
       mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: null });
 
       try {
-        await GET(
-          makeRequest({
+        await confirmEmailLinkAction(
+          makeForm({
             token_hash: "abc123hash",
             type: "recovery",
             next: "https://evil.com",
@@ -135,7 +135,7 @@ describe("GET /confirm", () => {
         mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: null });
 
         try {
-          await GET(makeRequest({ token_hash: "hash", type }));
+          await confirmEmailLinkAction(makeForm({ token_hash: "hash", type }));
         } catch {}
 
         expect(mockRedirect).toHaveBeenCalledWith(expectedRedirect);
@@ -150,13 +150,16 @@ describe("GET /confirm", () => {
       async (type) => {
         const session = { access_token: "jwt" };
         mockVerifyOtp.mockResolvedValue({ data: { session }, error: null });
-        const request = makeRequest({ token_hash: "hash", type, consent: "1", welcome: "1" });
+        const form = makeForm({ token_hash: "hash", type, consent: "1", welcome: "1" });
 
-        await GET(request).catch(() => {});
+        await confirmEmailLinkAction(form).catch(() => {});
 
         expect(mockCompleteSignup).toHaveBeenCalledExactlyOnceWith(
-          expect.objectContaining({ request, session, source: "auth/confirm" }),
+          expect.objectContaining({ requestHeaders, session, source: "auth/confirm" }),
         );
+        const { flags } = mockCompleteSignup.mock.calls[0][0] as { flags: URLSearchParams };
+        expect(flags.get("consent")).toBe("1");
+        expect(flags.get("welcome")).toBe("1");
         expect(mockCompleteSignup.mock.invocationCallOrder[0]).toBeLessThan(
           mockRedirect.mock.invocationCallOrder[0],
         );
@@ -167,9 +170,9 @@ describe("GET /confirm", () => {
       "ignores the signup flags for type %s",
       async (type) => {
         mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: null });
-        await GET(makeRequest({ token_hash: "hash", type, consent: "1", welcome: "1" })).catch(
-          () => {},
-        );
+        await confirmEmailLinkAction(
+          makeForm({ token_hash: "hash", type, consent: "1", welcome: "1" }),
+        ).catch(() => {});
         expect(mockCompleteSignup).not.toHaveBeenCalled();
       },
     );
@@ -179,8 +182,8 @@ describe("GET /confirm", () => {
         data: { session: null },
         error: { message: "Token has expired" },
       });
-      await GET(
-        makeRequest({ token_hash: "hash", type: "signup", consent: "1", welcome: "1" }),
+      await confirmEmailLinkAction(
+        makeForm({ token_hash: "hash", type: "signup", consent: "1", welcome: "1" }),
       ).catch(() => {});
       expect(mockCompleteSignup).not.toHaveBeenCalled();
     });
@@ -191,7 +194,7 @@ describe("GET /confirm", () => {
       mockVerifyOtp.mockResolvedValue({ error: { message: "Token has expired" } });
 
       try {
-        await GET(makeRequest({ token_hash: "expiredhash", type: "recovery" }));
+        await confirmEmailLinkAction(makeForm({ token_hash: "expiredhash", type: "recovery" }));
       } catch {}
 
       expect(mockRedirect).toHaveBeenCalledWith("/error?reason=otp-failed");
@@ -201,7 +204,7 @@ describe("GET /confirm", () => {
       mockVerifyOtp.mockResolvedValue({ error: { message: "Invalid token" } });
 
       try {
-        await GET(makeRequest({ token_hash: "badhash", type: "signup" }));
+        await confirmEmailLinkAction(makeForm({ token_hash: "badhash", type: "signup" }));
       } catch {}
 
       expect(mockLogError).toHaveBeenCalledWith("auth/confirm", "Invalid token", expect.anything());
@@ -211,7 +214,7 @@ describe("GET /confirm", () => {
   describe("missing / invalid params", () => {
     it("redirects to /error?reason=invalid-params when token_hash is missing", async () => {
       try {
-        await GET(makeRequest({ type: "signup" }));
+        await confirmEmailLinkAction(makeForm({ type: "signup" }));
       } catch {}
 
       expect(mockRedirect).toHaveBeenCalledWith("/error?reason=invalid-params");
@@ -219,7 +222,7 @@ describe("GET /confirm", () => {
 
     it("redirects to /error?reason=invalid-params when type is missing", async () => {
       try {
-        await GET(makeRequest({ token_hash: "abc123hash" }));
+        await confirmEmailLinkAction(makeForm({ token_hash: "abc123hash" }));
       } catch {}
 
       expect(mockRedirect).toHaveBeenCalledWith("/error?reason=invalid-params");
@@ -227,7 +230,7 @@ describe("GET /confirm", () => {
 
     it("redirects to /error?reason=invalid-params when type is an unknown value", async () => {
       try {
-        await GET(makeRequest({ token_hash: "abc123hash", type: "unknown_type" }));
+        await confirmEmailLinkAction(makeForm({ token_hash: "abc123hash", type: "unknown_type" }));
       } catch {}
 
       expect(mockRedirect).toHaveBeenCalledWith("/error?reason=invalid-params");
@@ -235,7 +238,7 @@ describe("GET /confirm", () => {
 
     it("does not call verifyOtp when params are missing", async () => {
       try {
-        await GET(makeRequest({}));
+        await confirmEmailLinkAction(makeForm({}));
       } catch {}
 
       expect(mockVerifyOtp).not.toHaveBeenCalled();

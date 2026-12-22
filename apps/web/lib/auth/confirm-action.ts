@@ -1,0 +1,49 @@
+"use server";
+
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { completeSignup } from "@/lib/auth/complete-signup";
+import { parseConfirmLink } from "@/lib/auth/confirm-link";
+import { getAppRoleClaim, resolveDestination } from "@/lib/auth/resolve-destination";
+import { logError } from "@/lib/logging";
+import { createClient } from "@/lib/supabase/server";
+
+export async function confirmEmailLinkAction(formData: FormData): Promise<void> {
+  const params = new URLSearchParams();
+  for (const [name, value] of formData) {
+    if (typeof value === "string") params.set(name, value);
+  }
+
+  const link = parseConfirmLink(params);
+  if (!link) {
+    void logError("auth/confirm", "Missing or invalid OTP params", {
+      rawType: params.get("type")?.slice(0, 50) ?? null,
+      hasTokenHash: params.has("token_hash"),
+    });
+    redirect("/error?reason=invalid-params");
+  }
+
+  const { tokenHash, type, next } = link;
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
+  if (error) {
+    void logError("auth/confirm", error.message, { type });
+    redirect("/error?reason=otp-failed");
+  }
+
+  if (type === "recovery") {
+    const sep = next.includes("?") ? "&" : "?";
+    redirect(`${next}${sep}recovery=1`);
+  }
+  if (type === "signup" || type === "email") {
+    await completeSignup({
+      flags: params,
+      requestHeaders: await headers(),
+      supabase,
+      session: data.session,
+      source: "auth/confirm",
+    });
+  }
+  const role = await getAppRoleClaim(supabase);
+  redirect(await resolveDestination({ role, returnUrl: next, supabase }));
+}

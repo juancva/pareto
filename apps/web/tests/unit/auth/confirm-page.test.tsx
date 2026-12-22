@@ -1,0 +1,90 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { redirect } from "next/navigation";
+
+const { mockVerifyOtp, mockLogError, mockConfirmAction } = vi.hoisted(() => ({
+  mockVerifyOtp: vi.fn(),
+  mockLogError: vi.fn(),
+  mockConfirmAction: vi.fn(),
+}));
+
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: vi.fn().mockResolvedValue({ auth: { verifyOtp: mockVerifyOtp } }),
+}));
+vi.mock("@/lib/logging", () => ({ logError: mockLogError }));
+vi.mock("@/lib/auth/confirm-action", () => ({ confirmEmailLinkAction: mockConfirmAction }));
+vi.mock("@/components/auth/auth-split-layout", () => ({
+  AuthSplitLayout: ({ children }: { children: React.ReactNode }) => children,
+}));
+
+import Page from "@/app/(auth)/confirm/page";
+
+const mockRedirect = vi.mocked(redirect);
+
+async function openLink(params: Record<string, string | string[]>) {
+  render(await Page({ searchParams: Promise.resolve(params) }));
+}
+
+function submittedFields(): Record<string, FormDataEntryValue> {
+  const form = screen.getByRole("button").closest("form");
+  return Object.fromEntries(new FormData(form!));
+}
+
+describe("/confirm page", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockRedirect.mockImplementation((url) => {
+      throw new Error(String(url));
+    });
+  });
+
+  it.each([
+    ["signup", "Confirm email"],
+    ["email", "Confirm email"],
+    ["recovery", "Continue"],
+    ["invite", "Accept invitation"],
+    ["magiclink", "Sign in"],
+    ["email_change", "Confirm new email"],
+  ])("opening a %s link only shows a button and leaves the code unused", async (type, label) => {
+    await openLink({ token_hash: "hash", type });
+
+    expect(screen.getByRole("button", { name: label })).toBeEnabled();
+    expect(mockVerifyOtp).not.toHaveBeenCalled();
+    expect(mockConfirmAction).not.toHaveBeenCalled();
+  });
+
+  it("submits everything the emailed link carried", async () => {
+    await openLink({
+      token_hash: "hash",
+      type: "signup",
+      next: "/portal/account",
+      consent: "1",
+      welcome: "1",
+    });
+
+    expect(submittedFields()).toEqual({
+      token_hash: "hash",
+      type: "signup",
+      next: "/portal/account",
+      consent: "1",
+      welcome: "1",
+    });
+  });
+
+  it("never forwards an external destination", async () => {
+    await openLink({ token_hash: "hash", type: "recovery", next: "https://evil.com" });
+    expect(submittedFields().next).toBe("/update-password");
+  });
+
+  it.each([
+    ["the code is missing", { type: "signup" }],
+    ["the type is missing", { token_hash: "hash" }],
+    ["the type is unknown", { token_hash: "hash", type: "unknown_type" }],
+    ["the code is repeated", { token_hash: ["a", "b"], type: "signup" }],
+  ])("redirects to the error page when %s", async (_case, params) => {
+    await expect(openLink(params as Record<string, string | string[]>)).rejects.toThrow(
+      "/error?reason=invalid-params",
+    );
+    expect(mockLogError).toHaveBeenCalledOnce();
+  });
+});

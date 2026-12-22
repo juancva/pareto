@@ -2,6 +2,7 @@
 
 import posthog from "posthog-js";
 import { PostHogProvider as PHProvider } from "@posthog/react";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { getEnvironment, isObservabilityEnabled } from "@/lib/observability/environment";
 import { getConsentStatus, subscribeToConsentChanges, CONSENT_GRANTED_EVENT } from "@/lib/consent";
@@ -9,8 +10,11 @@ import { getConsentStatus, subscribeToConsentChanges, CONSENT_GRANTED_EVENT } fr
 export function PostHogProvider({ children }: { children: React.ReactNode }) {
   const [initialized, setInitialized] = useState(false);
   const initedRef = useRef(false);
+  const addressHoldsOneTimeCode = usePathname() === "/confirm";
 
   useEffect(() => {
+    if (addressHoldsOneTimeCode) return;
+
     function initPostHog() {
       if (initedRef.current) return;
       const key = process.env.NEXT_PUBLIC_POSTHOG_KEY;
@@ -51,7 +55,7 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener(CONSENT_GRANTED_EVENT, initPostHog);
       unsubscribe();
     };
-  }, []);
+  }, [addressHoldsOneTimeCode]);
 
   if (!initialized) return <>{children}</>;
 

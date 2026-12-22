@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { type NextRequest } from "next/server";
 
 const { mockRpc, mockLogError, mockTriggerWelcomeEmail, consentConfig } = vi.hoisted(() => ({
   mockRpc: vi.fn(),
@@ -19,10 +18,8 @@ type Params = Parameters<typeof completeSignup>[0];
 
 function run(query: string, session: { access_token: string } | null = { access_token: "jwt" }) {
   return completeSignup({
-    request: {
-      url: `https://forged-host.example/confirm?${query}`,
-      headers: new Headers({ "user-agent": "vitest" }),
-    } as unknown as NextRequest,
+    flags: new URLSearchParams(query),
+    requestHeaders: new Headers({ "user-agent": "vitest" }),
     supabase: { rpc: mockRpc } as unknown as Params["supabase"],
     session: session as Params["session"],
     source: "auth/confirm",
@@ -80,7 +77,7 @@ describe("completeSignup", () => {
     expect(mockTriggerWelcomeEmail).toHaveBeenCalledOnce();
   });
 
-  it("triggers the welcome email at the configured origin, never at the one the request claims", async () => {
+  it("triggers the welcome email at the configured origin", async () => {
     await run("welcome=1");
     expect(mockTriggerWelcomeEmail).toHaveBeenCalledExactlyOnceWith(
       "jwt",
