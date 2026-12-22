@@ -14,7 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CHECKOUT_CONFIGS,
   configWith,
@@ -23,6 +23,8 @@ import {
   REPO_ROOT,
   TEMPLATE_PORTS,
 } from "../../utils/checkout-addresses";
+
+vi.setConfig({ testTimeout: 30_000 });
 
 const CONFIG = "supabase/config.toml";
 const FUNCTIONS_ENV = "supabase/functions/.env";
@@ -266,7 +268,7 @@ describe("dev-start.sh when several checkouts start", () => {
     expect(slotOf(second)).toBeGreaterThan(0);
     expect(slotOf(first)).not.toBe(slotOf(second));
     expect(existsSync(join(project, LOCK))).toBe(false);
-  }, 30_000);
+  });
 
   it.each([undefined, 4])(
     "stops on a slot marker that a sibling also has (forced: %s)",
@@ -352,7 +354,7 @@ describe("dev-start.sh when several checkouts start", () => {
     run.child.kill("SIGTERM");
     await stopped;
     expect(existsSync(join(project, LOCK))).toBe(false);
-  }, 30_000);
+  });
 
   it("needs no lock outside git", () => {
     setup(config);

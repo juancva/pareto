@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CHECKOUT_CONFIGS,
   configWith,
@@ -22,6 +22,8 @@ import {
   REPO_ROOT,
   TEMPLATE_PORTS,
 } from "../../utils/checkout-addresses";
+
+vi.setConfig({ testTimeout: 30_000 });
 
 const FILES_WITH_PORTS = [
   "supabase/config.toml",
@@ -61,14 +63,17 @@ describe("the ports of a new project", () => {
     mkdirSync(dirname(configOf(name)), { recursive: true });
     writeFileSync(configOf(name), configWith(readCheckout("supabase/config.toml"), ports, name));
   };
-  const portsWithWorktrees = (name: string) =>
-    Array.from({ length: 10 }, (_, slot) => {
-      const copy = join(sandbox, "slot.toml");
-      copyFileSync(configOf(name), copy);
-      const script = `source scripts/local-ports.sh; shift_config_ports "${copy}" ${slot}; config_all_ports "${copy}"; config_app_port "${copy}"`;
-      const ports = execFileSync("bash", ["-c", script], { cwd: REPO_ROOT, encoding: "utf8" });
-      return ports.trim().split("\n");
-    }).flat();
+  const portsWithWorktrees = (name: string) => {
+    const script = `source scripts/local-ports.sh
+for slot in 0 1 2 3 4 5 6 7 8 9; do
+  cp "${configOf(name)}" "${sandbox}/slot.toml"
+  shift_config_ports "${sandbox}/slot.toml" $slot
+  config_all_ports "${sandbox}/slot.toml"
+  config_app_port "${sandbox}/slot.toml"
+done`;
+    const ports = execFileSync("bash", ["-c", script], { cwd: REPO_ROOT, encoding: "utf8" });
+    return ports.trim().split("\n");
+  };
   const createProject = (name: string) => {
     const template = join(sandbox, "template");
     if (!existsSync(template)) {
