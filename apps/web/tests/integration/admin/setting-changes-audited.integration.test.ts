@@ -84,8 +84,14 @@ describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
   });
 
   it("leaves no row when the save of a setting is refused", async () => {
+    const { data: saved } = await service
+      .from("app_settings")
+      .select("updated_at")
+      .eq("key", SETTING_KEY)
+      .single();
     const added = await rowsAddedBy(SETTING_KEY, async () => {
-      expect((await saveSetting(admin)).error).toBeNull();
+      const seen = { p_expected_updated_at: saved?.updated_at };
+      expect((await saveSetting(admin, seen)).error).toBeNull();
     });
     expect(added).toHaveLength(1);
 
@@ -95,6 +101,7 @@ describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
       expect((await saveSetting(admin, { p_expected_updated_at: LONG_AGO })).error?.code).toBe(
         "40001",
       );
+      expect((await saveSetting(admin)).error?.code).toBe("40001");
     });
     expect(addedByRefusals).toEqual([]);
   });

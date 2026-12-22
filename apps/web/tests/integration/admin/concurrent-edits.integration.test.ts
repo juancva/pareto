@@ -165,6 +165,39 @@ describe.skipIf(!RUN)("two admins edit the same thing (integration)", () => {
       expect((await save(second, "from second", seen)).error?.code).toBe(CONFLICT);
       expect((await read(second))?.value).toBe("from first");
     });
+
+    async function removeSetting() {
+      const { error } = await service.from("app_settings").delete().eq("key", SETTING_KEY);
+      expect(error).toBeNull();
+    }
+
+    it("refuses the second first save and keeps the first", async () => {
+      await removeSetting();
+      expect((await save(first, "from first")).error).toBeNull();
+      expect((await save(second, "from second")).error?.code).toBe(CONFLICT);
+      expect((await read(second))?.value).toBe("from first");
+    });
+
+    it("lets only one of two simultaneous first saves through", async () => {
+      await removeSetting();
+      const results = await Promise.all([save(first, "from first"), save(second, "from second")]);
+      expect(results.map(({ error }) => error?.code ?? "saved").sort()).toEqual([
+        CONFLICT,
+        "saved",
+      ]);
+    });
+
+    it("lets a deleted setting be written again from the form that shows no row", async () => {
+      const seen = (await read(second))?.updated_at;
+      const { error } = await service
+        .from("app_settings")
+        .update({ deleted_at: new Date().toISOString() })
+        .eq("key", SETTING_KEY);
+      expect(error).toBeNull();
+      expect((await save(second, "old form", seen)).error?.code).toBe(CONFLICT);
+      expect((await save(first, "again")).error).toBeNull();
+      expect((await read(first))?.value).toBe("again");
+    });
   });
 
   describe("legal page", () => {

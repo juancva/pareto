@@ -85,6 +85,20 @@ describe("GeneralTabContent", () => {
     );
   });
 
+  it("sends no version when it saw no setting, also after another admin creates it", async () => {
+    rpc.mockResolvedValueOnce({ data: [], error: null });
+    await renderTab();
+    fireEvent.change(input(), { target: { value: "My draft" } });
+    await anotherAdminSaves("Globex", "version-1");
+    fireEvent.change(input(), { target: { value: "My draft 2" } });
+    fireEvent.click(save());
+    await waitFor(() => expect(upsert).toHaveBeenCalledOnce());
+    expect(upsert.mock.lastCall?.[0]).toMatchObject({
+      value: "My draft 2",
+      expectedUpdatedAt: undefined,
+    });
+  });
+
   it("says so when the settings cannot be loaded, instead of a field that never opens", async () => {
     rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "down" } });
     renderWithClient();
