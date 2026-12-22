@@ -164,9 +164,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Bake GoTrue email templates
-        run: bash .claude/skills/setup-providers/scripts/build-auth-templates.sh "Pareto" "support@example.com"
-
       - name: Write the storage functions env
         run: echo "ALLOWED_ORIGINS=http://localhost:3000" > supabase/functions/.env
 
@@ -213,9 +210,6 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-
-      - name: Bake GoTrue email templates
-        run: bash .claude/skills/setup-providers/scripts/build-auth-templates.sh "Pareto" "support@example.com"
 
       - name: Write send-email-hook function env (ADR-0126)
         run: |

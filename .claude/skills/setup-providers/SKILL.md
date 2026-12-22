@@ -171,14 +171,6 @@ Runs after Resend is `ready`. Local mail stays in Mailpit throughout: nothing he
   ```
 - **No:** skip cleanly. Email still works (welcome + auth send without it). Do not deploy `resend-webhook`.
 
-**4. Fallback templates.** Supabase uses `supabase/templates/*.html` only when the hook is off. They are baked, because GoTrue cannot read the brand. Pass the brand as arguments:
-
-```bash
-bash .claude/skills/setup-providers/scripts/build-auth-templates.sh "<App Name>" "<support email>"
-```
-
-After a bake run `supabase stop && supabase start`: `supabase db reset` does not reload GoTrue.
-
 ### Step 4c: Auth hook enable (remote, manual)
 
 The `app_role` JWT claim hook (`public.custom_access_token_hook`, ADR-0129) ships enabled for
@@ -199,14 +191,13 @@ Print a 3-row table: provider, status, next action (if any). Surface unresolved 
 
 ## Flags
 
-| Flag                              | Effect                                                                                         |
-| --------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `--dry-run`                       | List 3 providers with status `pending`, show steps that WOULD run, write nothing               |
-| `--resume`                        | Skip providers already at `status: ready` in the state file                                    |
-| `--only=supabase\|vercel\|resend` | Run a single provider; skip the others                                                         |
-| `--only=templates`                | Re-bake the fallback auth templates only (Step 4b.4) after a brand change; skips all providers |
-| `--only=brand`                    | Re-run brand prompts (Step 3b) only; skips all providers                                       |
-| `--force`                         | Overwrite existing config without prompting (DANGEROUS; use only when re-provisioning)         |
+| Flag                              | Effect                                                                                 |
+| --------------------------------- | -------------------------------------------------------------------------------------- |
+| `--dry-run`                       | List 3 providers with status `pending`, show steps that WOULD run, write nothing       |
+| `--resume`                        | Skip providers already at `status: ready` in the state file                            |
+| `--only=supabase\|vercel\|resend` | Run a single provider; skip the others                                                 |
+| `--only=brand`                    | Re-run brand prompts (Step 3b) only; skips all providers                               |
+| `--force`                         | Overwrite existing config without prompting (DANGEROUS; use only when re-provisioning) |
 
 ## Smoke
 
@@ -230,7 +221,7 @@ Dry-run smoke: `/setup-providers --dry-run` prints 3 providers with status `pend
 
 ## Cross-references
 
-- Email (Step 3b + 4b): `docs/integrations/email-resend.md`, ADR-0126. Bake script: `scripts/build-auth-templates.sh`.
+- Email (Step 3b + 4b): `docs/integrations/email-resend.md`, ADR-0126.
 - Tooling CLI-first (resend CLI for webhooks + smoke): `~/.claude/CLAUDE.md` § Tool integration (CLI over MCP)
 - Browser policy: the `browser-engine-policy` skill (`~/.agents/skills/browser-engine-policy/SKILL.md`)
 - Sub-skills (dispatched via `--as-substep`): `.claude/skills/setup-supabase/`, `.claude/skills/setup-vercel/`, `.claude/skills/setup-resend/`. DNS detail: `.claude/skills/setup-resend/reference/dns.md`.

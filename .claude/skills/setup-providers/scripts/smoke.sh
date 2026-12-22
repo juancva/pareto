@@ -175,7 +175,7 @@ smoke_email_local() {
     echo "[smoke_email] PASS: confirmation email captured, brand '${app_name}' present."
     return 0
   fi
-  echo "[smoke_email] FAIL: email captured but brand '${app_name}' NOT found. Run build-auth-templates.sh to bake templates."
+  echo "[smoke_email] FAIL: email captured but brand '${app_name}' NOT found. Check app_name in app_settings and the send-email-hook logs."
   return 1
 }
 

@@ -302,10 +302,6 @@ if docker ps --format '{{.Names}}' | grep -q "^supabase_db_${PROJECT_NAME}$"; th
   echo -e "${GREEN}OK - running${NC}"
 else
   echo -e "${YELLOW}starting...${NC}"
-  if [ -f .claude/skills/setup-providers/scripts/build-auth-templates.sh ]; then
-    bash .claude/skills/setup-providers/scripts/build-auth-templates.sh "Pareto" "support@example.com" > /dev/null 2>&1 \
-      || echo -e "    ${YELLOW}WARN - auth template bake skipped; 'supabase start' may fail on config parse${NC}"
-  fi
   supabase stop --project-id "$PROJECT_NAME" > /dev/null 2>&1 || true
   sleep 2
   MY_API_PORT=$(grep -A5 '^\[api\]' supabase/config.toml | grep -E '^\s*port\s*=' | head -1 | grep -oE '[0-9]+' || true)

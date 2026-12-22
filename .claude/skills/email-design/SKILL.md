@@ -72,21 +72,13 @@ When you edit them:
 - Keep the anti-enumeration copy in `password-reset` and `email-change`: the text must not reveal whether an account exists.
 - Keep the action URL as it arrives in `actionUrl`. Never enable Resend click-tracking on auth emails: it rewrites the link and breaks the one-time token.
 
-### Baked GoTrue templates (fallback, not what users receive)
-
-`supabase/templates/*.html` are used only if a fork turns the hook off. `scripts/build-auth-templates.sh "<App Name>" "<support email>"` renders them from `apps/web/lib/email/templates/`; CI and `pnpm dev:start` run their own copy of the script. The `.html` files are gitignored. Keep `{{ .ConfirmationURL }}` verbatim in the `href` and check it after baking:
-
-```bash
-grep -l "{{ .ConfirmationURL }}" supabase/templates/*.html   # all 4 must appear
-```
-
 ## Subjects
 
 The welcome subject is `welcomeSubject()` in `apps/web/lib/email/templates/welcome.tsx`. Auth subjects are in `selectTemplate()` in `supabase/functions/send-email-hook/index.ts`. All subjects are 60 characters or fewer, and the preview text differs from the H1.
 
 ## Gotchas
 
-Non-obvious traps live in `references/gotchas.md`. Read it before your first edit in this domain; it covers the `undefined`-vs-`""` brand trap, the `{{ .ConfirmationURL }}` encoding trap and two-adapter drift.
+Non-obvious traps live in `references/gotchas.md`. Read it before your first edit in this domain; it covers the `undefined`-vs-`""` brand trap and two-adapter drift.
 
 ## See also
 
