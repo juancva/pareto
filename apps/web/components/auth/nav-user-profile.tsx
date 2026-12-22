@@ -41,16 +41,20 @@ export function NavUserProfile({
 
   return (
     <div className={cn("flex items-center gap-2 text-left text-sm", className)}>
-      <UserAvatar
-        src={user.avatarUrl}
-        firstName={user.firstName ?? undefined}
-        lastName={user.lastName ?? undefined}
-        email={user.email}
-        size={size}
-      />
+      <div aria-hidden="true" className="shrink-0">
+        <UserAvatar
+          src={user.avatarUrl}
+          firstName={user.firstName ?? undefined}
+          lastName={user.lastName ?? undefined}
+          email={user.email}
+          size={size}
+        />
+      </div>
       <div className={cn("grid min-w-0 flex-1 leading-tight", textClassName)}>
         <span className="truncate font-medium">{displayName}</span>
-        <span className="text-muted-foreground truncate text-xs">{user.email}</span>
+        {displayName !== user.email && (
+          <span className="text-muted-foreground truncate text-xs">{user.email}</span>
+        )}
       </div>
     </div>
   );

@@ -73,8 +73,9 @@ function LinkExpiredCard() {
   return (
     <Card>
       <CardHeader>
-        <h1 className="sr-only">Link expired</h1>
-        <CardTitle className="text-2xl">Link expired</CardTitle>
+        <CardTitle className="text-2xl">
+          <h1>Link expired</h1>
+        </CardTitle>
         <CardDescription>Your password reset link has expired or is invalid.</CardDescription>
       </CardHeader>
       <CardContent>
@@ -105,8 +106,9 @@ function NewPasswordCard() {
   return (
     <Card>
       <CardHeader>
-        <h1 className="sr-only">Reset your password</h1>
-        <CardTitle className="text-2xl">Reset your password</CardTitle>
+        <CardTitle className="text-2xl">
+          <h1>Reset your password</h1>
+        </CardTitle>
         <CardDescription>Please enter your new password below.</CardDescription>
       </CardHeader>
       <CardContent>

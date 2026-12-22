@@ -38,8 +38,9 @@ function CheckYourEmailCard({ email }: { email: string }) {
   return (
     <Card>
       <CardHeader>
-        <h1 className="sr-only">Check your email</h1>
-        <CardTitle className="text-2xl">Check your email</CardTitle>
+        <CardTitle className="text-2xl">
+          <h1>Check your email</h1>
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <p className="text-muted-foreground text-sm">
@@ -81,8 +82,9 @@ function RequestResetCard({ onRequested }: { onRequested: (email: string) => voi
   return (
     <Card>
       <CardHeader>
-        <h1 className="sr-only">Reset your password</h1>
-        <CardTitle className="text-2xl">Reset your password</CardTitle>
+        <CardTitle className="text-2xl">
+          <h1>Reset your password</h1>
+        </CardTitle>
         <CardDescription>
           Type in your email and we&apos;ll send you a link to reset your password
         </CardDescription>

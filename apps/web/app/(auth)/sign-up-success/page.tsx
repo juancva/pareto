@@ -11,10 +11,11 @@ export default function Page() {
   return (
     <AuthSplitLayout>
       <div className="flex flex-col gap-6">
-        <h1 className="sr-only">Check your email</h1>
         <Card>
           <CardHeader>
-            <CardTitle className="text-2xl">Check your email</CardTitle>
+            <CardTitle className="text-2xl">
+              <h1>Check your email</h1>
+            </CardTitle>
             <CardDescription>Confirm your address to finish signing up</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">

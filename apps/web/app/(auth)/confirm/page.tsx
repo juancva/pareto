@@ -62,8 +62,9 @@ export default async function Page({
     <AuthSplitLayout>
       <Card>
         <CardHeader>
-          <h1 className="sr-only">Confirm it&rsquo;s you</h1>
-          <CardTitle className="text-2xl">Confirm it&rsquo;s you</CardTitle>
+          <CardTitle className="text-2xl">
+            <h1>Confirm it&rsquo;s you</h1>
+          </CardTitle>
           <CardDescription>{copy.description}</CardDescription>
         </CardHeader>
         <CardContent>
