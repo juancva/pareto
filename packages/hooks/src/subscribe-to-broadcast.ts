@@ -1,6 +1,6 @@
 "use client";
 
-import { createClient } from "@repo/db";
+import { createClient, forgetRealtimeUser } from "@repo/db";
 
 type BroadcastChannel = string | ((userId: string) => string);
 
@@ -16,6 +16,8 @@ interface SharedConnection {
   listeners: Set<BroadcastListener>;
   disconnect: () => void;
 }
+
+const isRefusedJoin = (error: Error | undefined) => /^Unauthorized\b/.test(error?.message ?? "");
 
 const connections = new Map<BroadcastChannel, SharedConnection>();
 
@@ -43,6 +45,7 @@ function connect(channel: BroadcastChannel): SharedConnection {
   let activeName: string | null = null;
   let latestAttempt = 0;
   let mayHaveMissedEvents = false;
+  let hasSignedOut = false;
 
   const close = () => {
     latestAttempt += 1;
@@ -71,11 +74,12 @@ function connect(channel: BroadcastChannel): SharedConnection {
           if (event === message.event) onChange();
         });
       })
-      .subscribe((status) => {
+      .subscribe((status, error) => {
         if (opened !== active) return;
         const recovered = status === "SUBSCRIBED" && mayHaveMissedEvents;
         mayHaveMissedEvents = status !== "SUBSCRIBED";
         if (status === "CLOSED") active = null;
+        if (hasSignedOut && isRefusedJoin(error)) close();
         if (recovered) listeners.forEach(({ onChange }) => onChange());
       });
   };
@@ -86,10 +90,16 @@ function connect(channel: BroadcastChannel): SharedConnection {
     data: { subscription },
   } = supabase.auth.onAuthStateChange((authEvent) => {
     if (authEvent === "TOKEN_REFRESHED" || authEvent === "SIGNED_IN") {
+      hasSignedOut = false;
       void open();
     } else if (authEvent === "SIGNED_OUT") {
       close();
       mayHaveMissedEvents = true;
+      hasSignedOut = true;
+      if (typeof channel === "string") {
+        forgetRealtimeUser(supabase);
+        void open();
+      }
     }
   });
 

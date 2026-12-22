@@ -5,7 +5,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { ResendConfirmationForm } from "@/components/auth/resend-confirmation-form";
 import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
-import { LegalPagesRefresh } from "@/components/realtime/legal-pages-refresh";
 import { getShownVersions } from "@/lib/legal/published-documents";
 
 export const metadata: Metadata = { title: "Check your email" };
@@ -15,7 +14,6 @@ export default async function Page() {
 
   return (
     <AuthSplitLayout>
-      <LegalPagesRefresh />
       <div className="flex flex-col gap-6">
         <Card>
           <CardHeader>

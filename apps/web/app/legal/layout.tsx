@@ -4,7 +4,7 @@ import { LegalNav } from "./legal-nav";
 
 import { AuthButton, AuthButtonCompact } from "@/components/auth/auth-button";
 import { Footer, Navbar } from "@/components/marketing";
-import { LegalPagesRefresh } from "@/components/realtime/legal-pages-refresh";
+import { RealtimeRefreshListener } from "@/components/realtime/realtime-refresh-listener";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   MARKETING_COPYRIGHT_YEAR,
@@ -18,7 +18,7 @@ export default async function LegalLayout({ children }: { children: React.ReactN
 
   return (
     <div className="flex min-h-svh flex-col">
-      <LegalPagesRefresh />
+      <RealtimeRefreshListener channel="legal-pages-updates" event="legal_page_changed" />
       <Navbar
         logo={{ ...MARKETING_LOGO, title: appName }}
         menu={[]}

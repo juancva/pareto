@@ -4,24 +4,42 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 
 type Message = { event: string };
 
-const { published, topics, refresh, mockSignUp, mockRecordConsent, mockConfirm, mockVerifyOtp } =
-  vi.hoisted(() => {
-    process.env.NEXT_PUBLIC_AUTH_PROVIDERS = "github";
-    return {
-      published: { version: null as number | null },
-      topics: new Map<string, { config: unknown; deliver: (message: { event: string }) => void }>(),
-      refresh: vi.fn(),
-      mockSignUp: vi.fn(),
-      mockRecordConsent: vi.fn(),
-      mockConfirm: vi.fn(),
-      mockVerifyOtp: vi.fn(),
-    };
-  });
+type AuthListener = (event: string, session: unknown) => void;
+
+const {
+  published,
+  topics,
+  authListeners,
+  router,
+  refresh,
+  mockSignUp,
+  mockSignOut,
+  mockRecordConsent,
+  mockConfirm,
+  mockVerifyOtp,
+} = vi.hoisted(() => {
+  process.env.NEXT_PUBLIC_AUTH_PROVIDERS = "github";
+  const refresh = vi.fn();
+  return {
+    published: { version: null as number | null },
+    topics: new Map<string, { config: unknown; deliver: (message: { event: string }) => void }>(),
+    authListeners: new Set<(event: string, session: unknown) => void>(),
+    router: { refresh, push: vi.fn() },
+    refresh,
+    mockSignUp: vi.fn(),
+    mockSignOut: vi.fn(),
+    mockRecordConsent: vi.fn(),
+    mockConfirm: vi.fn(),
+    mockVerifyOtp: vi.fn(),
+  };
+});
 
 vi.mock("@repo/db", () => ({
+  forgetRealtimeUser: vi.fn(),
   createClient: () => ({
     channel: (name: string, config: unknown) => {
       const channel = {
+        name,
         on: (_type: string, _filter: unknown, deliver: (message: Message) => void) => {
           topics.set(name, { config, deliver });
           return channel;
@@ -30,16 +48,22 @@ vi.mock("@repo/db", () => ({
       };
       return channel;
     },
-    removeChannel: vi.fn(),
+    removeChannel: ({ name }: { name: string }) => topics.delete(name),
     functions: { invoke: async () => ({ data: null, error: null }) },
     auth: {
       signUp: mockSignUp,
-      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: vi.fn() } } }),
+      signOut: mockSignOut,
+      getSession: async () => ({ data: { session: null }, error: null }),
+      onAuthStateChange: (listener: AuthListener) => {
+        authListeners.add(listener);
+        const unsubscribe = () => authListeners.delete(listener);
+        return { data: { subscription: { unsubscribe } } };
+      },
     },
   }),
 }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh, push: vi.fn() }),
+  useRouter: () => router,
   useSearchParams: () => new URLSearchParams(),
   redirect: vi.fn(),
 }));
@@ -69,9 +93,13 @@ vi.mock("@/components/auth/auth-split-layout", () => ({
 
 import ConfirmPage from "@/app/(auth)/confirm/page";
 import ErrorPage from "@/app/(auth)/error/page";
+import ForgotPasswordPage from "@/app/(auth)/forgot-password/page";
+import AuthLayout from "@/app/(auth)/layout";
 import LoginPage from "@/app/(auth)/login/page";
+import LogoutPage from "@/app/(auth)/logout/page";
 import SignUpPage from "@/app/(auth)/sign-up/page";
 import SignUpSuccessPage from "@/app/(auth)/sign-up-success/page";
+import UpdatePasswordPage from "@/app/(auth)/update-password/page";
 
 vi.stubGlobal(
   "ResizeObserver",
@@ -82,7 +110,7 @@ vi.stubGlobal(
   },
 );
 
-const pages: Record<string, () => ReactNode | Promise<ReactNode>> = {
+const pagesWithTerms: Record<string, () => ReactNode | Promise<ReactNode>> = {
   "/sign-up": SignUpPage,
   "/login": LoginPage,
   "/confirm": () =>
@@ -94,8 +122,15 @@ const pages: Record<string, () => ReactNode | Promise<ReactNode>> = {
 };
 
 async function open(path: string) {
-  const load = pages[path]!;
-  const draw = async () => <Suspense>{await load()}</Suspense>;
+  await openPage(pagesWithTerms[path]!);
+}
+
+async function openPage(load: () => ReactNode | Promise<ReactNode>) {
+  const draw = async () => (
+    <AuthLayout>
+      <Suspense>{await load()}</Suspense>
+    </AuthLayout>
+  );
   const first = await draw();
   const { rerender } = await act(async () => render(first));
   refresh.mockImplementation(async () => {
@@ -112,6 +147,9 @@ async function publish(version: number) {
   vi.useRealTimers();
 }
 
+const emitAuthEvent = (event: string, session: unknown) =>
+  act(async () => authListeners.forEach((listener) => listener(event, session)));
+
 beforeEach(() => {
   vi.clearAllMocks();
   topics.clear();
@@ -124,7 +162,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-it.each(Object.keys(pages))(
+it.each(Object.keys(pagesWithTerms))(
   "%s asks for the terms that are published while it is open",
   async (path) => {
     await open(path);
@@ -179,4 +217,47 @@ it("does not confirm twice when /confirm refreshes after the click", async () =>
   expect(refresh).toHaveBeenCalledOnce();
   expect(mockConfirm).toHaveBeenCalledOnce();
   expect(screen.getByRole("status")).toHaveTextContent(/This address is confirmed/);
+});
+
+it("still hears a publication on a page where the session ended, and ends it once", async () => {
+  const requestLogout = vi.fn(async () => new Response(null, { status: 204 }));
+  vi.stubGlobal("fetch", requestLogout);
+  mockSignOut.mockImplementation(async () => {
+    await emitAuthEvent("SIGNED_OUT", null);
+    return { error: null };
+  });
+  await openPage(() => <LogoutPage />);
+  await waitFor(() => expect(router.push).toHaveBeenCalledExactlyOnceWith("/login"));
+
+  await publish(1);
+
+  expect(refresh).toHaveBeenCalledOnce();
+  expect(requestLogout).toHaveBeenCalledOnce();
+  expect(mockSignOut).toHaveBeenCalledOnce();
+  expect(router.push).toHaveBeenCalledOnce();
+});
+
+it("keeps the email typed on /forgot-password", async () => {
+  await openPage(() => <ForgotPasswordPage />);
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "me@example.com" } });
+
+  await publish(1);
+
+  expect(refresh).toHaveBeenCalledOnce();
+  expect(screen.getByLabelText("Email")).toHaveValue("me@example.com");
+});
+
+it("keeps /update-password unlocked when the browser already removed the code from the address", async () => {
+  const addressParams: { code?: string } = { code: "one-time" };
+  await openPage(() => UpdatePasswordPage({ searchParams: Promise.resolve({ ...addressParams }) }));
+  await emitAuthEvent("SIGNED_IN", { access_token: "recovery" });
+  const typed = { target: { value: "Str0ngPass!" } };
+  fireEvent.change(await screen.findByLabelText("New password"), typed);
+  delete addressParams.code;
+
+  await publish(1);
+
+  expect(refresh).toHaveBeenCalledOnce();
+  expect(screen.getByLabelText("New password")).toHaveValue("Str0ngPass!");
+  expect(screen.getByLabelText("New password")).toBeEnabled();
 });

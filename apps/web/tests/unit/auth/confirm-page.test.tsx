@@ -11,7 +11,6 @@ const { mockVerifyOtp, mockGetUser, mockLogError, mockConfirmAction, mockGetLega
     mockConfirmAction: vi.fn(),
   }));
 
-vi.mock("@/components/realtime/legal-pages-refresh", () => ({ LegalPagesRefresh: () => null }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi
     .fn()

@@ -302,12 +302,12 @@ The realtime-by-default policy anchor stays in AGENTS.md. This section is the me
 
 `subscribeToBroadcast` (`packages/hooks/src/subscribe-to-broadcast.ts`) is the only code that opens a channel. `useRealtimeChannel`, `useRealtimeProfile` and `RealtimeRefreshListener` call it. It takes a channel name, or a function that builds the name from the user id, and shares one connection per channel.
 
-| What happens                                 | Action                                                                                                                                                                                             |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TOKEN_REFRESHED`, `SIGNED_IN`               | Keep the open channel: Supabase sends it the new token and uses it to rejoin. Open one if none is open, or if the user id changed the name. `SIGNED_IN` also fires each time the tab regains focus |
-| `SIGNED_OUT`                                 | Close the channel. The next sign-in reopens it and refetches                                                                                                                                       |
-| `CHANNEL_ERROR`, `TIMED_OUT`, then connected | Refetch once. Supabase rejoins by itself, but does not resend events missed meanwhile                                                                                                              |
-| `CLOSED` by the server                       | Supabase does not rejoin. The next `SIGNED_IN` or `TOKEN_REFRESHED` reopens the channel and refetches                                                                                              |
+| What happens                                 | Action                                                                                                                                                                                                        |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TOKEN_REFRESHED`, `SIGNED_IN`               | Keep the open channel: Supabase sends it the new token and uses it to rejoin. Open one if none is open, or if the user id changed the name. `SIGNED_IN` also fires each time the tab regains focus            |
+| `SIGNED_OUT`                                 | Close the channel. One with a fixed name opens again as a visitor and refetches when it joins. If the policies refuse the visitor, or the name comes from the user id, it stays closed until the next sign-in |
+| `CHANNEL_ERROR`, `TIMED_OUT`, then connected | Refetch once. Supabase rejoins by itself, but does not resend events missed meanwhile                                                                                                                         |
+| `CLOSED` by the server                       | Supabase does not rejoin. The next `SIGNED_IN` or `TOKEN_REFRESHED` reopens the channel and refetches                                                                                                         |
 
 The first connection does not refetch. A change made between the initial fetch and that connection stays unseen until the next event or refetch.
 
@@ -333,8 +333,6 @@ Server component fetches a mutable entity, who renders it?
         Anon surfaces need realtime.messages SELECT policy for the topic.
         Exemplar: legal (apps/web/app/legal/layout.tsx + lib/legal/get-legal-page.ts)
 ```
-
-The auth pages that show the terms mount `<LegalPagesRefresh>` one by one, not in their layout: `/logout` shares that layout, and signing out closes a mounted channel until the next sign-in.
 
 Never both mechanisms for the same UI. The one second wait in Live Refresh is there because the broadcast leaves before the action clears the cache.
 

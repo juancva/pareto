@@ -4,7 +4,6 @@ import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 import { LoginToggle } from "@/components/auth/login-toggle";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CONFIGURED_PROVIDERS } from "@/lib/auth/oauth-providers";
-import { LegalPagesRefresh } from "@/components/realtime/legal-pages-refresh";
 import { getShownVersions } from "@/lib/legal/published-documents";
 import { getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
 
@@ -34,7 +33,6 @@ export default async function Page() {
 
   return (
     <AuthSplitLayout>
-      <LegalPagesRefresh />
       <Suspense fallback={<LoginToggleSkeleton />}>
         <LoginToggle
           supportEmail={supportEmail}

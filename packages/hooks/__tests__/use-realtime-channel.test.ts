@@ -221,15 +221,11 @@ describe("useRealtimeChannel", () => {
     expect(mockInvalidateQueries).toHaveBeenCalledOnce();
   });
 
-  it.each([
-    ["the user signs out", "SIGNED_OUT"],
-    ["the server closes the channel", "CLOSED"],
-  ])("reopens and refetches on the next sign-in after %s", (_reason, ending) => {
+  it("reopens and refetches on the next sign-in after the server closes the channel", () => {
     const { fireAuthEvent, emitStatus } = renderUsersChannel();
     emitStatus(0, "SUBSCRIBED");
 
-    if (ending === "CLOSED") emitStatus(0, ending);
-    else fireAuthEvent(ending);
+    emitStatus(0, "CLOSED");
     fireAuthEvent("SIGNED_IN");
     expect(mockChannel).toHaveBeenCalledTimes(2);
     emitStatus(1, "SUBSCRIBED");
