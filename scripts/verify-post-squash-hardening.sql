@@ -154,7 +154,7 @@ BEGIN
       IF tbl <> 'public.user_consents' OR write_priv = 'TRUNCATE' THEN
         IF has_table_privilege('authenticated', tbl, write_priv) THEN
           RAISE EXCEPTION
-            'LOG-TABLE LEAST PRIVILEGE REGRESSED (Class F): % is %-able by authenticated. Re-apply 20260531213337_logging_audit_hardening (user_consents CRUD exception: ADR-0128).', tbl, write_priv;
+            'LOG-TABLE LEAST PRIVILEGE REGRESSED (Class F): % is %-able by authenticated. Re-apply 20260531213337_logging_audit_hardening (user_consents keeps its CRUD grants on purpose).', tbl, write_priv;
         END IF;
       END IF;
     END LOOP;
@@ -165,7 +165,7 @@ BEGIN
       AND tgname = 'append_only_user_consents' AND NOT tgisinternal
   ) THEN
     RAISE EXCEPTION
-      'POST-SQUASH HARDENING REGRESSED (Class F): append_only_user_consents trigger missing. The authenticated UPDATE/DELETE grants on user_consents (ADR-0128 uniform CRUD) are only safe while this trigger exists.';
+      'POST-SQUASH HARDENING REGRESSED (Class F): append_only_user_consents trigger missing. The authenticated UPDATE/DELETE grants on user_consents (kept on purpose) are only safe while this trigger exists.';
   END IF;
 
   IF NOT has_function_privilege('supabase_auth_admin', 'public.custom_access_token_hook(jsonb)', 'EXECUTE') THEN

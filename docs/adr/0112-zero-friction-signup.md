@@ -1,17 +1,3 @@
-# ADR-0112: Sign-up does not require confirming the email
+# Sign-up does not require confirming the email
 
-Accepted, 2026-05-26.
-
-## Context
-
-Confirming the email before the first use was friction the owner did not want by default.
-
-## Decision
-
-`enable_confirmations = false`. The user enters the app right after sign-up, and the welcome email is still sent.
-
-## Consequences
-
-- The email address is not verified before first use. A fork that needs that, such as a fintech, sets it to
-  `true`; the "check your email" page and its flow already work.
-- The confirmation test runs only with `E2E_CONFIRMATIONS=1`.
+The owner did not want email confirmation to delay the first use, so `supabase/config.toml` ships `enable_confirmations = false` and the user enters the app right after sign-up. The cost is that nobody has proved they own the address. That file configures only the local project: a hosted project sets its own value, and the production block in `docs/fork-guide.md` turns confirmation on.

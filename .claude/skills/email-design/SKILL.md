@@ -28,7 +28,7 @@ The design-system rules live in **`docs/standards/integrations.md`**. Read it be
 Locked decisions (do not re-debate):
 
 - **ADR-0126**: Supabase Auth sends every auth email through the Send Email Hook (`supabase/functions/send-email-hook/`), enabled in `supabase/config.toml`.
-- **ADR-0080**: the Node adapter (`apps/web/lib/email/index.ts`, `get-brand.ts`) and the Deno adapter (`supabase/functions/_shared/`) are twins. Any change to one lands in BOTH in the same PR.
+- **Twins** (`docs/standards/backend-layers.md`, "Code that exists twice"): the Node adapter (`apps/web/lib/email/index.ts`, `get-brand.ts`) and the Deno adapter (`supabase/functions/_shared/`) are twins. Any change to one lands in BOTH in the same PR.
 
 ## How to compose
 

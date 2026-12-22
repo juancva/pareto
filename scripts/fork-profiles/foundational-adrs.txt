@@ -12,19 +12,10 @@
 # Edit this file BEFORE running scripts/create-project-light.sh to customize
 # what your fork inherits.
 
-0009  # local Supabase, dev branch, squash into main
-0022  # database logging is the baseline, PostHog is optional
-0028  # role model: two columns on profiles
-0032  # the proxy never calls the database
-0041  # redirect validation
+0009  # squash into main, new projects copy the migrations
+0022  # database logging always on, PostHog optional
 0062  # backend layers
-0077  # audit logs are written by server code
-0080  # Node and Deno twins stay equal
-0088  # one hook per entity
-0096  # hardening migration after a squash
-0101  # empty search_path in SECURITY DEFINER functions
-0113  # data fetching pattern
-0127  # neutral package scope
-0128  # explicit grants for the Data API
+0118  # one organization per user, both roles on the profile
 0129  # app role in the token
-0138  # new projects copy the migrations
+0137  # web-only monorepo, neutral package scope
+0139  # role and status changes audited in the same transaction

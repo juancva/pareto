@@ -15,11 +15,11 @@ Needs Docker running, the Supabase CLI, pnpm and, unless you pass `--no-github`,
 
 Add `--no-github` to skip the GitHub repo.
 
-The script copies the template to `~/code/<project-name>` without the paths listed in `.templateignore`, renames `CLAUDE.md.template` to `CLAUDE.md`, sets the project name, assigns ports no other project under `~/code` uses, and commits on `main` and `dev`. Migrations are kept as they are (ADR-0138). The project receives `.claude/rules` and the setup skills, so `/setup-providers` runs inside it. Only `/start-here` and the two scripts run from the template.
+The script copies the template to `~/code/<project-name>` without the paths listed in `.templateignore`, renames `CLAUDE.md.template` to `CLAUDE.md`, sets the project name, assigns ports no other project under `~/code` uses, and commits on `main` and `dev`. Migrations are kept as they are (ADR-0009). The project receives `.claude/rules` and the setup skills, so `/setup-providers` runs inside it. Only `/start-here` and the two scripts run from the template.
 
 The light profile only changes which decision records stay in `docs/adr/`. The rest move to `docs/archive/fork-light-adrs-archive/`. To choose which ones stay, edit `scripts/fork-profiles/foundational-adrs.txt` first. When in doubt use the full profile.
 
-Do not rename the `@repo/*` package scope: it is neutral on purpose, and CI checks it (ADR-0127).
+Do not rename the `@repo/*` package scope: it is neutral on purpose, and CI checks it (ADR-0137).
 
 ## First run
 

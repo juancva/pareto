@@ -16,7 +16,7 @@ Read before editing email templates or `getBrand`.
 **Correct pattern:** in `getBrand` (Node AND Deno), `logoUrl` and `postalAddress` return `string | undefined`. Trim the value; if absent, empty, or whitespace-only, return `undefined`. This is an intentional asymmetry with `supportEmail` (which stays `""` for backward compat across many call sites).
 **First seen:** 2026-06-01
 
-### G3: Two-adapter drift (ADR-0080)
+### G3: Two-adapter drift
 
 **Symptom:** Edge email path type-mismatches or silently drops a field that the web path has (or vice versa).
 **Why it happens:** there are two email adapters: Node (`apps/web/lib/email/index.ts` + `get-brand.ts`) and Deno (`supabase/functions/_shared/email.ts` + `get-brand.ts`). They are twins. A change to one (new `SendEmailOptions` field, new `Brand` field) that does not land in the other creates a gap between the two.

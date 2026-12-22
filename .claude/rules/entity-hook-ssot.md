@@ -38,7 +38,7 @@ Flag when ALL of these are true:
 - Query is fire-and-forget: RPC name contains `touch_`, `track_`, `log_`, `record_`
 - A `WHY: ` comment above the query names the constraint that forces the bypass
 - File already imports the canonical hook AND the raw call is for a different purpose (seeding, testing)
-- Live Query seeding code (`setQueryData`/`prefetchQuery` + `dehydrate` in a layout or a seed helper like `lib/auth/profile-cache.ts`): it populates the SAME cache slot the canonical hook reads; exempt per `.claude/rules/realtime-rsc-boundary.md` (ADR-0132)
+- Live Query seeding code (`setQueryData`/`prefetchQuery` + `dehydrate` in a layout or a seed helper like `lib/auth/profile-cache.ts`): it populates the SAME cache slot the canonical hook reads; exempt per `.claude/rules/realtime-rsc-boundary.md`
 
 ## Flag format
 

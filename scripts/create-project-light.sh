@@ -88,7 +88,7 @@ They are kept (not deleted) so you can:
 ## What stays in `docs/adr/`
 
 The decisions listed in `scripts/fork-profiles/foundational-adrs.txt`. Examples:
-role model, backend layers, database logging, grants, one hook per entity.
+role model, backend layers, database logging, role claim, audit of role changes.
 
 ## What lives here
 

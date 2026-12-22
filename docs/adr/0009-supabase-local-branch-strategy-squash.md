@@ -1,18 +1,5 @@
-# ADR-0009: Local Supabase, a dev branch, and a squash into main
+# Squash `dev` into `main`; new projects copy the migrations unchanged
 
-Accepted, 2026-03-14.
+`feat/*` branches merge into `dev`, and `dev` reaches `main` only through `scripts/squash-to-main.sh`, which squashes the commits and rebuilds the migrations into one baseline, so a project made from `main` starts with a short history. There is no staging branch.
 
-## Context
-
-The template is forked. Without a rule, forks inherit messy history and dozens of incremental migrations.
-
-## Decision
-
-Develop against local Supabase. `feat/*` merges into `dev`, and `dev` reaches `main` only through
-`scripts/squash-to-main.sh`, which squashes commits and migrations. There is no staging branch.
-
-## Consequences
-
-- `main` is always clean and forkable; `dev` may be messy.
-- A cloud Supabase project is needed only for a demo or a real deploy.
-- A squash can lose security settings. ADR-0096 covers that.
+A schema dump loses function revokes, policies outside `public`, scheduled jobs and settings rows. After a squash they are applied again in a migration and checked with `scripts/verify-post-squash-hardening.sql`, and `scripts/create-project.sh` never dumps: it copies the migrations as they are.

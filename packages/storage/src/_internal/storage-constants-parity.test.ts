@@ -8,7 +8,7 @@ function sorted(values: Iterable<string>): string[] {
   return [...values].sort();
 }
 
-describe("storage constants parity (ADR-0080)", () => {
+describe("storage constants parity (Node and Deno copies stay equal)", () => {
   it("ALLOWED_ENTITY_TYPES matches across pkg / deno / web", () => {
     expect(sorted(deno.ALLOWED_ENTITY_TYPES)).toEqual(sorted(pkg.ALLOWED_ENTITY_TYPES));
     expect(sorted(web.ALLOWED_ENTITY_TYPES)).toEqual(sorted(pkg.ALLOWED_ENTITY_TYPES));

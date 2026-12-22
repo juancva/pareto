@@ -30,7 +30,7 @@ Before you write a function, hook, component or RPC, search the code for one tha
 - logic that SQL can express in a Route Handler or Server Action
 - a Server Action, unless you are at least 95% sure only the web app will call it in the next 2 years
 
-Build in this order: migration, `pnpm supabase:gen:types`, validator, hook, UI. Validators, types and hooks live in `packages/`, with one hook per entity in `packages/hooks/src/` (ADR-0088).
+Build in this order: migration, `pnpm supabase:gen:types`, validator, hook, UI. Validators, types and hooks live in `packages/`, with one hook per entity in `packages/hooks/src/` (`docs/standards/data-fetching.md`).
 
 **Responses:** an RPC returns flat snake_case, in the offset or cursor shape. An Edge Function returns `{data, error}` and an HTTP status. Exact keys: `docs/standards/supabase-rpc-rls.md` section 3.
 
@@ -75,7 +75,7 @@ A branch is ready for `dev` when typecheck, lint and tests pass and the review f
 
 Code explains itself: do not write docs that restate it. Write down only what the code cannot show.
 
-- A decision that is hard to undo: a new file in `docs/adr/`, with context, decision and consequence.
+- A decision that is hard to undo: a new file in `docs/adr/`, with a title and one to three sentences: context, decision and reason.
 - A rule for building: the matching file in `docs/standards/`.
 - A domain term: `GLOSSARY.md`.
 - If your change makes a doc false, fix that line in the same commit.

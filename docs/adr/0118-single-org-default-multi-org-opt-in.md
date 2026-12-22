@@ -1,18 +1,5 @@
-# ADR-0118: One organization per user by default
+# One organization per user, with both roles on the profile
 
-Accepted, 2026-05-31.
+A profile belongs to at most one organization, and its platform role and its organization role are two columns on `profiles`. Sign-up creates an organization with the new user as its owner; only an owner grants or removes ownership, and the last active owner cannot be demoted.
 
-## Context
-
-Many B2B products let a user belong to several organizations, but supporting that costs a membership table, RLS on
-it, an active organization in the token and a switcher.
-
-## Decision
-
-The default is one organization per user, with the role on `profiles` (ADR-0028). Several organizations is a
-choice made when forking; the fork guide asks about it.
-
-## Consequences
-
-- Adding it later is a large refactor. `docs/specs/multi-org-readiness.md` maps what it touches. It is a starting
-  point to plan again, not a plan to execute.
+Several organizations per user need a membership table with its own policies, an active organization in the token and a switcher. That is a choice made when forking, and `docs/specs/multi-org-readiness.md` maps what it touches.

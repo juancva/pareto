@@ -46,7 +46,7 @@ yarn-error.log*
 # Setup state (metadata only, no secrets): written by /setup-providers
 .pareto/
 
-# Documentation template for ADR-0102 (per-worktree Supabase isolation).
+# Documentation template for per-worktree Supabase isolation (docs/operations-sop/local-setup.md).
 # Override the global .env.* ignore so the template ships in forks.
 !.env.worktree.template
 

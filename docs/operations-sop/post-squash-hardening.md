@@ -7,7 +7,7 @@ log purge, and the `app_settings` rows the code requires. Grants regressed in tw
 manual guard plus its automated probe.
 
 Mechanism (which grants, why pg_dump drops them): the `PROJECT_STANDARDS.md`
-(`database`), ADR-0096. This file is the WHAT and the step-by-step.
+(`database`), ADR-0009. This file is the WHAT and the step-by-step.
 
 ## When to run
 
@@ -44,4 +44,4 @@ topic list). Otherwise the next squash can drop its grant without the probe noti
 
 - Probe: `scripts/verify-post-squash-hardening.sql`
 - Squash flow: `scripts/squash-to-main.sh`
-- Mechanism + grant rationale: `PROJECT_STANDARDS.md` (`database`), ADR-0096
+- Mechanism + grant rationale: `PROJECT_STANDARDS.md` (`database`), ADR-0009

@@ -1,22 +1,3 @@
-# ADR-0022: Database logging is the baseline; PostHog is optional
+# Database logging is always on; PostHog is optional
 
-Accepted, 2026-03-25.
-
-## Context
-
-The template ships PostHog wiring, which made it look required. The database tables (`system_logs`,
-`audit_logs`, `analytics_events`, `integration_logs`) need no outside service. Includes the former ADR-0020.
-
-## Decision
-
-- Database logging through `apps/web/lib/logging/` is always on. It is owned data, queryable with SQL.
-- PostHog through `apps/web/lib/observability/` adds what a database cannot: session replay, funnels, alerts.
-  It starts only when its environment variables are set, and is never the only record of anything.
-- Every JSON payload is sanitized before it is stored. Keys are matched by substring, so a harmless key such as
-  `password_changed_at` is redacted too: a lost timestamp is cheap, a leaked secret is permanent.
-- Emails are partly masked, so support can match a report to a log. `LOG_STRICT_PII=true` redacts them fully.
-
-## Consequences
-
-- A project without PostHog still has errors, audit, analytics and integration logs.
-- The PostHog packages stay installed in every fork.
+Server errors, audit, analytics and integration logs go to tables in our own database, so a project keeps its records without an outside service. PostHog adds what a database cannot, such as session replay and funnels, and starts only when its key is set. There is no shared module over the two: server code that must notify a person calls `logError` with `alert: true`, and the browser, which cannot write to the log tables, reports its errors only to PostHog.

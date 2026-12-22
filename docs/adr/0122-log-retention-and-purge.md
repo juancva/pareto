@@ -1,20 +1,5 @@
-# ADR-0122: Logs have retention windows; audit and consent are kept
+# Operational logs expire; audit and consent records do not
 
-Accepted, 2026-05-31.
+Log tables only grow, so where `pg_cron` is installed scheduled jobs delete `system_logs` and `integration_logs` after 90 days, and `analytics_events`, `email_logs` and `email_events` after 180. `audit_logs` and `user_consents` are never purged, because they are evidence.
 
-## Context
-
-Log tables only grow, and a trigger blocks deleting from them.
-
-## Decision
-
-Scheduled jobs delete old rows: `system_logs` and `integration_logs` after 90 days; `analytics_events`,
-`email_logs` and `email_events` after 180. `audit_logs` and `user_consents` are never purged.
-
-The trigger allows a delete only when the transaction sets `app.purge_context`, which only the purge functions
-do. This is safe only because clients have no `DELETE` grant on those tables.
-
-## Consequences
-
-- Any other update or delete on those tables still fails.
-- A fork with a legal limit for audit data adds its own job.
+When an admin changes a user's email, the audit row keeps both full addresses, the only call that turns masking off: a masked address cannot show whether someone took over the account.

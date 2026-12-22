@@ -48,7 +48,7 @@ find supabase/migrations -type f -name '*.sql' ! -name "$(basename "$NEW_BASELIN
 echo "==> Step 2: Verify schema from scratch"
 supabase db reset
 
-echo "==> Step 2b: Verify post-squash security hardening (ADR-0096)"
+echo "==> Step 2b: Verify post-squash security hardening"
 PROJECT_ID=$(grep -E '^project_id' supabase/config.toml | sed -E 's/project_id = "(.*)"/\1/')
 docker exec -i "supabase_db_${PROJECT_ID}" psql -U postgres -d postgres \
   < scripts/verify-post-squash-hardening.sql

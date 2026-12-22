@@ -8,7 +8,7 @@ function makeZodError(message: string): Error & { name: "ZodError"; issues: unkn
   return err;
 }
 
-describe("handleError — Zod sanitization (ADR-0093 amendment)", () => {
+describe("handleError — Zod sanitization (validation details never reach the user)", () => {
   const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 
   beforeEach(() => consoleError.mockClear());

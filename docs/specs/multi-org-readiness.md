@@ -19,8 +19,8 @@
 
 Default template state: **single-org-per-user** (`org_role` on `profiles`, one org
 created per user on signup). This is correct for the large share of B2B SaaS where a
-user belongs to exactly one organization. See ADR-0118 for why this is the default and
-why the role _values_ (`owner/admin/member`, `admin/standard`) are NOT changed.
+user belongs to exactly one organization. See ADR-0118 for why this is the default. The
+role _values_ (`owner/admin/member`, `admin/standard`) are NOT changed.
 
 Implement this blueprint ONLY if your product needs one user to belong to **multiple
 organizations with a different role in each** (collaboration tools, marketplaces,
