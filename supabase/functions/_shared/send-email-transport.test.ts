@@ -191,6 +191,7 @@ Deno.test("local capture without MAILPIT_PORT fails and says how to set it", asy
   assertEquals(result?.error?.code, "EMAIL_TRANSPORT_LOCAL");
   for (const text of [result?.error?.message ?? "", logged]) {
     assertStringIncludes(text, "MAILPIT_PORT");
+    assertStringIncludes(text, "`smtp_port` under `[local_smtp]`");
     assertStringIncludes(text, "pnpm dev:start");
   }
 });
