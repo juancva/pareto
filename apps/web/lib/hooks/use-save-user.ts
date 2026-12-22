@@ -25,6 +25,14 @@ export function valuesOf(user: AdminUser): AdminEditUserInput {
   };
 }
 
+function changedNames(saved: AdminEditUserInput, typed: AdminEditUserInput) {
+  const { firstName, lastName } = typed;
+  return {
+    ...(firstName !== saved.firstName && { firstName }),
+    ...(lastName !== saved.lastName && { lastName }),
+  };
+}
+
 function useUpdatesInSequence({ id: userId, updatedAt }: AdminUser) {
   const versionRef = useRef(updatedAt);
   const { mutateAsync: updateProfile } = useAdminUpdateProfile();
@@ -69,8 +77,8 @@ export function useSaveUser(user: AdminUser) {
   }
 
   function changedParts(values: AdminEditUserInput, avatar: AvatarChange): UserPart[] {
-    const { firstName, lastName, appRole, email } = savedRef.current;
-    const nameChanged = values.firstName !== firstName || values.lastName !== lastName;
+    const { appRole, email } = savedRef.current;
+    const nameChanged = Object.keys(changedNames(savedRef.current, values)).length > 0;
     return [
       ...(nameChanged || avatar.kind !== "none" ? (["profile"] as const) : []),
       ...(values.appRole !== appRole ? (["role"] as const) : []),
@@ -79,7 +87,7 @@ export function useSaveUser(user: AdminUser) {
   }
 
   async function saveInOrder(values: AdminEditUserInput, avatar: AvatarChange) {
-    const { firstName, lastName, appRole, email } = values;
+    const { appRole, email } = values;
     const changed = changedParts(values, avatar);
     const avatarUrl = avatar.kind === "upload" ? await replacePhoto(avatar.file) : undefined;
     const clearAvatar = avatar.kind === "remove";
@@ -96,7 +104,8 @@ export function useSaveUser(user: AdminUser) {
               replacedUrl: user.avatarUrl,
               readProfile,
             },
-            () => saveProfile({ firstName, lastName, avatarUrl, clearAvatar }),
+            () =>
+              saveProfile({ ...changedNames(savedRef.current, values), avatarUrl, clearAvatar }),
           ),
       },
       { key: "role", label: "role", save: () => saveRole(appRole) },
@@ -128,5 +137,7 @@ export function useSaveUser(user: AdminUser) {
     return appRole === "admin" && saved.appRole !== "admin" && email !== saved.email;
   }
 
-  return { saveUser, isSaving, changedParts, isPromotionWithNewEmail };
+  const readSaved = () => savedRef.current;
+
+  return { saveUser, isSaving, readSaved, changedParts, isPromotionWithNewEmail };
 }

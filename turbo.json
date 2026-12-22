@@ -25,11 +25,7 @@
     },
     "@repo/storage#typecheck": {
       "dependsOn": ["^typecheck"],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/apps/web/lib/storage/constants.ts",
-        "$TURBO_ROOT$/supabase/functions/_shared/storage-constants.ts"
-      ],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/supabase/functions/_shared/storage-constants.ts"],
       "outputs": []
     },
     "workspace-sources": {
@@ -52,11 +48,7 @@
     },
     "@repo/storage#test": {
       "dependsOn": ["workspace-sources"],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/apps/web/lib/storage/constants.ts",
-        "$TURBO_ROOT$/supabase/functions/_shared/storage-constants.ts"
-      ],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/supabase/functions/_shared/storage-constants.ts"],
       "outputs": ["coverage/**"]
     },
     "test:critical": {
