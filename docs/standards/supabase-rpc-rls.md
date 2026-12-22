@@ -102,7 +102,8 @@ HAVING COUNT(*) FILTER (WHERE p.cmd='UPDATE')>0
 ### FORCE ROW LEVEL SECURITY on sensitive tables
 
 ```sql
--- ✅ postgres superuser must also pass policies on audit/financial tables
+-- ✅ the owner of the table must also pass the policies. Superusers and roles with BYPASSRLS,
+-- such as service_role, still skip them
 ALTER TABLE public.system_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.system_logs FORCE ROW LEVEL SECURITY;
 ```
@@ -131,6 +132,15 @@ $$;
 - SELECT policies filter soft-deleted rows themselves, so no caller can forget to.
 - Nobody inserts into `profiles`: the signup trigger creates the row.
 - `anon` gets EXECUTE only on functions a visitor needs. Supabase grants it by default on new functions, so revoke it. An `anon` grant on a logging function lets anyone fill the tables or write false audit entries.
+
+### Accepted risks
+
+Known, and left as they are on purpose. Look at them again when the condition changes.
+
+- **Avatars are public.** The `avatars` bucket serves `{user_id}/avatar.webp` to anyone who has the URL, so pages need no signed URLs. Make it private before you store identity documents, medical images or anything sensitive in it.
+- **The CSP allows `'unsafe-inline'` scripts.** Next.js needs it to hydrate until the app uses nonces. Until then `sanitizeHtml()` is what protects raw HTML: never render user HTML without it.
+- **No captcha on login and signup.** The rate limits in `[auth.rate_limit]` are the only brake. Turn it on when you handle payments, pass 10,000 monthly users or see password guessing in the logs.
+- **Local sessions are long** (24 hours, 8 of inactivity) and signup needs no email confirmation. Production values: `docs/fork-guide.md`.
 
 ---
 

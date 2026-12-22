@@ -1,5 +1,5 @@
 ---
-description: "RLS write-time hardening on migrations: INSERT/UPDATE policy parity (missing = privilege escalation) + FORCE ROW LEVEL SECURITY on sensitive tables (owners/superuser must also pass policies)."
+description: "RLS write-time hardening on migrations: INSERT/UPDATE policy parity (missing = privilege escalation) + FORCE ROW LEVEL SECURITY on sensitive tables (the table owner must also pass policies)."
 paths:
   - "supabase/migrations/**"
 ---
@@ -22,7 +22,7 @@ a user who lost access can `INSERT` rows with escalated values that `UPDATE` lat
 ## FORCE ROW LEVEL SECURITY on sensitive tables
 
 `ENABLE RLS` does not apply to the table owner or `BYPASSRLS` roles. Sensitive tables (audit, logs,
-financial, settings, PII) MUST also `FORCE` RLS so owner/superuser writes still pass policies.
+financial, settings, PII) MUST also `FORCE` RLS so the owner's writes still pass policies. Superusers and `BYPASSRLS` roles always skip them.
 
 ```sql
 ALTER TABLE public.sensitive_table ENABLE ROW LEVEL SECURITY;
@@ -38,7 +38,7 @@ New sensitive tables MUST match that pattern.
 ```
 [rls-hardening: critical] {file}
 - UPDATE policy has a business WITH CHECK but INSERT policy is open (or missing): privilege-escalation gap.
-- Sensitive table has ENABLE RLS but no FORCE ROW LEVEL SECURITY: owner/superuser writes bypass policies.
+- Sensitive table has ENABLE RLS but no FORCE ROW LEVEL SECURITY: the owner's writes bypass policies.
 Fix per `PROJECT_STANDARDS.md` (`supabase-rpc-rls`).
 ```
 

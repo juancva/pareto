@@ -16,7 +16,7 @@ const SEED_EMAIL = 'member@test.com';
 const SEED_PASSWORD = 'Ab12345678.';
 const BASE = 'http://localhost:3000';
 
-const RUN_DIR = resolve(`docs/qa/2026-05-09-overnight-autonomous-qa/runs/${FLOW}-iter2`);
+const RUN_DIR = resolve(`dogfood-output/qa/${FLOW}-iter2`);
 mkdirSync(RUN_DIR, { recursive: true });
 
 function readEnv() {

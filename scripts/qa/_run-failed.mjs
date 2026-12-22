@@ -14,7 +14,7 @@ function killDaemon() {
 }
 
 const QA_DIR = resolve('scripts/qa');
-const OUT_DIR = resolve('docs/qa/2026-05-09-overnight-autonomous-qa/runs/_phase-3-retry');
+const OUT_DIR = resolve('dogfood-output/qa/_phase-3-retry');
 mkdirSync(OUT_DIR, { recursive: true });
 
 const scripts = [

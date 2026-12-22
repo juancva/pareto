@@ -17,7 +17,7 @@ function killDaemon() {
 }
 
 const QA_DIR = resolve('scripts/qa');
-const OUT_DIR = resolve('docs/qa/2026-05-09-overnight-autonomous-qa/runs/_phase-3-admin-solo');
+const OUT_DIR = resolve('dogfood-output/qa/_phase-3-admin-solo');
 mkdirSync(OUT_DIR, { recursive: true });
 
 const scripts = ['admin-rls-gate.mjs', 'admin-audit-logs.mjs', 'admin-settings.mjs', 'admin-users.mjs'];

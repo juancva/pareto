@@ -96,8 +96,7 @@ jobs:
             --include='*.cjs' --include='*.sh' --include='*.md' \
             | grep -v node_modules | grep -v '\.git/' \
             | grep -v 'pnpm-lock.yaml' \
-            | grep -vE '(^|/)docs/(decisions|archive|research|qa|security)/' \
-            | grep -vE '(^|/)CHANGELOG\.md' \
+            | grep -vE '(^|/)docs/(decisions|archive|security)/' \
             | grep -vE '(^|/)docs/index\.yml' \
             | grep -vE 'trees/' \
             | grep -vE '\.github/workflows/web-ci\.yml' \

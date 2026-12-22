@@ -24,7 +24,7 @@ const PASSWORD = 'Ab12345678.';
 const BASE = 'http://localhost:3000';
 const RUN_DIR = resolve(
   dirname(fileURLToPath(import.meta.url)),
-  `../../docs/qa/2026-05-09-overnight-autonomous-qa/runs/${FLOW}-${TS}`,
+  `../../dogfood-output/qa/${FLOW}-${TS}`,
 );
 
 mkdirSync(RUN_DIR, { recursive: true });

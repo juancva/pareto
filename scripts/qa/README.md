@@ -29,7 +29,7 @@ import { cleanupNamespace, findUserByEmail, findProfileByEmail, assert } from '.
 const FLOW = 'auth-signup';
 const TS = Date.now();
 const EMAIL = `qa-${FLOW}-${TS}@example.com`;
-const RUN_DIR = resolve(`docs/qa/2026-05-09-overnight-autonomous-qa/runs/${FLOW}-iter1`);
+const RUN_DIR = resolve(`dogfood-output/qa/${FLOW}-iter1`);
 
 await runFlow({ flow: FLOW, runDir: RUN_DIR }, async ({ step }) => {
   await cleanupNamespace(`qa-${FLOW}-`);

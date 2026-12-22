@@ -17,7 +17,7 @@ const SEED_PASSWORD = 'Ab12345678.';
 const WRONG_PASSWORD = 'WrongPassword999!';
 const BASE = 'http://localhost:3000';
 
-const RUN_DIR = resolve(`docs/qa/2026-05-09-overnight-autonomous-qa/runs/${FLOW}-iter3`);
+const RUN_DIR = resolve(`dogfood-output/qa/${FLOW}-iter3`);
 mkdirSync(RUN_DIR, { recursive: true });
 
 import { readFileSync } from 'node:fs';

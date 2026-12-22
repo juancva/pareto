@@ -22,7 +22,7 @@ const PASSWORD = 'Ab12345678.';
 const NEW_PASSWORD = 'NewPassword456!';
 const BASE_127 = 'http://127.0.0.1:3000';
 
-const RUN_DIR = resolve(`docs/qa/2026-05-09-overnight-autonomous-qa/runs/${FLOW}-final`);
+const RUN_DIR = resolve(`dogfood-output/qa/${FLOW}-final`);
 mkdirSync(RUN_DIR, { recursive: true });
 
 function getEnv() {

@@ -60,8 +60,6 @@ echo "Copied $(find "$TARGET_DIR" -type f | wc -l | tr -d ' ') files."
 echo ""
 echo "=== Step 2: Cleaning pareto-specific content ==="
 
-: > "$TARGET_DIR/MEMORY.md"
-
 if [[ -f "$TARGET_DIR/CLAUDE.md.template" ]]; then
   mv "$TARGET_DIR/CLAUDE.md.template" "$TARGET_DIR/CLAUDE.md"
   echo "Created CLAUDE.md from template."

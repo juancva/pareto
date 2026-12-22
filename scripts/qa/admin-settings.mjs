@@ -10,7 +10,7 @@ const ADMIN_EMAIL = 'admin@test.com';
 const PASSWORD = 'Ab12345678.';
 const BASE_URL = 'http://localhost:3000';
 const QA_APP_NAME = 'Pareto QA Test';
-const RUN_DIR = resolve(`docs/qa/2026-05-09-overnight-autonomous-qa/runs/${FLOW}-iter1`);
+const RUN_DIR = resolve(`dogfood-output/qa/${FLOW}-iter1`);
 
 mkdirSync(RUN_DIR, { recursive: true });
 
