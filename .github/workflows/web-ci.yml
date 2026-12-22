@@ -275,6 +275,23 @@ jobs:
           SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
         run: pnpm turbo test:e2e --filter=@repo/web
 
+      - name: Restart Supabase asking for email confirmation, as production does
+        run: |
+          sed -i '/^\[auth.email\]$/,/^\[/ s/^enable_confirmations = false$/enable_confirmations = true/' supabase/config.toml
+          test "$(git diff --numstat supabase/config.toml | cut -f1)" = 1
+          npx supabase@$SUPABASE_CLI stop
+          npx supabase@$SUPABASE_CLI start
+
+      - name: E2E test of the sign-up with email confirmation
+        env:
+          CI: "true"
+          E2E: "1"
+          E2E_CONFIRMATIONS: "1"
+          SUPABASE_URL: ${{ env.API_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
+        run: pnpm --filter @repo/web exec vitest run tests/e2e/auth/signup-confirmation.spec.ts
+
       - name: Upload agent-browser artifacts on failure
         if: failure()
         uses: actions/upload-artifact@v7
