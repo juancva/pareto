@@ -158,14 +158,34 @@ BEGIN
     RAISE EXCEPTION
       'CLIENT WRITE POLICY REGRESSED (Class F): the files or temp bucket accepts an upload without a signed URL. Drop the files_ and temp_ write policies on storage.objects (ADR-0140).';
   END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_trigger
-    WHERE tgrelid = 'public.user_consents'::regclass
-      AND tgname = 'append_only_user_consents' AND NOT tgisinternal
-  ) THEN
-    RAISE EXCEPTION
-      'POST-SQUASH HARDENING REGRESSED (Class F): append_only_user_consents trigger missing. Consent evidence could be rewritten.';
-  END IF;
+
+  FOREACH sig IN ARRAY ARRAY['audit_logs', 'user_consents'] LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_trigger
+      WHERE tgrelid = format('public.%I', sig)::regclass
+        AND tgname = 'append_only_' || sig AND tgenabled = 'O'
+    ) THEN
+      RAISE EXCEPTION
+        'POST-SQUASH HARDENING REGRESSED (Class F): trigger append_only_% is missing or disabled. Evidence in % could be rewritten.', sig, sig;
+    END IF;
+
+    BEGIN
+      PERFORM set_config('app.purge_context', 'true', true);
+      IF sig = 'audit_logs' THEN
+        INSERT INTO public.audit_logs (action) VALUES ('hardening.probe');
+        DELETE FROM public.audit_logs WHERE action = 'hardening.probe';
+      ELSE
+        INSERT INTO public.user_consents (document_type, document_version)
+        VALUES ('terms_of_service', 'hardening.probe');
+        DELETE FROM public.user_consents WHERE document_version = 'hardening.probe';
+      END IF;
+      RAISE EXCEPTION
+        'POST-SQUASH HARDENING REGRESSED (Class F): a retention purge can delete from %. Take it off the list in enforce_append_only().', sig;
+    EXCEPTION
+      WHEN insufficient_privilege THEN
+        IF SQLERRM NOT LIKE '%append-only%' THEN RAISE; END IF;
+    END;
+  END LOOP;
 
   IF NOT has_function_privilege('supabase_auth_admin', 'public.custom_access_token_hook(jsonb)', 'EXECUTE') THEN
     RAISE EXCEPTION
@@ -227,6 +247,6 @@ BEGIN
     END IF;
   END LOOP;
 
-  RAISE NOTICE 'Post-squash hardening verified: Class A locked, Class B % policies, Class C role-scoped, Class D1 locked (%), Class D2 anon-dropped/auth-kept (%), Class E anon-preserved (%), Class F tables read-only for browser roles, Class G access-token-hook primitives intact, Class H search_path empty, Class I retention scheduled, Class J required settings present, Class K auth.users triggers present.',
+  RAISE NOTICE 'Post-squash hardening verified: Class A locked, Class B % policies, Class C role-scoped, Class D1 locked (%), Class D2 anon-dropped/auth-kept (%), Class E anon-preserved (%), Class F tables read-only for browser roles and evidence append-only, Class G access-token-hook primitives intact, Class H search_path empty, Class I retention scheduled, Class J required settings present, Class K auth.users triggers present.',
     realtime_policy_count, array_length(d1_no_anon_no_auth, 1), array_length(d2_no_anon_keep_auth, 1), array_length(e_keep_anon, 1);
 END $$;
