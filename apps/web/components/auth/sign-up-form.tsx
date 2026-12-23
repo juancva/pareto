@@ -122,7 +122,7 @@ export function SignUpForm({ shownVersions, className, ...props }: SignUpFormPro
               />
             )}
             <AuthFormError form={form} />
-            <Button type="submit" className="w-full" disabled={isSubmitting || !termsAccepted}>
+            <Button type="submit" className="w-full" disabled={isSubmitting}>
               {isSubmitting ? "Creating an account..." : "Sign up"}
             </Button>
           </div>

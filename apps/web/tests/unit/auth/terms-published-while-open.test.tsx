@@ -187,7 +187,6 @@ it("keeps what was typed on /sign-up, asks for each new version and records the 
   fireEvent.click(await screen.findByRole("checkbox"));
   await publish(2);
   expect(screen.getByRole("checkbox")).not.toBeChecked();
-  expect(screen.getByRole("button", { name: "Sign up" })).toBeDisabled();
   for (const [label, value] of Object.entries(typed)) {
     expect(screen.getByLabelText(label)).toHaveValue(value);
   }

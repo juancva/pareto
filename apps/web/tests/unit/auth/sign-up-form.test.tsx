@@ -193,11 +193,10 @@ describe("SignUpForm", () => {
 
         rerender(<SignUpForm shownVersions={after} />);
         expect(screen.getByRole("checkbox")).not.toBeChecked();
-        expect(screen.getByRole("button", { name: "Sign up" })).toBeDisabled();
         expect(screen.getByLabelText("Email")).toHaveValue("new@example.com");
         expect(screen.getByLabelText("Password")).toHaveValue("Str0ngPass!");
         expect(screen.getByLabelText("Confirm password")).toHaveValue("Str0ngPass!");
-        fireEvent.submit(screen.getByLabelText("Email").closest("form")!);
+        fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
         expect(await screen.findByRole("alert")).toHaveTextContent(/must accept the terms/);
         expect(mockSignUp).not.toHaveBeenCalled();
 
@@ -228,9 +227,14 @@ describe("SignUpForm", () => {
       await waitFor(() => expect(mockRecordConsent).toHaveBeenCalledExactlyOnceWith("3,2"));
     });
 
-    it("keeps the button off until the terms are accepted", () => {
+    it("says why nothing happens when the person signs up without the box", async () => {
       render(<SignUpForm shownVersions="3,2" />);
-      expect(screen.getByRole("button", { name: "Sign up" })).toBeDisabled();
+      fillAccount();
+      fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(/must accept the terms/);
+      expect(mockCheckShownTerms).not.toHaveBeenCalled();
+      expect(mockSignUp).not.toHaveBeenCalled();
     });
   });
 
