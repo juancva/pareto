@@ -105,7 +105,6 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
             <CurrentPasswordField
               control={form.control}
               name="currentPassword"
-              email={email}
               description="Just confirming it’s you before we change your password."
               autoFocus
             />

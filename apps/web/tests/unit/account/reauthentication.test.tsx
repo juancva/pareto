@@ -57,7 +57,7 @@ describe.each([
     submit();
     expect(screen.getByRole("link", { name: "Reset it by email" })).toHaveAttribute(
       "href",
-      "/forgot-password?email=maria%40example.com",
+      "/forgot-password",
     );
   });
 

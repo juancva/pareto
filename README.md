@@ -24,7 +24,7 @@ You need Node 22 or later, Docker running and the Supabase CLI.
 ```bash
 corepack enable
 pnpm install
-pnpm dev:start    # Supabase and Next.js on http://localhost:3000
+pnpm dev:start    # Supabase and Next.js; it prints the address
 ```
 
 Test users and troubleshooting: [docs/operations-sop/local-setup.md](docs/operations-sop/local-setup.md).

@@ -62,7 +62,7 @@ BEGIN
           public.immutable_unaccent(al.action) ILIKE '%' || v_unaccent_search || '%'
           OR public.immutable_unaccent(al.entity_type) ILIKE '%' || v_unaccent_search || '%'
           OR public.immutable_unaccent(al.entity_id) ILIKE '%' || v_unaccent_search || '%'
-          OR (v_is_uuid_search AND p_search::uuid IN (al.id, al.user_id))
+          OR (v_is_uuid_search AND v_safe_search::uuid IN (al.id, al.user_id))
         )
         AND (p_user_id IS NULL OR al.user_id = p_user_id)
         AND (p_action IS NULL OR al.action = p_action)
@@ -133,7 +133,7 @@ BEGIN
           public.immutable_unaccent(al.action) ILIKE '%' || v_unaccent_search || '%'
           OR public.immutable_unaccent(al.entity_type) ILIKE '%' || v_unaccent_search || '%'
           OR public.immutable_unaccent(al.entity_id) ILIKE '%' || v_unaccent_search || '%'
-          OR (v_is_uuid_search AND p_search::uuid IN (al.id, al.user_id))
+          OR (v_is_uuid_search AND v_safe_search::uuid IN (al.id, al.user_id))
           OR al.user_id IN (
             SELECT id FROM public.profiles
             WHERE public.immutable_unaccent(first_name) ILIKE '%' || v_unaccent_search || '%'

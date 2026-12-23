@@ -17,7 +17,7 @@ export function toAdminAuditLogsParams(state: AdminAuditLogsUrlState): AuditLogP
   return {
     cursor: null,
     pageSize: state["page-size"],
-    search: state.search?.trim() ?? null,
+    search: state.search,
     userId: state["user-id"],
     action: state.action,
     entityType: state["entity-type"],

@@ -100,6 +100,12 @@ describe.skipIf(!RUN)("offset pages past the end (integration)", () => {
     expect(data).toMatchObject({ data: [], total: 0 });
   });
 
+  it("finds a user by an id pasted with spaces around it", async () => {
+    const { data, error } = await lists.get_admin_users(1, ` ${userIds[1]} `);
+    expect(error).toBeNull();
+    expect(data).toMatchObject({ data: [{ email: EMAILS[1] }], total: 1 });
+  });
+
   describe.each(Object.entries(lists))("%s", (_name, list) => {
     async function load(page: number, search?: string) {
       const { data, error } = await list(page, search);

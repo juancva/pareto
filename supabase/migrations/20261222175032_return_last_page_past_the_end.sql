@@ -55,7 +55,7 @@ BEGIN
           public.immutable_unaccent(p.first_name) ILIKE '%' || v_unaccent_search || '%'
           OR public.immutable_unaccent(p.last_name) ILIKE '%' || v_unaccent_search || '%'
           OR public.immutable_unaccent(p.email) ILIKE '%' || v_unaccent_search || '%'
-          OR (v_is_uuid_search AND p.id = p_search::uuid)
+          OR (v_is_uuid_search AND p.id = v_safe_search::uuid)
         )
       )
       AND (p_role IS NULL OR p.app_role = p_role)

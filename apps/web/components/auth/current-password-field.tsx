@@ -3,7 +3,6 @@
 import type { MouseEvent } from "react";
 import Link from "next/link";
 import type { Control, FieldValues, Path } from "react-hook-form";
-import { authPageHref } from "@/lib/auth/auth-page-href";
 import { PasswordInput } from "@/components/auth/password-input";
 import {
   FormControl,
@@ -19,7 +18,6 @@ const keepFocusSoNoErrorMovesTheLink = (event: MouseEvent) => event.preventDefau
 interface CurrentPasswordFieldProps<T extends FieldValues> {
   control: Control<T>;
   name: Path<T>;
-  email: string;
   description: string;
   autoFocus?: boolean;
 }
@@ -27,7 +25,6 @@ interface CurrentPasswordFieldProps<T extends FieldValues> {
 export function CurrentPasswordField<T extends FieldValues>({
   control,
   name,
-  email,
   description,
   autoFocus,
 }: CurrentPasswordFieldProps<T>) {
@@ -51,7 +48,7 @@ export function CurrentPasswordField<T extends FieldValues>({
           <p className="text-muted-foreground text-sm">
             No password yet, or forgot it?{" "}
             <Link
-              href={authPageHref("/forgot-password", { email })}
+              href="/forgot-password"
               onMouseDown={keepFocusSoNoErrorMovesTheLink}
               className="text-foreground underline underline-offset-4"
             >
