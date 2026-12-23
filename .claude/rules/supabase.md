@@ -9,8 +9,9 @@ paths:
 
 ## Query Access (MANDATORY)
 
-Edge Functions and application code MUST use `supabase.rpc('function')` for data access.
-**NEVER** use `supabase.from('table')` for base tables.
+Use `supabase.rpc('function')`: every write from a client, and every read that joins or crosses users.
+`supabase.from('table')` only reads: your own rows without joins, or one row by key in server code that uses the
+service role. Full table: `docs/standards/supabase-rpc-rls.md` section 1.
 
 ## Prod Operations Checklist (MANDATORY before ANY prod operation)
 

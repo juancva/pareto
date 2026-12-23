@@ -35,7 +35,8 @@ const { data } = await supabase.from("products").select("*, categories(*)");
 `SECURITY DEFINER` only when deliberately bypassing RLS.
 
 **Exceptions:** `supabase.storage.from()` for avatars, `app-assets` and signed uploads (no RPC equivalent), and
-reading your own rows with `supabase.from()` when there are no joins, such as `user_files`.
+reading your own rows with `supabase.from()` when there are no joins, such as `user_files`. Server code that uses the
+service role may also read one row by key, after its own access check.
 
 A function that writes for a signed-in user rejects a deactivated one, whose token may not have expired yet.
 Call `require_active_user()` first, which returns the user id. A function that needs a role reads it from

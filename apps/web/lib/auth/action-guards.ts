@@ -3,6 +3,7 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { recordRefusal, type RefusalReason } from "@/lib/audit/record-refusal";
 import { failAction } from "@/lib/errors/fail-action";
+import { isOutage } from "@/lib/auth/is-outage";
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { actionFail, type ActionError } from "@/lib/actions/types";
 import type { AppRole, UserProfile } from "@repo/types/auth";
@@ -17,11 +18,6 @@ export interface AuthContext {
 
 export interface ActiveUserContext extends AuthContext {
   profile: UserProfile;
-}
-
-function isOutage({ status }: { status?: number }): boolean {
-  const neverAnswered = status === 0;
-  return neverAnswered || (status !== undefined && status >= 500);
 }
 
 export async function requireAuthAction(): Promise<AuthContext | ActionError> {

@@ -275,7 +275,9 @@ Deno.test("a secure email change writes to both addresses, each with its own lin
   for (const { subject, html } of emails) {
     assertEquals(subject, "Approve your email change");
     assertStringIncludes(html, "Approve email change");
-    assertStringIncludes(html, "do not approve it");
+    assertStringIncludes(html, "Someone asked to change the email");
+    assertStringIncludes(html, "Approve it only if you asked for this change");
+    assertEquals(html.includes("You requested"), false);
     assertStringIncludes(html, "new@example.com");
   }
 });

@@ -8,8 +8,6 @@ export function isLinkAction(action: string): action is LinkAction {
 
 const FORWARDED_PARAMS = ["next", "welcome"] as const;
 
-const DEFAULT_SIGNUP_NEXT = "/portal/dashboard";
-
 export function buildActionUrl(
   actionType: LinkAction,
   tokenHash: string,
@@ -28,10 +26,8 @@ export function buildActionUrl(
   url.searchParams.set("type", actionType);
 
   if (actionType === "signup") {
-    const forwarded = extractForwardedParams(redirectTo);
-    url.searchParams.set("next", forwarded.next ?? DEFAULT_SIGNUP_NEXT);
-    if (forwarded.welcome !== undefined) {
-      url.searchParams.set("welcome", forwarded.welcome);
+    for (const [name, value] of Object.entries(extractForwardedParams(redirectTo))) {
+      url.searchParams.set(name, value);
     }
   }
   if (actionType === "magiclink") {

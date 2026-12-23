@@ -1,6 +1,7 @@
 # Post-Squash Hardening Verification
 
-`supabase db dump` (pg_dump) silently drops, on every squash: function EXECUTE grants,
+`supabase db dump` (pg_dump) silently drops, on every squash: the current policies of `storage.objects`
+(`scripts/squash-to-main.sh` copies the older ones from the baseline on `main`), function EXECUTE grants,
 anon least-privilege revokes, broadcast-topic ACLs, the `cron.job` rows that schedule the
 log purge, the `app_settings` rows the code requires and the `storage.buckets` rows with their limits. Grants regressed in two squashes
 (2026-05-19, 2026-05-24); the cron jobs were missing until 2026-12-22. This runbook is the
@@ -11,19 +12,16 @@ Mechanism (which grants, why pg_dump drops them): the `PROJECT_STANDARDS.md`
 
 ## When to run
 
-- After every `supabase migration squash` + `supabase db reset` (the squash-to-main flow).
+- After every squash (the squash-to-main flow).
 - Before committing a squashed baseline to `main`.
 - The probe is already wired into `scripts/squash-to-main.sh` Step 2; run it manually only
   when squashing by hand or when a deploy fails on a permission error.
 
 ## Procedure
 
-1. Squash and reset locally first:
-   ```bash
-   supabase migration squash
-   supabase db reset
-   ```
-2. Run the probe (it RAISEs EXCEPTION on any regression, so psql exits non-zero):
+1. Squash with `scripts/squash-to-main.sh`, which resets the local database and runs the probe. Never use
+   `supabase migration squash`: it orders tables wrongly.
+2. By hand, run the probe (it RAISEs EXCEPTION on any regression, so psql exits non-zero):
    ```bash
    docker exec -i supabase_db_pareto psql -U postgres -d postgres \
      < scripts/verify-post-squash-hardening.sql
@@ -38,7 +36,8 @@ Mechanism (which grants, why pg_dump drops them): the `PROJECT_STANDARDS.md`
 
 When you add a new internal `SECURITY DEFINER` function or a new broadcast topic, add it
 to the relevant array in `scripts/verify-post-squash-hardening.sql` (class A, D1, or the
-topic list). Otherwise the next squash can drop its grant without the probe noticing.
+topic list). Otherwise the next squash can drop its grant without the probe noticing. Class C
+reads every policy on `storage.objects` by itself; only the public read of `app-assets` is exempt.
 
 ## Cross-refs
 

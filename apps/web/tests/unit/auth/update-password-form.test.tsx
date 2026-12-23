@@ -98,10 +98,13 @@ describe("UpdatePasswordForm: who may change the password", () => {
     expect(screen.queryByRole("button", { name: /save new password/i })).not.toBeInTheDocument();
   });
 
-  it("unlocks after a recovery link", async () => {
-    emitAuthEvent("PASSWORD_RECOVERY", { user: {} });
+  it.each([
+    ["the emailed link, once /confirm opened the session", "INITIAL_SESSION", true],
+    ["a link of Supabase itself, with the email hook off", "PASSWORD_RECOVERY", false],
+  ])("unlocks after %s", async (_link, event, cameViaRecovery) => {
+    emitAuthEvent(event, { user: {} });
 
-    render(<UpdatePasswordForm />);
+    render(<UpdatePasswordForm cameViaRecovery={cameViaRecovery} />);
 
     expect(await screen.findByRole("button", { name: /save new password/i })).toBeInTheDocument();
   });
