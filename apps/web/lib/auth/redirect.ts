@@ -3,6 +3,8 @@ import { RELOGIN_AUTH_ROUTES } from "@/lib/auth/routes";
 
 export const DEFAULT_AUTHENTICATED_ROUTE = appConfig.defaultAuthenticatedRoute;
 
+const NEVER_A_DESTINATION = [...RELOGIN_AUTH_ROUTES, "/logout"];
+
 export function validateRedirectUrl(url: string | null, fallback?: string): string {
   const safeFallback = fallback ?? DEFAULT_AUTHENTICATED_ROUTE;
 
@@ -20,14 +22,14 @@ export function validateRedirectUrl(url: string | null, fallback?: string): stri
   try {
     const parsed = new URL(url, "http://n");
     if (parsed.host !== "n") return safeFallback;
-    resolvedPath = parsed.pathname;
+    resolvedPath = decodeURIComponent(parsed.pathname);
   } catch {
     return safeFallback;
   }
 
   if (resolvedPath.startsWith("//")) return safeFallback;
 
-  if (RELOGIN_AUTH_ROUTES.some((r) => resolvedPath === r || resolvedPath.startsWith(`${r}/`))) {
+  if (NEVER_A_DESTINATION.some((r) => resolvedPath === r || resolvedPath.startsWith(`${r}/`))) {
     return safeFallback;
   }
 
