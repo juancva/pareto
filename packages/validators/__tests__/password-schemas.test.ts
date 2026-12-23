@@ -417,3 +417,22 @@ describe("updatePasswordSchema", () => {
     }
   });
 });
+
+describe("a password of more than 72 characters", () => {
+  const long = `Aa1!${"x".repeat(69)}`;
+
+  it("explains the limit once, on the new password", () => {
+    const result = signUpSchema.safeParse({
+      email: "ana@example.com",
+      password: long,
+      confirmPassword: long,
+    });
+    expect(result.error?.issues.map(({ message }) => message)).toEqual([
+      "Password must be 72 characters or fewer",
+    ]);
+  });
+
+  it("lets the server refuse it at the login", () => {
+    expect(loginSchema.safeParse({ email: "ana@example.com", password: long }).success).toBe(true);
+  });
+});

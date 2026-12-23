@@ -104,6 +104,7 @@ describe("ProfileForm save", () => {
   it.each(["A", ""])("refuses the name '%s' without calling the server", async (name) => {
     await rename(name);
     expect(await screen.findByText(/at least 2 characters/)).toBeInTheDocument();
+    expect(screen.getByLabelText("First name")).toHaveFocus();
     expect(mockRpc).not.toHaveBeenCalledWith("update_my_profile", expect.anything());
   });
 
