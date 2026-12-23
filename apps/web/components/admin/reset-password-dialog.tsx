@@ -36,7 +36,7 @@ function userDisplayName(user: AdminUser): string {
 
 function useRecoveryLink(user: AdminUser) {
   return useMutation({
-    mutationFn: async () => unwrapAction(await generateRecoveryLinkAction({ email: user.email })),
+    mutationFn: async () => unwrapAction(await generateRecoveryLinkAction({ userId: user.id })),
     onError: (err) => reportFailure("admin.recovery-link", err, { userId: user.id }),
   });
 }
@@ -49,15 +49,12 @@ export function ResetPasswordDialog({ user, onClose }: Props) {
   const handleReset = (event: MouseEvent) => {
     event.preventDefault();
     recoveryLink.reset();
-    resetPwd.mutate(
-      { userId: user.id, email: user.email },
-      {
-        onSuccess: () => {
-          toast.success(`Password reset email sent to ${user.email}`);
-          onClose();
-        },
+    resetPwd.mutate(user.id, {
+      onSuccess: ({ email }) => {
+        toast.success(`Password reset email sent to ${email}`);
+        onClose();
       },
-    );
+    });
   };
 
   const handleGetLink = () => {

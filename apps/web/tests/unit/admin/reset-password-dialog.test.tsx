@@ -34,7 +34,7 @@ beforeEach(() => vi.clearAllMocks());
 
 describe("ResetPasswordDialog", () => {
   it("stays open while the email is being sent, and closes when it was", async () => {
-    let answer!: (result: ActionResult<{ ok: true }>) => void;
+    let answer!: (result: ActionResult<{ email: string }>) => void;
     mockSend.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     openDialog();
     fireEvent.click(button("Send reset email"));
@@ -42,9 +42,22 @@ describe("ResetPasswordDialog", () => {
     expect(await screen.findByRole("button", { name: /sending/i })).toBeDisabled();
     expect(onClose).not.toHaveBeenCalled();
 
-    await act(async () => answer(actionOk({ ok: true })));
+    await act(async () => answer(actionOk({ email: "maria.new@example.com" })));
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
-    expect(toast.success).toHaveBeenCalledOnce();
+    expect(toast.success).toHaveBeenCalledExactlyOnceWith(
+      "Password reset email sent to maria.new@example.com",
+    );
+  });
+
+  it.each([
+    ["Send reset email", mockSend],
+    ["Get reset link", mockLink],
+  ])("%s: names the user by id, because the email on screen can be old", async (name, action) => {
+    action.mockResolvedValue(actionFail("unexpected"));
+    openDialog();
+    fireEvent.click(button(name));
+
+    await waitFor(() => expect(action).toHaveBeenCalledExactlyOnceWith({ userId: USER.id }));
   });
 
   it.each([
