@@ -136,7 +136,7 @@ Every FK requires explicit `ON DELETE`. Document reasoning in the migration.
 | Financial records                | RESTRICT  |
 | Audit `_by` columns              | SET NULL  |
 
-⚠️ `SET NULL` on an append-only table reaches the trigger as an update. `enforce_append_only()` lets it through only for `user_id`, `created_by` and `published_by`, and only when that user no longer exists. If a new append-only table references a user from another column, add the column there, or deleting the user fails (ADR-0085).
+⚠️ `SET NULL` on an append-only table reaches the trigger as an update. `enforce_append_only()` lets it through only for `user_id`, `created_by` and `published_by`, and only when that user no longer exists. If a new append-only table references a user from another column, add the column there, or deleting the user fails (ADR-0085). `audit_logs` is the exception: its `user_id` has no foreign key and never changes, so the row still says who acted after that user is deleted.
 
 ⚠️ PostgreSQL CASCADE fires on hard DELETE only, soft-delete cascades require explicit AFTER UPDATE triggers.
 
