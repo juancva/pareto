@@ -67,7 +67,7 @@ describe.skipIf(!RUN)("evidence cannot be rewritten, even by service_role (integ
     });
     expect(signedIn.error).toBeNull();
 
-    const found = await admin.rpc("get_admin_audit_logs", { p_search: deletedUserId });
+    const found = await admin.rpc("get_admin_audit_logs", { p_search: ` ${deletedUserId} ` });
     expect(found.error).toBeNull();
     expect(found.data).toMatchObject({ data: [{ action }], total_count: 1 });
   });

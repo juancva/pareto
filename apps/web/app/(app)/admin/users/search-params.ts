@@ -22,7 +22,7 @@ export function toAdminUsersParams(state: AdminUsersUrlState): AdminUsersParams 
   return {
     page: state.page,
     pageSize: state["page-size"],
-    search: state.search.trim(),
+    search: state.search,
     role: state.role,
     status: state.status,
     sortBy: state["sort-by"],

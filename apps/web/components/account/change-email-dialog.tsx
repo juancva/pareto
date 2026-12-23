@@ -178,7 +178,6 @@ function NewEmailForm({
         <CurrentPasswordField
           control={form.control}
           name="currentPassword"
-          email={currentEmail}
           description="Just confirming it’s you before we update your email."
         />
 
