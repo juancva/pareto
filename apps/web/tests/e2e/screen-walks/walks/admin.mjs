@@ -356,6 +356,49 @@ export const walks = [
     },
   },
   {
+    id: "pagination-fits-the-screen",
+    rows: ["M26", "M27"],
+    async run({ make, check, note }) {
+      const { page } = await signedInAdmin(make, "rail");
+      if (Number(sql("select count(*) from public.audit_logs where entity_type='walk'")) === 0) {
+        sql("insert into public.audit_logs (action, entity_type, entity_id, created_at) select 'login', 'walk', 'entry-' || g, now() - g * interval '1 minute' from generate_series(1, 60) g");
+      }
+      const rail = `(() => {
+        const main = document.getElementById("main-content");
+        main?.scrollTo({ top: main.scrollHeight });
+        const next = document.querySelector('[aria-label="Go to next page"]').getBoundingClientRect();
+        const hit = document.elementFromPoint(next.left + next.width / 2, next.top + next.height / 2);
+        return {
+          left: Math.round(next.left), right: Math.round(next.right), screen: innerWidth,
+          reachable: !!hit?.closest('[aria-label="Go to next page"]'),
+          mainScroll: main && [main.scrollWidth, main.clientWidth, getComputedStyle(main).overflowX],
+          items: document.querySelector('nav[aria-label=Pagination]').innerText.replace(/\\s+/g, " "),
+        };
+      })()`;
+      for (const [name, path] of [
+        ["audit-page-1", "/admin/audit-logs"],
+        ["users-page-5-of-10", "/admin/users?search=bulk-000&page=5"],
+        ["users-page-500", "/admin/users?page=500"],
+      ]) {
+        await page.open(path);
+        await until("rows", async () => (await auditRows(page)).length > 1, 20_000);
+        await sleep(800);
+        const facts = await page.js(rail);
+        note(name, facts);
+        await page.shot(name);
+        check(`${name}: the Next button is inside the screen`, facts.right <= facts.screen, facts);
+      }
+      await page.open("/admin/users?search=bulk-000");
+      await until("rows", async () => (await auditRows(page)).length > 1, 20_000);
+      const box = await page.js("document.querySelector('[aria-label=\"Search users\"]').value");
+      check("users: the box shows the search of the address", box === "bulk-000", box);
+      await page.open("/admin/audit-logs?search=walk");
+      await sleep(2000);
+      const auditBox = await page.js("document.querySelector('[aria-label=\"Search audit logs\"]').value");
+      check("audit logs: the box shows the search of the address", auditBox === "walk", auditBox);
+    },
+  },
+  {
     id: "legal-loading-and-failed",
     rows: ["U13"],
     async run({ make, check }) {
