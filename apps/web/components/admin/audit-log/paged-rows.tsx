@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { errorText } from "@repo/db/errors";
 import { useAdminAuditLogs, type AuditLogEntry } from "@repo/hooks";
 
@@ -9,6 +10,20 @@ import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { ErrorState } from "@/components/error-state";
 import { useCursorPages } from "@/lib/data-table/use-cursor-pages";
 
+const DOUBLE_TAP_MS = 500;
+
+function useSecondTapOfAPageChange() {
+  const changedAt = useRef(-Infinity);
+
+  return {
+    beforeChange: (changePage: () => void) => () => {
+      changedAt.current = performance.now();
+      changePage();
+    },
+    isSecondTap: () => performance.now() - changedAt.current < DOUBLE_TAP_MS,
+  };
+}
+
 interface AuditLogPagedRowsProps {
   filterState: ReturnType<typeof useAuditLogFilters>;
   onRowOpen: (entry: AuditLogEntry, row: HTMLTableRowElement) => void;
@@ -18,6 +33,7 @@ export function AuditLogPagedRows({ filterState, onRowOpen }: AuditLogPagedRowsP
   const { filters, hasActiveFilters, clearFilters, changePageSize } = filterState;
   const params = toAdminAuditLogsParams(filters);
   const pages = useCursorPages(JSON.stringify(params));
+  const { beforeChange, isSecondTap } = useSecondTapOfAPageChange();
   const { data, isError, error, isPlaceholderData, refetch } = useAdminAuditLogs({
     ...params,
     cursor: pages.cursor,
@@ -40,14 +56,16 @@ export function AuditLogPagedRows({ filterState, onRowOpen }: AuditLogPagedRowsP
         entries={data.data}
         hasActiveFilters={hasActiveFilters}
         onClearFilters={clearFilters}
-        onRowOpen={onRowOpen}
+        onRowOpen={(entry, row) => {
+          if (!isSecondTap()) onRowOpen(entry, row);
+        }}
       />
       <CursorPagination
         pageIndex={pages.depth}
         hasNext={data.hasMore && !isPlaceholderData}
-        onPrevious={pages.goToPrevious}
-        onNext={() => pages.goToNext(data)}
-        onGoToFirst={pages.goToFirst}
+        onPrevious={beforeChange(pages.goToPrevious)}
+        onNext={beforeChange(() => pages.goToNext(data))}
+        onGoToFirst={beforeChange(pages.goToFirst)}
         currentCount={data.data.length}
         totalCount={data.totalCount ?? pages.totalCount}
         pageSize={filters["page-size"]}
