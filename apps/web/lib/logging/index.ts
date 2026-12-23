@@ -78,7 +78,11 @@ export function logError(
 
   try {
     const params = logEventParams("error", source, message, context);
-    const alert = reportError(new Error(params.p_message), { source, ...params.p_context });
+    const alert = reportError(new Error(params.p_message), {
+      source,
+      ...params.p_context,
+      $exception_fingerprint: `${source}: ${params.p_message}`,
+    });
     return callRpc("log_event", () => params, alert);
   } catch {
     return logEvent("error", source, message, context);

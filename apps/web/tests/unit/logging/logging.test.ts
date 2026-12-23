@@ -123,6 +123,7 @@ describe("logError — alertable escalation ({ alert: true })", () => {
       source: "auth/callback",
       documentType: "terms_of_service",
       password: "[REDACTED]",
+      $exception_fingerprint: "auth/callback: Consent write failed for [REDACTED]",
     });
   });
 
