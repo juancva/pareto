@@ -1,12 +1,13 @@
 import { createServerClient } from "@supabase/ssr";
 import { sessionCookieOptions } from "@repo/db";
 import { cookies } from "next/headers";
+import type { Database } from "@repo/types";
 import { env } from "@/lib/env";
 
 export async function createClient() {
   const cookieStore = await cookies();
 
-  return createServerClient(
+  return createServerClient<Database>(
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {

@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { sessionCookieOptions } from "@repo/db";
 import { NextResponse, type NextRequest } from "next/server";
+import type { Database } from "@repo/types";
 import { env } from "@/lib/env";
 import { logError } from "@/lib/logging";
 import { keepServerAliveUntil } from "@/lib/logging/keep-server-alive";
@@ -41,7 +42,7 @@ export async function updateSession(request: NextRequest) {
   });
   const noStoreHeaders: Record<string, string> = {};
 
-  const supabase = createServerClient(
+  const supabase = createServerClient<Database>(
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {
@@ -100,7 +101,7 @@ export async function updateSession(request: NextRequest) {
       if (error) {
         void logError("touch_user_activity", error.message, {
           path: request.nextUrl.pathname,
-          code: (error as { code?: string }).code ?? null,
+          code: error.code,
         });
       }
     };
