@@ -109,8 +109,15 @@ export const walks = [
       check("the dialog names the current address", sent.includes(user.email), sent);
       const facts = await page.shot("dialog-sent");
       check("the dialog fits the screen", facts.dialogOut.length === 0 && facts.scrollWidth <= facts.clientWidth, facts);
-      const toOld = linkIn(await mailTo(user.email));
-      const toNew = linkIn(await mailTo(target));
+      const mails = [await mailTo(user.email), await mailTo(target)];
+      const [toOld, toNew] = mails.map(linkIn);
+      check("both emails ask to approve the change", mails.every(({ Subject }) => Subject === "Approve your email change"), mails.map(({ Subject }) => Subject));
+      const inbox = make();
+      await inbox.open(`${process.env.MAILPIT_URL}/view/${mails[0].ID}.html`);
+      await inbox.see("Approve your email change");
+      await inbox.see("Approve email change");
+      const letter = await inbox.shot("email");
+      check("the email fits the screen", letter.scrollWidth <= letter.clientWidth, letter);
       const [first, second] = device === "desktop" ? [toOld, toNew] : [toNew, toOld];
       await page.open(first);
       await page.see("Approve the change of the email of your account.");
