@@ -59,6 +59,7 @@ describe.each([
 
     expect(await screen.findByText("Current password is incorrect.")).toBeInTheDocument();
     expect(fieldIsWrong("Current password")).toBe(true);
+    expect(screen.getByLabelText("Current password")).toHaveFocus();
     expect(mockUpdateUser).not.toHaveBeenCalled();
   });
 
@@ -117,10 +118,14 @@ describe("after the current password is confirmed", () => {
     mockUpdateUser.mockResolvedValue({ error: new AuthApiError("raw", 422, "email_exists") });
     submitNewEmail();
     await waitFor(() => expect(fieldIsWrong("New email address")).toBe(true));
+    expect(screen.getByLabelText("New email address")).toHaveFocus();
   });
 
-  it("says where the confirmation was sent", async () => {
+  it("names both addresses that got a confirmation link", async () => {
     submitNewEmail();
     expect(await screen.findByText("Confirmation sent")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "We sent a link to new@example.com and another to maria@example.com.",
+    );
   });
 });

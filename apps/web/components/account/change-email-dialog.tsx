@@ -84,9 +84,11 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
 
   const onSubmit = async (values: ChangeEmailWithCurrentValues) => {
     if (isSameEmail(values.email, currentEmail)) {
-      form.setError("email", {
-        message: "New email must be different from your current address",
-      });
+      form.setError(
+        "email",
+        { message: "New email must be different from your current address" },
+        { shouldFocus: true },
+      );
       return;
     }
 
@@ -95,7 +97,11 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
       setPendingEmail(values.email);
     } catch (err: unknown) {
       const failure = reportFailure("change-email", err);
-      form.setError(FIELD_BY_CODE[failure.code] ?? "root", { message: errorText(failure) });
+      form.setError(
+        FIELD_BY_CODE[failure.code] ?? "root",
+        { message: errorText(failure) },
+        { shouldFocus: true },
+      );
     }
   };
 
