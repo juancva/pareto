@@ -32,8 +32,26 @@ describe("an error that no code on the server handled", () => {
       "next/render",
       "raw detail",
       { reference: "3141592653", route: "/portal/account", method: "GET" },
-      { alert: true, fingerprint: "next/render /portal/account TypeError" },
+      {
+        alert: true,
+        fingerprint: expect.stringContaining("next/render /portal/account TypeError"),
+      },
     );
+  });
+
+  it("opens one issue for each place that crashes, whatever text the visitor sends", async () => {
+    const parseBody = (junk: string) =>
+      new Error(`Unexpected token ${junk}\n    at ${junk} (x.js:1:1)`);
+    const renderPage = () => new Error("cannot read properties of undefined");
+    for (const crash of [parseBody("aaa"), parseBody("bbb"), renderPage()]) {
+      await onRequestError(crash, request, context);
+    }
+    const [junk, otherJunk, crash] = vi
+      .mocked(logError)
+      .mock.calls.map(([, , , options]) => options?.fingerprint);
+    expect(otherJunk).toBe(junk);
+    expect(crash).not.toBe(junk);
+    expect(crash).toMatch(/renderPage .*instrumentation\.test\.ts\)$/);
   });
 
   it.each([

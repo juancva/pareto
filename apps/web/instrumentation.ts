@@ -1,13 +1,20 @@
 import type { Instrumentation } from "next";
 
+type ErrorFields = { [key in "message" | "name" | "stack" | "digest"]?: unknown };
+
+function placeOfCrash({ message, stack }: ErrorFields): string {
+  const stackWithoutMessage = String(stack).replace(String(message), "");
+  const firstFrame = /^\s+at (.+)$/m.exec(stackWithoutMessage)?.[1] ?? "";
+  return firstFrame.replace(/:\d+:\d+(?=\)?$)/, "");
+}
+
 export const onRequestError: Instrumentation.onRequestError = async (error, request, context) => {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   const { wasLoggedByFailPage } = await import("@/lib/errors/fail-page");
   if (wasLoggedByFailPage(error)) return;
 
   const { logError } = await import("@/lib/logging");
-  const { message, name, digest }: { [key in "message" | "name" | "digest"]?: unknown } =
-    Object(error);
+  const { message, name, stack, digest }: ErrorFields = Object(error);
   const source = `next/${context.routeType}`;
   await logError(
     source,
@@ -17,6 +24,9 @@ export const onRequestError: Instrumentation.onRequestError = async (error, requ
       route: context.routePath,
       method: request.method,
     },
-    { alert: true, fingerprint: `${source} ${context.routePath} ${name}` },
+    {
+      alert: true,
+      fingerprint: `${source} ${context.routePath} ${name} ${placeOfCrash({ message, stack })}`,
+    },
   );
 };
