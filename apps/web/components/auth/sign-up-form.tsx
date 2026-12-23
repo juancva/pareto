@@ -8,6 +8,8 @@ import { cn } from "@repo/utils";
 import { createClient } from "@repo/db";
 import { AppError, toAppError } from "@repo/db/errors";
 import { reportFailure } from "@/lib/errors/report-failure";
+import { unwrapAction } from "@/lib/actions/types";
+import { checkShownTerms } from "@/lib/auth/check-shown-terms";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { signUpSchema, type SignUpValues } from "@repo/validators";
 import { authPageHref } from "@/lib/auth/auth-page-href";
@@ -82,6 +84,12 @@ export function SignUpForm({ shownVersions, className, ...props }: SignUpFormPro
         setTermsError(true);
         return;
       }
+      const check = await checkShownTerms(acceptedVersions);
+      if (check.error?.code === "terms_changed") {
+        setAcceptedVersions(null);
+        router.refresh();
+      }
+      unwrapAction(check);
       const { session } = await createAccount(values, signupRedirectTo(returnUrl));
       if (!session) {
         router.push(authPageHref("/sign-up-success", { returnUrl }));
