@@ -26,7 +26,21 @@ const auditRowsWrittenBySql = [...newestFunctionBodies()].flatMap(([name, body])
   [...body.matchAll(AUDIT_INSERT)].map(([, action, entityType]) => ({ name, action, entityType })),
 );
 
+function renderAction(action: string) {
+  const cell = columns.find(({ id }) => id === "action")?.cell as (context: unknown) => ReactNode;
+  render(cell({ row: { original: { action } } }));
+}
+
 describe("audit log filters", () => {
+  it("shows every action in the same neutral colour", () => {
+    AUDIT_ACTION_OPTIONS.forEach(({ value }) => renderAction(value));
+    const colours = [...document.querySelectorAll<HTMLElement>("[data-slot=badge]")].map(
+      (badge) => badge.dataset.variant,
+    );
+    expect(colours).toHaveLength(AUDIT_ACTION_OPTIONS.length);
+    expect(new Set(colours)).toEqual(new Set(["secondary"]));
+  });
+
   it("finds the database functions that write audit rows", () => {
     expect(auditRowsWrittenBySql.map(({ name }) => name)).toEqual(
       expect.arrayContaining(["deactivate_user", "reactivate_user", "update_user_app_role"]),
@@ -54,10 +68,7 @@ describe("audit log filters", () => {
     });
 
     it("still names an old row", () => {
-      const cell = columns.find(({ id }) => id === "action")?.cell as (
-        context: unknown,
-      ) => ReactNode;
-      render(cell({ row: { original: { action } } }));
+      renderAction(action);
       expect(screen.getByText(action.split(".").at(-1)!)).toBeInTheDocument();
     });
   });

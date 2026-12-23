@@ -87,6 +87,9 @@ export async function generateRecoveryLinkAction(
     if (error || !data?.properties?.hashed_token) {
       return failAction("generateRecoveryLinkAction", error ?? "no_hashed_token", ADMIN_AUTH_CODES);
     }
+    if (data.user.id !== guard.data.targetUserId) {
+      return failAction("generateRecoveryLinkAction", "link_for_another_user");
+    }
 
     await logAudit({
       userId: ctx.user.id,

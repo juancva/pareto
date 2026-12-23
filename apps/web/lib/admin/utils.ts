@@ -1,16 +1,5 @@
 import type { AuditLogEntry } from "@repo/hooks";
 
-export function getActionVariant(
-  action: string,
-): "secondary" | "success" | "destructive" | "warning" {
-  if (["signup", "user.signup", "profile.created", "user.reactivated"].includes(action)) {
-    return "success";
-  }
-  if (["user.deactivated", "user.deleted"].includes(action)) return "destructive";
-  if (["user.role_changed"].includes(action)) return "warning";
-  return "secondary";
-}
-
 export function describeAuditActor({
   userId,
   userFirstName,
