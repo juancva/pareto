@@ -25,13 +25,29 @@ jobs:
       matrix:
         include:
           - case: control
-            file: tests/integration/auth/sign-in-audit.integration.test.ts tests/integration/auth/current-password.integration.test.ts tests/integration/auth/credential-change-audit.integration.test.ts
-          - case: m18
-            file: tests/integration/auth/sign-in-audit.integration.test.ts
-          - case: n85
-            file: tests/integration/auth/current-password.integration.test.ts
-          - case: n91
-            file: tests/integration/auth/credential-change-audit.integration.test.ts
+            file: tests/integration/rls/role-change-rpcs.integration.test.ts tests/integration/storage/private-files.integration.test.ts tests/integration/rls/legal-page-versions.integration.test.ts
+          - case: control-n176
+            file: tests/integration/auth/email-change-needs-both-links.integration.test.ts
+          - case: p9-author
+            file: tests/integration/rls/role-change-rpcs.integration.test.ts
+            name: when an org role changes
+          - case: p9-deactivated
+            file: tests/integration/rls/role-change-rpcs.integration.test.ts
+            name: rejects a deactivated org owner
+          - case: n177
+            file: tests/integration/storage/private-files.integration.test.ts
+            name: removes the photos that a profile no longer uses
+          - case: n180-photos
+            file: tests/integration/storage/private-files.integration.test.ts
+            name: lets nobody but the owner list
+          - case: n180-logs
+            file: tests/integration/storage/private-files.integration.test.ts
+            name: stops logging uploads
+          - case: n180-consent
+            file: tests/integration/rls/legal-page-versions.integration.test.ts
+            name: keeps one row per version
+          - case: n176
+            file: tests/integration/auth/email-change-needs-both-links.integration.test.ts
 
     steps:
       - name: Checkout repository
@@ -62,12 +78,17 @@ jobs:
         env:
           CASE: ${{ matrix.case }}
         run: |
-          if [ "$CASE" = n85 ]; then
-            sed -i 's/^require_current_password = true$/require_current_password = false/' supabase/config.toml
-            test "$(git diff --numstat supabase/config.toml | cut -f1)" = 1
-          else
-            cp "supabase/red-runs/$CASE.sql" supabase/migrations/20991231000000_undo_one_fix.sql
-          fi
+          case "$CASE" in
+            control-n176 | n176)
+              sed -i '/^\[auth\.email\]$/,/^\[/s/^enable_confirmations = false$/enable_confirmations = true/' supabase/config.toml
+              test "$(git diff --numstat supabase/config.toml | cut -f1)" = 1
+              if [ "$CASE" = n176 ]; then
+                sed -i 's/^double_confirm_changes = true$/double_confirm_changes = false/' supabase/config.toml
+                test "$(git diff --numstat supabase/config.toml | cut -f1)" = 2
+              fi
+              ;;
+            *) cp "supabase/red-runs/$CASE.sql" supabase/migrations/20991231000000_undo_one_fix.sql ;;
+          esac
 
       - name: Start Supabase (migrations + seed)
         run: npx supabase@$SUPABASE_CLI start
@@ -85,12 +106,15 @@ jobs:
           SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
           CASE: ${{ matrix.case }}
           FILES: ${{ matrix.file }}
+          NAME: ${{ matrix.name }}
         run: |
-          if [ "$CASE" = control ]; then
-            npx vitest run $FILES --no-file-parallelism
-            exit 0
-          fi
-          if npx vitest run $FILES --no-file-parallelism > /tmp/run.log 2>&1; then
+          case "$CASE" in
+            control*)
+              npx vitest run $FILES --no-file-parallelism
+              exit 0
+              ;;
+          esac
+          if npx vitest run $FILES --no-file-parallelism -t "$NAME" > /tmp/run.log 2>&1; then
             cat /tmp/run.log
             echo "The test did not catch the undo"
             exit 1
