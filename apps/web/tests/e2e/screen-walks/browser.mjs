@@ -165,6 +165,38 @@ export class Browser {
     await until(`a click on ${selector}`, () => this.run(["click", selector]).then(() => true, () => false), 10_000);
   }
 
+  async tap({ x, y }) {
+    const socket = new WebSocket(await this.run(["get", "cdp-url"]));
+    await new Promise((resolve, reject) => {
+      socket.onopen = resolve;
+      socket.onerror = () => reject(new Error("The browser did not accept the touch connection"));
+    });
+    let last = 0;
+    const waiting = new Map();
+    socket.onmessage = ({ data }) => {
+      const { id, result, error } = JSON.parse(data);
+      if (!waiting.has(id)) return;
+      const { resolve, reject } = waiting.get(id);
+      if (error) reject(new Error(error.message));
+      else resolve(result);
+    };
+    const send = (method, params = {}, sessionId) =>
+      new Promise((resolve, reject) => {
+        last += 1;
+        waiting.set(last, { resolve, reject });
+        socket.send(JSON.stringify({ id: last, method, params, sessionId }));
+        setTimeout(() => reject(new Error(`${method} did not answer`)), 10_000).unref();
+      });
+    try {
+      const { targetInfos } = await send("Target.getTargets");
+      const target = targetInfos.find(({ type, url }) => type === "page" && url.startsWith(APP));
+      const { sessionId } = await send("Target.attachToTarget", { targetId: target.targetId, flatten: true });
+      await send("Input.synthesizeTapGesture", { x, y, duration: 80, gestureSourceType: "touch" }, sessionId);
+    } finally {
+      socket.close();
+    }
+  }
+
   async fill(selector, value) {
     await until(selector, () => this.has(selector), 15_000);
     await this.run(["fill", selector, value]);

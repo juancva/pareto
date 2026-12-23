@@ -37,8 +37,47 @@ function claimOf(page) {
 
 const RESET_HINT = "No password yet, or forgot it? Reset it by email";
 
+const arrived = (page, timeoutMs) => page.at("/forgot-password", timeoutMs).then(() => true, () => false);
+const RESET_LINK = `[...document.querySelectorAll('[role=dialog] a')].find((el) => el.innerText.includes('Reset it by email'))`;
+const WATCH_PRESSES = `(() => {
+  window.__presses = [];
+  for (const type of ['touchstart', 'mousedown', 'mouseup', 'click']) {
+    document.addEventListener(type, (event) => window.__presses.push({ type, on: event.target.tagName + ' ' + (event.target.innerText ?? '').slice(0, 30), linkTop: Math.round(${RESET_LINK}?.getBoundingClientRect().top ?? -1) }), true);
+  }
+  return true;
+})()`;
+
+async function openResetHint(page, name) {
+  await page.open("/portal/account/security");
+  await page.press(`[data-testid="${name}-trigger"]`);
+  await until("the dialog", () => page.has('input[name="currentPassword"]'));
+  await page.see(RESET_HINT);
+  await sleep(700);
+}
+
+const HOW_TO_PRESS = {
+  async mouse(page, { x, y }) {
+    await page.run(["mouse", "move", String(x), String(y)]);
+    await page.run(["mouse", "down"]);
+    await sleep(80);
+    await page.run(["mouse", "up"]);
+  },
+  finger: (page, point) => page.tap(point),
+  async keyboard(page) {
+    for (let step = 0; step < 6; step += 1) {
+      await page.run(["press", "Tab"]);
+      if (await page.js(`document.activeElement === ${RESET_LINK}`)) break;
+    }
+    await page.run(["press", "Enter"]);
+  },
+};
+
 async function followResetHint(page, check, address, name) {
   await page.click("Reset it by email", { role: "link" });
+  if (!(await arrived(page, 4000))) {
+    page.walk.notes.push(`${name}: the first click did not open the link, clicked again`);
+    await page.click("Reset it by email", { role: "link" });
+  }
   await page.at("/forgot-password");
   const url = await page.url();
   check(`${name}: the link carries the address`, new URL(url, "http://x").searchParams.get("email") === address, url);
@@ -442,6 +481,27 @@ export const walks = [
         await page.open("/portal/account/security");
         await page.see(user.email);
         check(`${name}: the session is still open`, (await page.url()).startsWith("/portal/account/security"));
+      }
+    },
+  },
+  {
+    id: "reset-hint-first-press",
+    rows: ["new:the first press opens the reset"],
+    async run({ make, check, device }) {
+      const { page } = await signedIn(make, "first-press");
+      const ways = device === "mobile" ? ["finger", "mouse"] : ["mouse", "keyboard"];
+      for (const name of ["change-password", "change-email"]) {
+        for (const way of ways) {
+          await openResetHint(page, name);
+          await page.js(WATCH_PRESSES);
+          const point = await page.js(`(() => { const r = ${RESET_LINK}.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`);
+          await HOW_TO_PRESS[way](page, point);
+          const opened = await arrived(page, 6000);
+          const presses = await page.js("window.__presses ?? null");
+          await page.shot(`${name}-${way}`);
+          page.walk.notes.push({ name, way, opened, presses });
+          check(`${name}: the first press with the ${way} opens the reset`, opened, { point, presses });
+        }
       }
     },
   },

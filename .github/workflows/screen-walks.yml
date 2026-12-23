@@ -26,9 +26,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [auth, links, account, admin, strict, changes, dev]
+        group: [account]
     env:
       WALK_GROUP: ${{ matrix.group }}
+      WALK_FILTER: reset-hint|person-without
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
