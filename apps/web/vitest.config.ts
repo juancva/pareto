@@ -12,7 +12,6 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./vitest.setup.ts"],
-    passWithNoTests: true,
     pool: "threads",
     fileParallelism: process.env.E2E === "1" ? false : true,
     globalSetup: process.env.E2E === "1" ? ["./tests/e2e/global-setup.ts"] : [],
