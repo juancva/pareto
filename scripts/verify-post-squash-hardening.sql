@@ -37,7 +37,6 @@ DECLARE
     'public.get_tables_without_rls()',
     'public.record_email_event(text, text, text, timestamp with time zone, jsonb)',
     'public.cleanup_orphan_user_files()',
-    'public.get_email_delivery_status(text)',
     'public.get_notification_flag(text)',
     'public.purge_system_logs()',
     'public.purge_integration_logs()',
