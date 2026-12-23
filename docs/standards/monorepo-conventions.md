@@ -164,7 +164,7 @@ Key: `PUBLISHABLE_KEY` is the canonical name (not `ANON_KEY`); AGENTS.md and `ap
 
 ### Web: t3-env build-time validation
 
-`apps/web/lib/env.ts` validates every variable with `createEnv`. Add a new variable there and to `.env.example` in the same change.
+`apps/web/lib/env.ts` validates every variable with `createEnv`. Add a new variable there and to `.env.example` in the same change. A server variable that the build requires also goes in `passThroughEnv` of `build` in `turbo.json`, because Turborepo hides the rest from the build.
 
 ❌ BAD: `process.env.NEXT_PUBLIC_SUPABASE_URL!` (crashes at runtime, not build).
 ✅ GOOD: `import { env } from "@/lib/env"`, validated at build, fully typed.
