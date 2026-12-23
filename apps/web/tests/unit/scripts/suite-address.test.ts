@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { suiteAddress } from "../../utils/suite-address";
 
 beforeEach(() => {
-  for (const flag of ["E2E", "SUPABASE_INTEGRATION", "SSR_SMOKE"]) vi.stubEnv(flag, "");
+  for (const flag of ["E2E", "SUPABASE_INTEGRATION"]) vi.stubEnv(flag, "");
 });
 afterEach(() => vi.unstubAllEnvs());
 

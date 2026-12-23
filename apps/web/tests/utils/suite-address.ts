@@ -1,4 +1,4 @@
-const SUITE_FLAGS = ["E2E", "SUPABASE_INTEGRATION", "SSR_SMOKE"];
+const SUITE_FLAGS = ["E2E", "SUPABASE_INTEGRATION"];
 const UNUSED_BY_A_SKIPPED_SUITE = "http://localhost:1";
 
 export function isSuiteOn(): boolean {
