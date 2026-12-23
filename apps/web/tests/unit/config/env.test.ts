@@ -44,9 +44,11 @@ it("does not ask a browser for the service key, and refuses to read it there", a
   expect(() => env.SUPABASE_SERVICE_ROLE_KEY).toThrow(/server-side/);
 });
 
-it("lets the build see the service key through Turborepo, which hides undeclared variables", () => {
-  const turbo: { tasks: { build: { passThroughEnv?: string[] } } } = JSON.parse(
+it("lets the build see its server variables through Turborepo, which hides undeclared ones", () => {
+  const turbo: { tasks: { build: { env?: string[]; passThroughEnv?: string[] } } } = JSON.parse(
     readFileSync(join(__dirname, "../../../../../turbo.json"), "utf8"),
   );
-  expect(turbo.tasks.build.passThroughEnv).toContain("SUPABASE_SERVICE_ROLE_KEY");
+  const { env = [], passThroughEnv = [] } = turbo.tasks.build;
+  expect(passThroughEnv).toContain("SUPABASE_SERVICE_ROLE_KEY");
+  expect(env).toEqual(expect.arrayContaining(["POSTHOG_API_KEY", "POSTHOG_PROJECT_ID"]));
 });
