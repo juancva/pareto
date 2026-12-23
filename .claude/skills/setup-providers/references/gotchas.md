@@ -12,7 +12,7 @@ Non-obvious traps the orchestrator (and its sub-skills) MUST avoid.
 
 **Symptom:** developer re-runs `/setup-providers` to "fix one thing" and their existing Supabase project ref is replaced with a new project.
 **Why it happens:** orchestrator assumes pristine fork.
-**Correct pattern:** `scripts/smoke.sh check_existing_config` runs FIRST. If `NEXT_PUBLIC_SUPABASE_URL` is non-localhost, OR `.vercel/` exists, OR `RESEND_API_KEY` is set in `supabase/functions/.env`, ask via `AskUserQuestion`: re-configure / skip / abort. `--force` overrides but only when the user types it.
+**Correct pattern:** `scripts/smoke.sh check_existing_config` runs FIRST. If `NEXT_PUBLIC_SUPABASE_URL` is non-localhost, OR `.vercel/` exists, OR `RESEND_API_KEY` is set in `supabase/functions/.env`, ask via `AskUserQuestion`: continue / re-configure / skip / abort. `--force` overrides but only when the user types it.
 **First seen:** 2026-05-24.
 
 ### G4: Logs leak env values

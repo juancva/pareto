@@ -60,7 +60,9 @@ Run `scripts/smoke.sh check_existing_config`. It returns one of:
 - `vercel_linked` if `.vercel/` exists
 - `resend_configured` if `RESEND_API_KEY` is present in `supabase/functions/.env`
 
-For each detected, ASK via `AskUserQuestion`: re-configure (start fresh) / skip (leave alone) / abort.
+For each detected, ASK via `AskUserQuestion`: continue (keep what exists and finish the missing steps) / re-configure (start fresh) / skip (leave alone) / abort.
+
+A detected provider can be half done: the scan sees a URL, a folder or a key, not a verified domain or a pushed migration. Recommend continue unless the user knows that it works.
 
 ### Step 3: Brand configuration (email-activation)
 
@@ -94,7 +96,7 @@ SECURITY: these are public brand values (`is_public=true`), not secrets. The der
 For each provider in order `supabase → vercel → resend`:
 
 1. If the user chose to skip it in Step 2 (and not `--force`), skip.
-2. Dispatch the sub-skill with the `--as-substep` flag and write a context brief to `/tmp/setup-providers-context.md` (so the sub-skill knows it is orchestrated, not standalone).
+2. Dispatch the sub-skill with the `--as-substep` flag and write a context brief to `/tmp/setup-providers-context.md` (so the sub-skill knows it is orchestrated, not standalone). For continue, the brief says: keep the existing project, link and keys, create none again, and do only the steps that are missing.
 3. If the sub-skill is unexpectedly absent, surface: `Sub-skill /setup-{provider} not found.` Continue to next provider.
 4. Run the provider-specific smoke check (sub-skill defines it).
 

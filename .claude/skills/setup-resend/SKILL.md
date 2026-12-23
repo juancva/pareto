@@ -46,7 +46,15 @@ Ask via `AskUserQuestion`: "Do you have a Resend account?"
 - yes: proceed
 - no: open `https://resend.com/signup` via `agent-browser`, wait for confirmation, then proceed
 
-API key creation:
+Look for a key before you create one:
+
+```bash
+ENV_LOCAL_PATH=supabase/functions/.env bash "$(git rev-parse --show-toplevel)/.claude/skills/setup-providers/scripts/smoke.sh" check_env_var RESEND_API_KEY
+```
+
+If it returns SET, reuse that key, leave `RESEND_FROM_EMAIL` as it is and go to Step 2. Create another key only when the user asks to replace it.
+
+If it returns MISSING, create the key:
 
 1. Try `agent-browser` automation: navigate to `https://resend.com/api-keys`, click "Create API Key", set name "<App> Fork <date>", scope "Sending access", capture the key.
 2. If automation fails (UI changed): prompt user "Paste your API key (Sending access)". Validate: starts with `re_` and length > 20.
