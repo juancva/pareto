@@ -61,14 +61,16 @@ If it returns MISSING, create the key:
 
 Write `RESEND_API_KEY=<key>` to `supabase/functions/.env` (using read-replace-atomic-write pattern). `pnpm dev:start` creates that file with its signing secret: if it is missing, run that first instead of creating it by hand. Also write `RESEND_FROM_EMAIL=noreply@mail.<domain>` (placeholder until Step 2 confirms domain). After write: `chmod 600 supabase/functions/.env`.
 
-> WARNING: Do NOT enable `set -x` (bash trace) anywhere in this step. Any subsequent `curl -H "Authorization: Bearer $RESEND_API_KEY" ...` (Step 3 verification poll, manual debugging) expands the header inline in trace output and the key leaks to stdout. If debugging, prefer `curl -v` (suppresses auth headers) or unset the variable name after use.
+> WARNING: Do NOT enable `set -x` (bash trace) anywhere in this step. Any subsequent `curl -H "Authorization: Bearer $RESEND_SETUP_KEY" ...` (Step 3 verification poll, manual debugging) expands the header inline in trace output and the key leaks to stdout. If debugging, prefer `curl -v` (suppresses auth headers) or unset the variable name after use.
 
 ### Step 2: Domain + DNS
 
 Ask: "What's your domain? (e.g., myapp.com)"
 
+The key of the app can only send: Resend answers `401 restricted_api_key` when it calls `/domains`. For Steps 2 and 3 create a second key named "<App> setup <date>" with scope "Full access". Keep it in a file with mode 600 outside the repo, read it into `RESEND_SETUP_KEY` in each command, and never write it to `supabase/functions/.env`. Step 5 deletes it.
+
 DNS detail (register domain, SPF/DKIM/MX records per provider, troubleshooting) lives in
-`reference/dns.md` (repo-relative). Read it and execute Steps A-B against the user's domain + API
+`reference/dns.md` (repo-relative). Read it and execute Steps A-B against the user's domain + setup
 key, then return here for the verification poll.
 
 ### Step 3: Verification poll (timeout-aware)
@@ -77,7 +79,7 @@ Poll Resend API `GET /domains/{id}` every 30s for up to 5 minutes (10 attempts):
 
 ```bash
 for i in $(seq 1 10); do
-  status=$(curl --max-time 30 -s -H "Authorization: Bearer $RESEND_API_KEY" \
+  status=$(curl --max-time 30 -s -H "Authorization: Bearer $RESEND_SETUP_KEY" \
     "https://api.resend.com/domains/$DOMAIN_ID" | jq -r '.status')
   if [ "$status" = "verified" ]; then break; fi
   sleep 30
@@ -95,6 +97,8 @@ Follow steps 3 and 4 of `docs/integrations/email-resend.md`: deploy `send-email-
 Without a hosted project yet, skip this and tell the user it is pending.
 
 ### Step 5: Cleanup
+
+Delete the setup key in the Resend dashboard and its file, also when you stop before the domain is verified. A key that can change every domain must not outlive the setup.
 
 If `agent-browser` was used:
 
