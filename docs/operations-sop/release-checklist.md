@@ -52,6 +52,24 @@ Run it before a production deploy, and the smoke test right after. Before the fi
 - [ ] The `app_role` hook and the send-email hook are enabled in the dashboard
 - [ ] The "Email address changed" notification is on in the dashboard
 - [ ] The sending domain is verified in Resend, with SPF, DKIM and DMARC
+- [ ] The project has its first admin. Every sign-up is `standard` and only an admin can change a role, so the first one is made by hand, once. Sign up in the app with your own address, confirm it and log in. Then run this in the SQL editor of the production project, and log out and in again. It returns one row; with none, nothing changed. Name every later admin in `/admin/users`
+
+  ```sql
+  BEGIN;
+  SELECT set_config('app.bypass_columns', 'app_role', true);
+  WITH promoted AS (
+    UPDATE public.profiles
+    SET app_role = 'admin'
+    WHERE email = '<your email>' AND app_role = 'standard' AND is_active
+    RETURNING id
+  )
+  SELECT id, public.log_audit_event(
+    NULL, 'user.role_changed', 'user', id::text,
+    '{"app_role": "standard"}', '{"app_role": "admin"}'
+  )
+  FROM promoted;
+  COMMIT;
+  ```
 
 **App**
 
