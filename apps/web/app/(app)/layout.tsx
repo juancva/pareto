@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { HydrationBoundary } from "@tanstack/react-query";
 
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -12,9 +13,10 @@ import { getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
 import { dehydratedProfileState } from "@/lib/auth/profile-cache";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const [{ profile }, { appName }] = await Promise.all([
+  const [{ profile }, { appName }, cookieStore] = await Promise.all([
     requireActiveUser(),
     getPublicAppSettings(),
+    cookies(),
   ]);
 
   return (
@@ -23,7 +25,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <ThemeSync />
         <ActivityHeartbeat />
         <DeactivationGuard />
-        <SidebarProvider className="h-svh !min-h-0 overflow-hidden">
+        <SidebarProvider
+          defaultOpen={cookieStore.get("sidebar_state")?.value !== "false"}
+          className="h-svh !min-h-0 overflow-hidden"
+        >
           <AppSidebar appName={appName} />
           <SidebarInset className="overflow-hidden">
             <SiteHeader />
