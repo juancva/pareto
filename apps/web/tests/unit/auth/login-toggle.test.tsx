@@ -1,17 +1,14 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-const { mockSignInWithOtp, address } = vi.hoisted(() => ({
-  mockSignInWithOtp: vi.fn(),
-  address: { search: "" },
-}));
+const { mockSignInWithOtp } = vi.hoisted(() => ({ mockSignInWithOtp: vi.fn() }));
 
 vi.mock("@repo/db", () => ({
   createClient: () => ({ auth: { signInWithOtp: mockSignInWithOtp } }),
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(address.search),
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
@@ -24,7 +21,7 @@ const typeEmail = (value: string) =>
 const press = (name: RegExp | string) => fireEvent.click(screen.getByRole("button", { name }));
 
 function openMagicLink(search = "") {
-  address.search = search;
+  window.history.replaceState(null, "", `/login?${search}`);
   render(<LoginToggle supportEmail="help@example.com" magicLinkEnabled shownVersions={null} />);
 }
 
@@ -72,9 +69,12 @@ it("keeps the typed email when the person changes the way to sign in, both ways"
   expect(screen.getByLabelText("Email")).toHaveValue("ana@example.com");
 });
 
-it("starts with the email of the address", () => {
+it("keeps the email of the address both ways, after it left the address", () => {
   openMagicLink("email=maria%40example.com");
+  expect(window.location.search).toBe("");
   press("Sign in without password");
+  expect(screen.getByLabelText("Email")).toHaveValue("maria@example.com");
+  press("Use password instead");
   expect(screen.getByLabelText("Email")).toHaveValue("maria@example.com");
 });
 
