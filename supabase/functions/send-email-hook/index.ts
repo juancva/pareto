@@ -141,7 +141,7 @@ function selectTemplate(
       };
     case "email_change":
       return {
-        subject: "Confirm your new email",
+        subject: "Approve your email change",
         element: React.createElement(EmailChangeEmail, { ...props, newEmail }),
       };
     case "invite":

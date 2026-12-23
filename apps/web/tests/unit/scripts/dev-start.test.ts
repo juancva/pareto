@@ -453,7 +453,7 @@ case "$*" in "volume ls "*) echo supabase_db_pareto-${slot} ;; esac`,
 
   it("keeps the main checkout on slot 0 with a git that has no --path-format", () => {
     setup(config);
-    const realGit = execFileSync("bash", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+    const realGit = join(String(git("--exec-path")).trim(), "git");
     stub(
       "git",
       `for arg in "$@"; do

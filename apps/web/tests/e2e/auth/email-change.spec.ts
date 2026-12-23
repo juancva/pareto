@@ -98,7 +98,7 @@ describe.skipIf(!RUN)("Account email-change E2E (TC011)", () => {
       const linkSentTo = (address: string) =>
         getEmailLink(address, {
           since: startedAt,
-          subjectIncludes: "Confirm your new email",
+          subjectIncludes: "Approve your email change",
           timeoutMs: 20_000,
         });
       const confirm = async (link: string) => {
