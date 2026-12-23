@@ -52,7 +52,7 @@ Look for a key before you create one:
 ENV_LOCAL_PATH=supabase/functions/.env bash "$(git rev-parse --show-toplevel)/.claude/skills/setup-providers/scripts/smoke.sh" check_env_var RESEND_API_KEY
 ```
 
-If it returns SET, reuse that key, leave `RESEND_FROM_EMAIL` as it is and go to Step 2. Create another key only when the user asks to replace it.
+If it returns SET, reuse that key and go to Step 2. Change `RESEND_FROM_EMAIL` only if it still ends in `@resend.dev`. Create another key only when the user asks to replace it.
 
 If it returns MISSING, create the key:
 
@@ -61,7 +61,7 @@ If it returns MISSING, create the key:
 
 Write `RESEND_API_KEY=<key>` to `supabase/functions/.env` (using read-replace-atomic-write pattern). `pnpm dev:start` creates that file with its signing secret: if it is missing, run that first instead of creating it by hand. Also write `RESEND_FROM_EMAIL=noreply@mail.<domain>` (placeholder until Step 2 confirms domain). After write: `chmod 600 supabase/functions/.env`.
 
-> WARNING: Do NOT enable `set -x` (bash trace) anywhere in this step. Any subsequent `curl -H "Authorization: Bearer $RESEND_SETUP_KEY" ...` (Step 3 verification poll, manual debugging) expands the header inline in trace output and the key leaks to stdout. If debugging, prefer `curl -v` (suppresses auth headers) or unset the variable name after use.
+> WARNING: never use `set -x`, `curl -v` or `curl --trace` in a command that carries a key: all three print it.
 
 ### Step 2: Domain + DNS
 
@@ -110,7 +110,7 @@ agent-browser cookies clear --session pareto-setup-resend
 ## Smoke
 
 - `ENV_LOCAL_PATH=supabase/functions/.env bash "$(git rev-parse --show-toplevel)/.claude/skills/setup-providers/scripts/smoke.sh" check_env_var RESEND_API_KEY` returns SET
-- Resend API `GET /domains/{id}` returns `status: verified`
+- The poll of Step 3 ended in `verified`
 - After Step 4: a password reset on the deployed app with a real account arrives from the new domain (manual ack via `AskUserQuestion`: "Did you receive the email? (yes/no)")
 - If Resend dashboard has a "last sent" endpoint: query to verify without user in loop
 

@@ -14,7 +14,7 @@ Used by `setup-resend` Step 2. Outbound sending only (inbound MX is out of scope
 
 ```bash
 curl -s -X POST 'https://api.resend.com/domains' \
-  -H 'Authorization: Bearer <SETUP_KEY>' \
+  -H "Authorization: Bearer $RESEND_SETUP_KEY" \
   -H 'Content-Type: application/json' \
   -d '{"name": "mail.<domain>"}'
 ```
@@ -53,7 +53,7 @@ Confirm each command exits 0 before continuing.
 
 ```bash
 curl -s -X POST 'https://api.resend.com/domains/<DOMAIN_ID>/verify' \
-  -H 'Authorization: Bearer <SETUP_KEY>'
+  -H "Authorization: Bearer $RESEND_SETUP_KEY"
 ```
 
 (`setup-resend` Step 3 owns the timeout-aware poll loop.)

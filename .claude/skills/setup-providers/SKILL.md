@@ -96,7 +96,7 @@ SECURITY: these are public brand values (`is_public=true`), not secrets. The der
 For each provider in order `supabase → vercel → resend`:
 
 1. If the user chose to skip it in Step 2 (and not `--force`), skip.
-2. Dispatch the sub-skill with the `--as-substep` flag and write a context brief to `/tmp/setup-providers-context.md` (so the sub-skill knows it is orchestrated, not standalone). For continue, the brief says: keep the existing project, link and keys, create none again, and do only the steps that are missing.
+2. Dispatch the sub-skill with the `--as-substep` flag and write a context brief to `/tmp/setup-providers-context.md` (so the sub-skill knows it is orchestrated, not standalone). For continue, the brief says: keep the existing project, link and keys, create none again except the temporary Resend setup key, and do only the steps that are missing.
 3. If the sub-skill is unexpectedly absent, surface: `Sub-skill /setup-{provider} not found.` Continue to next provider.
 4. Run the provider-specific smoke check (sub-skill defines it).
 
@@ -112,9 +112,9 @@ Runs after Resend is `ready`. Local mail stays in Mailpit throughout: nothing he
 
 **3. Track C webhook (OPTIONAL).** Prompt: "Enable email delivery webhooks? (stores deliveries, bounces and complaints; nothing acts on them yet)."
 
-- **Yes:**
+- **Yes:** the key of the app cannot create webhooks. Create a temporary Full access key as in Step 2 of `setup-resend`, and delete it after this step.
   ```bash
-  resend webhooks create \
+  RESEND_API_KEY="$RESEND_SETUP_KEY" resend webhooks create \
     --endpoint "https://<ref>.supabase.co/functions/v1/resend-webhook" \
     --events email.delivered,email.bounced,email.complained,email.opened
   # capture the signing secret it returns (whsec_...), then:
@@ -162,7 +162,7 @@ After full run:
 Email smoke (after Step 4b):
 
 - Local: `bash scripts/smoke.sh smoke_email local` -> signs up a throwaway address, asserts the brand string lands in Mailpit (`:54324`). Proves templates + local transport.
-- Staging (opt-in, sends real mail): `RESEND_API_KEY=... RESEND_FROM_EMAIL=... bash scripts/smoke.sh smoke_email staging` -> sends a branded test to `delivered@resend.dev` via the Resend CLI and reads it back. Proves the remote transport.
+- Staging (opt-in, sends real mail): `RESEND_API_KEY="$RESEND_SETUP_KEY" RESEND_FROM_EMAIL=... bash scripts/smoke.sh smoke_email staging` -> sends a branded test to `delivered@resend.dev` via the Resend CLI and reads it back, which needs a temporary Full access key too. Proves the remote transport.
 
 JWT claim smoke (after Step 4c, or anytime locally):
 
