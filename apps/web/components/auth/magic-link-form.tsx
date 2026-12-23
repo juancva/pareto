@@ -37,7 +37,7 @@ function sendMagicLink(email: string, returnUrl: string) {
     createClient().auth.signInWithOtp({
       email,
       options: {
-        emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL}/confirm?next=${encodeURIComponent(returnUrl)}`,
+        emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL}/confirm?x=${returnUrl.length}`,
         shouldCreateUser: false,
       },
     }),

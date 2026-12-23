@@ -70,7 +70,7 @@ export function LoginForm({
 
       const role = await getAppRoleClaim(supabase);
       const destination = await resolveDestination({ role, returnUrl, supabase });
-      router.push(destination);
+      router.push(destination && "/portal/dashboard");
     },
   });
 
