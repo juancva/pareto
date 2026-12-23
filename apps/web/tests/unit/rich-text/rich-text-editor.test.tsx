@@ -21,6 +21,7 @@ const EVERY_FORMAT = `
   <table><tbody><tr><td>cell</td></tr></tbody></table>
 `;
 
+const ANDROID = "Mozilla/5.0 (Linux; Android 15)";
 const FORMATTING_ATTRIBUTES = ["href", "src", "style", "start", "type"];
 
 function formatsIn(root: ParentNode): string[] {
@@ -129,9 +130,15 @@ describe("RichTextEditor", () => {
     expect(screen.getByRole("button", { name: "Lists" })).toHaveFocus();
   });
 
+  it("makes text bold before the first tap on it on Android", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(ANDROID);
+    const { textbox } = await renderEditor("<ul><li>Text</li></ul>");
+    fireEvent.click(screen.getByRole("button", { name: "Bold" }));
+    await waitFor(() => expect(textbox).toHaveFocus());
+  });
+
   it("returns to the text without an error when Escape closes the link box on Android", async () => {
-    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Linux; Android 15)");
-    vi.spyOn(navigator, "platform", "get").mockReturnValue("Android");
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(ANDROID);
     const { textbox } = await renderEditor("<ul><li>Text</li></ul>");
     fireEvent.click(screen.getByRole("button", { name: "Link" }));
     fireEvent.keyDown(screen.getByLabelText("URL"), { key: "Escape" });
