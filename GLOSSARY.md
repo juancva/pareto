@@ -31,15 +31,19 @@ _Avoid_: Deleted user, banned user
 ## Organizations
 
 **Organization**:
-A group of Profiles that share a space. A Profile belongs to at most one.
+A group of Profiles that share a space. A Profile can belong to several.
 _Avoid_: Tenant, workspace, team
 
+**Membership**:
+The link between one Profile and one Organization, with one Org Role. Closing it removes access and keeps the record; coming back creates another.
+_Avoid_: Seat, assignment
+
 **Org Role**:
-What a Profile may do inside its Organization: owner, admin or member.
+What a Profile may do inside one Organization: owner, admin or member. The same Profile can have a different one in each.
 _Avoid_: Role on its own
 
 **Owner**:
-A Profile whose Org Role is owner. Only an Owner can grant or remove ownership, and an Organization can have several.
+A Profile whose Org Role is owner in that Organization. Only an Owner can grant or remove ownership, and an Organization can have several.
 _Avoid_: Creator, Org Admin
 
 **Org Admin**:

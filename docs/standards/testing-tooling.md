@@ -109,11 +109,11 @@ expect(data).toHaveLength(1); // only their own row
 
 Seed personas, all with password `Ab12345678.` and a confirmed email:
 
-| Email                | App role | Org role | Organization |
-| -------------------- | -------- | -------- | ------------ |
-| `admin@example.com`  | admin    | owner    | Northwind    |
-| `owner@example.com`  | standard | owner    | Acme         |
-| `member@example.com` | standard | member   | Northwind    |
+| Email                | App role | Org role      | Organization    |
+| -------------------- | -------- | ------------- | --------------- |
+| `admin@example.com`  | admin    | owner         | Northwind       |
+| `owner@example.com`  | standard | owner         | Acme            |
+| `member@example.com` | standard | member, admin | Northwind, Acme |
 
 Local mail: Mailpit at `http://127.0.0.1:54324` captures all auth and welcome mail while the email mode is `mailpit` (`pnpm email:status`). The E2E suite refuses to run in `resend` mode.
 

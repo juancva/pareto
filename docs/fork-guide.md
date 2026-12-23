@@ -33,13 +33,13 @@ Test users and local services: [operations-sop/local-setup.md](operations-sop/lo
 
 ## Decide before you build
 
-| Question                                      | Template default                                 | Cost of changing later                                                                                                                                         |
-| --------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Can one user belong to several organizations? | No. One organization per user, created on signup | High. It changes the schema, the token, every policy and the UI (ADR-0118)                                                                                     |
-| Is signup open?                               | Yes                                              | Low. For an invite-only app turn `enable_signup` off (see Production)                                                                                          |
-| Can users deactivate their own account?       | No, only an admin can                            | Medium, see below                                                                                                                                              |
-| How is English text capitalized?              | Sentence case everywhere                         | Low, but pick one and write it in [standards/frontend-ui.md](standards/frontend-ui.md). A common alternative is Title Case for navigation and page titles only |
-| Another backend than Supabase?                | Not supported                                    | High. Auth, row security, migrations and hooks depend on it                                                                                                    |
+| Question                                      | Template default           | Cost of changing later                                                                                                                                         |
+| --------------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Can one user belong to several organizations? | Yes, with one role in each | High. It changes the schema and every policy (ADR-0143)                                                                                                        |
+| Is signup open?                               | Yes                        | Low. For an invite-only app turn `enable_signup` off (see Production)                                                                                          |
+| Can users deactivate their own account?       | No, only an admin can      | Medium, see below                                                                                                                                              |
+| How is English text capitalized?              | Sentence case everywhere   | Low, but pick one and write it in [standards/frontend-ui.md](standards/frontend-ui.md). A common alternative is Title Case for navigation and page titles only |
+| Another backend than Supabase?                | Not supported              | High. Auth, row security, migrations and hooks depend on it                                                                                                    |
 
 **Account deactivation.** Admins use `deactivate_user` and `reactivate_user`. Before you add a self-service version, decide:
 

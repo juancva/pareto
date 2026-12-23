@@ -22,11 +22,11 @@ In a fork the ports are different. `create-project.sh` printed them; `pnpm supab
 
 The seed creates them. The password of all three is `Ab12345678.`
 
-| Email              | App role | Org role | Organization |
-| ------------------ | -------- | -------- | ------------ |
-| admin@example.com  | admin    | owner    | Northwind    |
-| owner@example.com  | standard | owner    | Acme         |
-| member@example.com | standard | member   | Northwind    |
+| Email              | App role | Org role      | Organization    |
+| ------------------ | -------- | ------------- | --------------- |
+| admin@example.com  | admin    | owner         | Northwind       |
+| owner@example.com  | standard | owner         | Acme            |
+| member@example.com | standard | member, admin | Northwind, Acme |
 
 ## Email
 
