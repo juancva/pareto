@@ -406,7 +406,11 @@ export const walks = [
       await sleep(400);
       await page.shot("lists");
       await page.click("Numbered list", { role: "menuitem" });
-      await sleep(300);
+      await sleep(600);
+      const focused = () => page.js("document.activeElement.getAttribute('aria-label') || document.activeElement.className || document.activeElement.tagName");
+      note("focus after choosing a list", await focused());
+      check("the chosen list is applied", (await editorHtml(page)).includes("<ol"), await editorHtml(page));
+      await page.js("document.querySelector('.ProseMirror').focus()");
       await page.run(["press", "End"]);
       await page.run(["press", "Enter"]);
       await page.run(["press", "Enter"]);
@@ -414,6 +418,9 @@ export const walks = [
       await sleep(300);
       await page.shot("text-styles");
       await page.click("Heading 2", { role: "menuitem" });
+      await sleep(600);
+      note("focus after choosing a heading", await focused());
+      await page.js("document.querySelector('.ProseMirror').focus()");
       await page.run(["keyboard", "type", "A heading"]);
       await sleep(400);
       const before = await editorHtml(page);

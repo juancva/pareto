@@ -324,31 +324,39 @@ export const walks = [
       check("back: the row is refreshed without a reload", true);
     },
   },
-  {
-    id: "live-page-after-a-drop",
+  ...[
+    { id: "live-page-after-a-drop", path: "/login", isSignedIn: false },
+    { id: "live-app-name-after-a-drop", path: "/portal/dashboard", isSignedIn: true },
+  ].map(({ id, path, isSignedIn }) => ({
+    id,
     rows: ["N39"],
     async run({ make, check, note, device }) {
       const { page: admin } = await signedInAdmin(make, "live-app-name");
-      const page = make();
-      await page.open("/login");
+      const page = isSignedIn ? (await signedIn(make, "live-reader")).page : make();
+      await page.open(path);
       await sleep(3000);
       const title = () => page.js("document.title");
       const name = (part) => `Walk ${part} ${device}`;
-      await saveAppName(admin, name("live"));
-      await until("the live title", async () => (await title()).includes(name("live")), 20_000);
-      check("connected: the title changes alone", true);
-      note("connections cut", await dropLive(page));
-      await sleep(1000);
-      await saveAppName(admin, name("missed"));
-      await sleep(5000);
-      check("while cut: the title stays old", (await title()).includes(name("live")), await title());
-      await restoreLive();
-      await until("the missed title", async () => (await title()).includes(name("missed")), 60_000);
-      await page.shot("connection-back");
-      check("back: the page is refreshed without a reload", true);
-      await saveAppName(admin, "Pareto");
+      try {
+        await saveAppName(admin, name("live"));
+        await until("the live title", async () => (await title()).includes(name("live")), 20_000);
+        check("connected: the title changes alone", true);
+        note("connections cut", await dropLive(page));
+        await sleep(1000);
+        await saveAppName(admin, name("missed"));
+        await sleep(5000);
+        check("while cut: the title stays old", (await title()).includes(name("live")), await title());
+        await restoreLive();
+        await until("the missed title", async () => (await title()).includes(name("missed")), 60_000);
+        await page.shot("connection-back");
+        check("back: the page is refreshed without a reload", true);
+      } finally {
+        await page.shot("at-the-end").catch(() => undefined);
+        await restoreLive().catch(() => undefined);
+        await saveAppName(admin, "Pareto");
+      }
     },
-  },
+  })),
   {
     id: "browser-offline-switch",
     rows: ["N39"],

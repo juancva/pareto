@@ -333,6 +333,44 @@ export const walks = [
       check("a sign-up on a freshly opened form keeps its consent", saved === currentVersions(), { saved, current: currentVersions() });
     },
   },
+  ...[
+    { id: "sign-up-on-a-form-open-during-two-versions", isOpenBefore: true },
+    { id: "sign-up-as-first-visitor-after-new-terms", isOpenBefore: false },
+  ].map(({ id, isOpenBefore }) => ({
+    id,
+    rows: ["N94"],
+    async run({ make, check, note }) {
+      const { page: admin } = await signedInAdmin(make, "terms-stale");
+      const page = make();
+      const address = newEmail("stale-terms");
+      await fetch(`${process.env.APP_URL}/sign-up`);
+      await sleep(1500);
+      await fetch(`${process.env.APP_URL}/sign-up`);
+      if (isOpenBefore) {
+        await fillSignUp(page, address);
+        await sleep(2500);
+        await publishLegal(admin, "terms", " One version.");
+        await sleep(6000);
+      } else {
+        await page.open("/legal/terms");
+        await page.run(["open", "about:blank"]);
+      }
+      await publishLegal(admin, "terms", " Another version.");
+      await sleep(isOpenBefore ? 12_000 : 1000);
+      if (!isOpenBefore) await fillSignUp(page, address);
+      await page.press("#terms");
+      await sleep(300);
+      check("the box is ticked when the person signs up", (await page.js("document.querySelector('#terms').getAttribute('data-state')")) === "checked");
+      await page.shot("before-signing-up");
+      await page.click("Sign up");
+      await page.at("/portal/dashboard");
+      await sleep(5000);
+      await page.shot("inside");
+      const saved = consentsOf(sql(`select id from auth.users where email='${address}'`));
+      note("versions", { saved, current: currentVersions() });
+      check("the person who ticked the box has a stored consent", saved === currentVersions(), { saved, current: currentVersions() });
+    },
+  })),
   {
     id: "public-pages",
     rows: ["P27", "extra:/", "extra:/legal"],
