@@ -1,5 +1,6 @@
 "use client";
 
+import type { MouseEvent } from "react";
 import Link from "next/link";
 import type { Control, FieldValues, Path } from "react-hook-form";
 import { authPageHref } from "@/lib/auth/auth-page-href";
@@ -12,6 +13,8 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+
+const keepFocusSoNoErrorMovesTheLink = (event: MouseEvent) => event.preventDefault();
 
 interface CurrentPasswordFieldProps<T extends FieldValues> {
   control: Control<T>;
@@ -49,6 +52,7 @@ export function CurrentPasswordField<T extends FieldValues>({
             No password yet, or forgot it?{" "}
             <Link
               href={authPageHref("/forgot-password", { email })}
+              onMouseDown={keepFocusSoNoErrorMovesTheLink}
               className="text-foreground underline underline-offset-4"
             >
               Reset it by email

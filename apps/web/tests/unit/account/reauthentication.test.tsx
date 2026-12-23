@@ -61,6 +61,14 @@ describe.each([
     );
   });
 
+  it("keeps the focus while the reset link is pressed, so no error moves it from under the pointer", () => {
+    submit();
+    const pressIsAllowedToMoveFocus = fireEvent.mouseDown(
+      screen.getByRole("link", { name: "Reset it by email" }),
+    );
+    expect(pressIsAllowedToMoveFocus).toBe(false);
+  });
+
   it("marks the field when the password is wrong", async () => {
     mockSignIn.mockResolvedValue({ error: new AuthApiError("raw", 400, "invalid_credentials") });
     submit();
