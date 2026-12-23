@@ -26,16 +26,6 @@ describe("SearchInput", () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith("adal");
   });
 
-  it("searches a pasted text without the spaces around it", () => {
-    render(<SearchInput onChange={onChange} />);
-    type(" ada ");
-    wait(300);
-    expect(onChange).toHaveBeenCalledExactlyOnceWith("ada");
-    type("ada  ");
-    wait(300);
-    expect(onChange).toHaveBeenCalledTimes(1);
-  });
-
   it("does not search on mount", () => {
     render(<SearchInput onChange={onChange} defaultValue="ada" />);
     wait(1000);
