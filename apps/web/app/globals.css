@@ -142,6 +142,12 @@
   [data-slot="alert-dialog-content"] {
     @apply max-h-[calc(90dvh-1rem)] overflow-y-auto;
   }
+
+  [data-slot="form-item"]:has([aria-required="true"]) [data-slot="form-label"]::after,
+  [data-slot="label"]:has(+ [aria-required="true"])::after {
+    content: "*" / "";
+    @apply text-muted-foreground -ms-1.5;
+  }
 }
 
 :root {
