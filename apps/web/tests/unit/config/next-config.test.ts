@@ -43,6 +43,13 @@ describe("next.config security headers", () => {
   });
 });
 
+it("keeps the response of /callback, which carries the session, out of every cache", async () => {
+  const rules = await nextConfig.headers!();
+  expect(rules.find(({ source }) => source === "/callback")?.headers).toEqual([
+    { key: "Cache-Control", value: "private, no-store" },
+  ]);
+});
+
 describe("the PostHog permission in the Content-Security-Policy", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
