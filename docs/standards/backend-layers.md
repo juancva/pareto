@@ -197,7 +197,7 @@ One CORS module for every Edge Function. Never wildcard `*`; allowlist origins o
 
 Edge Functions run on Deno and cannot import from `apps/web`, so some utilities have two versions. Both keep the same signature, return shape and security properties; the inside may differ. A change to one lands in the other in the same branch: the Node rate limiter was once hardened and the Deno one was forgotten.
 
-- `apps/web/lib/security/rate-limit.ts` and `supabase/functions/_shared/rate-limit.ts`
+- `apps/web/lib/security/rate-limit.ts` and `supabase/functions/_shared/rate-limit.ts`. The count lives in one instance and resets when it restarts: for a paid call or a guessable code, count in Postgres.
 - the storage constants, which a test in `packages/storage` compares
 
 Do not create a second version of something only one runtime uses.
