@@ -20,7 +20,6 @@ There is no Playwright, no pgTAP, no MSW and no visual regression suite. Mock th
 ## Test scripts
 
 ```bash
-pnpm test:critical     # auth, sessions, security, realtime, validators
 pnpm test              # unit tests of every workspace (what CI runs)
 pnpm test:functions    # Edge Functions (Deno), with their types
 
@@ -58,6 +57,8 @@ Rules:
 One config for the whole repo: `eslint.config.mjs` at the root covers `apps/`, `packages/`, `supabase/functions/` and `scripts/`. A warning fails it like an error. Limits: file 800 code lines, function 80, cyclomatic complexity 15, nesting 4, parameters 4. Test files skip the function limit; `components/ui/` (third-party) skips all of them. Reasoning and how to split: `standards` → `code-quality.md` § Size and complexity limits.
 
 `eslint-suppressions.json` holds the violations that existed when the limits arrived. It only shrinks: after splitting a function run `pnpm lint --prune-suppressions` and commit the file. Never run `--suppress-all` or `--suppress-rule` to get a change through; the one exception is an approved comment, below. It counts violations per file and rule, so a listed function can still grow: when you touch one, split it.
+
+**ESLint stays on 9.** On ESLint 10, `eslint-plugin-react` 7.37.5, the version that `eslint-config-next` installs, crashes with `getFilename is not a function`; upgrade when a release of the plugin accepts 10.
 
 **Types.** In `apps/` and `packages/` lint reads the types: no cast that narrows (`no-unsafe-type-assertion`), no `!`, and no `switch` over a union with a missing case, even when it has a `default`. Tests may cast and use `!`. Edge Functions import from `npm:`, which ESLint cannot resolve, so there every `as` except `as const` is an error. Instead of a cast: `parseReply` for an RPC that returns `Json` ([data-fetching.md](data-fetching.md)), `isRecord()` in an Edge Function, `.find()` for a value of a known list. The local lint cache does not see a type that changed in another file; CI lints without it.
 

@@ -116,16 +116,6 @@ Read the file first. Locate the `## Preview / Staging` section. Verify it still 
 
 If the section already has real values (not FILL_IN), ASK before overwriting. Production section stays FILL_IN regardless.
 
-### Step 8: Update state
-
-Via `.claude/skills/setup-providers/scripts/state.sh`:
-
-```bash
-bash "$(git rev-parse --show-toplevel)/.claude/skills/setup-providers/scripts/state.sh" write '.providers.supabase' '{"status":"ready","project_ref":"<ref>","url":"https://<ref>.supabase.co","last_smoke_at":"<iso8601>"}'
-```
-
-NEVER write the keys here. state.sh refuses; if it refuses, the call site has a bug.
-
 ## Smoke
 
 After flow:

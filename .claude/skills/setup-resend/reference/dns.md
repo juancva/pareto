@@ -56,7 +56,7 @@ curl -s -X POST 'https://api.resend.com/domains/<DOMAIN_ID>/verify' \
   -H 'Authorization: Bearer <API_KEY>'
 ```
 
-(`setup-resend` Step 3 owns the timeout-aware poll loop + `pending_dns` state.)
+(`setup-resend` Step 3 owns the timeout-aware poll loop.)
 
 ## Troubleshooting
 

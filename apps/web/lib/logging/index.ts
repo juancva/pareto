@@ -4,7 +4,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { reportError } from "@/lib/observability";
 import { keepServerAliveUntil } from "@/lib/logging/keep-server-alive";
 import { sanitize, scrubMessage } from "@/lib/logging/sanitizer";
-import type { AuditEventPayload, IntegrationLogPayload, LogLevel, Database } from "@repo/types";
+import type { AuditEventPayload, IntegrationLogPayload, Database } from "@repo/types";
 
 type LoggingRpcName = keyof Database["public"]["Functions"];
 
@@ -44,14 +44,9 @@ export interface LogErrorOpts {
   alert?: boolean;
 }
 
-function logEventParams(
-  level: LogLevel,
-  source: string,
-  message: string,
-  context?: Record<string, unknown>,
-) {
+function logEventParams(source: string, message: string, context?: Record<string, unknown>) {
   return {
-    p_level: level,
+    p_level: "error",
     p_source: source,
     p_message: scrubMessage(message),
     p_context: context ? sanitize(context) : {},
@@ -68,39 +63,15 @@ export function logError(
   context?: Record<string, unknown>,
   opts?: LogErrorOpts,
 ): Promise<void> {
-  if (!opts?.alert) return logEvent("error", source, message, context);
+  if (!opts?.alert) return logEvent(source, message, context);
 
   try {
-    const params = logEventParams("error", source, message, context);
+    const params = logEventParams(source, message, context);
     const alert = reportError(new Error(params.p_message), { source, ...params.p_context });
     return callRpc("log_event", () => params, alert);
   } catch {
-    return logEvent("error", source, message, context);
+    return logEvent(source, message, context);
   }
-}
-
-export function logWarn(
-  source: string,
-  message: string,
-  context?: Record<string, unknown>,
-): Promise<void> {
-  return logEvent("warn", source, message, context);
-}
-
-export function logInfo(
-  source: string,
-  message: string,
-  context?: Record<string, unknown>,
-): Promise<void> {
-  return logEvent("info", source, message, context);
-}
-
-export function logDebug(
-  source: string,
-  message: string,
-  context?: Record<string, unknown>,
-): Promise<void> {
-  return logEvent("debug", source, message, context);
 }
 
 export function logAudit(payload: AuditEventPayload): Promise<void> {

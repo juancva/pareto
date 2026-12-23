@@ -17,7 +17,6 @@
     ".": "./src/index.ts",
     "./database": "./src/database.types.ts",
     "./auth": "./src/auth.ts",
-    "./dto": "./src/dto-tiers.ts",
     "./logging": "./src/logging.ts"
   }
 }

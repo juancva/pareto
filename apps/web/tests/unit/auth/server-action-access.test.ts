@@ -46,13 +46,24 @@ const ACCESS: Record<string, Access> = {
 
 type Action = (input: unknown) => Promise<unknown>;
 
-const files = execFileSync(
+const directives = execFileSync(
   "git",
-  ["grep", "--untracked", "-lE", `^["']use server["']`, "--", "apps", "packages"],
+  [
+    "grep",
+    "--untracked",
+    "-nE",
+    `(^|[{;])[[:space:]]*["']use server["'][[:space:]]*([;}]|$)`,
+    "--",
+    "apps",
+    "packages",
+  ],
   { cwd: REPO_ROOT, encoding: "utf8" },
 )
   .split("\n")
-  .filter((file) => /\.[jt]sx?$/.test(file));
+  .filter((line) => /^[^:]+\.[jt]sx?:/.test(line));
+
+const startsItsFile = (line: string) => /^[^:]+:\d+:["']/.test(line);
+const files = directives.filter(startsItsFile).map((line) => line.slice(0, line.indexOf(":")));
 
 const actions = new Map<string, Action>();
 for (const file of files) {
@@ -74,6 +85,13 @@ describe("access to Server Actions", () => {
 
   it("finds the Server Actions", () => {
     expect([...actions.keys()]).toContain("apps/web/lib/auth/server-actions.ts recordConsent");
+  });
+
+  it("finds no action written inside a function, because this test cannot call it", () => {
+    expect(
+      directives.filter((line) => !startsItsFile(line)),
+      'Move this action to its own file that starts with "use server", and add it to ACCESS.',
+    ).toEqual([]);
   });
 
   it("marks each one public or protected, because any browser can call it", () => {

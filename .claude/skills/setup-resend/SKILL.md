@@ -17,7 +17,7 @@ Category 5: scaffolds the Resend + DNS + auth hook triangle for the fork.
 ## Gotchas
 
 1. **Resend dashboard UI may change.** Creating an API key today probably requires a browser visit (no public CLI). If `agent-browser` snapshot breaks, fall back to manual paste: prompt user to create the key and paste it. Never block on a stale UI selector.
-2. **DNS verification can take 5+ minutes.** Resend's API returns `not_started` for up to 60 minutes on slow resolvers. If timeout (5 min poll), DO NOT mark `status: ready`. Mark `status: pending_dns` with `domain` and `records[]` in state, surface remaining manual steps, allow `--resume`.
+2. **DNS verification can take 5+ minutes.** Resend's API returns `not_started` for up to 60 minutes on slow resolvers. If timeout (5 min poll), do not report it as ready: list the records that are still pending, and run the skill again later.
 3. **The auth hook is on only locally.** `supabase/config.toml` enables it for local Supabase. A hosted project does not read that and needs Step 4.
 4. **Do not add an SMTP block to `config.toml`.** The hook replaces SMTP (ADR-0126), and local mail must stay in Mailpit.
 5. **Browser session cleanup.** If `agent-browser` opened a session to the Resend dashboard, close it (`agent-browser close`) and clear cookies for that session name at the end. Otherwise long-lived sessions leak between users.
@@ -26,7 +26,7 @@ Category 5: scaffolds the Resend + DNS + auth hook triangle for the fork.
 
 - Standalone: user runs `/setup-resend`
 - Dispatched: `/setup-providers --as-substep`
-- Resume after DNS timeout: `/setup-resend --resume` (reads `.pareto/setup-state.json` for prior domain + records)
+- Again after a DNS timeout: `GET /domains` of the Resend API returns the domain and its records
 
 ## When NOT to Use
 
@@ -46,7 +46,15 @@ Ask via `AskUserQuestion`: "Do you have a Resend account?"
 - yes: proceed
 - no: open `https://resend.com/signup` via `agent-browser`, wait for confirmation, then proceed
 
-API key creation:
+Look for a key before you create one:
+
+```bash
+ENV_LOCAL_PATH=supabase/functions/.env bash "$(git rev-parse --show-toplevel)/.claude/skills/setup-providers/scripts/smoke.sh" check_env_var RESEND_API_KEY
+```
+
+If it returns SET, reuse that key, leave `RESEND_FROM_EMAIL` as it is and go to Step 2. Create another key only when the user asks to replace it.
+
+If it returns MISSING, create the key:
 
 1. Try `agent-browser` automation: navigate to `https://resend.com/api-keys`, click "Create API Key", set name "<App> Fork <date>", scope "Sending access", capture the key.
 2. If automation fails (UI changed): prompt user "Paste your API key (Sending access)". Validate: starts with `re_` and length > 20.
@@ -76,7 +84,7 @@ for i in $(seq 1 10); do
 done
 ```
 
-If timeout: mark state `status: pending_dns`, save `domain` and `records[]`, surface to user the records still propagating, exit cleanly. User can re-run with `--resume`.
+If timeout: tell the user which records are still propagating and stop. Running the skill again continues here.
 
 If verified: continue.
 
@@ -86,18 +94,7 @@ Follow steps 3 and 4 of `docs/integrations/email-resend.md`: deploy `send-email-
 
 Without a hosted project yet, skip this and tell the user it is pending.
 
-### Step 5: Update state
-
-Via `.claude/skills/setup-providers/scripts/state.sh`:
-
-```bash
-bash "$(git rev-parse --show-toplevel)/.claude/skills/setup-providers/scripts/state.sh" write '.providers.resend' \
-  '{"status":"ready","domain":"<domain>","domain_verified_at":"<iso8601>","last_smoke_at":"<iso8601>"}'
-```
-
-NEVER write `RESEND_API_KEY` here. state.sh refuses; if it refuses, the call site has a bug.
-
-### Step 6: Cleanup
+### Step 5: Cleanup
 
 If `agent-browser` was used:
 

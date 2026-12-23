@@ -26,7 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <SidebarProvider className="h-svh !min-h-0 overflow-hidden">
           <AppSidebar appName={appName} />
           <SidebarInset className="overflow-hidden">
-            <SiteHeader hasSidebar={true} />
+            <SiteHeader />
             <main id="main-content" className="min-w-0 flex-1 overflow-y-auto">
               {children}
             </main>
