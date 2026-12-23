@@ -68,7 +68,6 @@ const RAW_USER = {
   last_name: "Reyes",
   avatar_url: null,
   app_role: "standard" as const,
-  org_role: "member" as const,
   is_active: true,
   created_at: "2025-02-01T00:00:00Z",
   updated_at: "2025-02-02T00:00:00Z",
@@ -116,7 +115,6 @@ describe("useAdminUsers", () => {
       expect(user.firstName).toBe("Elena");
       expect(user.lastName).toBe("Reyes");
       expect(user.appRole).toBe("standard");
-      expect(user.orgRole).toBe("member");
       expect(user.isActive).toBe(true);
       expect(user.createdAt).toBe("2025-02-01T00:00:00Z");
     });

@@ -204,8 +204,6 @@ describe("useRealtimeProfile — connection lifecycle", () => {
 describe("useRealtimeProfile — app_role claim sync on profile_updated (ADR-0129)", () => {
   const rawProfile = (appRole: "admin" | "standard") => ({
     id: "user-123",
-    organization_id: null,
-    organization_name: null,
     email: "user@example.com",
     first_name: null,
     last_name: null,
@@ -217,7 +215,6 @@ describe("useRealtimeProfile — app_role claim sync on profile_updated (ADR-012
     deactivated_at: null,
     created_at: "2026-01-01T00:00:00Z",
     updated_at: "2026-01-01T00:00:00Z",
-    org_role: "member",
   });
 
   beforeEach(() => {

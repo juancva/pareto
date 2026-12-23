@@ -31,7 +31,7 @@ vi.mock("../src/use-realtime-profile", () => ({
   useRealtimeProfile: vi.fn(),
 }));
 
-import { useProfile, useUpdateProfile, useUpdateOrganizationName } from "../src/index";
+import { useProfile, useUpdateProfile } from "../src/index";
 import { profileKeys } from "../src/index";
 
 function makeWrapper() {
@@ -48,8 +48,6 @@ function makeWrapper() {
 
 const VALID_PROFILE_RAW = {
   id: "user-abc",
-  organization_id: "org-xyz",
-  organization_name: "Acme Corp",
   email: "maria.garcia@example.com",
   first_name: "Maria",
   last_name: "Garcia",
@@ -61,7 +59,6 @@ const VALID_PROFILE_RAW = {
   deactivated_at: null,
   created_at: "2025-01-15T10:00:00Z",
   updated_at: "2025-03-01T12:00:00Z",
-  org_role: "member" as const,
 };
 
 describe("useProfile", () => {
@@ -87,13 +84,10 @@ describe("useProfile", () => {
       const d = result.current.data;
       if (d == null) throw new Error("still loading");
       expect(d.id).toBe("user-abc");
-      expect(d.organizationId).toBe("org-xyz");
-      expect(d.organizationName).toBe("Acme Corp");
       expect(d.firstName).toBe("Maria");
       expect(d.lastName).toBe("Garcia");
       expect(d.appRole).toBe("standard");
       expect(d.isActive).toBe(true);
-      expect(d.orgRole).toBe("member");
     });
   });
 
@@ -246,49 +240,6 @@ describe("useUpdateProfile", () => {
 
     const { result } = renderHook(() => useUpdateProfile(), { wrapper: Wrapper });
     result.current.mutate({ firstName: "Ana" });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(invalidateSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ queryKey: profileKeys.mine() }),
-    );
-  });
-});
-
-describe("useUpdateOrganizationName", () => {
-  beforeEach(() => vi.clearAllMocks());
-
-  it("calls update_my_organization_name RPC with p_name param", async () => {
-    mockRpc.mockResolvedValue({ data: null, error: null });
-    const { Wrapper } = makeWrapper();
-
-    const { result } = renderHook(() => useUpdateOrganizationName(), { wrapper: Wrapper });
-    result.current.mutate("New Corp Name");
-
-    await waitFor(() => expect(mockRpc).toHaveBeenCalled());
-    expect(mockRpc).toHaveBeenCalledWith("update_my_organization_name", {
-      p_name: "New Corp Name",
-    });
-  });
-
-  it("throws toAppError when RPC returns an error", async () => {
-    const dbErr = { code: "42501", message: "permission denied", details: "", hint: "" };
-    mockRpc.mockResolvedValue({ data: null, error: dbErr });
-    const { Wrapper } = makeWrapper();
-
-    const { result } = renderHook(() => useUpdateOrganizationName(), { wrapper: Wrapper });
-    result.current.mutate("Blocked Corp");
-
-    await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(mockToAppError).toHaveBeenCalledWith(dbErr);
-  });
-
-  it("invalidates profileKeys.mine() on successful mutation", async () => {
-    mockRpc.mockResolvedValue({ data: null, error: null });
-    const { Wrapper, queryClient } = makeWrapper();
-    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
-
-    const { result } = renderHook(() => useUpdateOrganizationName(), { wrapper: Wrapper });
-    result.current.mutate("Verified Corp");
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(invalidateSpy).toHaveBeenCalledWith(

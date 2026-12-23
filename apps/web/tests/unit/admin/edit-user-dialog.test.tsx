@@ -63,7 +63,6 @@ const user: AdminUser = {
   lastName: "User",
   avatarUrl: null,
   appRole: "standard",
-  orgRole: "member",
   isActive: true,
   createdAt: "2026-01-01T00:00:00Z",
   updatedAt: "version-1",

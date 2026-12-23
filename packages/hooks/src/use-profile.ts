@@ -54,20 +54,5 @@ function useUpdateProfile() {
   });
 }
 
-function useUpdateOrganizationName() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async (name: string) => {
-      const supabase = createClient();
-      const { error } = await supabase.rpc("update_my_organization_name", { p_name: name });
-      if (error) throw toAppError(error);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: profileKeys.mine() });
-    },
-  });
-}
-
-export { useProfile, useUpdateProfile, useUpdateOrganizationName };
+export { useProfile, useUpdateProfile };
 export type { UpdateProfileParams };

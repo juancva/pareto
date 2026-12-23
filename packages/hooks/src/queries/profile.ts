@@ -4,22 +4,13 @@ import type { ParetoClient } from "@repo/db/types";
 import { toAppError } from "@repo/db/errors";
 import { parseReply } from "@repo/db/parse-reply";
 import { getPublicStorageUrl, STORAGE_BUCKETS } from "@repo/db/storage";
-import {
-  APP_ROLES,
-  ORG_ROLES,
-  type AppRole,
-  type OrgRole,
-  type ThemePreference,
-  type UserProfile,
-} from "@repo/types/auth";
+import { APP_ROLES, type AppRole, type ThemePreference, type UserProfile } from "@repo/types/auth";
 
 import { profileKeys } from "../query-keys/profile";
 import { CACHE_TIERS } from "../query-config";
 
 interface Profile {
   id: string;
-  organizationId: string | null;
-  organizationName: string | null;
   email: string;
   firstName: string | null;
   lastName: string | null;
@@ -31,13 +22,10 @@ interface Profile {
   deactivatedAt: string | null;
   createdAt: string;
   updatedAt: string;
-  orgRole: OrgRole;
 }
 
 export const profileSchema: z.ZodType<UserProfile> = z.object({
   id: z.string(),
-  organization_id: z.string().nullable(),
-  organization_name: z.string().nullable(),
   email: z.string(),
   first_name: z.string().nullable(),
   last_name: z.string().nullable(),
@@ -49,14 +37,11 @@ export const profileSchema: z.ZodType<UserProfile> = z.object({
   deactivated_at: z.string().nullable(),
   created_at: z.string(),
   updated_at: z.string(),
-  org_role: z.enum(ORG_ROLES),
 });
 
 export function toProfile(raw: UserProfile, supabase: ParetoClient): Profile {
   return {
     id: raw.id,
-    organizationId: raw.organization_id,
-    organizationName: raw.organization_name,
     email: raw.email,
     firstName: raw.first_name,
     lastName: raw.last_name,
@@ -70,7 +55,6 @@ export function toProfile(raw: UserProfile, supabase: ParetoClient): Profile {
     deactivatedAt: raw.deactivated_at,
     createdAt: raw.created_at,
     updatedAt: raw.updated_at,
-    orgRole: raw.org_role,
   };
 }
 

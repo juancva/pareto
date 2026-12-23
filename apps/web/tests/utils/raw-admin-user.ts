@@ -5,7 +5,6 @@ export const RAW_ADMIN_USER = {
   last_name: "Reyes",
   avatar_url: null,
   app_role: "standard",
-  org_role: "member",
   is_active: true,
   created_at: "2025-02-01T00:00:00Z",
   updated_at: "2025-02-02T00:00:00Z",
