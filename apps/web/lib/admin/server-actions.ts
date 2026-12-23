@@ -2,6 +2,7 @@
 
 import { z } from "zod/v4";
 
+import { AppError } from "@repo/db/errors";
 import { env } from "@/lib/env";
 import { type ActionError, actionFail, actionOk, type ActionResult } from "@/lib/actions/types";
 import { failAction, type CodeOverrides } from "@/lib/errors/fail-action";
@@ -187,6 +188,17 @@ async function closeSessions(targetUserId: string, keptSessionId?: string): Prom
   );
 }
 
+async function belongsToAnotherUser(email: string, userId: string): Promise<boolean> {
+  const { data, error } = await createServiceClient()
+    .from("profiles")
+    .select("id")
+    .eq("email", email.toLowerCase())
+    .neq("id", userId)
+    .maybeSingle();
+  if (error) void logError("changeUserEmailAction", error.message, { code: error.code });
+  return data !== null;
+}
+
 async function updateEmailOfVersion(
   userId: string,
   { newEmail, expectedUpdatedAt }: z.infer<typeof changeEmailInputSchema>,
@@ -196,7 +208,14 @@ async function updateEmailOfVersion(
   const { error } = await createServiceClient().auth.admin.updateUserById(userId, {
     email: newEmail,
   });
-  return error && failAction("changeUserEmailAction", error, ADMIN_AUTH_CODES);
+  if (!error) return null;
+
+  const isDuplicate = error.status === 500 && (await belongsToAnotherUser(newEmail, userId));
+  return failAction(
+    "changeUserEmailAction",
+    isDuplicate ? new AppError("email_exists", { cause: error }) : error,
+    ADMIN_AUTH_CODES,
+  );
 }
 
 export async function changeUserEmailAction(input: unknown): Promise<ActionResult<{ ok: true }>> {
