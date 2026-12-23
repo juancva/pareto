@@ -34,6 +34,7 @@ function LinkForm({ initialUrl, initialText, onSave, onRemove }: LinkFormProps) 
           id="rich-text-link-url"
           type="url"
           required
+          aria-required="true"
           pattern={RICH_TEXT_LINK_INPUT_PATTERN}
           title="Start with http://, https:// or mailto:"
           placeholder="https://example.com"

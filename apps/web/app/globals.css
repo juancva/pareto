@@ -144,9 +144,15 @@
   }
 
   [data-slot="form-item"]:has([aria-required="true"]) [data-slot="form-label"]::after,
-  [data-slot="label"]:has(+ [aria-required="true"])::after {
+  [data-slot="label"]:has(+ [aria-required="true"])::after,
+  [aria-required="true"] ~ label::after {
+    content: "*";
     content: "*" / "";
-    @apply text-muted-foreground -ms-1.5;
+    @apply text-muted-foreground;
+  }
+  [data-slot="form-label"]::after,
+  [data-slot="label"]::after {
+    @apply -ms-1.5;
   }
 }
 
