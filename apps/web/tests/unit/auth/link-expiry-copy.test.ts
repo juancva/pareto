@@ -11,9 +11,11 @@ const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
 
 const filesThatMayPromiseATime = [
   ...readdirSync(join(ROOT, TEMPLATES)).map((name) => `${TEMPLATES}/${name}`),
-  ...readdirSync(join(ROOT, "apps/web/components/auth"))
-    .filter((name) => name.endsWith(".tsx"))
-    .map((name) => `apps/web/components/auth/${name}`),
+  ...["auth", "admin"].flatMap((folder) =>
+    readdirSync(join(ROOT, "apps/web/components", folder))
+      .filter((name) => name.endsWith(".tsx"))
+      .map((name) => `apps/web/components/${folder}/${name}`),
+  ),
 ];
 
 const promises = filesThatMayPromiseATime.flatMap((path) =>
@@ -30,6 +32,6 @@ it("says how long a link lasts exactly as Supabase is configured", () => {
     /^\[auth\.email\][^[]*^otp_expiry = (\d+)/m.exec(read("supabase/config.toml"))?.[1],
   );
   expect(configured).toBeGreaterThan(0);
-  expect(promises.length).toBeGreaterThanOrEqual(3);
+  expect(promises.length).toBeGreaterThanOrEqual(4);
   expect(promises.filter(({ seconds }) => seconds !== configured)).toEqual([]);
 });

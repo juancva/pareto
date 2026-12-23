@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import type { Control, FieldValues, Path } from "react-hook-form";
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -11,12 +12,22 @@ interface EmailFieldProps<T extends FieldValues> {
   autoFocus?: boolean;
 }
 
+function useRemoveEmailFromAddress() {
+  useEffect(() => {
+    const address = new URL(window.location.href);
+    if (!address.searchParams.has("email")) return;
+    address.searchParams.delete("email");
+    window.history.replaceState(null, "", address);
+  }, []);
+}
+
 export function EmailField<T extends FieldValues>({
   control,
   name,
   label = "Email",
   autoFocus,
 }: EmailFieldProps<T>) {
+  useRemoveEmailFromAddress();
   return (
     <FormField
       control={control}
@@ -33,7 +44,7 @@ export function EmailField<T extends FieldValues>({
               {...field}
             />
           </FormControl>
-          <FormMessage />
+          <FormMessage role="alert" />
         </FormItem>
       )}
     />

@@ -9,7 +9,6 @@
     "supabase:gen:types": "bash ../../scripts/gen-types.sh",
     "test": "vitest run tests/unit/",
     "test:integration": "vitest run tests/integration/ --no-file-parallelism",
-    "test:ssr": "vitest run tests/integration/ssr-metadata.integration.test.ts",
     "test:e2e": "bash ../../scripts/assert-email-mode.sh && specs=$(find tests/e2e -name '*.spec.ts' | sort) && if [ -z \"$specs\" ]; then echo 'No E2E spec found in tests/e2e' >&2; exit 1; fi && for f in $specs; do printf '\\n=== %s ===\\n' \"$f\"; E2E=1 vitest run \"$f\" || exit 1; done"
   },
   "dependencies": {

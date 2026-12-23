@@ -58,7 +58,7 @@ export function useEditUserForm(user: AdminUser, onClose: () => void) {
 
   const submitValid = form.handleSubmit(async (values) => {
     if (isPromotionWithNewEmail(values)) {
-      form.setError("email", { message: EMAIL_BEFORE_PROMOTION });
+      form.setError("email", { message: EMAIL_BEFORE_PROMOTION }, { shouldFocus: true });
     } else if (changedParts(values, avatar).includes("email")) {
       setAwaitingEmailConfirm(values);
     } else {
@@ -76,8 +76,15 @@ export function useEditUserForm(user: AdminUser, onClose: () => void) {
     await submitValid(event);
   };
 
+  const focusRefusedEmail = (event: Event) => {
+    if (!form.formState.errors.email) return;
+    event.preventDefault();
+    form.setFocus("email");
+  };
+
   return {
     form,
+    focusRefusedEmail,
     setAvatar,
     submit,
     isSaving,

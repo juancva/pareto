@@ -26,7 +26,6 @@ pnpm test:functions    # Edge Functions (Deno), with their types
 # need a local Supabase (and, for E2E, a running app)
 SUPABASE_INTEGRATION=1 pnpm turbo test:integration --filter=@repo/web
 E2E=1 pnpm turbo test:e2e --filter=@repo/web        # how to run it: apps/web/tests/e2e/README.md
-SSR_SMOKE=1 pnpm --filter @repo/web test:ssr        # titles and og tags of a built, running app
 ```
 
 ---

@@ -77,7 +77,6 @@ describe("formatUpdatedAtPhrase", () => {
       layout: "admin",
       timeZone: "UTC",
       now,
-      thresholdDays: 7,
     });
     expect(s).toMatch(/^Last updated /);
     expect(s).toMatch(/hour/);
@@ -91,7 +90,6 @@ describe("formatUpdatedAtPhrase", () => {
       layout: "admin",
       timeZone: "UTC",
       now,
-      thresholdDays: 7,
     });
     expect(s).toMatch(/^Last updated on Jan 1, 2026,/);
   });

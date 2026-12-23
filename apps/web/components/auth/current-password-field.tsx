@@ -40,7 +40,7 @@ export function CurrentPasswordField<T extends FieldValues>({
               {...field}
             />
           </FormControl>
-          <FormMessage />
+          <FormMessage role="alert" />
         </FormItem>
       )}
     />

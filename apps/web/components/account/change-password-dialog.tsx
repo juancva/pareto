@@ -77,13 +77,6 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
   };
 
   const onSubmit = async (values: ChangePasswordWithCurrentValues) => {
-    if (values.currentPassword === values.password) {
-      form.setError("password", {
-        message: "New password must be different from current password",
-      });
-      return;
-    }
-
     try {
       const { otherSessionsClosed } = await changePassword(email, values);
       toast.success(
@@ -94,7 +87,11 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
       onOpenChange(false);
     } catch (err: unknown) {
       const failure = reportFailure("change-password", err);
-      form.setError(FIELD_BY_CODE[failure.code] ?? "root", { message: errorText(failure) });
+      form.setError(
+        FIELD_BY_CODE[failure.code] ?? "root",
+        { message: errorText(failure) },
+        { shouldFocus: true },
+      );
     }
   };
 

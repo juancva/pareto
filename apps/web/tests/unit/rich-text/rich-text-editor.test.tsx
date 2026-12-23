@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { Editor } from "@tiptap/react";
 
 import { RichTextEditor } from "@/components/rich-text-editor";
@@ -60,6 +60,14 @@ function openMenu(name: string) {
 }
 
 beforeAll(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   Element.prototype.scrollIntoView = vi.fn();
   Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
   Range.prototype.getBoundingClientRect = () => new DOMRect();
@@ -95,6 +103,28 @@ describe("RichTextEditor", () => {
     expect(more.getAllByRole("menuitem").map((item) => item.getAttribute("aria-label"))).toEqual([
       "Clear formatting",
     ]);
+  });
+
+  it.each([
+    ["Text styles", "Heading 2"],
+    ["Lists", "Numbered list"],
+    ["More formatting", "Clear formatting"],
+  ])("returns to the text after a choice in %s", async (menu, choice) => {
+    const { textbox } = await renderEditor("<p>Text</p>");
+    fireEvent.click(openMenu(menu).getByRole("menuitem", { name: choice }));
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await waitFor(() => expect(textbox).toHaveFocus());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(textbox).toHaveFocus();
+  });
+
+  it("stays on the toolbar when a menu closes without a choice", async () => {
+    await renderEditor("<p>Text</p>");
+    openMenu("Lists");
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Lists" })).toHaveFocus());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.getByRole("button", { name: "Lists" })).toHaveFocus();
   });
 
   it("keeps a link added from the toolbar", async () => {
