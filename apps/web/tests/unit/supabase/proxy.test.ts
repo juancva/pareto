@@ -392,6 +392,20 @@ describe("updateSession", () => {
       });
     });
 
+    it("keeps the cookies and the headers of an earlier write when Auth writes twice", async () => {
+      mockGetClaims.mockImplementation(async () => {
+        const { cookies } = vi.mocked(createServerClient).mock.lastCall![2];
+        await cookies.setAll!([{ name: "first", value: "1", options: { path: "/" } }], NO_STORE);
+        await cookies.setAll!([{ name: "second", value: "2", options: { path: "/" } }], {});
+        return { data: { claims: null } };
+      });
+
+      const res = await updateSession(makeRequest("/portal/dashboard"));
+
+      expect(res.cookies.getAll().map(({ name }) => name)).toEqual(["first", "second"]);
+      expect(res.headers.get("cache-control")).toBe("private, no-store");
+    });
+
     it("keeps the refreshed session when it redirects a non-admin away from /admin", async () => {
       writeSessionCookie("refreshed", { sub: "user-1", app_role: "standard" });
 

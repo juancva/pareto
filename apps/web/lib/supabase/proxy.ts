@@ -39,7 +39,7 @@ export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
   });
-  let noStoreHeaders: Record<string, string> = {};
+  const noStoreHeaders: Record<string, string> = {};
 
   const supabase = createServerClient(
     env.NEXT_PUBLIC_SUPABASE_URL,
@@ -51,15 +51,17 @@ export async function updateSession(request: NextRequest) {
           return request.cookies.getAll();
         },
         setAll(cookiesToSet, headers) {
-          noStoreHeaders = headers;
+          Object.assign(noStoreHeaders, headers);
+          const alreadyWritten = supabaseResponse.cookies.getAll();
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
           supabaseResponse = NextResponse.next({
             request,
           });
+          alreadyWritten.forEach((cookie) => supabaseResponse.cookies.set(cookie));
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, options),
           );
-          Object.entries(headers).forEach(([name, value]) =>
+          Object.entries(noStoreHeaders).forEach(([name, value]) =>
             supabaseResponse.headers.set(name, value),
           );
         },

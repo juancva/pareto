@@ -74,3 +74,32 @@ it.each([
     expect(/; *secure/i.test(cookie ?? "")).toBe(isSecure);
   }
 });
+
+it("tells a CDN not to store the end of a session that had a sign-in pending", async () => {
+  vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://app.example.com");
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json({ code: "refresh_token_not_found" }, { status: 400 })),
+  );
+  const expired = { ...session, expires_at: NOW - 10 };
+  const cookie = [
+    `sb-127-auth-token=base64-${base64Url(expired)}`,
+    `sb-127-auth-token-flows-code-verifier=base64-${base64Url(["pending-flow"])}`,
+    `sb-127-auth-token-flow-pending-flow-code-verifier=base64-${base64Url("verifier")}`,
+  ].join("; ");
+  const request = new NextRequest("http://localhost:3000/portal/dashboard", {
+    headers: { cookie },
+  });
+
+  const { updateSession } = await import("@/lib/supabase/proxy");
+  const response = await updateSession(request);
+
+  expect(response.headers.get("location")).toContain("/login");
+  expect(response.headers.get("cache-control")).toContain("no-store");
+  const cleared = response.cookies.getAll().filter(({ value }) => value === "");
+  expect(cleared.map(({ name }) => name).sort()).toEqual([
+    "sb-127-auth-token",
+    "sb-127-auth-token-flow-pending-flow-code-verifier",
+    "sb-127-auth-token-flows-code-verifier",
+  ]);
+});
