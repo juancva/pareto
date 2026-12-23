@@ -67,6 +67,10 @@ export async function changeProfile(id, fields) {
   if (!response.ok || rows.length !== 1) throw new Error(`profile change: ${JSON.stringify(rows)}`);
 }
 
+export function backdate(id, createdAt) {
+  sql(`begin; alter table public.profiles disable trigger user; update public.profiles set created_at='${createdAt}' where id='${id}'; alter table public.profiles enable trigger user; commit`);
+}
+
 export function newEmail(label) {
   return `walk-${label}-${randomUUID().slice(0, 8)}@example.com`;
 }

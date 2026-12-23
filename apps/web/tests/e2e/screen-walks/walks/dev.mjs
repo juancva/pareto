@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { openSync } from "node:fs";
-import { PASSWORD, actionLink, createUser, sleep, sql, until } from "../backend.mjs";
+import { PASSWORD, actionLink, backdate, createUser, sleep, until } from "../backend.mjs";
 
 async function withDevServer(run) {
   const log = openSync("walk-output/dev-server.log", "a");
@@ -48,7 +48,7 @@ export const walks = [
     async run({ make, check, note }) {
       const user = await createUser("hydration", { role: "admin", name: ["Ada", "Admin"] });
       const old = await createUser("hydration-old");
-      sql(`update public.profiles set created_at='2026-11-10 03:30:00+00' where id='${old.id}'`);
+      backdate(old.id, "2026-11-10 03:30:00+00");
       await withDevServer(async (origin) => {
         const page = make();
         await page.open(`${origin}/login`);

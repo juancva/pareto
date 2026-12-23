@@ -1,4 +1,4 @@
-import { PASSWORD, createUser, faults, linkIn, mailTo, newEmail, sleep, sql, until } from "../backend.mjs";
+import { PASSWORD, backdate, createUser, faults, linkIn, mailTo, newEmail, sleep, sql, until } from "../backend.mjs";
 import { failRpc, findUser, openLegal, photo, rowAction, signedIn, signedInAdmin, userMenu } from "../actions.mjs";
 
 const email = 'input[name="email"]';
@@ -130,6 +130,43 @@ export const walks = [
     },
   },
   {
+    id: "link-popover-escape",
+    rows: ["new:link address"],
+    async run({ make, check, note }) {
+      const { page } = await signedInAdmin(make, "escape");
+      const counts = [];
+      for (const [name, close] of [
+        ["escape", () => page.run(["press", "Escape"])],
+        ["escape-after-typing", () => page.run(["press", "Escape"])],
+        ["save", () => page.click("Save link")],
+      ]) {
+        await openLegal(page, "terms");
+        if (name === "escape-after-typing") {
+          await page.run(["click", ".ProseMirror"]);
+          await page.run(["press", "Control+End"]);
+          await page.run(["keyboard", "type", " Some text."]);
+        }
+        await page.press('[aria-label="Link"]');
+        await sleep(600);
+        if (name === "save") {
+          await page.fill("#rich-text-link-url", "https://example.com");
+          await page.fill("#rich-text-link-text", "a link");
+        }
+        await page.run(["errors", "--clear"]);
+        await close();
+        await sleep(1200);
+        const errors = await page.run(["errors"]);
+        const focus = await page.js("document.activeElement.className || document.activeElement.tagName");
+        counts.push({ name, errors: errors.split("\n")[0], focus, link: await page.js("document.querySelector('.ProseMirror').innerHTML.includes('https://example.com')") });
+        await page.shot(name);
+      }
+      note("after each way of closing", counts);
+      check("closing the link box throws no error", counts.every(({ errors }) => errors.trim() === ""), counts);
+      check("the focus returns to the text", counts.every(({ focus }) => String(focus).includes("ProseMirror")), counts);
+      check("the link is in the text", counts.at(-1).link === true, counts);
+    },
+  },
+  {
     id: "header-menu",
     rows: ["new:header menu"],
     async run({ make, check, device }) {
@@ -146,16 +183,28 @@ export const walks = [
       await sleep(600);
       const facts = await page.shot("open");
       const text = String(await page.js("document.querySelector('[role=menu]').innerText"));
-      check("the menu has the email, Portal, Account and Log out", [user.email, "Portal", "Account", "Log out"].every((part) => text.includes(part)), text);
+      check("the menu has the email, Account and Log out", [user.email, "Account", "Log out"].every((part) => text.includes(part)), text);
       check("the menu fits the screen", facts.dialogOut.length === 0 && facts.scrollWidth <= facts.clientWidth, facts.dialogOut);
       await page.click("Account", { role: "menuitem" });
       check("Account opens the admin account", (await page.at("/admin/account")).startsWith("/admin/account"));
       await sleep(1000);
+      await page.open("/portal/dashboard");
+      await sleep(2000);
       await page.press('header [aria-label^="Open user menu"]');
-      await sleep(400);
-      await page.click("Portal", { role: "menuitem" });
-      check("Portal opens the portal", (await page.at("/portal/dashboard")).startsWith("/portal/dashboard"));
+      await sleep(600);
       await page.shot("portal");
+      await page.click("Admin Portal", { role: "menuitem" });
+      check("Admin Portal opens the admin area", (await page.at("/admin/users")).startsWith("/admin/users"));
+      await sleep(1000);
+      await page.press('header [aria-label^="Open user menu"]');
+      await sleep(500);
+      await page.click("Log out", { role: "menuitem" });
+      check("Log out signs out", (await page.at("/login")).startsWith("/login"));
+      await page.open("/admin/users");
+      await page.at("/login?");
+      await page.login(user.email);
+      await page.open("/admin/users");
+      await sleep(1500);
       if (device === "mobile") {
         await page.press('[data-sidebar="trigger"]');
         await sleep(900);
@@ -356,7 +405,7 @@ export const walks = [
       const entry = `zone-${device}`;
       sql(`insert into public.audit_logs (action, entity_type, entity_id, created_at) values ('login', 'zone', '${entry}', '2026-12-10 03:30:00+00')`);
       const old = await createUser("zone-old");
-      sql(`update public.profiles set created_at='2026-11-10 03:30:00+00' where id='${old.id}'`);
+      backdate(old.id, "2026-11-10 03:30:00+00");
       for (const [zone, row, detail, day, joined] of [
         ["America/Bogota", /Dec 9, 2026, 10:30\sPM/, /Wed, Dec 9, 2026, 10:30:00\sPM/, "Dec 9, 2026", "Nov 9, 2026"],
         ["Pacific/Auckland", /Dec 10, 2026, 4:30\sPM/, /Thu, Dec 10, 2026, 4:30:00\sPM/, "Dec 10, 2026", "Nov 10, 2026"],
