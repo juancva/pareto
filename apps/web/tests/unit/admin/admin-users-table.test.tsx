@@ -113,6 +113,16 @@ describe("AdminUsersTable", () => {
     await expectLastRequest({ p_page, p_page_size: 10 });
   });
 
+  it("shows the search of the address in the box", async () => {
+    open("?search=zoe");
+    await screen.findByText("Zoe Test");
+    expect(screen.getByRole("textbox", { name: "Search users" })).toHaveValue("zoe");
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    await waitFor(() =>
+      expect(screen.getByRole("textbox", { name: "Search users" })).toHaveValue(""),
+    );
+  });
+
   it("starts at the first page when the page size changes", async () => {
     open("?page=2");
     fireEvent.keyDown(await screen.findByRole("combobox", { name: "Rows per page" }), {
