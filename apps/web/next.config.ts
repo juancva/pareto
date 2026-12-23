@@ -62,6 +62,13 @@ const securityHeaders = [
   },
 ];
 
+const PAGES = "/((?!_next/|api/)[^.]*)";
+
+const neverReusedByTheBrowser = {
+  key: "Cache-Control",
+  value: "private, no-cache, no-store, max-age=0, must-revalidate",
+};
+
 const nextConfig: NextConfig = {
   turbopack: {
     root: "../..",
@@ -95,6 +102,10 @@ const nextConfig: NextConfig = {
       {
         source: "/(.*)",
         headers: securityHeaders,
+      },
+      {
+        source: PAGES,
+        headers: [neverReusedByTheBrowser],
       },
     ];
   },

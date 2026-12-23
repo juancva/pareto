@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { unstable_getResponseFromNextConfig as responseFor } from "next/experimental/testing/server";
 import nextConfig from "@/next.config";
 import { ADMIN_ROUTES } from "@/lib/routes";
 
@@ -41,6 +42,29 @@ describe("next.config security headers", () => {
     expect(features).not.toContain("sensors=()");
     expect(features).not.toContain("interest-cohort=()");
   });
+});
+
+describe("next.config page caching", () => {
+  const cacheControl = async (path: string) => {
+    const response = await responseFor({ url: `https://app.example.com${path}`, nextConfig });
+    return response.headers.get("Cache-Control");
+  };
+
+  it.each(["/", "/login", "/sign-up", "/sign-up?_rsc=abc", "/legal/terms", "/admin/users"])(
+    "never lets the browser reuse %s, or a live refresh shows the version before the last one",
+    async (path) => {
+      expect(await cacheControl(path)).toBe(
+        "private, no-cache, no-store, max-age=0, must-revalidate",
+      );
+    },
+  );
+
+  it.each(["/_next/static/chunks/main.js", "/api/auth/logout", "/marketing/hero.webp"])(
+    "leaves %s with its own caching",
+    async (path) => {
+      expect(await cacheControl(path)).toBeNull();
+    },
+  );
 });
 
 describe("the PostHog permission in the Content-Security-Policy", () => {
