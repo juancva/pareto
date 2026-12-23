@@ -92,7 +92,7 @@ function useProfileEditor(profile: Profile) {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const isBusy = updateProfile.isPending || avatar.isUploading;
 
-  const save = async (names: z.infer<typeof profileSchema>) => {
+  const save = async (names: Partial<z.infer<typeof profileSchema>>) => {
     const avatarUrl = avatar.isRemoved ? null : await avatar.upload();
     await saveWithAvatar(
       {
@@ -113,7 +113,9 @@ function useProfileEditor(profile: Profile) {
     if (isBusy) return;
     setSubmitError(null);
 
-    const parsed = profileSchema.safeParse({
+    const isNameChanged =
+      firstName.value !== (profile.firstName ?? "") || lastName.value !== (profile.lastName ?? "");
+    const parsed = (isNameChanged ? profileSchema : z.object({})).safeParse({
       firstName: firstName.value,
       lastName: lastName.value,
     });
