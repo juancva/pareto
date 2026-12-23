@@ -2,14 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@repo/db";
-import { toAppError, type AppError, type AppErrorCode } from "@repo/db/errors";
+import { toAppError, type AppError } from "@repo/db/errors";
+import { LINK_NOT_CHECKED } from "@/lib/auth/confirm-link";
 import { reportFailure } from "@/lib/errors/report-failure";
-
-const LINK_NOT_CHECKED: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
-  "network",
-  "unavailable",
-  "rate_limited",
-]);
 
 export interface RecoverySession {
   hasSession: boolean | null;

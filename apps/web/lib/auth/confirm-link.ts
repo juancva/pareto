@@ -1,3 +1,4 @@
+import type { AppErrorCode } from "@repo/db/errors";
 import { DEFAULT_AUTHENTICATED_ROUTE, validateRedirectUrl } from "@/lib/auth/redirect";
 
 const CONFIRM_LINK_TYPES = [
@@ -16,6 +17,12 @@ export const isSignupLink = (type: ConfirmLinkType): boolean =>
 
 export const opensNewAccount = (type: ConfirmLinkType): boolean =>
   isSignupLink(type) || type === "invite";
+
+export const LINK_NOT_CHECKED: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
+  "network",
+  "unavailable",
+  "rate_limited",
+]);
 
 export interface ConfirmLink {
   tokenHash: string;

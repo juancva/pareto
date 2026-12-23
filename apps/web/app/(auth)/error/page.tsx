@@ -17,6 +17,7 @@ const CODE_BY_REASON = new Map<string, AppErrorCode>([
   ["oauth-failed", "oauth_failed"],
   ["invalid-params", "link_incomplete"],
   ["rate-limited", "rate_limited"],
+  ["unavailable", "unavailable"],
 ]);
 
 async function ErrorContent({

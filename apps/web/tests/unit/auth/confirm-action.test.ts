@@ -1,5 +1,6 @@
 import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 import { redirect } from "next/navigation";
+import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
 
 const { mockVerifyOtp, mockGetClaims, mockRpc, mockLogError, mockCompleteSignup, mockSignOut } =
   vi.hoisted(() => ({
@@ -126,13 +127,26 @@ describe("confirmEmailLinkAction", () => {
       expect(mockVerifyOtp).toHaveBeenCalledTimes(8);
     });
 
-    it("does not count a failure of Supabase as a bad link", async () => {
-      requestHeaders = from("203.0.113.10");
-      mockVerifyOtp.mockResolvedValue({ data: {}, error: { message: "service down" } });
-      for (let call = 0; call < 8; call += 1) {
-        await expect(attempt()).rejects.toThrow("/error?reason=otp-failed");
-      }
-    });
+    it.each([
+      ["did not answer", "203.0.113.10", new AuthRetryableFetchError("raw", 0), "unavailable"],
+      ["is down", "203.0.113.11", new AuthRetryableFetchError("raw", 503), "unavailable"],
+      [
+        "is busy",
+        "203.0.113.12",
+        new AuthApiError("raw", 429, "over_request_rate_limit"),
+        "rate-limited",
+      ],
+    ])(
+      "never blames or counts the link when Supabase %s",
+      async (_state, address, error, reason) => {
+        requestHeaders = from(address);
+        mockVerifyOtp.mockResolvedValue({ data: {}, error });
+        for (let call = 0; call < 8; call += 1) {
+          await expect(attempt()).rejects.toThrow(`/error?reason=${reason}`);
+        }
+        expect(mockVerifyOtp).toHaveBeenCalledTimes(8);
+      },
+    );
 
     it("blocks nobody when the address is unknown", async () => {
       requestHeaders = new Headers({ "user-agent": "vitest" });

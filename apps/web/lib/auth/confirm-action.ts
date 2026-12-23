@@ -4,7 +4,13 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { completeSignup } from "@/lib/auth/complete-signup";
 import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
-import { isSignupLink, opensNewAccount } from "@/lib/auth/confirm-link";
+import { toAppError } from "@repo/db/errors";
+import {
+  isSignupLink,
+  LINK_NOT_CHECKED,
+  opensNewAccount,
+  type ConfirmLink,
+} from "@/lib/auth/confirm-link";
 import { requireConfirmLink } from "@/lib/auth/require-confirm-link";
 import { getAppRoleClaim, resolveDestination } from "@/lib/auth/resolve-destination";
 import { logError } from "@/lib/logging";
@@ -35,6 +41,13 @@ function expiredConfirmationHref(next: string): string {
     : `${page}&return-url=${encodeURIComponent(next)}`;
 }
 
+function failedLinkHref(error: unknown, { type, next }: ConfirmLink): string {
+  const { code } = toAppError(error);
+  if (code === "rate_limited") return "/error?reason=rate-limited";
+  if (LINK_NOT_CHECKED.has(code)) return "/error?reason=unavailable";
+  return isSignupLink(type) ? expiredConfirmationHref(next) : "/error?reason=otp-failed";
+}
+
 type ConfirmedLink = { destination: string } | { otherAddressPending: true };
 
 export async function confirmEmailLinkAction(
@@ -55,7 +68,7 @@ export async function confirmEmailLinkAction(
   if (error?.code !== "otp_expired") returnAttempt(failedLinksKey);
   if (error) {
     void logVisitorError(requestHeaders, "auth/confirm", error.message, { type });
-    redirect(isSignupLink(type) ? expiredConfirmationHref(next) : "/error?reason=otp-failed");
+    redirect(failedLinkHref(error, link));
   }
 
   if (type === "recovery") {
