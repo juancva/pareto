@@ -166,14 +166,7 @@ Badge helpers in `apps/web/lib/admin/utils.ts`:
 | active      | `outline`     |                                      |
 | deactivated | `destructive` |                                      |
 
-Settings tabs keep the active tab in the URL, never in `useState`. Values are kebab-case and each tab is a separate component. Two forms exist today:
-
-| Area                                                          | Form                                                              |
-| ------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Account (`/admin/account/profile`, `/portal/account/profile`) | Route segments via `[[...tab]]`, validated against `ACCOUNT_TABS` |
-| `/admin/settings`                                             | `?tab=` via nuqs                                                  |
-
-Which one a new settings page should use is not decided: ask.
+Settings tabs are route segments (`/admin/settings/legal`, `/portal/account/profile`): a `[[...tab]]` page and `components/route-tabs.tsx`, never `?tab=` or `useState`, so each tab has its own link, title and breadcrumb. Each tab is a separate component.
 
 Destructive actions: `AlertDialog` only (title + email/name + consequences + `isPending` confirm). Never `window.confirm()`.
 

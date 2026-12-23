@@ -81,4 +81,11 @@ describe("buildCrumbs", () => {
     expect(crumbs[0]).toEqual({ label: "Account", href: "/portal/account" });
     expect(crumbs[1]).toEqual({ label: "Security", href: "/portal/account/security" });
   });
+
+  it("shows the settings tab in the trail", () => {
+    expect(buildCrumbs("/admin/settings/legal")).toEqual([
+      { label: "Settings", href: "/admin/settings" },
+      { label: "Legal", href: "/admin/settings/legal" },
+    ]);
+  });
 });
