@@ -251,6 +251,29 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
       expect(await isStored("files", paths[2])).toBe(true);
     }, 60_000);
 
+    it("removes the photos that a profile no longer uses, and keeps the saved one", async () => {
+      const upload = async () => {
+        const path = `${ownerId}/${randomUUID()}.webp`;
+        const { error } = await owner.storage
+          .from("avatars")
+          .upload(path, new Blob(["x"], { type: "image/webp" }));
+        expect(error).toBeNull();
+        return path;
+      };
+      const [saved, unused] = [await upload(), await upload()];
+      const { error } = await owner.rpc("update_my_profile", { p_avatar_url: saved });
+      expect(error).toBeNull();
+      makeADayOld(ownerId);
+      const recent = await upload();
+
+      await runScheduledStepUntilGone([["avatars", unused]]);
+      expect([await isStored("avatars", saved), await isStored("avatars", recent)]).toEqual([
+        true,
+        true,
+      ]);
+      await service.storage.from("avatars").remove([saved, recent]);
+    }, 60_000);
+
     it("leaves no file and no photo of a deleted user", async () => {
       const leaving = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
       const leavingId = await signUp(leaving);
@@ -284,6 +307,33 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     }, 60_000);
   });
 
+  it("lets nobody but the owner list the photos of a folder", async () => {
+    const photo = `${ownerId}/${randomUUID()}.webp`;
+    const uploaded = await owner.storage
+      .from("avatars")
+      .upload(photo, new Blob(["x"], { type: "image/webp" }));
+    expect(uploaded.error).toBeNull();
+
+    const listedBy = async (client: SupabaseClient, folder: string) =>
+      (await client.storage.from("avatars").list(folder)).data?.map(({ name }) => name);
+    expect(await listedBy(owner, ownerId)).toContain(photo.split("/")[1]);
+    expect(await listedBy(stranger, ownerId)).toEqual([]);
+    expect(await listedBy(stranger, "")).not.toContain(ownerId);
+    await service.storage.from("avatars").remove([photo]);
+  });
+
+  it("stops logging uploads that one user reports without end", async () => {
+    const strangerId = userIds[1];
+    const report = () =>
+      stranger.rpc("log_storage_integration", { p_operation: "avatar_upload", p_success: false });
+    for (let call = 0; call < 12; call += 1) expect((await report()).error).toBeNull();
+    const logged = await service
+      .from("integration_logs")
+      .select("id")
+      .eq("request_summary", `avatar_upload uid=${strangerId}`);
+    expect(logged.data).toHaveLength(10);
+  });
+
   it("refuses a row that points outside its owner's folder", async () => {
     for (const target of [
       { bucket: "avatars", storage_path: `${userIds[1]}/photo.webp` },
@@ -301,9 +351,17 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     }
   });
 
-  it("refuses every storage function to a deactivated user", async () => {
+  it("refuses every storage function and every private file to a deactivated user", async () => {
     const created = await call("storage-create-upload-url", { ...UPLOAD, bucket: "files" });
-    const { fileId } = created.data;
+    const { fileId, path } = created.data;
+    pathsToRemove.push(path);
+    await putObject("files", created.data, CONTENT);
+    const readable = async () => ({
+      rows: (await owner.from("user_files").select("id").eq("id", fileId)).data?.length,
+      object: (await owner.storage.from("files").download(path)).data !== null,
+    });
+    expect(await readable()).toEqual({ rows: 1, object: true });
+
     const { error } = await service
       .from("profiles")
       .update({ is_active: false, deactivated_at: new Date().toISOString() })
@@ -322,5 +380,6 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
       }),
     ).toEqual(refused);
     expect(await call("storage-delete-file", { fileId })).toEqual(refused);
+    expect(await readable()).toEqual({ rows: 0, object: false });
   });
 });
