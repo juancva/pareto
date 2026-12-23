@@ -22,13 +22,12 @@ supabase/.temp
 trees
 plan-status.yml
 
-# Pareto-specific CLAUDE.md (forkers get CLAUDE.md.template renamed)
+# Pareto-specific CLAUDE.md (forkers get CLAUDE.md.template renamed; AGENTS.md links to it)
 CLAUDE.md
 
 # Pareto-specific content (not part of the template)
 .scratch
 dogfood-output
-AGENTS.md
 skills-lock.json
 .worktreeinclude
 

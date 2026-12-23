@@ -8,6 +8,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -194,7 +195,10 @@ describe.each(CHECKOUT_CONFIGS)(
         write(join(template, "package.json"), '{"name":"template"}\n');
         write(join(template, "docs/kept.md"), "kept\n");
         write(join(template, "excluded/tracked.md"), "excluded\n");
-        write(join(template, ".templateignore"), "excluded\n");
+        write(join(template, ".templateignore"), `${readCheckout(".templateignore")}\nexcluded\n`);
+        write(join(template, "CLAUDE.md"), "rules of the template\n");
+        write(join(template, "CLAUDE.md.template"), "rules of the project\n");
+        symlinkSync("CLAUDE.md", join(template, "AGENTS.md"));
         write(join(template, ".gitignore"), ".env\n");
         write(join(template, "supabase/config.toml"), configWith(checkoutConfig, base));
         for (const file of ["supabase/functions/.env.example", "apps/web/.env.example"]) {
@@ -257,6 +261,10 @@ describe.each(CHECKOUT_CONFIGS)(
 
       it("does not copy a tracked path listed in .templateignore", () => {
         expect(existsSync(join(project, "excluded/tracked.md"))).toBe(false);
+      });
+
+      it.each(["CLAUDE.md", "AGENTS.md"])("gives agents that read %s the project rules", (file) => {
+        expect(readFileSync(join(project, file), "utf8")).toBe("rules of the project\n");
       });
 
       it("copies the committed config, not local edits hidden by skip-worktree", () => {
