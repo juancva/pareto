@@ -70,6 +70,11 @@ describe("/confirm page", () => {
     expect(mockConfirmAction).not.toHaveBeenCalled();
   });
 
+  it("tells a signed-out person to approve an email change only if they asked for it", async () => {
+    await openLink({ token_hash: "hash", type: "email_change" });
+    expect(screen.getByText(/only if you asked for this change/)).toBeInTheDocument();
+  });
+
   it("submits what the emailed link carried, with the versions the page shows", async () => {
     await openLink({
       token_hash: "hash",

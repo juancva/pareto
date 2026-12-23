@@ -96,7 +96,12 @@ describe("confirmEmailLinkAction", () => {
     const from = (address: string) => new Headers({ "x-forwarded-for": address });
     const attempt = () => confirmLink(makeForm({ token_hash: "junk", type: "recovery" }));
 
-    beforeEach(() => mockVerifyOtp.mockResolvedValue({ data: {}, error: { message: "expired" } }));
+    beforeEach(() =>
+      mockVerifyOtp.mockResolvedValue({
+        data: {},
+        error: { code: "otp_expired", message: "expired" },
+      }),
+    );
     afterEach(() => {
       requestHeaders = new Headers({ "user-agent": "vitest" });
     });
@@ -119,6 +124,14 @@ describe("confirmEmailLinkAction", () => {
       mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: null });
       for (let call = 0; call < 8; call += 1) await attempt();
       expect(mockVerifyOtp).toHaveBeenCalledTimes(8);
+    });
+
+    it("does not count a failure of Supabase as a bad link", async () => {
+      requestHeaders = from("203.0.113.10");
+      mockVerifyOtp.mockResolvedValue({ data: {}, error: { message: "service down" } });
+      for (let call = 0; call < 8; call += 1) {
+        await expect(attempt()).rejects.toThrow("/error?reason=otp-failed");
+      }
     });
 
     it("blocks nobody when the address is unknown", async () => {

@@ -34,7 +34,8 @@ const COPY_BY_TYPE: Record<ConfirmLinkType, LinkCopy> = {
   },
   magiclink: { description: "Sign in to your account on this device.", button: "Sign in" },
   email_change: {
-    description: "Approve the change of the email of your account.",
+    description:
+      "This changes the email you sign in with. Approve it only if you asked for this change.",
     button: "Approve email change",
   },
 };

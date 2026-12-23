@@ -52,11 +52,11 @@ export async function confirmEmailLinkAction(
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
+  if (error?.code !== "otp_expired") returnAttempt(failedLinksKey);
   if (error) {
     void logVisitorError(requestHeaders, "auth/confirm", error.message, { type });
     redirect(isSignupLink(type) ? expiredConfirmationHref(next) : "/error?reason=otp-failed");
   }
-  returnAttempt(failedLinksKey);
 
   if (type === "recovery") {
     const sep = next.includes("?") ? "&" : "?";
