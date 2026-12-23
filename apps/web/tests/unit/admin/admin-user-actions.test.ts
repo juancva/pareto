@@ -345,6 +345,7 @@ describe("sendPasswordResetEmailAction", () => {
         "sendPasswordResetEmailAction",
         "rate limit",
         expect.objectContaining({ providerCode: "over_email_send_rate_limit" }),
+        { alert: false },
       );
       expect(mockLogAudit).not.toHaveBeenCalled();
     });
@@ -598,6 +599,7 @@ describe("changeUserEmailAction", () => {
         "changeUserEmailAction",
         "boom",
         expect.objectContaining({ reference: res.error?.reference }),
+        { alert: true },
       );
     });
   });

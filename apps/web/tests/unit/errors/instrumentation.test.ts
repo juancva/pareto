@@ -25,14 +25,15 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("an error that no code on the server handled", () => {
-  it("is logged under the reference that the error screen shows, without the request", async () => {
+  it("is logged and alerted under the reference that the error screen shows, without the request", async () => {
     const crash = Object.assign(new Error("raw detail"), { digest: "3141592653" });
     await onRequestError(crash, request, context);
-    expect(logError).toHaveBeenCalledExactlyOnceWith("next/render", "raw detail", {
-      reference: "3141592653",
-      route: "/portal/account",
-      method: "GET",
-    });
+    expect(logError).toHaveBeenCalledExactlyOnceWith(
+      "next/render",
+      "raw detail",
+      { reference: "3141592653", route: "/portal/account", method: "GET" },
+      { alert: true },
+    );
   });
 
   it.each([

@@ -78,6 +78,7 @@ describe("requireActiveUserAction", () => {
       "action-guards/get_my_profile",
       "boom",
       expect.objectContaining({ code: "unexpected", providerCode: "X" }),
+      { alert: true },
     );
   });
 

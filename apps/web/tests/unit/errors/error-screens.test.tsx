@@ -33,9 +33,10 @@ describe.each([
     expect(retry).toHaveBeenCalledOnce();
   });
 
-  it("shows the digest of a server error, which is what the server log has", () => {
+  it("shows the digest of a server error, which is what the server log has, and does not report it again", () => {
     render(<Screen error={Object.assign(new Error(RAW), { digest: "123456" })} retry={vi.fn()} />);
     expect(screen.getByRole("alert")).toHaveTextContent("Reference: 123456");
+    expect(mockReportError).not.toHaveBeenCalled();
   });
 });
 

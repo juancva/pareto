@@ -21,7 +21,17 @@ describe("failAction", () => {
       "orders.create",
       RAW,
       expect.objectContaining({ reference: result.error.reference }),
+      { alert: true },
     );
+  });
+
+  it.each([
+    ["the user can fix", { code: "23505", message: RAW }],
+    ["the server refuses", { code: "42501", message: RAW }],
+    ["is an outage", { code: "", message: "fetch failed" }],
+  ])("logs a failure that %s without an alert", (_why, error) => {
+    failAction("orders.create", error);
+    expect(mockLogError.mock.calls[0]?.[3]).toEqual({ alert: false });
   });
 
   it("gives no reference for a failure the user can fix", () => {

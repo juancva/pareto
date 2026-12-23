@@ -16,6 +16,11 @@ export function failAction(
   const shown = overrides[providerCode ?? ""] ?? SERVER_LOST_ITS_CONNECTION[code] ?? code;
   const { reference } = new AppError(shown);
 
-  void logError(source, message, { code: shown, providerCode, reference });
+  void logError(
+    source,
+    message,
+    { code: shown, providerCode, reference },
+    { alert: shown === "unexpected" },
+  );
   return actionFail(shown, reference);
 }

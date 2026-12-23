@@ -15,5 +15,6 @@ export const onRequestError: Instrumentation.onRequestError = async (error, requ
       route: context.routePath,
       method: request.method,
     },
+    { alert: true },
   );
 };

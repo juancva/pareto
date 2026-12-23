@@ -22,7 +22,8 @@ export function actionOk<T>(data: T): ActionSuccess<T> {
 
 export function unwrapAction<T>(result: ActionResult<T>): T {
   if (result.error) {
-    throw new AppError(result.error.code, { reference: result.error.reference });
+    const { code, reference } = result.error;
+    throw new AppError(code, { reference, cause: reference && { digest: reference } });
   }
   return result.data;
 }
