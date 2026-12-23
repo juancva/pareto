@@ -13,9 +13,9 @@ import { checkShownTerms } from "@/lib/auth/check-shown-terms";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { signUpSchema, type SignUpValues } from "@repo/validators";
 import { authPageHref } from "@/lib/auth/auth-page-href";
-import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import { requestWelcomeEmail } from "@/lib/auth/request-welcome-email";
 import { signupRedirectTo } from "@/lib/auth/signup-redirect";
+import { useReturnUrl } from "@/lib/auth/use-return-url";
 import { recordConsent } from "@/lib/auth/server-actions";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
@@ -63,9 +63,7 @@ export function SignUpForm({ shownVersions, className, ...props }: SignUpFormPro
   const asksForTerms = shownVersions !== null;
   const router = useRouter();
   const searchParams = useSearchParams();
-
-  const rawReturn = searchParams.get("return-url") ?? searchParams.get("returnUrl");
-  const returnUrl = validateRedirectUrl(rawReturn, DEFAULT_AUTHENTICATED_ROUTE);
+  const returnUrl = useReturnUrl();
 
   const [acceptedVersions, setAcceptedVersions] = useState<string | null>(null);
   const termsAccepted = !asksForTerms || acceptedVersions === shownVersions;
