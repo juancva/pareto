@@ -37,7 +37,11 @@ Run it before a production deploy, and the smoke test right after. Before the fi
     o.bucket_id = 'avatars'
     AND split_part(o.name, '/', 1) ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
     AND NOT EXISTS (
-      SELECT 1 FROM auth.users u WHERE u.id::text = split_part(o.name, '/', 1)
+      SELECT 1
+      FROM auth.users u
+      LEFT JOIN public.profiles p ON p.id = u.id
+      WHERE u.id::text = split_part(o.name, '/', 1)
+        AND (p.id IS NULL OR position(o.name IN COALESCE(p.avatar_url, '')) > 0)
     )
   )
   ORDER BY o.created_at;
@@ -50,6 +54,7 @@ Run it before a production deploy, and the smoke test right after. Before the fi
 **Auth and email**
 
 - [ ] The `app_role` hook and the send-email hook are enabled in the dashboard
+- [ ] "Confirm email" and "Secure email change" are both on in the dashboard. Without either one, a stolen session can move the account to another address
 - [ ] The "Email address changed" notification is on in the dashboard
 - [ ] The sending domain is verified in Resend, with SPF, DKIM and DMARC
 - [ ] The project has its first admin. Every sign-up is `standard` and only an admin can change a role, so the first one is made by hand, once. Sign up in the app with your own address, confirm it and log in. Then run this in the SQL editor of the production project, and log out and in again. It returns one row; with none, nothing changed. Name every later admin in `/admin/users`
@@ -103,9 +108,15 @@ In a private window, with a test account, never a real customer's:
      curl -X POST -H 'content-type: multipart/form-data; boundary=x' --data 'broken' https://<domain>/login
      ```
 
-   - The person confirms both alerts.
+   - Edge Functions: set `NEXT_PUBLIC_POSTHOG_KEY` in the function secrets too, with the host if you use it. Then send a request without a signature. The function refuses it, records it at most once a minute, and sends nothing:
 
-   PostHog receives the uncaught errors of the Next.js server and the ones logged with `alert: true`. It does not receive the errors of Edge Functions and scheduled jobs, nor the server errors logged without `alert: true`: those are only in `system_logs`.
+     ```bash
+     curl -X POST --data '{}' https://<ref>.supabase.co/functions/v1/send-email-hook
+     ```
+
+   - The person confirms the three alerts.
+
+   PostHog receives the uncaught errors of the Next.js server and the ones logged with `alert: true`. From Edge Functions it receives what goes through `trackError`, at most ten a minute for each message, without the context. It does not receive the errors of a scheduled job inside the database, nor the server errors logged without `alert: true`: those are only in `system_logs`. A function that only calls `logger.error` leaves its line in the function logs.
 
 Then delete the test account. If a step fails, stop and roll back in Vercel; migrations do not roll back by themselves.
 

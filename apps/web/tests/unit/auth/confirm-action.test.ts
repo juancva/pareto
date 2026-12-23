@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 import { redirect } from "next/navigation";
 
 const { mockVerifyOtp, mockGetClaims, mockRpc, mockLogError, mockCompleteSignup, mockSignOut } =
@@ -18,7 +18,7 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
-const requestHeaders = new Headers({ "user-agent": "vitest" });
+let requestHeaders = new Headers({ "user-agent": "vitest" });
 vi.mock("next/headers", () => ({ headers: () => Promise.resolve(requestHeaders) }));
 
 vi.mock("@/lib/logging", () => ({
@@ -89,6 +89,43 @@ describe("confirmEmailLinkAction", () => {
     ])("sends an admin with a %s link to %s (ADR-0129)", async (type, destination) => {
       mockGetClaims.mockResolvedValue({ data: { claims: { app_role: "admin" } } });
       expect(await confirmLink(makeForm({ token_hash: "hash", type }))).toEqual({ destination });
+    });
+  });
+
+  describe("a visitor who tries links at random", () => {
+    const from = (address: string) => new Headers({ "x-forwarded-for": address });
+    const attempt = () => confirmLink(makeForm({ token_hash: "junk", type: "recovery" }));
+
+    beforeEach(() => mockVerifyOtp.mockResolvedValue({ data: {}, error: { message: "expired" } }));
+    afterEach(() => {
+      requestHeaders = new Headers({ "user-agent": "vitest" });
+    });
+
+    it("stops reaching Supabase after five failures at once, without blocking anyone else", async () => {
+      requestHeaders = from("203.0.113.7");
+      const results = await Promise.allSettled(Array.from({ length: 20 }, attempt));
+      const blocked = results.filter((result) =>
+        String((result as PromiseRejectedResult).reason).includes("rate-limited"),
+      );
+      expect(blocked).toHaveLength(15);
+      expect(mockVerifyOtp).toHaveBeenCalledTimes(5);
+
+      requestHeaders = from("203.0.113.8");
+      await expect(attempt()).rejects.toThrow("/error?reason=otp-failed");
+    });
+
+    it("does not count the links that work", async () => {
+      requestHeaders = from("203.0.113.9");
+      mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: null });
+      for (let call = 0; call < 8; call += 1) await attempt();
+      expect(mockVerifyOtp).toHaveBeenCalledTimes(8);
+    });
+
+    it("blocks nobody when the address is unknown", async () => {
+      requestHeaders = new Headers({ "user-agent": "vitest" });
+      for (let call = 0; call < 8; call += 1) {
+        await expect(attempt()).rejects.toThrow("/error?reason=otp-failed");
+      }
     });
   });
 

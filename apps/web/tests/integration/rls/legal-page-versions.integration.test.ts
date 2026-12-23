@@ -219,6 +219,16 @@ describe.skipIf(!RUN)("versions of the legal pages (integration)", () => {
       });
     });
 
+    it("keeps one row per version, however many times it is accepted, even at once", async () => {
+      const version = await shownVersion();
+      const repeated = await Promise.all(Array.from({ length: 5 }, () => accept(version)));
+      expect(repeated.map(({ error }) => error)).toEqual([null, null, null, null, null]);
+      const rows = (await consents()).filter(
+        ({ document_version }) => document_version === String(version),
+      );
+      expect(rows).toHaveLength(1);
+    });
+
     it("records nothing when the page was published again between showing and accepting it", async () => {
       const shown = await shownVersion();
       await publish(newText());

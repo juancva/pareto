@@ -101,7 +101,7 @@ web3 = 30
 
 [auth.email]
 enable_signup = true
-double_confirm_changes = false
+double_confirm_changes = true
 enable_confirmations = false
 secure_password_change = false
 require_current_password = true
