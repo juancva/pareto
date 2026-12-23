@@ -138,7 +138,7 @@ export const walks = [
   },
   {
     id: "link-popover-escape",
-    rows: ["new:link address"],
+    rows: ["N196"],
     async run({ make, check, note }) {
       const { page } = await signedInAdmin(make, "escape");
       const counts = [];
@@ -512,7 +512,7 @@ export const walks = [
   },
   {
     id: "audit-of-a-deleted-user",
-    rows: ["new:deleted user"],
+    rows: ["N169"],
     async run({ make, check, note, device }) {
       const { user: gone, page: theirs } = await signedIn(make, "deleted");
       await sleep(1500);
@@ -554,7 +554,7 @@ export const walks = [
   },
   {
     id: "search-without-accents",
-    rows: ["new:accent search"],
+    rows: ["new:accent search", "N195"],
     async run({ make, check, note }) {
       const person = await createUser("accent", { name: ["Zoraida", "Martínez"] });
       const { page } = await signedInAdmin(make, "accent-admin");
@@ -576,7 +576,7 @@ export const walks = [
   },
   {
     id: "auth-is-down",
-    rows: ["new:Auth outage"],
+    rows: ["N170"],
     forcedErrors: /AuthRetryableFetchError|Failed to load resource/,
     async run({ make, check, note, device }) {
       const { page } = await signedInAdmin(make, "outage");
@@ -602,9 +602,9 @@ export const walks = [
         check(`${name}: nothing was saved`, saved() === before, saved());
         await page.shot(name);
         await faults.clear("auth");
-        const log = sql(`select source || ' | ' || message || ' | ' || coalesce(context->>'reference', 'none') from public.system_logs where id > ${logged} and source like 'action-guards%'`);
+        const log = sql(`select source || ' | ' || message || ' | ' || coalesce(context->>'code', 'none') from public.system_logs where id > ${logged} and source like 'action-guards%'`);
         note(`${name}: log`, log);
-        check(`${name}: the log has the outage with a reference`, log !== "" && !log.includes("| none"), log);
+        check(`${name}: the log has the outage once`, log.split("\n").length === 1 && log.endsWith("| unavailable"), log);
       }
       await page.click("Save");
       await page.see("App name updated.");
@@ -619,7 +619,7 @@ export const walks = [
   },
   {
     id: "broken-form-to-login",
-    rows: ["new:broken multipart"],
+    rows: ["N167"],
     devices: ["desktop"],
     async run({ check, note }) {
       await sleep(4000);
@@ -638,7 +638,7 @@ export const walks = [
   },
   {
     id: "toolbar-menu-first",
-    rows: ["new:H12"],
+    rows: ["N196"],
     async run({ make, check, note }) {
       const { page } = await signedInAdmin(make, "toolbar");
       const seen = [];
@@ -665,7 +665,7 @@ export const walks = [
   },
   {
     id: "sidebar-stays-closed",
-    rows: ["new:sidebar"],
+    rows: ["N197"],
     async run({ make, check, device }) {
       const { page } = await signedInAdmin(make, "sidebar");
       await page.open("/admin/users");
@@ -699,6 +699,168 @@ export const walks = [
       await sleep(2000);
       check("open again, it stays open", (await sidebarState(page)) === "expanded", await sidebarState(page));
       await page.shot("open-after-reload");
+    },
+  },
+  {
+    id: "editor-text-that-ends-in-a-list",
+    rows: ["N196"],
+    async run({ make, check, note }) {
+      const { page } = await signedInAdmin(make, "list-end");
+      const parts = () => page.js("[...document.querySelector('.ProseMirror').children].map((el) => el.tagName + ':' + el.innerText.trim())");
+      const errorsNow = async () => (await page.run(["errors"])).split("\n")[0].trim();
+      await openLegal(page, "privacy");
+      await page.run(["click", ".ProseMirror"]);
+      await page.run(["press", "Control+a"]);
+      await page.run(["press", "Delete"]);
+      await page.run(["keyboard", "type", "First line"]);
+      await page.run(["press", "Enter"]);
+      await page.press('[aria-label="Lists"]');
+      await sleep(400);
+      await page.click("Bullet list", { role: "menuitem" });
+      await sleep(600);
+      await page.run(["keyboard", "type", "Last item"]);
+      await sleep(300);
+      check("the text ends in the list", JSON.stringify(await parts()) === JSON.stringify(["P:First line", "UL:Last item"]), await parts());
+      await page.click("Save");
+      await page.see("Privacy Policy saved.");
+      for (const [button, tag] of [["Bold", "strong"], ["Italic", "em"], ["Underline", "u"]]) {
+        await openLegal(page, "privacy");
+        await page.run(["errors", "--clear"]);
+        await page.press(`[aria-label="${button}"]`);
+        await sleep(900);
+        const errors = await errorsNow();
+        check(`first tap on ${button}: no error`, errors === "", errors);
+        check(`first tap on ${button}: no line is added`, JSON.stringify(await parts()) === JSON.stringify(["P:First line", "UL:Last item"]), await parts());
+        await page.run(["keyboard", "type", "Zed"]);
+        await sleep(300);
+        const html = String(await page.js("document.querySelector('.ProseMirror').innerHTML"));
+        check(`first tap on ${button}: the next letters have it`, new RegExp(`<${tag}[^>]*>Zed</${tag}>`).test(html), html.slice(0, 300));
+        if (button === "Bold") await page.shot("bold-first");
+      }
+      await openLegal(page, "privacy");
+      await page.run(["errors", "--clear"]);
+      await page.run(["click", ".ProseMirror li"]);
+      await page.run(["press", "Control+End"]);
+      await page.run(["press", "Enter"]);
+      await page.run(["press", "Enter"]);
+      await page.run(["keyboard", "type", "After the list."]);
+      await sleep(400);
+      const left = ["P:First line", "UL:Last item", "P:After the list."];
+      note("after Enter twice", await parts());
+      check("Enter twice leaves the list and a paragraph goes on", JSON.stringify(await parts()) === JSON.stringify(left), await parts());
+      check("leaving the list throws no error", (await errorsNow()) === "");
+      await page.shot("left-the-list");
+      await page.click("Save");
+      await page.see("Privacy Policy saved.");
+      await openLegal(page, "privacy");
+      check("it is the same after a reload", JSON.stringify(await parts()) === JSON.stringify(left), await parts());
+    },
+  },
+  {
+    id: "return-to-logout",
+    rows: ["N192"],
+    async run({ make, check }) {
+      const home = { standard: "/portal/dashboard", admin: "/admin/dashboard" };
+      for (const role of ["standard", "admin"]) {
+        const person = await createUser(`logout-${role}`, { role });
+        for (const target of ["/logout", "/logout/", "/%6cogout"]) {
+          const page = make();
+          await page.login(person.email, PASSWORD, { returnUrl: target });
+          await sleep(2000);
+          check(`${role}: a password with ${target} ends in the home`, (await page.url()) === home[role], await page.url());
+          await page.run(["reload"], 60_000);
+          await sleep(1500);
+          check(`${role}: still signed in after ${target}`, (await page.url()) === home[role], await page.url());
+          if (target === "/logout") await page.shot(`password-${role}`);
+        }
+        const page = make();
+        await page.open("/login?return-url=%2Flogout");
+        await sleep(800);
+        await page.fill(email, person.email);
+        await page.click("Sign in without password");
+        await sleep(400);
+        await page.click("Send magic link");
+        await page.see("Check your inbox");
+        await page.open(linkIn(await mailTo(person.email)));
+        await page.see("Sign in to your account on this device.");
+        await page.click("Sign in");
+        await page.at(home[role]);
+        await page.run(["reload"], 60_000);
+        await sleep(1500);
+        check(`${role}: a magic link ends in the home, signed in`, (await page.url()) === home[role], await page.url());
+        await page.shot(`magic-link-${role}`);
+      }
+    },
+  },
+  {
+    id: "refused-fields",
+    rows: ["N183", "N188"],
+    async run({ make, check, note, device }) {
+      const focused = (page) => page.js("document.activeElement.name || document.activeElement.id || document.activeElement.tagName");
+      const person = await createUser("refused");
+      sql(`update public.profiles set first_name=null, last_name=null where id='${person.id}'`);
+      const page = make();
+      await page.login(person.email);
+      await page.open("/portal/account/profile");
+      await until("the profile form", () => page.has("#first-name"), 20_000);
+      await sleep(500);
+      await page.run(["upload", 'input[type="file"]', photo(`${device}-refused`, [90, 60, 200])]);
+      await page.fill("#first-name", "D");
+      await page.click("Save changes");
+      await page.see("First name must be at least 2 characters");
+      await sleep(400);
+      note("focus in the profile", await focused(page));
+      check("profile: the focus is on the refused name", (await page.js("document.activeElement.id")) === "first-name", await focused(page));
+      check("a one-letter name is refused with the photo", sql(`select avatar_url is null and first_name is null from public.profiles where id='${person.id}'`) === "t");
+      await page.shot("one-letter-name");
+      const visitor = make();
+      await visitor.open("/login");
+      await sleep(800);
+      await visitor.fill(email, person.email);
+      await visitor.click("Login");
+      await visitor.see("Password is required");
+      await sleep(300);
+      check("login: the focus is on the empty password", (await focused(visitor)) === "password", await focused(visitor));
+      await visitor.shot("login-focus");
+      await visitor.open("/sign-up");
+      await sleep(800);
+      await visitor.fill(email, newEmail("refused-new"));
+      await visitor.fill(password, `Ab1${"x".repeat(70)}`);
+      await visitor.fill('input[name="confirmPassword"]', `Ab1${"x".repeat(70)}`);
+      check("73 letters: Too long, never Strong", (await visitor.seesNow("Too long")) && !(await visitor.seesNow("Strong")));
+      await visitor.press("#terms");
+      await visitor.click("Sign up");
+      await sleep(1200);
+      check("sign-up: the focus is on the refused password", (await focused(visitor)) === "password", await focused(visitor));
+      check("sign-up: nothing was sent", (await visitor.url()).startsWith("/sign-up") && !(await visitor.url()).startsWith("/sign-up-success"));
+      await visitor.shot("sign-up-focus");
+      const { page: admin } = await signedInAdmin(make, "refused-admin");
+      const target = await createUser("refused-taken");
+      const other = await createUser("refused-edited");
+      await findUser(admin, other.email);
+      await rowAction(admin, "Edit user");
+      await sleep(700);
+      await admin.fill(`[role=dialog] ${email}`, target.email);
+      await admin.click("Save changes");
+      await sleep(700);
+      await admin.click("Change email");
+      await admin.see("An account with this email already exists");
+      await sleep(400);
+      check("edit user: the focus is on the email in use", (await focused(admin)) === "email", await focused(admin));
+      await admin.run(["press", "Escape"]);
+      await admin.open("/admin/users?role=owner");
+      await until("rows", () => admin.js("document.querySelectorAll('[aria-label=\"Row actions\"]').length > 0"), 25_000);
+      const filters = () => admin.js("[...document.querySelectorAll('main [role=combobox]')].map((el) => el.innerText.trim())");
+      check("role=owner: no error and the filter says All roles", !(await admin.seesNow("Try again")) && (await filters()).includes("All roles"), await filters());
+      await admin.js("[...document.querySelectorAll('main [role=combobox]')].find((el) => el.innerText.includes('All roles')).setAttribute('data-walk', 'roles')");
+      await admin.press("[data-walk=roles]");
+      await sleep(500);
+      await admin.click("Admin", { role: "option" });
+      await admin.at("role=admin");
+      await sleep(1500);
+      const roles = await admin.js("[...document.querySelectorAll('tbody tr')].map((el) => el.innerText.replace(/\\s+/g, ' '))");
+      check("role=owner: the filter works from there", roles.length > 0 && roles.every((text) => text.includes(" Admin")), roles);
+      await admin.shot("role-owner-then-admin");
     },
   },
 ];
