@@ -350,6 +350,15 @@ describe("sanitize: stringified-JSON bypass closure", () => {
   });
 });
 
+describe("text that Postgres refuses to store", () => {
+  it("replaces it instead of losing the whole row", () => {
+    expect(sanitize({ a: "x\u0000y" })).toEqual({ a: `x${REDACTED}y` });
+    expect(scrubMessage("x\u0000y")).toBe(`x${REDACTED}y`);
+    expect(sanitize({ a: "x\ud83d" })).toEqual({ a: `x${REDACTED}` });
+    expect(sanitize({ a: "x😀" })).toEqual({ a: "x😀" });
+  });
+});
+
 describe("sanitize: nesting and arrays", () => {
   it("redacts nested sensitive fields", () => {
     expect(

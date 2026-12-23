@@ -3,6 +3,7 @@ import {
   EMAIL_RE,
   JWT_RE,
   LINK_TOKEN_RE,
+  REFUSED_BY_POSTGRES_RE,
   SUPABASE_SECRET_KEY_RE,
   URL_CREDENTIAL_RE,
   URL_QUERY_OR_FRAGMENT_RE,
@@ -21,7 +22,7 @@ const SECRETS_AND_PERSONAL_DATA = [JWT_RE, EMAIL_RE, SUPABASE_SECRET_KEY_RE, LIN
 
 export const DB_POLICY: ScrubPolicy = {
   redactionToken: "[REDACTED]",
-  valuePatterns: SECRETS_AND_PERSONAL_DATA,
+  valuePatterns: [REFUSED_BY_POSTGRES_RE, ...SECRETS_AND_PERSONAL_DATA],
   emailKeyMode: "mask",
 };
 
