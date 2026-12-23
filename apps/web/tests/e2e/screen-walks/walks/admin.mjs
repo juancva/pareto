@@ -1,4 +1,4 @@
-import { PASSWORD, createUser, dbError, deleteUser, faults, mailCount, mailTo, newEmail, sleep, sql, until } from "../backend.mjs";
+import { PASSWORD, createUser, dbError, deleteUser, faults, mailCount, mailTo, moveEmail, newEmail, sleep, sql, until } from "../backend.mjs";
 import { errorCard, failRpc, findUser, openLegal, publishLegal, rowAction, saveAppName, signedIn, signedInAdmin, typeInEditor } from "../actions.mjs";
 
 const dialog = "[role=dialog], [role=alertdialog]";
@@ -216,6 +216,43 @@ export const walks = [
       await fresh.at("/update-password");
       await fresh.see("Save new password");
       check("the copied link works", true);
+    },
+  },
+  {
+    id: "reset-follows-the-person-not-the-old-email",
+    rows: ["N230"],
+    async run({ make, check }) {
+      const { page } = await signedInAdmin(make, "reset-by-id");
+      const recovering = (id) => sql(`select recovery_sent_at is not null from auth.users where id='${id}'`) === "t";
+      for (const button of ["Get reset link", "Send reset email"]) {
+        const chosen = await createUser("reset-chosen");
+        await findUser(page, chosen.email);
+        await rowAction(page, "Reset password");
+        const current = newEmail("reset-moved");
+        await moveEmail(chosen.id, current);
+        const other = await createUser("reset-other");
+        await moveEmail(other.id, chosen.email);
+        await page.click(button);
+        await page.see(button === "Get reset link" ? "Reset password link" : `Password reset email sent to ${current}`);
+        await page.shot(button === "Get reset link" ? "link" : "email");
+        check(`${button}: the chosen person can recover`, recovering(chosen.id));
+        check(`${button}: the new owner of the old email is untouched`, !recovering(other.id));
+        if (button === "Send reset email") check("the old address gets no email", (await mailCount(chosen.email)) === 0);
+      }
+    },
+  },
+  {
+    id: "signup-badge",
+    rows: ["N229"],
+    async run({ make, check }) {
+      const { page } = await signedInAdmin(make, "signup-badge");
+      const user = await createUser("signup-badge");
+      await page.open(`/admin/audit-logs?search=${user.id}`);
+      const badge = "[...document.querySelectorAll('tbody [data-slot=badge]')].find((el) => el.innerText.trim().toLowerCase() === 'signup')";
+      await until("the signup row", () => page.js(`!!${badge}`));
+      await page.shot("list");
+      const colour = await page.js(`(() => { const el = ${badge}; return el.dataset.variant ?? el.className; })()`);
+      check("the signup badge is the success one", /success/.test(colour), colour);
     },
   },
   {

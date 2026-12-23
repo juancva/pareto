@@ -86,6 +86,8 @@ export async function createUser(label, { role = "standard", confirmed = true, n
   return { id: user.id, email };
 }
 
+export const moveEmail = (id, email) => auth(`admin/users/${id}`, "PUT", { email, email_confirm: true });
+
 export const deleteUser = (id) => auth(`admin/users/${id}`, "DELETE");
 
 export async function actionLink(type, email, extra = {}) {
