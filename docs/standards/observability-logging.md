@@ -81,7 +81,7 @@ Do not call `sanitize()` before a logging call: every function in `apps/web/lib/
 - Never redacted: `idempotency_key`, `request_id`, `trace_id`
 - One scrubber cleans both destinations with a policy each: the database keeps UUIDs, PostHog does not
 - Objects and arrays are walked to depth 16, cycle-safe; JSON inside strings is parsed and scrubbed too
-- Edge Functions do not have this sanitizer. Their `logger` (`supabase/functions/_shared/logger.ts`) replaces email addresses with `[REDACTED]` and nothing else, and `trackError` stores the same scrubbed text, so never pass either a token or a link
+- Edge Functions do not have this sanitizer. Their `logger` (`supabase/functions/_shared/logger.ts`) replaces email addresses with `[REDACTED]` and nothing else, and `trackError` stores the same scrubbed text, so never pass either a token or a link. With `NEXT_PUBLIC_POSTHOG_KEY` in the function secrets, `trackError` also alerts PostHog, with the message and without the context
 
 Tests at `apps/web/tests/unit/logging/sanitizer.test.ts` are mandatory (P1 priority).
 

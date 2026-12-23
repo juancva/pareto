@@ -103,9 +103,15 @@ In a private window, with a test account, never a real customer's:
      curl -X POST -H 'content-type: multipart/form-data; boundary=x' --data 'broken' https://<domain>/login
      ```
 
-   - The person confirms both alerts.
+   - Edge Functions: set `NEXT_PUBLIC_POSTHOG_KEY` in the function secrets too, with the host if you use it. Then send a request without a signature. The function refuses it, records it at most once a minute, and sends nothing:
 
-   PostHog receives the uncaught errors of the Next.js server and the ones logged with `alert: true`. It does not receive the errors of Edge Functions and scheduled jobs, nor the server errors logged without `alert: true`: those are only in `system_logs`.
+     ```bash
+     curl -X POST --data '{}' https://<ref>.supabase.co/functions/v1/send-email-hook
+     ```
+
+   - The person confirms the three alerts.
+
+   PostHog receives the uncaught errors of the Next.js server and the ones logged with `alert: true`. From Edge Functions it receives every error, with the message and without the context. It does not receive the errors of a scheduled job inside the database, nor the server errors logged without `alert: true`: those are only in `system_logs`.
 
 Then delete the test account. If a step fails, stop and roll back in Vercel; migrations do not roll back by themselves.
 

@@ -77,3 +77,52 @@ Deno.test({
     );
   },
 });
+
+const alertsPerMinute = 10;
+
+async function alertsSentFor(times: number, message: string): Promise<string[]> {
+  let alerts: string[] = [];
+  const accept = () => Response.json({ status: 1 });
+  await withStubbedFetch(
+    { "/rest/v1/rpc/log_event": () => Response.json(null), "/batch": accept, "/i/": accept },
+    async (requests, backgroundWork) => {
+      const trackError = makeTrackError("test", admin);
+      for (let i = 0; i < times; i++) trackError(message, { user_id: "u-1", detail: "private" });
+      await backgroundWork();
+      alerts = requests.filter(({ path }) => !path.startsWith("/rest/")).map(({ body }) => body);
+    },
+  );
+  return alerts;
+}
+
+Deno.test({
+  name: "trackError tells a person through PostHog, without the context",
+  sanitizeOps: false,
+  sanitizeResources: false,
+  async fn() {
+    Deno.env.set("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+    try {
+      const [alert = "", ...more] = await alertsSentFor(1, "no mailbox for sarah@example.com");
+      const { properties } = JSON.parse(alert).batch[0];
+      assertEquals(more, []);
+      assertEquals(properties.$exception_list[0].value, "no mailbox for [REDACTED]");
+      assertEquals(properties.$exception_fingerprint, "test: no mailbox for [REDACTED]");
+      assertEquals([properties.user_id, properties.detail], [undefined, undefined]);
+      assertEquals(
+        (await alertsSentFor(alertsPerMinute + 1, "it broke again")).length,
+        alertsPerMinute,
+      );
+    } finally {
+      Deno.env.delete("NEXT_PUBLIC_POSTHOG_KEY");
+    }
+  },
+});
+
+Deno.test({
+  name: "trackError sends no alert without a PostHog key",
+  sanitizeOps: false,
+  sanitizeResources: false,
+  async fn() {
+    assertEquals(await alertsSentFor(1, "it broke"), []);
+  },
+});
