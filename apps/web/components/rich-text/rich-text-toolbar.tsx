@@ -24,7 +24,7 @@ function useFocusOnTextAfterMenuChoice(editor: Editor) {
       const isMenuStillOpen = !currentTarget.contains(target);
       if (isMenuStillOpen || !hasChosen.current) return;
       hasChosen.current = false;
-      editor.view.focus();
+      editor.commands.focus();
     },
   };
 }
