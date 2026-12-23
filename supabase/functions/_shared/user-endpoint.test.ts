@@ -5,28 +5,16 @@ Deno.env.set("SUPABASE_ANON_KEY", "test-anon-key");
 
 import { assertEquals } from "jsr:@std/assert@1";
 
-import { type FetchRoutes, fakeUserJwt, withStubbedFetch } from "./stub-fetch.ts";
+import { answerWithStubbedLogs, type FetchRoutes, fakeUserJwt } from "./stub-fetch.ts";
 
 const { userEndpoint } = await import("./user-endpoint.ts");
 
-const endpoint = userEndpoint("test-endpoint", (call) => Promise.resolve(call.ok("reached")));
-const LOG_PATH = "/rest/v1/rpc/log_event";
+const endpoint = (name: string) =>
+  userEndpoint(name, (call) => Promise.resolve(call.ok("reached")));
 
-async function answerWhenAuth(user: FetchRoutes[string]) {
-  let response = new Response();
-  let recorded: unknown[] = [];
-  const routes = { "/auth/v1/user": user, [LOG_PATH]: () => Response.json(null) };
-  await withStubbedFetch(routes, async (requests, backgroundWork) => {
-    const authorization = `Bearer ${fakeUserJwt("11111111-1111-4111-8111-111111111111")}`;
-    response = await endpoint(
-      new Request("http://localhost/test", { method: "POST", headers: { authorization } }),
-    );
-    await backgroundWork();
-    recorded = requests.filter(({ path }) => path === LOG_PATH);
-  });
-  const { error } = await response.json();
-  return { status: response.status, code: error?.code, records: recorded.length };
-}
+const authorization = `Bearer ${fakeUserJwt("11111111-1111-4111-8111-111111111111")}`;
+const signedIn = () =>
+  new Request("http://localhost/test", { method: "POST", headers: { authorization } });
 
 const outages: Record<string, FetchRoutes[string]> = {
   "answers 503": () => new Response("down", { status: 503 }),
@@ -37,11 +25,17 @@ const outages: Record<string, FetchRoutes[string]> = {
 };
 for (const [what, user] of Object.entries(outages)) {
   Deno.test({
-    name: `when Auth ${what}, the caller hears unavailable and it is recorded`,
+    name: `when Auth ${what}, every caller hears unavailable and it is recorded once a minute`,
     sanitizeOps: false,
     sanitizeResources: false,
     async fn() {
-      assertEquals(await answerWhenAuth(user), { status: 503, code: "unavailable", records: 1 });
+      const handler = endpoint(what);
+      for (const records of [1, 0]) {
+        const answer = await answerWithStubbedLogs(handler, signedIn(), { "/auth/v1/user": user });
+        assertEquals(answer.response.status, 503);
+        assertEquals((await answer.response.json()).error.code, "unavailable");
+        assertEquals(answer.logs.length, records);
+      }
     },
   });
 }
@@ -51,7 +45,12 @@ Deno.test({
   sanitizeOps: false,
   sanitizeResources: false,
   async fn() {
-    const refuse = () => Response.json({ code: "bad_jwt", message: "expired" }, { status: 403 });
-    assertEquals(await answerWhenAuth(refuse), { status: 401, code: "unauthorized", records: 0 });
+    const { response, logs } = await answerWithStubbedLogs(endpoint("refused"), signedIn(), {
+      "/auth/v1/user": () =>
+        Response.json({ code: "bad_jwt", message: "expired" }, { status: 403 }),
+    });
+    assertEquals(response.status, 401);
+    assertEquals((await response.json()).error.code, "unauthorized");
+    assertEquals(logs, []);
   },
 });

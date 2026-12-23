@@ -59,7 +59,7 @@ async function signedRequest(body: string, id = "msg_" + Math.random()): Promise
 }
 
 Deno.test("non-POST returns 405", async () => {
-  const res = await answerTo(new Request("http://localhost/send-email-hook", { method: "GET" }));
+  const res = await handler(new Request("http://localhost/send-email-hook", { method: "GET" }));
   assertEquals(res.status, 405);
 });
 
@@ -70,7 +70,7 @@ Deno.test("oversized body returns 413 (cap before parse)", async () => {
     headers: { "Content-Type": "application/json" },
     body: huge,
   });
-  const res = await answerTo(req);
+  const res = await handler(req);
   assertEquals(res.status, 413);
 });
 
@@ -288,7 +288,10 @@ Deno.test("a secure change that fails for one address repeats only that one", as
   let attempts = 0;
   const secondFails = () =>
     ++attempts === 2
-      ? Response.json({ message: "down" }, { status: 500 })
+      ? Response.json(
+          { name: "application_error", message: "cannot reach new@example.com" },
+          { status: 500 },
+        )
       : Response.json({ id: "email_1" });
   const first = await deliver(payload, { "/emails": secondFails });
   assertEquals(first.status, 502);
@@ -296,6 +299,11 @@ Deno.test("a secure change that fails for one address repeats only that one", as
     first.errors.map(({ p_source, p_message }) => [p_source, p_message]),
     [["send-email-hook", "transport reported failure"]],
   );
+  assertEquals(first.errors[0].p_context, {
+    action: "email_change",
+    code: "EMAIL_001",
+    provider_error: "application_error",
+  });
   assertEquals(first.emails.length, 2);
 
   const retry = await deliver(payload);
@@ -374,10 +382,13 @@ Deno.test("a hook that never verifies is recorded once a minute, not once a requ
   using time = new FakeTime(Date.now() + 120_000);
   const unsigned = () =>
     new Request("http://localhost/send-email-hook", { method: "POST", body: "{}" });
-  const recordedFor = async () =>
-    (await answerWithStubbedLogs(handler, unsigned())).logs.map(({ p_context }) => p_context);
+  const recordedFor = async (req = unsigned()) =>
+    (await answerWithStubbedLogs(handler, req)).logs.map(({ p_context }) => p_context);
   assertEquals(await recordedFor(), [{ reason: "missing_headers" }]);
   assertEquals(await recordedFor(), []);
+  const signed = await signedRequest("{}");
+  const forged = new Request(signed.url, { method: "POST", headers: signed.headers, body: "[]" });
+  assertEquals(await recordedFor(forged), [{ reason: "signature_mismatch" }]);
   time.tick(61_000);
   assertEquals((await recordedFor()).length, 1);
 });

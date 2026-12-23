@@ -63,12 +63,12 @@ function nowTs(): string {
 
 Deno.test("OPTIONS preflight returns 200", async () => {
   Deno.env.set("RESEND_WEBHOOK_SECRET", SECRET);
-  const res = await answerTo(makeRequest({ method: "OPTIONS", ip: "10.0.0.1" }));
+  const res = await handler(makeRequest({ method: "OPTIONS", ip: "10.0.0.1" }));
   assertEquals(res.status, 200);
 });
 
 Deno.test("non-POST method returns 405", async () => {
-  const res = await answerTo(makeRequest({ method: "GET", ip: "10.0.0.2" }));
+  const res = await handler(makeRequest({ method: "GET", ip: "10.0.0.2" }));
   assertEquals(res.status, 405);
 });
 

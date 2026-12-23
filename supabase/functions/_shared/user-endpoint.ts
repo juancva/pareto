@@ -4,7 +4,7 @@ import { envelopeError, envelopeOk } from "./envelope.ts";
 import { isRecord } from "./is-record.ts";
 import { checkRateLimit, rateLimitHeaders, type RateLimitResult } from "./rate-limit.ts";
 import { createAuthClient, createServiceClient } from "./supabase-client.ts";
-import { makeTrackError } from "./track-error.ts";
+import { makeTrackError, trackOncePerMinute } from "./track-error.ts";
 
 const MAX_BODY_BYTES = 32_000;
 
@@ -75,10 +75,12 @@ async function openCall(
   const supabase = createAuthClient(authHeader);
   const { data, error } = await supabase.auth.getUser();
   if (error && isOutage(error)) {
-    shared.trackError("Auth could not check the session", {
-      status: error.status,
-      error: error.message,
-    });
+    trackOncePerMinute(
+      `${source}:auth-outage`,
+      shared.trackError,
+      "Auth could not check the session",
+      { status: error.status, error: error.message },
+    );
     return answers.fail("unavailable", "Please try again in a moment.", 503);
   }
   if (error || !data.user) return answers.fail("unauthorized", "Unauthorized", 401);

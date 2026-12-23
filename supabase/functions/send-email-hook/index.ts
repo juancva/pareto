@@ -249,7 +249,11 @@ async function sendPlanned(plan: EmailPlan, action: string, brand: Brand): Promi
     template: action,
   });
   if (error) {
-    trackError("transport reported failure", { action, code: error.code });
+    trackError("transport reported failure", {
+      action,
+      code: error.code,
+      provider_error: error.providerError,
+    });
     return false;
   }
   // Record only after a confirmed send, or a failed send blocks GoTrue's retry.

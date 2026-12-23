@@ -26,12 +26,21 @@ export function makeTrackError(source: string, admin: SupabaseClient<Database>):
   };
 }
 
+export function trackOncePerMinute(
+  key: string,
+  trackError: TrackError,
+  message: string,
+  context: LogContext,
+): void {
+  const oncePerMinute = { maxRequests: 1, windowSeconds: 60 };
+  if (checkRateLimit(key, oncePerMinute).allowed) trackError(message, context);
+}
+
 export function trackUnverifiedWebhook(
   source: string,
   trackError: TrackError,
   reason: string,
 ): void {
-  const oncePerMinute = { maxRequests: 1, windowSeconds: 60 };
-  if (!checkRateLimit(`${source}:unverified`, oncePerMinute).allowed) return;
-  trackError("webhook not verified", { reason });
+  const key = `${source}:unverified:${reason}`;
+  trackOncePerMinute(key, trackError, "webhook not verified", { reason });
 }

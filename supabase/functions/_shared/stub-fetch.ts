@@ -43,12 +43,13 @@ export async function withStubbedFetch(
 export async function answerWithStubbedLogs(
   handler: (req: Request) => Promise<Response>,
   req: Request,
+  routes: FetchRoutes = {},
 ): Promise<{ response: Response; logs: Array<Record<string, unknown>> }> {
   let response = new Response();
   let logs: Array<Record<string, unknown>> = [];
   const logEvent = "/rest/v1/rpc/log_event";
   await withStubbedFetch(
-    { [logEvent]: () => Response.json(null) },
+    { [logEvent]: () => Response.json(null), ...routes },
     async (requests, backgroundWork) => {
       response = await handler(req);
       await backgroundWork();
