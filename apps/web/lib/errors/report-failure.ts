@@ -1,4 +1,5 @@
 import { AppError, errorDetail, isErrorCode, toAppError, type AppErrorCode } from "@repo/db/errors";
+import { ALERTED_BY_THE_SERVER } from "@/lib/actions/types";
 import { reportError } from "@/lib/observability";
 
 const FIXED_BY_THE_PERSON: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
@@ -23,9 +24,9 @@ function digestOfServer(error: unknown): string | undefined {
   return typeof digest === "string" ? digest : undefined;
 }
 
-function serverAlreadyAlerted({ cause }: AppError): boolean {
-  const digest = digestOfServer(cause);
-  return digest !== undefined && !isErrorCode(digest);
+function serverAlreadyAlerted(failure: AppError & { failedOnServer?: boolean }): boolean {
+  const cameFromServer = failure.failedOnServer || digestOfServer(failure.cause) !== undefined;
+  return cameFromServer && ALERTED_BY_THE_SERVER.has(failure.code);
 }
 
 export function failureOf(error: unknown): AppError {

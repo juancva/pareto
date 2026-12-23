@@ -86,7 +86,7 @@ describe("getLegalPage", () => {
       "legal.get_legal_page",
       "raw text",
       expect.objectContaining({ providerCode: "PGRST002" }),
-      { alert: false },
+      { alert: true },
     );
     expect(mockConnection).not.toHaveBeenCalled();
   });

@@ -41,11 +41,19 @@ describe("reportFailure", () => {
   it.each([
     ["a page", () => Object.assign(new Error("redacted"), { digest: "unavailable" })],
     ["an action", () => thrownBy(() => unwrapAction(actionFail("unavailable")))],
+  ])("does not repeat the alert of an outage that the server sent for %s", (_where, fail) => {
+    expect(reportFailure("settings", fail()).code).toBe("unavailable");
+    expect(mockReportError).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a page", () => Object.assign(new Error("redacted"), { digest: "forbidden" })],
+    ["an action", () => thrownBy(() => unwrapAction(actionFail("forbidden")))],
   ])("reports a failure of %s that the server only logged", (_where, failOnTheServer) => {
     reportFailure("settings", failOnTheServer());
     expect(mockReportError).toHaveBeenCalledExactlyOnceWith(
       expect.any(Error),
-      expect.objectContaining({ code: "unavailable" }),
+      expect.objectContaining({ code: "forbidden" }),
     );
   });
 
