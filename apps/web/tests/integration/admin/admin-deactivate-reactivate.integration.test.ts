@@ -76,15 +76,6 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
   });
 
   afterAll(async () => {
-    await service
-      .from("audit_logs")
-      .delete()
-      .in("action", ["user.deactivated", "user.reactivated"])
-      .in("entity_id", [adminBId, standardCId])
-      .then(
-        () => undefined,
-        () => undefined,
-      );
     for (const id of [adminBId, standardCId]) {
       await deleteTestUser(service, id);
     }
