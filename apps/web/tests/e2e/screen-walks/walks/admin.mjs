@@ -242,17 +242,19 @@ export const walks = [
     },
   },
   {
-    id: "signup-badge",
+    id: "audit-badge-is-neutral",
     rows: ["N229"],
     async run({ make, check }) {
       const { page } = await signedInAdmin(make, "signup-badge");
       const user = await createUser("signup-badge");
       await page.open(`/admin/audit-logs?search=${user.id}`);
-      const badge = "[...document.querySelectorAll('tbody [data-slot=badge]')].find((el) => el.innerText.trim().toLowerCase() === 'signup')";
-      await until("the signup row", () => page.js(`!!${badge}`));
+      await until("the signup row", async () => (await auditRows(page)).some((row) => /signup/i.test(row)));
       await page.shot("list");
-      const colour = await page.js(`(() => { const el = ${badge}; return el.dataset.variant ?? el.className; })()`);
-      check("the signup badge is the success one", /success/.test(colour), colour);
+      await page.press("tbody tr");
+      await page.see("Audit log entry");
+      await page.shot("detail");
+      const colours = await page.js("[...document.querySelectorAll('tbody [data-slot=badge], [role=dialog] [data-slot=badge]')].map((el) => el.dataset.variant)");
+      check("the audit actions share one neutral colour", colours.length > 1 && colours.every((colour) => colour === "secondary"), colours);
     },
   },
   {
