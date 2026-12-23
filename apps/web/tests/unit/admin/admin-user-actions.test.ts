@@ -108,6 +108,7 @@ beforeEach(() => {
   });
   mockGenerateLink.mockResolvedValue({
     data: {
+      user: { id: STANDARD_TARGET },
       properties: {
         action_link: "https://auth.example.test/verify?token=abc",
         hashed_token: "hash+abc",
@@ -174,6 +175,11 @@ describe("generateRecoveryLinkAction", () => {
         error: null,
       });
 
+      mockGenerateLink.mockResolvedValue({
+        data: { user: { id: ADMIN_ACTOR }, properties: { hashed_token: "hash" } },
+        error: null,
+      });
+
       const res = await generateRecoveryLinkAction({ userId: ADMIN_ACTOR });
 
       expect(res.error).toBeNull();
@@ -223,6 +229,21 @@ describe("generateRecoveryLinkAction", () => {
 
     expect(res.error?.code).toBe("cannot_modify_admin");
     expect(mockGenerateLink).not.toHaveBeenCalled();
+  });
+
+  it("withholds the link when the email moved to someone else before Auth answered", async () => {
+    mockGenerateLink.mockResolvedValue({
+      data: { user: { id: ADMIN_TARGET }, properties: { hashed_token: "hash" } },
+      error: null,
+    });
+
+    const res = await generateRecoveryLinkAction({ userId: STANDARD_TARGET });
+
+    expect(res).toEqual({
+      data: null,
+      error: { code: "unexpected", reference: expect.any(String) },
+    });
+    expect(mockLogAudit).not.toHaveBeenCalled();
   });
 
   describe("happy path", () => {

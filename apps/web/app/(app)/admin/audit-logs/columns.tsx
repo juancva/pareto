@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import type { AuditLogEntry } from "@repo/hooks";
-import { describeAuditActor, getActionVariant } from "@/lib/admin/utils";
+import { describeAuditActor } from "@/lib/admin/utils";
 import { LocalDateTime } from "@/components/viewer-time";
 
 function getActionLabel(action: string): string {
@@ -56,15 +56,11 @@ export const columns: ColumnDef<AuditLogEntry>[] = [
     id: "action",
     header: ({ column }) => <DataTableColumnHeader column={column} title="Action" />,
     accessorKey: "action",
-    cell: ({ row }) => {
-      const action = row.original.action;
-      const variant = getActionVariant(action);
-      return (
-        <Badge variant={variant} className="pointer-events-none">
-          {getActionLabel(action)}
-        </Badge>
-      );
-    },
+    cell: ({ row }) => (
+      <Badge variant="secondary" className="pointer-events-none">
+        {getActionLabel(row.original.action)}
+      </Badge>
+    ),
   },
   {
     id: "entity",
