@@ -54,7 +54,10 @@ export function TablePaginationOffsetPageItems({
   getPageLinkAriaLabel?: (pageIndexZeroBased: number) => string;
 }) {
   return pageItems.map((item, i) => (
-    <PaginationItem key={item === "ellipsis" ? `e-${i}` : item} className="flex list-none">
+    <PaginationItem
+      key={item === "ellipsis" ? `e-${i}` : item}
+      className={cn("list-none", item === pageIndex ? "flex" : "hidden lg:flex")}
+    >
       {item === "ellipsis" ? (
         <PaginationEllipsis />
       ) : (
