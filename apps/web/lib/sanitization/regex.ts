@@ -17,3 +17,5 @@ export const URL_QUERY_OR_FRAGMENT_RE =
 
 export const URL_CREDENTIAL_RE =
   /(?<=[?&#](?:code|token|token_hash|access_token|refresh_token)=)["<]?[^\s&#"<>]+/gi;
+
+export const REFUSED_BY_POSTGRES_RE = /[\0\p{Surrogate}]/gu;
