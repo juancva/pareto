@@ -2,6 +2,11 @@ import { PASSWORD, createUser, databaseLog, faults, mailCount, mailTo, newEmail,
 import { dropLive, consentsOf, currentVersions, nativeBubbleBlocked, openLegal, publishLegal, saveAppName, signedIn, signedInAdmin, userMenu } from "../actions.mjs";
 
 const NEUTRAL_RESET = "is associated with an account, you'll receive a password reset link";
+const CALLBACK_TEXT = {
+  denied: "Access was denied. Please try signing in again.",
+  unavailable: "This service is unavailable. Please try again later.",
+  incomplete: "The link you followed is incomplete. Please request a new one.",
+};
 const email = 'input[name="email"]';
 const password = 'input[name="password"]';
 const confirmPassword = 'input[name="confirmPassword"]';
@@ -454,6 +459,25 @@ export const walks = [
     },
   },
   {
+    id: "callback-without-a-code",
+    rows: ["new:/callback refusals"],
+    async run({ make, check }) {
+      const page = make();
+      for (const [name, query, reason, text] of [
+        ["access-denied", "?error=access_denied", "access_denied", CALLBACK_TEXT.denied],
+        ["server-error", "?error=server_error", "unavailable", CALLBACK_TEXT.unavailable],
+        ["no-parameters", "", "invalid-params", CALLBACK_TEXT.incomplete],
+      ]) {
+        await page.open(`/callback${query}`);
+        await page.at("/error");
+        const url = await page.url();
+        check(`${name}: the reason is ${reason}`, url === `/error?reason=${reason}`, url);
+        await page.see(text);
+        await page.shot(name);
+      }
+    },
+  },
+  {
     id: "error-page",
     rows: ["U12", "E1"],
     async run({ make, check }) {
@@ -462,6 +486,7 @@ export const walks = [
         ["otp-failed", "?reason=otp-failed", "This link is invalid or has expired"],
         ["invalid-params", "?reason=invalid-params", "link"],
         ["oauth-failed", "?reason=oauth-failed", "went wrong"],
+        ["unavailable", "?reason=unavailable", "This service is unavailable. Please try again later."],
         ["unknown", "?reason=%3Cb%3Ex", "Something went wrong"],
       ]) {
         await page.open(`/error${query}`);

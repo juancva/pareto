@@ -254,6 +254,20 @@ export const walks = [
       await page.click("Change email");
       await page.see("Current password is required");
       await page.shot("dialog-required");
+      const taken = (await createUser("taken")).email;
+      for (const [name, address, text] of [
+        ["dialog-same-address", user.email, "New email must be different from your current address"],
+        ["dialog-address-in-use", taken, "An account with this email already exists."],
+      ]) {
+        await page.fill('input[name="email"]', address);
+        await page.fill('input[name="currentPassword"]', PASSWORD);
+        await page.click("Change email");
+        await page.see(text);
+        await sleep(400);
+        const at = await page.js("document.activeElement.name || document.activeElement.tagName");
+        check(`${name}: the focus is on the refused address`, at === "email", at);
+        await page.shot(name);
+      }
       await page.fill('input[name="email"]', target);
       await page.fill('input[name="currentPassword"]', "Wrong-password-1");
       await page.click("Change email");
@@ -269,7 +283,7 @@ export const walks = [
       const link = linkIn(await mailTo(target));
       check("the current address gets its own link", linkIn(await mailTo(user.email)) !== link);
       await page.open(link);
-      await page.see("Approve the change of the email of your account.");
+      await page.see("This changes the email you sign in with. Approve it only if you asked for this change.");
       await page.shot("confirm");
       await page.click("Approve email change");
       await page.at("/portal");
