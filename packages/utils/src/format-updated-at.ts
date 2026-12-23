@@ -7,6 +7,12 @@ function toInstant(value: Date | string | number): number {
   return d.getTime();
 }
 
+const RECENT_MS = 7 * 86_400_000;
+
+export function isRecent(value: Date | string | number, now = new Date()): boolean {
+  return now.getTime() - toInstant(value) < RECENT_MS;
+}
+
 export function formatRelativeTime(
   value: Date | string | number,
   options?: { now?: Date },
@@ -32,26 +38,15 @@ export function formatRelativeTime(
   }
 
   const diffDay = Math.round(diffHour / 24);
-  if (Math.abs(diffDay) < 30) {
-    return relativeFormatter.format(diffDay, "day");
-  }
-
-  const diffMonth = Math.round(diffDay / 30);
-  if (Math.abs(diffMonth) < 12) {
-    return relativeFormatter.format(diffMonth, "month");
-  }
-
-  const diffYear = Math.round(diffDay / 365);
-  return relativeFormatter.format(diffYear, "year");
+  return relativeFormatter.format(diffDay, "day");
 }
 
 export type UpdatedAtPhraseLayout = "admin" | "public";
 
 export type FormatUpdatedAtPhraseOptions = {
-  mode: "absolute" | "relative" | "auto";
+  mode: "absolute" | "auto";
   absolutePreset?: "datetime" | "date" | "dateLong";
   updatedBy?: string | null;
-  thresholdDays?: number;
   now?: Date;
   layout: UpdatedAtPhraseLayout;
   timeZone: string;
@@ -87,21 +82,11 @@ export function formatUpdatedAtPhrase(
 
   const now = options.now ?? new Date();
   const preset = options.absolutePreset ?? "datetime";
-  const thresholdDays = options.thresholdDays ?? 7;
-  const thresholdMs = thresholdDays * 86_400_000;
-  const ageMs = now.getTime() - d.getTime();
-
-  let useRelative = options.mode === "relative";
-  if (options.mode === "auto") {
-    useRelative = ageMs >= 0 && ageMs < thresholdMs;
-  }
-
   const by = options.updatedBy?.trim();
   const byClause = by ? ` by ${by}` : "";
 
-  if (useRelative) {
+  if (options.mode === "auto" && isRecent(d, now)) {
     const rel = formatRelativeTime(d, { now });
-    if (!rel) return null;
     if (options.layout === "admin") {
       return by ? `Last updated${byClause} ${rel}` : `Last updated ${rel}`;
     }

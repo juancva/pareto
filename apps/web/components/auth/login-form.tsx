@@ -11,8 +11,8 @@ import { reportHiddenFailure } from "@/lib/errors/report-failure";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { loginSchema, type LoginValues } from "@repo/validators";
 import { authPageHref } from "@/lib/auth/auth-page-href";
-import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import { resolveDestination, getAppRoleClaim } from "@/lib/auth/resolve-destination";
+import { useReturnUrl } from "@/lib/auth/use-return-url";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -37,19 +37,21 @@ function reportIfBanned(error: AuthError): AuthError {
 interface LoginFormProps extends React.ComponentPropsWithoutRef<"div"> {
   supportEmail?: string;
   shownVersions: string | null;
+  initialEmail?: string;
+  onUseMagicLink?: (email: string) => void;
 }
 
 export function LoginForm({
   className,
   supportEmail = "support@example.com",
   shownVersions,
+  initialEmail = "",
+  onUseMagicLink,
   ...props
 }: LoginFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-
-  const rawReturn = searchParams.get("return-url") ?? searchParams.get("returnUrl");
-  const returnUrl = validateRedirectUrl(rawReturn, DEFAULT_AUTHENTICATED_ROUTE);
+  const returnUrl = useReturnUrl();
 
   const reason = searchParams.get("reason") ?? "";
   const notice = REASON_MESSAGES.get(reason);
@@ -58,7 +60,7 @@ export function LoginForm({
     source: "login",
     schema: loginSchema,
     defaultValues: {
-      email: searchParams.get("email") ?? "",
+      email: initialEmail,
       password: "",
     },
     onSubmit: async ({ email, password }) => {
@@ -110,18 +112,36 @@ export function LoginForm({
               {isSubmitting ? "Logging in..." : "Login"}
             </Button>
           </div>
-          <div className="mt-4 text-center text-sm">
-            Don&apos;t have an account?{" "}
-            <Link
-              href={authPageHref("/sign-up", { email, returnUrl })}
-              className="underline underline-offset-4"
-            >
-              Sign up
-            </Link>
-          </div>
+          <SignUpLink href={authPageHref("/sign-up", { email, returnUrl })} />
           <OAuthButtons shownVersions={shownVersions} returnUrl={returnUrl} className="mt-4" />
+          {onUseMagicLink && <UseMagicLinkButton onClick={() => onUseMagicLink(email)} />}
         </form>
       </Form>
+    </div>
+  );
+}
+
+function SignUpLink({ href }: { href: string }) {
+  return (
+    <div className="mt-4 text-center text-sm">
+      Don&apos;t have an account?{" "}
+      <Link href={href} className="underline underline-offset-4">
+        Sign up
+      </Link>
+    </div>
+  );
+}
+
+function UseMagicLinkButton({ onClick }: { onClick: () => void }) {
+  return (
+    <div className="mt-4 text-center text-sm">
+      <button
+        type="button"
+        onClick={onClick}
+        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center rounded-sm px-2 underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+      >
+        Sign in without password
+      </button>
     </div>
   );
 }

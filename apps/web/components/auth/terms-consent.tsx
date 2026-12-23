@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { ERROR_TEXT } from "@repo/db/errors";
 import { Checkbox } from "@/components/ui/checkbox";
 
 interface TermsConsentProps {
@@ -41,8 +42,7 @@ export function ContinuingAcceptsTerms({ shownVersions }: { shownVersions: strin
         By continuing, you accept the <LegalLinks />.
       </p>
       <p role="status" className="text-sm font-medium empty:hidden">
-        {shownVersions !== firstShownVersions &&
-          "The terms changed while this page was open. Read them before you continue."}
+        {shownVersions !== firstShownVersions && ERROR_TEXT.terms_changed}
       </p>
     </div>
   );

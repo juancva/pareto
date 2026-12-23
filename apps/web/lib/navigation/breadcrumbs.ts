@@ -1,4 +1,8 @@
-import { ADMIN_BREADCRUMB_SEGMENTS, ACCOUNT_TAB_LABELS } from "@/lib/routes";
+import {
+  ACCOUNT_TAB_LABELS,
+  ADMIN_BREADCRUMB_SEGMENTS,
+  ADMIN_SETTINGS_TAB_LABELS,
+} from "@/lib/routes";
 
 export interface Crumb {
   label: string;
@@ -12,6 +16,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   [ADMIN_BREADCRUMB_SEGMENTS.auditLogs]: "Audit logs",
   [ADMIN_BREADCRUMB_SEGMENTS.settings]: "Settings",
   ...ACCOUNT_TAB_LABELS,
+  ...ADMIN_SETTINGS_TAB_LABELS,
 };
 
 export function buildCrumbs(pathname: string): Crumb[] {

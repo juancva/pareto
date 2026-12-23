@@ -2,7 +2,7 @@
 
 How to start a new project from this template, and what to change in it.
 
-The shortest path is `/start-here` in Claude Code, run in the template repo. It asks for the backend and runs the steps below in order. Use this guide to do it by hand, or to look up a step.
+The shortest path is `/start-here` in Claude Code, run in the template repo. It asks for the name and runs the steps below in order. Use this guide to do it by hand, or to look up a step.
 
 ## Create the project
 
@@ -35,11 +35,11 @@ Test users and local services: [operations-sop/local-setup.md](operations-sop/lo
 
 | Question                                      | Template default                                 | Cost of changing later                                                                                                                                         |
 | --------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Can one user belong to several organizations? | No. One organization per user, created on signup | High. Read [specs/multi-org-readiness.md](specs/multi-org-readiness.md) first (ADR-0118)                                                                       |
+| Can one user belong to several organizations? | No. One organization per user, created on signup | High. It changes the schema, the token, every policy and the UI (ADR-0118)                                                                                     |
 | Is signup open?                               | Yes                                              | Low. For an invite-only app turn `enable_signup` off (see Production)                                                                                          |
 | Can users deactivate their own account?       | No, only an admin can                            | Medium, see below                                                                                                                                              |
 | How is English text capitalized?              | Sentence case everywhere                         | Low, but pick one and write it in [standards/frontend-ui.md](standards/frontend-ui.md). A common alternative is Title Case for navigation and page titles only |
-| Another backend than Supabase?                | Not supported                                    | High. Auth, row security, migrations and hooks depend on it. `/start-here` leaves the base working and opens a planning session                                |
+| Another backend than Supabase?                | Not supported                                    | High. Auth, row security, migrations and hooks depend on it                                                                                                    |
 
 **Account deactivation.** Admins use `deactivate_user` and `reactivate_user`. Before you add a self-service version, decide:
 
@@ -61,11 +61,11 @@ A deactivated user's token stays valid until it expires (one hour). `requireActi
 
 ## Connect the providers
 
-`/setup-providers` wires a remote Supabase project, Vercel and Resend, one after the other, and can continue where it stopped with `--resume`. By hand:
+`/setup-providers` wires a remote Supabase project, Vercel and Resend, one after the other. By hand:
 
 **Vercel.** Import the repo and set the root directory to `apps/web`, the install command to `cd ../.. && pnpm install --frozen-lockfile` and leave the default build command. Copy the variables from `apps/web/.env.example`, with production values, and tick only the Production environment.
 
-Previews get their own values, ticked for Preview only: the URL and keys of a second Supabase project that holds no real data, and no Resend key. Until that project exists leave them empty: the preview build fails, which is better than a preview that writes to production data.
+Previews get their own values, ticked for Preview only: the URL and keys of a second Supabase project that holds no real data, and no Resend key. Until that project exists leave them empty: the preview build fails, which is better than a preview that writes to production data. Once `[remotes.production]` below has the project ref, a preview build whose Supabase URL contains it stops with an error; a custom Supabase domain is not recognized.
 
 **Email.** Follow [integrations/email-resend.md](integrations/email-resend.md). Until you verify a domain, Resend delivers only to the account owner and reports success for the rest.
 

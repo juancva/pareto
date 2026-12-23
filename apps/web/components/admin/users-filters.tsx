@@ -28,6 +28,7 @@ export function UsersFilters({ filters, onChange }: Props) {
     <div className="border-border-divider border-b pb-6">
       <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-start">
         <SearchInput
+          defaultValue={filters.search ?? ""}
           onChange={(value) => onChange({ search: value || null })}
           placeholder="Search by name, email, or ID..."
           aria-label="Search users"

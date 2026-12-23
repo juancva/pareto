@@ -138,6 +138,15 @@ it.each([
   expect(container.textContent).toMatch(/3 minutes ago/);
 });
 
+it.each([
+  [6, /^6 days ago$/],
+  [7, /^Jan 5, 2026$/],
+])("shows the last login of %d days ago as %s", (days, text) => {
+  vi.useFakeTimers({ toFake: ["Date"], now: secondsAfterTheDate(days * 86_400) });
+  const { container } = render(userCell("last_login"));
+  expect(container.textContent).toMatch(text);
+});
+
 it("shows the audit details in the zone of the viewer", () => {
   const entry = { action: "user.updated", createdAt: ALREADY_NEXT_DAY_IN_UTC } as AuditLogEntry;
   render(<AuditLogDetailSheet open onOpenChange={() => undefined} entry={entry} />);

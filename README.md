@@ -13,7 +13,7 @@ A Next.js and Supabase template to fork. It covers the 20 to 30% of features tha
 - **Logs.** System, audit, analytics and integration logs in the database. PostHog is optional.
 - **File storage.** Uploads with private and public buckets.
 - **Marketing page**, dark mode, and a design system on shadcn/ui.
-- **Guardrails for people and AI agents.** Written standards, decision records, lint and import rules, unit, database and end-to-end tests, and security scans in CI.
+- **Guardrails for people and AI agents.** Written standards, decision records, lint and import rules, unit, database and end-to-end tests, and a dependency audit in CI.
 
 Not included: payments, AI features, in-app notifications and mobile apps.
 
@@ -46,6 +46,6 @@ Before you send email to real people read [docs/integrations/email-resend.md](do
 | Instructions for AI agents    | [CLAUDE.md](CLAUDE.md)                       |
 | How to report a vulnerability | [.github/SECURITY.md](.github/SECURITY.md)   |
 
-## License
+## Credits
 
-MIT. Built on the [Next.js and Supabase starter](https://github.com/vercel/next.js/tree/canary/examples/with-supabase) by Vercel.
+Built on the [Next.js and Supabase starter](https://github.com/vercel/next.js/tree/canary/examples/with-supabase) by Vercel.

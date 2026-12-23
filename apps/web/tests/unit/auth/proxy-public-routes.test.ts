@@ -8,10 +8,6 @@ vi.mock("@/lib/env", () => ({
   },
 }));
 
-vi.mock("@/lib/marketing/site-config", () => ({
-  MARKETING_PUBLIC_PREFIXES: ["/blog"],
-}));
-
 import { isPublicRoute } from "@/lib/supabase/proxy";
 
 describe("isPublicRoute — auth route exact-match (C03 regression)", () => {

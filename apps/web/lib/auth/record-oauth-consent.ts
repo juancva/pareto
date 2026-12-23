@@ -1,6 +1,7 @@
 import "server-only";
 
 import { errorDetail } from "@repo/db/errors";
+import { readOAuthClaims } from "@/lib/auth/read-oauth-claims";
 import { recordShownConsent, reportLostConsent } from "@/lib/auth/record-consent";
 import type { LegalDocument } from "@/lib/legal/published-documents";
 import type { createClient } from "@/lib/supabase/server";
@@ -11,15 +12,6 @@ interface OAuthArrival {
   supabase: ServerClient;
   versionsFromCookie: string | undefined;
   requestHeaders: Headers;
-}
-
-async function readOAuthUserId(supabase: ServerClient): Promise<string | null> {
-  const { data, error } = await supabase.auth.getClaims();
-  if (error) throw error;
-  const cameFromProvider = data?.claims.amr?.some(
-    (entry) => (typeof entry === "string" ? entry : entry.method) === "oauth",
-  );
-  return data && cameFromProvider ? data.claims.sub : null;
 }
 
 async function notAcceptedYet(
@@ -44,12 +36,12 @@ export async function recordOAuthConsent({
   requestHeaders,
 }: OAuthArrival): Promise<void> {
   try {
-    const userId = await readOAuthUserId(supabase);
-    if (!userId) return;
+    const claims = await readOAuthClaims(supabase);
+    if (!claims) return;
     await recordShownConsent({
       source: "auth/callback",
       shownVersions: versionsFromCookie,
-      userId,
+      userId: claims.sub,
       requestHeaders,
       keepPending: (documents) => notAcceptedYet(supabase, documents),
     });

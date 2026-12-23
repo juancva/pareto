@@ -129,6 +129,21 @@ describe("AdminAuditLogTable paging", () => {
     expect(previous()).toBeDisabled();
   });
 
+  it("does not open the entry that lands under the second tap of a double tap", async () => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(10_000);
+    await renderFirstPage("?page-size=1");
+    const row = () => screen.getByRole("row", { name: "View audit log: page.one" });
+    fireEvent.click(next());
+    clock.mockReturnValue(10_250);
+    fireEvent.click(row());
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    clock.mockReturnValue(10_600);
+    fireEvent.click(row());
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    clock.mockRestore();
+  });
+
   it("can advance again once the page has arrived", async () => {
     await renderFirstPage("?page-size=1");
     fireEvent.click(next());

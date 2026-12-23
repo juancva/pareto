@@ -1,10 +1,11 @@
 import { createClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockLogError, mockRpc, mockReadLegalPage, published } = vi.hoisted(() => ({
+const { mockLogError, mockRpc, mockReadLegalPage, mockGetClaims, published } = vi.hoisted(() => ({
   mockLogError: vi.fn(),
   mockRpc: vi.fn(),
   mockReadLegalPage: vi.fn(),
+  mockGetClaims: vi.fn(),
   published: new Map<string, number>(),
 }));
 
@@ -22,10 +23,21 @@ import { completeSignup } from "@/lib/auth/complete-signup";
 type Params = Parameters<typeof completeSignup>[0];
 
 const WELCOME_URL = "https://ref.supabase.co/functions/v1/send-welcome-email";
-const SESSION = { access_token: "jwt", user: { id: "user-123" } };
+const CREATED_AT = Date.parse("2026-12-01T10:00:00.250Z");
+const SESSION = {
+  access_token: "jwt",
+  user: { id: "user-123", created_at: new Date(CREATED_AT).toISOString() },
+};
 const mockFetch = vi.fn<typeof fetch>();
 
 const welcomeCalls = () => mockFetch.mock.calls.map(([url, init]) => ({ url: String(url), init }));
+
+function signedInWith(method: string, at: number) {
+  mockGetClaims.mockResolvedValue({
+    data: { claims: { sub: "user-123", iat: Math.floor(at / 1000), amr: [{ method }] } },
+    error: null,
+  });
+}
 
 function answerWelcome(respond: () => Response) {
   mockFetch.mockImplementation(async () => respond());
@@ -36,14 +48,18 @@ function run(
   session: typeof SESSION | null = SESSION,
   source: Params["source"] = "auth/confirm",
 ) {
-  const supabase = createClient("https://ref.supabase.co", "publishable-key", {
+  const { functions } = createClient("https://ref.supabase.co", "publishable-key", {
     accessToken: async () => "jwt",
     global: { fetch: mockFetch },
   });
   return completeSignup({
     flags: new URLSearchParams(query),
-    requestHeaders: new Headers({ "user-agent": "vitest", "x-forwarded-for": "203.0.113.42" }),
-    supabase: supabase as unknown as Params["supabase"],
+    requestHeaders: new Headers({
+      host: "claimed.example",
+      "user-agent": "vitest",
+      "x-forwarded-for": "203.0.113.42",
+    }),
+    supabase: { functions, auth: { getClaims: mockGetClaims } } as unknown as Params["supabase"],
     session: session as Params["session"],
     source,
   });
@@ -52,15 +68,20 @@ function run(
 describe("completeSignup", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubGlobal("fetch", mockFetch);
     published.set("terms", 3).set("privacy", 2);
     mockReadLegalPage.mockImplementation(async (slug: string) => {
       const version = published.get(slug);
       return version === undefined ? null : { slug, version };
     });
     mockRpc.mockResolvedValue({ data: null, error: null });
+    signedInWith("otp", CREATED_AT);
     answerWelcome(() => Response.json({ data: { sent: true }, error: null }));
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
   it("does nothing on /callback without the signup flags", async () => {
     await run("next=/portal", SESSION, "auth/callback");
@@ -206,7 +227,7 @@ describe("completeSignup", () => {
     expect(welcomeCalls()).toHaveLength(1);
   });
 
-  it("asks for the welcome email with the session of the user and names nobody", async () => {
+  it("sends the session of the user only to the welcome function, and names nobody", async () => {
     await run("welcome=1&consent=3,2");
     const [call, ...others] = welcomeCalls();
     expect(others).toEqual([]);
@@ -248,5 +269,48 @@ describe("completeSignup", () => {
     await vi.advanceTimersByTimeAsync(200);
     expect(onDone).toHaveBeenCalledOnce();
     expect(mockLogError).toHaveBeenCalledOnce();
+  });
+
+  describe("the welcome email of a person who came from an OAuth provider", () => {
+    const MINUTE = 60_000;
+    const arrive = () => run("next=/portal", SESSION, "auth/callback");
+
+    it.each([
+      ["in the same second", 0],
+      ["after a slow way back", 4 * MINUTE],
+    ])("is asked for when the account was created %s", async (_case, elapsed) => {
+      signedInWith("oauth", CREATED_AT + elapsed);
+      await arrive();
+      expect(welcomeCalls().map(({ url }) => url)).toEqual([WELCOME_URL]);
+      expect(mockRpc).not.toHaveBeenCalled();
+      expect(mockLogError).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["ten minutes", 10 * MINUTE],
+      ["a year", 365 * 24 * 60 * MINUTE],
+    ])("is not asked for by a sign-in %s after the account was created", async (_case, elapsed) => {
+      signedInWith("oauth", CREATED_AT + elapsed);
+      await arrive();
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it("is not asked for by an email link without its flag", async () => {
+      signedInWith("otp", CREATED_AT);
+      await arrive();
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it("lets the person in and raises an alert when the session cannot be read", async () => {
+      mockGetClaims.mockResolvedValue({ data: null, error: new Error("keys are down") });
+      await expect(arrive()).resolves.toBeUndefined();
+      expect(mockFetch).not.toHaveBeenCalled();
+      expect(mockLogError).toHaveBeenCalledExactlyOnceWith(
+        "auth/callback",
+        "The welcome email was not sent",
+        { error: "keys are down" },
+        { alert: true },
+      );
+    });
   });
 });

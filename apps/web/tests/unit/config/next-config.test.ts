@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { unstable_getResponseFromNextConfig as responseFor } from "next/experimental/testing/server";
 import nextConfig from "@/next.config";
 import { ADMIN_ROUTES } from "@/lib/routes";
 
@@ -43,6 +44,44 @@ describe("next.config security headers", () => {
   });
 });
 
+describe("next.config page caching", () => {
+  const cacheControl = async (path: string) => {
+    const response = await responseFor({ url: `https://app.example.com${path}`, nextConfig });
+    return response.headers.get("Cache-Control");
+  };
+
+  it.each([
+    "/login",
+    "/login?_rsc=abc",
+    "/sign-up",
+    "/sign-up-success",
+    "/forgot-password",
+    "/logout",
+  ])(
+    "makes the browser ask again for %s, or a live refresh shows the version before the last one",
+    async (path) => {
+      expect(await cacheControl(path)).toBe("private, no-cache");
+    },
+  );
+
+  it.each([
+    "/",
+    "/legal/terms",
+    "/confirm",
+    "/update-password",
+    "/portal/dashboard",
+    "/admin/users",
+    "/login/other",
+    "/_next/static/chunks/main.js",
+    "/api/auth/logout",
+  ])(
+    "leaves %s to Next, whose no-store on private pages this header would replace",
+    async (path) => {
+      expect(await cacheControl(path)).toBeNull();
+    },
+  );
+});
+
 describe("the PostHog permission in the Content-Security-Policy", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -70,5 +109,32 @@ describe("the PostHog permission in the Content-Security-Policy", () => {
 
   it("is absent when PostHog never starts", async () => {
     expect(await policyWith("", "https://us.i.posthog.com")).not.toContain("posthog.com");
+  });
+});
+
+describe("the database of a preview build", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.doUnmock("node:fs");
+    vi.resetModules();
+  });
+
+  async function build(environment: string, supabaseUrl: string) {
+    vi.stubEnv("VERCEL_ENV", environment);
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", supabaseUrl);
+    const readFileSync = () =>
+      'project_id = "app"\n\n[remotes.production]\nproject_id = "prodref"\n';
+    vi.doMock("node:fs", () => ({ readFileSync, default: { readFileSync } }));
+    vi.resetModules();
+    return import("@/next.config");
+  }
+
+  it("cannot be the production one", async () => {
+    await expect(build("preview", "https://prodref.supabase.co")).rejects.toThrow("prodref");
+  });
+
+  it("can be another one, and production uses its own", async () => {
+    await expect(build("preview", "https://testref.supabase.co")).resolves.toBeDefined();
+    await expect(build("production", "https://prodref.supabase.co")).resolves.toBeDefined();
   });
 });

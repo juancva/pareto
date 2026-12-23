@@ -25,7 +25,7 @@ describe("auth route taxonomy", () => {
 });
 
 describe("validateRedirectUrl x taxonomy", () => {
-  describe.each([...RELOGIN_AUTH_ROUTES])("rejects re-login route %s as return-url", (route) => {
+  describe.each([...RELOGIN_AUTH_ROUTES, "/logout"])("rejects %s as return-url", (route) => {
     it("exact match", () => {
       expect(validateRedirectUrl(route)).toBe(DEFAULT_AUTHENTICATED_ROUTE);
     });
@@ -39,9 +39,12 @@ describe("validateRedirectUrl x taxonomy", () => {
     });
   });
 
-  describe.each([...TERMINAL_AUTH_ROUTES])("accepts terminal route %s as return-url", (route) => {
-    it("returns the route unchanged", () => {
-      expect(validateRedirectUrl(route)).toBe(route);
-    });
-  });
+  describe.each(TERMINAL_AUTH_ROUTES.filter((route) => route !== "/logout"))(
+    "accepts terminal route %s as return-url",
+    (route) => {
+      it("returns the route unchanged", () => {
+        expect(validateRedirectUrl(route)).toBe(route);
+      });
+    },
+  );
 });

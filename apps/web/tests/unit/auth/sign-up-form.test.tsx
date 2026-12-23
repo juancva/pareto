@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-const { mockInvoke, mockSignUp, mockPush, mockRecordConsent } = vi.hoisted(() => ({
-  mockInvoke: vi.fn(),
-  mockSignUp: vi.fn(),
-  mockPush: vi.fn(),
-  mockRecordConsent: vi.fn(),
-}));
+const { mockInvoke, mockSignUp, mockPush, mockRefresh, mockRecordConsent, mockCheckShownTerms } =
+  vi.hoisted(() => ({
+    mockInvoke: vi.fn(),
+    mockSignUp: vi.fn(),
+    mockPush: vi.fn(),
+    mockRefresh: vi.fn(),
+    mockRecordConsent: vi.fn(),
+    mockCheckShownTerms: vi.fn(),
+  }));
 
 vi.mock("@repo/db", () => ({
   createClient: () => ({
@@ -15,7 +18,7 @@ vi.mock("@repo/db", () => ({
   }),
 }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => ({ push: mockPush, refresh: mockRefresh }),
   useSearchParams: () => new URLSearchParams("return-url=/portal/team"),
 }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
@@ -23,6 +26,7 @@ vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.
 vi.mock("@/lib/auth/server-actions", () => ({
   recordConsent: mockRecordConsent,
 }));
+vi.mock("@/lib/auth/check-shown-terms", () => ({ checkShownTerms: mockCheckShownTerms }));
 vi.mock("@/components/auth/oauth-buttons", () => ({ OAuthButtons: () => null }));
 
 import { AuthApiError } from "@supabase/supabase-js";
@@ -58,6 +62,7 @@ describe("SignUpForm", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockRecordConsent.mockResolvedValue({ data: null, error: null });
+    mockCheckShownTerms.mockResolvedValue({ data: null, error: null });
     mockSignUp.mockResolvedValue({
       data: { user: { id: "new-user", identities: [{ id: "identity" }] }, session: null },
       error: null,
@@ -123,6 +128,35 @@ describe("SignUpForm", () => {
       expect(reportError).not.toHaveBeenCalled();
     });
 
+    it.each(["3,2", null])(
+      "creates no account when the server says that %s is not what is published",
+      async (shownVersions) => {
+        mockCheckShownTerms.mockResolvedValue({ data: null, error: { code: "terms_changed" } });
+        submitSignUp(shownVersions);
+
+        expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TEXT.terms_changed);
+        expect(mockCheckShownTerms).toHaveBeenCalledExactlyOnceWith(shownVersions);
+        expect(mockRefresh).toHaveBeenCalledOnce();
+        expect(mockSignUp).not.toHaveBeenCalled();
+        expect(mockPush).not.toHaveBeenCalled();
+        expect(reportError).not.toHaveBeenCalled();
+        if (shownVersions) expect(screen.getByRole("checkbox")).not.toBeChecked();
+      },
+    );
+
+    it.each([
+      ["answers with a failure", async () => ({ data: null, error: { code: "unexpected" } })],
+      ["cannot be reached", () => Promise.reject(new Error("offline"))],
+    ])("creates no account when the check %s", async (_case, answer) => {
+      mockCheckShownTerms.mockImplementation(answer);
+      submitSignUp("3,2");
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TEXT.unexpected);
+      expect(mockSignUp).not.toHaveBeenCalled();
+      expect(mockRefresh).not.toHaveBeenCalled();
+      expect(screen.getByRole("checkbox")).toBeChecked();
+    });
+
     it("lets the person in and raises an alert when the consent is refused", async () => {
       mockRecordConsent.mockResolvedValue({ data: null, error: { code: "invalid_input" } });
       submitSignUp("3,2");
@@ -159,11 +193,10 @@ describe("SignUpForm", () => {
 
         rerender(<SignUpForm shownVersions={after} />);
         expect(screen.getByRole("checkbox")).not.toBeChecked();
-        expect(screen.getByRole("button", { name: "Sign up" })).toBeDisabled();
         expect(screen.getByLabelText("Email")).toHaveValue("new@example.com");
         expect(screen.getByLabelText("Password")).toHaveValue("Str0ngPass!");
         expect(screen.getByLabelText("Confirm password")).toHaveValue("Str0ngPass!");
-        fireEvent.submit(screen.getByLabelText("Email").closest("form")!);
+        fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
         expect(await screen.findByRole("alert")).toHaveTextContent(/must accept the terms/);
         expect(mockSignUp).not.toHaveBeenCalled();
 
@@ -194,9 +227,14 @@ describe("SignUpForm", () => {
       await waitFor(() => expect(mockRecordConsent).toHaveBeenCalledExactlyOnceWith("3,2"));
     });
 
-    it("keeps the button off until the terms are accepted", () => {
+    it("says why nothing happens when the person signs up without the box", async () => {
       render(<SignUpForm shownVersions="3,2" />);
-      expect(screen.getByRole("button", { name: "Sign up" })).toBeDisabled();
+      fillAccount();
+      fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(/must accept the terms/);
+      expect(mockCheckShownTerms).not.toHaveBeenCalled();
+      expect(mockSignUp).not.toHaveBeenCalled();
     });
   });
 

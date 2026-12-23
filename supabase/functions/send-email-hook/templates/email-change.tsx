@@ -45,7 +45,7 @@ export default function EmailChangeEmail({ actionUrl, newEmail, ...brand }: Emai
       </Text>
       <Text style={styles.paragraph}>{newEmail}</Text>
       <Text style={styles.paragraph}>
-        This link expires in 24 hours. If you did not request this change, please contact us
+        This link expires in 60 minutes. If you did not request this change, please contact us
         immediately.
       </Text>
       <Button href={actionUrl} style={styles.button}>

@@ -27,7 +27,10 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
 }
 
 function OpenEditUserDialog({ user, onClose }: { user: AdminUser; onClose: () => void }) {
-  const { form, setAvatar, submit, isSaving, ...email } = useEditUserForm(user, onClose);
+  const { form, focusRefusedEmail, setAvatar, submit, isSaving, ...email } = useEditUserForm(
+    user,
+    onClose,
+  );
   const isConfirmingEmail = email.awaitingEmailConfirm !== null;
 
   return (
@@ -38,7 +41,7 @@ function OpenEditUserDialog({ user, onClose }: { user: AdminUser; onClose: () =>
           if (!open && !isSaving && !isConfirmingEmail) onClose();
         }}
       >
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg" onOpenAutoFocus={focusRefusedEmail}>
           <DialogHeader>
             <DialogTitle>Edit user</DialogTitle>
             <DialogDescription>{user.email}</DialogDescription>

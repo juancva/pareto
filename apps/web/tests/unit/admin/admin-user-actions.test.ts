@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { AuthRetryableFetchError } from "@supabase/supabase-js";
 
 const {
   mockRequireAdminAction,
@@ -9,6 +10,7 @@ const {
   mockGetUserById,
   mockProfileSelect,
   mockVersionSelect,
+  mockEmailOwnerSelect,
   mockResetPasswordForEmail,
   mockRpc,
   mockGetClaims,
@@ -21,6 +23,7 @@ const {
   mockGetUserById: vi.fn(),
   mockProfileSelect: vi.fn(),
   mockVersionSelect: vi.fn(),
+  mockEmailOwnerSelect: vi.fn(),
   mockResetPasswordForEmail: vi.fn(),
   mockRpc: vi.fn(),
   mockGetClaims: vi.fn(),
@@ -52,10 +55,13 @@ vi.mock("@/lib/supabase/service", () => ({
     },
     from: () => ({
       select: () => ({
-        eq: () => ({
+        eq: (_wantedColumn: string, wanted: string) => ({
           maybeSingle: mockProfileSelect,
           eq: (_column: string, value: string) => ({
             maybeSingle: () => mockVersionSelect(value),
+          }),
+          neq: (_column: string, userId: string) => ({
+            maybeSingle: () => mockEmailOwnerSelect(wanted, userId),
           }),
         }),
       }),
@@ -549,6 +555,39 @@ describe("changeUserEmailAction", () => {
 
       expect(res.error?.code).toBe("email_exists");
       expect(mockLogAudit).not.toHaveBeenCalled();
+    });
+
+    describe("when Auth answers 500, as it does for a duplicate key", () => {
+      const changeTo = (newEmail: string) =>
+        changeUserEmailAction({
+          userId: STANDARD_TARGET,
+          newEmail,
+          expectedUpdatedAt: LOADED_VERSION,
+        });
+
+      beforeEach(() => {
+        mockUpdateUserById.mockResolvedValue({
+          data: null,
+          error: new AuthRetryableFetchError("Error updating user", 500),
+        });
+      });
+
+      it("says the email is in use when another user has it", async () => {
+        mockEmailOwnerSelect.mockResolvedValue({ data: { id: ADMIN_TARGET }, error: null });
+        const res = await changeTo("Taken@Example.com");
+
+        expect(res).toEqual({ data: null, error: { code: "email_exists" } });
+        expect(mockEmailOwnerSelect).toHaveBeenCalledWith("taken@example.com", STANDARD_TARGET);
+        expect(mockLogAudit).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ["nobody has the email", { data: null, error: null }],
+        ["the owner cannot be read", { data: null, error: { message: "down" } }],
+      ])("still says the service failed when %s", async (_what, owner) => {
+        mockEmailOwnerSelect.mockResolvedValue(owner);
+        expect((await changeTo("free@example.com")).error?.code).toBe("unavailable");
+      });
     });
 
     it("says the user is gone, not that a password is wrong, when Auth does not know the id", async () => {

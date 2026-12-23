@@ -17,6 +17,20 @@ it("checks the new email as soon as the person leaves the field", async () => {
   expect(await screen.findByText("Please enter a valid email")).toBeInTheDocument();
 });
 
+it.each([
+  ["Weak", "a"],
+  ["Medium", "abcdefgh1"],
+  ["Strong", `Aa1${"x".repeat(69)}`],
+  ["Too long", `Aa1${"x".repeat(70)}`],
+])("calls a new password %s", (strength, password) => {
+  render(<ChangePasswordDialog email="maria@example.com" open onOpenChange={vi.fn()} />);
+  fireEvent.change(screen.getByLabelText("New password"), { target: { value: password } });
+  expect(screen.getByRole("progressbar", { name: "Password strength" })).toHaveAttribute(
+    "aria-valuetext",
+    strength,
+  );
+});
+
 it("checks the repeated password as soon as the person leaves the field", async () => {
   render(<ChangePasswordDialog email="maria@example.com" open onOpenChange={vi.fn()} />);
   const fill = (label: string, value: string) =>

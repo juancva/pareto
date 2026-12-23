@@ -45,6 +45,11 @@ const openChannel = {
   message:
     "Only subscribeToBroadcast opens a channel. Use useRealtimeChannel for a query, or RealtimeRefreshListener for a server-rendered page.",
 };
+const localDateText = {
+  selector: "CallExpression[callee.property.name=/^toLocale(Date|Time)String$/]",
+  message:
+    "Server and browser can print different days. Use formatDate* from @repo/utils with the zone from useViewerTimeZone().",
+};
 
 export default defineConfig([
   globalIgnores([
@@ -103,12 +108,12 @@ export default defineConfig([
     files: ["apps/web/**/*.{ts,tsx}", "packages/**/*.{ts,tsx}"],
     ignores: [...vendoredUi, ...tests],
     rules: {
-      "no-restricted-syntax": ["error", ...hardCodedColors, openChannel],
+      "no-restricted-syntax": ["error", ...hardCodedColors, openChannel, localDateText],
     },
   },
   {
     files: ["packages/hooks/src/subscribe-to-broadcast.ts"],
-    rules: { "no-restricted-syntax": ["error", ...hardCodedColors] },
+    rules: { "no-restricted-syntax": ["error", ...hardCodedColors, localDateText] },
   },
   {
     files: ["apps/web/**/*.{ts,tsx}", "packages/**/*.{ts,tsx}"],

@@ -10,6 +10,7 @@ import { emailSchema } from "@repo/validators";
 import { env } from "@/lib/env";
 import { requestAccountEmail } from "@/lib/auth/request-account-email";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
+import { useReturnUrl } from "@/lib/auth/use-return-url";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { useCooldown } from "@/lib/hooks/use-cooldown";
 import { AuthFormError } from "@/components/auth/auth-form-error";
@@ -27,30 +28,43 @@ const magicLinkSchema = z.object({
 type MagicLinkValues = z.infer<typeof magicLinkSchema>;
 
 interface MagicLinkFormProps extends React.ComponentPropsWithoutRef<"div"> {
-  onSwitchToPassword: () => void;
+  initialEmail?: string;
+  onSwitchToPassword: (email: string) => void;
 }
 
-function sendMagicLink(email: string) {
+function sendMagicLink(email: string, returnUrl: string) {
   return requestAccountEmail("magic-link", () =>
     createClient().auth.signInWithOtp({
       email,
       options: {
-        emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL}/confirm`,
+        emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL}/confirm?next=${encodeURIComponent(returnUrl)}`,
         shouldCreateUser: false,
       },
     }),
   );
 }
 
-export function MagicLinkForm({ className, onSwitchToPassword, ...props }: MagicLinkFormProps) {
+export function MagicLinkForm({
+  className,
+  initialEmail = "",
+  onSwitchToPassword,
+  ...props
+}: MagicLinkFormProps) {
   const [sentToEmail, setSentToEmail] = useState<string | null>(null);
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
       {sentToEmail === null ? (
-        <RequestMagicLink onSent={setSentToEmail} onSwitchToPassword={onSwitchToPassword} />
+        <RequestMagicLink
+          initialEmail={initialEmail}
+          onSent={setSentToEmail}
+          onSwitchToPassword={onSwitchToPassword}
+        />
       ) : (
-        <MagicLinkSent email={sentToEmail} onSwitchToPassword={onSwitchToPassword} />
+        <MagicLinkSent
+          email={sentToEmail}
+          onSwitchToPassword={() => onSwitchToPassword(sentToEmail)}
+        />
       )}
     </div>
   );
@@ -69,18 +83,21 @@ function UsePasswordButton({ onClick }: { onClick: () => void }) {
 }
 
 function RequestMagicLink({
+  initialEmail,
   onSent,
   onSwitchToPassword,
 }: {
+  initialEmail: string;
   onSent: (email: string) => void;
-  onSwitchToPassword: () => void;
+  onSwitchToPassword: (email: string) => void;
 }) {
+  const returnUrl = useReturnUrl();
   const { form, isSubmitting, submit } = useAuthForm<MagicLinkValues>({
     source: "magic-link",
     schema: magicLinkSchema,
-    defaultValues: { email: "" },
+    defaultValues: { email: initialEmail },
     onSubmit: async ({ email }) => {
-      await sendMagicLink(email);
+      await sendMagicLink(email, returnUrl);
       onSent(email);
     },
   });
@@ -105,7 +122,7 @@ function RequestMagicLink({
           </div>
 
           <div className="mt-4 text-center text-sm">
-            <UsePasswordButton onClick={onSwitchToPassword} />
+            <UsePasswordButton onClick={() => onSwitchToPassword(form.getValues("email"))} />
           </div>
         </form>
       </Form>
@@ -120,6 +137,7 @@ function MagicLinkSent({
   email: string;
   onSwitchToPassword: () => void;
 }) {
+  const returnUrl = useReturnUrl();
   const cooldown = useCooldown(RESEND_COOLDOWN_SECONDS, RESEND_COOLDOWN_SECONDS);
   const [isResending, setIsResending] = useState(false);
   const [resendError, setResendError] = useState<string | null>(null);
@@ -129,7 +147,7 @@ function MagicLinkSent({
     setResendError(null);
     setIsResending(true);
     try {
-      await sendMagicLink(email);
+      await sendMagicLink(email, returnUrl);
       cooldown.start();
     } catch (err) {
       setResendError(errorText(reportFailure("magic-link", err)));
@@ -157,7 +175,7 @@ function MagicLinkSent({
       <div className="bg-muted flex items-start gap-3 rounded-lg p-4">
         <Mail className="text-muted-foreground mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
         <p className="text-muted-foreground text-sm">
-          The link expires in 10 minutes. Check your spam folder if you don&apos;t see it.
+          The link expires in 60 minutes. Check your spam folder if you don&apos;t see it.
         </p>
       </div>
 

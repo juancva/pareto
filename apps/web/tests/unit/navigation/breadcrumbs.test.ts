@@ -62,12 +62,6 @@ describe("buildCrumbs", () => {
     });
   });
 
-  it("breadcrumbs the legacy /account page (non-area root, visited directly)", () => {
-    const crumbs = buildCrumbs("/account");
-    expect(crumbs).toHaveLength(1);
-    expect(crumbs[0]).toEqual({ label: "Account", href: "/account" });
-  });
-
   it("shows tab label in trail for /admin/account/profile", () => {
     const crumbs = buildCrumbs("/admin/account/profile");
     expect(crumbs).toHaveLength(2);
@@ -80,5 +74,12 @@ describe("buildCrumbs", () => {
     expect(crumbs).toHaveLength(2);
     expect(crumbs[0]).toEqual({ label: "Account", href: "/portal/account" });
     expect(crumbs[1]).toEqual({ label: "Security", href: "/portal/account/security" });
+  });
+
+  it("shows the settings tab in the trail", () => {
+    expect(buildCrumbs("/admin/settings/legal")).toEqual([
+      { label: "Settings", href: "/admin/settings" },
+      { label: "Legal", href: "/admin/settings/legal" },
+    ]);
   });
 });
