@@ -1,5 +1,5 @@
 import { PASSWORD, createUser, databaseLog, faults, mailCount, mailTo, newEmail, sleep, sql, until } from "../backend.mjs";
-import { consentsOf, currentVersions, nativeBubbleBlocked, openLegal, publishLegal, signedIn, signedInAdmin, userMenu } from "../actions.mjs";
+import { consentsOf, currentVersions, nativeBubbleBlocked, openLegal, publishLegal, saveAppName, signedIn, signedInAdmin, userMenu } from "../actions.mjs";
 
 const NEUTRAL_RESET = "is associated with an account, you'll receive a password reset link";
 const email = 'input[name="email"]';
@@ -273,6 +273,64 @@ export const walks = [
       } finally {
         sql("update public.legal_pages set is_published=true where slug in ('terms','privacy')");
       }
+    },
+  },
+  {
+    id: "second-live-change-while-signed-out",
+    rows: ["N39", "extra:live /login"],
+    devices: ["desktop"],
+    async run({ make, check, note }) {
+      const { page: admin } = await signedInAdmin(make, "names");
+      const page = make();
+      await page.open("/login");
+      await sleep(3000);
+      const served = async (headers) => {
+        const response = await fetch(`${process.env.APP_URL}/login`, { headers });
+        const body = await response.text();
+        return `${response.headers.get("x-nextjs-cache")}:${body.match(/Sample \d/)?.[0] ?? "Pareto"}`;
+      };
+      const late = [];
+      for (const name of ["Sample 1", "Sample 2", "Sample 3"]) {
+        await saveAppName(admin, name);
+        const timeline = [];
+        for (let second = 0; second < 24; second += 4) {
+          timeline.push({ second, open: await page.js("document.title"), refreshes: await page.js("performance.getEntriesByType('resource').filter((e) => e.name.includes('_rsc')).length") });
+          await sleep(4000);
+        }
+        const now = await page.js("document.title");
+        if (!String(now).includes(name)) late.push(name);
+        note(name, { timeline, html: await served({}), rsc: await served({ rsc: "1" }) });
+      }
+      await page.shot("after-three-changes");
+      check("every change reaches the open page in 24 seconds", late.length === 0, { late });
+      await page.open("/login");
+      check("a reload shows the last name", String(await page.js("document.title")).includes("Sample 3"), await page.js("document.title"));
+      await saveAppName(admin, "Pareto");
+    },
+  },
+  {
+    id: "sign-up-right-after-new-terms",
+    rows: ["N94"],
+    async run({ make, check, note }) {
+      const { page: admin } = await signedInAdmin(make, "terms-twice");
+      const warm = make();
+      await warm.open("/sign-up");
+      await publishLegal(admin, "terms", " First of two.");
+      await sleep(4000);
+      await publishLegal(admin, "terms", " Second of two.");
+      await sleep(4000);
+      const page = make();
+      const address = newEmail("after-terms");
+      await fillSignUp(page, address);
+      await page.press("#terms");
+      await sleep(300);
+      await page.click("Sign up");
+      await page.at("/portal/dashboard");
+      await page.shot("inside");
+      const id = sql(`select id from auth.users where email='${address}'`);
+      const saved = await until("the consent", () => consentsOf(id), 10_000).catch(() => "");
+      note("versions", { saved, current: currentVersions() });
+      check("a sign-up on a freshly opened form keeps its consent", saved === currentVersions(), { saved, current: currentVersions() });
     },
   },
   {

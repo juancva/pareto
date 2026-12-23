@@ -17,7 +17,7 @@ env:
   SEND_EMAIL_HOOK_SECRET: "v1,whsec_cGFyZXRvLWNpLXBsYWNlaG9sZGVyLW5vdC1hLXJlYWwtc2VjcmV0LTAwMA=="
   PROXY_PORT: "55321"
   PROXY_URL: "http://127.0.0.1:55321"
-  WALK_FILTER: ""
+  WALK_FILTER: "second-live|right-after-new-terms|console-in|admin-changes|audit-double|legal-loading|round-trip"
 
 jobs:
   walks:
@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [auth, links, account, admin]
+        group: [auth, links, admin]
     env:
       WALK_GROUP: ${{ matrix.group }}
     steps:

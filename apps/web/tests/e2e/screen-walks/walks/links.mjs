@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { openSync } from "node:fs";
 import { NEW_PASSWORD, PASSWORD, actionLink, createUser, faults, linkIn, mailTo, newEmail, sleep, sql, until } from "../backend.mjs";
 import { consentsOf, currentVersions, publishLegal, signedIn, signedInAdmin } from "../actions.mjs";
 
@@ -19,7 +20,12 @@ async function recoverySession(address) {
 }
 
 async function withDevServer(run) {
-  const server = spawn("pnpm", ["--filter", "@repo/web", "exec", "next", "dev", "-p", "3001"], { stdio: "ignore", detached: true });
+  const log = openSync("walk-output/dev-server.log", "a");
+  const server = spawn("pnpm", ["--filter", "@repo/web", "exec", "next", "dev", "-p", "3001"], {
+    stdio: ["ignore", log, log],
+    detached: true,
+    env: { ...process.env, PORT: "3001", NEXT_PUBLIC_SITE_URL: process.env.APP_URL, NEXT_PUBLIC_OBSERVABILITY_ENABLED: "false" },
+  });
   try {
     await until("the development server", () => fetch("http://localhost:3001/login").then((r) => r.ok, () => false), 90_000);
     await run("http://localhost:3001");

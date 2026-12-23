@@ -161,9 +161,9 @@ export const walks = [
       await page.see("Change email address?");
       await page.shot("confirm");
       await page.click("Change email");
-      await page.see("An account with this email already exists.");
+      await until("an answer", async () => /not saved/i.test(await dialogText(page)));
       await page.shot("in-use");
-      check("an address in use is told on the field", true);
+      check("an address in use is told as such", (await dialogText(page)).includes("An account with this email already exists."), (await dialogText(page)).match(/Not saved.*/)?.[0]);
       const target = newEmail("email-new");
       await page.fill('input[name="email"]', target);
       await page.click("Save changes");
@@ -340,6 +340,12 @@ export const walks = [
       const rows = await auditRows(page);
       note("page after a double click", where);
       await page.shot("after-double-click");
+      const openedEntry = await page.has("[role=dialog]");
+      check("the second click does not open an audit entry", !openedEntry);
+      if (openedEntry) {
+        await page.run(["press", "Escape"]);
+        await sleep(800);
+      }
       const withoutTime = (list) => list.map((row) => row.replace(/\b\d+ (minutes?|hours?|seconds?) ago\b|just now/g, ""));
       check("the page number and the rows agree", JSON.stringify(withoutTime(rows)) === JSON.stringify(withoutTime(slow[where - 1] ?? [])), { where, rows: rows.slice(0, 2), expected: slow[where - 1]?.slice(0, 2) });
       for (let index = where; index > 1; index -= 1) {
@@ -354,7 +360,8 @@ export const walks = [
     rows: ["U13"],
     async run({ make, check }) {
       const { page } = await signedInAdmin(make, "legal-load");
-      await faults.add({ id: "slow", path: "/rest/v1/rpc/get_all_legal_pages", delayMs: 5000 });
+      await faults.add({ id: "server", path: "/rest/v1/rpc/get_all_legal_pages", who: "server", status: 500, body: dbError });
+      await faults.add({ id: "slow", path: "/rest/v1/rpc/get_all_legal_pages", who: "browser", delayMs: 6000 });
       await page.open("/admin/settings?tab=legal");
       await until("the loading state", () => page.has('[role=status][aria-label="Loading Terms of Service"]'), 8000);
       await page.shot("loading");
@@ -395,7 +402,12 @@ export const walks = [
       await line("underlined", "Underline");
       await page.run(["press", "Enter"]);
       await line("Numbered one", null);
-      await page.press('[aria-label="Numbered list"]').catch((error) => note("numbered list", error.message));
+      await page.press('[aria-label="Lists"]');
+      await sleep(400);
+      await page.shot("lists");
+      await page.click("Numbered list", { role: "menuitem" });
+      await sleep(300);
+      await page.run(["press", "End"]);
       await page.run(["press", "Enter"]);
       await page.run(["press", "Enter"]);
       await page.press('[aria-label="Text styles"]');
