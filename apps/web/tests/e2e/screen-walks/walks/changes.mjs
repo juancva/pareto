@@ -173,13 +173,16 @@ export const walks = [
       const { page, user } = await signedInAdmin(make, "header");
       await page.open("/admin/users");
       await sleep(2500);
-      if (device === "desktop") {
-        await page.press('[data-sidebar="trigger"]');
-        await sleep(900);
-      }
       const triggers = () => page.js(`[...document.querySelectorAll('header [aria-label^="Open user menu"]')].filter((el) => el.getBoundingClientRect().width > 0).length`);
-      check("the header has one user menu", (await triggers()) === 1, await triggers());
-      await page.press('header [aria-label^="Open user menu"]');
+      const openMenu = async () => {
+        if (device === "desktop" && Number(await triggers()) === 0) {
+          await page.press('[data-sidebar="trigger"]');
+          await sleep(900);
+        }
+        check("the header has one user menu", (await triggers()) === 1, await triggers());
+        await page.press('header [aria-label^="Open user menu"]');
+      };
+      await openMenu();
       await sleep(600);
       const facts = await page.shot("open");
       const text = String(await page.js("document.querySelector('[role=menu]').innerText"));
@@ -190,17 +193,13 @@ export const walks = [
       await sleep(1000);
       await page.open("/portal/dashboard");
       await sleep(2000);
-      if (device === "desktop") {
-        await page.press('[data-sidebar="trigger"]');
-        await sleep(900);
-      }
-      await page.press('header [aria-label^="Open user menu"]');
+      await openMenu();
       await sleep(600);
       await page.shot("portal");
       await page.click("Admin Portal", { role: "menuitem" });
       check("Admin Portal opens the admin area", (await page.at("/admin/users")).startsWith("/admin/users"));
       await sleep(1000);
-      await page.press('header [aria-label^="Open user menu"]');
+      await openMenu();
       await sleep(500);
       await page.click("Log out", { role: "menuitem" });
       check("Log out signs out", (await page.at("/login")).startsWith("/login"));
