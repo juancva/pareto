@@ -162,7 +162,7 @@ After full run:
 Email smoke (after Step 4b):
 
 - Local: `bash scripts/smoke.sh smoke_email local` -> signs up a throwaway address, asserts the brand string lands in Mailpit (`:54324`). Proves templates + local transport.
-- Staging (opt-in, sends real mail): `RESEND_API_KEY="$RESEND_SETUP_KEY" RESEND_FROM_EMAIL=... bash scripts/smoke.sh smoke_email staging` -> sends a branded test to `delivered@resend.dev` via the Resend CLI and reads it back, which needs a temporary Full access key too. Proves the remote transport.
+- Staging (opt-in, sends real mail): `RESEND_API_KEY="$RESEND_SETUP_KEY" RESEND_FROM_EMAIL=... bash scripts/smoke.sh smoke_email staging` -> sends a branded test to `delivered@resend.dev` via the Resend CLI and reads it back, which needs a temporary Full access key too: delete it afterwards. Proves the remote transport.
 
 JWT claim smoke (after Step 4c, or anytime locally):
 

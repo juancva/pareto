@@ -140,7 +140,10 @@ describe("SignUpForm", () => {
         expect(mockSignUp).not.toHaveBeenCalled();
         expect(mockPush).not.toHaveBeenCalled();
         expect(reportError).not.toHaveBeenCalled();
-        if (shownVersions) expect(screen.getByRole("checkbox")).not.toBeChecked();
+        if (shownVersions) {
+          expect(screen.getByRole("checkbox")).not.toBeChecked();
+          expect(screen.getByRole("checkbox")).toHaveAttribute("aria-required", "true");
+        }
       },
     );
 
