@@ -1,7 +1,18 @@
+import { readFileSync } from "node:fs";
 import type { NextConfig } from "next";
 import { withPostHogConfig } from "@posthog/nextjs-config";
 import { readPostHogConfig } from "./lib/observability/posthog-config";
 import { ADMIN_ROUTES } from "./lib/routes";
+
+if (process.env.VERCEL_ENV === "preview") {
+  const config = readFileSync("../../supabase/config.toml", "utf8");
+  const production = /^\[remotes\.production\]\n[^[]*?^project_id = "(.+)"/m.exec(config)?.[1];
+  if (production && process.env.NEXT_PUBLIC_SUPABASE_URL?.includes(production)) {
+    throw new Error(
+      `This preview uses the production database (${production}). In Vercel, give NEXT_PUBLIC_SUPABASE_URL and the keys of another Supabase project to Preview.`,
+    );
+  }
+}
 
 const securityHeaders = [
   { key: "X-DNS-Prefetch-Control", value: "on" },
