@@ -305,8 +305,9 @@ export const walks = [
         await page.open(`/confirm?token_hash=walk-dead-link-${device}-${attempt}&type=recovery`);
         await page.click("Continue");
         await page.at("/error?reason=otp-failed");
+        await page.see("This link is invalid or has expired");
       }
-      check("the first five failed links say the link is invalid", await page.seesNow("This link is invalid or has expired"));
+      check("the first five failed links say the link is invalid", true);
       const user = await createUser("limited");
       const link = await actionLink("recovery", user.email);
       await page.open(link);
