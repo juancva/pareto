@@ -1,5 +1,14 @@
 import { SENSITIVE_KEYS, EMAIL_KEYS, keyMatches } from "./keys";
-import { EMAIL_RE, JWT_RE, URL_CREDENTIAL_RE, URL_QUERY_OR_FRAGMENT_RE, UUID_RE } from "./regex";
+import {
+  EMAIL_RE,
+  JWT_RE,
+  LINK_TOKEN_RE,
+  LONG_NUMBER_OUTSIDE_UUID_RE,
+  SUPABASE_SECRET_KEY_RE,
+  URL_CREDENTIAL_RE,
+  URL_QUERY_OR_FRAGMENT_RE,
+  UUID_RE,
+} from "./regex";
 
 export type EmailKeyMode = "mask" | "redact" | "keep";
 
@@ -9,15 +18,23 @@ export interface ScrubPolicy {
   emailKeyMode: EmailKeyMode;
 }
 
+const SECRETS_AND_PERSONAL_DATA = [
+  JWT_RE,
+  EMAIL_RE,
+  SUPABASE_SECRET_KEY_RE,
+  LINK_TOKEN_RE,
+  LONG_NUMBER_OUTSIDE_UUID_RE,
+];
+
 export const DB_POLICY: ScrubPolicy = {
   redactionToken: "[REDACTED]",
-  valuePatterns: [JWT_RE, EMAIL_RE],
+  valuePatterns: SECRETS_AND_PERSONAL_DATA,
   emailKeyMode: "mask",
 };
 
 export const POSTHOG_POLICY: ScrubPolicy = {
   redactionToken: "[redacted]",
-  valuePatterns: [JWT_RE, EMAIL_RE, UUID_RE],
+  valuePatterns: [...SECRETS_AND_PERSONAL_DATA, UUID_RE],
   emailKeyMode: "redact",
 };
 

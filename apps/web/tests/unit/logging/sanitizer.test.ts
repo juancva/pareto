@@ -286,6 +286,24 @@ describe("sanitize: freeform-string regex scrub (defense in depth)", () => {
     expect(scrubMessage(message)).toBe(scrubbed);
   });
 
+  it.each([
+    ["the service key", "Invalid key sb_secret_Ab1-x_9 sent", `Invalid key ${REDACTED} sent`],
+    ["a card number", "Declined 4111111111111111 today", `Declined ${REDACTED} today`],
+    [
+      "a link token",
+      "Unknown field token_hash=pkce_ab12 here",
+      `Unknown field token_hash=${REDACTED} here`,
+    ],
+  ])("strips %s from a message and from the context", (_what, text, scrubbed) => {
+    expect(scrubMessage(text)).toBe(scrubbed);
+    expect(sanitize({ detail: text })).toEqual({ detail: scrubbed });
+  });
+
+  it("keeps the id of a user that ends in twelve digits", () => {
+    const text = "No profile for 00000000-0000-4000-8000-000000000001";
+    expect(scrubMessage(text)).toBe(text);
+  });
+
   it("scrubMessage leaves questions and paths without a query alone", () => {
     const message = "Why did /api/x fail? See docs/errors, issue #12, or ask: read/write?";
     expect(scrubMessage(message)).toBe(message);

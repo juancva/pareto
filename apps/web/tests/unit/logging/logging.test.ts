@@ -120,6 +120,21 @@ describe("logError — alertable escalation ({ alert: true })", () => {
     });
   });
 
+  it("groups the alerts by the fingerprint of the caller, and caps them, but stores every error", async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: "database is down" } });
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    for (let sent = 0; sent < 15; sent++) {
+      await logError("next/action", `junk ${sent}`, {}, { alert: true, fingerprint: "one-issue" });
+    }
+    mockRpc.mockResolvedValue({ data: null, error: null });
+    vi.mocked(console.error).mockRestore();
+
+    expect(mockRpc).toHaveBeenCalledTimes(15);
+    expect(mockReportError.mock.calls.map(([, context]) => context.$exception_fingerprint)).toEqual(
+      Array(10).fill("one-issue"),
+    );
+  });
+
   it("does NOT page PostHog when alert is omitted and the RPC succeeds", async () => {
     await logError("auth/callback", "Routine error", {});
     expect(mockReportError).not.toHaveBeenCalled();

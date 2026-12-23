@@ -4,6 +4,7 @@ import { errorDetail } from "@repo/db/errors";
 import { createServiceClient } from "@/lib/supabase/service";
 import { reportError } from "@/lib/observability";
 import { keepServerAliveUntil } from "@/lib/logging/keep-server-alive";
+import { checkRateLimit } from "@/lib/security/rate-limit";
 import { sanitize, scrubMessage } from "@/lib/logging/sanitizer";
 import type { AuditEventPayload, IntegrationLogPayload, Database } from "@repo/types";
 
@@ -46,8 +47,11 @@ async function writeRow(
   await alert;
 }
 
+const ALERT_LIMIT = { maxRequests: 10, windowSeconds: 60 };
+
 export interface LogErrorOpts {
   alert?: boolean;
+  fingerprint?: string;
 }
 
 function logEventParams(source: string, message: string, context?: Record<string, unknown>) {
@@ -73,11 +77,14 @@ export function logError(
 
   try {
     const params = logEventParams(source, message, context);
-    const alert = reportError(new Error(params.p_message), {
-      source,
-      ...params.p_context,
-      $exception_fingerprint: `${source}: ${params.p_message}`,
-    });
+    const fingerprint = opts.fingerprint ?? `${source}: ${params.p_message}`;
+    const alert = checkRateLimit(`alert:${fingerprint}`, ALERT_LIMIT).allowed
+      ? reportError(new Error(params.p_message), {
+          source,
+          ...params.p_context,
+          $exception_fingerprint: fingerprint,
+        })
+      : Promise.resolve();
     return callRpc("log_event", () => params, alert);
   } catch {
     return logEvent(source, message, context);

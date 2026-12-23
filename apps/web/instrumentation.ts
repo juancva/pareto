@@ -6,15 +6,17 @@ export const onRequestError: Instrumentation.onRequestError = async (error, requ
   if (wasLoggedByFailPage(error)) return;
 
   const { logError } = await import("@/lib/logging");
-  const { message, digest }: { message?: unknown; digest?: unknown } = Object(error);
+  const { message, name, digest }: { [key in "message" | "name" | "digest"]?: unknown } =
+    Object(error);
+  const source = `next/${context.routeType}`;
   await logError(
-    `next/${context.routeType}`,
+    source,
     typeof message === "string" ? message : String(error),
     {
       reference: digest,
       route: context.routePath,
       method: request.method,
     },
-    { alert: true },
+    { alert: true, fingerprint: `${source} ${context.routePath} ${name}` },
   );
 };
