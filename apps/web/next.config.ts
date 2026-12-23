@@ -62,11 +62,11 @@ const securityHeaders = [
   },
 ];
 
-const PAGES = "/((?!_next/|api/)[^.]*)";
+const STATIC_PAGES_WITH_LIVE_DATA = "/:page(login|sign-up|sign-up-success|forgot-password|logout)";
 
-const neverReusedByTheBrowser = {
+const askTheServerEachTime = {
   key: "Cache-Control",
-  value: "private, no-cache, no-store, max-age=0, must-revalidate",
+  value: "private, no-cache",
 };
 
 const nextConfig: NextConfig = {
@@ -104,8 +104,8 @@ const nextConfig: NextConfig = {
         headers: securityHeaders,
       },
       {
-        source: PAGES,
-        headers: [neverReusedByTheBrowser],
+        source: STATIC_PAGES_WITH_LIVE_DATA,
+        headers: [askTheServerEachTime],
       },
     ];
   },

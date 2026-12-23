@@ -50,17 +50,32 @@ describe("next.config page caching", () => {
     return response.headers.get("Cache-Control");
   };
 
-  it.each(["/", "/login", "/sign-up", "/sign-up?_rsc=abc", "/legal/terms", "/admin/users"])(
-    "never lets the browser reuse %s, or a live refresh shows the version before the last one",
+  it.each([
+    "/login",
+    "/login?_rsc=abc",
+    "/sign-up",
+    "/sign-up-success",
+    "/forgot-password",
+    "/logout",
+  ])(
+    "makes the browser ask again for %s, or a live refresh shows the version before the last one",
     async (path) => {
-      expect(await cacheControl(path)).toBe(
-        "private, no-cache, no-store, max-age=0, must-revalidate",
-      );
+      expect(await cacheControl(path)).toBe("private, no-cache");
     },
   );
 
-  it.each(["/_next/static/chunks/main.js", "/api/auth/logout", "/marketing/hero.webp"])(
-    "leaves %s with its own caching",
+  it.each([
+    "/",
+    "/legal/terms",
+    "/confirm",
+    "/update-password",
+    "/portal/dashboard",
+    "/admin/users",
+    "/login/other",
+    "/_next/static/chunks/main.js",
+    "/api/auth/logout",
+  ])(
+    "leaves %s to Next, whose no-store on private pages this header would replace",
     async (path) => {
       expect(await cacheControl(path)).toBeNull();
     },

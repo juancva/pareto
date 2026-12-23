@@ -337,7 +337,7 @@ Server component fetches a mutable entity, who renders it?
 
 Never both mechanisms for the same UI. The one second wait in Live Refresh is there because the broadcast leaves before the action clears the cache.
 
-A refresh also needs the browser to ask the server. Next sends a static page with `stale-while-revalidate`, and Chrome then answers each refresh from its own cache, one version late. `next.config.ts` sends `no-store` for every page, so the server cache still works and only the browser copy goes.
+A refresh also needs the browser to ask the server. Next sends a static page with `stale-while-revalidate`, and Chrome then answers each refresh from its own cache, one version late. `next.config.ts` sends `private, no-cache` for the static pages that show live data, so the browser asks each time and the server cache still works. Add a new static page with live data to that list (`next build` marks it `○`), never a dynamic one: this header would replace the `no-store` that Next sends for a private page.
 
 Broadcast trigger DDL lives in the realtime migrations under `supabase/migrations/`.
 
