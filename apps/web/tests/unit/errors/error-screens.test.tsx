@@ -13,10 +13,10 @@ const RAW = "relation profiles does not exist";
 
 beforeEach(() => vi.clearAllMocks());
 
-describe.each([["app", AppErrorScreen]])("%s error screen", (_name, Screen) => {
+describe("app error screen", () => {
   it("offers a retry and a reference that finds the log line, without the raw text", () => {
     const retry = vi.fn();
-    render(<Screen error={new Error(RAW)} retry={retry} />);
+    render(<AppErrorScreen error={new Error(RAW)} retry={retry} />);
 
     const reference = screen.getByRole("alert").textContent?.match(/Reference: ([0-9A-F]{8})/)?.[1];
     expect(screen.getByRole("alert")).not.toHaveTextContent(RAW);
@@ -30,7 +30,12 @@ describe.each([["app", AppErrorScreen]])("%s error screen", (_name, Screen) => {
   });
 
   it("shows the digest of a server error, which is what the server log has", () => {
-    render(<Screen error={Object.assign(new Error(RAW), { digest: "123456" })} retry={vi.fn()} />);
+    render(
+      <AppErrorScreen
+        error={Object.assign(new Error(RAW), { digest: "123456" })}
+        retry={vi.fn()}
+      />,
+    );
     expect(screen.getByRole("alert")).toHaveTextContent("Reference: 123456");
   });
 });
