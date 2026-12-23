@@ -40,9 +40,6 @@ const ACCESS: Record<string, Access> = {
   "apps/web/lib/auth/confirm-action.ts confirmEmailLinkAction": {
     publicBecause: "the token of the emailed link is the proof",
   },
-  "apps/web/lib/auth/server-actions.ts logAuthEvent": {
-    publicBecause: "it answers nothing, and it records nothing without a session",
-  },
   "apps/web/lib/auth/server-actions.ts recordConsent": {
     validInput: undefined,
   },

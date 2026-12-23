@@ -2,10 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
 
-const { mockSignIn, mockUpdateUser, mockSignOut } = vi.hoisted(() => ({
+const { mockSignIn, mockUpdateUser, mockSignOut, mockReportError } = vi.hoisted(() => ({
   mockSignIn: vi.fn(),
   mockUpdateUser: vi.fn(),
   mockSignOut: vi.fn(),
+  mockReportError: vi.fn(),
 }));
 
 vi.mock("@repo/db", () => ({
@@ -13,8 +14,7 @@ vi.mock("@repo/db", () => ({
     auth: { signInWithPassword: mockSignIn, updateUser: mockUpdateUser, signOut: mockSignOut },
   }),
 }));
-vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
-vi.mock("@/lib/auth/server-actions", () => ({ logAuthEvent: vi.fn(() => Promise.resolve()) }));
+vi.mock("@/lib/observability", () => ({ reportError: mockReportError }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { ChangeEmailDialog } from "@/components/account/change-email-dialog";
@@ -53,6 +53,14 @@ describe.each([
   ["change password", submitNewPassword],
   ["change email", submitNewEmail],
 ])("%s: confirming the current password", (_name, submit) => {
+  it("offers a way out to a person who has no password or forgot it", () => {
+    submit();
+    expect(screen.getByRole("link", { name: "Reset it by email" })).toHaveAttribute(
+      "href",
+      "/forgot-password?email=maria%40example.com",
+    );
+  });
+
   it("marks the field when the password is wrong", async () => {
     mockSignIn.mockResolvedValue({ error: new AuthApiError("raw", 400, "invalid_credentials") });
     submit();
@@ -128,4 +136,16 @@ describe("after the current password is confirmed", () => {
       "We sent a link to new@example.com and another to maria@example.com.",
     );
   });
+});
+
+it("reports that the other sessions stayed open after a password change", async () => {
+  const failure = new AuthApiError("raw", 400, "bad_jwt");
+  mockSignOut.mockResolvedValue({ error: failure });
+  submitNewPassword();
+
+  await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+  expect(mockReportError).toHaveBeenCalledExactlyOnceWith(
+    failure,
+    expect.objectContaining({ source: "change-password/other-sessions" }),
+  );
 });

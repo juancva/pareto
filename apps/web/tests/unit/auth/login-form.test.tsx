@@ -21,7 +21,6 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(address.search),
 }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
-vi.mock("@/lib/auth/server-actions", () => ({ logAuthEvent: vi.fn() }));
 vi.mock("@/components/auth/oauth-buttons", () => ({ OAuthButtons: () => null }));
 
 import { ERROR_TEXT } from "@repo/db/errors";

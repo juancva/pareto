@@ -73,7 +73,6 @@ vi.mock("@/lib/logging", () => ({ logError: vi.fn() }));
 vi.mock("@/lib/auth/confirm-action", () => ({ confirmEmailLinkAction: mockConfirm }));
 vi.mock("@/lib/auth/server-actions", () => ({
   recordConsent: mockRecordConsent,
-  logAuthEvent: vi.fn(),
 }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({

@@ -15,7 +15,6 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
-vi.mock("@/lib/auth/server-actions", () => ({ logAuthEvent: vi.fn(), recordConsent: vi.fn() }));
 vi.mock("@/components/auth/oauth-buttons", () => ({ OAuthButtons: () => null }));
 
 import { ForgotPasswordForm } from "@/components/auth/forgot-password-form";
