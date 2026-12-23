@@ -33,10 +33,12 @@ export const POSTHOG_POLICY: ScrubPolicy = {
 
 const MAX_DEPTH = 16;
 
+const asPostgresText = (text: string): string => text.replaceAll("\0", "").toWellFormed();
+
 export function scrubText(text: string, policy: ScrubPolicy): string {
   return policy.valuePatterns.reduce(
     (acc, pattern) => acc.replace(pattern, policy.redactionToken),
-    text,
+    asPostgresText(text),
   );
 }
 

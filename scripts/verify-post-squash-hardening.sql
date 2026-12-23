@@ -120,7 +120,7 @@ BEGIN
       OR EXISTS (
         SELECT FROM unnest(ARRAY[qual, with_check]) AS rule
         WHERE NOT CASE
-          WHEN rule ~ '''app-assets''' THEN rule ~ 'is_admin\(\)'
+          WHEN rule ~ '''app-assets''' THEN rule ~ '^\(\(bucket_id = ''app-assets''::text\) AND \( SELECT (public\.)?is_admin\(\) AS is_admin\)\)$'
           ELSE rule ~ 'is_active_user\(\)' AND rule ~ 'foldername\(name\)\)\[1\] = \(\( SELECT auth\.uid\(\)'
         END
       )

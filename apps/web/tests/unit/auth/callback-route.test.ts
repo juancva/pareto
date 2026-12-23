@@ -401,6 +401,13 @@ describe("GET /callback", () => {
       expect(mockRedirect).toHaveBeenCalledWith("/error?reason=invalid-params");
     });
 
+    it("never sends Supabase a code with a character that no code has", async () => {
+      await expect(GET(makeRequest({ code: "ab\u0000" }))).rejects.toThrow(
+        "/error?reason=invalid-params",
+      );
+      expect(mockExchangeCodeForSession).not.toHaveBeenCalled();
+    });
+
     it("does not call exchangeCodeForSession when code is missing", async () => {
       try {
         await GET(makeRequest({}));

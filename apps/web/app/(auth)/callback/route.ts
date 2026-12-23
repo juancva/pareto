@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { logVisitorError } from "@/lib/logging/log-visitor-error";
 import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import { resolveDestination, getAppRoleClaim } from "@/lib/auth/resolve-destination";
+import { canBeAuthCode } from "@/lib/auth/confirm-link";
 import { completeSignup } from "@/lib/auth/complete-signup";
 import { reportFailedExchange } from "@/lib/auth/report-failed-exchange";
 import { recordOAuthConsent } from "@/lib/auth/record-oauth-consent";
@@ -34,7 +35,7 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code");
   const next = validateRedirectUrl(searchParams.get("next"), DEFAULT_AUTHENTICATED_ROUTE);
 
-  if (!code) {
+  if (!canBeAuthCode(code)) {
     const providerError = searchParams.get("error");
     void logVisitorError(request.headers, "auth/callback", "Missing OAuth code", {
       error: providerError?.slice(0, 50) ?? null,
