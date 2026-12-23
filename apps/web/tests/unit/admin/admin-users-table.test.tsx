@@ -123,6 +123,12 @@ describe("AdminUsersTable", () => {
     );
   });
 
+  it.each(["?role=owner", "?status=banned"])("ignores the unknown filter %s", async (address) => {
+    open(address);
+    await expectLastRequest({ p_role: undefined, p_status: undefined });
+    expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+  });
+
   it("starts at the first page when the page size changes", async () => {
     open("?page=2");
     fireEvent.keyDown(await screen.findByRole("combobox", { name: "Rows per page" }), {

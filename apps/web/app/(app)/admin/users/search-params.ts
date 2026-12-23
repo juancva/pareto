@@ -1,10 +1,15 @@
-import { parseAsString, parseAsInteger, type inferParserType } from "nuqs/server";
+import {
+  parseAsInteger,
+  parseAsString,
+  parseAsStringLiteral,
+  type inferParserType,
+} from "nuqs/server";
 import type { AdminUsersParams } from "@repo/hooks";
 
 export const adminUsersSearchParams = {
   search: parseAsString.withDefault(""),
-  role: parseAsString,
-  status: parseAsString,
+  role: parseAsStringLiteral<string>(["admin", "standard"]),
+  status: parseAsStringLiteral<string>(["active", "deactivated"]),
   page: parseAsInteger.withDefault(1),
   "page-size": parseAsInteger.withDefault(10),
   "sort-by": parseAsString.withDefault("created_at"),
