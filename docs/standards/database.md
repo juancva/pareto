@@ -403,4 +403,4 @@ Write through the `log_*` RPCs, not with a direct INSERT. The exception is an RP
 
 The append-only trigger allows a delete only when the transaction sets `app.purge_context`, and only on the tables that expire. Only the purge functions set it. This is safe because clients have no `DELETE` grant on those tables: never add one.
 
-`audit_logs` is kept forever and holds full addresses after an admin changes an email, so an erasure request must also cover it and `user_consents`. That is not built: a fork under GDPR adds it before it has real users.
+`audit_logs` is kept forever and holds the ids of who acted, deleted users included (ADR-0142), IP addresses, and full email addresses after an admin changes one, so an erasure request must also cover it and `user_consents`. How long to keep it is a decision of each fork with its lawyer. That is not built: a fork under GDPR adds it before it has real users.

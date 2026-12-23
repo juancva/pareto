@@ -2,6 +2,9 @@ ALTER TABLE public.audit_logs DROP CONSTRAINT audit_logs_user_id_fkey;
 
 COMMENT ON COLUMN public.audit_logs.user_id IS 'Who acted. No foreign key on purpose: the id stays after that user is deleted.';
 
+REVOKE ALL ON TABLE public.audit_logs FROM service_role;
+GRANT SELECT, INSERT ON TABLE public.audit_logs TO service_role;
+
 -- replaces enforce_append_only from 20261222205120_version_published_legal_pages.sql
 CREATE OR REPLACE FUNCTION public.enforce_append_only()
  RETURNS trigger
