@@ -111,7 +111,7 @@ In a private window, with a test account, never a real customer's:
 
    - The person confirms the three alerts.
 
-   PostHog receives the uncaught errors of the Next.js server and the ones logged with `alert: true`. From Edge Functions it receives every error, with the message and without the context. It does not receive the errors of a scheduled job inside the database, nor the server errors logged without `alert: true`: those are only in `system_logs`.
+   PostHog receives the uncaught errors of the Next.js server and the ones logged with `alert: true`. From Edge Functions it receives what goes through `trackError`, at most ten a minute for each message, without the context. It does not receive the errors of a scheduled job inside the database, nor the server errors logged without `alert: true`: those are only in `system_logs`. A function that only calls `logger.error` leaves its line in the function logs.
 
 Then delete the test account. If a step fails, stop and roll back in Vercel; migrations do not roll back by themselves.
 

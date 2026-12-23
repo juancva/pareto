@@ -149,6 +149,6 @@ There is no health endpoint, no `health_check` RPC and no correlation id (`x-req
 
 - [ ] Every server `catch` that handles an error: `logError()`, with `{ alert: true }` when a person must know. Never `reportError()` as well
 - [ ] Every new route: `error.tsx` boundary with `useReportBoundaryError()`, Retry and the reference. `app/global-error.tsx` covers a crash of the root layout
-- [ ] No direct `posthog-js`/`posthog-node`/`@sentry/*` outside `lib/observability/`
+- [ ] No direct `posthog-js`/`posthog-node`/`@sentry/*` outside `lib/observability/`; in an Edge Function, only through `trackError`
 - [ ] No PII in event properties (userId UUID only)
 - [ ] Every error text comes from `errorText()`; raw errors never reach the UI

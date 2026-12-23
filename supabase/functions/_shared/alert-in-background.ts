@@ -21,10 +21,14 @@ export function alertInBackground(
       fetchRetryCount: 1,
       disableCompression: true,
     });
+    let error: Error | null = null;
+    posthog.on("error", (refusal: Error) => {
+      error = refusal;
+    });
     await posthog.captureExceptionImmediate(new Error(message), "anonymous", {
       source,
       $exception_fingerprint: fingerprint,
     });
-    return { error: null };
+    return { error };
   }, reportFailure);
 }

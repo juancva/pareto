@@ -46,5 +46,5 @@ export function trackUnverifiedWebhook(
   reason: string,
 ): void {
   const key = `${source}:unverified:${reason}`;
-  trackOncePerMinute(key, trackError, "webhook not verified", { reason });
+  trackOncePerMinute(key, trackError, `webhook not verified: ${reason}`, { reason });
 }
