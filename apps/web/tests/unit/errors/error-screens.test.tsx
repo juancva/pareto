@@ -7,17 +7,13 @@ vi.mock("@/lib/observability", () => ({ reportError: mockReportError }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
 
 import AppErrorScreen from "@/app/error";
-import AccountErrorScreen from "@/app/(account)/account/error";
 import AuthErrorPage from "@/app/(auth)/error/page";
 
 const RAW = "relation profiles does not exist";
 
 beforeEach(() => vi.clearAllMocks());
 
-describe.each([
-  ["app", AppErrorScreen],
-  ["account", AccountErrorScreen],
-])("%s error screen", (_name, Screen) => {
+describe.each([["app", AppErrorScreen]])("%s error screen", (_name, Screen) => {
   it("offers a retry and a reference that finds the log line, without the raw text", () => {
     const retry = vi.fn();
     render(<Screen error={new Error(RAW)} retry={retry} />);

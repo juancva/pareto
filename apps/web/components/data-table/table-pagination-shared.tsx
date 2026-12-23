@@ -23,8 +23,6 @@ import {
 
 export const TABLE_PAGE_SIZE_OPTIONS = [10, 20, 30, 50] as const;
 
-export const SHOW_ADMIN_ROWS_PER_PAGE_SELECT = true;
-
 export const TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS =
   "box-border min-h-11 min-w-28 shrink-0 justify-center lg:h-9 lg:min-h-9 lg:w-auto lg:min-w-0 lg:justify-start [&_span]:block";
 
@@ -175,10 +173,6 @@ export function RowsPerPageSelect({
   value: number;
   onValueChange: (value: string) => void;
 }) {
-  if (!SHOW_ADMIN_ROWS_PER_PAGE_SELECT) {
-    return null;
-  }
-
   return (
     <div className="hidden items-center gap-2 lg:flex">
       <p className="text-foreground text-sm font-medium">Rows per page</p>

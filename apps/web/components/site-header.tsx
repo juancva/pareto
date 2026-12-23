@@ -1,10 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ParetoLogo } from "@/components/pareto-logo";
 import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
-import { MARKETING_LOGO } from "@/lib/marketing/site-config";
 import { NavUserMenu } from "@/components/auth/nav-user-menu";
 import { NavUserMobile } from "@/components/auth/nav-user-mobile";
 import { AppBreadcrumbs } from "@/components/app-breadcrumbs";
@@ -30,20 +27,13 @@ function NavUserSlot({ user, role, compact = false }: NavUserSlotProps) {
   );
 }
 
-interface SiteHeaderProps {
-  hasSidebar: boolean;
-  appName?: string;
-}
-
-interface SiteHeaderVariantProps {
-  user: NavUserBase | null;
-  role: AppRole | null;
-}
-
-function SiteHeaderWithSidebar({ user, role }: SiteHeaderVariantProps) {
+export function SiteHeader() {
+  const { data: profile } = useProfile();
   const pathname = usePathname();
   const { state, isMobile } = useSidebar();
 
+  const user: NavUserBase | null = profile ? profileToNavUserBase(profile) : null;
+  const role: AppRole | null = profile?.appRole ?? null;
   const showNavUser = user !== null && role !== null && (isMobile || state === "collapsed");
 
   return (
@@ -62,43 +52,4 @@ function SiteHeaderWithSidebar({ user, role }: SiteHeaderVariantProps) {
       </div>
     </header>
   );
-}
-
-function SiteHeaderStandalone({
-  user,
-  role,
-  appName,
-}: SiteHeaderVariantProps & Pick<SiteHeaderProps, "appName">) {
-  return (
-    <header aria-label="Page header" className="flex h-14 shrink-0 items-center gap-2 border-b">
-      <div className="flex min-w-0 flex-1 items-center gap-2 px-4">
-        <Link
-          href={MARKETING_LOGO.url}
-          className="focus-visible:ring-ring inline-flex min-h-9 min-w-0 items-center gap-2 rounded-md p-1 transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:outline-none"
-        >
-          <ParetoLogo className="size-5 shrink-0" />
-          <span className="truncate text-base font-semibold">
-            {appName?.trim() || MARKETING_LOGO.title}
-          </span>
-        </Link>
-        {user !== null && role !== null && (
-          <div className="ml-auto flex shrink-0 items-center">
-            <NavUserSlot user={user} role={role} compact />
-          </div>
-        )}
-      </div>
-    </header>
-  );
-}
-
-export function SiteHeader({ hasSidebar, appName }: SiteHeaderProps) {
-  const { data: profile } = useProfile();
-
-  const user: NavUserBase | null = profile ? profileToNavUserBase(profile) : null;
-  const role: AppRole | null = profile?.appRole ?? null;
-
-  if (hasSidebar) {
-    return <SiteHeaderWithSidebar user={user} role={role} />;
-  }
-  return <SiteHeaderStandalone user={user} role={role} appName={appName} />;
 }

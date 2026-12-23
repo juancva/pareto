@@ -1,5 +1,3 @@
-import { MARKETING_PUBLIC_PREFIXES } from "@/lib/marketing/site-config";
-
 export const RELOGIN_AUTH_ROUTES = [
   "/login",
   "/sign-up",
@@ -20,7 +18,7 @@ export const PUBLIC_AUTH_ROUTES: readonly string[] = [
   ...TERMINAL_AUTH_ROUTES,
 ];
 
-export const PUBLIC_ROUTES: readonly string[] = ["/", "/legal", ...MARKETING_PUBLIC_PREFIXES];
+export const PUBLIC_ROUTES: readonly string[] = ["/", "/legal"];
 
 export const PUBLIC_FILES: readonly string[] = [
   "/robots.txt",
