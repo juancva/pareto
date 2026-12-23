@@ -73,6 +73,13 @@ const securityHeaders = [
   },
 ];
 
+const STATIC_PAGES_WITH_LIVE_DATA = "/:page(login|sign-up|sign-up-success|forgot-password|logout)";
+
+const askTheServerEachTime = {
+  key: "Cache-Control",
+  value: "private, no-cache",
+};
+
 const nextConfig: NextConfig = {
   turbopack: {
     root: "../..",
@@ -106,6 +113,10 @@ const nextConfig: NextConfig = {
       {
         source: "/(.*)",
         headers: securityHeaders,
+      },
+      {
+        source: STATIC_PAGES_WITH_LIVE_DATA,
+        headers: [askTheServerEachTime],
       },
     ];
   },
