@@ -1,22 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const {
-  mockRpc,
-  mockUserRpc,
-  mockGetUser,
-  mockHeaders,
-  mockLogError,
-  mockLogAudit,
-  mockReadLegalPage,
-} = vi.hoisted(() => ({
-  mockRpc: vi.fn(),
-  mockUserRpc: vi.fn(),
-  mockGetUser: vi.fn(),
-  mockHeaders: vi.fn(),
-  mockLogError: vi.fn(),
-  mockLogAudit: vi.fn(),
-  mockReadLegalPage: vi.fn(),
-}));
+const { mockRpc, mockUserRpc, mockGetUser, mockHeaders, mockLogError, mockReadLegalPage } =
+  vi.hoisted(() => ({
+    mockRpc: vi.fn(),
+    mockUserRpc: vi.fn(),
+    mockGetUser: vi.fn(),
+    mockHeaders: vi.fn(),
+    mockLogError: vi.fn(),
+    mockReadLegalPage: vi.fn(),
+  }));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
@@ -36,7 +28,6 @@ vi.mock("next/headers", () => ({
 
 vi.mock("@/lib/logging", () => ({
   logError: mockLogError,
-  logAudit: mockLogAudit,
 }));
 
 import { recordConsent } from "@/lib/auth/server-actions";

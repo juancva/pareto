@@ -10,7 +10,7 @@ import {
   type ChangePasswordWithCurrentValues,
 } from "@repo/validators";
 import { confirmCurrentPassword } from "@/lib/auth/confirm-current-password";
-import { reportFailure } from "@/lib/errors/report-failure";
+import { reportFailure, reportHiddenFailure } from "@/lib/errors/report-failure";
 import { toast } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -52,6 +52,7 @@ async function changePassword(
   if (error) throw toAppError(error);
 
   const { error: signOutError } = await auth.signOut({ scope: "others" });
+  if (signOutError) reportHiddenFailure("change-password/other-sessions", signOutError);
   return { otherSessionsClosed: !signOutError };
 }
 

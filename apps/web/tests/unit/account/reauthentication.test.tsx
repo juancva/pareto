@@ -2,10 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
 
-const { mockSignIn, mockUpdateUser, mockSignOut } = vi.hoisted(() => ({
+const { mockSignIn, mockUpdateUser, mockSignOut, mockReportError } = vi.hoisted(() => ({
   mockSignIn: vi.fn(),
   mockUpdateUser: vi.fn(),
   mockSignOut: vi.fn(),
+  mockReportError: vi.fn(),
 }));
 
 vi.mock("@repo/db", () => ({
@@ -13,7 +14,7 @@ vi.mock("@repo/db", () => ({
     auth: { signInWithPassword: mockSignIn, updateUser: mockUpdateUser, signOut: mockSignOut },
   }),
 }));
-vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
+vi.mock("@/lib/observability", () => ({ reportError: mockReportError }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { ChangeEmailDialog } from "@/components/account/change-email-dialog";
@@ -135,4 +136,16 @@ describe("after the current password is confirmed", () => {
       "We sent a link to new@example.com and another to maria@example.com.",
     );
   });
+});
+
+it("reports that the other sessions stayed open after a password change", async () => {
+  const failure = new AuthApiError("raw", 400, "bad_jwt");
+  mockSignOut.mockResolvedValue({ error: failure });
+  submitNewPassword();
+
+  await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+  expect(mockReportError).toHaveBeenCalledExactlyOnceWith(
+    failure,
+    expect.objectContaining({ source: "change-password/other-sessions" }),
+  );
 });
