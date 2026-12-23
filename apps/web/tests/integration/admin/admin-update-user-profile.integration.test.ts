@@ -58,15 +58,6 @@ describe.skipIf(!RUN)("admin_update_user_profile (integration)", () => {
         () => undefined,
         () => undefined,
       );
-    await service
-      .from("audit_logs")
-      .delete()
-      .eq("action", "user.profile_updated")
-      .eq("entity_id", TARGET_ID)
-      .then(
-        () => undefined,
-        () => undefined,
-      );
   });
 
   it("lets an authenticated admin edit a user and returns the updated row", async () => {

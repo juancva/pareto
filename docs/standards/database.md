@@ -136,7 +136,7 @@ Every FK requires explicit `ON DELETE`. Document reasoning in the migration.
 | Financial records                | RESTRICT  |
 | Audit `_by` columns              | SET NULL  |
 
-⚠️ `SET NULL` on an append-only table reaches the trigger as an update. `enforce_append_only()` lets it through only for `user_id`, `created_by` and `published_by`, and only when that user no longer exists. If a new append-only table references a user from another column, add the column there, or deleting the user fails (ADR-0085).
+⚠️ `SET NULL` on an append-only table reaches the trigger as an update. `enforce_append_only()` lets it through only for `user_id`, `created_by` and `published_by`, and only when that user no longer exists. If a new append-only table references a user from another column, add the column there, or deleting the user fails (ADR-0085). `audit_logs` is the exception: its `user_id` has no foreign key and never changes, so the row still says who acted after that user is deleted.
 
 ⚠️ PostgreSQL CASCADE fires on hard DELETE only, soft-delete cascades require explicit AFTER UPDATE triggers.
 
@@ -403,4 +403,4 @@ Write through the `log_*` RPCs, not with a direct INSERT. The exception is an RP
 
 The append-only trigger allows a delete only when the transaction sets `app.purge_context`, and only on the tables that expire. Only the purge functions set it. This is safe because clients have no `DELETE` grant on those tables: never add one.
 
-`audit_logs` is kept forever and holds full addresses after an admin changes an email, so an erasure request must also cover it and `user_consents`. That is not built: a fork under GDPR adds it before it has real users.
+`audit_logs` is kept forever and holds the ids of who acted, deleted users included (ADR-0142), IP addresses, and full email addresses after an admin changes one, so an erasure request must also cover it and `user_consents`. How long to keep it is a decision of each fork with its lawyer. That is not built: a fork under GDPR adds it before it has real users.

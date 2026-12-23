@@ -118,6 +118,10 @@ const nextConfig: NextConfig = {
         source: STATIC_PAGES_WITH_LIVE_DATA,
         headers: [askTheServerEachTime],
       },
+      {
+        source: "/callback",
+        headers: [{ key: "Cache-Control", value: "private, no-store" }],
+      },
     ];
   },
 };

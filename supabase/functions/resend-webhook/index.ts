@@ -8,8 +8,13 @@ import {
   rateLimitHeaders,
   rateLimitKeyFromRequest,
 } from "../_shared/rate-limit.ts";
+import { makeTrackError, trackUnverifiedWebhook } from "../_shared/track-error.ts";
 import { verifySvixRequest } from "./verify-svix-request.ts";
 import type { Database, Json } from "../_shared/database.types.ts";
+
+const SOURCE = "resend-webhook";
+const admin = createServiceClient();
+const trackError = makeTrackError(SOURCE, admin);
 
 const RATE_LIMIT_CONFIG = { maxRequests: 60, windowSeconds: 60 };
 
@@ -54,19 +59,19 @@ type RecordEmailEventArgs = Database["public"]["Functions"]["record_email_event"
 async function recordEmailEvent(
   args: RecordEmailEventArgs,
 ): Promise<{ ok: true; recorded: boolean } | { ok: false }> {
-  const label = `type=${args.p_event_type} svixId=${args.p_svix_id}`;
+  const event = { type: args.p_event_type, svix_id: args.p_svix_id };
   try {
-    const { data, error } = await createServiceClient().rpc("record_email_event", args);
+    const { data, error } = await admin.rpc("record_email_event", args);
     if (error) {
-      console.error(`[resend-webhook] record_email_event failed: code=${error.code} ${label}`);
+      trackError("record_email_event failed", { ...event, code: error.code, error: error.message });
       return { ok: false };
     }
     return { ok: true, recorded: data === true };
   } catch (err) {
-    console.error(
-      `[resend-webhook] Unexpected error recording event: ${label}: ` +
-        `${err instanceof Error ? err.message : "unknown"}`,
-    );
+    trackError("record_email_event failed", {
+      ...event,
+      error: err instanceof Error ? err.message : String(err),
+    });
     return { ok: false };
   }
 }
@@ -108,15 +113,13 @@ export async function handler(req: Request): Promise<Response> {
 
   const secret = Deno.env.get("RESEND_WEBHOOK_SECRET");
   if (!secret) {
-    console.error(
-      "[resend-webhook] RESEND_WEBHOOK_SECRET is not set. Refusing to process " +
-        "an unverifiable webhook. Set it via `supabase secrets set`.",
-    );
+    trackUnverifiedWebhook(SOURCE, trackError, "RESEND_WEBHOOK_SECRET is not set");
     return envelopeError("CONFIG_001", "Webhook secret not configured", 500, { origin });
   }
 
   const check = await verifySvixRequest(req.headers, rawBody, secret);
   if (!check.ok) {
+    trackUnverifiedWebhook(SOURCE, trackError, check.message);
     return envelopeError("AUTH_002", check.message, 401, { origin });
   }
   const { svixId, sentAtSeconds } = check;

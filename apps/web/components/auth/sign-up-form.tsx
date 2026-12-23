@@ -46,12 +46,10 @@ async function sendWelcomeEmail(): Promise<void> {
 }
 
 async function recordSignupConsent(acceptedVersions: string | null): Promise<void> {
-  const failure = await recordConsent(acceptedVersions).then(
-    ({ error }) => error,
-    (thrown: unknown) => thrown,
-  );
-  if (failure) {
-    reportFailure("sign-up.consent", new Error("The consent was not recorded"), { failure });
+  try {
+    unwrapAction(await recordConsent(acceptedVersions));
+  } catch (error) {
+    reportFailure("sign-up.consent", error);
   }
 }
 

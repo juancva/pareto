@@ -2,6 +2,12 @@ export const EMAIL_RE = /[\w.+\-]+@[\w-]+\.[\w.-]+/g;
 
 export const JWT_RE = /\beyJ[a-zA-Z0-9_\-]+\.[a-zA-Z0-9_\-]+\.[a-zA-Z0-9_\-]+\b/g;
 
+export const SUPABASE_SECRET_KEY_RE = /\bsb_secret_[\w-]+/g;
+
+export const LINK_TOKEN_RE = /(?<=\btoken_hash=)["<]?[^\s&#"<>]+/gi;
+
+export const CARD_LIKE_RE = /(?<![\w-])\d(?:[ -]?\d){12,18}(?![\w-])/g;
+
 export const UUID_RE =
   /\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b/g;
 

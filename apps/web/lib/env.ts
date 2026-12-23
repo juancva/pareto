@@ -3,7 +3,7 @@ import { z } from "zod/v4";
 
 export const env = createEnv({
   server: {
-    SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
+    SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
     POSTHOG_API_KEY: z.string().optional(),
     POSTHOG_PROJECT_ID: z.string().optional(),
   },

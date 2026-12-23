@@ -11,11 +11,11 @@ const updateNotificationFlagSchema = z.object({
 });
 
 export async function updateNotificationFlagAction(raw: unknown) {
-  const parsed = updateNotificationFlagSchema.safeParse(raw);
-  if (!parsed.success) return actionFail("invalid_input");
-  const { key, value } = parsed.data;
-
   return withAction("notification-flags.update", { guard: "admin" }, async ({ supabase }) => {
+    const parsed = updateNotificationFlagSchema.safeParse(raw);
+    if (!parsed.success) return actionFail("invalid_input");
+    const { key, value } = parsed.data;
+
     const { error } = await supabase.rpc("update_notification_flag", {
       p_key: key,
       p_value: value,

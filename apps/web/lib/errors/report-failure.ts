@@ -1,4 +1,5 @@
-import { errorDetail, toAppError, type AppError, type AppErrorCode } from "@repo/db/errors";
+import { AppError, errorDetail, isErrorCode, toAppError, type AppErrorCode } from "@repo/db/errors";
+import { ALERTED_BY_THE_SERVER } from "@/lib/actions/types";
 import { reportError } from "@/lib/observability";
 
 const FIXED_BY_THE_PERSON: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
@@ -19,12 +20,30 @@ const FIXED_BY_THE_PERSON: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
   "image_invalid",
 ]);
 
+function digestOfServer(error: unknown): string | undefined {
+  const { digest }: { digest?: unknown } = Object(error);
+  return typeof digest === "string" ? digest : undefined;
+}
+
+function serverAlreadyAlerted(failure: AppError & { failedOnServer?: boolean }): boolean {
+  const cameFromServer = failure.failedOnServer || digestOfServer(failure.cause) !== undefined;
+  return cameFromServer && ALERTED_BY_THE_SERVER.has(failure.code);
+}
+
+export function failureOf(error: unknown): AppError {
+  const digest = digestOfServer(error);
+  if (!digest) return toAppError(error);
+  return isErrorCode(digest)
+    ? new AppError(digest, { cause: error })
+    : new AppError("unexpected", { cause: error, reference: digest });
+}
+
 export function reportFailure(
   source: string,
   error: unknown,
   context?: Record<string, unknown>,
 ): AppError {
-  const failure = toAppError(error);
+  const failure = failureOf(error);
   return FIXED_BY_THE_PERSON.has(failure.code)
     ? failure
     : reportHiddenFailure(source, failure, context);
@@ -35,7 +54,9 @@ export function reportHiddenFailure(
   error: unknown,
   context?: Record<string, unknown>,
 ): AppError {
-  const failure = toAppError(error);
+  const failure = failureOf(error);
+  if (serverAlreadyAlerted(failure)) return failure;
+
   const { code, reference, cause } = failure;
   const { providerCode } = errorDetail(failure);
   reportError(cause ?? failure, {

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
 
 const { mockGetUser, mockRpc, mockLogError, mockLogAudit } = vi.hoisted(() => ({
   mockLogAudit: vi.fn(),
@@ -50,6 +51,25 @@ describe("requireAuthAction", () => {
     expect("error" in result && result.error?.code).toBe("auth_required");
   });
 
+  it.each([
+    ["cannot be reached", new AuthRetryableFetchError("fetch failed", 0), "unavailable"],
+    ["answers 503", new AuthRetryableFetchError("down", 503), "unavailable"],
+    ["answers 500", new AuthApiError("down", 500, "unexpected_failure"), "unexpected"],
+  ])("does not ask to sign in again when Auth %s, and logs it", async (_what, error, code) => {
+    mockGetUser.mockResolvedValue({ data: { user: null }, error });
+    const result = await requireAuthAction();
+    expect("error" in result && result.error?.code).toBe(code);
+    expect(mockLogError).toHaveBeenCalledOnce();
+  });
+
+  it("asks to sign in again when Auth refuses the session", async () => {
+    const error = new AuthApiError("expired", 403, "bad_jwt");
+    mockGetUser.mockResolvedValue({ data: { user: null }, error });
+    const result = await requireAuthAction();
+    expect("error" in result && result.error?.code).toBe("auth_required");
+    expect(mockLogError).not.toHaveBeenCalled();
+  });
+
   it("returns user + supabase when authenticated", async () => {
     mockGetUser.mockResolvedValue({ data: { user: FAKE_USER } });
     const result = await requireAuthAction();
@@ -78,6 +98,7 @@ describe("requireActiveUserAction", () => {
       "action-guards/get_my_profile",
       "boom",
       expect.objectContaining({ code: "unexpected", providerCode: "X" }),
+      { alert: true },
     );
   });
 

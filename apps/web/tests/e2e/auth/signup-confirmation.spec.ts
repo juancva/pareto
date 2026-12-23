@@ -2,7 +2,6 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { User } from "@supabase/supabase-js";
 import {
   open,
-  waitNetworkIdle,
   waitForSelector,
   waitForUrlContains,
   fill,
@@ -78,7 +77,7 @@ describe.skipIf(!RUN)("Signup confirmation E2E (TC004)", () => {
       await check("#terms");
 
       await click("button[type=submit]");
-      await waitNetworkIdle();
+      await waitForUrlContains("/sign-up-success", 20_000);
 
       const confirmLink = await getEmailLink(email, {
         since: startedAt,
@@ -86,7 +85,8 @@ describe.skipIf(!RUN)("Signup confirmation E2E (TC004)", () => {
         timeoutMs: 20_000,
       });
 
-      const { data: userLookup } = await adminClient.auth.admin.listUsers();
+      const { data: userLookup, error: lookupError } = await adminClient.auth.admin.listUsers();
+      if (lookupError) throw lookupError;
       const createdUser = userLookup?.users?.find((u: User) => u.email === email);
       if (!createdUser) throw new Error("the signed-up user is not in auth.users");
       createdUserId = createdUser.id;
