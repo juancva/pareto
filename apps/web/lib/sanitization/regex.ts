@@ -1,4 +1,4 @@
-export const EMAIL_RE = /[\w.+\-]+@[\w-]+\.[\w.-]+/g;
+export const EMAIL_RE = /[\w.+\-]{1,64}@[\w-]+\.[\w.-]+/g;
 
 export const JWT_RE = /\beyJ[a-zA-Z0-9_\-]+\.[a-zA-Z0-9_\-]+\.[a-zA-Z0-9_\-]+\b/g;
 

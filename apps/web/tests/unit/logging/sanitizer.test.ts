@@ -321,6 +321,11 @@ describe("sanitize: freeform-string regex scrub (defense in depth)", () => {
     expect(scrubMessage(`Failed for ${number} today`)).toBe(`Failed for ${number} today`);
   });
 
+  it("finishes with a very long message, which a visitor can send", () => {
+    const message = "1".repeat(200_000);
+    expect(scrubMessage(message)).toBe(message);
+  });
+
   it("scrubMessage leaves questions and paths without a query alone", () => {
     const message = "Why did /api/x fail? See docs/errors, issue #12, or ask: read/write?";
     expect(scrubMessage(message)).toBe(message);
