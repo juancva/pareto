@@ -122,6 +122,17 @@ describe.skipIf(!RUN)("offset pages past the end (integration)", () => {
       });
     });
 
+    it("finds a name with accents when the search has none, and the opposite", async () => {
+      const { error } = await service
+        .from("profiles")
+        .update({ first_name: `Zoé${RUN_ID}`, last_name: `Pena${RUN_ID}` })
+        .eq("id", userIds[1]);
+      expect(error).toBeNull();
+      for (const search of [`zoe${RUN_ID}`, `PEÑA${RUN_ID}`]) {
+        expect((await load(1, search)).emails).toEqual([EMAILS[1]]);
+      }
+    });
+
     it("returns one empty page when nothing matches", async () => {
       expect(await load(4, `${RUN_ID}-nobody`)).toEqual({
         emails: [],

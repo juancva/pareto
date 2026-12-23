@@ -71,11 +71,11 @@ const recoveryLinkInputSchema = z.object({
 export async function generateRecoveryLinkAction(
   input: unknown,
 ): Promise<ActionResult<{ actionLink: string }>> {
-  const parsed = recoveryLinkInputSchema.safeParse(input);
-  if (!parsed.success) return actionFail("invalid_input");
-
   const ctx = await requireAdminAction(ATTEMPTED.recoveryLink);
   if ("error" in ctx) return ctx;
+
+  const parsed = recoveryLinkInputSchema.safeParse(input);
+  if (!parsed.success) return actionFail("invalid_input");
 
   const guard = await assertCanModifyUser(ATTEMPTED.recoveryLink, ctx.user.id, {
     email: parsed.data.email,
@@ -115,11 +115,11 @@ const sendResetEmailInputSchema = z.object({
 export async function sendPasswordResetEmailAction(
   input: unknown,
 ): Promise<ActionResult<{ ok: true }>> {
-  const parsed = sendResetEmailInputSchema.safeParse(input);
-  if (!parsed.success) return actionFail("invalid_input");
-
   const ctx = await requireAdminAction(ATTEMPTED.resetEmail);
   if ("error" in ctx) return ctx;
+
+  const parsed = sendResetEmailInputSchema.safeParse(input);
+  if (!parsed.success) return actionFail("invalid_input");
 
   const guard = await assertCanModifyUser(ATTEMPTED.resetEmail, ctx.user.id, {
     email: parsed.data.email,
@@ -200,11 +200,11 @@ async function updateEmailOfVersion(
 }
 
 export async function changeUserEmailAction(input: unknown): Promise<ActionResult<{ ok: true }>> {
-  const parsed = changeEmailInputSchema.safeParse(input);
-  if (!parsed.success) return actionFail("invalid_input");
-
   const ctx = await requireAdminAction(ATTEMPTED.changeEmail);
   if ("error" in ctx) return ctx;
+
+  const parsed = changeEmailInputSchema.safeParse(input);
+  if (!parsed.success) return actionFail("invalid_input");
 
   const guard = await assertCanModifyUser(ATTEMPTED.changeEmail, ctx.user.id, {
     id: parsed.data.userId,

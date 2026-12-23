@@ -240,7 +240,6 @@ describe("generateRecoveryLinkAction", () => {
       const res = await generateRecoveryLinkAction({ email: "not-an-email" });
 
       expect(res.error?.code).toBe("invalid_input");
-      expect(mockRequireAdminAction).not.toHaveBeenCalled();
       expect(mockGenerateLink).not.toHaveBeenCalled();
     });
   });
@@ -326,7 +325,6 @@ describe("sendPasswordResetEmailAction", () => {
       const res = await sendPasswordResetEmailAction({ email: "not-an-email" });
 
       expect(res.error?.code).toBe("invalid_input");
-      expect(mockRequireAdminAction).not.toHaveBeenCalled();
       expect(mockResetPasswordForEmail).not.toHaveBeenCalled();
     });
   });
@@ -603,4 +601,14 @@ describe("changeUserEmailAction", () => {
       );
     });
   });
+});
+
+it.each([
+  ["generateRecoveryLinkAction", generateRecoveryLinkAction, "admin-users.generate-recovery-link"],
+  ["sendPasswordResetEmailAction", sendPasswordResetEmailAction, "admin-users.send-password-reset"],
+  ["changeUserEmailAction", changeUserEmailAction, "admin-users.change-email"],
+])("%s checks the role before it reads the input", async (_name, action, attempted) => {
+  mockRequireAdminAction.mockResolvedValue(FORBIDDEN_CTX);
+  expect(await action({ email: "not-an-email" })).toEqual(FORBIDDEN_CTX);
+  expect(mockRequireAdminAction).toHaveBeenCalledExactlyOnceWith(attempted);
 });

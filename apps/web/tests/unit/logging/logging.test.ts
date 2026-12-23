@@ -78,6 +78,25 @@ describe("logError", () => {
   });
 });
 
+it("prints what production could not store, without personal data", async () => {
+  vi.stubEnv("NODE_ENV", "production");
+  const print = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  mockRpc.mockResolvedValueOnce({
+    data: null,
+    error: { message: "no route for ana@example.com", code: "57P03" },
+  });
+
+  await logError("orders.create", "Charge failed for ana@example.com", { note: "private" });
+
+  const printed = JSON.stringify(print.mock.calls);
+  for (const detail of ["log_event", "57P03", "orders.create", "Charge failed for"]) {
+    expect(printed).toContain(detail);
+  }
+  expect(printed).not.toContain("ana@example.com");
+  vi.unstubAllEnvs();
+  print.mockRestore();
+});
+
 describe("logError — alertable escalation ({ alert: true })", () => {
   beforeEach(() => {
     vi.clearAllMocks();
