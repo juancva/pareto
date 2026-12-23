@@ -188,7 +188,8 @@ describe("AdminAuditLogTable paging", () => {
 
 describe("AdminAuditLogTable filters", () => {
   it.each([
-    ["Filter by action", "Role Changed", { p_action: "user.role_changed" }],
+    ["Filter by action", "App Role Changed", { p_action: "user.role_changed" }],
+    ["Filter by action", "Org Role Changed", { p_action: "organization.member_role_changed" }],
     ["Filter by entity type", "Organization", { p_entity_type: "organization" }],
   ])("%s asks only for that filter, and All removes it", async (label, option, asked) => {
     const choose = async (name: string | RegExp) => {

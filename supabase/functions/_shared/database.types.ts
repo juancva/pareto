@@ -325,6 +325,55 @@ export type Database = {
         };
         Relationships: [];
       };
+      organization_members: {
+        Row: {
+          created_at: string;
+          deleted_at: string | null;
+          deleted_by: string | null;
+          id: string;
+          org_role: string;
+          organization_id: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          deleted_at?: string | null;
+          deleted_by?: string | null;
+          id?: string;
+          org_role: string;
+          organization_id: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          deleted_at?: string | null;
+          deleted_by?: string | null;
+          id?: string;
+          org_role?: string;
+          organization_id?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "organization_members_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "organization_members_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       organizations: {
         Row: {
           created_at: string;
@@ -632,6 +681,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      current_org_role: { Args: { p_org_id: string }; Returns: string };
       custom_access_token_hook: { Args: { event: Json }; Returns: Json };
       deactivate_user: { Args: { p_user_id: string }; Returns: Json };
       get_admin_audit_logs: {
@@ -718,6 +768,7 @@ export type Database = {
           table_name: string;
         }[];
       };
+      has_other_active_owner: { Args: { p_org_id: string; p_user_id: string }; Returns: boolean };
       has_visible_text: { Args: { p_html: string }; Returns: boolean };
       has_welcome_email: { Args: { p_user_id: string }; Returns: boolean };
       immutable_unaccent: { Args: { "": string }; Returns: string };
@@ -725,6 +776,7 @@ export type Database = {
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_last_active_admin: { Args: { p_user_id: string }; Returns: boolean };
       is_org_admin: { Args: { p_org_id: string }; Returns: boolean };
+      is_org_member: { Args: { p_org_id: string }; Returns: boolean };
       is_valid_entity_type: { Args: { p_value: string }; Returns: boolean };
       log_analytics_event: {
         Args: {
@@ -814,6 +866,7 @@ export type Database = {
         };
         Returns: boolean;
       };
+      remove_organization_member: { Args: { p_org_id: string; p_user_id: string }; Returns: Json };
       require_active_user: { Args: Record<PropertyKey, never>; Returns: string };
       soft_delete_user_file: { Args: { p_file_id: string }; Returns: Json };
       touch_user_activity: { Args: Record<PropertyKey, never>; Returns: undefined };
@@ -821,7 +874,6 @@ export type Database = {
         Args: { p_new_role: string; p_org_id: string; p_user_id: string };
         Returns: Json;
       };
-      update_my_organization_name: { Args: { p_name: string }; Returns: Json };
       update_my_profile: {
         Args: {
           p_avatar_url?: string;
@@ -859,6 +911,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      update_organization_name: { Args: { p_name: string; p_org_id: string }; Returns: Json };
       update_user_app_role: {
         Args: { p_expected_updated_at?: string; p_new_role: string; p_user_id: string };
         Returns: Json;

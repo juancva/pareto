@@ -14,6 +14,7 @@ const READABLE_SIGNED_IN = [
   "email_logs",
   "integration_logs",
   "legal_pages",
+  "organization_members",
   "organizations",
   "profiles",
   "system_logs",

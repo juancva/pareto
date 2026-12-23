@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
+import { ownOrganizationId, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
 
@@ -42,14 +43,6 @@ describe.skipIf(!RUN)("automatic organization name (integration)", () => {
     if (error) throw new Error(`organization fixture failed: ${error.message}`);
   }
 
-  async function joinAs(orgRole: "admin" | "member") {
-    const { error } = await service
-      .from("profiles")
-      .update({ organization_id: orgId, org_role: orgRole })
-      .eq("id", colleague.userId);
-    if (error) throw new Error(`profile fixture failed: ${error.message}`);
-  }
-
   async function organizationName() {
     const { data, error } = await service
       .from("organizations")
@@ -69,13 +62,7 @@ describe.skipIf(!RUN)("automatic organization name (integration)", () => {
   beforeAll(async () => {
     owner = await createTestUser("owner");
     colleague = await createTestUser("colleague");
-    const { data, error } = await service
-      .from("profiles")
-      .select("organization_id")
-      .eq("id", owner.userId)
-      .single();
-    if (error) throw new Error(`owner lookup failed: ${error.message}`);
-    orgId = data.organization_id;
+    orgId = await ownOrganizationId(service, owner.userId);
   });
 
   beforeEach(() => setOrganization({ name: AUTOMATIC_NAME, is_name_custom: false }));
@@ -85,10 +72,10 @@ describe.skipIf(!RUN)("automatic organization name (integration)", () => {
     await deleteTestUser(service, owner?.userId);
   });
 
-  it.each(["member", "admin"] as const)(
-    "stays the same when an organization %s changes their own name",
+  it.each(["member", "admin", "owner"] as const)(
+    "stays the same when a colleague who is %s changes their own name",
     async (orgRole) => {
-      await joinAs(orgRole);
+      await setMembership(service, orgId, colleague.userId, orgRole);
       await changeFirstName(colleague, "Grace");
       expect(await organizationName()).toBe(AUTOMATIC_NAME);
     },

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
+import { orgRoleOf, ownOrganizationId, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
 
@@ -44,15 +45,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     if (error) throw new Error(`profile fixture update failed: ${error.message}`);
   }
 
-  async function orgRole(userId: string) {
-    const { data, error } = await admin
-      .from("profiles")
-      .select("org_role")
-      .eq("id", userId)
-      .single();
-    if (error) throw new Error(`org role lookup failed: ${error.message}`);
-    return data.org_role;
-  }
+  const orgRole = (userId: string) => orgRoleOf(admin, orgId, userId);
 
   async function latestAudit(action: string) {
     const { data, error } = await admin
@@ -86,15 +79,8 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
       createTestUser("other-owner"),
     ]);
 
-    const { data, error } = await admin
-      .from("profiles")
-      .select("organization_id")
-      .eq("id", owner.userId)
-      .single();
-    if (error) throw new Error(`owner org lookup failed: ${error.message}`);
-    orgId = data.organization_id;
-
-    await updateProfile(member.userId, { organization_id: orgId, org_role: "member" });
+    orgId = await ownOrganizationId(admin, owner.userId);
+    await setMembership(admin, orgId, member.userId, "member");
   });
 
   afterAll(() =>
@@ -114,7 +100,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     expect(error).toBeNull();
 
     expect(await auditCount()).toBe(before + 1);
-    const row = await latestAudit("user.role_changed");
+    const row = await latestAudit("organization.member_role_changed");
     expect(row.user_id).toBe(owner.userId);
     expect(row.entity_type).toBe("user");
     expect(row.entity_id).toBe(member.userId);
@@ -140,8 +126,8 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
   });
 
   it("rejects an org admin demoting an owner, even when another owner exists", async () => {
-    await updateProfile(otherOwner.userId, { organization_id: orgId, org_role: "owner" });
-    await updateProfile(member.userId, { org_role: "admin" });
+    await setMembership(admin, orgId, otherOwner.userId, "owner");
+    await setMembership(admin, orgId, member.userId, "admin");
 
     const { error } = await member.client.rpc("update_member_role", {
       p_user_id: otherOwner.userId,
@@ -164,7 +150,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
 
   it("rejects a plain member renaming the organization and allows an org admin", async () => {
     const rename = (user: TestUser, name: string) =>
-      user.client.rpc("update_my_organization_name", { p_name: name });
+      user.client.rpc("update_organization_name", { p_org_id: orgId, p_name: name });
 
     expect((await rename(otherOwner, "Renamed by member")).error?.code).toBe("42501");
 
@@ -174,7 +160,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
   });
 
   it("rejects a deactivated org owner whose session is still valid", async () => {
-    await updateProfile(otherOwner.userId, { org_role: "owner" });
+    await setMembership(admin, orgId, otherOwner.userId, "owner");
     await updateProfile(owner.userId, {
       is_active: false,
       deactivated_at: new Date().toISOString(),

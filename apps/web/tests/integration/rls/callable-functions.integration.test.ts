@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
+import { ownOrganizationId, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
 
@@ -11,12 +12,19 @@ const PASSWORD = "Ab12345678.";
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const UNKNOWN_ID = "00000000-0000-4000-8000-000000000000";
 
-const PERSONAS = ["signedOut", "member", "orgOwner", "admin", "deactivated"] as const;
+const PERSONAS = [
+  "signedOut",
+  "member",
+  "orgOwner",
+  "otherOrgOwner",
+  "admin",
+  "deactivated",
+] as const;
 type Persona = (typeof PERSONAS)[number];
 type Signed = Exclude<Persona, "signedOut">;
 
 const EVERYONE: Persona[] = [...PERSONAS];
-const ACTIVE: Persona[] = ["member", "orgOwner", "admin"];
+const ACTIVE: Persona[] = ["member", "orgOwner", "otherOrgOwner", "admin"];
 const SIGNED_IN: Persona[] = [...ACTIVE, "deactivated"];
 const ORG_OWNER: Persona[] = ["orgOwner"];
 const ADMIN: Persona[] = ["admin"];
@@ -47,7 +55,6 @@ const FUNCTIONS: Record<string, Row> = {
   get_all_legal_pages: { allowed: ADMIN },
   get_app_settings: { allowed: SIGNED_IN },
   get_legal_page: { allowed: EVERYONE, args: () => ({ p_slug: "terms" }) },
-  get_my_organization_id: { allowed: SIGNED_IN },
   get_my_profile: { allowed: SIGNED_IN },
   get_notification_flags: { allowed: ADMIN },
   get_organization_members: { allowed: ORG_OWNER, args: ({ orgId }) => ({ p_org_id: orgId }) },
@@ -56,11 +63,16 @@ const FUNCTIONS: Record<string, Row> = {
   is_active_user: { allowed: SIGNED_IN },
   is_admin: { allowed: SIGNED_IN },
   is_org_admin: { allowed: SIGNED_IN, args: ({ orgId }) => ({ p_org_id: orgId }) },
+  is_org_member: { allowed: SIGNED_IN, args: ({ orgId }) => ({ p_org_id: orgId }) },
   log_storage_integration: {
     allowed: ACTIVE,
     args: () => ({ p_operation: "unknown", p_success: true }),
   },
   reactivate_user: { allowed: ADMIN, args: ({ ids }) => ({ p_user_id: ids.member }) },
+  remove_organization_member: {
+    allowed: ORG_OWNER,
+    args: ({ orgId }) => ({ p_org_id: orgId, p_user_id: UNKNOWN_ID }),
+  },
   soft_delete_user_file: { allowed: ACTIVE, args: () => ({ p_file_id: UNKNOWN_ID }) },
   touch_user_activity: { allowed: SIGNED_IN },
   update_member_role: {
@@ -71,8 +83,11 @@ const FUNCTIONS: Record<string, Row> = {
       p_org_id: orgId,
     }),
   },
-  update_my_organization_name: { allowed: ORG_OWNER, args: () => ({ p_name: "x" }) },
   update_my_profile: { allowed: ACTIVE, args: () => ({ p_first_name: "Matrix" }) },
+  update_organization_name: {
+    allowed: ORG_OWNER,
+    args: ({ orgId }) => ({ p_org_id: orgId, p_name: "x" }),
+  },
   update_notification_flag: {
     allowed: ADMIN,
     args: () => ({ p_key: "unknown", p_value: true }),
@@ -115,30 +130,21 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
   }
 
   async function setProfile(persona: Signed, values: Record<string, unknown>) {
-    const { error } = await service
-      .from("profiles")
-      .update({ organization_id: fixture.orgId, ...values })
-      .eq("id", fixture.ids[persona]);
+    const { error } = await service.from("profiles").update(values).eq("id", fixture.ids[persona]);
     if (error) throw new Error(`profile fixture failed: ${error.message}`);
   }
 
   beforeAll(async () => {
     clients.signedOut = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
-    for (const persona of ["member", "orgOwner", "admin", "deactivated"] as const) {
+    for (const persona of PERSONAS.filter((name) => name !== "signedOut")) {
       await createPersona(persona);
     }
-    const { data, error } = await service
-      .from("profiles")
-      .select("organization_id")
-      .eq("id", fixture.ids.orgOwner)
-      .single();
-    if (error) throw new Error(`organization lookup failed: ${error.message}`);
-    fixture.orgId = data.organization_id;
+    fixture.orgId = await ownOrganizationId(service, fixture.ids.orgOwner);
 
-    await setProfile("member", { org_role: "member" });
-    await setProfile("admin", { org_role: "member", app_role: "admin" });
+    await setMembership(service, fixture.orgId, fixture.ids.member, "member");
+    await setMembership(service, fixture.orgId, fixture.ids.deactivated, "owner");
+    await setProfile("admin", { app_role: "admin" });
     await setProfile("deactivated", {
-      org_role: "owner",
       app_role: "admin",
       is_active: false,
       deactivated_at: new Date().toISOString(),
@@ -191,8 +197,15 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
     expect((await deactivated.rpc("is_active_user")).data).toBe(false);
     expect((await deactivated.rpc("is_admin")).data).toBe(false);
     expect((await deactivated.rpc("is_org_admin", { p_org_id: fixture.orgId })).data).toBe(false);
-    const organization = await deactivated.rpc("get_my_organization_id");
-    expect(organization.error).toBeNull();
-    expect(organization.data).toBeNull();
+    expect((await deactivated.rpc("is_org_member", { p_org_id: fixture.orgId })).data).toBe(false);
   });
+
+  it.each(["otherOrgOwner", "admin"] as const)(
+    "answers false to %s about an organization without a membership",
+    async (persona) => {
+      const asked = { p_org_id: fixture.orgId };
+      expect((await clients[persona].rpc("is_org_member", asked)).data).toBe(false);
+      expect((await clients[persona].rpc("is_org_admin", asked)).data).toBe(false);
+    },
+  );
 });

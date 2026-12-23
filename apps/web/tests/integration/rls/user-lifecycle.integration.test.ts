@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestColleagues, deleteTestUser } from "@/tests/utils/delete-test-user";
+import { ownOrganizationId, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
 
@@ -49,14 +50,8 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
   beforeAll(async () => {
     first = await createUser("first");
     second = await createUser("second");
-    const { data, error } = await service
-      .from("profiles")
-      .select("organization_id")
-      .eq("id", first.id)
-      .single();
-    if (error) throw new Error(`organization lookup failed: ${error.message}`);
-    orgId = data.organization_id;
-    await setProfile(second, { organization_id: orgId, org_role: "owner" });
+    orgId = await ownOrganizationId(service, first.id);
+    await setMembership(service, orgId, second.id, "owner");
   });
 
   afterAll(() =>
@@ -244,8 +239,8 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
       });
 
     for (let round = 0; round < 15; round += 1) {
-      await setProfile(first, { org_role: "owner" });
-      await setProfile(second, { org_role: "owner" });
+      await setMembership(service, orgId, first.id, "owner");
+      await setMembership(service, orgId, second.id, "owner");
       const results = await Promise.all([demote(first, second), demote(second, first)]);
       expect(results.filter(({ error }) => !error)).toHaveLength(1);
     }
@@ -256,6 +251,7 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
     let owner: TestUser;
     let member: TestUser;
     let admin: TestUser;
+    let sharedOrgId: string;
 
     const deactivate = (user: TestUser) =>
       service
@@ -273,12 +269,8 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
       member = await createUser("member");
       admin = await createUser("admin");
       await setProfile(admin, { app_role: "admin" });
-      const { data } = await service
-        .from("profiles")
-        .select("organization_id")
-        .eq("id", owner.id)
-        .single();
-      await setProfile(member, { organization_id: data?.organization_id, org_role: "member" });
+      sharedOrgId = await ownOrganizationId(service, owner.id);
+      await setMembership(service, sharedOrgId, member.id, "member");
     });
 
     it("refuses to deactivate its only owner", async () => {
@@ -304,24 +296,14 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
 
     it("demotes and deactivates the same owner at once without a deadlock", async () => {
       const colleague = await createUser("colleague");
-      const { data } = await service
-        .from("profiles")
-        .select("organization_id")
-        .eq("id", owner.id)
-        .single();
-      const organizationId = data?.organization_id;
       for (let round = 0; round < 15; round += 1) {
-        await setProfile(colleague, {
-          organization_id: organizationId,
-          org_role: "owner",
-          is_active: true,
-          deactivated_at: null,
-        });
+        await setProfile(colleague, { is_active: true, deactivated_at: null });
+        await setMembership(service, sharedOrgId, colleague.id, "owner");
         const [demotion, deactivation] = await Promise.all([
           owner.client.rpc("update_member_role", {
             p_user_id: colleague.id,
             p_new_role: "member",
-            p_org_id: organizationId,
+            p_org_id: sharedOrgId,
           }),
           admin.client.rpc("deactivate_user", { p_user_id: colleague.id }),
         ]);
@@ -332,12 +314,7 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
 
     it("lets only one of two owners leave at the same time", async () => {
       const third = await createUser("third");
-      const { data } = await service
-        .from("profiles")
-        .select("organization_id")
-        .eq("id", owner.id)
-        .single();
-      await setProfile(third, { organization_id: data?.organization_id, org_role: "owner" });
+      await setMembership(service, sharedOrgId, third.id, "owner");
 
       for (let round = 0; round < 10; round += 1) {
         const back = { is_active: true, deactivated_at: null };

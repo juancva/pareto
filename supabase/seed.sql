@@ -108,27 +108,24 @@ VALUES
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO profiles (
-  id, email, first_name, last_name, app_role,
-  organization_id, org_role
+  id, email, first_name, last_name, app_role
 )
 VALUES
   (
     '00000000-0000-0000-0000-000000000010',
-    'admin@example.com', 'App Admin', 'Test', 'admin',
-    '00000000-0000-0000-0000-000000000001', 'owner'
+    'admin@example.com', 'App Admin', 'Test', 'admin'
   ),
   (
     '00000000-0000-0000-0000-000000000011',
-    'owner@example.com', 'Standard Org Owner', 'Test', 'standard',
-    '00000000-0000-0000-0000-000000000002', 'owner'
+    'owner@example.com', 'Standard Org Owner', 'Test', 'standard'
   ),
   (
     '00000000-0000-0000-0000-000000000012',
-    'member@example.com', 'Standard Org Member', 'Test', 'standard',
-    '00000000-0000-0000-0000-000000000001', 'member'
+    'member@example.com', 'Standard Org Member', 'Test', 'standard'
   )
 ON CONFLICT (id) DO NOTHING;
 
+DELETE FROM public.organization_members WHERE user_id IN (SELECT id FROM public.profiles WHERE email LIKE 'bulk-%@example.com');
 DELETE FROM public.profiles WHERE email LIKE 'bulk-%@example.com';
 DELETE FROM auth.identities WHERE identity_data->>'email' LIKE 'bulk-%@example.com';
 DELETE FROM auth.users WHERE email LIKE 'bulk-%@example.com';
@@ -166,23 +163,36 @@ SELECT
 FROM generate_series(1, 10000) AS gs(n);
 
 INSERT INTO profiles (
-  id, email, first_name, last_name, app_role,
-  organization_id, org_role
+  id, email, first_name, last_name, app_role
 )
 SELECT
   u.id,
   u.email,
   u.raw_user_meta_data->>'first_name',
   u.raw_user_meta_data->>'last_name',
-  CASE WHEN ROW_NUMBER() OVER (ORDER BY u.created_at, u.id) <= 100 THEN 'admin' ELSE 'standard' END,
-  CASE WHEN ROW_NUMBER() OVER (ORDER BY u.created_at, u.id) % 2 = 0
-    THEN '00000000-0000-0000-0000-000000000001'::uuid
-    ELSE '00000000-0000-0000-0000-000000000002'::uuid
-  END,
-  'member'
+  CASE WHEN ROW_NUMBER() OVER (ORDER BY u.created_at, u.id) <= 100 THEN 'admin' ELSE 'standard' END
 FROM auth.users u
 WHERE u.email LIKE 'bulk-%@example.com'
 ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO organization_members (organization_id, user_id, org_role)
+VALUES
+  ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000010', 'owner'),
+  ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000011', 'owner'),
+  ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000012', 'member'),
+  ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000012', 'admin')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO organization_members (organization_id, user_id, org_role)
+SELECT
+  CASE WHEN substr(p.email, 6, 5)::int % 2 = 0
+    THEN '00000000-0000-0000-0000-000000000001'::uuid
+    ELSE '00000000-0000-0000-0000-000000000002'::uuid
+  END,
+  p.id,
+  'member'
+FROM profiles p
+WHERE p.email LIKE 'bulk-%@example.com';
 
 SET session_replication_role = 'origin';
 

@@ -50,13 +50,16 @@ DECLARE
     'public.create_user_file(uuid, text, text, text, bigint, text, text)',
     'public.get_leftover_uploads()',
     'public.keep_organization_owner()',
+    'public.get_my_organization_id()',
+    'public.current_org_role(uuid)',
+    'public.has_other_active_owner(uuid, uuid)',
     'public.keep_file_in_owner_folder()'
   ];
   d2_no_anon_keep_auth text[] := ARRAY[
     'public.is_admin()',
     'public.is_active_user()',
     'public.is_org_admin(uuid)',
-    'public.get_my_organization_id()',
+    'public.is_org_member(uuid)',
     'public.admin_update_user_profile(uuid, text, text, text, boolean, timestamp with time zone)',
     'public.update_user_app_role(uuid, text, timestamp with time zone)',
     'public.update_member_role(uuid, text, uuid)',
@@ -70,7 +73,8 @@ DECLARE
     'public.get_organization_members(uuid, integer, integer, text)',
     'public.get_my_profile()',
     'public.update_my_profile(text, text, text, text, text, boolean, boolean, boolean, boolean)',
-    'public.update_my_organization_name(text)',
+    'public.update_organization_name(uuid, text)',
+    'public.remove_organization_member(uuid, uuid)',
     'public.touch_user_activity()',
     'public.log_storage_integration(text, boolean, integer, integer)',
     'public.check_user_consent(text, text)',

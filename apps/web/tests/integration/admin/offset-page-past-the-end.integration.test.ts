@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
+import { ownOrganizationId, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
 
@@ -46,19 +47,8 @@ describe.skipIf(!RUN)("offset pages past the end (integration)", () => {
       if (error || !data.user) throw new Error(`createUser failed: ${error?.message}`);
       userIds.push(data.user.id);
     }
-    const { data, error } = await service
-      .from("profiles")
-      .select("organization_id")
-      .eq("id", userIds[0])
-      .single();
-    if (error) throw new Error(`organization lookup failed: ${error.message}`);
-    orgId = data.organization_id;
-
-    const { error: joinError } = await service
-      .from("profiles")
-      .update({ organization_id: orgId })
-      .in("id", userIds);
-    if (joinError) throw new Error(`profile fixture failed: ${joinError.message}`);
+    orgId = await ownOrganizationId(service, userIds[0] ?? "");
+    for (const userId of userIds) await setMembership(service, orgId, userId, "owner");
     const { error: adminError } = await service
       .from("profiles")
       .update({ app_role: "admin" })

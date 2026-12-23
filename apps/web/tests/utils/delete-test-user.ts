@@ -11,7 +11,10 @@ export async function deleteTestColleagues(
   userIds: (string | undefined)[],
 ) {
   const ids = userIds.filter((id) => id !== undefined);
-  const { error } = await service.from("profiles").update({ org_role: "owner" }).in("id", ids);
+  const { error } = await service
+    .from("organization_members")
+    .update({ org_role: "owner" })
+    .in("user_id", ids);
   if (error) throw new Error(`could not free the test organization: ${error.message}`);
   for (const id of ids) await deleteTestUser(service, id);
 }
