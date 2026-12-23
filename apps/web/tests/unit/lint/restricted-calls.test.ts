@@ -39,3 +39,11 @@ it("lets subscribeToBroadcast open a channel, and still checks its colors", asyn
     "no-restricted-syntax",
   ]);
 });
+
+it.each(["apps/web/components/orders.tsx", OPENER])(
+  "rejects a date printed in the zone of the machine in %s",
+  async (filePath) => {
+    const code = "export const show = (date: Date) => date.toLocaleDateString();\n";
+    expect(await brokenRules(code, filePath)).toEqual(["no-restricted-syntax"]);
+  },
+);

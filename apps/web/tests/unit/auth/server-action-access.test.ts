@@ -3,27 +3,24 @@
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import "../../utils/request-without-session";
 import { NOTIFICATION_FLAG_KEYS } from "@repo/types";
 
 const REPO_ROOT = join(__dirname, "../../../../..");
 
-type Access = { protected: true; validInput: unknown } | { publicBecause: string };
+type Access = { validInput: unknown } | { publicBecause: string };
 
 const ACCESS: Record<string, Access> = {
   "apps/web/lib/actions/admin/upsert-legal-page.ts upsertLegalPageAction": {
-    protected: true,
     validInput: { slug: "terms", title: "Terms", contentHtml: "<p>Text</p>", isPublished: true },
   },
   "apps/web/lib/actions/app-settings.ts upsertAppSettingAction": {
-    protected: true,
     validInput: { key: "app_name", value: "Acme" },
   },
   "apps/web/lib/actions/notification-flags.ts updateNotificationFlagAction": {
-    protected: true,
     validInput: { key: NOTIFICATION_FLAG_KEYS[0], value: true },
   },
   "apps/web/lib/admin/server-actions.ts changeUserEmailAction": {
-    protected: true,
     validInput: {
       userId: "00000000-0000-4000-8000-000000000001",
       newEmail: "new@example.com",
@@ -31,11 +28,9 @@ const ACCESS: Record<string, Access> = {
     },
   },
   "apps/web/lib/admin/server-actions.ts generateRecoveryLinkAction": {
-    protected: true,
     validInput: { email: "member@example.com" },
   },
   "apps/web/lib/admin/server-actions.ts sendPasswordResetEmailAction": {
-    protected: true,
     validInput: { email: "member@example.com" },
   },
   "apps/web/lib/auth/confirm-action.ts confirmEmailLinkAction": {
@@ -45,22 +40,9 @@ const ACCESS: Record<string, Access> = {
     publicBecause: "it answers nothing, and it records nothing without a session",
   },
   "apps/web/lib/auth/server-actions.ts recordConsent": {
-    protected: true,
     validInput: undefined,
   },
 };
-
-vi.mock("next/headers", () => ({
-  cookies: async () => ({ getAll: () => [], get: () => undefined, set: () => undefined }),
-  headers: async () => new Headers(),
-}));
-
-vi.hoisted(() => {
-  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://supabase.test");
-  vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "publishable");
-  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service");
-  vi.stubEnv("NEXT_PUBLIC_SITE_URL", "http://localhost:3000");
-});
 
 type Action = (input: unknown) => Promise<unknown>;
 
@@ -79,7 +61,7 @@ for (const file of files) {
 }
 
 const protectedActions = Object.entries(ACCESS).flatMap(([name, access]) =>
-  "protected" in access ? [[name, access.validInput] as const] : [],
+  "validInput" in access ? [[name, access.validInput] as const] : [],
 );
 
 describe("access to Server Actions", () => {

@@ -4,6 +4,7 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import "../../utils/request-without-session";
 
 const APP = join(__dirname, "../../../app");
 const HTTP_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
@@ -16,17 +17,6 @@ const ACCESS: Record<string, Access> = {
     publicBecause: "it only ends the caller's own session, and an expired one must still log out",
   },
 };
-
-vi.mock("next/headers", () => ({
-  cookies: async () => ({ getAll: () => [], get: () => undefined, set: () => undefined }),
-  headers: async () => new Headers(),
-}));
-
-vi.hoisted(() => {
-  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://supabase.test");
-  vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "publishable");
-  vi.stubEnv("NEXT_PUBLIC_SITE_URL", "http://localhost:3000");
-});
 
 type Handler = (
   request: NextRequest,

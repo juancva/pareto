@@ -3,6 +3,7 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import "../../utils/request-without-session";
 import { RAW_PROFILE } from "../../utils/raw-profile";
 
 const ADMIN = join(__dirname, "../../../app/(app)/admin");
@@ -14,10 +15,6 @@ const LOADS_NO_ADMIN_DATA: Record<string, string> = {
   "account/[[...tab]]/page.tsx": "it shows the caller's own account, as /portal/account does",
 };
 
-vi.mock("next/headers", () => ({
-  cookies: async () => ({ getAll: () => [], get: () => undefined, set: () => undefined }),
-  headers: async () => new Headers(),
-}));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`redirect to ${url}`);
@@ -25,19 +22,9 @@ vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("not found");
   },
-  useRouter: vi.fn(),
-  usePathname: vi.fn(),
-  useSearchParams: vi.fn(),
 }));
 vi.mock("next/cache", () => ({ unstable_cache: (read: unknown) => read }));
 vi.mock("@/lib/logging", () => ({ logError: vi.fn(), logAudit: vi.fn() }));
-
-vi.hoisted(() => {
-  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://supabase.test");
-  vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "publishable");
-  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service");
-  vi.stubEnv("NEXT_PUBLIC_SITE_URL", "http://localhost:3000");
-});
 
 type Page = (props: {
   params: Promise<Record<string, string>>;
@@ -95,9 +82,7 @@ describe("access to admin pages", () => {
 
   it("sees the queries of a page that an admin opens", async () => {
     signInAs("admin");
-    const usersPage = pages.get("users/page.tsx");
-    if (!usersPage) throw new Error("The users page is gone");
-    await open(usersPage);
+    await open(pages.get("users/page.tsx")!);
     expect(requests).toContain("/rest/v1/rpc/get_admin_users");
   });
 });
