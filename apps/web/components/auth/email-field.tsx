@@ -33,7 +33,7 @@ export function EmailField<T extends FieldValues>({
               {...field}
             />
           </FormControl>
-          <FormMessage />
+          <FormMessage role="alert" />
         </FormItem>
       )}
     />

@@ -25,7 +25,7 @@ export function ConfirmPasswordField<T extends FieldValues>({
           <FormControl>
             <PasswordInput autoComplete="new-password" aria-required="true" {...field} />
           </FormControl>
-          <FormMessage />
+          <FormMessage role="alert" />
         </FormItem>
       )}
     />
