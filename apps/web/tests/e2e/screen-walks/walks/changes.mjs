@@ -15,6 +15,8 @@ const dialogText = (page) => page.js(`[...document.querySelectorAll('${dialog}')
 const activeTab = (page) => page.js("document.querySelector('[role=tablist][aria-label=\"Admin settings\"] [role=tab][aria-selected=true]')?.innerText.trim()");
 const valueOf = (page, selector) => page.js(`document.querySelector(${JSON.stringify(selector)})?.value`);
 
+const WRONG_CREDENTIALS = "Invalid email or password.";
+
 const TAB_CONTENT = {
   general: "Displayed in the browser tab, sidebar, marketing footer, and outgoing emails.",
   notifications: "Welcome email",
@@ -813,6 +815,14 @@ export const walks = [
       check("profile: the focus is on the refused name", (await page.js("document.activeElement.id")) === "first-name", await focused(page));
       check("a one-letter name is refused with the photo", sql(`select avatar_url is null and first_name is null from public.profiles where id='${person.id}'`) === "t");
       await page.shot("one-letter-name");
+      await page.fill("#first-name", "Dana");
+      await page.fill("#last-name", "W");
+      await page.click("Save changes");
+      await sleep(600);
+      check("profile: only the last name is refused", (await page.seesNow("Last name must be at least 2 characters")) && !(await page.seesNow("First name must be at least 2 characters")));
+      check("profile: the focus is on the refused last name", (await page.js("document.activeElement.id")) === "last-name", await focused(page));
+      check("a one-letter last name saves nothing", sql(`select avatar_url is null and first_name is null and last_name is null from public.profiles where id='${person.id}'`) === "t");
+      await page.shot("one-letter-last-name");
       const visitor = make();
       await visitor.open("/login");
       await sleep(800);
@@ -833,7 +843,26 @@ export const walks = [
       await sleep(1200);
       check("sign-up: the focus is on the refused password", (await focused(visitor)) === "password", await focused(visitor));
       check("sign-up: nothing was sent", (await visitor.url()).startsWith("/sign-up") && !(await visitor.url()).startsWith("/sign-up-success"));
+      const signUpText = String(await visitor.js("document.body.innerText"));
+      const limits = signUpText.match(/[^\n]*(72|expected|Too big)[^\n]*/g) ?? [];
+      check("sign-up: one text about the limit, nothing raw", limits.length === 1 && limits[0].trim() === "Password must be 72 characters or fewer", limits);
       await visitor.shot("sign-up-focus");
+      const wrongAnswer = async (secret) => {
+        await visitor.open("/login");
+        await sleep(800);
+        await visitor.fill(email, person.email);
+        await visitor.fill(password, secret);
+        await visitor.click("Login");
+        await visitor.see(WRONG_CREDENTIALS);
+        await sleep(300);
+        return visitor.js("[...document.querySelectorAll('[role=alert]')].map((el) => el.innerText.trim()).filter(Boolean)");
+      };
+      const short = await wrongAnswer("Wrong-password-1");
+      const long = await wrongAnswer(`Ab1${"x".repeat(70)}`);
+      note("login with a wrong password", { short, long });
+      check("login: 73 letters say the same as any wrong password", long.length === 1 && JSON.stringify(long) === JSON.stringify(short), { short, long });
+      check("login: 73 letters stay on the login", (await visitor.url()).startsWith("/login"));
+      await visitor.shot("login-73-letters");
       const { page: admin } = await signedInAdmin(make, "refused-admin");
       const target = await createUser("refused-taken");
       const other = await createUser("refused-edited");
