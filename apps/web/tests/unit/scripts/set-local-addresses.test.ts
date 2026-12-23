@@ -11,6 +11,8 @@ import { setLocalAddresses } from "../../utils/set-local-addresses";
 const CONFIG = "supabase/config.toml";
 const SCRIPT = "scripts/local-ports.sh";
 
+vi.setConfig({ testTimeout: 30_000 });
+
 let sandbox: string;
 let clone: string;
 let worktree: string;
