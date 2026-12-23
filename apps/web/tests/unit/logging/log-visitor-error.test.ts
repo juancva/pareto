@@ -20,4 +20,12 @@ describe("logVisitorError", () => {
     expect(logError).toHaveBeenLastCalledWith("auth/callback", "Missing OAuth code", { a: 1 });
     expect(logError).toHaveBeenCalledTimes(21);
   });
+
+  it("limits the rows that raise an alert too", async () => {
+    for (let call = 0; call < 30; call += 1) {
+      await logVisitorError(from("203.0.113.3"), "auth/confirm", "down", {}, { alert: true });
+    }
+    expect(logError).toHaveBeenCalledTimes(20);
+    expect(logError).toHaveBeenLastCalledWith("auth/confirm", "down", {}, { alert: true });
+  });
 });

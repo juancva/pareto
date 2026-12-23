@@ -17,6 +17,17 @@ async function takeShownTerms(): Promise<string | undefined> {
   return shownVersions;
 }
 
+const REASON_BY_PROVIDER_ERROR = new Map([
+  ["access_denied", "access_denied"],
+  ["server_error", "unavailable"],
+  ["temporarily_unavailable", "unavailable"],
+]);
+
+function missingCodeReason(providerError: string | null): string {
+  if (!providerError) return "invalid-params";
+  return REASON_BY_PROVIDER_ERROR.get(providerError) ?? "oauth-failed";
+}
+
 export async function GET(request: NextRequest) {
   const versionsFromCookie = await takeShownTerms();
   const { searchParams } = new URL(request.url);
@@ -24,8 +35,11 @@ export async function GET(request: NextRequest) {
   const next = validateRedirectUrl(searchParams.get("next"), DEFAULT_AUTHENTICATED_ROUTE);
 
   if (!code) {
-    void logVisitorError(request.headers, "auth/callback", "Missing OAuth code", {});
-    redirect("/error?reason=invalid-params");
+    const providerError = searchParams.get("error");
+    void logVisitorError(request.headers, "auth/callback", "Missing OAuth code", {
+      error: providerError?.slice(0, 50) ?? null,
+    });
+    redirect(`/error?reason=${missingCodeReason(providerError)}`);
   }
 
   const supabase = await createClient();

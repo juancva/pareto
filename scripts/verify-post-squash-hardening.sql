@@ -114,16 +114,20 @@ BEGIN
   SELECT count(*) INTO storage_unsafe_count
   FROM pg_policies
   WHERE schemaname = 'storage' AND tablename = 'objects'
-    AND NOT (cmd = 'SELECT' AND qual ~ '''app-assets''')
+    AND NOT (cmd = 'SELECT' AND qual = '(bucket_id = ''app-assets''::text)')
     AND (
       roles <> '{authenticated}'
-      OR (cmd = 'SELECT' AND qual !~ 'foldername')
-      OR concat(qual, with_check) !~
-        CASE WHEN concat(qual, with_check) ~ '''app-assets''' THEN 'is_admin' ELSE 'is_active_user' END
+      OR EXISTS (
+        SELECT FROM unnest(ARRAY[qual, with_check]) AS rule
+        WHERE NOT CASE
+          WHEN rule ~ '''app-assets''' THEN rule ~ 'is_admin\(\)'
+          ELSE rule ~ 'is_active_user\(\)' AND rule ~ 'foldername\(name\)\)\[1\] = \(\( SELECT auth\.uid\(\)'
+        END
+      )
     );
   IF storage_unsafe_count > 0 THEN
     RAISE EXCEPTION
-      'POST-SQUASH HARDENING REGRESSED (Class C): % storage policies let in signed-out or deactivated users, or let one user list the files of another. Restore them TO authenticated, each checking public.is_active_user(), or public.is_admin() for app-assets; those that read files, temp or avatars also check the folder of the user.', storage_unsafe_count;
+      'POST-SQUASH HARDENING REGRESSED (Class C): % storage policies let in signed-out or deactivated users, or let one user list the files of another. Restore them TO authenticated, each checking public.is_active_user(), or public.is_admin() for app-assets; those on any other bucket also compare the folder with auth.uid().', storage_unsafe_count;
   END IF;
 
   FOREACH sig IN ARRAY d1_no_anon_no_auth LOOP

@@ -104,6 +104,8 @@ Then let that URL call the Edge Functions. State the project ref and get a yes f
 supabase secrets set ALLOWED_ORIGINS="http://localhost:<app-port>,<preview_url>" --remote=<ref>
 ```
 
+`<app-port>` is the port of `site_url` in `supabase/config.toml`.
+
 ## Smoke
 
 - `curl --max-time 30 -I <preview_url>` returns HTTP 200

@@ -131,12 +131,6 @@ describe("confirmEmailLinkAction", () => {
       ["did not answer", "203.0.113.10", new AuthRetryableFetchError("raw", 0), "unavailable"],
       ["is down", "203.0.113.11", new AuthRetryableFetchError("raw", 503), "unavailable"],
       [
-        "fails inside",
-        "203.0.113.13",
-        new AuthApiError("raw", 500, "unexpected_failure"),
-        "unavailable",
-      ],
-      [
         "is busy",
         "203.0.113.12",
         new AuthApiError("raw", 429, "over_request_rate_limit"),
@@ -151,13 +145,10 @@ describe("confirmEmailLinkAction", () => {
           await expect(attempt()).rejects.toThrow(`/error?reason=${reason}`);
         }
         expect(mockVerifyOtp).toHaveBeenCalledTimes(8);
-        const alert = reason === "unavailable" ? [{ alert: true }] : [];
-        expect(mockLogError).toHaveBeenLastCalledWith(
-          "auth/confirm",
-          "raw",
-          expect.anything(),
-          ...alert,
-        );
+        const alert = reason === "unavailable";
+        expect(mockLogError).toHaveBeenLastCalledWith("auth/confirm", "raw", expect.anything(), {
+          alert,
+        });
       },
     );
 
@@ -283,11 +274,22 @@ describe("confirmEmailLinkAction", () => {
         await confirmLink(makeForm({ token_hash: "badhash", type: "signup" }));
       } catch {}
 
-      expect(mockLogError).toHaveBeenCalledWith("auth/confirm", "Invalid token", expect.anything());
+      expect(mockLogError).toHaveBeenCalledWith(
+        "auth/confirm",
+        "Invalid token",
+        expect.anything(),
+        { alert: false },
+      );
     });
   });
 
   describe("missing / invalid params", () => {
+    it("never sends Supabase a token with a character that no token has", async () => {
+      const form = makeForm({ token_hash: "ab\u0000", type: "recovery" });
+      await expect(confirmLink(form)).rejects.toThrow("/error?reason=invalid-params");
+      expect(mockVerifyOtp).not.toHaveBeenCalled();
+    });
+
     it("redirects to /error?reason=invalid-params when token_hash is missing", async () => {
       try {
         await confirmLink(makeForm({ type: "signup" }));

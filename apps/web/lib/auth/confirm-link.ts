@@ -17,6 +17,8 @@ export const isSignupLink = (type: ConfirmLinkType): boolean =>
 export const opensNewAccount = (type: ConfirmLinkType): boolean =>
   isSignupLink(type) || type === "invite";
 
+const PRINTABLE = /^[\x21-\x7e]+$/;
+
 export interface ConfirmLink {
   tokenHash: string;
   type: ConfirmLinkType;
@@ -26,7 +28,7 @@ export interface ConfirmLink {
 export function parseConfirmLink(params: URLSearchParams): ConfirmLink | null {
   const tokenHash = params.get("token_hash");
   const type = CONFIRM_LINK_TYPES.find((known) => known === params.get("type"));
-  if (!tokenHash || !type) return null;
+  if (!tokenHash || !PRINTABLE.test(tokenHash) || !type) return null;
 
   const fallback = type === "recovery" ? "/update-password" : DEFAULT_AUTHENTICATED_ROUTE;
   return { tokenHash, type, next: validateRedirectUrl(params.get("next"), fallback) };

@@ -8,11 +8,10 @@ const VISITOR_LOG_LIMIT = { maxRequests: 20, windowSeconds: 60 };
 
 export async function logVisitorError(
   requestHeaders: Headers | Promise<Headers>,
-  source: string,
-  message: string,
-  context: Record<string, unknown>,
+  ...entry: Parameters<typeof logError>
 ): Promise<void> {
+  const [source] = entry;
   const address = getClientIp(await requestHeaders) ?? "unknown";
   if (!checkRateLimit(`visitor-error:${source}:${address}`, VISITOR_LOG_LIMIT).allowed) return;
-  await logError(source, message, context);
+  await logError(...entry);
 }
