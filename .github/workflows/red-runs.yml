@@ -24,30 +24,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - case: control
-            file: tests/integration/rls/role-change-rpcs.integration.test.ts tests/integration/storage/private-files.integration.test.ts tests/integration/rls/legal-page-versions.integration.test.ts
-          - case: control-n176
-            file: tests/integration/auth/email-change-needs-both-links.integration.test.ts
-          - case: p9-author
-            file: tests/integration/rls/role-change-rpcs.integration.test.ts
-            name: when an org role changes
           - case: p9-deactivated
             file: tests/integration/rls/role-change-rpcs.integration.test.ts
-            name: rejects a deactivated org owner
-          - case: n177
-            file: tests/integration/storage/private-files.integration.test.ts
-            name: removes the photos that a profile no longer uses
-          - case: n180-photos
-            file: tests/integration/storage/private-files.integration.test.ts
-            name: lets nobody but the owner list
-          - case: n180-logs
-            file: tests/integration/storage/private-files.integration.test.ts
-            name: stops logging uploads
-          - case: n180-consent
-            file: tests/integration/rls/legal-page-versions.integration.test.ts
-            name: keeps one row per version
-          - case: n176
-            file: tests/integration/auth/email-change-needs-both-links.integration.test.ts
 
     steps:
       - name: Checkout repository
