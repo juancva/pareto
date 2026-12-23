@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import { AlertCircle } from "lucide-react";
 import {
   AlertDialog,
@@ -29,7 +29,7 @@ function useMagicLinkSetting() {
   const setting = data?.find(({ key }) => key === AUTH_MAGIC_LINK_KEY);
   const enabled = parseBooleanSetting(setting?.value);
 
-  const setFlag = (value: boolean) => {
+  const setFlag = (value: boolean, onSaved?: () => void) => {
     upsert.mutate(
       {
         key: AUTH_MAGIC_LINK_KEY,
@@ -41,6 +41,7 @@ function useMagicLinkSetting() {
       {
         onSuccess: () => {
           toast.success(value ? "Magic-link sign-in enabled." : "Magic-link sign-in disabled.");
+          onSaved?.();
         },
         onError: (error) => {
           toast.error("Could not update magic-link sign-in", { description: errorText(error) });
@@ -102,8 +103,12 @@ export function SignInMethodsCard() {
 
         <DisableMagicLinkDialog
           open={confirmingDisable}
-          onOpenChange={setConfirmingDisable}
-          onConfirm={() => setFlag(false)}
+          isSaving={isSaving}
+          onOpenChange={(open) => !isSaving && setConfirmingDisable(open)}
+          onConfirm={(event) => {
+            event.preventDefault();
+            setFlag(false, () => setConfirmingDisable(false));
+          }}
         />
       </CardContent>
     </Card>
@@ -112,11 +117,17 @@ export function SignInMethodsCard() {
 
 interface DisableMagicLinkDialogProps {
   open: boolean;
+  isSaving: boolean;
   onOpenChange: (open: boolean) => void;
-  onConfirm: () => void;
+  onConfirm: (event: MouseEvent) => void;
 }
 
-function DisableMagicLinkDialog({ open, onOpenChange, onConfirm }: DisableMagicLinkDialogProps) {
+function DisableMagicLinkDialog({
+  open,
+  isSaving,
+  onOpenChange,
+  onConfirm,
+}: DisableMagicLinkDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
@@ -129,8 +140,10 @@ function DisableMagicLinkDialog({ open, onOpenChange, onConfirm }: DisableMagicL
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm}>Disable</AlertDialogAction>
+          <AlertDialogCancel disabled={isSaving}>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={onConfirm} disabled={isSaving}>
+            Disable
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
