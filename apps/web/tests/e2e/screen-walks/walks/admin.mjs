@@ -1,5 +1,5 @@
-import { createUser, dbError, faults, mailCount, mailTo, newEmail, sleep, sql, until } from "../backend.mjs";
-import { errorCard, failRpc, findUser, openLegal, publishLegal, rowAction, saveAppName, signedInAdmin, typeInEditor } from "../actions.mjs";
+import { PASSWORD, createUser, dbError, deleteUser, faults, mailCount, mailTo, newEmail, sleep, sql, until } from "../backend.mjs";
+import { errorCard, failRpc, findUser, openLegal, publishLegal, rowAction, saveAppName, signedIn, signedInAdmin, typeInEditor } from "../actions.mjs";
 
 const dialog = "[role=dialog], [role=alertdialog]";
 const dialogText = (page) => page.js(`[...document.querySelectorAll('${dialog}')].map((el) => el.innerText).join(' ')`).then(String);
@@ -606,5 +606,78 @@ export const walks = [
       check("Try again recovers", true);
     },
   },
-];
+  {
+    id: "audit-of-an-email-change",
+    rows: ["new:audit of an email change"],
+    async run({ make, check, note }) {
+      const { page: theirs, user } = await signedIn(make, "audited");
+      await theirs.open("/portal/account/security");
+      await theirs.press('[data-testid="change-email-trigger"]');
+      await sleep(400);
+      await theirs.fill('input[name="email"]', newEmail("audited-new"));
+      await theirs.fill('input[name="currentPassword"]', "Wrong-password-1");
+      await theirs.click("Change email");
+      await theirs.see("Current password is incorrect.");
+      await theirs.fill('input[name="currentPassword"]', PASSWORD);
+      await theirs.click("Change email");
+      await theirs.see("Confirmation sent");
+      await theirs.run(["open", "about:blank"]);
+      await sleep(1500);
+      const requested = (rows) => rows.filter((text) => /email.change.requested/i.test(text));
+      const count = (where) => Number(sql(`select count(*) from public.audit_logs where ${where}`));
+      check("the database has one request", count(`user_id='${user.id}' and action='email_change_requested'`) === 1);
+      check("a wrong password leaves no failed entry", count(`user_id='${user.id}' and action like '%failed'`) === 0);
+      const acted = count(`user_id='${user.id}'`);
+      const total = count(`user_id='${user.id}' or entity_id='${user.id}'`);
+      note("rows of the person", { acted, total });
 
+      const { page } = await signedInAdmin(make, "audit-reader");
+      await page.open("/admin/audit-logs");
+      await until("the rows", async () => (await auditRows(page)).length > 1, 20_000);
+      await page.fill('[aria-label="Search audit logs"]', user.id);
+      await page.at(`search=${user.id}`);
+      await until("the rows of the person", async () => (await auditRows(page)).length === total, 15_000).catch(() => undefined);
+      const found = await auditRows(page);
+      check("the id finds every row of the person", acted >= 2 && found.length === total && found.filter((text) => text.includes(user.email)).length === acted, found);
+      check("one row of the request", requested(found).length === 1, found);
+      const facts = await page.shot("search-by-id");
+      check("no sideways scroll", facts.scrollWidth <= facts.clientWidth);
+
+      await page.press('[aria-label="Filter by action"]');
+      await sleep(500);
+      const options = await page.js("[...document.querySelectorAll('[role=option]')].map((el) => el.innerText.trim())");
+      note("actions in the filter", options);
+      check("the filter lists the request", options.includes("Email Change Requested"), options);
+      check("the filter lists no failed action", options.length > 5 && !options.some((text) => /Reauth Failed|Update Failed|Signout Others Failed/.test(text)), options);
+      await page.shot("action-filter");
+      await page.click("Email Change Requested", { role: "option" });
+      await page.at("action=email_change_requested");
+      await until("one row", async () => (await auditRows(page)).length === 1, 15_000).catch(() => undefined);
+      const filtered = await auditRows(page);
+      check("the filter leaves only the request", filtered.length === 1 && requested(filtered).length === 1, filtered);
+      await page.shot("filtered");
+
+      await deleteUser(user.id);
+      await page.open(`/admin/audit-logs?search=${user.id}`);
+      await page.see("Deleted user");
+      const after = await auditRows(page);
+      check("the id still finds the rows after the person is deleted", after.length === total, { total, after });
+      await page.shot("after-deletion");
+    },
+  },
+  {
+    id: "audit-search-pasted-id",
+    rows: ["new:audit search with a pasted id"],
+    async run({ make, check }) {
+      const { page, user } = await signedInAdmin(make, "pasted");
+      await page.open("/admin/audit-logs");
+      await until("the rows", async () => (await auditRows(page)).length > 0, 20_000);
+      await page.fill('[aria-label="Search audit logs"]', `${user.id} `);
+      await page.at(`search=${user.id}`);
+      await sleep(3000);
+      const text = await page.js("document.querySelector('main').innerText");
+      await page.shot("space-at-the-end");
+      check("an id pasted with a space at the end finds the person", (await auditRows(page)).some((row) => row.includes(user.email)), String(text).slice(0, 400));
+    },
+  },
+];

@@ -75,11 +75,11 @@ export function newEmail(label) {
   return `walk-${label}-${randomUUID().slice(0, 8)}@example.com`;
 }
 
-export async function createUser(label, { role = "standard", confirmed = true, name = ["Dana", "Walker"] } = {}) {
+export async function createUser(label, { role = "standard", confirmed = true, name = ["Dana", "Walker"], password = PASSWORD } = {}) {
   const email = newEmail(label);
   const user = await auth("admin/users", "POST", {
     email,
-    password: PASSWORD,
+    password: password ?? undefined,
     email_confirm: confirmed,
   });
   await changeProfile(user.id, { app_role: role, first_name: name[0], last_name: name[1] });

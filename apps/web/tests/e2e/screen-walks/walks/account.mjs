@@ -1,4 +1,4 @@
-import { NEW_PASSWORD, PASSWORD, changeProfile, createUser, faults, sleep, sql, until } from "../backend.mjs";
+import { NEW_PASSWORD, PASSWORD, actionLink, changeProfile, createUser, faults, linkIn, mailTo, sleep, sql, until } from "../backend.mjs";
 import { errorCard, dropLive, failRpc, findUser, photo, restoreLive, rowAction, saveAppName, signedIn, signedInAdmin, userMenu } from "../actions.mjs";
 
 const menuButton = `document.querySelector(${JSON.stringify(userMenu)})`;
@@ -33,6 +33,19 @@ function claimOf(page) {
     const session = JSON.parse(atob(raw.replace(/-/g, '+').replace(/_/g, '/')));
     return JSON.parse(atob(session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).app_role;
   })()`);
+}
+
+const RESET_HINT = "No password yet, or forgot it? Reset it by email";
+
+async function followResetHint(page, check, address, name) {
+  await page.click("Reset it by email", { role: "link" });
+  await page.at("/forgot-password");
+  const url = await page.url();
+  check(`${name}: the link carries the address`, new URL(url, "http://x").searchParams.get("email") === address, url);
+  await until("the email field", () => page.has('input[name="email"]'));
+  const value = await page.js("document.querySelector('input[name=email]').value");
+  check(`${name}: the address is filled in`, value === address, value);
+  check(`${name}: the page can be clicked after leaving the dialog`, (await page.js("getComputedStyle(document.body).pointerEvents")) !== "none");
 }
 
 export const walks = [
@@ -408,6 +421,65 @@ export const walks = [
       await until("an answer", () => again.js("[...document.querySelectorAll('form [role=alert], form [data-slot=alert]')].some((el) => el.innerText.trim()) || location.search.includes('reason')"));
       await again.shot("login-refused");
       check("a deactivated person cannot sign in", (await again.url()).startsWith("/login"));
+    },
+  },
+  {
+    id: "reset-hint-in-the-dialogs",
+    rows: ["new:reset from the dialogs"],
+    async run({ make, check }) {
+      const { page, user } = await signedIn(make, "reset-hint");
+      for (const name of ["change-password", "change-email"]) {
+        await page.open("/portal/account/security");
+        await page.press(`[data-testid="${name}-trigger"]`);
+        await until("the dialog", () => page.has('input[name="currentPassword"]'));
+        await page.see(RESET_HINT);
+        const facts = await page.shot(name);
+        check(`${name}: the dialog fits the screen`, facts.dialogOut.length === 0 && facts.scrollWidth <= facts.clientWidth, facts);
+        const place = await page.js("(() => { const field = document.querySelector('[role=dialog] input[name=currentPassword]').getBoundingClientRect(); const link = [...document.querySelectorAll('[role=dialog] a')].find((el) => el.innerText.includes('Reset it by email')).getBoundingClientRect(); return { below: Math.round(link.top - field.bottom) }; })()");
+        check(`${name}: the link is right under the current password`, place.below >= 0 && place.below < 60, place);
+        await followResetHint(page, check, user.email, name);
+        await page.shot(`${name}-forgot-password`);
+        await page.open("/portal/account/security");
+        await page.see(user.email);
+        check(`${name}: the session is still open`, (await page.url()).startsWith("/portal/account/security"));
+      }
+    },
+  },
+  {
+    id: "person-without-a-password",
+    rows: ["new:first password by email"],
+    async run({ make, check }) {
+      const person = await createUser("no-password", { password: null });
+      const page = make();
+      await page.open(await actionLink("magiclink", person.email));
+      await page.click("Sign in");
+      await page.at("/portal");
+      await openPassword(page);
+      await page.see(RESET_HINT);
+      await followResetHint(page, check, person.email, "without a password");
+      await page.click("Send reset email");
+      await page.see("Check your email");
+      await page.shot("email-sent");
+      const link = linkIn(await mailTo(person.email));
+      await page.open(link);
+      await page.see(`You are signed in as ${person.email}`);
+      await page.shot("confirm-signed-in");
+      await page.click("Continue");
+      await page.at("/update-password");
+      await page.see("Reset your password");
+      await page.fill('input[name="password"]', NEW_PASSWORD);
+      await page.fill('input[name="confirmPassword"]', NEW_PASSWORD);
+      await page.shot("first-password");
+      await page.click("Save new password");
+      await page.at("/portal/dashboard");
+      await openPassword(page);
+      await fillPassword(page, NEW_PASSWORD, PASSWORD);
+      await page.click("Update password");
+      await page.see("Password updated. All other sessions have been signed out.");
+      await page.shot("changed-from-the-dialog");
+      const fresh = make();
+      await fresh.login(person.email, PASSWORD);
+      check("the last password signs in", (await fresh.url()).startsWith("/portal"));
     },
   },
 ];
