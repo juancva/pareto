@@ -291,6 +291,7 @@ BEGIN
   FOREACH sig IN ARRAY ARRAY[
     'on_auth_user_created', 'on_auth_user_email_changed',
     'on_auth_user_password_changed', 'on_auth_user_email_confirmed',
+    'on_auth_user_email_change_requested',
     'on_auth_user_created_confirmed', 'on_auth_user_first_confirmed'
   ] LOOP
     IF NOT EXISTS (

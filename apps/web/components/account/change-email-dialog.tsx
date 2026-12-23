@@ -8,7 +8,6 @@ import { createClient } from "@repo/db";
 import { errorText, toAppError, type AppErrorCode } from "@repo/db/errors";
 import { changeEmailWithCurrentSchema, type ChangeEmailWithCurrentValues } from "@repo/validators";
 import { confirmCurrentPassword } from "@/lib/auth/confirm-current-password";
-import { reportAuthEvent } from "@/lib/auth/report-auth-event";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -47,17 +46,10 @@ async function requestEmailChange(
   currentEmail: string,
   { currentPassword, email }: ChangeEmailWithCurrentValues,
 ): Promise<void> {
-  await confirmCurrentPassword(
-    { email: currentEmail, password: currentPassword },
-    "email_reauth_failed",
-  );
+  await confirmCurrentPassword({ email: currentEmail, password: currentPassword });
 
   const { error } = await createClient().auth.updateUser({ email });
-  if (error) {
-    void reportAuthEvent("email_update_failed");
-    throw toAppError(error);
-  }
-  void reportAuthEvent("email_change_requested");
+  if (error) throw toAppError(error);
 }
 
 export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEmailDialogProps) {
@@ -186,6 +178,7 @@ function NewEmailForm({
         <CurrentPasswordField
           control={form.control}
           name="currentPassword"
+          email={currentEmail}
           description="Just confirming it’s you before we update your email."
         />
 

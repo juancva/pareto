@@ -10,7 +10,6 @@ import {
   type ChangePasswordWithCurrentValues,
 } from "@repo/validators";
 import { confirmCurrentPassword } from "@/lib/auth/confirm-current-password";
-import { reportAuthEvent } from "@/lib/auth/report-auth-event";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { toast } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
@@ -46,17 +45,13 @@ async function changePassword(
   email: string,
   { currentPassword, password }: ChangePasswordWithCurrentValues,
 ): Promise<{ otherSessionsClosed: boolean }> {
-  await confirmCurrentPassword({ email, password: currentPassword }, "password_reauth_failed");
+  await confirmCurrentPassword({ email, password: currentPassword });
 
   const { auth } = createClient();
   const { error } = await auth.updateUser({ password, current_password: currentPassword });
-  if (error) {
-    void reportAuthEvent("password_update_failed");
-    throw toAppError(error);
-  }
+  if (error) throw toAppError(error);
 
   const { error: signOutError } = await auth.signOut({ scope: "others" });
-  if (signOutError) void reportAuthEvent("password_signout_others_failed");
   return { otherSessionsClosed: !signOutError };
 }
 
@@ -109,6 +104,7 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
             <CurrentPasswordField
               control={form.control}
               name="currentPassword"
+              email={email}
               description="Just confirming it’s you before we change your password."
               autoFocus
             />

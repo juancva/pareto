@@ -14,7 +14,6 @@ vi.mock("@repo/db", () => ({
   }),
 }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
-vi.mock("@/lib/auth/server-actions", () => ({ logAuthEvent: vi.fn(() => Promise.resolve()) }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { ChangeEmailDialog } from "@/components/account/change-email-dialog";
@@ -53,6 +52,14 @@ describe.each([
   ["change password", submitNewPassword],
   ["change email", submitNewEmail],
 ])("%s: confirming the current password", (_name, submit) => {
+  it("offers a way out to a person who has no password or forgot it", () => {
+    submit();
+    expect(screen.getByRole("link", { name: "Reset it by email" })).toHaveAttribute(
+      "href",
+      "/forgot-password?email=maria%40example.com",
+    );
+  });
+
   it("marks the field when the password is wrong", async () => {
     mockSignIn.mockResolvedValue({ error: new AuthApiError("raw", 400, "invalid_credentials") });
     submit();

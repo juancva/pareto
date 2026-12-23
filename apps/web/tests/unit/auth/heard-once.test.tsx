@@ -15,7 +15,6 @@ vi.mock("@repo/db", () => ({
 }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
-vi.mock("@/lib/auth/server-actions", () => ({ logAuthEvent: vi.fn() }));
 vi.mock("@/lib/auth/confirm-action", () => ({ confirmEmailLinkAction: vi.fn() }));
 vi.mock("@/lib/logging", () => ({ logError: vi.fn() }));
 vi.mock("@/lib/legal/published-documents", () => ({ getShownVersions: async () => null }));
