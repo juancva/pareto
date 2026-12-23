@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { sessionCookieOptions } from "@repo/db";
 import { NextResponse, type NextRequest } from "next/server";
 import { env } from "@/lib/env";
 import { logError } from "@/lib/logging";
@@ -44,6 +45,7 @@ export async function updateSession(request: NextRequest) {
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {
+      cookieOptions: sessionCookieOptions,
       cookies: {
         getAll() {
           return request.cookies.getAll();

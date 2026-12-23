@@ -247,6 +247,7 @@ if (!data?.claims && !isPublicRoute(pathname)) redirect("/login");
 
 - No code between `createServerClient(...)` and `getClaims()`, causes random logouts
 - Return `supabaseResponse` as-is; copy its cookies before creating any new response
+- The session cookie is `Secure` everywhere except on http localhost (`sessionCookieOptions` in `@repo/db`), and it cannot be `HttpOnly`, because the browser client reads the session from it ([Supabase docs](https://supabase.com/docs/guides/auth/server-side/advanced-guide))
 - Never `getUser()` in `proxy.ts` (network call on every request)
 - Never wait for the database in `proxy.ts`: it runs on every request. Its one call, `touch_user_activity`, is not awaited. A check that needs the database, such as a deactivated user, runs in the server guards
 
