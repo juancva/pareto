@@ -17,7 +17,6 @@ env:
   SEND_EMAIL_HOOK_SECRET: "v1,whsec_cGFyZXRvLWNpLXBsYWNlaG9sZGVyLW5vdC1hLXJlYWwtc2VjcmV0LTAwMA=="
   PROXY_PORT: "55321"
   PROXY_URL: "http://127.0.0.1:55321"
-  WALK_FILTER: "pagination-fits"
 
 jobs:
   walks:
@@ -27,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [admin]
+        group: [auth, links, account, admin, strict, changes, dev]
     env:
       WALK_GROUP: ${{ matrix.group }}
     steps:
@@ -120,13 +119,13 @@ jobs:
           if ! curl -sf "$PROXY_URL/__fault/rules" >/dev/null; then
             node apps/web/tests/e2e/screen-walks/fault-proxy.mjs > walk-output/proxy.log 2>&1 &
           fi
-          pnpm --filter @repo/web start > walk-output/web.log 2>&1 &
+          TZ=Asia/Tokyo pnpm --filter @repo/web start > walk-output/web.log 2>&1 &
           for i in $(seq 1 30); do
             curl -sf "$APP_URL" >/dev/null && break
             sleep 2
           done
           curl -sf "$APP_URL" >/dev/null
-          node apps/web/tests/e2e/screen-walks/run.mjs
+          TZ=America/Bogota node apps/web/tests/e2e/screen-walks/run.mjs
 
       - name: Collect the database log
         if: always()

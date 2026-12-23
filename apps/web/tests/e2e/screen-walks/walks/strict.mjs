@@ -1,4 +1,4 @@
-import { PASSWORD, createUser, linkIn, mailTo, newEmail, sleep, sql, until } from "../backend.mjs";
+import { PASSWORD, createUser, linkIn, mailCount, mailTo, newEmail, sleep, sql, until } from "../backend.mjs";
 import { consentsOf, currentVersions, signedIn } from "../actions.mjs";
 
 const email = 'input[name="email"]';
@@ -142,6 +142,8 @@ export const walks = [
       await page.shot("inside");
       const id = idOf(address);
       check("the account exists", id !== "");
+      const welcome = await mailTo(address, { subject: "elcome" }).then(({ Subject }) => Subject, () => null);
+      check("the new person gets one welcome email", welcome !== null && (await mailCount(address)) === 1, { welcome, count: await mailCount(address) });
       check("the consent has the versions shown next to the button", consentsOf(id) === currentVersions(), consentsOf(id));
     },
   },

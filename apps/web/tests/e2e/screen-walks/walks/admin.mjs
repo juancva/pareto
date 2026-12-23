@@ -1,5 +1,5 @@
 import { createUser, dbError, faults, mailCount, mailTo, newEmail, sleep, sql, until } from "../backend.mjs";
-import { failRpc, findUser, openLegal, publishLegal, rowAction, saveAppName, signedInAdmin, typeInEditor } from "../actions.mjs";
+import { errorCard, failRpc, findUser, openLegal, publishLegal, rowAction, saveAppName, signedInAdmin, typeInEditor } from "../actions.mjs";
 
 const dialog = "[role=dialog], [role=alertdialog]";
 const dialogText = (page) => page.js(`[...document.querySelectorAll('${dialog}')].map((el) => el.innerText).join(' ')`).then(String);
@@ -36,9 +36,9 @@ export const walks = [
         ["dashboard", "/admin/dashboard"],
         ["users", "/admin/users"],
         ["audit-logs", "/admin/audit-logs"],
-        ["settings-general", "/admin/settings"],
-        ["settings-notifications", "/admin/settings?tab=notifications"],
-        ["settings-legal", "/admin/settings?tab=legal"],
+        ["settings-general", "/admin/settings/general"],
+        ["settings-notifications", "/admin/settings/notifications"],
+        ["settings-legal", "/admin/settings/legal"],
         ["account", "/admin/account/profile"],
         ["account-security", "/admin/account/security"],
       ]) {
@@ -264,7 +264,7 @@ export const walks = [
     async run({ make, check, device }) {
       const { page: one } = await signedInAdmin(make, "name-one");
       const { page: two } = await signedInAdmin(make, "name-two");
-      await two.open("/admin/settings?tab=general");
+      await two.open("/admin/settings/general");
       await until("the field", () => two.js("document.querySelector('#app-name')?.disabled === false"), 20_000);
       await two.fill("#app-name", "Second Name");
       await saveAppName(one, `First ${device}`);
@@ -370,6 +370,7 @@ export const walks = [
         const hit = document.elementFromPoint(next.left + next.width / 2, next.top + next.height / 2);
         return {
           left: Math.round(next.left), right: Math.round(next.right), screen: innerWidth,
+          controls: [...document.querySelectorAll('[aria-label="Go to previous page"], nav[aria-label=Pagination] [aria-current=page], [aria-label="Go to next page"]')].map((el) => { const r = el.getBoundingClientRect(); return { name: el.innerText.trim(), left: Math.round(r.left), right: Math.round(r.right) }; }),
           reachable: !!hit?.closest('[aria-label="Go to next page"]'),
           mainScroll: main && [main.scrollWidth, main.clientWidth, getComputedStyle(main).overflowX],
           items: document.querySelector('nav[aria-label=Pagination]').innerText.replace(/\\s+/g, " "),
@@ -386,7 +387,8 @@ export const walks = [
         const facts = await page.js(rail);
         note(name, facts);
         await page.shot(name);
-        check(`${name}: the Next button is inside the screen`, facts.right <= facts.screen, facts);
+        check(`${name}: the Next button is inside the screen`, facts.right <= facts.screen && facts.reachable, facts);
+        check(`${name}: Previous, the current page and Next are inside the screen`, facts.controls.length >= (name === "audit-page-1" ? 2 : 3) && facts.controls.every(({ left, right }) => left >= 0 && right <= facts.screen), facts.controls);
       }
       await page.open("/admin/users?search=bulk-000");
       await until("rows", async () => (await auditRows(page)).length > 1, 20_000);
@@ -405,14 +407,14 @@ export const walks = [
       const { page } = await signedInAdmin(make, "legal-load");
       await faults.add({ id: "server", path: "/rest/v1/rpc/get_all_legal_pages", who: "server", status: 500, body: dbError });
       await faults.add({ id: "slow", path: "/rest/v1/rpc/get_all_legal_pages", who: "browser", delayMs: 6000 });
-      await page.open("/admin/settings?tab=legal");
+      await page.open("/admin/settings/legal");
       await until("the loading state", () => page.has('[role=status][aria-label="Loading Terms of Service"]'), 8000);
       await page.shot("loading");
       check("loading is not called empty", !(await page.has(".ProseMirror")));
       await until("the editor", () => page.has(".ProseMirror"), 20_000);
       await faults.clear();
       await faults.add({ id: "down", path: "/rest/v1/rpc/get_all_legal_pages", status: 500, body: dbError });
-      await page.open("/admin/settings?tab=legal");
+      await page.open("/admin/settings/legal");
       await page.see("Could not load Terms of Service", 25_000);
       await page.shot("failed");
       check("a failure is an error, not an empty editor", !(await page.has(".ProseMirror")));
@@ -452,6 +454,7 @@ export const walks = [
       await sleep(600);
       const focused = () => page.js("document.activeElement.getAttribute('aria-label') || document.activeElement.className || document.activeElement.tagName");
       note("focus after choosing a list", await focused());
+      check("after choosing a list the focus is on the text", String(await page.js("document.activeElement.className")).includes("ProseMirror"), await focused());
       check("the chosen list is applied", (await editorHtml(page)).includes("<ol"), await editorHtml(page));
       await page.js("document.querySelector('.ProseMirror').focus()");
       await page.run(["press", "End"]);
@@ -463,13 +466,14 @@ export const walks = [
       await page.click("Heading 2", { role: "menuitem" });
       await sleep(600);
       note("focus after choosing a heading", await focused());
+      check("after choosing a heading the focus is on the text", String(await page.js("document.activeElement.className")).includes("ProseMirror"), await focused());
       await page.js("document.querySelector('.ProseMirror').focus()");
       await page.run(["keyboard", "type", "A heading"]);
       await sleep(400);
       const before = await editorHtml(page);
       await page.shot("formatted");
       await page.click("Save");
-      await page.see("saved successfully");
+      await page.see("Privacy Policy saved.");
       await openLegal(page, "privacy");
       const after = await editorHtml(page);
       const clean = (html) => html.replace(/<br class="ProseMirror-trailingBreak">/g, "").replace(/ class="[^"]*"/g, "").replace(/<p><\/p>/g, "");
@@ -504,6 +508,7 @@ export const walks = [
   },
   {
     id: "public-legal-when-the-database-fails",
+    forcedErrors: /digest:/,
     rows: ["N49"],
     async run({ make, check, note }) {
       const { page: admin } = await signedInAdmin(make, "legal-down");
@@ -513,6 +518,8 @@ export const walks = [
       await page.open("/legal/terms");
       await page.see("Try again", 20_000);
       await page.shot("failed");
+      const card = await errorCard(page);
+      check("the error card does not touch the edges", card.left >= 8 && card.right >= 8, card);
       check("the forced failure was hit", (await faults.hits()).some(({ id }) => id === "get_legal_page"));
       check("it does not say 'Not published yet'", !(await page.seesNow("Not published yet")));
       note("the text", (await page.text()).slice(0, 300));
@@ -560,7 +567,7 @@ export const walks = [
     rows: ["extra:/admin/settings", "E1"],
     async run({ make, check }) {
       const { page } = await signedInAdmin(make, "switch");
-      await page.open("/admin/settings?tab=notifications");
+      await page.open("/admin/settings/notifications");
       const state = () => page.js("document.querySelector('#email_welcome_enabled')?.getAttribute('data-state')");
       await until("the switch", state, 20_000);
       const before = await state();
@@ -581,6 +588,7 @@ export const walks = [
   },
   {
     id: "root-layout-fails",
+    forcedErrors: /forced failure in the root layout/,
     rows: ["N50"],
     async run({ make, check, note }) {
       const page = make({ initScript: new URL("../break-root-layout.js", import.meta.url).pathname });

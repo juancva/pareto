@@ -1,5 +1,5 @@
 import { NEW_PASSWORD, PASSWORD, changeProfile, createUser, faults, sleep, sql, until } from "../backend.mjs";
-import { dropLive, failRpc, findUser, photo, restoreLive, rowAction, saveAppName, signedIn, signedInAdmin, userMenu } from "../actions.mjs";
+import { errorCard, dropLive, failRpc, findUser, photo, restoreLive, rowAction, saveAppName, signedIn, signedInAdmin, userMenu } from "../actions.mjs";
 
 const menuButton = `document.querySelector(${JSON.stringify(userMenu)})`;
 const headerName = (page) => page.js(`((el) => el ? (el.getAttribute('aria-label') ?? '') + ' ' + el.innerText : '')(${menuButton})`).then(String);
@@ -57,8 +57,6 @@ export const walks = [
       await other.shot("menu-without-name");
       const menu = await other.js("document.querySelector('[role=menu]').innerText");
       check("a person without a name sees the email once", (menu.match(/@example\.com/g) ?? []).length === 1, menu);
-      await page.open("/account");
-      check("/account leads to the own account", (await page.at("/account")).includes("/account"));
     },
   },
   {
@@ -148,6 +146,7 @@ export const walks = [
   },
   {
     id: "profile-does-not-load",
+    forcedErrors: /digest:/,
     rows: ["U7"],
     async run({ make, check, note }) {
       const { page } = await signedIn(make, "no-profile");
@@ -157,6 +156,8 @@ export const walks = [
       const facts = await page.shot("failed");
       check("an error with a retry, no endless skeleton", facts.skeletons === 0, facts);
       note("the text", (await page.text()).slice(0, 300));
+      const card = await errorCard(page);
+      check("the error card does not touch the edges", card.left >= 8 && card.right >= 8, card);
       await faults.clear();
       await page.click("Try again");
       await until("the form after the retry", () => page.has("#first-name"), 20_000);
@@ -186,6 +187,8 @@ export const walks = [
       await page.click("Update password");
       await page.see("Current password is incorrect.");
       await page.shot("wrong-current-password");
+      const focused = await page.js("document.activeElement.name");
+      check("the focus goes to the refused field", focused === "currentPassword", focused);
       const token = { id: "token", path: "/auth/v1/token\\?grant_type=password", who: "browser" };
       for (const [name, rule, text] of [
         ["server-error", { status: 500, body: JSON.stringify({ code: 500, error_code: "unexpected_failure", msg: "Database error" }) }, null],

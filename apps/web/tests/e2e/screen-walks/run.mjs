@@ -8,7 +8,7 @@ const filter = process.env.WALK_FILTER ? new RegExp(process.env.WALK_FILTER) : /
 const dir = path.resolve("walk-output/shots");
 fs.mkdirSync(dir, { recursive: true });
 
-const files = { auth: ["auth"], links: ["links"], account: ["account"], admin: ["admin"], strict: ["strict"] };
+const files = { auth: ["auth"], links: ["links"], account: ["account"], admin: ["admin"], strict: ["strict"], changes: ["changes"], dev: ["dev"] };
 const walks = [];
 for (const file of files[group]) {
   const module = await import(`./walks/${file}.mjs`);
@@ -17,8 +17,8 @@ for (const file of files[group]) {
 
 const results = [];
 
-async function runWalk({ id, rows, run, devices = ["desktop", "mobile"] }, device) {
-  const walk = { id, rows, device, group, dir, shots: [], checks: [], notes: [], browserErrors: [] };
+async function runWalk({ id, rows, run, devices = ["desktop", "mobile"], forcedErrors }, device) {
+  const walk = { id, rows, device, group, dir, shots: [], checks: [], notes: [], browserErrors: [], consoleErrors: [] };
   const browsers = [];
   const make = (options = {}) => {
     const browser = new Browser(walk, options.device ?? device, {
@@ -48,6 +48,8 @@ async function runWalk({ id, rows, run, devices = ["desktop", "mobile"] }, devic
   }
   for (const browser of browsers) await browser.close();
   await faults.clear().catch(() => undefined);
+  const unexpected = walk.consoleErrors.filter(({ line }) => !forcedErrors?.test(line));
+  check("no console error and no hydration warning", unexpected.length === 0, unexpected.slice(0, 5));
   walk.seconds = Math.round((Date.now() - began) / 1000);
   walk.passed = !walk.error && walk.checks.length > 0 && walk.checks.every(({ passed }) => passed);
   console.log(`   ${walk.passed ? "PASS" : "FAILED"} in ${walk.seconds}s`);

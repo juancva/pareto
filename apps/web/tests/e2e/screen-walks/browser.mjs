@@ -8,9 +8,9 @@ const DEVICES = {
 };
 const TRANSIENT = /Connection refused|daemon may be busy|unresponsive|os error/i;
 
-function runOnce(args, timeoutMs) {
+function runOnce(args, timeoutMs, env) {
   return new Promise((resolve, reject) => {
-    const child = spawn("agent-browser", args, { stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn("agent-browser", args, { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...env } });
     let out = "";
     let err = "";
     const timer = setTimeout(() => {
@@ -44,13 +44,15 @@ const PAGE_FACTS = `(() => {
 })()`;
 
 export class Browser {
-  constructor(walk, device, { suffix = "", initScript } = {}) {
+  constructor(walk, device, { suffix = "", initScript, timeZone, height } = {}) {
     this.walk = walk;
     this.device = device;
     this.session = `w${process.pid}-${walk.id}-${device}${suffix}`.toLowerCase();
     this.agent = `walk/${this.session}`;
     this.initScript = initScript;
     this.started = false;
+    this.env = timeZone ? { TZ: timeZone } : {};
+    this.height = height;
   }
 
   async run(args, timeoutMs = 45_000) {
@@ -60,7 +62,7 @@ export class Browser {
     if (this.initScript) base.push("--init-script", this.initScript);
     let result;
     for (let attempt = 0; attempt < 3; attempt += 1) {
-      result = await runOnce([...base, ...args], timeoutMs);
+      result = await runOnce([...base, ...args], timeoutMs, this.env);
       if (result.code === 0) return result.out;
       if (!TRANSIENT.test(result.err)) break;
       await sleep(700);
@@ -72,7 +74,8 @@ export class Browser {
     if (this.started) return;
     this.started = true;
     await this.run(["open", "about:blank"], 60_000);
-    await this.run(["set", "viewport", ...DEVICES[this.device].viewport]);
+    const [width, height, ...scale] = DEVICES[this.device].viewport;
+    await this.run(["set", "viewport", width, this.height ?? height, ...scale]);
   }
 
   async open(target) {
@@ -172,6 +175,7 @@ export class Browser {
     await this.run(["screenshot", path.join(this.walk.dir, file)]);
     const facts = await this.js(PAGE_FACTS);
     this.walk.shots.push({ file, ...facts });
+    await this.readErrors(facts.url);
     return facts;
   }
 
@@ -186,8 +190,20 @@ export class Browser {
     });
   }
 
+  async readErrors(url) {
+    const errors = await this.run(["errors"]).catch(() => "");
+    const log = await this.run(["console"]).catch(() => "");
+    const lines = [...errors.split("\n"), ...log.split("\n").filter((line) => /^\[error\]|hydrat/i.test(line))].filter((line) => line.trim() && !/^\s+at /.test(line));
+    const known = new Set(this.walk.consoleErrors.map(({ line }) => line));
+    for (const line of lines.map((each) => each.slice(0, 700))) {
+      if (!known.has(line)) this.walk.consoleErrors.push({ line, url });
+      known.add(line);
+    }
+  }
+
   async close() {
     if (!this.started) return;
+    await this.readErrors(await this.url().catch(() => "?"));
     const errors = await this.run(["errors"]).catch((error) => error.message);
     const log = await this.run(["console"]).catch((error) => error.message);
     this.walk.browserErrors.push({ session: this.session, errors, console: log.slice(-4000) });

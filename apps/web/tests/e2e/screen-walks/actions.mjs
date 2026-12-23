@@ -49,8 +49,10 @@ export const userMenu = '[aria-label^="Open user menu"], [data-sidebar="footer"]
 
 const editor = ".ProseMirror";
 
+export const legalSaved = (slug) => (slug === "privacy" ? "Privacy Policy saved." : "Terms of Service saved.");
+
 export async function openLegal(page, slug) {
-  await page.open(`/admin/settings?tab=legal${slug === "privacy" ? "&subtab=privacy" : ""}`);
+  await page.open(`/admin/settings/legal${slug === "privacy" ? "?subtab=privacy" : ""}`);
   await until("the legal editor", () => page.has(editor), 20_000);
   await sleep(600);
 }
@@ -66,11 +68,11 @@ export async function publishLegal(page, slug, text) {
   await openLegal(page, slug);
   await typeInEditor(page, text);
   await page.click("Save");
-  await page.see("saved successfully");
+  await page.see(legalSaved(slug));
 }
 
 export async function saveAppName(page, name) {
-  await page.open("/admin/settings?tab=general");
+  await page.open("/admin/settings/general");
   await until("the app name field", () => page.js("!!document.querySelector('#app-name') && !document.querySelector('#app-name').disabled"), 20_000);
   await page.fill("#app-name", name);
   await page.click("Save");
@@ -114,3 +116,6 @@ export const consentsOf = (userId) =>
 export async function nativeBubbleBlocked(page) {
   return page.js("[...document.querySelectorAll('main form, form')].map((form) => ({ noValidate: form.noValidate, required: form.querySelectorAll('[required]').length }))");
 }
+
+export const errorCard = (page) =>
+  page.js("(() => { const button = [...document.querySelectorAll('button')].find((el) => el.innerText.includes('Try again')); const card = button.closest('[data-slot=empty], [role=alert], .border') ?? button.parentElement; const rect = card.getBoundingClientRect(); return { left: rect.left, right: innerWidth - rect.right, className: card.className.slice(0, 80) }; })()");

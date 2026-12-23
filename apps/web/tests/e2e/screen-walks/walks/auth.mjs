@@ -1,5 +1,5 @@
 import { PASSWORD, createUser, databaseLog, faults, mailCount, mailTo, newEmail, sleep, sql, until } from "../backend.mjs";
-import { consentsOf, currentVersions, nativeBubbleBlocked, openLegal, publishLegal, saveAppName, signedIn, signedInAdmin, userMenu } from "../actions.mjs";
+import { dropLive, consentsOf, currentVersions, nativeBubbleBlocked, openLegal, publishLegal, saveAppName, signedIn, signedInAdmin, userMenu } from "../actions.mjs";
 
 const NEUTRAL_RESET = "is associated with an account, you'll receive a password reset link";
 const email = 'input[name="email"]';
@@ -180,7 +180,7 @@ export const walks = [
       await page.see("Check your inbox");
       const said = (await page.text()).match(/expires in ([^.]+)/)?.[0];
       const mail = ((await mailTo(user.email)).Text ?? "").match(/(expires?|valid)[^.\n]*/i)?.[0];
-      check("the screen and the email say the same lifetime as otp_expiry = 3600", !/10 minutes/.test(`${said} ${mail}`), { screen: said, email: mail });
+      check("the screen and the email say the same lifetime as otp_expiry = 3600", /60 minutes|1 hour|one hour/.test(said) && !/10 minutes/.test(mail), { screen: said, email: mail });
     },
   },
   {
@@ -217,8 +217,12 @@ export const walks = [
       const page = make();
       const address = newEmail("signup");
       await fillSignUp(page, address);
-      check("the button waits for the terms", await page.js("[...document.querySelectorAll('form button[type=submit]')].at(-1).disabled"));
+      await page.click("Sign up");
+      await page.see("You must accept the terms of service and privacy policy to continue.");
+      await sleep(1500);
       await page.shot("terms-not-accepted");
+      check("without the terms: it says what is missing and creates nothing", (await page.url()).startsWith("/sign-up") && sql(`select count(*) from auth.users where email='${address}'`) === "0");
+      check("the box is marked as wrong", (await page.js("document.querySelector('#terms').getAttribute('aria-invalid')")) === true || (await page.js("document.querySelector('#terms').getAttribute('aria-invalid')")) === "true");
       await page.press("#terms");
       await sleep(300);
       await page.shot("terms-accepted");
@@ -258,7 +262,7 @@ export const walks = [
         await admin.run(["press", "Control+End"]);
         await admin.run(["keyboard", "type", " Published by a walk."]);
         await admin.click("Save");
-        await admin.see("saved successfully");
+        await admin.see("Terms of Service saved.");
         await until("the terms box without a reload", () => page.has("#terms"), 20_000);
         await page.shot("box-appeared");
         check("the box appears in the open form", true);
@@ -372,6 +376,37 @@ export const walks = [
     },
   })),
   {
+    id: "sign-up-on-stale-terms",
+    rows: ["N94", "N149"],
+    async run({ make, check, note }) {
+      const { page: admin } = await signedInAdmin(make, "terms-cut");
+      const page = make();
+      const address = newEmail("cut-terms");
+      await fillSignUp(page, address);
+      await sleep(2500);
+      note("connections cut", await dropLive(page));
+      await publishLegal(admin, "terms", " Published while the page was cut.");
+      await sleep(3000);
+      await page.press("#terms");
+      await sleep(300);
+      await page.click("Sign up");
+      await page.see("The terms changed while this page was open. Read them before you continue.");
+      await sleep(1500);
+      await page.shot("refused");
+      check("no account on old terms", sql(`select count(*) from auth.users where email='${address}'`) === "0");
+      check("the tick is gone", (await page.js("document.querySelector('#terms').getAttribute('data-state')")) === "unchecked");
+      check("the typed email stays", (await page.js(`document.querySelector('${email}').value`)) === address);
+      await page.press("#terms");
+      await sleep(300);
+      await page.click("Sign up");
+      await page.at("/portal/dashboard");
+      await sleep(3000);
+      await page.shot("inside");
+      const saved = consentsOf(sql(`select id from auth.users where email='${address}'`));
+      check("the second acceptance is stored with the new version", saved === currentVersions(), { saved, current: currentVersions() });
+    },
+  },
+  {
     id: "public-pages",
     rows: ["P27", "extra:/", "extra:/legal"],
     async run({ make, check }) {
@@ -386,6 +421,10 @@ export const walks = [
         await page.see(text);
         const facts = await page.shot(name);
         check(`${name}: one h1`, facts.h1.length === 1, facts.h1);
+        if (name === "terms" || name === "privacy") {
+          const width = await page.js("document.querySelector('main').getBoundingClientRect().width");
+          check(`${name}: the column keeps its full width`, width >= Math.min(672, facts.clientWidth) - 1, width);
+        }
         check(`${name}: no horizontal scroll`, facts.scrollWidth <= facts.clientWidth, facts.wide);
       }
       const { page: member } = await signedIn(make, "home");
@@ -428,6 +467,8 @@ export const walks = [
         await page.open(`/error${query}`);
         await page.see(text);
         await page.shot(name);
+        const space = await page.js("(() => { const card = document.querySelector('[data-slot=card]').getBoundingClientRect(); const body = document.querySelector('[data-slot=card-content]'); const first = [...body.querySelectorAll('*')].filter((el) => el.getBoundingClientRect().width > 2 && el.getBoundingClientRect().height > 2).map((el) => el.getBoundingClientRect()); return { top: Math.min(...first.map((r) => r.top)) - card.top, left: Math.min(...first.map((r) => r.left)) - card.left, bottom: card.bottom - Math.max(...first.map((r) => r.bottom)) }; })()");
+        check(`${name}: the card has the same space above and below`, Math.abs(space.top - space.bottom) <= 2, space);
         check(`${name}: no resend form`, !(await page.has(email)));
       }
       await page.open("/error?reason=confirmation-expired");

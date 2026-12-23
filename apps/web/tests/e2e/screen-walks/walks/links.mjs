@@ -1,5 +1,3 @@
-import { spawn } from "node:child_process";
-import { openSync } from "node:fs";
 import { NEW_PASSWORD, PASSWORD, actionLink, createUser, faults, linkIn, mailTo, newEmail, sleep, sql, until } from "../backend.mjs";
 import { consentsOf, currentVersions, publishLegal, signedIn, signedInAdmin } from "../actions.mjs";
 
@@ -19,46 +17,7 @@ async function recoverySession(address) {
   return `/update-password#access_token=${access_token}&refresh_token=${refresh_token}&type=recovery`;
 }
 
-async function withDevServer(run) {
-  const log = openSync("walk-output/dev-server.log", "a");
-  const server = spawn("pnpm", ["--filter", "@repo/web", "exec", "next", "dev", "-p", "3001"], {
-    stdio: ["ignore", log, log],
-    detached: true,
-    env: { ...process.env, PORT: "3001", NEXT_PUBLIC_SITE_URL: process.env.APP_URL, NEXT_PUBLIC_OBSERVABILITY_ENABLED: "false" },
-  });
-  try {
-    await until("the development server", () => fetch("http://localhost:3001/login").then((r) => r.ok, () => false), 90_000);
-    await run("http://localhost:3001");
-  } finally {
-    process.kill(-server.pid);
-  }
-}
-
 export const walks = [
-  {
-    id: "console-in-development",
-    rows: ["N47"],
-    devices: ["desktop"],
-    async run({ make, check, note }) {
-      const user = await createUser("console");
-      const link = await actionLink("magiclink", user.email);
-      await withDevServer(async (origin) => {
-        const page = make();
-        await page.start();
-        for (const path of ["/login", "/legal/terms", "/sign-up"]) {
-          await page.run(["open", `${origin}${path}`], 60_000);
-          await sleep(4000);
-        }
-        await page.run(["open", `${origin}${link}`], 60_000);
-        await sleep(4000);
-        await page.shot("confirm-in-development");
-        const log = `${await page.run(["console"])}\n${await page.run(["errors"])}`;
-        note("console of the development build", log.slice(-1500));
-        check("no console error about a script tag", !/script tag/i.test(log), log.slice(-1500));
-        check("no console error at all", !/\[error\]/i.test(log), log.slice(-1500));
-      });
-    },
-  },
   {
     id: "recovery-by-email",
     rows: ["N44", "U10"],
