@@ -93,8 +93,17 @@ In a private window, with a test account, never a real customer's:
 5. Complete the main journey of the product.
 6. Look at `system_logs` for new errors.
 
+7. Prove that a person hears about an error, before real users arrive:
+   - `NEXT_PUBLIC_POSTHOG_KEY` is set in Vercel for production, with `NEXT_PUBLIC_POSTHOG_HOST` if the project is not in the US cloud, and the app was built after that.
+   - In PostHog, Error tracking, Configuration, Alerting, create a notification for a new issue, sent to a channel that a named person reads.
+   - Browser: accept the analytics cookies, since nothing is sent without them. Block `*get_admin_users*` in the network tools of the browser and search in `/admin/users`.
+   - Server: `supabase functions delete send-welcome-email --remote=<ref>`, sign up with a new address and confirm it, then deploy that function again.
+   - The person confirms both alerts.
+
+   PostHog does not receive the errors of Edge Functions and scheduled jobs, nor the server errors logged without `alert: true`, uncaught ones included: those are only in `system_logs`.
+
 Then delete the test account. If a step fails, stop and roll back in Vercel; migrations do not roll back by themselves.
 
 ## First day
 
-Watch `system_logs`, failed email deliveries in Resend, and 429 responses in the Vercel logs. There is no health endpoint, uptime check or error alert in the template: add the ones your product needs.
+Watch `system_logs`, failed email deliveries in Resend, and 429 responses in the Vercel logs. There is no health endpoint or uptime check in the template: add the ones your product needs.
