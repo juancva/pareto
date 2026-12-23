@@ -17,7 +17,6 @@ env:
   SEND_EMAIL_HOOK_SECRET: "v1,whsec_cGFyZXRvLWNpLXBsYWNlaG9sZGVyLW5vdC1hLXJlYWwtc2VjcmV0LTAwMA=="
   PROXY_PORT: "55321"
   PROXY_URL: "http://127.0.0.1:55321"
-  WALK_FILTER: "link-popover|header-menu|dates-in"
 
 jobs:
   walks:
@@ -27,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [changes]
+        group: [auth, links, account, admin, strict, changes, dev]
     env:
       WALK_GROUP: ${{ matrix.group }}
     steps:
@@ -104,6 +103,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
           NEXT_PUBLIC_SITE_URL: ${{ env.APP_URL }}
           NEXT_PUBLIC_OBSERVABILITY_ENABLED: "false"
+          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
         run: |
           node apps/web/tests/e2e/screen-walks/fault-proxy.mjs &
           sleep 1

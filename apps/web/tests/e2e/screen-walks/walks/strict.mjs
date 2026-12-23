@@ -1,4 +1,5 @@
-import { PASSWORD, createUser, linkIn, mailCount, mailTo, newEmail, sleep, sql, until } from "../backend.mjs";
+import { createHash, randomBytes } from "node:crypto";
+import { API, APP, PASSWORD, createUser, linkIn, mailCount, mailTo, newEmail, sleep, sql, until } from "../backend.mjs";
 import { consentsOf, currentVersions, signedIn } from "../actions.mjs";
 
 const email = 'input[name="email"]';
@@ -145,6 +146,40 @@ export const walks = [
       const welcome = await mailTo(address, { subject: "elcome" }).then(({ Subject }) => Subject, () => null);
       check("the new person gets one welcome email", welcome !== null && (await mailCount(address)) === 1, { welcome, count: await mailCount(address) });
       check("the consent has the versions shown next to the button", consentsOf(id) === currentVersions(), consentsOf(id));
+    },
+  },
+  {
+    id: "callback-is-never-stored",
+    rows: ["new:/callback headers"],
+    devices: ["desktop"],
+    async run({ check, note }) {
+      const address = newEmail("callback");
+      await fetch(`http://127.0.0.1:55400/next-person?email=${encodeURIComponent(address)}`);
+      const verifier = randomBytes(48).toString("base64url");
+      const challenge = createHash("sha256").update(verifier).digest("base64url");
+      let next = `${API}/auth/v1/authorize?provider=github&redirect_to=${encodeURIComponent(`${APP}/callback`)}&code_challenge=${challenge}&code_challenge_method=s256`;
+      for (let hop = 0; hop < 6 && !next.startsWith(`${APP}/callback`); hop += 1) {
+        next = String((await fetch(next, { redirect: "manual" })).headers.get("location"));
+      }
+      check("the provider returns to /callback with a code", next.startsWith(`${APP}/callback?`) && next.includes("code="), next.split("?")[0]);
+      const cookie = `sb-127-auth-token-code-verifier=base64-${Buffer.from(JSON.stringify(verifier)).toString("base64url")}`;
+      const answers = {};
+      for (const [name, url, headers] of [
+        ["signed in", next, { cookie }],
+        ["bad code", `${APP}/callback?code=not-a-real-code`, {}],
+        ["without a code", `${APP}/callback`, {}],
+      ]) {
+        const answer = await fetch(url, { redirect: "manual", headers });
+        answers[name] = {
+          status: answer.status,
+          to: String(answer.headers.get("location")).split("?")[0],
+          cacheControl: answer.headers.get("cache-control"),
+          session: answer.headers.getSetCookie().some((each) => /^sb-127-auth-token(\.\d+)?=base64-/.test(each)),
+        };
+      }
+      note("answers of /callback", answers);
+      check("the good code signs in", answers["signed in"].session && answers["signed in"].to.includes("/portal"), answers["signed in"]);
+      check("every answer is private, no-store", Object.values(answers).every(({ cacheControl }) => cacheControl === "private, no-store"), answers);
     },
   },
   {

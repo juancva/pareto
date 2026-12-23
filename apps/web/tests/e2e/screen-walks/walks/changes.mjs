@@ -1,5 +1,12 @@
-import { PASSWORD, backdate, createUser, faults, linkIn, mailTo, newEmail, sleep, sql, until } from "../backend.mjs";
+import { execFileSync } from "node:child_process";
+import { APP, PASSWORD, backdate, createUser, dbError, deleteUser, faults, linkIn, mailTo, newEmail, sleep, sql, until } from "../backend.mjs";
 import { failRpc, findUser, openLegal, photo, rowAction, signedIn, signedInAdmin, userMenu } from "../actions.mjs";
+
+const everyRow = () => {
+  const tables = sql("select string_agg(format('%I.%I', schemaname, tablename), ',' order by 1) from (select schemaname, tablename from pg_tables where (schemaname = 'public' and tablename <> 'system_logs') or (schemaname = 'auth' and tablename in ('users', 'sessions', 'identities')) order by 1, 2) t").split(",");
+  return sql(tables.map((table) => `select '${table}', count(*), md5(coalesce(string_agg(t::text, '' order by t::text), '')) from ${table} t`).join(" union all "));
+};
+const sidebarState = (page) => page.js("document.querySelector('[data-slot=sidebar][data-state]')?.dataset.state");
 
 const email = 'input[name="email"]';
 const password = 'input[name="password"]';
@@ -501,6 +508,197 @@ export const walks = [
       await person.see("Profile updated.");
       await person.shot("photo-without-a-name");
       check("a person without a name can save only the photo", sql(`select avatar_url is not null and first_name is null from public.profiles where id='${nameless.id}'`) === "t");
+    },
+  },
+  {
+    id: "audit-of-a-deleted-user",
+    rows: ["new:deleted user"],
+    async run({ make, check, note, device }) {
+      const { user: gone, page: theirs } = await signedIn(make, "deleted");
+      await sleep(1500);
+      await theirs.run(["open", "about:blank"]);
+      const type = `gone-${device}`;
+      sql(`insert into public.audit_logs (action, entity_type, entity_id, user_id) values ('login', '${type}', 'by-person', '${gone.id}'), ('login', '${type}', 'by-system', null)`);
+      const { page } = await signedInAdmin(make, "deleted-admin");
+      const rows = () => page.js("[...document.querySelectorAll('tbody tr')].map((el) => el.innerText.replace(/\\s+/g, ' '))");
+      const count = () => sql(`select count(*) from public.audit_logs where user_id='${gone.id}'`);
+      await page.open(`/admin/audit-logs?entity-type=${type}`);
+      await page.see(gone.email);
+      await page.shot("before");
+      const before = await count();
+      await deleteUser(gone.id);
+      await page.open(`/admin/audit-logs?entity-type=${type}`);
+      await page.see("Deleted user");
+      const list = await rows();
+      note("the list", list);
+      check("the list says Deleted user and the id", list.length === 2 && list.some((text) => text.includes(`Deleted user ${gone.id}`)), list);
+      check("the system entry still says System", list.some((text) => text.includes("System") && !text.includes("Deleted user")), list);
+      check("the address of the deleted user is gone", !(await page.seesNow(gone.email)));
+      check("no audit row was lost", Number(before) >= 2 && (await count()) === before, { before, after: await count() });
+      const facts = await page.shot("list");
+      check("no sideways scroll", facts.scrollWidth <= facts.clientWidth);
+      for (const [name, match, expected] of [
+        ["person", "Deleted user", ["Deleted user", gone.id]],
+        ["system", "System", ["System"]],
+      ]) {
+        await page.js(`[...document.querySelectorAll('tbody tr')].find((el) => el.innerText.includes(${JSON.stringify(match)})).click()`);
+        await page.see("Full details for this audit entry");
+        await sleep(600);
+        const text = await dialogText(page);
+        check(`the detail of the ${name} entry`, expected.every((part) => text.includes(part)) && (name === "person" || !text.includes("Deleted user")), text.slice(0, 300));
+        await page.shot(`detail-${name}`);
+        await page.run(["press", "Escape"]);
+        await sleep(700);
+      }
+    },
+  },
+  {
+    id: "search-without-accents",
+    rows: ["new:accent search"],
+    async run({ make, check, note }) {
+      const person = await createUser("accent", { name: ["Zoraida", "Martínez"] });
+      const { page } = await signedInAdmin(make, "accent-admin");
+      const total = sql("select count(*) from public.profiles where deleted_at is null and last_name = 'Martínez'");
+      for (const [name, typed] of [["plain", "martinez"], ["accented", "Martínez"]]) {
+        await page.open("/admin/users");
+        await sleep(1500);
+        await page.fill('main input[type="search"], main input[placeholder^="Search by name"]', typed);
+        await page.at(`search=${encodeURIComponent(typed)}`);
+        await page.see(person.email);
+        await sleep(800);
+        const rows = await page.js("[...document.querySelectorAll('tbody tr')].map((el) => el.innerText.replace(/\\s+/g, ' '))");
+        note(`${name}: first rows`, rows.slice(0, 2));
+        check(`${name}: every row is a Martínez`, rows.length > 0 && rows.every((text) => text.includes("Martínez")), rows);
+        check(`${name}: it counts them all`, (await page.text()).replaceAll(",", "").includes(`of ${total} results`), { total, text: String(await page.text()).match(/Showing.*/)?.[0] });
+        await page.shot(name);
+      }
+    },
+  },
+  {
+    id: "auth-is-down",
+    rows: ["new:Auth outage"],
+    forcedErrors: /AuthRetryableFetchError|Failed to load resource/,
+    async run({ make, check, note, device }) {
+      const { page } = await signedInAdmin(make, "outage");
+      const saved = () => sql("select value from public.app_settings where key='app_name'");
+      const before = saved();
+      for (const [name, rule] of [
+        ["answers-503", { status: 503, body: dbError }],
+        ["does-not-answer", { abort: true }],
+      ]) {
+        await page.open("/admin/settings/general");
+        await until("the app name field", () => page.js("!!document.querySelector('#app-name') && !document.querySelector('#app-name').disabled"), 20_000);
+        await page.fill("#app-name", `Outage ${name} ${device}`);
+        const logged = Number(sql("select coalesce(max(id), 0) from public.system_logs"));
+        const earlier = (await faults.hits()).length;
+        await faults.add({ id: "auth", path: "^/auth/v1/", ...rule });
+        await page.click("Save");
+        await sleep(6000);
+        const text = await page.text();
+        const hits = (await faults.hits()).slice(earlier).filter(({ id }) => id === "auth");
+        check(`${name}: the failure was hit by the server`, hits.some(({ browser }) => !browser), hits.slice(0, 5));
+        check(`${name}: it does not ask to sign in again`, !/log in again|sign in again|session (has )?expired/i.test(text) && (await page.url()).startsWith("/admin/settings/general"), { url: await page.url(), text: text.slice(0, 400) });
+        check(`${name}: it says that the service is down`, text.includes("This service is unavailable"), text.slice(0, 600));
+        check(`${name}: nothing was saved`, saved() === before, saved());
+        await page.shot(name);
+        await faults.clear("auth");
+        const log = sql(`select source || ' | ' || message || ' | ' || coalesce(context->>'reference', 'none') from public.system_logs where id > ${logged} and source like 'action-guards%'`);
+        note(`${name}: log`, log);
+        check(`${name}: the log has the outage with a reference`, log !== "" && !log.includes("| none"), log);
+      }
+      await page.click("Save");
+      await page.see("App name updated.");
+      check("after the outage the same form saves", saved() !== before, saved());
+      await page.shot("saved-after");
+      await page.open("/admin/settings/general");
+      await sleep(1500);
+      await page.fill("#app-name", "Pareto");
+      await page.click("Save");
+      await page.see("App name updated.");
+    },
+  },
+  {
+    id: "broken-form-to-login",
+    rows: ["new:broken multipart"],
+    devices: ["desktop"],
+    async run({ check, note }) {
+      await sleep(4000);
+      const before = everyRow();
+      const logged = Number(sql("select coalesce(max(id), 0) from public.system_logs"));
+      const answer = execFileSync("curl", ["-s", "-o", "walk-output/broken-form.html", "-w", "%{http_code}", "-X", "POST", "-H", "content-type: multipart/form-data; boundary=x", "--data", "broken", `${APP}/login`], { encoding: "utf8" });
+      await sleep(5000);
+      const log = JSON.parse(sql(`select coalesce(json_agg(json_build_object('level', level, 'source', source, 'message', message, 'context', context)), '[]') from public.system_logs where id > ${logged}`));
+      const after = everyRow();
+      note("answer", answer);
+      note("log rows", log);
+      check("one log row", log.length === 1, log);
+      check("the row has a reference", Boolean(log[0]?.context?.reference), log);
+      check("no data changed", after === before, after.split("\n").filter((line) => !before.includes(line)));
+    },
+  },
+  {
+    id: "toolbar-menu-first",
+    rows: ["new:H12"],
+    async run({ make, check, note }) {
+      const { page } = await signedInAdmin(make, "toolbar");
+      const seen = [];
+      for (const [name, menu, choice, tag] of [
+        ["list", "Lists", "Bullet list", "<ul"],
+        ["heading", "Text styles", "Heading 3", "<h3"],
+      ]) {
+        await openLegal(page, "privacy");
+        await page.run(["errors", "--clear"]);
+        await page.press(`[aria-label="${menu}"]`);
+        await sleep(400);
+        await page.click(choice, { role: "menuitem" });
+        await sleep(1200);
+        const errors = await page.run(["errors"]);
+        const [focus, first] = await page.js("[document.activeElement.className || document.activeElement.tagName, document.querySelector('.ProseMirror').firstElementChild.outerHTML.slice(0, 60)]");
+        seen.push({ name, errors: errors.split("\n")[0], focus, first });
+        check(`${name}: the choice is applied to the first line`, first.startsWith(tag), first);
+        await page.shot(name);
+      }
+      note("after each choice", seen);
+      check("a choice before touching the text throws no error", seen.every(({ errors }) => errors.trim() === ""), seen);
+      check("the focus goes to the text", seen.every(({ focus }) => String(focus).includes("ProseMirror")), seen);
+    },
+  },
+  {
+    id: "sidebar-stays-closed",
+    rows: ["new:sidebar"],
+    async run({ make, check, device }) {
+      const { page } = await signedInAdmin(make, "sidebar");
+      await page.open("/admin/users");
+      await sleep(2000);
+      if (device === "mobile") {
+        await page.press('[data-sidebar="trigger"]');
+        await sleep(900);
+        check("the menu opens", await page.has("[role=dialog] [data-sidebar=sidebar], [role=dialog][data-sidebar=sidebar]"));
+        await page.run(["reload"], 60_000);
+        await sleep(2000);
+        check("after a reload the menu is closed", !(await page.has("[role=dialog]")));
+        await page.shot("after-reload");
+        return;
+      }
+      check("it starts open", (await sidebarState(page)) === "expanded", await sidebarState(page));
+      await page.press('[data-sidebar="trigger"]');
+      await sleep(900);
+      check("it closes", (await sidebarState(page)) === "collapsed", await sidebarState(page));
+      await page.run(["reload"], 60_000);
+      await sleep(2000);
+      check("after a reload it stays closed", (await sidebarState(page)) === "collapsed", await sidebarState(page));
+      await page.shot("closed-after-reload");
+      const html = String(await page.js("fetch(location.href).then((r) => r.text()).then((t) => /data-state=.collapsed./.test(t))"));
+      check("the server already draws it closed", html === "true", html);
+      await page.open("/portal/dashboard");
+      await sleep(1500);
+      check("the portal has it closed too", (await sidebarState(page)) === "collapsed", await sidebarState(page));
+      await page.press('[data-sidebar="trigger"]');
+      await sleep(900);
+      await page.run(["reload"], 60_000);
+      await sleep(2000);
+      check("open again, it stays open", (await sidebarState(page)) === "expanded", await sidebarState(page));
+      await page.shot("open-after-reload");
     },
   },
 ];

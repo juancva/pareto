@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 
 export const APP = process.env.APP_URL;
-const API = process.env.SUPABASE_URL;
+export const API = process.env.SUPABASE_URL;
 const PROXY = process.env.PROXY_URL;
 const MAILPIT = process.env.MAILPIT_URL;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -85,6 +85,8 @@ export async function createUser(label, { role = "standard", confirmed = true, n
   await changeProfile(user.id, { app_role: role, first_name: name[0], last_name: name[1] });
   return { id: user.id, email };
 }
+
+export const deleteUser = (id) => auth(`admin/users/${id}`, "DELETE");
 
 export async function actionLink(type, email, extra = {}) {
   const { hashed_token } = await auth("admin/generate_link", "POST", { type, email, ...extra });

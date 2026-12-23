@@ -45,7 +45,7 @@ export const walks = [
   {
     id: "hydration-in-development",
     rows: ["S13", "N157"],
-    async run({ make, check, note }) {
+    async run({ make, check, note, device }) {
       const user = await createUser("hydration", { role: "admin", name: ["Ada", "Admin"] });
       const old = await createUser("hydration-old");
       backdate(old.id, "2026-11-10 03:30:00+00");
@@ -76,6 +76,16 @@ export const walks = [
           await sleep(5000);
           const facts = await page.shot(path.split("?")[0].slice(1).replaceAll("/", "-") + (path.includes("?") ? "-search" : ""));
           if (facts.skeletons > 0) slow.push(path);
+        }
+        if (device === "desktop") {
+          await page.open(`${origin}/admin/users`);
+          await sleep(5000);
+          await page.press('[data-sidebar="trigger"]');
+          await sleep(900);
+          await page.run(["reload"], 60_000);
+          await sleep(5000);
+          await page.shot("sidebar-closed-after-reload");
+          check("the sidebar stays closed in development", (await page.js("document.querySelector('[data-slot=sidebar][data-state]')?.dataset.state")) === "collapsed");
         }
         note("pages still loading after 5 seconds in development", slow);
         check("the zone of the browser is not the zone of the server", (await page.js("Intl.DateTimeFormat().resolvedOptions().timeZone")) === "America/Bogota", await page.js("Intl.DateTimeFormat().resolvedOptions().timeZone"));
