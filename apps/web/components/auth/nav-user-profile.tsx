@@ -26,17 +26,11 @@ export function getDisplayName(user: NavUserBase) {
 
 interface NavUserProfileProps {
   user: NavUserBase;
-  size?: "sm" | "md";
   className?: string;
   textClassName?: string;
 }
 
-export function NavUserProfile({
-  user,
-  size = "sm",
-  className,
-  textClassName,
-}: NavUserProfileProps) {
+export function NavUserProfile({ user, className, textClassName }: NavUserProfileProps) {
   const displayName = getDisplayName(user);
 
   return (
@@ -47,7 +41,7 @@ export function NavUserProfile({
           firstName={user.firstName ?? undefined}
           lastName={user.lastName ?? undefined}
           email={user.email}
-          size={size}
+          size="sm"
         />
       </div>
       <div className={cn("grid min-w-0 flex-1 leading-tight", textClassName)}>

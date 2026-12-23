@@ -72,3 +72,30 @@ describe("the PostHog permission in the Content-Security-Policy", () => {
     expect(await policyWith("", "https://us.i.posthog.com")).not.toContain("posthog.com");
   });
 });
+
+describe("the database of a preview build", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.doUnmock("node:fs");
+    vi.resetModules();
+  });
+
+  async function build(environment: string, supabaseUrl: string) {
+    vi.stubEnv("VERCEL_ENV", environment);
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", supabaseUrl);
+    const readFileSync = () =>
+      'project_id = "app"\n\n[remotes.production]\nproject_id = "prodref"\n';
+    vi.doMock("node:fs", () => ({ readFileSync, default: { readFileSync } }));
+    vi.resetModules();
+    return import("@/next.config");
+  }
+
+  it("cannot be the production one", async () => {
+    await expect(build("preview", "https://prodref.supabase.co")).rejects.toThrow("prodref");
+  });
+
+  it("can be another one, and production uses its own", async () => {
+    await expect(build("preview", "https://testref.supabase.co")).resolves.toBeDefined();
+    await expect(build("production", "https://prodref.supabase.co")).resolves.toBeDefined();
+  });
+});

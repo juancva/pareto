@@ -18,14 +18,7 @@ vi.mock("@/lib/observability", () => ({
   reportError: mockReportError,
 }));
 
-import {
-  logError,
-  logWarn,
-  logInfo,
-  logDebug,
-  logAudit,
-  logIntegration,
-} from "@/lib/logging/index";
+import { logError, logAudit, logIntegration } from "@/lib/logging/index";
 
 describe("logError", () => {
   beforeEach(() => {
@@ -160,58 +153,6 @@ describe("logError — alertable escalation ({ alert: true })", () => {
       logError("test/alert", "message", badContext, { alert: true }),
     ).resolves.toBeUndefined();
     expect(mockReportError).toHaveBeenCalledOnce();
-  });
-});
-
-describe("logWarn", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("calls log_event RPC with level=warn", async () => {
-    await logWarn("payments/webhook", "Retry threshold approaching");
-
-    expect(mockRpc).toHaveBeenCalledWith(
-      "log_event",
-      expect.objectContaining({
-        p_level: "warn",
-        p_source: "payments/webhook",
-      }),
-    );
-  });
-});
-
-describe("logInfo", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("calls log_event RPC with level=info and passes context", async () => {
-    await logInfo("onboarding", "User completed step 2", { step: 2, userId: "user-abc" });
-
-    expect(mockRpc).toHaveBeenCalledWith("log_event", {
-      p_level: "info",
-      p_source: "onboarding",
-      p_message: "User completed step 2",
-      p_context: { step: 2, userId: "user-abc" },
-    });
-  });
-});
-
-describe("logDebug", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("calls log_event RPC with level=debug", async () => {
-    await logDebug("cache", "Cache miss for key");
-
-    expect(mockRpc).toHaveBeenCalledWith(
-      "log_event",
-      expect.objectContaining({
-        p_level: "debug",
-      }),
-    );
   });
 });
 

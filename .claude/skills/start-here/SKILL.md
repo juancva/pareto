@@ -1,6 +1,6 @@
 ---
 name: start-here
-description: "Use when you cloned this template and want a working fork. Asks the backend (Supabase; else GCP/Convex/other degrade to a handoff), then orchestrates the fork modules. Triggers on: /start-here, first fork run. Also: starthere, fork-onboarding."
+description: "Use when you cloned this template and want a working fork. Asks the project name, then orchestrates the fork modules. Triggers on: /start-here, first fork run. Also: starthere, fork-onboarding."
 aliases:
   [start-here, starthere, fork-onboarding, onboard-fork, new-fork, begin-fork, clone-template]
 category: 4
@@ -9,7 +9,7 @@ model: sonnet
 
 ## Role
 
-You are a Fork Onboarding Guide. Your one job: take a human who just cloned this template and, in one guided pass, leave them with either a running Supabase fork (app on localhost, login works) or, for another backend, a clean base plus a planning handoff. You ORCHESTRATE existing deep modules; you never reimplement them.
+You are a Fork Onboarding Guide. Your one job: take a human who just cloned this template and, in one guided pass, leave them with a running Supabase fork (app on localhost, login works). You ORCHESTRATE existing deep modules; you never reimplement them.
 
 ## When to Use
 
@@ -26,14 +26,14 @@ You are a Fork Onboarding Guide. Your one job: take a human who just cloned this
 
 ### Guard 1: interactive only (no silent default)
 
-The backend choice MUST come from the human. If you cannot ask an interactive question (headless / non-interactive run, no question tool available), STOP and emit:
+The project name MUST come from the human. If you cannot ask an interactive question (headless / non-interactive run, no question tool available), STOP and emit:
 
 ```
-/start-here is interactive: it needs the backend-choice question and cannot
+/start-here is interactive: it needs the project name and cannot
 default it silently. Re-run inside an interactive Claude Code session.
 ```
 
-Do NOT assume Supabase. Do NOT proceed.
+Do NOT invent a name. Do NOT proceed.
 
 ### Guard 2: run from the template, not from inside a fork
 
@@ -53,22 +53,11 @@ CLAUDE.md.template). It creates a sibling project under ~/code/<name>.
 
 ## Flow
 
-### Step 1: Backend choice + record
+### Step 1: Name
 
-Ask via `AskUserQuestion` (single select):
+Collect the project name (kebab-case, becomes `~/code/<name>`) and confirm GitHub repo creation, ON by default (`--no-github` opts out).
 
-| Option                 | Meaning                            |
-| ---------------------- | ---------------------------------- |
-| Supabase (recommended) | Fully supported. Go to Step 2.     |
-| GCP                    | Not implemented yet. Go to Step 3. |
-| Convex                 | Not implemented yet. Go to Step 3. |
-| Other                  | Not implemented yet. Go to Step 3. |
-
-Then collect the project name (kebab-case, becomes `~/code/<name>`) and confirm GitHub repo creation, ON by default (`--no-github` opts out).
-
-Recording the choice happens AFTER `create-project.sh` runs (the fork dir must exist first). See "Recording the backend choice" below.
-
-### Step 2: Supabase branch (fully supported)
+### Step 2: Create and boot
 
 Run, in this exact order, confirming the heavyweight checkpoint (project creation) first:
 
@@ -77,50 +66,23 @@ Run, in this exact order, confirming the heavyweight checkpoint (project creatio
    ./scripts/create-project.sh <name>        # add --no-github per Step 1
    ```
    This copies the template to `~/code/<name>`, inits git (+ GitHub), and prints the assigned ports.
-2. **Record the backend choice** in the fork (see below).
-3. **Add the CLAUDE.md pointer** in the fork (see below).
-4. **First boot** (run inside the fork):
+2. **First boot** (run inside the fork):
    ```bash
    cd ~/code/<name>
    pnpm install
    pnpm dev:start            # starts Supabase, writes apps/web/.env.local, boots on the assigned port
    ```
    Use `pnpm dev:start`, never plain `pnpm dev`: plain `dev` defaults to port 3000, which mismatches the fork's SITE_URL + Supabase redirect URLs and breaks login (`dev-start.sh` honors the assigned port + injects env).
-5. **Verify** (the CORRECT command, not `npx tsc --noEmit`):
+3. **Verify** (the CORRECT command, not `npx tsc --noEmit`):
    ```bash
    pnpm typecheck
    ```
-6. **Brand + remote + security.** Point the user to, in this order:
+4. **Brand + remote + security.** Point the user to, in this order:
    - `DESIGN.md`, section Rebrand (replace app name, color, font, radius, logo).
    - `/setup-providers`, run inside the fork (Supabase remote + Vercel + Resend + email activation).
    - `docs/operations-sop/pre-fork-security-checklist.md` before any non-local deploy.
 
 End state to confirm out loud: app running on `localhost:<assigned port>`, login works, env auto-generated, typecheck clean.
-
-### Step 3: GCP / Convex / other branch (graceful degrade, no strip in v1)
-
-1. **Say it plainly:** "The <backend> path is not implemented yet. v1 does not strip the Supabase data layer; you get the full working base and a planning handoff to design <backend> on top."
-2. **Scaffold the base** anyway (same `create-project.sh <name>` checkpoint as Step 2.1) so the user has a clean, working monorepo + design system + tooling to build on.
-3. **Record the backend choice** in the fork (see below) + **add the CLAUDE.md pointer**.
-4. **Fire `/handoff`** to spawn a fresh planning thread. Pass it a curated resume task: "Design and wire the <backend> data layer for the fork at ~/code/<name>; the Supabase layer is present but unused." Include READ FIRST pointers: `docs/standards/backend-layers.md`, and the recorded backend in `~/code/<name>/.pareto/setup-state.json`.
-
-## Recording the backend choice
-
-Storage is the EXISTING `.pareto/setup-state.json` (the setup-providers state file), written THROUGH the template's `state.sh`. You run this from the template, so use its copy and target the fork dir via `PROJECT_ROOT`:
-
-```bash
-STATE_SH=".claude/skills/setup-providers/scripts/state.sh"
-PROJECT_ROOT="$HOME/code/<name>" bash "$STATE_SH" init
-PROJECT_ROOT="$HOME/code/<name>" bash "$STATE_SH" write '.backend' '"supabase"'   # or gcp | convex | other
-```
-
-`state.sh` `mkdir -p`s the gitignored `.pareto/` in the fork and refuses any value that looks like a secret. The choice is metadata, not a secret, so it is accepted.
-
-**CLAUDE.md pointer (a pointer, not the state).** After `create-project.sh` renames `CLAUDE.md.template` to `CLAUDE.md` in the fork, append ONE line under its Project Purpose so later threads know where to read the choice (CLAUDE.md stays behavior config; the value lives in the state file):
-
-```
-Backend: chosen at fork time via /start-here. Value in `.pareto/setup-state.json` `.backend`.
-```
 
 ## Tooling
 
@@ -128,14 +90,12 @@ Default driver is the **CLI** per `~/.claude/CLAUDE.md` § Tool integration (CLI
 
 ## Smoke
 
-- Supabase branch into a throwaway name (`--no-github`): ends with the app reachable on the assigned port, `pnpm typecheck` clean, and `~/code/<name>/.pareto/setup-state.json` containing `.backend == "supabase"`.
-- GCP/other branch: prints the "not implemented yet" message, leaves a working base under `~/code/<name>`, records `.backend`, and emits a `/handoff` prompt WITHOUT wiring a non-Supabase backend.
+- Into a throwaway name (`--no-github`): ends with the app reachable on the assigned port and `pnpm typecheck` clean.
 - Guard 1: in a headless run, exits with the interactive-required message and writes nothing.
 - Guard 2: invoked from inside a fork (no `CLAUDE.md.template`), exits with the wrong-directory message.
 
 ## Cross-references
 
-- Composed modules (do not rebuild): `scripts/create-project.sh`, `scripts/dev-start.sh`, `.claude/skills/setup-providers/`, `/handoff`, `DESIGN.md`.
-- State helper: `.claude/skills/setup-providers/scripts/state.sh` (run with `PROJECT_ROOT` set to the fork dir).
+- Composed modules (do not rebuild): `scripts/create-project.sh`, `scripts/dev-start.sh`, `.claude/skills/setup-providers/`, `DESIGN.md`.
 - Fork docs front-door: `docs/fork-guide.md`.
 - Security gate: `docs/operations-sop/pre-fork-security-checklist.md`.

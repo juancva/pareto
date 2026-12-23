@@ -1,12 +1,3 @@
-export type LogLevel = "error" | "warn" | "info" | "debug";
-
-export type SystemLogPayload = {
-  level: LogLevel;
-  source: string;
-  message: string;
-  context?: Record<string, unknown>;
-};
-
 export type AuditEventPayload = {
   userId: string | null;
   action: string;

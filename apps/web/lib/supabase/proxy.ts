@@ -6,7 +6,7 @@ import { env } from "@/lib/env";
 import { logError } from "@/lib/logging";
 import { keepServerAliveUntil } from "@/lib/logging/keep-server-alive";
 
-export { PUBLIC_ROUTES, PUBLIC_FILES, isPublicRoute, isApiRoute } from "@/lib/auth/routes";
+export { PUBLIC_FILES, isPublicRoute, isApiRoute } from "@/lib/auth/routes";
 import { isPublicRoute, isApiRoute } from "@/lib/auth/routes";
 import { ADMIN_ROUTES, isUnderAdmin } from "@/lib/routes";
 import { DEFAULT_AUTHENTICATED_ROUTE, validateRedirectUrl } from "@/lib/auth/redirect";

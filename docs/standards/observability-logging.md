@@ -55,13 +55,6 @@ Skipping `logError()` in a server catch block is a defect. The other two are bes
 ```ts
 // Available exports (apps/web/lib/observability/index.ts)
 reportError(error: unknown, context?: Record<string, unknown>): Promise<void>
-trackEvent(name: string, properties?: Record<string, unknown>): Promise<void>
-identifyUser(userId: string, traits?: Record<string, unknown>): Promise<void>
-resetUser(): Promise<void>
-
-// Event naming: domain.action, lowercase dot-separated
-// ✅ GOOD: 'order.created', 'auth.failed', 'file.uploaded'
-// ❌ BAD:  'OrderCreated', 'order_created', 'created-order'
 ```
 
 Track userId (UUID) only. **Never track PII** (email, phone, name) in events.
@@ -155,7 +148,6 @@ There is no health endpoint, no `health_check` RPC and no correlation id (`x-req
 ## 8. Instrumentation checklist (per feature)
 
 - [ ] Every server `catch` that handles an error: `logError()`, with `{ alert: true }` when a person must know. Never `reportError()` as well
-- [ ] Every key user action: `trackEvent('domain.action', { entityId })`
 - [ ] Every new route: `error.tsx` boundary with `useReportBoundaryError()`, Retry and the reference. `app/global-error.tsx` covers a crash of the root layout
 - [ ] No direct `posthog-js`/`posthog-node`/`@sentry/*` outside `lib/observability/`
 - [ ] No PII in event properties (userId UUID only)

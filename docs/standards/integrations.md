@@ -135,21 +135,6 @@ const result     = streamText({ model: provider('primary'), prompt })  // -> toD
 const { object } = await generateObject({ model: provider('primary'), schema: z.object({...}), prompt })
 ```
 
-### Token logging
-
-Write it to `system_logs` with `logInfo()` (ADR-0022), not to a separate `events` table:
-
-```ts
-const { text, usage } = await generateText({ model: provider("primary"), prompt });
-await logInfo("ai/completion", "Tokens used", {
-  input: usage.inputTokens,
-  output: usage.outputTokens,
-  model: settings.ai_model,
-});
-```
-
-The sanitizer hides every key that contains `token`, so name the counts without that word.
-
 ---
 
 ## Transactional Email (Resend)
@@ -173,7 +158,7 @@ The hook has a template for every action it accepts. For any other, such as the 
 
 `email_logs` holds every email that was sent. The transport writes the row after the send, in the background, so Supabase Auth and the app do not wait for it: recipient, subject, template and provider id, never the body, a link or a token. A row that cannot be written is logged and changes nothing else. Auth emails carry no `user_id`, because Supabase Auth calls the hook before it commits the new user.
 
-The hook's only authentication is the webhook signature with its time window, so `verify_jwt` is off for it. It remembers sent emails in memory, so a retry that lands on another instance can send twice; that is accepted. `email_logs` is append-only, so the delivery status is computed from `email_events`.
+The hook's only authentication is the webhook signature with its time window, so `verify_jwt` is off for it. It remembers sent emails in memory, so a retry that lands on another instance can send twice; that is accepted. `email_logs` is append-only: the delivery events are in `email_events`.
 
 **Logo.** `supabase/storage/app-assets/branding/email-logo.png`, served from a public bucket with a URL built from `SUPABASE_URL`. It is a file and not a setting, because the template has one brand per project. It must be a PNG: mail clients do not render SVG. Without a base URL the email shows the app name as text.
 

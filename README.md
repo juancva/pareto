@@ -46,6 +46,6 @@ Before you send email to real people read [docs/integrations/email-resend.md](do
 | Instructions for AI agents    | [CLAUDE.md](CLAUDE.md)                       |
 | How to report a vulnerability | [.github/SECURITY.md](.github/SECURITY.md)   |
 
-## License
+## Credits
 
-MIT. Built on the [Next.js and Supabase starter](https://github.com/vercel/next.js/tree/canary/examples/with-supabase) by Vercel.
+Built on the [Next.js and Supabase starter](https://github.com/vercel/next.js/tree/canary/examples/with-supabase) by Vercel.

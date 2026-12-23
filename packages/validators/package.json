@@ -8,8 +8,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest",
-    "test:critical": "vitest run __tests__/validate-password.test.ts __tests__/password-schemas.test.ts"
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@repo/types": "workspace:*",

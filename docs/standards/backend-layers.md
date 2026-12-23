@@ -124,7 +124,7 @@ Deno.serve(async (req) => {
       body: { purchaseId: event.metadata.purchase_id },
     });
   } catch {
-    await logWarn("webhook", "Async processing deferred", { purchaseId });
+    await logError("webhook", "Async processing deferred", { purchaseId });
   }
 
   return response;

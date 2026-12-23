@@ -5,13 +5,10 @@
     "preinstall": "npx only-allow pnpm",
     "dev": "turbo run dev --filter=@repo/web",
     "dev:start": "./scripts/dev-start.sh",
-    "dev:fresh": "rm -rf apps/web/.next && pnpm dev",
-    "clean:next": "rm -rf apps/web/.next",
     "build": "turbo run build",
     "start": "turbo run start --filter=@repo/web",
     "lint": "eslint . --max-warnings 0 --cache --cache-location node_modules/.cache/eslint/",
     "test": "turbo run test",
-    "test:critical": "turbo run test:critical",
     "test:functions": "deno test --config supabase/functions/deno.json --no-lock --allow-env --allow-net --allow-read --node-modules-dir=none supabase/functions/",
     "restore": "pnpm install --frozen-lockfile",
     "email:status": "bash scripts/email-mode.sh status",
@@ -23,14 +20,10 @@
     "supabase:reset": "supabase db reset",
     "supabase:migration:new": "supabase migration new",
     "supabase:migration:up": "supabase migration up",
-    "supabase:db:diff": "supabase db diff",
-    "supabase:db:lint": "supabase db lint",
     "supabase:gen:types": "bash scripts/gen-types.sh",
     "typecheck": "turbo run typecheck",
-    "typecheck:web": "turbo run typecheck --filter=@repo/web",
     "depcruise": "depcruise --config .dependency-cruiser.cjs",
     "depcruise:check": "depcruise --config .dependency-cruiser.cjs --output-type err apps/web packages",
-    "depcruise:metrics": "bash scripts/depcruise-run.sh",
     "prepare": "husky",
     "knip": "knip"
   },
@@ -60,7 +53,7 @@
   "engines": {
     "node": ">=22"
   },
-  "packageManager": "pnpm@10.11.0",
+  "packageManager": "pnpm@10.34.10",
   "lint-staged": {
     "*.{ts,tsx,js,mjs}": [
       "eslint --fix --max-warnings 0 --no-warn-ignored",

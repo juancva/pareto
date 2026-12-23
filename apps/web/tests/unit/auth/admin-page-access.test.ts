@@ -11,7 +11,6 @@ const PROFILE_READ = "/rest/v1/rpc/get_my_profile";
 
 const LOADS_NO_ADMIN_DATA: Record<string, string> = {
   "page.tsx": "it only redirects to the dashboard",
-  "dashboard/page.tsx": "it shows fixed text",
   "account/[[...tab]]/page.tsx": "it shows the caller's own account, as /portal/account does",
 };
 
@@ -30,12 +29,15 @@ type Page = (props: {
   params: Promise<Record<string, string>>;
   searchParams: Promise<Record<string, string>>;
 }) => unknown;
+type PageModule = { default: Page; generateMetadata?: Page };
 
 const pages = new Map<string, Page>();
+const metadata = new Map<string, Page>();
 for (const file of readdirSync(ADMIN, { recursive: true, encoding: "utf8" })) {
   if (!/(^|\/)page\.[jt]sx?$/.test(file)) continue;
-  const { default: page }: { default: Page } = await import(join(ADMIN, file));
+  const { default: page, generateMetadata }: PageModule = await import(join(ADMIN, file));
   pages.set(file, page);
+  if (generateMetadata) metadata.set(file, generateMetadata);
 }
 
 let requests: string[];
@@ -77,6 +79,29 @@ describe("access to admin pages", () => {
         { outcome, requests },
         `Start ${file} with: await requireRole("admin"). If it loads no admin data, add it to LOADS_NO_ADMIN_DATA with the reason.`,
       ).toEqual({ outcome: "redirect to /portal/dashboard", requests: [PROFILE_READ] });
+    },
+  );
+
+  it("sends the admin root to the dashboard without any request", async () => {
+    const outcome = await open(pages.get("page.tsx")!);
+    expect({ outcome, requests }).toEqual({
+      outcome: "redirect to /admin/dashboard",
+      requests: [],
+    });
+  });
+
+  it("finds the pages that build their metadata", () => {
+    expect([...metadata.keys()]).toContain("settings/[[...tab]]/page.tsx");
+  });
+
+  it.each([...metadata])(
+    "the metadata of %s asks for nothing but the profile when a member opens it",
+    async (file, generateMetadata) => {
+      await open(generateMetadata);
+      expect(
+        requests.filter((path) => path !== PROFILE_READ),
+        `Next.js runs generateMetadata of ${file} even when the page refuses. Start it with: await requireRole("admin").`,
+      ).toEqual([]);
     },
   );
 
