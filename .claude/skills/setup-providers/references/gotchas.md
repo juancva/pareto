@@ -2,24 +2,17 @@
 
 Non-obvious traps the orchestrator (and its sub-skills) MUST avoid.
 
-### G1: State file as secret leak
-
-**Symptom:** developer commits `.pareto/setup-state.json` and the file contains a Supabase service role key, a Resend API key, or a JWT.
-**Why it happens:** convenient temptation to "just put it in state so resume works without asking again."
-**Correct pattern:** secrets go to `apps/web/.env.local` (gitignored). State file is metadata only: project refs, URLs, timestamps, statuses. `scripts/state.sh state_write` refuses values matching `eyJ[A-Za-z0-9]{10,}`, `(sk|pk|rk)-[A-Za-z0-9]{10,}`, or `_key|passw|\.token|\.secret`. If a refusal triggers, orchestrator surfaces the refusal and aborts.
-**First seen:** 2026-05-24 (build-time, per plan review).
-
 ### G2: Sub-skill missing
 
 **Symptom:** `/setup-providers` crashes with "skill not found" when a sub-skill is absent.
-**Correct pattern:** before dispatching `/setup-{provider}`, check `~/.agents/skills/setup-{provider}/` or `.claude/skills/setup-{provider}/`. If missing, surface: `Sub-skill /setup-{provider} not found.` Mark provider `pending`, continue to next. Do not fabricate steps.
+**Correct pattern:** before dispatching `/setup-{provider}`, check `~/.agents/skills/setup-{provider}/` or `.claude/skills/setup-{provider}/`. If missing, surface: `Sub-skill /setup-{provider} not found.` Continue to next. Do not fabricate steps.
 **First seen:** 2026-05-24.
 
 ### G3: Idempotency silent overwrite
 
 **Symptom:** developer re-runs `/setup-providers` to "fix one thing" and their existing Supabase project ref is replaced with a new project.
 **Why it happens:** orchestrator assumes pristine fork.
-**Correct pattern:** `scripts/smoke.sh check_existing_config` runs FIRST. If `NEXT_PUBLIC_SUPABASE_URL` is non-localhost, OR `.vercel/` exists, OR `RESEND_API_KEY` is set in `supabase/functions/.env`, ask via `AskUserQuestion`: re-configure / skip (mark `external`) / abort. `--force` overrides but only when the user types it.
+**Correct pattern:** `scripts/smoke.sh check_existing_config` runs FIRST. If `NEXT_PUBLIC_SUPABASE_URL` is non-localhost, OR `.vercel/` exists, OR `RESEND_API_KEY` is set in `supabase/functions/.env`, ask via `AskUserQuestion`: re-configure / skip / abort. `--force` overrides but only when the user types it.
 **First seen:** 2026-05-24.
 
 ### G4: Logs leak env values
