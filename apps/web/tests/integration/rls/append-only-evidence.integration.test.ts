@@ -50,6 +50,28 @@ describe.skipIf(!RUN)("evidence cannot be rewritten, even by service_role (integ
     expect(after.data).toEqual(stored.data);
   });
 
+  it("an admin finds what a person did by the id that outlives the account", async () => {
+    const deletedUserId = randomUUID();
+    const action = `append-only.${randomUUID()}`;
+    const stored = await service.from("audit_logs").insert({ user_id: deletedUserId, action });
+    expect(stored.error).toBeNull();
+
+    const admin = createClient(
+      suiteAddress("SUPABASE_URL"),
+      process.env.SUPABASE_PUBLISHABLE_KEY || "unset",
+      { auth: { persistSession: false, autoRefreshToken: false } },
+    );
+    const signedIn = await admin.auth.signInWithPassword({
+      email: "admin@example.com",
+      password: "Ab12345678.",
+    });
+    expect(signedIn.error).toBeNull();
+
+    const found = await admin.rpc("get_admin_audit_logs", { p_search: deletedUserId });
+    expect(found.error).toBeNull();
+    expect(found.data).toMatchObject({ data: [{ action }], total_count: 1 });
+  });
+
   it("the retention purge still deletes expired system logs", async () => {
     const message = `append-only.${randomUUID()}`;
     const expired = await service
