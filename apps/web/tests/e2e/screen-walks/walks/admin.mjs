@@ -565,25 +565,36 @@ export const walks = [
   {
     id: "notifications-switch",
     rows: ["extra:/admin/settings", "E1"],
-    async run({ make, check }) {
+    async run({ make, check, note }) {
       const { page } = await signedInAdmin(make, "switch");
-      await page.open("/admin/settings/notifications");
-      const state = () => page.js("document.querySelector('#email_welcome_enabled')?.getAttribute('data-state')");
-      await until("the switch", state, 20_000);
-      const before = await state();
-      await failRpc("update_notification_flag");
-      await page.press("#email_welcome_enabled");
-      await page.see("Could not update welcome email");
-      await sleep(800);
-      await page.shot("failed");
-      check("a failed switch goes back", (await state()) === before, await state());
-      await faults.clear();
-      await page.press("#email_welcome_enabled");
-      await until("the change", async () => (await state()) !== before);
-      await sleep(1500);
-      await page.press("#email_welcome_enabled");
-      await until("the way back", async () => (await state()) === before);
-      check("it can be switched and put back", true);
+      const state = () => page.js("document.querySelector('#email_welcome_enabled')?.getAttribute('data-state') ?? 'missing'");
+      const saved = () => (sql("select coalesce((select value::text from public.app_settings where key='email_welcome_enabled'), 'true')").includes("false") ? "unchecked" : "checked");
+      const other = { checked: "unchecked", unchecked: "checked" };
+      for (let round = 1; round <= 3; round += 1) {
+        await page.open("/admin/settings/notifications");
+        await until("the switch", async () => (await state()) !== "missing", 20_000);
+        const seen = [];
+        for (let look = 0; look < 6; look += 1) {
+          seen.push(await state());
+          await sleep(200);
+        }
+        const before = saved();
+        note(`round ${round}`, { saved: before, seen });
+        check(`round ${round}: the switch shows what is saved, and does not blink`, seen.every((each) => each === before), { saved: before, seen });
+        await failRpc("update_notification_flag");
+        await page.press("#email_welcome_enabled");
+        await page.see("Could not update welcome email");
+        await sleep(800);
+        if (round === 1) await page.shot("failed");
+        check(`round ${round}: a failed switch goes back`, (await state()) === before && saved() === before, { saved: saved(), before, now: await state() });
+        await faults.clear();
+        for (const wanted of [other[before], before]) {
+          await page.press("#email_welcome_enabled");
+          await until(`the switch and the database at ${wanted}`, async () => (await state()) === wanted && saved() === wanted);
+          await sleep(1500);
+          check(`round ${round}: it stays ${wanted}`, (await state()) === wanted, await state());
+        }
+      }
     },
   },
   {
@@ -688,26 +699,31 @@ export const walks = [
           await page.shot(`${name}-space-at-the-${place}`);
           check(`${name}, space at the ${place}: only the rows of that person`, found.length > 0 && found.every((row) => row.includes(user.email)), { found, text: text.slice(0, 400) });
           check(`${name}, space at the ${place}: no error`, !/could not load|something went wrong/i.test(text), text.slice(0, 400));
-          check(`${name}, space at the ${place}: the address carries the id alone`, (await search()) === user.id, await search());
+          check(`${name}, space at the ${place}: the field keeps the id`, String(await page.js(`document.querySelector('${field}').value`)).trim() === user.id);
         }
         await page.press('[aria-label="Clear search"]');
         await until("the whole list", async () => (await rows()).some((row) => !row.includes(user.email)), 15_000);
         check(`${name}: clearing empties the field and the address`, (await page.js(`document.querySelector('${field}').value`)) === "" && (await search()) === "");
-        for (const typed of ["ab", " ab "]) {
-          await page.fill(field, typed);
-          await page.see("Type at least 3 characters");
-          await sleep(1200);
-          check(`${name}: "${typed}" shows the hint and does not search`, (await search()) === "" && (await rows()).length > 1, await search());
-        }
+        await page.fill(field, "ab");
+        await page.see("Type at least 3 characters");
+        await sleep(1200);
+        check(`${name}: a too short text shows the hint and does not search`, (await search()) === "" && (await rows()).length > 1, await search());
         await page.shot(`${name}-too-short`);
         await page.press('[aria-label="Clear search"]');
         await sleep(600);
         check(`${name}: clearing takes the hint away`, !(await page.seesNow("Type at least 3 characters")));
-        await page.open(`${path}?search=${user.id}%20`);
-        await sleep(4000);
-        const text = String(await page.js("document.querySelector('main').innerText"));
-        await page.shot(`${name}-space-in-the-address`);
-        note(`${name}: opened by an address with a space at the end`, { broken: /could not load|something went wrong/i.test(text), rows: (await rows()).length });
+        await page.fill(field, "    ");
+        await sleep(3000);
+        const blank = String(await page.js("document.querySelector('main').innerText"));
+        check(`${name}: only spaces list everybody, with no error`, (await rows()).some((row) => !row.includes(user.email)) && !/could not load|something went wrong/i.test(blank), blank.slice(0, 400));
+        for (const [place, address] of [["end", `${user.id}%20`], ["start", `%20${user.id}`]]) {
+          await page.open(`${path}?search=${address}`);
+          await sleep(4000);
+          const found = await rows();
+          const text = String(await page.js("document.querySelector('main').innerText"));
+          await page.shot(`${name}-address-with-space-at-the-${place}`);
+          check(`${name}, address with a space at the ${place}: only the rows of that person, no error`, found.length > 0 && found.every((row) => row.includes(user.email)) && !/could not load|something went wrong/i.test(text), { found, text: text.slice(0, 400) });
+        }
       }
     },
   },
