@@ -4,8 +4,3 @@ export const PASSWORD_RULES = [
   { label: "Lowercase letter", regex: /[a-z]/ },
   { label: "Number", regex: /[0-9]/ },
 ] as const;
-
-export function validatePassword(password: string): string | null {
-  const failedRule = PASSWORD_RULES.find((r) => !r.regex.test(password));
-  return failedRule?.label ?? null;
-}

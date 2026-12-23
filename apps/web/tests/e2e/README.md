@@ -1,7 +1,7 @@
 # E2E suite
 
 Gated tests that talk to a real local Supabase + a running Next.js dev server.
-Default `pnpm test` and `pnpm test:critical` skip this directory; the gate is
+Default `pnpm test` skips this directory; the gate is
 `process.env.E2E === "1"`.
 
 ## Run

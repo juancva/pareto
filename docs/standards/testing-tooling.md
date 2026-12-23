@@ -20,7 +20,6 @@ There is no Playwright, no pgTAP, no MSW and no visual regression suite. Mock th
 ## Test scripts
 
 ```bash
-pnpm test:critical     # auth, sessions, security, realtime, validators
 pnpm test              # unit tests of every workspace (what CI runs)
 pnpm test:functions    # Edge Functions (Deno), with their types
 
