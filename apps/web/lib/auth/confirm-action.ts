@@ -4,17 +4,11 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { completeSignup } from "@/lib/auth/complete-signup";
 import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
-import { toAppError } from "@repo/db/errors";
-import {
-  isSignupLink,
-  LINK_NOT_CHECKED,
-  opensNewAccount,
-  type ConfirmLink,
-} from "@/lib/auth/confirm-link";
+import { isSignupLink, opensNewAccount, type ConfirmLink } from "@/lib/auth/confirm-link";
+import { reportFailedExchange } from "@/lib/auth/report-failed-exchange";
 import { requireConfirmLink } from "@/lib/auth/require-confirm-link";
 import { getAppRoleClaim, resolveDestination } from "@/lib/auth/resolve-destination";
 import { logError } from "@/lib/logging";
-import { logVisitorError } from "@/lib/logging/log-visitor-error";
 import { getClientIp } from "@/lib/security/client-ip";
 import { checkRateLimit, returnAttempt } from "@/lib/security/rate-limit";
 import { createClient } from "@/lib/supabase/server";
@@ -41,10 +35,7 @@ function expiredConfirmationHref(next: string): string {
     : `${page}&return-url=${encodeURIComponent(next)}`;
 }
 
-function failedLinkHref(error: unknown, { type, next }: ConfirmLink): string {
-  const { code } = toAppError(error);
-  if (code === "rate_limited") return "/error?reason=rate-limited";
-  if (LINK_NOT_CHECKED.has(code)) return "/error?reason=unavailable";
+function refusedLinkHref({ type, next }: ConfirmLink): string {
   return isSignupLink(type) ? expiredConfirmationHref(next) : "/error?reason=otp-failed";
 }
 
@@ -67,8 +58,8 @@ export async function confirmEmailLinkAction(
   const { data, error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
   if (error?.code !== "otp_expired") returnAttempt(failedLinksKey);
   if (error) {
-    void logVisitorError(requestHeaders, "auth/confirm", error.message, { type });
-    redirect(failedLinkHref(error, link));
+    const failure = reportFailedExchange(requestHeaders, "auth/confirm", error, { type });
+    redirect(failure === "refused" ? refusedLinkHref(link) : `/error?reason=${failure}`);
   }
 
   if (type === "recovery") {

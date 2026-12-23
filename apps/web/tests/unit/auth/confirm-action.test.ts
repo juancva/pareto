@@ -131,6 +131,12 @@ describe("confirmEmailLinkAction", () => {
       ["did not answer", "203.0.113.10", new AuthRetryableFetchError("raw", 0), "unavailable"],
       ["is down", "203.0.113.11", new AuthRetryableFetchError("raw", 503), "unavailable"],
       [
+        "fails inside",
+        "203.0.113.13",
+        new AuthApiError("raw", 500, "unexpected_failure"),
+        "unavailable",
+      ],
+      [
         "is busy",
         "203.0.113.12",
         new AuthApiError("raw", 429, "over_request_rate_limit"),
@@ -145,6 +151,13 @@ describe("confirmEmailLinkAction", () => {
           await expect(attempt()).rejects.toThrow(`/error?reason=${reason}`);
         }
         expect(mockVerifyOtp).toHaveBeenCalledTimes(8);
+        const alert = reason === "unavailable" ? [{ alert: true }] : [];
+        expect(mockLogError).toHaveBeenLastCalledWith(
+          "auth/confirm",
+          "raw",
+          expect.anything(),
+          ...alert,
+        );
       },
     );
 

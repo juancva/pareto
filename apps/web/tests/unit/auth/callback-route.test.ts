@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { redirect } from "next/navigation";
 import { type NextRequest } from "next/server";
+import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
 
 const {
   mockExchangeCodeForSession,
@@ -361,6 +362,23 @@ describe("GET /callback", () => {
         "auth/callback",
         "OAuth provider error",
         expect.anything(),
+      );
+    });
+
+    it.each([
+      ["did not answer", new AuthRetryableFetchError("raw", 0), "unavailable"],
+      ["is down", new AuthRetryableFetchError("raw", 503), "unavailable"],
+      ["fails inside", new AuthApiError("raw", 500, "unexpected_failure"), "unavailable"],
+      ["is busy", new AuthApiError("raw", 429, "over_request_rate_limit"), "rate-limited"],
+    ])("never blames the sign-in when Supabase %s", async (_state, error, reason) => {
+      mockExchangeCodeForSession.mockResolvedValue({ data: { session: null }, error });
+      await expect(GET(makeRequest({ code: "x" }))).rejects.toThrow(`/error?reason=${reason}`);
+      const alert = reason === "unavailable" ? [{ alert: true }] : [];
+      expect(mockLogError).toHaveBeenLastCalledWith(
+        "auth/callback",
+        "raw",
+        expect.anything(),
+        ...alert,
       );
     });
   });
