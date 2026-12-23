@@ -24,9 +24,8 @@ BEGIN
   p_page      := GREATEST(p_page, 1);
   p_page_size := GREATEST(LEAST(p_page_size, 100), 1);
 
-  v_safe_search := TRIM(p_search);
+  v_safe_search := public.immutable_unaccent(TRIM(p_search));
   v_safe_search := replace(replace(replace(v_safe_search, '\', '\\'), '%', '\%'), '_', '\_');
-  v_safe_search := public.immutable_unaccent(v_safe_search);
 
   WITH matching AS (
     SELECT pr.id

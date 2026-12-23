@@ -94,6 +94,12 @@ describe.skipIf(!RUN)("offset pages past the end (integration)", () => {
       }),
   };
 
+  it("searches members for a full-width percent sign, not for everyone", async () => {
+    const { data, error } = await lists.get_organization_members(1, "％");
+    expect(error).toBeNull();
+    expect(data).toMatchObject({ data: [], total: 0 });
+  });
+
   describe.each(Object.entries(lists))("%s", (_name, list) => {
     async function load(page: number, search?: string) {
       const { data, error } = await list(page, search);
