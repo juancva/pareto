@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { runSqlLocally } from "@/tests/utils/run-sql";
 import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -40,3 +41,15 @@ it.skipIf(!RUN)(
     expect(signedIn.map(({ table_name }) => table_name).sort()).toEqual(READABLE_SIGNED_IN);
   },
 );
+
+it.skipIf(!RUN)("a table created later gives browser roles nothing (integration)", () => {
+  const privileges = runSqlLocally(`
+    \\set QUIET on
+    begin;
+    create table public.created_later (id uuid);
+    select coalesce(json_agg(p), '[]') from public.get_client_table_privileges() p
+    where p.table_name = 'created_later';
+    rollback;
+  `);
+  expect(JSON.parse(privileges)).toEqual([]);
+});

@@ -54,7 +54,7 @@ export function PasswordFieldGroup<T extends FieldValues>({
               }}
             />
           </FormControl>
-          <FormMessage />
+          <FormMessage role="alert" />
           <PasswordRequirementsChecklist
             password={field.value}
             className={cn(!(isPasswordFocused || field.value) && "sr-only")}

@@ -45,7 +45,7 @@ export async function recordShownConsent({
   userId,
   requestHeaders,
   keepPending = async (documents) => documents,
-}: ShownConsent): Promise<"invalid_input" | "unexpected" | null> {
+}: ShownConsent): Promise<"unexpected" | null> {
   try {
     const current = await readCurrentDocuments();
     if (!current && !shownVersions) return null;
@@ -58,7 +58,7 @@ export async function recordShownConsent({
         hasSession: Boolean(userId),
         versions: shownVersions?.slice(0, 50) ?? "none",
       });
-      return "invalid_input";
+      return "unexpected";
     }
 
     let failure: "unexpected" | null = null;

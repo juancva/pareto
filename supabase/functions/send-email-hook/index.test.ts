@@ -11,11 +11,18 @@ const SECRET = "v1,whsec_" + btoa("test-signing-key-32-bytes-padding!");
 Deno.env.set("SEND_EMAIL_HOOK_SECRET", SECRET);
 
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
+import { FakeTime } from "jsr:@std/testing@1/time";
 
 import { captureConsole } from "../_shared/capture-console.ts";
-import { type CapturedRequest, type FetchRoutes, withStubbedFetch } from "../_shared/stub-fetch.ts";
+import {
+  answerWithStubbedLogs,
+  type CapturedRequest,
+  type FetchRoutes,
+  withStubbedFetch,
+} from "../_shared/stub-fetch.ts";
 
 const { handler } = await import("./index.ts");
+const answerTo = async (req: Request) => (await answerWithStubbedLogs(handler, req)).response;
 
 async function sign(id: string, ts: string, body: string): Promise<string> {
   const base64Secret = SECRET.slice("v1,whsec_".length);
@@ -74,7 +81,7 @@ Deno.test("missing signature headers returns 401", async () => {
     headers: { "Content-Type": "application/json" },
     body,
   });
-  const res = await handler(req);
+  const res = await answerTo(req);
   assertEquals(res.status, 401);
 });
 
@@ -89,14 +96,14 @@ Deno.test("tampered body returns 401 (signature over raw body)", async () => {
     headers: req.headers,
     body: body.replace("a@b.com", "evil@b.com"),
   });
-  const res = await handler(tampered);
+  const res = await answerTo(tampered);
   assertEquals(res.status, 401);
 });
 
 Deno.test("valid signature but invalid JSON returns 400", async () => {
   const body = "{not json";
   const req = await signedRequest(body);
-  const res = await handler(req);
+  const res = await answerTo(req);
   assertEquals(res.status, 400);
 });
 
@@ -106,7 +113,7 @@ Deno.test("valid signature but missing token_hash returns 400", async () => {
     email_data: { email_action_type: "signup", site_url: "http://x" },
   });
   const req = await signedRequest(body);
-  const res = await handler(req);
+  const res = await answerTo(req);
   assertEquals(res.status, 400);
 });
 
@@ -116,7 +123,7 @@ Deno.test("valid signature but missing user email returns 400", async () => {
     email_data: { token_hash: "th", email_action_type: "signup" },
   });
   const req = await signedRequest(body);
-  const res = await handler(req);
+  const res = await answerTo(req);
   assertEquals(res.status, 400);
 });
 
@@ -131,7 +138,7 @@ Deno.test("email_change without new_email returns 400 (fail-closed)", async () =
     },
   });
   const req = await signedRequest(body);
-  const res = await handler(req);
+  const res = await answerTo(req);
   assertEquals(res.status, 400);
 });
 
@@ -142,6 +149,7 @@ async function deliver(payload: unknown, routes: FetchRoutes = {}) {
     "/rest/v1/rpc/get_public_app_settings": () =>
       Response.json([{ key: "app_name", value: "Pareto" }]),
     "/rest/v1/rpc/log_email": () => new Response(null, { status: 204 }),
+    "/rest/v1/rpc/log_event": () => Response.json(null),
     "/emails": () => Response.json({ id: "email_1" }),
   };
   await withStubbedFetch({ ...healthyRoutes, ...routes }, async (captured) => {
@@ -150,7 +158,12 @@ async function deliver(payload: unknown, routes: FetchRoutes = {}) {
   });
   const bodiesOf = (target: string) =>
     requests.filter(({ path }) => path === target).map(({ body }) => JSON.parse(body));
-  return { status, emails: bodiesOf("/emails"), records: bodiesOf("/rest/v1/rpc/log_email") };
+  return {
+    status,
+    emails: bodiesOf("/emails"),
+    records: bodiesOf("/rest/v1/rpc/log_email"),
+    errors: bodiesOf("/rest/v1/rpc/log_event"),
+  };
 }
 
 for (const action of ["signup", "invite", "recovery", "magiclink", "email_change"]) {
@@ -233,7 +246,7 @@ Deno.test("after an email change the old address gets the notice, without a link
 });
 
 Deno.test("an email change notice without the old address returns 400", async () => {
-  assertEquals((await handler(await signedRequest(emailChangedPayload()))).status, 400);
+  assertEquals((await answerTo(await signedRequest(emailChangedPayload()))).status, 400);
 });
 
 const emailChange = (hashes: Record<string, string>) => ({
@@ -275,10 +288,22 @@ Deno.test("a secure change that fails for one address repeats only that one", as
   let attempts = 0;
   const secondFails = () =>
     ++attempts === 2
-      ? Response.json({ message: "down" }, { status: 500 })
+      ? Response.json(
+          { name: "application_error", message: "cannot reach new@example.com" },
+          { status: 500 },
+        )
       : Response.json({ id: "email_1" });
   const first = await deliver(payload, { "/emails": secondFails });
   assertEquals(first.status, 502);
+  assertEquals(
+    first.errors.map(({ p_source, p_message }) => [p_source, p_message]),
+    [["send-email-hook", "transport reported failure"]],
+  );
+  assertEquals(first.errors[0].p_context, {
+    action: "email_change",
+    code: "EMAIL_001",
+    provider_error: "application_error",
+  });
   assertEquals(first.emails.length, 2);
 
   const retry = await deliver(payload);
@@ -327,3 +352,43 @@ for (const action of ["password_changed_notification", "mfa_factor_enrolled_noti
     assertStringIncludes(logged, action);
   });
 }
+
+Deno.test("a crash while sending is recorded, without the address", async () => {
+  const { status, errors } = await deliver(
+    {
+      user: { email: "sarah@example.com" },
+      email_data: { token_hash: "th-crash", email_action_type: "recovery", site_url: "not a url" },
+    },
+    { "/rest/v1/rpc/get_public_app_settings": () => Response.json([]) },
+  );
+  assertEquals(status, 500);
+  assertEquals(errors.length, 1);
+  assertEquals(errors[0].p_context.action, "recovery");
+  assertEquals(JSON.stringify(errors).includes("example.com"), false);
+});
+
+const refusedPayloads = {
+  "is not JSON": "{not json",
+  "has no template": '{"user":{"email":"a@b.com"},"email_data":{"email_action_type":"x"}}',
+};
+for (const [what, body] of Object.entries(refusedPayloads)) {
+  Deno.test(`a signed payload that ${what} is recorded`, async () => {
+    const { logs } = await answerWithStubbedLogs(handler, await signedRequest(body));
+    assertEquals(logs.length, 1);
+  });
+}
+
+Deno.test("a hook that never verifies is recorded once a minute, not once a request", async () => {
+  using time = new FakeTime(Date.now() + 120_000);
+  const unsigned = () =>
+    new Request("http://localhost/send-email-hook", { method: "POST", body: "{}" });
+  const recordedFor = async (req = unsigned()) =>
+    (await answerWithStubbedLogs(handler, req)).logs.map(({ p_context }) => p_context);
+  assertEquals(await recordedFor(), [{ reason: "missing_headers" }]);
+  assertEquals(await recordedFor(), []);
+  const signed = await signedRequest("{}");
+  const forged = new Request(signed.url, { method: "POST", headers: signed.headers, body: "[]" });
+  assertEquals(await recordedFor(forged), [{ reason: "signature_mismatch" }]);
+  time.tick(61_000);
+  assertEquals((await recordedFor()).length, 1);
+});

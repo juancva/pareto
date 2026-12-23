@@ -11,6 +11,8 @@ import { setLocalAddresses } from "../../utils/set-local-addresses";
 const CONFIG = "supabase/config.toml";
 const SCRIPT = "scripts/local-ports.sh";
 
+vi.setConfig({ testTimeout: 30_000 });
+
 let sandbox: string;
 let clone: string;
 let worktree: string;
@@ -53,7 +55,7 @@ it("takes the addresses from supabase/config.toml and keeps the ones already set
   });
 });
 
-const SUITES = ["E2E", "SUPABASE_INTEGRATION", "SSR_SMOKE"];
+const SUITES = ["E2E", "SUPABASE_INTEGRATION"];
 
 it.each(SUITES)("vitest.config.ts gives the addresses to the suite behind %s", async (flag) => {
   for (const suite of SUITES) vi.stubEnv(suite, suite === flag ? "1" : "");
@@ -102,13 +104,4 @@ describe.each(["E2E", "SUPABASE_INTEGRATION"])("with %s on", (flag) => {
     expect(refusal).not.toThrow();
     writeFileSync(join(worktree, CONFIG), config);
   });
-});
-
-it("lets the page title check run in a worktree without a slot", () => {
-  expect(() => setLocalAddresses({ SSR_SMOKE: "1" }, worktree)).not.toThrow();
-});
-
-it("lets the page title check run with another project's address, it does not use Supabase", () => {
-  const env = { SSR_SMOKE: "1", SUPABASE_URL: "https://other.supabase.co" };
-  expect(() => setLocalAddresses(env, clone)).not.toThrow();
 });

@@ -2,6 +2,7 @@
 
 import { z } from "zod/v4";
 
+import { AppError } from "@repo/db/errors";
 import { env } from "@/lib/env";
 import { type ActionError, actionFail, actionOk, type ActionResult } from "@/lib/actions/types";
 import { failAction, type CodeOverrides } from "@/lib/errors/fail-action";
@@ -71,11 +72,11 @@ const recoveryLinkInputSchema = z.object({
 export async function generateRecoveryLinkAction(
   input: unknown,
 ): Promise<ActionResult<{ actionLink: string }>> {
-  const parsed = recoveryLinkInputSchema.safeParse(input);
-  if (!parsed.success) return actionFail("invalid_input");
-
   const ctx = await requireAdminAction(ATTEMPTED.recoveryLink);
   if ("error" in ctx) return ctx;
+
+  const parsed = recoveryLinkInputSchema.safeParse(input);
+  if (!parsed.success) return actionFail("invalid_input");
 
   const guard = await assertCanModifyUser(ATTEMPTED.recoveryLink, ctx.user.id, {
     email: parsed.data.email,
@@ -115,11 +116,11 @@ const sendResetEmailInputSchema = z.object({
 export async function sendPasswordResetEmailAction(
   input: unknown,
 ): Promise<ActionResult<{ ok: true }>> {
-  const parsed = sendResetEmailInputSchema.safeParse(input);
-  if (!parsed.success) return actionFail("invalid_input");
-
   const ctx = await requireAdminAction(ATTEMPTED.resetEmail);
   if ("error" in ctx) return ctx;
+
+  const parsed = sendResetEmailInputSchema.safeParse(input);
+  if (!parsed.success) return actionFail("invalid_input");
 
   const guard = await assertCanModifyUser(ATTEMPTED.resetEmail, ctx.user.id, {
     email: parsed.data.email,
@@ -187,6 +188,17 @@ async function closeSessions(targetUserId: string, keptSessionId?: string): Prom
   );
 }
 
+async function belongsToAnotherUser(email: string, userId: string): Promise<boolean> {
+  const { data, error } = await createServiceClient()
+    .from("profiles")
+    .select("id")
+    .eq("email", email.toLowerCase())
+    .neq("id", userId)
+    .maybeSingle();
+  if (error) void logError("changeUserEmailAction", error.message, { code: error.code });
+  return data !== null;
+}
+
 async function updateEmailOfVersion(
   userId: string,
   { newEmail, expectedUpdatedAt }: z.infer<typeof changeEmailInputSchema>,
@@ -196,15 +208,22 @@ async function updateEmailOfVersion(
   const { error } = await createServiceClient().auth.admin.updateUserById(userId, {
     email: newEmail,
   });
-  return error && failAction("changeUserEmailAction", error, ADMIN_AUTH_CODES);
+  if (!error) return null;
+
+  const isDuplicate = error.status === 500 && (await belongsToAnotherUser(newEmail, userId));
+  return failAction(
+    "changeUserEmailAction",
+    isDuplicate ? new AppError("email_exists", { cause: error }) : error,
+    ADMIN_AUTH_CODES,
+  );
 }
 
 export async function changeUserEmailAction(input: unknown): Promise<ActionResult<{ ok: true }>> {
-  const parsed = changeEmailInputSchema.safeParse(input);
-  if (!parsed.success) return actionFail("invalid_input");
-
   const ctx = await requireAdminAction(ATTEMPTED.changeEmail);
   if ("error" in ctx) return ctx;
+
+  const parsed = changeEmailInputSchema.safeParse(input);
+  if (!parsed.success) return actionFail("invalid_input");
 
   const guard = await assertCanModifyUser(ATTEMPTED.changeEmail, ctx.user.id, {
     id: parsed.data.userId,

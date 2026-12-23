@@ -12,7 +12,7 @@ import {
   SheetTitle,
   SheetDescription,
 } from "@/components/ui/sheet";
-import { getActionVariant } from "@/lib/admin/utils";
+import { describeAuditActor, getActionVariant } from "@/lib/admin/utils";
 import { formatExactDateTime } from "@repo/utils";
 import { useViewerTimeZone } from "@/lib/hooks/use-viewer-time-zone";
 import type { AuditLogEntry } from "@repo/hooks";
@@ -109,6 +109,7 @@ function EntryUser({ entry }: { entry: AuditLogEntry }) {
   if (!entry.userId) {
     return <span className="text-muted-foreground text-sm italic">System</span>;
   }
+  const { name, detail } = describeAuditActor(entry);
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -121,13 +122,9 @@ function EntryUser({ entry }: { entry: AuditLogEntry }) {
           size="sm"
           className="size-6 shrink-0"
         />
-        <span className="truncate text-sm">
-          {[entry.userFirstName, entry.userLastName].filter(Boolean).join(" ") || "Unknown"}
-        </span>
+        <span className="truncate text-sm">{name}</span>
       </div>
-      {entry.userEmail && (
-        <span className="text-muted-foreground w-full text-xs break-all">{entry.userEmail}</span>
-      )}
+      <span className="text-muted-foreground w-full text-xs break-all">{detail}</span>
     </div>
   );
 }

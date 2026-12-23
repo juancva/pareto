@@ -94,6 +94,8 @@ describe("after the current password is confirmed", () => {
       mockUpdateUser.mockResolvedValue({ error: new AuthApiError("raw", 400, code) });
       submitNewPassword();
       await waitFor(() => expect(fieldIsWrong("Current password")).toBe(true));
+      expect(screen.getByLabelText("Current password")).toHaveFocus();
+      expect(screen.getByRole("alert")).toHaveTextContent("Current password is incorrect.");
       expect(onOpenChange).not.toHaveBeenCalled();
     },
   );
@@ -102,6 +104,7 @@ describe("after the current password is confirmed", () => {
     mockUpdateUser.mockResolvedValue({ error: new AuthApiError("raw", 422, "weak_password") });
     submitNewPassword();
     await waitFor(() => expect(fieldIsWrong("New password")).toBe(true));
+    expect(screen.getByLabelText("New password")).toHaveFocus();
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 

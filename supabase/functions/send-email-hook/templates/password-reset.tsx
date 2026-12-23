@@ -8,16 +8,11 @@ import { LinkFooter } from "./link-footer.tsx";
 export type PasswordResetEmailProps = {
   appName: string;
   actionUrl: string;
-  expiresInMinutes?: number;
   logoUrl?: string;
   supportEmail?: string;
 };
 
-export default function PasswordResetEmail({
-  actionUrl,
-  expiresInMinutes = 60,
-  ...brand
-}: PasswordResetEmailProps) {
+export default function PasswordResetEmail({ actionUrl, ...brand }: PasswordResetEmailProps) {
   return (
     <EmailLayout
       {...brand}
@@ -33,8 +28,8 @@ export default function PasswordResetEmail({
         Reset password
       </Button>
       <Text style={styles.paragraph}>
-        This link expires in {expiresInMinutes} minutes. If you did not request a password reset,
-        you can safely ignore this email.
+        This link expires in 60 minutes. If you did not request a password reset, you can safely
+        ignore this email.
       </Text>
     </EmailLayout>
   );
@@ -43,7 +38,6 @@ export default function PasswordResetEmail({
 PasswordResetEmail.PreviewProps = {
   appName: "Pareto",
   actionUrl: "https://example.com/confirm?token_hash=abc123&type=recovery",
-  expiresInMinutes: 60,
   logoUrl: undefined,
   supportEmail: "support@example.com",
 } satisfies PasswordResetEmailProps;

@@ -70,3 +70,33 @@ it("says that another admin changed it when the version is old", async () => {
     }),
   );
 });
+
+it.each([
+  ["closes once the method is disabled", { data: null, error: null }, false],
+  [
+    "stays open when the method is still enabled",
+    { data: null, error: { code: "conflict" } },
+    true,
+  ],
+])("the question %s", async (_what, answer, staysOpen) => {
+  let finish = (_: object) => {};
+  upsert.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+  fireEvent.click(await renderCard(true));
+  fireEvent.click(await screen.findByRole("button", { name: "Disable" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Disable" })).toBeDisabled());
+  fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" });
+  expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+
+  finish(answer);
+  await waitFor(() => expect(upsert).toHaveResolved());
+  await waitFor(() => expect(screen.queryByRole("alertdialog") !== null).toBe(staysOpen));
+  expect(toastError).not.toHaveBeenCalled();
+  if (!staysOpen) return;
+  expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TEXT.conflict);
+  expect(screen.getByRole("button", { name: "Disable" })).toBeEnabled();
+
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  fireEvent.click(screen.getByRole("switch"));
+  await screen.findByRole("alertdialog");
+  expect(screen.queryByRole("alert")).toBeNull();
+});

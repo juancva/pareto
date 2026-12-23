@@ -18,14 +18,14 @@ export const passwordSchema = z
 
 export const loginSchema = z.object({
   email: emailSchema,
-  password: z.string().min(1, "Password is required").max(72),
+  password: z.string().min(1, "Password is required"),
 });
 
 export const signUpSchema = z
   .object({
     email: emailSchema,
     password: passwordSchema,
-    confirmPassword: z.string().min(1, "Please confirm your password").max(72),
+    confirmPassword: z.string().min(1, "Please confirm your password"),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords do not match",
@@ -39,7 +39,7 @@ export const forgotPasswordSchema = z.object({
 export const updatePasswordSchema = z
   .object({
     password: passwordSchema,
-    confirmPassword: z.string().min(1, "Please confirm your password").max(72),
+    confirmPassword: z.string().min(1, "Please confirm your password"),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords do not match",
@@ -48,9 +48,9 @@ export const updatePasswordSchema = z
 
 export const changePasswordWithCurrentSchema = z
   .object({
-    currentPassword: z.string().min(1, "Current password is required").max(72),
+    currentPassword: z.string().min(1, "Current password is required"),
     password: passwordSchema,
-    confirmPassword: z.string().min(1, "Please confirm your password").max(72),
+    confirmPassword: z.string().min(1, "Please confirm your password"),
   })
   .refine((d) => d.password === d.confirmPassword, {
     message: "Passwords do not match",

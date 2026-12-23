@@ -1,8 +1,5 @@
 export const AVATARS_BUCKET = "avatars";
 export const FILES_BUCKET = "files";
-export const TEMP_BUCKET = "temp";
-
-export const ALLOWED_UPLOAD_BUCKETS = new Set([FILES_BUCKET, TEMP_BUCKET]);
 
 export const ALLOWED_ENTITY_TYPES = new Set([
   "general",
@@ -23,15 +20,6 @@ export const FILE_UPLOAD_MIME_TYPES = [
 ] as const;
 
 export const FILE_UPLOAD_MAX_SIZE_BYTES = 52_428_800;
-
-export const MIME_EXTENSIONS: Record<string, string> = {
-  "application/pdf": "pdf",
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
-};
 
 export const AVATAR_CACHE_CONTROL = "60";
 

@@ -26,7 +26,6 @@ pnpm lint               # ESLint
 pnpm supabase:gen:types # Generate database.types.ts from local schema
 
 # Tests
-pnpm test:critical      # Auth, sessions, security, realtime and validators
 pnpm test               # Unit tests of every workspace, what CI runs
 pnpm test:functions     # Edge Functions (Deno)
                         # Integration and E2E: docs/standards/testing-tooling.md
@@ -45,20 +44,6 @@ Package manager is **pnpm** (lockfile enforced).
 ## Architecture
 
 **Stack:** Next.js 16 (App Router) + Supabase (auth, DB) + React 19 + Tailwind v4 + shadcn/ui + TypeScript strict
-
-### Monorepo Structure
-
-```
-apps/web/           -- Next.js 16 (App Router, proxy.ts session)
-packages/config/    -- TS configs
-packages/types/     -- database.types.ts, auth types
-packages/validators/ -- Zod schemas
-packages/utils/     -- cn(), format helpers
-packages/db/        -- Supabase client, error helpers
-packages/hooks/     -- TanStack Query hooks
-packages/storage/   -- Uploads and avatars
-supabase/           -- Migrations, seed, edge functions
-```
 
 ### Session Management (proxy.ts)
 

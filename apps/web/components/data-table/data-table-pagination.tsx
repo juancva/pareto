@@ -8,7 +8,6 @@ import {
   TablePaginationShell,
   TablePaginationSummaryText,
 } from "@/components/data-table/table-pagination-shared";
-import { useIsMobile } from "@/lib/hooks/use-mobile";
 import { getOffsetPaginationItems } from "@/lib/data-table/pagination-pages";
 import { formatNumber } from "@repo/utils";
 
@@ -39,11 +38,8 @@ export function DataTablePagination({
   const { pageIndex, pageSize } = pagination;
   const goToPage = (target: number) => onPaginationChange({ pageIndex: target, pageSize });
 
-  const isMobile = useIsMobile();
   const siblingCount = pageCount >= 100 ? 0 : 1;
-  const allPageItems = getOffsetPaginationItems(pageIndex, pageCount, siblingCount);
-  const pageItems =
-    isMobile && pageCount >= 100 ? allPageItems.filter((item) => item === pageIndex) : allPageItems;
+  const pageItems = getOffsetPaginationItems(pageIndex, pageCount, siblingCount);
 
   return (
     <TablePaginationShell

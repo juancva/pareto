@@ -143,6 +143,7 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || env.SUPABASE_URL }}
           NEXT_PUBLIC_SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL || env.APP_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ci-placeholder-key-replaced-in-real-deploys
         run: pnpm turbo build --filter=@repo/web
 
   integration:
@@ -247,6 +248,7 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ env.API_URL }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
           NEXT_PUBLIC_SITE_URL: ${{ env.APP_URL }}
           NEXT_PUBLIC_OBSERVABILITY_ENABLED: "false"
         run: pnpm --filter @repo/web build

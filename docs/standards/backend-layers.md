@@ -124,7 +124,7 @@ Deno.serve(async (req) => {
       body: { purchaseId: event.metadata.purchase_id },
     });
   } catch {
-    await logWarn("webhook", "Async processing deferred", { purchaseId });
+    await logError("webhook", "Async processing deferred", { purchaseId });
   }
 
   return response;
@@ -181,6 +181,8 @@ export async function updateAdminSetting(formData: FormData) {
 
 A Server Action is a public endpoint: anyone can call it. Its first line is a guard from `apps/web/lib/auth/action-guards.ts`, before reading the input. RLS and the RPC still decide on the data. Wrap it with `withAction` (`apps/web/lib/actions/with-action.ts`) as the existing ones do. `logAuthEvent` has no guard: it writes one row from a fixed list of events, returns nothing, ignores a signed-out caller, and stops at ten rows a minute per user and event, because the table is permanent. An error that a signed-out visitor can cause at will goes through `logVisitorError` (`apps/web/lib/logging/log-visitor-error.ts`), which limits it per address. Sign-ups, sign-ins, password changes and email changes are not in that list: triggers on `auth.sessions` and `auth.users` record them, so a browser can neither skip nor invent one. A `signup` row is written once, when the email becomes confirmed, so an accepted invitation and an account that an admin creates confirmed have one too. A `login` row means a new session, not always a visit: entering the current password again to change an email or a password also creates one. An action for signed-out visitors has no session to guard: its proof is the one-time token, as in `apps/web/lib/auth/confirm-action.ts`.
 
+`checkShownTerms` (`apps/web/lib/auth/check-shown-terms.ts`) has no guard and no token: it only says if the versions it receives are the published ones, which anyone can read, and writes nothing.
+
 ---
 
 ## Edge Function CORS (shared module, origin allowlist)
@@ -197,7 +199,7 @@ One CORS module for every Edge Function. Never wildcard `*`; allowlist origins o
 
 Edge Functions run on Deno and cannot import from `apps/web`, so some utilities have two versions. Both keep the same signature, return shape and security properties; the inside may differ. A change to one lands in the other in the same branch: the Node rate limiter was once hardened and the Deno one was forgotten.
 
-- `apps/web/lib/security/rate-limit.ts` and `supabase/functions/_shared/rate-limit.ts`
+- `apps/web/lib/security/rate-limit.ts` and `supabase/functions/_shared/rate-limit.ts`. The count lives in one instance and resets when it restarts: for a paid call or a guessable code, count in Postgres.
 - the storage constants, which a test in `packages/storage` compares
 
 Do not create a second version of something only one runtime uses.

@@ -13,15 +13,15 @@ export type SendEmailParams = {
 
 export type SendEmailResult = {
   data: { id: string } | null;
-  error: { code: string; message: string } | null;
+  error: { code: string; message: string; providerError?: string } | null;
 };
 
 const ALREADY_REQUESTED = ["concurrent_idempotent_requests", "invalid_idempotent_request"];
 const NOT_SENT = "Email could not be sent. Please try again.";
 
-const failure = (code: string, message: string): SendEmailResult => ({
+const failure = (code: string, message: string, providerError?: string): SendEmailResult => ({
   data: null,
-  error: { code, message },
+  error: { code, message, providerError },
 });
 
 export async function sendEmail(email: SendEmailParams): Promise<SendEmailResult> {
@@ -77,7 +77,7 @@ async function sendThroughResend(
         statusCode: error.statusCode ?? 0,
         responseSummary: error.message,
       });
-      return failure("EMAIL_001", NOT_SENT);
+      return failure("EMAIL_001", NOT_SENT, error.name);
     }
 
     const id = data?.id ?? "unknown";

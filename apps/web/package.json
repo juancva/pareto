@@ -8,13 +8,8 @@
     "typecheck": "tsc --noEmit",
     "supabase:gen:types": "bash ../../scripts/gen-types.sh",
     "test": "vitest run tests/unit/",
-    "test:unit": "vitest run tests/unit/",
-    "test:unit:watch": "vitest tests/unit/",
-    "test:unit:coverage": "vitest run tests/unit/ --coverage",
     "test:integration": "vitest run tests/integration/ --no-file-parallelism",
-    "test:ssr": "vitest run tests/integration/ssr-metadata.integration.test.ts",
-    "test:critical": "vitest run tests/unit/auth/ tests/unit/realtime/ tests/unit/security/ tests/unit/supabase/",
-    "test:e2e": "bash ../../scripts/assert-email-mode.sh && for f in $(find tests/e2e -name '*.spec.ts' | sort); do printf '\\n=== %s ===\\n' \"$f\"; E2E=1 vitest run \"$f\" || exit 1; done"
+    "test:e2e": "bash ../../scripts/assert-email-mode.sh && specs=$(find tests/e2e -name '*.spec.ts' | sort) && if [ -z \"$specs\" ]; then echo 'No E2E spec found in tests/e2e' >&2; exit 1; fi && for f in $specs; do printf '\\n=== %s ===\\n' \"$f\"; E2E=1 vitest run \"$f\" || exit 1; done"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
@@ -27,7 +22,7 @@
     "@repo/types": "workspace:*",
     "@repo/utils": "workspace:*",
     "@repo/validators": "workspace:*",
-    "@supabase/ssr": "^0.10.3",
+    "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.105.3",
     "@t3-oss/env-nextjs": "^0.13.11",
     "@tanstack/react-query": "^5.100.9",

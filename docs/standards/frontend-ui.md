@@ -116,7 +116,7 @@ useEffect(() => () => setOpen(false), []);
 
 ## 8. Forms
 
-One Zod schema per form in `schemas/`; client = UX, server = security, both use the same schema. RHF for 3+ fields; `useActionState` for 1-2 field actions. Validate with `mode: "onTouched"`: the first error appears when the user leaves the field, not while typing, and then updates live. `aria-required` always; asterisk `aria-hidden`.
+One Zod schema per form in `schemas/`; client = UX, server = security, both use the same schema. RHF for 3+ fields; `useActionState` for 1-2 field actions. Validate with `mode: "onTouched"`: the first error appears when the user leaves the field, not while typing, and then updates live. `aria-required` always: `globals.css` draws the asterisk from it. It also keeps every dialog inside the screen, with its own scroll.
 
 **Where an error goes**, first that fits: the field it is about; an Alert inside the form or dialog, which stays open; a toast, when the action has no form; the error screen (`ErrorState`) with Retry and the reference, when the content could not load. Text always from `errorText()` (`observability-logging.md` section 5).
 
@@ -166,14 +166,7 @@ Badge helpers in `apps/web/lib/admin/utils.ts`:
 | active      | `outline`     |                                      |
 | deactivated | `destructive` |                                      |
 
-Settings tabs keep the active tab in the URL, never in `useState`. Values are kebab-case and each tab is a separate component. Two forms exist today:
-
-| Area                                                          | Form                                                              |
-| ------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Account (`/admin/account/profile`, `/portal/account/profile`) | Route segments via `[[...tab]]`, validated against `ACCOUNT_TABS` |
-| `/admin/settings`                                             | `?tab=` via nuqs                                                  |
-
-Which one a new settings page should use is not decided: ask.
+Settings tabs are route segments (`/admin/settings/legal`, `/portal/account/profile`): a `[[...tab]]` page and `components/route-tabs.tsx`, never `?tab=` or `useState`, so each tab has its own link, title and breadcrumb. Each tab is a separate component.
 
 Destructive actions: `AlertDialog` only (title + email/name + consequences + `isPending` confirm). Never `window.confirm()`.
 
@@ -227,4 +220,7 @@ First above-the-fold `<Image>` in every marketing route MUST set `priority` + `s
 - **`browser-image-compression` hangs on SVG:** early-return `if (file.type === 'image/svg+xml')`. Keep `useWebWorker: false` in `packages/storage`: the worker hangs inside a Radix dialog.
 - **`sessionStorage` persists across auth:** clear filters on logout, or the next user on that tab sees them. Clamp a restored page number to the pages that exist.
 - **A component whose root differs between loading and loaded** (skeleton or form) and sits inside a streamed `Suspense` needs the mounted gate of section 7. `HydrationBoundary` fills the cache but does not prevent the mismatch.
+- **Truncated text in a flex row** needs `min-w-0` on its flex parent, or the column grows instead of cutting the text.
+- **A skeleton takes the same prop that chooses the real content** (the active tab, the step), as `account-page-skeleton.tsx` does. Otherwise every state flashes the shape of the first one.
+- **`<legend>` ignores `gap`** inside a flex or grid `<fieldset>`: use a `<div role="group">` with `aria-labelledby`.
 - **UI text capitalization:** sentence case default (nav/buttons/labels/toasts); proper nouns/acronyms keep caps; UGC never re-cased.

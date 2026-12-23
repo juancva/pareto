@@ -2,6 +2,8 @@ packages:
   - apps/*
   - packages/*
 
+minimumReleaseAge: 4320
+
 onlyBuiltDependencies:
   - "@posthog/cli"
   - core-js

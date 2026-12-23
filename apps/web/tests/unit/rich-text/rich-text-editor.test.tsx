@@ -1,5 +1,5 @@
-import { beforeAll, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { Editor } from "@tiptap/react";
 
 import { RichTextEditor } from "@/components/rich-text-editor";
@@ -21,6 +21,7 @@ const EVERY_FORMAT = `
   <table><tbody><tr><td>cell</td></tr></tbody></table>
 `;
 
+const ANDROID = "Mozilla/5.0 (Linux; Android 15)";
 const FORMATTING_ATTRIBUTES = ["href", "src", "style", "start", "type"];
 
 function formatsIn(root: ParentNode): string[] {
@@ -42,6 +43,8 @@ function parse(html: string): DocumentFragment {
   return template.content;
 }
 
+afterEach(() => vi.restoreAllMocks());
+
 async function renderEditor(content: string) {
   const onChange = vi.fn<(html: string) => void>();
   render(
@@ -60,6 +63,14 @@ function openMenu(name: string) {
 }
 
 beforeAll(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   Element.prototype.scrollIntoView = vi.fn();
   Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
   Range.prototype.getBoundingClientRect = () => new DOMRect();
@@ -95,6 +106,43 @@ describe("RichTextEditor", () => {
     expect(more.getAllByRole("menuitem").map((item) => item.getAttribute("aria-label"))).toEqual([
       "Clear formatting",
     ]);
+  });
+
+  it.each([
+    ["Text styles", "Heading 2"],
+    ["Lists", "Numbered list"],
+    ["More formatting", "Clear formatting"],
+  ])("returns to the text after a choice in %s", async (menu, choice) => {
+    const { textbox } = await renderEditor("<p>Text</p>");
+    fireEvent.click(openMenu(menu).getByRole("menuitem", { name: choice }));
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await waitFor(() => expect(textbox).toHaveFocus());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(textbox).toHaveFocus();
+  });
+
+  it("stays on the toolbar when a menu closes without a choice", async () => {
+    await renderEditor("<p>Text</p>");
+    openMenu("Lists");
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Lists" })).toHaveFocus());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.getByRole("button", { name: "Lists" })).toHaveFocus();
+  });
+
+  it("makes text bold before the first tap on it on Android", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(ANDROID);
+    const { textbox } = await renderEditor("<ul><li>Text</li></ul>");
+    fireEvent.click(screen.getByRole("button", { name: "Bold" }));
+    await waitFor(() => expect(textbox).toHaveFocus());
+  });
+
+  it("returns to the text without an error when Escape closes the link box on Android", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(ANDROID);
+    const { textbox } = await renderEditor("<ul><li>Text</li></ul>");
+    fireEvent.click(screen.getByRole("button", { name: "Link" }));
+    fireEvent.keyDown(screen.getByLabelText("URL"), { key: "Escape" });
+    await waitFor(() => expect(textbox).toHaveFocus());
   });
 
   it("keeps a link added from the toolbar", async () => {

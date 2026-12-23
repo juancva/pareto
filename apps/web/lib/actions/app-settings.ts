@@ -46,11 +46,11 @@ const upsertAppSettingSchema = z.discriminatedUnion("key", [
 ]);
 
 export async function upsertAppSettingAction(raw: unknown) {
-  const parsed = upsertAppSettingSchema.safeParse(raw);
-  if (!parsed.success) return actionFail("invalid_input");
-  const input = parsed.data;
-
   return withAction("app-settings.upsert", { guard: "admin" }, async ({ supabase }) => {
+    const parsed = upsertAppSettingSchema.safeParse(raw);
+    if (!parsed.success) return actionFail("invalid_input");
+    const input = parsed.data;
+
     const { error } = await supabase.rpc("upsert_app_setting", {
       p_key: input.key,
       p_value: input.value as Database["public"]["Tables"]["app_settings"]["Row"]["value"],

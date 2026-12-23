@@ -77,6 +77,7 @@ describe("one stable code per failure", () => {
     ["current_password_invalid", "wrong_current_password"],
     ["over_request_rate_limit", "rate_limited"],
     ["over_email_send_rate_limit", "email_rate_limited"],
+    ["unavailable", "unavailable"],
     ["otp_expired", "link_expired"],
     ["flow_state_expired", "link_expired"],
     ["session_not_found", "auth_required"],

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { AuthRetryableFetchError } from "@supabase/supabase-js";
 
 const {
   mockRequireAdminAction,
@@ -9,6 +10,7 @@ const {
   mockGetUserById,
   mockProfileSelect,
   mockVersionSelect,
+  mockEmailOwnerSelect,
   mockResetPasswordForEmail,
   mockRpc,
   mockGetClaims,
@@ -21,6 +23,7 @@ const {
   mockGetUserById: vi.fn(),
   mockProfileSelect: vi.fn(),
   mockVersionSelect: vi.fn(),
+  mockEmailOwnerSelect: vi.fn(),
   mockResetPasswordForEmail: vi.fn(),
   mockRpc: vi.fn(),
   mockGetClaims: vi.fn(),
@@ -52,10 +55,13 @@ vi.mock("@/lib/supabase/service", () => ({
     },
     from: () => ({
       select: () => ({
-        eq: () => ({
+        eq: (_wantedColumn: string, wanted: string) => ({
           maybeSingle: mockProfileSelect,
           eq: (_column: string, value: string) => ({
             maybeSingle: () => mockVersionSelect(value),
+          }),
+          neq: (_column: string, userId: string) => ({
+            maybeSingle: () => mockEmailOwnerSelect(wanted, userId),
           }),
         }),
       }),
@@ -122,6 +128,9 @@ import {
   changeUserEmailAction,
   sendPasswordResetEmailAction,
 } from "@/lib/admin/server-actions";
+import { upsertLegalPageAction } from "@/lib/actions/admin/upsert-legal-page";
+import { upsertAppSettingAction } from "@/lib/actions/app-settings";
+import { updateNotificationFlagAction } from "@/lib/actions/notification-flags";
 
 describe("generateRecoveryLinkAction", () => {
   describe("admin guard", () => {
@@ -240,7 +249,6 @@ describe("generateRecoveryLinkAction", () => {
       const res = await generateRecoveryLinkAction({ email: "not-an-email" });
 
       expect(res.error?.code).toBe("invalid_input");
-      expect(mockRequireAdminAction).not.toHaveBeenCalled();
       expect(mockGenerateLink).not.toHaveBeenCalled();
     });
   });
@@ -326,7 +334,6 @@ describe("sendPasswordResetEmailAction", () => {
       const res = await sendPasswordResetEmailAction({ email: "not-an-email" });
 
       expect(res.error?.code).toBe("invalid_input");
-      expect(mockRequireAdminAction).not.toHaveBeenCalled();
       expect(mockResetPasswordForEmail).not.toHaveBeenCalled();
     });
   });
@@ -345,6 +352,7 @@ describe("sendPasswordResetEmailAction", () => {
         "sendPasswordResetEmailAction",
         "rate limit",
         expect.objectContaining({ providerCode: "over_email_send_rate_limit" }),
+        { alert: false },
       );
       expect(mockLogAudit).not.toHaveBeenCalled();
     });
@@ -551,6 +559,39 @@ describe("changeUserEmailAction", () => {
       expect(mockLogAudit).not.toHaveBeenCalled();
     });
 
+    describe("when Auth answers 500, as it does for a duplicate key", () => {
+      const changeTo = (newEmail: string) =>
+        changeUserEmailAction({
+          userId: STANDARD_TARGET,
+          newEmail,
+          expectedUpdatedAt: LOADED_VERSION,
+        });
+
+      beforeEach(() => {
+        mockUpdateUserById.mockResolvedValue({
+          data: null,
+          error: new AuthRetryableFetchError("Error updating user", 500),
+        });
+      });
+
+      it("says the email is in use when another user has it", async () => {
+        mockEmailOwnerSelect.mockResolvedValue({ data: { id: ADMIN_TARGET }, error: null });
+        const res = await changeTo("Taken@Example.com");
+
+        expect(res).toEqual({ data: null, error: { code: "email_exists" } });
+        expect(mockEmailOwnerSelect).toHaveBeenCalledWith("taken@example.com", STANDARD_TARGET);
+        expect(mockLogAudit).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ["nobody has the email", { data: null, error: null }],
+        ["the owner cannot be read", { data: null, error: { message: "down" } }],
+      ])("still says the service failed when %s", async (_what, owner) => {
+        mockEmailOwnerSelect.mockResolvedValue(owner);
+        expect((await changeTo("free@example.com")).error?.code).toBe("unavailable");
+      });
+    });
+
     it("says the user is gone, not that a password is wrong, when Auth does not know the id", async () => {
       mockGetUserById.mockResolvedValue({
         data: null,
@@ -598,7 +639,21 @@ describe("changeUserEmailAction", () => {
         "changeUserEmailAction",
         "boom",
         expect.objectContaining({ reference: res.error?.reference }),
+        { alert: true },
       );
     });
   });
+});
+
+it.each([
+  ["generateRecoveryLinkAction", generateRecoveryLinkAction, "admin-users.generate-recovery-link"],
+  ["sendPasswordResetEmailAction", sendPasswordResetEmailAction, "admin-users.send-password-reset"],
+  ["changeUserEmailAction", changeUserEmailAction, "admin-users.change-email"],
+  ["upsertLegalPageAction", upsertLegalPageAction, "legal-pages.upsert"],
+  ["upsertAppSettingAction", upsertAppSettingAction, "app-settings.upsert"],
+  ["updateNotificationFlagAction", updateNotificationFlagAction, "notification-flags.update"],
+])("%s checks the role before it reads the input", async (_name, action, attempted) => {
+  mockRequireAdminAction.mockResolvedValue(FORBIDDEN_CTX);
+  expect(await action({ email: "not-an-email" })).toEqual(FORBIDDEN_CTX);
+  expect(mockRequireAdminAction).toHaveBeenCalledExactlyOnceWith(attempted);
 });

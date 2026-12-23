@@ -2,7 +2,6 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { User } from "@supabase/supabase-js";
 import {
   open,
-  waitNetworkIdle,
   waitForSelector,
   waitForUrlContains,
   fill,
@@ -75,8 +74,6 @@ describe.skipIf(!RUN)("Signup direct-entry E2E (zero-friction default)", () => {
       await check("#terms");
 
       await click("button[type=submit]");
-      await waitNetworkIdle();
-
       const location = await waitForUrlContains("/portal/dashboard");
       expect(location.startsWith("/portal/dashboard")).toBe(true);
 

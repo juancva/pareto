@@ -37,7 +37,6 @@ DECLARE
     'public.get_tables_without_rls()',
     'public.record_email_event(text, text, text, timestamp with time zone, jsonb)',
     'public.cleanup_orphan_user_files()',
-    'public.get_email_delivery_status(text)',
     'public.get_notification_flag(text)',
     'public.purge_system_logs()',
     'public.purge_integration_logs()',
@@ -166,6 +165,15 @@ BEGIN
   ) THEN
     RAISE EXCEPTION
       'CLIENT WRITE POLICY REGRESSED (Class F): the files or temp bucket accepts an upload without a signed URL. Drop the files_ and temp_ write policies on storage.objects (ADR-0140).';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM pg_class, aclexplode(relacl)
+    WHERE oid = 'public.audit_logs'::regclass AND grantee = 'service_role'::regrole
+      AND privilege_type NOT IN ('SELECT', 'INSERT')
+  ) THEN
+    RAISE EXCEPTION
+      'POST-SQUASH HARDENING REGRESSED (Class F): service_role can do more than read and add rows in audit_logs. Restore REVOKE ALL, then GRANT SELECT, INSERT (ADR-0142).';
   END IF;
 
   FOREACH sig IN ARRAY ARRAY['audit_logs', 'user_consents', 'legal_page_versions'] LOOP

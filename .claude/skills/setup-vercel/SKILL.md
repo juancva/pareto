@@ -104,17 +104,6 @@ Then let that URL call the Edge Functions. State the project ref and get a yes f
 supabase secrets set ALLOWED_ORIGINS="http://localhost:3000,<preview_url>" --remote=<ref>
 ```
 
-### Step 5: Update state
-
-Via `.claude/skills/setup-providers/scripts/state.sh`:
-
-```bash
-bash "$(git rev-parse --show-toplevel)/.claude/skills/setup-providers/scripts/state.sh" write '.providers.vercel' \
-  '{"status":"ready","project_id":"<id>","preview_url":"<url>","last_smoke_at":"<iso8601>"}'
-```
-
-Project ID is NOT a secret (it is in `.vercel/project.json` which gets gitignored, but the ID itself is shareable). Tokens are NOT written here.
-
 ## Smoke
 
 - `curl --max-time 30 -I <preview_url>` returns HTTP 200

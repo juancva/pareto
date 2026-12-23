@@ -100,7 +100,7 @@ describe("recordConsent", () => {
     "records nothing for %j, which is not what is published now",
     async (shownVersions) => {
       const result = await recordConsent(shownVersions);
-      expect(result.error?.code).toBe("invalid_input");
+      expect(result.error?.code).toBe("unexpected");
       expect(mockRpc).not.toHaveBeenCalled();
       expectAlert(expect.objectContaining({ hasSession: true }));
     },
@@ -110,7 +110,7 @@ describe("recordConsent", () => {
     mockReadLegalPage.mockImplementation(async (slug: string) =>
       slug === "terms" ? { version: 3 } : null,
     );
-    expect((await recordConsent("3,2")).error?.code).toBe("invalid_input");
+    expect((await recordConsent("3,2")).error?.code).toBe("unexpected");
     expect(mockRpc).not.toHaveBeenCalled();
     expectAlert(expect.objectContaining({ versions: "3,2" }));
   });

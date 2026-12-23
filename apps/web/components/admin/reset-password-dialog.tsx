@@ -76,7 +76,7 @@ export function ResetPasswordDialog({ user, onClose }: Props) {
         {recoveryLink.data ? (
           <RecoveryLinkView
             title="Reset password link"
-            description="Copy this link and share it with the user securely. It expires per Supabase auth settings."
+            description="Copy this link and share it with the user securely. It expires in 60 minutes."
             link={recoveryLink.data.actionLink}
           />
         ) : (

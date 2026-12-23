@@ -53,3 +53,15 @@ export const ACCOUNT_TAB_LABELS: Record<AccountTab, string> = {
 export function isAccountTab(value: string): value is AccountTab {
   return (ACCOUNT_TABS as readonly string[]).includes(value);
 }
+
+export const ADMIN_SETTINGS_TAB_LABELS = {
+  general: "General",
+  notifications: "Notifications",
+  legal: "Legal",
+} as const;
+export type AdminSettingsTab = keyof typeof ADMIN_SETTINGS_TAB_LABELS;
+export const DEFAULT_ADMIN_SETTINGS_TAB = "general" satisfies AdminSettingsTab;
+
+export function isAdminSettingsTab(value: string): value is AdminSettingsTab {
+  return Object.hasOwn(ADMIN_SETTINGS_TAB_LABELS, value);
+}

@@ -6,7 +6,7 @@ export function isLinkAction(action: string): action is LinkAction {
   return LINK_ACTIONS.some((known) => known === action);
 }
 
-const FORWARDED_SIGNUP_PARAMS = ["next", "welcome"] as const;
+const FORWARDED_PARAMS = ["next", "welcome"] as const;
 
 const DEFAULT_SIGNUP_NEXT = "/portal/dashboard";
 
@@ -34,6 +34,10 @@ export function buildActionUrl(
       url.searchParams.set("welcome", forwarded.welcome);
     }
   }
+  if (actionType === "magiclink") {
+    const { next } = extractForwardedParams(redirectTo);
+    if (next !== undefined) url.searchParams.set("next", next);
+  }
 
   return url.toString();
 }
@@ -50,7 +54,7 @@ function extractForwardedParams(redirectTo: string | null | undefined): {
     return {};
   }
   const result: { next?: string; welcome?: string } = {};
-  for (const name of FORWARDED_SIGNUP_PARAMS) {
+  for (const name of FORWARDED_PARAMS) {
     const value = params.get(name);
     if (value !== null) result[name] = value;
   }

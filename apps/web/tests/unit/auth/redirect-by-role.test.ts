@@ -91,16 +91,17 @@ describe("resolveRedirectByRole", () => {
   });
 
   describe("timeout", () => {
-    it("returns fallback when RPC takes longer than 10 seconds", async () => {
-      const neverResolves = new Promise(() => {});
-      const client = { rpc: vi.fn().mockReturnValue(neverResolves) } as never;
+    it.each([
+      ["waits for a profile that takes just under 3 seconds", 2_999, ADMIN_ROUTES.dashboard],
+      ["gives up on a profile that takes longer than 3 seconds", 3_001, FALLBACK],
+    ])("%s", async (_name, delay, destination) => {
+      const answer = { data: { ...RAW_PROFILE, app_role: "admin" }, error: null };
+      const rpc = () => new Promise((resolve) => setTimeout(() => resolve(answer), delay));
+      const promise = resolveRedirectByRole({ rpc } as never, FALLBACK);
 
-      const promise = resolveRedirectByRole(client, FALLBACK);
+      await vi.runAllTimersAsync();
 
-      vi.advanceTimersByTime(10_001);
-      const result = await promise;
-
-      expect(result).toBe(FALLBACK);
+      expect(await promise).toBe(destination);
     });
 
     it("resolves with admin route before timeout when RPC is fast", async () => {

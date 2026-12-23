@@ -286,6 +286,46 @@ describe("sanitize: freeform-string regex scrub (defense in depth)", () => {
     expect(scrubMessage(message)).toBe(scrubbed);
   });
 
+  it.each([
+    ["the service key", "Invalid key sb_secret_Ab1-x_9 sent", `Invalid key ${REDACTED} sent`],
+    [
+      "a link token",
+      "Unknown field token_hash=pkce_ab12 here",
+      `Unknown field token_hash=${REDACTED} here`,
+    ],
+  ])("strips %s from a message and from the context", (_what, text, scrubbed) => {
+    expect(scrubMessage(text)).toBe(scrubbed);
+    expect(sanitize({ detail: text })).toEqual({ detail: scrubbed });
+  });
+
+  it.each(["4111111111111111", "4111 1111 1111 1111", "3782-822463-10005"])(
+    "strips the card number %s from a message only",
+    (card) => {
+      expect(scrubMessage(`Declined ${card} today`)).toBe(`Declined ${REDACTED} today`);
+      expect(sanitize({ detail: card })).toEqual({ detail: card });
+    },
+  );
+
+  it.each(["12/28", "123"])("strips a card number that %s follows", (next) => {
+    expect(scrubMessage(`Declined 4111 1111 1111 1111 ${next}`)).toBe(
+      `Declined ${REDACTED} ${next}`,
+    );
+  });
+
+  it.each([
+    ["a phone number", "+573001234567"],
+    ["a time in milliseconds", "1766400000000"],
+    ["the id of a provider", "4111111111111112"],
+    ["the id of a user", "00000000-0000-4000-8000-000000000001"],
+  ])("keeps %s, which is no card", (_what, number) => {
+    expect(scrubMessage(`Failed for ${number} today`)).toBe(`Failed for ${number} today`);
+  });
+
+  it("finishes with a very long message, which a visitor can send", () => {
+    const message = "1".repeat(200_000);
+    expect(scrubMessage(message)).toBe(message);
+  });
+
   it("scrubMessage leaves questions and paths without a query alone", () => {
     const message = "Why did /api/x fail? See docs/errors, issue #12, or ask: read/write?";
     expect(scrubMessage(message)).toBe(message);

@@ -16,7 +16,7 @@ Load the relevant reference doc(s) before implementing or reviewing:
 | [Observability & logging](docs/standards/observability-logging.md) | lib/logging + lib/observability, sanitizer, error taxonomy                                                                                  |
 | [Testing tooling](docs/standards/testing-tooling.md)               | Vitest and agent-browser suites, RLS integration tests, test-user @example.com, the test:* scripts, lint and size limits                    |
 | [Integrations](docs/standards/integrations.md)                     | Email (Resend, built); Stripe and AI provider (rules only, not built)                                                                       |
-| [Monorepo conventions](docs/standards/monorepo-conventions.md)     | Workspace structure, @repo/* scope, turbo, platform-package-rules, env-management, tsconfig, typescript strictness                          |
+| [Monorepo conventions](docs/standards/monorepo-conventions.md)     | Most violated workspace rules, @repo/* scope, platform-package-rules, env-management, typescript strictness, new package checklist          |
 | [Canonical modules](docs/standards/canonical-modules.md)           | Before a new list, feed, form, dialog or detail view: which existing module to imitate                                                      |
 
 ## How this document relates to the rest of the config

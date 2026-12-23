@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import { AlertCircle } from "lucide-react";
 import {
   AlertDialog,
@@ -12,6 +12,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { FormAlert } from "@/components/form-alert";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -29,7 +30,7 @@ function useMagicLinkSetting() {
   const setting = data?.find(({ key }) => key === AUTH_MAGIC_LINK_KEY);
   const enabled = parseBooleanSetting(setting?.value);
 
-  const setFlag = (value: boolean) => {
+  const setFlag = (value: boolean, onSaved?: () => void) => {
     upsert.mutate(
       {
         key: AUTH_MAGIC_LINK_KEY,
@@ -41,19 +42,30 @@ function useMagicLinkSetting() {
       {
         onSuccess: () => {
           toast.success(value ? "Magic-link sign-in enabled." : "Magic-link sign-in disabled.");
+          onSaved?.();
         },
         onError: (error) => {
+          if (!value) return;
           toast.error("Could not update magic-link sign-in", { description: errorText(error) });
         },
       },
     );
   };
 
-  return { enabled, isLoading, isError, isSaving: upsert.isPending, setFlag };
+  return {
+    enabled,
+    isLoading,
+    isError,
+    isSaving: upsert.isPending,
+    saveError: upsert.error,
+    forgetSaveError: upsert.reset,
+    setFlag,
+  };
 }
 
 export function SignInMethodsCard() {
-  const { enabled, isLoading, isError, isSaving, setFlag } = useMagicLinkSetting();
+  const { enabled, isLoading, isError, isSaving, saveError, forgetSaveError, setFlag } =
+    useMagicLinkSetting();
   const [confirmingDisable, setConfirmingDisable] = useState(false);
 
   return (
@@ -93,6 +105,7 @@ export function SignInMethodsCard() {
                 if (value) {
                   setFlag(true);
                 } else {
+                  forgetSaveError();
                   setConfirmingDisable(true);
                 }
               }}
@@ -102,8 +115,13 @@ export function SignInMethodsCard() {
 
         <DisableMagicLinkDialog
           open={confirmingDisable}
-          onOpenChange={setConfirmingDisable}
-          onConfirm={() => setFlag(false)}
+          isSaving={isSaving}
+          error={saveError}
+          onOpenChange={(open) => !isSaving && setConfirmingDisable(open)}
+          onConfirm={(event) => {
+            event.preventDefault();
+            setFlag(false, () => setConfirmingDisable(false));
+          }}
         />
       </CardContent>
     </Card>
@@ -112,11 +130,19 @@ export function SignInMethodsCard() {
 
 interface DisableMagicLinkDialogProps {
   open: boolean;
+  isSaving: boolean;
+  error: Error | null;
   onOpenChange: (open: boolean) => void;
-  onConfirm: () => void;
+  onConfirm: (event: MouseEvent) => void;
 }
 
-function DisableMagicLinkDialog({ open, onOpenChange, onConfirm }: DisableMagicLinkDialogProps) {
+function DisableMagicLinkDialog({
+  open,
+  isSaving,
+  error,
+  onOpenChange,
+  onConfirm,
+}: DisableMagicLinkDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
@@ -128,9 +154,12 @@ function DisableMagicLinkDialog({ open, onOpenChange, onConfirm }: DisableMagicL
             can re-enable this at any time.
           </AlertDialogDescription>
         </AlertDialogHeader>
+        <FormAlert message={error && errorText(error)} />
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm}>Disable</AlertDialogAction>
+          <AlertDialogCancel disabled={isSaving}>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={onConfirm} disabled={isSaving}>
+            Disable
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
