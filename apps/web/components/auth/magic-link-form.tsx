@@ -157,7 +157,7 @@ function MagicLinkSent({
       <div className="bg-muted flex items-start gap-3 rounded-lg p-4">
         <Mail className="text-muted-foreground mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
         <p className="text-muted-foreground text-sm">
-          The link expires in 10 minutes. Check your spam folder if you don&apos;t see it.
+          The link expires in 60 minutes. Check your spam folder if you don&apos;t see it.
         </p>
       </div>
 
