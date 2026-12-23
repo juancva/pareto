@@ -33,6 +33,10 @@ const ACCESS: Record<string, Access> = {
   "apps/web/lib/admin/server-actions.ts sendPasswordResetEmailAction": {
     validInput: { email: "member@example.com" },
   },
+  "apps/web/lib/auth/check-shown-terms.ts checkShownTerms": {
+    publicBecause:
+      "sign-up asks before a session exists, and it only says whether the terms shown are current",
+  },
   "apps/web/lib/auth/confirm-action.ts confirmEmailLinkAction": {
     publicBecause: "the token of the emailed link is the proof",
   },
