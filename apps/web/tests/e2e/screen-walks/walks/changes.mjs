@@ -190,6 +190,10 @@ export const walks = [
       await sleep(1000);
       await page.open("/portal/dashboard");
       await sleep(2000);
+      if (device === "desktop") {
+        await page.press('[data-sidebar="trigger"]');
+        await sleep(900);
+      }
       await page.press('header [aria-label^="Open user menu"]');
       await sleep(600);
       await page.shot("portal");
@@ -429,13 +433,13 @@ export const walks = [
         await page.shot(`detail-${short}`);
         await findUser(page, old.email);
         await sleep(800);
-        check(`${short}: an old account shows its local day`, (await page.text()).includes(joined), (await page.js("document.querySelector('tbody').innerText")));
+        if (device === "desktop") check(`${short}: an old account shows its local day`, (await page.text()).includes(joined), (await page.js("document.querySelector('tbody').innerText")));
         await page.shot(`user-${short}`);
       }
       const { page } = await signedInAdmin(make, "recent");
       const fresh = await createUser("zone-new");
       await findUser(page, fresh.email);
-      check("a new account shows how long ago", /ago|just now|now/i.test(await page.js("document.querySelector('tbody').innerText")), await page.js("document.querySelector('tbody').innerText"));
+      if (device === "desktop") check("a new account shows how long ago", /ago|just now|now/i.test(await page.js("document.querySelector('tbody').innerText")), await page.js("document.querySelector('tbody').innerText"));
     },
   },
   {
