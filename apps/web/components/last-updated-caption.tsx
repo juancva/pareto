@@ -17,7 +17,6 @@ export type LastUpdatedCaptionProps = {
   layout?: UpdatedAtPhraseLayout;
   mode?: FormatUpdatedAtPhraseOptions["mode"];
   absolutePreset?: FormatUpdatedAtPhraseOptions["absolutePreset"];
-  thresholdDays?: number;
   showIcon?: boolean;
   className?: string;
 };
@@ -29,7 +28,6 @@ export function LastUpdatedCaption({
   layout = "admin",
   mode = "auto",
   absolutePreset = "datetime",
-  thresholdDays,
   showIcon = true,
   className,
 }: LastUpdatedCaptionProps) {
@@ -39,7 +37,6 @@ export function LastUpdatedCaption({
     mode: isHydrated ? mode : "absolute",
     absolutePreset,
     updatedBy: showBy ? updatedByName : undefined,
-    thresholdDays,
     layout,
     timeZone,
   });
