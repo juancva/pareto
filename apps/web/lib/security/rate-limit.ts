@@ -40,9 +40,9 @@ export interface RateLimitResult {
   resetAt: number;
 }
 
-export function isLimitReached(key: string, { maxRequests }: RateLimitConfig): boolean {
+export function returnAttempt(key: string): void {
   const entry = store.get(key);
-  return entry !== undefined && Date.now() <= entry.resetAt && entry.count >= maxRequests;
+  if (entry && entry.count > 0) entry.count--;
 }
 
 export function checkRateLimit(key: string, config: RateLimitConfig): RateLimitResult {

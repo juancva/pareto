@@ -17,6 +17,10 @@ BEGIN
     RAISE EXCEPTION 'p_success is required' USING ERRCODE = '22023';
   END IF;
 
+  PERFORM pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('log_storage_integration:' || v_uid::text, 0)
+  );
+
   IF (
     SELECT count(*)
     FROM public.integration_logs il

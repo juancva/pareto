@@ -137,8 +137,8 @@ function ConfirmationSent({
         <Mail className="h-4 w-4" aria-hidden="true" />
         <AlertDescription id="email-change-success-description">
           We sent a link to <strong>{pendingEmail}</strong> and another to{" "}
-          <strong>{currentEmail}</strong>. Open both to finish the change. Your current address
-          stays active until then.
+          <strong>{currentEmail}</strong>. You may need to open both to finish the change. Your
+          current address stays active until then.
         </AlertDescription>
       </Alert>
       <DialogFooter>

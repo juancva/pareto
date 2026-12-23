@@ -24,7 +24,7 @@ BEGIN
   ) OR (
     o.bucket_id = 'avatars'
     AND split_part(o.name, '/', 1) ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
-    AND (u.id IS NULL OR (p.id IS NOT NULL AND p.avatar_url IS DISTINCT FROM o.name))
+    AND (u.id IS NULL OR (p.id IS NOT NULL AND position(o.name IN COALESCE(p.avatar_url, '')) = 0))
     AND o.created_at < now() - INTERVAL '24 hours'
   )
   ORDER BY o.created_at
@@ -32,4 +32,4 @@ BEGIN
 END;
 $function$;
 
-COMMENT ON FUNCTION public.get_leftover_uploads() IS 'Objects that nobody uses: in files and temp, those of a deleted row at once and those without a row after 24 hours; in avatars, after 24 hours, those that are not the photo saved in the profile of their folder''s owner and those of a user who no longer exists. Starts from storage, so a row can protect an object but never point this job at another bucket. An object put in files or temp without a user_files row is removed. One batch of what the Storage API removes per request.';
+COMMENT ON FUNCTION public.get_leftover_uploads() IS 'Objects that nobody uses: in files and temp, those of a deleted row at once and those without a row after 24 hours; in avatars, after 24 hours, those whose path does not appear in the photo saved in the profile of their folder''s owner and those of a user who no longer exists. Starts from storage, so a row can protect an object but never point this job at another bucket. An object put in files or temp without a user_files row is removed. One batch of what the Storage API removes per request.';

@@ -10,10 +10,10 @@ import { getAppRoleClaim, resolveDestination } from "@/lib/auth/resolve-destinat
 import { logError } from "@/lib/logging";
 import { logVisitorError } from "@/lib/logging/log-visitor-error";
 import { getClientIp } from "@/lib/security/client-ip";
-import { checkRateLimit, isLimitReached } from "@/lib/security/rate-limit";
+import { checkRateLimit, returnAttempt } from "@/lib/security/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 
-const FAILED_LINK_LIMIT = { maxRequests: 10, windowSeconds: 300 };
+const FAILED_LINK_LIMIT = { maxRequests: 5, windowSeconds: 300 };
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -44,16 +44,19 @@ export async function confirmEmailLinkAction(
   const { link, params } = requireConfirmLink(formData);
   const { tokenHash, type, next } = link;
   const requestHeaders = await headers();
-  const failedLinksKey = `failed-link:${getClientIp(requestHeaders) ?? "unknown"}`;
-  if (isLimitReached(failedLinksKey, FAILED_LINK_LIMIT)) redirect("/error?reason=rate-limited");
+  const address = getClientIp(requestHeaders);
+  const failedLinksKey = `failed-link:${address}`;
+  if (address && !checkRateLimit(failedLinksKey, FAILED_LINK_LIMIT).allowed) {
+    redirect("/error?reason=rate-limited");
+  }
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
   if (error) {
-    checkRateLimit(failedLinksKey, FAILED_LINK_LIMIT);
     void logVisitorError(requestHeaders, "auth/confirm", error.message, { type });
     redirect(isSignupLink(type) ? expiredConfirmationHref(next) : "/error?reason=otp-failed");
   }
+  returnAttempt(failedLinksKey);
 
   if (type === "recovery") {
     const sep = next.includes("?") ? "&" : "?";

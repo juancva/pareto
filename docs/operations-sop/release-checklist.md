@@ -37,7 +37,11 @@ Run it before a production deploy, and the smoke test right after. Before the fi
     o.bucket_id = 'avatars'
     AND split_part(o.name, '/', 1) ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
     AND NOT EXISTS (
-      SELECT 1 FROM auth.users u WHERE u.id::text = split_part(o.name, '/', 1)
+      SELECT 1
+      FROM auth.users u
+      LEFT JOIN public.profiles p ON p.id = u.id
+      WHERE u.id::text = split_part(o.name, '/', 1)
+        AND (p.id IS NULL OR position(o.name IN COALESCE(p.avatar_url, '')) > 0)
     )
   )
   ORDER BY o.created_at;

@@ -61,7 +61,7 @@ describe("/confirm page", () => {
     ["recovery", "Continue"],
     ["invite", "Accept invitation"],
     ["magiclink", "Sign in"],
-    ["email_change", "Confirm new email"],
+    ["email_change", "Approve email change"],
   ])("opening a %s link only shows a button and leaves the code unused", async (type, label) => {
     await openLink({ token_hash: "hash", type });
 
