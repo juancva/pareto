@@ -195,6 +195,12 @@ jobs:
           SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
         run: pnpm turbo test:integration --filter=@repo/web
 
+      - name: The check that runs after a squash passes on the migrations
+        run: |
+          source scripts/local-ports.sh
+          docker exec -i "supabase_db_$(config_project_id supabase/config.toml)" \
+            psql -U postgres -d postgres < scripts/verify-post-squash-hardening.sql
+
   e2e:
     name: E2E tests (agent-browser, blocking on push-to-dev)
     runs-on: ubuntu-latest

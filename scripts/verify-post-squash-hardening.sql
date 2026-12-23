@@ -86,7 +86,7 @@ DECLARE
   ];
   sig text;
   realtime_policy_count int;
-  storage_public_count int;
+  storage_unsafe_count int;
 BEGIN
   FOREACH sig IN ARRAY fn_signatures LOOP
     IF has_function_privilege('authenticated', sig, 'EXECUTE')
@@ -111,17 +111,19 @@ BEGIN
       'POST-SQUASH HARDENING REGRESSED (Class B): realtime.messages is missing one of the 5 named topic policies (Admin realtime topics, App settings topic all authenticated, App settings topic anon, Legal pages topic public, Profile topic owner only); found % of 5. Private broadcasts are silently dropped.', realtime_policy_count;
   END IF;
 
-  SELECT count(*) INTO storage_public_count
+  SELECT count(*) INTO storage_unsafe_count
   FROM pg_policies
-  WHERE schemaname = 'storage' AND tablename = 'objects' AND cmd <> 'SELECT'
+  WHERE schemaname = 'storage' AND tablename = 'objects'
+    AND NOT (cmd = 'SELECT' AND qual ~ '''app-assets''')
     AND (
       roles <> '{authenticated}'
+      OR (cmd = 'SELECT' AND qual !~ 'foldername')
       OR concat(qual, with_check) !~
         CASE WHEN concat(qual, with_check) ~ '''app-assets''' THEN 'is_admin' ELSE 'is_active_user' END
     );
-  IF storage_public_count > 0 THEN
+  IF storage_unsafe_count > 0 THEN
     RAISE EXCEPTION
-      'POST-SQUASH HARDENING REGRESSED (Class C): % storage write policies accept signed-out or deactivated users. Restore them TO authenticated, each checking public.is_active_user(), or public.is_admin() for app-assets.', storage_public_count;
+      'POST-SQUASH HARDENING REGRESSED (Class C): % storage policies let in signed-out or deactivated users, or let one user list the files of another. Restore them TO authenticated, each checking public.is_active_user(), or public.is_admin() for app-assets; those that read files, temp or avatars also check the folder of the user.', storage_unsafe_count;
   END IF;
 
   FOREACH sig IN ARRAY d1_no_anon_no_auth LOOP
