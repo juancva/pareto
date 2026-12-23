@@ -101,7 +101,7 @@ vercel deploy  # re-deploy so SSR has the right SITE_URL
 Then let that URL call the Edge Functions. State the project ref and get a yes first; the command replaces the whole list, so include the origins it already had:
 
 ```bash
-supabase secrets set ALLOWED_ORIGINS="http://localhost:3000,<preview_url>" --remote=<ref>
+supabase secrets set ALLOWED_ORIGINS="http://localhost:<app-port>,<preview_url>" --remote=<ref>
 ```
 
 ## Smoke

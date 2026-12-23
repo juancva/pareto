@@ -157,7 +157,7 @@ After full run:
 - `apps/web/.env.local` has: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
 - `supabase/functions/.env` has: `RESEND_API_KEY`, `RESEND_FROM_EMAIL`
 - `pnpm dev:start` boots without "Missing env var" warnings
-- Sign-up form on `http://localhost:3000/sign-up` creates a row in remote Supabase auth.users AND triggers a Resend email to the test address
+- Sign-up form on `http://localhost:<app-port>/sign-up` (the port of `site_url` in `supabase/config.toml`) creates a row in remote Supabase auth.users AND triggers a Resend email to the test address
 
 Email smoke (after Step 4b):
 
