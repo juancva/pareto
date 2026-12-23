@@ -16,8 +16,8 @@ export default function EmailChangeEmail({ actionUrl, newEmail, ...brand }: Emai
   return (
     <EmailLayout
       {...brand}
-      title="Confirm your new email"
-      preview={`Confirm your new email address to update your ${brand.appName} account.`}
+      title="Approve your email change"
+      preview={`Approve the new email address of your ${brand.appName} account.`}
       footer={
         <>
           <Text style={styles.footer}>
@@ -40,16 +40,16 @@ export default function EmailChangeEmail({ actionUrl, newEmail, ...brand }: Emai
       }
     >
       <Text style={styles.paragraph}>
-        You requested an email change for your {brand.appName} account. Please confirm your new
-        email address:
+        You requested an email change for your {brand.appName} account. Please approve the new
+        address:
       </Text>
       <Text style={styles.paragraph}>{newEmail}</Text>
       <Text style={styles.paragraph}>
-        This link expires in 60 minutes. If you did not request this change, please contact us
-        immediately.
+        This link expires in 60 minutes. If you did not request this change, do not approve it and
+        contact us immediately.
       </Text>
       <Button href={actionUrl} style={styles.button}>
-        Confirm new email
+        Approve email change
       </Button>
     </EmailLayout>
   );

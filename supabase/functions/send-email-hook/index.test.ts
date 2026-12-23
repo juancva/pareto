@@ -272,6 +272,12 @@ Deno.test("a secure email change writes to both addresses, each with its own lin
     "current@example.com": "hash-for-current",
     "new@example.com": "hash-for-new",
   });
+  for (const { subject, html } of emails) {
+    assertEquals(subject, "Approve your email change");
+    assertStringIncludes(html, "Approve email change");
+    assertStringIncludes(html, "do not approve it");
+    assertStringIncludes(html, "new@example.com");
+  }
 });
 
 Deno.test("without secure email change only the new address gets a link", async () => {
