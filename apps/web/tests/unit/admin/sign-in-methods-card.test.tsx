@@ -90,5 +90,13 @@ it.each([
   finish(answer);
   await waitFor(() => expect(upsert).toHaveResolved());
   await waitFor(() => expect(screen.queryByRole("alertdialog") !== null).toBe(staysOpen));
-  if (staysOpen) expect(await screen.findByRole("button", { name: "Disable" })).toBeEnabled();
+  expect(toastError).not.toHaveBeenCalled();
+  if (!staysOpen) return;
+  expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TEXT.conflict);
+  expect(screen.getByRole("button", { name: "Disable" })).toBeEnabled();
+
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  fireEvent.click(screen.getByRole("switch"));
+  await screen.findByRole("alertdialog");
+  expect(screen.queryByRole("alert")).toBeNull();
 });

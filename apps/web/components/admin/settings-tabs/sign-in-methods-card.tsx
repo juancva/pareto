@@ -12,6 +12,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { FormAlert } from "@/components/form-alert";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -44,17 +45,27 @@ function useMagicLinkSetting() {
           onSaved?.();
         },
         onError: (error) => {
+          if (!value) return;
           toast.error("Could not update magic-link sign-in", { description: errorText(error) });
         },
       },
     );
   };
 
-  return { enabled, isLoading, isError, isSaving: upsert.isPending, setFlag };
+  return {
+    enabled,
+    isLoading,
+    isError,
+    isSaving: upsert.isPending,
+    saveError: upsert.error,
+    forgetSaveError: upsert.reset,
+    setFlag,
+  };
 }
 
 export function SignInMethodsCard() {
-  const { enabled, isLoading, isError, isSaving, setFlag } = useMagicLinkSetting();
+  const { enabled, isLoading, isError, isSaving, saveError, forgetSaveError, setFlag } =
+    useMagicLinkSetting();
   const [confirmingDisable, setConfirmingDisable] = useState(false);
 
   return (
@@ -94,6 +105,7 @@ export function SignInMethodsCard() {
                 if (value) {
                   setFlag(true);
                 } else {
+                  forgetSaveError();
                   setConfirmingDisable(true);
                 }
               }}
@@ -104,6 +116,7 @@ export function SignInMethodsCard() {
         <DisableMagicLinkDialog
           open={confirmingDisable}
           isSaving={isSaving}
+          error={saveError}
           onOpenChange={(open) => !isSaving && setConfirmingDisable(open)}
           onConfirm={(event) => {
             event.preventDefault();
@@ -118,6 +131,7 @@ export function SignInMethodsCard() {
 interface DisableMagicLinkDialogProps {
   open: boolean;
   isSaving: boolean;
+  error: Error | null;
   onOpenChange: (open: boolean) => void;
   onConfirm: (event: MouseEvent) => void;
 }
@@ -125,6 +139,7 @@ interface DisableMagicLinkDialogProps {
 function DisableMagicLinkDialog({
   open,
   isSaving,
+  error,
   onOpenChange,
   onConfirm,
 }: DisableMagicLinkDialogProps) {
@@ -139,6 +154,7 @@ function DisableMagicLinkDialog({
             can re-enable this at any time.
           </AlertDialogDescription>
         </AlertDialogHeader>
+        <FormAlert message={error && errorText(error)} />
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isSaving}>Cancel</AlertDialogCancel>
           <AlertDialogAction onClick={onConfirm} disabled={isSaving}>
