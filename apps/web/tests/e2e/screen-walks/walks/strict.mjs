@@ -93,7 +93,7 @@ export const walks = [
   },
   {
     id: "email-change-with-two-confirmations",
-    rows: ["N84", "extra:other address notice"],
+    rows: ["N84", "N153", "extra:other address notice"],
     async run({ make, check, device }) {
       const { page, user } = await signedIn(make, "double");
       const target = newEmail("double-new");
@@ -104,17 +104,23 @@ export const walks = [
       await page.fill('input[name="currentPassword"]', PASSWORD);
       await page.click("Change email");
       await page.see("Confirmation sent");
-      await page.shot("dialog-sent");
+      const sent = String(await page.js("document.querySelector('[role=dialog]').innerText"));
+      check("the dialog names the new address", sent.includes(target), sent);
+      check("the dialog names the current address", sent.includes(user.email), sent);
+      const facts = await page.shot("dialog-sent");
+      check("the dialog fits the screen", facts.dialogOut.length === 0 && facts.scrollWidth <= facts.clientWidth, facts);
       const toOld = linkIn(await mailTo(user.email));
       const toNew = linkIn(await mailTo(target));
       const [first, second] = device === "desktop" ? [toOld, toNew] : [toNew, toOld];
       await page.open(first);
-      await page.click("Confirm new email");
+      await page.see("Approve the change of the email of your account.");
+      await page.shot("approve");
+      await page.click("Approve email change");
       await page.see("This address is confirmed. To finish the change, open the link we sent to your other address.");
       await page.shot("other-address-pending");
       check("the address did not change yet", sql(`select email from auth.users where id='${user.id}'`) === user.email);
       await page.open(second);
-      await page.click("Confirm new email");
+      await page.click("Approve email change");
       await page.at("/portal");
       await page.shot("finished");
       check("after both links it changed", sql(`select email from auth.users where id='${user.id}'`) === target);

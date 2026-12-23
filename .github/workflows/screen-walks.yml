@@ -17,7 +17,6 @@ env:
   SEND_EMAIL_HOOK_SECRET: "v1,whsec_cGFyZXRvLWNpLXBsYWNlaG9sZGVyLW5vdC1hLXJlYWwtc2VjcmV0LTAwMA=="
   PROXY_PORT: "55321"
   PROXY_URL: "http://127.0.0.1:55321"
-  WALK_FILTER: "refused-fields|small-form"
 
 jobs:
   walks:
@@ -27,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [changes]
+        group: [auth, links, account, admin, strict, changes, dev]
     env:
       WALK_GROUP: ${{ matrix.group }}
     steps:
@@ -74,8 +73,8 @@ jobs:
         if: matrix.group == 'strict'
         run: |
           sed -i '/^\[auth.email\]$/,/^\[/ s/^enable_confirmations = false$/enable_confirmations = true/' supabase/config.toml
-          sed -i '/^\[auth.email\]$/,/^\[/ s/^double_confirm_changes = false$/double_confirm_changes = true/' supabase/config.toml
-          test "$(git diff --numstat supabase/config.toml | cut -f1)" = 6
+          grep -qx 'double_confirm_changes = true' supabase/config.toml
+          test "$(git diff --numstat supabase/config.toml | cut -f1)" = 5
           cat >> supabase/config.toml <<'TOML'
 
           [auth.external.github]

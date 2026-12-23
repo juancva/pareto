@@ -44,7 +44,7 @@ const PAGE_FACTS = `(() => {
 })()`;
 
 export class Browser {
-  constructor(walk, device, { suffix = "", initScript, timeZone, height } = {}) {
+  constructor(walk, device, { suffix = "", initScript, timeZone, height, address } = {}) {
     this.walk = walk;
     this.device = device;
     this.session = `w${process.pid}-${walk.id}-${device}${suffix}`.toLowerCase();
@@ -53,6 +53,7 @@ export class Browser {
     this.started = false;
     this.env = timeZone ? { TZ: timeZone } : {};
     this.height = height;
+    this.headers = address ? ["--headers", JSON.stringify({ "x-forwarded-for": address })] : [];
   }
 
   async run(args, timeoutMs = 45_000) {
@@ -81,7 +82,7 @@ export class Browser {
   async open(target) {
     await this.start();
     await this.declineCookies();
-    await this.run(["open", target.startsWith("http") ? target : `${APP}${target}`], 60_000);
+    await this.run([...this.headers, "open", target.startsWith("http") ? target : `${APP}${target}`], 60_000);
   }
 
   async declineCookies() {

@@ -4,8 +4,16 @@ import { consentsOf, currentVersions, publishLegal, signedIn, signedInAdmin } fr
 const password = 'input[name="password"]';
 const confirmPassword = 'input[name="confirmPassword"]';
 
-async function recoverySession(address) {
-  const link = await actionLink("recovery", address);
+const lateClock = new URL("../late-clock.js", import.meta.url).pathname;
+
+async function openRecovery(page, address) {
+  await page.open(await actionLink("recovery", address));
+  await page.click("Continue");
+  await page.at("/update-password");
+}
+
+async function addressWithTokensOf(owner) {
+  const link = await actionLink("recovery", owner);
   const token_hash = new URL(link, "http://x").searchParams.get("token_hash");
   const response = await fetch(`${process.env.SUPABASE_URL}/auth/v1/verify`, {
     method: "POST",
@@ -14,7 +22,7 @@ async function recoverySession(address) {
   });
   const { access_token, refresh_token } = await response.json();
   if (!access_token) throw new Error("no recovery session");
-  return `/update-password#access_token=${access_token}&refresh_token=${refresh_token}&type=recovery`;
+  return `/update-password#access_token=${access_token}&refresh_token=${refresh_token}&type=recovery&expires_in=3600&token_type=bearer`;
 }
 
 export const walks = [
@@ -75,12 +83,12 @@ export const walks = [
   {
     id: "recovery-on-a-slow-network",
     rows: ["N61"],
-    async run({ make, check }) {
+    async run({ make, check, note }) {
       const user = await createUser("slow");
-      const page = make();
+      const page = make({ initScript: lateClock });
       await page.open("/");
-      await faults.add({ id: "slow", path: "/auth/v1/user", who: "browser", delayMs: 9000 });
-      await page.open(await recoverySession(user.email));
+      await faults.add({ id: "slow", path: "/auth/v1/token", who: "browser", delayMs: 9000 });
+      await openRecovery(page, user.email);
       await sleep(1500);
       const facts = await page.shot("while-checking");
       check("the slow request was really held", (await faults.hits()).some(({ id }) => id === "slow"));
@@ -91,11 +99,14 @@ export const walks = [
       check("then the form", true);
 
       await faults.clear();
-      await faults.add({ id: "cut", path: "/auth/v1/user", who: "browser", abort: true });
-      const other = make();
+      await faults.add({ id: "cut", path: "/auth/v1/token", who: "browser", abort: true });
+      const other = make({ initScript: lateClock });
       await other.open("/");
-      await other.open(await recoverySession(user.email));
-      await other.see("We could not check your link", 45_000);
+      await openRecovery(other, user.email);
+      const began = Date.now();
+      await other.see("We could not check your link", 90_000);
+      note("seconds until it says so", Math.round((Date.now() - began) / 1000));
+      check("the cut request was really cut", (await faults.hits()).some(({ id }) => id === "cut"));
       await other.shot("could-not-check");
       check("a network failure is not called expired", !(await other.seesNow("Link expired")));
 
@@ -105,6 +116,32 @@ export const walks = [
       await none.see("Link expired");
       await none.shot("no-session");
       check("without a session it does say expired", true);
+    },
+  },
+  {
+    id: "tokens-in-the-address",
+    rows: ["new:session in the address"],
+    async run({ make, check }) {
+      const attacker = await createUser("tokens-owner");
+      const visitor = make();
+      await visitor.open("/");
+      await visitor.open(await addressWithTokensOf(attacker.email));
+      await visitor.see("Link expired");
+      await sleep(2000);
+      await visitor.shot("link-expired");
+      check("no password form", !(await visitor.has(confirmPassword)));
+      check("no session cookie", !(await visitor.js("/auth-token(\\.\\d+)?=/.test(document.cookie)")));
+      await visitor.open("/portal/dashboard");
+      await visitor.at("/login");
+      check("no session was opened", true);
+
+      const { page, user } = await signedIn(make, "tokens-visitor");
+      await page.open(await addressWithTokensOf(attacker.email));
+      await page.see("Link expired");
+      await sleep(2000);
+      await page.open("/portal/account/security");
+      await page.see(user.email);
+      check("a signed-in person keeps the own session", !(await page.seesNow(attacker.email)));
     },
   },
   {
@@ -221,23 +258,56 @@ export const walks = [
       await page.fill('input[name="currentPassword"]', "Wrong-password-1");
       await page.click("Change email");
       await page.see("Current password is incorrect.");
+      await sleep(400);
+      const focused = await page.js("document.activeElement.name || document.activeElement.tagName");
+      check("the focus is on the refused current password", focused === "currentPassword", focused);
       await page.shot("dialog-wrong-password");
       await page.fill('input[name="currentPassword"]', PASSWORD);
       await page.click("Change email");
       await page.see("Confirmation sent");
       await page.shot("dialog-sent");
       const link = linkIn(await mailTo(target));
+      check("the current address gets its own link", linkIn(await mailTo(user.email)) !== link);
       await page.open(link);
-      await page.see("Confirm this address as the new email");
+      await page.see("Approve the change of the email of your account.");
       await page.shot("confirm");
-      await page.click("Confirm new email");
+      await page.click("Approve email change");
       await page.at("/portal");
       await page.shot("changed");
-      check("the address changed", sql(`select email from auth.users where id='${user.id}'`) === target);
+      check("without required confirmations the new address is enough", sql(`select email from auth.users where id='${user.id}'`) === target);
       await page.open("/portal/account/security");
       await page.see(target);
       await page.shot("security-shows-new-address");
       check("the profile has the new address too", sql(`select email from public.profiles where id='${user.id}'`) === target);
+    },
+  },
+  {
+    id: "too-many-failed-links",
+    rows: ["new:failed link limit"],
+    async run({ make, check, device }) {
+      const address = device === "desktop" ? "203.0.113.10" : "203.0.113.11";
+      const page = make({ address });
+      for (let attempt = 1; attempt <= 5; attempt += 1) {
+        await page.open(`/confirm?token_hash=walk-dead-link-${device}-${attempt}&type=recovery`);
+        await page.click("Continue");
+        await page.at("/error?reason=otp-failed");
+      }
+      check("the first five failed links say the link is invalid", await page.seesNow("This link is invalid or has expired"));
+      const user = await createUser("limited");
+      const link = await actionLink("recovery", user.email);
+      await page.open(link);
+      await page.click("Continue");
+      await page.at("/error?reason=rate-limited");
+      await page.see("Too many attempts. Please wait a moment and try again.");
+      const facts = await page.shot("rate-limited");
+      check("the text fits the screen", facts.scrollWidth <= facts.clientWidth, facts);
+      check("it does not call the link expired", !(await page.seesNow("invalid or has expired")));
+      const elsewhere = make();
+      await elsewhere.open(link);
+      await elsewhere.click("Continue");
+      await elsewhere.at("/update-password");
+      await elsewhere.see("Save new password");
+      check("another address is not limited and the link was not spent", true);
     },
   },
 ];
