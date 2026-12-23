@@ -160,16 +160,21 @@ describe("SignUpForm", () => {
       expect(screen.getByRole("checkbox")).toBeChecked();
     });
 
-    it("lets the person in and raises an alert when the consent is refused", async () => {
-      mockRecordConsent.mockResolvedValue({ data: null, error: { code: "invalid_input" } });
+    it.each([
+      ["the session is gone", async () => ({ data: null, error: { code: "auth_required" } }), 1],
+      ["the network fails", () => Promise.reject(new TypeError("Failed to fetch")), 1],
+      [
+        "the server already alerted",
+        async () => ({ data: null, error: { code: "unexpected" } }),
+        0,
+      ],
+    ])("lets the person in when the consent is lost because %s", async (_why, answer, alerts) => {
+      mockRecordConsent.mockImplementation(answer);
       submitSignUp("3,2");
       await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/portal/team"));
-      await waitFor(() =>
-        expect(reportError).toHaveBeenCalledExactlyOnceWith(
-          expect.objectContaining({ message: "The consent was not recorded" }),
-          expect.objectContaining({ source: "sign-up.consent" }),
-        ),
-      );
+      await waitFor(() => expect(mockInvoke).toHaveBeenCalled());
+      const sources = vi.mocked(reportError).mock.calls.map(([, details]) => details?.source);
+      expect(sources.filter((source) => source === "sign-up.consent")).toHaveLength(alerts);
     });
 
     it("leaves the consent to the emailed link when the email must be confirmed first", async () => {
