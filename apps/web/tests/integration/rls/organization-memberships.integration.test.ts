@@ -313,6 +313,47 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
     expect(rename.error?.code).toBe(DENIED);
   });
 
+  it.each(["reactivate_user", "deactivate_user"])(
+    "%s refuses an admin who lost access while it waited",
+    async (action) => {
+      const admin = await createUser("losing-access");
+      await service.from("profiles").update({ app_role: "admin" }).eq("id", admin.id);
+      expect((await pause(ben)).error).toBeNull();
+
+      const deactivation = commitOnceSomeoneWaits(`
+        select 1 from public.organizations where id = '${benOrg}' for no key update;
+        set local app.bypass_columns = 'is_active,deactivated_at';
+        update public.profiles set is_active = false, deactivated_at = now() where id = '${admin.id}'
+      `);
+      const [change] = await Promise.all([
+        vi
+          .waitUntil(isHoldingItsLocks, { timeout: 5_000 })
+          .then(() => admin.client.rpc(action, { p_user_id: ben.id })),
+        deactivation,
+      ]);
+      expect(change.error?.code).toBe(DENIED);
+    },
+  );
+
+  it("does not let anyone reactivate themselves", async () => {
+    const admin = await createUser("own-return");
+    await service.from("profiles").update({ app_role: "admin" }).eq("id", admin.id);
+    const own = await admin.client.rpc("reactivate_user", { p_user_id: admin.id });
+    expect(own.error?.code).toBe(DENIED);
+  });
+
+  it("keeps the last active owner of two organizations whose other owners need each other", async () => {
+    const carla = await createUser("last-active-owner");
+    for (const organizationId of [anaOrg, benOrg]) {
+      await setMembership(service, organizationId, carla.id, "owner");
+    }
+    await setMembership(service, anaOrg, ben.id, "member");
+    await setMembership(service, benOrg, ana.id, "member");
+    for (const owner of [ana, ben]) expect((await pause(owner)).error).toBeNull();
+
+    expect((await service.auth.admin.deleteUser(carla.id)).error).not.toBeNull();
+  });
+
   it("deactivates two people who share two organizations at once without a deadlock", async () => {
     const admin = await createUser("app-admin");
     await service.from("profiles").update({ app_role: "admin" }).eq("id", admin.id);

@@ -190,6 +190,10 @@ BEGIN
   END IF;
 
   PERFORM public.lock_organizations_of(p_user_id);
+  IF NOT public.is_admin() THEN
+    RAISE EXCEPTION 'Access denied'
+      USING ERRCODE = '42501';
+  END IF;
 
   SELECT id, is_active
   INTO v_current_state
@@ -625,6 +629,8 @@ BEGIN
 END;
 $function$;
 
+COMMENT ON FUNCTION public.update_my_profile(text, text, text, text, text, boolean, boolean, boolean, boolean) IS 'Updates the caller''s own profile. A new first name also renames the organization they created, while they own it and nobody has customized the name.';
+
 DROP FUNCTION public.update_my_organization_name(text);
 
 CREATE FUNCTION public.update_organization_name(p_org_id uuid, p_name text)
@@ -710,7 +716,6 @@ BEGIN
     FROM public.organization_members mine
     CROSS JOIN LATERAL (
       SELECT count(*) AS members,
-             count(*) FILTER (WHERE m.org_role = 'owner') AS owners,
              count(*) FILTER (WHERE p.deactivated_at IS NULL) AS active_members,
              count(*) FILTER (WHERE p.deactivated_at IS NULL AND m.org_role = 'owner') AS active_owners
       FROM public.organization_members m
@@ -722,9 +727,10 @@ BEGIN
     WHERE mine.user_id = OLD.id
       AND mine.org_role = 'owner'
       AND mine.deleted_at IS NULL
+      AND others.active_owners = 0
       AND (
-        (OLD.deactivated_at IS NULL AND others.active_members > 0 AND others.active_owners = 0)
-        OR (v_goes_for_good AND others.members > 0 AND others.owners = 0)
+        (OLD.deactivated_at IS NULL AND others.active_members > 0)
+        OR (v_goes_for_good AND others.members > 0)
       )
   ) THEN
     RAISE EXCEPTION 'The organization still has members and this is its only owner'
@@ -735,7 +741,7 @@ BEGIN
 END;
 $function$;
 
-COMMENT ON FUNCTION public.keep_organization_owner() IS 'Refuses with ORG01 what would leave the active members of any of the person''s Organizations without an active owner. An owner who is deleted, hard or soft, cannot come back, so then deactivated members count too: one of them could be reactivated into an Organization without owner. Locks the Organizations first, in id order, like every function that changes a Membership.';
+COMMENT ON FUNCTION public.keep_organization_owner() IS 'Refuses with ORG01 what would leave the active members of any of the person''s Organizations without an active owner. An owner who is deleted, hard or soft, cannot come back, so then deactivated members count too, but a deactivated owner does not: two of them could each need the other to return first. Locks the Organizations first, in id order, like every function that changes a Membership.';
 
 CREATE TRIGGER keep_organization_owner_on_delete
   BEFORE DELETE ON public.profiles
@@ -896,7 +902,16 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
+  IF p_user_id = (SELECT auth.uid()) THEN
+    RAISE EXCEPTION 'Cannot reactivate yourself'
+      USING ERRCODE = '42501';
+  END IF;
+
   PERFORM public.lock_organizations_of(p_user_id);
+  IF NOT public.is_admin() THEN
+    RAISE EXCEPTION 'Access denied'
+      USING ERRCODE = '42501';
+  END IF;
 
   SELECT id, is_active
   INTO v_current_state
