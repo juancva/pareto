@@ -40,7 +40,7 @@ service role may also read one row by key, after its own access check.
 
 A function that writes for a signed-in user rejects a deactivated one, whose token may not have expired yet.
 Call `require_active_user()` first, which returns the user id. A function that needs a role reads it from
-`is_admin()`, or from `profiles` with `deactivated_at IS NULL`.
+`is_admin()`, or from `my_memberships()` for an organization; both already refuse a deactivated user.
 
 ---
 
@@ -135,14 +135,14 @@ $$;
 
 ### Project baseline
 
-- Admin checks in policies use the `SECURITY DEFINER` helper `is_admin()`. A table that belongs to an organization has an `organization_id` column, and its policies call `is_org_member(organization_id)` or `is_org_admin(organization_id)`, the only two functions that decide (ADR-0143). A test fails when one does not. They read `organization_members` without going through its own policy, which would recurse.
-- A function about an organization receives its id and checks it with the same two functions. One that also receives a record id filters by that id **and** by `organization_id`. Clients name the organization in their filter too, so the policy runs on few rows.
+- Admin checks in policies use the `SECURITY DEFINER` helper `is_admin()`. A table that belongs to an organization has an `organization_id` column, and its read policy is `organization_id IN (SELECT organization_id FROM public.my_memberships())`. That function is the only place that decides (ADR-0143), and in this form it runs once per query, not once per row. A test fails when a policy does not use it. It reads `organization_members` without going through its own policy, which would recurse.
+- A function about an organization receives its id. To write, it starts with `lock_organization_as_member()`, which locks the organization and then returns the caller's current role, so a person removed a moment before is refused. To read, it asks `is_org_admin()` or `my_memberships()`. One that also receives a record id filters by that id **and** by `organization_id`.
 - Roles change only through `update_member_role()` and `update_user_app_role()`. `protect_profile_fields()` rejects a direct update of `app_role` from any role except `service_role`; clients have no write grant on `organization_members`.
 - SELECT policies filter soft-deleted rows themselves, so no caller can forget to.
 - A `user_files` row points only at `files` or `temp`, inside its owner's folder. A trigger enforces it, because a `CHECK ... NOT VALID` also runs on every later update of an old row and would block the deletion of its user.
 - Nobody inserts into `profiles`: the signup trigger creates the row.
 - A user reads only their own `profiles` row. Other members come from `get_organization_members()`, which returns only the columns a colleague may see.
-- `update_member_role()` and `remove_organization_member()` lock the organization row before they look for another active owner, so two owners who go at once cannot leave it without one. They refuse with `ORG01`, even when the owner is alone. The `keep_organization_owner` triggers do the same in each of the person's organizations, locked in id order, when an owner is deleted or deactivated, and refuse while other active members remain; for a deletion, deactivated members count too, because one could be reactivated. To close an organization, delete its members first. Whatever changes an owner locks the organization before the profile, or two calls can deadlock. Deleting a user through Supabase Auth is the exception, because it locks the profile first: if it meets another change of the same owner, Postgres aborts one of the two, no data is lost, and you try again. Supabase Auth also hides `ORG01` behind "Database error deleting user".
+- `update_member_role()` and `remove_organization_member()` lock the organization row before they look for another active owner, so two owners who go at once cannot leave it without one. They refuse with `ORG01`, even when the owner is alone. The `keep_organization_owner` triggers do the same in each of the person's organizations, locked in id order, when an owner is deleted or deactivated, and refuse while other active members remain. A member who is not an owner cannot be reactivated either until the organization has an active owner. For a deletion, deactivated members count too, because one could be reactivated. To close an organization, delete its members first. Whatever changes an owner locks the organization before the profile, or two calls can deadlock. Deleting a user through Supabase Auth is the exception, because it locks the profile first: if it meets another change of the same owner, Postgres aborts one of the two, no data is lost, and you try again. Supabase Auth also hides `ORG01` behind "Database error deleting user".
 - `anon` gets EXECUTE only on functions a visitor needs. Supabase grants it by default on new functions, so revoke it. An `anon` grant on a logging function lets anyone fill the tables or write false audit entries.
 
 ### Accepted risks

@@ -1,12 +1,12 @@
 // @vitest-environment node
 
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { orgRoleOf, ownOrganizationId, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { runSqlLocally } from "@/tests/utils/run-sql";
+import { commitOnceSomeoneWaits, isHoldingItsLocks, runSqlLocally } from "@/tests/utils/run-sql";
 import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -62,6 +62,12 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
       p_user_id: target.id,
       p_new_role: orgRole,
     });
+
+  const pause = (user: TestUser) =>
+    service
+      .from("profiles")
+      .update({ is_active: false, deactivated_at: new Date().toISOString() })
+      .eq("id", user.id);
 
   async function visibleOrganizations(user: TestUser) {
     const { data, error } = await user.client.from("organizations").select("id");
@@ -222,10 +228,7 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
 
     const paused = await createUser("paused");
     await setMembership(service, benOrg, paused.id, "owner");
-    await service
-      .from("profiles")
-      .update({ is_active: false, deactivated_at: new Date().toISOString() })
-      .eq("id", paused.id);
+    expect((await pause(paused)).error).toBeNull();
     expect((await remove(ben, benOrg, ben)).error?.code).toBe(NEEDS_OWNER);
     expect(await orgRoleOf(service, benOrg, ben.id)).toBe("owner");
   });
@@ -253,17 +256,61 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
   });
 
   it("refuses to deactivate or delete the only owner of any of their organizations", async () => {
-    const third = await createUser("colleague");
-    await setMembership(service, benOrg, third.id, "member");
-    await setMembership(service, anaOrg, ben.id, "member");
+    const { data: shared, error } = await service
+      .from("organizations")
+      .insert({ name: "Shared", slug: `shared-${randomUUID()}` })
+      .select("id")
+      .single();
+    if (error) throw new Error(`organization fixture failed: ${error.message}`);
+    await setMembership(service, shared.id, ben.id, "owner");
+    await setMembership(service, shared.id, ana.id, "member");
 
-    const deactivated = await service
-      .from("profiles")
-      .update({ is_active: false, deactivated_at: new Date().toISOString() })
-      .eq("id", ben.id);
-    expect(deactivated.error?.code).toBe(NEEDS_OWNER);
-    expect((await service.auth.admin.deleteUser(ben.id)).error).not.toBeNull();
-    expect(await orgRoleOf(service, benOrg, ben.id)).toBe("owner");
+    try {
+      for (const organizationId of [shared.id, benOrg]) {
+        expect((await pause(ben)).error?.code).toBe(NEEDS_OWNER);
+        expect((await service.auth.admin.deleteUser(ben.id)).error).not.toBeNull();
+        await setMembership(service, benOrg, ana.id, "member");
+        if (organizationId === shared.id) {
+          await setMembership(service, shared.id, ana.id, "owner");
+        }
+      }
+      expect(await orgRoleOf(service, benOrg, ben.id)).toBe("owner");
+    } finally {
+      await service.from("organizations").delete().eq("id", shared.id);
+    }
+  });
+
+  it("does not let a member back in while no owner is active", async () => {
+    const admin = await createUser("reactivating-admin");
+    await service.from("profiles").update({ app_role: "admin" }).eq("id", admin.id);
+    const member = await createUser("returning");
+    await setMembership(service, benOrg, member.id, "member");
+    expect((await pause(member)).error).toBeNull();
+    expect((await pause(ben)).error).toBeNull();
+    const reactivate = (user: TestUser) =>
+      admin.client.rpc("reactivate_user", { p_user_id: user.id });
+
+    expect((await reactivate(member)).error?.code).toBe(NEEDS_OWNER);
+    expect((await reactivate(ben)).error).toBeNull();
+    expect((await reactivate(member)).error).toBeNull();
+  });
+
+  it("refuses a rename that waited while its author was removed", async () => {
+    await setMembership(service, benOrg, ana.id, "admin");
+    const removal = commitOnceSomeoneWaits(`
+      select 1 from public.organizations where id = '${benOrg}' for no key update;
+      update public.organization_members set deleted_at = now()
+      where organization_id = '${benOrg}' and user_id = '${ana.id}' and deleted_at is null
+    `);
+    const [rename] = await Promise.all([
+      vi
+        .waitUntil(isHoldingItsLocks, { timeout: 5_000 })
+        .then(() =>
+          ana.client.rpc("update_organization_name", { p_org_id: benOrg, p_name: "Too late" }),
+        ),
+      removal,
+    ]);
+    expect(rename.error?.code).toBe(DENIED);
   });
 
   it("deactivates two people who share two organizations at once without a deadlock", async () => {
@@ -298,7 +345,7 @@ it.skipIf(!RUN)("every policy of a table with an organization asks for a members
           and c.column_name = 'organization_id'
       ))
       and p.tablename <> 'profiles'
-      and concat(p.qual, ' ', p.with_check) !~ 'is_org_(member|admin)\\('
+      and concat(p.qual, ' ', p.with_check) !~ '(my_memberships|is_org_admin)\\('
   `);
   expect(JSON.parse(unguarded)).toEqual([]);
 });

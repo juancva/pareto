@@ -33,7 +33,7 @@ export const ERROR_TEXT = {
   cannot_change_own_role: "You can't change your own role. Ask another admin to do it.",
   cannot_deactivate_self: "You can't deactivate your own account.",
   organization_needs_owner:
-    "This is the only owner of an organization with other members. Make another member an owner first.",
+    "An organization needs an active owner. Make someone else an owner first, or reactivate the owner it has.",
 
   legal_page_empty: "Write the text of the page before you publish it.",
 

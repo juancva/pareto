@@ -9,7 +9,7 @@ A person's sign-in identity.
 _Avoid_: Account, customer, client
 
 **Profile**:
-The product's information about one User: name, avatar and roles. Every User has exactly one.
+The product's information about one User: name, avatar and App Role. Every User has exactly one.
 _Avoid_: Account, user record
 
 **App Role**:

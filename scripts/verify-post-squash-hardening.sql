@@ -50,8 +50,9 @@ DECLARE
     'public.create_user_file(uuid, text, text, text, bigint, text, text)',
     'public.get_leftover_uploads()',
     'public.keep_organization_owner()',
-    'public.get_my_organization_id()',
-    'public.current_org_role(uuid)',
+    'public.lock_organization_as_member(uuid)',
+    'public.lock_organizations_of(uuid)',
+    'public.need_active_owner_to_return()',
     'public.has_other_active_owner(uuid, uuid)',
     'public.keep_file_in_owner_folder()'
   ];
@@ -59,7 +60,7 @@ DECLARE
     'public.is_admin()',
     'public.is_active_user()',
     'public.is_org_admin(uuid)',
-    'public.is_org_member(uuid)',
+    'public.my_memberships()',
     'public.admin_update_user_profile(uuid, text, text, text, boolean, timestamp with time zone)',
     'public.update_user_app_role(uuid, text, timestamp with time zone)',
     'public.update_member_role(uuid, text, uuid)',

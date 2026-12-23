@@ -333,7 +333,6 @@ export type Database = {
           id: string;
           org_role: string;
           organization_id: string;
-          updated_at: string;
           user_id: string;
         };
         ComputedFields: never;
@@ -344,7 +343,6 @@ export type Database = {
           id?: string;
           org_role: string;
           organization_id: string;
-          updated_at?: string;
           user_id: string;
         };
         Update: {
@@ -354,7 +352,6 @@ export type Database = {
           id?: string;
           org_role?: string;
           organization_id?: string;
-          updated_at?: string;
           user_id?: string;
         };
         Relationships: [
@@ -681,7 +678,6 @@ export type Database = {
         };
         Returns: Json;
       };
-      current_org_role: { Args: { p_org_id: string }; Returns: string };
       custom_access_token_hook: { Args: { event: Json }; Returns: Json };
       deactivate_user: { Args: { p_user_id: string }; Returns: Json };
       get_admin_audit_logs: {
@@ -744,7 +740,6 @@ export type Database = {
         }[];
       };
       get_legal_page: { Args: { p_slug: string }; Returns: Json };
-      get_my_organization_id: { Args: Record<PropertyKey, never>; Returns: string };
       get_my_profile: { Args: Record<PropertyKey, never>; Returns: Json };
       get_notification_flag: { Args: { p_key: string }; Returns: boolean };
       get_notification_flags: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -776,8 +771,9 @@ export type Database = {
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_last_active_admin: { Args: { p_user_id: string }; Returns: boolean };
       is_org_admin: { Args: { p_org_id: string }; Returns: boolean };
-      is_org_member: { Args: { p_org_id: string }; Returns: boolean };
       is_valid_entity_type: { Args: { p_value: string }; Returns: boolean };
+      lock_organization_as_member: { Args: { p_org_id: string }; Returns: string };
+      lock_organizations_of: { Args: { p_user_id: string }; Returns: undefined };
       log_analytics_event: {
         Args: {
           p_event_name?: string;
@@ -835,6 +831,13 @@ export type Database = {
           p_success: boolean;
         };
         Returns: undefined;
+      };
+      my_memberships: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          org_role: string;
+          organization_id: string;
+        }[];
       };
       only_unlinks_deleted_users: {
         Args: { p_columns: string[]; p_new: Json; p_old: Json };
