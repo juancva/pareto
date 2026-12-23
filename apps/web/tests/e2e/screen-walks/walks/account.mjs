@@ -80,12 +80,16 @@ const HOW_TO_PRESS = {
 
 async function followResetHint(page, check, address, name) {
   const href = await page.js(`${RESET_LINK}.href`);
-  check(`${name}: the link carries the address`, new URL(href).searchParams.get("email") === address, href);
+  check(`${name}: the link has no address in it`, new URL(href).pathname === "/forgot-password" && new URL(href).search === "", href);
   await page.click("Reset it by email", { role: "link" });
   await page.at("/forgot-password");
   await until("the email field", () => page.has('input[name="email"]'));
   const value = await page.js("document.querySelector('input[name=email]').value");
-  check(`${name}: the address is filled in`, value === address, value);
+  check(`${name}: the email field is empty`, value === "", value);
+  const url = await page.url();
+  check(`${name}: the page address has no email`, url === "/forgot-password", url);
+  const asked = await page.js(`performance.getEntriesByType('resource').map(({ name }) => name).filter((name) => decodeURIComponent(name).includes(${JSON.stringify(address)}))`);
+  check(`${name}: no request carries the email in its address`, Array.isArray(asked) && asked.length === 0, asked);
   check(`${name}: the page can be clicked after leaving the dialog`, (await page.js("getComputedStyle(document.body).pointerEvents")) !== "none");
 }
 
@@ -519,6 +523,8 @@ export const walks = [
       await openPassword(page);
       await page.see(RESET_HINT);
       await followResetHint(page, check, person.email, "without a password");
+      await page.shot("empty-reset-form");
+      await page.fill('input[name="email"]', person.email);
       sql(`update auth.users set recovery_sent_at = now() - interval '2 minutes' where id='${person.id}'`);
       await page.click("Send reset email");
       await page.see("Check your email");
