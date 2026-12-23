@@ -1,5 +1,6 @@
 import "server-only";
 
+import { CARD_LIKE_RE } from "@/lib/sanitization/regex";
 import { scrub, scrubText, scrubUrls, DB_POLICY, type ScrubPolicy } from "@/lib/sanitization/scrub";
 
 export const REDACTED = DB_POLICY.redactionToken;
@@ -11,8 +12,16 @@ const readStrictMode = (): boolean => {
   return STRICT_TRUE_VALUES.has(raw);
 };
 
+function passesLuhn(run: string): boolean {
+  const digits = run.replace(/\D/g, "").split("").map(Number).reverse();
+  const doubled = digits.map((digit, index) => (index % 2 ? digit * 2 : digit));
+  return doubled.reduce((sum, value) => sum + (value > 9 ? value - 9 : value), 0) % 10 === 0;
+}
+
 export function scrubMessage(text: string): string {
-  return scrubText(scrubUrls(text, DB_POLICY), DB_POLICY);
+  return scrubText(scrubUrls(text, DB_POLICY), DB_POLICY).replace(CARD_LIKE_RE, (run) =>
+    passesLuhn(run) ? REDACTED : run,
+  );
 }
 
 export interface SanitizeOpts {

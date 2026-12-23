@@ -288,7 +288,6 @@ describe("sanitize: freeform-string regex scrub (defense in depth)", () => {
 
   it.each([
     ["the service key", "Invalid key sb_secret_Ab1-x_9 sent", `Invalid key ${REDACTED} sent`],
-    ["a card number", "Declined 4111111111111111 today", `Declined ${REDACTED} today`],
     [
       "a link token",
       "Unknown field token_hash=pkce_ab12 here",
@@ -299,9 +298,21 @@ describe("sanitize: freeform-string regex scrub (defense in depth)", () => {
     expect(sanitize({ detail: text })).toEqual({ detail: scrubbed });
   });
 
-  it("keeps the id of a user that ends in twelve digits", () => {
-    const text = "No profile for 00000000-0000-4000-8000-000000000001";
-    expect(scrubMessage(text)).toBe(text);
+  it.each(["4111111111111111", "4111 1111 1111 1111", "3782-822463-10005"])(
+    "strips the card number %s from a message only",
+    (card) => {
+      expect(scrubMessage(`Declined ${card} today`)).toBe(`Declined ${REDACTED} today`);
+      expect(sanitize({ detail: card })).toEqual({ detail: card });
+    },
+  );
+
+  it.each([
+    ["a phone number", "+573001234567"],
+    ["a time in milliseconds", "1766400000000"],
+    ["the id of a provider", "4111111111111112"],
+    ["the id of a user", "00000000-0000-4000-8000-000000000001"],
+  ])("keeps %s, which is no card", (_what, number) => {
+    expect(scrubMessage(`Failed for ${number} today`)).toBe(`Failed for ${number} today`);
   });
 
   it("scrubMessage leaves questions and paths without a query alone", () => {
