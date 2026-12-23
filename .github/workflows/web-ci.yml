@@ -282,7 +282,7 @@ jobs:
           npx supabase@$SUPABASE_CLI stop
           npx supabase@$SUPABASE_CLI start
 
-      - name: E2E test of the sign-up with email confirmation
+      - name: E2E tests of the sign-up and the email change with email confirmation
         env:
           CI: "true"
           E2E: "1"
@@ -290,7 +290,7 @@ jobs:
           SUPABASE_URL: ${{ env.API_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
           SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
-        run: pnpm --filter @repo/web exec vitest run tests/e2e/auth/signup-confirmation.spec.ts
+        run: pnpm --filter @repo/web exec vitest run tests/e2e/auth/signup-confirmation.spec.ts tests/e2e/auth/email-change.spec.ts
 
       - name: Upload agent-browser artifacts on failure
         if: failure()

@@ -47,7 +47,7 @@ Test users and local services: [operations-sop/local-setup.md](operations-sop/lo
 - What happens to the content they created. Today nothing changes.
 - Whether you also need deletion. Deactivation keeps the personal data, so it does not cover a legal request to be forgotten, and no delete flow exists.
 
-A deactivated user's token stays valid until it expires (one hour). `requireActiveUser()` in the layouts is what blocks them, so any new layout with private pages must call it too.
+A deactivated user's token stays valid until it expires (one hour). `requireActiveUser()` in the layouts is what blocks them, so any new layout with private pages must call it too. They can also sign in again, only to learn that the account is deactivated: a policy that lets a user read private data checks `is_active_user()`, as the ones of `user_files` do.
 
 ## Make it yours
 
@@ -93,6 +93,7 @@ additional_redirect_urls = ["https://<FILL_IN_PROD_DOMAIN>/**"]
 enable_confirmations = true
 secure_password_change = true
 require_current_password = true
+double_confirm_changes = true
 max_frequency = "60s"
 
 [remotes.production.auth.sessions]
@@ -100,6 +101,7 @@ timebox = "8h"
 inactivity_timeout = "30m"
 ```
 
+- Keep `enable_confirmations` and `double_confirm_changes` on together: without the first, Supabase Auth ignores the second, and a stolen session can move the account to another address with one link.
 - Session limits: `8h` and `30m` for financial or health data, `12h` and `1h` for internal tools, `24h` and `8h` for consumer products.
 - Invite-only app: set `enable_signup = false` in `[remotes.production.auth]` and `[remotes.production.auth.email]`.
 

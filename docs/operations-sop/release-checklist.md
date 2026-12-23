@@ -50,6 +50,7 @@ Run it before a production deploy, and the smoke test right after. Before the fi
 **Auth and email**
 
 - [ ] The `app_role` hook and the send-email hook are enabled in the dashboard
+- [ ] "Confirm email" and "Secure email change" are both on in the dashboard. Without either one, a stolen session can move the account to another address
 - [ ] The "Email address changed" notification is on in the dashboard
 - [ ] The sending domain is verified in Resend, with SPF, DKIM and DMARC
 
