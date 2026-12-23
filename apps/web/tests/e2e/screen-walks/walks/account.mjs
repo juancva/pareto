@@ -47,9 +47,15 @@ const WATCH_PRESSES = `(() => {
   return true;
 })()`;
 
-async function openResetHint(page, name) {
+const middleOf = (page, element) => page.js(`(() => { const r = ${element}.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`);
+
+async function openResetHint(page, name, way) {
   await page.open("/portal/account/security");
-  await page.press(`[data-testid="${name}-trigger"]`);
+  const trigger = `[data-testid="${name}-trigger"]`;
+  await until(trigger, () => page.has(trigger));
+  await sleep(1500);
+  if (way === "finger") await page.tap(await middleOf(page, `document.querySelector('${trigger}')`));
+  else await page.press(trigger);
   await until("the dialog", () => page.has('input[name="currentPassword"]'));
   await page.see(RESET_HINT);
   await sleep(700);
@@ -73,14 +79,14 @@ const HOW_TO_PRESS = {
 };
 
 async function followResetHint(page, check, address, name) {
+  const href = await page.js(`${RESET_LINK}.href`);
+  check(`${name}: the link carries the address`, new URL(href).searchParams.get("email") === address, href);
   await page.click("Reset it by email", { role: "link" });
   if (!(await arrived(page, 4000))) {
     page.walk.notes.push(`${name}: the first click did not open the link, clicked again`);
     await page.click("Reset it by email", { role: "link" });
   }
   await page.at("/forgot-password");
-  const url = await page.url();
-  check(`${name}: the link carries the address`, new URL(url, "http://x").searchParams.get("email") === address, url);
   await until("the email field", () => page.has('input[name="email"]'));
   const value = await page.js("document.querySelector('input[name=email]').value");
   check(`${name}: the address is filled in`, value === address, value);
@@ -492,9 +498,9 @@ export const walks = [
       const ways = device === "mobile" ? ["finger", "mouse"] : ["mouse", "keyboard"];
       for (const name of ["change-password", "change-email"]) {
         for (const way of ways) {
-          await openResetHint(page, name);
+          await openResetHint(page, name, way);
           await page.js(WATCH_PRESSES);
-          const point = await page.js(`(() => { const r = ${RESET_LINK}.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`);
+          const point = await middleOf(page, RESET_LINK);
           await HOW_TO_PRESS[way](page, point);
           const opened = await arrived(page, 6000);
           const presses = await page.js("window.__presses ?? null");
@@ -517,6 +523,7 @@ export const walks = [
       await openPassword(page);
       await page.see(RESET_HINT);
       await followResetHint(page, check, person.email, "without a password");
+      sql(`update auth.users set recovery_sent_at = now() - interval '2 minutes' where id='${person.id}'`);
       await page.click("Send reset email");
       await page.see("Check your email");
       await page.shot("email-sent");

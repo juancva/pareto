@@ -191,7 +191,11 @@ export class Browser {
       const { targetInfos } = await send("Target.getTargets");
       const target = targetInfos.find(({ type, url }) => type === "page" && url.startsWith(APP));
       const { sessionId } = await send("Target.attachToTarget", { targetId: target.targetId, flatten: true });
-      await send("Input.synthesizeTapGesture", { x, y, duration: 80, gestureSourceType: "touch" }, sessionId);
+      await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 }, sessionId);
+      await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] }, sessionId);
+      await sleep(80);
+      await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }, sessionId);
+      await sleep(600);
     } finally {
       socket.close();
     }
