@@ -3,6 +3,7 @@ import { getActionVariant } from "@/lib/admin/utils";
 
 describe("getActionVariant", () => {
   it.each([
+    ["signup", "success"],
     ["user.signup", "success"],
     ["profile.created", "success"],
     ["user.reactivated", "success"],

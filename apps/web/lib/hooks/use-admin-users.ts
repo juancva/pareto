@@ -86,8 +86,8 @@ function useReactivateUser() {
 
 function useResetUserPassword() {
   return useMutation({
-    mutationFn: async ({ email }: { userId: string; email: string }) =>
-      unwrapAction(await sendPasswordResetEmailAction({ email })),
+    mutationFn: async (userId: string) =>
+      unwrapAction(await sendPasswordResetEmailAction({ userId })),
     onError: (err) => reportFailure("admin.reset-password", err),
   });
 }
