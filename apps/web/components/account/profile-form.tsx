@@ -120,7 +120,11 @@ function useProfileEditor(profile: Profile) {
       lastName: lastName.value,
     });
     setFieldErrors(parsed.success ? {} : firstErrorByField<FieldKey>(parsed.error.issues));
-    if (!parsed.success) return;
+    if (!parsed.success) {
+      const isFirstNameRefused = parsed.error.issues.some(({ path }) => path[0] === "firstName");
+      document.getElementById(isFirstNameRefused ? "first-name" : "last-name")?.focus();
+      return;
+    }
 
     try {
       await save(parsed.data);
