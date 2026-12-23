@@ -28,12 +28,7 @@ function opensLogin({ method, nextUrl }: NextRequest): boolean {
 
 function destinationAfterLogin({ nextUrl }: NextRequest, role: unknown): URL {
   const home = role === "admin" ? ADMIN_ROUTES.dashboard : DEFAULT_AUTHENTICATED_ROUTE;
-  const requested = new URL(
-    validateRedirectUrl(nextUrl.searchParams.get("return-url"), home),
-    nextUrl,
-  );
-  const endsTheSession = /^\/logout(\/|$)/.test(requested.pathname);
-  return endsTheSession ? new URL(home, nextUrl) : requested;
+  return new URL(validateRedirectUrl(nextUrl.searchParams.get("return-url"), home), nextUrl);
 }
 
 export async function updateSession(request: NextRequest) {
