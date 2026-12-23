@@ -306,6 +306,12 @@ describe("sanitize: freeform-string regex scrub (defense in depth)", () => {
     },
   );
 
+  it.each(["12/28", "123"])("strips a card number that %s follows", (next) => {
+    expect(scrubMessage(`Declined 4111 1111 1111 1111 ${next}`)).toBe(
+      `Declined ${REDACTED} ${next}`,
+    );
+  });
+
   it.each([
     ["a phone number", "+573001234567"],
     ["a time in milliseconds", "1766400000000"],
