@@ -80,6 +80,10 @@ describe("next.config page caching", () => {
       expect(await cacheControl(path)).toBeNull();
     },
   );
+
+  it("keeps the response of /callback, which carries the session, out of every cache", async () => {
+    expect(await cacheControl("/callback")).toBe("private, no-store");
+  });
 });
 
 describe("the PostHog permission in the Content-Security-Policy", () => {

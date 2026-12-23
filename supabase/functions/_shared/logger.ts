@@ -13,6 +13,10 @@ const EMAIL_ADDRESS = /[^\s"<>]+@[^\s"<>]+/g;
 const hideAddresses = (_key: string, value: unknown) =>
   typeof value === "string" ? value.replace(EMAIL_ADDRESS, "[REDACTED]") : value;
 
+export function withoutAddresses<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value, hideAddresses));
+}
+
 function log(level: LogLevel, source: string, message: string, context?: Record<string, unknown>) {
   const entry: LogEntry = {
     level,

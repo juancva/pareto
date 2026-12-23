@@ -22,14 +22,14 @@ const upsertLegalPageSchema = z.object({
 });
 
 export async function upsertLegalPageAction(raw: unknown) {
-  const parsed = upsertLegalPageSchema.safeParse(raw);
-  if (!parsed.success) return actionFail("invalid_input");
-  const input = parsed.data;
-
-  const safeHtml = sanitizeLegalPageHtml(input.contentHtml);
-  if (input.isPublished && !hasVisibleText(safeHtml)) return actionFail("legal_page_empty");
-
   return withAction("legal-pages.upsert", { guard: "admin" }, async ({ user }) => {
+    const parsed = upsertLegalPageSchema.safeParse(raw);
+    if (!parsed.success) return actionFail("invalid_input");
+    const input = parsed.data;
+
+    const safeHtml = sanitizeLegalPageHtml(input.contentHtml);
+    if (input.isPublished && !hasVisibleText(safeHtml)) return actionFail("legal_page_empty");
+
     const service = createServiceClient();
     const rpcArgs = {
       p_slug: input.slug,

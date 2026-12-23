@@ -128,6 +128,9 @@ import {
   changeUserEmailAction,
   sendPasswordResetEmailAction,
 } from "@/lib/admin/server-actions";
+import { upsertLegalPageAction } from "@/lib/actions/admin/upsert-legal-page";
+import { upsertAppSettingAction } from "@/lib/actions/app-settings";
+import { updateNotificationFlagAction } from "@/lib/actions/notification-flags";
 
 describe("generateRecoveryLinkAction", () => {
   describe("admin guard", () => {
@@ -246,7 +249,6 @@ describe("generateRecoveryLinkAction", () => {
       const res = await generateRecoveryLinkAction({ email: "not-an-email" });
 
       expect(res.error?.code).toBe("invalid_input");
-      expect(mockRequireAdminAction).not.toHaveBeenCalled();
       expect(mockGenerateLink).not.toHaveBeenCalled();
     });
   });
@@ -332,7 +334,6 @@ describe("sendPasswordResetEmailAction", () => {
       const res = await sendPasswordResetEmailAction({ email: "not-an-email" });
 
       expect(res.error?.code).toBe("invalid_input");
-      expect(mockRequireAdminAction).not.toHaveBeenCalled();
       expect(mockResetPasswordForEmail).not.toHaveBeenCalled();
     });
   });
@@ -351,6 +352,7 @@ describe("sendPasswordResetEmailAction", () => {
         "sendPasswordResetEmailAction",
         "rate limit",
         expect.objectContaining({ providerCode: "over_email_send_rate_limit" }),
+        { alert: false },
       );
       expect(mockLogAudit).not.toHaveBeenCalled();
     });
@@ -637,7 +639,21 @@ describe("changeUserEmailAction", () => {
         "changeUserEmailAction",
         "boom",
         expect.objectContaining({ reference: res.error?.reference }),
+        { alert: true },
       );
     });
   });
+});
+
+it.each([
+  ["generateRecoveryLinkAction", generateRecoveryLinkAction, "admin-users.generate-recovery-link"],
+  ["sendPasswordResetEmailAction", sendPasswordResetEmailAction, "admin-users.send-password-reset"],
+  ["changeUserEmailAction", changeUserEmailAction, "admin-users.change-email"],
+  ["upsertLegalPageAction", upsertLegalPageAction, "legal-pages.upsert"],
+  ["upsertAppSettingAction", upsertAppSettingAction, "app-settings.upsert"],
+  ["updateNotificationFlagAction", updateNotificationFlagAction, "notification-flags.update"],
+])("%s checks the role before it reads the input", async (_name, action, attempted) => {
+  mockRequireAdminAction.mockResolvedValue(FORBIDDEN_CTX);
+  expect(await action({ email: "not-an-email" })).toEqual(FORBIDDEN_CTX);
+  expect(mockRequireAdminAction).toHaveBeenCalledExactlyOnceWith(attempted);
 });

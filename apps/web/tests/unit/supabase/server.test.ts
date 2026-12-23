@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@repo/types";
 
 const { mockCookies } = vi.hoisted(() => ({ mockCookies: vi.fn() }));
 
@@ -45,4 +47,10 @@ describe("createClient (server)", () => {
     expect(await accessToken(first)).toBe("token-of-ana");
     expect(await accessToken(second)).toBe("token-of-bruno");
   });
+});
+
+it("knows the tables and functions of the database", () => {
+  expectTypeOf<Awaited<ReturnType<typeof createClient>>>().toEqualTypeOf<
+    SupabaseClient<Database>
+  >();
 });

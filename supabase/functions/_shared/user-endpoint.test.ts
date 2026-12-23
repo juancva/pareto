@@ -1,0 +1,56 @@
+Deno.env.set("ENV", "development");
+Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
+Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key");
+Deno.env.set("SUPABASE_ANON_KEY", "test-anon-key");
+
+import { assertEquals } from "jsr:@std/assert@1";
+
+import { answerWithStubbedLogs, type FetchRoutes, fakeUserJwt } from "./stub-fetch.ts";
+
+const { userEndpoint } = await import("./user-endpoint.ts");
+
+const endpoint = (name: string) =>
+  userEndpoint(name, (call) => Promise.resolve(call.ok("reached")));
+
+const authorization = `Bearer ${fakeUserJwt("11111111-1111-4111-8111-111111111111")}`;
+const signedIn = () =>
+  new Request("http://localhost/test", { method: "POST", headers: { authorization } });
+
+const outages: Record<string, FetchRoutes[string]> = {
+  "answers 503": () => new Response("down", { status: 503 }),
+  "answers 500": () => Response.json({ message: "database is down" }, { status: 500 }),
+  "cannot be reached": () => {
+    throw new TypeError("connection refused");
+  },
+};
+for (const [what, user] of Object.entries(outages)) {
+  Deno.test({
+    name: `when Auth ${what}, every caller hears unavailable and it is recorded once a minute`,
+    sanitizeOps: false,
+    sanitizeResources: false,
+    async fn() {
+      const handler = endpoint(what);
+      for (const records of [1, 0]) {
+        const answer = await answerWithStubbedLogs(handler, signedIn(), { "/auth/v1/user": user });
+        assertEquals(answer.response.status, 503);
+        assertEquals((await answer.response.json()).error.code, "unavailable");
+        assertEquals(answer.logs.length, records);
+      }
+    },
+  });
+}
+
+Deno.test({
+  name: "a session that Auth refuses is unauthorized, not an outage",
+  sanitizeOps: false,
+  sanitizeResources: false,
+  async fn() {
+    const { response, logs } = await answerWithStubbedLogs(endpoint("refused"), signedIn(), {
+      "/auth/v1/user": () =>
+        Response.json({ code: "bad_jwt", message: "expired" }, { status: 403 }),
+    });
+    assertEquals(response.status, 401);
+    assertEquals((await response.json()).error.code, "unauthorized");
+    assertEquals(logs, []);
+  },
+});

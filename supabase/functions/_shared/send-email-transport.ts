@@ -1,4 +1,4 @@
-import { sendEmail as sendViaResend } from "./email.ts";
+import { sendEmail as sendViaResend, type SendEmailResult } from "./email.ts";
 import { logger } from "./logger.ts";
 import { recordSentEmail } from "./record-sent-email.ts";
 
@@ -13,10 +13,7 @@ export type TransportPayload = {
   idempotencyKey?: string;
 };
 
-export type TransportResult = {
-  data: { id: string } | null;
-  error: { code: string; message: string } | null;
-};
+export type TransportResult = SendEmailResult;
 
 function resolveMailpitHost(): string {
   return Deno.env.get("MAILPIT_HOST") ?? "host.docker.internal";

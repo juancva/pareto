@@ -29,7 +29,7 @@ describe("app error screen", () => {
     expect(retry).toHaveBeenCalledOnce();
   });
 
-  it("shows the digest of a server error, which is what the server log has", () => {
+  it("shows the digest of a server error, which is what the server log has, and does not report it again", () => {
     render(
       <AppErrorScreen
         error={Object.assign(new Error(RAW), { digest: "123456" })}
@@ -37,6 +37,7 @@ describe("app error screen", () => {
       />,
     );
     expect(screen.getByRole("alert")).toHaveTextContent("Reference: 123456");
+    expect(mockReportError).not.toHaveBeenCalled();
   });
 });
 

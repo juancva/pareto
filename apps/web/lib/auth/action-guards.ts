@@ -19,11 +19,18 @@ export interface ActiveUserContext extends AuthContext {
   profile: UserProfile;
 }
 
+function isOutage({ status }: { status?: number }): boolean {
+  const neverAnswered = status === 0;
+  return neverAnswered || (status !== undefined && status >= 500);
+}
+
 export async function requireAuthAction(): Promise<AuthContext | ActionError> {
   const supabase = await createClient();
   const {
     data: { user },
+    error,
   } = await supabase.auth.getUser();
+  if (error && isOutage(error)) return failAction("action-guards/get_user", error);
   if (!user) return actionFail("auth_required");
   return { user, supabase };
 }

@@ -95,6 +95,7 @@ const PROVIDER_CODES: ReadonlyMap<unknown, AppErrorCode> = new Map([
   ["invalid_mime", "file_type_unsupported"],
   ["rate_limit_exceeded", "rate_limited"],
   ["signed_url_failed", "unavailable"],
+  ["unavailable", "unavailable"],
   ["upload_incomplete", "upload_incomplete"],
   ["already_confirmed_different", "conflict"],
 ]);

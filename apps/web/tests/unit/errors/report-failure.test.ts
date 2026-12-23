@@ -1,10 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { AppError } from "@repo/db/errors";
 
 const { mockReportError } = vi.hoisted(() => ({ mockReportError: vi.fn() }));
 vi.mock("@/lib/observability", () => ({ reportError: mockReportError }));
 
+import { actionFail, unwrapAction } from "@/lib/actions/types";
 import { reportFailure, reportHiddenFailure } from "@/lib/errors/report-failure";
+
+function thrownBy(run: () => unknown): unknown {
+  try {
+    run();
+  } catch (error) {
+    return error;
+  }
+  throw new Error("It did not throw");
+}
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -21,12 +30,30 @@ describe("reportFailure", () => {
     });
   });
 
-  it("reports a failure of the server under the reference of the server log", () => {
-    reportFailure("settings", new AppError("unexpected", { reference: "SERVER01" }));
+  it.each([
+    ["a page", () => Object.assign(new Error("redacted"), { digest: "SERVER01" })],
+    ["an action", () => thrownBy(() => unwrapAction(actionFail("unexpected", "SERVER01")))],
+  ])("does not repeat the alert that the server sent for %s", (_where, failOnTheServer) => {
+    expect(reportFailure("settings", failOnTheServer()).reference).toBe("SERVER01");
+    expect(mockReportError).not.toHaveBeenCalled();
+  });
 
+  it.each([
+    ["a page", () => Object.assign(new Error("redacted"), { digest: "unavailable" })],
+    ["an action", () => thrownBy(() => unwrapAction(actionFail("unavailable")))],
+  ])("does not repeat the alert of an outage that the server sent for %s", (_where, fail) => {
+    expect(reportFailure("settings", fail()).code).toBe("unavailable");
+    expect(mockReportError).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a page", () => Object.assign(new Error("redacted"), { digest: "forbidden" })],
+    ["an action", () => thrownBy(() => unwrapAction(actionFail("forbidden")))],
+  ])("reports a failure of %s that the server only logged", (_where, failOnTheServer) => {
+    reportFailure("settings", failOnTheServer());
     expect(mockReportError).toHaveBeenCalledExactlyOnceWith(
-      expect.any(AppError),
-      expect.objectContaining({ reference: "SERVER01" }),
+      expect.any(Error),
+      expect.objectContaining({ code: "forbidden" }),
     );
   });
 

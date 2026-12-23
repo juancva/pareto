@@ -211,6 +211,23 @@ describe("AdminAuditLogTable filters", () => {
 });
 
 describe("AdminAuditLogTable detail", () => {
+  it("names a deleted user by the id, in the table and in the detail", async () => {
+    const deleted = { ...auditRow("page.one"), user_id: "deleted-user-id" };
+    mockRpc.mockResolvedValue({
+      data: { data: [deleted], has_more: false, next_cursor: null, total_count: 1 },
+      error: null,
+    });
+    await renderFirstPage();
+    const row = screen.getByRole("row", { name: "View audit log: page.one" });
+    expect(row).toHaveTextContent("Deleted user");
+    expect(row).toHaveTextContent("deleted-user-id");
+
+    fireEvent.click(row);
+    const detail = await screen.findByRole("dialog");
+    expect(detail).toHaveTextContent("Deleted user");
+    expect(detail).toHaveTextContent("deleted-user-id");
+  });
+
   it("labels both snapshots and lets the keyboard scroll them", async () => {
     await renderFirstPage();
     fireEvent.click(screen.getByRole("row", { name: "View audit log: page.one" }));

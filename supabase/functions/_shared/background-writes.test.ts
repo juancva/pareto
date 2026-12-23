@@ -56,3 +56,24 @@ for (const [name, write] of Object.entries(writes)) {
     },
   });
 }
+
+Deno.test({
+  name: "trackError stores no email address, at any depth",
+  sanitizeOps: false,
+  sanitizeResources: false,
+  async fn() {
+    await withStubbedFetch(
+      { "/rest/v1/rpc/log_event": () => Response.json(null) },
+      async (requests, backgroundWork) => {
+        makeTrackError("test", admin)("no mailbox for sarah@example.com", {
+          code: "E1",
+          detail: { to: ["sarah@example.com"] },
+        });
+        await backgroundWork();
+        const { p_message, p_context } = JSON.parse(requests[0]?.body ?? "{}");
+        assertEquals(p_message, "no mailbox for [REDACTED]");
+        assertEquals(p_context, { code: "E1", detail: { to: ["[REDACTED]"] } });
+      },
+    );
+  },
+});
