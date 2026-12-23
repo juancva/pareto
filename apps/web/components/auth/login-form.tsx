@@ -85,41 +85,39 @@ export function LoginForm({
   }
 
   return (
-    <>
-      <div className={cn("flex flex-col gap-6", className)} {...props}>
-        <div className="flex flex-col gap-2">
-          <h1 className="text-2xl font-bold">Login</h1>
-          <p className="text-muted-foreground text-sm">
-            Enter your email below to login to your account
-          </p>
-        </div>
-        {notice && (
-          <Alert>
-            <AlertCircle className="size-4" aria-hidden="true" />
-            <AlertTitle>{notice.title}</AlertTitle>
-            <AlertDescription>{notice.description}</AlertDescription>
-          </Alert>
-        )}
-        <Form {...form}>
-          <form onSubmit={submit} noValidate>
-            <div className="flex flex-col gap-6">
-              <EmailField control={form.control} name="email" autoFocus />
-              <LoginPasswordField
-                control={form.control}
-                forgotPasswordHref={authPageHref("/forgot-password", { email })}
-              />
-              <AuthFormError form={form} />
-              <Button type="submit" className="w-full" disabled={isSubmitting}>
-                {isSubmitting ? "Logging in..." : "Login"}
-              </Button>
-            </div>
-            <SignUpLink href={authPageHref("/sign-up", { email, returnUrl })} />
-            <OAuthButtons shownVersions={shownVersions} returnUrl={returnUrl} className="mt-4" />
-          </form>
-        </Form>
+    <div className={cn("flex flex-col gap-6", className)} {...props}>
+      <div className="flex flex-col gap-2">
+        <h1 className="text-2xl font-bold">Login</h1>
+        <p className="text-muted-foreground text-sm">
+          Enter your email below to login to your account
+        </p>
       </div>
-      {onUseMagicLink && <UseMagicLinkButton onClick={() => onUseMagicLink(email)} />}
-    </>
+      {notice && (
+        <Alert>
+          <AlertCircle className="size-4" aria-hidden="true" />
+          <AlertTitle>{notice.title}</AlertTitle>
+          <AlertDescription>{notice.description}</AlertDescription>
+        </Alert>
+      )}
+      <Form {...form}>
+        <form onSubmit={submit} noValidate>
+          <div className="flex flex-col gap-6">
+            <EmailField control={form.control} name="email" autoFocus />
+            <LoginPasswordField
+              control={form.control}
+              forgotPasswordHref={authPageHref("/forgot-password", { email })}
+            />
+            <AuthFormError form={form} />
+            <Button type="submit" className="w-full" disabled={isSubmitting}>
+              {isSubmitting ? "Logging in..." : "Login"}
+            </Button>
+          </div>
+          <SignUpLink href={authPageHref("/sign-up", { email, returnUrl })} />
+          <OAuthButtons shownVersions={shownVersions} returnUrl={returnUrl} className="mt-4" />
+          {onUseMagicLink && <UseMagicLinkButton onClick={() => onUseMagicLink(email)} />}
+        </form>
+      </Form>
+    </div>
   );
 }
 
