@@ -99,7 +99,7 @@ export function LinkPopover({ editor }: { editor: Editor }) {
         align="end"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          if (!editor.isDestroyed) editor.commands.focus();
+          if (!editor.isDestroyed) editor.view.focus();
         }}
       >
         <LinkForm

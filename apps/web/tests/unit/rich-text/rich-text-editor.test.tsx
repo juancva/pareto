@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { Editor } from "@tiptap/react";
 
@@ -41,6 +41,8 @@ function parse(html: string): DocumentFragment {
   template.innerHTML = html;
   return template.content;
 }
+
+afterEach(() => vi.restoreAllMocks());
 
 async function renderEditor(content: string) {
   const onChange = vi.fn<(html: string) => void>();
@@ -125,6 +127,15 @@ describe("RichTextEditor", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Lists" })).toHaveFocus());
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(screen.getByRole("button", { name: "Lists" })).toHaveFocus();
+  });
+
+  it("returns to the text without an error when Escape closes the link box on Android", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Linux; Android 15)");
+    vi.spyOn(navigator, "platform", "get").mockReturnValue("Android");
+    const { textbox } = await renderEditor("<ul><li>Text</li></ul>");
+    fireEvent.click(screen.getByRole("button", { name: "Link" }));
+    fireEvent.keyDown(screen.getByLabelText("URL"), { key: "Escape" });
+    await waitFor(() => expect(textbox).toHaveFocus());
   });
 
   it("keeps a link added from the toolbar", async () => {
