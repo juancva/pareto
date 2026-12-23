@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
 import { logAudit, logError } from "@/lib/logging";
+import { logVisitorError } from "@/lib/logging/log-visitor-error";
 import { getClientIp } from "@/lib/security/client-ip";
 import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 
@@ -20,9 +21,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   };
 
   if ((origin || referer) && !matchesOrigin(origin) && !matchesOrigin(referer)) {
-    void logError("auth.logout", "origin_mismatch", {
-      origin: origin ?? "null",
-      referer: referer ?? "null",
+    void logVisitorError(request.headers, "auth.logout", "origin_mismatch", {
+      origin: String(origin).slice(0, 200),
+      referer: String(referer).slice(0, 200),
     });
     return NextResponse.json({ ok: false, error: "origin_mismatch" }, { status: 403 });
   }

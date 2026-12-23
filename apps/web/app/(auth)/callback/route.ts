@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { logError } from "@/lib/logging";
+import { logVisitorError } from "@/lib/logging/log-visitor-error";
 import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import { resolveDestination, getAppRoleClaim } from "@/lib/auth/resolve-destination";
 import { completeSignup } from "@/lib/auth/complete-signup";
@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
   const next = validateRedirectUrl(searchParams.get("next"), DEFAULT_AUTHENTICATED_ROUTE);
 
   if (!code) {
-    void logError("auth/callback", "Missing OAuth code", {});
+    void logVisitorError(request.headers, "auth/callback", "Missing OAuth code", {});
     redirect("/error?reason=invalid-params");
   }
 
@@ -43,6 +43,8 @@ export async function GET(request: NextRequest) {
     redirect(await resolveDestination({ role, returnUrl: next, supabase }));
   }
 
-  void logError("auth/callback", error.message, { errorCode: error.code ?? "unknown" });
+  void logVisitorError(request.headers, "auth/callback", error.message, {
+    errorCode: error.code ?? "unknown",
+  });
   redirect("/error?reason=oauth-failed");
 }

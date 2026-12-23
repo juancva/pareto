@@ -8,6 +8,9 @@ import { AUTH_EVENT_ACTIONS, ENTITY_TYPES, type AuthEventAction } from "@/lib/au
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
 import { recordShownConsent } from "@/lib/auth/record-consent";
+import { checkRateLimit } from "@/lib/security/rate-limit";
+
+const AUTH_EVENT_LIMIT = { maxRequests: 10, windowSeconds: 60 };
 
 const authEventTypeSchema = z.enum([...AUTH_EVENT_ACTIONS] as [
   AuthEventAction,
@@ -25,6 +28,9 @@ export async function logAuthEvent(type: unknown): Promise<void> {
       void logError("logAuthEvent", "invalid_input", { received: typeof type });
       return;
     }
+
+    const key = `auth-event:${data.user.id}:${parsed.data}`;
+    if (!checkRateLimit(key, AUTH_EVENT_LIMIT).allowed) return;
 
     void logAudit({ userId: data.user.id, action: parsed.data, entityType: ENTITY_TYPES.AUTH });
   } catch (err) {

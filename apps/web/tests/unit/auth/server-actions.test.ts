@@ -190,6 +190,17 @@ describe("logAuthEvent", () => {
     );
   });
 
+  it("stops writing to the permanent table after ten equal events in a minute", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: "user-who-floods" } } });
+
+    for (let call = 0; call < 15; call += 1) await logAuthEvent("password_update_failed");
+    expect(mockLogAudit).toHaveBeenCalledTimes(10);
+
+    mockGetUser.mockResolvedValue({ data: { user: { id: "another-user" } } });
+    await logAuthEvent("password_update_failed");
+    expect(mockLogAudit).toHaveBeenCalledTimes(11);
+  });
+
   it.each([
     "signup",
     "login",

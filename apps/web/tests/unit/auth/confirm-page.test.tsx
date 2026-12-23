@@ -21,6 +21,7 @@ vi.mock("@/lib/legal/get-legal-page", () => ({
   readLegalPage: vi.fn(),
 }));
 vi.mock("@/lib/logging", () => ({ logError: mockLogError }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/auth/confirm-action", () => ({ confirmEmailLinkAction: mockConfirmAction }));
 vi.mock("@/components/auth/auth-split-layout", () => ({
   AuthSplitLayout: ({ children }: { children: React.ReactNode }) => children,
@@ -201,6 +202,6 @@ describe("/confirm page", () => {
     await expect(openLink(params as Record<string, string | string[]>)).rejects.toThrow(
       "/error?reason=invalid-params",
     );
-    expect(mockLogError).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(mockLogError).toHaveBeenCalledOnce());
   });
 });

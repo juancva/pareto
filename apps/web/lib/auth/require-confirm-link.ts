@@ -1,6 +1,7 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { parseConfirmLink, type ConfirmLink } from "@/lib/auth/confirm-link";
-import { logError } from "@/lib/logging";
+import { logVisitorError } from "@/lib/logging/log-visitor-error";
 
 interface ReceivedConfirmLink {
   link: ConfirmLink;
@@ -15,7 +16,7 @@ export function requireConfirmLink(entries: Iterable<[string, unknown]>): Receiv
 
   const link = parseConfirmLink(params);
   if (!link) {
-    void logError("auth/confirm", "Missing or invalid OTP params", {
+    void logVisitorError(headers(), "auth/confirm", "Missing or invalid OTP params", {
       rawType: params.get("type")?.slice(0, 50) ?? null,
       hasTokenHash: params.has("token_hash"),
     });
