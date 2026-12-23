@@ -25,7 +25,7 @@ on:
       - ".dependency-cruiser.cjs"
       - ".github/workflows/web-ci.yml"
   push:
-    branches: [dev]
+    branches: [test/integration-ci]
     paths:
       - "apps/web/**"
       - "supabase/**"
