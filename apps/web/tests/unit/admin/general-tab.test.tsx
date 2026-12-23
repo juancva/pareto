@@ -66,6 +66,7 @@ beforeEach(() => {
 describe("GeneralTabContent", () => {
   it("follows a server change while the field is pristine", async () => {
     await renderTab();
+    expect(input()).toHaveAttribute("aria-required", "true");
     await anotherAdminSaves("Globex", "version-2");
     await waitFor(() => expect(input().value).toBe("Globex"));
     expect(save()).toBeDisabled();

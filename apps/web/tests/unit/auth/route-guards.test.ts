@@ -114,6 +114,7 @@ describe("requireActiveUser", () => {
       "auth/guards",
       expect.any(String),
       expect.objectContaining({ reference: digest }),
+      { alert: true },
     );
     expect(mockRedirect).not.toHaveBeenCalled();
   });

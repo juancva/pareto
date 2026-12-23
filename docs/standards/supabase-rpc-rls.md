@@ -35,7 +35,8 @@ const { data } = await supabase.from("products").select("*, categories(*)");
 `SECURITY DEFINER` only when deliberately bypassing RLS.
 
 **Exceptions:** `supabase.storage.from()` for avatars, `app-assets` and signed uploads (no RPC equivalent), and
-reading your own rows with `supabase.from()` when there are no joins, such as `user_files`.
+reading your own rows with `supabase.from()` when there are no joins, such as `user_files`. Server code that uses the
+service role may also read one row by key, after its own access check.
 
 A function that writes for a signed-in user rejects a deactivated one, whose token may not have expired yet.
 Call `require_active_user()` first, which returns the user id. A function that needs a role reads it from
@@ -247,6 +248,7 @@ if (!data?.claims && !isPublicRoute(pathname)) redirect("/login");
 
 - No code between `createServerClient(...)` and `getClaims()`, causes random logouts
 - Return `supabaseResponse` as-is; copy its cookies before creating any new response
+- The session cookie is `Secure` everywhere except on http localhost (`sessionCookieOptions` in `@repo/db`), and it cannot be `HttpOnly`, because the browser client reads the session from it ([Supabase docs](https://supabase.com/docs/guides/auth/server-side/advanced-guide))
 - Never `getUser()` in `proxy.ts` (network call on every request)
 - Never wait for the database in `proxy.ts`: it runs on every request. Its one call, `touch_user_activity`, is not awaited. A check that needs the database, such as a deactivated user, runs in the server guards
 
@@ -287,6 +289,7 @@ The token carries `app_role` (ADR-0129). The name matters: `role` is reserved an
 - Opening `/confirm` never spends the one-time code, because mail scanners open links. The page shows a button, and its Server Action calls `verifyOtp` and returns the validated destination. The browser goes there with a full page load, so its Supabase client and realtime socket start with the new session. PostHog stays off on that page, because the address holds the unused code.
 - The update-password page reads the recovery signal from the URL on the server, because the browser client removes it. Without the signal the form stays locked, so a normal session cannot use it.
 - Anyone can request a sign-up link for the address of another person, so the link proves nothing and says nothing about consent. While both legal pages are published, `/confirm` shows the current terms for every link that opens a new account (a sign-up or an invite), says that continuing accepts them, and submits the versions it showed. Only then `record_consent`, which only `service_role` can execute, records them; it refuses a version that is not the one published now (ADR-0141). If the terms change while the page is open, the page refreshes, says that they changed and submits the new versions. A click that arrives before that refresh records nothing and raises an alert. `/callback` shows no terms, so it ignores versions in the address, records nothing and raises the same alert. The alert covers every new account that was shown no terms while they are published: `/confirm` knows one by the link type, `/callback` by `welcome=1`, which otherwise only asks for the welcome email. A sign-up link lands there when the `send-email-hook` is off, so consent depends on that hook.
+- `/sign-up` asks the server (`checkShownTerms`) if the versions it showed are still the published ones before it creates the account. If they are not, or the check fails, it creates no account. The answer only stops the form: `record_consent` compares again, so terms published between the two still leave a new account without consent and raise the alert.
 
 ### Consent of an OAuth sign-in
 
@@ -335,6 +338,8 @@ Server component fetches a mutable entity, who renders it?
 ```
 
 Never both mechanisms for the same UI. The one second wait in Live Refresh is there because the broadcast leaves before the action clears the cache.
+
+A refresh also needs the browser to ask the server. Next sends a static page with `stale-while-revalidate`, and Chrome then answers each refresh from its own cache, one version late. `next.config.ts` sends `private, no-cache` for the static pages that show live data, so the browser asks each time and the server cache still works. Add a new static page with live data to that list (`next build` marks it `○`), never a dynamic one: this header would replace the `no-store` that Next sends for a private page.
 
 Broadcast trigger DDL lives in the realtime migrations under `supabase/migrations/`.
 

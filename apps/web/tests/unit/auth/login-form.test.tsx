@@ -1,21 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AuthApiError } from "@supabase/supabase-js";
 
-const { mockSignIn, address } = vi.hoisted(() => ({
+const { mockSignIn, mockPush, address } = vi.hoisted(() => ({
   mockSignIn: vi.fn(),
+  mockPush: vi.fn(),
   address: { search: "" },
 }));
 
 vi.mock("@repo/db", () => ({
-  createClient: () => ({ auth: { signInWithPassword: mockSignIn } }),
+  createClient: () => ({
+    auth: {
+      signInWithPassword: mockSignIn,
+      getClaims: async () => ({ data: { claims: { app_role: "user" } } }),
+    },
+  }),
 }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: mockPush }),
   useSearchParams: () => new URLSearchParams(address.search),
 }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
-vi.mock("@/lib/auth/server-actions", () => ({ logAuthEvent: vi.fn() }));
 vi.mock("@/components/auth/oauth-buttons", () => ({ OAuthButtons: () => null }));
 
 import { ERROR_TEXT } from "@repo/db/errors";
@@ -27,12 +32,16 @@ function openLogin(search = "") {
   render(<LoginForm shownVersions={null} />);
 }
 
-async function logInRefusedWith(error: AuthApiError) {
-  mockSignIn.mockResolvedValue({ error });
-  openLogin();
+function logIn() {
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: "maria@example.com" } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "Str0ngPass!" } });
   fireEvent.click(screen.getByRole("button", { name: "Login" }));
+}
+
+async function logInRefusedWith(error: AuthApiError) {
+  mockSignIn.mockResolvedValue({ error });
+  openLogin();
+  logIn();
   return screen.findByRole("alert");
 }
 
@@ -55,6 +64,24 @@ describe("the reason in the address", () => {
 
   it.each(["", "reason=anything", "reason=constructor"])("adds nothing for %j", (search) => {
     openLogin(search);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("an accepted login", () => {
+  it.each([
+    ["return-url=/portal/team", "/portal/team"],
+    ["return-url=https://evil.example", "/portal/dashboard"],
+  ])("with %s opens %s", async (search, destination) => {
+    mockSignIn.mockResolvedValue({ error: null });
+    openLogin(search);
+    logIn();
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith(destination));
+    expect(mockSignIn).toHaveBeenCalledExactlyOnceWith({
+      email: "maria@example.com",
+      password: "Str0ngPass!",
+    });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

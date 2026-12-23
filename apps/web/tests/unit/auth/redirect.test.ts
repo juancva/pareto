@@ -80,6 +80,33 @@ describe("validateRedirectUrl", () => {
         expect(validateRedirectUrl(url)).toBe(DEFAULT_AUTHENTICATED_ROUTE);
       },
     );
+
+    it.each([
+      "/logout",
+      "/logout/",
+      "/logout/now",
+      "/logout?x=1",
+      "/logout#x",
+      "/./logout",
+      "/portal/../logout",
+      "/portal/%2e%2e/logout",
+      "/%6cogout",
+      "/%6C%6F%67%6F%75%74",
+      "/logout%2Fnow",
+    ])("returns default for %s, which would end the session that just started", (url) => {
+      expect(validateRedirectUrl(url)).toBe(DEFAULT_AUTHENTICATED_ROUTE);
+    });
+
+    it.each(["/%6cogin", "/%2Fevil.com", "/portal/%"])("returns default for %s", (url) => {
+      expect(validateRedirectUrl(url)).toBe(DEFAULT_AUTHENTICATED_ROUTE);
+    });
+
+    it.each(["/logout-history", "/portal/logout", "/portal?from=/logout", "/portal/caf%C3%A9"])(
+      "keeps %s, which is another page",
+      (url) => {
+        expect(validateRedirectUrl(url)).toBe(url);
+      },
+    );
   });
 
   describe("null / empty / falsy inputs", () => {

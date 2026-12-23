@@ -3,6 +3,7 @@ import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { createLoader } from "nuqs/server";
 import { AdminAuditLogTable } from "@/components/admin/admin-audit-log-table";
 import { PageShell } from "@/components/page-shell";
+import { requireRole } from "@/lib/auth/guards";
 import { createClient } from "@/lib/supabase/server";
 import { getQueryClient } from "@/lib/get-query-client";
 import { adminAuditLogsQueryOptions } from "@repo/hooks";
@@ -24,6 +25,8 @@ export default async function AdminAuditLogPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requireRole("admin");
+
   const queryClient = getQueryClient();
   const supabase = await createClient();
 

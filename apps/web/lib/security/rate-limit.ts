@@ -40,6 +40,11 @@ export interface RateLimitResult {
   resetAt: number;
 }
 
+export function returnAttempt(key: string): void {
+  const entry = store.get(key);
+  if (entry && entry.count > 0) entry.count--;
+}
+
 export function checkRateLimit(key: string, config: RateLimitConfig): RateLimitResult {
   if (config.windowSeconds <= 0 || config.maxRequests <= 0) {
     return { allowed: true, remaining: 0, resetAt: Date.now() };

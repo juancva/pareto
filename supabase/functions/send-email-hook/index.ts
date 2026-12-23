@@ -7,6 +7,8 @@ import { type Brand, getBrand } from "../_shared/get-brand.ts";
 import { readWithBodyCap } from "../_shared/body-cap.ts";
 import { isRecord } from "../_shared/is-record.ts";
 import { sendViaTransport } from "../_shared/send-email-transport.ts";
+import { createServiceClient } from "../_shared/supabase-client.ts";
+import { makeTrackError, trackUnverifiedWebhook } from "../_shared/track-error.ts";
 
 import { verifyStandardWebhook } from "./verify-webhook.ts";
 import { buildActionUrl, isLinkAction, type LinkAction } from "./build-action-url.ts";
@@ -20,6 +22,9 @@ import EmailChangeEmail from "./templates/email-change.tsx";
 import EmailChangedEmail from "./templates/email-changed.tsx";
 import InviteEmail from "./templates/invite.tsx";
 import ReauthenticationEmail from "./templates/reauthentication.tsx";
+
+const SOURCE = "send-email-hook";
+const trackError = makeTrackError(SOURCE, createServiceClient());
 
 const MAX_BODY_BYTES = 32_768;
 
@@ -136,7 +141,7 @@ function selectTemplate(
       };
     case "email_change":
       return {
-        subject: "Confirm your new email",
+        subject: "Approve your email change",
         element: React.createElement(EmailChangeEmail, { ...props, newEmail }),
       };
     case "invite":
@@ -244,12 +249,16 @@ async function sendPlanned(plan: EmailPlan, action: string, brand: Brand): Promi
     template: action,
   });
   if (error) {
-    logger.error("send-email-hook", "transport reported failure", { action, code: error.code });
+    trackError("transport reported failure", {
+      action,
+      code: error.code,
+      provider_error: error.providerError,
+    });
     return false;
   }
   // Record only after a confirmed send, or a failed send blocks GoTrue's retry.
   recordSent(dedupStore, plan.dedupKey, Date.now());
-  logger.info("send-email-hook", "email sent", { action });
+  logger.info(SOURCE, "email sent", { action });
   return true;
 }
 
@@ -260,7 +269,7 @@ export async function handler(req: Request): Promise<Response> {
 
   const capped = await readWithBodyCap(req, MAX_BODY_BYTES);
   if (!capped.ok) {
-    logger.warn("send-email-hook", "payload too large", {
+    logger.warn(SOURCE, "payload too large", {
       byteLength: capped.byteLength,
       cap: capped.cap,
     });
@@ -279,9 +288,7 @@ export async function handler(req: Request): Promise<Response> {
     secret,
   );
   if (!verification.valid) {
-    logger.error("send-email-hook", "signature verification failed", {
-      reason: verification.reason,
-    });
+    trackUnverifiedWebhook(SOURCE, trackError, verification.reason);
     return jsonResponse(401, { error: "Invalid signature" });
   }
 
@@ -289,13 +296,13 @@ export async function handler(req: Request): Promise<Response> {
   try {
     parsed = JSON.parse(rawBody);
   } catch {
-    logger.error("send-email-hook", "payload is not valid JSON");
+    trackError("payload is not valid JSON", {});
     return jsonResponse(400, { error: "Invalid JSON" });
   }
   const validated = validatePayload(parsed);
   if (!validated.ok) {
     const { status, reason, action } = validated;
-    logger.error("send-email-hook", "payload refused", { reason, action });
+    trackError("payload refused", { reason, action });
     return jsonResponse(status, { error: reason });
   }
   const action = validated.payload.email_data.email_action_type;
@@ -306,7 +313,7 @@ export async function handler(req: Request): Promise<Response> {
     ({ dedupKey }) => !shouldSuppress(dedupStore, dedupKey, now, DEDUP_TTL_MS),
   );
   if (pending.length === 0) {
-    logger.info("send-email-hook", "duplicate suppressed", { action });
+    logger.info(SOURCE, "duplicate suppressed", { action });
     return jsonResponse(200, {});
   }
 
@@ -318,7 +325,7 @@ export async function handler(req: Request): Promise<Response> {
       : jsonResponse(502, { error: "Email could not be sent" });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    logger.error("send-email-hook", "unhandled failure while sending", {
+    trackError("unhandled failure while sending", {
       action,
       error: message,
     });

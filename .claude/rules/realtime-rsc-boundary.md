@@ -20,7 +20,7 @@ Flag when ALL of these are true:
 
 ## Listed entities
 
-Same READ-path table as `.claude/rules/entity-hook-ssot.md` (profile, admin users, audit logs, app settings, legal pages). New entities join both rules when their canonical hook lands.
+Profile, admin users, audit logs, app settings, notification flags, legal pages. A new entity joins the list when its hook in `packages/hooks/src/` lands.
 
 ## Do NOT flag
 

@@ -101,9 +101,10 @@ describe("ProfileForm save", () => {
     );
   });
 
-  it("marks a name that is too short, without calling the server", async () => {
-    await rename("A");
+  it.each(["A", ""])("refuses the name '%s' without calling the server", async (name) => {
+    await rename(name);
     expect(await screen.findByText(/at least 2 characters/)).toBeInTheDocument();
+    expect(screen.getByLabelText("First name")).toHaveFocus();
     expect(mockRpc).not.toHaveBeenCalledWith("update_my_profile", expect.anything());
   });
 
@@ -147,6 +148,24 @@ describe("ProfileForm save", () => {
       fireEvent.change(document.querySelector("input[type=file]")!, { target: { files: [photo] } });
       fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     }
+
+    it("saves only the photo of a person without a saved name", async () => {
+      answers.get_my_profile = () => ({
+        data: { ...PROFILE, first_name: null, last_name: null },
+        error: null,
+      });
+      await savePhoto();
+      await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
+      expect(mockRpc).toHaveBeenCalledWith(
+        "update_my_profile",
+        expect.objectContaining({
+          p_avatar_url: "u1/new.webp",
+          p_first_name: undefined,
+          p_last_name: undefined,
+          p_clear_first_name: false,
+        }),
+      );
+    });
 
     it("removes the old photo only once the profile points at the new one", async () => {
       await savePhoto();

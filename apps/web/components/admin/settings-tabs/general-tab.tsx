@@ -123,6 +123,7 @@ function AppNameForm({ initialAppName }: GeneralTabContentProps) {
           placeholder="My Application"
           maxLength={100}
           required
+          aria-required="true"
           disabled={!isReady}
           aria-invalid={!isValid}
           aria-describedby="app-name-hint"

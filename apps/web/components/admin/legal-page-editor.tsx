@@ -73,7 +73,7 @@ function useLegalPageForm({ slug, initialContent, updatedAt, onSave }: LegalPage
         expectedUpdatedAt,
       });
       draft.markSaved({ content, updatedAt: saved.updatedAt });
-      toast.success(`${title} saved successfully.`);
+      toast.success(`${title} saved.`);
     } catch (error) {
       if (toAppError(error).code === "conflict") setConflictOpen(true);
       else setSaveError(errorText(reportFailure("legal-page.save", error, { slug })));

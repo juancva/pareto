@@ -21,6 +21,7 @@ const E2E_TEST_TIMEOUT_MS = 120_000;
 
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const FIXTURE_PASSWORD = "Ab12345678.";
+const BOTH_ADDRESSES_CONFIRM = process.env.E2E_CONFIRMATIONS === "1";
 
 async function assertAppReachable(): Promise<void> {
   try {
@@ -59,7 +60,7 @@ describe.skipIf(!RUN)("Account email-change E2E (TC011)", () => {
   });
 
   it(
-    "changes email via real confirmation link and the new address takes effect",
+    "changes the email once every address that must confirm it does",
     async () => {
       const oldEmail = `change-old-${RUN_ID}@example.com`;
       const newEmail = `change-new-${RUN_ID}@example.com`;
@@ -94,16 +95,26 @@ describe.skipIf(!RUN)("Account email-change E2E (TC011)", () => {
       await click("button[type=submit]");
       await waitNetworkIdle();
 
-      const confirmLink = await getEmailLink(newEmail, {
-        since: startedAt,
-        subjectIncludes: "Confirm your new email",
-        timeoutMs: 20_000,
-      });
+      const linkSentTo = (address: string) =>
+        getEmailLink(address, {
+          since: startedAt,
+          subjectIncludes: "Approve your email change",
+          timeoutMs: 20_000,
+        });
+      const confirm = async (link: string) => {
+        await open(link);
+        await waitForSelector("button[type=submit]");
+        await click("button[type=submit]");
+        await waitNetworkIdle();
+      };
+      const [linkToNew, linkToOld] = [await linkSentTo(newEmail), await linkSentTo(oldEmail)];
 
-      await open(confirmLink);
-      await waitForSelector("button[type=submit]");
-      await click("button[type=submit]");
-      await waitNetworkIdle();
+      await confirm(linkToNew);
+      if (BOTH_ADDRESSES_CONFIRM) {
+        const halfway = await adminClient.auth.admin.getUserById(createdUserId);
+        expect(halfway.data.user?.email, "one link alone must not move the account").toBe(oldEmail);
+        await confirm(linkToOld);
+      }
 
       let changed = false;
       for (let i = 0; i < 10; i++) {

@@ -46,14 +46,17 @@ Deno.test({
   sanitizeOps: false,
   sanitizeResources: false,
   async fn() {
-    const res = await handler(
-      new Request(URL, {
-        method: "POST",
-        headers: { authorization: "Bearer not-a-real-jwt" },
-        body: "{}",
-      }),
-    );
-    assertEquals(res.status, 401);
+    const refuse = () => Response.json({ code: "bad_jwt", message: "bad" }, { status: 403 });
+    await withStubbedFetch({ "/auth/v1/user": refuse }, async () => {
+      const res = await handler(
+        new Request(URL, {
+          method: "POST",
+          headers: { authorization: "Bearer not-a-real-jwt" },
+          body: "{}",
+        }),
+      );
+      assertEquals(res.status, 401);
+    });
   },
 });
 

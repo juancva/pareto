@@ -18,14 +18,7 @@ vi.mock("@/lib/observability", () => ({
   reportError: mockReportError,
 }));
 
-import {
-  logError,
-  logWarn,
-  logInfo,
-  logDebug,
-  logAudit,
-  logIntegration,
-} from "@/lib/logging/index";
+import { logError, logAudit, logIntegration } from "@/lib/logging/index";
 
 describe("logError", () => {
   beforeEach(() => {
@@ -78,6 +71,25 @@ describe("logError", () => {
   });
 });
 
+it("prints what production could not store, without personal data", async () => {
+  vi.stubEnv("NODE_ENV", "production");
+  const print = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  mockRpc.mockResolvedValueOnce({
+    data: null,
+    error: { message: "no route for ana@example.com", code: "57P03" },
+  });
+
+  await logError("orders.create", "Charge failed for ana@example.com", { note: "private" });
+
+  const printed = JSON.stringify(print.mock.calls);
+  for (const detail of ["log_event", "57P03", "orders.create", "Charge failed for"]) {
+    expect(printed).toContain(detail);
+  }
+  expect(printed).not.toContain("ana@example.com");
+  vi.unstubAllEnvs();
+  print.mockRestore();
+});
+
 describe("logError — alertable escalation ({ alert: true })", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -104,7 +116,23 @@ describe("logError — alertable escalation ({ alert: true })", () => {
       source: "auth/callback",
       documentType: "terms_of_service",
       password: "[REDACTED]",
+      $exception_fingerprint: "auth/callback: Consent write failed for [REDACTED]",
     });
+  });
+
+  it("groups the alerts by the fingerprint of the caller, and caps them, but stores every error", async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: "database is down" } });
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    for (let sent = 0; sent < 15; sent++) {
+      await logError("next/action", `junk ${sent}`, {}, { alert: true, fingerprint: "one-issue" });
+    }
+    mockRpc.mockResolvedValue({ data: null, error: null });
+    vi.mocked(console.error).mockRestore();
+
+    expect(mockRpc).toHaveBeenCalledTimes(15);
+    expect(mockReportError.mock.calls.map(([, context]) => context.$exception_fingerprint)).toEqual(
+      Array(10).fill("one-issue"),
+    );
   });
 
   it("does NOT page PostHog when alert is omitted and the RPC succeeds", async () => {
@@ -140,58 +168,6 @@ describe("logError — alertable escalation ({ alert: true })", () => {
       logError("test/alert", "message", badContext, { alert: true }),
     ).resolves.toBeUndefined();
     expect(mockReportError).toHaveBeenCalledOnce();
-  });
-});
-
-describe("logWarn", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("calls log_event RPC with level=warn", async () => {
-    await logWarn("payments/webhook", "Retry threshold approaching");
-
-    expect(mockRpc).toHaveBeenCalledWith(
-      "log_event",
-      expect.objectContaining({
-        p_level: "warn",
-        p_source: "payments/webhook",
-      }),
-    );
-  });
-});
-
-describe("logInfo", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("calls log_event RPC with level=info and passes context", async () => {
-    await logInfo("onboarding", "User completed step 2", { step: 2, userId: "user-abc" });
-
-    expect(mockRpc).toHaveBeenCalledWith("log_event", {
-      p_level: "info",
-      p_source: "onboarding",
-      p_message: "User completed step 2",
-      p_context: { step: 2, userId: "user-abc" },
-    });
-  });
-});
-
-describe("logDebug", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("calls log_event RPC with level=debug", async () => {
-    await logDebug("cache", "Cache miss for key");
-
-    expect(mockRpc).toHaveBeenCalledWith(
-      "log_event",
-      expect.objectContaining({
-        p_level: "debug",
-      }),
-    );
   });
 });
 

@@ -18,6 +18,7 @@ export const ERROR_TEXT = {
   email_not_confirmed: "Please confirm your email before logging in.",
   email_exists: "An account with this email already exists.",
   sign_up_refused: "Unable to create account. Please try a different email or log in.",
+  terms_changed: "The terms changed while this page was open. Read them before you continue.",
   invalid_email: "Please enter a valid email address.",
   email_rate_limited:
     "An email was sent a moment ago. Please wait about a minute before requesting another.",
@@ -94,6 +95,7 @@ const PROVIDER_CODES: ReadonlyMap<unknown, AppErrorCode> = new Map([
   ["invalid_mime", "file_type_unsupported"],
   ["rate_limit_exceeded", "rate_limited"],
   ["signed_url_failed", "unavailable"],
+  ["unavailable", "unavailable"],
   ["upload_incomplete", "upload_incomplete"],
   ["already_confirmed_different", "conflict"],
 ]);

@@ -79,7 +79,7 @@ describe.skipIf(!RUN)("password and email changes recorded by the database (inte
     expect(await recorded("password_changed")).toEqual([ROW_WITHOUT_VALUES, ROW_WITHOUT_VALUES]);
   });
 
-  it("records an email change once the person confirms it", async () => {
+  it("records the request for an email change, and the change once the person confirms it", async () => {
     const newEmail = newAddress();
     const { data, error } = await service.auth.admin.generateLink({
       type: "email_change_new",
@@ -87,6 +87,7 @@ describe.skipIf(!RUN)("password and email changes recorded by the database (inte
       newEmail,
     });
     expect(error).toBeNull();
+    expect(await recorded("email_change_requested")).toEqual([ROW_WITHOUT_VALUES]);
     expect(await recorded("email_changed")).toEqual([]);
 
     const confirmed = await newClient(process.env.SUPABASE_PUBLISHABLE_KEY).auth.verifyOtp({
@@ -97,6 +98,7 @@ describe.skipIf(!RUN)("password and email changes recorded by the database (inte
     expect(confirmed.error).toBeNull();
     email = newEmail;
     expect(await recorded("email_changed")).toEqual([ROW_WITHOUT_VALUES]);
+    expect(await recorded("email_change_requested")).toEqual([ROW_WITHOUT_VALUES]);
   });
 
   it("adds no second row when an admin changes the email, which the admin action records", async () => {

@@ -37,7 +37,11 @@ Run it before a production deploy, and the smoke test right after. Before the fi
     o.bucket_id = 'avatars'
     AND split_part(o.name, '/', 1) ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
     AND NOT EXISTS (
-      SELECT 1 FROM auth.users u WHERE u.id::text = split_part(o.name, '/', 1)
+      SELECT 1
+      FROM auth.users u
+      LEFT JOIN public.profiles p ON p.id = u.id
+      WHERE u.id::text = split_part(o.name, '/', 1)
+        AND (p.id IS NULL OR position(o.name IN COALESCE(p.avatar_url, '')) > 0)
     )
   )
   ORDER BY o.created_at;
@@ -50,8 +54,27 @@ Run it before a production deploy, and the smoke test right after. Before the fi
 **Auth and email**
 
 - [ ] The `app_role` hook and the send-email hook are enabled in the dashboard
+- [ ] "Confirm email" and "Secure email change" are both on in the dashboard. Without either one, a stolen session can move the account to another address
 - [ ] The "Email address changed" notification is on in the dashboard
 - [ ] The sending domain is verified in Resend, with SPF, DKIM and DMARC
+- [ ] The project has its first admin. Every sign-up is `standard` and only an admin can change a role, so the first one is made by hand, once. Sign up in the app with your own address, confirm it and log in. Then run this in the SQL editor of the production project, and log out and in again. It returns one row; with none, nothing changed. Name every later admin in `/admin/users`
+
+  ```sql
+  BEGIN;
+  SELECT set_config('app.bypass_columns', 'app_role', true);
+  WITH promoted AS (
+    UPDATE public.profiles
+    SET app_role = 'admin'
+    WHERE email = '<your email>' AND app_role = 'standard' AND is_active
+    RETURNING id
+  )
+  SELECT id, public.log_audit_event(
+    NULL, 'user.role_changed', 'user', id::text,
+    '{"app_role": "standard"}', '{"app_role": "admin"}'
+  )
+  FROM promoted;
+  COMMIT;
+  ```
 
 **App**
 
@@ -75,8 +98,28 @@ In a private window, with a test account, never a real customer's:
 5. Complete the main journey of the product.
 6. Look at `system_logs` for new errors.
 
+7. Prove that a person hears about an error, before real users arrive:
+   - `NEXT_PUBLIC_POSTHOG_KEY` is set in Vercel for production, with `NEXT_PUBLIC_POSTHOG_HOST` if the project is not in the US cloud, and the app was built after that.
+   - In PostHog, Error tracking, Configuration, Alerting, create a notification for a new issue, sent to a channel that a named person reads.
+   - Browser: accept the analytics cookies, since nothing is sent without them. Block `*get_admin_users*` in the network tools of the browser and search in `/admin/users`.
+   - Server: send a broken form to `/login`, first on a preview and then in production. Next.js fails while it reads the form, before any action runs, so the only thing it writes is one row in `system_logs`:
+
+     ```bash
+     curl -X POST -H 'content-type: multipart/form-data; boundary=x' --data 'broken' https://<domain>/login
+     ```
+
+   - Edge Functions: set `NEXT_PUBLIC_POSTHOG_KEY` in the function secrets too, with the host if you use it. Then send a request without a signature. The function refuses it, records it at most once a minute, and sends nothing:
+
+     ```bash
+     curl -X POST --data '{}' https://<ref>.supabase.co/functions/v1/send-email-hook
+     ```
+
+   - The person confirms the three alerts.
+
+   PostHog receives the uncaught errors of the Next.js server and the ones logged with `alert: true`. From Edge Functions it receives what goes through `trackError`, at most ten a minute for each message, without the context. It does not receive the errors of a scheduled job inside the database, nor the server errors logged without `alert: true`: those are only in `system_logs`. A function that only calls `logger.error` leaves its line in the function logs.
+
 Then delete the test account. If a step fails, stop and roll back in Vercel; migrations do not roll back by themselves.
 
 ## First day
 
-Watch `system_logs`, failed email deliveries in Resend, and 429 responses in the Vercel logs. There is no health endpoint, uptime check or error alert in the template: add the ones your product needs.
+Watch `system_logs`, failed email deliveries in Resend, and 429 responses in the Vercel logs. There is no health endpoint or uptime check in the template: add the ones your product needs.

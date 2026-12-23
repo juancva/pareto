@@ -105,6 +105,7 @@ describe("withAction - error mapping", () => {
       "action.test-name",
       "boom",
       expect.objectContaining({ code: "unexpected", reference: result.error?.reference }),
+      { alert: true },
     );
   });
 

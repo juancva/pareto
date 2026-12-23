@@ -100,9 +100,10 @@ If the remote already has migrations: ASK. Do not auto-push (risk of destructive
 Without it `storage-*`, `send-welcome-email` and `resend-webhook` do not start, so uploads and the welcome email fail. State the project ref, show the origins, and get a yes first:
 
 ```bash
-supabase secrets set ALLOWED_ORIGINS="http://localhost:3000" --remote=<ref>
+supabase secrets set ALLOWED_ORIGINS="http://localhost:<app-port>" --remote=<ref>
 ```
 
+- `<app-port>` is the port of `site_url` in `supabase/config.toml`: each project has its own.
 - Every origin whose browser calls this project, comma-separated: scheme and host, no path, no trailing slash, never `*`. Leave `localhost` out of a production project.
 - The command replaces the whole value. Once the deployed URL exists, run it again with the full list (`/setup-vercel` step 4).
 
@@ -116,22 +117,12 @@ Read the file first. Locate the `## Preview / Staging` section. Verify it still 
 
 If the section already has real values (not FILL_IN), ASK before overwriting. Production section stays FILL_IN regardless.
 
-### Step 8: Update state
-
-Via `.claude/skills/setup-providers/scripts/state.sh`:
-
-```bash
-bash "$(git rev-parse --show-toplevel)/.claude/skills/setup-providers/scripts/state.sh" write '.providers.supabase' '{"status":"ready","project_ref":"<ref>","url":"https://<ref>.supabase.co","last_smoke_at":"<iso8601>"}'
-```
-
-NEVER write the keys here. state.sh refuses; if it refuses, the call site has a bug.
-
 ## Smoke
 
 After flow:
 
 - `bash "$(git rev-parse --show-toplevel)/.claude/skills/setup-providers/scripts/smoke.sh" check_env_var NEXT_PUBLIC_SUPABASE_URL` returns SET
-- Sign-up form on `http://localhost:3000/sign-up` (run `pnpm dev`) creates a row in remote `auth.users` (visible at `https://<ref>.supabase.co/project/<ref>/auth/users`)
+- Sign-up form on `http://localhost:<app-port>/sign-up` (run `pnpm dev`) creates a row in remote `auth.users` (visible at `https://<ref>.supabase.co/project/<ref>/auth/users`)
 - `supabase projects list` shows the project ref linked
 - `supabase secrets list --remote=<ref>` lists `ALLOWED_ORIGINS`
 

@@ -7,20 +7,16 @@ vi.mock("@/lib/observability", () => ({ reportError: mockReportError }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
 
 import AppErrorScreen from "@/app/error";
-import AccountErrorScreen from "@/app/(account)/account/error";
 import AuthErrorPage from "@/app/(auth)/error/page";
 
 const RAW = "relation profiles does not exist";
 
 beforeEach(() => vi.clearAllMocks());
 
-describe.each([
-  ["app", AppErrorScreen],
-  ["account", AccountErrorScreen],
-])("%s error screen", (_name, Screen) => {
+describe("app error screen", () => {
   it("offers a retry and a reference that finds the log line, without the raw text", () => {
     const retry = vi.fn();
-    render(<Screen error={new Error(RAW)} retry={retry} />);
+    render(<AppErrorScreen error={new Error(RAW)} retry={retry} />);
 
     const reference = screen.getByRole("alert").textContent?.match(/Reference: ([0-9A-F]{8})/)?.[1];
     expect(screen.getByRole("alert")).not.toHaveTextContent(RAW);
@@ -33,9 +29,15 @@ describe.each([
     expect(retry).toHaveBeenCalledOnce();
   });
 
-  it("shows the digest of a server error, which is what the server log has", () => {
-    render(<Screen error={Object.assign(new Error(RAW), { digest: "123456" })} retry={vi.fn()} />);
+  it("shows the digest of a server error, which is what the server log has, and does not report it again", () => {
+    render(
+      <AppErrorScreen
+        error={Object.assign(new Error(RAW), { digest: "123456" })}
+        retry={vi.fn()}
+      />,
+    );
     expect(screen.getByRole("alert")).toHaveTextContent("Reference: 123456");
+    expect(mockReportError).not.toHaveBeenCalled();
   });
 });
 

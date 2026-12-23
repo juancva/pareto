@@ -2,6 +2,7 @@
 
 import { z } from "zod/v4";
 
+import { AppError } from "@repo/db/errors";
 import { env } from "@/lib/env";
 import { type ActionError, actionFail, actionOk, type ActionResult } from "@/lib/actions/types";
 import { failAction, type CodeOverrides } from "@/lib/errors/fail-action";
@@ -27,32 +28,29 @@ type AttemptedAction = (typeof ATTEMPTED)[keyof typeof ATTEMPTED];
 async function assertCanModifyUser(
   attemptedAction: AttemptedAction,
   actorUserId: string,
-  target: { id: string } | { email: string },
-): Promise<ActionResult<{ targetUserId: string }>> {
-  const supabase = createServiceClient();
-  const query = supabase.from("profiles").select("id, app_role");
-  const lookup = "id" in target ? query.eq("id", target.id) : query.eq("email", target.email);
-  const { data, error } = await lookup.maybeSingle();
+  targetUserId: string,
+): Promise<ActionResult<{ targetUserId: string; email: string }>> {
+  const { data, error } = await createServiceClient()
+    .from("profiles")
+    .select("id, app_role, email")
+    .eq("id", targetUserId)
+    .maybeSingle();
 
   if (error) {
     return failAction("assertCanModifyUser", error);
   }
   if (!data) {
-    void logError("assertCanModifyUser", "target_profile_missing", {
-      key: "id" in target ? "id" : "email",
-    });
+    void logError("assertCanModifyUser", "target_profile_missing");
     await recordRefusal({
       actorId: actorUserId,
       attemptedAction,
       reason: "target_not_found",
-      targetUserId: "id" in target ? target.id : undefined,
+      targetUserId,
     });
     return actionFail("not_found");
   }
 
-  if (data.id === actorUserId) return actionOk({ targetUserId: data.id });
-
-  if (data.app_role === "admin") {
+  if (data.id !== actorUserId && data.app_role === "admin") {
     await recordRefusal({
       actorId: actorUserId,
       attemptedAction,
@@ -61,35 +59,36 @@ async function assertCanModifyUser(
     });
     return actionFail("cannot_modify_admin");
   }
-  return actionOk({ targetUserId: data.id });
+  return actionOk({ targetUserId: data.id, email: data.email });
 }
 
-const recoveryLinkInputSchema = z.object({
-  email: z.email(),
+const passwordResetInputSchema = z.object({
+  userId: z.guid(),
 });
 
 export async function generateRecoveryLinkAction(
   input: unknown,
 ): Promise<ActionResult<{ actionLink: string }>> {
-  const parsed = recoveryLinkInputSchema.safeParse(input);
-  if (!parsed.success) return actionFail("invalid_input");
-
   const ctx = await requireAdminAction(ATTEMPTED.recoveryLink);
   if ("error" in ctx) return ctx;
 
-  const guard = await assertCanModifyUser(ATTEMPTED.recoveryLink, ctx.user.id, {
-    email: parsed.data.email,
-  });
+  const parsed = passwordResetInputSchema.safeParse(input);
+  if (!parsed.success) return actionFail("invalid_input");
+
+  const guard = await assertCanModifyUser(ATTEMPTED.recoveryLink, ctx.user.id, parsed.data.userId);
   if (guard.error) return guard;
 
   try {
     const supabase = createServiceClient();
     const { data, error } = await supabase.auth.admin.generateLink({
       type: "recovery",
-      email: parsed.data.email,
+      email: guard.data.email,
     });
     if (error || !data?.properties?.hashed_token) {
       return failAction("generateRecoveryLinkAction", error ?? "no_hashed_token", ADMIN_AUTH_CODES);
+    }
+    if (data.user.id !== guard.data.targetUserId) {
+      return failAction("generateRecoveryLinkAction", "link_for_another_user");
     }
 
     await logAudit({
@@ -108,27 +107,21 @@ export async function generateRecoveryLinkAction(
   }
 }
 
-const sendResetEmailInputSchema = z.object({
-  email: z.email(),
-});
-
 export async function sendPasswordResetEmailAction(
   input: unknown,
-): Promise<ActionResult<{ ok: true }>> {
-  const parsed = sendResetEmailInputSchema.safeParse(input);
-  if (!parsed.success) return actionFail("invalid_input");
-
+): Promise<ActionResult<{ email: string }>> {
   const ctx = await requireAdminAction(ATTEMPTED.resetEmail);
   if ("error" in ctx) return ctx;
 
-  const guard = await assertCanModifyUser(ATTEMPTED.resetEmail, ctx.user.id, {
-    email: parsed.data.email,
-  });
+  const parsed = passwordResetInputSchema.safeParse(input);
+  if (!parsed.success) return actionFail("invalid_input");
+
+  const guard = await assertCanModifyUser(ATTEMPTED.resetEmail, ctx.user.id, parsed.data.userId);
   if (guard.error) return guard;
 
   try {
     const supabase = createServiceClient();
-    const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
+    const { error } = await supabase.auth.resetPasswordForEmail(guard.data.email, {
       redirectTo: `${env.NEXT_PUBLIC_SITE_URL}/update-password`,
     });
     if (error) {
@@ -142,7 +135,7 @@ export async function sendPasswordResetEmailAction(
       entityId: guard.data.targetUserId,
     });
 
-    return actionOk({ ok: true });
+    return actionOk({ email: guard.data.email });
   } catch (err) {
     return failAction("sendPasswordResetEmailAction", err);
   }
@@ -187,6 +180,17 @@ async function closeSessions(targetUserId: string, keptSessionId?: string): Prom
   );
 }
 
+async function belongsToAnotherUser(email: string, userId: string): Promise<boolean> {
+  const { data, error } = await createServiceClient()
+    .from("profiles")
+    .select("id")
+    .eq("email", email.toLowerCase())
+    .neq("id", userId)
+    .maybeSingle();
+  if (error) void logError("changeUserEmailAction", error.message, { code: error.code });
+  return data !== null;
+}
+
 async function updateEmailOfVersion(
   userId: string,
   { newEmail, expectedUpdatedAt }: z.infer<typeof changeEmailInputSchema>,
@@ -196,19 +200,24 @@ async function updateEmailOfVersion(
   const { error } = await createServiceClient().auth.admin.updateUserById(userId, {
     email: newEmail,
   });
-  return error && failAction("changeUserEmailAction", error, ADMIN_AUTH_CODES);
+  if (!error) return null;
+
+  const isDuplicate = error.status === 500 && (await belongsToAnotherUser(newEmail, userId));
+  return failAction(
+    "changeUserEmailAction",
+    isDuplicate ? new AppError("email_exists", { cause: error }) : error,
+    ADMIN_AUTH_CODES,
+  );
 }
 
 export async function changeUserEmailAction(input: unknown): Promise<ActionResult<{ ok: true }>> {
-  const parsed = changeEmailInputSchema.safeParse(input);
-  if (!parsed.success) return actionFail("invalid_input");
-
   const ctx = await requireAdminAction(ATTEMPTED.changeEmail);
   if ("error" in ctx) return ctx;
 
-  const guard = await assertCanModifyUser(ATTEMPTED.changeEmail, ctx.user.id, {
-    id: parsed.data.userId,
-  });
+  const parsed = changeEmailInputSchema.safeParse(input);
+  if (!parsed.success) return actionFail("invalid_input");
+
+  const guard = await assertCanModifyUser(ATTEMPTED.changeEmail, ctx.user.id, parsed.data.userId);
   if (guard.error) return guard;
 
   try {

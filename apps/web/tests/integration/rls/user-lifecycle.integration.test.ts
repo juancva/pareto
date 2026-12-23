@@ -66,7 +66,7 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
     ),
   );
 
-  it("deleting a user keeps their evidence and clears only the reference", async () => {
+  it("deleting a user keeps who acted in the audit log and clears only the reference in their consents", async () => {
     const leaving = await createUser("leaving");
     const page = await service.from("legal_pages").select("version").eq("slug", "privacy").single();
     const { error: consentError } = await service.rpc("record_consent", {
@@ -93,7 +93,7 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
     users.splice(users.indexOf(leaving), 1);
 
     const auditAfter = await service.from("audit_logs").select().eq("id", audit.data.id).single();
-    expect(auditAfter.data).toEqual({ ...audit.data, user_id: null });
+    expect(auditAfter.data).toEqual(audit.data);
     const consentAfter = await service
       .from("user_consents")
       .select()
@@ -101,11 +101,10 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
       .single();
     expect(consentAfter.data).toEqual({ ...consent.data, user_id: null, created_by: null });
 
-    const editAfter = await service
-      .from("audit_logs")
-      .update({ action: "tampered" })
-      .eq("id", audit.data.id);
-    expect(editAfter.error?.code).toBe(DENIED);
+    for (const change of [{ action: "tampered" }, { user_id: null }]) {
+      const editAfter = await service.from("audit_logs").update(change).eq("id", audit.data.id);
+      expect(editAfter.error?.code).toBe(DENIED);
+    }
   });
 
   it.each([

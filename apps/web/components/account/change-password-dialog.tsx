@@ -10,8 +10,7 @@ import {
   type ChangePasswordWithCurrentValues,
 } from "@repo/validators";
 import { confirmCurrentPassword } from "@/lib/auth/confirm-current-password";
-import { reportAuthEvent } from "@/lib/auth/report-auth-event";
-import { reportFailure } from "@/lib/errors/report-failure";
+import { reportFailure, reportHiddenFailure } from "@/lib/errors/report-failure";
 import { toast } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,17 +45,14 @@ async function changePassword(
   email: string,
   { currentPassword, password }: ChangePasswordWithCurrentValues,
 ): Promise<{ otherSessionsClosed: boolean }> {
-  await confirmCurrentPassword({ email, password: currentPassword }, "password_reauth_failed");
+  await confirmCurrentPassword({ email, password: currentPassword });
 
   const { auth } = createClient();
   const { error } = await auth.updateUser({ password, current_password: currentPassword });
-  if (error) {
-    void reportAuthEvent("password_update_failed");
-    throw toAppError(error);
-  }
+  if (error) throw toAppError(error);
 
   const { error: signOutError } = await auth.signOut({ scope: "others" });
-  if (signOutError) void reportAuthEvent("password_signout_others_failed");
+  if (signOutError) reportHiddenFailure("change-password/other-sessions", signOutError);
   return { otherSessionsClosed: !signOutError };
 }
 
@@ -77,13 +73,6 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
   };
 
   const onSubmit = async (values: ChangePasswordWithCurrentValues) => {
-    if (values.currentPassword === values.password) {
-      form.setError("password", {
-        message: "New password must be different from current password",
-      });
-      return;
-    }
-
     try {
       const { otherSessionsClosed } = await changePassword(email, values);
       toast.success(
@@ -94,7 +83,11 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
       onOpenChange(false);
     } catch (err: unknown) {
       const failure = reportFailure("change-password", err);
-      form.setError(FIELD_BY_CODE[failure.code] ?? "root", { message: errorText(failure) });
+      form.setError(
+        FIELD_BY_CODE[failure.code] ?? "root",
+        { message: errorText(failure) },
+        { shouldFocus: true },
+      );
     }
   };
 

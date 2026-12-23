@@ -16,6 +16,8 @@ const CODE_BY_REASON = new Map<string, AppErrorCode>([
   ["confirmation-expired", "link_expired"],
   ["oauth-failed", "oauth_failed"],
   ["invalid-params", "link_incomplete"],
+  ["rate-limited", "rate_limited"],
+  ["unavailable", "unavailable"],
 ]);
 
 async function ErrorContent({
@@ -44,7 +46,7 @@ export default function Page({
     <div className="flex min-h-svh items-center justify-center p-6 md:p-10">
       <div className="w-full max-w-sm">
         <Card>
-          <CardContent className="flex flex-col gap-4 pt-6">
+          <CardContent className="flex flex-col gap-4">
             <h1 className="sr-only">Error</h1>
             <Suspense>
               <ErrorContent searchParams={searchParams} />

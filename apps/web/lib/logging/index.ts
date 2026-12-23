@@ -1,10 +1,12 @@
 import "server-only";
 
+import { errorDetail } from "@repo/db/errors";
 import { createServiceClient } from "@/lib/supabase/service";
 import { reportError } from "@/lib/observability";
 import { keepServerAliveUntil } from "@/lib/logging/keep-server-alive";
+import { checkRateLimit } from "@/lib/security/rate-limit";
 import { sanitize, scrubMessage } from "@/lib/logging/sanitizer";
-import type { AuditEventPayload, IntegrationLogPayload, LogLevel, Database } from "@repo/types";
+import type { AuditEventPayload, IntegrationLogPayload, Database } from "@repo/types";
 
 type LoggingRpcName = keyof Database["public"]["Functions"];
 
@@ -23,8 +25,9 @@ async function writeRow(
   buildParams: () => Record<string, unknown>,
   alert?: Promise<void>,
 ): Promise<void> {
+  let params: Record<string, unknown> = {};
   try {
-    const params = buildParams();
+    params = buildParams();
     const supabase = createServiceClient();
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the generated argument types reject null, which these functions accept
     const { error } = await supabase.rpc(fnName, params as never);
@@ -33,25 +36,27 @@ async function writeRow(
     if (!alert) {
       await reportError(err instanceof Error ? err : new Error(`RPC ${fnName} failed`), { fnName });
     }
-    if (process.env.NODE_ENV !== "production") {
-      console.error(`[logging] ${fnName} failed:`, err);
-    }
+    const { message, providerCode } = errorDetail(err instanceof Error ? (err.cause ?? err) : err);
+    console.error(`[logging] ${fnName} failed: ${scrubMessage(message)}`, {
+      code: providerCode,
+      source: params.p_source,
+      message: params.p_message,
+      action: params.p_action,
+    });
   }
   await alert;
 }
 
+const ALERT_LIMIT = { maxRequests: 10, windowSeconds: 60 };
+
 export interface LogErrorOpts {
   alert?: boolean;
+  fingerprint?: string;
 }
 
-function logEventParams(
-  level: LogLevel,
-  source: string,
-  message: string,
-  context?: Record<string, unknown>,
-) {
+function logEventParams(source: string, message: string, context?: Record<string, unknown>) {
   return {
-    p_level: level,
+    p_level: "error",
     p_source: source,
     p_message: scrubMessage(message),
     p_context: context ? sanitize(context) : {},
@@ -68,39 +73,22 @@ export function logError(
   context?: Record<string, unknown>,
   opts?: LogErrorOpts,
 ): Promise<void> {
-  if (!opts?.alert) return logEvent("error", source, message, context);
+  if (!opts?.alert) return logEvent(source, message, context);
 
   try {
-    const params = logEventParams("error", source, message, context);
-    const alert = reportError(new Error(params.p_message), { source, ...params.p_context });
+    const params = logEventParams(source, message, context);
+    const fingerprint = opts.fingerprint ?? `${source}: ${params.p_message}`;
+    const alert = checkRateLimit(`alert:${fingerprint}`, ALERT_LIMIT).allowed
+      ? reportError(new Error(params.p_message), {
+          source,
+          ...params.p_context,
+          $exception_fingerprint: fingerprint,
+        })
+      : Promise.resolve();
     return callRpc("log_event", () => params, alert);
   } catch {
-    return logEvent("error", source, message, context);
+    return logEvent(source, message, context);
   }
-}
-
-export function logWarn(
-  source: string,
-  message: string,
-  context?: Record<string, unknown>,
-): Promise<void> {
-  return logEvent("warn", source, message, context);
-}
-
-export function logInfo(
-  source: string,
-  message: string,
-  context?: Record<string, unknown>,
-): Promise<void> {
-  return logEvent("info", source, message, context);
-}
-
-export function logDebug(
-  source: string,
-  message: string,
-  context?: Record<string, unknown>,
-): Promise<void> {
-  return logEvent("debug", source, message, context);
 }
 
 export function logAudit(payload: AuditEventPayload): Promise<void> {

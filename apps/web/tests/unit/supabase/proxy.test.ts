@@ -29,14 +29,7 @@ vi.mock("@/lib/env", () => ({
   },
 }));
 
-import {
-  isApiRoute,
-  isPublicRoute,
-  PUBLIC_ROUTES,
-  PUBLIC_FILES,
-  updateSession,
-} from "@/lib/supabase/proxy";
-import { MARKETING_PUBLIC_PREFIXES } from "@/lib/marketing/site-config";
+import { isApiRoute, isPublicRoute, PUBLIC_FILES, updateSession } from "@/lib/supabase/proxy";
 import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 
 function makeRequest(pathname: string, method = "GET"): NextRequest {
@@ -93,10 +86,6 @@ describe("isPublicRoute", () => {
       expect(isPublicRoute("/admin/users")).toBe(false);
     });
 
-    it("returns false for /account", () => {
-      expect(isPublicRoute("/account")).toBe(false);
-    });
-
     it("returns false for /settings", () => {
       expect(isPublicRoute("/settings")).toBe(false);
     });
@@ -116,28 +105,6 @@ describe("isPublicRoute", () => {
 
     it("returns false for /favicon.png (not in PUBLIC_FILES)", () => {
       expect(isPublicRoute("/favicon.png")).toBe(false);
-    });
-  });
-
-  describe("MARKETING_PUBLIC_PREFIXES", () => {
-    const hasMarketingRoutes = MARKETING_PUBLIC_PREFIXES.length > 0;
-    const firstPrefix = MARKETING_PUBLIC_PREFIXES[0] ?? "";
-
-    it.skipIf(!hasMarketingRoutes)("returns true for the first marketing prefix", () => {
-      expect(isPublicRoute(firstPrefix)).toBe(true);
-    });
-
-    it.skipIf(!hasMarketingRoutes)(
-      "returns true for a path nested under a marketing prefix",
-      () => {
-        expect(isPublicRoute(`${firstPrefix}/getting-started`)).toBe(true);
-      },
-    );
-
-    it("includes all MARKETING_PUBLIC_PREFIXES in PUBLIC_ROUTES", () => {
-      for (const prefix of MARKETING_PUBLIC_PREFIXES) {
-        expect((PUBLIC_ROUTES as readonly string[]).includes(prefix)).toBe(true);
-      }
     });
   });
 
@@ -307,19 +274,6 @@ describe("updateSession", () => {
 
       expect(res.headers.get("location")).toBeNull();
     });
-
-    it.skipIf(MARKETING_PUBLIC_PREFIXES.length === 0)(
-      "does not redirect for a marketing prefix route without a session",
-      async () => {
-        mockGetClaims.mockResolvedValue({ data: { claims: null } });
-        const firstMarketingPrefix = MARKETING_PUBLIC_PREFIXES[0]!;
-        const req = makeRequest(firstMarketingPrefix);
-
-        const res = await updateSession(req);
-
-        expect(res.headers.get("location")).toBeNull();
-      },
-    );
   });
 
   describe("a signed-in person who opens /login", () => {
@@ -390,6 +344,20 @@ describe("updateSession", () => {
         expires: "0",
         pragma: "no-cache",
       });
+    });
+
+    it("keeps the cookies and the headers of an earlier write when Auth writes twice", async () => {
+      mockGetClaims.mockImplementation(async () => {
+        const { cookies } = vi.mocked(createServerClient).mock.lastCall![2];
+        await cookies.setAll!([{ name: "first", value: "1", options: { path: "/" } }], NO_STORE);
+        await cookies.setAll!([{ name: "second", value: "2", options: { path: "/" } }], {});
+        return { data: { claims: null } };
+      });
+
+      const res = await updateSession(makeRequest("/portal/dashboard"));
+
+      expect(res.cookies.getAll().map(({ name }) => name)).toEqual(["first", "second"]);
+      expect(res.headers.get("cache-control")).toBe("private, no-store");
     });
 
     it("keeps the refreshed session when it redirects a non-admin away from /admin", async () => {

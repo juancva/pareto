@@ -75,6 +75,7 @@ export function createRichTextExtensions(placeholder: string) {
       ...SAVED_FORMATS,
       ...UNSAVED_FORMATS,
       orderedList: false,
+      trailingNode: false,
       dropcursor: { width: 2, class: "ProseMirror-dropcursor border" },
     }),
     PlainOrderedList.configure({ HTMLAttributes: { class: "list-node" } }),

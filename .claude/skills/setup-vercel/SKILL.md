@@ -101,19 +101,10 @@ vercel deploy  # re-deploy so SSR has the right SITE_URL
 Then let that URL call the Edge Functions. State the project ref and get a yes first; the command replaces the whole list, so include the origins it already had:
 
 ```bash
-supabase secrets set ALLOWED_ORIGINS="http://localhost:3000,<preview_url>" --remote=<ref>
+supabase secrets set ALLOWED_ORIGINS="http://localhost:<app-port>,<preview_url>" --remote=<ref>
 ```
 
-### Step 5: Update state
-
-Via `.claude/skills/setup-providers/scripts/state.sh`:
-
-```bash
-bash "$(git rev-parse --show-toplevel)/.claude/skills/setup-providers/scripts/state.sh" write '.providers.vercel' \
-  '{"status":"ready","project_id":"<id>","preview_url":"<url>","last_smoke_at":"<iso8601>"}'
-```
-
-Project ID is NOT a secret (it is in `.vercel/project.json` which gets gitignored, but the ID itself is shareable). Tokens are NOT written here.
+`<app-port>` is the port of `site_url` in `supabase/config.toml`.
 
 ## Smoke
 

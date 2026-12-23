@@ -73,7 +73,6 @@ vi.mock("@/lib/logging", () => ({ logError: vi.fn() }));
 vi.mock("@/lib/auth/confirm-action", () => ({ confirmEmailLinkAction: mockConfirm }));
 vi.mock("@/lib/auth/server-actions", () => ({
   recordConsent: mockRecordConsent,
-  logAuthEvent: vi.fn(),
 }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
@@ -83,10 +82,10 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("@/lib/settings/get-public-app-settings", () => ({
   getPublicAppSettings: async () => ({ supportEmail: "a@example.com", magicLinkEnabled: false }),
 }));
-vi.mock("@/lib/legal/get-legal-page", () => ({
-  getLegalPage: async () => (published.version === null ? null : { version: published.version }),
-  readLegalPage: vi.fn(),
-}));
+vi.mock("@/lib/legal/get-legal-page", () => {
+  const readPage = async () => (published.version === null ? null : { version: published.version });
+  return { getLegalPage: readPage, readLegalPage: readPage };
+});
 vi.mock("@/components/auth/auth-split-layout", () => ({
   AuthSplitLayout: ({ children }: { children: ReactNode }) => children,
 }));
@@ -187,7 +186,6 @@ it("keeps what was typed on /sign-up, asks for each new version and records the 
   fireEvent.click(await screen.findByRole("checkbox"));
   await publish(2);
   expect(screen.getByRole("checkbox")).not.toBeChecked();
-  expect(screen.getByRole("button", { name: "Sign up" })).toBeDisabled();
   for (const [label, value] of Object.entries(typed)) {
     expect(screen.getByLabelText(label)).toHaveValue(value);
   }
@@ -195,6 +193,36 @@ it("keeps what was typed on /sign-up, asks for each new version and records the 
   fireEvent.click(screen.getByRole("checkbox"));
   fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
   await waitFor(() => expect(mockRecordConsent).toHaveBeenCalledExactlyOnceWith("2,2"));
+});
+
+it("creates no account on terms that changed unheard, shows the new ones and then lets the person in", async () => {
+  published.version = 1;
+  await open("/sign-up");
+  for (const [label, value] of [
+    ["Email", "new@example.com"],
+    ["Password", "Str0ngPass!"],
+    ["Confirm password", "Str0ngPass!"],
+  ] as const) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  }
+  fireEvent.click(screen.getByRole("checkbox"));
+  published.version = 2;
+
+  fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
+  await waitFor(() =>
+    expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toContain(
+      "The terms changed while this page was open. Read them before you continue.",
+    ),
+  );
+  expect(screen.getByRole("checkbox")).not.toBeChecked();
+  expect(screen.getByLabelText("Password")).toHaveValue("Str0ngPass!");
+  expect(mockSignUp).not.toHaveBeenCalled();
+  expect(refresh).toHaveBeenCalledOnce();
+
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
+  await waitFor(() => expect(mockRecordConsent).toHaveBeenCalledExactlyOnceWith("2,2"));
+  expect(mockSignUp).toHaveBeenCalledOnce();
 });
 
 it.each(["/confirm", "/login"])(

@@ -3,6 +3,7 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { recordRefusal, type RefusalReason } from "@/lib/audit/record-refusal";
 import { failAction } from "@/lib/errors/fail-action";
+import { isOutage } from "@/lib/auth/is-outage";
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { actionFail, type ActionError } from "@/lib/actions/types";
 import type { AppRole, UserProfile } from "@repo/types/auth";
@@ -23,7 +24,9 @@ export async function requireAuthAction(): Promise<AuthContext | ActionError> {
   const supabase = await createClient();
   const {
     data: { user },
+    error,
   } = await supabase.auth.getUser();
+  if (error && isOutage(error)) return failAction("action-guards/get_user", error);
   if (!user) return actionFail("auth_required");
   return { user, supabase };
 }

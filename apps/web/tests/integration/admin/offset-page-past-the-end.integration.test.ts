@@ -94,6 +94,18 @@ describe.skipIf(!RUN)("offset pages past the end (integration)", () => {
       }),
   };
 
+  it("searches members for a full-width percent sign, not for everyone", async () => {
+    const { data, error } = await lists.get_organization_members(1, "％");
+    expect(error).toBeNull();
+    expect(data).toMatchObject({ data: [], total: 0 });
+  });
+
+  it("finds a user by an id pasted with spaces around it", async () => {
+    const { data, error } = await lists.get_admin_users(1, ` ${userIds[1]} `);
+    expect(error).toBeNull();
+    expect(data).toMatchObject({ data: [{ email: EMAILS[1] }], total: 1 });
+  });
+
   describe.each(Object.entries(lists))("%s", (_name, list) => {
     async function load(page: number, search?: string) {
       const { data, error } = await list(page, search);
@@ -120,6 +132,17 @@ describe.skipIf(!RUN)("offset pages past the end (integration)", () => {
         page_size: 2,
         total_pages: 2,
       });
+    });
+
+    it("finds a name with accents when the search has none, and the opposite", async () => {
+      const { error } = await service
+        .from("profiles")
+        .update({ first_name: `Zoé${RUN_ID}`, last_name: `Pena${RUN_ID}` })
+        .eq("id", userIds[1]);
+      expect(error).toBeNull();
+      for (const search of [`zoe${RUN_ID}`, `PEÑA${RUN_ID}`]) {
+        expect((await load(1, search)).emails).toEqual([EMAILS[1]]);
+      }
     });
 
     it("returns one empty page when nothing matches", async () => {

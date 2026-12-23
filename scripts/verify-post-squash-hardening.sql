@@ -37,7 +37,6 @@ DECLARE
     'public.get_tables_without_rls()',
     'public.record_email_event(text, text, text, timestamp with time zone, jsonb)',
     'public.cleanup_orphan_user_files()',
-    'public.get_email_delivery_status(text)',
     'public.get_notification_flag(text)',
     'public.purge_system_logs()',
     'public.purge_integration_logs()',
@@ -87,7 +86,7 @@ DECLARE
   ];
   sig text;
   realtime_policy_count int;
-  storage_public_count int;
+  storage_unsafe_count int;
 BEGIN
   FOREACH sig IN ARRAY fn_signatures LOOP
     IF has_function_privilege('authenticated', sig, 'EXECUTE')
@@ -112,17 +111,25 @@ BEGIN
       'POST-SQUASH HARDENING REGRESSED (Class B): realtime.messages is missing one of the 5 named topic policies (Admin realtime topics, App settings topic all authenticated, App settings topic anon, Legal pages topic public, Profile topic owner only); found % of 5. Private broadcasts are silently dropped.', realtime_policy_count;
   END IF;
 
-  SELECT count(*) INTO storage_public_count
+  SELECT count(*) INTO storage_unsafe_count
   FROM pg_policies
-  WHERE schemaname = 'storage' AND tablename = 'objects' AND cmd <> 'SELECT'
+  WHERE schemaname = 'storage' AND tablename = 'objects'
+    AND NOT (cmd = 'SELECT' AND qual = '(bucket_id = ''app-assets''::text)')
     AND (
       roles <> '{authenticated}'
-      OR concat(qual, with_check) !~
-        CASE WHEN concat(qual, with_check) ~ '''app-assets''' THEN 'is_admin' ELSE 'is_active_user' END
+      OR EXISTS (
+        SELECT FROM unnest(ARRAY[qual, with_check]) AS rule
+        WHERE NOT CASE
+          WHEN rule ~ '''app-assets''' THEN rule ~ '^\(\(bucket_id = ''app-assets''::text\) AND \( SELECT (public\.)?is_admin\(\) AS is_admin\)\)$'
+          ELSE rule ~ 'is_active_user\(\)'
+            AND regexp_replace(rule, ' OR \( SELECT (public\.)?is_admin\(\) AS is_admin\)', '') !~ ' OR '
+            AND rule ~ 'foldername\(name\)\)\[1\] = \(\( SELECT auth\.uid\(\)'
+        END
+      )
     );
-  IF storage_public_count > 0 THEN
+  IF storage_unsafe_count > 0 THEN
     RAISE EXCEPTION
-      'POST-SQUASH HARDENING REGRESSED (Class C): % storage write policies accept signed-out or deactivated users. Restore them TO authenticated, each checking public.is_active_user(), or public.is_admin() for app-assets.', storage_public_count;
+      'POST-SQUASH HARDENING REGRESSED (Class C): % storage policies let in signed-out or deactivated users, or let one user list the files of another. Restore them TO authenticated, each checking public.is_active_user(), or public.is_admin() for app-assets; those on any other bucket also compare the folder with auth.uid().', storage_unsafe_count;
   END IF;
 
   FOREACH sig IN ARRAY d1_no_anon_no_auth LOOP
@@ -166,6 +173,15 @@ BEGIN
   ) THEN
     RAISE EXCEPTION
       'CLIENT WRITE POLICY REGRESSED (Class F): the files or temp bucket accepts an upload without a signed URL. Drop the files_ and temp_ write policies on storage.objects (ADR-0140).';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM pg_class, aclexplode(relacl)
+    WHERE oid = 'public.audit_logs'::regclass AND grantee = 'service_role'::regrole
+      AND privilege_type NOT IN ('SELECT', 'INSERT')
+  ) THEN
+    RAISE EXCEPTION
+      'POST-SQUASH HARDENING REGRESSED (Class F): service_role can do more than read and add rows in audit_logs. Restore REVOKE ALL, then GRANT SELECT, INSERT (ADR-0142).';
   END IF;
 
   FOREACH sig IN ARRAY ARRAY['audit_logs', 'user_consents', 'legal_page_versions'] LOOP
@@ -275,6 +291,7 @@ BEGIN
   FOREACH sig IN ARRAY ARRAY[
     'on_auth_user_created', 'on_auth_user_email_changed',
     'on_auth_user_password_changed', 'on_auth_user_email_confirmed',
+    'on_auth_user_email_change_requested',
     'on_auth_user_created_confirmed', 'on_auth_user_first_confirmed'
   ] LOOP
     IF NOT EXISTS (

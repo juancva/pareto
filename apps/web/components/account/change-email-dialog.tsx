@@ -8,7 +8,6 @@ import { createClient } from "@repo/db";
 import { errorText, toAppError, type AppErrorCode } from "@repo/db/errors";
 import { changeEmailWithCurrentSchema, type ChangeEmailWithCurrentValues } from "@repo/validators";
 import { confirmCurrentPassword } from "@/lib/auth/confirm-current-password";
-import { reportAuthEvent } from "@/lib/auth/report-auth-event";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -47,17 +46,10 @@ async function requestEmailChange(
   currentEmail: string,
   { currentPassword, email }: ChangeEmailWithCurrentValues,
 ): Promise<void> {
-  await confirmCurrentPassword(
-    { email: currentEmail, password: currentPassword },
-    "email_reauth_failed",
-  );
+  await confirmCurrentPassword({ email: currentEmail, password: currentPassword });
 
   const { error } = await createClient().auth.updateUser({ email });
-  if (error) {
-    void reportAuthEvent("email_update_failed");
-    throw toAppError(error);
-  }
-  void reportAuthEvent("email_change_requested");
+  if (error) throw toAppError(error);
 }
 
 export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEmailDialogProps) {
@@ -84,9 +76,11 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
 
   const onSubmit = async (values: ChangeEmailWithCurrentValues) => {
     if (isSameEmail(values.email, currentEmail)) {
-      form.setError("email", {
-        message: "New email must be different from your current address",
-      });
+      form.setError(
+        "email",
+        { message: "New email must be different from your current address" },
+        { shouldFocus: true },
+      );
       return;
     }
 
@@ -95,7 +89,11 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
       setPendingEmail(values.email);
     } catch (err: unknown) {
       const failure = reportFailure("change-email", err);
-      form.setError(FIELD_BY_CODE[failure.code] ?? "root", { message: errorText(failure) });
+      form.setError(
+        FIELD_BY_CODE[failure.code] ?? "root",
+        { message: errorText(failure) },
+        { shouldFocus: true },
+      );
     }
   };
 
@@ -136,8 +134,9 @@ function ConfirmationSent({
       <Alert role="status">
         <Mail className="h-4 w-4" aria-hidden="true" />
         <AlertDescription id="email-change-success-description">
-          Check your email at <strong>{pendingEmail}</strong>. Your current address{" "}
-          <strong>{currentEmail}</strong> stays active until you confirm the change.
+          We sent a link to <strong>{pendingEmail}</strong> and another to{" "}
+          <strong>{currentEmail}</strong>. You may need to open both to finish the change. Your
+          current address stays active until then.
         </AlertDescription>
       </Alert>
       <DialogFooter>

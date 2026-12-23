@@ -215,11 +215,13 @@ describe("EditUserDialog", () => {
     const { onClose } = renderDialog();
     type("Email", "new@example.com");
     chooseRole("Admin");
+    await waitFor(() => expect(screen.getByLabelText("Role")).toHaveFocus());
     save();
 
     expect(
       await screen.findByText("Save the new email first, then make this user an admin."),
     ).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toHaveFocus();
     expect(screen.queryByRole("button", { name: "Change email" })).toBeNull();
     expect(rpc).not.toHaveBeenCalled();
     expect(changeEmail).not.toHaveBeenCalled();
@@ -235,6 +237,7 @@ describe("EditUserDialog", () => {
       save();
       fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
       await screen.findByText(ERROR_TEXT.email_exists);
+      await waitFor(() => expect(screen.getByLabelText("Email")).toHaveFocus());
       rpc.mockClear();
       changeEmail.mockClear();
     }

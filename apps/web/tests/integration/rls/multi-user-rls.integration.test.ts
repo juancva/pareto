@@ -46,8 +46,6 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
   let adminUser: TestUser;
   let admin: SupabaseClient;
 
-  const auditLogIds: string[] = [];
-
   beforeAll(async () => {
     admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false },
@@ -67,16 +65,6 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
   });
 
   afterAll(async () => {
-    if (auditLogIds.length > 0) {
-      await admin
-        .from("audit_logs")
-        .delete()
-        .in("id", auditLogIds)
-        .then(
-          () => undefined,
-          () => undefined,
-        );
-    }
     for (const u of [userA, userB, adminUser]) {
       await deleteTestUser(admin, u?.userId);
     }
@@ -107,7 +95,7 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
 
   describe("audit_logs SELECT (admin-only)", () => {
     it("Non-admin users (both A and B) cannot read any audit_logs row", async () => {
-      const { data: seeded, error: seedErr } = await admin
+      const { error: seedErr } = await admin
         .from("audit_logs")
         .insert({
           user_id: userA.userId,
@@ -118,7 +106,6 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
         .select("id")
         .single();
       expect(seedErr).toBeNull();
-      if (seeded?.id) auditLogIds.push(seeded.id);
 
       const [{ data: aRows, error: aErr }, { data: bRows, error: bErr }] = await Promise.all([
         userA.client.from("audit_logs").select("id").limit(5),
@@ -132,7 +119,7 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
     });
 
     it("An admin user CAN read audit_logs rows (admin-positive case)", async () => {
-      const { data: seeded, error: seedErr } = await admin
+      const { error: seedErr } = await admin
         .from("audit_logs")
         .insert({
           user_id: adminUser.userId,
@@ -143,7 +130,6 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
         .select("id")
         .single();
       expect(seedErr).toBeNull();
-      if (seeded?.id) auditLogIds.push(seeded.id);
 
       const { data: adminRows, error: adminErr } = await adminUser.client
         .from("audit_logs")

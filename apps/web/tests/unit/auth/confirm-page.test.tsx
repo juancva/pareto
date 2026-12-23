@@ -21,6 +21,7 @@ vi.mock("@/lib/legal/get-legal-page", () => ({
   readLegalPage: vi.fn(),
 }));
 vi.mock("@/lib/logging", () => ({ logError: mockLogError }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/auth/confirm-action", () => ({ confirmEmailLinkAction: mockConfirmAction }));
 vi.mock("@/components/auth/auth-split-layout", () => ({
   AuthSplitLayout: ({ children }: { children: React.ReactNode }) => children,
@@ -60,13 +61,18 @@ describe("/confirm page", () => {
     ["recovery", "Continue"],
     ["invite", "Accept invitation"],
     ["magiclink", "Sign in"],
-    ["email_change", "Confirm new email"],
+    ["email_change", "Approve email change"],
   ])("opening a %s link only shows a button and leaves the code unused", async (type, label) => {
     await openLink({ token_hash: "hash", type });
 
     expect(screen.getByRole("button", { name: label })).toBeEnabled();
     expect(mockVerifyOtp).not.toHaveBeenCalled();
     expect(mockConfirmAction).not.toHaveBeenCalled();
+  });
+
+  it("tells a signed-out person to approve an email change only if they asked for it", async () => {
+    await openLink({ token_hash: "hash", type: "email_change" });
+    expect(screen.getByText(/only if you asked for this change/)).toBeInTheDocument();
   });
 
   it("submits what the emailed link carried, with the versions the page shows", async () => {
@@ -201,6 +207,6 @@ describe("/confirm page", () => {
     await expect(openLink(params as Record<string, string | string[]>)).rejects.toThrow(
       "/error?reason=invalid-params",
     );
-    expect(mockLogError).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(mockLogError).toHaveBeenCalledOnce());
   });
 });

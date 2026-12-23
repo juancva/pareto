@@ -1,22 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const {
-  mockRpc,
-  mockUserRpc,
-  mockGetUser,
-  mockHeaders,
-  mockLogError,
-  mockLogAudit,
-  mockReadLegalPage,
-} = vi.hoisted(() => ({
-  mockRpc: vi.fn(),
-  mockUserRpc: vi.fn(),
-  mockGetUser: vi.fn(),
-  mockHeaders: vi.fn(),
-  mockLogError: vi.fn(),
-  mockLogAudit: vi.fn(),
-  mockReadLegalPage: vi.fn(),
-}));
+const { mockRpc, mockUserRpc, mockGetUser, mockHeaders, mockLogError, mockReadLegalPage } =
+  vi.hoisted(() => ({
+    mockRpc: vi.fn(),
+    mockUserRpc: vi.fn(),
+    mockGetUser: vi.fn(),
+    mockHeaders: vi.fn(),
+    mockLogError: vi.fn(),
+    mockReadLegalPage: vi.fn(),
+  }));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
@@ -36,10 +28,9 @@ vi.mock("next/headers", () => ({
 
 vi.mock("@/lib/logging", () => ({
   logError: mockLogError,
-  logAudit: mockLogAudit,
 }));
 
-import { recordConsent, logAuthEvent } from "@/lib/auth/server-actions";
+import { recordConsent } from "@/lib/auth/server-actions";
 import { RAW_PROFILE } from "../../utils/raw-profile";
 
 function makeHeaders(overrides: Record<string, string> = {}) {
@@ -100,7 +91,7 @@ describe("recordConsent", () => {
     "records nothing for %j, which is not what is published now",
     async (shownVersions) => {
       const result = await recordConsent(shownVersions);
-      expect(result.error?.code).toBe("invalid_input");
+      expect(result.error?.code).toBe("unexpected");
       expect(mockRpc).not.toHaveBeenCalled();
       expectAlert(expect.objectContaining({ hasSession: true }));
     },
@@ -110,7 +101,7 @@ describe("recordConsent", () => {
     mockReadLegalPage.mockImplementation(async (slug: string) =>
       slug === "terms" ? { version: 3 } : null,
     );
-    expect((await recordConsent("3,2")).error?.code).toBe("invalid_input");
+    expect((await recordConsent("3,2")).error?.code).toBe("unexpected");
     expect(mockRpc).not.toHaveBeenCalled();
     expectAlert(expect.objectContaining({ versions: "3,2" }));
   });
@@ -173,77 +164,5 @@ describe("recordConsent", () => {
       "record_consent",
       expect.objectContaining({ p_user_agent: "A".repeat(512) }),
     );
-  });
-});
-
-describe("logAuthEvent", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockGetUser.mockResolvedValue({ data: { user: { id: "user-abc-123" } } });
-  });
-
-  it("calls logAudit with the user id and event type", async () => {
-    await logAuthEvent("password_update_failed");
-
-    expect(mockLogAudit).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: "user-abc-123", action: "password_update_failed" }),
-    );
-  });
-
-  it.each([
-    "signup",
-    "login",
-    "password_changed",
-    "email_changed",
-    "password_reset_requested",
-    "magic_link_request",
-  ])("refuses %s from the browser", async (event) => {
-    await logAuthEvent(event);
-
-    expect(mockLogAudit).not.toHaveBeenCalled();
-    expect(mockLogError).toHaveBeenCalledWith("logAuthEvent", "invalid_input", expect.any(Object));
-  });
-
-  it.each(["password_update_failed", "not-an-event"])(
-    "writes nothing for %s from a signed-out caller, who could flood the tables",
-    async (event) => {
-      mockGetUser.mockResolvedValue({ data: { user: null } });
-
-      await logAuthEvent(event);
-
-      expect(mockLogAudit).not.toHaveBeenCalled();
-      expect(mockLogError).not.toHaveBeenCalled();
-    },
-  );
-
-  it("swallows errors and calls logError when supabase throws", async () => {
-    mockGetUser.mockRejectedValue(new Error("Supabase unavailable"));
-
-    await expect(logAuthEvent("password_update_failed")).resolves.toBeUndefined();
-    expect(mockLogError).toHaveBeenCalledWith(
-      "logAuthEvent",
-      "Supabase unavailable",
-      expect.anything(),
-    );
-  });
-
-  it("rejects unknown event-type strings without writing audit rows (P2 security)", async () => {
-    await expect(
-      logAuthEvent("user.evil_op" as unknown as Parameters<typeof logAuthEvent>[0]),
-    ).resolves.toBeUndefined();
-
-    expect(mockLogAudit).not.toHaveBeenCalled();
-    expect(mockLogError).toHaveBeenCalledWith("logAuthEvent", "invalid_input", expect.any(Object));
-  });
-
-  it("rejects non-string input without writing audit rows", async () => {
-    await expect(
-      logAuthEvent(123 as unknown as Parameters<typeof logAuthEvent>[0]),
-    ).resolves.toBeUndefined();
-    await expect(
-      logAuthEvent(null as unknown as Parameters<typeof logAuthEvent>[0]),
-    ).resolves.toBeUndefined();
-
-    expect(mockLogAudit).not.toHaveBeenCalled();
   });
 });

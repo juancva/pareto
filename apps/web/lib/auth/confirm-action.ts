@@ -4,11 +4,16 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { completeSignup } from "@/lib/auth/complete-signup";
 import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
-import { isSignupLink, opensNewAccount } from "@/lib/auth/confirm-link";
+import { isSignupLink, opensNewAccount, type ConfirmLink } from "@/lib/auth/confirm-link";
+import { reportFailedExchange } from "@/lib/auth/report-failed-exchange";
 import { requireConfirmLink } from "@/lib/auth/require-confirm-link";
 import { getAppRoleClaim, resolveDestination } from "@/lib/auth/resolve-destination";
 import { logError } from "@/lib/logging";
+import { getClientIp } from "@/lib/security/client-ip";
+import { checkRateLimit, returnAttempt } from "@/lib/security/rate-limit";
 import { createClient } from "@/lib/supabase/server";
+
+const FAILED_LINK_LIMIT = { maxRequests: 5, windowSeconds: 300 };
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -30,6 +35,10 @@ function expiredConfirmationHref(next: string): string {
     : `${page}&return-url=${encodeURIComponent(next)}`;
 }
 
+function refusedLinkHref({ type, next }: ConfirmLink): string {
+  return isSignupLink(type) ? expiredConfirmationHref(next) : "/error?reason=otp-failed";
+}
+
 type ConfirmedLink = { destination: string } | { otherAddressPending: true };
 
 export async function confirmEmailLinkAction(
@@ -38,11 +47,19 @@ export async function confirmEmailLinkAction(
 ): Promise<ConfirmedLink> {
   const { link, params } = requireConfirmLink(formData);
   const { tokenHash, type, next } = link;
+  const requestHeaders = await headers();
+  const address = getClientIp(requestHeaders);
+  const failedLinksKey = `failed-link:${address}`;
+  if (address && !checkRateLimit(failedLinksKey, FAILED_LINK_LIMIT).allowed) {
+    redirect("/error?reason=rate-limited");
+  }
+
   const supabase = await createClient();
   const { data, error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
+  if (error?.code !== "otp_expired") returnAttempt(failedLinksKey);
   if (error) {
-    void logError("auth/confirm", error.message, { type });
-    redirect(isSignupLink(type) ? expiredConfirmationHref(next) : "/error?reason=otp-failed");
+    const failure = reportFailedExchange(requestHeaders, "auth/confirm", error, { type });
+    redirect(failure === "refused" ? refusedLinkHref(link) : `/error?reason=${failure}`);
   }
 
   if (type === "recovery") {
@@ -56,7 +73,7 @@ export async function confirmEmailLinkAction(
   if (opensNewAccount(type)) {
     await completeSignup({
       flags: params,
-      requestHeaders: await headers(),
+      requestHeaders,
       supabase,
       session: data.session,
       source: "auth/confirm",

@@ -2,7 +2,7 @@
 
 How to start a new project from this template, and what to change in it.
 
-The shortest path is `/start-here` in Claude Code, run in the template repo. It asks for the backend and runs the steps below in order. Use this guide to do it by hand, or to look up a step.
+The shortest path is `/start-here` in Claude Code, run in the template repo. It asks for the name and runs the steps below in order. Use this guide to do it by hand, or to look up a step.
 
 ## Create the project
 
@@ -35,11 +35,11 @@ Test users and local services: [operations-sop/local-setup.md](operations-sop/lo
 
 | Question                                      | Template default                                 | Cost of changing later                                                                                                                                         |
 | --------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Can one user belong to several organizations? | No. One organization per user, created on signup | High. Read [specs/multi-org-readiness.md](specs/multi-org-readiness.md) first (ADR-0118)                                                                       |
+| Can one user belong to several organizations? | No. One organization per user, created on signup | High. It changes the schema, the token, every policy and the UI (ADR-0118)                                                                                     |
 | Is signup open?                               | Yes                                              | Low. For an invite-only app turn `enable_signup` off (see Production)                                                                                          |
 | Can users deactivate their own account?       | No, only an admin can                            | Medium, see below                                                                                                                                              |
 | How is English text capitalized?              | Sentence case everywhere                         | Low, but pick one and write it in [standards/frontend-ui.md](standards/frontend-ui.md). A common alternative is Title Case for navigation and page titles only |
-| Another backend than Supabase?                | Not supported                                    | High. Auth, row security, migrations and hooks depend on it. `/start-here` leaves the base working and opens a planning session                                |
+| Another backend than Supabase?                | Not supported                                    | High. Auth, row security, migrations and hooks depend on it                                                                                                    |
 
 **Account deactivation.** Admins use `deactivate_user` and `reactivate_user`. Before you add a self-service version, decide:
 
@@ -47,7 +47,7 @@ Test users and local services: [operations-sop/local-setup.md](operations-sop/lo
 - What happens to the content they created. Today nothing changes.
 - Whether you also need deletion. Deactivation keeps the personal data, so it does not cover a legal request to be forgotten, and no delete flow exists.
 
-A deactivated user's token stays valid until it expires (one hour). `requireActiveUser()` in the layouts is what blocks them, so any new layout with private pages must call it too.
+A deactivated user's token stays valid until it expires (one hour). `requireActiveUser()` in the layouts is what blocks them, so any new layout with private pages must call it too. They can also sign in again, only to learn that the account is deactivated: a policy that lets a user read private data checks `is_active_user()`, as the ones of `user_files` do.
 
 ## Make it yours
 
@@ -61,11 +61,11 @@ A deactivated user's token stays valid until it expires (one hour). `requireActi
 
 ## Connect the providers
 
-`/setup-providers` wires a remote Supabase project, Vercel and Resend, one after the other, and can continue where it stopped with `--resume`. By hand:
+`/setup-providers` wires a remote Supabase project, Vercel and Resend, one after the other. By hand:
 
 **Vercel.** Import the repo and set the root directory to `apps/web`, the install command to `cd ../.. && pnpm install --frozen-lockfile` and leave the default build command. Copy the variables from `apps/web/.env.example`, with production values, and tick only the Production environment.
 
-Previews get their own values, ticked for Preview only: the URL and keys of a second Supabase project that holds no real data, and no Resend key. Until that project exists leave them empty: the preview build fails, which is better than a preview that writes to production data.
+Previews get their own values, ticked for Preview only: the URL and keys of a second Supabase project that holds no real data, and no Resend key. Until that project exists leave them empty: the preview build fails, which is better than a preview that writes to production data. Once `[remotes.production]` below has the project ref, a preview build whose Supabase URL contains it stops with an error; a custom Supabase domain is not recognized.
 
 **Email.** Follow [integrations/email-resend.md](integrations/email-resend.md). Until you verify a domain, Resend delivers only to the account owner and reports success for the rest.
 
@@ -93,6 +93,7 @@ additional_redirect_urls = ["https://<FILL_IN_PROD_DOMAIN>/**"]
 enable_confirmations = true
 secure_password_change = true
 require_current_password = true
+double_confirm_changes = true
 max_frequency = "60s"
 
 [remotes.production.auth.sessions]
@@ -100,6 +101,7 @@ timebox = "8h"
 inactivity_timeout = "30m"
 ```
 
+- Keep `enable_confirmations` and `double_confirm_changes` on together: without the first, Supabase Auth ignores the second, and a stolen session can move the account to another address with one link.
 - Session limits: `8h` and `30m` for financial or health data, `12h` and `1h` for internal tools, `24h` and `8h` for consumer products.
 - Invite-only app: set `enable_signup = false` in `[remotes.production.auth]` and `[remotes.production.auth.email]`.
 

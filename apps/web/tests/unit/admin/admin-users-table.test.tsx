@@ -113,6 +113,22 @@ describe("AdminUsersTable", () => {
     await expectLastRequest({ p_page, p_page_size: 10 });
   });
 
+  it("shows the search of the address in the box", async () => {
+    open("?search=zoe");
+    await screen.findByText("Zoe Test");
+    expect(screen.getByRole("textbox", { name: "Search users" })).toHaveValue("zoe");
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    await waitFor(() =>
+      expect(screen.getByRole("textbox", { name: "Search users" })).toHaveValue(""),
+    );
+  });
+
+  it.each(["?role=owner", "?status=banned"])("ignores the unknown filter %s", async (address) => {
+    open(address);
+    await expectLastRequest({ p_role: undefined, p_status: undefined });
+    expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+  });
+
   it("starts at the first page when the page size changes", async () => {
     open("?page=2");
     fireEvent.keyDown(await screen.findByRole("combobox", { name: "Rows per page" }), {

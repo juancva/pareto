@@ -6,7 +6,7 @@
         "supabase/functions/**/*.{ts,tsx}",
         "!supabase/functions/_shared/database.types.ts"
       ],
-      "ignoreDependencies": ["npm", "jsr"]
+      "ignoreDependencies": ["npm", "jsr", "vite"]
     },
     "apps/web": {
       "entry": [

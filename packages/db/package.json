@@ -20,12 +20,11 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest",
-    "test:critical": "vitest run __tests__/errors.test.ts"
+    "test:watch": "vitest"
   },
   "devDependencies": {
     "@supabase/supabase-js": "^2.49.8",
-    "@supabase/ssr": "^0.10.3",
+    "@supabase/ssr": "^0.12.7",
     "@types/node": "^22",
     "vitest": "^4.1.0"
   },
