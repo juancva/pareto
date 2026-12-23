@@ -24,8 +24,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - case: p9-deactivated
-            file: tests/integration/rls/role-change-rpcs.integration.test.ts
+          - case: control
+            file: tests/integration/auth/credential-change-audit.integration.test.ts
+          - case: n220
+            file: tests/integration/auth/credential-change-audit.integration.test.ts
 
     steps:
       - name: Checkout repository
