@@ -137,6 +137,11 @@
   blockquote {
     @apply border-border text-muted-foreground border-l-2 pl-6 italic;
   }
+
+  [data-slot="dialog-content"],
+  [data-slot="alert-dialog-content"] {
+    @apply max-h-[calc(90dvh-1rem)] overflow-y-auto;
+  }
 }
 
 :root {
