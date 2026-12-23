@@ -82,10 +82,6 @@ async function followResetHint(page, check, address, name) {
   const href = await page.js(`${RESET_LINK}.href`);
   check(`${name}: the link carries the address`, new URL(href).searchParams.get("email") === address, href);
   await page.click("Reset it by email", { role: "link" });
-  if (!(await arrived(page, 4000))) {
-    page.walk.notes.push(`${name}: the first click did not open the link, clicked again`);
-    await page.click("Reset it by email", { role: "link" });
-  }
   await page.at("/forgot-password");
   await until("the email field", () => page.has('input[name="email"]'));
   const value = await page.js("document.querySelector('input[name=email]').value");
@@ -495,7 +491,7 @@ export const walks = [
     rows: ["new:the first press opens the reset"],
     async run({ make, check, device }) {
       const { page } = await signedIn(make, "first-press");
-      const ways = device === "mobile" ? ["finger", "mouse"] : ["mouse", "keyboard"];
+      const ways = device === "mobile" ? ["finger", "mouse", "keyboard"] : ["mouse", "keyboard"];
       for (const name of ["change-password", "change-email"]) {
         for (const way of ways) {
           await openResetHint(page, name, way);

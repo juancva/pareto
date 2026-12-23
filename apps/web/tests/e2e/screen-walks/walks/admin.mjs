@@ -666,18 +666,49 @@ export const walks = [
     },
   },
   {
-    id: "audit-search-pasted-id",
-    rows: ["new:audit search with a pasted id"],
-    async run({ make, check }) {
+    id: "search-pasted-id",
+    rows: ["new:a pasted id with spaces around it"],
+    async run({ make, check, note }) {
       const { page, user } = await signedInAdmin(make, "pasted");
-      await page.open("/admin/audit-logs");
-      await until("the rows", async () => (await auditRows(page)).length > 0, 20_000);
-      await page.fill('[aria-label="Search audit logs"]', `${user.id} `);
-      await page.at(`search=${user.id}`);
-      await sleep(3000);
-      const text = await page.js("document.querySelector('main').innerText");
-      await page.shot("space-at-the-end");
-      check("an id pasted with a space at the end finds the person", (await auditRows(page)).some((row) => row.includes(user.email)), String(text).slice(0, 400));
+      const rows = () => page.js("[...document.querySelectorAll('main tbody tr')].map((row) => row.innerText)");
+      const lists = [
+        { name: "audit", path: "/admin/audit-logs", field: '[aria-label="Search audit logs"]' },
+        { name: "users", path: "/admin/users", field: '[aria-label="Search users"]' },
+      ];
+      for (const { name, path, field } of lists) {
+        const search = () => page.js("new URL(location.href).searchParams.get('search') ?? ''").then(String);
+        for (const [place, typed] of [["end", `${user.id} `], ["start", ` ${user.id}`]]) {
+          await page.open(path);
+          await until("the rows", async () => (await rows()).length > 1, 20_000);
+          await page.fill(field, typed);
+          await until("the search in the address", async () => (await search()).includes(user.id));
+          await sleep(3000);
+          const found = await rows();
+          const text = String(await page.js("document.querySelector('main').innerText"));
+          await page.shot(`${name}-space-at-the-${place}`);
+          check(`${name}, space at the ${place}: only the rows of that person`, found.length > 0 && found.every((row) => row.includes(user.email)), { found, text: text.slice(0, 400) });
+          check(`${name}, space at the ${place}: no error`, !/could not load|something went wrong/i.test(text), text.slice(0, 400));
+          check(`${name}, space at the ${place}: the address carries the id alone`, (await search()) === user.id, await search());
+        }
+        await page.press('[aria-label="Clear search"]');
+        await until("the whole list", async () => (await rows()).some((row) => !row.includes(user.email)), 15_000);
+        check(`${name}: clearing empties the field and the address`, (await page.js(`document.querySelector('${field}').value`)) === "" && (await search()) === "");
+        for (const typed of ["ab", " ab "]) {
+          await page.fill(field, typed);
+          await page.see("Type at least 3 characters");
+          await sleep(1200);
+          check(`${name}: "${typed}" shows the hint and does not search`, (await search()) === "" && (await rows()).length > 1, await search());
+        }
+        await page.shot(`${name}-too-short`);
+        await page.press('[aria-label="Clear search"]');
+        await sleep(600);
+        check(`${name}: clearing takes the hint away`, !(await page.seesNow("Type at least 3 characters")));
+        await page.open(`${path}?search=${user.id}%20`);
+        await sleep(4000);
+        const text = String(await page.js("document.querySelector('main').innerText"));
+        await page.shot(`${name}-space-in-the-address`);
+        note(`${name}: opened by an address with a space at the end`, { broken: /could not load|something went wrong/i.test(text), rows: (await rows()).length });
+      }
     },
   },
 ];
