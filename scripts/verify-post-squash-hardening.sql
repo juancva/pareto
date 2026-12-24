@@ -184,6 +184,17 @@ BEGIN
     RAISE EXCEPTION
       'CLIENT WRITE GRANT REGRESSED (Class F): %. Revoke it: browser roles only read tables (ADR-0140).', sig;
   END LOOP;
+  FOR sig IN
+    SELECT format('%s on %s', attname, attrelid::regclass)
+    FROM pg_attribute
+    WHERE attrelid IN ('public.app_settings'::regclass, 'public.legal_pages'::regclass)
+      AND attname IN ('created_by', 'updated_by', 'deleted_by')
+      AND (has_column_privilege('anon', attrelid, attnum, 'SELECT')
+        OR has_column_privilege('authenticated', attrelid, attnum, 'SELECT'))
+  LOOP
+    RAISE EXCEPTION
+      'CLIENT READ GRANT REGRESSED (Class F): browser roles can read %. Revoke SELECT on the table and grant it on every column except created_by, updated_by and deleted_by.', sig;
+  END LOOP;
   IF EXISTS (
     SELECT 1 FROM pg_policies
     WHERE schemaname = 'storage' AND tablename = 'objects' AND cmd <> 'SELECT'
