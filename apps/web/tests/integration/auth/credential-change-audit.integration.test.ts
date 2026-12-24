@@ -126,13 +126,20 @@ describe.skipIf(!RUN)("password and email changes recorded by the database (inte
       await deleteTestUser(service, invitedId);
     });
 
-    it("leaves no row for the random password of an accepted invite, and one for the chosen one", async () => {
+    it("leaves no row for the first password of an accepted invite, and one for the next", async () => {
       const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
       const accepted = await client.auth.verifyOtp({ type: "invite", token_hash: inviteTokenHash });
       expect(accepted.error).toBeNull();
       expect(await recorded("password_changed", invitedId)).toEqual([]);
 
       expect((await client.auth.updateUser({ password: SECOND_PASSWORD })).error).toBeNull();
+      expect(await recorded("password_changed", invitedId)).toEqual([]);
+
+      const changed = await client.auth.updateUser({
+        password: THIRD_PASSWORD,
+        current_password: SECOND_PASSWORD,
+      });
+      expect(changed.error).toBeNull();
       expect(await recorded("password_changed", invitedId)).toEqual([ROW_WITHOUT_VALUES]);
     });
 

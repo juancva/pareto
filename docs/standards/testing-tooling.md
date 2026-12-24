@@ -117,7 +117,7 @@ Seed personas, all with password `Ab12345678.` and a confirmed email:
 
 Local mail: Mailpit at `http://127.0.0.1:54324` captures all auth and welcome mail while the email mode is `mailpit` (`pnpm email:status`). The E2E suite refuses to run in `resend` mode.
 
-A test of an email flow reads the real email through Mailpit's API and follows its link. It polls for the message instead of waiting a fixed time, and uses its own address. `auth.admin.generateLink` is not a substitute: it sends nothing, so it proves nothing about the email. The sign-up confirmation test runs only with `E2E_CONFIRMATIONS=1`, because confirmation is off by default, and the email change test checks that both addresses must confirm only with it; Web CI turns confirmation on and runs the two last. Delivery through the real provider is not covered: check it by hand after you set up a domain.
+A test of an email flow reads the real email through Mailpit's API and follows its link. It polls for the message instead of waiting a fixed time, and uses its own address. `auth.admin.generateLink` is not a substitute: it sends nothing, so it proves nothing about the email. The sign-up confirmation and first password tests run only with `E2E_CONFIRMATIONS=1`, because confirmation is off by default, and the email change test checks that both addresses must confirm only with it; Web CI turns confirmation on and runs them last. Delivery through the real provider is not covered: check it by hand after you set up a domain.
 
 ---
 

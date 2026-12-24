@@ -314,7 +314,7 @@ jobs:
           SUPABASE_URL: ${{ env.API_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
           SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
-        run: pnpm --filter @repo/web exec vitest run tests/e2e/auth/signup-confirmation.spec.ts tests/e2e/auth/email-change.spec.ts tests/e2e/organization-invitation.spec.ts
+        run: pnpm --filter @repo/web exec vitest run tests/e2e/auth/signup-confirmation.spec.ts tests/e2e/auth/first-password-owner.spec.ts tests/e2e/auth/email-change.spec.ts tests/e2e/organization-invitation.spec.ts
 
       - name: Upload agent-browser artifacts on failure
         if: failure()
