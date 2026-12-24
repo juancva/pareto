@@ -128,12 +128,37 @@ describe.skipIf(!RUN)("the organizations of a person (integration)", () => {
           .match({ organization_id: shared, user_id: idOf("ben") }),
     ],
     ["a departure, with the person who left", () => leave("ben")],
-    [
-      "a colleague's new name",
-      () => service.from("profiles").update({ first_name: randomUUID() }).eq("id", idOf("ben")),
-    ],
   ])("tells the members, and nobody else, about %s", async (_change, change) => {
     expect(await toldBy(change)).toEqual(["ana", "ben"]);
+  });
+
+  it("stays quiet when a name is saved without a change", async () => {
+    const save = () => service.from("organizations").update({ name: "Same" }).eq("id", shared);
+    await save();
+    expect(await toldBy(save)).toEqual([]);
+  });
+
+  it("does not write to a deactivated member", async () => {
+    const setActive = (active: boolean) =>
+      runSqlLocally(`
+        begin;
+        set local app.bypass_columns = 'is_active,deactivated_at';
+        update public.profiles
+        set is_active = ${active}, deactivated_at = ${active ? "null" : "now()"}
+        where id = '${idOf("ben")}';
+        commit;
+      `);
+    await service
+      .from("organization_members")
+      .delete()
+      .eq("user_id", idOf("ben"))
+      .neq("organization_id", shared);
+    setActive(false);
+    const told = await toldBy(() =>
+      service.from("organizations").update({ name: "While away" }).eq("id", shared),
+    );
+    setActive(true);
+    expect(told).toEqual(["ana"]);
   });
 
   it("carries no data in the notice", async () => {

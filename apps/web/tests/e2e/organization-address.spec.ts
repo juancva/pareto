@@ -1,6 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { close, evalJs, open, setCookie, waitForUrlContains } from "./auth/helpers/agent-browser";
+import {
+  click,
+  close,
+  evalJs,
+  open,
+  setCookie,
+  waitForUrlContains,
+} from "./auth/helpers/agent-browser";
 import { createAdminClient } from "./auth/helpers/supabase-admin";
 import { provisionOAuthFixture, type FixtureHandle } from "./auth/fixtures/oauth-session";
 import { setMembership } from "@/tests/utils/memberships";
@@ -15,10 +22,12 @@ describe.skipIf(!RUN)("The organization in the address (E2E)", () => {
   const admin = createAdminClient();
   let person: FixtureHandle;
   let shared: string;
+  let other: string;
 
   beforeEach(async () => {
     person = await provisionOAuthFixture();
     shared = await createOrganization("Shared");
+    other = await createOrganization("Other");
     await open(`${APP_URL}/`);
     for (const cookie of person.cookies) {
       await setCookie({ ...cookie, path: "/", sameSite: "Lax" });
@@ -28,7 +37,7 @@ describe.skipIf(!RUN)("The organization in the address (E2E)", () => {
   afterEach(async () => {
     await close();
     await person.cleanup();
-    await admin.from("organizations").delete().eq("id", shared);
+    await admin.from("organizations").delete().in("id", [shared, other]);
   });
 
   async function createOrganization(name: string) {
@@ -38,19 +47,20 @@ describe.skipIf(!RUN)("The organization in the address (E2E)", () => {
     return id;
   }
 
-  async function leaveAll() {
+  async function leave(organizationId: string) {
     const { error } = await admin
       .from("organization_members")
       .update({ deleted_at: new Date().toISOString() })
-      .eq("user_id", person.userId);
-    if (error) throw new Error(`closing memberships failed: ${error.message}`);
+      .match({ user_id: person.userId, organization_id: organizationId });
+    if (error) throw new Error(`closing the membership failed: ${error.message}`);
   }
 
-  const titleNow = () =>
-    evalJs("document.querySelector('main :is(h1, [role=heading])')?.textContent ?? ''");
-  const seesTitle = (title: string, repeatUntilTheBrowserListens = async () => {}) =>
+  const seesTitle = (title: string) =>
     expect
-      .poll(() => repeatUntilTheBrowserListens().then(titleNow), { timeout: 20_000, interval: 500 })
+      .poll(() => evalJs("document.querySelector('main :is(h1, [role=heading])')?.textContent"), {
+        timeout: 20_000,
+        interval: 300,
+      })
       .toBe(title);
 
   it(
@@ -82,16 +92,35 @@ describe.skipIf(!RUN)("The organization in the address (E2E)", () => {
   );
 
   it(
-    "closes the screen of a person who loses access, and opens again when they come back",
+    "closes the screen of a person who loses access, stays closed on Back, and opens when they return",
     async () => {
+      await setMembership(admin, other, person.userId, "member");
       await setMembership(admin, shared, person.userId, "member");
       await open(`${APP_URL}/portal/o/${shared}`);
       await seesTitle("Dashboard");
-      await seesTitle("You no longer have access to Shared", leaveAll);
+      await leave(shared);
+      await seesTitle("You no longer have access to Shared");
 
+      await click(`main a[href="/portal/o/${other}"]`);
+      await seesTitle("Dashboard");
+      await evalJs("history.back()");
+      await waitForUrlContains(shared, 20_000);
+      await seesTitle("This organization is not available to you");
+
+      await setMembership(admin, shared, person.userId, "member");
+      await seesTitle("Dashboard");
+    },
+    E2E_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "waits on a page of its own with a person who left them all, until someone adds them",
+    async () => {
+      await setMembership(admin, shared, person.userId, "member");
+      await leave(shared);
       await open(`${APP_URL}/portal`);
       await seesTitle("You do not belong to an organization");
-      await seesTitle("Dashboard", () => setMembership(admin, shared, person.userId, "member"));
+      await setMembership(admin, shared, person.userId, "member");
       expect(await waitForUrlContains("/portal/o/", 20_000)).toBe(`/portal/o/${shared}`);
     },
     E2E_TEST_TIMEOUT_MS,

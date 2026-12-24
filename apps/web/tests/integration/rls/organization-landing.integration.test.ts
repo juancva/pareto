@@ -94,6 +94,35 @@ describe.skipIf(!RUN)("the organization a person lands on (integration)", () => 
     expect(await membershipCount()).toBe(1);
   });
 
+  it("waits for an invitation that is being accepted, and creates nothing", async () => {
+    const shared = await createOrganization();
+    const accepting = commitOnceSomeoneWaits(`
+      insert into public.organization_members (organization_id, user_id, org_role)
+      values ('${shared}', '${userId}', 'member')
+    `);
+    const [landing] = await Promise.all([
+      vi.waitUntil(isHoldingItsLocks, { timeout: 5_000 }).then(() => land()),
+      accepting,
+    ]);
+    expect(landing).toBe(shared);
+    expect(await membershipCount()).toBe(1);
+  });
+
+  it("creates nothing for a person deactivated while they enter", async () => {
+    const deactivation = commitOnceSomeoneWaits(`
+      set local app.bypass_columns = 'is_active,deactivated_at';
+      update public.profiles set is_active = false, deactivated_at = now() where id = '${userId}'
+    `);
+    const [landing] = await Promise.all([
+      vi
+        .waitUntil(isHoldingItsLocks, { timeout: 5_000 })
+        .then(() => client.rpc("open_my_organization")),
+      deactivation,
+    ]);
+    expect(landing.error?.code).toBe("28000");
+    expect(await membershipCount()).toBe(0);
+  });
+
   it("opens the last one visited while the person still belongs to it", async () => {
     const own = await land();
     const shared = await createOrganization();
@@ -140,5 +169,10 @@ describe.skipIf(!RUN)("the organization a person lands on (integration)", () => 
     expect((await people()).error?.code).toBe("42501");
     await setMembership(service, shared, userId, "member");
     expect((await people()).data).toMatchObject({ total: 1 });
+    await service
+      .from("organizations")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", shared);
+    expect((await people()).error?.code).toBe("42501");
   });
 });

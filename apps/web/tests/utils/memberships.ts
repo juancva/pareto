@@ -1,6 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-
-type OrgRole = "owner" | "admin" | "member";
+import type { OrgRole } from "@repo/types/auth";
 
 export async function ownOrganizationId(client: SupabaseClient): Promise<string> {
   const { data, error } = await client.rpc("open_my_organization");

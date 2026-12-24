@@ -12,7 +12,7 @@ AS $function$
     '[]'::json
   )
   FROM public.my_memberships() mine
-  JOIN public.organizations o ON o.id = mine.organization_id AND o.deleted_at IS NULL;
+  JOIN public.organizations o ON o.id = mine.organization_id;
 $function$;
 
 COMMENT ON FUNCTION public.get_my_organizations() IS 'The Organizations the caller currently belongs to, with their Org Role in each. Consumer: useMyOrganizations.';
@@ -27,22 +27,9 @@ CREATE FUNCTION public.broadcast_organization_change()
  SET search_path TO ''
 AS $function$
 DECLARE
-  v_row              jsonb := to_jsonb(COALESCE(NEW, OLD));
-  v_organization_ids uuid[];
-  v_person_id        uuid;
+  v_row             jsonb := to_jsonb(COALESCE(NEW, OLD));
+  v_organization_id uuid := COALESCE(v_row->>'organization_id', v_row->>'id')::uuid;
 BEGIN
-  CASE TG_TABLE_NAME
-    WHEN 'organizations' THEN
-      v_organization_ids := ARRAY[(v_row->>'id')::uuid];
-    WHEN 'organization_members' THEN
-      v_organization_ids := ARRAY[(v_row->>'organization_id')::uuid];
-      v_person_id := (v_row->>'user_id')::uuid;
-    WHEN 'profiles' THEN
-      SELECT array_agg(organization_id) INTO v_organization_ids
-      FROM public.organization_members
-      WHERE user_id = (v_row->>'id')::uuid AND deleted_at IS NULL;
-  END CASE;
-
   PERFORM realtime.send(
     jsonb_build_object('event', 'organizations_changed'),
     'organizations_changed',
@@ -50,11 +37,12 @@ BEGIN
     true
   )
   FROM (
-    SELECT user_id AS id
-    FROM public.organization_members
-    WHERE organization_id = ANY (v_organization_ids) AND deleted_at IS NULL
+    SELECT p.id
+    FROM public.organization_members m
+    JOIN public.profiles p ON p.id = m.user_id AND p.is_active
+    WHERE m.organization_id = v_organization_id AND m.deleted_at IS NULL
     UNION
-    SELECT v_person_id WHERE v_person_id IS NOT NULL
+    SELECT (v_row->>'user_id')::uuid WHERE v_row ? 'user_id'
   ) person;
 
   RETURN NULL;
@@ -67,14 +55,12 @@ REVOKE ALL ON FUNCTION public.broadcast_organization_change() FROM PUBLIC, anon,
 
 CREATE TRIGGER broadcast_organization_change
   AFTER UPDATE OF name, deleted_at ON public.organizations
-  FOR EACH ROW EXECUTE FUNCTION public.broadcast_organization_change();
+  FOR EACH ROW
+  WHEN (OLD.name IS DISTINCT FROM NEW.name OR OLD.deleted_at IS DISTINCT FROM NEW.deleted_at)
+  EXECUTE FUNCTION public.broadcast_organization_change();
 
 CREATE TRIGGER broadcast_organization_change
   AFTER INSERT OR DELETE OR UPDATE OF org_role, deleted_at ON public.organization_members
-  FOR EACH ROW EXECUTE FUNCTION public.broadcast_organization_change();
-
-CREATE TRIGGER broadcast_organization_change
-  AFTER UPDATE OF email, first_name, last_name, avatar_url, deactivated_at, deleted_at ON public.profiles
   FOR EACH ROW EXECUTE FUNCTION public.broadcast_organization_change();
 
 COMMENT ON TABLE public.organizations IS 'RLS: SELECT for current members through my_memberships(). UPDATE: no client policy, only through functions (ADR-0140). INSERT: only via open_my_organization(). DELETE: no policy by design. Soft-delete via deleted_at (RLS filters it). A person can belong to several, through organization_members (ADR-0143).';

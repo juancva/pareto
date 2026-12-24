@@ -1,3 +1,18 @@
+-- replaces my_memberships from 20261223180000_let_a_person_belong_to_several_organizations.sql
+CREATE OR REPLACE FUNCTION public.my_memberships()
+ RETURNS TABLE (organization_id uuid, org_role text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  SELECT m.organization_id, m.org_role
+  FROM public.organization_members m
+  JOIN public.organizations o ON o.id = m.organization_id AND o.deleted_at IS NULL
+  WHERE m.user_id = (SELECT auth.uid())
+    AND m.deleted_at IS NULL
+    AND (SELECT public.is_active_user())
+$function$;
+
 CREATE FUNCTION public.open_my_organization(p_last_visited uuid DEFAULT NULL)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -9,7 +24,8 @@ DECLARE
   v_org_id uuid;
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.organization_members WHERE user_id = v_uid) THEN
-    PERFORM 1 FROM public.profiles WHERE id = v_uid FOR NO KEY UPDATE;
+    PERFORM 1 FROM public.profiles WHERE id = v_uid FOR UPDATE;
+    PERFORM public.require_active_user();
 
     IF NOT EXISTS (SELECT 1 FROM public.organization_members WHERE user_id = v_uid) THEN
       INSERT INTO public.organizations (name, slug, created_by, updated_by)
@@ -30,7 +46,7 @@ BEGIN
   RETURN (
     SELECT o.id
     FROM public.my_memberships() mine
-    JOIN public.organizations o ON o.id = mine.organization_id AND o.deleted_at IS NULL
+    JOIN public.organizations o ON o.id = mine.organization_id
     ORDER BY o.id IS NOT DISTINCT FROM p_last_visited DESC, o.created_at, o.id
     LIMIT 1
   );
@@ -70,6 +86,8 @@ EXCEPTION WHEN OTHERS THEN
   RAISE EXCEPTION 'Could not create the profile' USING ERRCODE = SQLSTATE;
 END;
 $$;
+
+COMMENT ON FUNCTION public.auto_create_profile() IS 'Creates the Profile of a new account. The Organization comes later, from open_my_organization() on the first visit, so a person who was invited does not get an extra one.';
 
 -- replaces update_my_profile from 20261223180000_let_a_person_belong_to_several_organizations.sql
 CREATE OR REPLACE FUNCTION public.update_my_profile(p_first_name text DEFAULT NULL::text, p_last_name text DEFAULT NULL::text, p_avatar_url text DEFAULT NULL::text, p_timezone text DEFAULT NULL::text, p_theme_preference text DEFAULT NULL::text, p_clear_first_name boolean DEFAULT false, p_clear_last_name boolean DEFAULT false, p_clear_avatar_url boolean DEFAULT false, p_clear_timezone boolean DEFAULT false)

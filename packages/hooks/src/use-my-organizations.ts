@@ -5,14 +5,15 @@ import { createClient } from "@repo/db";
 
 import { organizationKeys } from "./query-keys/organizations";
 import { myOrganizationsQueryOptions } from "./queries/organizations";
-import { ownChannel } from "./subscribe-to-broadcast";
+import { personalChannel } from "./subscribe-to-broadcast";
 import { useRealtimeChannel } from "./use-realtime-channel";
 
 export function useMyOrganizations() {
   useRealtimeChannel({
-    channel: ownChannel,
+    channel: personalChannel,
     event: "organizations_changed",
     invalidateKey: organizationKeys.all,
+    alsoOnConnect: true,
   });
 
   return useQuery(myOrganizationsQueryOptions(createClient()));

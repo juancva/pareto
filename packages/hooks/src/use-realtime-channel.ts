@@ -8,12 +8,14 @@ interface UseRealtimeChannelOptions {
   channel: BroadcastChannel;
   event: string;
   invalidateKey: readonly unknown[];
+  alsoOnConnect?: boolean;
 }
 
 export function useRealtimeChannel({
   channel,
   event,
   invalidateKey,
+  alsoOnConnect,
 }: UseRealtimeChannelOptions): void {
   const queryClient = useQueryClient();
 
@@ -27,10 +29,11 @@ export function useRealtimeChannel({
       subscribeToBroadcast({
         channel,
         event,
+        alsoOnConnect,
         onChange: () => {
           void queryClient.invalidateQueries({ queryKey: invalidateKeyRef.current });
         },
       }),
-    [channel, event, queryClient],
+    [channel, event, alsoOnConnect, queryClient],
   );
 }

@@ -11,6 +11,8 @@ import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "Portal",
+  description: "Opens the last organization you visited.",
+  openGraph: { title: "Portal", description: "Opens the last organization you visited." },
   robots: { index: false, follow: false },
 };
 

@@ -23,7 +23,7 @@ const myOrganizationSchema = z.object({
 export function myOrganizationsQueryOptions(client: ParetoClient) {
   return queryOptions({
     queryKey: organizationKeys.mine(),
-    staleTime: CACHE_TIERS.STABLE,
+    staleTime: CACHE_TIERS.REALTIME,
     queryFn: async (): Promise<MyOrganization[]> => {
       const { data, error } = await client.rpc("get_my_organizations");
       if (error) throw toAppError(error);

@@ -4,12 +4,13 @@ import { createClient, forgetRealtimeUser } from "@repo/db";
 
 export type BroadcastChannel = string | ((userId: string) => string);
 
-export const ownChannel = (userId: string) => `user:${userId}:profile`;
+export const personalChannel = (userId: string) => `user:${userId}:profile`;
 
 interface BroadcastSubscription {
   channel: BroadcastChannel;
   event: string;
   onChange: () => void;
+  alsoOnConnect?: boolean;
 }
 
 type BroadcastListener = Omit<BroadcastSubscription, "channel">;
@@ -27,8 +28,9 @@ export function subscribeToBroadcast({
   channel,
   event,
   onChange,
+  alsoOnConnect = false,
 }: BroadcastSubscription): () => void {
-  const listener = { event, onChange };
+  const listener = { event, onChange, alsoOnConnect };
   const connection = connections.get(channel) ?? connect(channel);
   connections.set(channel, connection);
   connection.listeners.add(listener);
@@ -82,7 +84,10 @@ function connect(channel: BroadcastChannel): SharedConnection {
         mayHaveMissedEvents = status !== "SUBSCRIBED";
         if (status === "CLOSED") active = null;
         if (hasSignedOut && isRefusedJoin(error)) close();
-        if (recovered) listeners.forEach(({ onChange }) => onChange());
+        if (status !== "SUBSCRIBED") return;
+        listeners.forEach(({ onChange, alsoOnConnect }) => {
+          if (recovered || alsoOnConnect) onChange();
+        });
       });
   };
 

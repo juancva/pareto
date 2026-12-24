@@ -250,6 +250,24 @@ describe("useRealtimeChannel", () => {
     expect(mockInvalidateQueries).toHaveBeenCalledExactlyOnceWith({ queryKey: ["users"] });
   });
 
+  it("refetches on the first connection too when asked, for a change before it listened", () => {
+    const { Wrapper } = makeWrapper();
+    renderHook(
+      () =>
+        useRealtimeChannel({
+          channel: "users",
+          event: "changed",
+          invalidateKey: ["users"],
+          alsoOnConnect: true,
+        }),
+      { wrapper: Wrapper },
+    );
+    const emitStatus = mockSubscribe.mock.calls[0]?.[0] as (status: string) => void;
+
+    emitStatus("SUBSCRIBED");
+    expect(mockInvalidateQueries).toHaveBeenCalledExactlyOnceWith({ queryKey: ["users"] });
+  });
+
   it("reads invalidateKey via ref so a new array reference each render does NOT re-mount the channel", () => {
     const { Wrapper } = makeWrapper();
     let key = ["settings"] as readonly unknown[];
