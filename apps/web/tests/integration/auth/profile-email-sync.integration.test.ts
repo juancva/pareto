@@ -98,8 +98,8 @@ describe.skipIf(!RUN)("profile email follows auth.users (integration)", () => {
 
   it("removes the linked providers and keeps the way in with email", async () => {
     runSqlLocally(`
-      insert into auth.identities (user_id, provider, provider_id, identity_data)
-      select '${userId}', provider, provider || '-${RUN_ID}', jsonb_build_object('email', '${oldEmail}')
+      insert into auth.identities (user_id, provider, provider_id, identity_data, created_at, updated_at)
+      select '${userId}', provider, provider || '-${RUN_ID}', jsonb_build_object('email', '${oldEmail}'), now(), now()
       from unnest(array['google', 'github', 'apple']) as provider
     `);
     const providers = async () => {
