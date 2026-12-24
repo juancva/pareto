@@ -36,7 +36,7 @@ Test users and local services: [operations-sop/local-setup.md](operations-sop/lo
 | Question                                      | Template default           | Cost of changing later                                                                                                                                         |
 | --------------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Can one user belong to several organizations? | Yes, with one role in each | High. It changes the schema and every policy (ADR-0143)                                                                                                        |
-| Is signup open?                               | Yes                        | Low. For an invite-only app turn `enable_signup` off (see Production)                                                                                          |
+| Is signup open?                               | Yes                        | Low. Organization invitations need it open (see Production)                                                                                                    |
 | Can users deactivate their own account?       | No, only an admin can      | Medium, see below                                                                                                                                              |
 | How is English text capitalized?              | Sentence case everywhere   | Low, but pick one and write it in [standards/frontend-ui.md](standards/frontend-ui.md). A common alternative is Title Case for navigation and page titles only |
 | Another backend than Supabase?                | Not supported              | High. Auth, row security, migrations and hooks depend on it                                                                                                    |
@@ -103,7 +103,7 @@ inactivity_timeout = "30m"
 
 - Keep `enable_confirmations` and `double_confirm_changes` on together: without the first, Supabase Auth ignores the second, and a stolen session can move the account to another address with one link. Invitations need the first one in every environment that sends real email (ADR-0144).
 - Session limits: `8h` and `30m` for financial or health data, `12h` and `1h` for internal tools, `24h` and `8h` for consumer products.
-- Invite-only app: set `enable_signup = false` in `[remotes.production.auth]` and `[remotes.production.auth.email]`.
+- Closed sign-up: set `enable_signup = false` only in `[remotes.production.auth]`. In `[remotes.production.auth.email]` it also turns off password login for everyone. With sign-up closed, an invited person without an account cannot accept: create each account, the first admin included, in the Supabase dashboard. With it open, a stranger can register but sees no organization except their own.
 
 Then go through [operations-sop/pre-fork-security-checklist.md](operations-sop/pre-fork-security-checklist.md) and [operations-sop/release-checklist.md](operations-sop/release-checklist.md).
 

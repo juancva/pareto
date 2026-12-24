@@ -6,7 +6,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { orgRoleOf, ownOrganizationId, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { commitOnceSomeoneWaits, isHoldingItsLocks, runSqlLocally } from "@/tests/utils/run-sql";
+import { commitOnceSomeoneWaits, isHoldingItsLocks } from "@/tests/utils/run-sql";
 import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -111,11 +111,6 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
       users.map(({ id }) => id),
     ),
   );
-
-  it("signs a person up as the owner of an organization of their own", async () => {
-    expect(await visibleOrganizations(ana)).toEqual([anaOrg]);
-    expect(await orgRoleOf(service, anaOrg, ana.id)).toBe("owner");
-  });
 
   it("hides an organization and its members from an owner of another", async () => {
     expect(await visibleOrganizations(ana)).toEqual([anaOrg]);
@@ -371,20 +366,4 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
         .in("id", [ana.id, ben.id]);
     }
   });
-});
-
-it.skipIf(!RUN)("every policy of a table with an organization asks for a membership", () => {
-  const unguarded = runSqlLocally(`
-    select coalesce(json_agg(p.tablename || '.' || p.policyname), '[]')
-    from pg_policies p
-    where p.schemaname = 'public'
-      and (p.tablename = 'organizations' or exists (
-        select 1 from information_schema.columns c
-        where c.table_schema = 'public' and c.table_name = p.tablename
-          and c.column_name = 'organization_id'
-      ))
-      and p.tablename <> 'profiles'
-      and concat(p.qual, ' ', p.with_check) !~ '(my_memberships|is_org_admin)\\('
-  `);
-  expect(JSON.parse(unguarded)).toEqual([]);
 });

@@ -18,6 +18,7 @@ export const ERROR_TEXT = {
   email_not_confirmed: "Please confirm your email before logging in.",
   email_exists: "An account with this email already exists.",
   sign_up_refused: "Unable to create account. Please try a different email or log in.",
+  sign_up_closed: "New accounts are closed. Ask an admin to create yours.",
   terms_changed: "The terms changed while this page was open. Read them before you continue.",
   invalid_email: "Please enter a valid email address.",
   email_rate_limited:
@@ -82,6 +83,7 @@ const PROVIDER_CODES: ReadonlyMap<unknown, AppErrorCode> = new Map([
   ["invalid_credentials", "invalid_credentials"],
   ["user_not_found", "invalid_credentials"],
   ["user_banned", "invalid_credentials"],
+  ["signup_disabled", "sign_up_closed"],
   ["email_not_confirmed", "email_not_confirmed"],
   ["email_exists", "email_exists"],
   ["user_already_exists", "email_exists"],

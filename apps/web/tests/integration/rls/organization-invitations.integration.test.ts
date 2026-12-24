@@ -148,7 +148,7 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     expect(await roleOf(guest)).toBe("admin");
     expect((await pending(owner)).data).toEqual([]);
     expect(await auditActions()).toEqual([
-      { user_id: owner.id, action: "organization.invitation_sent" },
+      { user_id: owner.id, action: "organization.invitation_created" },
       { user_id: guest.id, action: "organization.member_joined" },
     ]);
   });
@@ -259,7 +259,7 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     expect((await answer(guest, code)).data).toBe(organizationId);
     expect(await roleOf(guest)).toBe("member");
     expect((await auditActions())?.map(({ action }) => action)).toEqual([
-      "organization.invitation_sent",
+      "organization.invitation_created",
     ]);
   });
 

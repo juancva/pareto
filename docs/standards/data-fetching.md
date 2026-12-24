@@ -128,6 +128,7 @@ queryKey: ["admin", "users", page, search];
 ```
 
 - Keys are hierarchical: `[scope, resource, ...params]`; filters go as the LAST element (object), never spread.
+- The key of an organization's data starts with `organizationKeys.one(organizationId)`: that prefix is what gets cleared when the person loses access.
 - ONE `queryFn` per key. Two hooks sharing the same key with different `queryFn`s cause cache collisions.
 - Use `select` for consumer-specific transforms of the shared queryFn result.
 
