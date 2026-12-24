@@ -8,7 +8,7 @@ const {
   mockGetClaims,
   mockRpc,
   mockLogError,
-  mockCompleteSignup,
+  mockWelcome,
   mockRecordConsent,
   mockReadLegalPage,
   cookieJar,
@@ -20,7 +20,7 @@ const {
   mockGetClaims: vi.fn(),
   mockRpc: vi.fn(),
   mockLogError: vi.fn(),
-  mockCompleteSignup: vi.fn(),
+  mockWelcome: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -43,8 +43,8 @@ vi.mock("@/lib/env", () => ({
   },
 }));
 
-vi.mock("@/lib/auth/complete-signup", () => ({
-  completeSignup: mockCompleteSignup,
+vi.mock("@/lib/auth/welcome-provider-account", () => ({
+  welcomeProviderAccount: mockWelcome,
 }));
 
 vi.mock("@/lib/supabase/service", () => ({
@@ -172,29 +172,24 @@ describe("GET /callback", () => {
     });
   });
 
-  describe("signup completion", () => {
-    it("completes the signup with the exchanged session, before redirecting", async () => {
+  describe("the welcome email", () => {
+    it("is asked for with the exchanged session, before redirecting", async () => {
       const session = { access_token: "jwt" };
       mockExchangeCodeForSession.mockResolvedValue({ data: { session }, error: null });
-      const request = makeRequest({ code: "valid-oauth-code", welcome: "1" });
 
-      await GET(request).catch(() => {});
+      await GET(makeRequest({ code: "valid-oauth-code" })).catch(() => {});
 
-      expect(mockCompleteSignup).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ session, source: "auth/callback" }),
-      );
-      const { flags } = mockCompleteSignup.mock.calls[0]?.[0] as { flags: URLSearchParams };
-      expect(flags.get("welcome")).toBe("1");
-      expect(mockCompleteSignup).toHaveBeenCalledBefore(mockRedirect);
+      expect(mockWelcome).toHaveBeenCalledExactlyOnceWith(expect.anything(), session);
+      expect(mockWelcome).toHaveBeenCalledBefore(mockRedirect);
     });
 
-    it("does not complete the signup when the exchange fails", async () => {
+    it("is not asked for when the exchange fails", async () => {
       mockExchangeCodeForSession.mockResolvedValue({
         data: { session: null },
         error: { message: "bad", code: "bad" },
       });
-      await GET(makeRequest({ code: "x", welcome: "1" })).catch(() => {});
-      expect(mockCompleteSignup).not.toHaveBeenCalled();
+      await GET(makeRequest({ code: "x" })).catch(() => {});
+      expect(mockWelcome).not.toHaveBeenCalled();
     });
   });
 

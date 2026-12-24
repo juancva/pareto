@@ -24,34 +24,7 @@ Deno.test("email_change -> /confirm?type=email_change", () => {
   assertEquals(url.searchParams.get("token_hash"), TH);
 });
 
-Deno.test("signup without a page asked for lets /confirm choose", () => {
-  const url = new URL(buildActionUrl("signup", TH, SITE, null));
-  assertEquals(url.searchParams.get("type"), "signup");
-  assertEquals(url.searchParams.get("token_hash"), TH);
-  assertEquals(url.searchParams.has("next"), false);
-});
-
-Deno.test("signup keeps only next and welcome from redirect_to", () => {
-  const redirectTo =
-    "http://127.0.0.1:3000/welcome?next=%2Fportal%2Fonboarding&welcome=1&other=marketing";
-  const url = new URL(buildActionUrl("signup", TH, SITE, redirectTo));
-  assertEquals(url.searchParams.get("next"), "/portal/onboarding");
-  assertEquals(url.searchParams.get("welcome"), "1");
-  assertEquals([...url.searchParams.keys()], ["token_hash", "type", "next", "welcome"]);
-});
-
-Deno.test("signup with redirect_to but no forwarded params adds none", () => {
-  const redirectTo = "http://127.0.0.1:3000/some-page";
-  const url = new URL(buildActionUrl("signup", TH, SITE, redirectTo));
-  assertEquals([...url.searchParams.keys()], ["token_hash", "type"]);
-});
-
-Deno.test("signup ignores unparseable redirect_to", () => {
-  const url = new URL(buildActionUrl("signup", TH, SITE, "not a url"));
-  assertEquals(url.searchParams.has("next"), false);
-});
-
-Deno.test("non-signup actions do NOT forward redirect_to params", () => {
+Deno.test("a recovery link forwards nothing of redirect_to", () => {
   const redirectTo = "http://127.0.0.1:3000/x?next=%2Fevil&welcome=1";
   const url = new URL(buildActionUrl("recovery", TH, SITE, redirectTo));
   assertEquals(url.searchParams.get("next"), null);
@@ -70,6 +43,11 @@ Deno.test("magiclink without a page asked for lets /confirm choose", () => {
   assertEquals(url.searchParams.has("next"), false);
 });
 
+Deno.test("magiclink ignores a redirect_to that is not an address", () => {
+  const url = new URL(buildActionUrl("magiclink", TH, SITE, "not a url"));
+  assertEquals(url.searchParams.has("next"), false);
+});
+
 Deno.test("a hostile page never changes the host or the path of a magiclink", () => {
   for (const hostile of ["https://evil.example", "//evil.example", "/x&token_hash=stolen"]) {
     const redirectTo = `https://evil.example/steal?next=${encodeURIComponent(hostile)}`;
@@ -81,7 +59,7 @@ Deno.test("a hostile page never changes the host or the path of a magiclink", ()
 });
 
 Deno.test("empty token_hash throws (never send a dead link)", () => {
-  assertThrows(() => buildActionUrl("signup", "", SITE, null), Error, "empty token_hash");
+  assertThrows(() => buildActionUrl("recovery", "", SITE, null), Error, "empty token_hash");
 });
 
 Deno.test("whitespace-only token_hash throws", () => {
@@ -89,7 +67,7 @@ Deno.test("whitespace-only token_hash throws", () => {
 });
 
 Deno.test("empty siteUrl throws", () => {
-  assertThrows(() => buildActionUrl("signup", TH, "", null), Error, "empty siteUrl");
+  assertThrows(() => buildActionUrl("recovery", TH, "", null), Error, "empty siteUrl");
 });
 
 Deno.test("token_hash is URL-encoded", () => {

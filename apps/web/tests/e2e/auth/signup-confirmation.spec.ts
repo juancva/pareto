@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import type { User } from "@supabase/supabase-js";
+import { createClient, type User } from "@supabase/supabase-js";
 import {
   open,
   waitForSelector,
@@ -7,12 +7,14 @@ import {
   fill,
   click,
   check,
+  clickButton,
   close,
+  evalJs,
 } from "./helpers/agent-browser";
-import { clearMailpit, getEmailLink } from "./helpers/mailpit";
+import { clearMailpit, getEmailCode } from "./helpers/mailpit";
 import { consentsOf, publishedVersions } from "./helpers/legal-consent";
 import { countRecordedSignups } from "./helpers/recorded-signups";
-import { createAdminClient } from "./helpers/supabase-admin";
+import { createAdminClient, SUPABASE_URL } from "./helpers/supabase-admin";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
@@ -61,7 +63,7 @@ describe.skipIf(!RUN)("Signup confirmation E2E (TC004)", () => {
   });
 
   it(
-    "confirms account via real email link and lands on dashboard",
+    "opens the account with the emailed code, after a wrong one, and keeps the password typed",
     async () => {
       const email = `confirm-e2e-${RUN_ID}@example.com`;
       const password = "Ab12345678.";
@@ -77,9 +79,9 @@ describe.skipIf(!RUN)("Signup confirmation E2E (TC004)", () => {
       await check("#terms");
 
       await click("button[type=submit]");
-      await waitForUrlContains("/sign-up-success", 20_000);
+      await waitForSelector("input[name=code]", 20_000);
 
-      const confirmLink = await getEmailLink(email, {
+      const code = await getEmailCode(email, {
         since: startedAt,
         subjectIncludes: "Confirm",
         timeoutMs: 20_000,
@@ -93,15 +95,26 @@ describe.skipIf(!RUN)("Signup confirmation E2E (TC004)", () => {
       expect(await consentsOf(adminClient, createdUserId)).toEqual([]);
       expect(await countRecordedSignups(adminClient, createdUserId)).toBe(0);
 
-      await open(confirmLink);
-      await waitForSelector("button[type=submit]");
-      await click("button[type=submit]");
+      await fill("input[name=code]", code === "000000" ? "111111" : "000000");
+      await clickButton("Confirm email");
+      await expect
+        .poll(() => evalJs("document.body.innerText"), { timeout: 15_000, interval: 300 })
+        .toContain("That code is wrong or expired");
+
+      await fill("input[name=code]", code);
+      await clickButton("Confirm email");
       const location = await waitForUrlContains("/portal/o/");
 
       expect(location.startsWith("/portal/o/")).toBe(true);
-      expect(await consentsOf(adminClient, createdUserId)).toEqual(
-        await publishedVersions(adminClient),
-      );
+      await expect
+        .poll(() => consentsOf(adminClient, createdUser.id), { timeout: 15_000, interval: 500 })
+        .toEqual(await publishedVersions(adminClient));
+      const signIn = await createClient(
+        SUPABASE_URL,
+        process.env.SUPABASE_PUBLISHABLE_KEY || "unset",
+        { auth: { persistSession: false } },
+      ).auth.signInWithPassword({ email, password });
+      expect(signIn.data.user?.id).toBe(createdUser.id);
       expect(await countRecordedSignups(adminClient, createdUserId)).toBe(1);
 
       if (createdUserId) {

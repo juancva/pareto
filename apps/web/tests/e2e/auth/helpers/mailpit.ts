@@ -110,6 +110,16 @@ export async function getEmailLink(
   return extractLink(message, linkPattern);
 }
 
+export async function getEmailCode(
+  address: string,
+  opts: WaitForEmailOptions = {},
+): Promise<string> {
+  const message = await waitForEmailTo(address, opts);
+  const code = message.Text?.match(/\b\d{6}\b/)?.[0];
+  if (!code) throw new Error(`getEmailCode: no six-digit code in message ID=${message.ID}`);
+  return code;
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }

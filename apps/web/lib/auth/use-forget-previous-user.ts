@@ -4,7 +4,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
 import { reportError } from "@/lib/observability";
 
-const ROUTES_THAT_LEAVE_AFTER_SIGN_IN = ["/login", "/sign-up"];
+const ROUTES_THAT_LEAVE_AFTER_SIGN_IN = ["/login", "/sign-up", "/confirm"];
 
 export function useForgetPreviousUser(queryClient: QueryClient): void {
   const { refresh } = useRouter();

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it } from "vitest";
-import { getEmailLink } from "./helpers/mailpit";
+import { getEmailCode } from "./helpers/mailpit";
 import { createAdminClient, SUPABASE_URL } from "./helpers/supabase-admin";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
@@ -41,11 +41,8 @@ describe.skipIf(!RUN)("Two sign-ups with one address (E2E)", () => {
     expect(second.error).toBeNull();
     expect(second.data.session).toBeNull();
 
-    const link = new URL(await getEmailLink(email, { since, timeoutMs: 20_000 }));
-    const proved = await owner.auth.verifyOtp({
-      type: "signup",
-      token_hash: link.searchParams.get("token_hash") ?? "",
-    });
+    const token = await getEmailCode(email, { since, timeoutMs: 20_000 });
+    const proved = await owner.auth.verifyOtp({ type: "signup", email, token });
     expect(proved.error).toBeNull();
     expect(proved.data.user?.id).toBe(userId);
     expect((await signIn(FIRST_PASSWORD)).error?.code).toBe("invalid_credentials");

@@ -73,7 +73,7 @@ const securityHeaders = [
   },
 ];
 
-const STATIC_PAGES_WITH_LIVE_DATA = "/:page(login|sign-up|sign-up-success|forgot-password|logout)";
+const STATIC_PAGES_WITH_LIVE_DATA = "/:page(login|sign-up|forgot-password|logout)";
 
 const askTheServerEachTime = {
   key: "Cache-Control",

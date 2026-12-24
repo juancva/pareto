@@ -1,0 +1,218 @@
+"use client";
+
+import { useState } from "react";
+import type { Control } from "react-hook-form";
+import { createClient } from "@repo/db";
+import { errorText, ERROR_TEXT, toAppError } from "@repo/db/errors";
+import { signUpCodeSchema, type SignUpCodeValues } from "@repo/validators";
+import { reportFailure } from "@/lib/errors/report-failure";
+import { useAuthForm } from "@/lib/auth/use-auth-form";
+import { useCooldown } from "@/lib/hooks/use-cooldown";
+import { keepFocusOnPress } from "@/lib/keep-focus-on-press";
+import { AuthFormError } from "@/components/auth/auth-form-error";
+import { FormAlert } from "@/components/form-alert";
+import { Button } from "@/components/ui/button";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+
+const CODE_LENGTH = 6;
+const RESEND_COOLDOWN_SECONDS = 60;
+
+interface SignUpCodeStepProps {
+  email: string;
+  password: string;
+  onEmailProved: () => void;
+  onFinished: () => void;
+  onChangeEmail: () => void;
+}
+
+export function SignUpCodeStep({ password, onFinished, ...codeStep }: SignUpCodeStepProps) {
+  const [passwordWasNotSaved, setPasswordWasNotSaved] = useState(false);
+
+  const savePassword = async () => {
+    try {
+      const { error } = await createClient().auth.updateUser({ password });
+      if (error) throw error;
+      onFinished();
+    } catch (error) {
+      reportFailure("sign-up.password", error);
+      setPasswordWasNotSaved(true);
+    }
+  };
+
+  return passwordWasNotSaved ? (
+    <PasswordNotSaved email={codeStep.email} savePassword={savePassword} />
+  ) : (
+    <EnterCode {...codeStep} savePassword={savePassword} />
+  );
+}
+
+interface EnterCodeProps {
+  email: string;
+  onEmailProved: () => void;
+  onChangeEmail: () => void;
+  savePassword: () => Promise<void>;
+}
+
+function EnterCode({ email, onEmailProved, onChangeEmail, savePassword }: EnterCodeProps) {
+  const cooldown = useCooldown(RESEND_COOLDOWN_SECONDS, RESEND_COOLDOWN_SECONDS);
+  const [isSendingAgain, setIsSendingAgain] = useState(false);
+  const [wasSentAgain, setWasSentAgain] = useState(false);
+
+  const { form, isSubmitting, submit } = useAuthForm<SignUpCodeValues>({
+    source: "sign-up.code",
+    schema: signUpCodeSchema,
+    defaultValues: { code: "" },
+    onSubmit: async ({ code }) => {
+      const { error } = await createClient().auth.verifyOtp({ email, token: code, type: "signup" });
+      if (error && toAppError(error).code === "link_expired") {
+        form.setError("code", { message: ERROR_TEXT.wrong_code }, { shouldFocus: true });
+        return;
+      }
+      if (error) throw error;
+      onEmailProved();
+      await savePassword();
+    },
+  });
+
+  const sendAgain = async () => {
+    setIsSendingAgain(true);
+    setWasSentAgain(false);
+    form.clearErrors();
+    try {
+      const { error } = await createClient().auth.resend({ type: "signup", email });
+      if (error) throw error;
+      form.reset();
+      form.setFocus("code");
+      setWasSentAgain(true);
+      cooldown.start();
+    } catch (error) {
+      form.setError("root", { message: errorText(reportFailure("sign-up.resend", error)) });
+    } finally {
+      setIsSendingAgain(false);
+    }
+  };
+
+  const isIncomplete = form.watch("code").length < CODE_LENGTH;
+
+  return (
+    <>
+      <div className="flex flex-col gap-2">
+        <h1 className="text-2xl font-bold">Check your email</h1>
+        <p role="status" className="text-muted-foreground text-sm">
+          Enter the 6-digit code we sent to{" "}
+          <span className="text-foreground font-medium wrap-anywhere">{email}</span>
+        </p>
+      </div>
+      <Form {...form}>
+        <form
+          onSubmit={submit}
+          onMouseDown={keepFocusOnPress}
+          noValidate
+          className="flex flex-col gap-5"
+        >
+          <CodeField control={form.control} />
+          <p role="status" className="text-muted-foreground text-sm empty:hidden">
+            {wasSentAgain && "We sent a new code. Only the latest one works."}
+          </p>
+          <AuthFormError form={form} />
+          <Button type="submit" className="h-11 w-full" disabled={isIncomplete || isSubmitting}>
+            {isSubmitting ? "Confirming..." : "Confirm email"}
+          </Button>
+          <div className="flex flex-col items-center text-sm">
+            {cooldown.remaining > 0 ? (
+              <p className="text-muted-foreground flex min-h-11 items-center tabular-nums">
+                Send a new code in {cooldown.remaining}s
+              </p>
+            ) : (
+              <TextButton onClick={sendAgain} disabled={isSendingAgain || isSubmitting}>
+                {isSendingAgain ? "Sending..." : "Send a new code"}
+              </TextButton>
+            )}
+            <TextButton onClick={onChangeEmail} disabled={isSubmitting}>
+              Use a different email
+            </TextButton>
+          </div>
+        </form>
+      </Form>
+    </>
+  );
+}
+
+function CodeField({ control }: { control: Control<SignUpCodeValues> }) {
+  return (
+    <FormField
+      control={control}
+      name="code"
+      render={({ field }) => (
+        <FormItem>
+          <FormLabel>Code</FormLabel>
+          <FormControl>
+            <Input
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              autoFocus
+              aria-required="true"
+              className="h-11 text-xl tracking-[0.35em] tabular-nums md:text-xl"
+              {...field}
+              onChange={({ target }) =>
+                field.onChange(target.value.replace(/\D/g, "").slice(0, CODE_LENGTH))
+              }
+            />
+          </FormControl>
+          <FormMessage role="alert" />
+        </FormItem>
+      )}
+    />
+  );
+}
+
+function TextButton(props: React.ComponentProps<"button">) {
+  return (
+    <button
+      type="button"
+      className="text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center rounded-sm px-2 underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
+      {...props}
+    />
+  );
+}
+
+interface PasswordNotSavedProps {
+  email: string;
+  savePassword: () => Promise<void>;
+}
+
+function PasswordNotSaved({ email, savePassword }: PasswordNotSavedProps) {
+  const [isSaving, setIsSaving] = useState(false);
+
+  const tryAgain = async () => {
+    setIsSaving(true);
+    await savePassword();
+    setIsSaving(false);
+  };
+
+  return (
+    <>
+      <div className="flex flex-col gap-2">
+        <h1 className="text-2xl font-bold">One more step</h1>
+        <p className="text-muted-foreground text-sm">
+          Your email <span className="text-foreground font-medium wrap-anywhere">{email}</span> is
+          confirmed.
+        </p>
+      </div>
+      {!isSaving && (
+        <FormAlert message="We could not save your password. Check your connection and try again." />
+      )}
+      <Button type="button" className="h-11 w-full" disabled={isSaving} onClick={tryAgain}>
+        {isSaving ? "Saving..." : "Try again"}
+      </Button>
+    </>
+  );
+}

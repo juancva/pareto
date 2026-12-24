@@ -15,7 +15,7 @@ export const ERROR_TEXT = {
 
   invalid_credentials: "Invalid email or password.",
   wrong_current_password: "Current password is incorrect.",
-  email_not_confirmed: "Please confirm your email before logging in.",
+  email_not_confirmed: "This email is not confirmed yet. Sign up again with it to get a new code.",
   email_exists: "An account with this email already exists.",
   sign_up_refused: "Unable to create account. Please try a different email or log in.",
   sign_up_closed: "New accounts are closed. Ask an admin to create yours.",
@@ -27,6 +27,7 @@ export const ERROR_TEXT = {
     "Password must be at least 8 characters and include uppercase, lowercase, and a number.",
   same_password: "New password must be different from your current password.",
   oauth_failed: "Authentication failed. Please try signing in again.",
+  wrong_code: "That code is wrong or expired. Check it, or send a new one.",
   link_expired: "This link is invalid or has expired. Please request a new one.",
   link_incomplete: "The link you followed is incomplete. Please request a new one.",
 

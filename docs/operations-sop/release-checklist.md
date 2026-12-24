@@ -53,7 +53,8 @@ Run it before a production deploy, and the smoke test right after. Before the fi
 
 **Auth and email**
 
-- [ ] The `app_role` hook and the send-email hook are enabled in the dashboard
+- [ ] The `app_role` hook and the send-email hook are enabled in the dashboard. Without the second, the email of a sign-up brings a link instead of the code and nobody can finish
+- [ ] The email code has 6 digits and expires in 3600 seconds in the dashboard: the sign-up page accepts only 6 (ADR-0145)
 - [ ] "Confirm email" and "Secure email change" are both on in the dashboard. Without either one, a stolen session can move the account to another address. Without the first, a stranger can register an invited address (ADR-0144)
 - [ ] The "Email address changed" notification is on in the dashboard
 - [ ] The sending domain is verified in Resend, with SPF, DKIM and DMARC
@@ -91,7 +92,7 @@ Run it before a production deploy, and the smoke test right after. Before the fi
 
 In a private window, with a test account, never a real customer's:
 
-1. Sign up with a new address. The confirmation email arrives from your domain, and its link opens your domain.
+1. Sign up with a new address. The email with the code arrives from your domain, and the code opens the account.
 2. Log in as a standard user. You land on `/portal/o/<id>`, inside an organization.
 3. Log in as an admin. You land on `/admin/dashboard`, and `/admin/users` lists users. If you land on the portal, the `app_role` hook is off.
 4. Reset the password from `/forgot-password`.

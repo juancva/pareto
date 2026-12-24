@@ -12,7 +12,7 @@ import {
   waitForSelector,
   waitForUrlContains,
 } from "./auth/helpers/agent-browser";
-import { getEmailLink } from "./auth/helpers/mailpit";
+import { getEmailCode, getEmailLink } from "./auth/helpers/mailpit";
 import { createAdminClient } from "./auth/helpers/supabase-admin";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { setMembership } from "@/tests/utils/memberships";
@@ -115,11 +115,9 @@ describe.skipIf(!RUN)("An invitation by email (E2E)", () => {
       const since = new Date();
       await click("button[type=submit]");
       if (SIGN_UP_ASKS_TO_CONFIRM) {
-        await waitForUrlContains("/sign-up-success");
-        await waitForSelector("a[href^='/login?return-url=%2Finvitation']");
-        await open(await getEmailLink(guest, { since, subjectIncludes: "Confirm" }));
-        await waitForSelector("button[type=submit]");
-        await click("button[type=submit]");
+        await waitForSelector("input[name=code]");
+        await fill("input[name=code]", await getEmailCode(guest, { since }));
+        await clickButton("Confirm email");
       }
       await waitForUrlContains("/invitation?token=", 20_000);
       await seesInvitation();

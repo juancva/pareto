@@ -32,6 +32,10 @@ export const signUpSchema = z
     path: ["confirmPassword"],
   });
 
+export const signUpCodeSchema = z.object({
+  code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code"),
+});
+
 export const forgotPasswordSchema = z.object({
   email: emailSchema,
 });
@@ -68,6 +72,7 @@ export const changeEmailWithCurrentSchema = z.object({
 
 export type LoginValues = z.infer<typeof loginSchema>;
 export type SignUpValues = z.infer<typeof signUpSchema>;
+export type SignUpCodeValues = z.infer<typeof signUpCodeSchema>;
 export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
 export type UpdatePasswordValues = z.infer<typeof updatePasswordSchema>;
 export type ChangePasswordWithCurrentValues = z.infer<typeof changePasswordWithCurrentSchema>;

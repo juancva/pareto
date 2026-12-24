@@ -101,15 +101,18 @@ describe("QueryProvider when the account changes", () => {
     expect(mockReload).not.toHaveBeenCalled();
   });
 
-  it.each(["/login", "/sign-up"])("lets the form on %s finish without a reload", (route) => {
-    const client = openTabWithDataOf("maria");
-    nav.pathname = route;
-    act(() => auth.emit?.("SIGNED_IN", session("carlos")));
+  it.each(["/login", "/sign-up", "/confirm"])(
+    "lets the form on %s finish without a reload",
+    (route) => {
+      const client = openTabWithDataOf("maria");
+      nav.pathname = route;
+      act(() => auth.emit?.("SIGNED_IN", session("carlos")));
 
-    expect(mockReload).not.toHaveBeenCalled();
-    expect(client.getQueryData(["profile"])).toBeUndefined();
-    expect(mockRefresh).toHaveBeenCalledOnce();
-  });
+      expect(mockReload).not.toHaveBeenCalled();
+      expect(client.getQueryData(["profile"])).toBeUndefined();
+      expect(mockRefresh).toHaveBeenCalledOnce();
+    },
+  );
 
   it("forgets the account on sign-out without a reload, which would loop on /logout", () => {
     const client = openTabWithDataOf("maria");

@@ -1,21 +1,8 @@
 import { DEFAULT_AUTHENTICATED_ROUTE, validateRedirectUrl } from "@/lib/auth/redirect";
 
-const CONFIRM_LINK_TYPES = [
-  "signup",
-  "recovery",
-  "invite",
-  "magiclink",
-  "email_change",
-  "email",
-] as const;
+const CONFIRM_LINK_TYPES = ["recovery", "invite", "magiclink", "email_change"] as const;
 
 export type ConfirmLinkType = (typeof CONFIRM_LINK_TYPES)[number];
-
-export const isSignupLink = (type: ConfirmLinkType): boolean =>
-  type === "signup" || type === "email";
-
-export const opensNewAccount = (type: ConfirmLinkType): boolean =>
-  isSignupLink(type) || type === "invite";
 
 const PRINTABLE = /^[\x21-\x7e]+$/;
 

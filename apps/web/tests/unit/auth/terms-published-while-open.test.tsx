@@ -15,7 +15,7 @@ const {
   mockSignUp,
   mockSignOut,
   mockRecordConsent,
-  mockConfirm,
+  mockRedeem,
   mockVerifyOtp,
 } = vi.hoisted(() => {
   process.env.NEXT_PUBLIC_AUTH_PROVIDERS = "github";
@@ -29,7 +29,7 @@ const {
     mockSignUp: vi.fn(),
     mockSignOut: vi.fn(),
     mockRecordConsent: vi.fn(),
-    mockConfirm: vi.fn(),
+    mockRedeem: vi.fn(),
     mockVerifyOtp: vi.fn(),
   };
 });
@@ -70,7 +70,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/logging", () => ({ logError: vi.fn() }));
-vi.mock("@/lib/auth/confirm-action", () => ({ confirmEmailLinkAction: mockConfirm }));
+vi.mock("@/lib/auth/redeem-confirm-link", () => ({ redeemConfirmLink: mockRedeem }));
 vi.mock("@/lib/auth/server-actions", () => ({
   recordConsent: mockRecordConsent,
 }));
@@ -112,7 +112,7 @@ const pagesWithTerms: Record<string, () => ReactNode | Promise<ReactNode>> = {
   "/login": LoginPage,
   "/confirm": () =>
     ConfirmPage({
-      searchParams: Promise.resolve({ token_hash: "hash", type: "signup" }),
+      searchParams: Promise.resolve({ token_hash: "hash", type: "invite" }),
     }),
 };
 
@@ -245,16 +245,16 @@ it("does not use the one-time code of /confirm when it refreshes", async () => {
   await publish(1);
   expect(refresh).toHaveBeenCalledOnce();
   expect(mockVerifyOtp).not.toHaveBeenCalled();
-  expect(mockConfirm).not.toHaveBeenCalled();
+  expect(mockRedeem).not.toHaveBeenCalled();
 });
 
 it("does not confirm twice when /confirm refreshes after the click", async () => {
-  mockConfirm.mockResolvedValue({ otherAddressPending: true });
+  mockRedeem.mockResolvedValue({ otherAddressPending: true });
   await open("/confirm");
-  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Confirm email" })));
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Accept invitation" })));
   await publish(1);
   expect(refresh).toHaveBeenCalledOnce();
-  expect(mockConfirm).toHaveBeenCalledOnce();
+  expect(mockRedeem).toHaveBeenCalledOnce();
   expect(screen.getByRole("status")).toHaveTextContent(/This address is confirmed/);
 });
 

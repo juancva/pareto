@@ -2,14 +2,15 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { redirect } from "next/navigation";
 
-const { mockVerifyOtp, mockGetUser, mockLogError, mockConfirmAction, mockGetLegalPage } =
-  vi.hoisted(() => ({
+const { mockVerifyOtp, mockGetUser, mockLogError, mockRedeem, mockGetLegalPage } = vi.hoisted(
+  () => ({
     mockGetLegalPage: vi.fn(),
     mockVerifyOtp: vi.fn(),
     mockGetUser: vi.fn(),
     mockLogError: vi.fn(),
-    mockConfirmAction: vi.fn(),
-  }));
+    mockRedeem: vi.fn(),
+  }),
+);
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi
@@ -22,7 +23,7 @@ vi.mock("@/lib/legal/get-legal-page", () => ({
 }));
 vi.mock("@/lib/logging", () => ({ logError: mockLogError }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
-vi.mock("@/lib/auth/confirm-action", () => ({ confirmEmailLinkAction: mockConfirmAction }));
+vi.mock("@/lib/auth/redeem-confirm-link", () => ({ redeemConfirmLink: mockRedeem }));
 vi.mock("@/components/auth/auth-split-layout", () => ({
   AuthSplitLayout: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -38,9 +39,12 @@ async function openLink(params: Record<string, string | string[]>) {
   render(await Page({ searchParams: Promise.resolve(params) }));
 }
 
-function submittedFields(): Record<string, FormDataEntryValue> {
-  const form = screen.getByRole("button").closest("form");
-  return Object.fromEntries(new FormData(form!));
+async function redeemedWith() {
+  mockRedeem.mockResolvedValue({ destination: "/portal" });
+  await act(async () => fireEvent.click(screen.getByRole("button")));
+  expect(mockRedeem).toHaveBeenCalledOnce();
+  const [link, shownVersions] = mockRedeem.mock.lastCall!;
+  return { link, shownVersions };
 }
 
 describe("/confirm page", () => {
@@ -56,8 +60,6 @@ describe("/confirm page", () => {
   });
 
   it.each([
-    ["signup", "Confirm email"],
-    ["email", "Confirm email"],
     ["recovery", "Continue"],
     ["invite", "Accept invitation"],
     ["magiclink", "Sign in"],
@@ -67,7 +69,7 @@ describe("/confirm page", () => {
 
     expect(screen.getByRole("button", { name: label })).toBeEnabled();
     expect(mockVerifyOtp).not.toHaveBeenCalled();
-    expect(mockConfirmAction).not.toHaveBeenCalled();
+    expect(mockRedeem).not.toHaveBeenCalled();
   });
 
   it("tells a signed-out person to approve an email change only if they asked for it", async () => {
@@ -75,55 +77,40 @@ describe("/confirm page", () => {
     expect(screen.getByText(/only if you asked for this change/)).toBeInTheDocument();
   });
 
-  it("submits what the emailed link carried, with the versions the page shows", async () => {
-    await openLink({
-      token_hash: "hash",
-      type: "signup",
-      next: "/portal/account",
-      welcome: "1",
-    });
+  it("redeems what the emailed link carried, with the versions the page shows", async () => {
+    await openLink({ token_hash: "hash", type: "invite", next: "/portal/account" });
 
-    expect(submittedFields()).toEqual({
-      token_hash: "hash",
-      type: "signup",
-      next: "/portal/account",
-      consent: "3,2",
-      welcome: "1",
+    expect(await redeemedWith()).toEqual({
+      link: { tokenHash: "hash", type: "invite", next: "/portal/account" },
+      shownVersions: "3,2",
     });
   });
 
-  it.each(["signup", "email", "invite"])(
-    "asks a %s link for the terms before it records them",
-    async (type) => {
-      await openLink({ token_hash: "hash", type });
+  it("asks an invited person for the terms before it records them", async () => {
+    await openLink({ token_hash: "hash", type: "invite" });
 
-      expect(screen.getByText(/By continuing, you accept/)).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "Terms of service" })).toHaveAttribute(
-        "href",
-        "/legal/terms",
-      );
-      expect(screen.getByRole("link", { name: "Privacy policy" })).toHaveAttribute(
-        "href",
-        "/legal/privacy",
-      );
-      expect(submittedFields().consent).toBe("3,2");
-    },
-  );
+    expect(screen.getByText(/By continuing, you accept/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Terms of service" })).toHaveAttribute(
+      "href",
+      "/legal/terms",
+    );
+    expect(screen.getByRole("link", { name: "Privacy policy" })).toHaveAttribute(
+      "href",
+      "/legal/privacy",
+    );
+  });
 
   it("submits the versions on screen at the click, also after a refresh of the open page", async () => {
-    const link = { token_hash: "hash", type: "signup" };
+    const link = { token_hash: "hash", type: "invite" };
     const page = () => Page({ searchParams: Promise.resolve(link) });
-    mockConfirmAction.mockResolvedValue({ destination: "/portal" });
     mockGetLegalPage.mockResolvedValue(null);
     const { rerender } = render(await page());
-    expect(submittedFields()).not.toHaveProperty("consent");
+    expect(screen.queryByText(/you accept/)).not.toBeInTheDocument();
 
     mockGetLegalPage.mockResolvedValue({ version: 5 });
     rerender(await page());
     expect(screen.getByText(/By continuing, you accept/)).toBeInTheDocument();
-    await act(async () => fireEvent.click(screen.getByRole("button")));
-    const [, form] = mockConfirmAction.mock.lastCall as [unknown, FormData];
-    expect(form.get("consent")).toBe("5,5");
+    expect((await redeemedWith()).shownVersions).toBe("5,5");
   });
 
   it.each(["recovery", "magiclink", "email_change"])(
@@ -131,7 +118,7 @@ describe("/confirm page", () => {
     async (type) => {
       await openLink({ token_hash: "hash", type });
       expect(screen.queryByText(/you accept/)).not.toBeInTheDocument();
-      expect(submittedFields()).not.toHaveProperty("consent");
+      expect((await redeemedWith()).shownVersions).toBeNull();
     },
   );
 
@@ -139,25 +126,23 @@ describe("/confirm page", () => {
     mockGetLegalPage.mockImplementation(async (slug: string) =>
       slug === "terms" ? { version: 3 } : null,
     );
-    await openLink({ token_hash: "hash", type: "signup" });
+    await openLink({ token_hash: "hash", type: "invite" });
     expect(screen.queryByText(/you accept/)).not.toBeInTheDocument();
   });
 
   it("leaves with a full page load, so the browser starts with the new session", async () => {
-    mockConfirmAction.mockResolvedValue({ destination: "/portal" });
+    mockRedeem.mockResolvedValue({ destination: "/portal" });
     await openLink({ token_hash: "hash", type: "magiclink" });
 
     await act(async () => fireEvent.click(screen.getByRole("button")));
 
-    const [, form] = mockConfirmAction.mock.lastCall as [unknown, FormData];
-    expect(form.get("token_hash")).toBe("hash");
     expect(mockLeavePage).toHaveBeenCalledExactlyOnceWith("/portal");
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Continue" })).toHaveAttribute("href", "/portal");
   });
 
   it("says the other address must confirm too, and stays on the page", async () => {
-    mockConfirmAction.mockResolvedValue({ otherAddressPending: true });
+    mockRedeem.mockResolvedValue({ otherAddressPending: true });
     await openLink({ token_hash: "hash", type: "email_change" });
 
     await act(async () => fireEvent.click(screen.getByRole("button")));
@@ -178,7 +163,7 @@ describe("/confirm page", () => {
 
   it("drops the warning once the link is confirmed", async () => {
     mockGetUser.mockResolvedValue({ data: { user: { email: "maria@example.com" } }, error: null });
-    mockConfirmAction.mockResolvedValue({ destination: "/portal" });
+    mockRedeem.mockResolvedValue({ destination: "/portal" });
     await openLink({ token_hash: "hash", type: "magiclink" });
 
     await act(async () => fireEvent.click(screen.getByRole("button")));
@@ -192,14 +177,17 @@ describe("/confirm page", () => {
 
   it("never forwards an external destination", async () => {
     await openLink({ token_hash: "hash", type: "recovery", next: "https://evil.com" });
-    expect(submittedFields().next).toBe("/update-password");
+    expect((await redeemedWith()).link.next).toBe("/update-password");
   });
 
   it.each([
-    ["the code is missing", { type: "signup" }],
+    ["the code is missing", { type: "recovery" }],
+    ["the code has a character that no code has", { token_hash: "ab\u0000", type: "recovery" }],
+    ["it is a sign-up link, which no longer exists", { token_hash: "hash", type: "signup" }],
+    ["it is a link of the general email type", { token_hash: "hash", type: "email" }],
     ["the type is missing", { token_hash: "hash" }],
     ["the type is unknown", { token_hash: "hash", type: "unknown_type" }],
-    ["the code is repeated", { token_hash: ["a", "b"], type: "signup" }],
+    ["the code is repeated", { token_hash: ["a", "b"], type: "recovery" }],
   ])("redirects to the error page when %s", async (_case, params) => {
     await expect(openLink(params as Record<string, string | string[]>)).rejects.toThrow(
       "/error?reason=invalid-params",

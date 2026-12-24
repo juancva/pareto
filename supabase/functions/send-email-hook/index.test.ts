@@ -88,7 +88,7 @@ Deno.test("missing signature headers returns 401", async () => {
 Deno.test("tampered body returns 401 (signature over raw body)", async () => {
   const body = JSON.stringify({
     user: { email: "a@b.com" },
-    email_data: { token_hash: "th", email_action_type: "signup", site_url: "http://x" },
+    email_data: { token: "384206", email_action_type: "signup", site_url: "http://x" },
   });
   const req = await signedRequest(body);
   const tampered = new Request("http://localhost/send-email-hook", {
@@ -107,10 +107,10 @@ Deno.test("valid signature but invalid JSON returns 400", async () => {
   assertEquals(res.status, 400);
 });
 
-Deno.test("valid signature but missing token_hash returns 400", async () => {
+Deno.test("a link email without token_hash returns 400", async () => {
   const body = JSON.stringify({
     user: { email: "a@b.com" },
-    email_data: { email_action_type: "signup", site_url: "http://x" },
+    email_data: { email_action_type: "recovery", site_url: "http://x" },
   });
   const req = await signedRequest(body);
   const res = await answerTo(req);
@@ -166,7 +166,7 @@ async function deliver(payload: unknown, routes: FetchRoutes = {}) {
   };
 }
 
-for (const action of ["signup", "invite", "recovery", "magiclink", "email_change"]) {
+for (const action of ["invite", "recovery", "magiclink", "email_change"]) {
   Deno.test(`renders and sends the ${action} email`, async () => {
     const { status, emails, records } = await deliver({
       user: { email: "old@b.com", new_email: "new@b.com" },
@@ -322,29 +322,34 @@ Deno.test("a secure change that fails for one address repeats only that one", as
   );
 });
 
-const reauthentication = (token: string) => ({
+const codeEmail = (action: string, token: string) => ({
   user: { email: "sarah@example.com" },
   email_data: {
-    email_action_type: "reauthentication",
+    email_action_type: action,
     site_url: "http://x",
     token,
-    token_hash: "reauth-hash",
+    token_hash: "code-hash",
   },
 });
 
-Deno.test("reauthentication sends the code, never a link", async () => {
-  const { status, emails, records } = await deliver(reauthentication("384206"));
-  assertEquals(status, 200);
-  assertStringIncludes(emails[0].html, "384206");
-  assertStringIncludes(emails[0].text, "384206");
-  assertEquals(emails[0].html.includes("reauth-hash"), false);
-  assertEquals(emails[0].html.includes("/confirm"), false);
-  assertEquals(JSON.stringify([emails[0].subject, records]).includes("384206"), false);
-});
+for (const action of ["signup", "reauthentication"]) {
+  Deno.test(`${action} sends the code, never a link`, async () => {
+    const { status, emails, records } = await deliver(codeEmail(action, "384206"));
+    assertEquals(status, 200);
+    assertEquals(emails.length, 1);
+    assertStringIncludes(emails[0].html, "Pareto");
+    assertStringIncludes(emails[0].html, "384206");
+    assertStringIncludes(emails[0].text, "384206");
+    assertEquals(emails[0].html.includes("code-hash"), false);
+    assertEquals(emails[0].html.includes("/confirm"), false);
+    assertEquals(records[0].p_template, action);
+    assertEquals(JSON.stringify([emails[0].subject, records]).includes("384206"), false);
+  });
 
-Deno.test("reauthentication without a code returns 400", async () => {
-  assertEquals((await deliver(reauthentication(""))).status, 400);
-});
+  Deno.test(`${action} without a code returns 400`, async () => {
+    assertEquals((await deliver(codeEmail(action, ""))).status, 400);
+  });
+}
 
 for (const action of ["password_changed_notification", "mfa_factor_enrolled_notification"]) {
   Deno.test(`${action} has no template: it says so and sends nothing`, async () => {

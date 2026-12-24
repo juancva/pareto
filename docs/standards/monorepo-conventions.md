@@ -72,7 +72,7 @@ Key: `PUBLISHABLE_KEY` is the canonical name (not `ANON_KEY`); AGENTS.md and `ap
 
 ### Dev vs prod config split
 
-`supabase/config.toml` configures the **local** stack. Production auth settings live in the Supabase dashboard; `docs/fork-guide.md` lists the ones to set there. `enable_confirmations = false` is committed on purpose: signup without friction is the template default (ADR-0112), not a dev shortcut. The production block in that guide turns confirmation on.
+`supabase/config.toml` configures the **local** stack. Production auth settings live in the Supabase dashboard; `docs/fork-guide.md` lists the ones to set there. `enable_confirmations = false` is committed on purpose: signup without friction is the template default (ADR-0112), not a dev shortcut. The production block in that guide turns confirmation on, and sign-up then asks for a code (ADR-0145).
 
 **Fork rule:** `.env.example` must contain prod-safe values only. Never copy `.env.local` values into it.
 

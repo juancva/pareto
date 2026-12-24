@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 import { ConfirmLinkForm } from "@/components/auth/confirm-link-form";
-import { ContinuingAcceptsTerms } from "@/components/auth/terms-consent";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { opensNewAccount, type ConfirmLinkType } from "@/lib/auth/confirm-link";
+import type { ConfirmLinkType } from "@/lib/auth/confirm-link";
 import { requireConfirmLink } from "@/lib/auth/require-confirm-link";
 import { getShownVersions } from "@/lib/legal/published-documents";
 import { createClient } from "@/lib/supabase/server";
@@ -16,14 +15,7 @@ interface LinkCopy {
   button: string;
 }
 
-const CONFIRM_SIGNUP: LinkCopy = {
-  description: "Confirm your email address to finish setting up your account.",
-  button: "Confirm email",
-};
-
 const COPY_BY_TYPE: Record<ConfirmLinkType, LinkCopy> = {
-  signup: CONFIRM_SIGNUP,
-  email: CONFIRM_SIGNUP,
   recovery: {
     description: "Continue to choose a new password for your account.",
     button: "Continue",
@@ -45,7 +37,7 @@ export default async function Page({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { link, params } = requireConfirmLink(Object.entries(await searchParams));
+  const link = requireConfirmLink(await searchParams);
 
   const supabase = await createClient();
   const {
@@ -53,14 +45,7 @@ export default async function Page({
   } = await supabase.auth.getUser();
 
   const copy = COPY_BY_TYPE[link.type];
-  const shownVersions = opensNewAccount(link.type) ? await getShownVersions() : null;
-  const fields = {
-    token_hash: link.tokenHash,
-    type: link.type,
-    next: link.next,
-    ...(shownVersions && { consent: shownVersions }),
-    ...(params.get("welcome") === "1" && { welcome: "1" }),
-  };
+  const shownVersions = link.type === "invite" ? await getShownVersions() : null;
 
   return (
     <AuthSplitLayout>
@@ -74,8 +59,8 @@ export default async function Page({
         <CardContent>
           <ConfirmLinkForm
             buttonLabel={copy.button}
-            fields={fields}
-            terms={shownVersions && <ContinuingAcceptsTerms shownVersions={shownVersions} />}
+            link={link}
+            shownVersions={shownVersions}
             warning={
               signedInUser && (
                 <Alert>

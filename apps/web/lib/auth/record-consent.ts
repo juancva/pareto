@@ -10,7 +10,7 @@ import { logVisitorError } from "@/lib/logging/log-visitor-error";
 import { getClientIp } from "@/lib/security/client-ip";
 import { createServiceClient } from "@/lib/supabase/service";
 
-type ConsentSource = "auth/callback" | "auth/confirm" | "action.auth.record_consent";
+type ConsentSource = "auth/callback" | "action.auth.record_consent";
 
 interface ShownConsent {
   source: ConsentSource;

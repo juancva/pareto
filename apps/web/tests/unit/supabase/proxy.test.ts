@@ -52,7 +52,6 @@ describe("isPublicRoute", () => {
       "/sign-up",
       "/forgot-password",
       "/update-password",
-      "/sign-up-success",
       "/error",
       "/confirm",
       "/callback",

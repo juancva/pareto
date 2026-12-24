@@ -14,9 +14,8 @@ import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { signUpSchema, type SignUpValues } from "@repo/validators";
 import { authPageHref } from "@/lib/auth/auth-page-href";
 import { requestWelcomeEmail } from "@/lib/auth/request-welcome-email";
-import { signupRedirectTo } from "@/lib/auth/signup-redirect";
+import { sendSignupConsent } from "@/lib/auth/send-signup-consent";
 import { useReturnUrl } from "@/lib/auth/use-return-url";
-import { recordConsent } from "@/lib/auth/server-actions";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { AuthFormError } from "@/components/auth/auth-form-error";
@@ -24,15 +23,12 @@ import { ConfirmPasswordField } from "@/components/auth/confirm-password-field";
 import { EmailField } from "@/components/auth/email-field";
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
 import { PasswordFieldGroup } from "@/components/auth/password-field-group";
+import { SignUpCodeStep } from "@/components/auth/sign-up-code-step";
 import { TermsConsent } from "@/components/auth/terms-consent";
 import { keepFocusOnPress } from "@/lib/keep-focus-on-press";
 
-async function createAccount({ email, password }: SignUpValues, emailRedirectTo: string) {
-  const { data, error } = await createClient().auth.signUp({
-    email,
-    password,
-    options: { emailRedirectTo },
-  });
+async function createAccount({ email, password }: SignUpValues) {
+  const { data, error } = await createClient().auth.signUp({ email, password });
   const emailIsTaken = error
     ? toAppError(error).code === "email_exists"
     : data.user?.identities?.length === 0;
@@ -46,12 +42,22 @@ async function sendWelcomeEmail(): Promise<void> {
   if (error) reportFailure("sign-up.welcome-email", error);
 }
 
-async function recordSignupConsent(acceptedVersions: string | null): Promise<void> {
-  try {
-    unwrapAction(await recordConsent(acceptedVersions));
-  } catch (error) {
-    reportFailure("sign-up.consent", error);
-  }
+function useTermsAcceptance(shownVersions: string | null) {
+  const [acceptedVersions, setAcceptedVersions] = useState<string | null>(null);
+  const [isMissing, setIsMissing] = useState(false);
+  const isAccepted = shownVersions === null || acceptedVersions === shownVersions;
+
+  return {
+    acceptedVersions,
+    isAccepted,
+    isMissing,
+    demand: () => setIsMissing(true),
+    forget: () => setAcceptedVersions(null),
+    change: (checked: boolean) => {
+      setAcceptedVersions(checked ? shownVersions : null);
+      if (checked) setIsMissing(false);
+    },
+  };
 }
 
 interface SignUpFormProps extends React.ComponentPropsWithoutRef<"div"> {
@@ -59,14 +65,17 @@ interface SignUpFormProps extends React.ComponentPropsWithoutRef<"div"> {
 }
 
 export function SignUpForm({ shownVersions, className, ...props }: SignUpFormProps) {
-  const asksForTerms = shownVersions !== null;
   const router = useRouter();
   const searchParams = useSearchParams();
   const returnUrl = useReturnUrl();
 
-  const [acceptedVersions, setAcceptedVersions] = useState<string | null>(null);
-  const termsAccepted = !asksForTerms || acceptedVersions === shownVersions;
-  const [termsError, setTermsError] = useState(false);
+  const terms = useTermsAcceptance(shownVersions);
+  const [awaitingCode, setAwaitingCode] = useState<SignUpValues | null>(null);
+
+  const recordNewAccount = () => {
+    void sendSignupConsent(terms.acceptedVersions);
+    void sendWelcomeEmail();
+  };
 
   const { form, isSubmitting, submit } = useAuthForm<SignUpValues>({
     source: "sign-up",
@@ -77,28 +86,38 @@ export function SignUpForm({ shownVersions, className, ...props }: SignUpFormPro
       confirmPassword: "",
     },
     onSubmit: async (values) => {
-      if (!termsAccepted) {
-        setTermsError(true);
+      if (!terms.isAccepted) {
+        terms.demand();
         return;
       }
-      const check = await checkShownTerms(acceptedVersions);
+      const check = await checkShownTerms(terms.acceptedVersions);
       if (check.error?.code === "terms_changed") {
-        setAcceptedVersions(null);
+        terms.forget();
         router.refresh();
       }
       unwrapAction(check);
-      const { session } = await createAccount(values, signupRedirectTo(returnUrl));
-      if (!session) {
-        router.push(authPageHref("/sign-up-success", { returnUrl }));
-        return;
-      }
-      void recordSignupConsent(acceptedVersions);
-      void sendWelcomeEmail();
+      const { session } = await createAccount(values);
+      if (!session) return setAwaitingCode(values);
+      recordNewAccount();
       router.push(returnUrl);
     },
   });
 
   const email = form.watch("email");
+
+  if (awaitingCode) {
+    return (
+      <div className={cn("flex flex-col gap-5", className)} {...props}>
+        <SignUpCodeStep
+          email={awaitingCode.email}
+          password={awaitingCode.password}
+          onEmailProved={recordNewAccount}
+          onFinished={() => router.push(returnUrl)}
+          onChangeEmail={() => setAwaitingCode(null)}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
@@ -110,14 +129,11 @@ export function SignUpForm({ shownVersions, className, ...props }: SignUpFormPro
         <form onSubmit={submit} onMouseDown={keepFocusOnPress} noValidate>
           <div className="flex flex-col gap-6">
             <SignUpFields form={form} />
-            {asksForTerms && (
+            {shownVersions !== null && (
               <TermsConsent
-                checked={termsAccepted}
-                onCheckedChange={(checked) => {
-                  setAcceptedVersions(checked ? shownVersions : null);
-                  if (checked) setTermsError(false);
-                }}
-                isMissing={termsError}
+                checked={terms.isAccepted}
+                onCheckedChange={terms.change}
+                isMissing={terms.isMissing}
               />
             )}
             <AuthFormError form={form} />
