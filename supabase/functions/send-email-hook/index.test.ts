@@ -381,6 +381,12 @@ Deno.test("after a password change the person gets the notice, without a link", 
   assertEquals(emails[0].html.includes("token_hash"), false);
 });
 
+Deno.test("a second password change right after the first is told too", async () => {
+  const change = passwordChanged("twice@example.com", 61);
+  assertEquals((await deliver(change)).emails.length, 1);
+  assertEquals((await deliver(change)).emails.length, 1);
+});
+
 Deno.test("the password chosen while signing up sends no notice", async () => {
   const { status, emails } = await deliver(passwordChanged("new@example.com", 1));
   assertEquals(status, 200);

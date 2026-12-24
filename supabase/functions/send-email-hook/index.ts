@@ -196,7 +196,7 @@ function isFinishingSignUp({ user, email_data }: SendEmailHookPayload): boolean 
 function planPasswordChangedNotice({ user }: SendEmailHookPayload): EmailPlan {
   return {
     recipient: user.email,
-    dedupKey: `${user.email}:${PASSWORD_CHANGED_NOTICE}`,
+    dedupKey: crypto.randomUUID(),
     compose: ({ appName, logoUrl, supportEmail }) => ({
       subject: "Your password was changed",
       element: React.createElement(PasswordChangedEmail, {
