@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { runSqlLocally } from "../../utils/run-sql";
 import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -68,6 +69,22 @@ describe.skipIf(!RUN)("sign-ups recorded by the database (integration)", () => {
       expect(error).toBeNull();
     }
     expect(await recordedSignups(id)).toEqual(ONE_SIGNUP);
+  });
+
+  it("leaves a trace of a refused sign-up, with the account id and nothing personal", () => {
+    const id = randomUUID();
+    const nameTooLong = "Maria".repeat(21);
+    const signUp = () =>
+      runSqlLocally(`
+        set client_min_messages to log;
+        begin;
+        insert into auth.users (id, email, raw_user_meta_data)
+        values ('${id}', 'signup-audit-${id}@example.com', '{"first_name": "${nameTooLong}"}');
+        rollback;
+      `);
+
+    expect(signUp).toThrow(`LOG:  auto_create_profile failed: user_id=${id} sqlstate=23514\n`);
+    expect(signUp).not.toThrow(/Maria|@example\.com/);
   });
 
   it("lets no signed-in person invent one", async () => {
