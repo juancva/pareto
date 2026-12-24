@@ -100,12 +100,17 @@ function columnsFor(
       header: "Member",
       enableSorting: false,
       cell: ({ row: { original } }) => (
-        <PersonCell person={original} isViewer={original.id === viewerId} />
+        <PersonCell
+          person={original}
+          isViewer={original.id === viewerId}
+          badgeBelowSm={<OrgRoleBadge orgRole={original.orgRole} />}
+        />
       ),
     },
     {
       id: "role",
       header: "Role",
+      meta: { hideBelowSm: true },
       enableSorting: false,
       cell: ({ row: { original } }) => <OrgRoleBadge orgRole={original.orgRole} />,
     },

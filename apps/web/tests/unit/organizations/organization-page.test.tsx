@@ -219,7 +219,9 @@ describe("managing the people of an organization", () => {
       error: null,
     };
     fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
-    await waitFor(() => expect(screen.getAllByText("Owner")).toHaveLength(2));
+    await waitFor(() =>
+      expect(screen.getAllByRole("cell", { name: "Owner", hidden: true })).toHaveLength(2),
+    );
     await act(() => new Promise((resolve) => setTimeout(resolve)));
     expect(await screen.findByRole("alert")).toHaveTextContent("You don't have permission");
     expect(toast.success).not.toHaveBeenCalled();
