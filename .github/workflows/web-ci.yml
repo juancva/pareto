@@ -47,6 +47,7 @@ on:
       - "knip.json"
       - ".dependency-cruiser.cjs"
       - ".github/workflows/web-ci.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -221,7 +222,7 @@ jobs:
     name: E2E tests (agent-browser, blocking on push-to-dev)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    if: github.event_name == 'push'
+    if: github.event_name != 'pull_request'
 
     steps:
       - name: Checkout repository
