@@ -186,4 +186,4 @@ How to compose a template (EmailLayout, tokens): `email-design` skill.
 
 - SPF/DKIM/DMARC on day 1; verified custom domain required.
 - Separate providers/domains for transactional vs marketing.
-- Include `html` + `text` on every send. Bounces and complaints arrive at `supabase/functions/resend-webhook/` and are stored in `email_events`; nothing acts on them yet.
+- Include `html` + `text` on every send. Bounces and complaints arrive at `supabase/functions/resend-webhook/` and are stored in `email_events`; nothing acts on them yet. The row keeps the email id, the type and the time, never the rest of the event, which can carry links and addresses.
