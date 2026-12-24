@@ -83,7 +83,7 @@ it.each([
   upsert.mockReturnValue(new Promise((resolve) => (finish = resolve)));
   fireEvent.click(await renderCard(true));
   fireEvent.click(await screen.findByRole("button", { name: "Disable" }));
-  await waitFor(() => expect(screen.getByRole("button", { name: "Disable" })).toBeDisabled());
+  await waitFor(() => expect(screen.getByRole("button", { name: "Processing..." })).toBeDisabled());
   fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" });
   expect(screen.getByRole("alertdialog")).toBeInTheDocument();
 

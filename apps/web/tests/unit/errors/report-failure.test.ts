@@ -57,10 +57,28 @@ describe("reportFailure", () => {
     );
   });
 
+  it("stays quiet about a closed sign-up, which the owner chose", () => {
+    expect(reportFailure("sign-up", { code: "signup_disabled", message: "x" }).code).toBe(
+      "sign_up_closed",
+    );
+    expect(mockReportError).not.toHaveBeenCalled();
+  });
+
   it("stays quiet about a wrong password, which the person fixes alone", () => {
     const failure = reportFailure("login", { code: "invalid_credentials", message: "x" });
 
     expect(failure.code).toBe("invalid_credentials");
+    expect(mockReportError).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["ORG01", "organization_needs_owner"],
+    ["INV03", "already_member"],
+    ["INV04", "too_many_invitations"],
+    ["INV05", "too_many_to_address"],
+    ["no_confirmed_email", "confirm_email_first"],
+  ])("stays quiet about %s, which the organization page explains", (providerCode, code) => {
+    expect(reportFailure("organization", { code: providerCode, message: "x" }).code).toBe(code);
     expect(mockReportError).not.toHaveBeenCalled();
   });
 

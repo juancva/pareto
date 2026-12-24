@@ -399,6 +399,8 @@ Enforce `minLength >= 3` for pg_trgm inputs. `immutable_unaccent()` is orthogona
 | `analytics_events`           | Business events                          | 180 days             |
 | `email_logs`, `email_events` | Emails sent, delivery events from Resend | 180 days             |
 
+`organization_invitations` follow the same ADR: 90 days after they were answered, withdrawn or expired.
+
 Write through the `log_*` RPCs, not with a direct INSERT. The exception is an RPC that writes its own audit row: [backend-layers.md](backend-layers.md) § Mutation routing and audit. App wrappers: [observability-logging.md](observability-logging.md).
 
 The append-only trigger allows a delete only when the transaction sets `app.purge_context`, and only on the tables that expire. Only the purge functions set it. This is safe because clients have no `DELETE` grant on those tables: never add one.

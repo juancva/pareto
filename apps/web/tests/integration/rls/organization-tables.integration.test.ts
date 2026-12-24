@@ -9,10 +9,16 @@ const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const OPEN_WITHOUT_A_MEMBERSHIP = `
   select c.relname
   from pg_class c
-  join pg_attribute a
-    on a.attrelid = c.oid and a.attname = 'organization_id' and not a.attisdropped
   where c.relnamespace = 'public'::regnamespace
     and c.relkind in ('r', 'p')
+    and (
+      c.relname = 'organizations'
+      or exists (
+        select 1
+        from pg_attribute a
+        where a.attrelid = c.oid and a.attname = 'organization_id' and not a.attisdropped
+      )
+    )
     and c.relname <> 'profiles'
     and (
       not (c.relrowsecurity and c.relforcerowsecurity)
@@ -54,6 +60,16 @@ describe.skipIf(!RUN)("tables that belong to an organization (integration)", () 
     ["open to platform admins", policyUsing("public.is_admin()")],
   ])("would be reported when one is %s", (_mistake, policy) => {
     expect(withTable(policy)).toContain("forgotten");
+  });
+
+  it("include the organizations themselves", () => {
+    const opened = runSqlLocally(`
+      begin;
+      create policy p on public.organizations for select using (auth.uid() is not null);
+      ${OPEN_WITHOUT_A_MEMBERSHIP};
+      rollback;
+    `);
+    expect(opened).toContain("organizations");
   });
 
   it("are accepted with no policy, or with one that asks for the memberships", () => {

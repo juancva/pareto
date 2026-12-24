@@ -1,20 +1,7 @@
 "use client";
 
-import type { MouseEvent } from "react";
-import { errorText } from "@repo/db/errors";
-
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { toast } from "@/components/ui/sonner";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { FormAlert } from "@/components/form-alert";
 import { useDeactivateUser, useReactivateUser, type AdminUser } from "@/lib/hooks/use-admin-users";
 
 const DEACTIVATE = {
@@ -41,43 +28,25 @@ export function UserStatusDialog({ user, onClose }: Props) {
   const change = user.isActive ? deactivate : reactivate;
   const copy = user.isActive ? DEACTIVATE : REACTIVATE;
 
-  const handleConfirm = (event: MouseEvent) => {
-    event.preventDefault();
+  const confirm = () =>
     change.mutate(user.id, {
-      onSuccess: (data) => {
-        toast.success(data?.status === "no_change" ? copy.unchanged : copy.done);
+      onSuccess: ({ status }) => {
+        toast.success(status === "no_change" ? copy.unchanged : copy.done);
         onClose();
       },
     });
-  };
 
   return (
-    <AlertDialog
-      open
-      onOpenChange={(next) => {
-        if (!next && !change.isPending) onClose();
-      }}
+    <ConfirmDialog
+      title={`${copy.verb} user`}
+      verb={copy.verb}
+      variant={copy.variant}
+      change={change}
+      onConfirm={confirm}
+      onClose={onClose}
     >
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{copy.verb} user</AlertDialogTitle>
-          <AlertDialogDescription>
-            {copy.verb} <span className="text-foreground font-medium">{user.email}</span>?{" "}
-            {copy.consequence}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <FormAlert message={change.error && errorText(change.error)} />
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={change.isPending}>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            variant={copy.variant}
-            onClick={handleConfirm}
-            disabled={change.isPending}
-          >
-            {change.isPending ? "Processing..." : copy.verb}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      {copy.verb} <span className="text-foreground font-medium">{user.email}</span>?{" "}
+      {copy.consequence}
+    </ConfirmDialog>
   );
 }

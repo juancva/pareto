@@ -1,13 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render as renderAlone, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const { useMyOrganizations, replace } = vi.hoisted(() => ({
   useMyOrganizations: vi.fn(),
   replace: vi.fn(),
 }));
-vi.mock("@repo/hooks", () => ({ useMyOrganizations }));
+vi.mock("@repo/hooks", async (original) => ({
+  ...(await original<typeof import("@repo/hooks")>()),
+  useMyOrganizations,
+}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 
+import { organizationKeys } from "@repo/hooks";
 import { NoOrganization } from "@/components/organizations/no-organization";
 import { OrganizationGate } from "@/components/organizations/organization-gate";
 
@@ -33,6 +38,14 @@ const FAILED_READS = [
   ["failed", { error: new Error("down") }],
   ["is waiting for a connection", { isPaused: true }],
 ] as const;
+
+const queryClient = new QueryClient();
+const render = (screen: React.ReactElement) =>
+  renderAlone(screen, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    ),
+  });
 
 const Screen = () => (
   <OrganizationGate organizationId={ACME.id}>
@@ -67,6 +80,19 @@ describe("OrganizationGate", () => {
       "href",
       `/portal/o/${NORTHWIND.id}`,
     );
+  });
+
+  it("forgets the people of the organization that closed, and of no other", () => {
+    const peopleOf = (id: string) => organizationKeys.invitations(id);
+    queryClient.setQueryData(peopleOf(ACME.id), []);
+    queryClient.setQueryData(peopleOf(NORTHWIND.id), []);
+    belongsTo([ACME, NORTHWIND]);
+    const { rerender } = render(<Screen />);
+    expect(queryClient.getQueryData(peopleOf(ACME.id))).toBeDefined();
+    belongsTo([NORTHWIND]);
+    rerender(<Screen />);
+    expect(queryClient.getQueryData(peopleOf(ACME.id))).toBeUndefined();
+    expect(queryClient.getQueryData(peopleOf(NORTHWIND.id))).toBeDefined();
   });
 
   it("offers the account to a person removed from their only one", () => {

@@ -44,6 +44,7 @@ DECLARE
     'public.purge_analytics_events()',
     'public.purge_email_logs()',
     'public.purge_email_events()',
+    'public.purge_organization_invitations()',
     'public.only_unlinks_deleted_users(jsonb, jsonb, text[])',
     'public.require_active_user()',
     'public.close_user_sessions(uuid)',
@@ -57,6 +58,7 @@ DECLARE
     'public.has_other_active_owner(uuid, uuid)',
     'public.keep_file_in_owner_folder()',
     'public.broadcast_organization_change()',
+    'public.broadcast_colleague_change()',
     'public.close_invitations_of_former_member()',
     'public.lock_organization_to_invite(uuid)',
     'public.can_be_used(public.organization_invitations)',
@@ -302,7 +304,8 @@ BEGIN
 
   FOREACH sig IN ARRAY ARRAY[
     'purge-system-logs', 'purge-integration-logs', 'purge-analytics-events',
-    'purge-email-logs', 'purge-email-events', 'cleanup-orphan-user-files'
+    'purge-email-logs', 'purge-email-events', 'cleanup-orphan-user-files',
+    'purge-organization-invitations'
   ] LOOP
     IF NOT EXISTS (SELECT 1 FROM cron.job WHERE jobname = sig AND active) THEN
       RAISE EXCEPTION

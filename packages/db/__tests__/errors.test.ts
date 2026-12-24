@@ -73,6 +73,7 @@ describe("one stable code per failure", () => {
   it.each([
     ["invalid_credentials", "invalid_credentials"],
     ["email_not_confirmed", "email_not_confirmed"],
+    ["signup_disabled", "sign_up_closed"],
     ["email_exists", "email_exists"],
     ["user_already_exists", "email_exists"],
     ["email_address_invalid", "invalid_email"],

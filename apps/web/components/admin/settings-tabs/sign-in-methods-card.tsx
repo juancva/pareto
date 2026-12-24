@@ -1,18 +1,8 @@
 "use client";
 
-import { useState, type MouseEvent } from "react";
+import { useState } from "react";
 import { AlertCircle } from "lucide-react";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { FormAlert } from "@/components/form-alert";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -113,56 +103,22 @@ export function SignInMethodsCard() {
           </div>
         )}
 
-        <DisableMagicLinkDialog
-          open={confirmingDisable}
-          isSaving={isSaving}
-          error={saveError}
-          onOpenChange={(open) => !isSaving && setConfirmingDisable(open)}
-          onConfirm={(event) => {
-            event.preventDefault();
-            setFlag(false, () => setConfirmingDisable(false));
-          }}
-        />
-      </CardContent>
-    </Card>
-  );
-}
-
-interface DisableMagicLinkDialogProps {
-  open: boolean;
-  isSaving: boolean;
-  error: Error | null;
-  onOpenChange: (open: boolean) => void;
-  onConfirm: (event: MouseEvent) => void;
-}
-
-function DisableMagicLinkDialog({
-  open,
-  isSaving,
-  error,
-  onOpenChange,
-  onConfirm,
-}: DisableMagicLinkDialogProps) {
-  return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Disable magic-link sign-in?</AlertDialogTitle>
-          <AlertDialogDescription>
+        {confirmingDisable && (
+          <ConfirmDialog
+            title="Disable magic-link sign-in?"
+            verb="Disable"
+            variant="default"
+            change={{ isPending: isSaving, error: saveError }}
+            onConfirm={() => setFlag(false, () => setConfirmingDisable(false))}
+            onClose={() => setConfirmingDisable(false)}
+          >
             Users will no longer see the &ldquo;Sign in without password&rdquo; option on the login
             page and will need their password to sign in. Magic links already sent keep working. You
             can re-enable this at any time.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <FormAlert message={error && errorText(error)} />
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={isSaving}>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm} disabled={isSaving}>
-            Disable
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+          </ConfirmDialog>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

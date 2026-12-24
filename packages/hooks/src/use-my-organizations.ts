@@ -8,13 +8,15 @@ import { myOrganizationsQueryOptions } from "./queries/organizations";
 import { personalChannel } from "./subscribe-to-broadcast";
 import { useRealtimeChannel } from "./use-realtime-channel";
 
-export function useMyOrganizations() {
+export function useRealtimeOrganizations() {
   useRealtimeChannel({
     channel: personalChannel,
     event: "organizations_changed",
     invalidateKey: organizationKeys.all,
     alsoOnConnect: true,
   });
+}
 
-  return useQuery(myOrganizationsQueryOptions(createClient()));
+export function useMyOrganizations({ enabled = true } = {}) {
+  return useQuery({ ...myOrganizationsQueryOptions(createClient()), enabled });
 }

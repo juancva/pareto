@@ -1,7 +1,6 @@
-import { createClient } from "@repo/db";
-import { toAppError } from "@repo/db/errors";
 import { z } from "zod/v4";
-import { withUploadTimeout } from "./timeout";
+import { createClient } from "./client";
+import { toAppError } from "./errors";
 
 const refusalSchema = z.object({ error: z.object({ code: z.string(), message: z.string() }) });
 
@@ -12,15 +11,8 @@ async function answeredFailure(error: unknown): Promise<unknown> {
   return refusal.success ? refusal.data.error : error;
 }
 
-export async function callStorageFunction(
-  name: string,
-  body: Record<string, unknown>,
-  timeoutMs: number,
-): Promise<unknown> {
-  const { data, error } = await withUploadTimeout(
-    () => createClient().functions.invoke<unknown>(name, { body }),
-    timeoutMs,
-  );
+export async function callFunction(name: string, body: Record<string, unknown>): Promise<unknown> {
+  const { data, error } = await createClient().functions.invoke<unknown>(name, { body });
   if (error) throw toAppError(await answeredFailure(error));
   return data;
 }

@@ -36,6 +36,11 @@ export function findMissingMarkers(migrations) {
   return missing;
 }
 
+export function findFutureDates(names, now) {
+  const currentTime = now.toISOString().replace(/\D/g, "").slice(0, 14);
+  return names.filter((name) => name.slice(0, currentTime.length) > currentTime);
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const migrations = readdirSync(MIGRATIONS_DIR)
     .filter((name) => name.endsWith(".sql"))
@@ -45,6 +50,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const { file, marker } of missing) {
     console.error(`${file}: start from the newest definition, then add this line: ${marker}`);
   }
-  if (missing.length > 0) process.exit(1);
-  console.log("Every migration that redefines a function or view names its source.");
+  const future = findFutureDates(
+    migrations.map(({ name }) => name),
+    new Date(),
+  );
+  for (const file of future) {
+    console.error(
+      `${file}: its date has not happened yet. Create it with pnpm supabase:migration:new`,
+    );
+  }
+  if (missing.length + future.length > 0) process.exit(1);
+  console.log("Every migration has a real date and names the source of what it redefines.");
 }

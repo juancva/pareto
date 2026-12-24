@@ -1,7 +1,7 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { UserAvatar } from "@/components/user-avatar";
+import { PersonCell } from "@/components/person-cell";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
@@ -45,26 +45,7 @@ export const columns: ColumnDef<AdminUser>[] = [
     id: "user",
     header: ({ column }) => <DataTableColumnHeader column={column} title="User" />,
     accessorFn: (row) => `${row.firstName} ${row.lastName}`,
-    cell: ({ row }) => {
-      const user = row.original;
-      const fullName = [user.firstName, user.lastName].filter(Boolean).join(" ") || "Unnamed";
-      return (
-        <div className="flex min-w-0 items-center gap-3">
-          <UserAvatar
-            src={user.avatarUrl}
-            firstName={user.firstName ?? undefined}
-            lastName={user.lastName ?? undefined}
-            email={user.email}
-            size="sm"
-            className="shrink-0"
-          />
-          <div className="flex min-w-0 flex-col">
-            <span className="truncate text-sm font-medium">{fullName}</span>
-            <span className="text-muted-foreground truncate text-xs">{user.email}</span>
-          </div>
-        </div>
-      );
-    },
+    cell: ({ row }) => <PersonCell person={row.original} />,
   },
   {
     id: "role",

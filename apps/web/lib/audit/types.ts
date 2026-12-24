@@ -13,7 +13,7 @@ export const AUDIT_ACTIONS = {
   ORG_MEMBER_REMOVED: "organization.member_removed",
   ORG_MEMBER_LEFT: "organization.member_left",
   ORG_MEMBER_JOINED: "organization.member_joined",
-  ORG_INVITATION_SENT: "organization.invitation_sent",
+  ORG_INVITATION_CREATED: "organization.invitation_created",
   ORG_INVITATION_REVOKED: "organization.invitation_revoked",
   ORG_INVITATION_DECLINED: "organization.invitation_declined",
   USER_PASSWORD_RESET_EMAIL_SENT_BY_ADMIN: "user.password_reset_email_sent_by_admin",
@@ -45,7 +45,7 @@ export const AUDIT_ACTION_OPTIONS = [
   { value: AUDIT_ACTIONS.ORG_MEMBER_REMOVED, label: "Organization: Member Removed" },
   { value: AUDIT_ACTIONS.ORG_MEMBER_LEFT, label: "Organization: Member Left" },
   { value: AUDIT_ACTIONS.ORG_MEMBER_JOINED, label: "Organization: Member Joined" },
-  { value: AUDIT_ACTIONS.ORG_INVITATION_SENT, label: "Organization: Invitation Sent" },
+  { value: AUDIT_ACTIONS.ORG_INVITATION_CREATED, label: "Organization: Invitation Created" },
   { value: AUDIT_ACTIONS.ORG_INVITATION_REVOKED, label: "Organization: Invitation Revoked" },
   { value: AUDIT_ACTIONS.ORG_INVITATION_DECLINED, label: "Organization: Invitation Declined" },
   {

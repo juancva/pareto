@@ -8,6 +8,7 @@ export * from "./query-keys/profile";
 
 export * from "./queries/legal";
 export * from "./queries/organizations";
+export * from "./queries/organization-people";
 export * from "./queries/profile";
 export * from "./queries/app-settings";
 export * from "./queries/notification-flags";
@@ -22,6 +23,7 @@ export * from "./use-app-settings";
 export * from "./use-legal-pages";
 export * from "./use-my-organizations";
 export * from "./use-notification-flags";
+export * from "./use-organization-people";
 export * from "./use-profile";
 export * from "./use-realtime-channel";
 export * from "./use-realtime-profile";

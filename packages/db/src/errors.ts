@@ -18,6 +18,7 @@ export const ERROR_TEXT = {
   email_not_confirmed: "Please confirm your email before logging in.",
   email_exists: "An account with this email already exists.",
   sign_up_refused: "Unable to create account. Please try a different email or log in.",
+  sign_up_closed: "New accounts are closed. Ask an admin to create yours.",
   terms_changed: "The terms changed while this page was open. Read them before you continue.",
   invalid_email: "Please enter a valid email address.",
   email_rate_limited:
@@ -40,7 +41,8 @@ export const ERROR_TEXT = {
   already_member: "This person is already a member.",
   too_many_invitations: "Too many invitations were sent. Try again in an hour.",
   too_many_to_address: "Too many invitations were sent to this address. Try again tomorrow.",
-  invitation_not_sent: "The invitation is saved, but its email did not go out. Send it again.",
+  invitation_not_sent:
+    "The invitation is saved, but its email did not go out, and any earlier link stopped working. Send it again.",
   confirm_email_first: "Confirm your email address first.",
 
   legal_page_empty: "Write the text of the page before you publish it.",
@@ -83,6 +85,7 @@ const PROVIDER_CODES: ReadonlyMap<unknown, AppErrorCode> = new Map([
   ["invalid_credentials", "invalid_credentials"],
   ["user_not_found", "invalid_credentials"],
   ["user_banned", "invalid_credentials"],
+  ["signup_disabled", "sign_up_closed"],
   ["email_not_confirmed", "email_not_confirmed"],
   ["email_exists", "email_exists"],
   ["user_already_exists", "email_exists"],

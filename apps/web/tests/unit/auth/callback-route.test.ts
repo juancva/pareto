@@ -103,6 +103,11 @@ describe("GET /callback", () => {
     mockGetClaims.mockResolvedValue({ data: { claims: { app_role: "standard" } } });
   });
 
+  it("says that sign-up is closed when the provider account is new", async () => {
+    const refusal = { error: "access_denied", error_code: "signup_disabled" };
+    await expect(GET(makeRequest(refusal))).rejects.toThrow("/error?reason=signup_disabled");
+  });
+
   describe("successful code exchange", () => {
     it("redirects to DEFAULT_AUTHENTICATED_ROUTE on successful exchange", async () => {
       mockExchangeCodeForSession.mockResolvedValue({ data: { session: null }, error: null });

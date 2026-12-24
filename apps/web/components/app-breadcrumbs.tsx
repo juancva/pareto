@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { cn } from "@repo/utils";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -10,14 +11,20 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { Separator } from "@/components/ui/separator";
+import { useOpenOrganization } from "@/lib/hooks/use-open-organization";
 import { buildCrumbs } from "@/lib/navigation/breadcrumbs";
+import { organizationRoot } from "@/lib/routes";
 
 interface AppBreadcrumbsProps {
   pathname: string;
 }
 
 export function AppBreadcrumbs({ pathname }: AppBreadcrumbsProps) {
-  const crumbs = buildCrumbs(pathname);
+  const { current } = useOpenOrganization();
+  const pages = buildCrumbs(pathname);
+  const crumbs = current
+    ? [{ label: current.name, href: organizationRoot(current.id) }, ...pages]
+    : pages;
 
   if (crumbs.length === 0) {
     return null;
@@ -29,23 +36,27 @@ export function AppBreadcrumbs({ pathname }: AppBreadcrumbsProps) {
         orientation="vertical"
         className="mr-2 data-vertical:h-4 data-vertical:self-auto"
       />
-      <Breadcrumb>
-        <BreadcrumbList>
+      <Breadcrumb className="min-w-0">
+        <BreadcrumbList className="flex-nowrap">
           {crumbs.flatMap((crumb, index) => {
             const isLast = index === crumbs.length - 1;
+            const isOrganization = current !== undefined && index === 0;
+            const visibility = isLast || isOrganization ? undefined : "hidden md:block";
             const item = (
-              <BreadcrumbItem key={index} className={isLast ? undefined : "hidden md:block"}>
+              <BreadcrumbItem key={index} className={cn(visibility, isOrganization && "min-w-0")}>
                 {isLast ? (
                   <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
                 ) : (
                   <BreadcrumbLink asChild>
-                    <Link href={crumb.href}>{crumb.label}</Link>
+                    <Link href={crumb.href} className="truncate">
+                      {crumb.label}
+                    </Link>
                   </BreadcrumbLink>
                 )}
               </BreadcrumbItem>
             );
             if (isLast) return [item];
-            return [item, <BreadcrumbSeparator key={`sep-${index}`} className="hidden md:block" />];
+            return [item, <BreadcrumbSeparator key={`sep-${index}`} className={visibility} />];
           })}
         </BreadcrumbList>
       </Breadcrumb>

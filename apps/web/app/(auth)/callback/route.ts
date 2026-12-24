@@ -24,7 +24,8 @@ const REASON_BY_PROVIDER_ERROR = new Map([
   ["temporarily_unavailable", "unavailable"],
 ]);
 
-function missingCodeReason(providerError: string | null): string {
+function missingCodeReason(providerError: string | null, errorCode: string | null): string {
+  if (errorCode === "signup_disabled") return errorCode;
   if (!providerError) return "invalid-params";
   return REASON_BY_PROVIDER_ERROR.get(providerError) ?? "oauth-failed";
 }
@@ -40,7 +41,7 @@ export async function GET(request: NextRequest) {
     void logVisitorError(request.headers, "auth/callback", "Missing OAuth code", {
       error: providerError?.slice(0, 50) ?? null,
     });
-    redirect(`/error?reason=${missingCodeReason(providerError)}`);
+    redirect(`/error?reason=${missingCodeReason(providerError, searchParams.get("error_code"))}`);
   }
 
   const supabase = await createClient();

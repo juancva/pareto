@@ -122,14 +122,7 @@ Default lifecycle/permission columns `NOT NULL`. Use `COALESCE(nullable_flag, fa
 
 ### Helper functions over complex policies
 
-```sql
-CREATE FUNCTION is_account_member(p_account_id uuid)
-RETURNS boolean SECURITY DEFINER SET search_path = ''
-LANGUAGE sql STABLE AS $$
-  SELECT EXISTS (SELECT 1 FROM public.account_members
-    WHERE user_id=(SELECT auth.uid()) AND account_id=p_account_id AND deleted_at IS NULL);
-$$;
-```
+A policy asks one `SECURITY DEFINER` function who the caller is, and never repeats the lookup. A policy about an organization uses `my_memberships()`; do not write a second one, because it would miss what it already checks, such as a deactivated person.
 
 `search_path` requirements for all functions: see [database.md](database.md).
 

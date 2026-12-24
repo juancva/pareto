@@ -61,7 +61,7 @@ function openTableOf(row: ReturnType<typeof user>) {
 }
 
 async function askToDeactivate() {
-  const [menu] = await screen.findAllByRole("button", { name: "Row actions" });
+  const [menu] = await screen.findAllByRole("button", { name: /^Actions for/ });
   if (!menu) throw new Error("the table has no row actions");
   fireEvent.keyDown(menu, { key: "Enter" });
   fireEvent.click(await screen.findByRole("menuitem", { name: "Deactivate" }));
