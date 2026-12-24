@@ -57,6 +57,13 @@ describe("reportFailure", () => {
     );
   });
 
+  it("stays quiet about a closed sign-up, which the owner chose", () => {
+    expect(reportFailure("sign-up", { code: "signup_disabled", message: "x" }).code).toBe(
+      "sign_up_closed",
+    );
+    expect(mockReportError).not.toHaveBeenCalled();
+  });
+
   it("stays quiet about a wrong password, which the person fixes alone", () => {
     const failure = reportFailure("login", { code: "invalid_credentials", message: "x" });
 

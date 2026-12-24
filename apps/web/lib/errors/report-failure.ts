@@ -8,6 +8,7 @@ const FIXED_BY_THE_PERSON: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
   "email_not_confirmed",
   "email_exists",
   "sign_up_refused",
+  "sign_up_closed",
   "terms_changed",
   "invalid_email",
   "weak_password",

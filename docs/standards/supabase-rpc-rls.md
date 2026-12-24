@@ -122,7 +122,7 @@ Default lifecycle/permission columns `NOT NULL`. Use `COALESCE(nullable_flag, fa
 
 ### Helper functions over complex policies
 
-A policy asks one `SECURITY DEFINER` function who the caller is, and never repeats the lookup. Use `my_memberships()` and `is_org_admin()`; do not write a second one, because it would miss what those already check, such as a deactivated person.
+A policy asks one `SECURITY DEFINER` function who the caller is, and never repeats the lookup. A policy about an organization uses `my_memberships()`; do not write a second one, because it would miss what those already check, such as a deactivated person.
 
 `search_path` requirements for all functions: see [database.md](database.md).
 
