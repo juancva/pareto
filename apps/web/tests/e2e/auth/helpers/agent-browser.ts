@@ -69,7 +69,8 @@ export async function open(url: string, opts?: RunOptions): Promise<void> {
 }
 
 export async function newTab(url: string, opts?: RunOptions): Promise<void> {
-  await run(["tab", "new", url], opts);
+  await run(["tab", "new"], opts);
+  await open(url, opts);
 }
 
 export async function switchTab(id: string, opts?: RunOptions): Promise<void> {
