@@ -35,27 +35,48 @@ interface SignUpCodeStepProps {
   password: string;
   onEmailProved: () => void;
   onFinished: () => void;
+  onSessionLost: () => void;
   onChangeEmail: () => void;
 }
 
-export function SignUpCodeStep({ password, onFinished, ...codeStep }: SignUpCodeStepProps) {
-  const [passwordWasNotSaved, setPasswordWasNotSaved] = useState(false);
+async function isSignedInAs(userId: string): Promise<boolean> {
+  const { data, error } = await createClient().auth.getSession();
+  if (error) throw error;
+  return data.session?.user.id === userId;
+}
+
+export function SignUpCodeStep({
+  password,
+  onFinished,
+  onSessionLost,
+  ...codeStep
+}: SignUpCodeStepProps) {
+  const [userWithoutPassword, setUserWithoutPassword] = useState<string | null>(null);
   const [isLeaving, setIsLeaving] = useState(false);
 
-  const savePassword = async () => {
+  const savePassword = async (userId: string) => {
     try {
+      if (!(await isSignedInAs(userId))) {
+        setIsLeaving(true);
+        onSessionLost();
+        return;
+      }
       const { error } = await createClient().auth.updateUser({ password });
       if (error && !SAVED_BY_AN_EARLIER_TRY.has(toAppError(error).code)) throw error;
       setIsLeaving(true);
       onFinished();
     } catch (error) {
       reportFailure("sign-up.password", error);
-      setPasswordWasNotSaved(true);
+      setUserWithoutPassword(userId);
     }
   };
 
-  return passwordWasNotSaved ? (
-    <PasswordNotSaved email={codeStep.email} savePassword={savePassword} isLeaving={isLeaving} />
+  return userWithoutPassword ? (
+    <PasswordNotSaved
+      email={codeStep.email}
+      savePassword={() => savePassword(userWithoutPassword)}
+      isLeaving={isLeaving}
+    />
   ) : (
     <EnterCode {...codeStep} savePassword={savePassword} isLeaving={isLeaving} />
   );
@@ -65,7 +86,7 @@ interface EnterCodeProps {
   email: string;
   onEmailProved: () => void;
   onChangeEmail: () => void;
-  savePassword: () => Promise<void>;
+  savePassword: (userId: string) => Promise<void>;
   isLeaving: boolean;
 }
 
@@ -85,14 +106,15 @@ function EnterCode({
     schema: signUpCodeSchema,
     defaultValues: { code: "" },
     onSubmit: async ({ code }) => {
-      const { error } = await createClient().auth.verifyOtp({ email, token: code, type: "signup" });
+      const proof = { email, token: code, type: "signup" } as const;
+      const { data, error } = await createClient().auth.verifyOtp(proof);
       if (error && toAppError(error).code === "link_expired") {
         form.setError("code", { message: ERROR_TEXT.wrong_code }, { shouldFocus: true });
         return;
       }
-      if (error) throw error;
+      if (error || !data.user) throw error ?? new Error("The code was accepted without a user");
       onEmailProved();
-      await savePassword();
+      await savePassword(data.user.id);
     },
   });
 

@@ -30,7 +30,7 @@ export async function setMembership(
 
 export async function createOrganization(service: SupabaseClient, name: string): Promise<string> {
   const id = randomUUID();
-  const { error } = await service.from("organizations").insert({ id, name, slug: `test-${id}` });
+  const { error } = await service.from("organizations").insert({ id, name });
   if (error) throw new Error(`organization fixture failed: ${error.message}`);
   return id;
 }

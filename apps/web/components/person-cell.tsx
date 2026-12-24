@@ -8,12 +8,13 @@ interface PersonCellProps {
     avatarUrl: string | null;
   };
   isViewer?: boolean;
+  badgeBelowSm?: React.ReactNode;
 }
 
-export function PersonCell({ person, isViewer = false }: PersonCellProps) {
+export function PersonCell({ person, isViewer = false, badgeBelowSm }: PersonCellProps) {
   const { email, firstName, lastName, avatarUrl } = person;
   return (
-    <div className="flex max-w-44 min-w-0 items-center gap-3 whitespace-normal sm:max-w-none sm:whitespace-nowrap">
+    <div className="flex min-w-0 items-center gap-3 whitespace-normal sm:whitespace-nowrap">
       <UserAvatar
         src={avatarUrl}
         firstName={firstName ?? undefined}
@@ -28,6 +29,7 @@ export function PersonCell({ person, isViewer = false }: PersonCellProps) {
           {isViewer && <span className="text-muted-foreground font-normal"> (you)</span>}
         </span>
         <span className="text-muted-foreground text-xs wrap-anywhere">{email}</span>
+        {badgeBelowSm && <div className="pt-1 sm:hidden">{badgeBelowSm}</div>}
       </div>
     </div>
   );

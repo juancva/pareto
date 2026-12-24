@@ -434,9 +434,7 @@ export type Database = {
           deleted_at: string | null;
           deleted_by: string | null;
           id: string;
-          is_name_custom: boolean;
           name: string;
-          slug: string;
           timezone: string | null;
           updated_at: string;
           updated_by: string | null;
@@ -448,9 +446,7 @@ export type Database = {
           deleted_at?: string | null;
           deleted_by?: string | null;
           id?: string;
-          is_name_custom?: boolean;
           name: string;
-          slug: string;
           timezone?: string | null;
           updated_at?: string;
           updated_by?: string | null;
@@ -461,9 +457,7 @@ export type Database = {
           deleted_at?: string | null;
           deleted_by?: string | null;
           id?: string;
-          is_name_custom?: boolean;
           name?: string;
-          slug?: string;
           timezone?: string | null;
           updated_at?: string;
           updated_by?: string | null;
@@ -485,8 +479,6 @@ export type Database = {
           id: string;
           is_active: boolean;
           last_name: string | null;
-          org_role: string;
-          organization_id: string | null;
           theme_preference: string;
           timezone: string | null;
           updated_at: string;
@@ -507,8 +499,6 @@ export type Database = {
           id: string;
           is_active?: boolean;
           last_name?: string | null;
-          org_role?: string;
-          organization_id?: string | null;
           theme_preference?: string;
           timezone?: string | null;
           updated_at?: string;
@@ -528,22 +518,12 @@ export type Database = {
           id?: string;
           is_active?: boolean;
           last_name?: string | null;
-          org_role?: string;
-          organization_id?: string | null;
           theme_preference?: string;
           timezone?: string | null;
           updated_at?: string;
           updated_by?: string | null;
         };
-        Relationships: [
-          {
-            foreignKeyName: "profiles_new_organization_id_fkey";
-            columns: ["organization_id"];
-            isOneToOne: false;
-            referencedRelation: "organizations";
-            referencedColumns: ["id"];
-          },
-        ];
+        Relationships: [];
       };
       system_logs: {
         Row: {

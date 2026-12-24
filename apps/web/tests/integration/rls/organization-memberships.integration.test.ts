@@ -135,17 +135,6 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
     expect((await remove(ana, benOrg, ben)).error?.code).toBe(DENIED);
   });
 
-  it("ignores the old organization columns of a profile", async () => {
-    const { error } = await service
-      .from("profiles")
-      .update({ organization_id: benOrg, org_role: "owner" })
-      .eq("id", ana.id);
-    expect(error).toBeNull();
-
-    expect(await visibleOrganizations(ana)).toEqual([anaOrg]);
-    expect((await ana.client.rpc("is_org_admin", { p_org_id: benOrg })).data).toBe(false);
-  });
-
   it("closes access at once for a removed person whose session is still valid", async () => {
     await setMembership(service, benOrg, ana.id, "admin");
     expect((await remove(ben, benOrg, ana)).error).toBeNull();
@@ -251,7 +240,7 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
   it("refuses to deactivate or delete the only owner of any of their organizations", async () => {
     const { data: shared, error } = await service
       .from("organizations")
-      .insert({ name: "Shared", slug: `shared-${randomUUID()}` })
+      .insert({ name: "Shared" })
       .select("id")
       .single();
     if (error) throw new Error(`organization fixture failed: ${error.message}`);

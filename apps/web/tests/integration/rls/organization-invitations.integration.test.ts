@@ -51,7 +51,7 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     organizationIds.push(organizationId);
     const { error } = await service
       .from("organizations")
-      .insert({ id: organizationId, name: "Acme", slug: `invite-${organizationId}` });
+      .insert({ id: organizationId, name: "Acme" });
     if (error) throw new Error(`organization fixture failed: ${error.message}`);
     [owner, admin, member, guest] = (await Promise.all(
       ["owner", "admin", "member", "guest"].map(signUp),
@@ -121,9 +121,7 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
   async function anotherOrganization(): Promise<string> {
     const id = randomUUID();
     organizationIds.push(id);
-    const { error } = await service
-      .from("organizations")
-      .insert({ id, name: "Other", slug: `invite-${id}` });
+    const { error } = await service.from("organizations").insert({ id, name: "Other" });
     if (error) throw new Error(`organization fixture failed: ${error.message}`);
     return id;
   }

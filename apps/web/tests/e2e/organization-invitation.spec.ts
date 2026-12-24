@@ -60,7 +60,7 @@ describe.skipIf(!RUN)("An invitation by email (E2E)", () => {
     guest = `guest-${organizationId}@example.com`;
     const { error } = await admin
       .from("organizations")
-      .insert({ id: organizationId, name: "Acme", slug: `invited-${organizationId}` });
+      .insert({ id: organizationId, name: "Acme" });
     if (error) throw new Error(`organization fixture failed: ${error.message}`);
     await setMembership(admin, organizationId, await createPerson(owner), "owner");
 

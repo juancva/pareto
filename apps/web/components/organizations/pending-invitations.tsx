@@ -51,7 +51,7 @@ export function PendingInvitations({ organization }: { organization: MyOrganizat
             <TableHeader>
               <TableRow suppressHover>
                 <TableHead>Email</TableHead>
-                <TableHead>Role</TableHead>
+                <TableHead className="hidden sm:table-cell">Role</TableHead>
                 <TableHead>
                   <span className="sr-only">Actions</span>
                 </TableHead>
@@ -104,7 +104,7 @@ function InvitationRow({ organization, invitation, onWithdraw }: InvitationRowPr
   return (
     <TableRow>
       <TableCell>
-        <div className="flex max-w-44 min-w-0 flex-col whitespace-normal sm:max-w-none sm:whitespace-nowrap">
+        <div className="flex min-w-0 flex-col whitespace-normal sm:whitespace-nowrap">
           <span className="text-sm font-medium wrap-anywhere">{email}</span>
           <span className="text-muted-foreground text-xs">
             {isUsable ? (
@@ -115,9 +115,12 @@ function InvitationRow({ organization, invitation, onWithdraw }: InvitationRowPr
               "No longer works. Send it again."
             )}
           </span>
+          <div className="pt-1 sm:hidden">
+            <OrgRoleBadge orgRole={orgRole} />
+          </div>
         </div>
       </TableCell>
-      <TableCell>
+      <TableCell className="hidden sm:table-cell">
         <OrgRoleBadge orgRole={orgRole} />
       </TableCell>
       <TableCell>
