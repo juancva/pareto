@@ -7,7 +7,7 @@ import { env } from "@/lib/env";
 import { type ActionError, actionFail, actionOk, type ActionResult } from "@/lib/actions/types";
 import { failAction, type CodeOverrides } from "@/lib/errors/fail-action";
 import { logAudit, logError } from "@/lib/logging";
-import { requireAdminAction, type ActiveUserContext } from "@/lib/auth/action-guards";
+import { requireAdminAction } from "@/lib/auth/action-guards";
 import { createServiceClient } from "@/lib/supabase/service";
 import { recordRefusal } from "@/lib/audit/record-refusal";
 import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
@@ -50,14 +50,16 @@ async function assertCanModifyUser(
     return actionFail("not_found");
   }
 
-  if (data.id !== actorUserId && data.app_role === "admin") {
+  const isSelf = data.id === actorUserId;
+  if (isSelf || data.app_role === "admin") {
+    const reason = isSelf ? "cannot_modify_self" : "cannot_modify_admin";
     await recordRefusal({
       actorId: actorUserId,
       attemptedAction,
-      reason: "cannot_modify_admin",
+      reason,
       targetUserId: data.id,
     });
-    return actionFail("cannot_modify_admin");
+    return actionFail(reason);
   }
   return actionOk({ targetUserId: data.id, email: data.email });
 }
@@ -158,18 +160,9 @@ async function hasProfileVersion(userId: string, updatedAt: string): Promise<boo
   return data !== null;
 }
 
-async function readSessionId(ctx: ActiveUserContext): Promise<string> {
-  const { data, error } = await ctx.supabase.auth.getClaims();
-  if (!data?.claims.session_id) {
-    throw new Error("The current session has no id", { cause: error });
-  }
-  return data.claims.session_id;
-}
-
-async function closeSessions(targetUserId: string, keptSessionId?: string): Promise<void> {
+async function closeSessions(targetUserId: string): Promise<void> {
   const { error } = await createServiceClient().rpc("close_user_sessions", {
     p_user_id: targetUserId,
-    ...(keptSessionId && { p_kept_session_id: keptSessionId }),
   });
   if (!error) return;
   void logError(
@@ -230,13 +223,11 @@ export async function changeUserEmailAction(input: unknown): Promise<ActionResul
       return failAction("changeUserEmailAction", lookupError ?? "user_not_found", ADMIN_AUTH_CODES);
     }
     const oldEmail = existing.user.email ?? null;
-    const isSelf = guard.data.targetUserId === ctx.user.id;
-    const keptSessionId = isSelf ? await readSessionId(ctx) : undefined;
 
     const refusal = await updateEmailOfVersion(guard.data.targetUserId, parsed.data);
     if (refusal) return refusal;
 
-    await closeSessions(guard.data.targetUserId, keptSessionId);
+    await closeSessions(guard.data.targetUserId);
 
     await logAudit({
       userId: ctx.user.id,

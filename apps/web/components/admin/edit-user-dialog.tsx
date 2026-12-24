@@ -19,14 +19,29 @@ import { Form } from "@/components/ui/form";
 
 interface EditUserDialogProps {
   user: AdminUser | null;
+  currentUserId: string;
   onClose: () => void;
 }
 
-export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
-  return user && <OpenEditUserDialog key={user.id} user={user} onClose={onClose} />;
+export function EditUserDialog({ user, currentUserId, onClose }: EditUserDialogProps) {
+  if (!user) return null;
+  return (
+    <OpenEditUserDialog
+      key={user.id}
+      user={user}
+      isSelf={user.id === currentUserId}
+      onClose={onClose}
+    />
+  );
 }
 
-function OpenEditUserDialog({ user, onClose }: { user: AdminUser; onClose: () => void }) {
+interface OpenEditUserDialogProps {
+  user: AdminUser;
+  isSelf: boolean;
+  onClose: () => void;
+}
+
+function OpenEditUserDialog({ user, isSelf, onClose }: OpenEditUserDialogProps) {
   const { form, focusRefusedEmail, setAvatar, submit, isSaving, ...email } = useEditUserForm(
     user,
     onClose,
@@ -49,7 +64,7 @@ function OpenEditUserDialog({ user, onClose }: { user: AdminUser; onClose: () =>
 
           <Form {...form}>
             <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-              <EditUserFields user={user} onAvatarChange={setAvatar} />
+              <EditUserFields user={user} isSelf={isSelf} onAvatarChange={setAvatar} />
               <FormAlert message={form.formState.errors.root?.message} />
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>

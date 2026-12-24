@@ -23,9 +23,8 @@ type Props = {
 
 function resetBlockedBecause(user: AdminUser, currentUserId: string): string | null {
   if (!user.email) return "User has no email";
-  if (user.appRole === "admin" && user.id !== currentUserId) {
-    return "Cannot reset another admin's password";
-  }
+  if (user.id === currentUserId) return "Change your password from your account page";
+  if (user.appRole === "admin") return "Cannot reset another admin's password";
   return null;
 }
 

@@ -30,6 +30,7 @@ export const ERROR_TEXT = {
   link_incomplete: "The link you followed is incomplete. Please request a new one.",
 
   cannot_modify_admin: "You can't change another admin's account.",
+  cannot_modify_self: "Change your own email or password from your account page.",
   cannot_change_own_role: "You can't change your own role. Ask another admin to do it.",
   cannot_deactivate_self: "You can't deactivate your own account.",
   organization_needs_owner:

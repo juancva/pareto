@@ -136,17 +136,25 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
         />
       </div>
 
-      <UserDialogs target={target} onClose={() => setTarget(null)} />
+      <UserDialogs target={target} currentUserId={currentUserId} onClose={() => setTarget(null)} />
     </>
   );
 }
 
-type UserDialogsProps = { target: DialogTarget | null; onClose: () => void };
+type UserDialogsProps = {
+  target: DialogTarget | null;
+  currentUserId: string;
+  onClose: () => void;
+};
 
-function UserDialogs({ target, onClose }: UserDialogsProps) {
+function UserDialogs({ target, currentUserId, onClose }: UserDialogsProps) {
   return (
     <>
-      <EditUserDialog user={target?.action === "edit" ? target.user : null} onClose={onClose} />
+      <EditUserDialog
+        user={target?.action === "edit" ? target.user : null}
+        currentUserId={currentUserId}
+        onClose={onClose}
+      />
       {target?.action === "reset-password" && (
         <ResetPasswordDialog user={target.user} onClose={onClose} />
       )}

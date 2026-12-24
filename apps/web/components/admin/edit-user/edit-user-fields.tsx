@@ -25,9 +25,10 @@ interface TextFieldProps {
   label: string;
   type?: "text" | "email";
   hint?: string;
+  readOnly?: boolean;
 }
 
-function TextField({ name, label, type = "text", hint }: TextFieldProps) {
+function TextField({ name, label, type = "text", hint, readOnly }: TextFieldProps) {
   const { control } = useFormContext<AdminEditUserInput>();
   return (
     <FormField
@@ -37,7 +38,13 @@ function TextField({ name, label, type = "text", hint }: TextFieldProps) {
         <FormItem>
           <FormLabel>{label}</FormLabel>
           <FormControl>
-            <Input type={type} autoComplete="off" aria-required="true" {...field} />
+            <Input
+              type={type}
+              autoComplete="off"
+              aria-required="true"
+              readOnly={readOnly}
+              {...field}
+            />
           </FormControl>
           {hint && <FormDescription className="text-xs leading-none">{hint}</FormDescription>}
           <FormMessage role="alert" />
@@ -76,10 +83,11 @@ function RoleField() {
 
 interface EditUserFieldsProps {
   user: AdminUser;
+  isSelf: boolean;
   onAvatarChange: (change: AvatarChange) => void;
 }
 
-export function EditUserFields({ user, onAvatarChange }: EditUserFieldsProps) {
+export function EditUserFields({ user, isSelf, onAvatarChange }: EditUserFieldsProps) {
   const [firstName, lastName] = useFormContext<AdminEditUserInput>().watch([
     "firstName",
     "lastName",
@@ -100,7 +108,12 @@ export function EditUserFields({ user, onAvatarChange }: EditUserFieldsProps) {
         name="email"
         label="Email"
         type="email"
-        hint="Sign-in email updates instantly. User isn't notified."
+        readOnly={isSelf}
+        hint={
+          isSelf
+            ? "Change your email from your account page."
+            : "Sign-in email updates instantly. User isn't notified."
+        }
       />
       <RoleField />
     </>

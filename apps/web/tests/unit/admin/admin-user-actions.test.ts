@@ -13,7 +13,6 @@ const {
   mockEmailOwnerSelect,
   mockResetPasswordForEmail,
   mockRpc,
-  mockGetClaims,
 } = vi.hoisted(() => ({
   mockRequireAdminAction: vi.fn(),
   mockLogAudit: vi.fn(),
@@ -26,7 +25,6 @@ const {
   mockEmailOwnerSelect: vi.fn(),
   mockResetPasswordForEmail: vi.fn(),
   mockRpc: vi.fn(),
-  mockGetClaims: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/action-guards", () => ({
@@ -74,16 +72,11 @@ const STANDARD_TARGET = "22222222-2222-4222-8222-222222222222";
 const ADMIN_TARGET = "33333333-3333-4333-8333-333333333333";
 
 const LOADED_VERSION = "2026-12-22T10:00:00.123456+00:00";
-const ADMIN_SESSION = "44444444-4444-4444-8444-444444444444";
 
 const ADMIN_CTX = {
   user: { id: ADMIN_ACTOR },
   profile: { id: ADMIN_ACTOR, app_role: "admin", is_active: true },
-  supabase: {
-    auth: {
-      getClaims: mockGetClaims,
-    },
-  },
+  supabase: {},
 };
 
 const FORBIDDEN_CTX = {
@@ -94,7 +87,6 @@ const FORBIDDEN_CTX = {
 beforeEach(() => {
   vi.clearAllMocks();
   mockRpc.mockResolvedValue({ error: null });
-  mockGetClaims.mockResolvedValue({ data: { claims: { session_id: ADMIN_SESSION } }, error: null });
   mockRequireAdminAction.mockResolvedValue(ADMIN_CTX);
   mockLogAudit.mockResolvedValue(undefined);
   mockLogError.mockResolvedValue(undefined);
@@ -167,23 +159,6 @@ describe("generateRecoveryLinkAction", () => {
           reason: "cannot_modify_admin",
         },
       });
-    });
-
-    it("allows admin to reset their own password (self === server-resolved target)", async () => {
-      mockProfileSelect.mockResolvedValue({
-        data: { id: ADMIN_ACTOR, app_role: "admin", email: "self-admin@example.com" },
-        error: null,
-      });
-
-      mockGenerateLink.mockResolvedValue({
-        data: { user: { id: ADMIN_ACTOR }, properties: { hashed_token: "hash" } },
-        error: null,
-      });
-
-      const res = await generateRecoveryLinkAction({ userId: ADMIN_ACTOR });
-
-      expect(res.error).toBeNull();
-      expect(mockGenerateLink).toHaveBeenCalledOnce();
     });
 
     it("fails closed when target profile is missing (auth user with no profile row)", async () => {
@@ -426,24 +401,6 @@ describe("changeUserEmailAction", () => {
       });
     });
 
-    it("allows admin to change their own email", async () => {
-      mockProfileSelect.mockResolvedValue({
-        data: { id: ADMIN_ACTOR, app_role: "admin" },
-        error: null,
-      });
-
-      const res = await changeUserEmailAction({
-        userId: ADMIN_ACTOR,
-        newEmail: "self-new@example.com",
-        expectedUpdatedAt: LOADED_VERSION,
-      });
-
-      expect(res).toEqual({ data: { ok: true }, error: null });
-      expect(mockUpdateUserById).toHaveBeenCalledWith(ADMIN_ACTOR, {
-        email: "self-new@example.com",
-      });
-    });
-
     it("fails closed when target profile is missing", async () => {
       mockProfileSelect.mockResolvedValue({ data: null, error: null });
 
@@ -511,37 +468,6 @@ describe("changeUserEmailAction", () => {
         { alert: true },
       );
       expect(res).toEqual({ data: { ok: true }, error: null });
-    });
-
-    it("closes only the other sessions when the admin changes their own email", async () => {
-      mockProfileSelect.mockResolvedValue({
-        data: { id: ADMIN_ACTOR, app_role: "admin" },
-        error: null,
-      });
-      await changeUserEmailAction({
-        userId: ADMIN_ACTOR,
-        newEmail: "self-new@example.com",
-        expectedUpdatedAt: LOADED_VERSION,
-      });
-      expect(mockRpc).toHaveBeenCalledExactlyOnceWith("close_user_sessions", {
-        p_user_id: ADMIN_ACTOR,
-        p_kept_session_id: ADMIN_SESSION,
-      });
-    });
-
-    it("leaves the admin's own email alone when the session to keep is unknown", async () => {
-      mockProfileSelect.mockResolvedValue({
-        data: { id: ADMIN_ACTOR, app_role: "admin" },
-        error: null,
-      });
-      mockGetClaims.mockResolvedValue({ data: null, error: new Error("keys unavailable") });
-      const res = await changeUserEmailAction({
-        userId: ADMIN_ACTOR,
-        newEmail: "self-new@example.com",
-        expectedUpdatedAt: LOADED_VERSION,
-      });
-      expect(res.error?.code).toBe("unexpected");
-      expect(mockUpdateUserById).not.toHaveBeenCalled();
     });
 
     it("calls updateUserById and writes the audit row with new_email", async () => {
@@ -682,4 +608,33 @@ it.each([
   mockRequireAdminAction.mockResolvedValue(FORBIDDEN_CTX);
   expect(await action({ email: "not-an-email" })).toEqual(FORBIDDEN_CTX);
   expect(mockRequireAdminAction).toHaveBeenCalledExactlyOnceWith(attempted);
+});
+
+it.each([
+  ["generateRecoveryLinkAction", generateRecoveryLinkAction, "admin-users.generate-recovery-link"],
+  ["sendPasswordResetEmailAction", sendPasswordResetEmailAction, "admin-users.send-password-reset"],
+  ["changeUserEmailAction", changeUserEmailAction, "admin-users.change-email"],
+])("%s refuses the admin's own account and records it", async (_name, action, attempted) => {
+  mockProfileSelect.mockResolvedValue({
+    data: { id: ADMIN_ACTOR, app_role: "admin", email: "self-admin@example.com" },
+    error: null,
+  });
+
+  const res = await action({
+    userId: ADMIN_ACTOR,
+    newEmail: "self-new@example.com",
+    expectedUpdatedAt: LOADED_VERSION,
+  });
+
+  expect(res).toEqual({ data: null, error: { code: "cannot_modify_self" } });
+  expect(mockGenerateLink).not.toHaveBeenCalled();
+  expect(mockResetPasswordForEmail).not.toHaveBeenCalled();
+  expect(mockUpdateUserById).not.toHaveBeenCalled();
+  expect(mockLogAudit).toHaveBeenCalledExactlyOnceWith({
+    userId: ADMIN_ACTOR,
+    action: "access.refused",
+    entityType: "user",
+    entityId: ADMIN_ACTOR,
+    afterData: { attempted_action: attempted, reason: "cannot_modify_self" },
+  });
 });

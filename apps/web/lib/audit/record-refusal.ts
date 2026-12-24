@@ -6,7 +6,7 @@ const REFUSAL_RECORD_LIMIT = { maxRequests: 10, windowSeconds: 60 };
 const SUPPRESSION_NOTICE_LIMIT = { maxRequests: 1, windowSeconds: 60 };
 
 export type RefusalReason =
-  "forbidden" | "deactivated" | "cannot_modify_admin" | "target_not_found";
+  "forbidden" | "deactivated" | "cannot_modify_admin" | "cannot_modify_self" | "target_not_found";
 
 interface Refusal {
   actorId: string;

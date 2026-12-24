@@ -16,7 +16,7 @@ export interface AuthContext {
   supabase: SupabaseServerClient;
 }
 
-export interface ActiveUserContext extends AuthContext {
+interface ActiveUserContext extends AuthContext {
   profile: UserProfile;
 }
 
