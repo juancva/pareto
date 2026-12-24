@@ -73,6 +73,7 @@ export async function updateSession(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     const returnPath = request.nextUrl.pathname + request.nextUrl.search;
+    url.search = "";
     url.searchParams.set("return-url", returnPath);
     return redirectWithSession(url, supabaseResponse, noStoreHeaders);
   }

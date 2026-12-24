@@ -214,6 +214,12 @@ describe("updateSession", () => {
       expect(new URL(location!).pathname).toBe("/login");
     });
 
+    it("keeps the query of the requested page inside return-url only", async () => {
+      const response = await updateSession(makeRequest("/invitation?token=abc"));
+      const location = new URL(response.headers.get("location")!);
+      expect(location.search).toBe("?return-url=%2Finvitation%3Ftoken%3Dabc");
+    });
+
     it("includes return-url param pointing to the originally requested path", async () => {
       mockGetClaims.mockResolvedValue({ data: { claims: null } });
       const req = makeRequest("/portal");
