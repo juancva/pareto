@@ -7,6 +7,7 @@ const {
   mockVerifyOtp,
   mockResend,
   mockUpdateUser,
+  mockGetSession,
   mockPush,
   mockRefresh,
   mockRecordConsent,
@@ -17,6 +18,7 @@ const {
   mockVerifyOtp: vi.fn(),
   mockResend: vi.fn(),
   mockUpdateUser: vi.fn(),
+  mockGetSession: vi.fn(),
   mockPush: vi.fn(),
   mockRefresh: vi.fn(),
   mockRecordConsent: vi.fn(),
@@ -30,6 +32,7 @@ vi.mock("@repo/db", () => ({
       verifyOtp: mockVerifyOtp,
       resend: mockResend,
       updateUser: mockUpdateUser,
+      getSession: mockGetSession,
     },
     functions: { invoke: mockInvoke },
   }),
@@ -295,7 +298,11 @@ describe("SignUpForm", () => {
 
     beforeEach(() => {
       mockInvoke.mockResolvedValue({ data: null, error: null });
-      mockVerifyOtp.mockResolvedValue({ data: { session: { access_token: "jwt" } }, error: null });
+      mockVerifyOtp.mockResolvedValue({ data: { user: { id: "new-user" } }, error: null });
+      mockGetSession.mockResolvedValue({
+        data: { session: { user: { id: "new-user" } } },
+        error: null,
+      });
       mockUpdateUser.mockResolvedValue({ data: {}, error: null });
       mockResend.mockResolvedValue({ data: {}, error: null });
     });
@@ -431,6 +438,22 @@ describe("SignUpForm", () => {
         await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith("/portal/team"));
       },
     );
+
+    it.each([
+      ["another account was opened", { user: { id: "someone-else" } }],
+      ["the session was closed", null],
+    ])("never writes the password once %s in this browser", async (_case, session) => {
+      mockUpdateUser.mockResolvedValueOnce({ data: {}, error: OFFLINE });
+      await openCodeStep();
+      typeCode("482913");
+      confirm();
+      const tryAgain = await screen.findByRole("button", { name: "Try again" });
+      mockGetSession.mockResolvedValue({ data: { session }, error: null });
+      fireEvent.click(tryAgain);
+
+      await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith("/forgot-password"));
+      expect(mockUpdateUser).toHaveBeenCalledOnce();
+    });
 
     it("goes back to another email and keeps what was typed", async () => {
       await openCodeStep("3,2");

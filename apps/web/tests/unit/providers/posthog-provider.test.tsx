@@ -1,23 +1,21 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 
-const { mockInit, mockPathname } = vi.hoisted(() => ({
+const { mockInit, mockPathname, mockConsentStatus } = vi.hoisted(() => ({
   mockInit: vi.fn(),
+  mockConsentStatus: vi.fn(),
   mockPathname: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({ usePathname: mockPathname }));
 vi.mock("posthog-js", () => ({ default: { init: mockInit, register: vi.fn() } }));
-vi.mock("@posthog/react", () => ({
-  PostHogProvider: ({ children }: { children: React.ReactNode }) => children,
-}));
 vi.mock("@/lib/observability/environment", () => ({
   getEnvironment: () => "production",
   isObservabilityEnabled: () => true,
 }));
 vi.mock("@/lib/consent", () => ({
   CONSENT_GRANTED_EVENT: "consent-granted",
-  getConsentStatus: () => "granted",
+  getConsentStatus: mockConsentStatus,
   subscribeToConsentChanges: () => () => {},
 }));
 
@@ -32,6 +30,7 @@ describe("PostHogProvider", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+    mockConsentStatus.mockReturnValue("granted");
   });
   afterEach(() => vi.unstubAllEnvs());
 
@@ -43,6 +42,22 @@ describe("PostHogProvider", () => {
     mockPathname.mockReturnValue("/portal");
     rerender(<PostHogProvider>page</PostHogProvider>);
     expect(mockInit).toHaveBeenCalledOnce();
+  });
+
+  it("keeps what a person typed when they accept the cookies", () => {
+    mockPathname.mockReturnValue("/sign-up");
+    mockConsentStatus.mockReturnValue("pending");
+    render(
+      <PostHogProvider>
+        <input aria-label="Email" />
+      </PostHogProvider>,
+    );
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "new@example.com" } });
+
+    mockConsentStatus.mockReturnValue("granted");
+    act(() => void window.dispatchEvent(new Event("consent-granted")));
+    expect(mockInit).toHaveBeenCalledOnce();
+    expect(screen.getByLabelText("Email")).toHaveValue("new@example.com");
   });
 
   it("cleans every address before PostHog receives it", () => {

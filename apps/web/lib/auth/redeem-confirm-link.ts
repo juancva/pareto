@@ -2,6 +2,8 @@ import { createClient } from "@repo/db";
 import type { AppErrorCode } from "@repo/db/errors";
 import type { ConfirmLink } from "@/lib/auth/confirm-link";
 import { getAppRoleClaim, resolveDestination } from "@/lib/auth/resolve-destination";
+import { unwrapAction } from "@/lib/actions/types";
+import { closeOtherSessions } from "@/lib/auth/server-actions";
 import { sendSignupConsent } from "@/lib/auth/send-signup-consent";
 import { reportFailure, reportHiddenFailure } from "@/lib/errors/report-failure";
 
@@ -30,8 +32,11 @@ export async function redeemConfirmLink(
   }
   if (type === "email_change") {
     if (!data.session) return { otherAddressPending: true };
-    const { error: stayedOpen } = await supabase.auth.signOut({ scope: "others" });
-    if (stayedOpen) reportHiddenFailure("confirm-link.other-sessions", stayedOpen);
+    await closeOtherSessions()
+      .then(unwrapAction)
+      .catch((stayedOpen: unknown) =>
+        reportHiddenFailure("confirm-link.other-sessions", stayedOpen),
+      );
   }
   if (type === "invite") await sendSignupConsent(shownVersions);
 

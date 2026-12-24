@@ -332,6 +332,14 @@ const codeEmail = (action: string, token: string) => ({
   },
 });
 
+Deno.test("a sign-up code says what to do when its page is closed", async () => {
+  const { emails } = await deliver(codeEmail("signup", "517304"));
+  assertStringIncludes(
+    emails[0].text.replace(/\s+/g, " "),
+    "If you closed that page, sign up again",
+  );
+});
+
 for (const action of ["signup", "reauthentication"]) {
   Deno.test(`${action} sends the code, never a link`, async () => {
     const { status, emails, records } = await deliver(codeEmail(action, "384206"));

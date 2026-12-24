@@ -16,3 +16,13 @@ export async function recordConsent(shownVersions: unknown) {
     return failure && actionFail(failure);
   });
 }
+
+export async function closeOtherSessions() {
+  return withAction("auth.close_other_sessions", {}, async ({ supabase }) => {
+    const { error } = await supabase.auth.signOut({ scope: "others" });
+    if (error) {
+      throw new Error(`Other sessions stayed open after an email change: ${error.message}`);
+    }
+    return null;
+  });
+}

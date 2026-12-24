@@ -113,6 +113,7 @@ export function SignUpForm({ shownVersions, className, ...props }: SignUpFormPro
           password={awaitingCode.password}
           onEmailProved={recordNewAccount}
           onFinished={() => router.push(returnUrl)}
+          onSessionLost={() => router.push("/forgot-password")}
           onChangeEmail={() => setAwaitingCode(null)}
         />
       </div>
