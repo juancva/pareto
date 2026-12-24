@@ -71,7 +71,7 @@ One config for the whole repo: `eslint.config.mjs` at the root covers `apps/`, `
 
 Put the reason in a name, a type or a test that fails when the handling is removed. A comment survives only when all three are true: a competent agent would otherwise make a harmful edit; the cause is outside our code (vendor, platform, protocol); and no name, type, test, lint rule or error message can carry it. It is one short sentence with no prefix, and the owner approves it as a count for `local/no-comments` in `eslint-suppressions.json`. Record an approved one with `pnpm lint --suppress-rule local/no-comments`: this is the only use of that flag, and the diff must show only the approved counts. The same test applies to SQL, shell, CSS, YAML and TOML, where only review enforces it.
 
-**One SQL comment is required.** A migration that defines a function or view that already exists starts from its newest definition and names it on its own line: `-- replaces <name> from <migration file>`. `scripts/check-migration-markers.mjs` fails in CI without it. Migrations up to `20261222060000` are exempt.
+**One SQL comment is required.** A migration that defines a function or view that already exists starts from its newest definition and names it on its own line: `-- replaces <name> from <migration file>`. `scripts/check-migration-markers.mjs` fails in CI without it, and when a migration is dated in the future, because an older definition would run after a newer one. Migrations up to `20261222060000` are exempt from the comment.
 
 ---
 

@@ -31,7 +31,7 @@ GRANT ALL ON TABLE public.organization_invitations TO service_role;
 
 COMMENT ON TABLE public.organization_invitations IS 'RLS: no client policy; clients use the functions below. Each send is a row, so the sending limits count rows, and sending again closes the earlier one. The code of the link is kept only as a hash. Declining sets revoked_at too, and the Audit Log tells one from the other.';
 
--- replaces broadcast_organization_change from 20261224110000_list_my_organizations_live.sql
+-- replaces broadcast_organization_change from 20261224000925_list_my_organizations_live.sql
 CREATE OR REPLACE FUNCTION public.broadcast_organization_change()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -181,7 +181,7 @@ BEGIN
   INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data, after_data)
   VALUES (
     v_caller_id,
-    'organization.invitation_sent',
+    'organization.invitation_created',
     'organization',
     p_org_id::text,
     NULL,

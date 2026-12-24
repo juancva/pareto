@@ -1,7 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { findMissingMarkers } from "../../../../../scripts/check-migration-markers.mjs";
+import {
+  findFutureDates,
+  findMissingMarkers,
+} from "../../../../../scripts/check-migration-markers.mjs";
 
 const OLD = {
   name: "20260101000000_baseline.sql",
@@ -55,5 +58,18 @@ describe("findMissingMarkers", () => {
 
   it("uses the file name order, whatever order it receives", () => {
     expect(findMissingMarkers([migration(redefineGreet), NEWER, OLD])).toHaveLength(1);
+  });
+});
+
+describe("findFutureDates", () => {
+  it("rejects only a migration dated after the current time", () => {
+    const names = [
+      "20261224043231_past.sql",
+      "20261224050000_now.sql",
+      "20261225110000_future.sql",
+    ];
+    expect(findFutureDates(names, new Date("2026-12-24T05:00:00Z"))).toEqual([
+      "20261225110000_future.sql",
+    ]);
   });
 });
