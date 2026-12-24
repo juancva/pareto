@@ -740,6 +740,7 @@ export type Database = {
         }[];
       };
       get_legal_page: { Args: { p_slug: string }; Returns: Json };
+      get_my_organizations: { Args: Record<PropertyKey, never>; Returns: Json };
       get_my_profile: { Args: Record<PropertyKey, never>; Returns: Json };
       get_notification_flag: { Args: { p_key: string }; Returns: boolean };
       get_notification_flags: { Args: Record<PropertyKey, never>; Returns: Json };

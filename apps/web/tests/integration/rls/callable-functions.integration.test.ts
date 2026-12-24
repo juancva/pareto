@@ -55,6 +55,7 @@ const FUNCTIONS: Record<string, Row> = {
   get_all_legal_pages: { allowed: ADMIN },
   get_app_settings: { allowed: SIGNED_IN },
   get_legal_page: { allowed: EVERYONE, args: () => ({ p_slug: "terms" }) },
+  get_my_organizations: { allowed: SIGNED_IN },
   get_my_profile: { allowed: SIGNED_IN },
   get_notification_flags: { allowed: ADMIN },
   get_organization_members: {

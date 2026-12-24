@@ -54,7 +54,8 @@ DECLARE
     'public.lock_organizations_of(uuid)',
     'public.need_active_owner_to_return()',
     'public.has_other_active_owner(uuid, uuid)',
-    'public.keep_file_in_owner_folder()'
+    'public.keep_file_in_owner_folder()',
+    'public.broadcast_organization_change()'
   ];
   d2_no_anon_keep_auth text[] := ARRAY[
     'public.is_admin()',
@@ -73,6 +74,7 @@ DECLARE
     'public.get_admin_audit_logs(text, integer, text, uuid, text, text, timestamp with time zone, timestamp with time zone)',
     'public.get_app_settings()',
     'public.get_organization_members(uuid, integer, integer, text)',
+    'public.get_my_organizations()',
     'public.get_my_profile()',
     'public.update_my_profile(text, text, text, text, text, boolean, boolean, boolean, boolean)',
     'public.update_organization_name(uuid, text)',
