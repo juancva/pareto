@@ -20,13 +20,13 @@ type OnDone<Input> = (input: Input) => void;
 function useOrganizationChange<Input>(
   source: string,
   change: (input: Input) => Promise<unknown>,
-  onDoneEvenIfUnmounted: OnDone<Input>,
+  onDone: OnDone<Input>,
 ) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: change,
-    onSuccess: (_reply, input) => onDoneEvenIfUnmounted(input),
+    onSuccess: (_reply, input) => onDone(input),
     onSettled: () => queryClient.invalidateQueries({ queryKey: organizationKeys.all }),
     onError: (error) => reportFailure(`organization.${source}`, error),
   });

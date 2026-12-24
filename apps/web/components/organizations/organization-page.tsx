@@ -44,11 +44,7 @@ export function OrganizationPage({ organizationId, viewerId }: OrganizationPageP
       {isManager && <PendingInvitations organization={organization} />}
       <LeaveOrganization organization={organization} viewerId={viewerId} />
       {isInviting && (
-        <InviteDialog
-          key={organization.orgRole}
-          organization={organization}
-          onClose={() => setIsInviting(false)}
-        />
+        <InviteDialog organization={organization} onClose={() => setIsInviting(false)} />
       )}
     </PageShell>
   );

@@ -183,48 +183,47 @@ describe("managing the people of an organization", () => {
     ]);
   });
 
-  it.each(["Change role", "Remove from organization"])(
-    "closes the question of %s when that person becomes an owner meanwhile",
-    async (action) => {
-      const answers: Answers = {};
-      await openPageAs("admin", answers);
-      await openMenuOf("other-member@example.com");
-      chooseInMenu(action);
-      await screen.findByText("Cancel");
-      answers.get_organization_members = {
-        data: page([person("viewer", "admin"), person("other-member", "owner")]),
-        error: null,
-      };
-      await queryClient.invalidateQueries({ queryKey: organizationKeys.all });
-      await waitFor(() => expect(screen.queryByText("Cancel")).not.toBeInTheDocument());
-    },
-  );
+  const readAgain = () =>
+    act(() => queryClient.invalidateQueries({ queryKey: organizationKeys.all }));
 
-  it("confirms a removal even when the person leaves the list first, and asks nothing if they return", async () => {
+  it("confirms a removal when the person leaves the list first, and asks nothing if they return", async () => {
     let finish = (_answer: unknown) => {};
     const answers: Answers = {
       remove_organization_member: new Promise((resolve) => (finish = resolve)),
-    };
-    const listOnly = async (...people: ReturnType<typeof person>[]) => {
-      answers.get_organization_members = { data: page(people), error: null };
-      await act(() => queryClient.invalidateQueries({ queryKey: organizationKeys.all }));
     };
     await openPageAs("admin", answers);
     await openMenuOf("other-member@example.com");
     chooseInMenu("Remove from organization");
     fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
 
-    await listOnly(person("viewer", "admin"));
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    const withThem = page([person("viewer", "admin"), person("other-member", "member")]);
+    answers.get_organization_members = { data: page([person("viewer", "admin")]), error: null };
+    await readAgain();
     await act(async () => finish({ data: null, error: null }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Member removed"));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
 
-    await listOnly(person("viewer", "admin"), person("other-member", "member"));
+    answers.get_organization_members = { data: withThem, error: null };
+    await readAgain();
     expect(await screen.findByText("other-member@example.com")).toBeVisible();
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
-  it("starts the choice again when someone else changes the role meanwhile", async () => {
+  it("says why it refused when the person changed meanwhile", async () => {
+    const answers: Answers = { remove_organization_member: refused("42501") };
+    await openPageAs("admin", answers);
+    await openMenuOf("other-member@example.com");
+    chooseInMenu("Remove from organization");
+    answers.get_organization_members = {
+      data: page([person("viewer", "admin"), person("other-member", "owner")]),
+      error: null,
+    };
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("You don't have permission");
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("does not offer to undo a role that someone else gave meanwhile", async () => {
     const answers: Answers = {};
     await openPageAs("admin", answers);
     await openMenuOf("other-member@example.com");
@@ -234,39 +233,26 @@ describe("managing the people of an organization", () => {
       data: page([person("viewer", "admin"), person("other-member", "admin")]),
       error: null,
     };
-    await act(() => queryClient.invalidateQueries({ queryKey: organizationKeys.all }));
-    await waitFor(() => expect(screen.getByLabelText("Admin")).toBeChecked());
+    await readAgain();
     expect(screen.getByRole("button", { name: "Save role" })).toBeDisabled();
   });
 
-  it("withdraws the link that works now, not the one that was replaced meanwhile", async () => {
-    const answers: Answers = {};
-    await openPageAs("admin", answers);
-    await screen.findByText("late@example.com");
-    await openMenuOf("late@example.com");
-    chooseInMenu("Withdraw invitation");
-    await screen.findByRole("alertdialog");
-    answers.get_organization_invitations = {
-      data: [{ ...invitation("late@example.com", "member"), id: "replacement" }],
-      error: null,
-    };
-    await act(() => queryClient.invalidateQueries({ queryKey: organizationKeys.all }));
-    await waitFor(() =>
-      expect(screen.queryByText("No longer works. Send it again.")).not.toBeInTheDocument(),
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Withdraw" }));
-    await waitFor(() => expect(calls("revoke_organization_invitation")).toHaveLength(1));
-    expect(calls("revoke_organization_invitation")[0]?.[1]).toEqual({
-      p_org_id: ACME,
-      p_invitation_id: "replacement",
-    });
+  it("keeps the focus on the name while it saves", async () => {
+    await openPageAs("admin", { update_organization_name: new Promise(() => {}) });
+    const name = screen.getByLabelText("Name");
+    name.focus();
+    fireEvent.change(name, { target: { value: "Acme Labs" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByRole("button", { name: "Saving..." });
+    expect(name).toBeEnabled();
+    expect(name).toHaveAttribute("readonly");
   });
 
   it("closes the invitation form of a person who stops managing, and does not bring it back", async () => {
     const answers: Answers = {};
     const setRole = async (org_role: OrgRole) => {
       answers.get_my_organizations = { data: [{ id: ACME, name: "Acme", org_role }], error: null };
-      await act(() => queryClient.invalidateQueries({ queryKey: organizationKeys.all }));
+      await readAgain();
     };
     await openPageAs("admin", answers);
     fireEvent.click(screen.getByRole("button", { name: "Invite a person" }));

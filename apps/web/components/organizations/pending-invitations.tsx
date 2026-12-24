@@ -28,7 +28,7 @@ import { rolesManagedBy } from "@/lib/organizations/org-roles";
 
 export function PendingInvitations({ organization }: { organization: MyOrganization }) {
   const { data: invitations, error, refetch } = useOrganizationInvitations(organization.id);
-  const [emailToWithdraw, setEmailToWithdraw] = useState<string | null>(null);
+  const [withdrawing, setWithdrawing] = useState<PendingInvitation | null>(null);
 
   if (!invitations) {
     return (
@@ -41,12 +41,6 @@ export function PendingInvitations({ organization }: { organization: MyOrganizat
       )
     );
   }
-
-  const withdrawing = invitations.find(
-    ({ email, orgRole }) =>
-      email === emailToWithdraw && rolesManagedBy(organization.orgRole).includes(orgRole),
-  );
-  if (emailToWithdraw && !withdrawing) setEmailToWithdraw(null);
 
   return (
     <>
@@ -69,7 +63,7 @@ export function PendingInvitations({ organization }: { organization: MyOrganizat
                   key={invitation.email}
                   organization={organization}
                   invitation={invitation}
-                  onWithdraw={() => setEmailToWithdraw(invitation.email)}
+                  onWithdraw={() => setWithdrawing(invitation)}
                 />
               ))}
             </TableBody>
@@ -80,7 +74,7 @@ export function PendingInvitations({ organization }: { organization: MyOrganizat
         <WithdrawDialog
           organization={organization}
           invitation={withdrawing}
-          onClose={() => setEmailToWithdraw(null)}
+          onClose={() => setWithdrawing(null)}
         />
       )}
     </>

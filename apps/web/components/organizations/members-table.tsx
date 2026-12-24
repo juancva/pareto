@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useQueryStates } from "nuqs";
 import { errorText } from "@repo/db/errors";
@@ -27,7 +27,7 @@ interface MembersTableProps {
   viewerId: string;
 }
 
-type DialogTarget = { action: "change-role" | "remove"; memberId: string };
+type DialogTarget = { action: "change-role" | "remove"; member: OrganizationMember };
 
 export function MembersTable({ organization, viewerId }: MembersTableProps) {
   const [filters, setFilters] = useQueryStates(membersSearchParams, { history: "replace" });
@@ -40,6 +40,8 @@ export function MembersTable({ organization, viewerId }: MembersTableProps) {
     () => columnsFor(organization.orgRole, viewerId, setTarget),
     [organization.orgRole, viewerId],
   );
+  const Dialog = target?.action === "remove" ? RemoveMemberDialog : ChangeRoleDialog;
+
   if (error && !data) {
     return (
       <ErrorState
@@ -72,35 +74,14 @@ export function MembersTable({ organization, viewerId }: MembersTableProps) {
         }
       />
       {target && (
-        <MemberDialog
+        <Dialog
           organization={organization}
-          viewerId={viewerId}
-          action={target.action}
-          member={data?.members.find(({ id }) => id === target.memberId)}
+          member={target.member}
           onClose={() => setTarget(null)}
         />
       )}
     </div>
   );
-}
-
-interface MemberDialogProps extends MembersTableProps {
-  action: DialogTarget["action"];
-  member: OrganizationMember | undefined;
-  onClose: () => void;
-}
-
-function MemberDialog({ viewerId, action, member, ...dialog }: MemberDialogProps) {
-  const viewerRole = dialog.organization.orgRole;
-  const applies = member !== undefined && canManage(viewerRole, viewerId, member);
-  const { onClose } = dialog;
-  useEffect(() => {
-    if (!applies) onClose();
-  }, [applies, onClose]);
-
-  if (!applies) return null;
-  const Dialog = action === "remove" ? RemoveMemberDialog : ChangeRoleDialog;
-  return <Dialog key={`${viewerRole}-${member.orgRole}`} {...dialog} member={member} />;
 }
 
 function canManage(viewerRole: OrgRole, viewerId: string, { id, orgRole }: OrganizationMember) {
@@ -142,7 +123,7 @@ function columnsFor(
           <RowMenu about={member.email}>
             <DropdownMenuItem
               className="min-h-11"
-              onSelect={() => onAction({ action: "change-role", memberId: member.id })}
+              onSelect={() => onAction({ action: "change-role", member })}
             >
               Change role
             </DropdownMenuItem>
@@ -151,7 +132,7 @@ function columnsFor(
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   className="text-destructive min-h-11"
-                  onSelect={() => onAction({ action: "remove", memberId: member.id })}
+                  onSelect={() => onAction({ action: "remove", member })}
                 >
                   Remove from organization
                 </DropdownMenuItem>
