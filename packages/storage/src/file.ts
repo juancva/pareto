@@ -1,8 +1,8 @@
 import { createClient } from "@repo/db";
+import { callFunction } from "@repo/db/call-function";
 import { AppError, toAppError } from "@repo/db/errors";
 import { parseReply } from "@repo/db/parse-reply";
 import { z } from "zod/v4";
-import { callStorageFunction } from "./_internal/call-storage-function";
 import {
   FILES_BUCKET,
   FILE_UPLOAD_MAX_SIZE_BYTES,
@@ -13,6 +13,7 @@ import {
 import { validateImageMagicBytes } from "./_internal/validate-image";
 import { compressImage } from "./_internal/compress-image";
 import { sendUpload } from "./_internal/send-upload";
+import { withUploadTimeout } from "./_internal/timeout";
 
 const BYTES_PER_MB = 1_048_576;
 
@@ -63,6 +64,9 @@ async function assertUploadable(
   }
   if (isImage(file)) await validateImageMagicBytes(file);
 }
+
+const callStorageFunction = (name: string, body: Record<string, unknown>, timeoutMs: number) =>
+  withUploadTimeout(() => callFunction(name, body), timeoutMs);
 
 export async function uploadFile(
   file: File,

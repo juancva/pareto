@@ -64,6 +64,17 @@ describe("reportFailure", () => {
     expect(mockReportError).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["ORG01", "organization_needs_owner"],
+    ["INV03", "already_member"],
+    ["INV04", "too_many_invitations"],
+    ["INV05", "too_many_to_address"],
+    ["no_confirmed_email", "confirm_email_first"],
+  ])("stays quiet about %s, which the organization page explains", (providerCode, code) => {
+    expect(reportFailure("organization", { code: providerCode, message: "x" }).code).toBe(code);
+    expect(mockReportError).not.toHaveBeenCalled();
+  });
+
   it("names the reason of the provider when the person is not told about it", () => {
     reportHiddenFailure("magic-link", { code: "user_banned", message: "User is banned" });
 

@@ -24,6 +24,7 @@ import {
 import { DataTablePagination } from "@/components/data-table/data-table-pagination";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 
+const NOT_SORTED: SortingState = [];
 const ARIA_SORT = { asc: "ascending", desc: "descending" } as const;
 
 function responsiveHideClass<TData, TValue>(meta?: ColumnMeta<TData, TValue>) {
@@ -57,8 +58,8 @@ interface DataTableProps<TData, TValue> {
   totalCount: number | undefined;
   pagination: PaginationState;
   onPaginationChange: (pagination: PaginationState) => void;
-  sorting: SortingState;
-  onSortingChange: (sorting: SortingState) => void;
+  sorting?: SortingState;
+  onSortingChange?: (sorting: SortingState) => void;
 }
 
 export function DataTable<TData, TValue>({
@@ -71,7 +72,7 @@ export function DataTable<TData, TValue>({
   totalCount,
   pagination,
   onPaginationChange,
-  sorting,
+  sorting = NOT_SORTED,
   onSortingChange,
 }: DataTableProps<TData, TValue>) {
   const pageIndex = useExistingPageIndex(pagination, pageCount, onPaginationChange);
@@ -81,7 +82,7 @@ export function DataTable<TData, TValue>({
     data,
     columns,
     state: { sorting },
-    onSortingChange: (updater) => onSortingChange(functionalUpdate(updater, sorting)),
+    onSortingChange: (updater) => onSortingChange?.(functionalUpdate(updater, sorting)),
     getCoreRowModel: getCoreRowModel(),
     manualPagination: true,
     manualSorting: true,

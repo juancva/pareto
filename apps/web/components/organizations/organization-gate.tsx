@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { ERROR_TEXT, errorText } from "@repo/db/errors";
-import { useMyOrganizations } from "@repo/hooks";
+import { organizationKeys, useMyOrganizations } from "@repo/hooks";
 
 import { ErrorState } from "@/components/error-state";
 import { OrganizationNotice } from "@/components/organizations/organization-notice";
@@ -34,7 +35,7 @@ export function OrganizationGate({ organizationId, children }: OrganizationGateP
     return <CouldNotRead error={error} onRetry={() => refetch()} />;
   }
 
-  return <Refusal lastName={lastName} next={organizations?.[0]} />;
+  return <Refusal organizationId={organizationId} lastName={lastName} next={organizations?.[0]} />;
 }
 
 function CouldNotRead({ error, onRetry }: { error: Error | null; onRetry: () => void }) {
@@ -49,7 +50,19 @@ function CouldNotRead({ error, onRetry }: { error: Error | null; onRetry: () => 
   );
 }
 
-function Refusal({ lastName, next }: { lastName?: string; next?: { id: string; name: string } }) {
+interface RefusalProps {
+  organizationId: string;
+  lastName?: string;
+  next?: { id: string; name: string };
+}
+
+function Refusal({ organizationId, lastName, next }: RefusalProps) {
+  const queryClient = useQueryClient();
+  useEffect(
+    () => queryClient.removeQueries({ queryKey: organizationKeys.one(organizationId) }),
+    [organizationId, queryClient],
+  );
+
   return lastName === undefined ? (
     <OrganizationNotice
       title="This organization is not available to you"
@@ -59,7 +72,7 @@ function Refusal({ lastName, next }: { lastName?: string; next?: { id: string; n
   ) : (
     <OrganizationNotice
       title={`You no longer have access to ${lastName}`}
-      description="Someone removed you, or the organization no longer exists."
+      description="You are not a member anymore, or the organization no longer exists."
       next={next}
     />
   );

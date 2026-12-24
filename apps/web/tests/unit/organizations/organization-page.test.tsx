@@ -1,0 +1,308 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
+import type { OrgRole } from "@repo/types/auth";
+
+const { rpc, invoke, replace } = vi.hoisted(() => ({
+  rpc: vi.fn(),
+  invoke: vi.fn(),
+  replace: vi.fn(),
+}));
+
+vi.mock("@repo/db", () => ({
+  createClient: () => ({
+    rpc,
+    functions: { invoke },
+    auth: {
+      getClaims: () => Promise.resolve({ data: { claims: { sub: "viewer" } } }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: vi.fn() } } }),
+    },
+  }),
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
+vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
+vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+import { toast } from "@/components/ui/sonner";
+import { OrganizationPage } from "@/components/organizations/organization-page";
+
+const ACME = "0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10";
+const VIEWER = "viewer@example.com";
+
+const person = (id: string, org_role: OrgRole) => ({
+  id,
+  email: `${id}@example.com`,
+  first_name: null,
+  last_name: null,
+  avatar_url: null,
+  org_role,
+});
+const page = (rows: unknown[]) => ({
+  data: rows,
+  total: rows.length,
+  page: 1,
+  page_size: 10,
+  total_pages: 1,
+});
+const invitation = (email: string, org_role: OrgRole, is_usable = true) => ({
+  id: `id-${email}`,
+  email,
+  org_role,
+  expires_at: "2026-12-30T12:00:00+00:00",
+  is_usable,
+});
+
+type Answers = Record<string, unknown>;
+
+const refused = (code: string) => ({ data: null, error: { code, message: "raw sql text" } });
+
+function openPageAs(role: OrgRole, answers: Answers = {}) {
+  const replies: Answers = {
+    get_my_organizations: [{ id: ACME, name: "Acme", org_role: role }],
+    get_organization_members: page([
+      person("viewer", role),
+      person("other-owner", "owner"),
+      person("other-admin", "admin"),
+      person("other-member", "member"),
+    ]),
+    get_organization_invitations: [
+      invitation("late@example.com", "member", false),
+      invitation("future-owner@example.com", "owner"),
+    ],
+  };
+  rpc.mockImplementation((name: string) =>
+    Promise.resolve(answers[name] ?? { data: replies[name] ?? null, error: null }),
+  );
+  render(
+    <NuqsTestingAdapter>
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <OrganizationPage organizationId={ACME} viewerId="viewer" />
+      </QueryClientProvider>
+    </NuqsTestingAdapter>,
+  );
+  return screen.findByText("other-member@example.com");
+}
+
+async function openMenuOf(email: string) {
+  fireEvent.keyDown(screen.getByRole("button", { name: `Actions for ${email}` }), { key: "Enter" });
+  return (await screen.findAllByRole("menuitem")).map(({ textContent }) => textContent);
+}
+
+const peopleWithMenu = () =>
+  screen
+    .queryAllByRole("button", { name: /^Actions for / })
+    .map((button) => button.getAttribute("aria-label")?.replace("Actions for ", ""));
+
+const chooseInMenu = (name: string) => fireEvent.click(screen.getByRole("menuitem", { name }));
+
+const calls = (name: string) => rpc.mock.calls.filter(([called]) => called === name);
+
+class ResizeObserverStub {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.stubGlobal("ResizeObserver", ResizeObserverStub);
+  invoke.mockResolvedValue({ data: { data: { sent: true }, error: null }, error: null });
+});
+
+describe("what each role sees of an organization", () => {
+  it("gives a member the people and the way out, and nothing to manage", async () => {
+    await openPageAs("member");
+    expect(peopleWithMenu()).toEqual([]);
+    expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Invite a person" })).not.toBeInTheDocument();
+    expect(calls("get_organization_invitations")).toEqual([]);
+    expect(screen.getByRole("button", { name: "Leave organization" })).toBeVisible();
+  });
+
+  it("keeps an admin away from owners, from invited owners and from their own role", async () => {
+    await openPageAs("admin");
+    await screen.findByText("late@example.com");
+    expect(peopleWithMenu()).toEqual([
+      "other-admin@example.com",
+      "other-member@example.com",
+      "late@example.com",
+    ]);
+  });
+
+  it("lets an owner manage everyone, and change their own role but not remove themselves", async () => {
+    await openPageAs("owner");
+    await screen.findByText("late@example.com");
+    expect(peopleWithMenu()).toHaveLength(6);
+    expect(await openMenuOf(VIEWER)).toEqual(["Change role"]);
+  });
+
+  it.each([
+    ["admin", ["Admin", "Member"]],
+    ["owner", ["Owner", "Admin", "Member"]],
+  ] as const)("offers an %s only the roles they may give", async (role, offered) => {
+    await openPageAs(role);
+    await openMenuOf("other-member@example.com");
+    chooseInMenu("Change role");
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getAllByRole("radio")).toHaveLength(offered.length);
+    for (const name of offered) expect(within(dialog).getByLabelText(name)).toBeVisible();
+    expect(within(dialog).getByRole("button", { name: "Save role" })).toBeDisabled();
+  });
+});
+
+describe("managing the people of an organization", () => {
+  it("changes a role and reads the people again", async () => {
+    await openPageAs("owner");
+    await openMenuOf("other-member@example.com");
+    chooseInMenu("Change role");
+    fireEvent.click(await screen.findByLabelText("Admin"));
+    fireEvent.click(screen.getByRole("button", { name: "Save role" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Role changed"));
+    expect(calls("update_member_role")).toEqual([
+      ["update_member_role", { p_org_id: ACME, p_user_id: "other-member", p_new_role: "admin" }],
+    ]);
+    await waitFor(() => expect(calls("get_organization_members")).toHaveLength(2));
+  });
+
+  it("removes a person only after a confirmation that names them", async () => {
+    await openPageAs("admin");
+    await openMenuOf("other-member@example.com");
+    chooseInMenu("Remove from organization");
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("Remove other-member@example.com from Acme?");
+    expect(calls("remove_organization_member")).toEqual([]);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Member removed"));
+    expect(calls("remove_organization_member")).toEqual([
+      ["remove_organization_member", { p_org_id: ACME, p_user_id: "other-member" }],
+    ]);
+  });
+
+  it("renames the organization with the spaces trimmed, and refuses a short name on the field", async () => {
+    await openPageAs("admin");
+    const name = screen.getByLabelText("Name");
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save).toBeDisabled();
+    fireEvent.change(name, { target: { value: " A " } });
+    fireEvent.click(save);
+    expect(await screen.findByText("Name must be at least 2 characters")).toBeVisible();
+    expect(name).toHaveFocus();
+    expect(calls("update_organization_name")).toEqual([]);
+
+    fireEvent.change(name, { target: { value: " Acme Labs " } });
+    fireEvent.click(save);
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Organization renamed"));
+    expect(calls("update_organization_name")).toEqual([
+      ["update_organization_name", { p_org_id: ACME, p_name: "Acme Labs" }],
+    ]);
+  });
+
+  it("says when the people cannot be read, and tries again", async () => {
+    rpc.mockReset();
+    void openPageAs("member", { get_organization_members: refused("PGRST000") }).catch(() => null);
+    expect(await screen.findByText("Could not load the members")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(calls("get_organization_members")).toHaveLength(2));
+  });
+});
+
+describe("leaving an organization", () => {
+  const leave = async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Leave organization" }));
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Leave" }),
+    );
+  };
+
+  it("goes to the portal once the person is out", async () => {
+    await openPageAs("member");
+    await leave();
+    await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith("/portal"));
+    expect(calls("remove_organization_member")).toEqual([
+      ["remove_organization_member", { p_org_id: ACME, p_user_id: "viewer" }],
+    ]);
+  });
+
+  it("keeps the only owner in, and says what to do first", async () => {
+    await openPageAs("owner", { remove_organization_member: refused("ORG01") });
+    await leave();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/owner/i);
+    expect(replace).not.toHaveBeenCalled();
+  });
+});
+
+describe("inviting to an organization", () => {
+  const refusal = (code: string) => ({
+    data: null,
+    error: Object.assign(new Error("non-2xx"), {
+      context: new Response(JSON.stringify({ data: null, error: { code, message: "raw" } }), {
+        status: 409,
+      }),
+    }),
+  });
+
+  const invite = async (email: string) => {
+    fireEvent.click(screen.getByRole("button", { name: "Invite a person" }));
+    const field = await screen.findByLabelText("Email");
+    fireEvent.change(field, { target: { value: email } });
+    fireEvent.click(screen.getByRole("button", { name: "Send invitation" }));
+    return field;
+  };
+
+  it("sends the address and the role, and closes", async () => {
+    await openPageAs("admin");
+    await invite("new@example.com");
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Invitation sent to new@example.com"),
+    );
+    expect(invoke).toHaveBeenCalledExactlyOnceWith("send-organization-invitation", {
+      body: { organization_id: ACME, email: "new@example.com", org_role: "member" },
+    });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["INV03", true],
+    ["INV05", true],
+    ["INV04", false],
+  ])("keeps the dialog open on %s, with the field marked: %s", async (code, isMarked) => {
+    invoke.mockResolvedValue(refusal(code));
+    await openPageAs("admin");
+    const field = await invite("new@example.com");
+    const alert = await screen.findByRole("alert");
+    expect(alert).not.toHaveTextContent("raw");
+    expect(field).toHaveAttribute("aria-invalid", String(isMarked));
+    expect(field).toHaveValue("new@example.com");
+  });
+
+  it("says which link no longer works, and sends it again with the same role", async () => {
+    await openPageAs("admin");
+    expect(await screen.findByText("No longer works. Send it again.")).toBeVisible();
+    await openMenuOf("late@example.com");
+    chooseInMenu("Send again");
+    await waitFor(() => expect(invoke).toHaveBeenCalledOnce());
+    expect(invoke.mock.calls[0]?.[1]).toEqual({
+      body: { organization_id: ACME, email: "late@example.com", org_role: "member" },
+    });
+  });
+
+  it("withdraws an invitation after a confirmation", async () => {
+    await openPageAs("admin");
+    await screen.findByText("late@example.com");
+    await openMenuOf("late@example.com");
+    chooseInMenu("Withdraw invitation");
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Withdraw" }),
+    );
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Invitation withdrawn"));
+    expect(calls("revoke_organization_invitation")).toEqual([
+      [
+        "revoke_organization_invitation",
+        { p_org_id: ACME, p_invitation_id: "id-late@example.com" },
+      ],
+    ]);
+  });
+});

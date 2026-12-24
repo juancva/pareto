@@ -13,6 +13,7 @@ export interface Crumb {
 const SEGMENT_LABELS: Record<string, string> = {
   dashboard: "Dashboard",
   account: "Account",
+  organization: "Organization",
   [ADMIN_BREADCRUMB_SEGMENTS.users]: "Users",
   [ADMIN_BREADCRUMB_SEGMENTS.auditLogs]: "Audit logs",
   [ADMIN_BREADCRUMB_SEGMENTS.settings]: "Settings",

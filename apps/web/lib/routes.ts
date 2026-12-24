@@ -28,6 +28,9 @@ export function isOrganizationId(value: string | undefined): value is string {
 
 export const organizationRoot = (organizationId: string) => `${PORTAL_BASE}/o/${organizationId}`;
 
+export const organizationSettings = (organizationId: string) =>
+  `${organizationRoot(organizationId)}/organization`;
+
 export function openOrganizationRoot(pathname: string): string | null {
   return ORGANIZATION_ROOT.exec(pathname)?.[0] ?? null;
 }

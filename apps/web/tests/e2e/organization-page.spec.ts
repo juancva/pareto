@@ -1,0 +1,146 @@
+import { randomUUID } from "node:crypto";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { OrgRole } from "@repo/types/auth";
+import {
+  click,
+  clickButton,
+  close,
+  evalJs,
+  fill,
+  newTab,
+  open,
+  setCookie,
+  switchTab,
+  waitForSelector,
+  waitForUrlContains,
+} from "./auth/helpers/agent-browser";
+import { createAdminClient } from "./auth/helpers/supabase-admin";
+import { provisionOAuthFixture, type FixtureHandle } from "./auth/fixtures/oauth-session";
+import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
+import { orgRoleOf, setMembership } from "@/tests/utils/memberships";
+import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { suiteAddress } from "../utils/suite-address";
+
+const RUN = requireSuiteEnv("E2E");
+const APP_URL = suiteAddress("APP_URL");
+const E2E_TEST_TIMEOUT_MS = 120_000;
+
+describe.skipIf(!RUN)("The page of an organization (E2E)", () => {
+  const admin = createAdminClient();
+  let person: FixtureHandle;
+  let colleague: FixtureHandle;
+  let acme: string;
+  let northwind: string;
+
+  beforeEach(async () => {
+    person = await provisionOAuthFixture();
+    colleague = await provisionOAuthFixture();
+    acme = await createOrganization("Acme");
+    northwind = await createOrganization("Northwind");
+    await open(`${APP_URL}/`);
+    for (const cookie of person.cookies) {
+      await setCookie({ ...cookie, path: "/", sameSite: "Lax" });
+    }
+  });
+
+  afterEach(async () => {
+    await close();
+    await deleteTestColleagues(admin, [person.userId, colleague.userId]);
+    await admin.from("organizations").delete().in("id", [acme, northwind]);
+  });
+
+  async function createOrganization(name: string) {
+    const id = randomUUID();
+    const { error } = await admin.from("organizations").insert({ id, name, slug: `page-${id}` });
+    if (error) throw new Error(`organization fixture failed: ${error.message}`);
+    return id;
+  }
+
+  const join = (organizationId: string, { userId }: FixtureHandle, role: OrgRole) =>
+    setMembership(admin, organizationId, userId, role);
+
+  const openPage = (organizationId: string) =>
+    open(`${APP_URL}/portal/o/${organizationId}/organization`);
+
+  const shows = (selector: string) =>
+    expect.poll(() => evalJs(`document.querySelector(${JSON.stringify(selector)})?.innerText`), {
+      timeout: 20_000,
+      interval: 300,
+    });
+
+  const SWITCHER = "[data-sidebar=header] button";
+
+  it(
+    "switches organization from the sidebar, and leaves the other tab where it was",
+    async () => {
+      await join(acme, person, "owner");
+      await join(northwind, person, "member");
+      await openPage(acme);
+      await shows(SWITCHER).toContain("Acme\nOwner");
+
+      await newTab(`${APP_URL}/portal/o/${acme}`);
+      await waitForSelector(SWITCHER);
+      await click(SWITCHER);
+      await waitForSelector(`[role=menuitem][href$="${northwind}"]`);
+      await click(`[role=menuitem][href$="${northwind}"]`);
+      await waitForUrlContains(northwind, 20_000);
+      await shows(SWITCHER).toContain("Northwind\nMember");
+
+      await switchTab("t1");
+      expect(await evalJs("location.pathname")).toBe(`/portal/o/${acme}/organization`);
+      await shows(SWITCHER).toContain("Acme\nOwner");
+    },
+    E2E_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "follows a role and a name that someone else changes, without a reload",
+    async () => {
+      await join(acme, colleague, "owner");
+      await join(acme, person, "member");
+      await openPage(acme);
+      await shows("main").toContain("(you)");
+      await shows("main").not.toContain("Invite a person");
+
+      await join(acme, person, "admin");
+      await shows("main").toContain("Invite a person");
+      await admin.from("organizations").update({ name: "Acme Labs" }).eq("id", acme);
+      await shows(SWITCHER).toContain("Acme Labs\nAdmin");
+
+      await join(acme, person, "member");
+      await shows("main").not.toContain("Invite a person");
+    },
+    E2E_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "invites a person, and lets an owner leave once there is another one",
+    async () => {
+      await join(acme, person, "owner");
+      const guest = `guest-${acme}@example.com`;
+      await openPage(acme);
+      await shows("main").toContain("Invite a person");
+      await clickButton("Invite a person");
+      await waitForSelector("[role=dialog] input[type=email]");
+      await fill("[role=dialog] input[type=email]", guest);
+      await clickButton("Send invitation");
+      await shows("main").toContain(guest);
+      await shows("main").toContain("Pending invitations");
+
+      await clickButton("Leave organization");
+      await waitForSelector("[role=alertdialog]");
+      await clickButton("Leave");
+      await shows("[role=alertdialog]").toContain("needs an active owner");
+      expect(await orgRoleOf(admin, acme, person.userId)).toBe("owner");
+
+      await join(acme, colleague, "owner");
+      await clickButton("Leave");
+      await waitForUrlContains("/portal/", 20_000);
+      await expect
+        .poll(() => evalJs("location.pathname"), { timeout: 20_000, interval: 300 })
+        .not.toContain(acme);
+      expect(await orgRoleOf(admin, acme, person.userId)).toBeNull();
+    },
+    E2E_TEST_TIMEOUT_MS,
+  );
+});
