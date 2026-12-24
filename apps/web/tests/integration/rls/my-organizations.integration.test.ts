@@ -199,6 +199,33 @@ describe.skipIf(!RUN)("the organizations of a person (integration)", () => {
     expect([renamed, roleChanged]).toEqual([["ana"], ["ana"]]);
   });
 
+  it.each([
+    ["a new name", { first_name: "Benedict" }],
+    ["a new photo", { avatar_url: "ben/photo.webp" }],
+  ])("tells the colleagues of a person, and nobody else, about %s", async (_change, values) => {
+    const save = () => service.from("profiles").update(values).eq("id", idOf("ben"));
+    expect(await toldBy(save)).toEqual(["ana", "ben"]);
+    expect(await toldBy(save)).toEqual([]);
+  });
+
+  it("tells the colleagues when a person is deactivated", async () => {
+    const setActive = (active: boolean) =>
+      runSqlLocally(`
+        begin;
+        set local app.bypass_columns = 'is_active,deactivated_at';
+        update public.profiles
+        set is_active = ${active}, deactivated_at = ${active ? "null" : "now()"}
+        where id = '${idOf("ben")}';
+        commit;
+      `);
+    const told = await toldBy(async () => {
+      setActive(false);
+      return { error: null };
+    });
+    setActive(true);
+    expect(told).toEqual(["ana"]);
+  });
+
   it("carries no data in the notice", async () => {
     expect(
       runSqlLocally(

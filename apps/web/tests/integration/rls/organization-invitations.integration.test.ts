@@ -492,4 +492,36 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     expect(accepted.error?.code).toBe(CLOSED);
     expect(await roleOf(guest)).toBeNull();
   });
+
+  it("forgets an invitation 90 days after it was answered, withdrawn or expired", async () => {
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    const kept = [
+      { email: "recent-expiry@x.test", expires_at: daysAgo(89) },
+      { email: "recent-answer@x.test", expires_at: daysAgo(95), accepted_at: daysAgo(89) },
+      { email: "recent-withdrawal@x.test", expires_at: daysAgo(95), revoked_at: daysAgo(89) },
+    ];
+    const forgotten = [
+      { email: "old-expiry@x.test", expires_at: daysAgo(91) },
+      { email: "old-answer@x.test", expires_at: daysAgo(91), accepted_at: daysAgo(91) },
+      { email: "old-withdrawal@x.test", expires_at: daysAgo(80), revoked_at: daysAgo(91) },
+    ];
+    for (const invitation of [...kept, ...forgotten]) {
+      const { error } = await service.from("organization_invitations").insert({
+        ...invitation,
+        organization_id: organizationId,
+        org_role: "member",
+        code_hash: `\\x${randomUUID().replaceAll("-", "")}`,
+      });
+      expect(error).toBeNull();
+    }
+
+    expect((await service.rpc("purge_organization_invitations")).error).toBeNull();
+
+    const { data } = await service
+      .from("organization_invitations")
+      .select("email")
+      .eq("organization_id", organizationId)
+      .order("email");
+    expect(data?.map(({ email }) => email)).toEqual(kept.map(({ email }) => email).sort());
+  });
 });

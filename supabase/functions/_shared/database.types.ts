@@ -943,6 +943,7 @@ export type Database = {
       purge_email_events: { Args: Record<PropertyKey, never>; Returns: number };
       purge_email_logs: { Args: Record<PropertyKey, never>; Returns: number };
       purge_integration_logs: { Args: Record<PropertyKey, never>; Returns: number };
+      purge_organization_invitations: { Args: Record<PropertyKey, never>; Returns: number };
       purge_system_logs: { Args: Record<PropertyKey, never>; Returns: number };
       reactivate_user: { Args: { p_user_id: string }; Returns: Json };
       record_consent: {
