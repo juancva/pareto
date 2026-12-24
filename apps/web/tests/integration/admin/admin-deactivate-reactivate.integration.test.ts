@@ -172,19 +172,19 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
     });
   });
 
-  it("ends the sessions and pending links for good, even after a reactivation", async () => {
+  it("ends the sessions, pending links and pending codes for good, even after a reactivation", async () => {
     const email = `c6-standard-c-${runTag}@example.com`;
-    const recoveryLink = async () => {
+    const newRecovery = async () => {
       const { data, error } = await service.auth.admin.generateLink({ type: "recovery", email });
       if (error) throw error;
-      return data.properties.hashed_token;
+      return data.properties;
     };
     const open = (tokenHash: string) =>
       makeAnonClient().auth.verifyOtp({ type: "recovery", token_hash: tokenHash });
 
     expect((await standardC.auth.refreshSession()).error).toBeNull();
-    expect((await open(await recoveryLink())).error).toBeNull();
-    const pendingLink = await recoveryLink();
+    expect((await open((await newRecovery()).hashed_token)).error).toBeNull();
+    const pending = await newRecovery();
 
     const deactivated = await adminA.rpc("deactivate_user", { p_user_id: standardCId });
     expect(deactivated.error).toBeNull();
@@ -194,9 +194,14 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
     expect(reactivated.data).toMatchObject({ status: "ok" });
 
     expect((await standardC.auth.refreshSession()).error).not.toBeNull();
-    const opened = await open(pendingLink);
-    expect(opened.error).not.toBeNull();
-    expect(opened.data.session).toBeNull();
+    const opened = await open(pending.hashed_token);
+    expect(opened.error?.code).toBe("otp_expired");
+    const typed = await makeAnonClient().auth.verifyOtp({
+      type: "recovery",
+      email,
+      token: pending.email_otp,
+    });
+    expect(typed.error?.code).toBe("otp_expired");
 
     const signedInAgain = await makeAnonClient().auth.signInWithPassword({
       email,
