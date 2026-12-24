@@ -44,9 +44,7 @@ describe.skipIf(!RUN)("the organization a person lands on (integration)", () => 
 
   async function createOrganization() {
     const id = randomUUID();
-    const { error } = await service
-      .from("organizations")
-      .insert({ id, name: "Shared", slug: `shared-${id}` });
+    const { error } = await service.from("organizations").insert({ id, name: "Shared" });
     if (error) throw new Error(`organization fixture failed: ${error.message}`);
     organizationIds.push(id);
     return id;
@@ -82,7 +80,7 @@ describe.skipIf(!RUN)("the organization a person lands on (integration)", () => 
     organizationIds.push(id);
     const otherVisit = commitOnceSomeoneWaits(`
       select 1 from public.profiles where id = '${userId}' for no key update;
-      insert into public.organizations (id, name, slug) values ('${id}', 'First', 'first-${id}');
+      insert into public.organizations (id, name) values ('${id}', 'First');
       insert into public.organization_members (organization_id, user_id, org_role)
       values ('${id}', '${userId}', 'owner')
     `);

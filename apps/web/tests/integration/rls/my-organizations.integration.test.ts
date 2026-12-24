@@ -54,9 +54,7 @@ describe.skipIf(!RUN)("the organizations of a person (integration)", () => {
 
   async function createOrganization(name: string) {
     const id = randomUUID();
-    const { error } = await service
-      .from("organizations")
-      .insert({ id, name: `${name} ${id}`, slug: `list-${id}` });
+    const { error } = await service.from("organizations").insert({ id, name: `${name} ${id}` });
     if (error) throw new Error(`organization fixture failed: ${error.message}`);
     organizationIds.push(id);
     return id;

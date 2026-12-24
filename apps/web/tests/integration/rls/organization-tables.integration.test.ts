@@ -19,7 +19,6 @@ const OPEN_WITHOUT_A_MEMBERSHIP = `
         where a.attrelid = c.oid and a.attname = 'organization_id' and not a.attisdropped
       )
     )
-    and c.relname <> 'profiles'
     and (
       not (c.relrowsecurity and c.relforcerowsecurity)
       or exists (

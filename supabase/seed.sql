@@ -1,8 +1,8 @@
-INSERT INTO organizations (id, name, slug, is_name_custom)
+INSERT INTO organizations (id, name)
 VALUES
-  ('00000000-0000-0000-0000-000000000001', 'Northwind', 'northwind', true),
-  ('00000000-0000-0000-0000-000000000002', 'Acme', 'acme', true)
-ON CONFLICT (slug) DO NOTHING;
+  ('00000000-0000-0000-0000-000000000001', 'Northwind'),
+  ('00000000-0000-0000-0000-000000000002', 'Acme')
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO app_settings (key, value, description, value_type, is_public)
 VALUES
