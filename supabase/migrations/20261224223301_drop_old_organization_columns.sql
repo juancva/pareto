@@ -19,6 +19,7 @@ BEGIN
 END;
 $$;
 
+-- replaces protect_profile_fields from 20261222173733_let_user_deletion_clear_references.sql
 CREATE OR REPLACE FUNCTION public.protect_profile_fields()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -103,6 +104,7 @@ BEGIN
 END;
 $function$;
 
+-- replaces open_my_organization from 20261224000753_open_an_organization_on_the_first_visit.sql
 CREATE OR REPLACE FUNCTION public.open_my_organization(p_last_visited uuid DEFAULT NULL::uuid)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -142,6 +144,7 @@ BEGIN
 END;
 $function$;
 
+-- replaces update_organization_name from 20261223180000_let_a_person_belong_to_several_organizations.sql
 CREATE OR REPLACE FUNCTION public.update_organization_name(p_org_id uuid, p_name text)
  RETURNS json
  LANGUAGE plpgsql
