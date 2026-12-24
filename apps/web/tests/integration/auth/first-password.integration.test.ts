@@ -84,6 +84,10 @@ describe.skipIf(!RUN)(
       expect(await signInCode(EARLIER_PASSWORD)).toBe("invalid_credentials");
       expect(await passwordChanges()).toBe(0);
 
+      const savedTwice = await owner.auth.updateUser({ password: OWNER_PASSWORD });
+      expect(["current_password_required", "same_password"]).toContain(savedTwice.error?.code);
+      expect(await signInCode(OWNER_PASSWORD)).toBeUndefined();
+
       const changed = await owner.auth.updateUser({
         password: NEXT_PASSWORD,
         current_password: OWNER_PASSWORD,

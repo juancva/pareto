@@ -41,6 +41,7 @@ const codeStep = async () => (
     password="Str0ngPass!"
     onEmailProved={vi.fn()}
     onFinished={vi.fn()}
+    onSessionLost={vi.fn()}
     onChangeEmail={vi.fn()}
   />
 );
