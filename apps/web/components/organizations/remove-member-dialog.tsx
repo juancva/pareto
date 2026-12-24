@@ -13,22 +13,17 @@ interface RemoveMemberDialogProps {
 }
 
 export function RemoveMemberDialog({ organization, member, onClose }: RemoveMemberDialogProps) {
-  const removal = useRemoveMember(organization.id);
-
-  const confirm = () =>
-    removal.mutate(member.id, {
-      onSuccess: () => {
-        toast.success("Member removed");
-        onClose();
-      },
-    });
+  const removal = useRemoveMember(organization.id, () => {
+    toast.success("Member removed");
+    onClose();
+  });
 
   return (
     <ConfirmDialog
       title="Remove member"
       verb="Remove"
       change={removal}
-      onConfirm={confirm}
+      onConfirm={() => removal.mutate(member.id)}
       onClose={onClose}
     >
       Remove <span className="text-foreground font-medium">{member.email}</span> from{" "}

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import type { OrgRole } from "@repo/types/auth";
@@ -199,6 +199,84 @@ describe("managing the people of an organization", () => {
       await waitFor(() => expect(screen.queryByText("Cancel")).not.toBeInTheDocument());
     },
   );
+
+  it("confirms a removal even when the person leaves the list first, and asks nothing if they return", async () => {
+    let finish = (_answer: unknown) => {};
+    const answers: Answers = {
+      remove_organization_member: new Promise((resolve) => (finish = resolve)),
+    };
+    const listOnly = async (...people: ReturnType<typeof person>[]) => {
+      answers.get_organization_members = { data: page(people), error: null };
+      await act(() => queryClient.invalidateQueries({ queryKey: organizationKeys.all }));
+    };
+    await openPageAs("admin", answers);
+    await openMenuOf("other-member@example.com");
+    chooseInMenu("Remove from organization");
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+
+    await listOnly(person("viewer", "admin"));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    await act(async () => finish({ data: null, error: null }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Member removed"));
+
+    await listOnly(person("viewer", "admin"), person("other-member", "member"));
+    expect(await screen.findByText("other-member@example.com")).toBeVisible();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("starts the choice again when someone else changes the role meanwhile", async () => {
+    const answers: Answers = {};
+    await openPageAs("admin", answers);
+    await openMenuOf("other-member@example.com");
+    chooseInMenu("Change role");
+    await screen.findByRole("dialog");
+    answers.get_organization_members = {
+      data: page([person("viewer", "admin"), person("other-member", "admin")]),
+      error: null,
+    };
+    await act(() => queryClient.invalidateQueries({ queryKey: organizationKeys.all }));
+    await waitFor(() => expect(screen.getByLabelText("Admin")).toBeChecked());
+    expect(screen.getByRole("button", { name: "Save role" })).toBeDisabled();
+  });
+
+  it("withdraws the link that works now, not the one that was replaced meanwhile", async () => {
+    const answers: Answers = {};
+    await openPageAs("admin", answers);
+    await screen.findByText("late@example.com");
+    await openMenuOf("late@example.com");
+    chooseInMenu("Withdraw invitation");
+    await screen.findByRole("alertdialog");
+    answers.get_organization_invitations = {
+      data: [{ ...invitation("late@example.com", "member"), id: "replacement" }],
+      error: null,
+    };
+    await act(() => queryClient.invalidateQueries({ queryKey: organizationKeys.all }));
+    await waitFor(() =>
+      expect(screen.queryByText("No longer works. Send it again.")).not.toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Withdraw" }));
+    await waitFor(() => expect(calls("revoke_organization_invitation")).toHaveLength(1));
+    expect(calls("revoke_organization_invitation")[0]?.[1]).toEqual({
+      p_org_id: ACME,
+      p_invitation_id: "replacement",
+    });
+  });
+
+  it("closes the invitation form of a person who stops managing, and does not bring it back", async () => {
+    const answers: Answers = {};
+    const setRole = async (org_role: OrgRole) => {
+      answers.get_my_organizations = { data: [{ id: ACME, name: "Acme", org_role }], error: null };
+      await act(() => queryClient.invalidateQueries({ queryKey: organizationKeys.all }));
+    };
+    await openPageAs("admin", answers);
+    fireEvent.click(screen.getByRole("button", { name: "Invite a person" }));
+    await screen.findByRole("dialog");
+    await setRole("member");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await setRole("admin");
+    expect(await screen.findByRole("button", { name: "Invite a person" })).toBeVisible();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
 
   it("renames the organization with the spaces trimmed, and refuses a short name on the field", async () => {
     await openPageAs("admin");

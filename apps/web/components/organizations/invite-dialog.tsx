@@ -43,7 +43,10 @@ interface InviteDialogProps {
 }
 
 export function InviteDialog({ organization, onClose }: InviteDialogProps) {
-  const invitation = useSendInvitation(organization.id);
+  const invitation = useSendInvitation(organization.id, ({ email }) => {
+    toast.success(`Invitation sent to ${email}`);
+    onClose();
+  });
   const form = useForm<InvitePersonValues>({
     resolver: zodResolver(invitePersonSchema),
     mode: "onTouched",
@@ -54,8 +57,6 @@ export function InviteDialog({ organization, onClose }: InviteDialogProps) {
   const send = async (values: InvitePersonValues) => {
     try {
       await invitation.mutateAsync(values);
-      toast.success(`Invitation sent to ${values.email}`);
-      onClose();
     } catch (error: unknown) {
       const field = ABOUT_THE_ADDRESS.has(toAppError(error).code) ? "email" : "root";
       form.setError(field, { message: errorText(error) }, { shouldFocus: true });

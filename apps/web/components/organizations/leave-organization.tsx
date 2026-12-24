@@ -21,18 +21,11 @@ const CONSEQUENCE = "You lose access immediately and cannot come back on your ow
 export function LeaveOrganization({ organization, viewerId }: LeaveOrganizationProps) {
   const router = useRouter();
   const [isAsking, setIsAsking] = useState(false);
-  const departure = useRemoveMember(organization.id);
   const { name } = organization;
-
-  const leave = async () => {
-    const hasLeft = await departure.mutateAsync(viewerId).then(
-      () => true,
-      () => false,
-    );
-    if (!hasLeft) return;
+  const departure = useRemoveMember(organization.id, () => {
     toast.success(`You left ${name}`);
     router.replace(PORTAL_ROUTES.home);
-  };
+  });
 
   return (
     <section className="flex flex-wrap items-center justify-between gap-4 rounded-md border p-4">
@@ -56,7 +49,7 @@ export function LeaveOrganization({ organization, viewerId }: LeaveOrganizationP
           title={`Leave ${name}`}
           verb="Leave"
           change={departure}
-          onConfirm={() => void leave()}
+          onConfirm={() => departure.mutate(viewerId)}
           onClose={() => setIsAsking(false)}
         >
           {CONSEQUENCE}

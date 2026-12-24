@@ -14,7 +14,11 @@ import { useRenameOrganization } from "@/lib/hooks/use-manage-organization";
 
 export function OrganizationNameForm({ organization }: { organization: MyOrganization }) {
   const name = useServerSyncedField(organization.name, "");
-  const rename = useRenameOrganization(organization.id);
+  const rename = useRenameOrganization(organization.id, (saved) => {
+    name.setValue(saved);
+    name.resetDirty();
+    toast.success("Organization renamed");
+  });
   const [refusal, setRefusal] = useState<string>();
 
   const save = (event: SyntheticEvent<HTMLFormElement>) => {
@@ -25,13 +29,7 @@ export function OrganizationNameForm({ organization }: { organization: MyOrganiz
       document.getElementById("organization-name")?.focus();
       return;
     }
-    rename.mutate(parsed.data, {
-      onSuccess: () => {
-        name.setValue(parsed.data);
-        name.resetDirty();
-        toast.success("Organization renamed");
-      },
-    });
+    rename.mutate(parsed.data);
   };
 
   return (
@@ -42,7 +40,7 @@ export function OrganizationNameForm({ organization }: { organization: MyOrganiz
           id="organization-name"
           value={name.value}
           onChange={(event) => name.setValue(event.target.value)}
-          disabled={rename.isPending}
+          readOnly={rename.isPending}
           autoComplete="off"
           aria-required="true"
           aria-invalid={Boolean(refusal)}

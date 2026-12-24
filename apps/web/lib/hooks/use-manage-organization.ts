@@ -15,27 +15,42 @@ async function succeed(request: PromiseLike<{ error: unknown }>): Promise<void> 
   if (error) throw toAppError(error);
 }
 
-function useOrganizationChange<Input>(source: string, change: (input: Input) => Promise<unknown>) {
+type OnDone<Input> = (input: Input) => void;
+
+function useOrganizationChange<Input>(
+  source: string,
+  change: (input: Input) => Promise<unknown>,
+  onDoneEvenIfUnmounted: OnDone<Input>,
+) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: change,
+    onSuccess: (_reply, input) => onDoneEvenIfUnmounted(input),
     onSettled: () => queryClient.invalidateQueries({ queryKey: organizationKeys.all }),
     onError: (error) => reportFailure(`organization.${source}`, error),
   });
 }
 
-export const useRenameOrganization = (organizationId: string) =>
-  useOrganizationChange("rename", (name: string) =>
-    succeed(
-      createClient().rpc("update_organization_name", { p_org_id: organizationId, p_name: name }),
-    ),
+export const useRenameOrganization = (organizationId: string, onDone: OnDone<string>) =>
+  useOrganizationChange(
+    "rename",
+    (name) =>
+      succeed(
+        createClient().rpc("update_organization_name", { p_org_id: organizationId, p_name: name }),
+      ),
+    onDone,
   );
 
-export const useChangeMemberRole = (organizationId: string) =>
+interface RoleChange {
+  userId: string;
+  orgRole: OrgRole;
+}
+
+export const useChangeMemberRole = (organizationId: string, onDone: OnDone<RoleChange>) =>
   useOrganizationChange(
     "change-role",
-    ({ userId, orgRole }: { userId: string; orgRole: OrgRole }) =>
+    ({ userId, orgRole }) =>
       succeed(
         createClient().rpc("update_member_role", {
           p_org_id: organizationId,
@@ -43,33 +58,43 @@ export const useChangeMemberRole = (organizationId: string) =>
           p_new_role: orgRole,
         }),
       ),
+    onDone,
   );
 
-export const useRemoveMember = (organizationId: string) =>
-  useOrganizationChange("remove-member", (userId: string) =>
-    succeed(
-      createClient().rpc("remove_organization_member", {
-        p_org_id: organizationId,
-        p_user_id: userId,
+export const useRemoveMember = (organizationId: string, onDone: OnDone<string>) =>
+  useOrganizationChange(
+    "remove-member",
+    (userId) =>
+      succeed(
+        createClient().rpc("remove_organization_member", {
+          p_org_id: organizationId,
+          p_user_id: userId,
+        }),
+      ),
+    onDone,
+  );
+
+export const useSendInvitation = (organizationId: string, onDone: OnDone<InvitePersonValues>) =>
+  useOrganizationChange(
+    "invite",
+    ({ email, orgRole }) =>
+      callFunction("send-organization-invitation", {
+        organization_id: organizationId,
+        email,
+        org_role: orgRole,
       }),
-    ),
+    onDone,
   );
 
-export const useSendInvitation = (organizationId: string) =>
-  useOrganizationChange("invite", ({ email, orgRole }: InvitePersonValues) =>
-    callFunction("send-organization-invitation", {
-      organization_id: organizationId,
-      email,
-      org_role: orgRole,
-    }),
-  );
-
-export const useWithdrawInvitation = (organizationId: string) =>
-  useOrganizationChange("withdraw-invitation", (invitationId: string) =>
-    succeed(
-      createClient().rpc("revoke_organization_invitation", {
-        p_org_id: organizationId,
-        p_invitation_id: invitationId,
-      }),
-    ),
+export const useWithdrawInvitation = (organizationId: string, onDone: OnDone<string>) =>
+  useOrganizationChange(
+    "withdraw-invitation",
+    (invitationId) =>
+      succeed(
+        createClient().rpc("revoke_organization_invitation", {
+          p_org_id: organizationId,
+          p_invitation_id: invitationId,
+        }),
+      ),
+    onDone,
   );

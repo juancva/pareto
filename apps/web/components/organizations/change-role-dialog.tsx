@@ -27,18 +27,10 @@ interface ChangeRoleDialogProps {
 
 export function ChangeRoleDialog({ organization, member, onClose }: ChangeRoleDialogProps) {
   const [orgRole, setOrgRole] = useState(member.orgRole);
-  const { mutate, isPending, error } = useChangeMemberRole(organization.id);
-
-  const save = () =>
-    mutate(
-      { userId: member.id, orgRole },
-      {
-        onSuccess: () => {
-          toast.success("Role changed");
-          onClose();
-        },
-      },
-    );
+  const { mutate, isPending, error } = useChangeMemberRole(organization.id, () => {
+    toast.success("Role changed");
+    onClose();
+  });
 
   return (
     <Dialog
@@ -69,7 +61,7 @@ export function ChangeRoleDialog({ organization, member, onClose }: ChangeRoleDi
           <Button
             className="min-h-11"
             disabled={isPending || orgRole === member.orgRole}
-            onClick={save}
+            onClick={() => mutate({ userId: member.id, orgRole })}
           >
             {isPending ? "Saving..." : "Save role"}
           </Button>

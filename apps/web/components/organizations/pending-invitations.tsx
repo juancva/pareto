@@ -28,7 +28,7 @@ import { rolesManagedBy } from "@/lib/organizations/org-roles";
 
 export function PendingInvitations({ organization }: { organization: MyOrganization }) {
   const { data: invitations, error, refetch } = useOrganizationInvitations(organization.id);
-  const [withdrawing, setWithdrawing] = useState<PendingInvitation | null>(null);
+  const [emailToWithdraw, setEmailToWithdraw] = useState<string | null>(null);
 
   if (!invitations) {
     return (
@@ -41,6 +41,12 @@ export function PendingInvitations({ organization }: { organization: MyOrganizat
       )
     );
   }
+
+  const withdrawing = invitations.find(
+    ({ email, orgRole }) =>
+      email === emailToWithdraw && rolesManagedBy(organization.orgRole).includes(orgRole),
+  );
+  if (emailToWithdraw && !withdrawing) setEmailToWithdraw(null);
 
   return (
     <>
@@ -63,7 +69,7 @@ export function PendingInvitations({ organization }: { organization: MyOrganizat
                   key={invitation.email}
                   organization={organization}
                   invitation={invitation}
-                  onWithdraw={() => setWithdrawing(invitation)}
+                  onWithdraw={() => setEmailToWithdraw(invitation.email)}
                 />
               ))}
             </TableBody>
@@ -74,7 +80,7 @@ export function PendingInvitations({ organization }: { organization: MyOrganizat
         <WithdrawDialog
           organization={organization}
           invitation={withdrawing}
-          onClose={() => setWithdrawing(null)}
+          onClose={() => setEmailToWithdraw(null)}
         />
       )}
     </>
@@ -89,13 +95,14 @@ interface InvitationRowProps {
 
 function InvitationRow({ organization, invitation, onWithdraw }: InvitationRowProps) {
   const { email, orgRole, expiresAt, isUsable } = invitation;
-  const resend = useSendInvitation(organization.id);
+  const resend = useSendInvitation(organization.id, () =>
+    toast.success(`Invitation sent to ${email}`),
+  );
 
   const sendAgain = () =>
     resend.mutate(
       { email, orgRole },
       {
-        onSuccess: () => toast.success(`Invitation sent to ${email}`),
         onError: (error) => toast.error(errorText(error), { id: "organization.invite" }),
       },
     );

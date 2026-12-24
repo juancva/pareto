@@ -24,6 +24,7 @@ export function OrganizationPage({ organizationId, viewerId }: OrganizationPageP
   const organization = organizations?.find(({ id }) => id === organizationId);
   if (!organization) return null;
   const isManager = managesOrganization(organization.orgRole);
+  if (isInviting && !isManager) setIsInviting(false);
 
   return (
     <PageShell title="Organization" description={`Name and people of ${organization.name}.`}>
@@ -42,8 +43,12 @@ export function OrganizationPage({ organizationId, viewerId }: OrganizationPageP
       </section>
       {isManager && <PendingInvitations organization={organization} />}
       <LeaveOrganization organization={organization} viewerId={viewerId} />
-      {isManager && isInviting && (
-        <InviteDialog organization={organization} onClose={() => setIsInviting(false)} />
+      {isInviting && (
+        <InviteDialog
+          key={organization.orgRole}
+          organization={organization}
+          onClose={() => setIsInviting(false)}
+        />
       )}
     </PageShell>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useQueryStates } from "nuqs";
 import { errorText } from "@repo/db/errors";
@@ -91,9 +91,16 @@ interface MemberDialogProps extends MembersTableProps {
 }
 
 function MemberDialog({ viewerId, action, member, ...dialog }: MemberDialogProps) {
-  if (!member || !canManage(dialog.organization.orgRole, viewerId, member)) return null;
+  const viewerRole = dialog.organization.orgRole;
+  const applies = member !== undefined && canManage(viewerRole, viewerId, member);
+  const { onClose } = dialog;
+  useEffect(() => {
+    if (!applies) onClose();
+  }, [applies, onClose]);
+
+  if (!applies) return null;
   const Dialog = action === "remove" ? RemoveMemberDialog : ChangeRoleDialog;
-  return <Dialog {...dialog} member={member} />;
+  return <Dialog key={`${viewerRole}-${member.orgRole}`} {...dialog} member={member} />;
 }
 
 function canManage(viewerRole: OrgRole, viewerId: string, { id, orgRole }: OrganizationMember) {
