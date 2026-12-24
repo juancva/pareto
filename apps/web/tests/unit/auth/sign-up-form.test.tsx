@@ -321,7 +321,7 @@ describe("SignUpForm", () => {
 
     it("asks for the code on the same screen and says where it went", async () => {
       await openCodeStep("3,2");
-      expect(screen.getByRole("status")).toHaveTextContent("new@example.com");
+      expect(screen.getAllByRole("status")[0]).toHaveTextContent("new@example.com");
       expect(screen.getByLabelText("Code")).toHaveAttribute("autocomplete", "one-time-code");
       expect(screen.getByLabelText("Code")).toHaveFocus();
       expect(mockPush).not.toHaveBeenCalled();
@@ -342,6 +342,7 @@ describe("SignUpForm", () => {
       });
       expect(mockUpdateUser).toHaveBeenCalledExactlyOnceWith({ password: "Str0ngPass!" });
       expect(mockVerifyOtp).toHaveBeenCalledBefore(mockUpdateUser);
+      expect(screen.getByRole("button", { name: "Confirming..." })).toBeDisabled();
       expect(mockRecordConsent).toHaveBeenCalledExactlyOnceWith("3,2");
       expect(mockInvoke).toHaveBeenCalledExactlyOnceWith("send-welcome-email", expect.anything());
       expect(reportError).not.toHaveBeenCalled();
@@ -399,6 +400,7 @@ describe("SignUpForm", () => {
 
       expect(await screen.findByRole("heading", { name: "One more step" })).toBeInTheDocument();
       expect(screen.getByRole("alert")).toHaveTextContent("We could not save your password");
+      expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
       expect(mockPush).not.toHaveBeenCalled();
       expect(reportError).toHaveBeenCalledExactlyOnceWith(
         OFFLINE,
@@ -407,12 +409,28 @@ describe("SignUpForm", () => {
 
       fireEvent.click(screen.getByRole("button", { name: "Try again" }));
       await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith("/portal/team"));
+      expect(await screen.findByRole("button", { name: "Saving..." })).toBeDisabled();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
       expect(mockUpdateUser).toHaveBeenCalledTimes(2);
       expect(mockUpdateUser).toHaveBeenLastCalledWith({ password: "Str0ngPass!" });
       expect(mockVerifyOtp).toHaveBeenCalledOnce();
       expect(mockRecordConsent).toHaveBeenCalledOnce();
       expect(mockInvoke).toHaveBeenCalledOnce();
     });
+
+    it.each(["current_password_required", "same_password"])(
+      "lets the person in when the password was saved but its answer was lost (%s)",
+      async (code) => {
+        mockUpdateUser
+          .mockResolvedValueOnce({ data: {}, error: OFFLINE })
+          .mockResolvedValueOnce({ data: {}, error: new AuthApiError("raw", 400, code) });
+        await openCodeStep();
+        typeCode("482913");
+        confirm();
+        fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+        await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith("/portal/team"));
+      },
+    );
 
     it("goes back to another email and keeps what was typed", async () => {
       await openCodeStep("3,2");

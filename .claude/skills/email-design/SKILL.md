@@ -45,7 +45,7 @@ When you edit an auth template:
 
 ## Subjects
 
-The welcome subject is `welcomeSubject()` in `supabase/functions/send-welcome-email/welcome.tsx`. Auth subjects are in `selectTemplate()` in `supabase/functions/send-email-hook/index.ts`. All subjects are 60 characters or fewer, and the preview text differs from the H1.
+The welcome subject is `welcomeSubject()` in `supabase/functions/send-welcome-email/welcome.tsx`. Auth subjects are in `selectTemplate()` (links) and `planCodeEmail()` (codes) in `supabase/functions/send-email-hook/index.ts`. All subjects are 60 characters or fewer, and the preview text differs from the H1.
 
 ## Gotchas
 

@@ -20,7 +20,7 @@ export default function ConfirmationEmail({ code, ...brand }: ConfirmationEmailP
     >
       <Text style={styles.paragraph}>
         Enter this code on the page where you signed up for {brand.appName}. It works once and
-        expires in one hour.
+        expires in 60 minutes.
       </Text>
       <Text style={{ ...styles.code, fontSize: "24px", padding: "12px 24px" }}>{code}</Text>
       <Text style={styles.paragraph}>
