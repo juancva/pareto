@@ -28,6 +28,7 @@ import { AuthFormError } from "@/components/auth/auth-form-error";
 import { EmailField } from "@/components/auth/email-field";
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
 import { BLOCKING_REASONS, REASON_MESSAGES } from "@/lib/auth/login-reasons";
+import { keepFocusOnPress } from "@/lib/keep-focus-on-press";
 
 function reportIfBanned(error: AuthError): AuthError {
   if (error.code === "user_banned") reportHiddenFailure("login", error);
@@ -100,7 +101,7 @@ export function LoginForm({
         </Alert>
       )}
       <Form {...form}>
-        <form onSubmit={submit} noValidate>
+        <form onSubmit={submit} onMouseDown={keepFocusOnPress} noValidate>
           <div className="flex flex-col gap-6">
             <EmailField control={form.control} name="email" autoFocus />
             <LoginPasswordField

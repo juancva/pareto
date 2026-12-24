@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form } from "@/components/ui/form";
 import { Spinner } from "@/components/ui/spinner";
+import { keepFocusOnPress } from "@/lib/keep-focus-on-press";
 
 export function ForgotPasswordForm({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
@@ -89,7 +90,7 @@ function RequestResetCard({ onRequested }: { onRequested: (email: string) => voi
       </CardHeader>
       <CardContent>
         <Form {...form}>
-          <form onSubmit={submit} noValidate>
+          <form onSubmit={submit} onMouseDown={keepFocusOnPress} noValidate>
             <div className="flex flex-col gap-6">
               <EmailField control={form.control} name="email" autoFocus />
               <AuthFormError form={form} />

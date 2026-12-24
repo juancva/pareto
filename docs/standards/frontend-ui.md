@@ -116,7 +116,7 @@ useEffect(() => () => setOpen(false), []);
 
 ## 8. Forms
 
-One Zod schema per form in `schemas/`; client = UX, server = security, both use the same schema. RHF for 3+ fields; `useActionState` for 1-2 field actions. Validate with `mode: "onTouched"`: the first error appears when the user leaves the field, not while typing, and then updates live. `aria-required` always: `globals.css` draws the asterisk from it. It also keeps every dialog inside the screen, with its own scroll.
+One Zod schema per form in `schemas/`; client = UX, server = security, both use the same schema. RHF for 3+ fields; `useActionState` for 1-2 field actions. Validate with `mode: "onTouched"`: the first error appears when the user leaves the field, not while typing, and then updates live. A form with a link or a second button under a field has `onMouseDown={keepFocusOnPress}`: without it, the error that appears on the press moves the link, and the first click is lost. `aria-required` always: `globals.css` draws the asterisk from it. It also keeps every dialog inside the screen, with its own scroll.
 
 **Where an error goes**, first that fits: the field it is about; an Alert inside the form or dialog, which stays open; a toast, when the action has no form; the error screen (`ErrorState`) with Retry and the reference, when the content could not load. Text always from `errorText()` (`observability-logging.md` section 5).
 

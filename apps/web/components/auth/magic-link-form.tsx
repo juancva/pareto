@@ -18,6 +18,7 @@ import { EmailField } from "@/components/auth/email-field";
 import { FormAlert } from "@/components/form-alert";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
+import { keepFocusOnPress } from "@/lib/keep-focus-on-press";
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
@@ -112,7 +113,7 @@ function RequestMagicLink({
       </div>
 
       <Form {...form}>
-        <form onSubmit={submit} noValidate>
+        <form onSubmit={submit} onMouseDown={keepFocusOnPress} noValidate>
           <div className="flex flex-col gap-6">
             <EmailField control={form.control} name="email" autoFocus />
             <AuthFormError form={form} />

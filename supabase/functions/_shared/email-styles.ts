@@ -56,6 +56,7 @@ export const styles = {
     textDecoration: "none",
     textAlign: "center" as const,
     display: "block",
+    margin: "8px 0 24px",
     padding: "12px 24px",
     boxSizing: "border-box" as const,
   },

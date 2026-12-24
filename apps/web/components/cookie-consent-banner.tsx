@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -10,10 +10,7 @@ import {
   subscribeToConsentChanges,
   CONSENT_GRANTED_EVENT,
 } from "@/lib/consent";
-
-function keepFocusWhereThePersonIsTyping(event: MouseEvent) {
-  event.preventDefault();
-}
+import { keepFocusOnPress } from "@/lib/keep-focus-on-press";
 
 export function CookieConsentBanner() {
   const [visible, setVisible] = useState(false);
@@ -60,10 +57,7 @@ export function CookieConsentBanner() {
               Privacy policy
             </Link>
           </p>
-          <div
-            className="flex shrink-0 justify-end gap-2"
-            onMouseDown={keepFocusWhereThePersonIsTyping}
-          >
+          <div className="flex shrink-0 justify-end gap-2" onMouseDown={keepFocusOnPress}>
             <Button variant="outline" size="sm" onClick={decline}>
               Decline
             </Button>

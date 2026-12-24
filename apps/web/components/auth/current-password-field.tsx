@@ -1,6 +1,5 @@
 "use client";
 
-import type { MouseEvent } from "react";
 import Link from "next/link";
 import type { Control, FieldValues, Path } from "react-hook-form";
 import { PasswordInput } from "@/components/auth/password-input";
@@ -12,8 +11,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-
-const keepFocusSoNoErrorMovesTheLink = (event: MouseEvent) => event.preventDefault();
+import { keepFocusOnPress } from "@/lib/keep-focus-on-press";
 
 interface CurrentPasswordFieldProps<T extends FieldValues> {
   control: Control<T>;
@@ -49,7 +47,7 @@ export function CurrentPasswordField<T extends FieldValues>({
             No password yet, or forgot it?{" "}
             <Link
               href="/forgot-password"
-              onMouseDown={keepFocusSoNoErrorMovesTheLink}
+              onMouseDown={keepFocusOnPress}
               className="text-foreground underline underline-offset-4"
             >
               Reset it by email

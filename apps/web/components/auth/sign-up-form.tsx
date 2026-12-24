@@ -25,6 +25,7 @@ import { EmailField } from "@/components/auth/email-field";
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
 import { PasswordFieldGroup } from "@/components/auth/password-field-group";
 import { TermsConsent } from "@/components/auth/terms-consent";
+import { keepFocusOnPress } from "@/lib/keep-focus-on-press";
 
 async function createAccount({ email, password }: SignUpValues, emailRedirectTo: string) {
   const { data, error } = await createClient().auth.signUp({
@@ -106,7 +107,7 @@ export function SignUpForm({ shownVersions, className, ...props }: SignUpFormPro
         <p className="text-muted-foreground text-sm">Create a new account</p>
       </div>
       <Form {...form}>
-        <form onSubmit={submit} noValidate>
+        <form onSubmit={submit} onMouseDown={keepFocusOnPress} noValidate>
           <div className="flex flex-col gap-6">
             <SignUpFields form={form} />
             {asksForTerms && (
