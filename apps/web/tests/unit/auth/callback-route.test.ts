@@ -76,17 +76,24 @@ function makeRedirectThrow() {
   });
 }
 
+let testsRun = 0;
+const ownAddressOfThisTest = () => `203.0.113.${testsRun}`;
+
 function makeRequest(params: Record<string, string>): NextRequest {
   const url = new URL("http://localhost:3000/callback");
   for (const [k, v] of Object.entries(params)) {
     url.searchParams.set(k, v);
   }
-  const headers = new Headers({ "user-agent": "vitest", "x-forwarded-for": "203.0.113.42" });
+  const headers = new Headers({
+    "user-agent": "vitest",
+    "x-forwarded-for": ownAddressOfThisTest(),
+  });
   return { url: url.toString(), headers } as unknown as NextRequest;
 }
 
 describe("GET /callback", () => {
   beforeEach(() => {
+    testsRun += 1;
     vi.clearAllMocks();
     makeRedirectThrow();
     cookieJar.shown = undefined;
@@ -231,7 +238,7 @@ describe("GET /callback", () => {
         "record_consent",
         expect.objectContaining({
           p_user_id: "user-123",
-          p_ip_address: "203.0.113.42",
+          p_ip_address: ownAddressOfThisTest(),
           p_user_agent: "vitest",
         }),
       );

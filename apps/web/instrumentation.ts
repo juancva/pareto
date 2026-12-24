@@ -13,10 +13,11 @@ export const onRequestError: Instrumentation.onRequestError = async (error, requ
   const { wasLoggedByFailPage } = await import("@/lib/errors/fail-page");
   if (wasLoggedByFailPage(error)) return;
 
-  const { logError } = await import("@/lib/logging");
+  const { logVisitorError } = await import("@/lib/logging/log-visitor-error");
   const { message, name, stack, digest }: ErrorFields = Object(error);
   const source = `next/${context.routeType}`;
-  await logError(
+  await logVisitorError(
+    new Headers({ "x-forwarded-for": String(request.headers["x-forwarded-for"]) }),
     source,
     typeof message === "string" ? message : String(error),
     {

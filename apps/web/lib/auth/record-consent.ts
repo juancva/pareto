@@ -6,7 +6,7 @@ import {
   versionsOf,
   type LegalDocument,
 } from "@/lib/legal/published-documents";
-import { logError } from "@/lib/logging";
+import { logVisitorError } from "@/lib/logging/log-visitor-error";
 import { getClientIp } from "@/lib/security/client-ip";
 import { createServiceClient } from "@/lib/supabase/service";
 
@@ -20,8 +20,14 @@ interface ShownConsent {
   keepPending?: (documents: LegalDocument[]) => Promise<LegalDocument[]>;
 }
 
-export function reportLostConsent(source: ConsentSource, context: Record<string, unknown>): void {
-  void logError(source, "The consent was not recorded", context, { alert: true });
+export function reportLostConsent(
+  requestHeaders: Headers,
+  source: ConsentSource,
+  context: Record<string, unknown>,
+): void {
+  void logVisitorError(requestHeaders, source, "The consent was not recorded", context, {
+    alert: true,
+  });
 }
 
 async function writeConsent(
@@ -54,7 +60,7 @@ export async function recordShownConsent({
     if (pending?.length === 0) return null;
 
     if (!pending || !userId || shownVersions !== versionsOf(current)) {
-      reportLostConsent(source, {
+      reportLostConsent(requestHeaders, source, {
         hasSession: Boolean(userId),
         versions: shownVersions?.slice(0, 50) ?? "none",
       });
@@ -65,7 +71,7 @@ export async function recordShownConsent({
     for (const document of pending) {
       await writeConsent(userId, document, requestHeaders).catch((error: unknown) => {
         failure = "unexpected";
-        reportLostConsent(source, {
+        reportLostConsent(requestHeaders, source, {
           documentType: document.documentType,
           error: errorDetail(error).message,
         });
@@ -73,7 +79,7 @@ export async function recordShownConsent({
     }
     return failure;
   } catch (error) {
-    reportLostConsent(source, { error: errorDetail(error).message });
+    reportLostConsent(requestHeaders, source, { error: errorDetail(error).message });
     return "unexpected";
   }
 }
