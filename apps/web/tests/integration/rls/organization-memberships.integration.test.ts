@@ -87,8 +87,8 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
   beforeAll(async () => {
     ana = await createUser("ana");
     ben = await createUser("ben");
-    anaOrg = await ownOrganizationId(service, ana.id);
-    benOrg = await ownOrganizationId(service, ben.id);
+    anaOrg = await ownOrganizationId(ana.client);
+    benOrg = await ownOrganizationId(ben.client);
   });
 
   beforeEach(async () => {
@@ -138,8 +138,6 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
     expect((await rename(benOrg)).error?.code).toBe(DENIED);
     expect((await changeRole(ana, benOrg, ben, "member")).error?.code).toBe(DENIED);
     expect((await remove(ana, benOrg, ben)).error?.code).toBe(DENIED);
-    const members = await ana.client.rpc("get_organization_members", { p_org_id: benOrg });
-    expect(members.error?.code).toBe(DENIED);
   });
 
   it("ignores the old organization columns of a profile", async () => {

@@ -50,7 +50,7 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
   beforeAll(async () => {
     first = await createUser("first");
     second = await createUser("second");
-    orgId = await ownOrganizationId(service, first.id);
+    orgId = await ownOrganizationId(first.client);
     await setMembership(service, orgId, second.id, "owner");
   });
 
@@ -269,7 +269,7 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
       member = await createUser("member");
       admin = await createUser("admin");
       await setProfile(admin, { app_role: "admin" });
-      sharedOrgId = await ownOrganizationId(service, owner.id);
+      sharedOrgId = await ownOrganizationId(owner.client);
       await setMembership(service, sharedOrgId, member.id, "member");
     });
 

@@ -61,6 +61,7 @@ DECLARE
     'public.is_active_user()',
     'public.is_org_admin(uuid)',
     'public.my_memberships()',
+    'public.open_my_organization(uuid)',
     'public.admin_update_user_profile(uuid, text, text, text, boolean, timestamp with time zone)',
     'public.update_user_app_role(uuid, text, timestamp with time zone)',
     'public.update_member_role(uuid, text, uuid)',

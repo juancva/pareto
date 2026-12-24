@@ -2,16 +2,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 type OrgRole = "owner" | "admin" | "member";
 
-export async function ownOrganizationId(service: SupabaseClient, userId: string): Promise<string> {
-  const { data, error } = await service
-    .from("organization_members")
-    .select("organization_id, organizations!inner(created_by)")
-    .eq("user_id", userId)
-    .eq("organizations.created_by", userId)
-    .is("deleted_at", null)
-    .single();
-  if (error) throw new Error(`organization lookup failed: ${error.message}`);
-  return data.organization_id;
+export async function ownOrganizationId(client: SupabaseClient): Promise<string> {
+  const { data, error } = await client.rpc("open_my_organization");
+  if (error || !data) throw new Error(`first visit failed: ${error?.message}`);
+  return data;
 }
 
 export async function setMembership(

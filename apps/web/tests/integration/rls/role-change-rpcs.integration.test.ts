@@ -79,7 +79,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
       createTestUser("other-owner"),
     ]);
 
-    orgId = await ownOrganizationId(admin, owner.userId);
+    orgId = await ownOrganizationId(owner.client);
     await setMembership(admin, orgId, member.userId, "member");
   });
 

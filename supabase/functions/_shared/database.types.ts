@@ -843,6 +843,7 @@ export type Database = {
         Args: { p_columns: string[]; p_new: Json; p_old: Json };
         Returns: boolean;
       };
+      open_my_organization: { Args: { p_last_visited?: string }; Returns: string };
       purge_analytics_events: { Args: Record<PropertyKey, never>; Returns: number };
       purge_email_events: { Args: Record<PropertyKey, never>; Returns: number };
       purge_email_logs: { Args: Record<PropertyKey, never>; Returns: number };

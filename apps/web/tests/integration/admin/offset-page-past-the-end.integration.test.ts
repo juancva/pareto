@@ -47,8 +47,6 @@ describe.skipIf(!RUN)("offset pages past the end (integration)", () => {
       if (error || !data.user) throw new Error(`createUser failed: ${error?.message}`);
       userIds.push(data.user.id);
     }
-    orgId = await ownOrganizationId(service, userIds[0] ?? "");
-    for (const userId of userIds) await setMembership(service, orgId, userId, "owner");
     const { error: adminError } = await service
       .from("profiles")
       .update({ app_role: "admin" })
@@ -60,6 +58,9 @@ describe.skipIf(!RUN)("offset pages past the end (integration)", () => {
       password: PASSWORD,
     });
     if (signInError) throw new Error(`sign-in failed: ${signInError.message}`);
+
+    orgId = await ownOrganizationId(caller);
+    for (const userId of userIds) await setMembership(service, orgId, userId, "owner");
   });
 
   afterAll(async () => {

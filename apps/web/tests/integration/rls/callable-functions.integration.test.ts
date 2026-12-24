@@ -57,13 +57,17 @@ const FUNCTIONS: Record<string, Row> = {
   get_legal_page: { allowed: EVERYONE, args: () => ({ p_slug: "terms" }) },
   get_my_profile: { allowed: SIGNED_IN },
   get_notification_flags: { allowed: ADMIN },
-  get_organization_members: { allowed: ORG_OWNER, args: ({ orgId }) => ({ p_org_id: orgId }) },
+  get_organization_members: {
+    allowed: ["member", "orgOwner"],
+    args: ({ orgId }) => ({ p_org_id: orgId }),
+  },
   get_public_app_settings: { allowed: EVERYONE },
   immutable_unaccent: { allowed: EVERYONE },
   is_active_user: { allowed: SIGNED_IN },
   is_admin: { allowed: SIGNED_IN },
   is_org_admin: { allowed: SIGNED_IN, args: ({ orgId }) => ({ p_org_id: orgId }) },
   my_memberships: { allowed: SIGNED_IN },
+  open_my_organization: { allowed: ACTIVE },
   log_storage_integration: {
     allowed: ACTIVE,
     args: () => ({ p_operation: "unknown", p_success: true }),
@@ -139,7 +143,9 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
     for (const persona of PERSONAS.filter((name) => name !== "signedOut")) {
       await createPersona(persona);
     }
-    fixture.orgId = await ownOrganizationId(service, fixture.ids.orgOwner);
+    fixture.orgId = await ownOrganizationId(clients.orgOwner);
+    await ownOrganizationId(clients.otherOrgOwner);
+    await ownOrganizationId(clients.admin);
 
     await setMembership(service, fixture.orgId, fixture.ids.member, "member");
     await setMembership(service, fixture.orgId, fixture.ids.deactivated, "owner");

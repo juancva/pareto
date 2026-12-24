@@ -7,7 +7,7 @@ A Next.js and Supabase template to fork. It covers the 20 to 30% of features tha
 ## What you get
 
 - **Sign in.** Email and password, magic link and OAuth; password reset, email change, and an account page with avatar and appearance.
-- **Organizations and roles.** A user can belong to several, with one role in each; signup creates the first. App roles (`admin`, `standard`) and organization roles (`owner`, `admin`, `member`). Row Level Security isolates each organization in the database.
+- **Organizations and roles.** A user can belong to several, with one role in each; the first visit creates the first one. App roles (`admin`, `standard`) and organization roles (`owner`, `admin`, `member`). Row Level Security isolates each organization in the database.
 - **Admin area.** Users, audit logs, app settings and legal pages.
 - **Email.** Branded auth and welcome emails through Resend, captured locally with Mailpit.
 - **Logs.** System, audit, analytics and integration logs in the database. PostHog is optional.
