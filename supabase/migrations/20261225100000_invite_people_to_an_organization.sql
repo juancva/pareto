@@ -173,9 +173,9 @@ BEGIN
   UPDATE public.organization_invitations SET revoked_at = now() WHERE id = v_pending.id;
 
   INSERT INTO public.organization_invitations
-    (organization_id, email, org_role, invited_by, code_hash, expires_at)
+    (organization_id, email, org_role, invited_by, code_hash, expires_at, created_at)
   VALUES
-    (p_org_id, v_email, p_org_role, v_caller_id, sha256(convert_to(v_code, 'UTF8')), now() + interval '7 days')
+    (p_org_id, v_email, p_org_role, v_caller_id, sha256(convert_to(v_code, 'UTF8')), now() + interval '7 days', clock_timestamp())
   RETURNING * INTO v_invitation;
 
   INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data, after_data)
@@ -323,11 +323,21 @@ BEGIN
     RAISE EXCEPTION 'This invitation is for another address' USING ERRCODE = 'INV02';
   END IF;
 
+  IF EXISTS (
+    SELECT 1
+    FROM public.organization_members
+    WHERE organization_id = v_invitation.organization_id
+      AND user_id = v_uid
+      AND deleted_at >= v_invitation.created_at
+  ) THEN
+    RAISE EXCEPTION 'This invitation no longer works' USING ERRCODE = 'INV01';
+  END IF;
+
   RETURN v_invitation;
 END;
 $function$;
 
-COMMENT ON FUNCTION public.my_open_invitation(text) IS 'The only place that decides whether the caller can use an invitation: it can be used and it went to their confirmed address.';
+COMMENT ON FUNCTION public.my_open_invitation(text) IS 'The only place that decides whether the caller can use an invitation: it can be used, it went to their confirmed address, and they did not leave after it was sent. Leaving also closes it through close_invitations_of_former_member, which cannot see an address the person had before.';
 
 CREATE FUNCTION public.get_my_invitation(p_code text)
  RETURNS json

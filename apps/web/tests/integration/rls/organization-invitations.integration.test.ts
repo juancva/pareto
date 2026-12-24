@@ -377,11 +377,39 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
       begin;
       insert into public.organization_invitations
         (organization_id, email, org_role, invited_by, code_hash, expires_at, created_at)
-      values ('${organizationId}', '${guest.email}', 'member', '${owner.id}', sha256('early'), now() + interval '1 day', now() + interval '1 second');
+      values ('${organizationId}', '${guest.email}', 'member', '${owner.id}', sha256('${randomUUID()}'), now() + interval '1 day', now() + interval '1 second');
       update public.organization_members set deleted_at = now() where user_id = '${guest.id}';
       commit;
     `);
     expect((await pending(owner)).data).toEqual([]);
+  });
+
+  it("does not bring them back through an address they had before", async () => {
+    const code = await codeFrom(owner);
+    const changeAddress = (email: string) =>
+      service.auth.admin.updateUserById(guest.id, { email, email_confirm: true });
+    await changeAddress(`later-${guest.email}`);
+    await setMembership(service, organizationId, guest.id, "member");
+    await owner.client.rpc("remove_organization_member", {
+      p_org_id: organizationId,
+      p_user_id: guest.id,
+    });
+    await changeAddress(guest.email);
+    expect((await answer(guest, code)).error?.code).toBe(CLOSED);
+    expect(await roleOf(guest)).toBeNull();
+  });
+
+  it("works for an invitation that waited for the removal to finish", async () => {
+    await setMembership(service, organizationId, guest.id, "member");
+    const removal = commitOnceSomeoneWaits(
+      `select 1 from public.organizations where id = '${organizationId}' for no key update`,
+      `update public.organization_members set deleted_at = clock_timestamp() where user_id = '${guest.id}'`,
+    );
+    const [code] = await Promise.all([
+      vi.waitUntil(isHoldingItsLocks, { timeout: 5_000 }).then(() => codeFrom(owner)),
+      removal,
+    ]);
+    expect((await answer(guest, code)).data).toBe(organizationId);
   });
 
   it("tells a former member that an invitation is for another person", async () => {

@@ -64,4 +64,17 @@ describe("RealtimeRefreshListener", () => {
     vi.runAllTimers();
     expect(mockRefresh).toHaveBeenCalledOnce();
   });
+
+  it("refreshes on the first connection when it is asked to", () => {
+    render(
+      <RealtimeRefreshListener
+        channel="app-settings-updates"
+        event="settings_changed"
+        alsoOnConnect
+      />,
+    );
+    realtime.status?.("SUBSCRIBED");
+    vi.runAllTimers();
+    expect(mockRefresh).toHaveBeenCalledOnce();
+  });
 });
