@@ -40,8 +40,9 @@ export function ConfirmEmailDialog({
           <AlertDialogDescription>
             Change email from <span className="text-foreground font-medium">{currentEmail}</span> to{" "}
             <span className="text-foreground font-medium">{newEmail}</span>? This takes effect
-            immediately and removes the user&apos;s linked Google, GitHub or Apple access. The user
-            is not notified.
+            immediately, signs the user out and removes their password and linked Google, GitHub or
+            Apple access. They set a new password with &quot;Forgot your password?&quot; and the new
+            email. The user is not notified.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

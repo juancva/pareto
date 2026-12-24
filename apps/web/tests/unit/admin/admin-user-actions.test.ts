@@ -463,7 +463,7 @@ describe("changeUserEmailAction", () => {
       expect(mockRpc).toHaveBeenCalledWith("close_user_sessions", { p_user_id: STANDARD_TARGET });
       expect(mockLogError).toHaveBeenCalledWith(
         "changeUserEmailAction",
-        expect.stringContaining("Sessions stayed open"),
+        expect.stringContaining("stayed valid after an email change"),
         { code: "XX000" },
         { alert: true },
       );

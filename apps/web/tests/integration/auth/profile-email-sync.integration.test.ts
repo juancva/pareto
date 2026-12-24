@@ -22,6 +22,17 @@ describe.skipIf(!RUN)("profile email follows auth.users (integration)", () => {
   const oldEmail = `email-sync-old-${RUN_ID}@example.com`;
   const newEmail = `email-sync-new-${RUN_ID}@example.com`;
 
+  const setPassword = async () => {
+    const { error } = await service.auth.admin.updateUserById(userId, { password: PASSWORD });
+    expect(error).toBeNull();
+  };
+
+  const signIn = () =>
+    newClient(process.env.SUPABASE_PUBLISHABLE_KEY).auth.signInWithPassword({
+      email: newEmail,
+      password: PASSWORD,
+    });
+
   const profileEmail = async () => {
     const { data, error } = await service
       .from("profiles")
@@ -113,14 +124,57 @@ describe.skipIf(!RUN)("profile email follows auth.users (integration)", () => {
     expect(error).toBeNull();
     expect(await providers()).toEqual(["email"]);
 
-    const signIn = await newClient(process.env.SUPABASE_PUBLISHABLE_KEY).auth.signInWithPassword({
-      email: newEmail,
-      password: PASSWORD,
+    const recovery = await service.auth.admin.generateLink({ type: "recovery", email: newEmail });
+    const opened = await newClient(process.env.SUPABASE_PUBLISHABLE_KEY).auth.verifyOtp({
+      type: "recovery",
+      token_hash: recovery.data.properties?.hashed_token ?? "",
     });
-    expect(signIn.error).toBeNull();
+    expect(opened.error).toBeNull();
+    expect(opened.data.user?.id).toBe(userId);
+  });
+
+  it("removes the password, records no change by the user, and records the next one", async () => {
+    const recorded = () =>
+      runSqlLocally(
+        `select count(*) from public.audit_logs where user_id = '${userId}' and action = 'password_changed'`,
+      );
+    await setPassword();
+    expect((await signIn()).error).toBeNull();
+    const before = Number(recorded());
+
+    const { error } = await service.rpc("close_user_sessions", { p_user_id: userId });
+    expect(error).toBeNull();
+    expect((await signIn()).error?.code).toBe("invalid_credentials");
+    expect(Number(recorded())).toBe(before);
+
+    await setPassword();
+    expect((await signIn()).error).toBeNull();
+    expect(Number(recorded())).toBe(before + 1);
+  });
+
+  it("cancels an email change the user had asked for, also when its code is typed", async () => {
+    const requested = `email-sync-requested-${RUN_ID}@example.com`;
+    const { data, error: linkError } = await service.auth.admin.generateLink({
+      type: "email_change_new",
+      email: newEmail,
+      newEmail: requested,
+    });
+    expect(linkError).toBeNull();
+
+    const { error } = await service.rpc("close_user_sessions", { p_user_id: userId });
+    expect(error).toBeNull();
+
+    const typed = await newClient(process.env.SUPABASE_PUBLISHABLE_KEY).auth.verifyOtp({
+      type: "email_change",
+      email: requested,
+      token: data.properties?.email_otp ?? "",
+    });
+    expect(typed.error?.code).toBe("otp_expired");
+    expect(await profileEmail()).toBe(newEmail);
   });
 
   it("still rejects a user writing the email on their own profile", async () => {
+    await setPassword();
     const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
     const { error: signInError } = await client.auth.signInWithPassword({
       email: newEmail,

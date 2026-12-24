@@ -160,14 +160,14 @@ async function hasProfileVersion(userId: string, updatedAt: string): Promise<boo
   return data !== null;
 }
 
-async function closeSessions(targetUserId: string): Promise<void> {
+async function removeOldAccess(targetUserId: string): Promise<void> {
   const { error } = await createServiceClient().rpc("close_user_sessions", {
     p_user_id: targetUserId,
   });
   if (!error) return;
   void logError(
     "changeUserEmailAction",
-    `Sessions stayed open after an email change: ${error.message}`,
+    `The old password, links and sessions stayed valid after an email change: ${error.message}`,
     { code: error.code },
     { alert: true },
   );
@@ -227,7 +227,7 @@ export async function changeUserEmailAction(input: unknown): Promise<ActionResul
     const refusal = await updateEmailOfVersion(guard.data.targetUserId, parsed.data);
     if (refusal) return refusal;
 
-    await closeSessions(guard.data.targetUserId);
+    await removeOldAccess(guard.data.targetUserId);
 
     await logAudit({
       userId: ctx.user.id,

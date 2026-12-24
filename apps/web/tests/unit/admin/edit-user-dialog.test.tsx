@@ -534,12 +534,12 @@ describe("EditUserDialog", () => {
     expect(await screen.findByText(/Nothing was saved/)).toHaveTextContent("not a valid image");
   });
 
-  it("says before an email change that the linked accounts lose access", async () => {
+  it("says before an email change that the password and the linked accounts stop working", async () => {
     renderDialog();
     type("Email", "new@example.com");
     save();
     expect(await screen.findByRole("alertdialog")).toHaveTextContent(
-      "removes the user's linked Google, GitHub or Apple access",
+      "removes their password and linked Google, GitHub or Apple access",
     );
     expect(changeEmail).not.toHaveBeenCalled();
   });
