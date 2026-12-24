@@ -123,6 +123,15 @@ describe("asking for a new confirmation link", () => {
     expect(mockResend).toHaveBeenCalledOnce();
   });
 
+  it("keeps the page asked for on the way back to login", () => {
+    address.search = "return-url=%2Finvitation%3Ftoken%3Dabc";
+    render(<SignUpSuccessPage />);
+    expect(screen.getByRole("link", { name: "Continue to login" })).toHaveAttribute(
+      "href",
+      "/login?return-url=%2Finvitation%3Ftoken%3Dabc",
+    );
+  });
+
   it.each([
     ["return-url=/portal/team", "/portal/team"],
     ["return-url=https://evil.com", "/portal"],

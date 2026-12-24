@@ -20,7 +20,7 @@ import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../utils/suite-address";
 
 const RUN = requireSuiteEnv("E2E");
-const SIGN_UP_IS_IMMEDIATE = process.env.E2E_CONFIRMATIONS !== "1";
+const SIGN_UP_ASKS_TO_CONFIRM = process.env.E2E_CONFIRMATIONS === "1";
 const PASSWORD = "Ab12345678.";
 const E2E_TEST_TIMEOUT_MS = 90_000;
 
@@ -94,13 +94,13 @@ describe.skipIf(!RUN)("An invitation by email (E2E)", () => {
 
   const seesInvitation = () =>
     expect
-      .poll(() => evalJs("document.querySelector('h1')?.textContent"), {
+      .poll(() => evalJs("document.querySelector('main')?.innerText"), {
         timeout: 20_000,
         interval: 300,
       })
-      .toBe("Join Acme");
+      .toContain("Join Acme");
 
-  it.skipIf(!SIGN_UP_IS_IMMEDIATE)(
+  it(
     "brings a new person back from sign-up, and gives them only that organization",
     async () => {
       await open(link);
@@ -112,7 +112,15 @@ describe.skipIf(!RUN)("An invitation by email (E2E)", () => {
       await fill("input[name=password]", PASSWORD);
       await fill("input[name=confirmPassword]", PASSWORD);
       await check("#terms");
+      const since = new Date();
       await click("button[type=submit]");
+      if (SIGN_UP_ASKS_TO_CONFIRM) {
+        await waitForUrlContains("/sign-up-success");
+        await waitForSelector("a[href^='/login?return-url=%2Finvitation']");
+        await open(await getEmailLink(guest, { since, subjectIncludes: "Confirm" }));
+        await waitForSelector("button[type=submit]");
+        await click("button[type=submit]");
+      }
       await waitForUrlContains("/invitation?token=", 20_000);
       await seesInvitation();
       await clickButton("Accept invitation");

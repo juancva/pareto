@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { ContinueToLogin } from "@/components/auth/continue-to-login";
 import { ResendConfirmationForm } from "@/components/auth/resend-confirmation-form";
 import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 
@@ -25,9 +24,9 @@ export default function Page() {
               sign in. The link can take a minute to arrive; check your spam folder if you do not
               see it.
             </p>
-            <Button asChild className="w-full">
-              <Link href="/login">Continue to login</Link>
-            </Button>
+            <Suspense>
+              <ContinueToLogin />
+            </Suspense>
             <div className="border-border flex flex-col gap-4 border-t pt-4">
               <p className="text-muted-foreground text-sm">
                 Did the link expire or never arrive? Ask for a new one.

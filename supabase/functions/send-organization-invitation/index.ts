@@ -68,7 +68,11 @@ async function invite(call: UserCall): Promise<Response> {
   });
   if (error) {
     const status = STATUS_OF_REFUSAL[error.code];
-    if (status) return fail(error.code, error.message, status);
+    if (status) {
+      const refusal = fail(error.code, error.message, status);
+      if (status === 429) refusal.headers.set("Retry-After", "3600");
+      return refusal;
+    }
     trackError("the invitation was not created", { user_id: userId, code: error.code });
     return failUnexpectedly();
   }

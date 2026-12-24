@@ -67,6 +67,7 @@ async function call(body: unknown = VALID, routes: FetchRoutes = {}) {
   const text = await response.text();
   return {
     status: response.status,
+    headers: response.headers,
     text,
     body: JSON.parse(text),
     authorization,
@@ -118,6 +119,7 @@ for (const [code, status] of [
     });
     assertEquals([refused.status, refused.body.error.code], [status, code]);
     assertEquals(refused.emails, []);
+    assertEquals(refused.headers.get("retry-after"), code === "INV04" ? "3600" : null);
   });
 }
 

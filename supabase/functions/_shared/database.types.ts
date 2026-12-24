@@ -337,8 +337,9 @@ export type Database = {
           org_role: string;
           organization_id: string;
           revoked_at: string | null;
+          can_be_used: boolean | null;
         };
-        ComputedFields: never;
+        ComputedFields: "can_be_used";
         Insert: {
           accepted_at?: string | null;
           code_hash: string;
@@ -704,6 +705,15 @@ export type Database = {
       };
       answer_my_invitation: { Args: { p_accept: boolean; p_code: string }; Returns: string };
       assert_internal_role: { Args: { p_allow_direct?: boolean }; Returns: undefined };
+      can_be_used: {
+        Args: {
+          p_invitation: Omit<
+            Database["public"]["Tables"]["organization_invitations"]["Row"],
+            Database["public"]["Tables"]["organization_invitations"]["ComputedFields"]
+          >;
+        };
+        Returns: boolean;
+      };
       check_user_consent: {
         Args: { p_document_type: string; p_document_version: string };
         Returns: boolean;

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { errorText } from "@repo/db/errors";
@@ -7,7 +8,7 @@ import { personalChannel, useAnswerInvitation, type MyInvitation } from "@repo/h
 import type { OrgRole } from "@repo/types/auth";
 
 import { RealtimeRefreshListener } from "@/components/realtime/realtime-refresh-listener";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { FormAlert } from "@/components/form-alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { authPageHref } from "@/lib/auth/auth-page-href";
@@ -40,6 +41,7 @@ export function InvitationCard({ code, email, reading }: InvitationCardProps) {
       {
         onSuccess: (organizationId) =>
           router.replace(organizationId ? organizationRoot(organizationId) : PORTAL_ROUTES.home),
+        onError: () => router.refresh(),
       },
     );
 
@@ -55,11 +57,7 @@ export function InvitationCard({ code, email, reading }: InvitationCardProps) {
             {ROLE_OFFERED[reading.invitation.orgRole]}. You are signed in as {email}.
           </InvitationHeader>
           <CardContent className="flex flex-col gap-4">
-            {error && (
-              <Alert variant="destructive">
-                <AlertDescription>{errorText(error)}</AlertDescription>
-              </Alert>
-            )}
+            <FormAlert message={error && errorText(error)} />
             <div className="flex flex-col gap-2">
               <Button className="min-h-11" disabled={isBusy} onClick={() => answer(true)}>
                 {isBusy ? "One moment..." : "Accept invitation"}
@@ -102,6 +100,7 @@ function Refusal({
   code: string;
   email: string;
 }) {
+  const [isSigningOut, setIsSigningOut] = useState(false);
   if (refusal === "invitation_closed") {
     return (
       <>
@@ -118,6 +117,7 @@ function Refusal({
   }
 
   const switchAccount = async () => {
+    setIsSigningOut(true);
     await performLogout();
     const returnUrl = `${INVITATION_ROUTE}?token=${encodeURIComponent(code)}`;
     window.location.replace(authPageHref("/login", { returnUrl }));
@@ -129,8 +129,8 @@ function Refusal({
         You are signed in as {email}. Sign in with the address that received the email.
       </InvitationHeader>
       <CardContent>
-        <Button className="min-h-11 w-full" onClick={switchAccount}>
-          Use another account
+        <Button className="min-h-11 w-full" disabled={isSigningOut} onClick={switchAccount}>
+          {isSigningOut ? "Signing out..." : "Use another account"}
         </Button>
       </CardContent>
     </>

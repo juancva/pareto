@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
@@ -95,6 +95,16 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     });
   const roleOf = (person: Person) => orgRoleOf(service, organizationId, person.id);
 
+  const pretendSent = (count: number, emailOf: (n: number) => string, from = organizationId) =>
+    runSqlLocally(`
+      insert into public.organization_invitations
+        (organization_id, email, org_role, code_hash, expires_at, revoked_at)
+      values ${Array.from(
+        { length: count },
+        (_, n) => `('${from}', ${emailOf(n)}, 'member', sha256('${randomUUID()}'), now(), now())`,
+      ).join(", ")}
+    `);
+
   async function auditActions() {
     const { data } = await service
       .from("audit_logs")
@@ -156,6 +166,7 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
       .select("*")
       .eq("organization_id", organizationId);
     expect(data).toHaveLength(1);
+    expect(data![0].code_hash).toBe(`\\x${createHash("sha256").update(code).digest("hex")}`);
     expect(JSON.stringify(data)).not.toContain(code);
     expect((await owner.client.from("organization_invitations").select("id")).error?.code).toBe(
       DENIED,
@@ -230,9 +241,16 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
   });
 
   it("answers the same for an address with an account and one without", async () => {
-    const known = (await invite(owner)).data;
-    const unknown = (await invite(owner, "member", `nobody-${randomUUID()}@example.com`)).data;
-    expect(Object.keys(known)).toEqual(Object.keys(unknown));
+    const nobody = `nobody-${randomUUID()}@example.com`;
+    const own = {
+      id: expect.any(String),
+      code: expect.any(String),
+      expires_at: expect.any(String),
+    };
+    const known = await invite(owner);
+    const unknown = await invite(owner, "member", nobody);
+    expect(known.data).toEqual({ ...own, email: guest.email, organization_name: "Acme" });
+    expect(unknown.data).toEqual({ ...own, email: nobody, organization_name: "Acme" });
     expect((await invite(owner, "member", member.email)).error?.code).toBe("INV03");
   });
 
@@ -263,19 +281,77 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     ["not an address", "member"],
     ["", "member"],
     ["ok@example.com", "root"],
+    ["Prize<ok@example.com>", "member"],
+    ["ok@example.com,other@example.com", "member"],
   ])("rejects %j as %s", async (email, orgRole) => {
     expect((await invite(owner, orgRole, email)).error?.code).toBe("22023");
   });
 
   it("sends at most twenty an hour for the whole organization, resends included", async () => {
+    pretendSent(19, (n) => `'person-${n}@example.com'`);
     await codeFrom(owner);
-    runSqlLocally(`
-      insert into public.audit_logs (action, entity_type, entity_id)
-      select 'organization.invitation_sent', 'organization', '${organizationId}'
-      from generate_series(1, 19)
-    `);
     expect((await invite(owner)).error?.code).toBe("INV04");
     expect((await invite(admin, "member", "other@example.com")).error?.code).toBe("INV04");
+  });
+
+  it("sends at most ten a day to one address, whichever organization asks", async () => {
+    const elsewhere = randomUUID();
+    organizationIds.push(elsewhere);
+    await service
+      .from("organizations")
+      .insert({ id: elsewhere, name: "Other", slug: `invite-${elsewhere}` });
+    pretendSent(9, () => `'${guest.email}'`, elsewhere);
+    await codeFrom(owner);
+    expect((await invite(owner)).error?.code).toBe("INV04");
+    expect((await invite(owner, "member", "other@example.com")).error).toBeNull();
+  });
+
+  it("does not bring back a person who was removed or left after it was sent", async () => {
+    const code = await codeFrom(owner);
+    await setMembership(service, organizationId, guest.id, "member");
+    await owner.client.rpc("remove_organization_member", {
+      p_org_id: organizationId,
+      p_user_id: guest.id,
+    });
+    expect((await answer(guest, code)).error?.code).toBe(CLOSED);
+    expect(await roleOf(guest)).toBeNull();
+
+    expect((await answer(guest, await codeFrom(owner))).data).toBe(organizationId);
+  });
+
+  it("tells the ones that still work from the ones that need sending again", async () => {
+    await codeFrom(admin);
+    const usable = async () =>
+      (await pending(owner)).data.map(({ is_usable }: { is_usable: boolean }) => is_usable);
+    expect(await usable()).toEqual([true]);
+    await setMembership(service, organizationId, admin.id, "member");
+    expect(await usable()).toEqual([false]);
+    await codeFrom(owner);
+    expect(await usable()).toEqual([true]);
+  });
+
+  it("needs a yes or a no", async () => {
+    const code = await codeFrom(owner);
+    const unclear = await guest.client.rpc("answer_my_invitation", {
+      p_code: code,
+      p_accept: null,
+    });
+    expect(unclear.error?.code).toBe("22023");
+    expect((await answer(guest, code)).data).toBe(organizationId);
+  });
+
+  it("refuses a person who is deactivated while they accept", async () => {
+    const code = await codeFrom(owner, "owner");
+    const deactivation = commitOnceSomeoneWaits(`
+      set local app.bypass_columns = 'is_active,deactivated_at';
+      update public.profiles set is_active = false, deactivated_at = now() where id = '${guest.id}'
+    `);
+    const [accepted] = await Promise.all([
+      vi.waitUntil(isHoldingItsLocks, { timeout: 5_000 }).then(() => answer(guest, code)),
+      deactivation,
+    ]);
+    expect(accepted.error?.code).toBe("28000");
+    expect(await roleOf(guest)).toBeNull();
   });
 
   it("joins once when the same person accepts twice at the same time", async () => {

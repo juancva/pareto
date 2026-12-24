@@ -2,13 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-const { rpc, replace, performLogout } = vi.hoisted(() => ({
+const { rpc, replace, refresh, performLogout } = vi.hoisted(() => ({
   rpc: vi.fn(),
   replace: vi.fn(),
+  refresh: vi.fn(),
   performLogout: vi.fn(),
 }));
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, refresh }) }));
 vi.mock("@repo/db", () => ({ createClient: () => ({ rpc }) }));
 vi.mock("@/lib/auth/logout", () => ({ performLogout }));
 vi.mock("@/components/realtime/realtime-refresh-listener", () => ({
@@ -63,6 +64,7 @@ describe("InvitationCard", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("no longer works");
     expect(screen.getByRole("button", { name: "Accept invitation" })).toBeEnabled();
     expect(replace).not.toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalledOnce();
   });
 
   it("offers no answer for an invitation that is closed", () => {
@@ -79,5 +81,6 @@ describe("InvitationCard", () => {
     expect(screen.getByText(/signed in as guest@example.com/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Use another account" }));
     expect(performLogout).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "Signing out..." })).toBeDisabled();
   });
 });

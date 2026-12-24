@@ -15,7 +15,7 @@ const OPEN_WITHOUT_A_MEMBERSHIP = `
     and c.relkind in ('r', 'p')
     and c.relname <> 'profiles'
     and (
-      not c.relrowsecurity
+      not (c.relrowsecurity and c.relforcerowsecurity)
       or exists (
         select 1
         from pg_policy p
@@ -39,7 +39,7 @@ const withTable = (policy: string) =>
     rollback;
   `);
 
-const ENABLE = "alter table public.forgotten enable row level security;";
+const ENABLE = "alter table public.forgotten enable row level security, force row level security;";
 const policyUsing = (rule: string) =>
   `${ENABLE} create policy p on public.forgotten for select using (${rule});`;
 

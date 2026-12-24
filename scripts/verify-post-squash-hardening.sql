@@ -57,6 +57,7 @@ DECLARE
     'public.keep_file_in_owner_folder()',
     'public.broadcast_organization_change()',
     'public.lock_organization_to_invite(uuid)',
+    'public.can_be_used(public.organization_invitations)',
     'public.my_open_invitation(text)'
   ];
   d2_no_anon_keep_auth text[] := ARRAY[

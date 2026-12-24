@@ -1,7 +1,7 @@
 CREATE TABLE public.organization_invitations (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id uuid NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
-  email           text NOT NULL CHECK (email = lower(trim(email)) AND length(email) <= 254 AND email ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'),
+  email           text NOT NULL CHECK (email = lower(trim(email)) AND length(email) <= 254 AND email ~ '^[^@[:space:]<>,;"]+@[^@[:space:]<>,;"]+\.[^@[:space:]<>,;"]+$'),
   org_role        text NOT NULL CHECK (org_role IN ('owner', 'admin', 'member')),
   invited_by      uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
   code_hash       bytea NOT NULL UNIQUE,
@@ -16,13 +16,20 @@ CREATE UNIQUE INDEX organization_invitations_one_pending
   ON public.organization_invitations (organization_id, email)
   WHERE accepted_at IS NULL AND revoked_at IS NULL;
 
+CREATE INDEX organization_invitations_sent_by_organization
+  ON public.organization_invitations (organization_id, created_at);
+
+CREATE INDEX organization_invitations_sent_to_address
+  ON public.organization_invitations (email, created_at);
+
 CREATE INDEX organization_invitations_invited_by ON public.organization_invitations (invited_by);
 
 ALTER TABLE public.organization_invitations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.organization_invitations FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.organization_invitations FROM PUBLIC, anon, authenticated;
 GRANT ALL ON TABLE public.organization_invitations TO service_role;
 
-COMMENT ON TABLE public.organization_invitations IS 'RLS: no client policy; clients use the functions below. The code of the link is kept only as a hash. Declining sets revoked_at too, and the Audit Log tells one from the other.';
+COMMENT ON TABLE public.organization_invitations IS 'RLS: no client policy; clients use the functions below. Each send is a row, so the sending limits count rows, and sending again closes the earlier one. The code of the link is kept only as a hash. Declining sets revoked_at too, and the Audit Log tells one from the other.';
 
 -- replaces broadcast_organization_change from 20261224110000_list_my_organizations_live.sql
 CREATE OR REPLACE FUNCTION public.broadcast_organization_change()
@@ -49,6 +56,11 @@ BEGIN
     SELECT (v_row->>'user_id')::uuid
     UNION
     SELECT id FROM public.profiles WHERE email = v_row->>'email'
+    UNION
+    SELECT p.id
+    FROM public.organization_invitations i
+    JOIN public.profiles p ON p.email = i.email
+    WHERE i.organization_id = v_organization_id AND i.accepted_at IS NULL AND i.revoked_at IS NULL
   ) recipient
   JOIN public.profiles person ON person.id = recipient.id AND person.is_active;
 
@@ -56,7 +68,7 @@ BEGIN
 END;
 $function$;
 
-COMMENT ON FUNCTION public.broadcast_organization_change() IS 'Tells every current member, the person who just left and the person invited to read again. It carries no data: an open channel keeps receiving until the session renews. It uses each person''s own topic, so losing a Membership leaves no Organization topic open. Consumers: useMyOrganizations and the invitation page. Topic ACL: "Profile topic owner only".';
+COMMENT ON FUNCTION public.broadcast_organization_change() IS 'Tells every current member, the person who just left and the people invited to read again. It carries no data: an open channel keeps receiving until the session renews. It uses each person''s own topic, so losing a Membership leaves no Organization topic open. Consumers: useMyOrganizations and the invitation page. Topic ACL: "Profile topic owner only".';
 
 CREATE TRIGGER broadcast_organization_change
   AFTER INSERT OR DELETE OR UPDATE ON public.organization_invitations
@@ -85,7 +97,8 @@ CREATE FUNCTION public.invite_to_organization(p_org_id uuid, p_email text, p_org
  SET search_path TO ''
 AS $function$
 DECLARE
-  c_sends_per_hour constant int := 20;
+  c_sends_per_hour_from_organization constant int := 20;
+  c_sends_per_day_to_address         constant int := 10;
   v_caller_id   uuid := public.require_active_user();
   v_caller_role text := public.lock_organization_to_invite(p_org_id);
   v_email       text := lower(trim(p_email));
@@ -112,25 +125,23 @@ BEGIN
 
   IF (
     SELECT count(*)
-    FROM public.audit_logs
-    WHERE entity_type = 'organization'
-      AND entity_id = p_org_id::text
-      AND action = 'organization.invitation_sent'
-      AND created_at > now() - interval '1 hour'
-  ) >= c_sends_per_hour THEN
-    RAISE EXCEPTION 'Too many invitations in the last hour' USING ERRCODE = 'INV04';
+    FROM public.organization_invitations
+    WHERE organization_id = p_org_id AND created_at > now() - interval '1 hour'
+  ) >= c_sends_per_hour_from_organization
+  OR (
+    SELECT count(*)
+    FROM public.organization_invitations
+    WHERE email = v_email AND created_at > now() - interval '1 day'
+  ) >= c_sends_per_day_to_address THEN
+    RAISE EXCEPTION 'Too many invitations' USING ERRCODE = 'INV04';
   END IF;
 
-  INSERT INTO public.organization_invitations AS i
+  UPDATE public.organization_invitations SET revoked_at = now() WHERE id = v_pending.id;
+
+  INSERT INTO public.organization_invitations
     (organization_id, email, org_role, invited_by, code_hash, expires_at)
   VALUES
     (p_org_id, v_email, p_org_role, v_caller_id, sha256(convert_to(v_code, 'UTF8')), now() + interval '7 days')
-  ON CONFLICT (organization_id, email) WHERE accepted_at IS NULL AND revoked_at IS NULL
-  DO UPDATE SET
-    org_role   = EXCLUDED.org_role,
-    invited_by = EXCLUDED.invited_by,
-    code_hash  = EXCLUDED.code_hash,
-    expires_at = EXCLUDED.expires_at
   RETURNING * INTO v_invitation;
 
   INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data, after_data)
@@ -155,7 +166,31 @@ EXCEPTION WHEN check_violation OR not_null_violation THEN
 END;
 $function$;
 
-COMMENT ON FUNCTION public.invite_to_organization(uuid, text, text) IS 'Creates or renews the pending invitation of an address and returns the code of its link, once. Called again it is a resend: the earlier link stops working. The caller may see the code without harm, because accepting needs a session whose confirmed address is the invited one.';
+COMMENT ON FUNCTION public.invite_to_organization(uuid, text, text) IS 'Creates the invitation of an address, or replaces the pending one, and returns the code of its link, once. Called again it is a resend: the earlier link stops working. The caller may see the code without harm, because accepting needs a session whose confirmed address is the invited one.';
+
+CREATE FUNCTION public.can_be_used(p_invitation public.organization_invitations)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  SELECT p_invitation.accepted_at IS NULL
+    AND p_invitation.revoked_at IS NULL
+    AND p_invitation.expires_at > now()
+    AND EXISTS (
+      SELECT 1
+      FROM public.organizations o
+      JOIN public.organization_members inviter
+        ON inviter.organization_id = o.id
+       AND inviter.user_id = p_invitation.invited_by
+       AND inviter.deleted_at IS NULL
+       AND (inviter.org_role = 'owner' OR (inviter.org_role = 'admin' AND p_invitation.org_role <> 'owner'))
+      JOIN public.profiles p ON p.id = inviter.user_id AND p.is_active
+      WHERE o.id = p_invitation.organization_id AND o.deleted_at IS NULL
+    );
+$function$;
+
+COMMENT ON FUNCTION public.can_be_used(public.organization_invitations) IS 'Whether an invitation is open, not expired, and from someone who can still give that role.';
 
 CREATE FUNCTION public.get_organization_invitations(p_org_id uuid)
  RETURNS json
@@ -171,13 +206,19 @@ BEGIN
   RETURN (
     SELECT COALESCE(
       json_agg(
-        json_build_object('id', id, 'email', email, 'org_role', org_role, 'expires_at', expires_at)
-        ORDER BY email
+        json_build_object(
+          'id', i.id,
+          'email', i.email,
+          'org_role', i.org_role,
+          'expires_at', i.expires_at,
+          'is_usable', public.can_be_used(i)
+        )
+        ORDER BY i.email
       ),
       '[]'::json
     )
-    FROM public.organization_invitations
-    WHERE organization_id = p_org_id AND accepted_at IS NULL AND revoked_at IS NULL
+    FROM public.organization_invitations i
+    WHERE i.organization_id = p_org_id AND i.accepted_at IS NULL AND i.revoked_at IS NULL
   );
 END;
 $function$;
@@ -233,18 +274,16 @@ DECLARE
 BEGIN
   SELECT i.* INTO v_invitation
   FROM public.organization_invitations i
-  JOIN public.organizations o ON o.id = i.organization_id AND o.deleted_at IS NULL
-  JOIN public.organization_members inviter
-    ON inviter.organization_id = i.organization_id
-   AND inviter.user_id = i.invited_by
-   AND inviter.deleted_at IS NULL
-   AND (inviter.org_role = 'owner' OR (inviter.org_role = 'admin' AND i.org_role <> 'owner'))
-  JOIN public.profiles p ON p.id = i.invited_by AND p.is_active
   WHERE i.code_hash = sha256(convert_to(p_code, 'UTF8'))
-    AND i.accepted_at IS NULL
-    AND i.revoked_at IS NULL
-    AND i.expires_at > now()
-    AND public.has_other_active_owner(i.organization_id, v_uid);
+    AND public.can_be_used(i)
+    AND public.has_other_active_owner(i.organization_id, v_uid)
+    AND NOT EXISTS (
+      SELECT 1
+      FROM public.organization_members earlier
+      WHERE earlier.organization_id = i.organization_id
+        AND earlier.user_id = v_uid
+        AND earlier.deleted_at >= i.created_at
+    );
 
   IF v_invitation.id IS NULL THEN
     RAISE EXCEPTION 'This invitation no longer works' USING ERRCODE = 'INV01';
@@ -261,7 +300,7 @@ BEGIN
 END;
 $function$;
 
-COMMENT ON FUNCTION public.my_open_invitation(text) IS 'The only place that decides whether an invitation can still be used, and by whom: open, not expired, from someone who can still give that role, to the confirmed address of the caller.';
+COMMENT ON FUNCTION public.my_open_invitation(text) IS 'The only place that decides whether the caller can use an invitation: it can be used, it went to their confirmed address, and they did not leave the Organization after it was sent, or a removed person would return with it.';
 
 CREATE FUNCTION public.get_my_invitation(p_code text)
  RETURNS json
@@ -290,6 +329,11 @@ DECLARE
   v_invitation public.organization_invitations := public.my_open_invitation(p_code);
   v_joined     boolean := false;
 BEGIN
+  IF p_accept IS NULL THEN
+    RAISE EXCEPTION 'Accept or decline' USING ERRCODE = '22023';
+  END IF;
+
+  PERFORM 1 FROM public.profiles WHERE id = v_uid FOR NO KEY UPDATE;
   PERFORM 1 FROM public.organizations WHERE id = v_invitation.organization_id FOR NO KEY UPDATE;
   v_invitation := public.my_open_invitation(p_code);
 
@@ -321,9 +365,10 @@ BEGIN
 END;
 $function$;
 
-COMMENT ON FUNCTION public.answer_my_invitation(text, boolean) IS 'Accepts or declines, and returns the Organization joined. It locks the Organization, as every change of Members does, and checks the invitation again after the lock. A current Member keeps their Org Role.';
+COMMENT ON FUNCTION public.answer_my_invitation(text, boolean) IS 'Accepts or declines, and returns the Organization joined. It locks the Profile and then the Organization, in the order of a deactivation, and checks both again: a deactivation at the same moment would not see the new Membership and could leave the Organization without an active owner. A current Member keeps their Org Role.';
 
 REVOKE ALL ON FUNCTION public.lock_organization_to_invite(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.can_be_used(public.organization_invitations) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.my_open_invitation(text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.invite_to_organization(uuid, text, text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.get_organization_invitations(uuid) FROM PUBLIC, anon;

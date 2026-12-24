@@ -37,7 +37,9 @@ export const ERROR_TEXT = {
   invitation_closed: "This invitation no longer works. Ask for a new one.",
   invitation_for_another: "This invitation is for a different email address.",
   already_member: "This person is already a member.",
-  too_many_invitations: "Your organization sent too many invitations. Try again in an hour.",
+  too_many_invitations: "Too many invitations were sent. Try again later.",
+  invitation_not_sent: "The invitation is saved, but its email did not go out. Send it again.",
+  confirm_email_first: "Confirm your email address first.",
 
   legal_page_empty: "Write the text of the page before you publish it.",
 
@@ -65,6 +67,8 @@ const PROVIDER_CODES: ReadonlyMap<unknown, AppErrorCode> = new Map([
   ["INV02", "invitation_for_another"],
   ["INV03", "already_member"],
   ["INV04", "too_many_invitations"],
+  ["send_failed", "invitation_not_sent"],
+  ["no_confirmed_email", "confirm_email_first"],
   ["PGRST116", "not_found"],
   ["PGRST000", "unavailable"],
   ["PGRST001", "unavailable"],
