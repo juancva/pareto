@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { runSqlLocally } from "@/tests/utils/run-sql";
 import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -89,6 +90,19 @@ describe.skipIf(!RUN)(
         current_password: OWNER_PASSWORD,
       });
       expect(changed.error).toBeNull();
+      expect(await passwordChanges()).toBe(1);
+    });
+
+    it("records a first password that is set long after the email was proved", async () => {
+      const { email_otp } = await signUpAwaitingProof();
+      const owner = visitor();
+      const proved = await owner.auth.verifyOtp({ type: "signup", email, token: email_otp });
+      expect(proved.error).toBeNull();
+      runSqlLocally(
+        `update auth.users set email_confirmed_at = now() - interval '1 day' where id = '${userId}'`,
+      );
+
+      expect((await owner.auth.updateUser({ password: OWNER_PASSWORD })).error).toBeNull();
       expect(await passwordChanges()).toBe(1);
     });
 
