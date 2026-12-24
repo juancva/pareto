@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { cn } from "@repo/utils";
 import { createClient } from "@repo/db";
@@ -62,11 +61,10 @@ function CheckYourEmailCard({ email }: { email: string }) {
 }
 
 function RequestResetCard({ onRequested }: { onRequested: (email: string) => void }) {
-  const searchParams = useSearchParams();
   const { form, isSubmitting, submit } = useAuthForm<ForgotPasswordValues>({
     source: "forgot-password",
     schema: forgotPasswordSchema,
-    defaultValues: { email: searchParams.get("email") ?? "" },
+    defaultValues: { email: "" },
     onSubmit: async ({ email }) => {
       await requestAccountEmail("forgot-password", () =>
         createClient().auth.resetPasswordForEmail(email, {
@@ -76,7 +74,6 @@ function RequestResetCard({ onRequested }: { onRequested: (email: string) => voi
       onRequested(email);
     },
   });
-  const email = form.watch("email");
 
   return (
     <Card>
@@ -107,10 +104,7 @@ function RequestResetCard({ onRequested }: { onRequested: (email: string) => voi
             </div>
             <div className="mt-4 text-center text-sm">
               Already have an account?{" "}
-              <Link
-                href={`/login${email ? `?email=${encodeURIComponent(email)}` : ""}`}
-                className="underline underline-offset-4"
-              >
+              <Link href="/login" className="underline underline-offset-4">
                 Login
               </Link>
             </div>

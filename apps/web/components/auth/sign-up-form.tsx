@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { UseFormReturn } from "react-hook-form";
 import { cn } from "@repo/utils";
@@ -66,7 +66,6 @@ interface SignUpFormProps extends React.ComponentPropsWithoutRef<"div"> {
 
 export function SignUpForm({ shownVersions, className, ...props }: SignUpFormProps) {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const returnUrl = useReturnUrl();
 
   const terms = useTermsAcceptance(shownVersions);
@@ -81,7 +80,7 @@ export function SignUpForm({ shownVersions, className, ...props }: SignUpFormPro
     source: "sign-up",
     schema: signUpSchema,
     defaultValues: {
-      email: searchParams.get("email") ?? "",
+      email: "",
       password: "",
       confirmPassword: "",
     },
@@ -102,8 +101,6 @@ export function SignUpForm({ shownVersions, className, ...props }: SignUpFormPro
       router.push(returnUrl);
     },
   });
-
-  const email = form.watch("email");
 
   if (awaitingCode) {
     return (
@@ -142,7 +139,7 @@ export function SignUpForm({ shownVersions, className, ...props }: SignUpFormPro
               {isSubmitting ? "Creating an account..." : "Sign up"}
             </Button>
           </div>
-          <LoginLink href={authPageHref("/login", { email, returnUrl })} />
+          <LoginLink href={authPageHref("/login", returnUrl)} />
           <OAuthButtons shownVersions={shownVersions} returnUrl={returnUrl} className="mt-4" />
         </form>
       </Form>

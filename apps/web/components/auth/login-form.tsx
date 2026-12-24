@@ -75,8 +75,6 @@ export function LoginForm({
     },
   });
 
-  const email = form.watch("email").trim();
-
   if (notice && BLOCKING_REASONS.has(reason)) {
     return (
       <div className={cn("flex flex-col gap-6", className)} {...props}>
@@ -104,18 +102,17 @@ export function LoginForm({
         <form onSubmit={submit} onMouseDown={keepFocusOnPress} noValidate>
           <div className="flex flex-col gap-6">
             <EmailField control={form.control} name="email" autoFocus />
-            <LoginPasswordField
-              control={form.control}
-              forgotPasswordHref={authPageHref("/forgot-password", { email })}
-            />
+            <LoginPasswordField control={form.control} />
             <AuthFormError form={form} />
             <Button type="submit" className="w-full" disabled={isSubmitting}>
               {isSubmitting ? "Logging in..." : "Login"}
             </Button>
           </div>
-          <SignUpLink href={authPageHref("/sign-up", { email, returnUrl })} />
+          <SignUpLink href={authPageHref("/sign-up", returnUrl)} />
           <OAuthButtons shownVersions={shownVersions} returnUrl={returnUrl} className="mt-4" />
-          {onUseMagicLink && <UseMagicLinkButton onClick={() => onUseMagicLink(email)} />}
+          {onUseMagicLink && (
+            <UseMagicLinkButton onClick={() => onUseMagicLink(form.getValues("email").trim())} />
+          )}
         </form>
       </Form>
     </div>
@@ -174,10 +171,9 @@ function BlockedNotice({ message, supportEmail }: BlockedNoticeProps) {
 
 interface LoginPasswordFieldProps {
   control: Control<LoginValues>;
-  forgotPasswordHref: string;
 }
 
-function LoginPasswordField({ control, forgotPasswordHref }: LoginPasswordFieldProps) {
+function LoginPasswordField({ control }: LoginPasswordFieldProps) {
   return (
     <FormField
       control={control}
@@ -187,7 +183,7 @@ function LoginPasswordField({ control, forgotPasswordHref }: LoginPasswordFieldP
           <div className="flex items-center">
             <FormLabel>Password</FormLabel>
             <Link
-              href={forgotPasswordHref}
+              href="/forgot-password"
               className="text-foreground ml-auto inline-block text-sm underline-offset-4 hover:underline"
             >
               Forgot your password?

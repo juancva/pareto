@@ -292,11 +292,7 @@ describe("updateSession", () => {
       ["/login", "standard", "/portal"],
       ["/login", "admin", "/admin/dashboard"],
       ["/login", undefined, "/portal"],
-      [
-        "/login?email=a%40b.co&return-url=%2Fportal%2Faccount%3Ftab%3D1",
-        "admin",
-        "/portal/account?tab=1",
-      ],
+      ["/login?return-url=%2Fportal%2Faccount%3Ftab%3D1", "admin", "/portal/account?tab=1"],
       ["/login?return-url=https%3A%2F%2Fevil.com", "standard", "/portal"],
       ["/login?return-url=%2Flogin", "standard", "/portal"],
       ["/login?return-url=/.//evil.com", "standard", "/portal"],

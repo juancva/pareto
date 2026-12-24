@@ -8,9 +8,6 @@ vi.mock("@repo/db", () => ({
   createClient: () => ({ auth: { resetPasswordForEmail: mockResetPasswordForEmail } }),
 }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
-vi.mock("next/navigation", () => ({
-  useSearchParams: () => new URLSearchParams(window.location.search),
-}));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
 
 import { reportError } from "@/lib/observability";
@@ -41,11 +38,10 @@ describe("ForgotPasswordForm", () => {
     expect(rejected).toBe(accepted);
   });
 
-  it("takes the email out of the address once it is in the form", () => {
-    window.history.replaceState(null, "", "/forgot-password?email=maria%40example.com&other=1");
+  it("never puts the typed email in the address of the login page", () => {
     render(<ForgotPasswordForm />);
-    expect(screen.getByLabelText("Email")).toHaveValue("maria@example.com");
-    expect(window.location.search).toBe("?other=1");
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "maria@example.com" } });
+    expect(screen.getByRole("link", { name: "Login" })).toHaveAttribute("href", "/login");
   });
 
   it.each([

@@ -126,7 +126,7 @@ function Refusal({
     setIsSigningOut(true);
     await performLogout();
     const returnUrl = `${INVITATION_ROUTE}?token=${encodeURIComponent(code)}`;
-    window.location.replace(authPageHref("/login", { returnUrl }));
+    window.location.replace(authPageHref("/login", returnUrl));
   };
 
   return (

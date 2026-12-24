@@ -69,13 +69,12 @@ it("keeps the typed email when the person changes the way to sign in, both ways"
   expect(screen.getByLabelText("Email")).toHaveValue("ana@example.com");
 });
 
-it("keeps the email of the address both ways, after it left the address", () => {
-  openMagicLink("email=maria%40example.com");
-  expect(window.location.search).toBe("");
-  press("Sign in without password");
-  expect(screen.getByLabelText("Email")).toHaveValue("maria@example.com");
-  press("Use password instead");
-  expect(screen.getByLabelText("Email")).toHaveValue("maria@example.com");
+it("never puts the typed email in the address of another page", () => {
+  openMagicLink();
+  typeEmail("maria@example.com");
+  const addresses = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
+  expect(addresses).toEqual(expect.arrayContaining(["/forgot-password", "/sign-up"]));
+  expect(addresses.join()).not.toContain("maria");
 });
 
 it("keeps the email after the link was sent", async () => {

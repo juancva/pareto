@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
 import { LoginForm } from "@/components/auth/login-form";
 import { MagicLinkForm } from "@/components/auth/magic-link-form";
 import { AuthFormSkeleton } from "@/components/auth/auth-form-skeleton";
@@ -16,8 +15,7 @@ interface LoginToggleProps {
 
 export function LoginToggle({ supportEmail, magicLinkEnabled, shownVersions }: LoginToggleProps) {
   const [authMethod, setAuthMethod] = useState<AuthMethod>("password");
-  const searchParams = useSearchParams();
-  const [email, setEmail] = useState(searchParams.get("email") ?? "");
+  const [email, setEmail] = useState("");
 
   const switchTo = (method: AuthMethod) => (typedEmail: string) => {
     setEmail(typedEmail);
