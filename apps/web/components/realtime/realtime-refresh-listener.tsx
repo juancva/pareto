@@ -2,10 +2,10 @@
 
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { subscribeToBroadcast } from "@repo/hooks";
+import { subscribeToBroadcast, type BroadcastChannel } from "@repo/hooks";
 
 interface RealtimeRefreshListenerProps {
-  channel: string;
+  channel: BroadcastChannel;
   event: string;
   debounceMs?: number;
 }

@@ -105,15 +105,11 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
   }
 
   it("lets the invited person see who invites them and to what, and join with that role", async () => {
-    await service
-      .from("profiles")
-      .update({ first_name: "Ada", last_name: null })
-      .eq("id", owner.id);
     const code = await codeFrom(owner, "admin", `  ${guest.email.toUpperCase()} `);
     expect((await read(guest, code)).data).toEqual({
       organization_name: "Acme",
       org_role: "admin",
-      invited_by: "Ada",
+      invited_by: owner.email,
     });
     expect((await answer(guest, code)).data).toBe(organizationId);
     expect(await roleOf(guest)).toBe("admin");

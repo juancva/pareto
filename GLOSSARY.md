@@ -38,6 +38,10 @@ _Avoid_: Tenant, workspace, team
 The link between one Profile and one Organization, with one Org Role. Closing it removes access and keeps the record; coming back creates another.
 _Avoid_: Seat, assignment
 
+**Invitation**:
+An offer, sent by email, of a Membership with one Org Role. Only the person with that confirmed address can accept it, once, within seven days. Sending it again replaces its link.
+_Avoid_: Invite link, sign-up link
+
 **Org Role**:
 What a Profile may do inside one Organization: owner, admin or member. The same Profile can have a different one in each.
 _Avoid_: Role on its own

@@ -24,6 +24,40 @@ GRANT ALL ON TABLE public.organization_invitations TO service_role;
 
 COMMENT ON TABLE public.organization_invitations IS 'RLS: no client policy; clients use the functions below. The code of the link is kept only as a hash. Declining sets revoked_at too, and the Audit Log tells one from the other.';
 
+-- replaces broadcast_organization_change from 20261224110000_list_my_organizations_live.sql
+CREATE OR REPLACE FUNCTION public.broadcast_organization_change()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_row             jsonb := to_jsonb(COALESCE(NEW, OLD));
+  v_organization_id uuid := COALESCE(v_row->>'organization_id', v_row->>'id')::uuid;
+BEGIN
+  PERFORM realtime.send(
+    jsonb_build_object('event', 'organizations_changed'),
+    'organizations_changed',
+    'user:' || person.id || ':profile',
+    true
+  )
+  FROM (
+    SELECT user_id AS id
+    FROM public.organization_members
+    WHERE organization_id = v_organization_id AND deleted_at IS NULL
+    UNION
+    SELECT (v_row->>'user_id')::uuid
+    UNION
+    SELECT id FROM public.profiles WHERE email = v_row->>'email'
+  ) recipient
+  JOIN public.profiles person ON person.id = recipient.id AND person.is_active;
+
+  RETURN NULL;
+END;
+$function$;
+
+COMMENT ON FUNCTION public.broadcast_organization_change() IS 'Tells every current member, the person who just left and the person invited to read again. It carries no data: an open channel keeps receiving until the session renews. It uses each person''s own topic, so losing a Membership leaves no Organization topic open. Consumers: useMyOrganizations and the invitation page. Topic ACL: "Profile topic owner only".';
+
 CREATE TRIGGER broadcast_organization_change
   AFTER INSERT OR DELETE OR UPDATE ON public.organization_invitations
   FOR EACH ROW EXECUTE FUNCTION public.broadcast_organization_change();
@@ -238,7 +272,7 @@ AS $function$
   SELECT json_build_object(
     'organization_name', o.name,
     'org_role', i.org_role,
-    'invited_by', COALESCE(NULLIF(concat_ws(' ', p.first_name, p.last_name), ''), p.email)
+    'invited_by', p.email
   )
   FROM public.my_open_invitation(p_code) i
   JOIN public.organizations o ON o.id = i.organization_id

@@ -141,10 +141,11 @@ const { object } = await generateObject({ model: provider('primary'), schema: z.
 
 ### Architecture
 
-| Email                                                                                                                   | Path                                                             | Sender                                   |
-| ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------- |
-| Auth (signup confirmation, invitation, recovery, magic link, reauthentication, email change, notice to the old address) | Supabase Auth calls the **Send Email Hook** (ADR-0126)           | `supabase/functions/send-email-hook/`    |
-| Welcome                                                                                                                 | The app asks for it when a signup is complete (`completeSignup`) | `supabase/functions/send-welcome-email/` |
+| Email                                                                                                                   | Path                                                             | Sender                                             |
+| ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------- |
+| Auth (signup confirmation, invitation, recovery, magic link, reauthentication, email change, notice to the old address) | Supabase Auth calls the **Send Email Hook** (ADR-0126)           | `supabase/functions/send-email-hook/`              |
+| Welcome                                                                                                                 | The app asks for it when a signup is complete (`completeSignup`) | `supabase/functions/send-welcome-email/`           |
+| Invitation to an organization                                                                                           | The app asks for it when an Owner or Org Admin invites           | `supabase/functions/send-organization-invitation/` |
 
 Every email leaves through `supabase/functions/_shared/send-email-transport.ts`. The web app sends none.
 
@@ -157,6 +158,8 @@ The hook has a template for every action it accepts. For any other, such as the 
 The app asks for the welcome email when a sign-up link carries `welcome=1`, when the form signs the person in at once, and when a session from an OAuth provider starts less than five minutes after its account was created. Both times come from Supabase Auth. A later sign-in asks for nothing.
 
 `send-welcome-email` verifies the session like the storage functions do and writes only to that user, at the address Supabase Auth returns, once it is confirmed. It takes no parameters and prints no text the user wrote: anyone can sign up with another person's address, so a name in the email would carry a stranger's message. The app waits at most three seconds for it, and a failure is logged without stopping the signup. It sends nothing when `has_welcome_email` finds an earlier one or the `email_welcome_enabled` flag is off. Two requests at the same moment both pass that check, so each send carries the `Idempotency-Key` `welcome-email/<user id>`: for 24 hours Resend sends one email per key and ignores the rest.
+
+`send-organization-invitation` creates the invitation as the caller, through `invite_to_organization()`, and writes to the invited address. It names the inviter by their confirmed address, not by the name they typed. The name of the organization is text a stranger can choose: it stays out of the subject, and its dots, slashes and at signs are broken so that no mail app turns it into a link. The code of the link goes only in the email, never in the answer or the logs. Real environments need email confirmation on (ADR-0144).
 
 `email_logs` holds every email that was sent. The transport writes the row after the send, in the background, so Supabase Auth and the app do not wait for it: recipient, subject, template and provider id, never the body, a link or a token. A row that cannot be written is logged and changes nothing else. Auth emails carry no `user_id`, because Supabase Auth calls the hook before it commits the new user.
 

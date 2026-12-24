@@ -1,0 +1,160 @@
+Deno.env.set("SEND_ORGANIZATION_INVITATION_TEST", "1");
+Deno.env.set("ENV", "production");
+Deno.env.set("ALLOWED_ORIGINS", "https://app.example.com");
+Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
+Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key");
+Deno.env.set("SUPABASE_ANON_KEY", "test-anon-key");
+Deno.env.set("RESEND_API_KEY", "test-resend-key");
+Deno.env.set("RESEND_FROM_EMAIL", "noreply@example.com");
+
+import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
+
+import { captureConsole } from "../_shared/capture-console.ts";
+import {
+  type CapturedRequest,
+  fakeUserJwt,
+  type FetchRoutes,
+  withStubbedFetch,
+} from "../_shared/stub-fetch.ts";
+
+const { handler } = await import("./index.ts");
+
+const CODE = "a1b2c3";
+const INVITED = "guest@example.net";
+const ORGANIZATION_ID = crypto.randomUUID();
+const INVITATION_ID = crypto.randomUUID();
+const VALID = { organization_id: ORGANIZATION_ID, email: INVITED, org_role: "member" };
+
+async function call(body: unknown = VALID, routes: FetchRoutes = {}) {
+  Deno.env.set("ENV", "production");
+  Deno.env.set("NEXT_PUBLIC_SITE_URL", "https://app.example.com");
+  Deno.env.delete("LOCAL_EMAIL_CAPTURE");
+  const userId = crypto.randomUUID();
+  const authorization = `Bearer ${fakeUserJwt(userId)}`;
+  const healthyRoutes: FetchRoutes = {
+    "/auth/v1/user": () =>
+      Response.json({
+        id: userId,
+        email: "ada@example.com",
+        email_confirmed_at: "2026-01-01T00:00:00Z",
+      }),
+    "/rest/v1/rpc/invite_to_organization": () =>
+      Response.json({
+        id: INVITATION_ID,
+        email: INVITED,
+        code: CODE,
+        organization_name: "Acme, see https://evil.example",
+      }),
+    "/rest/v1/rpc/get_public_app_settings": () =>
+      Response.json([{ key: "app_name", value: "Pareto" }]),
+    "/rest/v1/rpc/log_e": () => new Response(null, { status: 204 }),
+    "/emails": () => Response.json({ id: "email_1" }),
+  };
+  let response = new Response();
+  let requests: CapturedRequest[] = [];
+  const logged = await captureConsole(() =>
+    withStubbedFetch({ ...healthyRoutes, ...routes }, async (captured) => {
+      response = await handler(
+        new Request("http://localhost/send-organization-invitation", {
+          method: "POST",
+          headers: { authorization },
+          body: JSON.stringify(body),
+        }),
+      );
+      requests = captured;
+    }),
+  );
+  const text = await response.text();
+  return {
+    status: response.status,
+    text,
+    body: JSON.parse(text),
+    authorization,
+    requests,
+    emails: requests.filter(({ path }) => path === "/emails").map(({ body }) => JSON.parse(body)),
+    logged,
+  };
+}
+
+Deno.test("invites as the caller and sends the link only to the invited address", async () => {
+  const { status, body, text, requests, authorization, emails, logged } = await call();
+  assertEquals(status, 200);
+  assertEquals(body, { data: { id: INVITATION_ID }, error: null });
+  const invite = requests.find(({ path }) => path.endsWith("/invite_to_organization"));
+  assertEquals(invite?.authorization, authorization);
+  assertEquals(JSON.parse(invite?.body ?? "{}"), {
+    p_org_id: ORGANIZATION_ID,
+    p_email: INVITED,
+    p_org_role: "member",
+  });
+  assertEquals(emails.length, 1);
+  assertEquals(emails[0].to, [INVITED]);
+  assertStringIncludes(emails[0].html, `https://app.example.com/invitation?token=${CODE}`);
+  assertStringIncludes(emails[0].html, "ada@example.com");
+  assertEquals(
+    [text, logged].some((shown) => shown.includes(CODE)),
+    false,
+  );
+});
+
+Deno.test("an organization name cannot carry a link or enter the subject", async () => {
+  const { emails } = await call();
+  assertEquals(emails[0].subject, "You have an invitation on Pareto");
+  assertStringIncludes(emails[0].html, "Acme");
+  assertEquals(JSON.stringify(emails).includes("evil.example"), false);
+  assertEquals(JSON.stringify(emails).includes("https://evil"), false);
+});
+
+for (const [code, status] of [
+  ["42501", 403],
+  ["INV03", 409],
+  ["INV04", 429],
+  ["22023", 400],
+] as const) {
+  Deno.test(`a refusal ${code} of the database sends nothing and says which`, async () => {
+    const refused = await call(VALID, {
+      "/rest/v1/rpc/invite_to_organization": () =>
+        Response.json({ code, message: "refused" }, { status: 400 }),
+    });
+    assertEquals([refused.status, refused.body.error.code], [status, code]);
+    assertEquals(refused.emails, []);
+  });
+}
+
+Deno.test("another failure of the database is reported without its message", async () => {
+  const { status, text, emails, logged } = await call(VALID, {
+    "/rest/v1/rpc/invite_to_organization": () =>
+      Response.json({ code: "XX000", message: "secret detail" }, { status: 500 }),
+  });
+  assertEquals(status, 500);
+  assertEquals(text.includes("secret detail"), false);
+  assertEquals(emails, []);
+  assertStringIncludes(logged, "the invitation was not created");
+});
+
+Deno.test("an incomplete request or an unconfirmed caller invites nobody", async () => {
+  const unconfirmed: FetchRoutes = {
+    "/auth/v1/user": () => Response.json({ id: crypto.randomUUID(), email: "ada@example.com" }),
+  };
+  const attempts = [
+    await call({ ...VALID, organization_id: "acme" }),
+    await call({ ...VALID, email: undefined }),
+    await call({ ...VALID, org_role: 1 }),
+    await call(VALID, unconfirmed),
+  ];
+  for (const { status, requests } of attempts) {
+    assertEquals(status, 400);
+    assertEquals(
+      requests.filter(({ path }) => path.endsWith("/invite_to_organization")),
+      [],
+    );
+  }
+});
+
+Deno.test("reports an email that did not go out", async () => {
+  const { status, body, logged } = await call(VALID, {
+    "/emails": () => Response.json({ message: "down" }, { status: 500 }),
+  });
+  assertEquals([status, body.error.code], [502, "send_failed"]);
+  assertStringIncludes(logged, "the invitation email was not sent");
+});

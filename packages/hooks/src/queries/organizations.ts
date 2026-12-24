@@ -33,3 +33,26 @@ export function myOrganizationsQueryOptions(client: ParetoClient) {
     },
   });
 }
+
+export interface MyInvitation {
+  organizationName: string;
+  orgRole: OrgRole;
+  invitedBy: string;
+}
+
+const myInvitationSchema = z.object({
+  organization_name: z.string(),
+  org_role: z.enum(ORG_ROLES),
+  invited_by: z.string(),
+});
+
+export async function readMyInvitation(client: ParetoClient, code: string): Promise<MyInvitation> {
+  const { data, error } = await client.rpc("get_my_invitation", { p_code: code });
+  if (error) throw toAppError(error);
+  const { organization_name, org_role, invited_by } = parseReply(
+    myInvitationSchema,
+    data,
+    "get_my_invitation",
+  );
+  return { organizationName: organization_name, orgRole: org_role, invitedBy: invited_by };
+}

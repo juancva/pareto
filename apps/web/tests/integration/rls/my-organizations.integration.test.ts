@@ -132,6 +132,25 @@ describe.skipIf(!RUN)("the organizations of a person (integration)", () => {
     expect(await toldBy(change)).toEqual(["ana", "ben"]);
   });
 
+  it("tells the invited person too when an invitation changes", async () => {
+    const { data } = await service.auth.admin.getUserById(idOf("outsider"));
+    const invitation = {
+      organization_id: shared,
+      email: data.user!.email!,
+      org_role: "member",
+      code_hash: `\\x${randomUUID().replaceAll("-", "")}`,
+      expires_at: new Date().toISOString(),
+    };
+    const invite = () => service.from("organization_invitations").insert(invitation);
+    const revoke = () =>
+      service
+        .from("organization_invitations")
+        .update({ revoked_at: new Date().toISOString() })
+        .eq("organization_id", shared);
+    expect(await toldBy(invite)).toEqual(["ana", "ben", "outsider"]);
+    expect(await toldBy(revoke)).toEqual(["ana", "ben", "outsider"]);
+  });
+
   it("stays quiet when a name is saved without a change", async () => {
     const save = () => service.from("organizations").update({ name: "Same" }).eq("id", shared);
     await save();

@@ -32,6 +32,8 @@ export function openOrganizationRoot(pathname: string): string | null {
   return ORGANIZATION_ROOT.exec(pathname)?.[0] ?? null;
 }
 
+export const INVITATION_ROUTE = "/invitation";
+
 export const AUTH_ROUTES = {
   logout: "/logout",
 } as const;
