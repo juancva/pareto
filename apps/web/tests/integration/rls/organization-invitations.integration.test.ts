@@ -95,15 +95,38 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     });
   const roleOf = (person: Person) => orgRoleOf(service, organizationId, person.id);
 
-  const pretendSent = (count: number, emailOf: (n: number) => string, from = organizationId) =>
+  const pretendSent = ({
+    emails,
+    from = organizationId,
+    ago = "0 hours",
+  }: {
+    emails: string[];
+    from?: string;
+    ago?: string;
+  }) =>
     runSqlLocally(`
       insert into public.organization_invitations
-        (organization_id, email, org_role, code_hash, expires_at, revoked_at)
-      values ${Array.from(
-        { length: count },
-        (_, n) => `('${from}', ${emailOf(n)}, 'member', sha256('${randomUUID()}'), now(), now())`,
-      ).join(", ")}
+        (organization_id, email, org_role, code_hash, expires_at, revoked_at, created_at)
+      values ${emails
+        .map(
+          (email) =>
+            `('${from}', '${email}', 'member', sha256('${randomUUID()}'), now(), now(), now() - interval '${ago}')`,
+        )
+        .join(", ")}
     `);
+  const strangers = (count: number) =>
+    Array.from({ length: count }, () => `${randomUUID()}@example.com`);
+  const guestTimes = (count: number) => Array.from({ length: count }, () => guest.email);
+
+  async function anotherOrganization(): Promise<string> {
+    const id = randomUUID();
+    organizationIds.push(id);
+    const { error } = await service
+      .from("organizations")
+      .insert({ id, name: "Other", slug: `invite-${id}` });
+    if (error) throw new Error(`organization fixture failed: ${error.message}`);
+    return id;
+  }
 
   async function auditActions() {
     const { data } = await service
@@ -257,6 +280,15 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
   it("replaces the link and the role when it is sent again", async () => {
     const first = await codeFrom(owner, "member");
     const second = await codeFrom(admin, "admin");
+    const { data: sends } = await service
+      .from("organization_invitations")
+      .select("org_role, revoked_at")
+      .eq("organization_id", organizationId)
+      .order("created_at");
+    expect(sends).toEqual([
+      { org_role: "member", revoked_at: expect.any(String) },
+      { org_role: "admin", revoked_at: null },
+    ]);
     expect((await answer(guest, first)).error?.code).toBe(CLOSED);
     expect((await pending(owner)).data).toMatchObject([{ email: guest.email, org_role: "admin" }]);
     expect((await answer(guest, second)).data).toBe(organizationId);
@@ -288,22 +320,41 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
   });
 
   it("sends at most twenty an hour for the whole organization, resends included", async () => {
-    pretendSent(19, (n) => `'person-${n}@example.com'`);
+    pretendSent({ emails: strangers(20), ago: "61 minutes" });
+    pretendSent({ emails: strangers(19) });
     await codeFrom(owner);
     expect((await invite(owner)).error?.code).toBe("INV04");
     expect((await invite(admin, "member", "other@example.com")).error?.code).toBe("INV04");
   });
 
   it("sends at most ten a day to one address, whichever organization asks", async () => {
-    const elsewhere = randomUUID();
-    organizationIds.push(elsewhere);
-    await service
-      .from("organizations")
-      .insert({ id: elsewhere, name: "Other", slug: `invite-${elsewhere}` });
-    pretendSent(9, () => `'${guest.email}'`, elsewhere);
+    const elsewhere = await anotherOrganization();
+    pretendSent({ emails: guestTimes(10), from: elsewhere, ago: "25 hours" });
+    pretendSent({ emails: guestTimes(9), from: elsewhere });
     await codeFrom(owner);
-    expect((await invite(owner)).error?.code).toBe("INV04");
-    expect((await invite(owner, "member", "other@example.com")).error).toBeNull();
+    expect((await invite(owner)).error?.code).toBe("INV05");
+    expect((await invite(owner, "member", strangers(1)[0])).error).toBeNull();
+  });
+
+  it("lets one organization use only three of those ten, resends included", async () => {
+    pretendSent({ emails: guestTimes(3), ago: "25 hours" });
+    for (const _ of [1, 2, 3]) await codeFrom(owner);
+    expect((await invite(owner)).error?.code).toBe("INV05");
+  });
+
+  it("counts again after waiting for another organization that invites the same address", async () => {
+    const elsewhere = await anotherOrganization();
+    pretendSent({ emails: guestTimes(9), from: elsewhere });
+    const tenth = commitOnceSomeoneWaits(`
+      select pg_advisory_xact_lock(hashtextextended('invitation:${guest.email}', 0));
+      insert into public.organization_invitations (organization_id, email, org_role, code_hash, expires_at)
+      values ('${elsewhere}', '${guest.email}', 'member', sha256('${randomUUID()}'), now())
+    `);
+    const [eleventh] = await Promise.all([
+      vi.waitUntil(isHoldingItsLocks, { timeout: 5_000 }).then(() => invite(owner)),
+      tenth,
+    ]);
+    expect(eleventh.error?.code).toBe("INV05");
   });
 
   it("does not bring back a person who was removed or left after it was sent", async () => {
@@ -313,10 +364,33 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
       p_org_id: organizationId,
       p_user_id: guest.id,
     });
+    expect((await pending(owner)).data).toEqual([]);
     expect((await answer(guest, code)).error?.code).toBe(CLOSED);
     expect(await roleOf(guest)).toBeNull();
 
     expect((await answer(guest, await codeFrom(owner))).data).toBe(organizationId);
+  });
+
+  it("does not bring them back when the removal began before the invitation", async () => {
+    await setMembership(service, organizationId, guest.id, "member");
+    runSqlLocally(`
+      begin;
+      insert into public.organization_invitations
+        (organization_id, email, org_role, invited_by, code_hash, expires_at, created_at)
+      values ('${organizationId}', '${guest.email}', 'member', '${owner.id}', sha256('early'), now() + interval '1 day', now() + interval '1 second');
+      update public.organization_members set deleted_at = now() where user_id = '${guest.id}';
+      commit;
+    `);
+    expect((await pending(owner)).data).toEqual([]);
+  });
+
+  it("tells a former member that an invitation is for another person", async () => {
+    const code = await codeFrom(owner);
+    await owner.client.rpc("remove_organization_member", {
+      p_org_id: organizationId,
+      p_user_id: member.id,
+    });
+    expect((await read(member, code)).error?.code).toBe(FOR_ANOTHER);
   });
 
   it("tells the ones that still work from the ones that need sending again", async () => {
@@ -352,6 +426,21 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     ]);
     expect(accepted.error?.code).toBe("28000");
     expect(await roleOf(guest)).toBeNull();
+  });
+
+  it("waits for a deactivation that holds the organization, without a deadlock", async () => {
+    const code = await codeFrom(owner);
+    const deactivation = commitOnceSomeoneWaits(
+      `select 1 from public.organizations where id = '${organizationId}' for no key update`,
+      `set local app.bypass_columns = 'is_active,deactivated_at';
+       set local lock_timeout = '3s';
+       update public.profiles set is_active = false, deactivated_at = now() where id = '${guest.id}'`,
+    );
+    const [accepted] = await Promise.all([
+      vi.waitUntil(isHoldingItsLocks, { timeout: 5_000 }).then(() => answer(guest, code)),
+      deactivation,
+    ]);
+    expect(accepted.error?.code).toBe("28000");
   });
 
   it("joins once when the same person accepts twice at the same time", async () => {

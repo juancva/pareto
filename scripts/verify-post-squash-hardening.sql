@@ -56,6 +56,7 @@ DECLARE
     'public.has_other_active_owner(uuid, uuid)',
     'public.keep_file_in_owner_folder()',
     'public.broadcast_organization_change()',
+    'public.close_invitations_of_former_member()',
     'public.lock_organization_to_invite(uuid)',
     'public.can_be_used(public.organization_invitations)',
     'public.my_open_invitation(text)'

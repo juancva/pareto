@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { errorText } from "@repo/db/errors";
+import { errorText, toAppError } from "@repo/db/errors";
 import { personalChannel, useAnswerInvitation, type MyInvitation } from "@repo/hooks";
 import type { OrgRole } from "@repo/types/auth";
 
@@ -41,14 +41,20 @@ export function InvitationCard({ code, email, reading }: InvitationCardProps) {
       {
         onSuccess: (organizationId) =>
           router.replace(organizationId ? organizationRoot(organizationId) : PORTAL_ROUTES.home),
-        onError: () => router.refresh(),
+        onError: (failure) => {
+          if (toAppError(failure).code !== "network") router.refresh();
+        },
       },
     );
 
   return (
     <Card>
       {!isBusy && (
-        <RealtimeRefreshListener channel={personalChannel} event="organizations_changed" />
+        <RealtimeRefreshListener
+          channel={personalChannel}
+          event="organizations_changed"
+          alsoOnConnect
+        />
       )}
       {"invitation" in reading ? (
         <>

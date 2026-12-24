@@ -106,11 +106,12 @@ Deno.test("an organization name cannot carry a link or enter the subject", async
   assertEquals(JSON.stringify(emails).includes("https://evil"), false);
 });
 
-for (const [code, status] of [
-  ["42501", 403],
-  ["INV03", 409],
-  ["INV04", 429],
-  ["22023", 400],
+for (const [code, status, retryAfter] of [
+  ["42501", 403, null],
+  ["INV03", 409, null],
+  ["INV04", 429, "3600"],
+  ["INV05", 429, "86400"],
+  ["22023", 400, null],
 ] as const) {
   Deno.test(`a refusal ${code} of the database sends nothing and says which`, async () => {
     const refused = await call(VALID, {
@@ -119,7 +120,7 @@ for (const [code, status] of [
     });
     assertEquals([refused.status, refused.body.error.code], [status, code]);
     assertEquals(refused.emails, []);
-    assertEquals(refused.headers.get("retry-after"), code === "INV04" ? "3600" : null);
+    assertEquals(refused.headers.get("retry-after"), retryAfter);
   });
 }
 

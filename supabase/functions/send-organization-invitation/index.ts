@@ -19,7 +19,10 @@ const STATUS_OF_REFUSAL: Record<string, number> = {
   "42501": 403,
   INV03: 409,
   INV04: 429,
+  INV05: 429,
 };
+
+const SECONDS_TO_WAIT: Record<string, string> = { INV04: "3600", INV05: "86400" };
 
 type Invitation = Record<"id" | "email" | "code" | "organization_name", string>;
 
@@ -70,7 +73,8 @@ async function invite(call: UserCall): Promise<Response> {
     const status = STATUS_OF_REFUSAL[error.code];
     if (status) {
       const refusal = fail(error.code, error.message, status);
-      if (status === 429) refusal.headers.set("Retry-After", "3600");
+      const wait = SECONDS_TO_WAIT[error.code];
+      if (wait) refusal.headers.set("Retry-After", wait);
       return refusal;
     }
     trackError("the invitation was not created", { user_id: userId, code: error.code });

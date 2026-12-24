@@ -13,7 +13,9 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, refresh }) }));
 vi.mock("@repo/db", () => ({ createClient: () => ({ rpc }) }));
 vi.mock("@/lib/auth/logout", () => ({ performLogout }));
 vi.mock("@/components/realtime/realtime-refresh-listener", () => ({
-  RealtimeRefreshListener: () => <span>live</span>,
+  RealtimeRefreshListener: ({ alsoOnConnect }: { alsoOnConnect?: boolean }) => (
+    <span>{alsoOnConnect ? "live from the start" : "live"}</span>
+  ),
 }));
 
 import { InvitationCard, type InvitationReading } from "@/components/organizations/invitation-card";
@@ -37,6 +39,7 @@ describe("InvitationCard", () => {
     render(card(OPEN));
     expect(screen.getByRole("heading", { name: "Join Acme" })).toBeInTheDocument();
     expect(screen.getByText(/ada@example.com invited you to be an admin/)).toBeInTheDocument();
+    expect(screen.getByText("live from the start")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Accept invitation" }));
     await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith(`/portal/o/${ID}`));
@@ -46,7 +49,7 @@ describe("InvitationCard", () => {
     });
     expect(screen.getByRole("button", { name: "One moment..." })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Accept invitation" })).not.toBeInTheDocument();
-    expect(screen.queryByText("live")).not.toBeInTheDocument();
+    expect(screen.queryByText(/^live/)).not.toBeInTheDocument();
   });
 
   it("goes to the landing page on decline", async () => {
@@ -65,6 +68,17 @@ describe("InvitationCard", () => {
     expect(screen.getByRole("button", { name: "Accept invitation" })).toBeEnabled();
     expect(replace).not.toHaveBeenCalled();
     expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("does not reload the page while there is no connection", async () => {
+    rpc.mockResolvedValue({
+      data: null,
+      error: { code: "", message: "TypeError: Failed to fetch" },
+    });
+    render(card(OPEN));
+    fireEvent.click(screen.getByRole("button", { name: "Accept invitation" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Network error");
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("offers no answer for an invitation that is closed", () => {

@@ -17,7 +17,7 @@ export function runSqlLocally(sql: string): string {
   return execFileSync("docker", psqlArguments(), { ...OPTIONS, input: sql }).trim();
 }
 
-export function commitOnceSomeoneWaits(sql: string): Promise<void> {
+export function commitOnceSomeoneWaits(sql: string, sqlOnceTheyWait = ""): Promise<void> {
   return new Promise((done, fail) => {
     const session = execFile("docker", psqlArguments(), OPTIONS, (error) =>
       error ? fail(error) : done(),
@@ -39,6 +39,7 @@ export function commitOnceSomeoneWaits(sql: string): Promise<void> {
         end loop;
         raise exception 'nobody waited for this transaction';
       end $$;
+      ${sqlOnceTheyWait};
       commit;
     `);
   });
