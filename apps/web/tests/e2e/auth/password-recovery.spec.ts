@@ -9,10 +9,11 @@ import {
   evalJs,
   close,
 } from "./helpers/agent-browser";
-import { clearMailpit, getEmailLink } from "./helpers/mailpit";
+import { clearMailpit, getEmailLink, waitForEmailTo } from "./helpers/mailpit";
 import { createAdminClient } from "./helpers/supabase-admin";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { runSqlLocally } from "@/tests/utils/run-sql";
 import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("E2E");
@@ -62,7 +63,7 @@ describe.skipIf(!RUN)("Password recovery E2E (TC007)", () => {
   });
 
   it(
-    "resets password via real recovery email and shows success",
+    "resets password via real recovery email, shows success and tells the person by email",
     async () => {
       const email = `recovery-e2e-${RUN_ID}@example.com`;
       const createRes = await adminClient.auth.admin.createUser({
@@ -76,6 +77,10 @@ describe.skipIf(!RUN)("Password recovery E2E (TC007)", () => {
         );
       }
       createdUserId = createRes.data.user.id;
+
+      runSqlLocally(
+        `update auth.users set email_confirmed_at = now() - interval '1 day' where id = '${createdUserId}'`,
+      );
 
       const startedAt = new Date();
 
@@ -106,6 +111,7 @@ describe.skipIf(!RUN)("Password recovery E2E (TC007)", () => {
         .poll(() => evalJs("document.body.innerText"), { timeout: 20_000, interval: 200 })
         .toContain("Password updated");
       await waitForUrlContains("/portal/o/", 20_000);
+      await waitForEmailTo(email, { since: startedAt, subjectIncludes: "password was changed" });
     },
     E2E_TEST_TIMEOUT_MS,
   );

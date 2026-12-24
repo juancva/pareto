@@ -20,6 +20,7 @@ import MagicLinkEmail from "./templates/magic-link.tsx";
 import PasswordResetEmail from "./templates/password-reset.tsx";
 import EmailChangeEmail from "./templates/email-change.tsx";
 import EmailChangedEmail from "./templates/email-changed.tsx";
+import PasswordChangedEmail from "./templates/password-changed.tsx";
 import InviteEmail from "./templates/invite.tsx";
 import ReauthenticationEmail from "./templates/reauthentication.tsx";
 
@@ -33,7 +34,11 @@ const DEDUP_TTL_MS = 5 * 60 * 1000;
 const dedupStore = new Map<string, number>();
 
 type SendEmailHookPayload = {
-  user: { email: string; new_email: string | undefined };
+  user: {
+    email: string;
+    new_email: string | undefined;
+    email_confirmed_at: string | undefined;
+  };
   email_data: {
     token: string | undefined;
     token_hash: string;
@@ -58,10 +63,17 @@ type EmailPlan = {
 };
 
 const EMAIL_CHANGED_NOTICE = "email_changed_notification";
+const PASSWORD_CHANGED_NOTICE = "password_changed_notification";
+const SIGN_UP_WINDOW_MS = 60 * 60 * 1000;
 const CODE_ACTIONS = ["signup", "reauthentication"] as const;
 
 type CodeAction = (typeof CODE_ACTIONS)[number];
-type EmailAction = LinkAction | CodeAction | typeof EMAIL_CHANGED_NOTICE;
+type Notice = typeof EMAIL_CHANGED_NOTICE | typeof PASSWORD_CHANGED_NOTICE;
+type EmailAction = LinkAction | CodeAction | Notice;
+
+function isNotice(action: string): action is Notice {
+  return action === EMAIL_CHANGED_NOTICE || action === PASSWORD_CHANGED_NOTICE;
+}
 
 function isCodeAction(action: string): action is CodeAction {
   return CODE_ACTIONS.some((known) => known === action);
@@ -77,6 +89,8 @@ function missingField(user: Record<string, unknown>, emailData: Record<string, u
   switch (emailData.email_action_type) {
     case EMAIL_CHANGED_NOTICE:
       return isFilled(emailData.old_email) ? null : "missing_old_email";
+    case PASSWORD_CHANGED_NOTICE:
+      return null;
     case "signup":
     case "reauthentication":
       return isFilled(emailData.token) ? null : "missing_token";
@@ -102,7 +116,7 @@ function validatePayload(
   if (!isRecord(emailData) || typeof action !== "string") {
     return { ok: false, status: 400, reason: "missing_action_type" };
   }
-  if (!isLinkAction(action) && !isCodeAction(action) && action !== EMAIL_CHANGED_NOTICE) {
+  if (!isLinkAction(action) && !isCodeAction(action) && !isNotice(action)) {
     return { ok: false, status: 422, reason: "no_template_for_action", action };
   }
   const missing = missingField(user, emailData);
@@ -110,7 +124,11 @@ function validatePayload(
   return {
     ok: true,
     payload: {
-      user: { email: user.email, new_email: textOrNothing(user.new_email) },
+      user: {
+        email: user.email,
+        new_email: textOrNothing(user.new_email),
+        email_confirmed_at: textOrNothing(user.email_confirmed_at),
+      },
       email_data: {
         token: textOrNothing(emailData.token),
         token_hash: textOrNothing(emailData.token_hash) ?? "",
@@ -165,6 +183,26 @@ function planEmailChangedNotice({ user, email_data }: SendEmailHookPayload): Ema
         logoUrl,
         supportEmail: supportEmail || undefined,
         newEmail: user.email,
+      }),
+    }),
+  };
+}
+
+function isFinishingSignUp({ user, email_data }: SendEmailHookPayload): boolean {
+  if (email_data.email_action_type !== PASSWORD_CHANGED_NOTICE) return false;
+  return Date.now() - Date.parse(user.email_confirmed_at ?? "") < SIGN_UP_WINDOW_MS;
+}
+
+function planPasswordChangedNotice({ user }: SendEmailHookPayload): EmailPlan {
+  return {
+    recipient: user.email,
+    dedupKey: `${user.email}:${PASSWORD_CHANGED_NOTICE}`,
+    compose: ({ appName, logoUrl, supportEmail }) => ({
+      subject: "Your password was changed",
+      element: React.createElement(PasswordChangedEmail, {
+        appName,
+        logoUrl,
+        supportEmail: supportEmail || undefined,
       }),
     }),
   };
@@ -236,6 +274,8 @@ function planEmails(payload: SendEmailHookPayload): EmailPlan[] {
   switch (action) {
     case EMAIL_CHANGED_NOTICE:
       return [planEmailChangedNotice(payload)];
+    case PASSWORD_CHANGED_NOTICE:
+      return [planPasswordChangedNotice(payload)];
     case "signup":
     case "reauthentication":
       return [planCodeEmail(payload, action)];
@@ -314,6 +354,11 @@ export async function handler(req: Request): Promise<Response> {
     return jsonResponse(status, { error: reason });
   }
   const action = validated.payload.email_data.email_action_type;
+
+  if (isFinishingSignUp(validated.payload)) {
+    logger.info(SOURCE, "no notice for the password of a new account", { action });
+    return jsonResponse(200, {});
+  }
 
   const now = Date.now();
   if (dedupStore.size > 256) pruneExpired(dedupStore, now, DEDUP_TTL_MS);

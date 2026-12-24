@@ -51,7 +51,7 @@ A hosted project does not read these values from the file by itself. Check them 
 
    `NEXT_PUBLIC_SITE_URL` is the address of the app: the links in the emails are built from it. Without `ALLOWED_ORIGINS` `send-welcome-email` and `send-organization-invitation` do not start. No email value goes in Vercel.
 
-4. **Auth emails.** In the dashboard open Authentication, Hooks, Send Email, enter the URL of `send-email-hook` and the same `SEND_EMAIL_HOOK_SECRET`. Turn on the "Email address changed" security notification too, or the old address gets no notice when an account changes email: `config.toml` turns it on only for local.
+4. **Auth emails.** In the dashboard open Authentication, Hooks, Send Email, enter the URL of `send-email-hook` and the same `SEND_EMAIL_HOOK_SECRET`. Turn on the "Email address changed" and "Password changed" security notifications too, or nobody is told when an account changes email or password: `config.toml` turns them on only for local.
 
 5. **Check.** Reset the password of a real account. The mail arrives from your domain with your app name, and the link opens your app.
 

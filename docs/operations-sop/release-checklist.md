@@ -56,7 +56,7 @@ Run it before a production deploy, and the smoke test right after. Before the fi
 - [ ] The `app_role` hook and the send-email hook are enabled in the dashboard. Without the second, the email of a sign-up brings a link instead of the code and nobody can finish
 - [ ] The email code has 6 digits and expires in 3600 seconds in the dashboard: the sign-up page accepts only 6 (ADR-0145)
 - [ ] "Confirm email" and "Secure email change" are both on in the dashboard. Without either one, a stolen session can move the account to another address. Without the first, a stranger can register an invited address (ADR-0144)
-- [ ] The "Email address changed" notification is on in the dashboard
+- [ ] The "Email address changed" and "Password changed" notifications are on in the dashboard
 - [ ] The sending domain is verified in Resend, with SPF, DKIM and DMARC
 - [ ] The project has its first admin. Every sign-up is `standard` and only an admin can change a role, so the first one is made by hand, once. Sign up in the app with your own address, confirm it and log in; with sign-up closed, create the account in the Supabase dashboard instead. Then run this in the SQL editor of the production project, and log out and in again. It returns one row; with none, nothing changed. Name every later admin in `/admin/users`
 

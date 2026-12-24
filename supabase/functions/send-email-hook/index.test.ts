@@ -359,7 +359,35 @@ for (const action of ["signup", "reauthentication"]) {
   });
 }
 
-for (const action of ["password_changed_notification", "mfa_factor_enrolled_notification"]) {
+const passwordChanged = (email: string, confirmedMinutesAgo: number) => ({
+  user: {
+    email,
+    email_confirmed_at: new Date(Date.now() - confirmedMinutesAgo * 60_000).toISOString(),
+  },
+  email_data: {
+    token_hash: "",
+    email_action_type: "password_changed_notification",
+    site_url: "http://x",
+  },
+});
+
+Deno.test("after a password change the person gets the notice, without a link", async () => {
+  const { status, emails } = await deliver(passwordChanged("changed@example.com", 61));
+  assertEquals(status, 200);
+  assertEquals(
+    emails.map(({ to, subject }) => [to, subject]),
+    [[["changed@example.com"], "Your password was changed"]],
+  );
+  assertEquals(emails[0].html.includes("token_hash"), false);
+});
+
+Deno.test("the password chosen while signing up sends no notice", async () => {
+  const { status, emails } = await deliver(passwordChanged("new@example.com", 1));
+  assertEquals(status, 200);
+  assertEquals(emails, []);
+});
+
+for (const action of ["phone_changed_notification", "mfa_factor_enrolled_notification"]) {
   Deno.test(`${action} has no template: it says so and sends nothing`, async () => {
     let answer: Awaited<ReturnType<typeof deliver>> | undefined;
     const logged = await captureConsole(async () => {
