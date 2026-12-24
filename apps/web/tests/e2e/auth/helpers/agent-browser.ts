@@ -3,7 +3,8 @@ import { spawn } from "node:child_process";
 const BIN = process.env.AGENT_BROWSER_BIN ?? "agent-browser";
 const DEFAULT_TIMEOUT_MS = Number(process.env.AGENT_BROWSER_TIMEOUT_MS ?? "15000");
 
-const TRANSIENT_DAEMON_RE = /Connection refused|daemon may be busy|daemon.*unresponsive/i;
+const TRANSIENT_DAEMON_RE =
+  /Connection refused|Failed to connect: No such file|daemon may be busy|daemon.*unresponsive/i;
 
 interface RunOptions {
   stateFile?: string;
