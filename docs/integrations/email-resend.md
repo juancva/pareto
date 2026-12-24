@@ -5,7 +5,7 @@ How to set email up and what the provider does not tell you. How the code is bui
 ## Two things that fail silently
 
 1. **An unverified domain.** Until you add a domain to Resend and verify it, mail reaches only the address that owns the Resend account. Sends to anyone else return success and never arrive.
-2. **The auth hook in production.** `supabase/config.toml` turns it on only for local Supabase. In a hosted project you turn it on by hand (below). Until then Supabase sends its own unbranded mail, capped at about 2 per hour, and the third user of the hour gets nothing.
+2. **The auth hook in production.** `supabase/config.toml` turns it on only for local Supabase. In a hosted project you turn it on by hand (below). Until then nobody can finish a sign-up, because the code comes only from our email (ADR-0145), and Supabase sends its own unbranded mail, capped at about 2 per hour, and the third user of the hour gets nothing.
 
 ## Limits
 

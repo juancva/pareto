@@ -40,7 +40,8 @@ export function ConfirmEmailDialog({
           <AlertDialogDescription>
             Change email from <span className="text-foreground font-medium">{currentEmail}</span> to{" "}
             <span className="text-foreground font-medium">{newEmail}</span>? This takes effect
-            immediately. The user is not notified.
+            immediately and removes the user&apos;s linked Google, GitHub or Apple access. The user
+            is not notified.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

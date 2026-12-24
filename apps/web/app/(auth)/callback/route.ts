@@ -3,10 +3,10 @@ import { logVisitorError } from "@/lib/logging/log-visitor-error";
 import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import { resolveDestination, getAppRoleClaim } from "@/lib/auth/resolve-destination";
 import { canBeAuthCode } from "@/lib/auth/confirm-link";
-import { completeSignup } from "@/lib/auth/complete-signup";
 import { reportFailedExchange } from "@/lib/auth/report-failed-exchange";
 import { recordOAuthConsent } from "@/lib/auth/record-oauth-consent";
 import { SHOWN_TERMS_COOKIE } from "@/lib/auth/shown-terms-cookie";
+import { welcomeProviderAccount } from "@/lib/auth/welcome-provider-account";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { type NextRequest } from "next/server";
@@ -48,13 +48,7 @@ export async function GET(request: NextRequest) {
   const { data, error } = await supabase.auth.exchangeCodeForSession(code);
 
   if (!error) {
-    await completeSignup({
-      flags: searchParams,
-      requestHeaders: request.headers,
-      supabase,
-      session: data.session,
-      source: "auth/callback",
-    });
+    await welcomeProviderAccount(supabase, data.session);
     await recordOAuthConsent({ supabase, versionsFromCookie, requestHeaders: request.headers });
     const role = await getAppRoleClaim(supabase);
     redirect(await resolveDestination({ role, returnUrl: next, supabase }));

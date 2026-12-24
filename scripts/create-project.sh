@@ -12,6 +12,7 @@ PARETO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 source "$PARETO_DIR/scripts/local-ports.sh"
 PROJECT_NAME="${1:-}"
 CREATE_GITHUB=true
+IS_NEW_REPO=false
 
 shift || true
 for arg in "$@"; do
@@ -170,13 +171,15 @@ echo "Created initial commit on main."
 if $CREATE_GITHUB; then
   echo ""
   echo "=== Step 4: Creating GitHub repo ==="
-  gh repo create "$PROJECT_NAME" --private --source=. --push 2>/dev/null || {
+  if gh repo create "$PROJECT_NAME" --private --source=. --push 2>/dev/null; then
+    IS_NEW_REPO=true
+  else
     echo "Repo may already exist. Connecting..."
     GH_USER=$(gh api user --jq '.login')
     git remote add origin "https://github.com/$GH_USER/$PROJECT_NAME.git" 2>/dev/null || \
       git remote set-url origin "https://github.com/$GH_USER/$PROJECT_NAME.git"
     git push -u origin main
-  }
+  fi
   git checkout -b dev >/dev/null 2>&1
   git push -u origin dev 2>/dev/null
   echo "Pushed main + dev branches."
@@ -184,6 +187,13 @@ else
   echo ""
   echo "=== Step 4: Skipping GitHub (--no-github) ==="
   git checkout -b dev >/dev/null 2>&1
+fi
+
+echo ""
+echo "=== Step 5: Opening the issue \"Before the first deploy\" ==="
+if ! $IS_NEW_REPO || ! bash scripts/open-first-deploy-issue.sh; then
+  echo "Not opened. To open it once the project has its GitHub repo:"
+  echo "  cd $TARGET_DIR && bash scripts/open-first-deploy-issue.sh"
 fi
 
 echo ""

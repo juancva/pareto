@@ -58,9 +58,14 @@ type EmailPlan = {
 };
 
 const EMAIL_CHANGED_NOTICE = "email_changed_notification";
-const REAUTHENTICATION = "reauthentication";
+const CODE_ACTIONS = ["signup", "reauthentication"] as const;
 
-type EmailAction = LinkAction | typeof EMAIL_CHANGED_NOTICE | typeof REAUTHENTICATION;
+type CodeAction = (typeof CODE_ACTIONS)[number];
+type EmailAction = LinkAction | CodeAction | typeof EMAIL_CHANGED_NOTICE;
+
+function isCodeAction(action: string): action is CodeAction {
+  return CODE_ACTIONS.some((known) => known === action);
+}
 
 const textOrNothing = (value: unknown) => (typeof value === "string" ? value : undefined);
 
@@ -72,7 +77,8 @@ function missingField(user: Record<string, unknown>, emailData: Record<string, u
   switch (emailData.email_action_type) {
     case EMAIL_CHANGED_NOTICE:
       return isFilled(emailData.old_email) ? null : "missing_old_email";
-    case REAUTHENTICATION:
+    case "signup":
+    case "reauthentication":
       return isFilled(emailData.token) ? null : "missing_token";
     case "email_change":
       if (!isFilled(user.new_email)) return "missing_new_email";
@@ -96,7 +102,7 @@ function validatePayload(
   if (!isRecord(emailData) || typeof action !== "string") {
     return { ok: false, status: 400, reason: "missing_action_type" };
   }
-  if (!isLinkAction(action) && action !== EMAIL_CHANGED_NOTICE && action !== REAUTHENTICATION) {
+  if (!isLinkAction(action) && !isCodeAction(action) && action !== EMAIL_CHANGED_NOTICE) {
     return { ok: false, status: 422, reason: "no_template_for_action", action };
   }
   const missing = missingField(user, emailData);
@@ -134,11 +140,6 @@ function selectTemplate(
         subject: "Your sign-in link",
         element: React.createElement(MagicLinkEmail, props),
       };
-    case "signup":
-      return {
-        subject: "Confirm your email",
-        element: React.createElement(ConfirmationEmail, props),
-      };
     case "email_change":
       return {
         subject: "Approve your email change",
@@ -169,20 +170,26 @@ function planEmailChangedNotice({ user, email_data }: SendEmailHookPayload): Ema
   };
 }
 
-function planReauthentication({ user, email_data }: SendEmailHookPayload): EmailPlan {
+function planCodeEmail(
+  { user, email_data }: SendEmailHookPayload,
+  actionType: CodeAction,
+): EmailPlan {
   const code = email_data.token ?? "";
   return {
     recipient: user.email,
-    dedupKey: `${user.email}:${code}:${REAUTHENTICATION}`,
-    compose: ({ appName, logoUrl, supportEmail }) => ({
-      subject: "Your verification code",
-      element: React.createElement(ReauthenticationEmail, {
-        appName,
-        logoUrl,
-        supportEmail: supportEmail || undefined,
-        code,
-      }),
-    }),
+    dedupKey: `${user.email}:${code}:${actionType}`,
+    compose: ({ appName, logoUrl, supportEmail }) => {
+      const props = { appName, logoUrl, supportEmail: supportEmail || undefined, code };
+      return actionType === "signup"
+        ? {
+            subject: "Confirm your email",
+            element: React.createElement(ConfirmationEmail, props),
+          }
+        : {
+            subject: "Your verification code",
+            element: React.createElement(ReauthenticationEmail, props),
+          };
+    },
   };
 }
 
@@ -229,8 +236,9 @@ function planEmails(payload: SendEmailHookPayload): EmailPlan[] {
   switch (action) {
     case EMAIL_CHANGED_NOTICE:
       return [planEmailChangedNotice(payload)];
-    case REAUTHENTICATION:
-      return [planReauthentication(payload)];
+    case "signup":
+    case "reauthentication":
+      return [planCodeEmail(payload, action)];
     case "email_change":
       return planEmailChange(payload);
     default:

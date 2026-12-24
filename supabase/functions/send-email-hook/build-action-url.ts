@@ -1,12 +1,10 @@
-const LINK_ACTIONS = ["signup", "recovery", "magiclink", "email_change", "invite"] as const;
+const LINK_ACTIONS = ["recovery", "magiclink", "email_change", "invite"] as const;
 
 export type LinkAction = (typeof LINK_ACTIONS)[number];
 
 export function isLinkAction(action: string): action is LinkAction {
   return LINK_ACTIONS.some((known) => known === action);
 }
-
-const FORWARDED_PARAMS = ["next", "welcome"] as const;
 
 export function buildActionUrl(
   actionType: LinkAction,
@@ -25,34 +23,17 @@ export function buildActionUrl(
   url.searchParams.set("token_hash", tokenHash);
   url.searchParams.set("type", actionType);
 
-  if (actionType === "signup") {
-    for (const [name, value] of Object.entries(extractForwardedParams(redirectTo))) {
-      url.searchParams.set(name, value);
-    }
-  }
-  if (actionType === "magiclink") {
-    const { next } = extractForwardedParams(redirectTo);
-    if (next !== undefined) url.searchParams.set("next", next);
-  }
+  const next = actionType === "magiclink" ? pageAskedFor(redirectTo) : null;
+  if (next !== null) url.searchParams.set("next", next);
 
   return url.toString();
 }
 
-function extractForwardedParams(redirectTo: string | null | undefined): {
-  next?: string;
-  welcome?: string;
-} {
-  if (!redirectTo) return {};
-  let params: URLSearchParams;
+function pageAskedFor(redirectTo: string | null | undefined): string | null {
+  if (!redirectTo) return null;
   try {
-    params = new URL(redirectTo).searchParams;
+    return new URL(redirectTo).searchParams.get("next");
   } catch {
-    return {};
+    return null;
   }
-  const result: { next?: string; welcome?: string } = {};
-  for (const name of FORWARDED_PARAMS) {
-    const value = params.get(name);
-    if (value !== null) result[name] = value;
-  }
-  return result;
 }

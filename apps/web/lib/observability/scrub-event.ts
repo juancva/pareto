@@ -59,6 +59,8 @@ export function hidePersonInAttribute(name: string, value: string): string {
 
 export const PRIVATE_CAPTURE_OPTIONS = {
   before_send: scrubEvent,
+  mask_all_text: true,
+  mask_all_element_attributes: true,
   session_recording: {
     maskCapturedNetworkRequestFn: scrubRecordedUrl,
     recordBody: false,

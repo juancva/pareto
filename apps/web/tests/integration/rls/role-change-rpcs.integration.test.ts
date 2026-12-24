@@ -125,6 +125,37 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     expect(row.after_data).toEqual({ app_role: "admin" });
   });
 
+  it("cancels the links and codes sent to a user before they became an admin", async () => {
+    await updateProfile(owner.userId, { app_role: "admin" });
+    const email = `role-other-owner-${RUN_ID}@example.com`;
+    const newLink = async () => {
+      const { data, error } = await admin.auth.admin.generateLink({ type: "recovery", email });
+      if (error) throw new Error(`recovery link failed: ${error.message}`);
+      return data.properties;
+    };
+    const visitor = () =>
+      createClient(SUPABASE_URL, PUBLISHABLE_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      }).auth;
+    const before = await newLink();
+
+    const { error } = await owner.client.rpc("update_user_app_role", {
+      p_user_id: otherOwner.userId,
+      p_new_role: "admin",
+    });
+    expect(error).toBeNull();
+
+    const byLink = await visitor().verifyOtp({ type: "recovery", token_hash: before.hashed_token });
+    expect(byLink.error?.code).toBe("otp_expired");
+    const byCode = await visitor().verifyOtp({ type: "recovery", email, token: before.email_otp });
+    expect(byCode.error?.code).toBe("otp_expired");
+
+    const after = await newLink();
+    const fresh = await visitor().verifyOtp({ type: "recovery", token_hash: after.hashed_token });
+    expect(fresh.error).toBeNull();
+    await updateProfile(otherOwner.userId, { app_role: "standard" });
+  });
+
   it("rejects an org admin demoting an owner, even when another owner exists", async () => {
     await setMembership(admin, orgId, otherOwner.userId, "owner");
     await setMembership(admin, orgId, member.userId, "admin");

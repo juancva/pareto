@@ -50,7 +50,6 @@ function toEmailEvent(event: Json, sentAtSeconds: number) {
     p_email_id: emailId,
     p_event_type: eventType,
     p_occurred_at: createdAt ?? new Date(sentAtSeconds * 1000).toISOString(),
-    p_payload: event,
   };
 }
 

@@ -3,7 +3,6 @@ import "server-only";
 import type { Session } from "@supabase/supabase-js";
 import { errorDetail } from "@repo/db/errors";
 import { readOAuthClaims } from "@/lib/auth/read-oauth-claims";
-import { recordShownConsent } from "@/lib/auth/record-consent";
 import { requestWelcomeEmail } from "@/lib/auth/request-welcome-email";
 import { logError } from "@/lib/logging";
 import type { createClient } from "@/lib/supabase/server";
@@ -11,14 +10,6 @@ import type { createClient } from "@/lib/supabase/server";
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
 const LONGEST_WAY_BACK_FROM_A_PROVIDER_MS = 5 * 60_000;
-
-interface CompleteSignupParams {
-  flags: URLSearchParams;
-  requestHeaders: Headers;
-  supabase: ServerClient;
-  session: Session | null;
-  source: "auth/callback" | "auth/confirm";
-}
 
 async function openedAccountWithProvider(
   supabase: ServerClient,
@@ -30,31 +21,19 @@ async function openedAccountWithProvider(
   return accountAge < LONGEST_WAY_BACK_FROM_A_PROVIDER_MS;
 }
 
-export async function completeSignup({
-  flags,
-  requestHeaders,
-  supabase,
-  session,
-  source,
-}: CompleteSignupParams): Promise<void> {
-  const hasWelcomeFlag = flags.get("welcome") === "1";
-  const cameThroughConfirm = source === "auth/confirm";
-  if (cameThroughConfirm || hasWelcomeFlag) {
-    const shownVersions = (cameThroughConfirm && flags.get("consent")) || undefined;
-    await recordShownConsent({ source, shownVersions, userId: session?.user.id, requestHeaders });
-  }
+export async function welcomeProviderAccount(
+  supabase: ServerClient,
+  session: Session | null,
+): Promise<void> {
   if (!session?.access_token) return;
 
   try {
-    const isNew =
-      hasWelcomeFlag ||
-      (!cameThroughConfirm && (await openedAccountWithProvider(supabase, session)));
-    if (!isNew) return;
+    if (!(await openedAccountWithProvider(supabase, session))) return;
     const { error } = await requestWelcomeEmail(supabase);
     if (error) throw error;
   } catch (error) {
     void logError(
-      source,
+      "auth/callback",
       "The welcome email was not sent",
       { error: errorDetail(error).message },
       { alert: true },

@@ -46,6 +46,6 @@ export async function recordOAuthConsent({
       keepPending: (documents) => notAcceptedYet(supabase, documents),
     });
   } catch (error) {
-    reportLostConsent("auth/callback", { error: errorDetail(error).message });
+    reportLostConsent(requestHeaders, "auth/callback", { error: errorDetail(error).message });
   }
 }

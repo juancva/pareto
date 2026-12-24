@@ -208,7 +208,7 @@ REVOKE EXECUTE ON FUNCTION public.your_fn(...) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.your_fn(...) TO authenticated;
 ```
 
-No client role writes to a table: `authenticated` only reads, `anon` reads only `app_settings` and `legal_pages`, and every write goes through a function (ADR-0140). `table-privileges.integration.test.ts` fails on any other grant.
+No client role writes to a table: `authenticated` only reads, `anon` reads only `app_settings` and `legal_pages`, and neither role reads the columns of those two that say who edited (`created_by`, `updated_by`, `deleted_by`). Their `SELECT` is granted per column, so grant each new column too. Every write goes through a function (ADR-0140). `table-privileges.integration.test.ts` fails on any other table grant, and `editor-columns.integration.test.ts` when those columns become readable.
 
 **RLS helper function dependency:**
 

@@ -49,12 +49,12 @@ describe.skipIf(!RUN)("OTP confirm route E2E (/confirm)", () => {
   );
 
   it(
-    "confirming a bad token_hash offers a new confirmation link",
+    "confirming a bad token_hash explains that the link does not work",
     async () => {
-      await open(`${APP_URL}/confirm?token_hash=not-a-real-token&type=signup`);
+      await open(`${APP_URL}/confirm?token_hash=not-a-real-token&type=recovery`);
       await waitForSelector("button[type=submit]");
       await click("button[type=submit]");
-      await waitForUrlContains("/error?reason=confirmation-expired");
+      await waitForUrlContains("/error?reason=otp-failed");
     },
     E2E_TEST_TIMEOUT_MS,
   );
@@ -64,12 +64,7 @@ describe.skipIf(!RUN)("OTP confirm route E2E (/confirm)", () => {
     async () => {
       const admin = createAdminClient();
       const email = `otp-confirm-${RUN_ID}@example.com`;
-      const password = "Ab12345678.";
-      const { data, error } = await admin.auth.admin.generateLink({
-        type: "signup",
-        email,
-        password,
-      });
+      const { data, error } = await admin.auth.admin.generateLink({ type: "invite", email });
       if (error || !data.user) {
         throw new Error(`generateLink failed: ${error?.message ?? "no user"}`);
       }
@@ -77,7 +72,7 @@ describe.skipIf(!RUN)("OTP confirm route E2E (/confirm)", () => {
       const tokenHash = data.properties?.hashed_token;
       expect(tokenHash).toBeTruthy();
 
-      const link = `${APP_URL}/confirm?token_hash=${tokenHash}&type=signup`;
+      const link = `${APP_URL}/confirm?token_hash=${tokenHash}&type=invite`;
       expect((await fetch(link)).ok).toBe(true);
 
       await open(link);

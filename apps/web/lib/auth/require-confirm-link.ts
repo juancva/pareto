@@ -3,14 +3,11 @@ import { redirect } from "next/navigation";
 import { parseConfirmLink, type ConfirmLink } from "@/lib/auth/confirm-link";
 import { logVisitorError } from "@/lib/logging/log-visitor-error";
 
-interface ReceivedConfirmLink {
-  link: ConfirmLink;
-  params: URLSearchParams;
-}
-
-export function requireConfirmLink(entries: Iterable<[string, unknown]>): ReceivedConfirmLink {
+export function requireConfirmLink(
+  searchParams: Record<string, string | string[] | undefined>,
+): ConfirmLink {
   const params = new URLSearchParams();
-  for (const [name, value] of entries) {
+  for (const [name, value] of Object.entries(searchParams)) {
     if (typeof value === "string") params.set(name, value);
   }
 
@@ -22,5 +19,5 @@ export function requireConfirmLink(entries: Iterable<[string, unknown]>): Receiv
     });
     redirect("/error?reason=invalid-params");
   }
-  return { link, params };
+  return link;
 }

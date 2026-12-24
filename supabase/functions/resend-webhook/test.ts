@@ -243,7 +243,28 @@ Deno.test("a tracked event is recorded with the time of the provider", async () 
       p_email_id: "e1",
       p_event_type: "opened",
       p_occurred_at: opened.created_at,
-      p_payload: opened,
+    },
+  ]);
+});
+
+Deno.test("the link of a click and the addresses never reach the database", async () => {
+  const clicked = {
+    ...opened,
+    type: "email.clicked",
+    data: {
+      email_id: "e1",
+      to: ["person@example.com"],
+      subject: "Confirm your email",
+      click: { link: "https://example.com/confirm?token_hash=secret", ipAddress: "10.1.1.1" },
+    },
+  };
+  const { recorded } = await deliver("10.0.1.6", clicked, () => Response.json(true));
+  assertEquals(recorded, [
+    {
+      p_svix_id: "msg_record",
+      p_email_id: "e1",
+      p_event_type: "clicked",
+      p_occurred_at: opened.created_at,
     },
   ]);
 });

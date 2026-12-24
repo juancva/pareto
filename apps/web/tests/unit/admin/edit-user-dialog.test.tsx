@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { AdminUser } from "@repo/hooks";
 
@@ -73,13 +73,15 @@ const user: AdminUser = {
 
 const adminUser: AdminUser = { ...user, appRole: "admin" };
 
-function renderDialog(target = user) {
+function renderDialog(target = user, currentUserId = "another-admin") {
   const onClose = vi.fn();
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  render(<EditUserDialog user={target} onClose={onClose} />, { wrapper });
+  render(<EditUserDialog user={target} currentUserId={currentUserId} onClose={onClose} />, {
+    wrapper,
+  });
   return { onClose };
 }
 
@@ -112,6 +114,18 @@ beforeEach(() => {
 });
 
 describe("EditUserDialog", () => {
+  it("keeps the email read-only only on the admin's own account, and says where to change it", () => {
+    const where = "Change your email from your account page.";
+    renderDialog(adminUser);
+    expect(screen.getByLabelText("Email")).not.toHaveAttribute("readonly");
+    expect(screen.queryByText(where)).toBeNull();
+    cleanup();
+
+    renderDialog(adminUser, adminUser.id);
+    expect(screen.getByLabelText("Email")).toHaveAttribute("readonly");
+    expect(screen.getByText(where)).toBeInTheDocument();
+  });
+
   it("renders the form with noValidate so custom validation is the only surface", () => {
     renderDialog();
     expect(screen.getByRole("dialog").querySelector("form")).toHaveAttribute("novalidate");
@@ -518,6 +532,16 @@ describe("EditUserDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Stage photo" }));
     save();
     expect(await screen.findByText(/Nothing was saved/)).toHaveTextContent("not a valid image");
+  });
+
+  it("says before an email change that the linked accounts lose access", async () => {
+    renderDialog();
+    type("Email", "new@example.com");
+    save();
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+      "removes the user's linked Google, GitHub or Apple access",
+    );
+    expect(changeEmail).not.toHaveBeenCalled();
   });
 
   it("keeps the email question open until the save answers", async () => {

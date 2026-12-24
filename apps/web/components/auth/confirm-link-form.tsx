@@ -2,27 +2,37 @@
 
 import { useActionState, useEffect, type ReactNode } from "react";
 import { Mail } from "lucide-react";
+import { ContinuingAcceptsTerms } from "@/components/auth/terms-consent";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { confirmEmailLinkAction } from "@/lib/auth/confirm-action";
+import type { ConfirmLink } from "@/lib/auth/confirm-link";
+import { redeemConfirmLink, type RedeemedLink } from "@/lib/auth/redeem-confirm-link";
 
 interface ConfirmLinkFormProps {
   buttonLabel: string;
-  fields: Record<string, string>;
+  link: ConfirmLink;
+  shownVersions: string | null;
   warning?: ReactNode;
-  terms?: ReactNode;
 }
 
-export function ConfirmLinkForm({ buttonLabel, fields, warning, terms }: ConfirmLinkFormProps) {
-  const [confirmed, confirm, isPending] = useActionState(confirmEmailLinkAction, null);
+export function ConfirmLinkForm({
+  buttonLabel,
+  link,
+  shownVersions,
+  warning,
+}: ConfirmLinkFormProps) {
+  const [redeemed, redeem, isPending] = useActionState<RedeemedLink | null>(
+    () => redeemConfirmLink(link, shownVersions),
+    null,
+  );
 
-  const destination = confirmed && "destination" in confirmed ? confirmed.destination : null;
+  const destination = redeemed && "destination" in redeemed ? redeemed.destination : null;
 
   useEffect(() => {
     if (destination) window.location.replace(destination);
   }, [destination]);
 
-  if (confirmed && "otherAddressPending" in confirmed) {
+  if (redeemed && "otherAddressPending" in redeemed) {
     return (
       <Alert role="status">
         <Mail className="h-4 w-4" aria-hidden="true" />
@@ -43,12 +53,9 @@ export function ConfirmLinkForm({ buttonLabel, fields, warning, terms }: Confirm
   }
 
   return (
-    <form action={confirm} className="flex flex-col gap-4">
+    <form action={redeem} className="flex flex-col gap-4">
       {!isPending && warning}
-      {Object.entries(fields).map(([name, value]) => (
-        <input key={name} type="hidden" name={name} value={value} />
-      ))}
-      {terms}
+      {shownVersions && <ContinuingAcceptsTerms shownVersions={shownVersions} />}
       <Button type="submit" className="w-full" disabled={isPending}>
         {isPending ? "One moment..." : buttonLabel}
       </Button>

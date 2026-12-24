@@ -144,6 +144,16 @@ describe("recordConsent", () => {
     ]);
   });
 
+  it("alerts a limited number of times for one visitor, and still for the others", async () => {
+    mockHeaders.mockResolvedValue(makeHeaders({ "x-forwarded-for": "203.0.113.7" }));
+    for (let sent = 0; sent < 30; sent += 1) await recordConsent("1,1");
+    expect(mockLogError).toHaveBeenCalledTimes(20);
+
+    mockHeaders.mockResolvedValue(makeHeaders({ "x-forwarded-for": "203.0.113.8" }));
+    expect((await recordConsent("1,1")).error?.code).toBe("unexpected");
+    expect(mockLogError).toHaveBeenCalledTimes(21);
+  });
+
   it("returns ActionError when an exception is thrown (network error, etc.)", async () => {
     mockRpc.mockRejectedValue(new Error("Network timeout"));
 

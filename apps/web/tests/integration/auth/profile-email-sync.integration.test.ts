@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { runSqlLocally } from "@/tests/utils/run-sql";
 import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -95,27 +96,28 @@ describe.skipIf(!RUN)("profile email follows auth.users (integration)", () => {
     expect((await open(pending)).data.session).toBeNull();
   });
 
-  it("can keep one session, for a user who changes their own email", async () => {
-    const signIn = async () => {
-      const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
-      const { error } = await client.auth.signInWithPassword({
-        email: newEmail,
-        password: PASSWORD,
-      });
+  it("removes the linked providers and keeps the way in with email", async () => {
+    runSqlLocally(`
+      insert into auth.identities (user_id, provider, provider_id, identity_data, created_at, updated_at)
+      select '${userId}', provider, provider || '-${RUN_ID}', jsonb_build_object('email', '${oldEmail}'), now(), now()
+      from unnest(array['google', 'github', 'apple']) as provider
+    `);
+    const providers = async () => {
+      const { data, error } = await service.auth.admin.getUserById(userId);
       expect(error).toBeNull();
-      return client;
+      return data.user?.identities?.map(({ provider }) => provider).sort();
     };
-    const kept = await signIn();
-    const other = await signIn();
-    const { data } = await kept.auth.getClaims();
+    expect(await providers()).toEqual(["apple", "email", "github", "google"]);
 
-    const { error } = await service.rpc("close_user_sessions", {
-      p_user_id: userId,
-      p_kept_session_id: data?.claims.session_id,
-    });
+    const { error } = await service.rpc("close_user_sessions", { p_user_id: userId });
     expect(error).toBeNull();
-    expect((await kept.auth.refreshSession()).error).toBeNull();
-    expect((await other.auth.refreshSession()).error).not.toBeNull();
+    expect(await providers()).toEqual(["email"]);
+
+    const signIn = await newClient(process.env.SUPABASE_PUBLISHABLE_KEY).auth.signInWithPassword({
+      email: newEmail,
+      password: PASSWORD,
+    });
+    expect(signIn.error).toBeNull();
   });
 
   it("still rejects a user writing the email on their own profile", async () => {

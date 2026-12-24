@@ -18,7 +18,6 @@ describe("auth route taxonomy", () => {
       "/login",
       "/logout",
       "/sign-up",
-      "/sign-up-success",
       "/update-password",
     ]);
   });

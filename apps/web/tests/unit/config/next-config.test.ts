@@ -50,14 +50,7 @@ describe("next.config page caching", () => {
     return response.headers.get("Cache-Control");
   };
 
-  it.each([
-    "/login",
-    "/login?_rsc=abc",
-    "/sign-up",
-    "/sign-up-success",
-    "/forgot-password",
-    "/logout",
-  ])(
+  it.each(["/login", "/login?_rsc=abc", "/sign-up", "/forgot-password", "/logout"])(
     "makes the browser ask again for %s, or a live refresh shows the version before the last one",
     async (path) => {
       expect(await cacheControl(path)).toBe("private, no-cache");

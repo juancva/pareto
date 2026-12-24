@@ -6,12 +6,7 @@ export const RELOGIN_AUTH_ROUTES = [
   "/callback",
 ] as const;
 
-export const TERMINAL_AUTH_ROUTES = [
-  "/update-password",
-  "/sign-up-success",
-  "/error",
-  "/logout",
-] as const;
+export const TERMINAL_AUTH_ROUTES = ["/update-password", "/error", "/logout"] as const;
 
 export const PUBLIC_AUTH_ROUTES: readonly string[] = [
   ...RELOGIN_AUTH_ROUTES,

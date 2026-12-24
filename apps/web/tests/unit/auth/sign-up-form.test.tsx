@@ -1,19 +1,36 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-const { mockInvoke, mockSignUp, mockPush, mockRefresh, mockRecordConsent, mockCheckShownTerms } =
-  vi.hoisted(() => ({
-    mockInvoke: vi.fn(),
-    mockSignUp: vi.fn(),
-    mockPush: vi.fn(),
-    mockRefresh: vi.fn(),
-    mockRecordConsent: vi.fn(),
-    mockCheckShownTerms: vi.fn(),
-  }));
+const {
+  mockInvoke,
+  mockSignUp,
+  mockVerifyOtp,
+  mockResend,
+  mockUpdateUser,
+  mockPush,
+  mockRefresh,
+  mockRecordConsent,
+  mockCheckShownTerms,
+} = vi.hoisted(() => ({
+  mockInvoke: vi.fn(),
+  mockSignUp: vi.fn(),
+  mockVerifyOtp: vi.fn(),
+  mockResend: vi.fn(),
+  mockUpdateUser: vi.fn(),
+  mockPush: vi.fn(),
+  mockRefresh: vi.fn(),
+  mockRecordConsent: vi.fn(),
+  mockCheckShownTerms: vi.fn(),
+}));
 
 vi.mock("@repo/db", () => ({
   createClient: () => ({
-    auth: { signUp: mockSignUp },
+    auth: {
+      signUp: mockSignUp,
+      verifyOtp: mockVerifyOtp,
+      resend: mockResend,
+      updateUser: mockUpdateUser,
+    },
     functions: { invoke: mockInvoke },
   }),
 }));
@@ -22,14 +39,13 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams("return-url=/portal/team"),
 }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
-vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
 vi.mock("@/lib/auth/server-actions", () => ({
   recordConsent: mockRecordConsent,
 }));
 vi.mock("@/lib/auth/check-shown-terms", () => ({ checkShownTerms: mockCheckShownTerms }));
 vi.mock("@/components/auth/oauth-buttons", () => ({ OAuthButtons: () => null }));
 
-import { AuthApiError } from "@supabase/supabase-js";
+import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
 import { ERROR_TEXT } from "@repo/db/errors";
 import { reportError } from "@/lib/observability";
 import { SignUpForm } from "@/components/auth/sign-up-form";
@@ -67,15 +83,6 @@ describe("SignUpForm", () => {
       data: { user: { id: "new-user", identities: [{ id: "identity" }] }, session: null },
       error: null,
     });
-  });
-
-  it("sends the confirmation link through /callback, which signs the user in before the target page", async () => {
-    submitSignUp();
-
-    await waitFor(() => expect(mockSignUp).toHaveBeenCalledOnce());
-    const link = new URL(mockSignUp.mock.calls[0]![0].options.emailRedirectTo);
-    expect(link.origin + link.pathname).toBe("https://app.example.com/callback");
-    expect(link.searchParams.get("next")).toBe("/portal/team");
   });
 
   it("asks for the welcome email when signing up also signs in, and moves on if it fails", async () => {
@@ -177,18 +184,6 @@ describe("SignUpForm", () => {
       expect(sources.filter((source) => source === "sign-up.consent")).toHaveLength(alerts);
     });
 
-    it("leaves the consent to the emailed link when the email must be confirmed first", async () => {
-      mockSignUp.mockResolvedValue({
-        data: { user: signedIn.data.user, session: null },
-        error: null,
-      });
-      submitSignUp("3,2");
-      await waitFor(() => expect(mockPush).toHaveBeenCalled());
-      const link = new URL(mockSignUp.mock.calls[0]![0].options.emailRedirectTo);
-      expect(Object.fromEntries(link.searchParams)).toEqual({ next: "/portal/team", welcome: "1" });
-      expect(mockRecordConsent).not.toHaveBeenCalled();
-    });
-
     it.each([
       ["other terms are published", "3,2", "4,2"],
       ["the terms are published for the first time", null, "3,2"],
@@ -248,7 +243,7 @@ describe("SignUpForm", () => {
 
   it("asks for no terms before both pages are published", async () => {
     submitSignUp(null);
-    await waitFor(() => expect(mockPush).toHaveBeenCalled());
+    await screen.findByLabelText("Code");
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(mockRecordConsent).not.toHaveBeenCalled();
   });
@@ -292,5 +287,191 @@ describe("SignUpForm", () => {
     const context = vi.mocked(reportError).mock.calls[0]?.[1];
     expect(alert).toHaveTextContent(String(context?.reference));
     expect(JSON.stringify(context)).not.toMatch(/new@example|Str0ngPass/);
+  });
+
+  describe("when the email must be proved with a code", () => {
+    const WRONG = new AuthApiError("Token has expired or is invalid", 403, "otp_expired");
+    const OFFLINE = new AuthRetryableFetchError("Failed to fetch", 0);
+
+    beforeEach(() => {
+      mockInvoke.mockResolvedValue({ data: null, error: null });
+      mockVerifyOtp.mockResolvedValue({ data: { session: { access_token: "jwt" } }, error: null });
+      mockUpdateUser.mockResolvedValue({ data: {}, error: null });
+      mockResend.mockResolvedValue({ data: {}, error: null });
+    });
+    afterEach(() => vi.useRealTimers());
+
+    const typeCode = (value: string) =>
+      fireEvent.change(screen.getByLabelText("Code"), { target: { value } });
+    const confirm = () => fireEvent.click(screen.getByRole("button", { name: "Confirm email" }));
+
+    async function openCodeStep(shownVersions: string | null = null) {
+      submitSignUp(shownVersions);
+      await screen.findByLabelText("Code");
+    }
+
+    async function waitForNewCode() {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      await openCodeStep();
+      for (let second = 0; second < 60; second += 1) {
+        await act(() => vi.advanceTimersByTimeAsync(1_000));
+      }
+      return screen.getByRole("button", { name: "Send a new code" });
+    }
+
+    it("asks for the code on the same screen and says where it went", async () => {
+      await openCodeStep("3,2");
+      expect(screen.getAllByRole("status")[0]).toHaveTextContent("new@example.com");
+      expect(screen.getByLabelText("Code")).toHaveAttribute("autocomplete", "one-time-code");
+      expect(screen.getByLabelText("Code")).toHaveFocus();
+      expect(mockPush).not.toHaveBeenCalled();
+      expect(mockRecordConsent).not.toHaveBeenCalled();
+      expect(mockInvoke).not.toHaveBeenCalled();
+    });
+
+    it("proves the email, then saves the password, the consent and the welcome email", async () => {
+      await openCodeStep("3,2");
+      typeCode("482913");
+      confirm();
+
+      await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith("/portal/team"));
+      expect(mockVerifyOtp).toHaveBeenCalledExactlyOnceWith({
+        email: "new@example.com",
+        token: "482913",
+        type: "signup",
+      });
+      expect(mockUpdateUser).toHaveBeenCalledExactlyOnceWith({ password: "Str0ngPass!" });
+      expect(mockVerifyOtp).toHaveBeenCalledBefore(mockUpdateUser);
+      expect(screen.getByRole("button", { name: "Confirming..." })).toBeDisabled();
+      expect(mockRecordConsent).toHaveBeenCalledExactlyOnceWith("3,2");
+      expect(mockInvoke).toHaveBeenCalledExactlyOnceWith("send-welcome-email", expect.anything());
+      expect(reportError).not.toHaveBeenCalled();
+    });
+
+    it.each(["482 913", " 482913\n", "482-913", "4829135"])(
+      "keeps the six digits of the pasted text %j",
+      async (pasted) => {
+        await openCodeStep();
+        typeCode(pasted);
+        expect(screen.getByLabelText("Code")).toHaveValue("482913");
+      },
+    );
+
+    it("cannot be sent before it has six digits", async () => {
+      await openCodeStep();
+      typeCode("48291");
+      expect(screen.getByRole("button", { name: "Confirm email" })).toBeDisabled();
+      typeCode("482913");
+      expect(screen.getByRole("button", { name: "Confirm email" })).toBeEnabled();
+    });
+
+    it("says that a code is wrong, saves nothing and lets the person try another", async () => {
+      mockVerifyOtp.mockResolvedValueOnce({ data: { session: null }, error: WRONG });
+      await openCodeStep("3,2");
+      typeCode("000000");
+      confirm();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TEXT.wrong_code);
+      expect(screen.getByLabelText("Code")).toHaveAttribute("aria-invalid", "true");
+      expect(mockUpdateUser).not.toHaveBeenCalled();
+      expect(mockRecordConsent).not.toHaveBeenCalled();
+      expect(reportError).not.toHaveBeenCalled();
+
+      typeCode("482913");
+      await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+      confirm();
+      await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/portal/team"));
+    });
+
+    it("does not blame the code when Supabase cannot be reached", async () => {
+      mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: OFFLINE });
+      await openCodeStep();
+      typeCode("482913");
+      confirm();
+      expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TEXT.network);
+      expect(mockUpdateUser).not.toHaveBeenCalled();
+    });
+
+    it("saves only the password again when it failed after a correct code", async () => {
+      mockUpdateUser.mockResolvedValueOnce({ data: {}, error: OFFLINE });
+      await openCodeStep("3,2");
+      typeCode("482913");
+      confirm();
+
+      expect(await screen.findByRole("heading", { name: "One more step" })).toBeInTheDocument();
+      expect(screen.getByRole("alert")).toHaveTextContent("We could not save your password");
+      expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
+      expect(mockPush).not.toHaveBeenCalled();
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        OFFLINE,
+        expect.objectContaining({ source: "sign-up.password" }),
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith("/portal/team"));
+      expect(await screen.findByRole("button", { name: "Saving..." })).toBeDisabled();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(mockUpdateUser).toHaveBeenCalledTimes(2);
+      expect(mockUpdateUser).toHaveBeenLastCalledWith({ password: "Str0ngPass!" });
+      expect(mockVerifyOtp).toHaveBeenCalledOnce();
+      expect(mockRecordConsent).toHaveBeenCalledOnce();
+      expect(mockInvoke).toHaveBeenCalledOnce();
+    });
+
+    it.each(["current_password_required", "same_password"])(
+      "lets the person in when the password was saved but its answer was lost (%s)",
+      async (code) => {
+        mockUpdateUser
+          .mockResolvedValueOnce({ data: {}, error: OFFLINE })
+          .mockResolvedValueOnce({ data: {}, error: new AuthApiError("raw", 400, code) });
+        await openCodeStep();
+        typeCode("482913");
+        confirm();
+        fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+        await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith("/portal/team"));
+      },
+    );
+
+    it("goes back to another email and keeps what was typed", async () => {
+      await openCodeStep("3,2");
+      fireEvent.click(screen.getByRole("button", { name: "Use a different email" }));
+      expect(screen.getByLabelText("Email")).toHaveValue("new@example.com");
+      expect(screen.getByLabelText("Password")).toHaveValue("Str0ngPass!");
+      expect(screen.getByRole("checkbox")).toBeChecked();
+    });
+
+    it("offers a new code only after a minute", async () => {
+      await openCodeStep();
+      expect(screen.getByText("Send a new code in 60s")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Send a new code" })).not.toBeInTheDocument();
+    });
+
+    it("sends a new code, empties the field and waits again", async () => {
+      const sendAgain = await waitForNewCode();
+      typeCode("111111");
+      fireEvent.click(sendAgain);
+
+      expect(await screen.findByText(/Only the latest one works/)).toHaveAttribute(
+        "role",
+        "status",
+      );
+      expect(mockResend).toHaveBeenCalledExactlyOnceWith({
+        type: "signup",
+        email: "new@example.com",
+      });
+      expect(screen.getByLabelText("Code")).toHaveValue("");
+      expect(screen.getByLabelText("Code")).toHaveFocus();
+      expect(screen.getByText(/Send a new code in \d+s/)).toBeInTheDocument();
+    });
+
+    it("says why a new code did not go out, and lets the person ask again", async () => {
+      mockResend.mockResolvedValue({
+        error: new AuthApiError("raw", 429, "over_email_send_rate_limit"),
+      });
+      fireEvent.click(await waitForNewCode());
+      expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TEXT.email_rate_limited);
+      expect(screen.queryByText(/We sent a new code/)).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Send a new code" })).toBeEnabled();
+    });
   });
 });

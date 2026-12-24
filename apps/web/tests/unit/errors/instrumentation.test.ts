@@ -54,6 +54,20 @@ describe("an error that no code on the server handled", () => {
     expect(crash).toMatch(/renderPage .*instrumentation\.test\.ts\)$/);
   });
 
+  it("is logged a limited number of times for one visitor, and still for the others", async () => {
+    const requestFrom = (address: string) => ({
+      ...request,
+      headers: { "x-forwarded-for": address },
+    });
+    for (let sent = 0; sent < 30; sent += 1) {
+      await onRequestError(new Error("crash"), requestFrom("203.0.113.7"), context);
+    }
+    expect(logError).toHaveBeenCalledTimes(20);
+
+    await onRequestError(new Error("crash"), requestFrom("203.0.113.8"), context);
+    expect(logError).toHaveBeenCalledTimes(21);
+  });
+
   it.each([
     ["by its code", new AppError("unavailable"), "unavailable"],
     ["by its reference", new AppError("unexpected", { reference: "0A1B2C3D" }), "0A1B2C3D"],

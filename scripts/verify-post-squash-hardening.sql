@@ -16,6 +16,7 @@ DECLARE
     'public.record_sign_in()',
     'public.record_signup()',
     'public.record_auth_change()',
+    'public.clear_unproved_password()',
     'public.record_consent(uuid, text, text, inet, text)',
     'public.broadcast_admin_users_change()',
     'public.broadcast_app_settings_change()',
@@ -46,7 +47,7 @@ DECLARE
     'public.purge_organization_invitations()',
     'public.only_unlinks_deleted_users(jsonb, jsonb, text[])',
     'public.require_active_user()',
-    'public.close_user_sessions(uuid, uuid)',
+    'public.close_user_sessions(uuid)',
     'public.get_client_table_privileges()',
     'public.create_user_file(uuid, text, text, text, bigint, text, text)',
     'public.get_leftover_uploads()',
@@ -185,6 +186,17 @@ BEGIN
     RAISE EXCEPTION
       'CLIENT WRITE GRANT REGRESSED (Class F): %. Revoke it: browser roles only read tables (ADR-0140).', sig;
   END LOOP;
+  FOR sig IN
+    SELECT format('%s on %s', attname, attrelid::regclass)
+    FROM pg_attribute
+    WHERE attrelid IN ('public.app_settings'::regclass, 'public.legal_pages'::regclass)
+      AND attname IN ('created_by', 'updated_by', 'deleted_by')
+      AND (has_column_privilege('anon', attrelid, attnum, 'SELECT')
+        OR has_column_privilege('authenticated', attrelid, attnum, 'SELECT'))
+  LOOP
+    RAISE EXCEPTION
+      'CLIENT READ GRANT REGRESSED (Class F): browser roles can read %. Revoke SELECT on the table and grant it on every column except created_by, updated_by and deleted_by.', sig;
+  END LOOP;
   IF EXISTS (
     SELECT 1 FROM pg_policies
     WHERE schemaname = 'storage' AND tablename = 'objects' AND cmd <> 'SELECT'
@@ -312,14 +324,15 @@ BEGIN
     'on_auth_user_created', 'on_auth_user_email_changed',
     'on_auth_user_password_changed', 'on_auth_user_email_confirmed',
     'on_auth_user_email_change_requested',
-    'on_auth_user_created_confirmed', 'on_auth_user_first_confirmed'
+    'on_auth_user_created_confirmed', 'on_auth_user_first_confirmed',
+    'on_auth_user_email_proved'
   ] LOOP
     IF NOT EXISTS (
       SELECT 1 FROM pg_trigger
       WHERE tgrelid = 'auth.users'::regclass AND tgname = sig AND NOT tgisinternal
     ) THEN
       RAISE EXCEPTION
-        'POST-SQUASH HARDENING REGRESSED (Class K): trigger % on auth.users is missing. Profiles stop following their auth user, or sign-ups, password changes and email changes leave no audit row.', sig;
+        'POST-SQUASH HARDENING REGRESSED (Class K): trigger % on auth.users is missing. Profiles stop following their auth user, a password outlives the proof of the email, or sign-ups, password changes and email changes leave no audit row.', sig;
     END IF;
   END LOOP;
   IF NOT EXISTS (
