@@ -37,6 +37,9 @@ const ACCESS: Record<string, Access> = {
     publicBecause:
       "sign-up asks before a session exists, and it only says whether the terms shown are current",
   },
+  "apps/web/lib/auth/server-actions.ts closeOtherSessions": {
+    validInput: undefined,
+  },
   "apps/web/lib/auth/server-actions.ts recordConsent": {
     validInput: undefined,
   },
