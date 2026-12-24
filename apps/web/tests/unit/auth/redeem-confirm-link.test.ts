@@ -99,8 +99,11 @@ describe("redeemConfirmLink", () => {
     expect(mockCloseOtherSessions).not.toHaveBeenCalled();
   });
 
-  it("lets the person in when the other sessions could not be closed", async () => {
-    mockCloseOtherSessions.mockRejectedValue(new TypeError("Failed to fetch"));
+  it.each([
+    ["is refused", async () => ({ data: null, error: { code: "auth_required" } })],
+    ["never arrives", () => Promise.reject(new TypeError("Failed to fetch"))],
+  ])("reports and lets the person in when closing the sessions %s", async (_case, answer) => {
+    mockCloseOtherSessions.mockImplementation(answer);
     expect(await redeem("email_change")).toEqual({ destination: "/portal" });
     expect(reportedSources()).toEqual(["confirm-link.other-sessions"]);
   });

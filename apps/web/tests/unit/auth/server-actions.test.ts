@@ -199,15 +199,16 @@ describe("closeOtherSessions", () => {
     expect(mockLogError).not.toHaveBeenCalled();
   });
 
-  it("alerts when they stay open, whatever the reason", async () => {
+  it("alerts when Supabase refuses to close them", async () => {
     mockSignOut.mockResolvedValue({
       error: new AuthApiError("raw", 429, "over_request_rate_limit"),
     });
-    expect((await closeOtherSessions()).error?.code).toBe("unexpected");
+    const { error } = await closeOtherSessions();
+    expect(error).toEqual({ code: "unexpected", reference: expect.any(String) });
     expect(mockLogError).toHaveBeenCalledExactlyOnceWith(
       "action.auth.close_other_sessions",
       "Other sessions stayed open after an email change: raw",
-      { userId: "user-123" },
+      expect.objectContaining({ reference: error?.reference }),
       { alert: true },
     );
   });
