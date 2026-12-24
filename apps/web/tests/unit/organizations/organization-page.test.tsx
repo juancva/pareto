@@ -24,6 +24,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
+import { organizationKeys } from "@repo/hooks";
 import { toast } from "@/components/ui/sonner";
 import { OrganizationPage } from "@/components/organizations/organization-page";
 
@@ -53,6 +54,8 @@ const invitation = (email: string, org_role: OrgRole, is_usable = true) => ({
   is_usable,
 });
 
+let queryClient: QueryClient;
+
 type Answers = Record<string, unknown>;
 
 const refused = (code: string) => ({ data: null, error: { code, message: "raw sql text" } });
@@ -76,9 +79,7 @@ function openPageAs(role: OrgRole, answers: Answers = {}) {
   );
   render(
     <NuqsTestingAdapter>
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
+      <QueryClientProvider client={queryClient}>
         <OrganizationPage organizationId={ACME} viewerId="viewer" />
       </QueryClientProvider>
     </NuqsTestingAdapter>,
@@ -108,6 +109,7 @@ class ResizeObserverStub {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   vi.stubGlobal("ResizeObserver", ResizeObserverStub);
   invoke.mockResolvedValue({ data: { data: { sent: true }, error: null }, error: null });
 });
@@ -180,6 +182,23 @@ describe("managing the people of an organization", () => {
       ["remove_organization_member", { p_org_id: ACME, p_user_id: "other-member" }],
     ]);
   });
+
+  it.each(["Change role", "Remove from organization"])(
+    "closes the question of %s when that person becomes an owner meanwhile",
+    async (action) => {
+      const answers: Answers = {};
+      await openPageAs("admin", answers);
+      await openMenuOf("other-member@example.com");
+      chooseInMenu(action);
+      await screen.findByText("Cancel");
+      answers.get_organization_members = {
+        data: page([person("viewer", "admin"), person("other-member", "owner")]),
+        error: null,
+      };
+      await queryClient.invalidateQueries({ queryKey: organizationKeys.all });
+      await waitFor(() => expect(screen.queryByText("Cancel")).not.toBeInTheDocument());
+    },
+  );
 
   it("renames the organization with the spaces trimmed, and refuses a short name on the field", async () => {
     await openPageAs("admin");

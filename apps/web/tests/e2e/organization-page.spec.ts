@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { OrgRole } from "@repo/types/auth";
 import {
@@ -17,7 +16,7 @@ import {
 import { createAdminClient } from "./auth/helpers/supabase-admin";
 import { provisionOAuthFixture, type FixtureHandle } from "./auth/fixtures/oauth-session";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
-import { orgRoleOf, setMembership } from "@/tests/utils/memberships";
+import { createOrganization, orgRoleOf, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../utils/suite-address";
 
@@ -35,8 +34,8 @@ describe.skipIf(!RUN)("The page of an organization (E2E)", () => {
   beforeEach(async () => {
     person = await provisionOAuthFixture();
     colleague = await provisionOAuthFixture();
-    acme = await createOrganization("Acme");
-    northwind = await createOrganization("Northwind");
+    acme = await createOrganization(admin, "Acme");
+    northwind = await createOrganization(admin, "Northwind");
     await open(`${APP_URL}/`);
     for (const cookie of person.cookies) {
       await setCookie({ ...cookie, path: "/", sameSite: "Lax" });
@@ -48,13 +47,6 @@ describe.skipIf(!RUN)("The page of an organization (E2E)", () => {
     await deleteTestColleagues(admin, [person.userId, colleague.userId]);
     await admin.from("organizations").delete().in("id", [acme, northwind]);
   });
-
-  async function createOrganization(name: string) {
-    const id = randomUUID();
-    const { error } = await admin.from("organizations").insert({ id, name, slug: `page-${id}` });
-    if (error) throw new Error(`organization fixture failed: ${error.message}`);
-    return id;
-  }
 
   const join = (organizationId: string, { userId }: FixtureHandle, role: OrgRole) =>
     setMembership(admin, organizationId, userId, role);
@@ -126,6 +118,7 @@ describe.skipIf(!RUN)("The page of an organization (E2E)", () => {
       await clickButton("Send invitation");
       await shows("main").toContain(guest);
       await shows("main").toContain("Pending invitations");
+      await shows("body").not.toContain("Sending...");
 
       await clickButton("Leave organization");
       await waitForSelector("[role=alertdialog]");

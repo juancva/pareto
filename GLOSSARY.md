@@ -56,7 +56,7 @@ _Avoid_: Admin on its own, App Admin
 
 **Member**:
 A Profile whose Org Role is member: it belongs to the Organization and does not manage it.
-_Avoid_: Standard User, or Member for anyone who belongs to the Organization
+_Avoid_: Standard User, or Member for anyone who belongs to the Organization, except as the heading of the list of its people
 
 ## Records and settings
 

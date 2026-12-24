@@ -28,6 +28,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/sonner";
 import { useSendInvitation } from "@/lib/hooks/use-manage-organization";
+import { keepFocusOnPress } from "@/lib/keep-focus-on-press";
 import { rolesManagedBy } from "@/lib/organizations/org-roles";
 
 const ABOUT_THE_ADDRESS: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
@@ -76,7 +77,12 @@ export function InviteDialog({ organization, onClose }: InviteDialogProps) {
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(send)} className="flex flex-col gap-4" noValidate>
+          <form
+            onSubmit={form.handleSubmit(send)}
+            onMouseDown={keepFocusOnPress}
+            className="flex flex-col gap-4"
+            noValidate
+          >
             <EmailField control={form.control} />
             <FormField
               control={form.control}

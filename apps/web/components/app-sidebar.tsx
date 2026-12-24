@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, type ComponentProps, type ComponentType } from "react";
+import { useCallback, type ComponentProps } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Building2Icon, HomeIcon, UsersIcon, ScrollTextIcon, SettingsIcon } from "lucide-react";
@@ -17,27 +17,17 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarMenuSkeleton,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { Skeleton } from "@/components/ui/skeleton";
+import { NavItem, type NavLink } from "@/components/nav-item";
 import { NavUser } from "@/components/nav-user";
 import { OrganizationSwitcher } from "@/components/organizations/organization-switcher";
 import { useProfile } from "@repo/hooks";
 import { MARKETING_LOGO } from "@/lib/marketing/site-config";
-import { ADMIN_ROUTES, organizationSettings } from "@/lib/routes";
+import { ADMIN_ROUTES, organizationPage } from "@/lib/routes";
 import { useNavState } from "@/lib/hooks/use-nav-state";
 import { useOpenOrganization } from "@/lib/hooks/use-open-organization";
-
-interface NavLink {
-  title: string;
-  url: string;
-  icon: ComponentType;
-}
-
-interface NavItemProps extends NavLink {
-  isActive: boolean;
-  onNavigate: () => void;
-}
 
 const adminItems: NavLink[] = [
   { title: "Users", url: ADMIN_ROUTES.users, icon: UsersIcon },
@@ -58,7 +48,7 @@ export function AppSidebar({ appName, ...props }: AppSidebarProps) {
   const { current } = useOpenOrganization();
   const mainItems: NavLink[] = [{ title: "Dashboard", url: dashboardUrl, icon: HomeIcon }];
   if (current) {
-    const url = organizationSettings(current.id);
+    const url = organizationPage(current.id);
     mainItems.push({ title: "Organization", url, icon: Building2Icon });
   }
 
@@ -118,7 +108,7 @@ export function AppSidebar({ appName, ...props }: AppSidebarProps) {
 
 function SidebarTop({ appName, onNavigate }: { appName: string; onNavigate: () => void }) {
   const { organizations, current, isLoading } = useOpenOrganization();
-  if (isLoading) return <SidebarMenuSkeleton className="h-12" />;
+  if (isLoading) return <Skeleton className="h-12 w-full" />;
   if (organizations.length > 0) {
     return (
       <OrganizationSwitcher organizations={organizations} current={current} onSwitch={onNavigate} />
@@ -132,23 +122,5 @@ function SidebarTop({ appName, onNavigate }: { appName: string; onNavigate: () =
         <span className="text-base font-semibold">{appName}</span>
       </Link>
     </SidebarMenuButton>
-  );
-}
-
-function NavItem({ title, url, icon: Icon, isActive, onNavigate }: NavItemProps) {
-  return (
-    <SidebarMenuItem>
-      <SidebarMenuButton
-        asChild
-        isActive={isActive}
-        aria-current={isActive ? "page" : undefined}
-        tooltip={title}
-      >
-        <Link href={url} onClick={onNavigate}>
-          <Icon />
-          <span>{title}</span>
-        </Link>
-      </SidebarMenuButton>
-    </SidebarMenuItem>
   );
 }

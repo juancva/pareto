@@ -1,15 +1,7 @@
 "use client";
 
-import { MoreHorizontal } from "lucide-react";
-
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { RowMenu } from "@/components/row-menu";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { AdminUser } from "@/lib/hooks/use-admin-users";
 
@@ -31,28 +23,21 @@ function resetBlockedBecause(user: AdminUser, currentUserId: string): string | n
 
 export function UserRowActions({ user, currentUserId, onAction }: Props) {
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="size-11" aria-label="Row actions">
-          <MoreHorizontal className="size-4" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={() => onAction("edit", user)}>Edit user</DropdownMenuItem>
-        <ResetPasswordItem
-          blockedBecause={resetBlockedBecause(user, currentUserId)}
-          onSelect={() => onAction("reset-password", user)}
-        />
-        <DropdownMenuSeparator />
-        {user.isActive ? (
-          <DropdownMenuItem className="text-destructive" onSelect={() => onAction("status", user)}>
-            Deactivate
-          </DropdownMenuItem>
-        ) : (
-          <DropdownMenuItem onSelect={() => onAction("status", user)}>Reactivate</DropdownMenuItem>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <RowMenu about={user.email}>
+      <DropdownMenuItem onSelect={() => onAction("edit", user)}>Edit user</DropdownMenuItem>
+      <ResetPasswordItem
+        blockedBecause={resetBlockedBecause(user, currentUserId)}
+        onSelect={() => onAction("reset-password", user)}
+      />
+      <DropdownMenuSeparator />
+      {user.isActive ? (
+        <DropdownMenuItem className="text-destructive" onSelect={() => onAction("status", user)}>
+          Deactivate
+        </DropdownMenuItem>
+      ) : (
+        <DropdownMenuItem onSelect={() => onAction("status", user)}>Reactivate</DropdownMenuItem>
+      )}
+    </RowMenu>
   );
 }
 

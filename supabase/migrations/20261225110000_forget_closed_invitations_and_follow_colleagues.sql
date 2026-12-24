@@ -52,26 +52,27 @@ BEGIN
   WHERE person.is_active
     AND person.id IN (
       SELECT colleague.user_id
-      FROM public.organization_members mine
+      FROM after_change
+      JOIN before_change ON before_change.id = after_change.id
+      JOIN public.organization_members mine ON mine.user_id = after_change.id AND mine.deleted_at IS NULL
       JOIN public.organization_members colleague
         ON colleague.organization_id = mine.organization_id AND colleague.deleted_at IS NULL
-      WHERE mine.user_id = NEW.id AND mine.deleted_at IS NULL
+      WHERE (before_change.first_name, before_change.last_name, before_change.email,
+             before_change.avatar_url, before_change.is_active)
+        IS DISTINCT FROM
+            (after_change.first_name, after_change.last_name, after_change.email,
+             after_change.avatar_url, after_change.is_active)
     );
 
   RETURN NULL;
 END;
 $function$;
 
-COMMENT ON FUNCTION public.broadcast_colleague_change() IS 'Tells everyone who shares an Organization with this person to read its people again. Like broadcast_organization_change, it carries no data and uses each person''s own topic. Consumer: useMyOrganizations. Topic ACL: "Profile topic owner only".';
+COMMENT ON FUNCTION public.broadcast_colleague_change() IS 'Tells everyone who shares an Organization with this person to read its people again. Like broadcast_organization_change, it carries no data and uses each person''s own topic. It runs once per statement, so a change to many people sends each colleague one notice. Consumer: useRealtimeOrganizations. Topic ACL: "Profile topic owner only".';
 
 REVOKE ALL ON FUNCTION public.broadcast_colleague_change() FROM PUBLIC, anon, authenticated;
 
 CREATE TRIGGER broadcast_colleague_change
   AFTER UPDATE ON public.profiles
-  FOR EACH ROW
-  WHEN (
-    (OLD.first_name, OLD.last_name, OLD.email, OLD.avatar_url, OLD.is_active)
-    IS DISTINCT FROM
-    (NEW.first_name, NEW.last_name, NEW.email, NEW.avatar_url, NEW.is_active)
-  )
-  EXECUTE FUNCTION public.broadcast_colleague_change();
+  REFERENCING OLD TABLE AS before_change NEW TABLE AS after_change
+  FOR EACH STATEMENT EXECUTE FUNCTION public.broadcast_colleague_change();

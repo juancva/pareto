@@ -20,7 +20,7 @@ Flag when ALL of these are true:
 
 ## Listed entities
 
-Profile, admin users, audit logs, app settings, notification flags, legal pages, the organizations of a person. A new entity joins the list when its hook in `packages/hooks/src/` lands.
+Profile, admin users, audit logs, app settings, notification flags, legal pages, the organizations of a person, their members and invitations. A new entity joins the list when its hook in `packages/hooks/src/` lands.
 
 ## Do NOT flag
 

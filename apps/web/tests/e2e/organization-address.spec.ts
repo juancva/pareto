@@ -10,7 +10,7 @@ import {
 } from "./auth/helpers/agent-browser";
 import { createAdminClient } from "./auth/helpers/supabase-admin";
 import { provisionOAuthFixture, type FixtureHandle } from "./auth/fixtures/oauth-session";
-import { setMembership } from "@/tests/utils/memberships";
+import { createOrganization, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../utils/suite-address";
 
@@ -26,8 +26,8 @@ describe.skipIf(!RUN)("The organization in the address (E2E)", () => {
 
   beforeEach(async () => {
     person = await provisionOAuthFixture();
-    shared = await createOrganization("Shared");
-    other = await createOrganization("Other");
+    shared = await createOrganization(admin, "Shared");
+    other = await createOrganization(admin, "Other");
     await open(`${APP_URL}/`);
     for (const cookie of person.cookies) {
       await setCookie({ ...cookie, path: "/", sameSite: "Lax" });
@@ -39,13 +39,6 @@ describe.skipIf(!RUN)("The organization in the address (E2E)", () => {
     await person.cleanup();
     await admin.from("organizations").delete().in("id", [shared, other]);
   });
-
-  async function createOrganization(name: string) {
-    const id = randomUUID();
-    const { error } = await admin.from("organizations").insert({ id, name, slug: `address-${id}` });
-    if (error) throw new Error(`organization fixture failed: ${error.message}`);
-    return id;
-  }
 
   async function leave(organizationId: string) {
     const { error } = await admin

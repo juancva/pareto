@@ -8,10 +8,10 @@ import {
   type PendingInvitation,
 } from "@repo/hooks";
 
-import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ErrorState } from "@/components/error-state";
 import { OrgRoleBadge } from "@/components/organizations/org-role-badge";
-import { RowMenu } from "@/components/organizations/row-menu";
+import { WithdrawDialog } from "@/components/organizations/withdraw-dialog";
+import { RowMenu } from "@/components/row-menu";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { toast } from "@/components/ui/sonner";
 import {
@@ -23,7 +23,7 @@ import {
   TableWithOverflowHint,
 } from "@/components/ui/table";
 import { LocalDateTime } from "@/components/viewer-time";
-import { useSendInvitation, useWithdrawInvitation } from "@/lib/hooks/use-manage-organization";
+import { useSendInvitation } from "@/lib/hooks/use-manage-organization";
 import { rolesManagedBy } from "@/lib/organizations/org-roles";
 
 export function PendingInvitations({ organization }: { organization: MyOrganization }) {
@@ -96,7 +96,7 @@ function InvitationRow({ organization, invitation, onWithdraw }: InvitationRowPr
       { email, orgRole },
       {
         onSuccess: () => toast.success(`Invitation sent to ${email}`),
-        onError: (error) => toast.error(errorText(error)),
+        onError: (error) => toast.error(errorText(error), { id: "organization.invite" }),
       },
     );
 
@@ -133,36 +133,5 @@ function InvitationRow({ organization, invitation, onWithdraw }: InvitationRowPr
         )}
       </TableCell>
     </TableRow>
-  );
-}
-
-interface WithdrawDialogProps {
-  organization: MyOrganization;
-  invitation: PendingInvitation;
-  onClose: () => void;
-}
-
-function WithdrawDialog({ organization, invitation, onClose }: WithdrawDialogProps) {
-  const withdrawal = useWithdrawInvitation(organization.id);
-
-  const confirm = () =>
-    withdrawal.mutate(invitation.id, {
-      onSuccess: () => {
-        toast.success("Invitation withdrawn");
-        onClose();
-      },
-    });
-
-  return (
-    <ConfirmDialog
-      title="Withdraw invitation"
-      verb="Withdraw"
-      change={withdrawal}
-      onConfirm={confirm}
-      onClose={onClose}
-    >
-      The link sent to <span className="text-foreground font-medium">{invitation.email}</span> stops
-      working.
-    </ConfirmDialog>
   );
 }

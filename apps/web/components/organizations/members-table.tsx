@@ -10,13 +10,14 @@ import {
   membersSearchParams,
   toMembersParams,
 } from "@/app/(app)/portal/o/[organizationId]/organization/search-params";
+import type { OrgRole } from "@repo/types/auth";
 import { DataTable } from "@/components/data-table/data-table";
 import { SearchInput } from "@/components/data-table/search-input";
 import { ErrorState } from "@/components/error-state";
 import { ChangeRoleDialog } from "@/components/organizations/change-role-dialog";
 import { OrgRoleBadge } from "@/components/organizations/org-role-badge";
 import { RemoveMemberDialog } from "@/components/organizations/remove-member-dialog";
-import { RowMenu } from "@/components/organizations/row-menu";
+import { RowMenu } from "@/components/row-menu";
 import { PersonCell } from "@/components/person-cell";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { managesOrganization, rolesManagedBy } from "@/lib/organizations/org-roles";
@@ -26,7 +27,7 @@ interface MembersTableProps {
   viewerId: string;
 }
 
-type DialogTarget = { action: "change-role" | "remove"; member: OrganizationMember };
+type DialogTarget = { action: "change-role" | "remove"; memberId: string };
 
 export function MembersTable({ organization, viewerId }: MembersTableProps) {
   const [filters, setFilters] = useQueryStates(membersSearchParams, { history: "replace" });
@@ -39,12 +40,6 @@ export function MembersTable({ organization, viewerId }: MembersTableProps) {
     () => columnsFor(organization.orgRole, viewerId, setTarget),
     [organization.orgRole, viewerId],
   );
-  const dialog = target && {
-    organization,
-    member: target.member,
-    onClose: () => setTarget(null),
-  };
-
   if (error && !data) {
     return (
       <ErrorState
@@ -76,20 +71,41 @@ export function MembersTable({ organization, viewerId }: MembersTableProps) {
           void setFilters({ page: pageIndex + 1, "page-size": pageSize })
         }
       />
-      {dialog && target.action === "change-role" && <ChangeRoleDialog {...dialog} />}
-      {dialog && target.action === "remove" && <RemoveMemberDialog {...dialog} />}
+      {target && (
+        <MemberDialog
+          organization={organization}
+          viewerId={viewerId}
+          action={target.action}
+          member={data?.members.find(({ id }) => id === target.memberId)}
+          onClose={() => setTarget(null)}
+        />
+      )}
     </div>
   );
 }
 
+interface MemberDialogProps extends MembersTableProps {
+  action: DialogTarget["action"];
+  member: OrganizationMember | undefined;
+  onClose: () => void;
+}
+
+function MemberDialog({ viewerId, action, member, ...dialog }: MemberDialogProps) {
+  if (!member || !canManage(dialog.organization.orgRole, viewerId, member)) return null;
+  const Dialog = action === "remove" ? RemoveMemberDialog : ChangeRoleDialog;
+  return <Dialog {...dialog} member={member} />;
+}
+
+function canManage(viewerRole: OrgRole, viewerId: string, { id, orgRole }: OrganizationMember) {
+  const isOwnRow = id === viewerId;
+  return rolesManagedBy(viewerRole).includes(orgRole) && (!isOwnRow || viewerRole === "owner");
+}
+
 function columnsFor(
-  viewerRole: MyOrganization["orgRole"],
+  viewerRole: OrgRole,
   viewerId: string,
   onAction: (target: DialogTarget) => void,
 ): ColumnDef<OrganizationMember>[] {
-  const canManage = ({ id, orgRole }: OrganizationMember) =>
-    rolesManagedBy(viewerRole).includes(orgRole) && (id !== viewerId || viewerRole === "owner");
-
   const columns: ColumnDef<OrganizationMember>[] = [
     {
       id: "member",
@@ -115,11 +131,11 @@ function columnsFor(
       header: () => <span className="sr-only">Actions</span>,
       enableSorting: false,
       cell: ({ row: { original: member } }) =>
-        canManage(member) && (
+        canManage(viewerRole, viewerId, member) && (
           <RowMenu about={member.email}>
             <DropdownMenuItem
               className="min-h-11"
-              onSelect={() => onAction({ action: "change-role", member })}
+              onSelect={() => onAction({ action: "change-role", memberId: member.id })}
             >
               Change role
             </DropdownMenuItem>
@@ -128,7 +144,7 @@ function columnsFor(
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   className="text-destructive min-h-11"
-                  onSelect={() => onAction({ action: "remove", member })}
+                  onSelect={() => onAction({ action: "remove", memberId: member.id })}
                 >
                   Remove from organization
                 </DropdownMenuItem>

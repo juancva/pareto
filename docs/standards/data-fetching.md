@@ -76,6 +76,8 @@ export function useAdminUsers(params?: AdminUsersParams) {
 
 The hook adds exactly three things the factory cannot: `"use client"` boundary, a browser-bound Supabase client, and the realtime subscription. No mapping logic, no param defaults, no queryKey duplication.
 
+When one event refreshes several hooks used all over an area, the subscription is a hook of its own that the layout of that area mounts once: `useRealtimeOrganizations` in `portal/layout.tsx`. Otherwise each component would read everything again on every event.
+
 ---
 
 ## Hybrid page: RSC prefetch + HydrationBoundary

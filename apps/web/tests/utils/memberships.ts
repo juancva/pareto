@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { OrgRole } from "@repo/types/auth";
 
@@ -25,6 +26,13 @@ export async function setMembership(
     .from("organization_members")
     .insert({ organization_id: organizationId, user_id: userId, org_role: orgRole });
   if (error) throw new Error(`membership insert failed: ${error.message}`);
+}
+
+export async function createOrganization(service: SupabaseClient, name: string): Promise<string> {
+  const id = randomUUID();
+  const { error } = await service.from("organizations").insert({ id, name, slug: `test-${id}` });
+  if (error) throw new Error(`organization fixture failed: ${error.message}`);
+  return id;
 }
 
 export async function orgRoleOf(service: SupabaseClient, organizationId: string, userId: string) {

@@ -14,7 +14,8 @@ import { managesOrganization } from "@/lib/organizations/org-roles";
 import { createClient } from "@/lib/supabase/server";
 import { membersSearchParams, toMembersParams } from "./search-params";
 
-const description = "The name of your organization and the people in it.";
+const description =
+  "Rename your organization, see who belongs to it, invite people by email, change their roles, or leave it when you no longer need it.";
 
 export const metadata: Metadata = {
   title: "Organization",

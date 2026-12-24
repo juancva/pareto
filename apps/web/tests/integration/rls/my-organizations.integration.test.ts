@@ -208,6 +208,22 @@ describe.skipIf(!RUN)("the organizations of a person (integration)", () => {
     expect(await toldBy(save)).toEqual([]);
   });
 
+  it("tells each colleague once when many people change together", async () => {
+    const noticesTo = (name: string) =>
+      Number(
+        runSqlLocally(
+          `select count(*) from realtime.messages where event = 'organizations_changed' and topic = 'user:${idOf(name)}:profile'`,
+        ),
+      );
+    const before = noticesTo("ana");
+    const { error } = await service
+      .from("profiles")
+      .update({ last_name: "Together" })
+      .in("id", [idOf("ana"), idOf("ben")]);
+    expect(error).toBeNull();
+    expect(noticesTo("ana") - before).toBe(1);
+  });
+
   it("tells the colleagues when a person is deactivated", async () => {
     const setActive = (active: boolean) =>
       runSqlLocally(`
