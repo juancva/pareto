@@ -71,7 +71,7 @@ describe("the reason in the address", () => {
 describe("an accepted login", () => {
   it.each([
     ["return-url=/portal/team", "/portal/team"],
-    ["return-url=https://evil.example", "/portal/dashboard"],
+    ["return-url=https://evil.example", "/portal"],
   ])("with %s opens %s", async (search, destination) => {
     mockSignIn.mockResolvedValue({ error: null });
     openLogin(search);

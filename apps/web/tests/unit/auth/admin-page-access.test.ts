@@ -78,7 +78,7 @@ describe("access to admin pages", () => {
       expect(
         { outcome, requests },
         `Start ${file} with: await requireRole("admin"). If it loads no admin data, add it to LOADS_NO_ADMIN_DATA with the reason.`,
-      ).toEqual({ outcome: "redirect to /portal/dashboard", requests: [PROFILE_READ] });
+      ).toEqual({ outcome: "redirect to /portal", requests: [PROFILE_READ] });
     },
   );
 

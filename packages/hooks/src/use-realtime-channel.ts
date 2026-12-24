@@ -2,10 +2,10 @@
 
 import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { subscribeToBroadcast } from "./subscribe-to-broadcast";
+import { subscribeToBroadcast, type BroadcastChannel } from "./subscribe-to-broadcast";
 
 interface UseRealtimeChannelOptions {
-  channel: string;
+  channel: BroadcastChannel;
   event: string;
   invalidateKey: readonly unknown[];
 }

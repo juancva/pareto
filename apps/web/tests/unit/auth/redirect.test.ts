@@ -3,14 +3,14 @@ import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/red
 
 describe("DEFAULT_AUTHENTICATED_ROUTE", () => {
   it("is a valid internal path", () => {
-    expect(DEFAULT_AUTHENTICATED_ROUTE).toBe("/portal/dashboard");
+    expect(DEFAULT_AUTHENTICATED_ROUTE).toBe("/portal");
   });
 });
 
 describe("validateRedirectUrl", () => {
   describe("valid internal paths", () => {
     it("returns the path unchanged for a simple route", () => {
-      expect(validateRedirectUrl("/portal/dashboard")).toBe("/portal/dashboard");
+      expect(validateRedirectUrl("/portal")).toBe("/portal");
     });
 
     it("returns the path unchanged for a nested route", () => {
@@ -18,13 +18,11 @@ describe("validateRedirectUrl", () => {
     });
 
     it("preserves query params on a valid internal path", () => {
-      expect(validateRedirectUrl("/portal/dashboard?tab=billing")).toBe(
-        "/portal/dashboard?tab=billing",
-      );
+      expect(validateRedirectUrl("/portal?tab=billing")).toBe("/portal?tab=billing");
     });
 
     it("preserves fragment on a valid internal path", () => {
-      expect(validateRedirectUrl("/portal/dashboard#section")).toBe("/portal/dashboard#section");
+      expect(validateRedirectUrl("/portal#section")).toBe("/portal#section");
     });
 
     it("accepts the root path /", () => {

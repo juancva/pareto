@@ -123,7 +123,7 @@ describe("UpdatePasswordForm: who may change the password", () => {
 
   it.each([
     ["admin", "/admin/dashboard"],
-    ["standard", "/portal/dashboard"],
+    ["standard", "/portal"],
   ])("takes a signed-in %s to %s, in place of the reset form", async (app_role, destination) => {
     mockUpdateUser.mockResolvedValue({ error: null });
     mockGetClaims.mockResolvedValue({ data: { claims: { app_role } } });

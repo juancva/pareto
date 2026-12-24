@@ -61,11 +61,11 @@ describe("confirmEmailLinkAction", () => {
     beforeEach(() => mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: null }));
 
     it.each([
-      ["signup", "/portal/dashboard"],
+      ["signup", "/portal"],
       ["recovery", "/update-password?recovery=1"],
-      ["invite", "/portal/dashboard"],
-      ["magiclink", "/portal/dashboard"],
-      ["email", "/portal/dashboard"],
+      ["invite", "/portal"],
+      ["magiclink", "/portal"],
+      ["email", "/portal"],
     ])("hands the browser the destination of a %s link", async (type, destination) => {
       expect(await confirmLink(makeForm({ token_hash: "hash", type }))).toEqual({ destination });
       expect(mockRedirect).not.toHaveBeenCalled();
@@ -77,7 +77,7 @@ describe("confirmEmailLinkAction", () => {
     });
 
     it.each([
-      ["signup", "/portal/dashboard"],
+      ["signup", "/portal"],
       ["recovery", "/update-password?recovery=1"],
     ])("never hands out an external next address for %s", async (type, destination) => {
       const form = makeForm({ token_hash: "hash", type, next: "https://evil.com" });
@@ -169,7 +169,7 @@ describe("confirmEmailLinkAction", () => {
 
     it("closes them once the change is confirmed", async () => {
       mockSignOut.mockResolvedValue({ error: null });
-      expect(await confirmEmailChange()).toEqual({ destination: "/portal/dashboard" });
+      expect(await confirmEmailChange()).toEqual({ destination: "/portal" });
       expect(mockSignOut).toHaveBeenCalledExactlyOnceWith({ scope: "others" });
     });
 
@@ -182,7 +182,7 @@ describe("confirmEmailLinkAction", () => {
 
     it("alerts when they stay open, and still lets the person in", async () => {
       mockSignOut.mockResolvedValue({ error: { message: "service down" } });
-      expect(await confirmEmailChange()).toEqual({ destination: "/portal/dashboard" });
+      expect(await confirmEmailChange()).toEqual({ destination: "/portal" });
       expect(mockLogError).toHaveBeenCalledExactlyOnceWith(
         "auth/confirm",
         expect.stringContaining("service down"),

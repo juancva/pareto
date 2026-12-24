@@ -7,7 +7,7 @@ type AuthListener = (event: string, session: Session) => void;
 
 const { auth, nav, mockRefresh } = vi.hoisted(() => ({
   auth: { emit: null as AuthListener | null, storedSession: null as Session },
-  nav: { pathname: "/portal/dashboard" },
+  nav: { pathname: "/portal" },
   mockRefresh: vi.fn(),
 }));
 
@@ -65,7 +65,7 @@ describe("QueryProvider when the account changes", () => {
     vi.clearAllMocks();
     auth.emit = null;
     auth.storedSession = null;
-    nav.pathname = "/portal/dashboard";
+    nav.pathname = "/portal";
   });
 
   it("reloads the page when another account signs in, so no mounted screen keeps the old data", () => {
@@ -86,7 +86,7 @@ describe("QueryProvider when the account changes", () => {
     act(() => auth.emit?.("INITIAL_SESSION", null));
 
     auth.storedSession = session("maria");
-    nav.pathname = "/portal/dashboard";
+    nav.pathname = "/portal";
     await act(async () => rerender(tab()));
     expect(mockReload).not.toHaveBeenCalled();
 

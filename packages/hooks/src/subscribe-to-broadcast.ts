@@ -2,7 +2,9 @@
 
 import { createClient, forgetRealtimeUser } from "@repo/db";
 
-type BroadcastChannel = string | ((userId: string) => string);
+export type BroadcastChannel = string | ((userId: string) => string);
+
+export const ownChannel = (userId: string) => `user:${userId}:profile`;
 
 interface BroadcastSubscription {
   channel: BroadcastChannel;

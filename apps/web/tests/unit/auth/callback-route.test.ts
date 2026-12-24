@@ -104,7 +104,7 @@ describe("GET /callback", () => {
         await GET(makeRequest({ code: "valid-oauth-code" }));
       } catch {}
 
-      expect(mockRedirect).toHaveBeenCalledWith("/portal/dashboard");
+      expect(mockRedirect).toHaveBeenCalledWith("/portal");
     });
 
     it("redirects to validated next param when provided", async () => {
@@ -124,7 +124,7 @@ describe("GET /callback", () => {
         await GET(makeRequest({ code: "valid-oauth-code", next: "https://evil.com" }));
       } catch {}
 
-      expect(mockRedirect).toHaveBeenCalledWith("/portal/dashboard");
+      expect(mockRedirect).toHaveBeenCalledWith("/portal");
     });
 
     it("routes an admin claim to the admin dashboard (ADR-0129)", async () => {
@@ -192,7 +192,7 @@ describe("GET /callback", () => {
 
     const arrive = async (params: Record<string, string> = {}) => {
       await GET(makeRequest({ code: "valid-oauth-code", ...params })).catch(() => {});
-      expect(mockRedirect).toHaveBeenCalledExactlyOnceWith("/portal/dashboard");
+      expect(mockRedirect).toHaveBeenCalledExactlyOnceWith("/portal");
     };
     const signedInWith = (amr: unknown) =>
       mockGetClaims.mockResolvedValue({

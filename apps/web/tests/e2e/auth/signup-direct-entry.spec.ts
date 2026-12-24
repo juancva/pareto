@@ -74,8 +74,8 @@ describe.skipIf(!RUN)("Signup direct-entry E2E (zero-friction default)", () => {
       await check("#terms");
 
       await click("button[type=submit]");
-      const location = await waitForUrlContains("/portal/dashboard");
-      expect(location.startsWith("/portal/dashboard")).toBe(true);
+      const location = await waitForUrlContains("/portal/o/");
+      expect(location.startsWith("/portal/o/")).toBe(true);
 
       const { data: userLookup } = await adminClient.auth.admin.listUsers();
       const createdUser = userLookup?.users?.find((u: User) => u.email === email);

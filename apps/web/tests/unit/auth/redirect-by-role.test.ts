@@ -3,7 +3,7 @@ import { resolveRedirectByRole } from "@/lib/auth/redirect-by-role";
 import { ADMIN_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
 import { RAW_PROFILE } from "../../utils/raw-profile";
 
-const FALLBACK = PORTAL_ROUTES.dashboard;
+const FALLBACK = PORTAL_ROUTES.home;
 
 function makeClient(rpcResult: unknown) {
   return {

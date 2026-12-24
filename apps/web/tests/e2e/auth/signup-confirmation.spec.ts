@@ -96,9 +96,9 @@ describe.skipIf(!RUN)("Signup confirmation E2E (TC004)", () => {
       await open(confirmLink);
       await waitForSelector("button[type=submit]");
       await click("button[type=submit]");
-      const location = await waitForUrlContains("/portal/dashboard");
+      const location = await waitForUrlContains("/portal/o/");
 
-      expect(location.startsWith("/portal/dashboard")).toBe(true);
+      expect(location.startsWith("/portal/o/")).toBe(true);
       expect(await consentsOf(adminClient, createdUserId)).toEqual(
         await publishedVersions(adminClient),
       );

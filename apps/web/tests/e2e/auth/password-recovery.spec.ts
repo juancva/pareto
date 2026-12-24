@@ -105,7 +105,7 @@ describe.skipIf(!RUN)("Password recovery E2E (TC007)", () => {
       await expect
         .poll(() => evalJs("document.body.innerText"), { timeout: 20_000, interval: 200 })
         .toContain("Password updated");
-      await waitForUrlContains("/portal/dashboard", 20_000);
+      await waitForUrlContains("/portal/o/", 20_000);
     },
     E2E_TEST_TIMEOUT_MS,
   );

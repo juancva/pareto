@@ -15,9 +15,22 @@ function lastPathSegment(pathname: string): string {
 }
 
 export const PORTAL_ROUTES = {
-  dashboard: "/portal/dashboard",
-  account: "/portal/account",
+  home: PORTAL_BASE,
+  account: `${PORTAL_BASE}/account`,
 } as const;
+
+const ORGANIZATION_ID = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}";
+const ORGANIZATION_ROOT = new RegExp(`^${PORTAL_BASE}/o/${ORGANIZATION_ID}(?=/|$)`);
+
+export function isOrganizationId(value: string | undefined): value is string {
+  return new RegExp(`^${ORGANIZATION_ID}$`).test(value ?? "");
+}
+
+export const organizationRoot = (organizationId: string) => `${PORTAL_BASE}/o/${organizationId}`;
+
+export function openOrganizationRoot(pathname: string): string | null {
+  return ORGANIZATION_ROOT.exec(pathname)?.[0] ?? null;
+}
 
 export const AUTH_ROUTES = {
   logout: "/logout",

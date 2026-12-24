@@ -69,7 +69,7 @@ describe("next.config page caching", () => {
     "/legal/terms",
     "/confirm",
     "/update-password",
-    "/portal/dashboard",
+    "/portal",
     "/admin/users",
     "/login/other",
     "/_next/static/chunks/main.js",

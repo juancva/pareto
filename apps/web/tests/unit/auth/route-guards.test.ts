@@ -134,7 +134,7 @@ describe("requireRole", () => {
     expect(mockRedirect).not.toHaveBeenCalled();
   });
 
-  it("calls redirect('/portal/dashboard') when role does not match (default redirectTo)", async () => {
+  it("calls redirect('/portal') when role does not match (default redirectTo)", async () => {
     makeRedirectThrow();
     mockRpc.mockResolvedValueOnce({ data: RAW_PROFILE, error: null });
 
@@ -142,7 +142,7 @@ describe("requireRole", () => {
       await requireRole("admin");
     } catch {}
 
-    expect(mockRedirect).toHaveBeenCalledWith("/portal/dashboard");
+    expect(mockRedirect).toHaveBeenCalledWith("/portal");
   });
 
   it("calls redirect to custom path when options.redirectTo is provided", async () => {
@@ -184,7 +184,7 @@ describe("requireRole", () => {
       await requireRole("admin");
     } catch {}
 
-    expect(mockRedirect).toHaveBeenCalledWith("/portal/dashboard");
+    expect(mockRedirect).toHaveBeenCalledWith("/portal");
   });
 });
 
@@ -194,6 +194,6 @@ describe("AdminLayout", () => {
     makeRedirectThrow();
     mockRpc.mockResolvedValueOnce({ data: RAW_PROFILE, error: null });
 
-    await expect(AdminLayout({ children: null })).rejects.toThrow("/portal/dashboard");
+    await expect(AdminLayout({ children: null })).rejects.toThrow("/portal");
   });
 });

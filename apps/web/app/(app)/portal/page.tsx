@@ -1,11 +1,27 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+
+import { NoOrganization } from "@/components/organizations/no-organization";
+import { requireActiveUser } from "@/lib/auth/guards";
+import { failPage } from "@/lib/errors/fail-page";
+import { LAST_ORGANIZATION_COOKIE } from "@/lib/organizations/last-visited";
+import { isOrganizationId, organizationRoot } from "@/lib/routes";
+import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "Portal",
   robots: { index: false, follow: false },
 };
 
-export default function PortalPage() {
-  redirect("/portal/dashboard");
+export default async function PortalPage() {
+  await requireActiveUser();
+  const lastVisited = (await cookies()).get(LAST_ORGANIZATION_COOKIE)?.value;
+  const supabase = await createClient();
+  const { data: organizationId, error } = await supabase.rpc("open_my_organization", {
+    p_last_visited: isOrganizationId(lastVisited) ? lastVisited : undefined,
+  });
+  if (error) throw failPage("portal/landing", error);
+  if (organizationId) redirect(organizationRoot(organizationId));
+  return <NoOrganization />;
 }

@@ -125,7 +125,7 @@ describe("asking for a new confirmation link", () => {
 
   it.each([
     ["return-url=/portal/team", "/portal/team"],
-    ["return-url=https://evil.com", "/portal/dashboard"],
+    ["return-url=https://evil.com", "/portal"],
   ])("with %s, the new link leads to %s", async (search, destination) => {
     address.search = search;
     mockResend.mockResolvedValue({ error: null });

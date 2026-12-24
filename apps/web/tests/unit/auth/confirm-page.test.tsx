@@ -113,7 +113,7 @@ describe("/confirm page", () => {
   it("submits the versions on screen at the click, also after a refresh of the open page", async () => {
     const link = { token_hash: "hash", type: "signup" };
     const page = () => Page({ searchParams: Promise.resolve(link) });
-    mockConfirmAction.mockResolvedValue({ destination: "/portal/dashboard" });
+    mockConfirmAction.mockResolvedValue({ destination: "/portal" });
     mockGetLegalPage.mockResolvedValue(null);
     const { rerender } = render(await page());
     expect(submittedFields()).not.toHaveProperty("consent");
@@ -144,19 +144,16 @@ describe("/confirm page", () => {
   });
 
   it("leaves with a full page load, so the browser starts with the new session", async () => {
-    mockConfirmAction.mockResolvedValue({ destination: "/portal/dashboard" });
+    mockConfirmAction.mockResolvedValue({ destination: "/portal" });
     await openLink({ token_hash: "hash", type: "magiclink" });
 
     await act(async () => fireEvent.click(screen.getByRole("button")));
 
     const [, form] = mockConfirmAction.mock.lastCall as [unknown, FormData];
     expect(form.get("token_hash")).toBe("hash");
-    expect(mockLeavePage).toHaveBeenCalledExactlyOnceWith("/portal/dashboard");
+    expect(mockLeavePage).toHaveBeenCalledExactlyOnceWith("/portal");
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Continue" })).toHaveAttribute(
-      "href",
-      "/portal/dashboard",
-    );
+    expect(screen.getByRole("link", { name: "Continue" })).toHaveAttribute("href", "/portal");
   });
 
   it("says the other address must confirm too, and stays on the page", async () => {
@@ -181,7 +178,7 @@ describe("/confirm page", () => {
 
   it("drops the warning once the link is confirmed", async () => {
     mockGetUser.mockResolvedValue({ data: { user: { email: "maria@example.com" } }, error: null });
-    mockConfirmAction.mockResolvedValue({ destination: "/portal/dashboard" });
+    mockConfirmAction.mockResolvedValue({ destination: "/portal" });
     await openLink({ token_hash: "hash", type: "magiclink" });
 
     await act(async () => fireEvent.click(screen.getByRole("button")));

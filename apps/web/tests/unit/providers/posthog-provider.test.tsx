@@ -40,13 +40,13 @@ describe("PostHogProvider", () => {
     const { rerender } = render(<PostHogProvider>page</PostHogProvider>);
     expect(mockInit).not.toHaveBeenCalled();
 
-    mockPathname.mockReturnValue("/portal/dashboard");
+    mockPathname.mockReturnValue("/portal");
     rerender(<PostHogProvider>page</PostHogProvider>);
     expect(mockInit).toHaveBeenCalledOnce();
   });
 
   it("cleans every address before PostHog receives it", () => {
-    mockPathname.mockReturnValue("/portal/dashboard");
+    mockPathname.mockReturnValue("/portal");
     render(<PostHogProvider>page</PostHogProvider>);
 
     const [, options] = mockInit.mock.lastCall!;
@@ -62,7 +62,7 @@ describe("PostHogProvider", () => {
   });
 
   it("never records network bodies or headers, whatever the PostHog project asks for", () => {
-    mockPathname.mockReturnValue("/portal/dashboard");
+    mockPathname.mockReturnValue("/portal");
     render(<PostHogProvider>page</PostHogProvider>);
 
     const [, options] = mockInit.mock.lastCall!;
@@ -70,7 +70,7 @@ describe("PostHogProvider", () => {
   });
 
   it("hides every text and input of the screen in a replay", () => {
-    mockPathname.mockReturnValue("/portal/dashboard");
+    mockPathname.mockReturnValue("/portal");
     render(<PostHogProvider>page</PostHogProvider>);
 
     const [, options] = mockInit.mock.lastCall!;

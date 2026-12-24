@@ -5,7 +5,7 @@ import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
 import { profileKeys } from "./query-keys/profile";
 import { profileQueryOptions } from "./queries/profile";
-import { subscribeToBroadcast } from "./subscribe-to-broadcast";
+import { ownChannel, subscribeToBroadcast } from "./subscribe-to-broadcast";
 
 let activeConsumers = 0;
 let stopSharedChannel: (() => void) | null = null;
@@ -27,8 +27,6 @@ function useRealtimeProfile(): void {
     };
   }, [queryClient]);
 }
-
-const profileChannel = (userId: string) => `user:${userId}:profile`;
 
 function startProfileRealtime(queryClient: QueryClient): () => void {
   const supabase = createClient();
@@ -74,7 +72,7 @@ function startProfileRealtime(queryClient: QueryClient): () => void {
   };
 
   const unsubscribe = subscribeToBroadcast({
-    channel: profileChannel,
+    channel: ownChannel,
     event: "profile_updated",
     onChange: () => {
       void queryClient.invalidateQueries({ queryKey: profileKeys.mine() });

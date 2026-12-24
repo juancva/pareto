@@ -92,7 +92,7 @@ Run it before a production deploy, and the smoke test right after. Before the fi
 In a private window, with a test account, never a real customer's:
 
 1. Sign up with a new address. The confirmation email arrives from your domain, and its link opens your domain.
-2. Log in as a standard user. You land on `/portal/dashboard`.
+2. Log in as a standard user. You land on `/portal/o/<id>`, inside an organization.
 3. Log in as an admin. You land on `/admin/dashboard`, and `/admin/users` lists users. If you land on the portal, the `app_role` hook is off.
 4. Reset the password from `/forgot-password`.
 5. Complete the main journey of the product.

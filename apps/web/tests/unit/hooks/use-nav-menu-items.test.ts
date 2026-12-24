@@ -24,13 +24,13 @@ describe("useNavMenuItems section structure", () => {
   });
 
   it("admin in portal: section[0] has [Admin Portal, Account] — no Portal (already there)", () => {
-    const sections = menuItems("/portal/dashboard", "admin");
+    const sections = menuItems("/portal", "admin");
     const keys = sections[0]?.map((i) => i.key);
     expect(keys).toEqual(["admin-portal", "account"]);
   });
 
   it("standard user in portal: section[0] has only [Account] — no switchers", () => {
-    const sections = menuItems("/portal/dashboard", "standard");
+    const sections = menuItems("/portal", "standard");
     const keys = sections[0]?.map((i) => i.key);
     expect(keys).toEqual(["account"]);
   });

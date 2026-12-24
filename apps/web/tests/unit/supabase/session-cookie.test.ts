@@ -87,7 +87,7 @@ it("tells a CDN not to store the end of a session that had a sign-in pending", a
     `sb-127-auth-token-flows-code-verifier=base64-${base64Url(["pending-flow"])}`,
     `sb-127-auth-token-flow-pending-flow-code-verifier=base64-${base64Url("verifier")}`,
   ].join("; ");
-  const request = new NextRequest("http://localhost:3000/portal/dashboard", {
+  const request = new NextRequest("http://localhost:3000/portal", {
     headers: { cookie },
   });
 

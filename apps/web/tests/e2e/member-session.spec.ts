@@ -80,8 +80,8 @@ describe.skipIf(!RUN)("Session of a member (E2E)", () => {
     "sends a member who opens /admin to the portal",
     async () => {
       await open(`${APP_URL}/admin/users`);
-      const final = await waitForUrlContains("/portal/dashboard", 20_000);
-      expect(final.startsWith("/portal/dashboard")).toBe(true);
+      const final = await waitForUrlContains("/portal/o/", 20_000);
+      expect(final.startsWith("/portal/o/")).toBe(true);
     },
     E2E_TEST_TIMEOUT_MS,
   );

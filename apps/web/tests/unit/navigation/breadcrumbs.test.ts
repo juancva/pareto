@@ -10,10 +10,10 @@ describe("buildCrumbs", () => {
     expect(buildCrumbs("")).toEqual([]);
   });
 
-  it("omits the area root: portal/dashboard -> Dashboard only", () => {
-    const crumbs = buildCrumbs("/portal/dashboard");
-    expect(crumbs).toHaveLength(1);
-    expect(crumbs[0]).toEqual({ label: "Dashboard", href: "/portal/dashboard" });
+  it("calls the root of an organization its Dashboard, and never shows the id", () => {
+    const root = "/portal/o/0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10";
+    expect(buildCrumbs(root)).toEqual([{ label: "Dashboard", href: root }]);
+    expect(buildCrumbs(`${root}/account`)).toEqual([{ label: "Account", href: `${root}/account` }]);
   });
 
   it("omits the area root: portal/account -> Account only", () => {

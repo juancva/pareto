@@ -35,7 +35,7 @@ describe("isPublicRoute — auth route exact-match (C03 regression)", () => {
 
   it("root exact-match is public, authenticated sub-routes are not", () => {
     expect(isPublicRoute("/")).toBe(true);
-    expect(isPublicRoute("/portal/dashboard")).toBe(false);
+    expect(isPublicRoute("/portal")).toBe(false);
     expect(isPublicRoute("/admin/users")).toBe(false);
   });
 

@@ -30,7 +30,7 @@ export function useNavMenuItems(role: AppRole): NavMenuItem[][] {
     navigation.push({
       key: "portal",
       label: "Portal",
-      href: PORTAL_ROUTES.dashboard,
+      href: PORTAL_ROUTES.home,
       icon: LayoutDashboardIcon,
     });
   }

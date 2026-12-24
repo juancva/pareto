@@ -1,3 +1,3 @@
 export const appConfig = {
-  defaultAuthenticatedRoute: "/portal/dashboard",
+  defaultAuthenticatedRoute: "/portal",
 } as const;

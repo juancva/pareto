@@ -78,8 +78,8 @@ describe("isPublicRoute", () => {
   });
 
   describe("protected routes", () => {
-    it("returns false for /portal/dashboard", () => {
-      expect(isPublicRoute("/portal/dashboard")).toBe(false);
+    it("returns false for /portal", () => {
+      expect(isPublicRoute("/portal")).toBe(false);
     });
 
     it("returns false for /admin/users", () => {
@@ -128,8 +128,8 @@ describe("isPublicRoute", () => {
       expect(isApiRoute("/portal/api")).toBe(false);
     });
 
-    it("returns false for /portal/dashboard", () => {
-      expect(isApiRoute("/portal/dashboard")).toBe(false);
+    it("returns false for /portal", () => {
+      expect(isApiRoute("/portal")).toBe(false);
     });
   });
 
@@ -162,7 +162,7 @@ describe("updateSession", () => {
   describe("authenticated session", () => {
     it("returns a NextResponse (passes through) when the user has claims", async () => {
       mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-123" } } });
-      const req = makeRequest("/portal/dashboard");
+      const req = makeRequest("/portal");
 
       const res = await updateSession(req);
 
@@ -173,7 +173,7 @@ describe("updateSession", () => {
 
     it("does not redirect an authenticated request to a protected route", async () => {
       mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-abc" } } });
-      const req = makeRequest("/portal/dashboard");
+      const req = makeRequest("/portal");
 
       const res = await updateSession(req);
 
@@ -190,7 +190,7 @@ describe("updateSession", () => {
     );
     mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-123" } } });
 
-    await updateSession(makeRequest("/portal/dashboard"));
+    await updateSession(makeRequest("/portal"));
 
     expect(mockAfter).toHaveBeenCalledOnce();
     const onSaved = vi.fn();
@@ -204,7 +204,7 @@ describe("updateSession", () => {
   describe("unauthenticated session on protected route", () => {
     it("redirects to /login when getClaims returns no claims", async () => {
       mockGetClaims.mockResolvedValue({ data: { claims: null } });
-      const req = makeRequest("/portal/dashboard");
+      const req = makeRequest("/portal");
 
       const res = await updateSession(req);
 
@@ -216,12 +216,12 @@ describe("updateSession", () => {
 
     it("includes return-url param pointing to the originally requested path", async () => {
       mockGetClaims.mockResolvedValue({ data: { claims: null } });
-      const req = makeRequest("/portal/dashboard");
+      const req = makeRequest("/portal");
 
       const res = await updateSession(req);
 
       const location = new URL(res.headers.get("location")!);
-      expect(location.searchParams.get("return-url")).toBe("/portal/dashboard");
+      expect(location.searchParams.get("return-url")).toBe("/portal");
     });
 
     it("redirects to /login for /admin/users without a session", async () => {
@@ -284,22 +284,22 @@ describe("updateSession", () => {
     }
 
     it.each([
-      ["/login", "standard", "/portal/dashboard"],
+      ["/login", "standard", "/portal"],
       ["/login", "admin", "/admin/dashboard"],
-      ["/login", undefined, "/portal/dashboard"],
+      ["/login", undefined, "/portal"],
       [
         "/login?email=a%40b.co&return-url=%2Fportal%2Faccount%3Ftab%3D1",
         "admin",
         "/portal/account?tab=1",
       ],
-      ["/login?return-url=https%3A%2F%2Fevil.com", "standard", "/portal/dashboard"],
-      ["/login?return-url=%2Flogin", "standard", "/portal/dashboard"],
-      ["/login?return-url=/.//evil.com", "standard", "/portal/dashboard"],
+      ["/login?return-url=https%3A%2F%2Fevil.com", "standard", "/portal"],
+      ["/login?return-url=%2Flogin", "standard", "/portal"],
+      ["/login?return-url=/.//evil.com", "standard", "/portal"],
       ["/login?return-url=/x/..//evil.com", "admin", "/admin/dashboard"],
-      ["/login?return-url=/logout", "standard", "/portal/dashboard"],
-      ["/login?return-url=/logout/", "standard", "/portal/dashboard"],
-      ["/login?return-url=/./logout", "standard", "/portal/dashboard"],
-      ["/login?return-url=/x/../login?a=1", "standard", "/portal/dashboard"],
+      ["/login?return-url=/logout", "standard", "/portal"],
+      ["/login?return-url=/logout/", "standard", "/portal"],
+      ["/login?return-url=/./logout", "standard", "/portal"],
+      ["/login?return-url=/x/../login?a=1", "standard", "/portal"],
     ])("goes from %s as %s to %s", async (path, role, destination) => {
       expect(await locationFor(path, role)).toBe(destination);
     });
@@ -331,9 +331,9 @@ describe("updateSession", () => {
     }
 
     it.each([
-      ["a redirect to /login", "/portal/dashboard", null],
+      ["a redirect to /login", "/portal", null],
       ["a redirect off /admin", "/admin/users", { sub: "user-1", app_role: "standard" }],
-      ["a normal page", "/portal/dashboard", { sub: "user-1" }],
+      ["a normal page", "/portal", { sub: "user-1" }],
     ])("tells a CDN not to store %s that sets the session cookie", async (_case, path, claims) => {
       writeSessionCookie("refreshed", claims);
 
@@ -354,7 +354,7 @@ describe("updateSession", () => {
         return { data: { claims: null } };
       });
 
-      const res = await updateSession(makeRequest("/portal/dashboard"));
+      const res = await updateSession(makeRequest("/portal"));
 
       expect(res.cookies.getAll().map(({ name }) => name)).toEqual(["first", "second"]);
       expect(res.headers.get("cache-control")).toBe("private, no-store");
@@ -376,7 +376,7 @@ describe("updateSession", () => {
     it("clears a dead session in the browser when it redirects to /login", async () => {
       writeSessionCookie("", null);
 
-      const res = await updateSession(makeRequest("/portal/dashboard"));
+      const res = await updateSession(makeRequest("/portal"));
 
       expect(res.status).toBe(307);
       expect(res.cookies.get("sb-auth-token")).toMatchObject({ value: "", path: "/" });
@@ -385,7 +385,7 @@ describe("updateSession", () => {
     it("sends the refreshed session cookie to the browser and to the page it renders", async () => {
       writeSessionCookie("refreshed", { sub: "user-xyz" });
 
-      const res = await updateSession(makeRequest("/portal/dashboard"));
+      const res = await updateSession(makeRequest("/portal"));
 
       expect(res.cookies.get("sb-auth-token")).toMatchObject({
         value: "refreshed",
@@ -446,7 +446,7 @@ describe("updateSession", () => {
       mockGetClaims.mockResolvedValue({
         data: { claims: { sub: "user-4", app_role: "standard" } },
       });
-      const req = makeRequest("/portal/dashboard");
+      const req = makeRequest("/portal");
 
       const res = await updateSession(req);
 

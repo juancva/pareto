@@ -71,11 +71,11 @@ describe.skipIf(!RUN)("OAuth callback E2E (BUG-005)", () => {
         for (const cookie of fixture.cookies) {
           await setCookie({ ...cookie, path: "/", sameSite: "Lax" });
         }
-        await open(`${APP_URL}/portal/dashboard`);
+        await open(`${APP_URL}/portal`);
         await waitNetworkIdle();
         const location = await evalJs("location.pathname + location.search");
 
-        expect(location.startsWith("/portal/dashboard")).toBe(true);
+        expect(location.startsWith("/portal/o/")).toBe(true);
 
         const cookieString = await readDocumentCookie();
         expect(cookieString).toMatch(/sb-127-auth-token/);
