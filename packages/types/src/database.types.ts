@@ -325,6 +325,61 @@ export type Database = {
         };
         Relationships: [];
       };
+      organization_invitations: {
+        Row: {
+          accepted_at: string | null;
+          code_hash: string;
+          created_at: string;
+          email: string;
+          expires_at: string;
+          id: string;
+          invited_by: string | null;
+          org_role: string;
+          organization_id: string;
+          revoked_at: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          accepted_at?: string | null;
+          code_hash: string;
+          created_at?: string;
+          email: string;
+          expires_at: string;
+          id?: string;
+          invited_by?: string | null;
+          org_role: string;
+          organization_id: string;
+          revoked_at?: string | null;
+        };
+        Update: {
+          accepted_at?: string | null;
+          code_hash?: string;
+          created_at?: string;
+          email?: string;
+          expires_at?: string;
+          id?: string;
+          invited_by?: string | null;
+          org_role?: string;
+          organization_id?: string;
+          revoked_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "organization_invitations_invited_by_fkey";
+            columns: ["invited_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "organization_invitations_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       organization_members: {
         Row: {
           created_at: string;
@@ -647,6 +702,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      answer_my_invitation: { Args: { p_accept: boolean; p_code: string }; Returns: string };
       assert_internal_role: { Args: { p_allow_direct?: boolean }; Returns: undefined };
       check_user_consent: {
         Args: { p_document_type: string; p_document_version: string };
@@ -740,10 +796,12 @@ export type Database = {
         }[];
       };
       get_legal_page: { Args: { p_slug: string }; Returns: Json };
+      get_my_invitation: { Args: { p_code: string }; Returns: Json };
       get_my_organizations: { Args: Record<PropertyKey, never>; Returns: Json };
       get_my_profile: { Args: Record<PropertyKey, never>; Returns: Json };
       get_notification_flag: { Args: { p_key: string }; Returns: boolean };
       get_notification_flags: { Args: Record<PropertyKey, never>; Returns: Json };
+      get_organization_invitations: { Args: { p_org_id: string }; Returns: Json };
       get_organization_members: {
         Args: { p_org_id: string; p_page?: number; p_page_size?: number; p_search?: string };
         Returns: Json;
@@ -768,12 +826,17 @@ export type Database = {
       has_visible_text: { Args: { p_html: string }; Returns: boolean };
       has_welcome_email: { Args: { p_user_id: string }; Returns: boolean };
       immutable_unaccent: { Args: { "": string }; Returns: string };
+      invite_to_organization: {
+        Args: { p_email: string; p_org_id: string; p_org_role: string };
+        Returns: Json;
+      };
       is_active_user: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_last_active_admin: { Args: { p_user_id: string }; Returns: boolean };
       is_org_admin: { Args: { p_org_id: string }; Returns: boolean };
       is_valid_entity_type: { Args: { p_value: string }; Returns: boolean };
       lock_organization_as_member: { Args: { p_org_id: string }; Returns: string };
+      lock_organization_to_invite: { Args: { p_org_id: string }; Returns: string };
       lock_organizations_of: { Args: { p_user_id: string }; Returns: undefined };
       log_analytics_event: {
         Args: {
@@ -840,6 +903,27 @@ export type Database = {
           organization_id: string;
         }[];
       };
+      my_open_invitation: {
+        Args: { p_code: string };
+        Returns: {
+          accepted_at: string | null;
+          code_hash: string;
+          created_at: string;
+          email: string;
+          expires_at: string;
+          id: string;
+          invited_by: string | null;
+          org_role: string;
+          organization_id: string;
+          revoked_at: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "organization_invitations";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       only_unlinks_deleted_users: {
         Args: { p_columns: string[]; p_new: Json; p_old: Json };
         Returns: boolean;
@@ -873,6 +957,10 @@ export type Database = {
       };
       remove_organization_member: { Args: { p_org_id: string; p_user_id: string }; Returns: Json };
       require_active_user: { Args: Record<PropertyKey, never>; Returns: string };
+      revoke_organization_invitation: {
+        Args: { p_invitation_id: string; p_org_id: string };
+        Returns: undefined;
+      };
       soft_delete_user_file: { Args: { p_file_id: string }; Returns: Json };
       touch_user_activity: { Args: Record<PropertyKey, never>; Returns: undefined };
       update_member_role: {

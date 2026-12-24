@@ -34,6 +34,10 @@ export const ERROR_TEXT = {
   cannot_deactivate_self: "You can't deactivate your own account.",
   organization_needs_owner:
     "An organization needs an active owner. Make someone else an owner first, or reactivate the owner it has.",
+  invitation_closed: "This invitation no longer works. Ask for a new one.",
+  invitation_for_another: "This invitation is for a different email address.",
+  already_member: "This person is already a member.",
+  too_many_invitations: "Your organization sent too many invitations. Try again in an hour.",
 
   legal_page_empty: "Write the text of the page before you publish it.",
 
@@ -57,6 +61,10 @@ const PROVIDER_CODES: ReadonlyMap<unknown, AppErrorCode> = new Map([
   ["40001", "conflict"],
   ["P0002", "not_found"],
   ["ORG01", "organization_needs_owner"],
+  ["INV01", "invitation_closed"],
+  ["INV02", "invitation_for_another"],
+  ["INV03", "already_member"],
+  ["INV04", "too_many_invitations"],
   ["PGRST116", "not_found"],
   ["PGRST000", "unavailable"],
   ["PGRST001", "unavailable"],

@@ -64,6 +64,17 @@ const FUNCTIONS: Record<string, Row> = {
   },
   get_public_app_settings: { allowed: EVERYONE },
   immutable_unaccent: { allowed: EVERYONE },
+  invite_to_organization: {
+    allowed: ORG_OWNER,
+    args: ({ orgId }) => ({ p_org_id: orgId, p_email: "x", p_org_role: "member" }),
+  },
+  get_organization_invitations: { allowed: ORG_OWNER, args: ({ orgId }) => ({ p_org_id: orgId }) },
+  revoke_organization_invitation: {
+    allowed: ORG_OWNER,
+    args: ({ orgId }) => ({ p_org_id: orgId, p_invitation_id: UNKNOWN_ID }),
+  },
+  get_my_invitation: { allowed: ACTIVE, args: () => ({ p_code: "unknown" }) },
+  answer_my_invitation: { allowed: ACTIVE, args: () => ({ p_code: "unknown", p_accept: true }) },
   is_active_user: { allowed: SIGNED_IN },
   is_admin: { allowed: SIGNED_IN },
   is_org_admin: { allowed: SIGNED_IN, args: ({ orgId }) => ({ p_org_id: orgId }) },

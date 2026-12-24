@@ -55,7 +55,9 @@ DECLARE
     'public.need_active_owner_to_return()',
     'public.has_other_active_owner(uuid, uuid)',
     'public.keep_file_in_owner_folder()',
-    'public.broadcast_organization_change()'
+    'public.broadcast_organization_change()',
+    'public.lock_organization_to_invite(uuid)',
+    'public.my_open_invitation(text)'
   ];
   d2_no_anon_keep_auth text[] := ARRAY[
     'public.is_admin()',
@@ -63,6 +65,11 @@ DECLARE
     'public.is_org_admin(uuid)',
     'public.my_memberships()',
     'public.open_my_organization(uuid)',
+    'public.invite_to_organization(uuid, text, text)',
+    'public.get_organization_invitations(uuid)',
+    'public.revoke_organization_invitation(uuid, uuid)',
+    'public.get_my_invitation(text)',
+    'public.answer_my_invitation(text, boolean)',
     'public.admin_update_user_profile(uuid, text, text, text, boolean, timestamp with time zone)',
     'public.update_user_app_role(uuid, text, timestamp with time zone)',
     'public.update_member_role(uuid, text, uuid)',

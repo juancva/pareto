@@ -1,0 +1,303 @@
+CREATE TABLE public.organization_invitations (
+  id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  organization_id uuid NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+  email           text NOT NULL CHECK (email = lower(trim(email)) AND length(email) <= 254 AND email ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'),
+  org_role        text NOT NULL CHECK (org_role IN ('owner', 'admin', 'member')),
+  invited_by      uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  code_hash       bytea NOT NULL UNIQUE,
+  expires_at      timestamptz NOT NULL,
+  accepted_at     timestamptz,
+  revoked_at      timestamptz,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  CHECK (accepted_at IS NULL OR revoked_at IS NULL)
+);
+
+CREATE UNIQUE INDEX organization_invitations_one_pending
+  ON public.organization_invitations (organization_id, email)
+  WHERE accepted_at IS NULL AND revoked_at IS NULL;
+
+CREATE INDEX organization_invitations_invited_by ON public.organization_invitations (invited_by);
+
+ALTER TABLE public.organization_invitations ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.organization_invitations FROM PUBLIC, anon, authenticated;
+GRANT ALL ON TABLE public.organization_invitations TO service_role;
+
+COMMENT ON TABLE public.organization_invitations IS 'RLS: no client policy; clients use the functions below. The code of the link is kept only as a hash. Declining sets revoked_at too, and the Audit Log tells one from the other.';
+
+CREATE TRIGGER broadcast_organization_change
+  AFTER INSERT OR DELETE OR UPDATE ON public.organization_invitations
+  FOR EACH ROW EXECUTE FUNCTION public.broadcast_organization_change();
+
+CREATE FUNCTION public.lock_organization_to_invite(p_org_id uuid)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_org_role text := public.lock_organization_as_member(p_org_id);
+BEGIN
+  IF v_org_role NOT IN ('owner', 'admin') THEN
+    RAISE EXCEPTION 'Access denied' USING ERRCODE = '42501';
+  END IF;
+  RETURN v_org_role;
+END;
+$function$;
+
+CREATE FUNCTION public.invite_to_organization(p_org_id uuid, p_email text, p_org_role text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  c_sends_per_hour constant int := 20;
+  v_caller_id   uuid := public.require_active_user();
+  v_caller_role text := public.lock_organization_to_invite(p_org_id);
+  v_email       text := lower(trim(p_email));
+  v_code        text := encode(extensions.gen_random_bytes(32), 'hex');
+  v_pending     public.organization_invitations;
+  v_invitation  public.organization_invitations;
+BEGIN
+  SELECT * INTO v_pending
+  FROM public.organization_invitations
+  WHERE organization_id = p_org_id AND email = v_email AND accepted_at IS NULL AND revoked_at IS NULL;
+
+  IF 'owner' IN (p_org_role, v_pending.org_role) AND v_caller_role <> 'owner' THEN
+    RAISE EXCEPTION 'Only owners can invite an owner' USING ERRCODE = '42501';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.organization_members m
+    JOIN public.profiles p ON p.id = m.user_id AND p.is_active
+    WHERE m.organization_id = p_org_id AND m.deleted_at IS NULL AND lower(p.email) = v_email
+  ) THEN
+    RAISE EXCEPTION 'This person is already a member' USING ERRCODE = 'INV03';
+  END IF;
+
+  IF (
+    SELECT count(*)
+    FROM public.audit_logs
+    WHERE entity_type = 'organization'
+      AND entity_id = p_org_id::text
+      AND action = 'organization.invitation_sent'
+      AND created_at > now() - interval '1 hour'
+  ) >= c_sends_per_hour THEN
+    RAISE EXCEPTION 'Too many invitations in the last hour' USING ERRCODE = 'INV04';
+  END IF;
+
+  INSERT INTO public.organization_invitations AS i
+    (organization_id, email, org_role, invited_by, code_hash, expires_at)
+  VALUES
+    (p_org_id, v_email, p_org_role, v_caller_id, sha256(convert_to(v_code, 'UTF8')), now() + interval '7 days')
+  ON CONFLICT (organization_id, email) WHERE accepted_at IS NULL AND revoked_at IS NULL
+  DO UPDATE SET
+    org_role   = EXCLUDED.org_role,
+    invited_by = EXCLUDED.invited_by,
+    code_hash  = EXCLUDED.code_hash,
+    expires_at = EXCLUDED.expires_at
+  RETURNING * INTO v_invitation;
+
+  INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data, after_data)
+  VALUES (
+    v_caller_id,
+    'organization.invitation_sent',
+    'organization',
+    p_org_id::text,
+    NULL,
+    jsonb_build_object('invitation_id', v_invitation.id, 'org_role', p_org_role)
+  );
+
+  RETURN json_build_object(
+    'id', v_invitation.id,
+    'email', v_email,
+    'code', v_code,
+    'expires_at', v_invitation.expires_at,
+    'organization_name', (SELECT name FROM public.organizations WHERE id = p_org_id)
+  );
+EXCEPTION WHEN check_violation OR not_null_violation THEN
+  RAISE EXCEPTION 'Invalid email or role' USING ERRCODE = '22023';
+END;
+$function$;
+
+COMMENT ON FUNCTION public.invite_to_organization(uuid, text, text) IS 'Creates or renews the pending invitation of an address and returns the code of its link, once. Called again it is a resend: the earlier link stops working. The caller may see the code without harm, because accepting needs a session whose confirmed address is the invited one.';
+
+CREATE FUNCTION public.get_organization_invitations(p_org_id uuid)
+ RETURNS json
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+BEGIN
+  IF NOT public.is_org_admin(p_org_id) THEN
+    RAISE EXCEPTION 'Access denied' USING ERRCODE = '42501';
+  END IF;
+
+  RETURN (
+    SELECT COALESCE(
+      json_agg(
+        json_build_object('id', id, 'email', email, 'org_role', org_role, 'expires_at', expires_at)
+        ORDER BY email
+      ),
+      '[]'::json
+    )
+    FROM public.organization_invitations
+    WHERE organization_id = p_org_id AND accepted_at IS NULL AND revoked_at IS NULL
+  );
+END;
+$function$;
+
+CREATE FUNCTION public.revoke_organization_invitation(p_org_id uuid, p_invitation_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_caller_id   uuid := public.require_active_user();
+  v_caller_role text := public.lock_organization_to_invite(p_org_id);
+  v_org_role    text;
+BEGIN
+  SELECT org_role INTO v_org_role
+  FROM public.organization_invitations
+  WHERE id = p_invitation_id
+    AND organization_id = p_org_id
+    AND accepted_at IS NULL
+    AND revoked_at IS NULL;
+
+  IF v_org_role IS NULL THEN
+    RAISE EXCEPTION 'Invitation not found' USING ERRCODE = 'P0002';
+  END IF;
+  IF v_org_role = 'owner' AND v_caller_role <> 'owner' THEN
+    RAISE EXCEPTION 'Only owners can revoke the invitation of an owner' USING ERRCODE = '42501';
+  END IF;
+
+  UPDATE public.organization_invitations SET revoked_at = now() WHERE id = p_invitation_id;
+
+  INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data, after_data)
+  VALUES (
+    v_caller_id,
+    'organization.invitation_revoked',
+    'organization',
+    p_org_id::text,
+    jsonb_build_object('invitation_id', p_invitation_id, 'org_role', v_org_role),
+    NULL
+  );
+END;
+$function$;
+
+CREATE FUNCTION public.my_open_invitation(p_code text)
+ RETURNS public.organization_invitations
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_uid        uuid := public.require_active_user();
+  v_invitation public.organization_invitations;
+BEGIN
+  SELECT i.* INTO v_invitation
+  FROM public.organization_invitations i
+  JOIN public.organizations o ON o.id = i.organization_id AND o.deleted_at IS NULL
+  JOIN public.organization_members inviter
+    ON inviter.organization_id = i.organization_id
+   AND inviter.user_id = i.invited_by
+   AND inviter.deleted_at IS NULL
+   AND (inviter.org_role = 'owner' OR (inviter.org_role = 'admin' AND i.org_role <> 'owner'))
+  JOIN public.profiles p ON p.id = i.invited_by AND p.is_active
+  WHERE i.code_hash = sha256(convert_to(p_code, 'UTF8'))
+    AND i.accepted_at IS NULL
+    AND i.revoked_at IS NULL
+    AND i.expires_at > now()
+    AND public.has_other_active_owner(i.organization_id, v_uid);
+
+  IF v_invitation.id IS NULL THEN
+    RAISE EXCEPTION 'This invitation no longer works' USING ERRCODE = 'INV01';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM auth.users
+    WHERE id = v_uid AND email_confirmed_at IS NOT NULL AND lower(email) = v_invitation.email
+  ) THEN
+    RAISE EXCEPTION 'This invitation is for another address' USING ERRCODE = 'INV02';
+  END IF;
+
+  RETURN v_invitation;
+END;
+$function$;
+
+COMMENT ON FUNCTION public.my_open_invitation(text) IS 'The only place that decides whether an invitation can still be used, and by whom: open, not expired, from someone who can still give that role, to the confirmed address of the caller.';
+
+CREATE FUNCTION public.get_my_invitation(p_code text)
+ RETURNS json
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  SELECT json_build_object(
+    'organization_name', o.name,
+    'org_role', i.org_role,
+    'invited_by', COALESCE(NULLIF(concat_ws(' ', p.first_name, p.last_name), ''), p.email)
+  )
+  FROM public.my_open_invitation(p_code) i
+  JOIN public.organizations o ON o.id = i.organization_id
+  JOIN public.profiles p ON p.id = i.invited_by;
+$function$;
+
+CREATE FUNCTION public.answer_my_invitation(p_code text, p_accept boolean)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_uid        uuid := public.require_active_user();
+  v_invitation public.organization_invitations := public.my_open_invitation(p_code);
+  v_joined     boolean := false;
+BEGIN
+  PERFORM 1 FROM public.organizations WHERE id = v_invitation.organization_id FOR NO KEY UPDATE;
+  v_invitation := public.my_open_invitation(p_code);
+
+  UPDATE public.organization_invitations
+  SET accepted_at = CASE WHEN p_accept THEN now() END,
+      revoked_at  = CASE WHEN p_accept THEN NULL ELSE now() END
+  WHERE id = v_invitation.id;
+
+  IF p_accept THEN
+    INSERT INTO public.organization_members (organization_id, user_id, org_role)
+    VALUES (v_invitation.organization_id, v_uid, v_invitation.org_role)
+    ON CONFLICT (organization_id, user_id) WHERE deleted_at IS NULL DO NOTHING
+    RETURNING true INTO v_joined;
+  END IF;
+
+  IF v_joined OR NOT p_accept THEN
+    INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data, after_data)
+    VALUES (
+      v_uid,
+      CASE WHEN p_accept THEN 'organization.member_joined' ELSE 'organization.invitation_declined' END,
+      'organization',
+      v_invitation.organization_id::text,
+      NULL,
+      jsonb_build_object('invitation_id', v_invitation.id, 'org_role', v_invitation.org_role)
+    );
+  END IF;
+
+  RETURN CASE WHEN p_accept THEN v_invitation.organization_id END;
+END;
+$function$;
+
+COMMENT ON FUNCTION public.answer_my_invitation(text, boolean) IS 'Accepts or declines, and returns the Organization joined. It locks the Organization, as every change of Members does, and checks the invitation again after the lock. A current Member keeps their Org Role.';
+
+REVOKE ALL ON FUNCTION public.lock_organization_to_invite(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.my_open_invitation(text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.invite_to_organization(uuid, text, text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.get_organization_invitations(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.revoke_organization_invitation(uuid, uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.get_my_invitation(text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.answer_my_invitation(text, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.invite_to_organization(uuid, text, text) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_organization_invitations(uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.revoke_organization_invitation(uuid, uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_my_invitation(text) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.answer_my_invitation(text, boolean) TO authenticated, service_role;
