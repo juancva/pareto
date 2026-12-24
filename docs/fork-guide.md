@@ -14,7 +14,7 @@ Needs Docker running, the Supabase CLI, pnpm and, unless you pass `--no-github`,
 
 Add `--no-github` to skip the GitHub repo.
 
-The script copies the last commit of the template to `~/code/<project-name>`, so local secrets and uncommitted changes stay behind, without the paths listed in `.templateignore`, renames `CLAUDE.md.template` to `CLAUDE.md`, sets the project name, assigns ports that no other project under `~/code` uses, nor its worktrees in slots 1 to 9, and commits on `main` and `dev`. Migrations are kept as they are (ADR-0009). The project receives `.claude/rules` and the setup skills, so `/setup-providers` runs inside it. Only `/start-here` and this script run from the template.
+The script copies the last commit of the template to `~/code/<project-name>`, so local secrets and uncommitted changes stay behind, without the paths listed in `.templateignore`, renames `CLAUDE.md.template` to `CLAUDE.md`, sets the project name, assigns ports that no other project under `~/code` uses, nor its worktrees in slots 1 to 9, commits on `main` and `dev`, and opens the GitHub issue "Before the first deploy" with one checkbox for each pending item. If the repo already existed or you passed `--no-github`, open it later with `bash scripts/open-first-deploy-issue.sh`, inside the project. Migrations are kept as they are (ADR-0009). The project receives `.claude/rules` and the setup skills, so `/setup-providers` runs inside it. Only `/start-here` and this script run from the template.
 
 Do not rename the `@repo/*` package scope: it is neutral on purpose, and CI checks it (ADR-0137).
 

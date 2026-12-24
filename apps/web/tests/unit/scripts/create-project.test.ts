@@ -166,6 +166,126 @@ done`;
   });
 });
 
+describe("the issue with what to do before the first deploy", () => {
+  const CHECKLIST = "docs/operations-sop/pre-fork-security-checklist.md";
+  const REPO_URL = "https://github.com/tester/new-app";
+  const DOCS_URL = `${REPO_URL}/blob/main/docs`;
+  const HOW_TO_OPEN_IT = "bash scripts/open-first-deploy-issue.sh";
+  const FAKE_GH = `#!/bin/bash
+case "$1 $2" in
+  "api user") echo tester ;;
+  "repo create")
+    [ -z "$REPO_EXISTS" ] || exit 1
+    git remote add origin "${REPO_URL}.git"
+    git push -q origin HEAD ;;
+  "repo view") echo "${REPO_URL}" ;;
+  "issue create")
+    [ -z "$ISSUE_FAILS" ] || { echo "issues are disabled" >&2; exit 1; }
+    printf '%s\\0' "$@" >> "$ISSUES" ;;
+esac
+`;
+  let sandbox: string;
+
+  beforeEach(() => {
+    sandbox = mkdtempSync(join(tmpdir(), "create-project-issue-"));
+    const template = join(sandbox, "template");
+    const write = (path: string, content: string, mode = 0o644) => {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, content, { mode });
+    };
+    write(join(template, "package.json"), "{}\n");
+    for (const file of [
+      ".templateignore",
+      CHECKLIST,
+      "supabase/config.toml",
+      "supabase/functions/.env.example",
+      "apps/web/.env.example",
+      "scripts/create-project.sh",
+      "scripts/local-ports.sh",
+      "scripts/open-first-deploy-issue.sh",
+    ]) {
+      write(join(template, file), readCheckout(file));
+    }
+    for (const command of ["docker", "supabase", "pnpm"]) {
+      write(join(sandbox, "bin", command), "#!/bin/sh\nexit 0\n", 0o755);
+    }
+    write(join(sandbox, "bin/gh"), FAKE_GH, 0o755);
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: template, env: gitEnv });
+    git("init", "-q", "--bare", join(sandbox, "remote.git"));
+    git("init", "-q");
+    git("add", ".");
+    git("commit", "-q", "-m", "template");
+  });
+  afterEach(() => rmSync(sandbox, { recursive: true, force: true }));
+
+  const create = (env: Record<string, string> = {}, flags: string[] = []) =>
+    execFileSync(
+      "bash",
+      [join(sandbox, "template/scripts/create-project.sh"), "new-app", ...flags],
+      {
+        env: {
+          ...gitEnv,
+          HOME: join(sandbox, "home"),
+          PATH: `${join(sandbox, "bin")}:${process.env.PATH}`,
+          ISSUES: join(sandbox, "issues"),
+          GIT_CONFIG_COUNT: "1",
+          GIT_CONFIG_KEY_0: `url.${join(sandbox, "remote.git")}.insteadOf`,
+          GIT_CONFIG_VALUE_0: `${REPO_URL}.git`,
+          ...env,
+        },
+        stdio: "pipe",
+        encoding: "utf8",
+      },
+    );
+  const openedIssue = () => {
+    const issues = join(sandbox, "issues");
+    return existsSync(issues) ? readFileSync(issues, "utf8").split("\0").slice(0, -1) : [];
+  };
+
+  it("opens in the new repo, with one box for each row of the checklist and each guide", () => {
+    const output = create();
+    const issue = openedIssue();
+    const body = issue.pop() ?? "";
+    expect(issue).toEqual([
+      "issue",
+      "create",
+      "--repo",
+      REPO_URL,
+      "--title",
+      "Before the first deploy",
+      "--body",
+    ]);
+
+    const rows = readCheckout(CHECKLIST)
+      .split("\n")
+      .map((line) => line.split("|").map((cell) => cell.trim()))
+      .filter(([, number]) => /^\d+$/.test(number ?? ""))
+      .map(
+        ([, number, check]) =>
+          `- [ ] ${check} ([row ${number}](${DOCS_URL}/operations-sop/pre-fork-security-checklist.md))`,
+      );
+    expect(body.split("\n").filter((line) => line.startsWith("- "))).toEqual([
+      `- [ ] Connect the providers ([how](${DOCS_URL}/fork-guide.md#connect-the-providers))`,
+      ...rows,
+      `- [ ] Go through the release checklist ([how](${DOCS_URL}/operations-sop/release-checklist.md))`,
+    ]);
+    expect(body).toMatch(/firewall[^]*decoy path[^]*AI model/);
+    expect(output).not.toContain(HOW_TO_OPEN_IT);
+  });
+
+  it.each([
+    ["the repo already existed", { REPO_EXISTS: "1" }, []],
+    ["GitHub refuses the issue", { ISSUE_FAILS: "1" }, []],
+    ["the project has no GitHub repo", {}, ["--no-github"]],
+  ])("stays closed, and the script finishes and says how to open it, when %s", (...given) => {
+    const [, env, flags] = given;
+    const output = create(env, flags);
+    expect(openedIssue()).toEqual([]);
+    expect(output).toContain("=== Done! ===");
+    expect(output).toContain(HOW_TO_OPEN_IT);
+  });
+});
+
 describe.each(CHECKOUT_CONFIGS)(
   "create-project.sh with the config of %s",
   (_checkout, checkoutConfig) => {
