@@ -40,7 +40,8 @@ export const ERROR_TEXT = {
   already_member: "This person is already a member.",
   too_many_invitations: "Too many invitations were sent. Try again in an hour.",
   too_many_to_address: "Too many invitations were sent to this address. Try again tomorrow.",
-  invitation_not_sent: "The invitation is saved, but its email did not go out. Send it again.",
+  invitation_not_sent:
+    "The invitation is saved, but its email did not go out, and any earlier link stopped working. Send it again.",
   confirm_email_first: "Confirm your email address first.",
 
   legal_page_empty: "Write the text of the page before you publish it.",

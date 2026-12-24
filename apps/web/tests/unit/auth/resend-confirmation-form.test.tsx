@@ -60,6 +60,11 @@ beforeEach(() => {
   address.search = "";
 });
 
+it("tells a new person that sign-up is closed", async () => {
+  await openError("signup_disabled");
+  expect(screen.getByRole("alert")).toHaveTextContent("New accounts are closed");
+});
+
 describe("asking for a new confirmation link", () => {
   it("sends it from the page of an expired confirmation, through /callback", async () => {
     mockResend.mockResolvedValue({ error: null });

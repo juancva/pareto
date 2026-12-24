@@ -15,6 +15,7 @@ const CODE_BY_REASON = new Map<string, AppErrorCode>([
   ["otp-failed", "link_expired"],
   ["confirmation-expired", "link_expired"],
   ["oauth-failed", "oauth_failed"],
+  ["signup_disabled", "sign_up_closed"],
   ["invalid-params", "link_incomplete"],
   ["rate-limited", "rate_limited"],
   ["unavailable", "unavailable"],
