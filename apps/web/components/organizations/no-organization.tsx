@@ -9,8 +9,9 @@ import { organizationRoot } from "@/lib/routes";
 
 export function NoOrganization() {
   const router = useRouter();
-  const { data: organizations, isFetching } = useMyOrganizations();
-  const joinedId = isFetching ? undefined : organizations?.[0]?.id;
+  const { data: organizations, error, isFetching, isPaused } = useMyOrganizations();
+  const isCurrent = !isFetching && !isPaused && !error;
+  const joinedId = isCurrent ? organizations?.[0]?.id : undefined;
 
   useEffect(() => {
     if (joinedId) router.replace(organizationRoot(joinedId));

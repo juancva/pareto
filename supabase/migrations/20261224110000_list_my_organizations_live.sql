@@ -37,13 +37,13 @@ BEGIN
     true
   )
   FROM (
-    SELECT p.id
-    FROM public.organization_members m
-    JOIN public.profiles p ON p.id = m.user_id AND p.is_active
-    WHERE m.organization_id = v_organization_id AND m.deleted_at IS NULL
+    SELECT user_id AS id
+    FROM public.organization_members
+    WHERE organization_id = v_organization_id AND deleted_at IS NULL
     UNION
-    SELECT (v_row->>'user_id')::uuid WHERE v_row ? 'user_id'
-  ) person;
+    SELECT (v_row->>'user_id')::uuid
+  ) recipient
+  JOIN public.profiles person ON person.id = recipient.id AND person.is_active;
 
   RETURN NULL;
 END;

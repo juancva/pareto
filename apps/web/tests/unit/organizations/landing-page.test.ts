@@ -50,8 +50,12 @@ describe("landing on /portal", () => {
   );
 
   it("stays on the page for a person who belongs to none", async () => {
-    rpc.mockResolvedValue({ data: null, error: null });
-    expect(await PortalPage()).toBeTruthy();
+    rpc.mockImplementation(async (name: string) => ({
+      data: name === "get_my_organizations" ? [] : null,
+      error: null,
+    }));
+    const page = await PortalPage();
+    expect(page.props.state.queries[0]?.state.data).toEqual([]);
   });
 
   it("shows a failure instead of the page for people who belong to none", async () => {

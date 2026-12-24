@@ -313,7 +313,7 @@ The realtime-by-default policy anchor stays in AGENTS.md. This section is the me
 | `CHANNEL_ERROR`, `TIMED_OUT`, then connected | Refetch once. Supabase rejoins by itself, but does not resend events missed meanwhile                                                                                                                         |
 | `CLOSED` by the server                       | Supabase does not rejoin. The next `SIGNED_IN` or `TOKEN_REFRESHED` reopens the channel and refetches                                                                                                         |
 
-The first connection does not refetch. A change made between the initial fetch and that connection stays unseen until the next event or refetch.
+The first connection does not refetch. A change made between the initial fetch and that connection stays unseen until the next event or refetch. Where missing one is not acceptable, such as losing access to an organization, pass `alsoOnConnect` and seed the query on the server: a refetch does not restart a first read that has no data yet.
 
 The `onAuthStateChange` callback stays synchronous: awaiting a Supabase call inside it can deadlock the client.
 

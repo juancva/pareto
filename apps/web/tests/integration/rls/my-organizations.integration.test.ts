@@ -154,11 +154,17 @@ describe.skipIf(!RUN)("the organizations of a person (integration)", () => {
       .eq("user_id", idOf("ben"))
       .neq("organization_id", shared);
     setActive(false);
-    const told = await toldBy(() =>
+    const renamed = await toldBy(() =>
       service.from("organizations").update({ name: "While away" }).eq("id", shared),
     );
+    const roleChanged = await toldBy(() =>
+      service
+        .from("organization_members")
+        .update({ org_role: "admin" })
+        .match({ organization_id: shared, user_id: idOf("ben") }),
+    );
     setActive(true);
-    expect(told).toEqual(["ana"]);
+    expect([renamed, roleChanged]).toEqual([["ana"], ["ana"]]);
   });
 
   it("carries no data in the notice", async () => {

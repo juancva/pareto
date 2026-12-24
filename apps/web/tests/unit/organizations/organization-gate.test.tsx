@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 
 const { useMyOrganizations, replace } = vi.hoisted(() => ({
   useMyOrganizations: vi.fn(),
@@ -18,8 +18,21 @@ const NORTHWIND = {
   orgRole: "owner",
 };
 
-const belongsTo = (data: (typeof ACME)[], isFetching = false) =>
-  useMyOrganizations.mockReturnValue({ data, isFetching });
+const refetch = vi.fn();
+const reads = (state: object) =>
+  useMyOrganizations.mockReturnValue({
+    data: undefined,
+    error: null,
+    isFetching: false,
+    isPaused: false,
+    refetch,
+    ...state,
+  });
+const belongsTo = (data: (typeof ACME)[], isFetching = false) => reads({ data, isFetching });
+const FAILED_READS = [
+  ["failed", { error: new Error("down") }],
+  ["is waiting for a connection", { isPaused: true }],
+] as const;
 
 const Screen = () => (
   <OrganizationGate organizationId={ACME.id}>
@@ -87,6 +100,30 @@ describe("OrganizationGate", () => {
   });
 });
 
+describe("OrganizationGate without an answer", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it.each(FAILED_READS)(
+    "asks to try again, and refuses nobody, when the read %s",
+    (_why, state) => {
+      reads(state);
+      render(<Screen />);
+      expect(screen.queryByText("Inside")).not.toBeInTheDocument();
+      expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      expect(refetch).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("keeps the refusal in place while it reads again", () => {
+    belongsTo([]);
+    const { rerender } = render(<Screen />);
+    belongsTo([], true);
+    rerender(<Screen />);
+    expect(screen.getByRole("heading")).toBeVisible();
+  });
+});
+
 describe("NoOrganization", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -98,6 +135,12 @@ describe("NoOrganization", () => {
 
   it("does not trust a list read before, which may name one already lost", () => {
     belongsTo([ACME], true);
+    render(<NoOrganization />);
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it.each(FAILED_READS)("nor one it could not read again, because the read %s", (_why, state) => {
+    reads({ data: [ACME], ...state });
     render(<NoOrganization />);
     expect(replace).not.toHaveBeenCalled();
   });
