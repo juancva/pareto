@@ -1,9 +1,3 @@
-/**
- * Structured logger for Deno Edge Functions.
- * Outputs JSON to stdout (captured by Supabase logging infrastructure).
- * Edge Functions cannot import lib/logging/ (Node runtime); this is the Deno equivalent.
- */
-
 type LogLevel = "info" | "warn" | "error";
 
 interface LogEntry {
@@ -14,6 +8,15 @@ interface LogEntry {
   timestamp: string;
 }
 
+const EMAIL_ADDRESS = /[^\s"<>]+@[^\s"<>]+/g;
+
+const hideAddresses = (_key: string, value: unknown) =>
+  typeof value === "string" ? value.replace(EMAIL_ADDRESS, "[REDACTED]") : value;
+
+export function withoutAddresses<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value, hideAddresses));
+}
+
 function log(level: LogLevel, source: string, message: string, context?: Record<string, unknown>) {
   const entry: LogEntry = {
     level,
@@ -22,7 +25,7 @@ function log(level: LogLevel, source: string, message: string, context?: Record<
     timestamp: new Date().toISOString(),
     ...(context && { context }),
   };
-  const output = JSON.stringify(entry);
+  const output = JSON.stringify(entry, hideAddresses);
   if (level === "error") console.error(output);
   else if (level === "warn") console.warn(output);
   else console.log(output);

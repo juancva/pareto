@@ -1,25 +1,8 @@
 "use client";
 
 import type { FieldValues, UseFormReturn } from "react-hook-form";
+import { FormAlert } from "@/components/form-alert";
 
-import { Alert, AlertDescription } from "@/components/ui/alert";
-
-interface AuthFormErrorProps<T extends FieldValues> {
-  form: UseFormReturn<T>;
-}
-
-/**
- * Renders the form-level error from useAuthForm (set on `errors.root`).
- * Returns null when no error is present.
- *
- * Standard: docs/standards/frontend-ui.md (root error display)
- */
-export function AuthFormError<T extends FieldValues>({ form }: AuthFormErrorProps<T>) {
-  const message = form.formState.errors.root?.message;
-  if (!message) return null;
-  return (
-    <Alert variant="destructive">
-      <AlertDescription>{message as string}</AlertDescription>
-    </Alert>
-  );
+export function AuthFormError<T extends FieldValues>({ form }: { form: UseFormReturn<T> }) {
+  return <FormAlert message={form.formState.errors.root?.message as string | undefined} />;
 }

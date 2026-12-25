@@ -1,21 +1,21 @@
-# Data fetching (canonical, ADR-0113)
+# Data fetching
 
-Two standards, `global/data-fetching-strategy` (HOW/WHERE) and `global/entity-hook-ssot` (WHO), describe two layers of the same pattern. They are not competing rules:
+One pattern with two layers:
 
 - **Factory** (`packages/hooks/src/queries/<entity>.ts`): server-safe core. Owns query key, RPC call, DTO mapping, and param defaults. Shared by RSC prefetch and the browser hook.
 - **Thin hook** (`packages/hooks/src/use-<entity>.ts`): client wrapper. Adds `"use client"`, browser Supabase client, realtime subscription, and cache invalidation.
 
-Every new entity requires BOTH files. Client code goes through the hook; RSC prefetch imports the factory directly.
+Every new entity requires BOTH files. Client code goes through the hook; RSC prefetch imports the factory directly. A component that reads the entity by another path misses the mapping, the avatar cache version or the live update.
 
 ---
 
 ## Tier decision
 
-| Tier | When | Pattern |
-|------|------|---------|
-| **RSC-only** | Static/one-shot data, no interactivity, no realtime | `await supabase.rpc(...)` directly in Server Component. No React Query. |
-| **Hybrid (DEFAULT for lists)** | Filters, pagination, or realtime AND benefit from server-rendered first paint | RSC `prefetchQuery` + `HydrationBoundary`; client `useQuery` via thin hook. Both call the SAME factory. |
-| **Client-only** | Data behind an interaction (modal, lazy tab) where a server prefetch wastes TTFB | Browser `useQuery` via thin hook. No prefetch. |
+| Tier                           | When                                                                             | Pattern                                                                                                 |
+| ------------------------------ | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| **RSC-only**                   | Static/one-shot data, no interactivity, no realtime                              | `await supabase.rpc(...)` directly in Server Component. No React Query.                                 |
+| **Hybrid (DEFAULT for lists)** | Filters, pagination, or realtime AND benefit from server-rendered first paint    | RSC `prefetchQuery` + `HydrationBoundary`; client `useQuery` via thin hook. Both call the SAME factory. |
+| **Client-only**                | Data behind an interaction (modal, lazy tab) where a server prefetch wastes TTFB | Browser `useQuery` via thin hook. No prefetch.                                                          |
 
 Admin tables and list pages are **Hybrid** by default: they have filters + realtime, and the user should see rows on first paint.
 
@@ -26,7 +26,11 @@ Admin tables and list pages are **Hybrid** by default: they have filters + realt
 ```ts
 // packages/hooks/src/queries/admin-users.ts   ← NO "use client"
 import { queryOptions } from "@tanstack/react-query";
+import { z } from "zod/v4";
+import { parseReply } from "@repo/db/parse-reply";
 import type { ParetoClient } from "@repo/db/types";
+
+const adminUserPageSchema = offsetPageOf(z.object({ id: z.string() /* … */ }));
 
 export function adminUsersQueryOptions(client: ParetoClient, params?: AdminUsersParams) {
   // ✅ Param defaults INSIDE the factory so queryKey is identical on server and client.
@@ -37,7 +41,8 @@ export function adminUsersQueryOptions(client: ParetoClient, params?: AdminUsers
     queryFn: async () => {
       const { data, error } = await client.rpc("get_admin_users", filters);
       if (error) throw toAppError(error);
-      return (data.data ?? []).map((r) => toAdminUser(r, client));
+      const page = parseReply(adminUserPageSchema, data, "get_admin_users");
+      return page.data.map((row) => toAdminUser(row, client));
     },
     placeholderData: (prev) => prev,
   });
@@ -46,6 +51,7 @@ export function adminUsersQueryOptions(client: ParetoClient, params?: AdminUsers
 
 **Inviolable factory constraints:**
 
+- ✅ An RPC that returns `Json` goes through `parseReply(schema, data, "rpc_name")`, never through `as`. The schema lives in the factory of its entity and the row type is `z.infer` of it. A bad reply becomes an `unexpected` error that names the fields, not their values. RPCs that return a table already have generated types: do not parse them.
 - ❌ `"use client"` in `packages/hooks/src/queries/*.ts`, breaks RSC import (critical).
 - ❌ `import` from `next/headers` or any cookie-bound server client, same reason (critical).
 - ✅ Client is always passed in as `ParetoClient` argument, never imported.
@@ -69,6 +75,8 @@ export function useAdminUsers(params?: AdminUsersParams) {
 ```
 
 The hook adds exactly three things the factory cannot: `"use client"` boundary, a browser-bound Supabase client, and the realtime subscription. No mapping logic, no param defaults, no queryKey duplication.
+
+When one event refreshes several hooks used all over an area, the subscription is a hook of its own that the layout of that area mounts once: `useRealtimeOrganizations` in `portal/layout.tsx`. Otherwise each component would read everything again on every event.
 
 ---
 
@@ -116,10 +124,11 @@ export const adminUsersKeys = {
 };
 
 // ❌ BAD: inline arrays
-queryKey: ["admin", "users", page, search]
+queryKey: ["admin", "users", page, search];
 ```
 
 - Keys are hierarchical: `[scope, resource, ...params]`; filters go as the LAST element (object), never spread.
+- The key of an organization's data starts with `organizationKeys.one(organizationId)`: that prefix is what gets cleared when the person loses access.
 - ONE `queryFn` per key. Two hooks sharing the same key with different `queryFn`s cause cache collisions.
 - Use `select` for consumer-specific transforms of the shared queryFn result.
 
@@ -132,23 +141,23 @@ Import from `packages/hooks/src/query-config.ts`. Never inline numeric milliseco
 ```ts
 import { CACHE_TIERS } from "@repo/hooks";
 // ✅ GOOD
-staleTime: CACHE_TIERS.FRESH
+staleTime: CACHE_TIERS.FRESH;
 
 // ❌ BAD
-staleTime: 30000
+staleTime: 30000;
 ```
 
 Tier names and values are the code SSoT: `packages/hooks/src/query-config.ts`. Do not copy tier values here; consult that file.
 
 Assignment guide:
 
-| Data type | Tier |
-|-----------|------|
-| Realtime-subscribed | `REALTIME` (0), channel handles updates |
-| Admin lists, active sessions | `FRESH` |
-| Search results, user data | `STANDARD` |
-| Settings, feature flags, lookups | `STABLE` |
-| Inactive query memory | `GC` (gcTime only) |
+| Data type                        | Tier                                    |
+| -------------------------------- | --------------------------------------- |
+| Realtime-subscribed              | `REALTIME` (0), channel handles updates |
+| Admin lists, active sessions     | `FRESH`                                 |
+| Search results, user data        | `STANDARD`                              |
+| Settings, feature flags, lookups | `STABLE`                                |
+| Inactive query memory            | `GC` (gcTime only)                      |
 
 Additional React Query defaults: `retry: 1`; `placeholderData: (prev) => prev` on paginated/search hooks for perceived speed.
 
@@ -161,7 +170,7 @@ const { data } = useQuery({
   queryKey: adminUsersKeys.list({ search: debouncedSearch, ...filters }),
   queryFn: ({ signal }) => fetchAdminUsers({ search: debouncedSearch, signal }),
   enabled: debouncedSearch.length === 0 || debouncedSearch.length >= 3,
-  placeholderData: (prev) => prev,   // ✅ keeps previous results; prevents SearchInput focus loss
+  placeholderData: (prev) => prev, // ✅ keeps previous results; prevents SearchInput focus loss
 });
 ```
 
@@ -174,9 +183,13 @@ const { data } = useQuery({
 ## DTO mapping: no raw casts in RSC
 
 ❌ `const users = rawRows as AdminUser[]`, snake_case/camelCase drift, fields silently `undefined`.
-✅ `const users = rawRows.map((r) => toAdminUser(r, client))`, import the mapper from the factory.
+✅ `await queryClient.prefetchQuery(adminUsersQueryOptions(client, params))`: the factory parses and maps the rows, and its mapper stays private.
 
 Never duplicate mapping logic in the page.
+
+The mapper also turns a stored file path into its public URL with `getPublicStorageUrl()`, so no component builds storage URLs. A file in a private bucket stays a path in the DTO, and its consumer asks for a signed URL when it needs one, because signed URLs expire inside the cache.
+
+Two hooks never share a `queryKey` with different `queryFn`s: they overwrite each other's cache. Derive with `select` instead.
 
 ---
 
@@ -184,12 +197,12 @@ Never duplicate mapping logic in the page.
 
 Validate mutation inputs with Zod at the system boundary (form submission, external webhook). Skip validation for internal, already-typed flows: re-validating typed data is noise, not safety.
 
-| Source | Validate? | Why |
-|--------|-----------|-----|
-| Form submission | Yes | User input is untrusted |
-| External webhook | Yes | External data is untrusted |
-| Internal hook-to-hook | No | Already typed by TypeScript |
-| Admin action with typed params | Light | `.parse()` the critical fields only |
+| Source                         | Validate? | Why                                 |
+| ------------------------------ | --------- | ----------------------------------- |
+| Form submission                | Yes       | User input is untrusted             |
+| External webhook               | Yes       | External data is untrusted          |
+| Internal hook-to-hook          | No        | Already typed by TypeScript         |
+| Admin action with typed params | Light     | `.parse()` the critical fields only |
 
 ```ts
 // Schema at module scope (reusable, testable). Lives in src/lib/schemas/ or co-located with the hook.
@@ -217,11 +230,11 @@ mutationFn: async (input: unknown) => {           // `unknown` only when input i
 
 Use optimistic UI only for reversible operations. Never for creates, multi-step mutations, or financial operations.
 
-| Operation | Optimistic? | Why |
-|-----------|-------------|-----|
-| Remove from cart, toggle active, reorder list | Yes | Reversible, instant rollback |
-| Create resource | No | Multi-step, file uploads, no undo |
-| Process payment, update price | No | Financial/business-critical, irreversible |
+| Operation                                     | Optimistic? | Why                                       |
+| --------------------------------------------- | ----------- | ----------------------------------------- |
+| Remove from cart, toggle active, reorder list | Yes         | Reversible, instant rollback              |
+| Create resource                               | No          | Multi-step, file uploads, no undo         |
+| Process payment, update price                 | No          | Financial/business-critical, irreversible |
 
 ```ts
 onMutate: async (itemId) => {
@@ -271,21 +284,21 @@ The `NODE_ENV` check enables dead-code elimination at build time; `dynamic()` ke
 
 ## Violation severity
 
-| Violation | Severity |
-|-----------|----------|
-| Factory carries `"use client"` | critical |
-| Factory imports `next/headers` or cookie-bound client | critical |
-| RSC casts raw RPC response as DTO without mapper | critical |
-| Hybrid page reads different params than client (no shared nuqs SSoT) | should-fix |
-| `initialData` instead of `HydrationBoundary` | should-fix |
-| Param defaults outside the factory | should-fix |
-| Mutable-data hook missing `useRealtimeChannel` | critical (⚠️ also enforced by realtime-by-default) |
+| Violation                                                            | Severity                                           |
+| -------------------------------------------------------------------- | -------------------------------------------------- |
+| Factory carries `"use client"`                                       | critical                                           |
+| Factory imports `next/headers` or cookie-bound client                | critical                                           |
+| RSC casts raw RPC response as DTO without mapper                     | critical                                           |
+| Hybrid page reads different params than client (no shared nuqs SSoT) | should-fix                                         |
+| `initialData` instead of `HydrationBoundary`                         | should-fix                                         |
+| Param defaults outside the factory                                   | should-fix                                         |
+| Mutable-data hook missing `useRealtimeChannel`                       | critical (⚠️ also enforced by realtime-by-default) |
 
 ---
 
 ## Skip / authorized bypass
 
-RSC-only (no factory): marketing/static pages, one-shot Server Action reads, test fixtures. Authorized RSC bypass: `// entity-hook-ssot: bypass, {reason}, authorized by {name} on {YYYY-MM-DD}`.
+RSC-only (no factory): marketing/static pages, one-shot Server Action reads, test fixtures. Any other bypass of a canonical hook needs the owner's approval, recorded as a count for that file in `eslint-suppressions.json` (`testing-tooling.md` § Lint and size limits). A comment alone does not authorize it. No lint rule detects a raw query, so review checks this.
 
 ---
 

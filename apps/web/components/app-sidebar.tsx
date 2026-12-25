@@ -3,7 +3,7 @@
 import { useCallback, type ComponentProps } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { HomeIcon, UsersIcon, ScrollTextIcon, SettingsIcon } from "lucide-react";
+import { Building2Icon, HomeIcon, UsersIcon, ScrollTextIcon, SettingsIcon } from "lucide-react";
 import { ParetoLogo } from "@/components/pareto-logo";
 
 import {
@@ -19,13 +19,17 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { Skeleton } from "@/components/ui/skeleton";
+import { NavItem, type NavLink } from "@/components/nav-item";
 import { NavUser } from "@/components/nav-user";
+import { OrganizationSwitcher } from "@/components/organizations/organization-switcher";
 import { useProfile } from "@repo/hooks";
 import { MARKETING_LOGO } from "@/lib/marketing/site-config";
-import { ADMIN_ROUTES } from "@/lib/routes";
+import { ADMIN_ROUTES, organizationPage } from "@/lib/routes";
 import { useNavState } from "@/lib/hooks/use-nav-state";
+import { useOpenOrganization } from "@/lib/hooks/use-open-organization";
 
-const adminItems = [
+const adminItems: NavLink[] = [
   { title: "Users", url: ADMIN_ROUTES.users, icon: UsersIcon },
   { title: "Audit logs", url: ADMIN_ROUTES.auditLogs, icon: ScrollTextIcon },
   { title: "App settings", url: ADMIN_ROUTES.settings, icon: SettingsIcon },
@@ -35,18 +39,18 @@ interface AppSidebarProps extends ComponentProps<typeof Sidebar> {
   appName: string;
 }
 
-/**
- * Live Query consumer (Mechanism A): app_role is mutable data, so the admin
- * section derives from useProfile() instead of a static RSC prop. The layout
- * seeds the cache; "standard" only covers the unseeded frame (hides admin UI,
- * the safe default).
- */
 export function AppSidebar({ appName, ...props }: AppSidebarProps) {
   const pathname = usePathname();
   const { data: profile } = useProfile();
   const { isOnAdmin, dashboardUrl } = useNavState(profile?.appRole ?? "standard");
   const showAdminSection = profile?.appRole === "admin" && isOnAdmin;
   const { setOpenMobile } = useSidebar();
+  const { current } = useOpenOrganization();
+  const mainItems: NavLink[] = [{ title: "Dashboard", url: dashboardUrl, icon: HomeIcon }];
+  if (current) {
+    const url = organizationPage(current.id);
+    mainItems.push({ title: "Organization", url, icon: Building2Icon });
+  }
 
   const closeMobileSidebar = useCallback(() => {
     setOpenMobile(false);
@@ -57,12 +61,7 @@ export function AppSidebar({ appName, ...props }: AppSidebarProps) {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild className="data-[slot=sidebar-menu-button]:p-1.5!">
-              <Link href={MARKETING_LOGO.url} onClick={closeMobileSidebar}>
-                <ParetoLogo className="size-5!" />
-                <span className="text-base font-semibold">{appName}</span>
-              </Link>
-            </SidebarMenuButton>
+            <SidebarTop appName={appName} onNavigate={closeMobileSidebar} />
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
@@ -71,19 +70,14 @@ export function AppSidebar({ appName, ...props }: AppSidebarProps) {
           <SidebarGroupLabel>Main</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  asChild
-                  isActive={pathname === dashboardUrl}
-                  aria-current={pathname === dashboardUrl ? "page" : undefined}
-                  tooltip="Dashboard"
-                >
-                  <Link href={dashboardUrl} onClick={closeMobileSidebar}>
-                    <HomeIcon />
-                    <span>Dashboard</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
+              {mainItems.map((item) => (
+                <NavItem
+                  key={item.title}
+                  {...item}
+                  isActive={pathname === item.url}
+                  onNavigate={closeMobileSidebar}
+                />
+              ))}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -93,19 +87,12 @@ export function AppSidebar({ appName, ...props }: AppSidebarProps) {
             <SidebarGroupContent>
               <SidebarMenu>
                 {adminItems.map((item) => (
-                  <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton
-                      asChild
-                      isActive={pathname.startsWith(item.url)}
-                      aria-current={pathname.startsWith(item.url) ? "page" : undefined}
-                      tooltip={item.title}
-                    >
-                      <Link href={item.url} onClick={closeMobileSidebar}>
-                        <item.icon />
-                        <span>{item.title}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
+                  <NavItem
+                    key={item.title}
+                    {...item}
+                    isActive={pathname.startsWith(item.url)}
+                    onNavigate={closeMobileSidebar}
+                  />
                 ))}
               </SidebarMenu>
             </SidebarGroupContent>
@@ -116,5 +103,24 @@ export function AppSidebar({ appName, ...props }: AppSidebarProps) {
         <NavUser />
       </SidebarFooter>
     </Sidebar>
+  );
+}
+
+function SidebarTop({ appName, onNavigate }: { appName: string; onNavigate: () => void }) {
+  const { organizations, current, isLoading } = useOpenOrganization();
+  if (isLoading) return <Skeleton className="h-12 w-full" />;
+  if (organizations.length > 0) {
+    return (
+      <OrganizationSwitcher organizations={organizations} current={current} onSwitch={onNavigate} />
+    );
+  }
+
+  return (
+    <SidebarMenuButton asChild className="data-[slot=sidebar-menu-button]:p-1.5!">
+      <Link href={MARKETING_LOGO.url} onClick={onNavigate}>
+        <ParetoLogo className="size-5!" />
+        <span className="text-base font-semibold">{appName}</span>
+      </Link>
+    </SidebarMenuButton>
   );
 }

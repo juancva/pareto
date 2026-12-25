@@ -1,12 +1,20 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { mockRpc, mockLogError } = vi.hoisted(() => ({
+const { mockRpc, mockLogError, cachedResults, lifetimesUsed } = vi.hoisted(() => ({
   mockRpc: vi.fn(),
   mockLogError: vi.fn(),
+  cachedResults: new Map<string, unknown>(),
+  lifetimesUsed: new Set<number>(),
 }));
 
 vi.mock("next/cache", () => ({
-  unstable_cache: (fn: () => unknown) => fn,
+  unstable_cache:
+    (fn: () => Promise<unknown>, [key]: [string], { revalidate }: { revalidate: number }) =>
+    async () => {
+      lifetimesUsed.add(revalidate);
+      if (!cachedResults.has(key)) cachedResults.set(key, await fn());
+      return cachedResults.get(key);
+    },
   revalidatePath: vi.fn(),
   revalidateTag: vi.fn(),
 }));
@@ -23,8 +31,16 @@ vi.mock("@/lib/logging", () => ({
   logError: mockLogError,
 }));
 
+const TEN_SECONDS = 10_000;
+
+vi.useFakeTimers({ toFake: ["Date"] });
+const letTimePass = (ms: number) => vi.setSystemTime(Date.now() + ms);
+
 beforeEach(() => {
+  letTimePass(TEN_SECONDS);
   vi.clearAllMocks();
+  cachedResults.clear();
+  lifetimesUsed.clear();
   mockLogError.mockResolvedValue(undefined);
 });
 
@@ -121,6 +137,21 @@ describe("getPublicAppSettings", () => {
     });
   });
 
+  it("shows the defaults instead of a name or an email that is not text", async () => {
+    mockRpc.mockResolvedValue({
+      data: [
+        { key: "app_name", value: { en: "Acme" }, is_public: true },
+        { key: "support_email", value: 42, is_public: true },
+      ],
+      error: null,
+    });
+
+    const result = await getPublicAppSettings();
+
+    expect(result.appName).toBe("Pareto");
+    expect(result.supportEmail).toBe("support@example.com");
+  });
+
   describe("RPC error fallback", () => {
     it("returns empty raw array, default supportEmail and default appName on RPC error (does NOT throw)", async () => {
       mockRpc.mockResolvedValue({
@@ -155,6 +186,42 @@ describe("getPublicAppSettings", () => {
       const result = await getPublicAppSettings();
 
       expect(result.raw).toEqual([]);
+    });
+  });
+
+  describe("a database failure is not remembered", () => {
+    it("reads the settings again after ten seconds, and keeps those", async () => {
+      mockRpc.mockResolvedValueOnce({ data: null, error: { message: "timeout", code: "57014" } });
+      mockRpc.mockResolvedValue({ data: MOCK_SETTINGS, error: null });
+
+      expect((await getPublicAppSettings()).raw).toEqual([]);
+      letTimePass(TEN_SECONDS);
+      expect((await getPublicAppSettings()).raw).toEqual(MOCK_SETTINGS);
+      await getPublicAppSettings();
+
+      expect(mockRpc).toHaveBeenCalledTimes(2);
+    });
+
+    it("neither asks the database nor logs again within ten seconds of a failure", async () => {
+      mockRpc.mockResolvedValue({ data: null, error: { message: "timeout", code: "57014" } });
+
+      await getPublicAppSettings();
+      letTimePass(TEN_SECONDS - 1);
+      expect((await getPublicAppSettings()).raw).toEqual([]);
+
+      expect(mockRpc).toHaveBeenCalledOnce();
+      expect(mockLogError).toHaveBeenCalledOnce();
+    });
+
+    it("gives a static page that shows the defaults seconds to live, not minutes", async () => {
+      mockRpc.mockResolvedValue({ data: MOCK_SETTINGS, error: null });
+      await getPublicAppSettings();
+      expect(Math.min(...lifetimesUsed)).toBe(300);
+
+      cachedResults.clear();
+      mockRpc.mockResolvedValue({ data: null, error: { message: "timeout", code: "57014" } });
+      await getPublicAppSettings();
+      expect(Math.min(...lifetimesUsed)).toBe(10);
     });
   });
 

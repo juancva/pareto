@@ -1,44 +1,45 @@
-const shortDateFormatter = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-});
+type DateInput = Date | string | number | null | undefined;
 
-const dateTimeFormatter = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-  hour12: true,
-});
-
-const longDateFormatter = new Intl.DateTimeFormat("en-US", {
-  month: "long",
-  day: "numeric",
-  year: "numeric",
-});
-
-/** Format a date as "Jan 5, 2026". Accepts Date, ISO string, timestamp, null, or undefined. */
-export function formatDate(value: Date | string | number | null | undefined): string {
-  const d = toDate(value);
-  return d ? shortDateFormatter.format(d) : "";
+export function formatDate(value: DateInput, timeZone: string): string {
+  return format(value, { month: "short", day: "numeric", year: "numeric", timeZone });
 }
 
-/** Format a date as "January 5, 2026" (long month). Accepts Date, ISO string, timestamp, null, or undefined. */
-export function formatDateLong(value: Date | string | number | null | undefined): string {
-  const d = toDate(value);
-  return d ? longDateFormatter.format(d) : "";
+export function formatDateLong(value: DateInput, timeZone: string): string {
+  return format(value, { month: "long", day: "numeric", year: "numeric", timeZone });
 }
 
-/** Format as "Jan 5, 2026, 10:30 AM". Accepts Date, ISO string, timestamp, null, or undefined. */
-export function formatDateTime(value: Date | string | number | null | undefined): string {
-  const d = toDate(value);
-  return d ? dateTimeFormatter.format(d) : "";
+export function formatDateTime(value: DateInput, timeZone: string): string {
+  return format(value, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone,
+  });
 }
 
-/** Returns a valid Date, or null for null/undefined/invalid input. Never returns the epoch. */
-function toDate(value: Date | string | number | null | undefined): Date | null {
+export function formatExactDateTime(value: DateInput, timeZone: string): string {
+  return format(value, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+    timeZone,
+  });
+}
+
+function format(value: DateInput, options: Intl.DateTimeFormatOptions): string {
+  const d = toDate(value);
+  return d ? new Intl.DateTimeFormat("en-US", options).format(d) : "";
+}
+
+function toDate(value: DateInput): Date | null {
   if (value === null || value === undefined) return null;
   const d = value instanceof Date ? value : new Date(value as string | number);
   if (isNaN(d.getTime())) return null;

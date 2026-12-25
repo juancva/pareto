@@ -1,5 +1,13 @@
 {
   "workspaces": {
+    ".": {
+      "entry": ["supabase/functions/*/index.ts", "supabase/functions/**/*test.ts"],
+      "project": [
+        "supabase/functions/**/*.{ts,tsx}",
+        "!supabase/functions/_shared/database.types.ts"
+      ],
+      "ignoreDependencies": ["npm", "jsr", "vite"]
+    },
     "apps/web": {
       "entry": [
         "app/**/page.tsx",
@@ -8,49 +16,18 @@
         "app/**/loading.tsx",
         "app/**/error.tsx",
         "app/**/not-found.tsx",
-        "app/**/opengraph-image.tsx",
-        "app/**/twitter-image.tsx",
-        "app/**/icon.tsx",
-        "instrumentation.ts",
         "next.config.{js,ts,mjs}",
-        "proxy.ts",
         "tests/e2e/global-setup.ts"
       ],
-      "project": [
-        "**/*.{ts,tsx}!"
-      ],
-      "ignore": [
-        "components/ui/**",
-        "**/*.d.ts",
-        "lib/email/templates/**"
-      ]
-    },
-    "supabase/functions/*": {
-      "entry": [
-        "index.ts"
-      ],
-      "project": [
-        "**/*.ts"
-      ]
+      "project": ["**/*.{ts,tsx}!"],
+      "ignore": ["components/ui/*", "**/*.d.ts"],
+      "ignoreDependencies": ["tailwindcss", "tw-animate-css", "@tailwindcss/typography", "shadcn"]
     },
     "packages/*": {
-      "entry": [
-        "src/index.ts",
-        "src/index.tsx"
-      ],
-      "project": [
-        "src/**/*.{ts,tsx}!"
-      ]
+      "entry": ["src/index.ts"],
+      "project": ["src/**/*.{ts,tsx}!"]
     }
   },
-  "ignoreWorkspaces": [
-    "supabase/functions/_shared"
-  ],
-  "ignore": [
-    "scripts/qa/**"
-  ],
   "ignoreExportsUsedInFile": true,
-  "ignoreBinaries": [
-    "supabase"
-  ]
+  "ignoreBinaries": ["supabase"]
 }

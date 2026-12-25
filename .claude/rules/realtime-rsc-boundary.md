@@ -1,16 +1,13 @@
 ---
 paths:
   - "apps/web/app/**"
-standards:
-  - supabase/realtime-by-default
-  - global/data-fetching-strategy
 ---
 
 # Realtime RSC Boundary (Edit-Time Enforcement)
 
 **Policy:** mutable data NEVER travels as a static RSC prop into a client component. A server component that fetches a mutable listed entity either seeds the canonical hook's cache (Mechanism A "Live Query": prefetch/setQueryData + HydrationBoundary) or stays RSC-pure behind a `RealtimeRefreshListener` (Mechanism B "Live Refresh"). Never both for the same UI.
 
-Standard (SSoT): the `PROJECT_STANDARDS.md` (`supabase-rpc-rls`) ("RSC boundary" section). Terms: root `GLOSSARY.md`.
+Standard (SSoT): `PROJECT_STANDARDS.md` (`supabase-rpc-rls`) ("RSC boundary" section), which also defines both mechanisms.
 
 ## Trigger
 
@@ -23,7 +20,7 @@ Flag when ALL of these are true:
 
 ## Listed entities
 
-Same READ-path table as `.claude/rules/entity-hook-ssot.md` (profile, admin users, audit logs, app settings, legal pages). New entities join both rules when their canonical hook lands.
+Profile, admin users, audit logs, app settings, notification flags, legal pages, the organizations of a person, their members and invitations. A new entity joins the list when its hook in `packages/hooks/src/` lands.
 
 ## Do NOT flag
 
@@ -47,6 +44,6 @@ Fix (pick ONE):
 
 ## Reference
 
-- Standard: the `PROJECT_STANDARDS.md` (`supabase-rpc-rls`) (RSC boundary section)
-- Data fetching: the `PROJECT_STANDARDS.md` (`data-fetching`) (ADR-0113)
-- Exemplars: `docs/architecture/patterns/canonical-module-patterns.md` ("Realtime surface" category)
+- Standard: `PROJECT_STANDARDS.md` (`supabase-rpc-rls`) (RSC boundary section)
+- Data fetching: `PROJECT_STANDARDS.md` (`data-fetching`)
+- Exemplars: `docs/standards/canonical-modules.md` (the two "Live data" rows)

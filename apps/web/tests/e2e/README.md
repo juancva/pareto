@@ -1,29 +1,21 @@
 # E2E suite
 
 Gated tests that talk to a real local Supabase + a running Next.js dev server.
-Default `pnpm test` and `pnpm test:critical` skip this directory; the gate is
+Default `pnpm test` skips this directory; the gate is
 `process.env.E2E === "1"`.
 
 ## Run
 
 ```bash
-# 1. Start the local stack (each in its own terminal, or backgrounded):
-pnpm supabase:start
-pnpm --filter @repo/web dev
+# 1. Start the local stack in its own terminal, on the ports of supabase/config.toml:
+pnpm dev:start
 
-# 2. Verify agent-browser is on PATH (v0.22+):
-which agent-browser
+# 2. Verify agent-browser is on PATH, in the version CI pins (AGENT_BROWSER in web-ci.yml):
 agent-browser --version
 
 # 3. Run the suite:
 E2E=1 pnpm --filter @repo/web test:e2e
 ```
-
-## What runs here
-
-| File                          | What it covers                                                                                                    | Spec                                            |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| `auth/oauth-callback.spec.ts` | Three cases on `apps/web/app/(auth)/callback/route.ts`: missing code, invalid code, post-callback dashboard state | `docs/qa/2026-05-19-oauth-callback-e2e-spec.md` |
 
 ## Conventions
 
@@ -36,7 +28,7 @@ E2E=1 pnpm --filter @repo/web test:e2e
 
 ## Cleanup
 
-Per `docs/qa/2026-05-19-oauth-callback-e2e-spec.md`, each run creates users
+Each run creates users
 with a `RUN_ID` suffix and cleans them up in `afterEach` via the admin API.
 For a full reset between campaigns, run `pnpm supabase:reset`.
 

@@ -1,12 +1,12 @@
 import { cache } from "react";
 import Link from "next/link";
 import type { AppRole } from "@repo/types";
-import { getPublicStorageUrl, STORAGE_BUCKETS } from "@repo/db/storage";
+import { toProfile } from "@repo/hooks";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { NavUserMenu } from "@/components/auth/nav-user-menu";
-import type { NavUserBase } from "@/components/auth/nav-user-profile";
+import { profileToNavUserBase, type NavUserBase } from "@/components/auth/nav-user-profile";
 import { logError } from "@/lib/logging";
 
 interface AuthSession {
@@ -14,13 +14,14 @@ interface AuthSession {
   role: AppRole;
 }
 
+const NAMELESS_USER = { firstName: null, lastName: null, avatarUrl: null };
+
 const getAuthSession = cache(async (): Promise<AuthSession | null> => {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
   if (!claims) return null;
 
-  // Tolerates profile failure: renders from JWT claims with null profile fields.
   const result = await loadMyProfile(supabase);
   if (!result.ok && result.reason === "rpc_failed") {
     void logError("auth/auth-button", result.detail?.message ?? result.reason, {
@@ -28,23 +29,12 @@ const getAuthSession = cache(async (): Promise<AuthSession | null> => {
       user_id: claims.sub,
     });
   }
-  const typedProfile = result.ok ? result.profile : null;
+  const profile = result.ok ? toProfile(result.profile, supabase) : null;
+  const user = profile ? profileToNavUserBase(profile) : NAMELESS_USER;
 
   return {
-    user: {
-      firstName: typedProfile?.first_name ?? null,
-      lastName: typedProfile?.last_name ?? null,
-      email: claims.email ?? "",
-      avatarUrl: typedProfile?.avatar_url
-        ? getPublicStorageUrl(
-            supabase,
-            STORAGE_BUCKETS.AVATARS,
-            typedProfile.avatar_url,
-            typedProfile.updated_at,
-          )
-        : null,
-    },
-    role: typedProfile?.app_role ?? "standard",
+    user: { ...user, email: claims.email ?? "" },
+    role: profile?.appRole ?? "standard",
   };
 });
 

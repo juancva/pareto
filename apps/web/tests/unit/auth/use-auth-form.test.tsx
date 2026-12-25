@@ -1,26 +1,8 @@
-/**
- * Unit tests for useAuthForm hook (P0 - auth UI infrastructure).
- *
- * Covers:
- *  - happy path: onSubmit called with parsed values, no errors
- *  - thrown error: surfaces on form.errors.root via handleAuthError
- *  - validation error: onSubmit NOT called when schema rejects
- *  - isSubmitting toggles during async work
- *
- * Standard: docs/standards/testing-tooling.md (P0 auth)
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, act, waitFor } from "@testing-library/react";
 import { z } from "zod/v4";
 
-const { mockHandleAuthError } = vi.hoisted(() => ({
-  mockHandleAuthError: vi.fn((err) => `mapped: ${(err as Error).message}`),
-}));
-
-vi.mock("@repo/db/errors", () => ({
-  handleAuthError: mockHandleAuthError,
-}));
+vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 
 import { useAuthForm } from "@/lib/auth/use-auth-form";
 
@@ -38,6 +20,7 @@ describe("useAuthForm", () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
     const { result } = renderHook(() =>
       useAuthForm({
+        source: "test-form",
         schema,
         defaultValues: { email: "u@test.dev", password: "abcdefgh" },
         onSubmit,
@@ -56,16 +39,16 @@ describe("useAuthForm", () => {
     expect(result.current.form.formState.errors.root).toBeUndefined();
   });
 
-  it("surfaces thrown error on form.errors.root via handleAuthError", async () => {
-    const error = new Error("Invalid login");
+  it("shows the text of the code on the form, never the raw text of the provider", async () => {
+    const error = Object.assign(new Error("raw provider text"), { code: "invalid_credentials" });
     const onSubmit = vi.fn().mockRejectedValue(error);
     const { result } = renderHook(() => {
       const hook = useAuthForm({
+        source: "test-form",
         schema,
         defaultValues: { email: "u@test.dev", password: "abcdefgh" },
         onSubmit,
       });
-      // Subscribe to formState during render so RHF proxy fires re-renders.
       void hook.form.formState.errors;
       return hook;
     });
@@ -74,14 +57,14 @@ describe("useAuthForm", () => {
       await result.current.submit();
     });
 
-    expect(mockHandleAuthError).toHaveBeenCalledWith(error);
-    expect(result.current.form.formState.errors.root?.message).toBe("mapped: Invalid login");
+    expect(result.current.form.formState.errors.root?.message).toBe("Invalid email or password.");
   });
 
   it("does NOT call onSubmit when schema validation fails", async () => {
     const onSubmit = vi.fn();
     const { result } = renderHook(() =>
       useAuthForm({
+        source: "test-form",
         schema,
         defaultValues: { email: "not-an-email", password: "short" },
         onSubmit,
@@ -95,8 +78,6 @@ describe("useAuthForm", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  // Finding #4: double-click before setIsSubmitting(true) paints must not fire
-  // two concurrent onSubmit calls. The ref-based guard must catch this.
   it("ignores re-entrant submit() calls while already submitting", async () => {
     let resolveFn: (() => void) | undefined;
     const onSubmit = vi.fn(
@@ -108,6 +89,7 @@ describe("useAuthForm", () => {
 
     const { result } = renderHook(() =>
       useAuthForm({
+        source: "test-form",
         schema,
         defaultValues: { email: "u@test.dev", password: "abcdefgh" },
         onSubmit,
@@ -117,23 +99,19 @@ describe("useAuthForm", () => {
     let p1: Promise<void> | undefined;
     let p2: Promise<void> | undefined;
 
-    // Call submit() twice in immediate succession (before any re-render)
     act(() => {
       p1 = result.current.submit();
       p2 = result.current.submit();
     });
 
-    // Wait for onSubmit to be called at least once
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());
 
-    // Resolve the in-flight submission
     resolveFn?.();
     await act(async () => {
       await p1;
       await p2;
     });
 
-    // onSubmit must have been called exactly once — the second call was dropped
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
@@ -148,6 +126,7 @@ describe("useAuthForm", () => {
 
     const { result } = renderHook(() =>
       useAuthForm({
+        source: "test-form",
         schema,
         defaultValues: { email: "u@test.dev", password: "abcdefgh" },
         onSubmit,

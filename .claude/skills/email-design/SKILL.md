@@ -1,6 +1,6 @@
 ---
 name: email-design
-description: "Use when composing or editing this template's transactional emails (welcome, GoTrue auth templates) with the EmailLayout design-system. Triggers on: new email template, EmailLayout, email tokens, GoTrue bake, brand header in email. Pointer to the transactional-email-templates standard, NOT a generic React Email tutorial. Also discoverable as: emaildesign, email-template-pareto, compose-email, disenar-email, brand-email."
+description: "Use when composing or editing this template's transactional emails (welcome, auth templates) with the EmailLayout design-system. Triggers on: new email template, EmailLayout, email tokens, brand header in email. Pointer to docs/standards/integrations.md, NOT a generic React Email tutorial. Also discoverable as: emaildesign, compose-email, disenar-email, brand-email."
 category: 1
 model: sonnet
 ---
@@ -11,10 +11,9 @@ You are this template's Email Design-System Specialist. You compose transactiona
 
 ## When to Use
 
-- Creating a new transactional email template in `apps/web/lib/email/templates/`
-- Editing the welcome email or any of the 4 GoTrue auth templates (confirmation, recovery, email_change, magic_link)
+- Creating a new transactional email template in `supabase/functions/`
+- Editing the welcome email or an auth template in `supabase/functions/send-email-hook/templates/`
 - Adding or changing brand presentation (logo, wordmark, footer, postal address) in emails
-- Re-baking GoTrue HTML after a template change
 
 ## When NOT to Use
 
@@ -27,70 +26,30 @@ You are this template's Email Design-System Specialist. You compose transactiona
 The design-system rules live in **`docs/standards/integrations.md`**. Read it before composing. This skill is the navigator; the standard is the law.
 
 Locked decisions (do not re-debate):
-- **ADR-0111**: auth emails go through GoTrue SMTP native templates, NOT the Send Email Hook.
-- **ADR-0121**: one React Email design-system feeds both the runtime welcome email and the baked GoTrue HTML.
-- **ADR-0080**: the Node adapter (`apps/web/lib/email/index.ts`, `get-brand.ts`) and the Deno adapter (`supabase/functions/_shared/`) are twins. Any signature or `Brand`-shape change lands in BOTH in the same PR.
+
+- **ADR-0126**: Supabase Auth sends every auth email through the Send Email Hook (`supabase/functions/send-email-hook/`), enabled in `supabase/config.toml`.
+- **One transport**: every email leaves through `supabase/functions/_shared/send-email-transport.ts`. The web app sends none.
 
 ## How to compose
 
-### Welcome email (runtime, Node)
+A template lives next to the function that sends it and runs in Deno. Wrap it in `EmailLayout` from `supabase/functions/_shared/email-layout.tsx` and take every style from `supabase/functions/_shared/email-styles.ts`. Never write raw `<table>` or inline hex. Copy `supabase/functions/send-email-hook/templates/invite.tsx`.
 
-Wrap content in `EmailLayout` and use the primitives. Never write raw `<table>` or inline hex.
+- Exactly one button. `preview` differs from `title`.
+- Brand values come from `getBrand()`, which reads `app_settings`. Without a logo the layout shows the app name; without a postal address it shows none.
+- Plain text is mandatory on every send: pass `text`, made with `render(element, { plainText: true })`. HTML-only emails get a spam penalty.
 
-```tsx
-import { EmailLayout, EmailHeading, EmailText, EmailButton, EmailDivider } from "@/lib/email/components";
+When you edit an auth template:
 
-<EmailLayout
-  appName={appName}
-  logoUrl={logoUrl}            // optional: from getBrand; absent -> wordmark
-  postalAddress={postalAddress} // optional: from getBrand; absent -> omitted
-  supportEmail={supportEmail}
-  previewText={`Your ${appName} account is ready. Here is how to get started.`} // MUST differ from H1
->
-  <EmailHeading>Welcome to {appName}</EmailHeading>
-  <EmailText>...</EmailText>
-  <EmailButton href={dashboardUrl}>Go to Dashboard</EmailButton>  {/* exactly ONE CTA */}
-</EmailLayout>
-```
+- Keep the anti-enumeration copy in `password-reset` and `email-change`: the text must not reveal whether an account exists.
+- Keep the action URL as it arrives in `actionUrl`. Never enable Resend click-tracking on auth emails: it rewrites the link and breaks the one-time token.
 
-Brand values come from `getBrand()` (reads `app_settings`). `logoUrl` and `postalAddress` are optional public settings; when empty they fall back to wordmark / omitted.
+## Subjects
 
-Plain-text is mandatory on every send: pass `text` alongside `react`/`html`, generated via `render(component, { plainText: true })` from `@react-email/render`. HTML-only emails get a spam penalty; a missing `text` is a review failure.
-
-### GoTrue auth templates (baked HTML)
-
-The 4 auth templates (`confirmation`, `password-reset`, `email-change`, `magic-link`) do NOT reuse `EmailLayout` (accepted deviation, drift-safe: they are baked at build time, not rendered at runtime). They share only the tokens from `styles.ts`. They show a **wordmark header only** (no logo, no postal) because security emails should be text-first (remote images are blocked by many clients, and a logo adds nothing to a token email).
-
-When editing them:
-- Import all colors/sizes from `@/lib/email/styles` (no inline hex).
-- Keep `{{ .ConfirmationURL }}` verbatim in the `href` (see Gotcha G1).
-- Preserve anti-enumeration copy in `password-reset` and `email-change`.
-- Wordmark header replicates `wordmarkStyle` from `EmailLayout.tsx` (fontSize 20px, bold, COLOR_TEXT_PRIMARY).
-
-### Re-bake after any GoTrue template change
-
-```bash
-bash scripts/build-auth-templates.sh "<App Name>" "support@example.com"
-```
-
-This renders the 4 `.tsx` sources to `supabase/templates/*.html` (gitignored). `.tsx` sources are tracked; `.html` outputs are not. Verify `{{ .ConfirmationURL }}` survives:
-
-```bash
-grep -l "{{ .ConfirmationURL }}" supabase/templates/*.html   # all 4 must appear
-```
-
-## Subjects SSoT
-
-| Email | Subject | Lives in |
-|---|---|---|
-| welcome | `Welcome to {appName}` | `welcomeSubject()` in `templates/welcome.tsx`, imported by the send route |
-| confirmation / recovery / email_change / magic_link | static strings | `supabase/config.toml` `[auth.email.template.*]` (GoTrue reads them there; no runtime injection) |
-
-All subjects must be <=60 chars. Preview text must differ from the H1.
+The welcome subject is `welcomeSubject()` in `supabase/functions/send-welcome-email/welcome.tsx`. Auth subjects are in `selectTemplate()` (links) and `planCodeEmail()` (codes) in `supabase/functions/send-email-hook/index.ts`. All subjects are 60 characters or fewer, and the preview text differs from the H1.
 
 ## Gotchas
 
-Non-obvious traps from Fases 0-4 live in `references/gotchas.md`. Read it before your first edit in this domain; it covers the `undefined`-vs-`""` brand trap, the `{{ .ConfirmationURL }}` encoding trap, two-adapter drift, and the wordmark-vs-logo decision.
+Non-obvious traps live in `references/gotchas.md`. Read it before your first edit in this domain; it covers the `undefined`-vs-`""` brand trap.
 
 ## See also
 

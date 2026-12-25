@@ -1,0 +1,114 @@
+import { useState, type FormEvent } from "react";
+import type { Editor } from "@tiptap/react";
+import { Link2 } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ToolbarButton } from "@/components/ui/minimal-tiptap/components/toolbar-button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { RICH_TEXT_LINK_INPUT_PATTERN } from "@/lib/rich-text/formats";
+
+interface LinkFormProps {
+  initialUrl: string;
+  initialText: string;
+  onSave: (url: string, text: string) => void;
+  onRemove?: () => void;
+}
+
+function LinkForm({ initialUrl, initialText, onSave, onRemove }: LinkFormProps) {
+  const [url, setUrl] = useState(initialUrl);
+  const [text, setText] = useState(initialText);
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    onSave(url, text);
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <div className="grid gap-2">
+        <Label htmlFor="rich-text-link-url">URL</Label>
+        <Input
+          id="rich-text-link-url"
+          type="url"
+          required
+          aria-required="true"
+          pattern={RICH_TEXT_LINK_INPUT_PATTERN}
+          title="Start with http://, https:// or mailto:"
+          placeholder="https://example.com"
+          value={url}
+          onChange={(event) => setUrl(event.target.value)}
+        />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="rich-text-link-text">Text (optional)</Label>
+        <Input
+          id="rich-text-link-text"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+      </div>
+      <div className="flex justify-end gap-2">
+        {onRemove && (
+          <Button type="button" variant="outline" size="sm" onClick={onRemove}>
+            Remove link
+          </Button>
+        )}
+        <Button type="submit" size="sm">
+          Save link
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export function LinkPopover({ editor }: { editor: Editor }) {
+  const [open, setOpen] = useState(false);
+  const isLink = editor.isActive("link");
+
+  function handleOpenChange(next: boolean) {
+    if (next && isLink) editor.commands.extendMarkRange("link");
+    setOpen(next);
+  }
+
+  function handleSave(href: string, text: string) {
+    const link = { type: "link", attrs: { href } };
+    if (text !== "" && text === selectedText) editor.commands.setLink({ href });
+    else editor.commands.insertContent({ type: "text", text: text || href, marks: [link] });
+    setOpen(false);
+  }
+
+  function handleRemove() {
+    editor.commands.unsetLink();
+    setOpen(false);
+  }
+
+  const { from, to } = editor.state.selection;
+  const selectedText = editor.state.doc.textBetween(from, to, " ");
+
+  return (
+    <Popover open={open} onOpenChange={handleOpenChange}>
+      <PopoverTrigger asChild>
+        <ToolbarButton isActive={isLink} tooltip="Link" aria-label="Link">
+          <Link2 className="size-5" aria-hidden />
+        </ToolbarButton>
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          if (!editor.isDestroyed) editor.commands.focus();
+        }}
+      >
+        <LinkForm
+          initialUrl={isLink ? editor.getAttributes("link").href : ""}
+          initialText={selectedText}
+          onSave={handleSave}
+          onRemove={isLink ? handleRemove : undefined}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}

@@ -1,14 +1,3 @@
-/**
- * Unit tests for the logging PII/secret sanitizer.
- *
- * Priority: P1 (logging is the deploy-gated audit/security trail; PII leaks here are
- * silent compliance incidents that cannot be remediated after the fact).
- *
- * Covers: substring key matching, partial email mask, strict-mode override + format variants,
- * nested objects, arrays, cycles, depth bound, primitives, freeform-string regex scrub,
- * stringified-JSON bypass closure, SAFE_KEYS allowlist for correlation tokens.
- */
-
 import { describe, it, expect, afterEach } from "vitest";
 import { sanitize, scrubMessage, REDACTED } from "@/lib/logging/sanitizer";
 
@@ -275,6 +264,72 @@ describe("sanitize: freeform-string regex scrub (defense in depth)", () => {
   it("scrubMessage strips emails and JWTs from freeform text (exported helper)", () => {
     expect(scrubMessage("Resend error for user@x.com")).toBe(`Resend error for ${REDACTED}`);
   });
+
+  it.each([
+    [
+      "Failed to parse URL from /api/x?token_hash=abc&type=recovery",
+      `Failed to parse URL from /api/x?${REDACTED}`,
+    ],
+    [
+      "GET https://app.test/confirm?code=a)b'c#access_token=d failed",
+      `GET https://app.test/confirm?${REDACTED} failed`,
+    ],
+    ["Invalid URL: https://app.test#access_token=abc", `Invalid URL: https://app.test#${REDACTED}`],
+    ['Bad link "/x?code=abc" (and /y?code=def)', `Bad link "/x?${REDACTED}" (and /y?${REDACTED})`],
+    ['Bad link /cb?next="/a"&code=SECRET', `Bad link /cb?${REDACTED}"/a"&code=${REDACTED}`],
+    ["Bad search ?token=abc&page=2", `Bad search ?token=${REDACTED}&page=2`],
+    [
+      'Bad hash #access_token=a&refresh_token="b"&token_hash=c',
+      `Bad hash #access_token=${REDACTED}&refresh_token=${REDACTED}"&token_hash=${REDACTED}`,
+    ],
+  ])("scrubMessage strips the query and the fragment of a URL: %s", (message, scrubbed) => {
+    expect(scrubMessage(message)).toBe(scrubbed);
+  });
+
+  it.each([
+    ["the service key", "Invalid key sb_secret_Ab1-x_9 sent", `Invalid key ${REDACTED} sent`],
+    [
+      "a link token",
+      "Unknown field token_hash=pkce_ab12 here",
+      `Unknown field token_hash=${REDACTED} here`,
+    ],
+  ])("strips %s from a message and from the context", (_what, text, scrubbed) => {
+    expect(scrubMessage(text)).toBe(scrubbed);
+    expect(sanitize({ detail: text })).toEqual({ detail: scrubbed });
+  });
+
+  it.each(["4111111111111111", "4111 1111 1111 1111", "3782-822463-10005"])(
+    "strips the card number %s from a message only",
+    (card) => {
+      expect(scrubMessage(`Declined ${card} today`)).toBe(`Declined ${REDACTED} today`);
+      expect(sanitize({ detail: card })).toEqual({ detail: card });
+    },
+  );
+
+  it.each(["12/28", "123"])("strips a card number that %s follows", (next) => {
+    expect(scrubMessage(`Declined 4111 1111 1111 1111 ${next}`)).toBe(
+      `Declined ${REDACTED} ${next}`,
+    );
+  });
+
+  it.each([
+    ["a phone number", "+573001234567"],
+    ["a time in milliseconds", "1766400000000"],
+    ["the id of a provider", "4111111111111112"],
+    ["the id of a user", "00000000-0000-4000-8000-000000000001"],
+  ])("keeps %s, which is no card", (_what, number) => {
+    expect(scrubMessage(`Failed for ${number} today`)).toBe(`Failed for ${number} today`);
+  });
+
+  it("finishes with a very long message, which a visitor can send", () => {
+    const message = "1".repeat(200_000);
+    expect(scrubMessage(message)).toBe(message);
+  });
+
+  it("scrubMessage leaves questions and paths without a query alone", () => {
+    const message = "Why did /api/x fail? See docs/errors, issue #12, or ask: read/write?";
+    expect(scrubMessage(message)).toBe(message);
+  });
 });
 
 describe("sanitize: stringified-JSON bypass closure", () => {
@@ -292,6 +347,15 @@ describe("sanitize: stringified-JSON bypass closure", () => {
   it("handles a JSON-typed array string", () => {
     const payload = JSON.stringify([{ token: "abc" }, { id: 1 }]);
     expect(sanitize(payload)).toBe(JSON.stringify([{ token: REDACTED }, { id: 1 }]));
+  });
+});
+
+describe("text that Postgres refuses to store", () => {
+  it("replaces it instead of losing the whole row", () => {
+    expect(sanitize({ a: "x\u0000y" })).toEqual({ a: `x${REDACTED}y` });
+    expect(scrubMessage("x\u0000y")).toBe(`x${REDACTED}y`);
+    expect(sanitize({ a: "x\ud83d" })).toEqual({ a: `x${REDACTED}` });
+    expect(sanitize({ a: "x😀" })).toEqual({ a: "x😀" });
   });
 });
 
@@ -345,7 +409,6 @@ describe("sanitize: defensive bounds", () => {
   });
 
   it("preserves shared (non-cyclic) sub-objects across siblings", () => {
-    // Ancestor-based cycle guard means legit shared refs are kept (no silent data loss).
     const shared = { foo: "bar" };
     expect(sanitize({ a: shared, b: shared })).toEqual({
       a: { foo: "bar" },

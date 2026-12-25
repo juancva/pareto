@@ -1,25 +1,20 @@
-/**
- * Shared display helpers for admin portal components.
- */
+import type { AuditLogEntry } from "@repo/hooks";
 
-/** Maps audit action to a semantic Badge variant.
- * Color = exception (destructive, warning, success); neutral = expected state.
- * Action values come from AUDIT_ACTIONS in lib/audit/types.ts. */
-export function getActionVariant(
-  action: string,
-): "secondary" | "success" | "destructive" | "warning" {
-  if (["user.signup", "profile.created", "user.reactivated"].includes(action)) return "success";
-  if (["user.deactivated", "user.deleted"].includes(action)) return "destructive";
-  if (["user.role_changed"].includes(action)) return "warning";
-  return "secondary";
+export function describeAuditActor({
+  userId,
+  userFirstName,
+  userLastName,
+  userEmail,
+}: AuditLogEntry): { name: string; detail: string | null } {
+  if (!userEmail) return { name: "Deleted user", detail: userId };
+  const fullName = [userFirstName, userLastName].filter(Boolean).join(" ");
+  return { name: fullName || "Unknown", detail: userEmail };
 }
 
-/** Maps user role to Badge variant. Admin = highlighted, others = neutral. */
 export function getRoleBadgeVariant(role: string): "default" | "secondary" {
   return role === "admin" ? "default" : "secondary";
 }
 
-/** Maps active status to Badge variant. Deactivated = highlighted, active = neutral. */
 export function getStatusBadgeVariant(isActive: boolean): "outline" | "destructive" {
   return isActive ? "outline" : "destructive";
 }

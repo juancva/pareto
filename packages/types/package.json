@@ -2,17 +2,21 @@
   "name": "@repo/types",
   "version": "0.0.0",
   "private": true,
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
   "peerDependencies": {
     "@supabase/supabase-js": ">=2.0.0"
   },
   "peerDependenciesMeta": {
-    "@supabase/supabase-js": { "optional": false }
+    "@supabase/supabase-js": {
+      "optional": false
+    }
   },
   "exports": {
     ".": "./src/index.ts",
     "./database": "./src/database.types.ts",
     "./auth": "./src/auth.ts",
-    "./dto": "./src/dto-tiers.ts",
     "./logging": "./src/logging.ts"
   }
 }

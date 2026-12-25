@@ -4,53 +4,57 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/supabase/config.toml"],
+      "env": ["VERCEL_ENV", "POSTHOG_API_KEY", "POSTHOG_PROJECT_ID"],
+      "passThroughEnv": ["SUPABASE_SERVICE_ROLE_KEY"],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"]
     },
     "dev": {
       "cache": false,
       "persistent": true
     },
-    "lint": {
-      "outputs": []
-    },
     "typecheck": {
       "dependsOn": ["^typecheck"],
       "outputs": []
     },
-    "test": {
+    "@repo/web#typecheck": {
+      "dependsOn": ["^typecheck"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/**",
+        "$TURBO_ROOT$/supabase/functions/_shared/**"
+      ],
       "outputs": []
+    },
+    "@repo/storage#typecheck": {
+      "dependsOn": ["^typecheck"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/supabase/functions/_shared/storage-constants.ts"],
+      "outputs": []
+    },
+    "workspace-sources": {
+      "dependsOn": ["^workspace-sources"]
+    },
+    "test": {
+      "dependsOn": ["workspace-sources"],
+      "outputs": ["coverage/**"]
     },
     "@repo/web#test": {
-      "inputs": ["app/**", "components/**", "lib/**", "tests/**", "vitest.config.ts", "vitest.setup.ts", "package.json"],
-      "outputs": ["coverage/**"],
-      "cache": true
+      "dependsOn": ["workspace-sources"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/eslint.config.mjs",
+        "$TURBO_ROOT$/scripts/**",
+        "$TURBO_ROOT$/.github/workflows/web-ci.yml",
+        "$TURBO_ROOT$/supabase/config.toml",
+        "$TURBO_ROOT$/supabase/functions/**",
+        "$TURBO_ROOT$/supabase/migrations/**"
+      ],
+      "outputs": ["coverage/**"]
     },
-    "@repo/hooks#test": {
-      "dependsOn": ["^build"],
-      "inputs": ["src/**", "__tests__/**", "vitest.config.ts", "vitest.setup.ts", "package.json"],
-      "outputs": ["coverage/**"],
-      "cache": true
-    },
-    "@repo/utils#test": {
-      "inputs": ["src/**", "__tests__/**", "vitest.config.ts", "package.json"],
-      "outputs": ["coverage/**"],
-      "cache": true
-    },
-    "test:critical": {
-      "outputs": []
-    },
-    "@repo/validators#test:critical": {
-      "inputs": ["src/**", "__tests__/validate-password.test.ts", "__tests__/password-schemas.test.ts", "package.json"],
-      "outputs": []
-    },
-    "@repo/hooks#test:critical": {
-      "dependsOn": ["^build"],
-      "inputs": ["src/**", "__tests__/use-realtime-channel.test.ts", "__tests__/use-profile.test.ts", "__tests__/use-realtime-profile.test.ts", "package.json"],
-      "outputs": []
-    },
-    "@repo/utils#test:critical": {
-      "inputs": ["src/**", "__tests__/trigger-welcome-email.test.ts", "package.json"],
-      "outputs": []
+    "@repo/storage#test": {
+      "dependsOn": ["workspace-sources"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/supabase/functions/_shared/storage-constants.ts"],
+      "outputs": ["coverage/**"]
     },
     "test:integration": {
       "cache": false,
@@ -76,15 +80,6 @@
         "SUPABASE_SERVICE_ROLE_KEY",
         "SUPABASE_PUBLISHABLE_KEY"
       ]
-    },
-    "test:pr": {
-      "outputs": []
-    },
-    "test:ci": {
-      "outputs": []
-    },
-    "test:all": {
-      "outputs": []
     },
     "start": {
       "dependsOn": ["^build"],

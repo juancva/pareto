@@ -1,19 +1,17 @@
 import { createServerClient } from "@supabase/ssr";
+import { sessionCookieOptions } from "@repo/db";
 import { cookies } from "next/headers";
+import type { Database } from "@repo/types";
 import { env } from "@/lib/env";
 
-/**
- * Especially important if using Fluid compute: Don't put this client in a
- * global variable. Always create a new client within each function when using
- * it.
- */
 export async function createClient() {
   const cookieStore = await cookies();
 
-  return createServerClient(
+  return createServerClient<Database>(
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {
+      cookieOptions: sessionCookieOptions,
       cookies: {
         getAll() {
           return cookieStore.getAll();
@@ -24,9 +22,7 @@ export async function createClient() {
               cookieStore.set(name, value, options),
             );
           } catch {
-            // The `setAll` method was called from a Server Component.
-            // This can be ignored if you have proxy refreshing
-            // user sessions.
+            // Server Components cannot write cookies; proxy.ts refreshes the session instead.
           }
         },
       },

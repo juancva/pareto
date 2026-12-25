@@ -1,1 +1,1 @@
-pnpm --filter @repo/web exec lint-staged
+pnpm exec lint-staged

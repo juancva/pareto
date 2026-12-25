@@ -1,8 +1,3 @@
-/**
- * Unit tests for validateImageMagicBytes.
- * P2 — storage utility coverage.
- */
-
 import { describe, it, expect } from "vitest";
 import { validateImageMagicBytes } from "./validate-image";
 
@@ -38,9 +33,7 @@ function makePngFile(): File {
 
 function makeWebpFile(): File {
   const header = new Uint8Array([
-    0x52, 0x49, 0x46, 0x46, // "RIFF"
-    0x00, 0x00, 0x00, 0x00, // file size (irrelevant)
-    0x57, 0x45, 0x42, 0x50, // "WEBP"
+    0x52, 0x49, 0x46, 0x46, 0x00, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50,
   ]);
   return withArrayBuffer(new File([header], "photo.webp", { type: "image/webp" }), header);
 }
@@ -83,9 +76,7 @@ describe("validateImageMagicBytes", () => {
 
   it("rejects a RIFF file that is not WebP (bytes 8-11 differ)", async () => {
     const notWebp = new Uint8Array([
-      0x52, 0x49, 0x46, 0x46, // "RIFF"
-      0x00, 0x00, 0x00, 0x00,
-      0x41, 0x56, 0x49, 0x20, // "AVI " (not WEBP)
+      0x52, 0x49, 0x46, 0x46, 0x00, 0x00, 0x00, 0x00, 0x41, 0x56, 0x49, 0x20,
     ]);
     const f = withArrayBuffer(new File([notWebp], "video.avi", { type: "video/avi" }), notWebp);
     await expect(validateImageMagicBytes(f)).rejects.toThrow("File is not a valid image");

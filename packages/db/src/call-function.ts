@@ -1,0 +1,18 @@
+import { z } from "zod/v4";
+import { createClient } from "./client";
+import { toAppError } from "./errors";
+
+const refusalSchema = z.object({ error: z.object({ code: z.string(), message: z.string() }) });
+
+async function answeredFailure(error: unknown): Promise<unknown> {
+  if (!(error instanceof Error && "context" in error)) return error;
+  if (!(error.context instanceof Response)) return error;
+  const refusal = refusalSchema.safeParse(await error.context.json().catch(() => null));
+  return refusal.success ? refusal.data.error : error;
+}
+
+export async function callFunction(name: string, body: Record<string, unknown>): Promise<unknown> {
+  const { data, error } = await createClient().functions.invoke<unknown>(name, { body });
+  if (error) throw toAppError(await answeredFailure(error));
+  return data;
+}

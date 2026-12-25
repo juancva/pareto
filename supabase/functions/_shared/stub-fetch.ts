@@ -1,0 +1,69 @@
+export interface CapturedRequest {
+  path: string;
+  authorization: string | null;
+  headers: Headers;
+  body: string;
+}
+
+export type FetchRoutes = Record<string, () => Response | Promise<Response>>;
+
+export async function withStubbedFetch(
+  routes: FetchRoutes,
+  run: (requests: CapturedRequest[], backgroundWork: () => Promise<void>) => Promise<void>,
+): Promise<void> {
+  const originalFetch = globalThis.fetch;
+  const requests: CapturedRequest[] = [];
+  const background: Promise<unknown>[] = [];
+  const backgroundWork = async () => void (await Promise.all(background));
+  const waitUntil = (work: Promise<unknown>) => void background.push(work);
+  Object.assign(globalThis, { EdgeRuntime: { waitUntil } });
+
+  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    const path = new URL(request.url).pathname;
+    requests.push({
+      path,
+      authorization: request.headers.get("authorization"),
+      headers: request.headers,
+      body: await request.text(),
+    });
+    const respond = Object.entries(routes).find(([prefix]) => path.startsWith(prefix))?.[1];
+    return respond ? respond() : Response.json({ message: `no stub for ${path}` }, { status: 500 });
+  };
+
+  try {
+    await run(requests, backgroundWork);
+  } finally {
+    await backgroundWork();
+    globalThis.fetch = originalFetch;
+    Reflect.deleteProperty(globalThis, "EdgeRuntime");
+  }
+}
+
+export async function answerWithStubbedLogs(
+  handler: (req: Request) => Promise<Response>,
+  req: Request,
+  routes: FetchRoutes = {},
+): Promise<{ response: Response; logs: Array<Record<string, unknown>> }> {
+  let response = new Response();
+  let logs: Array<Record<string, unknown>> = [];
+  const logEvent = "/rest/v1/rpc/log_event";
+  await withStubbedFetch(
+    { [logEvent]: () => Response.json(null), ...routes },
+    async (requests, backgroundWork) => {
+      response = await handler(req);
+      await backgroundWork();
+      logs = requests.filter(({ path }) => path === logEvent).map(({ body }) => JSON.parse(body));
+    },
+  );
+  return { response, logs };
+}
+
+const base64Url = (value: unknown) =>
+  btoa(JSON.stringify(value)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+const YEAR_2100 = 4_102_444_800;
+
+export function fakeUserJwt(userId: string): string {
+  return `${base64Url({ alg: "HS256", typ: "JWT" })}.${base64Url({ sub: userId, exp: YEAR_2100 })}.c2ln`;
+}

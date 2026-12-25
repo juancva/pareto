@@ -17,13 +17,11 @@ describe("getOffsetPaginationItems", () => {
   });
 
   it("always shows last page, with leading ellipsis when far from start", () => {
-    // Implementation always anchors first + last; siblings around current.
     expect(getOffsetPaginationItems(0, 10)).toEqual([0, 1, "ellipsis", 9]);
     expect(getOffsetPaginationItems(9, 10)).toEqual([0, "ellipsis", 8, 9]);
   });
 
   it("shows compact rail in middle of large set", () => {
-    // Anchors first + last + ellipsis on each side of the sibling band.
     expect(getOffsetPaginationItems(7, 20)).toEqual([0, "ellipsis", 6, 7, 8, "ellipsis", 19]);
   });
 
@@ -32,12 +30,10 @@ describe("getOffsetPaginationItems", () => {
   });
 
   it("cursor virtual pages always include last placeholder", () => {
-    // virtualPageCount for cursor at page 3 with hasMore=true is 5
     expect(getOffsetPaginationItems(3, 5)).toEqual([0, "ellipsis", 2, 3, 4]);
   });
 
   it("uses custom siblingCount", () => {
-    // siblingCount=0: anchors first + last + only the current page in the middle.
     expect(getOffsetPaginationItems(5, 20, 0)).toEqual([0, "ellipsis", 5, "ellipsis", 19]);
   });
 });

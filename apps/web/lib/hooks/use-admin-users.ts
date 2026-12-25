@@ -2,98 +2,93 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
-import { toAppError } from "@repo/db/errors";
-import { reportError } from "@/lib/observability";
-import { adminUsersKeys } from "@repo/hooks";
+import { AppError, toAppError, type AppErrorCode } from "@repo/db/errors";
+import { unwrapAction } from "@/lib/actions/types";
+import { reportFailure } from "@/lib/errors/report-failure";
+import { parseReply } from "@repo/db/parse-reply";
+import type { AppRole } from "@repo/types/auth";
+import { adminUsersKeys, savedUserSchema, userStatusChangeSchema } from "@repo/hooks";
 import { sendPasswordResetEmailAction } from "@/lib/admin/server-actions";
 
-// Re-export query hook and types so existing web imports keep working.
-export { useAdminUsers, type AdminUser, type AdminUsersParams } from "@repo/hooks";
+export { useAdminUsers, type AdminUser } from "@repo/hooks";
 
-/* ------------------------------------------------------------------ */
-/*  Web-only mutations (call Server Actions — cannot move to packages) */
-/* ------------------------------------------------------------------ */
+async function refusalOf(error: unknown, userId: string, onOwnAccount: AppErrorCode) {
+  const failure = toAppError(error);
+  if (failure.code !== "forbidden") return failure;
+  const { data } = await createClient().auth.getClaims();
+  return data?.claims.sub === userId ? new AppError(onOwnAccount, { cause: error }) : failure;
+}
+
+interface UpdateRoleInput {
+  userId: string;
+  newRole: AppRole;
+  expectedUpdatedAt: string;
+}
 
 function useUpdateUserRole() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ userId, newRole }: { userId: string; newRole: "admin" | "standard" }) => {
+    mutationFn: async ({ userId, newRole, expectedUpdatedAt }: UpdateRoleInput) => {
       const supabase = createClient();
       const { data, error } = await supabase.rpc("update_user_app_role", {
         p_user_id: userId,
         p_new_role: newRole,
+        p_expected_updated_at: expectedUpdatedAt,
       });
-      if (error) throw toAppError(error);
-      return data as { id: string; app_role: string };
+      if (error) throw await refusalOf(error, userId, "cannot_change_own_role");
+      return parseReply(savedUserSchema, data, "update_user_app_role");
     },
-    // No client-side audit log: the RPC writes the audit row in the same
-    // transaction as the role change.
-    onSuccess: () => {
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
     },
-    onError: (err) => reportError(err),
+    onError: (err) => reportFailure("admin.update-role", err),
   });
 }
-
-type AdminMutationStatus = { status: "ok" | "no_change"; user_id: string };
 
 function useDeactivateUser() {
   const queryClient = useQueryClient();
 
-  return useMutation<AdminMutationStatus, Error, string>({
+  return useMutation({
     mutationFn: async (userId: string) => {
       const supabase = createClient();
       const { data, error } = await supabase.rpc("deactivate_user", {
         p_user_id: userId,
       });
-      if (error) throw toAppError(error);
-      return data as unknown as AdminMutationStatus;
+      if (error) throw await refusalOf(error, userId, "cannot_deactivate_self");
+      return parseReply(userStatusChangeSchema, data, "deactivate_user");
     },
-    // No client-side audit log: the RPC writes the audit row in the same
-    // transaction as the deactivation (migration 20260611130000).
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
     },
-    onError: (err) => reportError(err),
+    onError: (err) => reportFailure("admin.deactivate-user", err),
   });
 }
 
 function useReactivateUser() {
   const queryClient = useQueryClient();
 
-  return useMutation<AdminMutationStatus, Error, string>({
+  return useMutation({
     mutationFn: async (userId: string) => {
       const supabase = createClient();
       const { data, error } = await supabase.rpc("reactivate_user", {
         p_user_id: userId,
       });
       if (error) throw toAppError(error);
-      return data as unknown as AdminMutationStatus;
+      return parseReply(userStatusChangeSchema, data, "reactivate_user");
     },
-    // No client-side audit log: the RPC writes the audit row in the same
-    // transaction as the reactivation (migration 20260611130000).
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
     },
-    onError: (err) => reportError(err),
+    onError: (err) => reportFailure("admin.reactivate-user", err),
   });
 }
 
 function useResetUserPassword() {
   return useMutation({
-    mutationFn: async ({ email }: { userId: string; email: string }) => {
-      const res = await sendPasswordResetEmailAction({ email });
-      if (res.error || !res.data) {
-        // Surface the stable error code so the dialog can render specific
-        // copy for cannot_modify_admin vs generic failures.
-        throw new Error(res.error ?? "internal_error");
-      }
-      return res.data;
-    },
-    // No client-side audit log: the Server Action writes the audit row
-    // server-side so entity_id cannot be forged from DevTools.
-    onError: (err) => reportError(err),
+    mutationFn: async (userId: string) =>
+      unwrapAction(await sendPasswordResetEmailAction({ userId })),
+    onError: (err) => reportFailure("admin.reset-password", err),
   });
 }
 

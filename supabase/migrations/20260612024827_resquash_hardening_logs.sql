@@ -1,44 +1,3 @@
--- Logging / Audit Hardening (Phase 1)
---
--- Forward-only, additive migration that fixes three issues found in a logging/audit
--- audit of the squashed baseline (20260524035451_squashed_baseline.sql). No table is
--- dropped, no column changes, no data is mutated.
---
--- Fix 1 (CRITICAL): the three audit_logs trigram GIN indexes were built on the RAW
---   columns, but get_admin_audit_logs searches public.immutable_unaccent(col), so the
---   indexes never matched the predicate. Result: a seq scan on every search AND wasted
---   write/maintenance cost on every insert. Rebuilt to wrap immutable_unaccent so they
---   match the predicate, mirroring the proven idx_profiles_email_trgm.
--- Fix 2 (should-fix): pg_dump emitted GRANT ALL to anon/authenticated on every log table,
---   which includes TRUNCATE / DELETE / UPDATE / INSERT. TRUNCATE is NOT governed by RLS or
---   the append-only trigger, so it was a silent privilege gap. Revoke the dangerous DML;
---   SELECT stays (RLS gates reads), service_role stays (app writes go through SECURITY
---   DEFINER RPCs that run as owner). Zero functional impact.
--- Fix 3 (should-fix): get_admin_audit_logs used an UNBOUNDED COUNT(*) as the reltuples
---   fallback. reltuples is -1 on a freshly reset/restored DB (exactly the post-squash
---   state), so the first unfiltered listing could full-scan the whole table. Capped at
---   10000 so the count can never become a full table scan.
-
-
--- =====================================================================================
--- Fix 1: rebuild audit_logs trigram GIN indexes to match the search predicate
--- =====================================================================================
---
--- The predicate in get_admin_audit_logs is:
---   public.immutable_unaccent(al.action)      ILIKE '%...%'
---   public.immutable_unaccent(al.entity_type) ILIKE '%...%'
---   public.immutable_unaccent(al.entity_id)   ILIKE '%...%'
--- An index on the raw column (gin (action gin_trgm_ops)) cannot serve a predicate that
--- wraps the column in immutable_unaccent(). The expression in the index MUST match the
--- expression in the WHERE clause. immutable_unaccent is IMMUTABLE STRICT (see baseline
--- ~line 1698), which is what makes it index-legal.
---
--- We use plain DROP/CREATE (NOT CONCURRENTLY) on purpose: Supabase migrations run inside
--- a single transaction and CREATE INDEX CONCURRENTLY cannot run in a transaction block;
--- the squashed baseline also has no data, so there is no lock-duration concern here.
--- FORKS WITH LIVE PROD DATA: do not copy this verbatim. Rebuild these three indexes
--- CONCURRENTLY out-of-band (outside a migration transaction) to avoid an ACCESS EXCLUSIVE
--- lock on a populated audit_logs table.
 
 DROP INDEX IF EXISTS "public"."idx_audit_logs_action_trgm";
 CREATE INDEX "idx_audit_logs_action_trgm"
@@ -56,25 +15,6 @@ CREATE INDEX "idx_audit_logs_entity_type_trgm"
   USING "gin" ("public"."immutable_unaccent"("entity_type") "extensions"."gin_trgm_ops");
 
 
--- =====================================================================================
--- Fix 2: least privilege on append-only / log tables
--- =====================================================================================
---
--- Revoke the write DML (and TRUNCATE/REFERENCES/TRIGGER) from anon + authenticated on
--- every append-only log table. SELECT is intentionally NOT revoked (RLS already gates
--- reads). service_role grants are intentionally NOT revoked (the app writes through
--- SECURITY DEFINER RPCs running as the table owner, not as anon/authenticated).
---
--- TRUNCATE is the load-bearing reason: it is not blocked by RLS and not blocked by the
--- enforce_append_only BEFORE-trigger (that trigger only fires per-row on UPDATE/DELETE,
--- not on TRUNCATE), so GRANT ALL left a silent path to wipe an audit table.
---
--- 7 append-only/log tables: 6 are defined in the squashed baseline (audit_logs,
--- email_logs, system_logs, integration_logs, analytics_events, user_consents) and
--- email_events is added by a later migration (20260525194545_email_events.sql). The DO
--- block below is table-existence-guarded (to_regclass) so it is idempotent AND covers
--- email_events whether or not the running branch has applied that later migration yet.
-
 DO $$
 DECLARE
   log_tables text[] := ARRAY[
@@ -83,7 +23,7 @@ DECLARE
     'system_logs',
     'integration_logs',
     'analytics_events',
-    'email_events',   -- added by 20260525194545; to_regclass guard keeps the loop safe pre/post that migration
+    'email_events',
     'user_consents'
   ];
   tbl text;
@@ -98,18 +38,6 @@ BEGIN
   END LOOP;
 END $$;
 
-
--- =====================================================================================
--- Fix 3: bound the reltuples COUNT fallback in get_admin_audit_logs
--- =====================================================================================
---
--- Recreated with the EXACT signature, return shape, search_path ('' empty), STABLE
--- SECURITY DEFINER settings, and all other logic preserved. The ONLY change is the
--- reltuples-fallback branch: the previous unbounded `COUNT(*) FROM public.audit_logs`
--- is replaced with a count capped at 10000 rows, so on a freshly reset/restored DB
--- (reltuples = -1) the fast path can never degrade into a full table scan.
--- ANALYZE at the end of this migration populates reltuples on the first read so the
--- estimate path is used instead of the capped fallback once stats exist.
 
 CREATE OR REPLACE FUNCTION "public"."get_admin_audit_logs"("p_cursor" "text" DEFAULT NULL::"text", "p_page_size" integer DEFAULT 20, "p_search" "text" DEFAULT NULL::"text", "p_user_id" "uuid" DEFAULT NULL::"uuid", "p_action" "text" DEFAULT NULL::"text", "p_entity_type" "text" DEFAULT NULL::"text", "p_date_from" timestamp with time zone DEFAULT NULL::timestamp with time zone, "p_date_to" timestamp with time zone DEFAULT NULL::timestamp with time zone) RETURNS json
     LANGUAGE "plpgsql" STABLE SECURITY DEFINER
@@ -152,10 +80,6 @@ BEGIN
       FROM pg_class WHERE relname = 'audit_logs';
 
       IF v_total_count < 0 THEN
-        -- Capped fallback: reltuples is -1 on a freshly reset/restored DB. Counting at
-        -- most 10000 rows keeps this branch from full-scanning a large table. ANALYZE
-        -- (run at the end of this migration) populates reltuples so the estimate path
-        -- above is used on subsequent reads.
         SELECT count(*)::int INTO v_total_count
         FROM (SELECT 1 FROM public.audit_logs LIMIT 10000) capped;
       END IF;
@@ -316,6 +240,4 @@ BEGIN
 END;
 $_$;
 
--- Populate reltuples so the estimate path (not the capped fallback) is used on the
--- first read after a reset/restore.
 ANALYZE public.audit_logs;

@@ -1,51 +1,40 @@
-/**
- * @priority P0
- * @domain auth / recovery
- *
- * P0: this effect parses auth tokens from window.location.hash and creates
- * a Supabase session via setSession. A regression here breaks every
- * admin-generated reset password link and could leak tokens in the URL
- * (history cleanup is part of the contract).
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-// ─── hoisted mocks (must be before any imports that reference them) ────────────
 const {
   mockOnAuthStateChange,
   mockGetSession,
   mockSetSession,
+  mockUpdateUser,
   mockRouterPush,
-  mockLogAuthEvent,
-  mockReplaceState,
+  mockRouterReplace,
+  mockGetClaims,
 } = vi.hoisted(() => ({
   mockOnAuthStateChange: vi.fn(),
   mockGetSession: vi.fn(),
   mockSetSession: vi.fn(),
+  mockUpdateUser: vi.fn(),
   mockRouterPush: vi.fn(),
-  mockLogAuthEvent: vi.fn(),
-  mockReplaceState: vi.fn(),
+  mockRouterReplace: vi.fn(),
+  mockGetClaims: vi.fn(),
 }));
 
-// @repo/db createClient — browser client used inside the component
 vi.mock("@repo/db", () => ({
   createClient: vi.fn(() => ({
     auth: {
       onAuthStateChange: mockOnAuthStateChange,
       getSession: mockGetSession,
       setSession: mockSetSession,
-      updateUser: vi.fn().mockResolvedValue({ error: null }),
+      updateUser: mockUpdateUser,
+      getClaims: mockGetClaims,
     },
   })),
 }));
 
-// next/navigation is already mocked in vitest.setup.ts, but we need router.push
-// to be our controlled spy. Override just the push ref via the module mock.
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
     push: mockRouterPush,
-    replace: vi.fn(),
+    replace: mockRouterReplace,
     prefetch: vi.fn(),
     back: vi.fn(),
     forward: vi.fn(),
@@ -56,19 +45,18 @@ vi.mock("next/navigation", () => ({
   redirect: vi.fn(),
 }));
 
-vi.mock("@/lib/auth/server-actions", () => ({
-  logAuthEvent: mockLogAuthEvent,
-}));
+vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
+vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn() } }));
 
-// ─── import component after mocks ─────────────────────────────────────────────
+import { AuthRetryableFetchError } from "@supabase/supabase-js";
+import { ERROR_TEXT } from "@repo/db/errors";
+import { reportError } from "@/lib/observability";
+import { toast } from "@/components/ui/sonner";
 import { UpdatePasswordForm } from "@/components/auth/update-password-form";
-
-// ─── helpers ──────────────────────────────────────────────────────────────────
 
 function setupAuthStateNoSession() {
   mockOnAuthStateChange.mockImplementation(
     (callback: (event: string, session: unknown) => void) => {
-      // INITIAL_SESSION with no session → setHasSession(false)
       callback("INITIAL_SESSION", null);
       return { data: { subscription: { unsubscribe: vi.fn() } } };
     },
@@ -87,149 +75,126 @@ function setWindowHash(hash: string) {
   });
 }
 
-// ─── tests ────────────────────────────────────────────────────────────────────
+describe("UpdatePasswordForm: who may change the password", () => {
+  function emitAuthEvent(event: string, session: unknown) {
+    mockOnAuthStateChange.mockImplementation((callback: (e: string, s: unknown) => void) => {
+      callback(event, session);
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    });
+  }
 
-describe("UpdatePasswordForm — adoptHashSession", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // Default: getSession resolves quickly (fallback path)
+    mockGetSession.mockResolvedValue({ data: { session: { user: {} } }, error: null });
+    setWindowHash("");
+  });
+
+  it("stays locked for an ordinary open session", async () => {
+    emitAuthEvent("INITIAL_SESSION", { user: {} });
+
+    render(<UpdatePasswordForm />);
+
+    expect(await screen.findByRole("heading", { name: /link expired/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /save new password/i })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["the emailed link, once /confirm opened the session", "INITIAL_SESSION", true],
+    ["a link of Supabase itself, with the email hook off", "PASSWORD_RECOVERY", false],
+  ])("unlocks after %s", async (_link, event, cameViaRecovery) => {
+    emitAuthEvent(event, { user: {} });
+
+    render(<UpdatePasswordForm cameViaRecovery={cameViaRecovery} />);
+
+    expect(await screen.findByRole("button", { name: /save new password/i })).toBeInTheDocument();
+  });
+
+  async function saveNewPassword() {
+    emitAuthEvent("PASSWORD_RECOVERY", { user: {} });
+    render(<UpdatePasswordForm />);
+    fireEvent.change(await screen.findByLabelText("New password"), {
+      target: { value: "Abcdefg1" },
+    });
+    fireEvent.change(screen.getByLabelText("Confirm new password"), {
+      target: { value: "Abcdefg1" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /save new password/i }));
+  }
+
+  it.each([
+    ["admin", "/admin/dashboard"],
+    ["standard", "/portal"],
+  ])("takes a signed-in %s to %s, in place of the reset form", async (app_role, destination) => {
+    mockUpdateUser.mockResolvedValue({ error: null });
+    mockGetClaims.mockResolvedValue({ data: { claims: { app_role } } });
+
+    await saveNewPassword();
+
+    await waitFor(() => expect(mockRouterReplace).toHaveBeenCalledExactlyOnceWith(destination));
+    expect(mockRouterPush).not.toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith("Password updated");
+    expect(screen.getByRole("button", { name: "Saving..." })).toBeDisabled();
+  });
+
+  it.each([
+    ["the recovery session ran out", "session_not_found"],
+    ["the session did not start from a link", "current_password_required"],
+  ])("asks for a new link when %s", async (_why, code) => {
+    mockUpdateUser.mockResolvedValue({ error: { code, message: "raw" } });
+
+    await saveNewPassword();
+
+    expect(await screen.findByText(/request a new one/i)).toBeInTheDocument();
+  });
+});
+
+describe("UpdatePasswordForm: opening the page", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
     mockGetSession.mockResolvedValue({ data: { session: null }, error: null });
-    // Default: setSession succeeds
     mockSetSession.mockResolvedValue({ data: { session: { user: {} } }, error: null });
-    // Default: no hash
     setWindowHash("");
-    // Spy on history.replaceState
-    vi.spyOn(window.history, "replaceState").mockImplementation(mockReplaceState);
   });
 
-  // ── 1. Happy path ────────────────────────────────────────────────────────────
-  it("adopts a valid recovery hash, shows the form, and cleans the URL", async () => {
-    setWindowHash("#access_token=tok_access&refresh_token=tok_refresh&type=recovery");
-
-    // setSession succeeds → component fires onAuthStateChange PASSWORD_RECOVERY via Supabase
-    // internally; but adoptHashSession calls setHasSession(true) directly.
-    mockOnAuthStateChange.mockReturnValue({
-      data: { subscription: { unsubscribe: vi.fn() } },
-    });
-
-    render(<UpdatePasswordForm />);
-
-    // The form should eventually appear (not the skeleton, not "Link expired")
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: /save new password/i })).toBeInTheDocument();
-    });
-
-    expect(mockSetSession).toHaveBeenCalledWith({
-      access_token: "tok_access",
-      refresh_token: "tok_refresh",
-    });
-
-    // Hash must be cleaned from the URL
-    expect(mockReplaceState).toHaveBeenCalledWith(null, "", "/update-password");
-  });
-
-  // ── 2. Wrong type ────────────────────────────────────────────────────────────
-  it("skips adoption for type=signup and falls through to Link expired state", async () => {
-    setWindowHash("#access_token=tok_access&refresh_token=tok_refresh&type=signup");
-
-    // No PASSWORD_RECOVERY fires; getSession returns null → hasSession = false
+  it("never opens a session that arrives in the address, which anyone can write", async () => {
+    setWindowHash("#access_token=attacker&refresh_token=attacker&type=recovery");
     setupAuthStateNoSession();
 
     render(<UpdatePasswordForm />);
 
-    await waitFor(() => {
-      expect(screen.getByRole("heading", { name: /link expired/i })).toBeInTheDocument();
-    });
-
-    expect(mockSetSession).not.toHaveBeenCalled();
-    expect(mockReplaceState).not.toHaveBeenCalled();
-  });
-
-  // ── 3. Missing access_token ──────────────────────────────────────────────────
-  it("skips adoption when access_token is missing from the hash", async () => {
-    setWindowHash("#refresh_token=tok_refresh&type=recovery");
-
-    setupAuthStateNoSession();
-
-    render(<UpdatePasswordForm />);
-
-    await waitFor(() => {
-      expect(screen.getByRole("heading", { name: /link expired/i })).toBeInTheDocument();
-    });
-
+    expect(await screen.findByRole("heading", { name: /link expired/i })).toBeInTheDocument();
     expect(mockSetSession).not.toHaveBeenCalled();
   });
 
-  // ── 4. Missing refresh_token ─────────────────────────────────────────────────
-  it("skips adoption when refresh_token is missing from the hash", async () => {
-    setWindowHash("#access_token=tok_access&type=recovery");
-
+  it("reports the failure it shows when the session cannot be read", async () => {
+    const failure = new Error("lock was stolen");
+    mockGetSession.mockRejectedValue(failure);
     setupAuthStateNoSession();
 
     render(<UpdatePasswordForm />);
 
-    await waitFor(() => {
-      expect(screen.getByRole("heading", { name: /link expired/i })).toBeInTheDocument();
-    });
-
-    expect(mockSetSession).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        failure,
+        expect.objectContaining({ source: "recovery-session" }),
+      ),
+    );
+    const { reference } = vi.mocked(reportError).mock.calls[0]?.[1] as { reference: string };
+    expect(await screen.findByText(new RegExp(reference))).toBeInTheDocument();
   });
 
-  // ── 5. setSession error ──────────────────────────────────────────────────────
-  it("falls through to Link expired when setSession returns an error and does NOT clean the URL", async () => {
-    setWindowHash("#access_token=tok_access&refresh_token=tok_refresh&type=recovery");
-
-    mockSetSession.mockResolvedValue({
-      data: { session: null },
-      error: { message: "Token expired" },
-    });
-
-    // No PASSWORD_RECOVERY because setSession failed; getSession fallback resolves null
+  it("does not call a link expired when getSession could not check it", async () => {
+    const offline = new AuthRetryableFetchError("Failed to fetch", 0);
+    mockGetSession.mockResolvedValue({ data: { session: null }, error: offline });
     setupAuthStateNoSession();
 
     render(<UpdatePasswordForm />);
 
-    await waitFor(() => {
-      expect(screen.getByRole("heading", { name: /link expired/i })).toBeInTheDocument();
-    });
-
-    expect(mockSetSession).toHaveBeenCalledOnce();
-    // Hash must NOT be cleaned — keep the evidence for debugging
-    expect(mockReplaceState).not.toHaveBeenCalled();
-  });
-
-  // ── 6. No hash on URL ────────────────────────────────────────────────────────
-  it("skips adoption entirely when there is no hash fragment and does not call setSession", async () => {
-    setWindowHash(""); // no fragment at all
-
-    setupAuthStateNoSession();
-
-    render(<UpdatePasswordForm />);
-
-    await waitFor(() => {
-      expect(screen.getByRole("heading", { name: /link expired/i })).toBeInTheDocument();
-    });
-
-    expect(mockSetSession).not.toHaveBeenCalled();
-    expect(mockReplaceState).not.toHaveBeenCalled();
-  });
-
-  // ── 7. SSR safety ────────────────────────────────────────────────────────────
-  it("adoptHashSession returns false immediately when window is undefined (SSR guard)", async () => {
-    // We cannot actually undefine window in jsdom, but we verify the guard
-    // implicitly: if the component renders without crashing in Node-like contexts,
-    // the typeof window check is safe. The unit assertion is that setSession is
-    // never called when there is no hash, which also validates the guard path.
-    setWindowHash("");
-    setupAuthStateNoSession();
-
-    // Should not throw
-    expect(() => render(<UpdatePasswordForm />)).not.toThrow();
-
-    await waitFor(() => {
-      expect(screen.getByRole("heading", { name: /link expired/i })).toBeInTheDocument();
-    });
-
-    expect(mockSetSession).not.toHaveBeenCalled();
+    expect(await screen.findByText(ERROR_TEXT.network)).toBeInTheDocument();
+    expect(screen.queryByText(/expired/i)).not.toBeInTheDocument();
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      offline,
+      expect.objectContaining({ source: "recovery-session", code: "network" }),
+    );
   });
 });

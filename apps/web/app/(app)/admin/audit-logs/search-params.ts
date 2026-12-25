@@ -1,6 +1,3 @@
-// NO "use client": imported by both the Server Component page (createLoader) and
-// the client table (useQueryStates), so the prefetch and client queryKeys match.
-// Per docs/standards/data-fetching.md (shape-match).
 import { parseAsString, parseAsInteger, type inferParserType } from "nuqs/server";
 import { ADMIN_AUDIT_LOGS_DEFAULT_PAGE_SIZE, type AuditLogParams } from "@repo/hooks";
 
@@ -16,9 +13,6 @@ export const adminAuditLogsSearchParams = {
 
 type AdminAuditLogsUrlState = inferParserType<typeof adminAuditLogsSearchParams>;
 
-/** Maps the nuqs URL state to AuditLogParams for the first page (cursor null).
- *  The cursor is not a URL param: the client manages Previous/Next via React
- *  state, and a server prefetch always targets the first page the table mounts. */
 export function toAdminAuditLogsParams(state: AdminAuditLogsUrlState): AuditLogParams {
   return {
     cursor: null,

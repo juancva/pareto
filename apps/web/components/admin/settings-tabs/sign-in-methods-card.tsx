@@ -2,61 +2,61 @@
 
 import { useState } from "react";
 import { AlertCircle } from "lucide-react";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/sonner";
+import { errorText } from "@repo/db/errors";
 import { useAppSettings, useUpsertAppSetting } from "@/lib/hooks/use-app-settings";
 import { AUTH_MAGIC_LINK_KEY, parseBooleanSetting } from "@/lib/settings/flags";
 
-/**
- * Admin toggle for magic-link availability as a LOGIN METHOD (distinct from
- * the always-on magic-link EMAIL row in the Notifications tab: that email is
- * sent on request; this flag controls whether the login page offers the
- * "Sign in without password" option at all).
- *
- * Disabling is confirmed via AlertDialog because it changes what every
- * visitor sees on /login. Propagation is live: the app_settings UPDATE
- * broadcasts settings_changed; the login page (anon) re-renders via
- * RealtimeRefreshListener, other admin sessions via useAppSettings.
- *
- * UI-availability only: GoTrue's OTP endpoint stays enabled, so links
- * already sent keep working.
- */
-export function SignInMethodsCard() {
+function useMagicLinkSetting() {
   const { data, isLoading, isError } = useAppSettings();
   const upsert = useUpsertAppSetting();
-  const [confirmingDisable, setConfirmingDisable] = useState(false);
 
-  const enabled = parseBooleanSetting(
-    data?.find((setting) => setting.key === AUTH_MAGIC_LINK_KEY)?.value,
-  );
+  const setting = data?.find(({ key }) => key === AUTH_MAGIC_LINK_KEY);
+  const enabled = parseBooleanSetting(setting?.value);
 
-  const setFlag = (value: boolean) => {
+  const setFlag = (value: boolean, onSaved?: () => void) => {
     upsert.mutate(
-      { key: AUTH_MAGIC_LINK_KEY, value, valueType: "boolean", isPublic: true },
+      {
+        key: AUTH_MAGIC_LINK_KEY,
+        value,
+        valueType: "boolean",
+        isPublic: true,
+        expectedUpdatedAt: setting?.updatedAt,
+      },
       {
         onSuccess: () => {
           toast.success(value ? "Magic-link sign-in enabled." : "Magic-link sign-in disabled.");
+          onSaved?.();
         },
-        onError: () => {
-          toast.error("Could not update magic-link sign-in. Try again.");
+        onError: (error) => {
+          if (!value) return;
+          toast.error("Could not update magic-link sign-in", { description: errorText(error) });
         },
       },
     );
   };
+
+  return {
+    enabled,
+    isLoading,
+    isError,
+    isSaving: upsert.isPending,
+    saveError: upsert.error,
+    forgetSaveError: upsert.reset,
+    setFlag,
+  };
+}
+
+export function SignInMethodsCard() {
+  const { enabled, isLoading, isError, isSaving, saveError, forgetSaveError, setFlag } =
+    useMagicLinkSetting();
+  const [confirmingDisable, setConfirmingDisable] = useState(false);
 
   return (
     <Card>
@@ -90,11 +90,12 @@ export function SignInMethodsCard() {
               className="shrink-0"
               id={AUTH_MAGIC_LINK_KEY}
               checked={enabled}
-              disabled={upsert.isPending}
+              disabled={isSaving}
               onCheckedChange={(value) => {
                 if (value) {
                   setFlag(true);
                 } else {
+                  forgetSaveError();
                   setConfirmingDisable(true);
                 }
               }}
@@ -102,22 +103,20 @@ export function SignInMethodsCard() {
           </div>
         )}
 
-        <AlertDialog open={confirmingDisable} onOpenChange={setConfirmingDisable}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Disable magic-link sign-in?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Users will no longer see the &ldquo;Sign in without password&rdquo; option on the
-                login page and will need their password to sign in. Magic links already sent keep
-                working. You can re-enable this at any time.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction onClick={() => setFlag(false)}>Disable</AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        {confirmingDisable && (
+          <ConfirmDialog
+            title="Disable magic-link sign-in?"
+            verb="Disable"
+            variant="default"
+            change={{ isPending: isSaving, error: saveError }}
+            onConfirm={() => setFlag(false, () => setConfirmingDisable(false))}
+            onClose={() => setConfirmingDisable(false)}
+          >
+            Users will no longer see the &ldquo;Sign in without password&rdquo; option on the login
+            page and will need their password to sign in. Magic links already sent keep working. You
+            can re-enable this at any time.
+          </ConfirmDialog>
+        )}
       </CardContent>
     </Card>
   );

@@ -3,18 +3,20 @@
 import { useState } from "react";
 import { cn } from "@repo/utils";
 import { createClient } from "@repo/db";
+import { ERROR_TEXT } from "@repo/db/errors";
+import { reportFailure } from "@/lib/errors/report-failure";
+import { ContinuingAcceptsTerms } from "@/components/auth/terms-consent";
+import { CONFIGURED_PROVIDERS, type OAuthProvider } from "@/lib/auth/oauth-providers";
 import { validateRedirectUrl } from "@/lib/auth/redirect";
+import { rememberShownTerms } from "@/lib/auth/shown-terms-cookie";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-
-type OAuthProvider = "apple" | "github";
 
 const PROVIDER_LABELS: Record<OAuthProvider, string> = {
   apple: "Apple",
   github: "GitHub",
 };
 
-/** Renders the Apple logo SVG mark. */
 function AppleIcon({ className }: { className?: string }) {
   return (
     <svg
@@ -29,7 +31,6 @@ function AppleIcon({ className }: { className?: string }) {
   );
 }
 
-/** Renders the GitHub logo SVG mark. */
 function GithubIcon({ className }: { className?: string }) {
   return (
     <svg
@@ -49,23 +50,13 @@ const PROVIDER_ICONS: Record<OAuthProvider, React.ReactNode> = {
   github: <GithubIcon className="h-4 w-4" />,
 };
 
-// Parsed once at module load (NEXT_PUBLIC_* vars are inlined at build time).
-const CONFIGURED_PROVIDERS = (process.env.NEXT_PUBLIC_AUTH_PROVIDERS ?? "")
-  .split(",")
-  .map((p) => p.trim().toLowerCase() as OAuthProvider)
-  .filter((p): p is OAuthProvider => p === "apple" || p === "github");
-
 interface OAuthButtonsProps {
-  /** Pass `next` to redirect back to a specific path after OAuth completes. */
+  shownVersions: string | null;
   returnUrl?: string;
   className?: string;
 }
 
-/**
- * Renders OAuth sign-in buttons for providers listed in NEXT_PUBLIC_AUTH_PROVIDERS.
- * Renders nothing when the env var is empty or unset.
- */
-export function OAuthButtons({ returnUrl, className }: OAuthButtonsProps) {
+export function OAuthButtons({ shownVersions, returnUrl, className }: OAuthButtonsProps) {
   const [loadingProvider, setLoadingProvider] = useState<OAuthProvider | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -75,10 +66,10 @@ export function OAuthButtons({ returnUrl, className }: OAuthButtonsProps) {
     if (loadingProvider) return;
     setError(null);
     setLoadingProvider(provider);
+    if (shownVersions) rememberShownTerms(shownVersions);
 
     const supabase = createClient();
     const callbackUrl = new URL("/callback", window.location.origin);
-    // Validate returnUrl before embedding in URL (defense-in-depth; server also validates).
     if (returnUrl) callbackUrl.searchParams.set("next", validateRedirectUrl(returnUrl));
 
     const { error: oauthError } = await supabase.auth.signInWithOAuth({
@@ -87,11 +78,10 @@ export function OAuthButtons({ returnUrl, className }: OAuthButtonsProps) {
     });
 
     if (oauthError) {
-      // Use generic message — raw SDK strings like "redirect_uri_mismatch" expose config details.
-      setError("Sign in failed. Please try again.");
+      reportFailure("oauth-buttons", oauthError, { provider });
+      setError(ERROR_TEXT.oauth_failed);
       setLoadingProvider(null);
     }
-    // On success the browser navigates away — no need to reset state.
   };
 
   return (
@@ -120,6 +110,8 @@ export function OAuthButtons({ returnUrl, className }: OAuthButtonsProps) {
           </Button>
         ))}
       </div>
+
+      {shownVersions && <ContinuingAcceptsTerms shownVersions={shownVersions} />}
 
       <p role="alert" aria-live="assertive" className="text-destructive text-center text-sm">
         {error ?? ""}

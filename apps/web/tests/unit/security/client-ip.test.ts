@@ -1,14 +1,3 @@
-/**
- * Unit tests for the client-IP extractor at `apps/web/lib/security/client-ip.ts`.
- *
- * @priority P1 - security: validates the guard that stops a spoofed
- *   x-forwarded-for header from reaching the Postgres `inet` column in
- *   record_consent (where an invalid cast silently drops the consent write).
- *
- * The contract: return a valid IPv4/IPv6 string, or null for anything else.
- * Header priority is x-forwarded-for (first hop) then x-real-ip.
- */
-
 import { describe, expect, it } from "vitest";
 import { getClientIp } from "@/lib/security/client-ip";
 
@@ -17,48 +6,23 @@ function headers(map: Record<string, string>): { get(name: string): string | nul
 }
 
 describe("getClientIp", () => {
-  it("returns the first hop of a valid x-forwarded-for chain", () => {
-    expect(getClientIp(headers({ "x-forwarded-for": "203.0.113.7, 70.41.3.18" }))).toBe(
-      "203.0.113.7",
-    );
-  });
+  it.each([["203.0.113.7"], [" 198.51.100.22 "], ["2001:db8::1"]])(
+    "reads the one address Vercel writes: %s",
+    (value) => {
+      expect(getClientIp(headers({ "x-forwarded-for": value }))).toBe(value.trim());
+    },
+  );
 
-  it("falls back to x-real-ip when x-forwarded-for is absent", () => {
-    expect(getClientIp(headers({ "x-real-ip": "198.51.100.22" }))).toBe("198.51.100.22");
-  });
-
-  it("accepts a valid IPv6 address", () => {
-    expect(getClientIp(headers({ "x-forwarded-for": "2001:db8::1" }))).toBe("2001:db8::1");
-  });
-
-  it("returns null for a spoofed non-IP value (the security case)", () => {
-    expect(getClientIp(headers({ "x-forwarded-for": "spoofed-value, 1.2.3.4" }))).toBeNull();
-  });
-
-  it("returns null for an injection-style string", () => {
-    expect(getClientIp(headers({ "x-forwarded-for": "'); DROP TABLE consents;--" }))).toBeNull();
-  });
-
-  it("returns null when no IP headers are present", () => {
-    expect(getClientIp(headers({}))).toBeNull();
-  });
-
-  it("returns null for an empty x-forwarded-for and ignores blank x-real-ip", () => {
-    expect(getClientIp(headers({ "x-forwarded-for": "", "x-real-ip": "  " }))).toBeNull();
-  });
-
-  it("rejects an out-of-range IPv4 octet", () => {
-    expect(getClientIp(headers({ "x-forwarded-for": "999.1.1.1" }))).toBeNull();
-  });
-
-  it("falls back to a valid x-real-ip when the x-forwarded-for first hop is garbage", () => {
-    // A spoofed non-IP first hop must NOT suppress the trusted-proxy x-real-ip.
-    expect(getClientIp(headers({ "x-forwarded-for": "garbage", "x-real-ip": "9.9.9.9" }))).toBe(
-      "9.9.9.9",
-    );
-  });
-
-  it("rejects a zone-id IPv6 (passes node:net isIP but invalid for Postgres inet)", () => {
-    expect(getClientIp(headers({ "x-forwarded-for": "fe80::1%eth0" }))).toBeNull();
+  it.each<[string, Record<string, string>]>([
+    ["a list, which Vercel never writes", { "x-forwarded-for": "10.0.0.1, 203.0.113.7" }],
+    ["x-real-ip alone", { "x-real-ip": "9.9.9.9" }],
+    ["x-real-ip after a broken address", { "x-forwarded-for": "garbage", "x-real-ip": "9.9.9.9" }],
+    ["text that is not an address", { "x-forwarded-for": "'); --" }],
+    ["an octet out of range", { "x-forwarded-for": "999.1.1.1" }],
+    ["a zone id, which Postgres inet rejects", { "x-forwarded-for": "fe80::1%eth0" }],
+    ["an empty header", { "x-forwarded-for": "" }],
+    ["no header", {}],
+  ])("answers null for %s", (_case, values) => {
+    expect(getClientIp(headers(values))).toBeNull();
   });
 });

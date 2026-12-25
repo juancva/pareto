@@ -1,15 +1,13 @@
-/**
- * Web Supabase client for Pareto.
- *
- * Uses @supabase/ssr createBrowserClient (cookie-based session for Next.js).
- * Reads env vars directly from process.env — validation is handled by
- * @t3-oss/env-nextjs in apps/web/lib/env.ts.
- */
-
 import { createBrowserClient } from "@supabase/ssr";
 import type { Database } from "@repo/types/database";
 
-export function createClient() {
+const HTTP_ON_THIS_MACHINE = /^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/;
+
+export const sessionCookieOptions = {
+  secure: !HTTP_ON_THIS_MACHINE.test(process.env.NEXT_PUBLIC_SITE_URL ?? ""),
+};
+
+function readSupabaseEnv() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
@@ -19,5 +17,14 @@ export function createClient() {
     );
   }
 
-  return createBrowserClient<Database>(url, key);
+  return { url, key };
+}
+
+export function createClient() {
+  const { url, key } = readSupabaseEnv();
+  return createBrowserClient<Database>(url, key, { cookieOptions: sessionCookieOptions });
+}
+
+export function forgetRealtimeUser({ realtime }: ReturnType<typeof createClient>): void {
+  void realtime.setAuth(readSupabaseEnv().key);
 }

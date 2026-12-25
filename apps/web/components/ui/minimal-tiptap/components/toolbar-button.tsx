@@ -39,5 +39,3 @@ export const ToolbarButton = ({
 };
 
 ToolbarButton.displayName = "ToolbarButton";
-
-export default ToolbarButton;

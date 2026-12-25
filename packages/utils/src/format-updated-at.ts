@@ -7,10 +7,12 @@ function toInstant(value: Date | string | number): number {
   return d.getTime();
 }
 
-/**
- * Human-readable relative time (e.g. "2 hours ago", "yesterday") using en-US.
- * Returns empty string if the value is not a valid date.
- */
+const RECENT_MS = 7 * 86_400_000;
+
+export function isRecent(value: Date | string | number, now = new Date()): boolean {
+  return now.getTime() - toInstant(value) < RECENT_MS;
+}
+
 export function formatRelativeTime(
   value: Date | string | number,
   options?: { now?: Date },
@@ -36,85 +38,62 @@ export function formatRelativeTime(
   }
 
   const diffDay = Math.round(diffHour / 24);
-  if (Math.abs(diffDay) < 30) {
-    return relativeFormatter.format(diffDay, "day");
-  }
-
-  const diffMonth = Math.round(diffDay / 30);
-  if (Math.abs(diffMonth) < 12) {
-    return relativeFormatter.format(diffMonth, "month");
-  }
-
-  const diffYear = Math.round(diffDay / 365);
-  return relativeFormatter.format(diffYear, "year");
+  return relativeFormatter.format(diffDay, "day");
 }
 
 export type UpdatedAtPhraseLayout = "admin" | "public";
 
 export type FormatUpdatedAtPhraseOptions = {
-  mode: "absolute" | "relative" | "auto";
-  /** Used when mode is absolute, or when auto picks absolute. Default "datetime". */
+  mode: "absolute" | "auto";
   absolutePreset?: "datetime" | "date" | "dateLong";
   updatedBy?: string | null;
-  /** For mode "auto": relative wording when the timestamp is within this many full days. Default 7. */
-  thresholdDays?: number;
-  /** Fixed clock for tests. */
   now?: Date;
   layout: UpdatedAtPhraseLayout;
+  timeZone: string;
 };
 
-function isBlank(iso: string | null | undefined): boolean {
-  return iso == null || String(iso).trim() === "";
+function toValidDate(iso: string | null | undefined): Date | null {
+  if (!iso?.trim()) return null;
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function absolutePiece(preset: "datetime" | "date" | "dateLong", d: Date): string {
+function absolutePiece(
+  preset: "datetime" | "date" | "dateLong",
+  d: Date,
+  timeZone: string,
+): string {
   switch (preset) {
     case "date":
-      return formatDate(d);
+      return formatDate(d, timeZone);
     case "dateLong":
-      return formatDateLong(d);
-    default:
-      return formatDateTime(d);
+      return formatDateLong(d, timeZone);
+    case "datetime":
+      return formatDateTime(d, timeZone);
   }
 }
 
-/**
- * Single sentence for "last updated" (admin or public legal copy).
- * Returns null when there is no timestamp or the value is not parseable.
- */
 export function formatUpdatedAtPhrase(
   iso: string | null | undefined,
   options: FormatUpdatedAtPhraseOptions,
 ): string | null {
-  if (isBlank(iso)) return null;
-
-  const d = new Date(iso as string);
-  if (Number.isNaN(d.getTime())) return null;
+  const d = toValidDate(iso);
+  if (!d) return null;
 
   const now = options.now ?? new Date();
   const preset = options.absolutePreset ?? "datetime";
-  const thresholdDays = options.thresholdDays ?? 7;
-  const thresholdMs = thresholdDays * 86_400_000;
-  const ageMs = now.getTime() - d.getTime();
-
-  let useRelative = options.mode === "relative";
-  if (options.mode === "auto") {
-    useRelative = ageMs >= 0 && ageMs < thresholdMs;
-  }
-
   const by = options.updatedBy?.trim();
   const byClause = by ? ` by ${by}` : "";
 
-  if (useRelative) {
+  if (options.mode === "auto" && isRecent(d, now)) {
     const rel = formatRelativeTime(d, { now });
-    if (!rel) return null;
     if (options.layout === "admin") {
       return by ? `Last updated${byClause} ${rel}` : `Last updated ${rel}`;
     }
     return `Last updated: ${rel}`;
   }
 
-  const abs = absolutePiece(preset, d);
+  const abs = absolutePiece(preset, d, options.timeZone);
   if (options.layout === "admin") {
     return `Last updated${byClause} on ${abs}`;
   }

@@ -1,46 +1,19 @@
--- ============================================================
--- Pareto Boilerplate — Seed Data
--- Idempotent: safe to run multiple times (ON CONFLICT DO NOTHING/UPDATE)
--- Runs automatically after migrations during `supabase db reset`
--- ============================================================
-
--- ===== 1. ORGANIZATIONS =====
-
-INSERT INTO organizations (id, name, slug, is_name_custom)
+INSERT INTO organizations (id, name)
 VALUES
-  ('00000000-0000-0000-0000-000000000001', 'Northwind', 'northwind', true),
-  ('00000000-0000-0000-0000-000000000002', 'Acme', 'acme', true)
-ON CONFLICT (slug) DO NOTHING;
-
--- ===== 2. DEFAULT APP SETTINGS (global) =====
+  ('00000000-0000-0000-0000-000000000001', 'Northwind'),
+  ('00000000-0000-0000-0000-000000000002', 'Acme')
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO app_settings (key, value, description, value_type, is_public)
 VALUES
   ('app_name',      '"Pareto"'::jsonb,          'Application display name',  'string', true),
   ('support_email', '"support@example.com"'::jsonb, 'Support contact email',    'string', true),
-  -- NOTE: no logo_url row by design. The email logo is a CONSTANT served from Supabase
-  -- Storage (app-assets/branding/email-logo.png); getBrand derives its absolute URL from
-  -- SUPABASE_URL. It is NOT a runtime setting (single-brand apps ship a fixed logo).
-  -- To rebrand, replace the PNG in supabase/storage/app-assets/branding/ (docs/fork-guide.md).
-  -- See ADR-0130.
   ('postal_address', '""'::jsonb, 'Physical mailing address for email footers (CAN-SPAM compliance). Empty = omit footer address.',               'string', true),
   ('auth_magic_link_enabled', 'true'::jsonb, 'Whether the login page offers magic-link (passwordless) sign-in.', 'boolean', true)
 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, description = EXCLUDED.description;
 
--- ===== 3. TEST USERS =====
--- WARNING: Direct auth.users inserts depend on Supabase internal schema.
--- Check compatibility after CLI version upgrades.
---
--- UUID mapping:
---   ...0010 = admin@example.com  (app_role: admin,    org_role: owner  in Northwind)
---   ...0011 = owner@example.com  (app_role: standard, org_role: owner  in Acme)
---   ...0012 = member@example.com (app_role: standard, org_role: member in Northwind)
-
--- Disable all triggers (auto_create_profile + audit triggers) during seed
 SET session_replication_role = 'replica';
 
--- 3a. Insert auth.users
--- All varchar token/change columns must be '' (not NULL) for GoTrue scanning
 INSERT INTO auth.users (
   id, instance_id, email, encrypted_password, email_confirmed_at,
   raw_app_meta_data, raw_user_meta_data, aud, role,
@@ -106,7 +79,6 @@ VALUES
   )
 ON CONFLICT (id) DO NOTHING;
 
--- 3b. Insert auth.identities (required for email/password login)
 INSERT INTO auth.identities (
   id, user_id, identity_data, provider, provider_id,
   last_sign_in_at, created_at, updated_at
@@ -135,33 +107,25 @@ VALUES
   )
 ON CONFLICT (id) DO NOTHING;
 
--- 3c. Insert profiles (column order matches semantic grouping)
 INSERT INTO profiles (
-  id, email, first_name, last_name, app_role,
-  organization_id, org_role
+  id, email, first_name, last_name, app_role
 )
 VALUES
   (
     '00000000-0000-0000-0000-000000000010',
-    'admin@example.com', 'App Admin', 'Test', 'admin',
-    '00000000-0000-0000-0000-000000000001', 'owner'
+    'admin@example.com', 'App Admin', 'Test', 'admin'
   ),
   (
     '00000000-0000-0000-0000-000000000011',
-    'owner@example.com', 'Standard Org Owner', 'Test', 'standard',
-    '00000000-0000-0000-0000-000000000002', 'owner'
+    'owner@example.com', 'Standard Org Owner', 'Test', 'standard'
   ),
   (
     '00000000-0000-0000-0000-000000000012',
-    'member@example.com', 'Standard Org Member', 'Test', 'standard',
-    '00000000-0000-0000-0000-000000000001', 'member'
+    'member@example.com', 'Standard Org Member', 'Test', 'standard'
   )
 ON CONFLICT (id) DO NOTHING;
 
--- ===== 3d. BULK USERS (10,000 for performance testing) =====
--- Generates 10K users across both orgs. ~1% admin, 99% standard.
--- Cleanup + re-insert pattern for idempotency.
-
+DELETE FROM public.organization_members WHERE user_id IN (SELECT id FROM public.profiles WHERE email LIKE 'bulk-%@example.com');
 DELETE FROM public.profiles WHERE email LIKE 'bulk-%@example.com';
 DELETE FROM auth.identities WHERE identity_data->>'email' LIKE 'bulk-%@example.com';
 DELETE FROM auth.users WHERE email LIKE 'bulk-%@example.com';
@@ -198,40 +162,39 @@ SELECT
   false, false
 FROM generate_series(1, 10000) AS gs(n);
 
--- 3e. Insert profiles for bulk users (read IDs back from auth.users)
 INSERT INTO profiles (
-  id, email, first_name, last_name, app_role,
-  organization_id, org_role
+  id, email, first_name, last_name, app_role
 )
 SELECT
   u.id,
   u.email,
   u.raw_user_meta_data->>'first_name',
   u.raw_user_meta_data->>'last_name',
-  CASE WHEN ROW_NUMBER() OVER (ORDER BY u.created_at, u.id) <= 100 THEN 'admin' ELSE 'standard' END,
-  CASE WHEN ROW_NUMBER() OVER (ORDER BY u.created_at, u.id) % 2 = 0
-    THEN '00000000-0000-0000-0000-000000000001'::uuid
-    ELSE '00000000-0000-0000-0000-000000000002'::uuid
-  END,
-  'member'
+  CASE WHEN ROW_NUMBER() OVER (ORDER BY u.created_at, u.id) <= 100 THEN 'admin' ELSE 'standard' END
 FROM auth.users u
 WHERE u.email LIKE 'bulk-%@example.com'
 ON CONFLICT (id) DO NOTHING;
 
--- Re-enable all triggers
+INSERT INTO organization_members (organization_id, user_id, org_role)
+VALUES
+  ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000010', 'owner'),
+  ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000011', 'owner'),
+  ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000012', 'member'),
+  ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000012', 'admin')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO organization_members (organization_id, user_id, org_role)
+SELECT
+  CASE WHEN substr(p.email, 6, 5)::int % 2 = 0
+    THEN '00000000-0000-0000-0000-000000000001'::uuid
+    ELSE '00000000-0000-0000-0000-000000000002'::uuid
+  END,
+  p.id,
+  'member'
+FROM profiles p
+WHERE p.email LIKE 'bulk-%@example.com';
+
 SET session_replication_role = 'origin';
-
--- ===== 4. LOGS: intentionally empty after seed =====
--- A fresh seed/reset leaves system_logs and audit_logs EMPTY so the only log rows
--- you ever see reflect real activity (no confusing demo data).
--- Demo/fixture logs are OPT-IN:
---   bash scripts/seed-demo-logs.sh        # 50 audit_logs + 1 system_log for /admin/audit-logs
---   bash scripts/seed-bulk-audit-logs.sh  # 100K+ audit_logs for performance testing
-
--- ===== 8. LEGAL PAGES (default published content) =====
--- Published by default so forks show working legal pages out-of-the-box.
--- Replace [App Name], [Company Name], [Jurisdiction], [Contact Email], [Website URL]
--- with real values before going to production.
 
 INSERT INTO legal_pages (slug, title, content_html, is_published, published_at, created_by, updated_by)
 VALUES

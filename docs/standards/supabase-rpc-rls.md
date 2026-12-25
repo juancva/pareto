@@ -12,17 +12,19 @@ Cross-refs: [database.md](database.md) DDL/function-security/search_path;
 
 ## 1. RPC-First Data Access
 
-| Context | Method | Why |
-|---|---|---|
-| Public catalog, search | `supabase.rpc()` | Encapsulates logic, hides schema |
-| User purchases, cart | `supabase.rpc()` | Server validates ownership |
-| Admin CRUD | `supabase.from()` | RLS enforces admin role |
-| Realtime subscriptions | `supabase.channel()` | Requires table access |
+| Context                | Method               | Why                              |
+| ---------------------- | -------------------- | -------------------------------- |
+| Public catalog, search | `supabase.rpc()`     | Encapsulates logic, hides schema |
+| User purchases, cart   | `supabase.rpc()`     | Server validates ownership       |
+| Any write              | `supabase.rpc()`     | Clients have no write grants     |
+| Realtime subscriptions | `useRealtimeChannel` | See section 6                    |
 
 ```ts
 // ✅ RPC for public/user-facing data
 const { data, error } = await supabase.rpc("get_published_products", {
-  p_search: search, p_page: page, p_page_size: pageSize,
+  p_search: search,
+  p_page: page,
+  p_page_size: pageSize,
 });
 
 // ❌ Direct table for public data, exposes schema, leaks column names
@@ -32,8 +34,13 @@ const { data } = await supabase.from("products").select("*, categories(*)");
 **Naming:** `verb_noun` functions, `p_` params. Default `SECURITY INVOKER`; use
 `SECURITY DEFINER` only when deliberately bypassing RLS.
 
-**Documented exceptions:** `supabase.storage.from()` (no RPC equivalent);
-`user_files` table (owner-only CRUD, no joins, RLS sufficient).
+**Exceptions:** `supabase.storage.from()` for avatars, `app-assets` and signed uploads (no RPC equivalent), and
+reading your own rows with `supabase.from()` when there are no joins, such as `user_files`. Server code that uses the
+service role may also read one row by key, after its own access check.
+
+A function that writes for a signed-in user rejects a deactivated one, whose token may not have expired yet.
+Call `require_active_user()` first, which returns the user id. A function that needs a role reads it from
+`is_admin()`, or from `my_memberships()` for an organization; both already refuse a deactivated user.
 
 ---
 
@@ -69,6 +76,8 @@ Partial for soft-delete: `WHERE deleted_at IS NULL`.
 
 ### INSERT/UPDATE parity (inviolable)
 
+Clients have no write policies in this template (ADR-0140). If a fork adds one, this applies.
+
 Business logic on `UPDATE` MUST be mirrored on `INSERT`. Missing parity = privilege
 escalation: a user who loses access can INSERT rows with escalated values that UPDATE
 later refuses to change.
@@ -97,10 +106,11 @@ HAVING COUNT(*) FILTER (WHERE p.cmd='UPDATE')>0
    AND COUNT(*) FILTER (WHERE p.cmd='INSERT')=0;
 ```
 
-### FORCE ROW LEVEL SECURITY on sensitive tables
+### FORCE ROW LEVEL SECURITY on every table
 
 ```sql
--- ✅ postgres superuser must also pass policies on audit/financial tables
+-- ✅ the owner of the table must also pass the policies. Superusers and roles with BYPASSRLS,
+-- such as service_role, still skip them
 ALTER TABLE public.system_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.system_logs FORCE ROW LEVEL SECURITY;
 ```
@@ -112,16 +122,32 @@ Default lifecycle/permission columns `NOT NULL`. Use `COALESCE(nullable_flag, fa
 
 ### Helper functions over complex policies
 
-```sql
-CREATE FUNCTION is_account_member(p_account_id uuid)
-RETURNS boolean SECURITY DEFINER SET search_path = pg_temp, pg_catalog, public
-LANGUAGE sql STABLE AS $$
-  SELECT EXISTS (SELECT 1 FROM account_members
-    WHERE user_id=(SELECT auth.uid()) AND account_id=p_account_id AND deleted_at IS NULL);
-$$;
-```
+A policy asks one `SECURITY DEFINER` function who the caller is, and never repeats the lookup. A policy about an organization uses `my_memberships()`; do not write a second one, because it would miss what it already checks, such as a deactivated person.
 
 `search_path` requirements for all functions: see [database.md](database.md).
+
+### Project baseline
+
+- Admin checks in policies use the `SECURITY DEFINER` helper `is_admin()`. A table that belongs to an organization has an `organization_id` column, and its read policy is `organization_id IN (SELECT organization_id FROM public.my_memberships())`. That function is the only place that decides (ADR-0143), and in this form it runs once per query, not once per row. A test fails when a policy does not use it. It reads `organization_members` without going through its own policy, which would recurse.
+- A function about an organization receives its id. To write, it starts with `lock_organization_as_member()`, which locks the organization and then returns the caller's current role, so a person removed a moment before is refused. To read, it asks `is_org_admin()` or `my_memberships()`. One that also receives a record id filters by that id **and** by `organization_id`.
+- Roles change only through `update_member_role()` and `update_user_app_role()`. `protect_profile_fields()` rejects a direct update of `app_role` from any role except `service_role`; clients have no write grant on `organization_members`.
+- SELECT policies filter soft-deleted rows themselves, so no caller can forget to.
+- A `user_files` row points only at `files` or `temp`, inside its owner's folder. A trigger enforces it, because a `CHECK ... NOT VALID` also runs on every later update of an old row and would block the deletion of its user.
+- Nobody inserts into `profiles`: the signup trigger creates the row.
+- A user reads only their own `profiles` row. Other members come from `get_organization_members()`, which returns only the columns a colleague may see.
+- `update_member_role()` and `remove_organization_member()` lock the organization row before they look for another active owner, so two owners who go at once cannot leave it without one. They refuse with `ORG01`, even when the owner is alone. The `keep_organization_owner` triggers do the same in each of the person's organizations, locked in id order, when an owner is deleted or deactivated, and refuse while other active members remain. A member who is not an owner cannot be reactivated either until the organization has an active owner. For a deletion, deactivated members count too, because one could be reactivated, but a deactivated owner is not enough: two could each need the other back first. To close an organization, delete its members first. Whatever changes an owner locks the organization before the profile, or two calls can deadlock. Deleting a user through Supabase Auth is the exception, because it locks the profile first: if it meets another change of the same owner, Postgres aborts one of the two, no data is lost, and you try again. Supabase Auth also hides `ORG01` behind "Database error deleting user".
+- `anon` gets EXECUTE only on functions a visitor needs. Supabase grants it by default on new functions, so revoke it. An `anon` grant on a logging function lets anyone fill the tables or write false audit entries.
+
+### Accepted risks
+
+Known, and left as they are on purpose. Look at them again when the condition changes.
+
+- **Avatars are public.** The `avatars` bucket serves `{user_id}/{uuid}.webp` to anyone who has the URL, so pages need no signed URLs. Make it private before you store identity documents, medical images or anything sensitive in it.
+- **Image content is checked only in the browser**, by its first bytes. The bucket checks the declared type and the size. Repeat the check on the server if other people download the files.
+- **The service role key sits in the Vault**, and in the `pg_net` queue until the daily storage cleanup is sent, so that job can call an Edge Function. Only roles that connect straight to the database read either one.
+- **The CSP allows `'unsafe-inline'` scripts.** Next.js needs it to hydrate until the app uses nonces. Until then `sanitizeHtml()` is what protects raw HTML: never render user HTML without it.
+- **No captcha on login and signup.** The rate limits in `[auth.rate_limit]` are the only brake. Turn it on when you handle payments, pass 10,000 monthly users or see password guessing in the logs.
+- **Local sessions are long** (24 hours, 8 of inactivity) and signup needs no email confirmation. Production values: `docs/fork-guide.md`.
 
 ---
 
@@ -145,6 +171,8 @@ Flat sibling keys, no nested `pagination` object:
 
 `total_pages = ceil(total/page_size)`; use `1` when `total` is 0.
 `total` = filtered count (entire result set, not just this page).
+A page past the end returns the last page, and `page` says which one: count first, then clamp the offset
+(`get_admin_users`). A count taken from the returned rows is 0 there.
 
 ### Cursor pagination (feeds, large streams)
 
@@ -162,17 +190,18 @@ Omit `total`/`page`/`total_pages` unless you accept `COUNT` cost and document it
 ```
 
 **Rules:**
+
 - Supabase RPC: no `{data,error}` wrapper, applies to Edge Functions and HTTP handlers only.
 - Frontend: check `error` first, then read `data`. Map `total`->`totalCount` etc. in hooks.
 - No nested `pagination` object for new RPCs; prefer `data` as the list key.
 
 ### HTTP status codes
 
-| Code | When |
-|---|---|
-| 200 | Success | 201 | Created | 204 | No content (delete) |
-| 400 | Validation error | 401 | Not authenticated | 403 | Not authorized |
-| 404 | Not found | 409 | Conflict | 429 | Rate limited (include `Retry-After`) | 500 | Server error |
+| Code | When             |
+| ---- | ---------------- |
+| 200  | Success          | 201 | Created           | 204 | No content (delete)                  |
+| 400  | Validation error | 401 | Not authenticated | 403 | Not authorized                       |
+| 404  | Not found        | 409 | Conflict          | 429 | Rate limited (include `Retry-After`) | 500 | Server error |
 
 ---
 
@@ -181,19 +210,21 @@ Omit `total`/`page`/`total_pages` unless you accept `COUNT` cost and document it
 `getClaims()` reads the JWT locally, no network call. Cannot detect banned,
 soft-deleted, deactivated, or session-revoked users until token expires (up to 1h).
 
-| Situation | Use |
-|---|---|
-| `proxy.ts` (every request) | `getClaims()`, performance |
-| Server Component, read-only | `getClaims()`, sufficient for display gating |
-| Server Action with mutation | `getUser()`, catches banned/deleted in real time |
-| Role change, admin op, destructive action | `getUser()`, freshness required |
+| Situation                                 | Use                                              |
+| ----------------------------------------- | ------------------------------------------------ |
+| `proxy.ts` (every request)                | `getClaims()`, performance                       |
+| Server Component, read-only               | `getClaims()`, sufficient for display gating     |
+| Server Action with mutation               | `getUser()`, catches banned/deleted in real time |
+| Role change, admin op, destructive action | `getUser()`, freshness required                  |
 
 ```ts
 // ❌ WRONG for mutations: banned user can still write for up to 1h
 const { data } = await supabase.auth.getClaims();
 
 // ✅ CORRECT for mutations: validates with Supabase Auth server
-const { data: { user } } = await supabase.auth.getUser();
+const {
+  data: { user },
+} = await supabase.auth.getUser();
 if (!user) return { error: "Unauthorized" };
 
 // ✅ CORRECT in proxy.ts
@@ -208,32 +239,56 @@ if (!data?.claims && !isPublicRoute(pathname)) redirect("/login");
 `proxy.ts` (root) replaces `middleware.ts`. One new client per request, never global.
 
 **Critical rules:**
+
 - No code between `createServerClient(...)` and `getClaims()`, causes random logouts
 - Return `supabaseResponse` as-is; copy its cookies before creating any new response
+- The session cookie is `Secure` everywhere except on http localhost (`sessionCookieOptions` in `@repo/db`), and it cannot be `HttpOnly`, because the browser client reads the session from it ([Supabase docs](https://supabase.com/docs/guides/auth/server-side/advanced-guide))
 - Never `getUser()` in `proxy.ts` (network call on every request)
+- Never wait for the database in `proxy.ts`: it runs on every request. Its one call, `touch_user_activity`, is not awaited. A check that needs the database, such as a deactivated user, runs in the server guards
 
 ### PUBLIC_ROUTES vs PUBLIC_FILES
 
-```ts
-// PREFIX-match (pages + API routes)
-const PUBLIC_ROUTES = ["/","/login","/sign-up","/forgot-password",
-  "/update-password","/sign-up-success","/error","/callback","/confirm"];
+The lists live in `apps/web/lib/auth/routes.ts`; do not copy them here.
 
-// EXACT-match (Next.js file-convention outputs: app/robots.ts -> /robots.txt)
-const PUBLIC_FILES = ["/robots.txt","/sitemap.xml","/manifest.json","/favicon.ico"];
-
-function isPublicRoute(pathname: string): boolean {
-  if (PUBLIC_FILES.includes(pathname)) return true;
-  return PUBLIC_ROUTES.some(r => pathname === r || pathname.startsWith(`${r}/`));
-}
-```
-
-`PUBLIC_FILES` checked before `PUBLIC_ROUTES`. Missing it: `/robots.txt` returns 307,
-Lighthouse SEO < 100, broken Google Search Console.
+- `PUBLIC_FILES`: exact match, for file-convention outputs such as `/robots.txt`. Checked first. If an entry is
+  missing, the file answers 307 to `/login` and crawlers lose it.
+- `PUBLIC_AUTH_ROUTES`: exact match, for auth pages.
+- `PUBLIC_ROUTES`: prefix match, so every child path also becomes public.
+- API routes skip the redirect (`isApiRoute`): each one answers 401 JSON by itself, or is marked public with
+  its reason in `apps/web/tests/unit/auth/route-handler-access.test.ts`, which fails on an unmarked one.
 
 Route groups: auth pages in `apps/web/app/(auth)/` (URLs at root: `/login`, not `/auth/login`).
 Protected routes in `apps/web/app/(app)/` (prefix `/portal/` and `/admin/`).
 There is no `/protected` route in this project.
+
+`apps/web/lib/auth/routes.ts` imports nothing server-only, because client components read it. When a client file needs a constant from a server module, move the constant to its own module, and run `pnpm build`: `pnpm dev` does not catch the mistake.
+
+`proxy.ts` is not the security boundary: it redirects early for the user's sake. Every protected page and action checks the user again, and RLS decides on the data.
+
+A signed-in person who opens `/login` goes to their destination. The proxy decides it with the token alone, so a page guard that refuses a live session must send it to `/login` with a `reason`; without one the two redirects loop. When the profile cannot be read, the guard refuses the page with an error and Retry, not with a login.
+
+Redirect targets from the URL go through `validateRedirectUrl()` (`apps/web/lib/auth/redirect.ts`), in every form and route. It is the only validator: it accepts relative paths, parses them instead of matching a blocklist that encoding can bypass, and returns a safe default otherwise. It rejects the pages that ask for credentials again, such as `/login`, because they would loop. The parameter is `return-url`. An expired session keeps it; a deliberate logout does not, because on a shared device the path can reveal what the previous person was doing.
+
+Logging out ends only the session of that browser: pass `{ scope: "local" }` to `signOut()`, whose default ends the sessions of the person on every device. The `local` scope still revokes that session on the server.
+
+Recognize Supabase auth errors with `isAuthError()`, never with `"status" in err`, which matches any HTTP error.
+
+### Role claim
+
+The token carries `app_role` (ADR-0129). The name matters: `role` is reserved and using it breaks RLS. When the profile changes the browser refreshes the token; offline it can lag up to an hour. If the hook function loses its grants, every login fails.
+
+### Email links
+
+- Only `/callback` and `/confirm` create the session from an email link, so `emailRedirectTo` points to one of them, never to the final page.
+- Opening `/confirm` never spends the one-time code, because mail scanners open links. The page shows a button, and the browser calls `verifyOtp`, so Supabase Auth counts attempts by the address of each visitor and nobody can use up the limit of everyone. The browser then goes to the validated destination with a full page load, so its Supabase client and realtime socket start with the new session. PostHog stays off on that page, because the address holds the unused code.
+- The update-password page reads the recovery signal from the URL on the server, because the browser client removes it. Without the signal the form stays locked, so a normal session cannot use it.
+- A sign-up has no link: the email carries a six-digit code, typed in the tab that holds the password (ADR-0145). `/confirm` refuses sign-up links.
+- An invite link says nothing about consent. While both legal pages are published, `/confirm` shows the current terms for it, says that continuing accepts them, and sends the versions it showed to `recordConsent`. Only then `record_consent`, which only `service_role` can execute, records them; it refuses a version that is not the one published now (ADR-0141). If the terms change while the page is open, the page refreshes, says that they changed and submits the new versions. A click that arrives before that refresh records nothing and raises an alert. `/callback` ignores versions in the address.
+- `/sign-up` asks the server (`checkShownTerms`) if the versions it showed are still the published ones before it creates the account. If they are not, or the check fails, it creates no account. The answer only stops the form: `record_consent` compares again, so terms published between the check and the end of the sign-up, code included, still leave a new account without consent and raise the alert.
+
+### Consent of an OAuth sign-in
+
+The buttons on `/login` and `/sign-up` show that continuing accepts the terms, and the click keeps the versions it showed in the cookie `shown-terms`: ten minutes, `SameSite=Lax`, only for `/callback`. `/callback` always clears it and uses it only when the `amr` claim of the new session says `oauth`, so an email link cannot spend it. It records what the person had not accepted yet. Without the cookie, or with an old version, it records nothing, and raises an alert only if the person has no consent for the published versions, or if a page was unpublished after the click. The versions never travel in the address, because anybody can write one.
 
 ---
 
@@ -243,54 +298,20 @@ The realtime-by-default policy anchor stays in AGENTS.md. This section is the me
 
 ### Auth-event contract (SSoT)
 
-Every hook owning a Realtime channel MUST handle the 4-event lifecycle:
+`subscribeToBroadcast` (`packages/hooks/src/subscribe-to-broadcast.ts`) is the only code that opens a channel. `useRealtimeChannel`, `useRealtimeProfile` and `RealtimeRefreshListener` call it. It takes a channel name, or a function that builds the name from the user id, and shares one connection per channel.
 
-| Event | Action |
-|---|---|
-| `TOKEN_REFRESHED` | Re-subscribe (broadcast channels do NOT auto-rejoin) |
-| `SIGNED_IN` | Re-subscribe (initial sign-in fires SIGNED_IN, not TOKEN_REFRESHED) |
-| `SIGNED_OUT` | Tear down channel + clear refs |
-| `USER_UPDATED` | Refresh if hook depends on profile data; no-op if only user.id |
+| What happens                                 | Action                                                                                                                                                                                                        |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TOKEN_REFRESHED`, `SIGNED_IN`               | Keep the open channel: Supabase sends it the new token and uses it to rejoin. Open one if none is open, or if the user id changed the name. `SIGNED_IN` also fires each time the tab regains focus            |
+| `SIGNED_OUT`                                 | Close the channel. One with a fixed name opens again as a visitor and refetches when it joins. If the policies refuse the visitor, or the name comes from the user id, it stays closed until the next sign-in |
+| `CHANNEL_ERROR`, `TIMED_OUT`, then connected | Refetch once. Supabase rejoins by itself, but does not resend events missed meanwhile                                                                                                                         |
+| `CLOSED` by the server                       | Supabase does not rejoin. The next `SIGNED_IN` or `TOKEN_REFRESHED` reopens the channel and refetches                                                                                                         |
 
-Race guard: for async setup, maintain `signedOut` flag. Check before AND after `.subscribe()`.
-`onAuthStateChange` callback MUST be sync; fire-and-forget async via `void setup()`.
+The first connection does not refetch. A change made between the initial fetch and that connection stays unseen until the next event or refetch. Where missing one is not acceptable, such as losing access to an organization, pass `alsoOnConnect` and seed the query on the server: a refetch does not restart a first read that has no data yet.
 
-```ts
-useEffect(() => {
-  const supabase = createClient();
-  let channel: ReturnType<typeof supabase.channel> | null = null;
-  let cancelled = false, signedOut = false;
+The `onAuthStateChange` callback stays synchronous: awaiting a Supabase call inside it can deadlock the client.
 
-  const setup = async () => {
-    const { data } = await supabase.auth.getClaims();
-    const userId = data?.claims?.sub;
-    if (!userId || cancelled || signedOut) return;             // pre-await gate
-    if (channel) supabase.removeChannel(channel);
-    const ch = supabase.channel(`user:${userId}:topic`, { config: { private: true } })
-      .on("broadcast", { event: "x" }, handler).subscribe();
-    if (cancelled || signedOut) { supabase.removeChannel(ch); return; } // post-subscribe gate
-    channel = ch;
-  };
-  void setup();
-
-  const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-    if (event === "TOKEN_REFRESHED" || event === "SIGNED_IN") { signedOut = false; void setup(); }
-    else if (event === "SIGNED_OUT") {
-      signedOut = true;
-      if (channel) { supabase.removeChannel(channel); channel = null; }
-    }
-    // USER_UPDATED: handle only if hook depends on profile data beyond user.id
-  });
-
-  return () => {
-    cancelled = true;
-    if (channel) supabase.removeChannel(channel);
-    subscription.unsubscribe();
-  };
-}, []);
-```
-
-Skip when using `useRealtimeChannel` factory (already implements all guards).
+Client code uses `useRealtimeChannel` for a query and `RealtimeRefreshListener` for a server-rendered surface.
 
 ### RSC boundary: two-primitive system
 
@@ -301,7 +322,7 @@ request time while realtime updates the hook cache).
 Server component fetches a mutable entity, who renders it?
 ├── Client component (sidebar, header, interactive surface)
 │   └── Mechanism A "Live Query" (DEFAULT): client reads canonical entity hook (realtime
-│       included). RSC seeds cache via HydrationBoundary + same queryOptions factory (ADR-0113).
+│       included). RSC seeds cache via HydrationBoundary + same queryOptions factory.
 │       Exemplar: NavUser (apps/web/app/(app)/layout.tsx + components/nav-user.tsx)
 └── RSC-pure surface (legal pages, marketing navbar, root <title>)
     └── Mechanism B "Live Refresh": mount ONE <RealtimeRefreshListener> in closest layout.
@@ -311,24 +332,29 @@ Server component fetches a mutable entity, who renders it?
         Exemplar: legal (apps/web/app/legal/layout.tsx + lib/legal/get-legal-page.ts)
 ```
 
+Never both mechanisms for the same UI. The one second wait in Live Refresh is there because the broadcast leaves before the action clears the cache.
+
+A refresh also needs the browser to ask the server. Next sends a static page with `stale-while-revalidate`, and Chrome then answers each refresh from its own cache, one version late. `next.config.ts` sends `private, no-cache` for the static pages that show live data, so the browser asks each time and the server cache still works. Add a new static page with live data to that list (`next build` marks it `○`), never a dynamic one: this header would replace the `no-store` that Next sends for a private page.
+
 Broadcast trigger DDL lives in the realtime migrations under `supabase/migrations/`.
+
+The `supabase_realtime` publication has no tables on purpose: all realtime here is broadcast on private topics, sent by triggers. A `postgres_changes` subscription therefore receives nothing and reports no error.
 
 ---
 
 ## 7. Type Generation + Type-Safe RPC (canonical SSoT)
 
 Without codegen, `supabase.rpc()` returns `any`. Canonical output path:
-`packages/types/database.types.ts`.
+`packages/types/src/database.types.ts`.
 
 ```bash
-pnpm supabase:gen:types          # local (default target)
-# supabase gen types typescript --local > packages/types/database.types.ts
+pnpm supabase:gen:types          # local (default target); also refreshes supabase/functions/_shared/database.types.ts
 
-npx supabase gen types typescript --project-id "$SUPABASE_PROJECT_REF" \
-  > packages/types/database.types.ts   # remote (always use --project-id)
+npx supabase gen types typescript --remote="$SUPABASE_PROJECT_REF" \
+  > packages/types/src/database.types.ts   # remote (always name the project)
 ```
 
-Regenerate after every migration. Commit `database.types.ts` alongside the migration.
+The script uses the CLI version pinned in `.github/workflows/web-ci.yml`, whatever version is installed, and CI fails when either copy differs from the migrations. Regenerate after every migration. Commit `database.types.ts` alongside the migration.
 Never edit the generated file manually.
 
 ```ts
@@ -353,7 +379,10 @@ type NewProfile = Database["public"]["Tables"]["profiles"]["Insert"];
 function useProducts() {
   return useQuery({
     queryKey: productKeys.list(),
-    queryFn: async () => { const { data } = await supabase.rpc("get_products"); return data; },
+    queryFn: async () => {
+      const { data } = await supabase.rpc("get_products");
+      return data;
+    },
     select: (data) => data?.map(toProductDTO),
   });
 }
@@ -363,16 +392,16 @@ function useProducts() {
 
 ## Anti-patterns (consolidated)
 
-| Anti-pattern | Fix |
-|---|---|
-| Multiple SELECT policies on same table | Merge into one combined `USING` |
-| `FOR ALL` policy | Explicit SELECT/INSERT/UPDATE/DELETE |
-| No index on RLS columns | Add index; composite for membership |
-| `auth.uid()` per-row (no subquery) | `(SELECT auth.uid())` per-statement |
-| UPDATE has business logic, INSERT missing | Explicit `FOR INSERT WITH CHECK (false)` |
-| `getClaims()` in a mutation or Server Action | Switch to `getUser()` |
-| Global Supabase client on server | New client per request |
-| Static RSC prop for mutable data to client component | Mechanism A or B |
-| `setInterval` / `refetchInterval` polling | Replace with Realtime subscription |
-| Channel without cleanup | `return () => supabase.removeChannel(channel)` |
-| `gen types` output to `src/types/` | Correct target: `packages/types/database.types.ts` |
+| Anti-pattern                                         | Fix                                                    |
+| ---------------------------------------------------- | ------------------------------------------------------ |
+| Multiple SELECT policies on same table               | Merge into one combined `USING`                        |
+| `FOR ALL` policy                                     | Explicit SELECT/INSERT/UPDATE/DELETE                   |
+| No index on RLS columns                              | Add index; composite for membership                    |
+| `auth.uid()` per-row (no subquery)                   | `(SELECT auth.uid())` per-statement                    |
+| UPDATE has business logic, INSERT missing            | Explicit `FOR INSERT WITH CHECK (false)`               |
+| `getClaims()` in a mutation or Server Action         | Switch to `getUser()`                                  |
+| Global Supabase client on server                     | New client per request                                 |
+| Static RSC prop for mutable data to client component | Mechanism A or B                                       |
+| `setInterval` / `refetchInterval` polling            | Replace with Realtime subscription                     |
+| `supabase.channel()` in a component or hook          | `subscribeToBroadcast`, which also cleans up           |
+| `gen types` output to `src/types/`                   | Correct target: `packages/types/src/database.types.ts` |

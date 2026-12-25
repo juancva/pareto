@@ -6,9 +6,9 @@
     ".": "./src/index.ts"
   },
   "scripts": {
+    "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest",
-    "test:critical": "vitest run __tests__/trigger-welcome-email.test.ts"
+    "test:watch": "vitest"
   },
   "devDependencies": {
     "vitest": "^4.1.0"

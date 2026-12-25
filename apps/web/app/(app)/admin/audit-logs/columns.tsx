@@ -7,32 +7,12 @@ import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import type { AuditLogEntry } from "@repo/hooks";
-import { getActionVariant } from "@/lib/admin/utils";
-
-/* ------------------------------------------------------------------ */
-/*  Helpers                                                            */
-/* ------------------------------------------------------------------ */
-
-const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-});
-
-function formatDateTime(iso: string): string {
-  return DATE_TIME_FORMATTER.format(new Date(iso));
-}
+import { describeAuditActor } from "@/lib/admin/utils";
+import { LocalDateTime } from "@/components/viewer-time";
 
 function getActionLabel(action: string): string {
-  const parts = action.split(".");
-  return parts.length > 1 ? parts[parts.length - 1] : action;
+  return action.split(".").at(-1) ?? action;
 }
-
-/* ------------------------------------------------------------------ */
-/*  Columns                                                            */
-/* ------------------------------------------------------------------ */
 
 export const columns: ColumnDef<AuditLogEntry>[] = [
   {
@@ -41,7 +21,7 @@ export const columns: ColumnDef<AuditLogEntry>[] = [
     accessorKey: "createdAt",
     cell: ({ row }) => (
       <span className="text-muted-foreground text-sm whitespace-nowrap">
-        {formatDateTime(row.original.createdAt)}
+        <LocalDateTime iso={row.original.createdAt} />
       </span>
     ),
   },
@@ -53,8 +33,7 @@ export const columns: ColumnDef<AuditLogEntry>[] = [
       if (!entry.userId) {
         return <span className="text-muted-foreground text-sm italic">System</span>;
       }
-      const fullName =
-        [entry.userFirstName, entry.userLastName].filter(Boolean).join(" ") || "Unknown";
+      const { name, detail } = describeAuditActor(entry);
       return (
         <div className="flex min-w-0 items-center gap-3">
           <UserAvatar
@@ -66,10 +45,8 @@ export const columns: ColumnDef<AuditLogEntry>[] = [
             className="shrink-0"
           />
           <div className="flex min-w-0 flex-col">
-            <span className="truncate text-sm font-medium">{fullName}</span>
-            {entry.userEmail && (
-              <span className="text-muted-foreground truncate text-xs">{entry.userEmail}</span>
-            )}
+            <span className="truncate text-sm font-medium">{name}</span>
+            <span className="text-muted-foreground truncate text-xs">{detail}</span>
           </div>
         </div>
       );
@@ -79,15 +56,11 @@ export const columns: ColumnDef<AuditLogEntry>[] = [
     id: "action",
     header: ({ column }) => <DataTableColumnHeader column={column} title="Action" />,
     accessorKey: "action",
-    cell: ({ row }) => {
-      const action = row.original.action;
-      const variant = getActionVariant(action);
-      return (
-        <Badge variant={variant} className="pointer-events-none">
-          {getActionLabel(action)}
-        </Badge>
-      );
-    },
+    cell: ({ row }) => (
+      <Badge variant="secondary" className="pointer-events-none">
+        {getActionLabel(row.original.action)}
+      </Badge>
+    ),
   },
   {
     id: "entity",

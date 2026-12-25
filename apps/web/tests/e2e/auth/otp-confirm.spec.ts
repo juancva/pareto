@@ -1,36 +1,19 @@
-/**
- * OTP confirm route E2E suite (/confirm).
- *
- * @priority P0 - /confirm verifies the email-OTP token_hash and is the entry point
- *   for signup/recovery/email-change confirmation links.
- * @type E2E (real local Supabase + real dev server + agent-browser headless)
- * @gate process.env.E2E === "1" (negatives); positive needs a mintable token.
- * @pre-req
- *   1. `pnpm supabase:start` (GoTrue on http://127.0.0.1:54321)
- *   2. `pnpm dev` (Next.js on http://localhost:3000)
- *   3. `agent-browser` CLI on PATH
- *
- * Run: E2E=1 pnpm --filter @repo/web test:e2e
- *
- * What this covers (apps/web/app/(auth)/confirm/route.ts):
- *   - missing/invalid params -> /error?reason=invalid-params (negative, no token)
- *   - a bad token_hash       -> /error?reason=otp-failed     (negative)
- *   - a real token_hash minted via admin.generateLink verifies and lands the user
- *     on the authenticated dashboard (positive; the route's verifyOtp success path)
- *
- * The positive case uses admin.generateLink (a real GoTrue-signed token_hash) rather
- * than reading a delivered email: signup-confirmation.spec.ts already covers the real
- * email -> link chain via /callback. This spec isolates the /confirm route contract
- * (token_hash + type verification), which the unit test (confirm-route.test.ts) mocks.
- */
-
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { navigateAndReadLocation, waitForUrlContains, close } from "./helpers/agent-browser";
+import {
+  click,
+  close,
+  navigateAndReadLocation,
+  open,
+  waitForSelector,
+  waitForUrlContains,
+} from "./helpers/agent-browser";
 import { createAdminClient } from "./helpers/supabase-admin";
+import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("E2E");
-const APP_URL = process.env.APP_URL ?? "http://localhost:3000";
+const APP_URL = suiteAddress("APP_URL");
 const E2E_TEST_TIMEOUT_MS = 60_000;
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -51,9 +34,7 @@ describe.skipIf(!RUN)("OTP confirm route E2E (/confirm)", () => {
   afterEach(async () => {
     await close().catch(() => undefined);
     if (createdUserId) {
-      await createAdminClient()
-        .auth.admin.deleteUser(createdUserId)
-        .catch(() => undefined);
+      await deleteTestUser(createAdminClient(), createdUserId);
       createdUserId = null;
     }
   });
@@ -68,28 +49,22 @@ describe.skipIf(!RUN)("OTP confirm route E2E (/confirm)", () => {
   );
 
   it(
-    "a bad token_hash redirects to /error?reason=otp-failed",
+    "confirming a bad token_hash explains that the link does not work",
     async () => {
-      const location = await navigateAndReadLocation(
-        `${APP_URL}/confirm?token_hash=not-a-real-token&type=signup`,
-      );
-      expect(location).toBe("/error?reason=otp-failed");
+      await open(`${APP_URL}/confirm?token_hash=not-a-real-token&type=recovery`);
+      await waitForSelector("button[type=submit]");
+      await click("button[type=submit]");
+      await waitForUrlContains("/error?reason=otp-failed");
     },
     E2E_TEST_TIMEOUT_MS,
   );
 
   it(
-    "a real token_hash verifies and lands on the dashboard",
+    "a link already opened by a mail scanner still works when the person confirms",
     async () => {
       const admin = createAdminClient();
       const email = `otp-confirm-${RUN_ID}@example.com`;
-      const password = "Ab12345678.";
-      // generateLink mints a real, GoTrue-signed token_hash for the signup OTP.
-      const { data, error } = await admin.auth.admin.generateLink({
-        type: "signup",
-        email,
-        password,
-      });
+      const { data, error } = await admin.auth.admin.generateLink({ type: "invite", email });
       if (error || !data.user) {
         throw new Error(`generateLink failed: ${error?.message ?? "no user"}`);
       }
@@ -97,15 +72,14 @@ describe.skipIf(!RUN)("OTP confirm route E2E (/confirm)", () => {
       const tokenHash = data.properties?.hashed_token;
       expect(tokenHash).toBeTruthy();
 
-      // /confirm verifies the token and redirects; the server redirect may chain
-      // (confirm -> dashboard), so poll the final URL.
-      const location = await navigateAndReadLocation(
-        `${APP_URL}/confirm?token_hash=${tokenHash}&type=signup`,
-      );
-      const final = location.startsWith("/portal/dashboard")
-        ? location
-        : await waitForUrlContains("/portal/dashboard", 20_000);
-      expect(final.startsWith("/portal/dashboard")).toBe(true);
+      const link = `${APP_URL}/confirm?token_hash=${tokenHash}&type=invite`;
+      expect((await fetch(link)).ok).toBe(true);
+
+      await open(link);
+      await waitForSelector("button[type=submit]");
+      await click("button[type=submit]");
+      const location = await waitForUrlContains("/portal/o/", 20_000);
+      expect(location.startsWith("/portal/o/")).toBe(true);
     },
     E2E_TEST_TIMEOUT_MS,
   );

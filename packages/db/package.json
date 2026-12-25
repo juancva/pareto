@@ -4,25 +4,28 @@
   "private": true,
   "exports": {
     ".": "./src/client.ts",
+    "./call-function": "./src/call-function.ts",
     "./errors": "./src/errors.ts",
+    "./parse-reply": "./src/parse-reply.ts",
     "./storage": "./src/storage.ts",
     "./types": "./src/types.ts"
   },
   "dependencies": {
-    "@repo/types": "workspace:*"
+    "@repo/types": "workspace:*",
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
     "@supabase/supabase-js": ">=2.0.0",
     "@supabase/ssr": ">=0.1.0"
   },
   "scripts": {
+    "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest",
-    "test:critical": "vitest run __tests__/errors-zod-sanitization.test.ts"
+    "test:watch": "vitest"
   },
   "devDependencies": {
     "@supabase/supabase-js": "^2.49.8",
-    "@supabase/ssr": "^0.10.3",
+    "@supabase/ssr": "^0.12.7",
     "@types/node": "^22",
     "vitest": "^4.1.0"
   },

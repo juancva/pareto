@@ -1,52 +1,213 @@
-/**
- * Unit tests for GeneralTabContent server sync.
- * P1: another admin's rename must reach a pristine field and never overwrite a draft.
- */
+import type { ReactNode } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+const { upsert, rpc, toastError, refresh } = vi.hoisted(() => ({
+  upsert: vi.fn(),
+  rpc: vi.fn(),
+  toastError: vi.fn(),
+  refresh: vi.fn(),
+}));
 
-const { mockUpsert } = vi.hoisted(() => ({ mockUpsert: vi.fn() }));
+vi.mock("@repo/db", () => ({
+  createClient: () => {
+    const channel = { on: () => channel, subscribe: () => channel };
+    const auth = {
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: vi.fn() } } }),
+    };
+    return { rpc, auth, channel: () => channel, removeChannel: vi.fn() };
+  },
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+vi.mock("@/lib/actions/app-settings", () => ({ upsertAppSettingAction: upsert }));
+vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
+vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: toastError } }));
 
-vi.mock("@repo/db", () => ({ createClient: vi.fn() }));
-vi.mock("@/lib/actions/app-settings", () => ({ upsertAppSettingAction: mockUpsert }));
-vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-
+import { actionFail } from "@/lib/actions/types";
+import { appSettingsKeys } from "@repo/hooks";
 import { GeneralTabContent } from "@/components/admin/settings-tabs/general-tab";
 
-const input = () => screen.getByLabelText("Application name") as HTMLInputElement;
-const save = () => screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
+let server: { value: string; updated_at: string };
+let client: QueryClient;
 
-describe("GeneralTabContent server sync", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockUpsert.mockResolvedValue({ data: null, error: null });
+const input = () => screen.getByLabelText<HTMLInputElement>("Application name");
+const save = () => screen.getByRole("button", { name: "Save" });
+
+function renderWithClient() {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  render(<GeneralTabContent initialAppName="Acme" />, { wrapper });
+}
+
+async function renderTab() {
+  renderWithClient();
+  await waitFor(() => expect(rpc).toHaveBeenCalled());
+  await waitFor(() => expect(input()).toBeEnabled());
+}
+
+async function anotherAdminSaves(value: string, updatedAt: string) {
+  server = { value, updated_at: updatedAt };
+  await act(() => client.invalidateQueries({ queryKey: appSettingsKeys.all }));
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  server = { value: "Acme", updated_at: "version-1" };
+  rpc.mockImplementation(async () => ({
+    data: [{ key: "app_name", description: null, ...server }],
+    error: null,
+  }));
+  upsert.mockResolvedValue({ data: null, error: null });
+});
+
+describe("GeneralTabContent", () => {
+  it("follows a server change while the field is pristine", async () => {
+    await renderTab();
+    expect(input()).toHaveAttribute("aria-required", "true");
+    await anotherAdminSaves("Globex", "version-2");
+    await waitFor(() => expect(input().value).toBe("Globex"));
+    expect(save()).toBeDisabled();
   });
 
-  it("follows a server change while the field is pristine", () => {
-    const { rerender } = render(<GeneralTabContent initialAppName="Acme" />);
-    rerender(<GeneralTabContent initialAppName="Globex" />);
-    expect(input().value).toBe("Globex");
-    expect(save().disabled).toBe(true);
-  });
-
-  it("keeps a dirty draft when the server value changes", () => {
-    const { rerender } = render(<GeneralTabContent initialAppName="Acme" />);
+  it("sends the version that the edit started from, not the newest one", async () => {
+    await renderTab();
     fireEvent.change(input(), { target: { value: "My draft" } });
-    rerender(<GeneralTabContent initialAppName="Globex" />);
-    expect(input().value).toBe("My draft");
-    expect(save().disabled).toBe(false);
+    await anotherAdminSaves("Globex", "version-2");
+    fireEvent.change(input(), { target: { value: "My draft 2" } });
+    expect(input().value).toBe("My draft 2");
+    fireEvent.click(save());
+
+    await waitFor(() => expect(upsert).toHaveBeenCalled());
+    expect(upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ value: "My draft 2", expectedUpdatedAt: "version-1" }),
+    );
   });
 
-  it("disables Save after saving and follows later server changes", async () => {
-    const { rerender } = render(<GeneralTabContent initialAppName="Acme" />);
+  it("sends no version when it saw no setting, also after another admin creates it", async () => {
+    rpc.mockResolvedValueOnce({ data: [], error: null });
+    await renderTab();
+    fireEvent.change(input(), { target: { value: "My draft" } });
+    await anotherAdminSaves("Globex", "version-1");
+    fireEvent.change(input(), { target: { value: "My draft 2" } });
+    fireEvent.click(save());
+    await waitFor(() => expect(upsert).toHaveBeenCalledOnce());
+    expect(upsert.mock.lastCall?.[0]).toMatchObject({
+      value: "My draft 2",
+      expectedUpdatedAt: undefined,
+    });
+  });
+
+  it("says so when the settings cannot be loaded, instead of a field that never opens", async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "down" } });
+    renderWithClient();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load");
+    expect(screen.queryByLabelText("Application name")).toBeNull();
+  });
+
+  it.each([
+    [
+      "the server refuses it",
+      () => upsert.mockResolvedValue(actionFail("forbidden")),
+      "You don't have permission to perform this action.",
+    ],
+    [
+      "the request never arrives",
+      () => upsert.mockRejectedValue(new Error("Failed to fetch")),
+      "Something went wrong. Please try again.",
+    ],
+  ])("says so inside the form when %s, and keeps the draft", async (_when, arrange, text) => {
+    arrange();
+    await renderTab();
+    fireEvent.change(input(), { target: { value: "Initech" } });
+    fireEvent.click(save());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(text);
+    expect(input().form).toContainElement(screen.getByRole("alert"));
+    expect(toastError).not.toHaveBeenCalled();
+    expect(input().value).toBe("Initech");
+  });
+
+  it("drops the message of a failed save once a later one works", async () => {
+    upsert.mockResolvedValueOnce(actionFail("forbidden"));
+    await renderTab();
+    fireEvent.change(input(), { target: { value: "Initech" } });
+    fireEvent.click(save());
+    await screen.findByRole("alert");
+    fireEvent.click(await screen.findByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+
+  describe("when another admin saved first", () => {
+    async function saveAndConflict() {
+      upsert.mockImplementationOnce(async () => {
+        server = { value: "Globex", updated_at: "version-2" };
+        return { data: null, error: { code: "conflict", message: "Changed." } };
+      });
+      await renderTab();
+      fireEvent.change(input(), { target: { value: "My draft" } });
+      fireEvent.click(save());
+      await screen.findByRole("alertdialog");
+      expect(refresh).not.toHaveBeenCalled();
+    }
+
+    it("keeps the draft and its version when the admin keeps editing", async () => {
+      await saveAndConflict();
+      fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+      expect(input().value).toBe("My draft");
+
+      fireEvent.click(save());
+      await waitFor(() => expect(upsert).toHaveBeenCalledTimes(2));
+      expect(upsert.mock.lastCall?.[0]).toMatchObject({ expectedUpdatedAt: "version-1" });
+    });
+
+    it("loads the other name, and the next save works without a reload", async () => {
+      await saveAndConflict();
+      fireEvent.click(screen.getByRole("button", { name: "Load latest" }));
+      expect(input().value).toBe("Globex");
+
+      fireEvent.change(input(), { target: { value: "Hooli" } });
+      fireEvent.click(save());
+      await waitFor(() => expect(upsert).toHaveBeenCalledTimes(2));
+      expect(upsert.mock.lastCall?.[0]).toMatchObject({
+        value: "Hooli",
+        expectedUpdatedAt: "version-2",
+      });
+    });
+
+    it("does not offer the latest name when it could not be read", async () => {
+      upsert.mockImplementationOnce(async () => {
+        rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "down" } });
+        return { data: null, error: { code: "conflict", message: "Changed." } };
+      });
+      await renderTab();
+      fireEvent.change(input(), { target: { value: "My draft" } });
+      fireEvent.click(save());
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "You don't have permission to perform this action.",
+      );
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      expect(input().value).toBe("My draft");
+    });
+  });
+
+  it("disables Save after saving and starts the next edit from the saved version", async () => {
+    await renderTab();
+    upsert.mockImplementationOnce(async () => {
+      server = { value: "Initech", updated_at: "version-2" };
+      return { data: null, error: null };
+    });
     fireEvent.change(input(), { target: { value: "  Initech " } });
     fireEvent.click(save());
     await waitFor(() => expect(input().value).toBe("Initech"));
-    expect(save().disabled).toBe(true);
+    await waitFor(() => expect(input()).toBeEnabled());
+    expect(save()).toBeDisabled();
 
-    rerender(<GeneralTabContent initialAppName="Initech" />);
-    rerender(<GeneralTabContent initialAppName="Globex" />);
-    expect(input().value).toBe("Globex");
+    fireEvent.change(input(), { target: { value: "Hooli" } });
+    fireEvent.click(save());
+    await waitFor(() => expect(upsert).toHaveBeenCalledTimes(2));
+    expect(upsert.mock.lastCall?.[0]).toMatchObject({ expectedUpdatedAt: "version-2" });
   });
 });

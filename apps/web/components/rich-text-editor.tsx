@@ -1,9 +1,8 @@
 import dynamic from "next/dynamic";
-import type { Content } from "@tiptap/react";
 import { Skeleton } from "@/components/ui/skeleton";
 
-const MinimalTiptapEditor = dynamic(
-  () => import("@/components/ui/minimal-tiptap").then((mod) => mod.MinimalTiptapEditor),
+const RichTextSurface = dynamic(
+  () => import("@/components/rich-text/rich-text-surface").then((mod) => mod.RichTextSurface),
   {
     ssr: false,
     loading: () => <RichTextEditorSkeleton />,
@@ -27,33 +26,9 @@ function RichTextEditorSkeleton() {
 type RichTextEditorProps = {
   content?: string;
   onChange?: (html: string) => void;
-  editable?: boolean;
   placeholder?: string;
-  className?: string;
-  editorContentClassName?: string;
 };
 
-export function RichTextEditor({
-  content = "",
-  onChange,
-  editable = true,
-  placeholder,
-  className,
-  editorContentClassName = "min-h-64 p-4",
-}: RichTextEditorProps) {
-  return (
-    <MinimalTiptapEditor
-      value={content}
-      onChange={(value: Content) => {
-        if (typeof value === "string") {
-          onChange?.(value);
-        }
-      }}
-      output="html"
-      editable={editable}
-      placeholder={placeholder}
-      className={className}
-      editorContentClassName={editorContentClassName}
-    />
-  );
+export function RichTextEditor({ content = "", onChange, placeholder }: RichTextEditorProps) {
+  return <RichTextSurface content={content} onChange={onChange} placeholder={placeholder} />;
 }

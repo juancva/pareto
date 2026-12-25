@@ -48,7 +48,7 @@ const DATA: Feature[] = [
     id: "logging",
     title: "Logging",
     description:
-      "DB-first error and audit logging with logError(), logAudit(), and logAnalytics() helpers.",
+      "DB-first error and audit logging with logError(), logAudit(), and logIntegration() helpers.",
     icon: FileText,
   },
 ];
@@ -87,11 +87,6 @@ const Feature190 = ({ className }: Feature190Props) => {
             </div>
           ))}
         </div>
-
-        {/* S6-D05 / S6-F04: removed dead "Explore all features" button. It had
-            no href and no onClick; keyboard users could activate it with no
-            feedback (WCAG 2.1.1 violation). Forks adding a /features page
-            should re-add a `<Button asChild><Link href="/features">` here. */}
       </div>
     </section>
   );

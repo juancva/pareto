@@ -8,8 +8,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest",
-    "test:critical": "vitest run __tests__/use-realtime-channel.test.ts __tests__/use-profile.test.ts __tests__/use-realtime-profile.test.ts"
+    "test:watch": "vitest"
   },
   "peerDependencies": {
     "react": ">=18.0.0"
@@ -19,14 +18,14 @@
     "@testing-library/react": "^16.0.0",
     "@types/react": "^19",
     "@vitejs/plugin-react": "^4.0.0",
-    "happy-dom": "^20.8.9",
+    "happy-dom": "^21.0.4",
     "react-dom": "^19.2.7",
     "vitest": "^4.1.0"
   },
   "dependencies": {
     "@repo/db": "workspace:*",
     "@repo/types": "workspace:*",
-    "@repo/utils": "workspace:*",
-    "@tanstack/react-query": "^5.100.9"
+    "@tanstack/react-query": "^5.100.9",
+    "zod": "^4.6.7"
   }
 }

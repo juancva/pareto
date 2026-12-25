@@ -1,46 +1,34 @@
-import { ADMIN_BREADCRUMB_SEGMENTS, ACCOUNT_TAB_LABELS } from "@/lib/routes";
+import {
+  ACCOUNT_TAB_LABELS,
+  ADMIN_BREADCRUMB_SEGMENTS,
+  ADMIN_SETTINGS_TAB_LABELS,
+  openOrganizationRoot,
+} from "@/lib/routes";
 
 export interface Crumb {
   label: string;
   href: string;
 }
 
-/**
- * Human-readable label map for URL segments.
- * `account` covers both the area-relative twin routes (/portal/account, /admin/account)
- * and the legacy /account page when visited directly via URL.
- */
 const SEGMENT_LABELS: Record<string, string> = {
   dashboard: "Dashboard",
   account: "Account",
+  organization: "Organization",
   [ADMIN_BREADCRUMB_SEGMENTS.users]: "Users",
   [ADMIN_BREADCRUMB_SEGMENTS.auditLogs]: "Audit logs",
   [ADMIN_BREADCRUMB_SEGMENTS.settings]: "Settings",
-  // Account tab labels sourced from ACCOUNT_TAB_LABELS (SSoT in @/lib/routes).
   ...ACCOUNT_TAB_LABELS,
+  ...ADMIN_SETTINGS_TAB_LABELS,
 };
 
-/**
- * Builds a breadcrumb trail from an absolute pathname.
- *
- * The area root (portal/admin) is OMITTED from the trail: the sidebar shell already
- * communicates which area you are in, so repeating it is redundant (and on the area
- * dashboard it would be a self-link). The breadcrumb shows your location WITHIN the
- * area, not the area itself. So `/admin/account` -> `Account`, and a future
- * `/admin/users/123/sessions` -> `Users > 123 > Sessions`.
- *
- * Policy: docs/standards/frontend-ui.md (Breadcrumb policy)
- * Decision: docs/decisions/0116-breadcrumb-omits-area-root.md
- */
 export function buildCrumbs(pathname: string): Crumb[] {
-  const segments = pathname.split("/").filter(Boolean);
-  const crumbs: Crumb[] = [];
-  segments.forEach((seg, i) => {
-    if (i === 0 && (seg === "portal" || seg === "admin")) return;
-    crumbs.push({
-      label: SEGMENT_LABELS[seg] ?? seg,
-      href: `/${segments.slice(0, i + 1).join("/")}`,
-    });
-  });
-  return crumbs;
+  const organization = openOrganizationRoot(pathname);
+  if (organization === pathname) return [{ label: "Dashboard", href: pathname }];
+
+  const root = organization ?? /^\/(?:portal|admin)(?=\/|$)/.exec(pathname)?.[0] ?? "";
+  const segments = pathname.slice(root.length).split("/").filter(Boolean);
+  return segments.map((segment, i) => ({
+    label: SEGMENT_LABELS[segment] ?? segment,
+    href: `${root}/${segments.slice(0, i + 1).join("/")}`,
+  }));
 }

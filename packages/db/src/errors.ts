@@ -1,141 +1,198 @@
-import { isAuthError } from "@supabase/supabase-js";
-import type { AuthError, PostgrestError } from "@supabase/supabase-js";
+export const ERROR_TEXT = {
+  unexpected: "Something went wrong. Please try again.",
+  network: "Network error. Check your connection and try again.",
+  unavailable: "This service is unavailable. Please try again later.",
+  rate_limited: "Too many attempts. Please wait a moment and try again.",
+  auth_required: "Your session has expired. Please log in again.",
+  deactivated: "Your account is deactivated.",
+  forbidden: "You don't have permission to perform this action.",
+  access_denied: "Access was denied. Please try signing in again.",
+  invalid_input: "Invalid input. Please check your entries.",
+  not_found: "The requested record was not found.",
+  already_exists: "This record already exists.",
+  record_in_use: "A related record is missing or still in use.",
+  conflict: "This record was changed by someone else. Reload and try again.",
 
-/**
- * Log an unexpected error to the console. Deliberately not sent to observability:
- * the web app's QueryCache.onError already reports every failed query, and the
- * mapped error it receives carries the original as `cause`.
- */
-function logUnexpected(error: unknown, context?: Record<string, unknown>): void {
-  console.error("[pareto/db] Unexpected error", error, context);
-}
-
-/** User-friendly messages for common Supabase/PostgREST error codes. */
-const ERROR_MESSAGES: Record<string, string> = {
-  "23505": "This record already exists.",
-  "23503": "A related record was not found.",
-  "42501": "You don't have permission to perform this action.",
-  "42883": "This operation is not available. Please try again later.",
-  "22023": "Invalid input. Please check your data and try again.",
-  "28000": "Your session has expired. Please log in again.",
-  "40001": "This record was changed by someone else. Reload and try again.",
-  P0002: "The requested record was not found.",
-  PGRST116: "The requested record was not found.",
-  PGRST301: "Connection to the database timed out. Please try again.",
-};
-
-/** User-friendly messages for common Supabase Auth error codes. */
-export const AUTH_ERROR_MESSAGES: Record<string, string> = {
   invalid_credentials: "Invalid email or password.",
-  email_not_confirmed: "Please confirm your email before logging in.",
-  user_not_found: "Invalid email or password.",
+  wrong_current_password: "Current password is incorrect.",
+  email_not_confirmed: "This email is not confirmed yet. Sign up again with it to get a new code.",
   email_exists: "An account with this email already exists.",
-  // This message surfaces Supabase's weak_password auth error. Client-side
-  // policy enforcement lives in @repo/validators (PASSWORD_RULES + validatePassword).
+  sign_up_refused: "Unable to create account. Please try a different email or log in.",
+  sign_up_closed: "New accounts are closed. Ask an admin to create yours.",
+  terms_changed: "The terms changed while this page was open. Read them before you continue.",
+  invalid_email: "Please enter a valid email address.",
+  email_rate_limited:
+    "An email was sent a moment ago. Please wait about a minute before requesting another.",
   weak_password:
     "Password must be at least 8 characters and include uppercase, lowercase, and a number.",
-  over_request_rate_limit: "Too many attempts. Please wait a moment and try again.",
   same_password: "New password must be different from your current password.",
-  otp_expired: "The link has expired. Please request a new one.",
-  session_not_found: "Your session has expired. Please request a new reset link.",
-  flow_state_not_found: "Your reset link has expired. Please request a new one.",
-  flow_state_expired: "Your reset link has expired. Please request a new one.",
-  // SECURITY: `user_already_exists` is enumeration-sensitive. Pareto ships with
-  // email confirmations OFF, so Supabase returns success with identities=[] for
-  // already-registered emails (anti-enumeration signal); sign-up screens use
-  // this entry only on the explicit identities-empty path, not on AuthError.
-  // Forks that enable email confirmations MUST audit sign-up flows before
-  // surfacing this string from a catch-AuthError handler.
-  user_already_exists: "An account with this email already exists.",
-  over_email_send_rate_limit: "We just sent you an email. Please wait about a minute before requesting another.",
-};
+  oauth_failed: "Authentication failed. Please try signing in again.",
+  wrong_code: "That code is wrong or expired. Check it, or send a new one.",
+  link_expired: "This link is invalid or has expired. Please request a new one.",
+  link_incomplete: "The link you followed is incomplete. Please request a new one.",
 
-export const FALLBACK_MESSAGE = "Something went wrong. Please try again.";
+  cannot_modify_admin: "You can't change another admin's account.",
+  cannot_modify_self: "Change your own email or password from your account page.",
+  cannot_change_own_role: "You can't change your own role. Ask another admin to do it.",
+  cannot_deactivate_self: "You can't deactivate your own account.",
+  organization_needs_owner:
+    "An organization needs an active owner. Make someone else an owner first, or reactivate the owner it has.",
+  invitation_closed: "This invitation no longer works. Ask for a new one.",
+  invitation_for_another: "This invitation is for a different email address.",
+  already_member: "This person is already a member.",
+  too_many_invitations: "Too many invitations were sent. Try again in an hour.",
+  too_many_to_address: "Too many invitations were sent to this address. Try again tomorrow.",
+  invitation_not_sent:
+    "The invitation is saved, but its email did not go out, and any earlier link stopped working. Send it again.",
+  confirm_email_first: "Confirm your email address first.",
 
-/**
- * Allowlist of strings safe to surface to the UI. Anything outside this set is
- * treated as a raw SDK message (e.g., PostgrestError) and replaced with
- * FALLBACK_MESSAGE to prevent information disclosure (column names, stack
- * traces, query hints). Hooks that need a bespoke user-facing message must add
- * it to ERROR_MESSAGES / AUTH_ERROR_MESSAGES (the SSoT for sanitized copy).
- */
-const USER_FACING_MESSAGES: ReadonlySet<string> = new Set([
-  FALLBACK_MESSAGE,
-  ...Object.values(ERROR_MESSAGES),
-  ...Object.values(AUTH_ERROR_MESSAGES),
+  legal_page_empty: "Write the text of the page before you publish it.",
+
+  file_type_unsupported: "This file type is not supported.",
+  file_empty: "File is empty.",
+  file_over_limit: "File must be smaller than {maxMb} MB.",
+  file_too_large: "The file is too large. Please use a smaller file.",
+  image_invalid: "File is not a valid image. Accepted formats: JPEG, PNG, WebP, GIF.",
+  upload_incomplete: "The file did not finish uploading. Please upload it again.",
+  upload_timeout: "The upload timed out. Please try again.",
+} as const;
+
+export type AppErrorCode = keyof typeof ERROR_TEXT;
+
+const PROVIDER_CODES: ReadonlyMap<unknown, AppErrorCode> = new Map([
+  ["23505", "already_exists"],
+  ["23503", "record_in_use"],
+  ["42501", "forbidden"],
+  ["22023", "invalid_input"],
+  ["28000", "auth_required"],
+  ["40001", "conflict"],
+  ["P0002", "not_found"],
+  ["ORG01", "organization_needs_owner"],
+  ["INV01", "invitation_closed"],
+  ["INV02", "invitation_for_another"],
+  ["INV03", "already_member"],
+  ["INV04", "too_many_invitations"],
+  ["INV05", "too_many_to_address"],
+  ["send_failed", "invitation_not_sent"],
+  ["no_confirmed_email", "confirm_email_first"],
+  ["PGRST116", "not_found"],
+  ["PGRST000", "unavailable"],
+  ["PGRST001", "unavailable"],
+  ["PGRST002", "unavailable"],
+  ["PGRST003", "unavailable"],
+  ["PGRST301", "auth_required"],
+  ["PGRST303", "auth_required"],
+
+  ["invalid_credentials", "invalid_credentials"],
+  ["user_not_found", "invalid_credentials"],
+  ["user_banned", "invalid_credentials"],
+  ["signup_disabled", "sign_up_closed"],
+  ["email_not_confirmed", "email_not_confirmed"],
+  ["email_exists", "email_exists"],
+  ["user_already_exists", "email_exists"],
+  ["email_address_invalid", "invalid_email"],
+  ["validation_failed", "invalid_input"],
+  ["weak_password", "weak_password"],
+  ["same_password", "same_password"],
+  ["current_password_required", "wrong_current_password"],
+  ["current_password_invalid", "wrong_current_password"],
+  ["over_request_rate_limit", "rate_limited"],
+  ["over_email_send_rate_limit", "email_rate_limited"],
+  ["otp_expired", "link_expired"],
+  ["flow_state_not_found", "link_expired"],
+  ["flow_state_expired", "link_expired"],
+  ["session_not_found", "auth_required"],
+  ["session_expired", "auth_required"],
+
+  ["403", "forbidden"],
+  ["413", "file_too_large"],
+  ["forbidden", "forbidden"],
+  ["unauthorized", "auth_required"],
+  ["not_found", "not_found"],
+  ["payload_too_large", "file_too_large"],
+  ["invalid_size", "file_too_large"],
+  ["invalid_mime", "file_type_unsupported"],
+  ["rate_limit_exceeded", "rate_limited"],
+  ["signed_url_failed", "unavailable"],
+  ["unavailable", "unavailable"],
+  ["upload_incomplete", "upload_incomplete"],
+  ["already_confirmed_different", "conflict"],
 ]);
 
-/** Maps a PostgREST error to a user-friendly Error (original kept as `cause`), logging unexpected errors. */
-export function toAppError(error: PostgrestError): Error {
-  const message = ERROR_MESSAGES[error.code] ?? FALLBACK_MESSAGE;
-  const isExpected = error.code in ERROR_MESSAGES;
-  if (!isExpected) {
-    logUnexpected(error, { code: error.code, details: error.details });
-  }
-  return new Error(message, { cause: error });
+const EMPTY_CODE_OF_A_FAILED_FETCH = "";
+
+interface AppErrorOptions {
+  cause?: unknown;
+  reference?: string;
+  values?: Record<string, string | number>;
 }
 
-/** Maps a Supabase AuthError to a user-friendly Error (original kept as `cause`), logging unexpected errors. */
-export function toAuthError(error: AuthError): Error {
-  const code = error.code ?? "";
-  const message = AUTH_ERROR_MESSAGES[code] ?? FALLBACK_MESSAGE;
-  const isExpected = code in AUTH_ERROR_MESSAGES;
-  if (!isExpected) {
-    logUnexpected(error, { code, status: error.status });
+export class AppError extends Error {
+  readonly code: AppErrorCode;
+  readonly reference: string | undefined;
+
+  constructor(code: AppErrorCode, { cause, reference, values = {} }: AppErrorOptions = {}) {
+    super(
+      ERROR_TEXT[code].replace(/\{(\w+)\}/g, (_match, name: string) => String(values[name])),
+      cause === undefined ? undefined : { cause },
+    );
+    this.name = "AppError";
+    this.code = code;
+    this.reference = code === "unexpected" ? (reference ?? createReference()) : undefined;
   }
-  return new Error(message, { cause: error });
 }
 
-/** Handles unknown errors from auth operations. Use in catch blocks to avoid unsafe casts. */
-export function handleAuthError(err: unknown): string {
-  if (isAuthError(err)) {
-    return toAuthError(err).message;
-  }
-  logUnexpected(err instanceof Error ? err : new Error(String(err)));
-  return FALLBACK_MESSAGE;
+export function isErrorCode(value: string): value is AppErrorCode {
+  return Object.hasOwn(ERROR_TEXT, value);
 }
 
-/**
- * Returns true when `err` has the shape of a ZodError without importing zod.
- * Zod errors carry `name === "ZodError"` and a non-empty `issues` array.
- * Shape-based detection keeps packages/db dependency-free of zod.
- */
-function isZodError(err: unknown): boolean {
-  if (err === null || typeof err !== "object") return false;
-  const candidate = err as { name?: unknown; issues?: unknown };
-  return candidate.name === "ZodError" && Array.isArray(candidate.issues);
+export function toAppError(error: unknown): AppError {
+  return error instanceof AppError ? error : new AppError(codeOf(error), { cause: error });
 }
 
-/**
- * Handles unknown errors from any data mutation (RPC + Auth). Use in form catch
- * blocks that wrap mutation hooks. Returns Error.message only when it matches
- * the USER_FACING_MESSAGES allowlist (mapped via toAppError/toAuthError); any
- * unmapped message (raw PostgrestError, network stack, validation noise) is
- * replaced with FALLBACK_MESSAGE and logged. This is
- * defense-in-depth against an info-disclosure regression from a future hook
- * that forgets to wrap its errors.
- *
- * Zod parse errors are intercepted before the allowlist check because Zod's
- * default messages echo the input value (e.g. `Expected string, received
- * "<script>"`). The full ZodError is logged so developers
- * can debug validation failures. (ADR-0093 amendment 2026-05-19)
- */
-export function handleError(err: unknown): string {
-  if (isAuthError(err)) {
-    return toAuthError(err).message;
+export function errorText(error: unknown): string {
+  if (!(error instanceof AppError)) return ERROR_TEXT[codeOf(error)];
+  return error.reference ? `${error.message} Reference: ${error.reference}` : error.message;
+}
+
+export function errorDetail(error: unknown): { message: string; providerCode?: string } {
+  const source = error instanceof AppError ? (error.cause ?? error) : error;
+  if (typeof source !== "object" || source === null) return { message: String(source) };
+  const { message, code }: { message?: unknown; code?: unknown } = source;
+  return {
+    message: typeof message === "string" ? message : "Error without a message",
+    ...(typeof code === "string" && code !== "" ? { providerCode: code } : {}),
+  };
+}
+
+type ErrorFields = { [field in "name" | "code" | "status" | "statusCode"]?: unknown };
+
+function codeOf(error: unknown): AppErrorCode {
+  if (typeof error !== "object" || error === null) return "unexpected";
+  const { name, code, status, statusCode }: ErrorFields = error;
+
+  const known = PROVIDER_CODES.get(code) ?? PROVIDER_CODES.get(statusCode);
+  if (known) return known;
+  if (code === EMPTY_CODE_OF_A_FAILED_FETCH) return "network";
+
+  switch (name) {
+    case "ZodError":
+      return "invalid_input";
+    case "AuthSessionMissingError":
+      return "auth_required";
+    case "AuthRetryableFetchError":
+      return status === 0 ? "network" : "unavailable";
+    case "FunctionsFetchError":
+    case "StorageUnknownError":
+      return "network";
+    default:
+      return "unexpected";
   }
-  if (isZodError(err)) {
-    // Log the full ZodError; never surface raw Zod messages
-    // to the UI — they may echo user input, including injected content.
-    // Cast to Error if shape-only (e.g. test forgery `{name: "ZodError", issues: [...]}`)
-    // so the log preserves the issues array instead of `[object Object]`.
-    const reportable = err instanceof Error ? err : Object.assign(new Error("ZodError"), err);
-    logUnexpected(reportable, { type: "ZodError" });
-    return "Invalid input. Please check your entries.";
-  }
-  if (err instanceof Error && USER_FACING_MESSAGES.has(err.message)) {
-    return err.message;
-  }
-  logUnexpected(err instanceof Error ? err : new Error(String(err)));
-  return FALLBACK_MESSAGE;
+}
+
+function createReference(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(4));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0"))
+    .join("")
+    .toUpperCase();
 }

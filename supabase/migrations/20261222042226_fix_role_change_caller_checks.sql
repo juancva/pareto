@@ -1,9 +1,3 @@
--- update_member_role: a deactivated org owner/admin kept a valid JWT and could still
--- change roles, because the caller lookup only filtered deleted_at.
--- Both role RPCs: audit_logs.user_id now holds the caller, as in deactivate_user; the
--- target stays in entity_id. Existing audit rows are left as written (append-only).
--- CREATE OR REPLACE keeps the current grants.
-
 CREATE OR REPLACE FUNCTION public.update_member_role(p_user_id uuid, p_new_role text, p_org_id uuid)
  RETURNS json
  LANGUAGE plpgsql
@@ -69,7 +63,6 @@ BEGIN
     END IF;
   END IF;
 
-  -- No-op early return.
   IF v_target_current_role = p_new_role THEN
     RETURN json_build_object(
       'id',              p_user_id,
@@ -99,7 +92,6 @@ BEGIN
     RAISE EXCEPTION 'Failed to update role' USING ERRCODE = 'P0002';
   END IF;
 
-  -- Direct INSERT, see update_user_app_role for rationale.
   INSERT INTO public.audit_logs (
     user_id, action, entity_type, entity_id, before_data, after_data
   ) VALUES (
@@ -142,7 +134,6 @@ BEGIN
     RAISE EXCEPTION 'Cannot demote the last active admin' USING ERRCODE = '42501';
   END IF;
 
-  -- Lock + read for FOR UPDATE consistency (avoids before/after race with concurrent admin).
   SELECT app_role INTO v_target_current_role
   FROM public.profiles
   WHERE id = p_user_id AND deleted_at IS NULL
@@ -152,7 +143,6 @@ BEGIN
     RAISE EXCEPTION 'User not found' USING ERRCODE = 'P0002';
   END IF;
 
-  -- Narrow bypass: app_role only.
   PERFORM set_config('app.bypass_columns', 'app_role', true);
 
   UPDATE public.profiles
@@ -162,8 +152,6 @@ BEGIN
 
   PERFORM set_config('app.bypass_columns', '', true);
 
-  -- Direct INSERT (skips assert_internal_role gate which would reject authenticated callers).
-  -- This RPC is SECURITY DEFINER owned by postgres, so INSERT privilege is held.
   INSERT INTO public.audit_logs (
     user_id, action, entity_type, entity_id, before_data, after_data
   ) VALUES (

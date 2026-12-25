@@ -1,68 +1,91 @@
 # Pareto
 
-Forkable Next.js + Supabase starter template. Cubre el 20-30% de funcionalidad comun
-(auth, roles, admin, audit, org management) que aplica al 70-80% de apps SaaS/portals.
-Dominio: configuracion de plataforma y gestion de usuarios, NO un dominio de negocio especifico.
+A starting template for web apps: accounts, roles, organizations, administration and legal pages. It has no business domain of its own; a project made from it adds its own terms.
 
-## Glosario
+## People and roles
 
-| Termino | Que es | Detalle DAC |
-|---------|--------|-------------|
-| **User** | Identidad de autenticacion de Supabase Auth (`auth.users`). | docs/context/domain-rules/auth-flow.md |
-| **Profile** | Extension del User con datos de producto (`profiles` tabla). Creado automaticamente en signup via trigger. | docs/context/data-dictionary/core-tables/users-profiles.md |
-| **App Role** | Rol de plataforma en `profiles.app_role`: `admin` o `standard`. Controla acceso global. | docs/context/domain-rules/roles-permissions.md |
-| **Org Role** | Rol dentro de una Organization en `profiles.org_role`: `owner`, `admin`, `member`. | docs/context/domain-rules/roles-permissions.md |
-| **Organization** | Grupo de Profiles que comparten un espacio de trabajo (`organizations` tabla). | docs/context/domain-rules/multi-tenant-rules.md |
-| **Admin** | Profile con `app_role = 'admin'`. Gestiona settings globales, audit logs, usuarios. | docs/context/domain-rules/roles-permissions.md |
-| **Visitor** | User no autenticado. Sin session activa. | docs/context/domain-rules/auth-flow.md |
-| **Auth Session** | Session activa de Supabase. Gestionada via `proxy.ts` (Next.js 16). | docs/context/domain-rules/auth-flow.md |
-| **Audit Log** | Registro inmutable de accion de usuario (`audit_logs` tabla). Append-only. | docs/context/data-dictionary/core-tables/app-settings.md |
-| **System Log** | Log tecnico de errores/eventos de servidor (`system_logs` tabla). Solo escribe via `log_event()` RPC. | - |
-| **App Settings** | Configuracion global de la plataforma (`app_settings` tabla). Solo Admin puede escribir. | docs/context/data-dictionary/core-tables/app-settings.md |
-| **Legal Page** | Pagina de contenido legal (TOS, Privacy) gestionada por Admin (`legal_pages` tabla). | - |
-| **User Consent** | Registro de aceptacion de terminos legales por un User (`user_consents` tabla). | - |
-| **Re-login candidate** | Auth route que vuelve a pedir credenciales (`/login`, `/sign-up`...). Prohibida como return-url: produciria un redirect loop. Opuesto: **Terminal auth route** (`/error`, `/sign-up-success`...), pagina final inofensiva, segura como return-url. Clasificacion en `apps/web/lib/auth/routes.ts`. | - |
-| **Alertable error** | Error de servidor que ademas de escribirse en System Log debe pagear observability (PostHog) para ser alertable por un humano (ej. fallo de GDPR consent). Se declara con `logError(..., { alert: true })`; nunca con doble llamada manual logError+reportError. | - |
-| **Email dispatch core** | Unica puerta de salida de email de la plataforma (Deno, `supabase/functions/_shared/`). Aplica la politica uniforme: idempotencia respaldada en `email_logs`, gate por clase de email (security = always_send), registro en `email_logs` SIEMPRE (auth incluido). Toda puerta nueva de envio es un adapter de este core; nunca un sender paralelo. | - |
+**User**:
+A person's sign-in identity.
+_Avoid_: Account, customer, client
 
-_Avoid_: "member" para referirse a Profile en general (usar "Profile" o "User"); "member" es
-un Org Role especifico. "client" o "customer" son terminos de negocio, no de esta plantilla.
-"middleware" para session management: Pareto usa `proxy.ts`, no `middleware.ts` (Next.js 16).
+**Profile**:
+The product's information about one User: name, avatar and App Role. Every User has exactly one.
+_Avoid_: Account, user record
 
-## Relationships
+**App Role**:
+What a Profile may do across the whole platform: admin or standard.
+_Avoid_: Global role, user type
 
-- Un **User** tiene exactamente un **Profile** (creado automaticamente).
-- Un **Profile** tiene un **App Role** y opcionalmente un **Org Role**.
-- Un **Profile** puede pertenecer a cero o una **Organization** (via `org_role`).
-- Una **Organization** tiene un **Owner** (Profile con `org_role = 'owner'`).
-- Un **Admin** (Profile con `app_role = 'admin'`) puede leer todos los **Audit Logs**.
-- Una **Auth Session** pertenece a un **User** y se refresca en cada request via `proxy.ts`.
-- Un **System Log** es escrito por el servidor, nunca por el cliente.
+**App Admin**:
+A Profile whose App Role is admin. Manages users, App Settings, Legal Pages and the Audit Log.
+_Avoid_: Admin on its own, superuser
 
-## Architecture vocabulary
+**Standard User**:
+A Profile whose App Role is standard: it has no access to platform administration.
+_Avoid_: Regular user, Member
 
-Vocabulario obligatorio cuando se discute arquitectura (nunca substituir por
-"component", "service", "API", "boundary"; estos estan sobrecargados). Definiciones
-completas (Module, Interface, Implementation, Depth, Seam, Adapter, Leverage, Locality)
-en la skill `standards` (`architecture-fundamentals`). Este archivo mantiene solo los
-terminos con exemplar project-specific.
+**Deactivated User**:
+A User an App Admin has blocked from the platform. The Profile and its history stay, and access can be restored.
+_Avoid_: Deleted user, banned user
 
-| Termino | Que es (project exemplar) |
-|---------|--------|
-| **Live Query** | Mecanismo A de realtime en el RSC boundary (default universal): el client component lee el hook canonico de la entidad; el RSC siembra el cache (queryOptions factory + HydrationBoundary). Data mutable NUNCA viaja como prop RSC estatica a un client component. Exemplar: NavUser. |
-| **Live Refresh** | Mecanismo B de realtime (solo superficies RSC-pure/anon): `RealtimeRefreshListener` escucha un broadcast y dispara `router.refresh()` debounced; la action mutadora usa `updateTag`. Nunca ambos mecanismos en la misma UI. Exemplar: legal pages. Mecanismo: `PROJECT_STANDARDS.md` (`supabase-rpc-rls`, realtime + RSC boundary). |
+## Organizations
 
-_Avoid_: "component" (overloaded con UI component y DDD); "service" (microservice? DI service?
-Supabase service-role?); "API" (REST? RPC? library API?); "boundary" (overloaded con DDD bounded
-context). Usar siempre los terminos de la tabla / la skill.
+**Organization**:
+A group of Profiles that share a space. A Profile can belong to several.
+_Avoid_: Tenant, workspace, team
 
-## Flagged ambiguities
+**Membership**:
+The link between one Profile and one Organization, with one Org Role. Closing it removes access and keeps the record; coming back creates another.
+_Avoid_: Seat, assignment
 
-- "user" vs "profile": resuelto. User = identidad auth (Supabase). Profile = datos de producto.
-  En codigo: usar `user` para `auth.users`, `profile` para la tabla `profiles`.
-- "admin" (App Role) vs "admin" (Org Role): coexisten con distinto scope. App Admin gestiona
-  la plataforma global; Org Admin gestiona su organizacion. Contexto determina cual.
-- "roles table" fue eliminada (ADR-0028): org roles viven en `profiles.org_role`. No crear
-  tabla `roles` de nuevo.
-- "middleware" vs "proxy": Pareto usa `proxy.ts` (Next.js 16 convention), no `middleware.ts`.
-  Son equivalentes en funcionalidad pero con API distinta. Ver ADR en AGENTS.md.
+**Invitation**:
+An offer, sent by email, of a Membership with one Org Role. Only the person with that confirmed address can accept it, once, within seven days. Sending it again replaces its link.
+_Avoid_: Invite link, sign-up link
+
+**Org Role**:
+What a Profile may do inside one Organization: owner, admin or member. The same Profile can have a different one in each.
+_Avoid_: Role on its own
+
+**Owner**:
+A Profile whose Org Role is owner in that Organization. Only an Owner can grant or remove ownership, and an Organization can have several.
+_Avoid_: Creator, Org Admin
+
+**Org Admin**:
+A Profile whose Org Role is admin. Manages the roles of the Organization except ownership, and has no platform-wide access.
+_Avoid_: Admin on its own, App Admin
+
+**Member**:
+A Profile whose Org Role is member: it belongs to the Organization and does not manage it.
+_Avoid_: Standard User, or Member for anyone who belongs to the Organization, except as the heading of the list of its people
+
+## Records and settings
+
+**Audit Log**:
+The permanent record of who changed what, and when.
+_Avoid_: Activity log, history
+
+**System Log**:
+A record of a technical error or event, kept for a limited time to diagnose problems. It is not evidence of what a User did.
+_Avoid_: Audit Log, error log
+
+**App Settings**:
+Platform-wide values an App Admin can change without a release, such as the app name.
+_Avoid_: Configuration, preferences
+
+## Legal
+
+**Legal Page**:
+A legal text the platform publishes: the terms or the privacy policy.
+_Avoid_: Policy, document
+
+**Legal Version**:
+The exact text of a Legal Page that was published at one moment, with a number that grows each time the title or the text changes.
+_Avoid_: Revision, draft
+
+**Legal Consent**:
+Proof that a User accepted a specific Legal Version.
+_Avoid_: Consent on its own, Cookie Consent
+
+**Cookie Consent**:
+A visitor's choice to allow or refuse analytics. It is separate from Legal Consent.
+_Avoid_: Consent on its own

@@ -1,27 +1,7 @@
--- Post-Squash Hardening Verification Probe
---
--- Asserts the three security primitives that `supabase db dump` (pg_dump) drops
--- on every squash (ADR-0096 / docs/standards/database.md).
--- Run AFTER `supabase db reset` (it is wired into scripts/squash-to-main.sh Step 2).
--- Each assertion RAISEs EXCEPTION on regression, so psql exits non-zero and the
--- squash stops before a regressed baseline can be committed.
---
--- This is the automated guard that prevents a THIRD recurrence (the grant + ACL
--- regression already shipped on the 2026-05-19 and 2026-05-24 squashes). If you
--- add a new internal SECURITY DEFINER function or a new broadcast topic, extend
--- the relevant array below.
---
--- Run manually (the local DB container is supabase_db_<project_id>; in this
--- template project_id is "pareto", forks change it in supabase/config.toml):
---   docker exec -i supabase_db_pareto psql -U postgres -d postgres \
---     < scripts/verify-post-squash-hardening.sql
-
 \set ON_ERROR_STOP on
 
 DO $$
 DECLARE
-  -- Class A: internal SECURITY DEFINER functions that must NOT be EXECUTE-able
-  -- by anon or authenticated (callers all use service_role).
   fn_signatures text[] := ARRAY[
     'public.log_audit_event(uuid, text, text, text, jsonb, jsonb, text)',
     'public.log_email(text, text, text, text, text, text, jsonb, uuid)',
@@ -30,20 +10,23 @@ DECLARE
     'public.log_analytics_event(uuid, text, jsonb, text)',
     'public.upsert_legal_page(text, text, text, boolean, timestamp with time zone, uuid)'
   ];
-  -- Class D1: anon-grant least privilege -- functions that must NOT be EXECUTE-able
-  -- by anon OR authenticated (triggers, internal helpers, service-role-only).
-  -- Migration 20260531032538_anon_grant_least_privilege. hypopg_*/index_advisor are
-  -- intentionally NOT listed: they are supabase_admin-owned extension functions whose
-  -- PUBLIC grant the migration role (postgres) cannot revoke, and they are vendor-managed,
-  -- not part of this project's pg_dump regression (see the migration's NOTE).
   d1_no_anon_no_auth text[] := ARRAY[
     'public.auto_create_profile()',
+    'public.sync_profile_email()',
+    'public.record_sign_in()',
+    'public.record_signup()',
+    'public.record_auth_change()',
+    'public.clear_unproved_password()',
+    'public.record_consent(uuid, text, text, inet, text)',
     'public.broadcast_admin_users_change()',
     'public.broadcast_app_settings_change()',
     'public.broadcast_audit_log_insert()',
     'public.broadcast_legal_pages_change()',
     'public.broadcast_profile_change()',
     'public.enforce_append_only()',
+    'public.record_legal_page_version()',
+    'public.validate_legal_page_text()',
+    'public.has_visible_text(text)',
     'public.protect_profile_fields()',
     'public.set_audit_user()',
     'public.set_updated_at()',
@@ -51,99 +34,88 @@ DECLARE
     'public.is_last_active_admin(uuid)',
     'public.is_valid_entity_type(text)',
     'public.has_welcome_email(uuid)',
-    'public.get_security_definer_grants()',
+    'public.get_client_callable_functions()',
+    'public.get_tables_without_rls()',
     'public.record_email_event(text, text, text, timestamp with time zone, jsonb)',
     'public.cleanup_orphan_user_files()',
-    'public.get_alert_email()',
-    'public.bulk_insert_notifications(jsonb)',
-    'public.get_email_delivery_status(text)',
     'public.get_notification_flag(text)',
-    -- Phase 2 (ADR-0122): retention purge fns are SECURITY DEFINER + service_role-only.
-    -- A future pg_dump squash re-grants them to anon/authenticated; this guard catches it.
     'public.purge_system_logs()',
     'public.purge_integration_logs()',
     'public.purge_analytics_events()',
     'public.purge_email_logs()',
-    'public.purge_email_events()'
+    'public.purge_email_events()',
+    'public.purge_organization_invitations()',
+    'public.only_unlinks_deleted_users(jsonb, jsonb, text[])',
+    'public.require_active_user()',
+    'public.close_user_sessions(uuid)',
+    'public.get_client_table_privileges()',
+    'public.create_user_file(uuid, text, text, text, bigint, text, text)',
+    'public.get_leftover_uploads()',
+    'public.keep_organization_owner()',
+    'public.lock_organization_as_member(uuid)',
+    'public.lock_organizations_of(uuid)',
+    'public.need_active_owner_to_return()',
+    'public.has_other_active_owner(uuid, uuid)',
+    'public.keep_file_in_owner_folder()',
+    'public.broadcast_organization_change()',
+    'public.broadcast_colleague_change()',
+    'public.close_invitations_of_former_member()',
+    'public.lock_organization_to_invite(uuid)',
+    'public.can_be_used(public.organization_invitations)',
+    'public.my_open_invitation(text)'
   ];
-  -- Class D2: functions that must NOT be EXECUTE-able by anon, but MUST stay
-  -- EXECUTE-able by authenticated (RLS-referenced helpers + authenticated RPC surface).
   d2_no_anon_keep_auth text[] := ARRAY[
     'public.is_admin()',
+    'public.is_active_user()',
     'public.is_org_admin(uuid)',
-    'public.get_my_organization_id()',
-    'public.admin_update_user_profile(uuid, text, text, text, boolean)',
-    'public.update_user_app_role(uuid, text)',
+    'public.my_memberships()',
+    'public.open_my_organization(uuid)',
+    'public.invite_to_organization(uuid, text, text)',
+    'public.get_organization_invitations(uuid)',
+    'public.revoke_organization_invitation(uuid, uuid)',
+    'public.get_my_invitation(text)',
+    'public.answer_my_invitation(text, boolean)',
+    'public.admin_update_user_profile(uuid, text, text, text, boolean, timestamp with time zone)',
+    'public.update_user_app_role(uuid, text, timestamp with time zone)',
     'public.update_member_role(uuid, text, uuid)',
     'public.deactivate_user(uuid)',
     'public.reactivate_user(uuid)',
-    'public.upsert_app_setting(text, jsonb, text, text, boolean)',
+    'public.upsert_app_setting(text, jsonb, text, text, boolean, timestamp with time zone)',
     'public.update_notification_flag(text, boolean)',
     'public.get_admin_users(integer, integer, text, text, text, text, text)',
     'public.get_admin_audit_logs(text, integer, text, uuid, text, text, timestamp with time zone, timestamp with time zone)',
     'public.get_app_settings()',
     'public.get_organization_members(uuid, integer, integer, text)',
+    'public.get_my_organizations()',
     'public.get_my_profile()',
     'public.update_my_profile(text, text, text, text, text, boolean, boolean, boolean, boolean)',
-    'public.update_my_organization_name(text)',
+    'public.update_organization_name(uuid, text)',
+    'public.remove_organization_member(uuid, uuid)',
     'public.touch_user_activity()',
     'public.log_storage_integration(text, boolean, integer, integer)',
-    'public.record_consent(text, text, inet, text)',
     'public.check_user_consent(text, text)',
     'public.get_notification_flags()',
-    'public.create_user_file(text, text, text, bigint, text, text)',
     'public.confirm_user_file(uuid, text, uuid)',
     'public.soft_delete_user_file(uuid)'
   ];
-  -- Class E: functions that MUST stay EXECUTE-able by anon (public site + index expr).
-  -- Asserting the positive guards against an over-zealous future revoke that would
-  -- silently break the login page, public legal pages, or profile-table writes.
   e_keep_anon text[] := ARRAY[
     'public.get_public_app_settings()',
     'public.get_legal_page(text)',
     'public.get_all_legal_pages()',
     'public.immutable_unaccent(text)'
   ];
-  -- Class F: append-only / log tables that must NOT be write-able by anon OR
-  -- authenticated. pg_dump emits GRANT ALL (including TRUNCATE, which is gated by
-  -- neither RLS nor the enforce_append_only trigger) to anon/authenticated on every
-  -- squash, so this asserts the revoke survives. SELECT is intentionally NOT checked
-  -- (RLS gates reads); service_role is intentionally NOT checked (the app writes
-  -- through SECURITY DEFINER RPCs that run as owner). Migration
-  -- 20260531213337_logging_audit_hardening. If a fork adds another append-only table,
-  -- add it here AND to that migration's array.
-  f_no_anon_no_auth_write_tables text[] := ARRAY[
-    'public.audit_logs',
-    'public.email_logs',
-    'public.system_logs',
-    'public.integration_logs',
-    'public.analytics_events',
-    'public.email_events',
-    'public.user_consents'
-  ];
   sig text;
-  tbl text;
-  write_priv text;
   realtime_policy_count int;
-  storage_public_count int;
+  storage_unsafe_count int;
 BEGIN
-  -- ----- Class A: function grants -----
   FOREACH sig IN ARRAY fn_signatures LOOP
     IF has_function_privilege('authenticated', sig, 'EXECUTE')
        OR has_function_privilege('anon', sig, 'EXECUTE') THEN
       RAISE EXCEPTION
-        'POST-SQUASH HARDENING REGRESSED (Class A): % is EXECUTE-able by anon/authenticated. Re-apply the post_squash_security_hardening migration.', sig;
+        'POST-SQUASH HARDENING REGRESSED (Class A): % is EXECUTE-able by anon/authenticated. Restore REVOKE EXECUTE ... FROM PUBLIC, anon, authenticated.', sig;
     END IF;
   END LOOP;
 
-  -- ----- Class B: realtime.messages topic ACL policies -----
-  -- Assert the five NAMED policies exist (not just a count >= 5): a future
-  -- squash could drop "Admin realtime topics" yet leave five unrelated policies
-  -- and pass a bare count. Mirrors the by-name check used for Class C.
-  -- "App settings topic anon" comes from 20260609120000_magic_link_login_toggle
-  -- (login page subscribes as anon); "Legal pages topic public" from
-  -- 20260610045429_legal_pages_realtime_anon (/legal/* Live Refresh); the other
-  -- three from the post-squash hardening migration. All five must survive a squash.
   SELECT count(*) INTO realtime_policy_count
   FROM pg_policies
   WHERE schemaname = 'realtime' AND tablename = 'messages'
@@ -159,33 +131,39 @@ BEGIN
       'POST-SQUASH HARDENING REGRESSED (Class B): realtime.messages is missing one of the 5 named topic policies (Admin realtime topics, App settings topic all authenticated, App settings topic anon, Legal pages topic public, Profile topic owner only); found % of 5. Private broadcasts are silently dropped.', realtime_policy_count;
   END IF;
 
-  -- ----- Class C: avatar storage policies must be role-scoped, not {public} -----
-  SELECT count(*) INTO storage_public_count
+  SELECT count(*) INTO storage_unsafe_count
   FROM pg_policies
   WHERE schemaname = 'storage' AND tablename = 'objects'
-    AND policyname IN ('User can upload own avatar', 'User can update own avatar', 'User can delete own avatar')
-    AND roles = '{public}';
-  IF storage_public_count > 0 THEN
+    AND NOT (cmd = 'SELECT' AND qual = '(bucket_id = ''app-assets''::text)')
+    AND (
+      roles <> '{authenticated}'
+      OR EXISTS (
+        SELECT FROM unnest(ARRAY[qual, with_check]) AS rule
+        WHERE NOT CASE
+          WHEN rule ~ '''app-assets''' THEN rule ~ '^\(\(bucket_id = ''app-assets''::text\) AND \( SELECT (public\.)?is_admin\(\) AS is_admin\)\)$'
+          ELSE rule ~ 'is_active_user\(\)'
+            AND regexp_replace(rule, ' OR \( SELECT (public\.)?is_admin\(\) AS is_admin\)', '') !~ ' OR '
+            AND rule ~ 'foldername\(name\)\)\[1\] = \(\( SELECT auth\.uid\(\)'
+        END
+      )
+    );
+  IF storage_unsafe_count > 0 THEN
     RAISE EXCEPTION
-      'POST-SQUASH HARDENING REGRESSED (Class C): % avatar storage policies regressed to {public} role instead of {authenticated}.', storage_public_count;
+      'POST-SQUASH HARDENING REGRESSED (Class C): % storage policies let in signed-out or deactivated users, or let one user list the files of another. Restore them TO authenticated, each checking public.is_active_user(), or public.is_admin() for app-assets; those on any other bucket also compare the folder with auth.uid().', storage_unsafe_count;
   END IF;
 
-  -- ----- Class D1: anon-grant least privilege (no anon, no authenticated) -----
   FOREACH sig IN ARRAY d1_no_anon_no_auth LOOP
     IF has_function_privilege('authenticated', sig, 'EXECUTE')
        OR has_function_privilege('anon', sig, 'EXECUTE') THEN
       RAISE EXCEPTION
-        'ANON-GRANT LEAST PRIVILEGE REGRESSED (Class D1): % is EXECUTE-able by anon/authenticated. Re-apply 20260531032538_anon_grant_least_privilege.', sig;
+        'ANON-GRANT LEAST PRIVILEGE REGRESSED (Class D1): % is EXECUTE-able by anon/authenticated. Restore REVOKE EXECUTE ... FROM PUBLIC, anon, authenticated.', sig;
     END IF;
   END LOOP;
 
-  -- ----- Class D2: drop anon, keep authenticated -----
-  -- Two-sided: anon must be gone (the pg_dump bug) AND authenticated must remain
-  -- (RLS evaluation + the authenticated RPC surface depend on it).
   FOREACH sig IN ARRAY d2_no_anon_keep_auth LOOP
     IF has_function_privilege('anon', sig, 'EXECUTE') THEN
       RAISE EXCEPTION
-        'ANON-GRANT LEAST PRIVILEGE REGRESSED (Class D2): % is still EXECUTE-able by anon. Re-apply 20260531032538_anon_grant_least_privilege.', sig;
+        'ANON-GRANT LEAST PRIVILEGE REGRESSED (Class D2): % is still EXECUTE-able by anon. Restore REVOKE EXECUTE ... FROM PUBLIC, anon.', sig;
     END IF;
     IF NOT has_function_privilege('authenticated', sig, 'EXECUTE') THEN
       RAISE EXCEPTION
@@ -193,7 +171,6 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- ----- Class E: must stay anon-callable (public site + index expression) -----
   FOREACH sig IN ARRAY e_keep_anon LOOP
     IF NOT has_function_privilege('anon', sig, 'EXECUTE') THEN
       RAISE EXCEPTION
@@ -201,55 +178,104 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- ----- Class F: log tables must NOT be write-able by anon OR authenticated -----
-  -- TRUNCATE is the load-bearing one: RLS and the append-only trigger do not gate it,
-  -- so a regressed GRANT ALL leaves a silent path to wipe an audit table.
-  -- EXCEPTION user_consents (ADR-0128, migration 20260607120000): it is user-data AND
-  -- append-only. authenticated legitimately holds uniform CRUD verbs there (INSERT is
-  -- live via the users_insert_own_consents policy; UPDATE/DELETE are inert: no policy
-  -- permits the row and the append_only trigger raises). So for user_consents we assert
-  -- only what neither RLS nor the trigger gates: TRUNCATE must stay denied for
-  -- authenticated, anon must stay fully write-locked, and the append-only trigger
-  -- must exist (without it the inert UPDATE/DELETE grants stop being inert).
-  FOREACH tbl IN ARRAY f_no_anon_no_auth_write_tables LOOP
-    FOREACH write_priv IN ARRAY ARRAY['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'] LOOP
-      IF has_table_privilege('anon', tbl, write_priv) THEN
-        RAISE EXCEPTION
-          'LOG-TABLE LEAST PRIVILEGE REGRESSED (Class F): % is %-able by anon. Re-apply 20260531213337_logging_audit_hardening.', tbl, write_priv;
-      END IF;
-      IF tbl <> 'public.user_consents' OR write_priv = 'TRUNCATE' THEN
-        IF has_table_privilege('authenticated', tbl, write_priv) THEN
-          RAISE EXCEPTION
-            'LOG-TABLE LEAST PRIVILEGE REGRESSED (Class F): % is %-able by authenticated. Re-apply 20260531213337_logging_audit_hardening (user_consents CRUD exception: ADR-0128).', tbl, write_priv;
-        END IF;
-      END IF;
-    END LOOP;
+  FOR sig IN
+    SELECT format('%s has %s on %s', grantee, privilege, table_name)
+    FROM public.get_client_table_privileges()
+    WHERE privilege <> 'SELECT'
+  LOOP
+    RAISE EXCEPTION
+      'CLIENT WRITE GRANT REGRESSED (Class F): %. Revoke it: browser roles only read tables (ADR-0140).', sig;
   END LOOP;
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_trigger
-    WHERE tgrelid = 'public.user_consents'::regclass
-      AND tgname = 'append_only_user_consents' AND NOT tgisinternal
+  FOR sig IN
+    SELECT format('%s on %s', attname, attrelid::regclass)
+    FROM pg_attribute
+    WHERE attrelid IN ('public.app_settings'::regclass, 'public.legal_pages'::regclass)
+      AND attname IN ('created_by', 'updated_by', 'deleted_by')
+      AND (has_column_privilege('anon', attrelid, attnum, 'SELECT')
+        OR has_column_privilege('authenticated', attrelid, attnum, 'SELECT'))
+  LOOP
+    RAISE EXCEPTION
+      'CLIENT READ GRANT REGRESSED (Class F): browser roles can read %. Revoke SELECT on the table and grant it on every column except created_by, updated_by and deleted_by.', sig;
+  END LOOP;
+  IF EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'storage' AND tablename = 'objects' AND cmd <> 'SELECT'
+      AND policyname ~ '^(files|temp)_'
   ) THEN
     RAISE EXCEPTION
-      'POST-SQUASH HARDENING REGRESSED (Class F): append_only_user_consents trigger missing. The authenticated UPDATE/DELETE grants on user_consents (ADR-0128 uniform CRUD) are only safe while this trigger exists.';
+      'CLIENT WRITE POLICY REGRESSED (Class F): the files or temp bucket accepts an upload without a signed URL. Drop the files_ and temp_ write policies on storage.objects (ADR-0140).';
   END IF;
 
-  -- ----- Class G: custom access token hook primitives (ADR-0129) -----
-  -- The hook runs as supabase_auth_admin during token issuance. Three primitives
-  -- must survive a squash, each with a distinct failure mode:
-  --   EXECUTE grant lost  -> GoTrue cannot run the hook: ALL logins brick.
-  --   SELECT grant lost   -> hook raises, fails open: claim silently absent,
-  --                          admins bounced off /admin by the proxy edge-gate.
-  --   RLS policy lost     -> FORCE RLS returns 0 rows: everyone silently
-  --                          defaults to 'standard', admins bounced off /admin.
-  -- Plus least privilege: end users must never EXECUTE the hook.
+  IF EXISTS (
+    SELECT 1 FROM pg_class, aclexplode(relacl)
+    WHERE oid = 'public.audit_logs'::regclass AND grantee = 'service_role'::regrole
+      AND privilege_type NOT IN ('SELECT', 'INSERT')
+  ) THEN
+    RAISE EXCEPTION
+      'POST-SQUASH HARDENING REGRESSED (Class F): service_role can do more than read and add rows in audit_logs. Restore REVOKE ALL, then GRANT SELECT, INSERT (ADR-0142).';
+  END IF;
+
+  FOREACH sig IN ARRAY ARRAY['audit_logs', 'user_consents', 'legal_page_versions'] LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_trigger
+      WHERE tgrelid = format('public.%I', sig)::regclass
+        AND tgname = 'append_only_' || sig AND tgenabled = 'O'
+    ) THEN
+      RAISE EXCEPTION
+        'POST-SQUASH HARDENING REGRESSED (Class F): trigger append_only_% is missing or disabled. Evidence in % could be rewritten.', sig, sig;
+    END IF;
+
+    BEGIN
+      PERFORM set_config('app.purge_context', 'true', true);
+      IF sig = 'audit_logs' THEN
+        INSERT INTO public.audit_logs (action) VALUES ('hardening.probe');
+        DELETE FROM public.audit_logs WHERE action = 'hardening.probe';
+      ELSIF sig = 'legal_page_versions' THEN
+        INSERT INTO public.legal_page_versions (slug, version, title, content_html)
+        VALUES ('terms', 2147483647, 'hardening.probe', 'hardening.probe');
+        DELETE FROM public.legal_page_versions WHERE title = 'hardening.probe';
+      ELSE
+        INSERT INTO public.user_consents (document_type, document_version)
+        VALUES ('terms_of_service', 'hardening.probe');
+        DELETE FROM public.user_consents WHERE document_version = 'hardening.probe';
+      END IF;
+      RAISE EXCEPTION
+        'POST-SQUASH HARDENING REGRESSED (Class F): a retention purge can delete from %. Take it off the list in enforce_append_only().', sig;
+    EXCEPTION
+      WHEN insufficient_privilege THEN
+        IF SQLERRM NOT LIKE '%append-only%' THEN RAISE; END IF;
+    END;
+  END LOOP;
+
+  FOREACH sig IN ARRAY ARRAY['record_legal_pages_version', 'validate_legal_pages_text'] LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_trigger
+      WHERE tgrelid = 'public.legal_pages'::regclass AND tgname = sig AND tgenabled = 'O'
+    ) THEN
+      RAISE EXCEPTION
+        'POST-SQUASH HARDENING REGRESSED (Class F): trigger % on legal_pages is missing or disabled. A published legal text can change without a new version, or be empty, so a consent no longer names one text.', sig;
+    END IF;
+  END LOOP;
+  IF EXISTS (
+    SELECT 1 FROM public.legal_pages lp
+    WHERE lp.is_published AND lp.deleted_at IS NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM public.legal_page_versions v
+        WHERE v.slug = lp.slug AND v.version = lp.version
+          AND v.title = lp.title AND v.content_html = lp.content_html
+      )
+  ) THEN
+    RAISE EXCEPTION
+      'POST-SQUASH HARDENING REGRESSED (Class F): a published legal page has no version with its text. Save the page again, or backfill legal_page_versions.';
+  END IF;
+
   IF NOT has_function_privilege('supabase_auth_admin', 'public.custom_access_token_hook(jsonb)', 'EXECUTE') THEN
     RAISE EXCEPTION
-      'POST-SQUASH HARDENING REGRESSED (Class G): supabase_auth_admin lost EXECUTE on custom_access_token_hook. ALL logins will brick once GoTrue invokes the hook. Re-apply 20260607130000_custom_access_token_hook.';
+      'POST-SQUASH HARDENING REGRESSED (Class G): supabase_auth_admin lost EXECUTE on custom_access_token_hook. ALL logins will brick once GoTrue invokes the hook. Restore GRANT EXECUTE ... TO supabase_auth_admin.';
   END IF;
   IF NOT has_table_privilege('supabase_auth_admin', 'public.profiles', 'SELECT') THEN
     RAISE EXCEPTION
-      'POST-SQUASH HARDENING REGRESSED (Class G): supabase_auth_admin lost SELECT on profiles. The hook fails open: app_role claim silently absent, admins bounced off /admin. Re-apply 20260607130000_custom_access_token_hook.';
+      'POST-SQUASH HARDENING REGRESSED (Class G): supabase_auth_admin lost SELECT on profiles. The hook fails open: app_role claim silently absent, role routing falls back to the database. Restore GRANT SELECT ON public.profiles TO supabase_auth_admin.';
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_policies
@@ -257,33 +283,14 @@ BEGIN
       AND policyname = 'profiles_select_auth_admin'
   ) THEN
     RAISE EXCEPTION
-      'POST-SQUASH HARDENING REGRESSED (Class G): profiles_select_auth_admin policy missing. Under FORCE RLS the hook reads 0 rows and defaults everyone to standard: admins lose the claim and get bounced off /admin. Re-apply 20260607130000_custom_access_token_hook.';
+      'POST-SQUASH HARDENING REGRESSED (Class G): profiles_select_auth_admin policy missing. Under FORCE RLS the hook reads 0 rows and defaults everyone to standard: admins lose the claim and get bounced off /admin. Restore the policy: FOR SELECT TO supabase_auth_admin USING (true).';
   END IF;
   IF has_function_privilege('authenticated', 'public.custom_access_token_hook(jsonb)', 'EXECUTE')
      OR has_function_privilege('anon', 'public.custom_access_token_hook(jsonb)', 'EXECUTE') THEN
     RAISE EXCEPTION
-      'POST-SQUASH HARDENING REGRESSED (Class G): custom_access_token_hook is EXECUTE-able by anon/authenticated. Least privilege: only supabase_auth_admin may run it. Re-apply 20260607130000_custom_access_token_hook.';
+      'POST-SQUASH HARDENING REGRESSED (Class G): custom_access_token_hook is EXECUTE-able by anon/authenticated. Least privilege: only supabase_auth_admin may run it. Restore REVOKE EXECUTE ... FROM PUBLIC, anon, authenticated.';
   END IF;
 
-  -- ----- Class F/PUBLIC: log tables must NOT grant write to PUBLIC -----
-  -- PUBLIC is the implicit all-roles grant. anon/authenticated inheritance is already
-  -- covered by Class F above; this asserts the PUBLIC grantee directly so a fork's
-  -- pg_dump cannot silently re-open a PUBLIC write path. Migration 20260601010317.
-  FOREACH tbl IN ARRAY f_no_anon_no_auth_write_tables LOOP
-    IF EXISTS (
-      SELECT 1
-      FROM pg_class c
-      CROSS JOIN LATERAL aclexplode(c.relacl) acl
-      WHERE c.oid = tbl::regclass
-        AND acl.grantee = 0  -- 0 = PUBLIC
-        AND acl.privilege_type IN ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE')
-    ) THEN
-      RAISE EXCEPTION
-        'LOG-TABLE LEAST PRIVILEGE REGRESSED (Class F/PUBLIC): % grants write to PUBLIC. Re-apply 20260601010317_logging_audit_hardening_followups.', tbl;
-    END IF;
-  END LOOP;
-
-  -- ----- Class H: every SECURITY DEFINER function has an empty search_path (ADR-0101) -----
   FOR sig IN
     SELECT p.oid::regprocedure::text
     FROM pg_proc p
@@ -295,27 +302,58 @@ BEGIN
       'POST-SQUASH HARDENING REGRESSED (Class H): % is SECURITY DEFINER without an empty search_path.', sig;
   END LOOP;
 
-  -- ----- Class I: retention purge (ADR-0122) and upload cleanup are scheduled -----
-  -- pg_dump omits cron.job rows, so a squash silently stops the purge.
   FOREACH sig IN ARRAY ARRAY[
     'purge-system-logs', 'purge-integration-logs', 'purge-analytics-events',
-    'purge-email-logs', 'purge-email-events', 'cleanup-orphan-user-files'
+    'purge-email-logs', 'purge-email-events', 'cleanup-orphan-user-files',
+    'purge-organization-invitations'
   ] LOOP
     IF NOT EXISTS (SELECT 1 FROM cron.job WHERE jobname = sig AND active) THEN
       RAISE EXCEPTION
-        'POST-SQUASH HARDENING REGRESSED (Class I): cron job % is missing or inactive. Re-apply 20261222045600_reapply_after_squash and 20261222060000_restore_upload_cleanup_job.', sig;
+        'POST-SQUASH HARDENING REGRESSED (Class I): cron job % is missing or inactive. Schedule it again with cron.schedule (ADR-0122).', sig;
     END IF;
   END LOOP;
 
-  -- ----- Class J: settings the code requires exist without the seed -----
-  -- pg_dump --schema-only omits rows; getBrand() throws without app_name.
   FOREACH sig IN ARRAY ARRAY['app_name', 'email_welcome_enabled'] LOOP
     IF NOT EXISTS (SELECT 1 FROM public.app_settings WHERE key = sig AND deleted_at IS NULL) THEN
       RAISE EXCEPTION
-        'POST-SQUASH HARDENING REGRESSED (Class J): app_settings row % is missing. Re-apply the insert in 20261222045600_reapply_after_squash.', sig;
+        'POST-SQUASH HARDENING REGRESSED (Class J): app_settings row % is missing. Insert it again with its default value.', sig;
     END IF;
   END LOOP;
 
-  RAISE NOTICE 'Post-squash hardening verified: Class A locked, Class B % policies, Class C role-scoped, Class D1 locked (%), Class D2 anon-dropped/auth-kept (%), Class E anon-preserved (%), Class F log-tables write-locked (anon/auth + PUBLIC, %), Class G access-token-hook primitives intact, Class H search_path empty, Class I retention scheduled, Class J required settings present.',
-    realtime_policy_count, array_length(d1_no_anon_no_auth, 1), array_length(d2_no_anon_keep_auth, 1), array_length(e_keep_anon, 1), array_length(f_no_anon_no_auth_write_tables, 1);
+  FOREACH sig IN ARRAY ARRAY[
+    'on_auth_user_created', 'on_auth_user_email_changed',
+    'on_auth_user_password_changed', 'on_auth_user_email_confirmed',
+    'on_auth_user_email_change_requested',
+    'on_auth_user_created_confirmed', 'on_auth_user_first_confirmed',
+    'on_auth_user_email_proved'
+  ] LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_trigger
+      WHERE tgrelid = 'auth.users'::regclass AND tgname = sig AND NOT tgisinternal
+    ) THEN
+      RAISE EXCEPTION
+        'POST-SQUASH HARDENING REGRESSED (Class K): trigger % on auth.users is missing. Profiles stop following their auth user, a password outlives the proof of the email, or sign-ups, password changes and email changes leave no audit row.', sig;
+    END IF;
+  END LOOP;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_trigger
+    WHERE tgrelid = 'auth.sessions'::regclass
+      AND tgname = 'on_auth_session_created' AND NOT tgisinternal
+  ) THEN
+    RAISE EXCEPTION
+      'POST-SQUASH HARDENING REGRESSED (Class K): trigger on_auth_session_created on auth.sessions is missing. Sign-ins leave no audit row.';
+  END IF;
+
+  FOREACH sig IN ARRAY ARRAY['files', 'temp', 'avatars', 'app-assets'] LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM storage.buckets
+      WHERE id = sig AND file_size_limit IS NOT NULL AND allowed_mime_types IS NOT NULL
+    ) THEN
+      RAISE EXCEPTION
+        'POST-SQUASH HARDENING REGRESSED (Class L): bucket % is missing or accepts any size or type. Insert it again with its limits.', sig;
+    END IF;
+  END LOOP;
+
+  RAISE NOTICE 'Post-squash hardening verified: Class A locked, Class B % policies, Class C role-scoped, Class D1 locked (%), Class D2 anon-dropped/auth-kept (%), Class E anon-preserved (%), Class F tables read-only for browser roles and evidence append-only, Class G access-token-hook primitives intact, Class H search_path empty, Class I retention scheduled, Class J required settings present, Class K auth triggers present, Class L bucket limits present.',
+    realtime_policy_count, array_length(d1_no_anon_no_auth, 1), array_length(d2_no_anon_keep_auth, 1), array_length(e_keep_anon, 1);
 END $$;

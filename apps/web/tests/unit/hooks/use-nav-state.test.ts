@@ -1,13 +1,3 @@
-/**
- * Unit tests for useNavState() area resolution.
- *
- * @priority P1
- * @type Unit
- * @critical-path No
- * @runtime <1s
- * @dependencies next/navigation (mocked)
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook } from "@testing-library/react";
 
@@ -29,16 +19,15 @@ describe("useNavState area resolution", () => {
 
   it("admin in the admin area resolves to admin twins", () => {
     const s = navState("/admin/users", "admin");
-    // accountUrl includes the default tab so the avatar menu lands on the profile tab directly
     expect(s.accountUrl).toBe(`${ADMIN_ROUTES.account}/${DEFAULT_ACCOUNT_TAB}`);
     expect(s.dashboardUrl).toBe(ADMIN_ROUTES.dashboard);
     expect(s.isOnAdmin).toBe(true);
   });
 
   it("admin in the portal area stays in the portal (current area wins over role)", () => {
-    const s = navState("/portal/dashboard", "admin");
+    const s = navState("/portal", "admin");
     expect(s.accountUrl).toBe(`${PORTAL_ROUTES.account}/${DEFAULT_ACCOUNT_TAB}`);
-    expect(s.dashboardUrl).toBe(PORTAL_ROUTES.dashboard);
+    expect(s.dashboardUrl).toBe(PORTAL_ROUTES.home);
   });
 
   it("admin on a neutral page falls back to the admin home area by role", () => {
@@ -55,7 +44,7 @@ describe("useNavState area resolution", () => {
 
   it("standard user always resolves to the portal twins (with default tab)", () => {
     const expected = `${PORTAL_ROUTES.account}/${DEFAULT_ACCOUNT_TAB}`;
-    expect(navState("/portal/dashboard", "standard").accountUrl).toBe(expected);
+    expect(navState("/portal", "standard").accountUrl).toBe(expected);
     expect(navState("/", "standard").accountUrl).toBe(expected);
     expect(navState("/legal/privacy", "standard").accountUrl).toBe(expected);
   });
@@ -67,9 +56,17 @@ describe("useNavState area resolution", () => {
   });
 
   it("standard user inside the portal sees no switcher links (already there)", () => {
-    const s = navState("/portal/dashboard", "standard");
+    const s = navState("/portal", "standard");
     expect(s.showAdminLink).toBe(false);
     expect(s.showPortalLink).toBe(false);
+  });
+
+  it("keeps the Dashboard link inside the organization that is open", () => {
+    const open = "/portal/o/0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10";
+    expect(navState(open, "standard").dashboardUrl).toBe(open);
+    expect(navState(`${open}/anything`, "standard").dashboardUrl).toBe(open);
+    expect(navState("/portal/account/profile", "standard").dashboardUrl).toBe(PORTAL_ROUTES.home);
+    expect(navState("/portal/o/not-an-id", "standard").dashboardUrl).toBe(PORTAL_ROUTES.home);
   });
 
   it("admin inside the admin area sees no switcher links (Portal is standard-only, already in admin)", () => {

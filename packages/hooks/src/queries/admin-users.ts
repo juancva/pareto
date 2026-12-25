@@ -1,52 +1,49 @@
-/**
- * Admin users entity: raw types, DTO, mapper, and queryOptions factory.
- *
- * NO "use client" directive — this module is imported by both Server Components
- * (for prefetch) and the browser hook (use-admin-users.ts). The client receives
- * the Supabase client as an argument; this module never imports next/headers or
- * any cookie-bound server client (monorepo-import-guard).
- */
 import { queryOptions } from "@tanstack/react-query";
+import { z } from "zod/v4";
 import type { ParetoClient } from "@repo/db/types";
 import { toAppError } from "@repo/db/errors";
+import { parseReply } from "@repo/db/parse-reply";
 import { getPublicStorageUrl, STORAGE_BUCKETS } from "@repo/db/storage";
-import type { PaginatedOffsetEnvelope } from "@repo/types";
+import { APP_ROLES, type AppRole } from "@repo/types/auth";
 
 import { adminUsersKeys } from "../query-keys/admin";
 import { CACHE_TIERS } from "../query-config";
+import { offsetPageOf } from "./page-schemas";
 
-// ─── Raw shape (snake_case, mirrors get_admin_users RPC) ─────────────────────
+const adminUserSchema = z.object({
+  id: z.string(),
+  email: z.string(),
+  first_name: z.string().nullable(),
+  last_name: z.string().nullable(),
+  avatar_url: z.string().nullable(),
+  app_role: z.enum(APP_ROLES),
+  is_active: z.boolean(),
+  created_at: z.string(),
+  updated_at: z.string(),
+  deactivated_at: z.string().nullable(),
+  last_sign_in_at: z.string().nullable(),
+  last_active_at: z.string().nullable(),
+});
 
-/** Raw shape from get_admin_users RPC (snake_case). */
-interface AdminUserRaw {
-  id: string;
-  email: string;
-  first_name: string | null;
-  last_name: string | null;
-  avatar_url: string | null;
-  app_role: "admin" | "standard";
-  org_role: "owner" | "admin" | "member";
-  is_active: boolean;
-  created_at: string;
-  updated_at: string;
-  deactivated_at: string | null;
-  last_sign_in_at: string | null;
-  last_active_at: string | null;
-}
+const adminUserPageSchema = offsetPageOf(adminUserSchema);
 
-// ─── DTO (camelCase, public contract) ────────────────────────────────────────
+export const savedUserSchema = z.object({ id: z.string(), updated_at: z.string() });
 
-/** CamelCase DTO for UI consumption. */
+export const userStatusChangeSchema = z.object({
+  status: z.enum(["ok", "no_change"]),
+  user_id: z.string(),
+});
+
 export interface AdminUser {
   id: string;
   email: string;
   firstName: string | null;
   lastName: string | null;
   avatarUrl: string | null;
-  appRole: "admin" | "standard";
-  orgRole: "owner" | "admin" | "member";
+  appRole: AppRole;
   isActive: boolean;
   createdAt: string;
+  updatedAt: string;
   deactivatedAt: string | null;
   lastSignInAt: string | null;
   lastActiveAt: string | null;
@@ -60,8 +57,6 @@ export interface AdminUsersResponse {
   totalPages: number;
 }
 
-/** Parameters for admin users query. All fields are optional: callers
- *  may invoke useAdminUsers() with no arguments. */
 export interface AdminUsersParams {
   page?: number;
   pageSize?: number;
@@ -72,9 +67,7 @@ export interface AdminUsersParams {
   sortDir?: string | null;
 }
 
-// ─── Mapper ──────────────────────────────────────────────────────────────────
-
-export function toAdminUser(raw: AdminUserRaw, client: ParetoClient): AdminUser {
+function toAdminUser(raw: z.infer<typeof adminUserSchema>, client: ParetoClient): AdminUser {
   return {
     id: raw.id,
     email: raw.email,
@@ -84,29 +77,15 @@ export function toAdminUser(raw: AdminUserRaw, client: ParetoClient): AdminUser 
       ? getPublicStorageUrl(client, STORAGE_BUCKETS.AVATARS, raw.avatar_url, raw.updated_at)
       : null,
     appRole: raw.app_role,
-    orgRole: raw.org_role,
     isActive: raw.is_active,
     createdAt: raw.created_at,
+    updatedAt: raw.updated_at,
     deactivatedAt: raw.deactivated_at,
     lastSignInAt: raw.last_sign_in_at,
     lastActiveAt: raw.last_active_at,
   };
 }
 
-// ─── queryOptions factory ─────────────────────────────────────────────────────
-
-/**
- * Canonical queryOptions factory for the admin users list.
- *
- * Accepts a ParetoClient so callers decide the client type:
- *  - Server Component (RSC):  pass the cookie-bound server client for prefetch.
- *  - Browser hook:            pass createClient() from @repo/db.
- *
- * Param normalization (defaults) lives HERE so the queryKey produced for the
- * server prefetch is identical to the one the browser useQuery produces. If the
- * page reads the same nuqs searchParams the table does, the prefetch hits the
- * exact same cache slot and hydration is a no-op (no skeleton, no refetch).
- */
 export function adminUsersQueryOptions(client: ParetoClient, params?: AdminUsersParams) {
   const filters = {
     page: params?.page ?? 1,
@@ -132,21 +111,15 @@ export function adminUsersQueryOptions(client: ParetoClient, params?: AdminUsers
       });
       if (error) throw toAppError(error);
 
-      // RPC returns Json (generated types have no signature for this envelope shape).
-      const raw = data as unknown as PaginatedOffsetEnvelope<AdminUserRaw>;
+      const page = parseReply(adminUserPageSchema, data, "get_admin_users");
       return {
-        users: (raw.data ?? []).map((r: AdminUserRaw) => toAdminUser(r, client)),
-        total: raw.total ?? 0,
-        page: raw.page ?? 0,
-        pageSize: raw.page_size ?? 0,
-        totalPages: raw.total_pages ?? 0,
+        users: page.data.map((row) => toAdminUser(row, client)),
+        total: page.total,
+        page: page.page,
+        pageSize: page.page_size,
+        totalPages: page.total_pages,
       };
     },
-    // S4-S01: FRESH tier (30s), not REALTIME (0ms). The Realtime broadcast in the
-    // hook is the freshness source (invalidates on user_updated). staleTime is the
-    // failsafe window when realtime is missed (channel reconnect in flight, network
-    // blip). REALTIME (0ms) would cause double-invalidation: every remount and
-    // window-focus refetches independently of realtime.
     staleTime: CACHE_TIERS.FRESH,
     placeholderData: (prev) => prev,
   });

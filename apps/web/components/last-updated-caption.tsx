@@ -1,3 +1,5 @@
+"use client";
+
 import { History } from "lucide-react";
 import {
   cn,
@@ -5,25 +7,20 @@ import {
   type FormatUpdatedAtPhraseOptions,
   type UpdatedAtPhraseLayout,
 } from "@repo/utils";
+import { useIsHydrated } from "@/lib/hooks/use-is-hydrated";
+import { useViewerTimeZone } from "@/lib/hooks/use-viewer-time-zone";
 
 export type LastUpdatedCaptionProps = {
   updatedAt: string | null;
   updatedByName?: string | null;
-  /** Whether to include the "by {name}" clause even if updatedByName is present. Default true. */
   showBy?: boolean;
-  /** "admin" produces "Last updated on {date}", "public" produces "Last updated: {date}". Default "admin". */
   layout?: UpdatedAtPhraseLayout;
   mode?: FormatUpdatedAtPhraseOptions["mode"];
   absolutePreset?: FormatUpdatedAtPhraseOptions["absolutePreset"];
-  thresholdDays?: number;
   showIcon?: boolean;
   className?: string;
 };
 
-/**
- * Muted caption with optional history icon: "Last updated …" or "Not yet saved."
- * Copy and formatting come from `@repo/utils` `formatUpdatedAtPhrase`.
- */
 export function LastUpdatedCaption({
   updatedAt,
   updatedByName,
@@ -31,16 +28,17 @@ export function LastUpdatedCaption({
   layout = "admin",
   mode = "auto",
   absolutePreset = "datetime",
-  thresholdDays,
   showIcon = true,
   className,
 }: LastUpdatedCaptionProps) {
+  const isHydrated = useIsHydrated();
+  const timeZone = useViewerTimeZone();
   const phrase = formatUpdatedAtPhrase(updatedAt, {
-    mode,
+    mode: isHydrated ? mode : "absolute",
     absolutePreset,
     updatedBy: showBy ? updatedByName : undefined,
-    thresholdDays,
     layout,
+    timeZone,
   });
 
   return (

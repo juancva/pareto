@@ -64,9 +64,8 @@ deleted_by uuid        REFERENCES auth.users(id)
 
 ```sql
 -- Auto-update trigger (one reusable fn, applied per table)
-CREATE OR REPLACE FUNCTION update_updated_at()
-RETURNS TRIGGER AS $$ BEGIN NEW.updated_at = now(); RETURN NEW; END; $$ LANGUAGE plpgsql;
-CREATE TRIGGER set_orders_updated_at BEFORE UPDATE ON orders FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+-- public.set_updated_at() already exists in the baseline; do not create another one
+CREATE TRIGGER set_orders_updated_at BEFORE UPDATE ON orders FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 ```
 
 ⚠️ **Trigger gotcha, `profiles` from `auth.users`:** omitting `created_by`/`updated_by` in the INSERT causes silent "Database error creating new user". Always include them, set to `NEW.id`.
@@ -88,21 +87,25 @@ is_active boolean DEFAULT true
 -- ✅ TEXT + CHECK: add values by altering constraint (reversible)
 role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin', 'seller'))
 -- ❌ ENUM: adding values is irreversible
+-- ❌ One boolean per role (is_owner, is_admin): stores combinations that must not exist
 
--- ✅ Money: integer cents (Stripe-native) or DECIMAL
-price_cents INTEGER NOT NULL DEFAULT 0
+-- ✅ Money: whole cents in BIGINT (Stripe-native) or DECIMAL
+price_cents BIGINT NOT NULL DEFAULT 0
+-- ❌ INTEGER: overflows at 2,147,483,647 cents, about 21.5 million COP
 -- ❌ FLOAT: 0.1 + 0.2 ≠ 0.3
 ```
 
 Financial records are **append-only**, never UPDATE amounts; INSERT corrections referencing the original.
 
 **Status transitions, one owner per change:**
+
 ```sql
 -- ✅ Guard allowed-from in WHERE; 0 rows = illegal transition
 UPDATE invoices SET status = 'paid', paid_at = now()
 WHERE id = $1 AND status IN ('sent', 'overdue');
 -- ❌ Scattered inline writes: when the rule changes you hunt every caller
 ```
+
 Route transitions through ONE owning RPC per business action (`mark_invoice_paid`).
 
 **Computed fields:** derive on read by default. Store only when: proven hot, single owning trigger, backfill migration exists, stale-data risk documented. Prefer `GENERATED ALWAYS AS ... STORED` for pure single-table formulas.
@@ -119,7 +122,7 @@ Route transitions through ONE owning RPC per business action (`mark_invoice_paid
 
 Hard delete: super-admin RPC only, explicit human authorization + audit log entry before execution.
 Exceptions: ephemeral data (OTP/session tokens), GDPR post-retention PII, dev seed cleanup.
-`is_active` is computed: `deactivated_at IS NULL`. Never store a boolean `is_active`.
+New tables derive active state from `deactivated_at IS NULL` and store no `is_active` boolean. `profiles` is the exception: it stores `is_active` next to `deactivated_at`. Only `deactivate_user()` and `reactivate_user()` write that pair. `protect_profile_fields()` rejects a direct write from any role except `service_role`.
 
 ---
 
@@ -127,11 +130,13 @@ Exceptions: ephemeral data (OTP/session tokens), GDPR post-retention PII, dev se
 
 Every FK requires explicit `ON DELETE`. Document reasoning in the migration.
 
-| Relationship | ON DELETE |
-|---|---|
-| Junction tables, files, versions | CASCADE |
-| Financial records | RESTRICT |
-| Audit `_by` columns | SET NULL |
+| Relationship                     | ON DELETE |
+| -------------------------------- | --------- |
+| Junction tables, files, versions | CASCADE   |
+| Financial records                | RESTRICT  |
+| Audit `_by` columns              | SET NULL  |
+
+⚠️ `SET NULL` on an append-only table reaches the trigger as an update. `enforce_append_only()` lets it through only for `user_id`, `created_by` and `published_by`, and only when that user no longer exists. If a new append-only table references a user from another column, add the column there, or deleting the user fails (ADR-0085). `audit_logs` is the exception: its `user_id` has no foreign key and never changes, so the row still says who acted after that user is deleted.
 
 ⚠️ PostgreSQL CASCADE fires on hard DELETE only, soft-delete cascades require explicit AFTER UPDATE triggers.
 
@@ -145,7 +150,7 @@ Every FK requires explicit `ON DELETE`. Document reasoning in the migration.
 -- ✅ SECURITY INVOKER (preferred, runs as caller, inherits RLS)
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = pg_catalog, public
 
--- ✅ SECURITY DEFINER (bypass RLS): empty path, fully qualify all refs (ADR-0101)
+-- ✅ SECURITY DEFINER (bypass RLS): empty path, fully qualify all refs
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 -- body: public.table, pg_catalog.now(), auth.uid(), no unqualified refs
 
@@ -155,7 +160,12 @@ GRANT EXECUTE ON FUNCTION public.my_fn() TO service_role;
 
 ⚠️ `REVOKE FROM authenticated` alone is insufficient, `authenticated` inherits grants on `PUBLIC`. Always revoke `PUBLIC` first.
 
+Why the empty path: a function that searches `pg_temp` can be tricked with a temporary object of the expected name. A name without its schema fails when the function runs, not when it is created, so test it. To fix an old function use `ALTER FUNCTION ... SET search_path = ''`, which leaves the body alone.
+
+**Internal functions:** check the caller with `public.assert_internal_role(p_allow_direct)`, never by hand. It accepts `service_role`, `supabase_admin` and `postgres`, and rejects `NULL`. Pass `p_allow_direct => true` only for functions that seeds, migrations or scheduled jobs call: a direct psql connection reports its role as `'none'`, not `NULL` or `'postgres'`. That value is specific to Supabase, so check it again when you upgrade Postgres or the CLI.
+
 **Altering a function safely:**
+
 ```sql
 -- ✅ Return-type or signature change: DROP old signature, recreate, re-GRANT
 DROP FUNCTION IF EXISTS public.my_fn(uuid, text);  -- exact OLD signature
@@ -171,29 +181,37 @@ DROP removes all grants, always re-GRANT after. Use `RETURNS TABLE(...)` over `R
 
 ## Migration Safety
 
-| Risk | Operations | Action |
-|---|---|---|
-| SAFE | Add nullable col, index, table | Deploy directly |
-| CAUTION | NOT NULL, type change, constraint | 3-step: add-nullable → backfill → constrain |
-| DESTRUCTIVE | Drop col/table, rename | Explicit human authorization required |
+| Risk        | Operations                        | Action                                      |
+| ----------- | --------------------------------- | ------------------------------------------- |
+| SAFE        | Add nullable col, index, table    | Deploy directly                             |
+| CAUTION     | NOT NULL, type change, constraint | 3-step: add-nullable → backfill → constrain |
+| DESTRUCTIVE | Drop col/table, rename            | Explicit human authorization required       |
 
 **File naming:** `YYYYMMDDHHMMSS_{action}_{object}.sql` (UTC). Generate: `date -u +%Y%m%d%H%M%S`.
 
 **Before any migration:** check `pg_policies` for RLS dependencies, `pg_depend` for column deps, FK references if dropping.
 
+**A migration that rewrites rows** is tested on rows in the old shape, inserted before it runs. CI migrates before it seeds, so a wrong rewrite can still pass there.
+
 **New object grants** (Supabase 2026: no auto-grant to Data API):
+
 ```sql
--- ✅ Every new table: enable RLS + explicit grants; missing = 404 / 42501
+-- ✅ Every new table: enable and force RLS + explicit grants; missing = 404 / 42501. Clients only read
 ALTER TABLE public.your_table ENABLE ROW LEVEL SECURITY;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.your_table TO authenticated, service_role;
+ALTER TABLE public.your_table FORCE ROW LEVEL SECURITY;
+GRANT SELECT ON TABLE public.your_table TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.your_table TO service_role;
 -- anon ONLY with a matching anon-facing RLS policy
 
 -- ✅ New RPC: EXECUTE is no longer auto-granted
-REVOKE EXECUTE ON FUNCTION public.your_fn(...) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION public.your_fn(...) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.your_fn(...) TO authenticated;
 ```
 
+No client role writes to a table: `authenticated` only reads, `anon` reads only `app_settings` and `legal_pages`, and neither role reads the columns of those two that say who edited (`created_by`, `updated_by`, `deleted_by`). Their `SELECT` is granted per column, so grant each new column too. Every write goes through a function (ADR-0140). `table-privileges.integration.test.ts` fails on any other table grant, and `editor-columns.integration.test.ts` when those columns become readable.
+
 **RLS helper function dependency:**
+
 ```sql
 SELECT policyname, tablename FROM pg_policies
 WHERE qual::text ~* 'fn_name' OR with_check::text ~* 'fn_name';
@@ -235,7 +253,8 @@ SELECT al.id FROM audit_logs al JOIN profiles p ON al.user_id = p.id WHERE p.fir
 
 Other: N+1 (loop query → JOIN or `.in()` ≤100), `select('*')` (name columns), `DISTINCT` (fix the JOIN), UPDATE/DELETE without WHERE, `COUNT(*)` for existence (use `LIMIT 1`).
 
-**Silent RLS UPDATE failure** (ADR-0072):
+**Silent RLS UPDATE failure**:
+
 ```ts
 // ❌ RLS block → HTTP 200 + empty array; error is null
 // ✅ Chain .select('id').single() to detect zero-row update
@@ -248,13 +267,13 @@ if (error || !updated) throw new Error('Update failed or blocked by RLS');
 
 ## Count Strategies
 
-| Scenario | Strategy |
-|---|---|
-| Offset pagination | `COUNT(*) OVER()`, single query |
-| Cursor first page + filters | Separate `COUNT(*)`, cache in frontend, reset on filter change |
+| Scenario                      | Strategy                                                                         |
+| ----------------------------- | -------------------------------------------------------------------------------- |
+| Offset pagination             | Count the matching rows in a CTE, then clamp the page (`get_admin_users`)        |
+| Cursor first page + filters   | Separate `COUNT(*)`, cache in frontend, reset on filter change                   |
 | Cursor first page, no filters | `pg_class.reltuples` (instant); fallback `COUNT(*)` if result `< 0` (unANALYZEd) |
-| Cursor subsequent pages | Skip; return `null` |
-| Existence check | `SELECT 1 ... LIMIT 1`, never `COUNT(*)` |
+| Cursor subsequent pages       | Skip; return `null`                                                              |
+| Existence check               | `SELECT 1 ... LIMIT 1`, never `COUNT(*)`                                         |
 
 ---
 
@@ -307,9 +326,13 @@ CREATE TABLE idempotency_keys (key text PRIMARY KEY, result jsonb, created_at ti
 -- ✅ Partial UNIQUE for soft-delete-aware dedup
 CREATE UNIQUE INDEX unique_active_sub ON subscriptions(user_id) WHERE deleted_at IS NULL;
 
--- ✅ Optimistic locking: 0 rows updated = conflict
-UPDATE products SET title=$1, version=version+1 WHERE id=$2 AND version=$3;
 ```
+
+When two people can edit the same row, detect the conflict with the `updated_at` the form loaded:
+
+- The RPC takes `p_expected_updated_at timestamptz DEFAULT NULL`, reads the row `FOR UPDATE`, and raises `concurrent_modification` with `ERRCODE = '40001'` when the values differ. Copy `admin_update_user_profile`. When the form can also create the row, no value means "I saw no row": compare with `IS DISTINCT FROM` and take an advisory lock on the key first, because there is no row to lock yet. Copy `upsert_legal_page`.
+- The form keeps the `updated_at` from when the edit started, not the newest one that Realtime brings. After its own save it continues from the `updated_at` that the RPC returned. Copy `apps/web/lib/hooks/use-save-user.ts`.
+- `toAppError` and `withAction` already turn `40001` into a message for the user.
 
 Handle `23505` (unique violation) with a user-friendly message, not a raw DB error.
 
@@ -317,12 +340,14 @@ Handle `23505` (unique violation) with a user-friendly message, not a raw DB err
 
 ## Validation: Defense in Depth
 
-| Layer | Tool | When |
-|---|---|---|
-| UX feedback | Zod (app) | Format, required, range |
-| Single-column integrity | CHECK constraint | Enum values, non-empty, range |
-| Cross-table business rules | BEFORE trigger | Queries other tables, raises exception |
-| Row-level access | RLS | Who can read/write |
+| Layer                      | Tool             | When                                   |
+| -------------------------- | ---------------- | -------------------------------------- |
+| UX feedback                | Zod (app)        | Format, required, range                |
+| Single-column integrity    | CHECK constraint | Enum values, non-empty, range          |
+| Cross-table business rules | BEFORE trigger   | Queries other tables, raises exception |
+| Row-level access           | RLS              | Who can read/write                     |
+
+`TRIM` text input before you check it for emptiness: `' '` is not equal to `''`.
 
 If data corruption equals financial loss, enforce at DB layer. Both layers must agree.
 
@@ -330,7 +355,7 @@ If data corruption equals financial loss, enforce at DB layer. Both layers must 
 
 ## Trigger Naming
 
-`set_{table}_{field}` | `sync_{data}_to_{dest}` | `validate_{constraint}` | `enforce_{policy}` | `broadcast_{table}_{change}`
+`set_{table}_{field}` | `sync_{data}_to_{dest}` | `validate_{constraint}` | `enforce_{policy}` | `broadcast_{table}_{change}` | `on_auth_user_{event}` / `on_auth_session_{event}` (triggers on `auth` tables)
 
 ```sql
 -- ✅ WHEN clause: skip when irrelevant column unchanged
@@ -339,9 +364,13 @@ CREATE TRIGGER validate_status_transition BEFORE UPDATE ON orders FOR EACH ROW
 -- ❌ CREATE TRIGGER trg1 ... EXECUTE FUNCTION update_stuff();
 ```
 
-One function per purpose; reuse across tables (`update_updated_at()` on every table).
+One function per purpose; reuse across tables (`set_updated_at()`).
 
 ---
+
+## Tables Written on Every Request
+
+`user_activity` is its own table, not a column in `profiles`: updating `profiles` on each request would rewrite its search indexes every time. It has `fillfactor = 80` and no secondary index, so updates stay in place. Do not add an index on `last_active_at` to sort by it. Three times depend on each other: `touch_user_activity()` writes at most once a minute, the heartbeat calls it every 60 seconds, and the "active now" dot lasts 2 minutes. Keep the dot longer than the heartbeat, or it blinks.
 
 ## Batch Limits
 
@@ -362,4 +391,18 @@ Enforce `minLength >= 3` for pg_trgm inputs. `immutable_unaccent()` is orthogona
 
 ## Event Logging
 
-Three log tables: `analytics_events` (business), `audit_log` (compliance), `system_logs` (debugging). DDL + when-to-log matrix: ADR-0001 (logging tables) + the event-logging migration. Retention policy: ADR-0122.
+| Table                        | Holds                                    | Retention (ADR-0122) |
+| ---------------------------- | ---------------------------------------- | -------------------- |
+| `audit_logs`                 | Who changed what; append-only            | Kept                 |
+| `system_logs`                | Server errors and debug events           | 90 days              |
+| `integration_logs`           | Calls to external services               | 90 days              |
+| `analytics_events`           | Business events                          | 180 days             |
+| `email_logs`, `email_events` | Emails sent, delivery events from Resend | 180 days             |
+
+`organization_invitations` follow the same ADR: 90 days after they were answered, withdrawn or expired.
+
+Write through the `log_*` RPCs, not with a direct INSERT. The exception is an RPC that writes its own audit row: [backend-layers.md](backend-layers.md) § Mutation routing and audit. App wrappers: [observability-logging.md](observability-logging.md).
+
+The append-only trigger allows a delete only when the transaction sets `app.purge_context`, and only on the tables that expire. Only the purge functions set it. This is safe because clients have no `DELETE` grant on those tables: never add one.
+
+`audit_logs` is kept forever and holds the ids of who acted, deleted users included (ADR-0142), IP addresses, and full email addresses after an admin changes one, so an erasure request must also cover it and `user_consents`. How long to keep it is a decision of each fork with its lawyer. That is not built: a fork under GDPR adds it before it has real users.

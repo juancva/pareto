@@ -3,30 +3,21 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
 import { toAppError } from "@repo/db/errors";
-import { adminUsersKeys } from "@repo/hooks";
-import { reportError } from "@/lib/observability";
+import { parseReply } from "@repo/db/parse-reply";
+import { adminUsersKeys, savedUserSchema } from "@repo/hooks";
+import { unwrapAction } from "@/lib/actions/types";
+import { reportFailure } from "@/lib/errors/report-failure";
 import { changeUserEmailAction } from "@/lib/admin/server-actions";
-import { adminActionErrorMessage } from "@/lib/admin/errors";
-
-/* ------------------------------------------------------------------ */
-/*  useAdminUpdateProfile                                               */
-/* ------------------------------------------------------------------ */
 
 interface UpdateProfileInput {
   userId: string;
-  firstName: string;
-  lastName: string;
-  /** Storage path (e.g. `{userId}/avatar.webp`), or undefined to leave unchanged. */
+  expectedUpdatedAt: string;
+  firstName?: string;
+  lastName?: string;
   avatarUrl?: string;
-  /** When true, sets avatar_url to NULL in the DB. */
   clearAvatar?: boolean;
 }
 
-/**
- * Admin updates another user's profile via `admin_update_user_profile` RPC.
- * Audit logging is server-side (inside the RPC, atomic with the UPDATE) so
- * it cannot be bypassed by closing the tab between the response and onSuccess.
- */
 export function useAdminUpdateProfile() {
   const queryClient = useQueryClient();
 
@@ -39,47 +30,32 @@ export function useAdminUpdateProfile() {
         p_last_name: input.lastName,
         p_avatar_url: input.avatarUrl,
         p_clear_avatar: input.clearAvatar ?? false,
+        p_expected_updated_at: input.expectedUpdatedAt,
       });
       if (error) throw toAppError(error);
-      return data;
+      return parseReply(savedUserSchema, data, "admin_update_user_profile");
     },
-    onSuccess: () => {
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
     },
-    onError: (err) => reportError(err),
+    onError: (err) => reportFailure("admin.update-profile", err),
   });
 }
-
-/* ------------------------------------------------------------------ */
-/*  useAdminUpdateEmail                                                 */
-/* ------------------------------------------------------------------ */
 
 interface UpdateEmailInput {
   userId: string;
   newEmail: string;
+  expectedUpdatedAt: string;
 }
 
-/**
- * Calls the changeUserEmailAction Server Action, which uses the service role
- * to update the user's email via auth.admin.updateUserById().
- */
 export function useAdminUpdateEmail() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (input: UpdateEmailInput) => {
-      const result = await changeUserEmailAction({
-        userId: input.userId,
-        newEmail: input.newEmail,
-      });
-      if (result.error) {
-        throw new Error(adminActionErrorMessage(result.error));
-      }
-      return result.data;
-    },
-    onSuccess: () => {
+    mutationFn: async (input: UpdateEmailInput) => unwrapAction(await changeUserEmailAction(input)),
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
     },
-    onError: (err) => reportError(err),
+    onError: (err) => reportFailure("admin.update-email", err),
   });
 }

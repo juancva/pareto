@@ -1,13 +1,3 @@
-/**
- * Unit tests for Zod password schemas in @repo/validators.
- * P0 — schema validation guards auth RPCs; failures here mean bad data reaches the server.
- *
- * Zod v4 is used (import from "zod/v4" in source).
- * passwordSchema enforces: min 8 chars, uppercase, lowercase, digit, max 72 (bcrypt limit).
- * signUpSchema and updatePasswordSchema add cross-field confirmPassword matching.
- * emailSchema is tested via loginSchema and signUpSchema (both include it).
- */
-
 import { describe, it, expect } from "vitest";
 import {
   emailSchema,
@@ -23,13 +13,10 @@ import {
 const VALID_PASSWORD = "Secure1Pass";
 const VALID_EMAIL = "maria.garcia@example.com";
 
-/** First validation message Zod reports for a password input, or undefined if it passes. */
 function firstPasswordMessage(input: string): string | undefined {
   const r = passwordSchema.safeParse(input);
   return r.success ? undefined : r.error.issues[0]?.message;
 }
-
-// ─── emailSchema ─────────────────────────────────────────────────────────────
 
 describe("emailSchema", () => {
   it("accepts a valid email address", () => {
@@ -58,8 +45,6 @@ describe("emailSchema", () => {
   });
 });
 
-// ─── passwordSchema ──────────────────────────────────────────────────────────
-
 describe("passwordSchema", () => {
   it("accepts a valid strong password", () => {
     expect(passwordSchema.safeParse(VALID_PASSWORD).success).toBe(true);
@@ -69,7 +54,6 @@ describe("passwordSchema", () => {
     expect(passwordSchema.safeParse("Abcde1fg").success).toBe(true);
   });
 
-  // S1-S13: bcrypt silently truncates at 72 bytes; cap at 72 to surface the limit
   it("accepts a password at exactly 72 characters (boundary: bcrypt max)", () => {
     const long = "Aa1" + "x".repeat(69);
     expect(passwordSchema.safeParse(long).success).toBe(true);
@@ -116,11 +100,6 @@ describe("passwordSchema", () => {
     expect(passwordSchema.safeParse("Secure1P@ss!").success).toBe(true);
   });
 
-  // ── Message contract (regression: short passwords showed a misleading "whitespace" error) ──
-  // The live requirements checklist owns complexity feedback; the schema deliberately has NO
-  // explicit min(8) message. Empty -> "required"; any other failure -> generic "does not meet
-  // all requirements" (which the UI renders as a header above the checklist). Never "whitespace".
-
   it("reports 'Password is required' for an empty string", () => {
     expect(firstPasswordMessage("")).toBe("Password is required");
   });
@@ -150,8 +129,6 @@ describe("passwordSchema", () => {
   });
 });
 
-// ─── loginSchema ─────────────────────────────────────────────────────────────
-
 describe("loginSchema", () => {
   it("passes with valid email and any non-empty password", () => {
     const result = loginSchema.safeParse({
@@ -162,7 +139,6 @@ describe("loginSchema", () => {
   });
 
   it("does NOT enforce password strength rules (login only checks non-empty)", () => {
-    // loginSchema uses z.string().min(1) for password — not passwordSchema
     const result = loginSchema.safeParse({
       email: VALID_EMAIL,
       password: "weak",
@@ -185,8 +161,6 @@ describe("loginSchema", () => {
     expect(result.success).toBe(false);
   });
 });
-
-// ─── signUpSchema ─────────────────────────────────────────────────────────────
 
 describe("signUpSchema", () => {
   it("passes when email, password, and confirmPassword are all valid and match", () => {
@@ -262,8 +236,6 @@ describe("signUpSchema", () => {
   });
 });
 
-// ─── forgotPasswordSchema ────────────────────────────────────────────────────
-
 describe("forgotPasswordSchema", () => {
   it("passes with a valid email", () => {
     expect(forgotPasswordSchema.safeParse({ email: VALID_EMAIL }).success).toBe(true);
@@ -277,8 +249,6 @@ describe("forgotPasswordSchema", () => {
     expect(forgotPasswordSchema.safeParse({ email: "not-an-email" }).success).toBe(false);
   });
 });
-
-// ─── changePasswordWithCurrentSchema ────────────────────────────────────────
 
 describe("changePasswordWithCurrentSchema", () => {
   it("passes when all fields are valid and passwords match", () => {
@@ -348,8 +318,6 @@ describe("changePasswordWithCurrentSchema", () => {
   });
 });
 
-// ─── changeEmailWithCurrentSchema ────────────────────────────────────────────
-
 describe("changeEmailWithCurrentSchema", () => {
   it("passes with valid current password and new email", () => {
     const result = changeEmailWithCurrentSchema.safeParse({
@@ -391,8 +359,6 @@ describe("changeEmailWithCurrentSchema", () => {
     expect(result.success).toBe(false);
   });
 });
-
-// ─── updatePasswordSchema ─────────────────────────────────────────────────────
 
 describe("updatePasswordSchema", () => {
   it("passes when password and confirmPassword are valid and match", () => {
@@ -449,5 +415,24 @@ describe("updatePasswordSchema", () => {
       const paths = result.error.issues.map((i) => i.path.join("."));
       expect(paths).toContain("confirmPassword");
     }
+  });
+});
+
+describe("a password of more than 72 characters", () => {
+  const long = `Aa1!${"x".repeat(69)}`;
+
+  it("explains the limit once, on the new password", () => {
+    const result = signUpSchema.safeParse({
+      email: "ana@example.com",
+      password: long,
+      confirmPassword: long,
+    });
+    expect(result.error?.issues.map(({ message }) => message)).toEqual([
+      "Password must be 72 characters or fewer",
+    ]);
+  });
+
+  it("lets the server refuse it at the login", () => {
+    expect(loginSchema.safeParse({ email: "ana@example.com", password: long }).success).toBe(true);
   });
 });
