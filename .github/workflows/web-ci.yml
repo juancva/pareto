@@ -177,7 +177,7 @@ jobs:
         run: echo "ALLOWED_ORIGINS=${APP_URL}" > supabase/functions/.env
 
       - name: Start Supabase (migrations + seed)
-        run: npx supabase@$SUPABASE_CLI start
+        run: npx "supabase@$SUPABASE_CLI" start -x studio,logflare,vector
 
       - name: Generated types match the migrations
         run: |
@@ -185,7 +185,7 @@ jobs:
           git diff --exit-code -- packages/types/src/database.types.ts supabase/functions/_shared/database.types.ts
 
       - name: Capture local Supabase keys
-        run: npx supabase@$SUPABASE_CLI status -o env | grep -E '^(SERVICE_ROLE_KEY|PUBLISHABLE_KEY|API_URL)=' | tr -d '"' >> "$GITHUB_ENV"
+        run: npx "supabase@$SUPABASE_CLI" status -o env | grep -E '^(SERVICE_ROLE_KEY|PUBLISHABLE_KEY|API_URL)=' | tr -d '"' >> "$GITHUB_ENV"
 
       - name: Integration tests
         env:
@@ -262,13 +262,13 @@ jobs:
           EOF
 
       - name: Start Supabase (migrations + seed)
-        run: npx supabase@$SUPABASE_CLI start
+        run: npx "supabase@$SUPABASE_CLI" start -x studio,logflare,vector
 
       - name: Capture local Supabase keys
-        run: npx supabase@$SUPABASE_CLI status -o env | grep -E '^(SERVICE_ROLE_KEY|PUBLISHABLE_KEY|API_URL)=' | tr -d '"' >> "$GITHUB_ENV"
+        run: npx "supabase@$SUPABASE_CLI" status -o env | grep -E '^(SERVICE_ROLE_KEY|PUBLISHABLE_KEY|API_URL)=' | tr -d '"' >> "$GITHUB_ENV"
 
       - name: Install agent-browser
-        run: npm install -g agent-browser@$AGENT_BROWSER
+        run: npm install -g "agent-browser@$AGENT_BROWSER"
 
       - name: Build web app (NEXT_PUBLIC_* inlined at build time)
         env:
@@ -277,7 +277,11 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
           NEXT_PUBLIC_SITE_URL: ${{ env.APP_URL }}
           NEXT_PUBLIC_OBSERVABILITY_ENABLED: "false"
-        run: pnpm --filter @repo/web build
+        run: |
+          curl -sS --max-time 30 -o /dev/null -w '%{http_code}' "$API_URL/functions/v1/send-email-hook" | grep -qx 405 &
+          warmup=$!
+          pnpm --filter @repo/web build
+          wait "$warmup"
 
       - name: Start web server + wait for readiness
         env:
@@ -287,7 +291,7 @@ jobs:
           PORT: ${{ env.APP_PORT }}
         run: |
           pnpm --filter @repo/web start &
-          for i in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             curl -sf "$APP_URL" >/dev/null && echo "server up" && exit 0
             sleep 2
           done
@@ -307,8 +311,8 @@ jobs:
         run: |
           sed -i '/^\[auth.email\]$/,/^\[/ s/^enable_confirmations = false$/enable_confirmations = true/' supabase/config.toml
           test "$(git diff --numstat supabase/config.toml | cut -f1)" = 1
-          npx supabase@$SUPABASE_CLI stop
-          npx supabase@$SUPABASE_CLI start
+          npx "supabase@$SUPABASE_CLI" stop
+          npx "supabase@$SUPABASE_CLI" start -x studio,logflare,vector
 
       - name: E2E tests of the sign-up, the email change and the invitation with email confirmation
         env:
