@@ -339,6 +339,17 @@ describe("inviting to an organization", () => {
     return field;
   };
 
+  it("shows a title over the roles and names their group with it", async () => {
+    await openPageAs("admin");
+    fireEvent.click(screen.getByRole("button", { name: "Invite a person" }));
+    const title = within(await screen.findByRole("dialog")).getByText("Role");
+    expect(title).toBeVisible();
+    expect(screen.getByRole("radiogroup", { name: "Role" })).toHaveAttribute(
+      "aria-labelledby",
+      title.id,
+    );
+  });
+
   it("sends the address and the role, and closes", async () => {
     await openPageAs("admin");
     await invite("new@example.com");
