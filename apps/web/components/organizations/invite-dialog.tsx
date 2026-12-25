@@ -1,9 +1,11 @@
 "use client";
 
+import { useId } from "react";
 import { useForm, type Control } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { errorText, toAppError, type AppErrorCode } from "@repo/db/errors";
 import type { MyOrganization } from "@repo/hooks";
+import type { OrgRole } from "@repo/types/auth";
 import { invitePersonSchema, type InvitePersonValues } from "@repo/validators";
 
 import { FormAlert } from "@/components/form-alert";
@@ -85,17 +87,10 @@ export function InviteDialog({ organization, onClose }: InviteDialogProps) {
             noValidate
           >
             <EmailField control={form.control} />
-            <FormField
+            <RoleField
               control={form.control}
-              name="orgRole"
-              render={({ field }) => (
-                <RolePicker
-                  roles={rolesManagedBy(organization.orgRole)}
-                  value={field.value}
-                  onChange={field.onChange}
-                  disabled={isSubmitting}
-                />
-              )}
+              roles={rolesManagedBy(organization.orgRole)}
+              disabled={isSubmitting}
             />
             <FormAlert message={errors.root?.message} />
             <DialogFooter>
@@ -138,6 +133,36 @@ function EmailField({ control }: { control: Control<InvitePersonValues> }) {
           </FormControl>
           <FormMessage role="alert" />
         </FormItem>
+      )}
+    />
+  );
+}
+
+interface RoleFieldProps {
+  control: Control<InvitePersonValues>;
+  roles: readonly OrgRole[];
+  disabled: boolean;
+}
+
+function RoleField({ control, roles, disabled }: RoleFieldProps) {
+  const titleId = useId();
+  return (
+    <FormField
+      control={control}
+      name="orgRole"
+      render={({ field }) => (
+        <div className="flex flex-col gap-2">
+          <span id={titleId} className="text-sm leading-none font-medium">
+            Role
+          </span>
+          <RolePicker
+            roles={roles}
+            value={field.value}
+            onChange={field.onChange}
+            disabled={disabled}
+            aria-labelledby={titleId}
+          />
+        </div>
       )}
     />
   );

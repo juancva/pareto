@@ -10,13 +10,21 @@ interface RolePickerProps {
   value: OrgRole;
   onChange: (role: OrgRole) => void;
   disabled: boolean;
+  "aria-labelledby"?: string;
 }
 
-export function RolePicker({ roles, value, onChange, disabled }: RolePickerProps) {
+export function RolePicker({
+  roles,
+  value,
+  onChange,
+  disabled,
+  "aria-labelledby": labelledBy,
+}: RolePickerProps) {
   const id = useId();
   return (
     <RadioGroup
-      aria-label="Role"
+      aria-label={labelledBy ? undefined : "Role"}
+      aria-labelledby={labelledBy}
       value={value}
       disabled={disabled}
       onValueChange={(next) => {
