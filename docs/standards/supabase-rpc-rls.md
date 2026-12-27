@@ -148,7 +148,7 @@ Known, and left as they are on purpose. Look at them again when the condition ch
 - **Image content is checked only in the browser**, by its first bytes. The bucket checks the declared type and the size. Repeat the check on the server if other people download the files.
 - **A secret key sits in the Vault**, and in the `pg_net` queue until the daily storage cleanup is sent, so that job can call an Edge Function. Only roles that connect straight to the database read either one.
 - **The CSP allows `'unsafe-inline'` scripts.** Next.js needs it to hydrate until the app uses nonces. Until then `sanitizeHtml()` is what protects raw HTML: never render user HTML without it.
-- **The captcha is off until you give it keys.** Until then the rate limits in `[auth.rate_limit]` are the only brake. Turn on Turnstile when you handle payments, pass 10,000 monthly users or see password guessing in the logs. From then on Supabase Auth refuses every sign-in, sign-up, resend and password reset without a token, so a new caller in the browser goes through `useHumanCheck()`. A call with the secret key needs none.
+- **The captcha is off until you give it keys.** Until then the rate limits in `[auth.rate_limit]` are the only brake. Turn on Turnstile when you handle payments, pass 10,000 monthly users or see password guessing in the logs. From then on Supabase Auth refuses a password sign-in, a magic link, a sign-up, a resend and a password reset without a token, so a new caller of those in the browser goes through `useHumanCheck()`. OAuth, the redemption of a code or link, and a call with the secret key need none.
 - **Local sessions are long** (24 hours, 8 of inactivity) and signup needs no email confirmation. Production values: `docs/fork-guide.md`.
 
 ---

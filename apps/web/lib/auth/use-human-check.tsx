@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Script from "next/script";
 import { useTheme } from "next-themes";
 import { createHumanProof, type HumanProof } from "@/lib/auth/human-proof";
@@ -18,11 +18,12 @@ export function useHumanCheck(): HumanCheck {
   const [proof] = useState(createHumanProof);
   const [round, setRound] = useState(0);
 
+  useEffect(() => proof.abandoned, [proof]);
+
   const asHuman: SendAsHuman = async (send) => {
     if (!siteKey) return send();
-    const captchaToken = await proof.take();
     try {
-      return await send(captchaToken);
+      return await send(await proof.take());
     } finally {
       setRound((current) => current + 1);
     }
@@ -44,6 +45,7 @@ function HumanCheckBox({ siteKey, proof, round }: HumanCheckBoxProps) {
   const { resolvedTheme } = useTheme();
   const theme = resolvedTheme === "dark" ? "dark" : "light";
   const box = useRef<HTMLDivElement>(null);
+  const scriptId = useId();
   const [isLoaded, setIsLoaded] = useState(false);
   const [asksThePerson, setAsksThePerson] = useState(false);
 
@@ -58,25 +60,26 @@ function HumanCheckBox({ siteKey, proof, round }: HumanCheckBoxProps) {
       callback: proof.solved,
       "expired-callback": proof.expired,
       "error-callback": proof.failed,
-      "unsupported-callback": proof.failed,
+      "unsupported-callback": () => proof.failed("unsupported browser"),
       "before-interactive-callback": () => setAsksThePerson(true),
     });
     return () => {
-      proof.expired();
+      proof.renewed();
       setAsksThePerson(false);
       if (widgetId) window.turnstile?.remove(widgetId);
     };
   }, [isLoaded, siteKey, theme, proof, round]);
 
-  const start = () => (window.turnstile ? setIsLoaded(true) : proof.failed());
+  const start = () =>
+    window.turnstile ? setIsLoaded(true) : proof.failed("the script did not load");
 
   return (
     <>
       <Script
+        id={scriptId}
         src={`${TURNSTILE_ORIGIN}/turnstile/v0/api.js?render=explicit`}
         onLoad={start}
-        onReady={start}
-        onError={proof.failed}
+        onError={start}
       />
       <p role="status" className="sr-only">
         {asksThePerson && "Confirm that you are human to continue."}

@@ -10,17 +10,19 @@ interface Waiter {
 export interface HumanProof {
   solved: (token: string) => void;
   expired: () => void;
-  failed: () => void;
+  failed: (reason: string) => void;
+  renewed: () => void;
+  abandoned: () => void;
   take: () => Promise<string>;
 }
 
 export function createHumanProof(): HumanProof {
   let token: string | null = null;
-  let hasFailed = false;
+  let failure: Error | null = null;
   let waiter: Waiter | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
 
   const nextToken = async () => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       return await new Promise<string>((resolve, reject) => {
         waiter = { resolve, reject };
@@ -37,21 +39,29 @@ export function createHumanProof(): HumanProof {
 
   return {
     solved(solvedToken) {
-      hasFailed = false;
+      failure = null;
       token = solvedToken;
       waiter?.resolve(solvedToken);
     },
     expired() {
       token = null;
     },
-    failed() {
+    failed(reason) {
       token = null;
-      hasFailed = true;
-      waiter?.reject(new Error("Turnstile reported a failure"));
+      failure = new Error(`Turnstile failed: ${reason}`);
+      waiter?.reject(failure);
+    },
+    renewed() {
+      token = null;
+      failure = null;
+    },
+    abandoned() {
+      clearTimeout(timer);
+      waiter = null;
     },
     async take() {
       try {
-        if (hasFailed) throw new Error("Turnstile had already failed");
+        if (failure) throw failure;
         return token ?? (await nextToken());
       } catch (cause) {
         throw new AppError("human_check_failed", { cause });

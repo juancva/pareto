@@ -8,7 +8,7 @@ interface TurnstileOptions {
   "response-field": boolean;
   callback: (token: string) => void;
   "expired-callback": () => void;
-  "error-callback": () => void;
+  "error-callback": (code: string) => void;
   "unsupported-callback": () => void;
   "before-interactive-callback": () => void;
 }

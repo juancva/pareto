@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AuthApiError } from "@supabase/supabase-js";
 
-const { auth, script } = vi.hoisted(() => ({
+const { auth, script, reportError } = vi.hoisted(() => ({
+  reportError: vi.fn(),
   auth: {
     signInWithPassword: vi.fn(),
     signUp: vi.fn(),
@@ -12,11 +13,11 @@ const { auth, script } = vi.hoisted(() => ({
     updateUser: vi.fn(),
     signOut: vi.fn(),
   },
-  script: { answers: "onReady" },
+  script: { answers: "onLoad" },
 }));
 
 vi.mock("@repo/db", () => ({ createClient: () => ({ auth }) }));
-vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
+vi.mock("@/lib/observability", () => ({ reportError }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/auth/check-shown-terms", () => ({
@@ -49,7 +50,8 @@ type Options = Parameters<NonNullable<Window["turnstile"]>["render"]>[1];
 
 const NOT_HUMAN = "We could not check that you are human. Reload the page and try again.";
 const PASSWORD = "Ab12345678.";
-const REFUSED = { data: {}, error: new AuthApiError("raw", 400, "captcha_failed") };
+const error = new AuthApiError("raw", 400, "captcha_failed");
+const REFUSED = { data: { user: null, session: null }, error };
 
 const renderWidget = vi.fn<(box: HTMLElement, options: Options) => string>();
 const widget = () => renderWidget.mock.lastCall![1];
@@ -58,10 +60,11 @@ const type = (label: string, value: string) =>
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
 function logIn() {
-  render(<LoginForm shownVersions={null} />);
+  const page = render(<LoginForm shownVersions={null} />);
   type("Email", "maria@example.com");
   type("Password", PASSWORD);
   press("Login");
+  return page;
 }
 
 function signUp() {
@@ -116,15 +119,30 @@ function resendCode() {
   press("Send a new code");
 }
 
-const tokenSentTo = (call: { mock: { lastCall?: unknown[] } }) =>
-  JSON.stringify(call.mock.lastCall);
+async function resendMagicLink() {
+  vi.useFakeTimers();
+  auth.signInWithOtp.mockResolvedValueOnce({ data: REFUSED.data, error: null });
+  askForMagicLink();
+  await act(async () => widget().callback("first"));
+  for (let second = 0; second <= 60; second++) act(() => vi.advanceTimersByTime(1000));
+  vi.useRealTimers();
+  auth.signInWithOtp.mockClear();
+  press("Resend magic link");
+}
+
+const tokenIn = (value: unknown) => (value as { captchaToken?: string }).captchaToken;
+const tokenInOptions = ([credentials]: unknown[]) =>
+  tokenIn((credentials as { options: unknown }).options);
+const tokenAfterEmail = ([, options]: unknown[]) => tokenIn(options);
+const passwordProof = () => tokenInOptions(auth.signInWithPassword.mock.lastCall!);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  script.answers = "onReady";
+  script.answers = "onLoad";
   renderWidget.mockReturnValue("widget");
   window.turnstile = { render: renderWidget, remove: vi.fn() };
   for (const call of Object.values(auth)) call.mockResolvedValue(REFUSED);
+  auth.resetPasswordForEmail.mockResolvedValue({ data: null, error });
 });
 
 afterEach(() => {
@@ -137,24 +155,25 @@ describe("with a Turnstile site key", () => {
   beforeEach(() => vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "site-key"));
 
   it.each([
-    ["login", logIn, auth.signInWithPassword],
-    ["sign-up", signUp, auth.signUp],
-    ["a new sign-up code", resendCode, auth.resend],
-    ["password reset", resetPassword, auth.resetPasswordForEmail],
-    ["magic link", askForMagicLink, auth.signInWithOtp],
-    ["change password", changePassword, auth.signInWithPassword],
-    ["change email", changeEmail, auth.signInWithPassword],
+    ["login", logIn, auth.signInWithPassword, tokenInOptions],
+    ["sign-up", signUp, auth.signUp, tokenInOptions],
+    ["a new sign-up code", resendCode, auth.resend, tokenInOptions],
+    ["password reset", resetPassword, auth.resetPasswordForEmail, tokenAfterEmail],
+    ["magic link", askForMagicLink, auth.signInWithOtp, tokenInOptions],
+    ["a new magic link", resendMagicLink, auth.signInWithOtp, tokenInOptions],
+    ["change password", changePassword, auth.signInWithPassword, tokenInOptions],
+    ["change email", changeEmail, auth.signInWithPassword, tokenInOptions],
   ])(
     "%s waits for the proof, sends it and says when it is refused",
-    async (_name, submit, call) => {
-      submit();
+    async (_name, submit, call, tokenOf) => {
+      await submit();
       await waitFor(() => expect(screen.getByTestId("human-check")).toBeInTheDocument());
       expect(call).not.toHaveBeenCalled();
 
       await act(async () => widget().callback("proof-1"));
 
       await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
-      expect(tokenSentTo(call)).toContain('"captchaToken":"proof-1"');
+      expect(tokenOf(call.mock.lastCall!)).toBe("proof-1");
       expect(await screen.findByText(NOT_HUMAN)).toBeInTheDocument();
     },
   );
@@ -168,7 +187,7 @@ describe("with a Turnstile site key", () => {
     press("Login");
     await act(async () => widget().callback("proof-2"));
     await waitFor(() => expect(auth.signInWithPassword).toHaveBeenCalledTimes(2));
-    expect(tokenSentTo(auth.signInWithPassword)).toContain("proof-2");
+    expect(passwordProof()).toBe("proof-2");
   });
 
   it("never sends a proof that expired", async () => {
@@ -177,41 +196,80 @@ describe("with a Turnstile site key", () => {
     act(() => widget()["expired-callback"]());
     type("Email", "maria@example.com");
     type("Password", PASSWORD);
-    press("Login");
+    await act(async () => press("Login"));
+    expect(auth.signInWithPassword).not.toHaveBeenCalled();
     await act(async () => widget().callback("fresh"));
-    await waitFor(() => expect(auth.signInWithPassword).toHaveBeenCalledTimes(1));
-    expect(tokenSentTo(auth.signInWithPassword)).toContain("fresh");
+    await waitFor(() => expect(passwordProof()).toBe("fresh"));
+  });
+
+  it("never sends a proof from before the dialog was closed", async () => {
+    const dialog = (open: boolean) => (
+      <ChangeEmailDialog currentEmail="maria@example.com" open={open} onOpenChange={vi.fn()} />
+    );
+    const { rerender } = render(dialog(true));
+    act(() => widget().callback("old"));
+    rerender(dialog(false));
+    rerender(dialog(true));
+    type("Current password", "OldPassw0rd");
+    type("New email address", "new@example.com");
+    await act(async () => press("Change email"));
+    expect(auth.signInWithPassword).not.toHaveBeenCalled();
+    await act(async () => widget().callback("fresh"));
+    await waitFor(() => expect(passwordProof()).toBe("fresh"));
+  });
+
+  it("stops waiting for a widget that never answers, and the next try works", async () => {
+    vi.useFakeTimers();
+    logIn();
+    await act(async () => vi.advanceTimersByTimeAsync(60_000));
+    expect(screen.getByText(NOT_HUMAN)).toBeInTheDocument();
+    expect(auth.signInWithPassword).not.toHaveBeenCalled();
+
+    press("Login");
+    await act(async () => widget().callback("late"));
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    expect(passwordProof()).toBe("late");
+  });
+
+  it("drops the wait of a form the person left, without reporting a failure", async () => {
+    vi.useFakeTimers();
+    const { unmount } = logIn();
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    const { callback } = widget();
+    unmount();
+    await act(async () => {
+      callback("late");
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(auth.signInWithPassword).not.toHaveBeenCalled();
+    expect(reportError).not.toHaveBeenCalled();
   });
 
   it("says so at once when the script is blocked", async () => {
     script.answers = "onError";
+    delete window.turnstile;
     logIn();
     expect(await screen.findByText(NOT_HUMAN)).toBeInTheDocument();
     expect(auth.signInWithPassword).not.toHaveBeenCalled();
   });
 
-  it("starts in a second form that mounts while the script loads, where Next only calls onLoad", async () => {
-    script.answers = "onLoad";
-    logIn();
-    await act(async () => widget().callback("proof-1"));
-    await waitFor(() => expect(auth.signInWithPassword).toHaveBeenCalledTimes(1));
-  });
-
-  it("fails at once in a second form after the script was blocked, where Next calls onLoad too", async () => {
-    script.answers = "onLoad";
+  it("fails at once in a later form after the script was blocked, where Next still calls onLoad", async () => {
     delete window.turnstile;
     logIn();
     expect(await screen.findByText(NOT_HUMAN)).toBeInTheDocument();
   });
 
-  it("works again when the widget recovers by itself", async () => {
+  it("starts over with a new widget after a failure, and reports the code of Cloudflare", async () => {
     logIn();
-    await act(async () => widget()["error-callback"]());
+    await act(async () => widget()["error-callback"]("110200"));
     expect(await screen.findByText(NOT_HUMAN)).toBeInTheDocument();
+    expect(renderWidget).toHaveBeenCalledTimes(2);
+    expect(String(reportError.mock.lastCall![0])).toContain("110200");
 
-    act(() => widget().callback("recovered"));
-    press("Login");
-    await waitFor(() => expect(auth.signInWithPassword).toHaveBeenCalledTimes(1));
+    await act(async () => press("Login"));
+    expect(auth.signInWithPassword).not.toHaveBeenCalled();
+    await act(async () => widget().callback("proof-2"));
+    await waitFor(() => expect(passwordProof()).toBe("proof-2"));
   });
 
   it("takes space in the form only when the person has to act", () => {
