@@ -43,8 +43,8 @@ export function useAdminUpdateProfile() {
   });
 }
 
-const OLD_ACCESS_STILL_WORKS =
-  "The email changed, but the old password and open sessions may still work. Deactivate this user to keep them out of the app until this is fixed.";
+const oldAccessStillWorks = (newEmail: string) =>
+  `The email changed to ${newEmail}, but the old password and open sessions may still work. Deactivate this user to keep them out of the app until this is fixed.`;
 
 interface UpdateEmailInput {
   userId: string;
@@ -57,8 +57,8 @@ export function useAdminUpdateEmail() {
 
   return useMutation({
     mutationFn: async (input: UpdateEmailInput) => unwrapAction(await changeUserEmailAction(input)),
-    onSuccess: ({ oldAccessRemoved }) => {
-      if (!oldAccessRemoved) toast.warning(OLD_ACCESS_STILL_WORKS, { duration: Infinity });
+    onSuccess: ({ oldAccessRemoved }, { newEmail }) => {
+      if (!oldAccessRemoved) toast.warning(oldAccessStillWorks(newEmail), { duration: Infinity });
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });

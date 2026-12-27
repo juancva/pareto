@@ -13,7 +13,6 @@ import type { AppRole } from "@repo/types";
 
 export interface NavState {
   isOnAdmin: boolean;
-  isOnPortal: boolean;
   showAdminLink: boolean;
   showPortalLink: boolean;
   accountUrl: string;
@@ -29,7 +28,6 @@ export function useNavState(role: AppRole): NavState {
 
   return {
     isOnAdmin,
-    isOnPortal,
     showAdminLink: role === "admin" && !isOnAdmin,
     showPortalLink: !isOnPortal,
     accountUrl: inAdminArea

@@ -2,10 +2,14 @@ ALTER TABLE public.profiles ADD COLUMN welcomed_at timestamp with time zone;
 
 COMMENT ON COLUMN public.profiles.welcomed_at IS 'When the welcome email was first sent. Kept here because email_logs is purged after 180 days.';
 
+ALTER TABLE public.profiles DISABLE TRIGGER set_updated_at;
+ALTER TABLE public.profiles DISABLE TRIGGER broadcast_profile_update;
 UPDATE public.profiles p
 SET welcomed_at = l.created_at
 FROM public.email_logs l
 WHERE l.user_id = p.id AND l.template = 'welcome';
+ALTER TABLE public.profiles ENABLE TRIGGER set_updated_at;
+ALTER TABLE public.profiles ENABLE TRIGGER broadcast_profile_update;
 
 -- replaces log_email from 20260612024824_squashed_baseline.sql
 CREATE OR REPLACE FUNCTION public.log_email(p_to_email text, p_subject text, p_template text, p_provider_id text DEFAULT NULL::text, p_status text DEFAULT 'sent'::text, p_error_message text DEFAULT NULL::text, p_metadata jsonb DEFAULT '{}'::jsonb, p_user_id uuid DEFAULT NULL::uuid)
@@ -25,6 +29,8 @@ BEGIN
   END IF;
 END;
 $function$;
+
+COMMENT ON FUNCTION public.log_email(text, text, text, text, text, text, jsonb, uuid) IS 'Inserts an email log entry. For the welcome template it also sets profiles.welcomed_at, once.';
 
 -- replaces has_welcome_email from 20260612024824_squashed_baseline.sql
 CREATE OR REPLACE FUNCTION public.has_welcome_email(p_user_id uuid)

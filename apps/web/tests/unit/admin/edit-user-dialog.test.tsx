@@ -225,8 +225,13 @@ describe("EditUserDialog", () => {
   });
 
   it.each([
-    { oldAccessRemoved: true, warnings: 0 },
-    { oldAccessRemoved: false, warnings: 1 },
+    { oldAccessRemoved: true, warnings: [] },
+    {
+      oldAccessRemoved: false,
+      warnings: [
+        [expect.stringMatching(/new@example\.com.*Deactivate this user/), { duration: Infinity }],
+      ],
+    },
   ])(
     "warns the admin only when the old access still works (removed: $oldAccessRemoved)",
     async ({ oldAccessRemoved, warnings }) => {
@@ -238,7 +243,7 @@ describe("EditUserDialog", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
 
       await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
-      expect(toast.warning).toHaveBeenCalledTimes(warnings);
+      expect(vi.mocked(toast.warning).mock.calls).toEqual(warnings);
     },
   );
 

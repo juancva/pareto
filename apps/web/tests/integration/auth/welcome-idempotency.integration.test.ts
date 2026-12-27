@@ -45,7 +45,7 @@ describe.skipIf(!RUN)("welcome email idempotency (integration)", () => {
     await deleteTestUser(admin, userId);
   });
 
-  it("the migration copies the date of a welcome sent before it, and of no other email", () => {
+  it("the migration copies the date of a welcome sent before it, of no other email, and leaves updated_at alone", () => {
     const stored = runSqlLocally(`
         \\set QUIET on
         begin;
@@ -54,10 +54,11 @@ describe.skipIf(!RUN)("welcome email idempotency (integration)", () => {
         values ('${email}', 'Welcome', 'welcome', '${userId}', '2026-01-02T00:00:00Z'),
           ('${email}', 'Other', 'other', '${userId}', '2026-01-03T00:00:00Z');
         ${readFileSync(MIGRATION, "utf8")}
-        select extract(epoch from welcomed_at)::bigint from public.profiles where id = '${userId}';
+        select extract(epoch from welcomed_at)::bigint, updated_at < pg_catalog.now()
+          from public.profiles where id = '${userId}';
         rollback;
       `);
-    expect(Number(stored)).toBe(Date.parse("2026-01-02T00:00:00Z") / 1000);
+    expect(stored).toBe(`${Date.parse("2026-01-02T00:00:00Z") / 1000}|t`);
   });
 
   it("has_welcome_email is false before any welcome log", async () => {
@@ -104,12 +105,14 @@ describe.skipIf(!RUN)("welcome email idempotency (integration)", () => {
   });
 
   it("still remembers the welcome after the log of the email expires", async () => {
-    runSqlLocally(`
+    const purged = runSqlLocally(`
+      \\set QUIET on
       begin;
-      select set_config('app.purge_context', 'true', true);
-      delete from public.email_logs where user_id = '${userId}';
+      set local app.purge_context = 'true';
+      delete from public.email_logs where user_id = '${userId}' returning template;
       commit;
     `);
+    expect(purged).toBe("welcome");
     const { data, error } = await admin.rpc("has_welcome_email", { p_user_id: userId });
     expect(error).toBeNull();
     expect(data).toBe(true);
