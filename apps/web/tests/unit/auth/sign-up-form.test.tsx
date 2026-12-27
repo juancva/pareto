@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 const {
   mockInvoke,
   mockSignUp,
+  mockRpc,
   mockVerifyOtp,
   mockResend,
   mockUpdateUser,
@@ -15,6 +16,7 @@ const {
 } = vi.hoisted(() => ({
   mockInvoke: vi.fn(),
   mockSignUp: vi.fn(),
+  mockRpc: vi.fn(),
   mockVerifyOtp: vi.fn(),
   mockResend: vi.fn(),
   mockUpdateUser: vi.fn(),
@@ -35,6 +37,7 @@ vi.mock("@repo/db", () => ({
       getSession: mockGetSession,
     },
     functions: { invoke: mockInvoke },
+    rpc: (...call: unknown[]) => ({ single: () => mockRpc(...call) }),
   }),
 }));
 vi.mock("next/navigation", () => ({
@@ -275,6 +278,16 @@ describe("SignUpForm", () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
+  it("says when the address already got too many codes", async () => {
+    mockSignUp.mockResolvedValue({
+      data: { user: null, session: null },
+      error: new AuthApiError("too_many_codes", 429, undefined),
+    });
+    submitSignUp();
+    expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TEXT.too_many_codes);
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
   it("reports an account that could not be created, without the person's data", async () => {
     const failure = new AuthApiError("Database error saving new user", 500, "unexpected_failure");
     mockSignUp.mockResolvedValue({ data: { user: null, session: null }, error: failure });
@@ -293,11 +306,16 @@ describe("SignUpForm", () => {
   });
 
   describe("when the email must be proved with a code", () => {
-    const WRONG = new AuthApiError("Token has expired or is invalid", 403, "otp_expired");
+    const EXPIRED = new AuthApiError("Token has expired or is invalid", 403, "otp_expired");
+    const answerOf = (status: string, token_hash: string | null = null) => ({
+      data: { status, token_hash },
+      error: null,
+    });
     const OFFLINE = new AuthRetryableFetchError("Failed to fetch", 0);
 
     beforeEach(() => {
       mockInvoke.mockResolvedValue({ data: null, error: null });
+      mockRpc.mockResolvedValue(answerOf("ok", "real-token"));
       mockVerifyOtp.mockResolvedValue({ data: { user: { id: "new-user" } }, error: null });
       mockGetSession.mockResolvedValue({
         data: { session: { user: { id: "new-user" } } },
@@ -342,9 +360,12 @@ describe("SignUpForm", () => {
       confirm();
 
       await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith("/portal/team"));
+      expect(mockRpc).toHaveBeenCalledExactlyOnceWith("redeem_sign_up_code", {
+        p_email: "new@example.com",
+        p_code: "482913",
+      });
       expect(mockVerifyOtp).toHaveBeenCalledExactlyOnceWith({
-        email: "new@example.com",
-        token: "482913",
+        token_hash: "real-token",
         type: "signup",
       });
       expect(mockUpdateUser).toHaveBeenCalledExactlyOnceWith({ password: "Str0ngPass!" });
@@ -373,13 +394,14 @@ describe("SignUpForm", () => {
     });
 
     it("says that a code is wrong, saves nothing and lets the person try another", async () => {
-      mockVerifyOtp.mockResolvedValueOnce({ data: { session: null }, error: WRONG });
+      mockRpc.mockResolvedValueOnce(answerOf("wrong_code"));
       await openCodeStep("3,2");
       typeCode("000000");
       confirm();
 
       expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TEXT.wrong_code);
       expect(screen.getByLabelText("Code")).toHaveAttribute("aria-invalid", "true");
+      expect(mockVerifyOtp).not.toHaveBeenCalled();
       expect(mockUpdateUser).not.toHaveBeenCalled();
       expect(mockRecordConsent).not.toHaveBeenCalled();
       expect(reportError).not.toHaveBeenCalled();
@@ -390,8 +412,46 @@ describe("SignUpForm", () => {
       await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/portal/team"));
     });
 
-    it("does not blame the code when Supabase cannot be reached", async () => {
-      mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: OFFLINE });
+    it("says that a code is wrong when Supabase Auth has already spent its token", async () => {
+      mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: EXPIRED });
+      await openCodeStep();
+      typeCode("482913");
+      confirm();
+      expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TEXT.wrong_code);
+      expect(screen.getByLabelText("Code")).toBeEnabled();
+    });
+
+    it("closes the field when the code has no tries left, until a new one goes out", async () => {
+      mockRpc.mockResolvedValueOnce(answerOf("code_used_up"));
+      mockResend.mockResolvedValueOnce({
+        error: new AuthApiError("too_many_codes", 429, undefined),
+      });
+      const sendAgain = await waitForNewCode();
+      typeCode("000000");
+      confirm();
+
+      expect(await screen.findByText(ERROR_TEXT.code_used_up)).toHaveAttribute("role", "alert");
+      expect(screen.getByLabelText("Code")).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Confirm email" })).toBeDisabled();
+
+      fireEvent.click(sendAgain);
+      expect(await screen.findByText(ERROR_TEXT.too_many_codes)).toBeInTheDocument();
+      expect(screen.getByText(ERROR_TEXT.code_used_up)).toBeInTheDocument();
+      expect(screen.getByLabelText("Code")).toBeDisabled();
+      expect(reportError).not.toHaveBeenCalled();
+
+      fireEvent.click(await screen.findByRole("button", { name: "Send a new code" }));
+      await waitFor(() => expect(screen.getByLabelText("Code")).toBeEnabled());
+      expect(screen.getByLabelText("Code")).toHaveValue("");
+      expect(screen.getByLabelText("Code")).toHaveFocus();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ["the code cannot be checked", mockRpc],
+      ["the session cannot be opened", mockVerifyOtp],
+    ])("does not blame the code when %s", async (_case, call) => {
+      call.mockResolvedValue({ data: { session: null }, error: OFFLINE });
       await openCodeStep();
       typeCode("482913");
       confirm();

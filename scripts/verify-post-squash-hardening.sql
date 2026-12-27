@@ -62,7 +62,8 @@ DECLARE
     'public.close_invitations_of_former_member()',
     'public.lock_organization_to_invite(uuid)',
     'public.can_be_used(public.organization_invitations)',
-    'public.my_open_invitation(text)'
+    'public.my_open_invitation(text)',
+    'public.create_sign_up_code(text, text)'
   ];
   d2_no_anon_keep_auth text[] := ARRAY[
     'public.is_admin()',
@@ -102,7 +103,8 @@ DECLARE
     'public.get_public_app_settings()',
     'public.get_legal_page(text)',
     'public.get_all_legal_pages()',
-    'public.immutable_unaccent(text)'
+    'public.immutable_unaccent(text)',
+    'public.redeem_sign_up_code(text, text)'
   ];
   sig text;
   realtime_policy_count int;

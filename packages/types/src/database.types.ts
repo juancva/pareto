@@ -1,26 +1,6 @@
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
-  graphql_public: {
-    Tables: {
-      [_ in never]: never;
-    };
-    Views: {
-      [_ in never]: never;
-    };
-    Functions: {
-      graphql: {
-        Args: { extensions?: Json; operationName?: string; query?: string; variables?: Json };
-        Returns: Json;
-      };
-    };
-    Enums: {
-      [_ in never]: never;
-    };
-    CompositeTypes: {
-      [_ in never]: never;
-    };
-  };
   public: {
     Tables: {
       analytics_events: {
@@ -525,6 +505,30 @@ export type Database = {
         };
         Relationships: [];
       };
+      sign_up_codes: {
+        Row: {
+          address_hash: string;
+          code_hash: string;
+          created_at: string;
+          failed_attempts: number;
+          token_hash: string;
+        };
+        Insert: {
+          address_hash: string;
+          code_hash: string;
+          created_at?: string;
+          failed_attempts?: number;
+          token_hash: string;
+        };
+        Update: {
+          address_hash?: string;
+          code_hash?: string;
+          created_at?: string;
+          failed_attempts?: number;
+          token_hash?: string;
+        };
+        Relationships: [];
+      };
       system_logs: {
         Row: {
           context: NonNullable<Json>;
@@ -708,6 +712,10 @@ export type Database = {
       confirm_user_file: {
         Args: { p_entity_id: string; p_entity_type: string; p_file_id: string };
         Returns: Json;
+      };
+      create_sign_up_code: {
+        Args: { p_email: string; p_token_hash: string };
+        Returns: string;
       };
       create_user_file: {
         Args: {
@@ -943,6 +951,13 @@ export type Database = {
         };
         Returns: boolean;
       };
+      redeem_sign_up_code: {
+        Args: { p_code: string; p_email: string };
+        Returns: {
+          status: string;
+          token_hash: string;
+        }[];
+      };
       remove_organization_member: { Args: { p_org_id: string; p_user_id: string }; Returns: Json };
       require_active_user: { Args: Record<PropertyKey, never>; Returns: string };
       revoke_organization_invitation: {
@@ -1150,9 +1165,6 @@ export type CompositeTypes<
     : never;
 
 export const Constants = {
-  graphql_public: {
-    Enums: {},
-  },
   public: {
     Enums: {},
   },
