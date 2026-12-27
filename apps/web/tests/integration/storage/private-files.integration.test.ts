@@ -83,6 +83,10 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     await putObject(bucket, created.data, CONTENT);
 
     const link = linkTo(fileId);
+    expect(await call("storage-confirm-file", linkTo(fileId), stranger)).toEqual({
+      status: 403,
+      code: "forbidden",
+    });
     expect(await call("storage-confirm-file", link)).toMatchObject({ status: 200 });
     expect(await call("storage-confirm-file", link)).toMatchObject({ status: 200 });
 

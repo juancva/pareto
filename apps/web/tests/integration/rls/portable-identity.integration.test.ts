@@ -21,7 +21,18 @@ const client = (key: string) =>
 const withToken = (accessToken: string) =>
   createClient(supabaseUrl, publishable, { accessToken: async () => accessToken });
 
-type ClaimPatch = Record<string, string | string[] | number | undefined>;
+type ClaimPatch = Record<string, string | string[] | number | boolean | undefined>;
+
+async function joinProfile(acting: ReturnType<typeof client>, actorId: string) {
+  const channel = acting.channel(`user:${actorId}:profile`, { config: { private: true } });
+  try {
+    return await new Promise((resolve) => {
+      channel.subscribe((status, error) => resolve({ status, message: error?.message }), 15_000);
+    });
+  } finally {
+    await acting.removeChannel(channel);
+  }
+}
 
 function localToken(token: string, patch: ClaimPatch): string {
   const key = runSqlLocally("SELECT current_setting('app.settings.jwt_secret', true)");
@@ -161,6 +172,7 @@ it.skipIf(!run)(
     const nextSubject = randomUUID();
     const orgId = await ownOrganizationId(original);
     const path = `${actorId}/${randomUUID()}.webp`;
+    const newPath = `${actorId}/${randomUUID()}.webp`;
     const foreignIssuer = `https://issuer-${suffix}.example.com`;
     const evidence = `verified-mapping-${suffix}`;
     const raceIssuer = `https://race-${suffix}.example.com`;
@@ -178,6 +190,7 @@ it.skipIf(!run)(
       ).toBeNull();
       expect((await original.rpc("update_my_profile", { p_avatar_url: path })).error).toBeNull();
       expect((await original.rpc("get_my_actor_id")).data).toBe(actorId);
+      expect(await joinProfile(original, actorId)).toMatchObject({ status: "SUBSCRIBED" });
       await setMembership(service, orgId, colleagueId, "owner");
 
       runSqlLocally(`INSERT INTO identity_private.issuers VALUES ('${suffix}', '${foreignIssuer}'), ('race-${suffix}', '${raceIssuer}');
@@ -296,6 +309,14 @@ it.skipIf(!run)(
       expect(
         (await replacement.storage.from("avatars").list(actorId)).data?.map(({ name }) => name),
       ).toEqual([path.split("/")[1]]);
+      const image = new Blob(["new avatar"], { type: "image/webp" });
+      expect((await avatar.upload(newPath, image)).error).toMatchObject({ statusCode: "403" });
+      expect((await replacement.storage.from("avatars").upload(newPath, image)).error).toBeNull();
+      expect(await joinProfile(original, actorId)).toMatchObject({
+        status: "CHANNEL_ERROR",
+        message: expect.stringMatching(/permission|unauthorized/i),
+      });
+      expect(await joinProfile(replacement, actorId)).toMatchObject({ status: "SUBSCRIBED" });
 
       expect((await service.auth.admin.deleteUser(actorId)).error).toBeNull();
       expect(
@@ -328,7 +349,7 @@ it.skipIf(!run)(
       ).toBeNull();
       expect((await colleague.from("organizations").select("id").eq("id", orgId)).data).toEqual([]);
     } finally {
-      await service.storage.from("avatars").remove([path]);
+      await service.storage.from("avatars").remove([path, newPath]);
       await service
         .from("organization_members")
         .update({ deleted_at: new Date().toISOString() })
@@ -351,6 +372,7 @@ it.skipIf(!run)(
     expect(error).toBeNull();
     const userId = data.user!.id;
     const original = data.session!.access_token;
+    const oauthClientId = randomUUID();
 
     try {
       const signed = (patch: ClaimPatch) => localToken(original, patch);
@@ -366,10 +388,28 @@ it.skipIf(!run)(
         { exp: Math.floor(Date.now() / 1_000) - 120 },
         { session_id: randomUUID() },
         { sub: randomUUID() },
+        { is_anonymous: true },
       ]) {
         const response = await resolve(signed(patch));
         expect(response.data).toBeNull();
         expect([200, 401]).toContain(response.status);
+      }
+
+      runSqlLocally(`INSERT INTO auth.oauth_clients
+        (id, registration_type, redirect_uris, grant_types, token_endpoint_auth_method)
+        VALUES ('${oauthClientId}', 'manual', 'https://example.com', 'authorization_code', 'none')`);
+      for (const [table, column, value] of [
+        ["users", "banned_until", "now() + interval '1 hour'"],
+        ["sessions", "not_after", "now() - interval '1 hour'"],
+        ["sessions", "oauth_client_id", `'${oauthClientId}'`],
+      ] as const) {
+        const set = (expression: string) =>
+          runSqlLocally(`UPDATE auth.${table} SET ${column} = ${expression}
+            WHERE ${table === "users" ? "id" : "user_id"} = '${userId}'`);
+        expect(set(value)).toBe("UPDATE 1");
+        expect(await resolve(original), column).toMatchObject({ data: null, error: null });
+        set("NULL");
+        expect((await resolve(original)).data).toBe(userId);
       }
 
       expect(
@@ -385,6 +425,7 @@ it.skipIf(!run)(
       ).toBeNull();
       expect((await resolve(original)).data).toBeNull();
     } finally {
+      runSqlLocally(`DELETE FROM auth.oauth_clients WHERE id = '${oauthClientId}'`);
       await service.from("profiles").delete().eq("id", userId);
       await service.auth.admin.deleteUser(userId);
     }
