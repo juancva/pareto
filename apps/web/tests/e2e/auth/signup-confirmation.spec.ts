@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type User } from "@supabase/supabase-js";
 import {
   open,
@@ -11,7 +11,7 @@ import {
   close,
   evalJs,
 } from "./helpers/agent-browser";
-import { clearMailpit, getEmailCode } from "./helpers/mailpit";
+import { getEmailCode } from "./helpers/mailpit";
 import { consentsOf, publishedVersions } from "./helpers/legal-consent";
 import { countRecordedSignups } from "./helpers/recorded-signups";
 import { createAdminClient, SUPABASE_URL } from "./helpers/supabase-admin";
@@ -47,11 +47,6 @@ describe.skipIf(!RUN)("Signup confirmation E2E (TC004)", () => {
 
   beforeAll(async () => {
     await assertAppReachable();
-  });
-
-  beforeEach(async () => {
-    await clearMailpit();
-    createdUserId = null;
   });
 
   afterEach(async () => {
