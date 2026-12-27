@@ -250,7 +250,7 @@ onSettled: () => queryClient.invalidateQueries({ queryKey: cartKeys.all(userId) 
 ```
 
 - Always: cancel in-flight first, snapshot before update, invalidate in `onSettled` (re-sync regardless of outcome).
-- For add operations use a temp id (`temp-` + index) and an `_optimistic` flag; replace with the server row in `onSuccess`.
+- On create, use the confirmed server row and its ID before adding it to the cache.
 - Never leave the UI optimistic without a timeout: if `onSettled` does not fire within 10s, force invalidation. On rollback, toast "Action failed, reverted" with the reason.
 
 ---

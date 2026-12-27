@@ -22,14 +22,14 @@ the source of truth and may grow or shrink over time.
 Mirrored inline so they bind even in cloud review where the absolute paths above are
 unreachable. Treat any breach as a **hard violation**, never a judgement call:
 
-- **RLS INSERT/UPDATE parity.** Every table with RLS needs INSERT _and_ UPDATE policies. A
-  missing one is privilege escalation, not an oversight.
+- **Authorization parity.** Keep direct table writes denied (ADR-0140). Enforce ownership and permissions
+  on every exposed read and write, including both creation and updates. See [RPC and RLS](docs/standards/supabase-rpc-rls.md).
 - **Least privilege, default restrictive.** Grants and policies deny by default.
 - **Never trust the frontend.** All authorization/validation happens server-side (RPC/RLS),
   never in client code alone.
 - **Realtime by default (MANDATORY).** Every mutable-data UI must use Supabase Realtime.
   Skipping requires the comment `// realtime: skipped: {reason}: authorized by {name} on {date}`.
-- **`logError()` in every try/catch.** No swallowed errors.
+- **Report once.** A catch that handles an error calls `logError()`. A catch that rethrows preserves `cause` and leaves reporting to the boundary.
 - **Never commit secrets.** Keys/tokens live in env, never in the diff.
 - **Stripe webhooks:** verify signature + prevent replay.
 

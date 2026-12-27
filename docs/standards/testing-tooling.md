@@ -56,7 +56,7 @@ Rules:
 
 One config for the whole repo: `eslint.config.mjs` at the root covers `apps/`, `packages/`, `supabase/functions/` and `scripts/`. A warning fails it like an error. Limits: file 800 code lines, function 80, cyclomatic complexity 15, nesting 4, parameters 4. Test files skip the function limit; `components/ui/` (third-party) skips all of them. Reasoning and how to split: `standards` → `code-quality.md` § Size and complexity limits.
 
-`eslint-suppressions.json` holds the violations that existed when the limits arrived. It only shrinks: after splitting a function run `pnpm lint --prune-suppressions` and commit the file. Never run `--suppress-all` or `--suppress-rule` to get a change through; the one exception is an approved comment, below. It counts violations per file and rule, so a listed function can still grow: when you touch one, split it.
+`eslint-suppressions.json` holds the violations that existed when the limits arrived. It only shrinks: after splitting a function run `pnpm lint --prune-suppressions` and commit the file. Never run `--suppress-all` or `--suppress-rule` to get a change through; the one exception is an approved comment, below. It counts violations per file and rule, so a listed function can still grow: keep it from growing and propose a separate, tested split when needed.
 
 **ESLint stays on 9.** On ESLint 10, `eslint-plugin-react` 7.37.5, the version that `eslint-config-next` installs, crashes with `getFilename is not a function`; upgrade when a release of the plugin accepts 10.
 

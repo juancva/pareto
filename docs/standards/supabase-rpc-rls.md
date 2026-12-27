@@ -158,8 +158,7 @@ Known, and left as they are on purpose. Look at them again when the condition ch
 { data: null, error: {code:"VAL_001", message:"…"} } // error (Edge/HTTP only; RPC throws)
 ```
 
-Error code format: `DOMAIN_NNN`. Full error taxonomy and code-prefix registry
-(AUTHZ/BIZ/SYS etc.): [observability-logging.md](observability-logging.md).
+Keep published error codes stable. Distinguish HTTP status, RPC SQLSTATE and the business outcome a caller handles. Give new business outcomes self-describing `snake_case` codes and map display text separately.
 
 ### Offset pagination (admin tables, `?page=`)
 

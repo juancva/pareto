@@ -19,7 +19,9 @@ CREATE TABLE invoices (
 -- ❌ invoice_id as PK, stale convention, ambiguous in JOINs
 ```
 
-**Optional `public_id`:** for URL/API-exposed entities, add a Stripe-style prefixed column (`inv_abc123`). Internal `id` (uuid) is never shown to clients.
+**Public identifiers.** A URL or API may use the stored UUID as an opaque selector. If support or an API needs typed identifiers, encode that UUID with a resource prefix, validate the type and canonical form, then look up the indexed UUID. Store a unique `public_id` only when the alias must change independently. Check access to the selected record on every operation.
+
+Use `profiles.id` for new relationships that follow the app user’s lifecycle. For records that must survive login deletion, choose the business owner and deletion behavior explicitly (see ADR-0142 for audit history).
 
 **Model business objects, not screens.** One table per independently-changing concept. Apply the one-feature-forward test before finalizing columns.
 

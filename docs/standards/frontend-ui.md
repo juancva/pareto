@@ -180,7 +180,7 @@ Pages that exist in both areas (`/admin/account`, `/portal/account`) render one 
 
 Tabs overflow: `TabsList`, `max-w-full justify-start overflow-x-auto overflow-y-hidden no-scrollbar`; triggers `flex-none`. Default `justify-center flex-1` hides first tab at narrow widths.
 
-URL state: **nuqs**. `history:'replace'` for filters; `shallow:false` when server reads `searchParams`; `debounce(300)` search. Param keys kebab-case. Never tokens/PII/session IDs in URLs.
+URL state: **nuqs**. `history:'push'` for discrete changes such as applying a filter, `history:'replace'` for continuous input and normalization; `shallow:false` when server reads `searchParams`; `debounce(300)` search. Param keys kebab-case. Never tokens/PII/session IDs in URLs.
 
 ---
 
