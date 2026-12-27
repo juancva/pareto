@@ -57,11 +57,11 @@ Every table gets these 6 columns by default. Ask before omitting.
 
 ```sql
 created_at timestamptz NOT NULL DEFAULT now()
-created_by uuid        REFERENCES auth.users(id)
+created_by uuid        REFERENCES public.profiles(id)
 updated_at timestamptz NOT NULL DEFAULT now()
-updated_by uuid        REFERENCES auth.users(id)
+updated_by uuid        REFERENCES public.profiles(id)
 deleted_at timestamptz DEFAULT NULL
-deleted_by uuid        REFERENCES auth.users(id)
+deleted_by uuid        REFERENCES public.profiles(id)
 ```
 
 ```sql

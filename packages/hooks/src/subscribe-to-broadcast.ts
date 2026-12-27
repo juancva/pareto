@@ -50,24 +50,30 @@ function connect(channel: BroadcastChannel): SharedConnection {
   let latestAttempt = 0;
   let mayHaveMissedEvents = false;
   let hasSignedOut = false;
+  let retry: ReturnType<typeof setTimeout> | undefined;
 
   const close = () => {
+    clearTimeout(retry);
     latestAttempt += 1;
     const closing = active;
     active = null;
     if (closing) void supabase.removeChannel(closing);
   };
 
-  const open = async () => {
+  const open = async (mayRetry = true) => {
+    clearTimeout(retry);
     const attempt = ++latestAttempt;
     let name = channel;
     if (typeof name === "function") {
-      const { data: actorId } = await supabase.rpc("get_my_actor_id");
+      const { data: actorId, error } = await supabase.rpc("get_my_actor_id");
       if (attempt !== latestAttempt) return;
-      if (!actorId) {
-        close();
-        mayHaveMissedEvents = true;
+      if (error && error.code !== "42501") {
+        if (mayRetry) retry = setTimeout(() => void open(false), 1_000);
         return;
+      }
+      if (!actorId) {
+        mayHaveMissedEvents = true;
+        return close();
       }
       name = name(actorId);
     }
@@ -108,10 +114,9 @@ function connect(channel: BroadcastChannel): SharedConnection {
       close();
       mayHaveMissedEvents = true;
       hasSignedOut = true;
-      if (typeof channel === "string") {
-        forgetRealtimeUser(supabase);
-        void open();
-      }
+      if (typeof channel !== "string") return;
+      forgetRealtimeUser(supabase);
+      void open();
     }
   });
 

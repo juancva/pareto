@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { expect, it, vi } from "vitest";
 
@@ -24,7 +24,8 @@ it.skipIf(!run)(
   async () => {
     const service = client(process.env.SUPABASE_SERVICE_ROLE_KEY ?? "unset");
     const first = client(publishable);
-    const later = client(process.env.SUPABASE_PUBLISHABLE_KEY ?? "unset");
+    const later = client(publishable);
+    const remainingOwner = client(publishable);
     const email = `portable-${randomUUID()}@example.com`;
     const { data, error } = await first.auth.signUp({ email, password });
     expect(error).toBeNull();
@@ -34,10 +35,17 @@ it.skipIf(!run)(
       accessToken: async () => token,
     });
     const orgId = await ownOrganizationId(first);
+    const peer = await remainingOwner.auth.signUp({
+      email: `remaining-owner-${randomUUID()}@example.com`,
+      password,
+    });
+    expect(peer.error).toBeNull();
+    const peerId = peer.data.user!.id;
     const path = `${userId}/${randomUUID()}.webp`;
     let laterId: string | undefined;
 
     try {
+      await setMembership(service, orgId, peerId, "owner");
       expect((await first.rpc("get_my_actor_id")).data).toBe(userId);
       expect(
         (
@@ -57,8 +65,13 @@ it.skipIf(!run)(
         id: userId,
       });
       expect(
-        (await service.from("organization_members").select("user_id").eq("organization_id", orgId))
-          .data,
+        (
+          await service
+            .from("organization_members")
+            .select("user_id")
+            .eq("organization_id", orgId)
+            .eq("user_id", userId)
+        ).data,
       ).toEqual([{ user_id: userId }]);
       expect((await service.storage.from("avatars").download(path)).error).toBeNull();
 
@@ -77,9 +90,19 @@ it.skipIf(!run)(
           })
         ).error,
       ).not.toBeNull();
+      expect(
+        (
+          await remainingOwner.rpc("invite_to_organization", {
+            p_org_id: orgId,
+            p_email: email,
+            p_org_role: "member",
+          })
+        ).error,
+      ).toBeNull();
+      expect((await later.from("organizations").select("id").eq("id", orgId)).data).toEqual([]);
     } finally {
       await service.storage.from("avatars").remove([path]);
-      const ids = laterId ? [userId, laterId] : [userId];
+      const ids = laterId ? [userId, laterId, peerId] : [userId, peerId];
       await service
         .from("organization_members")
         .update({ deleted_at: new Date().toISOString() })
@@ -130,7 +153,7 @@ it.skipIf(!run)(
       ).toBeNull();
       expect((await original.rpc("update_my_profile", { p_avatar_url: path })).error).toBeNull();
       expect((await original.rpc("get_my_actor_id")).data).toBe(actorId);
-      await setMembership(service, orgId, colleagueId, "admin");
+      await setMembership(service, orgId, colleagueId, "owner");
 
       runSqlLocally(`INSERT INTO identity_private.issuers VALUES ('${suffix}', '${foreignIssuer}'), ('race-${suffix}', '${raceIssuer}');
       UPDATE storage.objects SET created_at = now() - interval '2 days'
@@ -177,21 +200,33 @@ it.skipIf(!run)(
       expect(runSqlLocally(approved)).toBe(actorId);
       expect((await original.rpc("get_my_actor_id")).data).toBeNull();
       expect((await rename(original, "Retired actor")).error).not.toBeNull();
+      expect(
+        (
+          await colleague.rpc("remove_organization_member", {
+            p_user_id: colleagueId,
+            p_org_id: orgId,
+          })
+        ).error?.code,
+      ).toBe("ORG01");
 
       const email = `replacement-${suffix}@example.com`;
       const created = await service.auth.admin.createUser({
         id: nextSubject,
         email,
-        email_confirm: true,
+        email_confirm: false,
         password,
       });
       expect(created.error).toBeNull();
       expect(created.data.user?.id).toBe(nextSubject);
+      expect(
+        (await service.auth.admin.updateUserById(nextSubject, { email_confirm: true })).error,
+      ).toBeNull();
       expect((await replacement.auth.signInWithPassword({ email, password })).error).toBeNull();
       expect((await replacement.rpc("get_my_actor_id")).data).toBe(actorId);
       expect((await replacement.rpc("get_my_profile")).data).toMatchObject({
         id: actorId,
         avatar_url: path,
+        email,
       });
       expect((await rename(replacement, "After handoff")).error).toBeNull();
       expect(
@@ -218,7 +253,7 @@ it.skipIf(!run)(
           })
         ).error,
       ).toBeNull();
-      expect((await rename(colleague, "Stale admin token")).error).not.toBeNull();
+      expect((await rename(colleague, "Stale owner token")).error).not.toBeNull();
       expect(
         (
           await replacement.rpc("remove_organization_member", {
@@ -238,6 +273,66 @@ it.skipIf(!run)(
       await service.from("profiles").delete().in("id", [actorId, colleagueId]);
       for (const subject of [actorId, nextSubject, colleagueId])
         await service.auth.admin.deleteUser(subject);
+    }
+  },
+);
+
+it.skipIf(!run)(
+  "rejects signed tokens outside the issuer, audience and session context",
+  async () => {
+    const auth = client(publishable);
+    const service = client(process.env.SUPABASE_SERVICE_ROLE_KEY ?? "unset");
+    const email = `token-context-${randomUUID()}@example.com`;
+    const { data, error } = await auth.auth.signUp({ email, password });
+    expect(error).toBeNull();
+    const userId = data.user!.id;
+    const original = data.session!.access_token;
+    const claims = JSON.parse(Buffer.from(original.split(".")[1]!, "base64url").toString("utf8"));
+
+    try {
+      const key = runSqlLocally("SELECT current_setting('app.settings.jwt_secret', true)");
+      if (!key) throw new Error("The local Supabase test signing key is missing");
+      const encoded = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+      const signed = (patch: Record<string, string | string[] | number | undefined>) => {
+        const message = `${encoded({ alg: "HS256", typ: "JWT" })}.${encoded({ ...claims, ...patch })}`;
+        return `${message}.${createHmac("sha256", key).update(message).digest("base64url")}`;
+      };
+      const resolve = (accessToken: string) =>
+        createClient(supabaseUrl, publishable, { accessToken: async () => accessToken }).rpc(
+          "get_my_actor_id",
+        );
+
+      expect((await resolve(signed({}))).data).toBe(userId);
+      expect((await resolve(signed({ aud: "authenticated" }))).data).toBe(userId);
+      expect((await resolve(signed({ aud: ["authenticated"] }))).data).toBe(userId);
+      for (const patch of [
+        { iss: "https://unregistered.example.com/auth/v1" },
+        { aud: "another-client" },
+        { aud: ["authenticated", "another-client"] },
+        { exp: Math.floor(Date.now() / 1_000) - 120 },
+        { session_id: randomUUID() },
+        { sub: randomUUID() },
+      ]) {
+        const response = await resolve(signed(patch));
+        expect(response.data).toBeNull();
+        expect([200, 401]).toContain(response.status);
+      }
+
+      expect(
+        (
+          await service
+            .from("profiles")
+            .update({ deleted_at: new Date().toISOString() })
+            .eq("id", userId)
+        ).error,
+      ).toBeNull();
+      expect(
+        (await service.from("profiles").update({ deleted_at: null }).eq("id", userId)).error,
+      ).toBeNull();
+      expect((await resolve(original)).data).toBeNull();
+    } finally {
+      await service.from("profiles").delete().eq("id", userId);
+      await service.auth.admin.deleteUser(userId);
     }
   },
 );

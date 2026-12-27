@@ -175,6 +175,21 @@ describe("useRealtimeProfile — connection lifecycle", () => {
     expect(mockChannel).toHaveBeenCalledOnce();
   });
 
+  it("keeps the current channel during a temporary actor lookup failure and retries", async () => {
+    const { Wrapper } = makeWrapper();
+    renderHook(() => useRealtimeProfile(), { wrapper: Wrapper });
+    await vi.waitFor(() => expect(mockChannel).toHaveBeenCalledOnce());
+
+    mockMyActor.mockResolvedValueOnce({ data: null, error: { code: "PGRST000" } });
+    fireAuthEvent("TOKEN_REFRESHED");
+    await vi.waitFor(() => expect(mockMyActor).toHaveBeenCalledTimes(2));
+    expect(mockRemoveChannel).not.toHaveBeenCalled();
+
+    await vi.waitFor(() => expect(mockMyActor).toHaveBeenCalledTimes(3), { timeout: 1_500 });
+    expect(mockChannel).toHaveBeenCalledOnce();
+    expect(mockRemoveChannel).not.toHaveBeenCalled();
+  });
+
   it("refetches the profile once when the connection drops and comes back", async () => {
     const { Wrapper, queryClient } = makeWrapper();
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");

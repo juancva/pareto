@@ -10,9 +10,10 @@ const { mockActor, mockSignOut, mockLogAudit, mockLogError, mockGetClientIp } = 
   mockGetClientIp: vi.fn(),
 }));
 
+vi.mock("@/lib/auth/load-my-profile", () => ({ loadMyProfile: mockActor }));
+
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
-    rpc: mockActor,
     auth: { signOut: mockSignOut },
   }),
 }));
@@ -42,7 +43,7 @@ function makeRequest(headers: Record<string, string | null>): NextRequest {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockActor.mockResolvedValue({ data: "user-123", error: null });
+  mockActor.mockResolvedValue({ ok: true, profile: { id: "user-123", is_active: false } });
   mockSignOut.mockResolvedValue({ error: null });
   mockGetClientIp.mockReturnValue("1.2.3.4");
 });
@@ -99,7 +100,7 @@ describe("POST /api/auth/logout — audit attribution", () => {
   });
 
   it("does NOT write an audit row when there is no authenticated user", async () => {
-    mockActor.mockResolvedValue({ data: null, error: null });
+    mockActor.mockResolvedValue({ ok: false, reason: "rpc_failed", detail: { code: "28000" } });
     const res = await POST(makeRequest({ origin: "https://example.test" }));
     expect(res.status).toBe(200);
     expect(mockLogAudit).not.toHaveBeenCalled();

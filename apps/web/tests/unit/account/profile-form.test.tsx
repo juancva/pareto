@@ -13,7 +13,10 @@ const { mockRpc, mockUploadAvatar, mockRemoveUnusedAvatars, mockRemoveUnsavedAva
 
 vi.mock("@repo/db", () => ({
   createClient: () => ({
-    rpc: mockRpc,
+    rpc: (name: string, args: unknown) =>
+      name === "get_my_actor_id"
+        ? Promise.resolve({ data: null, error: null })
+        : mockRpc(name, args),
     storage: {
       from: () => ({
         getPublicUrl: (path: string) => ({ data: { publicUrl: `https://cdn/${path}` } }),

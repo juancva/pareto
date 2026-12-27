@@ -34,8 +34,8 @@ COMMENT ON TABLE identity_private.logins IS
 
 LOCK TABLE auth.users IN SHARE ROW EXCLUSIVE MODE;
 
-INSERT INTO identity_private.logins (issuer_key, subject, user_id)
-SELECT 'supabase', u.id::text, p.id
+INSERT INTO identity_private.logins (issuer_key, subject, user_id, retired_at)
+SELECT 'supabase', u.id::text, p.id, COALESCE(u.deleted_at, p.deleted_at)
 FROM auth.users u JOIN public.profiles p ON p.id = u.id;
 
 CREATE FUNCTION identity_private.remember_signup() RETURNS trigger
@@ -134,7 +134,7 @@ DECLARE
   v_role text;
 BEGIN
   IF v_claims->>'sub' IS DISTINCT FROM event->>'user_id'
-     OR v_claims->>'aud' IS DISTINCT FROM 'authenticated'
+     OR NOT coalesce(v_claims->'aud' IN ('"authenticated"'::jsonb, '["authenticated"]'::jsonb), false)
      OR v_claims->>'role' IS DISTINCT FROM 'authenticated' THEN
     RETURN event;
   END IF;

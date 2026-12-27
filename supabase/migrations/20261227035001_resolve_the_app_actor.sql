@@ -1,5 +1,17 @@
 BEGIN;
 
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM auth.users WHERE deleted_at IS NULL)
+     AND NOT EXISTS (
+       SELECT 1 FROM identity_private.issuers WHERE key = 'supabase' AND issuer IS NOT NULL
+     ) THEN
+    RAISE EXCEPTION 'Register the exact Supabase token issuer before switching existing sessions'
+      USING ERRCODE = '55000';
+  END IF;
+END;
+$$;
+
 CREATE FUNCTION identity_private.session_actor(p_include_inactive boolean) RETURNS uuid
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
@@ -10,7 +22,7 @@ AS $$
                 THEN (token.claims->>'session_id')::uuid END AS session_id
     FROM token
     JOIN identity_private.issuers i ON i.issuer = token.claims->>'iss' AND i.key = 'supabase'
-    WHERE token.claims->>'aud' = 'authenticated'
+    WHERE token.claims->'aud' IN ('"authenticated"'::jsonb, '["authenticated"]'::jsonb)
       AND token.claims->>'role' = 'authenticated'
       AND coalesce(token.claims->>'is_anonymous', 'false') = 'false'
       AND CASE WHEN jsonb_typeof(token.claims->'exp') = 'number'
@@ -206,15 +218,8 @@ CREATE OR REPLACE FUNCTION public.auto_create_profile()
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-DECLARE
-  v_user_id uuid := identity_private.user_for_supabase_subject(NEW.id);
 BEGIN
-  IF v_user_id IS NOT NULL THEN
-    IF NEW.email_confirmed_at IS NOT NULL AND NEW.email IS NOT NULL THEN
-      PERFORM set_config('app.bypass_columns', 'email', true);
-      UPDATE public.profiles SET email = NEW.email WHERE id = v_user_id AND email IS DISTINCT FROM NEW.email;
-      PERFORM set_config('app.bypass_columns', '', true);
-    END IF;
+  IF identity_private.user_for_supabase_subject(NEW.id) IS NOT NULL THEN
     RETURN NEW;
   END IF;
 
@@ -898,6 +903,12 @@ DECLARE
   v_actor_id uuid := identity_private.user_for_supabase_subject(NEW.id);
 BEGIN
   IF v_actor_id IS NULL THEN RETURN NEW; END IF;
+
+  IF v_actor_id <> NEW.id AND NEW.email_confirmed_at IS NOT NULL AND NEW.email IS NOT NULL THEN
+    PERFORM set_config('app.bypass_columns', 'email', true);
+    UPDATE public.profiles SET email = NEW.email WHERE id = v_actor_id AND email IS DISTINCT FROM NEW.email;
+    PERFORM set_config('app.bypass_columns', '', true);
+  END IF;
   INSERT INTO public.audit_logs (user_id, action, entity_type)
   SELECT v_actor_id, 'signup', 'auth'
   WHERE NOT EXISTS (
@@ -1451,6 +1462,192 @@ BEGIN
   ) INTO v_result;
 
   RETURN v_result;
+END;
+$function$;
+
+-- replaces has_other_active_owner from 20261223180000_let_a_person_belong_to_several_organizations.sql
+CREATE OR REPLACE FUNCTION public.has_other_active_owner(p_org_id uuid, p_user_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.organization_members m
+    JOIN public.profiles p ON p.id = m.user_id
+    WHERE m.organization_id = p_org_id
+      AND m.user_id <> p_user_id
+      AND m.org_role = 'owner'
+      AND m.deleted_at IS NULL
+      AND p.is_active
+      AND p.deactivated_at IS NULL
+      AND p.deleted_at IS NULL
+      AND identity_private.supabase_subject(p.id) IS NOT NULL
+  )
+$function$;
+
+-- replaces is_last_active_admin from 20260612024824_squashed_baseline.sql
+CREATE OR REPLACE FUNCTION public.is_last_active_admin(p_user_id uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_admin_count int;
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE id = p_user_id AND app_role = 'admin' AND deleted_at IS NULL
+      AND identity_private.supabase_subject(id) IS NOT NULL
+  ) THEN
+    RETURN false;
+  END IF;
+
+  PERFORM id FROM public.profiles
+  WHERE app_role = 'admin'
+    AND is_active = true
+    AND deleted_at IS NULL
+  FOR UPDATE;
+
+  SELECT count(*) INTO v_admin_count
+  FROM public.profiles
+  WHERE app_role = 'admin'
+    AND is_active = true
+    AND deleted_at IS NULL
+    AND identity_private.supabase_subject(id) IS NOT NULL;
+
+  RETURN v_admin_count <= 1;
+END;
+$function$;
+
+-- replaces keep_organization_owner from 20261223180000_let_a_person_belong_to_several_organizations.sql
+CREATE OR REPLACE FUNCTION public.keep_organization_owner()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_goes_for_good boolean := TG_OP = 'DELETE' OR NEW.deleted_at IS NOT NULL;
+BEGIN
+  PERFORM public.lock_organizations_of(OLD.id);
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.organization_members mine
+    CROSS JOIN LATERAL (
+      SELECT count(*) AS members,
+             count(*) FILTER (WHERE p.deactivated_at IS NULL) AS active_members,
+             count(*) FILTER (WHERE p.deactivated_at IS NULL AND m.org_role = 'owner'
+               AND identity_private.supabase_subject(p.id) IS NOT NULL) AS active_owners
+      FROM public.organization_members m
+      JOIN public.profiles p ON p.id = m.user_id AND p.deleted_at IS NULL
+      WHERE m.organization_id = mine.organization_id
+        AND m.user_id <> OLD.id
+        AND m.deleted_at IS NULL
+    ) others
+    WHERE mine.user_id = OLD.id
+      AND mine.org_role = 'owner'
+      AND mine.deleted_at IS NULL
+      AND others.active_owners = 0
+      AND (
+        (OLD.deactivated_at IS NULL AND others.active_members > 0)
+        OR (v_goes_for_good AND others.members > 0)
+      )
+  ) THEN
+    RAISE EXCEPTION 'The organization still has members and this is its only owner'
+      USING ERRCODE = 'ORG01';
+  END IF;
+
+  RETURN COALESCE(NEW, OLD);
+END;
+$function$;
+
+-- replaces invite_to_organization from 20261224003324_invite_people_to_an_organization.sql
+CREATE OR REPLACE FUNCTION public.invite_to_organization(p_org_id uuid, p_email text, p_org_role text)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  c_hourly_sends                    constant int := 20;
+  c_daily_sends_to_address          constant int := 3;
+  c_daily_sends_to_address_from_all constant int := 10;
+  v_caller_id   uuid := public.require_active_user();
+  v_caller_role text := public.lock_organization_to_invite(p_org_id);
+  v_email       text := lower(trim(p_email));
+  v_code        text := encode(extensions.gen_random_bytes(32), 'hex');
+  v_pending     public.organization_invitations;
+  v_invitation  public.organization_invitations;
+  v_sends_today int;
+  v_sends_today_from_all int;
+BEGIN
+  SELECT * INTO v_pending
+  FROM public.organization_invitations
+  WHERE organization_id = p_org_id AND email = v_email AND accepted_at IS NULL AND revoked_at IS NULL;
+
+  IF 'owner' IN (p_org_role, v_pending.org_role) AND v_caller_role <> 'owner' THEN
+    RAISE EXCEPTION 'Only owners can invite an owner' USING ERRCODE = '42501';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.organization_members m
+    JOIN public.profiles p ON p.id = m.user_id AND p.is_active
+    WHERE m.organization_id = p_org_id AND m.deleted_at IS NULL AND lower(p.email) = v_email
+      AND identity_private.supabase_subject(p.id) IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'This person is already a member' USING ERRCODE = 'INV03';
+  END IF;
+
+  IF (
+    SELECT count(*)
+    FROM public.organization_invitations
+    WHERE organization_id = p_org_id AND created_at > now() - interval '1 hour'
+  ) >= c_hourly_sends THEN
+    RAISE EXCEPTION 'Too many invitations' USING ERRCODE = 'INV04';
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(hashtextextended('invitation:' || v_email, 0));
+  SELECT count(*) FILTER (WHERE organization_id = p_org_id), count(*)
+  INTO v_sends_today, v_sends_today_from_all
+  FROM public.organization_invitations
+  WHERE email = v_email AND created_at > now() - interval '1 day';
+  IF v_sends_today >= c_daily_sends_to_address
+    OR v_sends_today_from_all >= c_daily_sends_to_address_from_all THEN
+    RAISE EXCEPTION 'Too many invitations to this address' USING ERRCODE = 'INV05';
+  END IF;
+
+  UPDATE public.organization_invitations SET revoked_at = now() WHERE id = v_pending.id;
+
+  INSERT INTO public.organization_invitations
+    (organization_id, email, org_role, invited_by, code_hash, expires_at, created_at)
+  VALUES
+    (p_org_id, v_email, p_org_role, v_caller_id, sha256(convert_to(v_code, 'UTF8')), now() + interval '7 days', clock_timestamp())
+  RETURNING * INTO v_invitation;
+
+  INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data, after_data)
+  VALUES (
+    v_caller_id,
+    'organization.invitation_created',
+    'organization',
+    p_org_id::text,
+    NULL,
+    jsonb_build_object('invitation_id', v_invitation.id, 'org_role', p_org_role)
+  );
+
+  RETURN json_build_object(
+    'id', v_invitation.id,
+    'email', v_email,
+    'code', v_code,
+    'expires_at', v_invitation.expires_at,
+    'organization_name', (SELECT name FROM public.organizations WHERE id = p_org_id)
+  );
+EXCEPTION WHEN check_violation OR not_null_violation THEN
+  RAISE EXCEPTION 'Invalid email or role' USING ERRCODE = '22023';
 END;
 $function$;
 
