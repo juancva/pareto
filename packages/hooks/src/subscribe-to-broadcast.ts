@@ -24,6 +24,12 @@ const isRefusedJoin = (error: Error | undefined) => /^Unauthorized\b/.test(error
 
 const connections = new Map<BroadcastChannel, SharedConnection>();
 
+function refetchBroadcastListeners(listeners: Set<BroadcastListener>, recovered: boolean) {
+  listeners.forEach(({ onChange, alsoOnConnect }) => {
+    if (recovered || alsoOnConnect) onChange();
+  });
+}
+
 function listenForBroadcasts(
   channel: ReturnType<ReturnType<typeof createClient>["channel"]>,
   listeners: Set<BroadcastListener>,
@@ -58,6 +64,7 @@ function connect(channel: BroadcastChannel): SharedConnection {
   const listeners = new Set<BroadcastListener>();
   let active: ReturnType<typeof supabase.channel> | null = null;
   let activeName: string | null = null;
+  let subscribed = false;
   let latestAttempt = 0;
   let mayHaveMissedEvents = false;
   let hasSignedOut = false;
@@ -68,6 +75,7 @@ function connect(channel: BroadcastChannel): SharedConnection {
     latestAttempt += 1;
     const closing = active;
     active = null;
+    subscribed = false;
     if (closing) void supabase.removeChannel(closing);
   };
 
@@ -90,9 +98,9 @@ function connect(channel: BroadcastChannel): SharedConnection {
       name = name(actorId);
     }
     if (active && name === activeName) {
-      if (!mayHaveMissedEvents) return;
+      if (!subscribed || !mayHaveMissedEvents) return;
       mayHaveMissedEvents = false;
-      return listeners.forEach(({ onChange }) => onChange());
+      return refetchBroadcastListeners(listeners, true);
     }
     close();
 
@@ -101,14 +109,12 @@ function connect(channel: BroadcastChannel): SharedConnection {
     active = opened;
     listenForBroadcasts(opened, listeners).subscribe((status, error) => {
       if (opened !== active) return;
-      const recovered = status === "SUBSCRIBED" && mayHaveMissedEvents;
-      mayHaveMissedEvents = status !== "SUBSCRIBED";
+      subscribed = status === "SUBSCRIBED";
+      const recovered = subscribed && mayHaveMissedEvents;
+      mayHaveMissedEvents = !subscribed;
       if (status === "CLOSED") active = null;
       if (hasSignedOut && isRefusedJoin(error)) close();
-      if (status !== "SUBSCRIBED") return;
-      listeners.forEach(({ onChange, alsoOnConnect }) => {
-        if (recovered || alsoOnConnect) onChange();
-      });
+      if (subscribed) refetchBroadcastListeners(listeners, recovered);
     });
   };
 

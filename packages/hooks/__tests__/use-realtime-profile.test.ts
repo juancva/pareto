@@ -176,9 +176,11 @@ describe("useRealtimeProfile — connection lifecycle", () => {
   });
 
   it("keeps the current channel during a temporary actor lookup failure and retries", async () => {
-    const { Wrapper } = makeWrapper();
+    const { Wrapper, queryClient } = makeWrapper();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
     renderHook(() => useRealtimeProfile(), { wrapper: Wrapper });
-    await vi.waitFor(() => expect(mockChannel).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(mockSubscribe).toHaveBeenCalledOnce());
+    mockSubscribe.mock.calls[0]?.[0]?.("SUBSCRIBED");
 
     const unavailable = { data: null, error: { code: "PGRST000" } };
     mockMyActor.mockResolvedValueOnce(unavailable).mockResolvedValueOnce(unavailable);
@@ -189,6 +191,7 @@ describe("useRealtimeProfile — connection lifecycle", () => {
     await vi.waitFor(() => expect(mockMyActor).toHaveBeenCalledTimes(4), { timeout: 3_800 });
     expect(mockChannel).toHaveBeenCalledOnce();
     expect(mockRemoveChannel).not.toHaveBeenCalled();
+    expect(invalidate).toHaveBeenCalledOnce();
   });
 
   it("refetches the profile once when the connection drops and comes back", async () => {
@@ -202,6 +205,10 @@ describe("useRealtimeProfile — connection lifecycle", () => {
     expect(invalidate).not.toHaveBeenCalled();
 
     emitStatus("CHANNEL_ERROR");
+    fireAuthEvent("SIGNED_IN");
+    await vi.waitFor(() => expect(mockMyActor).toHaveBeenCalledTimes(2));
+    expect(invalidate).not.toHaveBeenCalled();
+
     emitStatus("SUBSCRIBED");
     expect(invalidate).toHaveBeenCalledOnce();
   });

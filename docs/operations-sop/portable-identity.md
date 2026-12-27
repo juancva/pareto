@@ -24,7 +24,7 @@ Supabase Data API functions, foreign keys, audit snapshots and Realtime topics k
 
 Run the parity query as the database operator. For the cutover, investigate any result on an open profile. Phase 1 already reserves the subjects of profiles and provider accounts that were closed before backfill. Reconcile those rows against their closure records and leave their retired bindings in place. The pre-cutover result is the baseline for future checks.
 
-A legacy web build is eligible for rollback only while this query returns zero rows and login retirement has stayed frozen. A target with pre-existing closures reported below uses rollback builds that honor the binding from the first cutover.
+A legacy web build is eligible for rollback only while this query returns zero rows and login retirement has stayed frozen. A target with pre-existing closures reported below uses binding-aware rollback builds from the first cutover.
 
 ```sql
 SELECT p.id
@@ -40,7 +40,7 @@ WHERE user_id IS NOT NULL
   AND (retired_at IS NOT NULL OR issuer_key <> 'supabase' OR subject <> user_id::text);
 ```
 
-After the first divergent or retired subject, roll back only to builds that honor the live binding, or fix forward. Keep the binding and tombstones in any recovery. Never restore the old `auth.users` cascades or grant access through the prior subject. Changing the Supabase issuer URL requires a planned cutover. After verifying the new issuer in a separate environment, the database operator updates the `supabase` row in `identity_private.issuers` with the new exact value and a predicate on the previous value. There is one accepted URL per project. Tokens carrying the previous URL must be reissued.
+After the first divergent or retired subject, a rollback build must resolve the live binding and use `close_supabase_login_sessions` with the expected subject for admin email changes. If no tested build meets both conditions, fix forward. Keep the binding and tombstones in any recovery. Never restore the old `auth.users` cascades or grant access through the prior subject. Changing the Supabase issuer URL requires a planned cutover. After verifying the new issuer in a separate environment, the database operator updates the `supabase` row in `identity_private.issuers` with the new exact value and a predicate on the previous value. There is one accepted URL per project. Tokens carrying the previous URL must be reissued.
 
 ## Lifecycle and access inventory
 
