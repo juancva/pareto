@@ -2,13 +2,15 @@
 
 | Secret                      | Every                                  | Lives in                                           |
 | --------------------------- | -------------------------------------- | -------------------------------------------------- |
-| `SUPABASE_SERVICE_ROLE_KEY` | 90 days                                | Vercel, Vault secret `service_role_key`            |
+| `SUPABASE_SERVICE_ROLE_KEY` | 90 days                                | Vercel, Vault secret `secret_key`                  |
 | Supabase JWT signing keys   | 180 days                               | Supabase dashboard                                 |
 | `RESEND_API_KEY`            | 90 days                                | Edge Function secrets                              |
 | `SEND_EMAIL_HOOK_SECRET`    | 180 days                               | Supabase auth hook settings, Edge Function secrets |
 | `RESEND_WEBHOOK_SECRET`     | 180 days, or when the endpoint changes | Resend webhook, Edge Function secrets              |
 | OAuth client secrets        | 365 days                               | Supabase dashboard                                 |
 | GitHub Actions secrets      | 90 days                                | Repository settings                                |
+
+`SUPABASE_SERVICE_ROLE_KEY` holds a secret key, `sb_secret_...`. A project can have several at once, so create the new one before you delete the old. Edge Functions use the one named `default`; the storage cleanup accepts any of them.
 
 Add a row when you add a secret.
 

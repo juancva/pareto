@@ -64,20 +64,20 @@ If repo already linked to a different ref, `supabase link` will overwrite `.supa
 **VERIFY at build time:** confirm the exact CLI flags via `supabase projects api-keys --help` BEFORE relying on output structure. Expected:
 
 ```bash
-supabase projects api-keys --remote=<ref> --output json
+supabase projects api-keys --remote=<ref> --reveal --output json
 ```
 
-Parse with `jq`: `.[] | select(.name == "anon") | .api_key` for the publishable key, same with `service_role`.
+Take the keys of type `publishable` and `secret` named `default`; never the legacy `anon` and `service_role`, which Supabase is retiring. If the project has none, create them in Settings, API Keys. `--reveal` prints the secret key: send the output to `jq` and into the file, never to the chat.
 
 Inject 3 vars into `apps/web/.env.local` using the read-replace-atomic-write pattern from `scripts/dev-start.sh`. Match by KEY name, preserve all other lines:
 
 - `NEXT_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co`
-- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<anon_key>`
-- `SUPABASE_SERVICE_ROLE_KEY=<service_role_key>`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable key, sb_publishable_...>`
+- `SUPABASE_SERVICE_ROLE_KEY=<secret key, sb_secret_...>`
 
 If any of these already exist with a different value, ASK before overwriting.
 
-After the write, restrict perms so the service-role key is not world-readable on shared dev machines:
+After the write, restrict perms so the secret key is not world-readable on shared dev machines:
 
 ```bash
 chmod 600 apps/web/.env.local
