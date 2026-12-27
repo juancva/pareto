@@ -49,7 +49,7 @@ const policyUsing = (rule: string) =>
   `${ENABLE} create policy p on public.forgotten for select using (${rule});`;
 
 describe.skipIf(!RUN)("tables that belong to an organization (integration)", () => {
-  it("are all closed to a person without a membership", () => {
+  it("force RLS and reference my_memberships in permissive policy expressions", () => {
     expect(runSqlLocally(OPEN_WITHOUT_A_MEMBERSHIP)).toBe("");
   });
 

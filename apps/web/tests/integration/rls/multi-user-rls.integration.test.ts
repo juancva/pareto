@@ -1,8 +1,8 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { suiteAddress } from "../../utils/suite-address";
+import { suiteAddress } from "@/tests/utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
@@ -93,92 +93,78 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
     });
   });
 
-  describe("audit_logs SELECT (admin-only)", () => {
-    it("Non-admin users (both A and B) cannot read any audit_logs row", async () => {
-      const { error: seedErr } = await admin
-        .from("audit_logs")
-        .insert({
-          user_id: userA.userId,
-          action: "rls.test",
-          entity_type: "profile",
-          entity_id: userA.userId,
-        })
-        .select("id")
-        .single();
-      expect(seedErr).toBeNull();
-
-      const [{ data: aRows, error: aErr }, { data: bRows, error: bErr }] = await Promise.all([
-        userA.client.from("audit_logs").select("id").limit(5),
-        userB.client.from("audit_logs").select("id").limit(5),
-      ]);
-
-      expect(aErr).toBeNull();
-      expect(bErr).toBeNull();
-      expect(aRows).toEqual([]);
-      expect(bRows).toEqual([]);
-    });
-
-    it("An admin user CAN read audit_logs rows (admin-positive case)", async () => {
-      const { error: seedErr } = await admin
-        .from("audit_logs")
-        .insert({
-          user_id: adminUser.userId,
-          action: "rls.admin-positive",
-          entity_type: "profile",
-          entity_id: adminUser.userId,
-        })
-        .select("id")
-        .single();
-      expect(seedErr).toBeNull();
-
-      const { data: adminRows, error: adminErr } = await adminUser.client
-        .from("audit_logs")
-        .select("id")
-        .limit(5);
-
-      expect(adminErr).toBeNull();
-      expect(adminRows?.length ?? 0).toBeGreaterThanOrEqual(1);
-    });
+  it("only an admin can read audit entries for themselves and another user", async () => {
+    const entries = [userA, adminUser].map(({ userId }) => ({
+      user_id: userId,
+      action: "rls.test",
+      entity_type: "profile",
+      entity_id: userId,
+    }));
+    const stored = await admin.from("audit_logs").insert(entries).select("id");
+    expect(stored.error).toBeNull();
+    expect(stored.data).toHaveLength(2);
+    const ids = stored.data?.map(({ id }) => id) ?? [];
+    const read = ({ client }: TestUser) => client.from("audit_logs").select("id").in("id", ids);
+    const [own, other, allowed] = await Promise.all([read(userA), read(userB), read(adminUser)]);
+    expect(own.error).toBeNull();
+    expect(other.error).toBeNull();
+    expect(allowed.error).toBeNull();
+    expect(own.data).toEqual([]);
+    expect(other.data).toEqual([]);
+    expect(allowed.data).toHaveLength(2);
+    expect(allowed.data).toEqual(expect.arrayContaining(stored.data ?? []));
   });
 
-  describe("legal_pages SELECT (public when published)", () => {
-    afterEach(async () => {
-      await admin
+  it("hides the same privacy page after it becomes a draft", async () => {
+    const visitor = createClient(SUPABASE_URL, PUBLISHABLE_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const checkVisible = async (expected: string[]) => {
+      for (const client of [visitor, userB.client]) {
+        const { data, error } = await client
+          .from("legal_pages")
+          .select("slug")
+          .in("slug", ["terms", "privacy"])
+          .order("slug");
+        expect(error).toBeNull();
+        expect(data).toEqual(expected.map((slug) => ({ slug })));
+      }
+    };
+    await checkVisible(["privacy", "terms"]);
+
+    const setPublished = (isPublished: boolean) =>
+      admin
         .from("legal_pages")
-        .update({ is_published: true, published_at: new Date().toISOString() })
+        .update({ is_published: isPublished })
         .eq("slug", "privacy")
-        .then(
-          () => undefined,
-          () => undefined,
-        );
-    });
+        .select("is_published")
+        .single();
 
-    it("Authenticated users see published rows and not unpublished ones", async () => {
-      const { error: draftErr } = await admin
-        .from("legal_pages")
-        .update({ is_published: false })
-        .eq("slug", "privacy");
-      expect(draftErr).toBeNull();
-
-      const { data, error } = await userB.client
-        .from("legal_pages")
-        .select("slug, is_published")
-        .in("slug", ["terms", "privacy"]);
-
-      expect(error).toBeNull();
-      const slugs = (data ?? []).map((r) => r.slug).sort();
-      expect(slugs).toEqual(["terms"]);
-    });
+    try {
+      const draft = await setPublished(false);
+      expect(draft.error).toBeNull();
+      expect(draft.data).toEqual({ is_published: false });
+      await checkVisible(["terms"]);
+    } finally {
+      const restored = await setPublished(true);
+      expect(restored.error).toBeNull();
+      expect(restored.data).toEqual({ is_published: true });
+    }
   });
 
   describe("profiles UPDATE (cross-user attempt)", () => {
     it("User B UPDATE on User A's row is refused and leaves data untouched", async () => {
-      const { data: before } = await admin
-        .from("profiles")
-        .select("first_name, last_name")
-        .eq("id", userA.userId)
-        .single();
-
+      const readProfile = async () => {
+        const { data, error } = await admin
+          .from("profiles")
+          .select("first_name, last_name")
+          .eq("id", userA.userId)
+          .single();
+        expect(error).toBeNull();
+        expect(data).not.toBeNull();
+        return data;
+      };
+      const before = await readProfile();
       const tampered = `tampered-${RUN_ID}`;
 
       const { data: updated, error: updErr } = await userB.client
@@ -190,13 +176,8 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
       expect(updErr?.code).toBe("42501");
       expect(updated).toBeNull();
 
-      const { data: after } = await admin
-        .from("profiles")
-        .select("first_name, last_name")
-        .eq("id", userA.userId)
-        .single();
-
-      expect(after?.first_name).toBe(before?.first_name);
+      const after = await readProfile();
+      expect(after).toEqual(before);
       expect(after?.first_name).not.toBe(tampered);
     });
   });
