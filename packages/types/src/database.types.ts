@@ -603,31 +603,6 @@ export type Database = {
           updated_by?: string | null;
           welcomed_at?: string | null;
         };
-        Relationships: [];
-      };
-      sign_up_codes: {
-        Row: {
-          address_hash: string;
-          code: string;
-          created_at: string;
-          failed_attempts: number;
-          token_hash: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          address_hash: string;
-          code: string;
-          created_at?: string;
-          failed_attempts?: number;
-          token_hash: string;
-        };
-        Update: {
-          address_hash?: string;
-          code?: string;
-          created_at?: string;
-          failed_attempts?: number;
-          token_hash?: string;
-        };
         Relationships: [
           {
             foreignKeyName: "profiles_new_created_by_fkey";
@@ -658,6 +633,31 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      sign_up_codes: {
+        Row: {
+          address_hash: string;
+          code: string;
+          created_at: string;
+          failed_attempts: number;
+          token_hash: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          address_hash: string;
+          code: string;
+          created_at?: string;
+          failed_attempts?: number;
+          token_hash: string;
+        };
+        Update: {
+          address_hash?: string;
+          code?: string;
+          created_at?: string;
+          failed_attempts?: number;
+          token_hash?: string;
+        };
+        Relationships: [];
       };
       system_logs: {
         Row: {

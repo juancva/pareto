@@ -83,10 +83,19 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     await putObject(bucket, created.data, CONTENT);
 
     const link = linkTo(fileId);
-    expect(await call("storage-confirm-file", linkTo(fileId), stranger)).toEqual({
-      status: 403,
-      code: "forbidden",
-    });
+    const unknownId = randomUUID();
+    const missing = await call("storage-confirm-file", { ...link, fileId: unknownId }, stranger);
+    expect(missing).toEqual({ status: 404, code: "not_found" });
+    expect(await call("storage-confirm-file", link, stranger)).toEqual(missing);
+    const confirmDirectly = (id: string) =>
+      stranger.rpc("confirm_user_file", {
+        p_file_id: id,
+        p_entity_type: link.entityType,
+        p_entity_id: link.entityId,
+      });
+    const absent = await confirmDirectly(unknownId);
+    expect(absent.error?.code).toBe("P0002");
+    expect(await confirmDirectly(fileId.slice("file_".length))).toEqual(absent);
     expect(await call("storage-confirm-file", link)).toMatchObject({ status: 200 });
     expect(await call("storage-confirm-file", link)).toMatchObject({ status: 200 });
 
