@@ -56,7 +56,26 @@ Run it before a production deploy, and the smoke test right after. Before the fi
 
 - [ ] The `app_role` hook and the send-email hook are enabled in the dashboard. Without the second, the email of a sign-up brings a link instead of the code and nobody can finish
 - [ ] The email code has 10 digits and expires in 3600 seconds in the dashboard. Nobody receives it: the six digits of a sign-up are ours and last 10 minutes (ADR-0146)
-- [ ] If you use Turnstile: create the widget in Cloudflare for your domain only, set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` in Vercel for Production only, because the widget refuses the address of a preview, deploy, and only then turn on the captcha in the dashboard, Authentication, Attack Protection, with the secret key. In the other order nobody can log in. To turn it off, start with the dashboard
+- [ ] If you use Turnstile, run these three steps in order: in another order nobody can log in. An agent can run them after you confirm the domain, the Cloudflare account and the Supabase project, because no command prints the secret. To turn it off, start in the Supabase dashboard, Authentication, Attack Protection
+
+  1. Create the widget and give its site key to Vercel, for Production only, because the widget refuses the address of a preview. With several Cloudflare accounts, set `CLOUDFLARE_ACCOUNT_ID` first (`npx wrangler whoami` lists them).
+
+     ```bash
+     SITE_KEY=$(npx wrangler turnstile widget create "<project>" --domain <domain> --mode managed --json | jq -r .sitekey)
+     vercel env add NEXT_PUBLIC_TURNSTILE_SITE_KEY production --value "$SITE_KEY" --no-sensitive --yes
+     ```
+
+  2. Deploy to production, and check that the login still works.
+  3. Turn on the captcha. The folder declares nothing else, so no other setting changes. Read what `diff` shows before `push`.
+
+     ```bash
+     DIR=$(mktemp -d) && mkdir "$DIR/supabase"
+     printf 'project_id = "<ref>"\n[auth.captcha]\nenabled = true\nprovider = "turnstile"\nsecret = "env(TURNSTILE_SECRET_KEY)"\n' > "$DIR/supabase/config.toml"
+     export TURNSTILE_SECRET_KEY=$(npx wrangler turnstile widget get "$SITE_KEY" --json | jq -r .secret)
+     supabase config diff --workdir "$DIR" --remote=<ref>
+     supabase config push --workdir "$DIR" --remote=<ref>
+     ```
+
 - [ ] "Confirm email" and "Secure email change" are both on in the dashboard. Without either one, a stolen session can move the account to another address. Without the first, a stranger can register an invited address (ADR-0144)
 - [ ] The "Email address changed" and "Password changed" notifications are on in the dashboard
 - [ ] The sending domain is verified in Resend, with SPF, DKIM and DMARC
