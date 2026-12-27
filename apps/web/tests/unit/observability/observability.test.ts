@@ -26,6 +26,8 @@ const {
   };
 });
 
+vi.mock("@/lib/consent", () => ({ getConsentStatus: () => "granted" }));
+
 vi.mock("./environment", () => ({
   isObservabilityEnabled: mockIsObservabilityEnabled,
 }));

@@ -1,18 +1,17 @@
+import { getConsentStatus } from "@/lib/consent";
 import { isObservabilityEnabled } from "./environment";
 import { scrubContext, scrubError } from "./scrub";
 
 const isServer = typeof window === "undefined";
 
-type ServerFn = (posthog: typeof import("./posthog-server")) => void | Promise<void>;
-type ClientFn = (m: typeof import("posthog-js")) => void | Promise<void>;
-
-async function withPostHog(serverFn: ServerFn, clientFn: ClientFn): Promise<void> {
-  if (!isObservabilityEnabled()) return;
+export async function loadConsentedPostHog() {
+  if (!isObservabilityEnabled() || getConsentStatus() !== "granted") return null;
   try {
-    if (isServer) await serverFn(await import("./posthog-server"));
-    else await clientFn(await import("posthog-js"));
-  } catch (e) {
-    if (process.env.NODE_ENV === "development") console.warn("[observability]", e);
+    const { default: client } = await import("posthog-js");
+    return getConsentStatus() === "granted" ? client : null;
+  } catch (error) {
+    if (process.env.NODE_ENV === "development") console.warn("[observability]", error);
+    return null;
   }
 }
 
@@ -20,17 +19,23 @@ function textId(context: Record<string, unknown> | undefined): string | undefine
   return typeof context?.distinctId === "string" ? context.distinctId : undefined;
 }
 
-export function reportError(error: unknown, context?: Record<string, unknown>): Promise<void> {
+export async function reportError(
+  error: unknown,
+  context?: Record<string, unknown>,
+): Promise<void> {
+  if (!isObservabilityEnabled()) return;
   const safeError = scrubError(error);
   const safeContext = scrubContext(context);
-  return withPostHog(
-    async ({ getPostHogServer }) => {
-      const posthog = getPostHogServer();
+  try {
+    if (isServer) {
+      const { getPostHogServer } = await import("./posthog-server");
       const distinctId = textId(safeContext) ?? "anonymous";
-      await posthog?.captureExceptionImmediate(safeError, distinctId, safeContext);
-    },
-    (m) => {
-      m.default.captureException(safeError, safeContext);
-    },
-  );
+      await getPostHogServer()?.captureExceptionImmediate(safeError, distinctId, safeContext);
+    } else {
+      const client = await loadConsentedPostHog();
+      client?.captureException(safeError, safeContext);
+    }
+  } catch (e) {
+    if (process.env.NODE_ENV === "development") console.warn("[observability]", e);
+  }
 }

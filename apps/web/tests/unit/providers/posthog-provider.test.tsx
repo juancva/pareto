@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const { mockInit, mockPathname, mockConsentStatus } = vi.hoisted(() => ({
   mockInit: vi.fn(),
@@ -34,17 +34,17 @@ describe("PostHogProvider", () => {
   });
   afterEach(() => vi.unstubAllEnvs());
 
-  it("stays off while the address holds a one-time code, and starts on the next page", () => {
+  it("stays off while the address holds a one-time code, and starts on the next page", async () => {
     mockPathname.mockReturnValue("/confirm");
     const { rerender } = render(<PostHogProvider>page</PostHogProvider>);
     expect(mockInit).not.toHaveBeenCalled();
 
     mockPathname.mockReturnValue("/portal");
     rerender(<PostHogProvider>page</PostHogProvider>);
-    expect(mockInit).toHaveBeenCalledOnce();
+    await waitFor(() => expect(mockInit).toHaveBeenCalledOnce());
   });
 
-  it("keeps what a person typed when they accept the cookies", () => {
+  it("keeps what a person typed when they accept the cookies", async () => {
     mockPathname.mockReturnValue("/sign-up");
     mockConsentStatus.mockReturnValue("pending");
     render(
@@ -56,14 +56,15 @@ describe("PostHogProvider", () => {
 
     mockConsentStatus.mockReturnValue("granted");
     act(() => void window.dispatchEvent(new Event("consent-granted")));
-    expect(mockInit).toHaveBeenCalledOnce();
+    await waitFor(() => expect(mockInit).toHaveBeenCalledOnce());
     expect(screen.getByLabelText("Email")).toHaveValue("new@example.com");
   });
 
-  it("cleans every address before PostHog receives it", () => {
+  it("cleans every address before PostHog receives it", async () => {
     mockPathname.mockReturnValue("/portal");
     render(<PostHogProvider>page</PostHogProvider>);
 
+    await waitFor(() => expect(mockInit).toHaveBeenCalledOnce());
     const [, options] = mockInit.mock.lastCall!;
     expect(options).toMatchObject({
       before_send: scrubEvent,
@@ -76,18 +77,20 @@ describe("PostHogProvider", () => {
     );
   });
 
-  it("never records network bodies or headers, whatever the PostHog project asks for", () => {
+  it("never records network bodies or headers, whatever the PostHog project asks for", async () => {
     mockPathname.mockReturnValue("/portal");
     render(<PostHogProvider>page</PostHogProvider>);
 
+    await waitFor(() => expect(mockInit).toHaveBeenCalledOnce());
     const [, options] = mockInit.mock.lastCall!;
     expect(options.session_recording).toMatchObject({ recordBody: false, recordHeaders: false });
   });
 
-  it("hides every text and input of the screen in a replay", () => {
+  it("hides every text and input of the screen in a replay", async () => {
     mockPathname.mockReturnValue("/portal");
     render(<PostHogProvider>page</PostHogProvider>);
 
+    await waitFor(() => expect(mockInit).toHaveBeenCalledOnce());
     const [, options] = mockInit.mock.lastCall!;
     expect(options.session_recording).toMatchObject({
       maskTextSelector: "*",
