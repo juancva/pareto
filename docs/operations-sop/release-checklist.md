@@ -137,7 +137,8 @@ In a private window, with a test account, never a real customer's:
      curl -X POST --data '{}' https://<ref>.supabase.co/functions/v1/send-email-hook
      ```
 
-   - The person confirms the three alerts.
+   - Decoy path: open `https://<domain>/api/internal`. It answers 404. Resolve the issue in PostHog and open the path again, because later visits alert only once the issue is resolved.
+   - The person confirms the five alerts: browser, server, Edge Function, and the two of the decoy path.
 
    PostHog receives the uncaught errors of the Next.js server and the ones logged with `alert: true`. From Edge Functions it receives what goes through `trackError`, at most ten a minute for each message, without the context. It does not receive the errors of a scheduled job inside the database, nor the server errors logged without `alert: true`: those are only in `system_logs`. A function that only calls `logger.error` leaves its line in the function logs.
 
