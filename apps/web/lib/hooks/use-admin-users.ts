@@ -15,8 +15,8 @@ export { useAdminUsers, type AdminUser } from "@repo/hooks";
 async function refusalOf(error: unknown, userId: string, onOwnAccount: AppErrorCode) {
   const failure = toAppError(error);
   if (failure.code !== "forbidden") return failure;
-  const { data } = await createClient().auth.getClaims();
-  return data?.claims.sub === userId ? new AppError(onOwnAccount, { cause: error }) : failure;
+  const { data } = await createClient().rpc("get_my_actor_id");
+  return data === userId ? new AppError(onOwnAccount, { cause: error }) : failure;
 }
 
 interface UpdateRoleInput {

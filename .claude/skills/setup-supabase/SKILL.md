@@ -107,6 +107,8 @@ supabase secrets set ALLOWED_ORIGINS="http://localhost:<app-port>" --remote=<ref
 - Every origin whose browser calls this project, comma-separated: scheme and host, no path, no trailing slash, never `*`. Leave `localhost` out of a production project.
 - The command replaces the whole value. Once the deployed URL exists, run it again with the full list (`/setup-vercel` step 4).
 
+Complete [provider setup step 4c](../setup-providers/SKILL.md#step-4c-auth-hook-enable-remote-manual) before reporting Supabase ready.
+
 ### Step 7: Update `.claude/rules/supabase-project.md`
 
 Read the file first. Locate the `## Preview / Staging` section. Verify it still has `<FILL_IN>` placeholders. If yes, replace:

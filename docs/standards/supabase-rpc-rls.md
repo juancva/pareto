@@ -52,24 +52,26 @@ Multiple policies for the same operation are OR-ed (security risk).
 
 ```sql
 -- ❌ BAD: two SELECT policies OR-ed; each branch passes independently
-CREATE POLICY "authors_see_own" ON posts FOR SELECT USING (author_id = auth.uid());
+CREATE POLICY "authors_see_own" ON posts FOR SELECT USING (author_id = (SELECT public.get_my_actor_id()));
 CREATE POLICY "users_see_published" ON posts FOR SELECT USING (status = 'published');
 
 -- ✅ GOOD: one combined policy
 CREATE POLICY "post_select" ON posts FOR SELECT USING (
-  author_id = auth.uid()
+  author_id = (SELECT public.get_my_actor_id())
   OR (status = 'published' AND deleted_at IS NULL)
 );
 ```
 
-### Performance: cache auth.uid() per statement
+### Resolve the app actor once per statement
 
 ```sql
--- ❌ SLOW: auth.uid() called once per row
-USING (user_id = auth.uid())
--- ✅ FAST: cached per statement (99%+ speedup at scale)
-USING (user_id = (SELECT auth.uid()))
+-- ❌ SLOW: public.get_my_actor_id() called once per row
+USING (user_id = public.get_my_actor_id())
+-- ✅ FAST: resolved once per statement
+USING (user_id = (SELECT public.get_my_actor_id()))
 ```
+
+Keep provider subjects out of business policies. The actor comes from the verified session and current login binding. Keep role and membership decisions in their existing Postgres helpers.
 
 Index every RLS column. Composite for membership: `(user_id, account_id)`.
 Partial for soft-delete: `WHERE deleted_at IS NULL`.
@@ -85,8 +87,8 @@ later refuses to change.
 ```sql
 -- ❌ BAD: UPDATE locks app_role; INSERT has no policy (implicit deny is fragile)
 CREATE POLICY profiles_update ON profiles FOR UPDATE TO authenticated
-  USING (id = auth.uid())
-  WITH CHECK (id = auth.uid() AND app_role = (SELECT app_role FROM profiles WHERE id = auth.uid()));
+  USING (id = (SELECT public.get_my_actor_id()))
+  WITH CHECK (id = (SELECT public.get_my_actor_id()) AND app_role = (SELECT app_role FROM profiles WHERE id = (SELECT public.get_my_actor_id())));
 
 -- ✅ GOOD: explicit INSERT block documents the intent
 CREATE POLICY profiles_insert ON profiles FOR INSERT WITH CHECK (false);
@@ -135,7 +137,7 @@ A policy asks one `SECURITY DEFINER` function who the caller is, and never repea
 - A `user_files` row points only at `files` or `temp`, inside its owner's folder. A trigger enforces it, because a `CHECK ... NOT VALID` also runs on every later update of an old row and would block the deletion of its user.
 - Nobody inserts into `profiles`: the signup trigger creates the row.
 - A user reads only their own `profiles` row. Other members come from `get_organization_members()`, which returns only the columns a colleague may see.
-- `update_member_role()` and `remove_organization_member()` lock the organization row before they look for another active owner, so two owners who go at once cannot leave it without one. They refuse with `ORG01`, even when the owner is alone. The `keep_organization_owner` triggers do the same in each of the person's organizations, locked in id order, when an owner is deleted or deactivated, and refuse while other active members remain. A member who is not an owner cannot be reactivated either until the organization has an active owner. For a deletion, deactivated members count too, because one could be reactivated, but a deactivated owner is not enough: two could each need the other back first. To close an organization, delete its members first. Whatever changes an owner locks the organization before the profile, or two calls can deadlock. Deleting a user through Supabase Auth is the exception, because it locks the profile first: if it meets another change of the same owner, Postgres aborts one of the two, no data is lost, and you try again. Supabase Auth also hides `ORG01` behind "Database error deleting user".
+- `update_member_role()` and `remove_organization_member()` lock the organization row before they look for another active owner, so two owners who go at once cannot leave it without one. They refuse with `ORG01`, even when the owner is alone. The `keep_organization_owner` triggers do the same in each of the person's organizations, locked in id order, when an owner is deleted or deactivated, and refuse while other active members remain. A member who is not an owner cannot be reactivated either until the organization has an active owner. For a deletion, deactivated members count too, because one could be reactivated, but a deactivated owner is not enough: two could each need the other back first. To close an organization, delete its members first. Whatever changes an owner locks the organization before the profile, or two calls can deadlock. Retiring a Supabase login keeps the profile and memberships. An owner without an active login cannot count as the other active owner. If a login retirement leaves an organization without a usable owner, recover the authorized owner binding before changing its memberships.
 - `anon` gets EXECUTE only on functions a visitor needs. Supabase grants it by default on new functions, so revoke it. An `anon` grant on a logging function lets anyone fill the tables or write false audit entries.
 
 ### Accepted risks
@@ -158,8 +160,7 @@ Known, and left as they are on purpose. Look at them again when the condition ch
 { data: null, error: {code:"VAL_001", message:"…"} } // error (Edge/HTTP only; RPC throws)
 ```
 
-Error code format: `DOMAIN_NNN`. Full error taxonomy and code-prefix registry
-(AUTHZ/BIZ/SYS etc.): [observability-logging.md](observability-logging.md).
+Keep published error codes stable. Distinguish HTTP status, RPC SQLSTATE and the business outcome a caller handles. Give new business outcomes self-describing `snake_case` codes and map display text separately.
 
 ### Offset pagination (admin tables, `?page=`)
 
@@ -397,7 +398,7 @@ function useProducts() {
 | Multiple SELECT policies on same table               | Merge into one combined `USING`                        |
 | `FOR ALL` policy                                     | Explicit SELECT/INSERT/UPDATE/DELETE                   |
 | No index on RLS columns                              | Add index; composite for membership                    |
-| `auth.uid()` per-row (no subquery)                   | `(SELECT auth.uid())` per-statement                    |
+| `public.get_my_actor_id()` per-row (no subquery)     | `(SELECT public.get_my_actor_id())` per-statement      |
 | UPDATE has business logic, INSERT missing            | Explicit `FOR INSERT WITH CHECK (false)`               |
 | `getClaims()` in a mutation or Server Action         | Switch to `getUser()`                                  |
 | Global Supabase client on server                     | New client per request                                 |

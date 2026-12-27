@@ -79,13 +79,31 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     const created = await call("storage-create-upload-url", { ...UPLOAD, bucket });
     expect(created).toMatchObject({ status: 200 });
     const { path, fileId } = created.data;
+    expect(fileId).toMatch(/^file_/);
     await putObject(bucket, created.data, CONTENT);
 
     const link = linkTo(fileId);
+    const unknownId = randomUUID();
+    const missing = await call("storage-confirm-file", { ...link, fileId: unknownId }, stranger);
+    expect(missing).toEqual({ status: 404, code: "not_found" });
+    expect(await call("storage-confirm-file", link, stranger)).toEqual(missing);
+    const confirmDirectly = (id: string) =>
+      stranger.rpc("confirm_user_file", {
+        p_file_id: id,
+        p_entity_type: link.entityType,
+        p_entity_id: link.entityId,
+      });
+    const absent = await confirmDirectly(unknownId);
+    expect(absent.error?.code).toBe("P0002");
+    expect(await confirmDirectly(fileId.slice("file_".length))).toEqual(absent);
     expect(await call("storage-confirm-file", link)).toMatchObject({ status: 200 });
     expect(await call("storage-confirm-file", link)).toMatchObject({ status: 200 });
 
-    const row = await owner.from("user_files").select().eq("id", fileId).single();
+    const row = await owner
+      .from("user_files")
+      .select()
+      .eq("id", fileId.slice("file_".length))
+      .single();
     expect(row.data).toMatchObject({
       file_name: UPLOAD.fileName,
       storage_path: path,
@@ -220,7 +238,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
       const { error: ageError } = await service
         .from("user_files")
         .update({ created_at: new Date(Date.now() - 25 * 3_600_000).toISOString() })
-        .eq("id", abandoned.data.fileId);
+        .eq("id", abandoned.data.fileId.slice("file_".length));
       expect(ageError).toBeNull();
 
       expect(await call("storage-delete-file", { fileId: deleted.data.fileId })).toMatchObject({
@@ -314,7 +332,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     }, 60_000);
   });
 
-  it("lets nobody but the owner list the photos of a folder", async () => {
+  it("prevents another member from listing or replacing the owner’s photos", async () => {
     const photo = `${ownerId}/${randomUUID()}.webp`;
     const uploaded = await owner.storage
       .from("avatars")
@@ -326,6 +344,12 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     expect(await listedBy(owner, ownerId)).toContain(photo.split("/")[1]);
     expect(await listedBy(stranger, ownerId)).toEqual([]);
     expect(await listedBy(stranger, "")).not.toContain(ownerId);
+    const overwrite = await stranger.storage
+      .from("avatars")
+      .upload(photo, new Blob(["changed"], { type: "image/webp" }), { upsert: true });
+    expect(overwrite.error).toMatchObject({ statusCode: "403" });
+    const saved = await owner.storage.from("avatars").download(photo);
+    expect(await saved.data?.text()).toBe("x");
     await service.storage.from("avatars").remove([photo]);
   });
 
@@ -364,7 +388,8 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     pathsToRemove.push(path);
     await putObject("files", created.data, CONTENT);
     const readable = async () => ({
-      rows: (await owner.from("user_files").select("id").eq("id", fileId)).data?.length,
+      rows: (await owner.from("user_files").select("id").eq("id", fileId.slice("file_".length)))
+        .data?.length,
       object: (await owner.storage.from("files").download(path)).data !== null,
     });
     expect(await readable()).toEqual({ rows: 1, object: true });

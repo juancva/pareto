@@ -10,7 +10,6 @@ const {
   mockGetUserById,
   mockProfileSelect,
   mockVersionSelect,
-  mockEmailOwnerSelect,
   mockResetPasswordForEmail,
   mockRpc,
 } = vi.hoisted(() => ({
@@ -22,7 +21,6 @@ const {
   mockGetUserById: vi.fn(),
   mockProfileSelect: vi.fn(),
   mockVersionSelect: vi.fn(),
-  mockEmailOwnerSelect: vi.fn(),
   mockResetPasswordForEmail: vi.fn(),
   mockRpc: vi.fn(),
 }));
@@ -54,12 +52,9 @@ vi.mock("@/lib/supabase/service", () => ({
     from: () => ({
       select: () => ({
         eq: (wantedColumn: string, wanted: string) => ({
-          maybeSingle: () => mockProfileSelect(wantedColumn, wanted),
+          is: () => ({ maybeSingle: () => mockProfileSelect(wantedColumn, wanted) }),
           eq: (_column: string, value: string) => ({
             maybeSingle: () => mockVersionSelect(value),
-          }),
-          neq: (_column: string, userId: string) => ({
-            maybeSingle: () => mockEmailOwnerSelect(wanted, userId),
           }),
         }),
       }),
@@ -69,6 +64,7 @@ vi.mock("@/lib/supabase/service", () => ({
 
 const ADMIN_ACTOR = "11111111-1111-4111-8111-111111111111";
 const STANDARD_TARGET = "22222222-2222-4222-8222-222222222222";
+const SUPABASE_SUBJECT = "44444444-4444-4444-8444-444444444444";
 const ADMIN_TARGET = "33333333-3333-4333-8333-333333333333";
 
 const LOADED_VERSION = "2026-12-22T10:00:00.123456+00:00";
@@ -86,7 +82,11 @@ const FORBIDDEN_CTX = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockRpc.mockResolvedValue({ error: null });
+  mockRpc.mockImplementation(async (name: string) =>
+    name === "get_supabase_login_subject"
+      ? { data: SUPABASE_SUBJECT, error: null }
+      : { error: null },
+  );
   mockRequireAdminAction.mockResolvedValue(ADMIN_CTX);
   mockLogAudit.mockResolvedValue(undefined);
   mockLogError.mockResolvedValue(undefined);
@@ -95,12 +95,12 @@ beforeEach(() => {
     error: null,
   }));
   mockProfileSelect.mockResolvedValue({
-    data: { id: STANDARD_TARGET, app_role: "standard", email: "current@example.com" },
+    data: { id: STANDARD_TARGET, app_role: "standard", email: "old@example.com" },
     error: null,
   });
   mockGenerateLink.mockResolvedValue({
     data: {
-      user: { id: STANDARD_TARGET },
+      user: { id: SUPABASE_SUBJECT },
       properties: {
         action_link: "https://auth.example.test/verify?token=abc",
         hashed_token: "hash+abc",
@@ -108,9 +108,9 @@ beforeEach(() => {
     },
     error: null,
   });
-  mockUpdateUserById.mockResolvedValue({ data: { user: { id: STANDARD_TARGET } }, error: null });
+  mockUpdateUserById.mockResolvedValue({ data: { user: { id: SUPABASE_SUBJECT } }, error: null });
   mockGetUserById.mockResolvedValue({
-    data: { user: { id: STANDARD_TARGET, email: "old@example.com" } },
+    data: { user: { id: SUPABASE_SUBJECT, email: "old@example.com" } },
     error: null,
   });
   mockResetPasswordForEmail.mockResolvedValue({ data: {}, error: null });
@@ -232,7 +232,7 @@ describe("generateRecoveryLinkAction", () => {
       expect(mockProfileSelect).toHaveBeenCalledWith("id", STANDARD_TARGET);
       expect(mockGenerateLink).toHaveBeenCalledWith({
         type: "recovery",
-        email: "current@example.com",
+        email: "old@example.com",
       });
       expect(mockLogAudit).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -315,8 +315,8 @@ describe("sendPasswordResetEmailAction", () => {
     it("sends reset email and writes audit row with server-resolved entityId", async () => {
       const res = await sendPasswordResetEmailAction({ userId: STANDARD_TARGET });
 
-      expect(res).toEqual({ data: { email: "current@example.com" }, error: null });
-      expect(mockResetPasswordForEmail).toHaveBeenCalledWith("current@example.com", {
+      expect(res).toEqual({ data: { email: "old@example.com" }, error: null });
+      expect(mockResetPasswordForEmail).toHaveBeenCalledWith("old@example.com", {
         redirectTo: "https://example.test/update-password",
       });
       expect(mockLogAudit).toHaveBeenCalledWith(
@@ -434,7 +434,7 @@ describe("changeUserEmailAction", () => {
       const res = await change("2026-12-22T09:00:00+00:00");
       expect(res).toEqual({ data: null, error: { code: "conflict" } });
       expect(mockUpdateUserById).not.toHaveBeenCalled();
-      expect(mockRpc).not.toHaveBeenCalled();
+      expect(mockRpc).not.toHaveBeenCalledWith("close_supabase_login_sessions", expect.anything());
     });
 
     it("changes nothing when the version cannot be read", async () => {
@@ -452,22 +452,32 @@ describe("changeUserEmailAction", () => {
   });
 
   describe("happy path", () => {
-    it("closes the user's sessions, and alerts without failing when it cannot", async () => {
-      mockRpc.mockResolvedValue({ error: { message: "down", code: "XX000" } });
+    it("retries and alerts when the email changed but credential revocation failed", async () => {
+      mockRpc.mockImplementation(async (name: string) =>
+        name === "get_supabase_login_subject"
+          ? { data: SUPABASE_SUBJECT, error: null }
+          : { error: { message: "down", code: "XX000" } },
+      );
       const res = await changeUserEmailAction({
         userId: STANDARD_TARGET,
         newEmail: "new@example.com",
         expectedUpdatedAt: LOADED_VERSION,
       });
 
-      expect(mockRpc).toHaveBeenCalledWith("close_user_sessions", { p_user_id: STANDARD_TARGET });
+      expect(mockRpc).toHaveBeenCalledWith("close_supabase_login_sessions", {
+        p_user_id: STANDARD_TARGET,
+        p_expected_subject: SUPABASE_SUBJECT,
+      });
       expect(mockLogError).toHaveBeenCalledWith(
         "changeUserEmailAction",
-        expect.stringContaining("stayed valid after an email change"),
-        { code: "XX000" },
+        expect.stringContaining("Credential revocation could not be verified"),
+        { code: "XX000", userId: STANDARD_TARGET, expectedSubject: SUPABASE_SUBJECT },
         { alert: true },
       );
-      expect(res).toEqual({ data: { ok: true }, error: null });
+      expect(
+        mockRpc.mock.calls.filter(([name]) => name === "close_supabase_login_sessions"),
+      ).toHaveLength(2);
+      expect(res).toEqual({ data: { oldAccessRemoved: false }, error: null });
     });
 
     it("calls updateUserById and writes the audit row with new_email", async () => {
@@ -477,8 +487,8 @@ describe("changeUserEmailAction", () => {
         expectedUpdatedAt: LOADED_VERSION,
       });
 
-      expect(res).toEqual({ data: { ok: true }, error: null });
-      expect(mockUpdateUserById).toHaveBeenCalledWith(STANDARD_TARGET, {
+      expect(res).toEqual({ data: { oldAccessRemoved: true }, error: null });
+      expect(mockUpdateUserById).toHaveBeenCalledWith(SUPABASE_SUBJECT, {
         email: "new@example.com",
       });
       expect(mockLogAudit).toHaveBeenCalledWith(
@@ -511,37 +521,17 @@ describe("changeUserEmailAction", () => {
       expect(mockLogAudit).not.toHaveBeenCalled();
     });
 
-    describe("when Auth answers 500, as it does for a duplicate key", () => {
-      const changeTo = (newEmail: string) =>
-        changeUserEmailAction({
-          userId: STANDARD_TARGET,
-          newEmail,
-          expectedUpdatedAt: LOADED_VERSION,
-        });
-
-      beforeEach(() => {
-        mockUpdateUserById.mockResolvedValue({
-          data: null,
-          error: new AuthRetryableFetchError("Error updating user", 500),
-        });
+    it("reports an Auth outage with the provider's error", async () => {
+      mockUpdateUserById.mockResolvedValue({
+        data: null,
+        error: new AuthRetryableFetchError("Error updating user", 500),
       });
-
-      it("says the email is in use when another user has it", async () => {
-        mockEmailOwnerSelect.mockResolvedValue({ data: { id: ADMIN_TARGET }, error: null });
-        const res = await changeTo("Taken@Example.com");
-
-        expect(res).toEqual({ data: null, error: { code: "email_exists" } });
-        expect(mockEmailOwnerSelect).toHaveBeenCalledWith("taken@example.com", STANDARD_TARGET);
-        expect(mockLogAudit).not.toHaveBeenCalled();
+      const res = await changeUserEmailAction({
+        userId: STANDARD_TARGET,
+        newEmail: "free@example.com",
+        expectedUpdatedAt: LOADED_VERSION,
       });
-
-      it.each([
-        ["nobody has the email", { data: null, error: null }],
-        ["the owner cannot be read", { data: null, error: { message: "down" } }],
-      ])("still says the service failed when %s", async (_what, owner) => {
-        mockEmailOwnerSelect.mockResolvedValue(owner);
-        expect((await changeTo("free@example.com")).error?.code).toBe("unavailable");
-      });
+      expect(res.error?.code).toBe("unavailable");
     });
 
     it("says the user is gone, not that a password is wrong, when Auth does not know the id", async () => {

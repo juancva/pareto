@@ -1,5 +1,7 @@
 "use client";
 
+import { formatPublicId } from "@repo/utils";
+
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
 import { callFunction } from "@repo/db/call-function";
@@ -79,7 +81,7 @@ export const useSendInvitation = (organizationId: string, onDone: OnDone<InviteP
     "invite",
     ({ email, orgRole }) =>
       callFunction("send-organization-invitation", {
-        organization_id: organizationId,
+        organization_id: formatPublicId("org", organizationId),
         email,
         org_role: orgRole,
       }),

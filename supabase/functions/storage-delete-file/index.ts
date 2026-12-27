@@ -1,6 +1,6 @@
 import { isNotAuthorized } from "../_shared/is-not-authorized.ts";
 import { isRecord } from "../_shared/is-record.ts";
-import { isUuid } from "../_shared/is-uuid.ts";
+import { parsePublicId } from "../_shared/public-id.ts";
 import { logFileEvent } from "../_shared/log-file-event.ts";
 import { userEndpoint, type UserCall } from "../_shared/user-endpoint.ts";
 
@@ -22,8 +22,8 @@ function explainRefusal(call: UserCall, fileId: string, error: { code: string; m
 }
 
 async function deleteFile(call: UserCall): Promise<Response> {
-  const { fileId } = call.body;
-  if (!isUuid(fileId)) return call.fail("not_found", "File not found.", 404);
+  const fileId = parsePublicId("file", call.body.fileId);
+  if (!fileId) return call.fail("not_found", "File not found.", 404);
 
   const { data, error } = await call.supabase.rpc("soft_delete_user_file", { p_file_id: fileId });
   if (error) return explainRefusal(call, fileId, error);

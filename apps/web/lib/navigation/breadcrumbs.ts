@@ -23,10 +23,15 @@ const SEGMENT_LABELS: Record<string, string> = {
 
 export function buildCrumbs(pathname: string): Crumb[] {
   const organization = openOrganizationRoot(pathname);
-  if (organization === pathname) return [{ label: "Dashboard", href: pathname }];
+  const organizationPath = organization ? pathname.split("/").slice(0, 4).join("/") : null;
+  if (organization && organizationPath === pathname)
+    return [{ label: "Dashboard", href: organization }];
 
   const root = organization ?? /^\/(?:portal|admin)(?=\/|$)/.exec(pathname)?.[0] ?? "";
-  const segments = pathname.slice(root.length).split("/").filter(Boolean);
+  const segments = pathname
+    .slice((organizationPath ?? root).length)
+    .split("/")
+    .filter(Boolean);
   return segments.map((segment, i) => ({
     label: SEGMENT_LABELS[segment] ?? segment,
     href: `${root}/${segments.slice(0, i + 1).join("/")}`,

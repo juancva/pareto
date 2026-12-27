@@ -1,8 +1,7 @@
 import { useRef } from "react";
 import { errorText } from "@repo/db/errors";
-import { useAdminAuditLogs, type AuditLogEntry } from "@repo/hooks";
+import { useAdminAuditLogs, type AuditLogParams, type AuditLogEntry } from "@repo/hooks";
 
-import { toAdminAuditLogsParams } from "@/app/(app)/admin/audit-logs/search-params";
 import { AuditLogRowsTable } from "@/components/admin/audit-log/rows-table";
 import type { useAuditLogFilters } from "@/components/admin/audit-log/use-audit-log-filters";
 import { CursorPagination } from "@/components/data-table/cursor-pagination";
@@ -25,13 +24,13 @@ function useSecondTapOfAPageChange() {
 }
 
 interface AuditLogPagedRowsProps {
+  params: AuditLogParams;
   filterState: ReturnType<typeof useAuditLogFilters>;
   onRowOpen: (entry: AuditLogEntry, row: HTMLTableRowElement) => void;
 }
 
-export function AuditLogPagedRows({ filterState, onRowOpen }: AuditLogPagedRowsProps) {
+export function AuditLogPagedRows({ params, filterState, onRowOpen }: AuditLogPagedRowsProps) {
   const { filters, hasActiveFilters, clearFilters, changePageSize } = filterState;
-  const params = toAdminAuditLogsParams(filters);
   const pages = useCursorPages(JSON.stringify(params));
   const { beforeChange, isSecondTap } = useSecondTapOfAPageChange();
   const { data, isError, error, isPlaceholderData, refetch } = useAdminAuditLogs({

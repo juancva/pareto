@@ -47,6 +47,7 @@ async function call({
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const healthyRoutes: FetchRoutes = {
+    "/rest/v1/rpc/get_my_actor_id": () => Response.json(userId),
     "/auth/v1/user": () =>
       Response.json({
         id: userId,

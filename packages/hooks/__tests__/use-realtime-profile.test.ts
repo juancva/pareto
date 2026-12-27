@@ -13,6 +13,7 @@ const {
   mockGetSession,
   mockRefreshSession,
   mockRpc,
+  mockMyActor,
 } = vi.hoisted(() => {
   const mockSubscribe = vi.fn().mockReturnThis();
   const mockOn = vi.fn().mockReturnThis();
@@ -28,6 +29,7 @@ const {
   });
   const mockGetSession = vi.fn();
   const mockRefreshSession = vi.fn().mockResolvedValue({ data: {}, error: null });
+  const mockMyActor = vi.fn();
   const mockRpc = vi.fn().mockResolvedValue({ data: null, error: null });
 
   (globalThis as Record<string, unknown>).__fireAuthEvent = (event: string) => {
@@ -44,6 +46,7 @@ const {
     mockGetSession,
     mockRefreshSession,
     mockRpc,
+    mockMyActor,
   };
 });
 
@@ -51,7 +54,7 @@ vi.mock("@repo/db", () => ({
   createClient: vi.fn(() => ({
     channel: mockChannel,
     removeChannel: mockRemoveChannel,
-    rpc: mockRpc,
+    rpc: (name: string) => (name === "get_my_actor_id" ? mockMyActor() : mockRpc(name)),
     auth: {
       getClaims: mockGetClaims,
       onAuthStateChange: mockOnAuthStateChange,
@@ -81,6 +84,7 @@ function makeWrapper(onError?: (error: Error) => void) {
 describe("useRealtimeProfile — connection lifecycle", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockMyActor.mockResolvedValue({ data: "user-123" });
     (globalThis as Record<string, unknown>).__fireAuthEvent = undefined;
     mockOnAuthStateChange.mockImplementation((cb: (event: string, session: unknown) => void) => {
       (globalThis as Record<string, unknown>).__fireAuthEvent = (event: string) => cb(event, null);
@@ -110,7 +114,7 @@ describe("useRealtimeProfile — connection lifecycle", () => {
     const fireEvent = (globalThis as Record<string, unknown>).__fireAuthEvent as
       ((event: string) => void) | undefined;
     expect(fireEvent).toBeDefined();
-    mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-456" } } });
+    mockMyActor.mockResolvedValue({ data: "user-456" });
     fireEvent!("SIGNED_IN");
 
     await vi.waitFor(() => expect(mockChannel).toHaveBeenCalledTimes(2));
@@ -131,7 +135,7 @@ describe("useRealtimeProfile — connection lifecycle", () => {
     emitStatus(0, "SUBSCRIBED");
     mockRemoveChannel.mockImplementationOnce(() => emitStatus(0, "CLOSED"));
 
-    mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-456" } } });
+    mockMyActor.mockResolvedValue({ data: "user-456" });
     fireAuthEvent("SIGNED_IN");
     await vi.waitFor(() => expect(mockSubscribe).toHaveBeenCalledTimes(2));
     emitStatus(1, "SUBSCRIBED");
@@ -143,13 +147,13 @@ describe("useRealtimeProfile — connection lifecycle", () => {
     "opens no channel when the user id arrives after %s",
     async (ending) => {
       let resolveClaims: (value: unknown) => void = () => {};
-      mockGetClaims.mockReturnValue(new Promise((resolve) => (resolveClaims = resolve)));
+      mockMyActor.mockReturnValue(new Promise((resolve) => (resolveClaims = resolve)));
       const { Wrapper } = makeWrapper();
       const { unmount } = renderHook(() => useRealtimeProfile(), { wrapper: Wrapper });
 
       if (ending === "unmount") unmount();
       else fireAuthEvent("SIGNED_OUT");
-      resolveClaims({ data: { claims: { sub: "user-123" } } });
+      resolveClaims({ data: "user-123" });
       await new Promise((resolve) => setTimeout(resolve, 0));
 
       expect(mockChannel).not.toHaveBeenCalled();
@@ -167,8 +171,39 @@ describe("useRealtimeProfile — connection lifecycle", () => {
     fireEvent("SIGNED_IN");
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(mockGetClaims).toHaveBeenCalledTimes(2);
+    expect(mockMyActor).toHaveBeenCalledTimes(2);
     expect(mockChannel).toHaveBeenCalledOnce();
+  });
+
+  it("rechecks a cached profile when the refreshed session loses its actor", async () => {
+    const { Wrapper, queryClient } = makeWrapper();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    renderHook(() => useRealtimeProfile(), { wrapper: Wrapper });
+    await vi.waitFor(() => expect(mockSubscribe).toHaveBeenCalledOnce());
+    mockSubscribe.mock.calls[0]?.[0]?.("SUBSCRIBED");
+    mockMyActor.mockResolvedValueOnce({ data: null, error: null });
+    fireAuthEvent("TOKEN_REFRESHED");
+    await vi.waitFor(() => expect(mockRemoveChannel).toHaveBeenCalledOnce());
+    expect(invalidate).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the current channel during a temporary actor lookup failure and retries", async () => {
+    const { Wrapper, queryClient } = makeWrapper();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    renderHook(() => useRealtimeProfile(), { wrapper: Wrapper });
+    await vi.waitFor(() => expect(mockSubscribe).toHaveBeenCalledOnce());
+    mockSubscribe.mock.calls[0]?.[0]?.("SUBSCRIBED");
+
+    const unavailable = { data: null, error: { code: "PGRST000" } };
+    mockMyActor.mockResolvedValueOnce(unavailable).mockResolvedValueOnce(unavailable);
+    fireAuthEvent("TOKEN_REFRESHED");
+    await vi.waitFor(() => expect(mockMyActor).toHaveBeenCalledTimes(2));
+    expect(mockRemoveChannel).not.toHaveBeenCalled();
+
+    await vi.waitFor(() => expect(mockMyActor).toHaveBeenCalledTimes(4), { timeout: 3_800 });
+    expect(mockChannel).toHaveBeenCalledOnce();
+    expect(mockRemoveChannel).not.toHaveBeenCalled();
+    expect(invalidate).toHaveBeenCalledOnce();
   });
 
   it("refetches the profile once when the connection drops and comes back", async () => {
@@ -182,6 +217,10 @@ describe("useRealtimeProfile — connection lifecycle", () => {
     expect(invalidate).not.toHaveBeenCalled();
 
     emitStatus("CHANNEL_ERROR");
+    fireAuthEvent("SIGNED_IN");
+    await vi.waitFor(() => expect(mockMyActor).toHaveBeenCalledTimes(2));
+    expect(invalidate).not.toHaveBeenCalled();
+
     emitStatus("SUBSCRIBED");
     expect(invalidate).toHaveBeenCalledOnce();
   });
@@ -219,6 +258,7 @@ describe("useRealtimeProfile — app_role claim sync on profile_updated (ADR-012
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockMyActor.mockResolvedValue({ data: "user-123" });
     mockOnAuthStateChange.mockImplementation((cb: (event: string, session: unknown) => void) => {
       (globalThis as Record<string, unknown>).__fireAuthEvent = (event: string) => cb(event, null);
       return { data: { subscription: { unsubscribe: vi.fn() } } };
@@ -241,7 +281,7 @@ describe("useRealtimeProfile — app_role claim sync on profile_updated (ADR-012
     handler({ event: "profile_updated" });
 
     await vi.waitFor(() => expect(mockRpc).toHaveBeenCalledWith("get_my_profile"));
-    await vi.waitFor(() => expect(mockGetClaims).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(mockGetClaims).toHaveBeenCalledTimes(1));
   }
 
   it("does NOT refresh the session on a non-role field change (anti-loop)", async () => {
@@ -318,7 +358,7 @@ describe("useRealtimeProfile — app_role claim sync on profile_updated (ADR-012
     const emitStatus = mockSubscribe.mock.calls[0]?.[0] as (status: string) => void;
     emitStatus("CHANNEL_ERROR");
     emitStatus("SUBSCRIBED");
-    await vi.waitFor(() => expect(mockGetClaims).toHaveBeenCalledTimes(3));
+    await vi.waitFor(() => expect(mockGetClaims).toHaveBeenCalledTimes(2));
 
     expect(mockRefreshSession).toHaveBeenCalledTimes(1);
   });
@@ -351,9 +391,9 @@ describe("useRealtimeProfile — app_role claim sync on profile_updated (ADR-012
     await vi.waitFor(() => expect(mockRefreshSession).toHaveBeenCalledTimes(1));
 
     claimRole("admin");
-    await profileUpdated(3);
+    await profileUpdated(2);
     claimRole("standard");
-    await profileUpdated(4);
+    await profileUpdated(3);
 
     expect(mockRefreshSession).toHaveBeenCalledTimes(2);
   });

@@ -14,10 +14,11 @@ Run it before a production deploy, and the smoke test right after. Before the fi
 **Database**
 
 - [ ] CI is green on the commit you release
-- [ ] Migrations are applied (`supabase db push --remote=<ref>`), and the seed was not run. Deploy the app right after them: until then the old app runs on the new database
+- [ ] Migrations are applied, and the seed was not run. For portable identity, use the [phased cutover](portable-identity.md#apply-in-order) with a pause to register the issuer and review parity. Other releases use `supabase db push --remote=<ref>`.
 - [ ] New tables have row security, tested with a user from another organization
 - [ ] Backups are on in the Supabase dashboard
 - [ ] Every Edge Function is deployed, with no function name (`supabase functions deploy --remote=<ref>`), right after the migrations they need. Uploads use the storage functions, and the daily job calls `storage-remove-leftovers`
+- [ ] Deploy the web app after the database and Edge Functions it calls
 - [ ] If the project already has files, look for the ones the daily job would remove, before you create the Vault secrets of the next step. Database backups do not include Storage, so a removed file is gone. This only reads:
 
   ```sql
@@ -38,10 +39,9 @@ Run it before a production deploy, and the smoke test right after. Before the fi
     AND split_part(o.name, '/', 1) ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
     AND NOT EXISTS (
       SELECT 1
-      FROM auth.users u
-      LEFT JOIN public.profiles p ON p.id = u.id
-      WHERE u.id::text = split_part(o.name, '/', 1)
-        AND (p.id IS NULL OR position(o.name IN COALESCE(p.avatar_url, '')) > 0)
+      FROM public.profiles p
+      WHERE p.id::text = split_part(o.name, '/', 1)
+        AND position(o.name IN COALESCE(p.avatar_url, '')) > 0
     )
   )
   ORDER BY o.created_at;
@@ -121,7 +121,7 @@ In a private window, with a test account, never a real customer's:
 
    PostHog receives the uncaught errors of the Next.js server and the ones logged with `alert: true`. From Edge Functions it receives what goes through `trackError`, at most ten a minute for each message, without the context. It does not receive the errors of a scheduled job inside the database, nor the server errors logged without `alert: true`: those are only in `system_logs`. A function that only calls `logger.error` leaves its line in the function logs.
 
-Then delete the test account. If a step fails, stop and roll back in Vercel; migrations do not roll back by themselves.
+Close the test profile and remove its Supabase login after the legacy rollback window closes. If a step fails, stop and follow the [identity rollback conditions](portable-identity.md#apply-in-order) before reverting the web build. Database migrations remain applied.
 
 ## First day
 

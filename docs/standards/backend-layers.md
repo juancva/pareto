@@ -97,49 +97,11 @@ The matrix above picks the layer. This table says who writes the audit row.
 
 ---
 
-## Response-first webhook pattern
+## Webhook acceptance
 
-Return 200 **before** non-critical work. Critical path must complete before the response; non-critical work delegates to a separate async function.
+Verify the signature and reject replays before processing. For money, access changes or required deferred work, persist the event under a unique provider and event key before acknowledging it. Return a retryable failure if persistence fails. Retry unfinished work with bounded backoff. Make each effect idempotent even if two deliveries overlap or a worker crashes after committing. See [Stripe handling](integrations.md).
 
-```ts
-// BAD: process everything inline (6-10 seconds; provider retries)
-Deno.serve(async (req) => {
-  const event = await verifySignature(req);
-  await updatePurchase(event); // critical
-  await sendBuyerEmail(event); // 2-3s, provider already retrying
-  await sendSellerEmails(event); // 2-3s per seller
-  return new Response("ok", { status: 200 });
-});
-
-// GOOD: respond after critical path, delegate non-critical
-Deno.serve(async (req) => {
-  const event = await verifySignature(req);
-  await updatePurchase(event); // critical, ~200ms
-
-  const response = new Response(JSON.stringify({ received: true }), { status: 200 });
-
-  // Non-critical: separate async invocation
-  try {
-    await supabase.functions.invoke("process-async", {
-      body: { purchaseId: event.metadata.purchase_id },
-    });
-  } catch {
-    await logError("webhook", "Async processing deferred", { purchaseId });
-  }
-
-  return response;
-});
-```
-
-| Phase 1 (before 200)           | Phase 2 (async, separate function) |
-| ------------------------------ | ---------------------------------- |
-| Signature verification         | Fee / commission capture           |
-| Event deduplication            | Cart / session cleanup             |
-| Amount / currency verification | Email notifications                |
-| Status update (DB write)       | Analytics, audit enrichment        |
-| Access grant / revoke          | ,                                  |
-
-Cold-start mitigation: declare Stripe and Supabase clients at **module scope** (singleton), not inside `Deno.serve`. Lazy-init optional SDKs (Sentry, analytics) on first use.
+Only dispensable work may be lost after acknowledgement. Keep request credentials and user-scoped clients local to each request.
 
 ---
 

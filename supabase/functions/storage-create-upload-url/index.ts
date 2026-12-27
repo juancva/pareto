@@ -1,3 +1,4 @@
+import { formatPublicId } from "../_shared/public-id.ts";
 import { downloadableFileName } from "../_shared/file-name.ts";
 import { isNotAuthorized } from "../_shared/is-not-authorized.ts";
 import { isRecord } from "../_shared/is-record.ts";
@@ -97,7 +98,7 @@ async function createUploadUrl(call: UserCall): Promise<Response> {
     });
     return call.fail("signed_url_failed", "Could not prepare the upload. Please try again.", 500);
   }
-  return call.ok({ token: data.token, path: storagePath, fileId });
+  return call.ok({ token: data.token, path: storagePath, fileId: formatPublicId("file", fileId) });
 }
 
 export const handler = userEndpoint(SOURCE, createUploadUrl);

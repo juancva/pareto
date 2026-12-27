@@ -357,7 +357,7 @@ describe("inviting to an organization", () => {
       expect(toast.success).toHaveBeenCalledWith("Invitation sent to new@example.com"),
     );
     expect(invoke).toHaveBeenCalledExactlyOnceWith("send-organization-invitation", {
-      body: { organization_id: ACME, email: "new@example.com", org_role: "member" },
+      body: { organization_id: `org_${ACME}`, email: "new@example.com", org_role: "member" },
     });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
@@ -383,7 +383,7 @@ describe("inviting to an organization", () => {
     chooseInMenu("Send again");
     await waitFor(() => expect(invoke).toHaveBeenCalledOnce());
     expect(invoke.mock.calls[0]?.[1]).toEqual({
-      body: { organization_id: ACME, email: "late@example.com", org_role: "member" },
+      body: { organization_id: `org_${ACME}`, email: "late@example.com", org_role: "member" },
     });
   });
 

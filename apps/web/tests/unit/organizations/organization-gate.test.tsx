@@ -56,7 +56,7 @@ const Screen = () => (
 describe("OrganizationGate", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    window.history.replaceState(null, "", `/portal/o/${ACME.id}`);
+    window.history.replaceState(null, "", `/portal/o/org_${ACME.id}`);
     document.cookie = "last_organization=; path=/portal; max-age=0";
   });
 
@@ -78,7 +78,7 @@ describe("OrganizationGate", () => {
     ).toBeVisible();
     expect(screen.getByRole("link", { name: "Go to Northwind" })).toHaveAttribute(
       "href",
-      `/portal/o/${NORTHWIND.id}`,
+      `/portal/o/org_${NORTHWIND.id}`,
     );
   });
 
@@ -156,7 +156,7 @@ describe("NoOrganization", () => {
   it("leaves for the organization the person was added to", () => {
     belongsTo([ACME]);
     render(<NoOrganization />);
-    expect(replace).toHaveBeenCalledExactlyOnceWith(`/portal/o/${ACME.id}`);
+    expect(replace).toHaveBeenCalledExactlyOnceWith(`/portal/o/org_${ACME.id}`);
   });
 
   it("does not trust a list read before, which may name one already lost", () => {

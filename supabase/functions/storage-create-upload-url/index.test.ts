@@ -13,8 +13,9 @@ const { handler } = await import("./index.ts");
 const URL = "http://localhost/storage-create-upload-url";
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
-const USER_JWT = fakeUserJwt(USER_ID);
-const signedInUser = () => Response.json({ id: USER_ID, aud: "authenticated" });
+const LOGIN_ID = "33333333-3333-4333-8333-333333333333";
+const USER_JWT = fakeUserJwt(LOGIN_ID);
+const signedInUser = () => Response.json({ id: LOGIN_ID, aud: "authenticated" });
 
 function signedInRequest(body: unknown): Request {
   return new Request(URL, {
@@ -68,6 +69,7 @@ Deno.test({
     await withStubbedFetch(
       {
         "/auth/v1/user": signedInUser,
+        "/rest/v1/rpc/get_my_actor_id": () => Response.json(USER_ID),
         "/rest/v1/rpc/create_user_file": () =>
           Response.json({ code: "XX000", message: "boom" }, { status: 500 }),
         "/rest/v1/rpc/log_event": () => Response.json(null),
@@ -103,6 +105,7 @@ async function createdRow(upload: Record<string, unknown>) {
   await withStubbedFetch(
     {
       "/auth/v1/user": signedInUser,
+      "/rest/v1/rpc/get_my_actor_id": () => Response.json(USER_ID),
       "/rest/v1/rpc/create_user_file": () => Response.json({ file_id: FILE_ID }),
       "/storage/v1/object/upload/sign/": () => Response.json({ url: "/signed?token=tok" }),
     },
