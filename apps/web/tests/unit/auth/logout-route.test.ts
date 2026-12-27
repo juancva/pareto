@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { type NextRequest } from "next/server";
 import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";

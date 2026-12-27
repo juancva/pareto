@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, expect, it } from "vitest";
 
 import { getOffsetPaginationItems } from "@/lib/data-table/pagination-pages";

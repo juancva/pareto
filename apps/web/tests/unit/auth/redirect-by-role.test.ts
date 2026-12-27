@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { resolveRedirectByRole } from "@/lib/auth/redirect-by-role";
 import { ADMIN_ROUTES, PORTAL_ROUTES } from "@/lib/routes";

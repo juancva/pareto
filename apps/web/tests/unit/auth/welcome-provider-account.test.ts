@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { createClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

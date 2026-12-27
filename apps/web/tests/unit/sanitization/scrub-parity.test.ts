@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, it, expect } from "vitest";
 import { scrub, DB_POLICY, POSTHOG_POLICY } from "@/lib/sanitization/scrub";
 
