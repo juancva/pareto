@@ -201,7 +201,7 @@ jobs:
           SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
         run: pnpm turbo test:integration --filter=@repo/web
 
-      - name: The check that runs after a squash passes on the migrations
+      - name: The permissions check passes on the migrations
         run: |
           source scripts/local-ports.sh
           docker exec -i "supabase_db_$(config_project_id supabase/config.toml)" \
