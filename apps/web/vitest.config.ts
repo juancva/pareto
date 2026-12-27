@@ -10,7 +10,7 @@ if (isSuiteOn()) setLocalAddresses();
 export default defineConfig({
   plugins: [react()],
   test: {
-    environment: e2e ? "node" : "jsdom",
+    environment: isSuiteOn() ? "node" : "jsdom",
     globals: true,
     setupFiles: [e2e ? "./tests/e2e/global-setup.ts" : "./vitest.setup.ts"],
     pool: e2e ? "forks" : "threads",
