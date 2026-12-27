@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { requireSuiteEnv } from "../../utils/require-suite-env";
+import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 
 afterEach(() => vi.unstubAllEnvs());
 

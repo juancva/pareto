@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { suiteAddress } from "../../utils/suite-address";
+import { suiteAddress } from "@/tests/utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
@@ -116,20 +116,26 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
   });
 
   it("hides the same privacy page after it becomes a draft", async () => {
-    const read = () =>
-      userB.client
-        .from("legal_pages")
-        .select("slug")
-        .in("slug", ["terms", "privacy"])
-        .order("slug");
-    const published = await read();
-    expect(published.error).toBeNull();
-    expect(published.data).toEqual([{ slug: "privacy" }, { slug: "terms" }]);
+    const visitor = createClient(SUPABASE_URL, PUBLISHABLE_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const checkVisible = async (expected: string[]) => {
+      for (const client of [visitor, userB.client]) {
+        const { data, error } = await client
+          .from("legal_pages")
+          .select("slug")
+          .in("slug", ["terms", "privacy"])
+          .order("slug");
+        expect(error).toBeNull();
+        expect(data).toEqual(expected.map((slug) => ({ slug })));
+      }
+    };
+    await checkVisible(["privacy", "terms"]);
 
-    const setPublished = (is_published: boolean) =>
+    const setPublished = (isPublished: boolean) =>
       admin
         .from("legal_pages")
-        .update({ is_published })
+        .update({ is_published: isPublished })
         .eq("slug", "privacy")
         .select("is_published")
         .single();
@@ -138,9 +144,7 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
       const draft = await setPublished(false);
       expect(draft.error).toBeNull();
       expect(draft.data).toEqual({ is_published: false });
-      const visible = await read();
-      expect(visible.error).toBeNull();
-      expect(visible.data).toEqual([{ slug: "terms" }]);
+      await checkVisible(["terms"]);
     } finally {
       const restored = await setPublished(true);
       expect(restored.error).toBeNull();
@@ -150,14 +154,17 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
 
   describe("profiles UPDATE (cross-user attempt)", () => {
     it("User B UPDATE on User A's row is refused and leaves data untouched", async () => {
-      const { data: before, error: beforeError } = await admin
-        .from("profiles")
-        .select("first_name, last_name")
-        .eq("id", userA.userId)
-        .single();
-
-      expect(beforeError).toBeNull();
-      expect(before).not.toBeNull();
+      const readProfile = async () => {
+        const { data, error } = await admin
+          .from("profiles")
+          .select("first_name, last_name")
+          .eq("id", userA.userId)
+          .single();
+        expect(error).toBeNull();
+        expect(data).not.toBeNull();
+        return data;
+      };
+      const before = await readProfile();
       const tampered = `tampered-${RUN_ID}`;
 
       const { data: updated, error: updErr } = await userB.client
@@ -169,13 +176,7 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
       expect(updErr?.code).toBe("42501");
       expect(updated).toBeNull();
 
-      const { data: after, error: afterError } = await admin
-        .from("profiles")
-        .select("first_name, last_name")
-        .eq("id", userA.userId)
-        .single();
-
-      expect(afterError).toBeNull();
+      const after = await readProfile();
       expect(after).toEqual(before);
       expect(after?.first_name).not.toBe(tampered);
     });
