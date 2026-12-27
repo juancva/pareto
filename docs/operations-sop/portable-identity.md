@@ -8,7 +8,7 @@ The canonical form is the lowercase type prefix, an underscore and the lowercase
 
 | Type      | Public surface                                                                                         | Compatibility                                                                                                           |
 | --------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| `user_`   | Audit actor search and the audit detail for a deleted actor                                            | The `user-id` selector and audit search still accept a UUID.                                                            |
+| `user_`   | Admin user search, audit actor search and the audit detail for a deleted actor                         | Admin user search and the audit `user-id` selector still accept a UUID.                                                 |
 | `org_`    | `/portal/o/<id>` and its child routes. The `organization_id` field in the send-invitation Edge request | Existing UUID routes, last-visit cookies and Edge requests still resolve. Newly generated links carry the prefix.       |
 | `file_`   | `fileId` in the storage Edge upload response, confirm request and delete request                       | Confirm and delete also accept the previous UUID. SQL predicates and the object path use the UUID.                      |
 | `invite_` | The invitation record `id` returned by the send-invitation Edge endpoint                               | Acceptance continues through the original invitation URL and its bearer code. The app's SQL withdrawal RPC uses a UUID. |
@@ -51,7 +51,7 @@ After the first divergent or retired subject, a rollback build must resolve the 
 
 ## Replacing a login
 
-There is no user-facing linking API. A database operator may call `identity_private.bind_verified_login(issuer, subject, user_id, migration_evidence)` only with an approved and verified correspondence. Store an opaque evidence reference that covers the exact target, issuer and subject. Keep the proof in the approved operational record. The private function does not verify the external proof itself. The same reference can retry only the same association after it succeeds. Conflicting associations and retired subjects are refused. Email equality never establishes continuity.
+There is no user-facing linking API. A database operator may call `identity_private.bind_verified_login(issuer, subject, user_id, migration_evidence)` only with an approved and verified correspondence. Store an opaque evidence reference that covers the exact target, issuer and subject. Keep the proof and the human operator's identity in the approved operational record. The function records the database session principal. It permits that principal to retry only the same association. Conflicting associations and retired subjects are refused. Email equality never establishes continuity.
 
 For a same-issuer move, retire the old binding and reserve the new one in the same transaction. Verify that the retirement updates exactly the expected binding before committing:
 
@@ -70,3 +70,7 @@ COMMIT;
 Complete the provider provisioning for the reserved exact subject using the authorized workflow. Access through the new binding starts when that subject can present a valid session. If provisioning fails after commit, retry for the reserved subject and keep the retired binding retired. Verify access with the new session and denial with the previous token before deleting old credentials. Supabase owns the login in this release. Enabling another provider requires its signed-token verifier, exact issuer and client context, lifecycle integration and the same cross-account tests.
 
 In local tests, `portable-identity.integration.test.ts` exercises both login retirement and replacement with Supabase sessions, plus two distinct issuer bindings, replay, contention, rollback, current permissions and preservation of an aged avatar.
+
+## Recover an incomplete administrator email change
+
+The UI reports when the provider accepted the address change but credential cleanup could not be verified. Use the operation's alert to recover the app UUID and exact expected subject. Check the provider address and confirm that the recorded subject still owns the current binding. With the trusted service-role client, retry `close_supabase_login_sessions` with `p_user_id` and `p_expected_subject` from that operation. If the binding changed, inspect retirement of the previous subject and leave the replacement's credentials in place.

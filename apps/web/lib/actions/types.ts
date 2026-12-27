@@ -15,6 +15,7 @@ export type ActionResult<T = null> = ActionSuccess<T> | ActionError;
 export const ALERTED_BY_THE_SERVER: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
   "unexpected",
   "unavailable",
+  "email_credentials_pending",
 ]);
 
 export function actionFail(code: AppErrorCode, reference?: string): ActionError {

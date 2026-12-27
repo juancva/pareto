@@ -17,19 +17,15 @@ type AdminAuditLogsUrlState = inferParserType<typeof adminAuditLogsSearchParams>
 
 export function toAdminAuditLogsParams(state: AdminAuditLogsUrlState): AuditLogParams {
   const searchUser = state.search?.startsWith("user_") ? parsePublicId("user", state.search) : null;
+  const filterUser = parsePublicId("user", state["user-id"] ?? "");
   return {
     cursor: null,
     pageSize: state["page-size"],
-    search: searchUser && !state["user-id"] ? null : state.search,
-    userId: decodeUserFilter(state["user-id"]) ?? searchUser,
+    search: searchUser && !filterUser ? null : state.search,
+    userId: filterUser ?? searchUser,
     action: state.action,
     entityType: state["entity-type"],
     dateFrom: state["date-from"],
     dateTo: state["date-to"],
   };
-}
-
-function decodeUserFilter(value: string | null): string | null {
-  if (value === null) return null;
-  return parsePublicId("user", value) ?? value;
 }

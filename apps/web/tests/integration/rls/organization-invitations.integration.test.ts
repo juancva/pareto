@@ -95,20 +95,23 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     });
   const roleOf = (person: Person) => orgRoleOf(service, organizationId, person.id);
 
-  it("cannot grant membership through a pending invitation from a closed profile", async () => {
-    const code = await codeFrom(admin);
-    expect((await read(guest, code)).error).toBeNull();
-    expect(
-      (
-        await service
-          .from("profiles")
-          .update({ deleted_at: new Date().toISOString() })
-          .eq("id", admin.id)
-      ).error,
-    ).toBeNull();
-    expect((await answer(guest, code)).error?.code).toBe(CLOSED);
-    expect(await roleOf(guest)).toBeNull();
-  });
+  it.each(["closed profile", "retired login"])(
+    "cannot grant membership through a pending invitation from an inviter with a %s",
+    async (state) => {
+      const code = await codeFrom(admin);
+      expect((await read(guest, code)).error).toBeNull();
+      const { error } =
+        state === "closed profile"
+          ? await service
+              .from("profiles")
+              .update({ deleted_at: new Date().toISOString() })
+              .eq("id", admin.id)
+          : await service.auth.admin.deleteUser(admin.id);
+      expect(error).toBeNull();
+      expect((await answer(guest, code)).error?.code).toBe(CLOSED);
+      expect(await roleOf(guest)).toBeNull();
+    },
+  );
 
   const pretendSent = ({
     emails,

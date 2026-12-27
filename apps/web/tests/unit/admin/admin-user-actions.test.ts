@@ -452,7 +452,7 @@ describe("changeUserEmailAction", () => {
   });
 
   describe("happy path", () => {
-    it("closes the user's sessions, and alerts without failing when it cannot", async () => {
+    it("retries and alerts when the email changed but credential revocation failed", async () => {
       mockRpc.mockImplementation(async (name: string) =>
         name === "get_supabase_login_subject"
           ? { data: SUPABASE_SUBJECT, error: null }
@@ -470,11 +470,14 @@ describe("changeUserEmailAction", () => {
       });
       expect(mockLogError).toHaveBeenCalledWith(
         "changeUserEmailAction",
-        expect.stringContaining("stayed valid after an email change"),
-        { code: "XX000" },
+        expect.stringContaining("Credential revocation could not be verified"),
+        { code: "XX000", userId: STANDARD_TARGET, expectedSubject: SUPABASE_SUBJECT },
         { alert: true },
       );
-      expect(res).toEqual({ data: { ok: true }, error: null });
+      expect(
+        mockRpc.mock.calls.filter(([name]) => name === "close_supabase_login_sessions"),
+      ).toHaveLength(2);
+      expect(res).toEqual({ data: null, error: { code: "email_credentials_pending" } });
     });
 
     it("calls updateUserById and writes the audit row with new_email", async () => {

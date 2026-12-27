@@ -18,6 +18,19 @@ const client = (key: string) =>
   createClient(supabaseUrl, key, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+const withToken = (accessToken: string) =>
+  createClient(supabaseUrl, publishable, { accessToken: async () => accessToken });
+
+type ClaimPatch = Record<string, string | string[] | number | undefined>;
+
+function localToken(token: string, patch: ClaimPatch): string {
+  const key = runSqlLocally("SELECT current_setting('app.settings.jwt_secret', true)");
+  if (!key) throw new Error("The local Supabase test signing key is missing");
+  const claims = JSON.parse(Buffer.from(token.split(".")[1]!, "base64url").toString("utf8"));
+  const encoded = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const message = `${encoded({ alg: "HS256", typ: "JWT" })}.${encoded({ ...claims, ...patch })}`;
+  return `${message}.${createHmac("sha256", key).update(message).digest("base64url")}`;
+}
 
 it.skipIf(!run)(
   "retires the signed login while keeping the actor, membership, and avatar",
@@ -90,16 +103,28 @@ it.skipIf(!run)(
           })
         ).error,
       ).not.toBeNull();
+      const invitation = await remainingOwner.rpc("invite_to_organization", {
+        p_org_id: orgId,
+        p_email: email,
+        p_org_role: "member",
+      });
+      expect(invitation.error).toBeNull();
+      expect((await later.from("organizations").select("id").eq("id", orgId)).data).toEqual([]);
       expect(
         (
-          await remainingOwner.rpc("invite_to_organization", {
+          await remainingOwner.rpc("remove_organization_member", {
             p_org_id: orgId,
-            p_email: email,
-            p_org_role: "member",
+            p_user_id: userId,
           })
         ).error,
       ).toBeNull();
-      expect((await later.from("organizations").select("id").eq("id", orgId)).data).toEqual([]);
+      expect(
+        (await later.rpc("answer_my_invitation", { p_code: invitation.data.code, p_accept: true }))
+          .error,
+      ).toBeNull();
+      expect((await later.from("organizations").select("id").eq("id", orgId)).data).toEqual([
+        { id: orgId },
+      ]);
     } finally {
       await service.storage.from("avatars").remove([path]);
       const ids = laterId ? [userId, laterId, peerId] : [userId, peerId];
@@ -167,6 +192,15 @@ it.skipIf(!run)(
       expect(runSqlLocally(foreignBind)).toBe(colleagueId);
       expect(runSqlLocally(foreignBind)).toBe(colleagueId);
       expect((await original.rpc("get_my_actor_id")).data).toBe(actorId);
+      const signedForeign = localToken(originalSignup.data.session!.access_token, {
+        iss: foreignIssuer,
+      });
+      const otherIssuer = withToken(signedForeign);
+      expect((await otherIssuer.rpc("get_my_actor_id")).data).toBeNull();
+      expect((await otherIssuer.from("organizations").select("id").eq("id", orgId)).data).toEqual(
+        [],
+      );
+      expect((await rename(otherIssuer, "Wrong issuer")).error).not.toBeNull();
 
       const disputedSubject = randomUUID();
       const winning = bind(
@@ -208,6 +242,16 @@ it.skipIf(!run)(
           })
         ).error?.code,
       ).toBe("ORG01");
+
+      const failedProvisioning = await service.auth.admin.createUser({
+        id: nextSubject,
+        email: `peer-${suffix}@example.com`,
+        email_confirm: true,
+        password,
+      });
+      expect(failedProvisioning.error).not.toBeNull();
+      expect((await original.rpc("get_my_actor_id")).data).toBeNull();
+      expect(runSqlLocally(approved)).toBe(actorId);
 
       const email = `replacement-${suffix}@example.com`;
       const created = await service.auth.admin.createUser({
@@ -307,20 +351,10 @@ it.skipIf(!run)(
     expect(error).toBeNull();
     const userId = data.user!.id;
     const original = data.session!.access_token;
-    const claims = JSON.parse(Buffer.from(original.split(".")[1]!, "base64url").toString("utf8"));
 
     try {
-      const key = runSqlLocally("SELECT current_setting('app.settings.jwt_secret', true)");
-      if (!key) throw new Error("The local Supabase test signing key is missing");
-      const encoded = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
-      const signed = (patch: Record<string, string | string[] | number | undefined>) => {
-        const message = `${encoded({ alg: "HS256", typ: "JWT" })}.${encoded({ ...claims, ...patch })}`;
-        return `${message}.${createHmac("sha256", key).update(message).digest("base64url")}`;
-      };
-      const resolve = (accessToken: string) =>
-        createClient(supabaseUrl, publishable, { accessToken: async () => accessToken }).rpc(
-          "get_my_actor_id",
-        );
+      const signed = (patch: ClaimPatch) => localToken(original, patch);
+      const resolve = (accessToken: string) => withToken(accessToken).rpc("get_my_actor_id");
 
       expect((await resolve(signed({}))).data).toBe(userId);
       expect((await resolve(signed({ aud: "authenticated" }))).data).toBe(userId);

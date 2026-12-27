@@ -175,18 +175,23 @@ async function hasProfileVersion(userId: string, updatedAt: string): Promise<boo
   return data !== null;
 }
 
-async function removeOldAccess(targetUserId: string, expectedSubject: string): Promise<void> {
-  const { error } = await createServiceClient().rpc("close_supabase_login_sessions", {
+async function removeOldAccess(targetUserId: string, expectedSubject: string): Promise<boolean> {
+  const service = createServiceClient();
+  const args = {
     p_user_id: targetUserId,
     p_expected_subject: expectedSubject,
-  });
-  if (!error) return;
-  void logError(
+  };
+  const close = () => service.rpc("close_supabase_login_sessions", args);
+  let { error } = await close();
+  if (error && error.code !== "22023") ({ error } = await close());
+  if (!error) return true;
+  await logError(
     "changeUserEmailAction",
-    `The old password, links and sessions stayed valid after an email change: ${error.message}`,
-    { code: error.code },
+    `Credential revocation could not be verified after an administrator changed an email: ${error.message}`,
+    { code: error.code, userId: targetUserId, expectedSubject },
     { alert: true },
   );
+  return false;
 }
 
 async function updateEmailOfVersion(
@@ -226,7 +231,7 @@ export async function changeUserEmailAction(input: unknown): Promise<ActionResul
     );
     if (refusal) return refusal;
 
-    await removeOldAccess(guard.data.targetUserId, guard.data.subject);
+    const credentialsRevoked = await removeOldAccess(guard.data.targetUserId, guard.data.subject);
 
     await logAudit({
       userId: ctx.profile.id,
@@ -238,7 +243,7 @@ export async function changeUserEmailAction(input: unknown): Promise<ActionResul
       unsafeAuditFullEmail: true,
     });
 
-    return actionOk({ ok: true });
+    return credentialsRevoked ? actionOk({ ok: true }) : actionFail("email_credentials_pending");
   } catch (err) {
     return failAction("changeUserEmailAction", err);
   }

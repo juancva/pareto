@@ -52,11 +52,18 @@ REVOKE ALL ON FUNCTION public.get_my_actor_id() FROM PUBLIC, anon, authenticated
 GRANT EXECUTE ON FUNCTION public.get_my_actor_id() TO authenticated, service_role;
 
 CREATE FUNCTION public.get_supabase_login_subject(p_user_id uuid) RETURNS uuid
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
-AS $$ SELECT identity_private.supabase_subject(p_user_id) $$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
+AS $$
+BEGIN
+  PERFORM public.assert_internal_role();
+  RETURN identity_private.supabase_subject(p_user_id);
+END;
+$$;
 
 REVOKE ALL ON FUNCTION public.get_supabase_login_subject(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.get_supabase_login_subject(uuid) TO service_role;
+
+ALTER TABLE identity_private.logins ADD COLUMN linked_by name;
 
 CREATE FUNCTION identity_private.bind_verified_login(
   p_issuer text, p_subject text, p_user_id uuid, p_migration_evidence text
@@ -84,14 +91,15 @@ BEGIN
     RAISE EXCEPTION 'Account is not active' USING ERRCODE = '42501';
   END IF;
 
-  INSERT INTO identity_private.logins (issuer_key, subject, user_id, migration_evidence)
-  VALUES (v_key, p_subject, p_user_id, p_migration_evidence)
+  INSERT INTO identity_private.logins (issuer_key, subject, user_id, migration_evidence, linked_by)
+  VALUES (v_key, p_subject, p_user_id, p_migration_evidence, session_user)
   ON CONFLICT DO NOTHING;
 
   SELECT user_id INTO v_bound_user
   FROM identity_private.logins
   WHERE issuer_key = v_key AND subject = p_subject AND user_id = p_user_id
-    AND migration_evidence = p_migration_evidence AND retired_at IS NULL;
+    AND migration_evidence = p_migration_evidence AND linked_by = session_user
+    AND retired_at IS NULL;
 
   IF v_bound_user IS NULL THEN
     RAISE EXCEPTION 'Login or migration evidence is already associated' USING ERRCODE = '23505';
@@ -731,6 +739,16 @@ AS $function$
     AND (SELECT public.is_active_user())
 $function$;
 
+CREATE FUNCTION identity_private.usable_supabase_subject(p_user_id uuid) RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
+AS $$
+  SELECT u.id FROM auth.users u
+  WHERE u.id = identity_private.supabase_subject(p_user_id)
+    AND u.confirmed_at IS NOT NULL
+    AND (u.banned_until IS NULL OR u.banned_until <= now())
+$$;
+REVOKE ALL ON FUNCTION identity_private.usable_supabase_subject(uuid) FROM PUBLIC, anon, authenticated, service_role;
+
 -- replaces can_be_used from 20261224003324_invite_people_to_an_organization.sql
 CREATE OR REPLACE FUNCTION public.can_be_used(p_invitation public.organization_invitations)
  RETURNS boolean
@@ -751,7 +769,26 @@ AS $function$
        AND (inviter.org_role = 'owner' OR (inviter.org_role = 'admin' AND p_invitation.org_role <> 'owner'))
       JOIN public.profiles p ON p.id = inviter.user_id AND p.is_active AND p.deleted_at IS NULL
       WHERE o.id = p_invitation.organization_id AND o.deleted_at IS NULL
+        AND identity_private.usable_supabase_subject(inviter.user_id) IS NOT NULL
     );
+$function$;
+
+-- replaces close_invitations_of_former_member from 20261224003324_invite_people_to_an_organization.sql
+CREATE OR REPLACE FUNCTION public.close_invitations_of_former_member() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $function$
+BEGIN
+  UPDATE public.organization_invitations i
+  SET revoked_at = now()
+  FROM auth.users u
+  WHERE u.id = identity_private.supabase_subject(NEW.user_id)
+    AND u.email_confirmed_at IS NOT NULL
+    AND i.email = lower(u.email)
+    AND i.organization_id = NEW.organization_id
+    AND i.accepted_at IS NULL
+    AND i.revoked_at IS NULL;
+  RETURN NULL;
+END;
 $function$;
 
 -- replaces my_open_invitation from 20261224003324_invite_people_to_an_organization.sql
@@ -947,15 +984,16 @@ BEGIN
     UPDATE public.profiles SET email = NEW.email WHERE id = v_actor_id AND email IS DISTINCT FROM NEW.email;
     PERFORM set_config('app.bypass_columns', '', true);
   END IF;
-  INSERT INTO public.audit_logs (user_id, action, entity_type)
-  SELECT v_actor_id, 'signup', 'auth'
-  WHERE NOT EXISTS (
-    SELECT 1 FROM public.audit_logs WHERE user_id = v_actor_id AND action = 'signup'
-  );
+  BEGIN
+    INSERT INTO public.audit_logs (user_id, action, entity_type)
+    SELECT v_actor_id, 'signup', 'auth'
+    WHERE NOT EXISTS (
+      SELECT 1 FROM public.audit_logs WHERE user_id = v_actor_id AND action = 'signup'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    RAISE LOG 'record_signup failed for user % (SQLSTATE %)', NEW.id, SQLSTATE;
+  END;
 
-  RETURN NEW;
-EXCEPTION WHEN OTHERS THEN
-  RAISE LOG 'record_signup failed for user % (SQLSTATE %)', NEW.id, SQLSTATE;
   RETURN NEW;
 END;
 $function$;
@@ -1503,16 +1541,6 @@ BEGIN
 END;
 $function$;
 
-CREATE FUNCTION identity_private.usable_supabase_subject(p_user_id uuid) RETURNS uuid
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
-AS $$
-  SELECT u.id FROM auth.users u
-  WHERE u.id = identity_private.supabase_subject(p_user_id)
-    AND u.confirmed_at IS NOT NULL
-    AND (u.banned_until IS NULL OR u.banned_until <= now())
-$$;
-REVOKE ALL ON FUNCTION identity_private.usable_supabase_subject(uuid) FROM PUBLIC, anon, authenticated, service_role;
-
 -- replaces has_other_active_owner from 20261223180000_let_a_person_belong_to_several_organizations.sql
 CREATE OR REPLACE FUNCTION public.has_other_active_owner(p_org_id uuid, p_user_id uuid)
  RETURNS boolean
@@ -1644,9 +1672,10 @@ BEGIN
   IF EXISTS (
     SELECT 1
     FROM public.organization_members m
-    JOIN public.profiles p ON p.id = m.user_id AND p.is_active
-    WHERE m.organization_id = p_org_id AND m.deleted_at IS NULL AND lower(p.email) = v_email
-      AND identity_private.supabase_subject(p.id) IS NOT NULL
+    JOIN public.profiles p ON p.id = m.user_id AND p.is_active AND p.deleted_at IS NULL
+    JOIN auth.users u ON u.id = identity_private.supabase_subject(m.user_id)
+    WHERE m.organization_id = p_org_id AND m.deleted_at IS NULL
+      AND u.email_confirmed_at IS NOT NULL AND lower(u.email) = v_email
   ) THEN
     RAISE EXCEPTION 'This person is already a member' USING ERRCODE = 'INV03';
   END IF;
