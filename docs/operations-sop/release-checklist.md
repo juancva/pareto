@@ -61,19 +61,20 @@ Run it before a production deploy, and the smoke test right after. Before the fi
   1. Create the widget and give its site key to Vercel, for Production only, because the widget refuses the address of a preview. With several Cloudflare accounts, set `CLOUDFLARE_ACCOUNT_ID` first (`npx wrangler whoami` lists them).
 
      ```bash
-     SITE_KEY=$(npx wrangler turnstile widget create "<project>" --domain <domain> --mode managed --json | jq -r .sitekey)
+     SITE_KEY=$(npx wrangler turnstile widget create "<project>" --domain <domain> --mode managed --json | jq -er .sitekey) &&
+     echo "Site key: $SITE_KEY" &&
      vercel env add NEXT_PUBLIC_TURNSTILE_SITE_KEY production --value "$SITE_KEY" --no-sensitive --yes
      ```
 
   2. Deploy to production, and check that the login still works.
-  3. Turn on the captcha. The folder declares nothing else, so no other setting changes. Read what `diff` shows before `push`.
+  3. Turn on the captcha. The folder declares nothing else, so no other setting changes. Put the site key of step 1 in the command. Read what `diff` shows, and then run the whole block again with `push --yes` in the place of `diff`.
 
      ```bash
-     DIR=$(mktemp -d) && mkdir "$DIR/supabase"
-     printf 'project_id = "<ref>"\n[auth.captcha]\nenabled = true\nprovider = "turnstile"\nsecret = "env(TURNSTILE_SECRET_KEY)"\n' > "$DIR/supabase/config.toml"
-     export TURNSTILE_SECRET_KEY=$(npx wrangler turnstile widget get "$SITE_KEY" --json | jq -r .secret)
+     DIR=$(mktemp -d) && mkdir "$DIR/supabase" &&
+     printf 'project_id = "<ref>"\n[auth.captcha]\nenabled = true\nprovider = "turnstile"\nsecret = "env(TURNSTILE_SECRET_KEY)"\n' > "$DIR/supabase/config.toml" &&
+     TURNSTILE_SECRET_KEY=$(npx wrangler turnstile widget get "<site key>" --json | jq -er .secret) &&
+     export TURNSTILE_SECRET_KEY &&
      supabase config diff --workdir "$DIR" --remote=<ref>
-     supabase config push --workdir "$DIR" --remote=<ref>
      ```
 
 - [ ] "Confirm email" and "Secure email change" are both on in the dashboard. Without either one, a stolen session can move the account to another address. Without the first, a stranger can register an invited address (ADR-0144)
@@ -122,7 +123,7 @@ In a private window, with a test account, never a real customer's:
 
 7. Prove that a person hears about an error, before real users arrive:
    - `NEXT_PUBLIC_POSTHOG_KEY` is set in Vercel for production, with `NEXT_PUBLIC_POSTHOG_HOST` if the project is not in the US cloud, and the app was built after that.
-   - In PostHog, Error tracking, Configuration, Alerting, create a notification for a new issue, sent to a channel that a named person reads.
+   - In PostHog, Error tracking, Configuration, Alerting, create two notifications, for a new issue and for a reopened issue, sent to a channel that a named person reads.
    - Browser: accept the analytics cookies, since nothing is sent without them. Block `*get_admin_users*` in the network tools of the browser and search in `/admin/users`.
    - Server: send a broken form to `/login`, first on a preview and then in production. Next.js fails while it reads the form, before any action runs, so the only thing it writes is one row in `system_logs`:
 
@@ -136,7 +137,8 @@ In a private window, with a test account, never a real customer's:
      curl -X POST --data '{}' https://<ref>.supabase.co/functions/v1/send-email-hook
      ```
 
-   - The person confirms the three alerts.
+   - Decoy path: open `https://<domain>/api/internal`. It answers 404. Resolve the issue in PostHog, open the path again, and resolve it again. A visit alerts only while the issue is resolved.
+   - The person confirms the five alerts: browser, server, Edge Function, and the two of the decoy path.
 
    PostHog receives the uncaught errors of the Next.js server and the ones logged with `alert: true`. From Edge Functions it receives what goes through `trackError`, at most ten a minute for each message, without the context. It does not receive the errors of a scheduled job inside the database, nor the server errors logged without `alert: true`: those are only in `system_logs`. A function that only calls `logger.error` leaves its line in the function logs.
 

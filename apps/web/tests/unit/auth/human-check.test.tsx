@@ -246,11 +246,13 @@ describe("with a Turnstile site key", () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
-  it("asks next to the button of a new code, after the one that confirms the email", async () => {
+  it("asks between the button that confirms the email and the one that sends a new code", async () => {
     resendCode();
     const box = screen.getByTestId("human-check");
     const confirm = screen.getByRole("button", { name: "Confirm email" });
+    const newCode = screen.getByRole("button", { name: "Sending..." });
     expect(confirm.compareDocumentPosition(box)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(box.compareDocumentPosition(newCode)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it("says so at once when the script is blocked", async () => {

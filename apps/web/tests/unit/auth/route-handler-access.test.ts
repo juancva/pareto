@@ -11,11 +11,21 @@ const HTTP_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"
 
 type Access = "protected" | { publicBecause: string };
 
+const DECOY: Access = {
+  publicBecause: "it is bait: it answers 404 and alerts (decoy-path.test.ts)",
+};
+
 const ACCESS: Record<string, Access> = {
   "GET /callback": { publicBecause: "it exchanges the login code for the session" },
   "POST /api/auth/logout": {
     publicBecause: "it only ends the caller's own session, and an expired one must still log out",
   },
+  "GET /api/internal/[[...path]]": DECOY,
+  "POST /api/internal/[[...path]]": DECOY,
+  "PUT /api/internal/[[...path]]": DECOY,
+  "PATCH /api/internal/[[...path]]": DECOY,
+  "DELETE /api/internal/[[...path]]": DECOY,
+  "OPTIONS /api/internal/[[...path]]": DECOY,
 };
 
 type Handler = (
