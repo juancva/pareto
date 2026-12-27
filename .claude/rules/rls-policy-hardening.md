@@ -14,7 +14,7 @@ Applies when a migration creates a table or a policy. Patterns: `docs/standards/
 
 ## Where the reason for an exception goes
 
-Not in a `--` comment: a squash deletes it. Two policies that differ on purpose say why in the database, and a test proves the difference:
+Not in a `--` comment: the database does not keep it. Two policies that differ on purpose say why in the database, and a test proves the difference:
 
 ```sql
 COMMENT ON POLICY orders_insert ON public.orders IS 'The total is fixed at creation, so only INSERT checks it.';
