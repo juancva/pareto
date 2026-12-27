@@ -272,7 +272,7 @@ jobs:
           EOF
 
       - name: Start Supabase (migrations + seed)
-        run: npx "supabase@$SUPABASE_CLI" start -x studio,logflare,vector
+        run: npx "supabase@$SUPABASE_CLI" start -x studio,logflare,vector,postgres-meta
 
       - name: Capture local Supabase keys
         run: npx "supabase@$SUPABASE_CLI" status -o env | grep -E '^(SECRET_KEY|PUBLISHABLE_KEY|API_URL)=' | tr -d '"' >> "$GITHUB_ENV"
@@ -322,7 +322,7 @@ jobs:
           sed -i '/^\[auth.email\]$/,/^\[/ s/^enable_confirmations = false$/enable_confirmations = true/' supabase/config.toml
           test "$(git diff --numstat supabase/config.toml | cut -f1)" = 1
           npx "supabase@$SUPABASE_CLI" stop
-          npx "supabase@$SUPABASE_CLI" start -x studio,logflare,vector
+          npx "supabase@$SUPABASE_CLI" start -x studio,logflare,vector,postgres-meta
 
       - name: E2E tests of the sign-up, the email change and the invitation with email confirmation
         env:
