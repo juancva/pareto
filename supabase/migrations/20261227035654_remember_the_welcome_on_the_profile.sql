@@ -30,7 +30,7 @@ BEGIN
 END;
 $function$;
 
-COMMENT ON FUNCTION public.log_email(text, text, text, text, text, text, jsonb, uuid) IS 'Inserts an email log entry. For the welcome template it also sets profiles.welcomed_at, once.';
+COMMENT ON FUNCTION public.log_email(text, text, text, text, text, text, jsonb, uuid) IS 'Inserts an email log entry. SECURITY DEFINER bypasses RLS. Role gate via public.assert_internal_role(p_allow_direct => true). p_user_id (trailing, optional) links the email to a user. For welcome emails the partial unique index email_logs_welcome_per_user makes a duplicate insert raise 23505, which the caller catches as "already sent". For the welcome template it also sets profiles.welcomed_at, once.';
 
 -- replaces has_welcome_email from 20260612024824_squashed_baseline.sql
 CREATE OR REPLACE FUNCTION public.has_welcome_email(p_user_id uuid)
