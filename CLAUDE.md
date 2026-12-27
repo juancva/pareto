@@ -17,7 +17,7 @@ Built for SaaS, marketplaces, internal tools, admin dashboards, portals, communi
 | Why it is this way                  | `docs/adr/`. Decisions are not debated again; a new one replaces an old one                                                  |
 | Tokens, look, rebranding            | [DESIGN.md](DESIGN.md)                                                                                                       |
 | Which module to imitate             | [docs/standards/canonical-modules.md](docs/standards/canonical-modules.md), before a list, feed, form, dialog or detail view |
-| Setup, release, squash, secrets     | `docs/operations-sop/`                                                                                                       |
+| Setup, release, secrets             | `docs/operations-sop/`                                                                                                       |
 | Making a project from this template | [docs/fork-guide.md](docs/fork-guide.md) or `/start-here`                                                                    |
 
 Before you write a function, hook, component or RPC, search the code for one that does it: `packages/hooks/src/`, `packages/utils/src/`, `apps/web/components/`, `supabase/migrations/`. There is no inventory to consult or update.
@@ -47,7 +47,7 @@ Which suite gates what: `docs/standards/testing-tooling.md`. A test that passes 
 
 ## Branches
 
-`feat/*` merges into `dev`; `dev` reaches `main` only through `scripts/squash-to-main.sh`. Never commit to `main`. There is no staging branch (ADR-0009). After a squash follow `docs/operations-sop/post-squash-hardening.md`.
+`feat/*` merges into `dev`; `dev` reaches `main` only through a pull request, squash-merged when Web CI is green on that commit; then merge `main` back into `dev`. Never commit to `main`. Migrations are never consolidated, and there is no staging branch (ADR-0147).
 
 A branch is ready for `dev` when typecheck, lint and tests pass and the review findings that matter are fixed. One commit per task of the plan.
 

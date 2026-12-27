@@ -42,7 +42,7 @@ const git = (cwd: string, ...args: string[]) =>
   });
 const run = (checkout: string, script: string, ...args: string[]) =>
   execFileSync("bash", [join(checkout, "scripts", script), ...args], {
-    cwd: script === "email-mode.sh" ? sandbox : checkout,
+    cwd: sandbox,
     env: { ...process.env, PATH: `${join(sandbox, "bin")}:${process.env.PATH}` },
     stdio: "pipe",
   });
@@ -63,8 +63,7 @@ beforeEach(() => {
   }
   write(join(clone, CONFIG), configWith(readCheckout(CONFIG), TEMPLATE_PORTS));
   write(join(clone, ".gitignore"), `${FUNCTIONS_ENV}\n`);
-  write(join(clone, "supabase/migrations/1_squashed_baseline.sql"), "select 1;\n");
-  for (const script of ["squash-to-main.sh", "email-mode.sh", "local-ports.sh"]) {
+  for (const script of ["email-mode.sh", "local-ports.sh"]) {
     cpSync(join(REPO_ROOT, "scripts", script), join(clone, "scripts", script));
   }
   git(clone, "init", "-q", "-b", "main");
@@ -75,12 +74,11 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(sandbox, { recursive: true, force: true }));
 
-describe.each([
-  ["squash-to-main.sh", [], "supabase db reset"],
-  ["email-mode.sh", ["mailpit"], "pnpm supabase:stop"],
-])("%s", (script, args, firstCall) => {
+describe("email-mode.sh", () => {
   it("refuses a worktree without a slot before it writes or calls anything", () => {
-    expect(() => run(worktree, script, ...args)).toThrow(/database of the main checkout/);
+    expect(() => run(worktree, "email-mode.sh", "mailpit")).toThrow(
+      /database of the main checkout/,
+    );
     expect(existsSync(calls)).toBe(false);
     expect(git(worktree, "status", "--porcelain")).toBe("");
     expect(readFileSync(join(worktree, FUNCTIONS_ENV), "utf8")).toBe(CAPTURE_OFF);
@@ -88,14 +86,14 @@ describe.each([
 
   it("goes on in a worktree with a slot", () => {
     giveSlot(worktree);
-    expect(() => run(worktree, script, ...args)).toThrow();
-    expect(readFileSync(calls, "utf8")).toContain(firstCall);
+    expect(() => run(worktree, "email-mode.sh", "mailpit")).toThrow();
+    expect(readFileSync(calls, "utf8")).toContain("pnpm supabase:stop");
   });
 
   it("goes on in the main checkout", () => {
     git(worktree, "checkout", "-q", "--detach");
     git(clone, "checkout", "-q", "dev");
-    expect(() => run(clone, script, ...args)).toThrow();
-    expect(readFileSync(calls, "utf8")).toContain(firstCall);
+    expect(() => run(clone, "email-mode.sh", "mailpit")).toThrow();
+    expect(readFileSync(calls, "utf8")).toContain("pnpm supabase:stop");
   });
 });
