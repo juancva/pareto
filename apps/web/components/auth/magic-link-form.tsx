@@ -10,6 +10,7 @@ import { emailSchema } from "@repo/validators";
 import { env } from "@/lib/env";
 import { requestAccountEmail } from "@/lib/auth/request-account-email";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
+import { useHumanCheck } from "@/lib/auth/use-human-check";
 import { useReturnUrl } from "@/lib/auth/use-return-url";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { useCooldown } from "@/lib/hooks/use-cooldown";
@@ -33,13 +34,14 @@ interface MagicLinkFormProps extends React.ComponentPropsWithoutRef<"div"> {
   onSwitchToPassword: (email: string) => void;
 }
 
-function sendMagicLink(email: string, returnUrl: string) {
+function sendMagicLink(email: string, returnUrl: string, captchaToken?: string) {
   return requestAccountEmail("magic-link", () =>
     createClient().auth.signInWithOtp({
       email,
       options: {
         emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL}/confirm?next=${encodeURIComponent(returnUrl)}`,
         shouldCreateUser: false,
+        captchaToken,
       },
     }),
   );
@@ -93,12 +95,13 @@ function RequestMagicLink({
   onSwitchToPassword: (email: string) => void;
 }) {
   const returnUrl = useReturnUrl();
+  const { humanCheck, asHuman } = useHumanCheck();
   const { form, isSubmitting, submit } = useAuthForm<MagicLinkValues>({
     source: "magic-link",
     schema: magicLinkSchema,
     defaultValues: { email: initialEmail },
     onSubmit: async ({ email }) => {
-      await sendMagicLink(email, returnUrl);
+      await asHuman((captchaToken) => sendMagicLink(email, returnUrl, captchaToken));
       onSent(email);
     },
   });
@@ -116,6 +119,7 @@ function RequestMagicLink({
         <form onSubmit={submit} onMouseDown={keepFocusOnPress} noValidate>
           <div className="flex flex-col gap-6">
             <EmailField control={form.control} name="email" autoFocus />
+            {humanCheck}
             <AuthFormError form={form} />
             <Button type="submit" className="w-full" disabled={isSubmitting}>
               {isSubmitting ? "Sending..." : "Send magic link"}
@@ -139,6 +143,7 @@ function MagicLinkSent({
   onSwitchToPassword: () => void;
 }) {
   const returnUrl = useReturnUrl();
+  const { humanCheck, asHuman } = useHumanCheck();
   const cooldown = useCooldown(RESEND_COOLDOWN_SECONDS, RESEND_COOLDOWN_SECONDS);
   const [isResending, setIsResending] = useState(false);
   const [resendError, setResendError] = useState<string | null>(null);
@@ -148,7 +153,7 @@ function MagicLinkSent({
     setResendError(null);
     setIsResending(true);
     try {
-      await sendMagicLink(email, returnUrl);
+      await asHuman((captchaToken) => sendMagicLink(email, returnUrl, captchaToken));
       cooldown.start();
     } catch (err) {
       setResendError(errorText(reportFailure("magic-link", err)));
@@ -180,6 +185,7 @@ function MagicLinkSent({
         </p>
       </div>
 
+      {humanCheck}
       <FormAlert message={resendError} />
 
       <div className="flex flex-col gap-3">

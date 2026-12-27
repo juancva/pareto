@@ -81,6 +81,7 @@ describe("an accepted login", () => {
     expect(mockSignIn).toHaveBeenCalledExactlyOnceWith({
       email: "maria@example.com",
       password: "Str0ngPass!",
+      options: { captchaToken: undefined },
     });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });

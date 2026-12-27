@@ -4,6 +4,7 @@ import { reportHiddenFailure } from "@/lib/errors/report-failure";
 const SAME_FOR_EVERY_EMAIL: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
   "rate_limited",
   "network",
+  "human_check_failed",
 ]);
 
 export async function requestAccountEmail(

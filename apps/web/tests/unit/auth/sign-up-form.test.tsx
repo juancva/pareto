@@ -565,6 +565,7 @@ describe("SignUpForm", () => {
       expect(mockResend).toHaveBeenCalledExactlyOnceWith({
         type: "signup",
         email: "new@example.com",
+        options: { captchaToken: undefined },
       });
       expect(screen.getByLabelText("Code")).toHaveValue("");
       expect(screen.getByLabelText("Code")).toHaveFocus();
