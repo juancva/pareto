@@ -250,7 +250,7 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
     try {
       for (const organizationId of [shared.id, benOrg]) {
         expect((await pause(ben)).error?.code).toBe(NEEDS_OWNER);
-        expect((await service.auth.admin.deleteUser(ben.id)).error).not.toBeNull();
+        expect((await service.from("profiles").delete().eq("id", ben.id)).error).not.toBeNull();
         await setMembership(service, benOrg, ana.id, "member");
         if (organizationId === shared.id) {
           await setMembership(service, shared.id, ana.id, "owner");
@@ -333,7 +333,7 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
     await setMembership(service, benOrg, ana.id, "member");
     for (const owner of [ana, ben]) expect((await pause(owner)).error).toBeNull();
 
-    expect((await service.auth.admin.deleteUser(carla.id)).error).not.toBeNull();
+    expect((await service.from("profiles").delete().eq("id", carla.id)).error).not.toBeNull();
   });
 
   it("deactivates two people who share two organizations at once without a deadlock", async () => {

@@ -14,6 +14,7 @@ on:
       - "packages/utils/**"
       - "packages/validators/**"
       - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
       - "package.json"
       - ".npmrc"
       - "turbo.json"
@@ -37,6 +38,7 @@ on:
       - "packages/utils/**"
       - "packages/validators/**"
       - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
       - "package.json"
       - ".npmrc"
       - "turbo.json"
@@ -57,7 +59,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  SUPABASE_CLI: "3.7.0"
+  SUPABASE_CLI: "3.8.0"
   DENO: "2.9.10"
   AGENT_BROWSER: "0.45.1"
   # GoTrue does not start without this value; it is a public placeholder, not a secret.
@@ -189,15 +191,18 @@ jobs:
           pnpm supabase:gen:types
           git diff --exit-code -- packages/types/src/database.types.ts supabase/functions/_shared/database.types.ts
 
+      - name: Supabase security advisors find no error
+        run: npx "supabase@$SUPABASE_CLI" db advisors --type security --fail-on error
+
       - name: Capture local Supabase keys
-        run: npx "supabase@$SUPABASE_CLI" status -o env | grep -E '^(SERVICE_ROLE_KEY|PUBLISHABLE_KEY|API_URL)=' | tr -d '"' >> "$GITHUB_ENV"
+        run: npx "supabase@$SUPABASE_CLI" status -o env | grep -E '^(SECRET_KEY|PUBLISHABLE_KEY|API_URL)=' | tr -d '"' >> "$GITHUB_ENV"
 
       - name: Integration tests
         env:
           CI: "true"
           SUPABASE_INTEGRATION: "1"
           SUPABASE_URL: ${{ env.API_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SECRET_KEY }}
           SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
         run: pnpm turbo test:integration --filter=@repo/web
 
@@ -220,10 +225,10 @@ jobs:
           FOR SELECT USING (bucket_id IN ('app-assets', 'files'))
           FOR SELECT TO authenticated USING (public.is_active_user() AND (storage.foldername(name))[1] IS NOT NULL)
           FOR ALL TO authenticated USING (bucket_id <> 'app-assets' OR (SELECT public.is_admin()))
-          FOR SELECT TO authenticated USING (public.is_active_user() AND ((storage.foldername(name))[1] = (SELECT auth.uid())::text OR bucket_id = 'files'))
+          FOR SELECT TO authenticated USING (public.is_active_user() AND ((storage.foldername(name))[1] = (SELECT public.get_my_actor_id())::text OR bucket_id = 'files'))
           FOR SELECT TO authenticated USING (bucket_id = 'avatars')
-          FOR SELECT TO authenticated USING (bucket_id = 'files' AND (storage.foldername(name))[1] = (SELECT auth.uid())::text)
-          FOR SELECT TO authenticated USING (bucket_id = 'temp' AND (storage.foldername(name))[1] = (SELECT auth.uid())::text)
+          FOR SELECT TO authenticated USING (bucket_id = 'files' AND (storage.foldername(name))[1] = (SELECT public.get_my_actor_id())::text)
+          FOR SELECT TO authenticated USING (bucket_id = 'temp' AND (storage.foldername(name))[1] = (SELECT public.get_my_actor_id())::text)
           LEAKS
 
   e2e:
@@ -270,7 +275,7 @@ jobs:
         run: npx "supabase@$SUPABASE_CLI" start -x studio,logflare,vector
 
       - name: Capture local Supabase keys
-        run: npx "supabase@$SUPABASE_CLI" status -o env | grep -E '^(SERVICE_ROLE_KEY|PUBLISHABLE_KEY|API_URL)=' | tr -d '"' >> "$GITHUB_ENV"
+        run: npx "supabase@$SUPABASE_CLI" status -o env | grep -E '^(SECRET_KEY|PUBLISHABLE_KEY|API_URL)=' | tr -d '"' >> "$GITHUB_ENV"
 
       - name: Install agent-browser
         run: npm install -g "agent-browser@$AGENT_BROWSER"
@@ -279,7 +284,7 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ env.API_URL }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SECRET_KEY }}
           NEXT_PUBLIC_SITE_URL: ${{ env.APP_URL }}
           NEXT_PUBLIC_OBSERVABILITY_ENABLED: "false"
         run: |
@@ -292,7 +297,7 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ env.API_URL }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SECRET_KEY }}
           PORT: ${{ env.APP_PORT }}
         run: |
           pnpm --filter @repo/web start &
@@ -308,7 +313,7 @@ jobs:
           CI: "true"
           E2E: "1"
           SUPABASE_URL: ${{ env.API_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SECRET_KEY }}
           SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
         run: pnpm turbo test:e2e --filter=@repo/web
 
@@ -325,7 +330,7 @@ jobs:
           E2E: "1"
           E2E_CONFIRMATIONS: "1"
           SUPABASE_URL: ${{ env.API_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SECRET_KEY }}
           SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
         run: pnpm --filter @repo/web exec vitest run tests/e2e/auth/signup-confirmation.spec.ts tests/e2e/auth/first-password-owner.spec.ts tests/e2e/auth/email-change.spec.ts tests/e2e/organization-invitation.spec.ts
 

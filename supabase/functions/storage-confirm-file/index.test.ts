@@ -1,8 +1,8 @@
 Deno.env.set("STORAGE_CONFIRM_FILE_TEST", "1");
 Deno.env.set("ENV", "development");
 Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
-Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key");
-Deno.env.set("SUPABASE_ANON_KEY", "test-anon-key");
+Deno.env.set("SUPABASE_SECRET_KEYS", '{"default":"test-secret-key"}');
+Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
 
 import { assertEquals } from "jsr:@std/assert@1";
 
@@ -71,6 +71,7 @@ Deno.test({
     await withStubbedFetch(
       {
         "/auth/v1/user": signedInUser,
+        "/rest/v1/rpc/get_my_actor_id": () => Response.json(USER_ID),
         "/rest/v1/rpc/confirm_user_file": () =>
           Response.json({ code: "P0002", message: "missing" }, { status: 404 }),
       },
@@ -94,6 +95,7 @@ Deno.test({
     await withStubbedFetch(
       {
         "/auth/v1/user": signedInUser,
+        "/rest/v1/rpc/get_my_actor_id": () => Response.json(USER_ID),
         "/rest/v1/rpc/confirm_user_file": () =>
           Response.json({ confirmed: true, was_idempotent: false }),
         "/rest/v1/rpc/log_event": () => Response.json(null),
@@ -106,7 +108,7 @@ Deno.test({
         const audit = requests.filter(({ path }) => path === "/rest/v1/rpc/log_event");
         assertEquals(
           audit.map(({ authorization }) => authorization),
-          ["Bearer test-service-role-key"],
+          ["Bearer test-secret-key"],
         );
       },
     );
@@ -121,6 +123,7 @@ Deno.test({
     await withStubbedFetch(
       {
         "/auth/v1/user": signedInUser,
+        "/rest/v1/rpc/get_my_actor_id": () => Response.json(USER_ID),
         "/rest/v1/rpc/confirm_user_file": () =>
           Response.json({ code: "55000", message: "missing" }, { status: 500 }),
       },

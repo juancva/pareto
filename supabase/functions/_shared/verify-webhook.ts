@@ -1,3 +1,5 @@
+import { timingSafeEqual } from "./timing-safe-equal.ts";
+
 const TOLERANCE_SECONDS = 5 * 60;
 
 const SECRET_PREFIX = "whsec_";
@@ -18,17 +20,6 @@ export type WebhookRefusal =
   | "signature_mismatch";
 
 export type VerifyResult = { valid: true } | { valid: false; reason: WebhookRefusal };
-
-function timingSafeEqual(a: string, b: string): boolean {
-  const aBytes = ENCODER.encode(a);
-  const bBytes = ENCODER.encode(b);
-  const len = Math.max(aBytes.length, bBytes.length);
-  let diff = aBytes.length ^ bBytes.length;
-  for (let i = 0; i < len; i++) {
-    diff |= (aBytes[i] ?? 0) ^ (bBytes[i] ?? 0);
-  }
-  return diff === 0;
-}
 
 function decodeSecret(secret: string): Uint8Array<ArrayBuffer> {
   const base64 = secret.startsWith(SECRET_PREFIX) ? secret.slice(SECRET_PREFIX.length) : secret;

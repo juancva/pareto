@@ -43,11 +43,13 @@ Test users and local services: [operations-sop/local-setup.md](operations-sop/lo
 
 **Account deactivation.** Admins use `deactivate_user` and `reactivate_user`. Before you add a self-service version, decide:
 
+- Who should get a personal organization on first visit. For external customers, check the specific account or record relationship before granting access. Restrict `open_my_organization` on the server if customers must not create organizations. Test direct calls as well as navigation.
+- When replacing Auth, preserve the app UUID and follow the [portable identity rollout and verification](operations-sop/portable-identity.md).
 - Whether other members still see a deactivated profile. Today they do not: a client reads only its own profile, and `get_organization_members`, which any current member can call, lists active members.
 - What happens to the content they created. Today nothing changes.
 - Whether you also need deletion. Deactivation keeps the personal data, so it does not cover a legal request to be forgotten, and no delete flow exists.
 
-A deactivated user's token stays valid until it expires (one hour). `requireActiveUser()` in the layouts is what blocks them, so any new layout with private pages must call it too. They can also sign in again, only to learn that the account is deactivated: a policy that lets a user read private data checks `is_active_user()`, as the ones of `user_files` do.
+Deactivation ends the user's Supabase sessions. Postgres checks the current session, bound app actor and active profile on private reads and writes. Private layouts also call `requireActiveUser()` for navigation and feedback.
 
 ## Make it yours
 
@@ -69,7 +71,7 @@ Previews get their own values, ticked for Preview only: the URL and keys of a se
 
 **Email.** Follow [integrations/email-resend.md](integrations/email-resend.md). Until you verify a domain, Resend delivers only to the account owner and reports success for the rest.
 
-**Role claim.** A database hook adds the `app_role` claim to the token (ADR-0129). The local config enables the hook; a remote project does not read that config. In the Supabase dashboard open Authentication, Hooks, "Customize Access Token (JWT) Claims" and select `public.custom_access_token_hook`. If you skip it, nobody loses access, but each login and each visit to `/admin` waits for the database to read the role. Check it:
+**Role claim.** A database hook adds the `app_role` claim to the token (ADR-0129). The local config enables the hook; a remote project does not read that config. In the Supabase dashboard open Authentication, Hooks, "Customize Access Token (JWT) Claims" and select `public.custom_access_token_hook`. Register the exact token issuer explicitly for the target project as described in [the identity rollout](operations-sop/portable-identity.md#apply-in-order). The hook supplies the role hint used in navigation. Verify both that claim and the database identity with an active account:
 
 ```bash
 bash .claude/skills/setup-providers/scripts/smoke.sh smoke_app_role_claim
@@ -95,7 +97,7 @@ secure_password_change = true
 require_current_password = true
 double_confirm_changes = true
 max_frequency = "60s"
-otp_length = 6
+otp_length = 10
 otp_expiry = 3600
 
 [remotes.production.auth.sessions]
@@ -104,7 +106,7 @@ inactivity_timeout = "30m"
 ```
 
 - Keep `enable_confirmations` and `double_confirm_changes` on together: without the first, Supabase Auth ignores the second, and a stolen session can move the account to another address with one link. Invitations need the first one in every environment that sends real email (ADR-0144).
-- A sign-up is finished with the emailed code (ADR-0145). The page accepts six digits, and only the send-email hook sends them: until it is on, nobody can finish a sign-up.
+- A sign-up is finished with the emailed code (ADR-0145). The page accepts six digits, and only the send-email hook makes and sends them (ADR-0146): until it is on, nobody can finish a sign-up. `otp_length` is the code of Supabase Auth that nobody receives; keep it at 10, because its endpoint is public and does not count tries by code.
 - Session limits: `8h` and `30m` for financial or health data, `12h` and `1h` for internal tools, `24h` and `8h` for consumer products.
 - Closed sign-up: set `enable_signup = false` only in `[remotes.production.auth]`. In `[remotes.production.auth.email]` it also turns off password login for everyone. With sign-up closed, an invited person without an account cannot accept: create each account, the first admin included, in the Supabase dashboard. With it open, a stranger can register but sees no organization except their own.
 

@@ -1,3 +1,4 @@
+import { formatPublicId, parsePublicId } from "../_shared/public-id.ts";
 import { render } from "npm:@react-email/components@1.0.10";
 import React from "npm:react@19.3.1";
 import "npm:react-dom@19.3.1";
@@ -5,7 +6,6 @@ import "npm:react-dom@19.3.1";
 import { buildFrom } from "../_shared/build-from.ts";
 import { getBrand } from "../_shared/get-brand.ts";
 import { isRecord } from "../_shared/is-record.ts";
-import { isUuid } from "../_shared/is-uuid.ts";
 import { sendViaTransport } from "../_shared/send-email-transport.ts";
 import { userEndpoint, type UserCall } from "../_shared/user-endpoint.ts";
 
@@ -56,8 +56,9 @@ async function sendInvitation({ email, code, organization_name }: Invitation, in
 
 async function invite(call: UserCall): Promise<Response> {
   const { userId, confirmedEmail, body, supabase, trackError, ok, fail, failUnexpectedly } = call;
-  const { organization_id, email, org_role } = body;
-  if (!isUuid(organization_id) || typeof email !== "string" || typeof org_role !== "string") {
+  const { email, org_role } = body;
+  const organizationId = parsePublicId("org", body.organization_id);
+  if (!organizationId || typeof email !== "string" || typeof org_role !== "string") {
     return fail("22023", "organization_id, email and org_role are required.", 400);
   }
   if (!confirmedEmail) {
@@ -65,7 +66,7 @@ async function invite(call: UserCall): Promise<Response> {
   }
 
   const { data, error } = await supabase.rpc("invite_to_organization", {
-    p_org_id: organization_id,
+    p_org_id: organizationId,
     p_email: email,
     p_org_role: org_role,
   });
@@ -88,7 +89,7 @@ async function invite(call: UserCall): Promise<Response> {
     trackError("the invitation email was not sent", { user_id: userId, code: sent.error.code });
     return fail("send_failed", sent.error.message, 502);
   }
-  return ok({ id: data.id });
+  return ok({ id: formatPublicId("invite", data.id) });
 }
 
 export const handler = userEndpoint(SOURCE, invite);

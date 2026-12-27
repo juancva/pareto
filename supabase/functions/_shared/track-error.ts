@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
+import type { SupabaseClient } from "npm:@supabase/supabase-js@2.121.0";
 import type { Database, Json } from "./database.types.ts";
 import { alertInBackground } from "./alert-in-background.ts";
 import { logger, withoutAddresses } from "./logger.ts";

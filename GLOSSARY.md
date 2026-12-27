@@ -5,8 +5,11 @@ A starting template for web apps: accounts, roles, organizations, administration
 ## People and roles
 
 **User**:
-A person's sign-in identity.
-_Avoid_: Account, customer, client
+A person represented by a permanent app UUID. Their sign-in can change independently.
+_Avoid_: Customer, client
+
+**Login**:
+A verified identity from one issuer, identified by the issuer and subject together. A login may be retired while the User and their Memberships remain.
 
 **Profile**:
 The product's information about one User: name, avatar and App Role. Every User has exactly one.

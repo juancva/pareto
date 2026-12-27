@@ -3,7 +3,7 @@ project_id = "pareto"
 [api]
 enabled = true
 port = 54321
-schemas = ["public", "graphql_public"]
+schemas = ["public"]
 extra_search_path = ["public", "extensions"]
 max_rows = 1000
 
@@ -106,7 +106,7 @@ enable_confirmations = false
 secure_password_change = false
 require_current_password = true
 max_frequency = "60s"
-otp_length = 6
+otp_length = 10
 otp_expiry = 3600
 
 [auth.email.notification.email_changed]
@@ -203,6 +203,12 @@ verify_jwt = false
 
 # WHY: GoTrue sends no JWT; the function verifies the webhook signature instead.
 [functions.send-email-hook]
+verify_jwt = false
+
+[functions.storage-remove-leftovers]
+verify_jwt = false
+
+[functions.redeem-sign-up-code]
 verify_jwt = false
 
 [analytics]

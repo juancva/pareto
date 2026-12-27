@@ -22,21 +22,22 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <HydrationBoundary state={await dehydratedProfileState(profile)}>
       <TooltipProvider>
-        <ThemeSync />
-        <ActivityHeartbeat />
-        <DeactivationGuard />
-        <SidebarProvider
-          defaultOpen={cookieStore.get("sidebar_state")?.value !== "false"}
-          className="h-svh !min-h-0 overflow-hidden"
-        >
-          <AppSidebar appName={appName} />
-          <SidebarInset className="overflow-hidden">
-            <SiteHeader />
-            <main id="main-content" className="min-w-0 flex-1 overflow-y-auto">
-              {children}
-            </main>
-          </SidebarInset>
-        </SidebarProvider>
+        <DeactivationGuard>
+          <ThemeSync />
+          <ActivityHeartbeat />
+          <SidebarProvider
+            defaultOpen={cookieStore.get("sidebar_state")?.value !== "false"}
+            className="h-svh !min-h-0 overflow-hidden"
+          >
+            <AppSidebar appName={appName} />
+            <SidebarInset className="overflow-hidden">
+              <SiteHeader />
+              <main id="main-content" className="min-w-0 flex-1 overflow-y-auto">
+                {children}
+              </main>
+            </SidebarInset>
+          </SidebarProvider>
+        </DeactivationGuard>
       </TooltipProvider>
     </HydrationBoundary>
   );

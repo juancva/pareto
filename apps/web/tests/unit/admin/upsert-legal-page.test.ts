@@ -35,7 +35,7 @@ vi.mock("@/lib/legal/get-legal-page", () => ({
 const FAKE_CTX = {
   user: { id: "u1" },
   supabase: { rpc: mockRpc },
-  profile: { app_role: "admin" },
+  profile: { id: "u1", app_role: "admin" },
 };
 
 beforeEach(() => {
@@ -182,9 +182,9 @@ describe("upsertLegalPageAction — audit trail", () => {
     expect(mockLogAudit).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: "u1",
-        action: "setting.updated",
-        entityType: "setting",
-        entityId: "legal_page:terms",
+        action: "legal_page.updated",
+        entityType: "legal_page",
+        entityId: "terms",
         afterData: expect.objectContaining({
           slug: "terms",
           title: "Terms v2",

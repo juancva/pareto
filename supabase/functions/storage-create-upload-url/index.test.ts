@@ -1,8 +1,8 @@
 Deno.env.set("STORAGE_CREATE_UPLOAD_URL_TEST", "1");
 Deno.env.set("ENV", "development");
 Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
-Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key");
-Deno.env.set("SUPABASE_ANON_KEY", "test-anon-key");
+Deno.env.set("SUPABASE_SECRET_KEYS", '{"default":"test-secret-key"}');
+Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
 
 import { assertEquals, assertMatch } from "jsr:@std/assert@1";
 
@@ -13,8 +13,9 @@ const { handler } = await import("./index.ts");
 const URL = "http://localhost/storage-create-upload-url";
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
-const USER_JWT = fakeUserJwt(USER_ID);
-const signedInUser = () => Response.json({ id: USER_ID, aud: "authenticated" });
+const LOGIN_ID = "33333333-3333-4333-8333-333333333333";
+const USER_JWT = fakeUserJwt(LOGIN_ID);
+const signedInUser = () => Response.json({ id: LOGIN_ID, aud: "authenticated" });
 
 function signedInRequest(body: unknown): Request {
   return new Request(URL, {
@@ -68,6 +69,7 @@ Deno.test({
     await withStubbedFetch(
       {
         "/auth/v1/user": signedInUser,
+        "/rest/v1/rpc/get_my_actor_id": () => Response.json(USER_ID),
         "/rest/v1/rpc/create_user_file": () =>
           Response.json({ code: "XX000", message: "boom" }, { status: 500 }),
         "/rest/v1/rpc/log_event": () => Response.json(null),
@@ -87,7 +89,7 @@ Deno.test({
         const errorLogs = requests.filter(({ path }) => path === "/rest/v1/rpc/log_event");
         assertEquals(
           errorLogs.map(({ authorization }) => authorization),
-          ["Bearer test-service-role-key"],
+          ["Bearer test-secret-key"],
         );
       },
     );
@@ -103,6 +105,7 @@ async function createdRow(upload: Record<string, unknown>) {
   await withStubbedFetch(
     {
       "/auth/v1/user": signedInUser,
+      "/rest/v1/rpc/get_my_actor_id": () => Response.json(USER_ID),
       "/rest/v1/rpc/create_user_file": () => Response.json({ file_id: FILE_ID }),
       "/storage/v1/object/upload/sign/": () => Response.json({ url: "/signed?token=tok" }),
     },
@@ -124,7 +127,7 @@ Deno.test({
   async fn() {
     const { row, authorization } = await createdRow({ ...PNG, p_user_id: FILE_ID });
 
-    assertEquals(authorization, "Bearer test-service-role-key");
+    assertEquals(authorization, "Bearer test-secret-key");
     assertEquals(row.p_user_id, USER_ID);
   },
 });

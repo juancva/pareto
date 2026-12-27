@@ -1,4 +1,5 @@
 import type { AuditLogEntry } from "@repo/hooks";
+import { formatPublicId, parsePublicId } from "@repo/utils";
 
 export function describeAuditActor({
   userId,
@@ -6,7 +7,10 @@ export function describeAuditActor({
   userLastName,
   userEmail,
 }: AuditLogEntry): { name: string; detail: string | null } {
-  if (!userEmail) return { name: "Deleted user", detail: userId };
+  if (!userEmail) {
+    const id = userId && parsePublicId("user", userId);
+    return { name: "Deleted user", detail: id ? formatPublicId("user", id) : userId };
+  }
   const fullName = [userFirstName, userLastName].filter(Boolean).join(" ");
   return { name: fullName || "Unknown", detail: userEmail };
 }

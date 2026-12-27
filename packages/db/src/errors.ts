@@ -28,6 +28,8 @@ export const ERROR_TEXT = {
   same_password: "New password must be different from your current password.",
   oauth_failed: "Authentication failed. Please try signing in again.",
   wrong_code: "That code is wrong or expired. Check it, or send a new one.",
+  code_used_up: "Too many wrong tries. This code no longer works, so you need a new one.",
+  too_many_codes: "Too many codes were sent to this address. Try again in an hour.",
   link_expired: "This link is invalid or has expired. Please request a new one.",
   link_incomplete: "The link you followed is incomplete. Please request a new one.",
 
@@ -119,6 +121,10 @@ const PROVIDER_CODES: ReadonlyMap<unknown, AppErrorCode> = new Map([
   ["already_confirmed_different", "conflict"],
 ]);
 
+const REFUSED_BY_THE_EMAIL_HOOK: ReadonlyMap<unknown, AppErrorCode> = new Map([
+  ["too_many_codes", "too_many_codes"],
+]);
+
 const EMPTY_CODE_OF_A_FAILED_FETCH = "";
 
 interface AppErrorOptions {
@@ -165,13 +171,16 @@ export function errorDetail(error: unknown): { message: string; providerCode?: s
   };
 }
 
-type ErrorFields = { [field in "name" | "code" | "status" | "statusCode"]?: unknown };
+type ErrorFields = { [field in "name" | "message" | "code" | "status" | "statusCode"]?: unknown };
 
 function codeOf(error: unknown): AppErrorCode {
   if (typeof error !== "object" || error === null) return "unexpected";
-  const { name, code, status, statusCode }: ErrorFields = error;
+  const { name, message, code, status, statusCode }: ErrorFields = error;
 
-  const known = PROVIDER_CODES.get(code) ?? PROVIDER_CODES.get(statusCode);
+  const known =
+    PROVIDER_CODES.get(code) ??
+    PROVIDER_CODES.get(statusCode) ??
+    REFUSED_BY_THE_EMAIL_HOOK.get(message);
   if (known) return known;
   if (code === EMPTY_CODE_OF_A_FAILED_FETCH) return "network";
 

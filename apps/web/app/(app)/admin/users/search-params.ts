@@ -5,6 +5,7 @@ import {
   type inferParserType,
 } from "nuqs/server";
 import type { AdminUsersParams } from "@repo/hooks";
+import { parsePublicId } from "@repo/utils";
 
 export const adminUsersSearchParams = {
   search: parseAsString.withDefault(""),
@@ -22,7 +23,7 @@ export function toAdminUsersParams(state: AdminUsersUrlState): AdminUsersParams 
   return {
     page: state.page,
     pageSize: state["page-size"],
-    search: state.search,
+    search: parsePublicId("user", state.search) ?? state.search,
     role: state.role,
     status: state.status,
     sortBy: state["sort-by"],

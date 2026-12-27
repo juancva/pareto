@@ -131,11 +131,8 @@ exposes no stable toggle for it as of 2026-06):
 
 1. Dashboard > Authentication > Hooks > "Customize Access Token (JWT) Claims" > select
    `public.custom_access_token_hook` > Enable. The migration already created the function + grants.
-2. Verify: `SUPABASE_API_URL=https://<ref>.supabase.co SMOKE_CLAIM_EMAIL=<real-user> SMOKE_CLAIM_PASSWORD=<pwd> bash scripts/smoke.sh smoke_app_role_claim` (defaults target local with seed creds).
-
-If skipped, nobody loses access (`requireRole` + `resolveRedirectByRole` read the role from the
-database, ADR-0129), but every login and `/admin` visit pays that query. ALWAYS surface this step in the final summary as a
-`next action` when it cannot be verified.
+2. Register the verified issuer for this project following [the rollout](../../../docs/operations-sop/portable-identity.md#apply-in-order). An empty or mismatched issuer can block every app session.
+3. Set `SUPABASE_API_URL`, `SMOKE_CLAIM_EMAIL` and `SMOKE_CLAIM_PASSWORD` through the secure environment for an active test user on that project. From the repo root run `bash .claude/skills/setup-providers/scripts/smoke.sh smoke_app_role_claim`. Keep Supabase pending until the token carries a role and the database resolves its actor.
 
 ### Step 5: Final summary
 

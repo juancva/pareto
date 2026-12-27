@@ -70,6 +70,12 @@ describe("one stable code per failure", () => {
     expect(toAppError(rejectedWith(code)).code).toBe(expected);
   });
 
+  it("reads the reason that the email hook sends through Supabase Auth, which has no code", () => {
+    expect(toAppError(new AuthApiError("too_many_codes", 429, undefined)).code).toBe(
+      "too_many_codes",
+    );
+  });
+
   it.each([
     ["invalid_credentials", "invalid_credentials"],
     ["email_not_confirmed", "email_not_confirmed"],

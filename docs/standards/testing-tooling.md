@@ -39,7 +39,7 @@ Everything below lives in `.github/workflows/web-ci.yml`, except the first two r
 | Agent edit        | Claude Code edits a TS/JS file      | ESLint on that file (`.claude/hooks/lint-edited-file.sh`)                                                                                                     | Nothing; returns the errors to the agent                                                          |
 | Pre-commit        | `git commit`                        | ESLint + Prettier on staged files                                                                                                                             | Local commit                                                                                      |
 | `ci` job          | PR to `dev`, push to `dev`, by hand | Scope check, lint, migration markers (below), import rules (`pnpm depcruise:check`), unused code (`pnpm knip`), types, unit tests, Edge Function tests, build | Merge to `dev`                                                                                    |
-| `integration` job | same                                | Generated types match the migrations, the integration suite, then the permissions check, on a local Supabase in the runner                                    | Merge to `dev`                                                                                    |
+| `integration` job | same                                | Generated types match the migrations, the Supabase advisors, the integration suite, then the permissions check, on a local Supabase in the runner             | Merge to `dev`                                                                                    |
 | `e2e` job         | push to `dev`, by hand              | E2E suite                                                                                                                                                     | Push to `dev`. It does not run on a PR, so run it on your machine when you touch a flow it covers |
 
 Rules:
@@ -56,7 +56,7 @@ Rules:
 
 One config for the whole repo: `eslint.config.mjs` at the root covers `apps/`, `packages/`, `supabase/functions/` and `scripts/`. A warning fails it like an error. Limits: file 800 code lines, function 80, cyclomatic complexity 15, nesting 4, parameters 4. Test files skip the function limit; `components/ui/` (third-party) skips all of them. Reasoning and how to split: `standards` → `code-quality.md` § Size and complexity limits.
 
-`eslint-suppressions.json` holds the violations that existed when the limits arrived. It only shrinks: after splitting a function run `pnpm lint --prune-suppressions` and commit the file. Never run `--suppress-all` or `--suppress-rule` to get a change through; the one exception is an approved comment, below. It counts violations per file and rule, so a listed function can still grow: when you touch one, split it.
+`eslint-suppressions.json` holds the violations that existed when the limits arrived. It only shrinks: after splitting a function run `pnpm lint --prune-suppressions` and commit the file. Never run `--suppress-all` or `--suppress-rule` to get a change through; the one exception is an approved comment, below. It counts violations per file and rule, so a listed function can still grow: keep it from growing and propose a separate, tested split when needed.
 
 **ESLint stays on 9.** On ESLint 10, `eslint-plugin-react` 7.37.5, the version that `eslint-config-next` installs, crashes with `getFilename is not a function`; upgrade when a release of the plugin accepts 10.
 

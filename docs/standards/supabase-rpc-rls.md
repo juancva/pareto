@@ -52,24 +52,26 @@ Multiple policies for the same operation are OR-ed (security risk).
 
 ```sql
 -- ❌ BAD: two SELECT policies OR-ed; each branch passes independently
-CREATE POLICY "authors_see_own" ON posts FOR SELECT USING (author_id = auth.uid());
+CREATE POLICY "authors_see_own" ON posts FOR SELECT USING (author_id = (SELECT public.get_my_actor_id()));
 CREATE POLICY "users_see_published" ON posts FOR SELECT USING (status = 'published');
 
 -- ✅ GOOD: one combined policy
 CREATE POLICY "post_select" ON posts FOR SELECT USING (
-  author_id = auth.uid()
+  author_id = (SELECT public.get_my_actor_id())
   OR (status = 'published' AND deleted_at IS NULL)
 );
 ```
 
-### Performance: cache auth.uid() per statement
+### Resolve the app actor once per statement
 
 ```sql
--- ❌ SLOW: auth.uid() called once per row
-USING (user_id = auth.uid())
--- ✅ FAST: cached per statement (99%+ speedup at scale)
-USING (user_id = (SELECT auth.uid()))
+-- ❌ SLOW: public.get_my_actor_id() called once per row
+USING (user_id = public.get_my_actor_id())
+-- ✅ FAST: resolved once per statement
+USING (user_id = (SELECT public.get_my_actor_id()))
 ```
+
+Keep provider subjects out of business policies. The actor comes from the verified session and current login binding. Keep role and membership decisions in their existing Postgres helpers.
 
 Index every RLS column. Composite for membership: `(user_id, account_id)`.
 Partial for soft-delete: `WHERE deleted_at IS NULL`.
@@ -85,8 +87,8 @@ later refuses to change.
 ```sql
 -- ❌ BAD: UPDATE locks app_role; INSERT has no policy (implicit deny is fragile)
 CREATE POLICY profiles_update ON profiles FOR UPDATE TO authenticated
-  USING (id = auth.uid())
-  WITH CHECK (id = auth.uid() AND app_role = (SELECT app_role FROM profiles WHERE id = auth.uid()));
+  USING (id = (SELECT public.get_my_actor_id()))
+  WITH CHECK (id = (SELECT public.get_my_actor_id()) AND app_role = (SELECT app_role FROM profiles WHERE id = (SELECT public.get_my_actor_id())));
 
 -- ✅ GOOD: explicit INSERT block documents the intent
 CREATE POLICY profiles_insert ON profiles FOR INSERT WITH CHECK (false);
@@ -135,7 +137,7 @@ A policy asks one `SECURITY DEFINER` function who the caller is, and never repea
 - A `user_files` row points only at `files` or `temp`, inside its owner's folder. A trigger enforces it, because a `CHECK ... NOT VALID` also runs on every later update of an old row and would block the deletion of its user.
 - Nobody inserts into `profiles`: the signup trigger creates the row.
 - A user reads only their own `profiles` row. Other members come from `get_organization_members()`, which returns only the columns a colleague may see.
-- `update_member_role()` and `remove_organization_member()` lock the organization row before they look for another active owner, so two owners who go at once cannot leave it without one. They refuse with `ORG01`, even when the owner is alone. The `keep_organization_owner` triggers do the same in each of the person's organizations, locked in id order, when an owner is deleted or deactivated, and refuse while other active members remain. A member who is not an owner cannot be reactivated either until the organization has an active owner. For a deletion, deactivated members count too, because one could be reactivated, but a deactivated owner is not enough: two could each need the other back first. To close an organization, delete its members first. Whatever changes an owner locks the organization before the profile, or two calls can deadlock. Deleting a user through Supabase Auth is the exception, because it locks the profile first: if it meets another change of the same owner, Postgres aborts one of the two, no data is lost, and you try again. Supabase Auth also hides `ORG01` behind "Database error deleting user".
+- `update_member_role()` and `remove_organization_member()` lock the organization row before they look for another active owner, so two owners who go at once cannot leave it without one. They refuse with `ORG01`, even when the owner is alone. The `keep_organization_owner` triggers do the same in each of the person's organizations, locked in id order, when an owner is deleted or deactivated, and refuse while other active members remain. A member who is not an owner cannot be reactivated either until the organization has an active owner. For a deletion, deactivated members count too, because one could be reactivated, but a deactivated owner is not enough: two could each need the other back first. To close an organization, delete its members first. Whatever changes an owner locks the organization before the profile, or two calls can deadlock. Retiring a Supabase login keeps the profile and memberships. An owner without an active login cannot count as the other active owner. If a login retirement leaves an organization without a usable owner, recover the authorized owner binding before changing its memberships.
 - `anon` gets EXECUTE only on functions a visitor needs. Supabase grants it by default on new functions, so revoke it. An `anon` grant on a logging function lets anyone fill the tables or write false audit entries.
 
 ### Accepted risks
@@ -144,7 +146,7 @@ Known, and left as they are on purpose. Look at them again when the condition ch
 
 - **Avatars are public.** The `avatars` bucket serves `{user_id}/{uuid}.webp` to anyone who has the URL, so pages need no signed URLs. Make it private before you store identity documents, medical images or anything sensitive in it.
 - **Image content is checked only in the browser**, by its first bytes. The bucket checks the declared type and the size. Repeat the check on the server if other people download the files.
-- **The service role key sits in the Vault**, and in the `pg_net` queue until the daily storage cleanup is sent, so that job can call an Edge Function. Only roles that connect straight to the database read either one.
+- **A secret key sits in the Vault**, and in the `pg_net` queue until the daily storage cleanup is sent, so that job can call an Edge Function. Only roles that connect straight to the database read either one.
 - **The CSP allows `'unsafe-inline'` scripts.** Next.js needs it to hydrate until the app uses nonces. Until then `sanitizeHtml()` is what protects raw HTML: never render user HTML without it.
 - **No captcha on login and signup.** The rate limits in `[auth.rate_limit]` are the only brake. Turn it on when you handle payments, pass 10,000 monthly users or see password guessing in the logs.
 - **Local sessions are long** (24 hours, 8 of inactivity) and signup needs no email confirmation. Production values: `docs/fork-guide.md`.
@@ -158,8 +160,7 @@ Known, and left as they are on purpose. Look at them again when the condition ch
 { data: null, error: {code:"VAL_001", message:"…"} } // error (Edge/HTTP only; RPC throws)
 ```
 
-Error code format: `DOMAIN_NNN`. Full error taxonomy and code-prefix registry
-(AUTHZ/BIZ/SYS etc.): [observability-logging.md](observability-logging.md).
+Keep published error codes stable. Distinguish HTTP status, RPC SQLSTATE and the business outcome a caller handles. Give new business outcomes self-describing `snake_case` codes and map display text separately.
 
 ### Offset pagination (admin tables, `?page=`)
 
@@ -282,7 +283,7 @@ The token carries `app_role` (ADR-0129). The name matters: `role` is reserved an
 - Only `/callback` and `/confirm` create the session from an email link, so `emailRedirectTo` points to one of them, never to the final page.
 - Opening `/confirm` never spends the one-time code, because mail scanners open links. The page shows a button, and the browser calls `verifyOtp`, so Supabase Auth counts attempts by the address of each visitor and nobody can use up the limit of everyone. The browser then goes to the validated destination with a full page load, so its Supabase client and realtime socket start with the new session. PostHog stays off on that page, because the address holds the unused code.
 - The update-password page reads the recovery signal from the URL on the server, because the browser client removes it. Without the signal the form stays locked, so a normal session cannot use it.
-- A sign-up has no link: the email carries a six-digit code, typed in the tab that holds the password (ADR-0145). `/confirm` refuses sign-up links.
+- A sign-up has no link: the email carries a six-digit code, typed in the tab that holds the password (ADR-0145). The code is ours: `redeem_sign_up_code` counts its tries and answers with a status, because an error would undo the count (ADR-0146). The browser reaches it through the Edge Function `redeem-sign-up-code`: a caller of the REST API can make its own request fail after the function ran, with a filter or a cast, and that undoes everything the function wrote. So a function that counts tries is never granted to `anon` or `authenticated`. `/confirm` refuses sign-up links.
 - An invite link says nothing about consent. While both legal pages are published, `/confirm` shows the current terms for it, says that continuing accepts them, and sends the versions it showed to `recordConsent`. Only then `record_consent`, which only `service_role` can execute, records them; it refuses a version that is not the one published now (ADR-0141). If the terms change while the page is open, the page refreshes, says that they changed and submits the new versions. A click that arrives before that refresh records nothing and raises an alert. `/callback` ignores versions in the address.
 - `/sign-up` asks the server (`checkShownTerms`) if the versions it showed are still the published ones before it creates the account. If they are not, or the check fails, it creates no account. The answer only stops the form: `record_consent` compares again, so terms published between the check and the end of the sign-up, code included, still leave a new account without consent and raise the alert.
 
@@ -397,7 +398,7 @@ function useProducts() {
 | Multiple SELECT policies on same table               | Merge into one combined `USING`                        |
 | `FOR ALL` policy                                     | Explicit SELECT/INSERT/UPDATE/DELETE                   |
 | No index on RLS columns                              | Add index; composite for membership                    |
-| `auth.uid()` per-row (no subquery)                   | `(SELECT auth.uid())` per-statement                    |
+| `public.get_my_actor_id()` per-row (no subquery)     | `(SELECT public.get_my_actor_id())` per-statement      |
 | UPDATE has business logic, INSERT missing            | Explicit `FOR INSERT WITH CHECK (false)`               |
 | `getClaims()` in a mutation or Server Action         | Switch to `getUser()`                                  |
 | Global Supabase client on server                     | New client per request                                 |

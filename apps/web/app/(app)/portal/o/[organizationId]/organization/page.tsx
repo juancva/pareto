@@ -11,6 +11,8 @@ import { OrganizationPage } from "@/components/organizations/organization-page";
 import { requireActiveUser } from "@/lib/auth/guards";
 import { getQueryClient } from "@/lib/get-query-client";
 import { managesOrganization } from "@/lib/organizations/org-roles";
+import { notFound } from "next/navigation";
+import { parseOrganizationId } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/server";
 import { membersSearchParams, toMembersParams } from "./search-params";
 
@@ -32,7 +34,8 @@ interface PageProps {
 
 export default async function Page({ params, searchParams }: PageProps) {
   const { profile } = await requireActiveUser();
-  const { organizationId } = await params;
+  const organizationId = parseOrganizationId((await params).organizationId);
+  if (!organizationId) notFound();
   const members = toMembersParams(await loadSearchParams(searchParams));
 
   const supabase = await createClient();

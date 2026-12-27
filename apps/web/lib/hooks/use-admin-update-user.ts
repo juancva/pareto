@@ -6,6 +6,7 @@ import { toAppError } from "@repo/db/errors";
 import { parseReply } from "@repo/db/parse-reply";
 import { adminUsersKeys, savedUserSchema } from "@repo/hooks";
 import { unwrapAction } from "@/lib/actions/types";
+import { toast } from "@/components/ui/sonner";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { changeUserEmailAction } from "@/lib/admin/server-actions";
 
@@ -42,6 +43,9 @@ export function useAdminUpdateProfile() {
   });
 }
 
+const oldAccessStillWorks = (newEmail: string) =>
+  `The email changed to ${newEmail}, but the old password and open sessions may still work. Deactivate this user to keep them out of the app until this is fixed.`;
+
 interface UpdateEmailInput {
   userId: string;
   newEmail: string;
@@ -53,6 +57,9 @@ export function useAdminUpdateEmail() {
 
   return useMutation({
     mutationFn: async (input: UpdateEmailInput) => unwrapAction(await changeUserEmailAction(input)),
+    onSuccess: ({ oldAccessRemoved }, { newEmail }) => {
+      if (!oldAccessRemoved) toast.warning(oldAccessStillWorks(newEmail), { duration: Infinity });
+    },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
     },

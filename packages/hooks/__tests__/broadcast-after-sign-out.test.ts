@@ -94,7 +94,13 @@ describe("a signed-in page after the person signs out", () => {
     vi.stubGlobal("WebSocket", FakeRealtimeServer);
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => Response.json({ id: "user-1", aud: "authenticated" })),
+      vi.fn(async (url: string | Request) =>
+        Response.json(
+          String(url).includes("/rpc/get_my_actor_id")
+            ? "user-1"
+            : { id: "user-1", aud: "authenticated" },
+        ),
+      ),
     );
     FakeRealtimeServer.joins = [];
   });

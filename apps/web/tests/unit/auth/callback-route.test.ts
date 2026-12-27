@@ -219,6 +219,7 @@ describe("GET /callback", () => {
       mockExchangeCodeForSession.mockResolvedValue({ data: { session: {} }, error: null });
       mockRecordConsent.mockResolvedValue({ data: null, error: null });
       mockRpc.mockImplementation(async (name: string, args: Record<string, string>) => {
+        if (name === "get_my_actor_id") return { data: "app-actor-456", error: null };
         expect(name).toBe("check_user_consent");
         return {
           data: acceptedBefore.has(`${args.p_document_type}:${args.p_document_version}`),
@@ -237,7 +238,7 @@ describe("GET /callback", () => {
       expect(mockRecordConsent).toHaveBeenCalledWith(
         "record_consent",
         expect.objectContaining({
-          p_user_id: "user-123",
+          p_user_id: "app-actor-456",
           p_ip_address: ownAddressOfThisTest(),
           p_user_agent: "vitest",
         }),

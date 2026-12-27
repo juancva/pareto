@@ -202,7 +202,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
       p_new_role: "member",
       p_org_id: orgId,
     });
-    expect(error?.code).toBe("42501");
+    expect(error?.code).toBe("28000");
 
     expect(await orgRole(member.userId)).toBe("admin");
   });
