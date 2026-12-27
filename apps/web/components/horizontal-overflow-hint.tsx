@@ -7,11 +7,6 @@ interface HorizontalOverflowHintProps {
   className?: string;
 }
 
-/**
- * Shown above a horizontally scrollable region when content is wider than the viewport.
- * Pair with `useHorizontalOverflow` so it only renders when overflow is meaningful (pixel threshold in the hook).
- * Chevrons read as horizontal affordance; copy stays **Scroll** between them.
- */
 export function HorizontalOverflowHint({ id, className }: HorizontalOverflowHintProps) {
   return (
     <div

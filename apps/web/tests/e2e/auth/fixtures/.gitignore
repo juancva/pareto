@@ -2,7 +2,7 @@
 # checked in: anyone running `E2E=1 pnpm test:e2e` against fresh local
 # Supabase gets it for free. Previously the glob `oauth-session*` was too
 # broad and silently excluded the .ts helper, so the suite shipped broken on
-# fresh checkouts. See ADR-0021 amendment 2026-05-19 + BUG-005 audit 2026-05-22.
+# fresh checkouts.
 
 # Saved agent-browser session JSON (per-developer, never committed)
 *.json

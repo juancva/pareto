@@ -1,0 +1,12 @@
+export async function captureConsole(run: () => Promise<void> | void): Promise<string> {
+  const original = { log: console.log, warn: console.warn, error: console.error };
+  const lines: string[] = [];
+  const capture = (...args: unknown[]) => void lines.push(args.map(String).join(" "));
+  Object.assign(console, { log: capture, warn: capture, error: capture });
+  try {
+    await run();
+  } finally {
+    Object.assign(console, original);
+  }
+  return lines.join("\n");
+}

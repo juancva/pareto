@@ -1,18 +1,3 @@
-/**
- * Unit tests for supabase/functions/_shared/envelope.ts
- * P0 deploy gate — every Edge Function response goes through this module.
- * A broken envelope breaks the entire Edge Function layer for all callers.
- *
- * Public surface tested:
- *   - envelopeOk(data, init?): Response
- *   - envelopeError(code, message, status, init?): Response
- *   - Type shapes: EnvelopeSuccess, EnvelopeFailure, Envelope
- *
- * Runtime context: vitest (Node). cors.ts is mocked via vi.mock (hoisted before
- * any import so the Deno global is never evaluated). The Deno namespace is
- * declared in types/deno.d.ts for TypeScript compatibility.
- */
-
 import { describe, it, expect, vi } from "vitest";
 
 vi.mock("../../../../../supabase/functions/_shared/cors.ts", () => ({

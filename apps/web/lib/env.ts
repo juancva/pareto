@@ -3,14 +3,9 @@ import { z } from "zod/v4";
 
 export const env = createEnv({
   server: {
-    SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
+    SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
     POSTHOG_API_KEY: z.string().optional(),
     POSTHOG_PROJECT_ID: z.string().optional(),
-    RESEND_API_KEY: z.string().optional(),
-    RESEND_FROM_EMAIL: z.string().optional(),
-    /** "true" routes ALL emails (welcome + auth hook) to Mailpit (127.0.0.1:54324/54325).
-     *  Set in .env.local for local dev; never set in production. */
-    LOCAL_EMAIL_CAPTURE: z.string().optional(),
   },
   client: {
     NEXT_PUBLIC_SUPABASE_URL: z.url(),
@@ -22,25 +17,18 @@ export const env = createEnv({
       .transform((v) => v === "true")
       .optional(),
     NEXT_PUBLIC_SITE_URL: z.url(),
-    NEXT_PUBLIC_TERMS_VERSION: z.string().optional(),
-    NEXT_PUBLIC_PRIVACY_VERSION: z.string().optional(),
     NEXT_PUBLIC_AUTH_PROVIDERS: z.string().optional(),
   },
   runtimeEnv: {
     SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
     POSTHOG_API_KEY: process.env.POSTHOG_API_KEY,
     POSTHOG_PROJECT_ID: process.env.POSTHOG_PROJECT_ID,
-    RESEND_API_KEY: process.env.RESEND_API_KEY,
-    RESEND_FROM_EMAIL: process.env.RESEND_FROM_EMAIL,
-    LOCAL_EMAIL_CAPTURE: process.env.LOCAL_EMAIL_CAPTURE,
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY,
     NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST,
     NEXT_PUBLIC_OBSERVABILITY_ENABLED: process.env.NEXT_PUBLIC_OBSERVABILITY_ENABLED,
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
-    NEXT_PUBLIC_TERMS_VERSION: process.env.NEXT_PUBLIC_TERMS_VERSION,
-    NEXT_PUBLIC_PRIVACY_VERSION: process.env.NEXT_PUBLIC_PRIVACY_VERSION,
     NEXT_PUBLIC_AUTH_PROVIDERS: process.env.NEXT_PUBLIC_AUTH_PROVIDERS,
   },
 });

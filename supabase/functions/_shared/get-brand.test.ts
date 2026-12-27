@@ -1,24 +1,12 @@
-/**
- * Unit tests for buildEmailLogoUrl: the email logo is a CONSTANT derived from the
- * Supabase Storage base URL (ADR-0130), NOT a runtime setting. Twin of the Node
- * coverage in apps/web/tests/unit/email/get-brand.test.ts (ADR-0080).
- *
- * getBrand() itself is not unit-tested here: it needs a live service-role DB call
- * (covered by the B5 smoke test). buildEmailLogoUrl is the pure, testable seam.
- *
- * Env is set before importing get-brand.ts: _shared/supabase-client.ts validates
- * SUPABASE_* at module load. Dynamic import runs after these assignments (a static
- * import would hoist above them). Same pattern as send-email-hook/index.test.ts.
- *
- * Run: deno test --allow-env supabase/functions/_shared/get-brand.test.ts
- */
 Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
 Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key");
 Deno.env.set("SUPABASE_ANON_KEY", "test-anon-key");
 
 import { assertEquals } from "jsr:@std/assert@1";
 
-const { buildEmailLogoUrl } = await import("./get-brand.ts");
+import { withStubbedFetch } from "./stub-fetch.ts";
+
+const { buildEmailLogoUrl, getBrand } = await import("./get-brand.ts");
 
 const EXPECTED =
   "https://ref.supabase.co/storage/v1/object/public/app-assets/branding/email-logo.png";
@@ -39,10 +27,16 @@ Deno.test("derives the local URL in dev", () => {
 });
 
 Deno.test("rewrites the local Docker gateway host so host email clients can resolve it", () => {
+  Deno.env.set("LOCAL_API_URL", "http://127.0.0.1:54341");
   assertEquals(
     buildEmailLogoUrl("http://kong:8000"),
-    "http://127.0.0.1:54321/storage/v1/object/public/app-assets/branding/email-logo.png",
+    "http://127.0.0.1:54341/storage/v1/object/public/app-assets/branding/email-logo.png",
   );
+  Deno.env.delete("LOCAL_API_URL");
+});
+
+Deno.test("shows the wordmark when the local API address is unknown", () => {
+  assertEquals(buildEmailLogoUrl("http://kong:8000"), undefined);
 });
 
 Deno.test("returns undefined for an empty/absent base URL (wordmark fallback)", () => {
@@ -50,4 +44,32 @@ Deno.test("returns undefined for an empty/absent base URL (wordmark fallback)", 
   assertEquals(buildEmailLogoUrl("   "), undefined);
   assertEquals(buildEmailLogoUrl(null), undefined);
   assertEquals(buildEmailLogoUrl(undefined), undefined);
+});
+
+const SETTINGS_PATH = "/rest/v1/rpc/get_public_app_settings";
+
+const appNameWhenSettingsAnswer = async (respond: () => Response): Promise<string> => {
+  let appName = "";
+  await withStubbedFetch({ [SETTINGS_PATH]: respond }, async () => {
+    appName = (await getBrand()).appName;
+  });
+  return appName;
+};
+
+Deno.test("uses the app name from Settings", async () => {
+  const appName = await appNameWhenSettingsAnswer(() =>
+    Response.json([{ key: "app_name", value: " Acme " }]),
+  );
+  assertEquals(appName, "Acme");
+});
+
+Deno.test("a missing, blank or unreadable app name falls back instead of failing", async () => {
+  const answers = [
+    () => Response.json([]),
+    () => Response.json([{ key: "app_name", value: "  " }]),
+    () => Response.json({ message: "permission denied" }, { status: 403 }),
+  ];
+  for (const answer of answers) {
+    assertEquals(await appNameWhenSettingsAnswer(answer), "App");
+  }
 });

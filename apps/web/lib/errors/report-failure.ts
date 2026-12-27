@@ -1,0 +1,76 @@
+import { AppError, errorDetail, isErrorCode, toAppError, type AppErrorCode } from "@repo/db/errors";
+import { ALERTED_BY_THE_SERVER } from "@/lib/actions/types";
+import { reportError } from "@/lib/observability";
+
+const FIXED_BY_THE_PERSON: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
+  "invalid_credentials",
+  "wrong_current_password",
+  "email_not_confirmed",
+  "email_exists",
+  "sign_up_refused",
+  "sign_up_closed",
+  "terms_changed",
+  "invalid_email",
+  "weak_password",
+  "same_password",
+  "legal_page_empty",
+  "organization_needs_owner",
+  "already_member",
+  "too_many_invitations",
+  "too_many_to_address",
+  "confirm_email_first",
+  "file_type_unsupported",
+  "file_empty",
+  "file_over_limit",
+  "file_too_large",
+  "image_invalid",
+]);
+
+function digestOfServer(error: unknown): string | undefined {
+  const { digest }: { digest?: unknown } = Object(error);
+  return typeof digest === "string" ? digest : undefined;
+}
+
+function serverAlreadyAlerted(failure: AppError & { failedOnServer?: boolean }): boolean {
+  const cameFromServer = failure.failedOnServer || digestOfServer(failure.cause) !== undefined;
+  return cameFromServer && ALERTED_BY_THE_SERVER.has(failure.code);
+}
+
+export function failureOf(error: unknown): AppError {
+  const digest = digestOfServer(error);
+  if (!digest) return toAppError(error);
+  return isErrorCode(digest)
+    ? new AppError(digest, { cause: error })
+    : new AppError("unexpected", { cause: error, reference: digest });
+}
+
+export function reportFailure(
+  source: string,
+  error: unknown,
+  context?: Record<string, unknown>,
+): AppError {
+  const failure = failureOf(error);
+  return FIXED_BY_THE_PERSON.has(failure.code)
+    ? failure
+    : reportHiddenFailure(source, failure, context);
+}
+
+export function reportHiddenFailure(
+  source: string,
+  error: unknown,
+  context?: Record<string, unknown>,
+): AppError {
+  const failure = failureOf(error);
+  if (serverAlreadyAlerted(failure)) return failure;
+
+  const { code, reference, cause } = failure;
+  const { providerCode } = errorDetail(failure);
+  reportError(cause ?? failure, {
+    ...context,
+    source,
+    code,
+    reference,
+    ...(providerCode && providerCode !== code && { providerCode }),
+  });
+  return failure;
+}

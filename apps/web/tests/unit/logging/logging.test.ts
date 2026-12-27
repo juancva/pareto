@@ -1,15 +1,9 @@
-/**
- * Unit tests for the server-side logging module.
- * Verifies that each logging function calls the correct RPC with expected parameters.
- * CRITICAL: verifies that a failed RPC does NOT propagate — logging must never crash app flow.
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-// vi.hoisted ensures these are initialized before vi.mock hoisting runs
-const { mockRpc, mockReportError } = vi.hoisted(() => ({
+const { mockRpc, mockReportError, mockAfter } = vi.hoisted(() => ({
+  mockAfter: vi.fn(),
   mockRpc: vi.fn().mockResolvedValue({ data: null, error: null }),
-  mockReportError: vi.fn(),
+  mockReportError: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("@/lib/supabase/service", () => ({
@@ -18,20 +12,13 @@ vi.mock("@/lib/supabase/service", () => ({
   })),
 }));
 
+vi.mock("next/server", () => ({ after: mockAfter }));
+
 vi.mock("@/lib/observability", () => ({
   reportError: mockReportError,
 }));
 
-// Import after mock is registered
-import {
-  logError,
-  logWarn,
-  logInfo,
-  logDebug,
-  logAudit,
-  logAnalytics,
-  logIntegration,
-} from "@/lib/logging/index";
+import { logError, logAudit, logIntegration } from "@/lib/logging/index";
 
 describe("logError", () => {
   beforeEach(() => {
@@ -63,14 +50,11 @@ describe("logError", () => {
   it("does NOT throw when the RPC call fails (silent swallow)", async () => {
     mockRpc.mockRejectedValueOnce(new Error("DB connection lost"));
 
-    // Must resolve, not reject
     await expect(logError("system", "Crash")).resolves.toBeUndefined();
-    // Verify observability was notified
     expect(mockReportError).toHaveBeenCalledOnce();
   });
 
   it("reports a RESOLVED { error } through the same fallback as a thrown one", async () => {
-    // supabase.rpc resolves with { error } on Postgres/PostgREST failures; it does not throw.
     mockRpc.mockResolvedValueOnce({
       data: null,
       error: { message: "permission denied for function log_event", code: "42501" },
@@ -78,13 +62,32 @@ describe("logError", () => {
 
     await expect(logError("system", "Crash")).resolves.toBeUndefined();
 
-    expect(mockRpc).toHaveBeenCalledOnce(); // no recursion into the failing sink
+    expect(mockRpc).toHaveBeenCalledOnce();
     expect(mockReportError).toHaveBeenCalledOnce();
-    const [err, context] = mockReportError.mock.calls[0];
+    const [err, context] = mockReportError.mock.calls[0] ?? [];
     expect((err as Error).message).toBe("RPC log_event failed");
     expect((err as Error).cause).toMatchObject({ code: "42501" });
     expect(context).toEqual({ fnName: "log_event" });
   });
+});
+
+it("prints what production could not store, without personal data", async () => {
+  vi.stubEnv("NODE_ENV", "production");
+  const print = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  mockRpc.mockResolvedValueOnce({
+    data: null,
+    error: { message: "no route for ana@example.com", code: "57P03" },
+  });
+
+  await logError("orders.create", "Charge failed for ana@example.com", { note: "private" });
+
+  const printed = JSON.stringify(print.mock.calls);
+  for (const detail of ["log_event", "57P03", "orders.create", "Charge failed for"]) {
+    expect(printed).toContain(detail);
+  }
+  expect(printed).not.toContain("ana@example.com");
+  vi.unstubAllEnvs();
+  print.mockRestore();
 });
 
 describe("logError — alertable escalation ({ alert: true })", () => {
@@ -107,13 +110,29 @@ describe("logError — alertable escalation ({ alert: true })", () => {
       p_context: { documentType: "terms_of_service", password: "[REDACTED]" },
     });
     expect(mockReportError).toHaveBeenCalledOnce();
-    const [err, context] = mockReportError.mock.calls[0];
+    const [err, context] = mockReportError.mock.calls[0] ?? [];
     expect((err as Error).message).toBe("Consent write failed for [REDACTED]");
     expect(context).toEqual({
       source: "auth/callback",
       documentType: "terms_of_service",
       password: "[REDACTED]",
+      $exception_fingerprint: "auth/callback: Consent write failed for [REDACTED]",
     });
+  });
+
+  it("groups the alerts by the fingerprint of the caller, and caps them, but stores every error", async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: "database is down" } });
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    for (let sent = 0; sent < 15; sent++) {
+      await logError("next/action", `junk ${sent}`, {}, { alert: true, fingerprint: "one-issue" });
+    }
+    mockRpc.mockResolvedValue({ data: null, error: null });
+    vi.mocked(console.error).mockRestore();
+
+    expect(mockRpc).toHaveBeenCalledTimes(15);
+    expect(mockReportError.mock.calls.map(([, context]) => context.$exception_fingerprint)).toEqual(
+      Array(10).fill("one-issue"),
+    );
   });
 
   it("does NOT page PostHog when alert is omitted and the RPC succeeds", async () => {
@@ -125,7 +144,6 @@ describe("logError — alertable escalation ({ alert: true })", () => {
     mockRpc.mockRejectedValueOnce(new Error("DB connection lost"));
 
     await expect(logError("system", "Crash", {}, { alert: true })).resolves.toBeUndefined();
-    // The alert page already went out; callRpc's internal fallback is suppressed.
     expect(mockReportError).toHaveBeenCalledOnce();
   });
 
@@ -134,7 +152,7 @@ describe("logError — alertable escalation ({ alert: true })", () => {
 
     await expect(logError("system", "Crash", {}, { alert: true })).resolves.toBeUndefined();
     expect(mockReportError).toHaveBeenCalledOnce();
-    expect((mockReportError.mock.calls[0][0] as Error).message).toBe("Crash");
+    expect((mockReportError.mock.calls[0]?.[0] as Error).message).toBe("Crash");
   });
 
   it("still pages once via fallback when the sanitizer throws before the alert page", async () => {
@@ -150,58 +168,6 @@ describe("logError — alertable escalation ({ alert: true })", () => {
       logError("test/alert", "message", badContext, { alert: true }),
     ).resolves.toBeUndefined();
     expect(mockReportError).toHaveBeenCalledOnce();
-  });
-});
-
-describe("logWarn", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("calls log_event RPC with level=warn", async () => {
-    await logWarn("payments/webhook", "Retry threshold approaching");
-
-    expect(mockRpc).toHaveBeenCalledWith(
-      "log_event",
-      expect.objectContaining({
-        p_level: "warn",
-        p_source: "payments/webhook",
-      }),
-    );
-  });
-});
-
-describe("logInfo", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("calls log_event RPC with level=info and passes context", async () => {
-    await logInfo("onboarding", "User completed step 2", { step: 2, userId: "user-abc" });
-
-    expect(mockRpc).toHaveBeenCalledWith("log_event", {
-      p_level: "info",
-      p_source: "onboarding",
-      p_message: "User completed step 2",
-      p_context: { step: 2, userId: "user-abc" },
-    });
-  });
-});
-
-describe("logDebug", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("calls log_event RPC with level=debug", async () => {
-    await logDebug("cache", "Cache miss for key");
-
-    expect(mockRpc).toHaveBeenCalledWith(
-      "log_event",
-      expect.objectContaining({
-        p_level: "debug",
-      }),
-    );
   });
 });
 
@@ -255,41 +221,6 @@ describe("logAudit", () => {
   });
 });
 
-describe("logAnalytics", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("calls log_analytics_event RPC with correct mapped params", async () => {
-    await logAnalytics({
-      userId: "user-123",
-      eventName: "feature_used",
-      properties: { feature: "export" },
-      sessionId: "sess-abc",
-    });
-
-    expect(mockRpc).toHaveBeenCalledWith("log_analytics_event", {
-      p_user_id: "user-123",
-      p_event_name: "feature_used",
-      p_properties: { feature: "export" },
-      p_session_id: "sess-abc",
-    });
-  });
-
-  it("maps optional fields to null when omitted", async () => {
-    await logAnalytics({ eventName: "page_viewed" });
-
-    expect(mockRpc).toHaveBeenCalledWith(
-      "log_analytics_event",
-      expect.objectContaining({
-        p_user_id: null,
-        p_properties: null,
-        p_session_id: null,
-      }),
-    );
-  });
-});
-
 describe("logIntegration", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -309,7 +240,6 @@ describe("logIntegration", () => {
       p_service: "resend",
       p_direction: "outbound",
       p_status_code: 200,
-      // sanitizer scrubs raw emails in freeform strings (defense-in-depth for stringified payloads)
       p_request_summary: "Send email to [REDACTED]: Welcome",
       p_response_summary: "id=msg-123",
       p_duration_ms: 340,
@@ -353,7 +283,7 @@ describe("logAudit — email fidelity (S4)", () => {
       afterData: { email: "new@example.com" },
     });
 
-    const call = mockRpc.mock.calls[0][1];
+    const call = mockRpc.mock.calls[0]?.[1];
     expect(call.p_before_data.email).toMatch(/^\w{1,3}\*{3}@/);
     expect(call.p_after_data.email).toMatch(/^\w{1,3}\*{3}@/);
   });
@@ -367,7 +297,7 @@ describe("logAudit — email fidelity (S4)", () => {
       unsafeAuditFullEmail: true,
     });
 
-    const call = mockRpc.mock.calls[0][1];
+    const call = mockRpc.mock.calls[0]?.[1];
     expect(call.p_before_data.email).toBe("juancamilo@example.com");
     expect(call.p_after_data.email).toBe("new@example.com");
   });
@@ -381,10 +311,8 @@ describe("logAudit — email fidelity (S4)", () => {
       unsafeAuditFullEmail: true,
     });
 
-    const call = mockRpc.mock.calls[0][1];
-    // Email preserved (forensic intent)
+    const call = mockRpc.mock.calls[0]?.[1];
     expect(call.p_before_data.email).toBe("juancamilo@example.com");
-    // Token still redacted (SENSITIVE_KEYS branch unaffected by exemptEmail)
     expect(call.p_before_data.access_token).toBe("[REDACTED]");
   });
 });
@@ -403,7 +331,6 @@ describe("swallow boundary — throwing-getter payload (C2 regression guard)", (
       enumerable: true,
     });
 
-    // sanitize(badContext) runs inside callRpc's try — must not propagate
     await expect(logError("test/swallow", "message", badContext)).resolves.toBeUndefined();
     expect(mockReportError).toHaveBeenCalledOnce();
   });
@@ -421,5 +348,69 @@ describe("swallow boundary — throwing-getter payload (C2 regression guard)", (
       logAudit({ userId: "user-1", action: "test.action", beforeData: badData }),
     ).resolves.toBeUndefined();
     expect(mockReportError).toHaveBeenCalledOnce();
+  });
+});
+
+describe("a write that nobody waits for", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it.each([
+    ["logError", () => logError("source", "message")],
+    ["logError with alert", () => logError("source", "message", {}, { alert: true })],
+    ["logAudit", () => logAudit({ userId: "u1", action: "logout" })],
+    ["logIntegration", () => logIntegration({ service: "resend", direction: "outbound" })],
+  ])("%s keeps the server alive until its row is written", async (_name, write) => {
+    let finishWrite!: (result: { error: null }) => void;
+    mockRpc.mockReturnValueOnce(new Promise((resolve) => (finishWrite = resolve)));
+
+    void write();
+
+    expect(mockAfter).toHaveBeenCalledOnce();
+    const onWritten = vi.fn();
+    const keptAlive = (mockAfter.mock.calls[0]![0] as Promise<void>).then(onWritten);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(onWritten).not.toHaveBeenCalled();
+
+    finishWrite({ error: null });
+    await keptAlive;
+    expect(onWritten).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["the alert of a logged error", { alert: true }, { error: null }],
+    ["the report of a write that failed", {}, { error: { message: "down" } }],
+  ])("keeps the server alive until %s is delivered", async (_case, opts, rpcResult) => {
+    let finishDelivery!: () => void;
+    mockRpc.mockResolvedValueOnce(rpcResult);
+    mockReportError.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finishDelivery = resolve;
+      }),
+    );
+
+    void logError("stripe-webhook", "failed", {}, opts);
+
+    const onDone = vi.fn();
+    const keptAlive = (mockAfter.mock.calls[0]![0] as Promise<void>).then(onDone);
+    await vi.waitFor(() => expect(mockReportError).toHaveBeenCalledOnce());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(onDone).not.toHaveBeenCalled();
+
+    finishDelivery();
+    await keptAlive;
+    expect(onDone).toHaveBeenCalledOnce();
+  });
+
+  it("still writes outside a request, where after() throws", async () => {
+    mockAfter.mockImplementationOnce(() => {
+      throw new Error("`after` was called outside a request scope");
+    });
+
+    await logError("script", "message");
+
+    expect(mockRpc).toHaveBeenCalledOnce();
+    expect(mockReportError).not.toHaveBeenCalled();
   });
 });

@@ -1,11 +1,3 @@
-/**
- * Unit tests for cursor pagination helpers (colocated with their only caller in
- * components/data-table/cursor-pagination.tsx). The helpers are pure functions; the cursor
- * component itself is integration-tested via Playwright. Tests live here so a renaming or
- * inlining of the helpers stays a 1-step refactor.
- *
- * Priority: P2 (UI utility math). Failure mode is visual (wrong page count rendered).
- */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -16,9 +8,6 @@ import {
 
 describe("getTrustedCursorTotalCount", () => {
   it("drops a total below the rows on screen (stale planner estimate)", () => {
-    // Regression: reltuples = 0 after a reset made the RPC report total 0 while
-    // the page rendered real rows, so the footer said "No results" under a full
-    // table and the numbered rail computed 0 pages.
     expect(getTrustedCursorTotalCount(10, 0)).toBeUndefined();
     expect(getTrustedCursorTotalCount(10, 7)).toBeUndefined();
   });
@@ -45,19 +34,14 @@ describe("getCursorVirtualPageCount", () => {
 });
 
 describe("canActivateCursorPageIndex", () => {
-  it("allows current, adjacent prev/next, and first when go-to-first enabled", () => {
-    expect(canActivateCursorPageIndex(2, 2, true, true, true)).toBe(true);
-    expect(canActivateCursorPageIndex(1, 2, true, true, true)).toBe(true);
-    expect(canActivateCursorPageIndex(3, 2, true, true, true)).toBe(true);
-    expect(canActivateCursorPageIndex(0, 2, true, true, true)).toBe(true);
+  it("allows the first, the previous, the current and the next page", () => {
+    const reachable = [0, 1, 2, 3, 4, 5].filter((page) =>
+      canActivateCursorPageIndex(page, 3, true),
+    );
+    expect(reachable).toEqual([0, 2, 3, 4]);
   });
 
-  it("does not allow first-page jump when go-to-first disabled", () => {
-    expect(canActivateCursorPageIndex(0, 2, true, true, false)).toBe(false);
-  });
-
-  it("does not allow non-adjacent indices except first when enabled", () => {
-    expect(canActivateCursorPageIndex(0, 3, true, true, true)).toBe(true);
-    expect(canActivateCursorPageIndex(1, 3, true, true, true)).toBe(false);
+  it("does not allow the next page before its cursor is known", () => {
+    expect(canActivateCursorPageIndex(4, 3, false)).toBe(false);
   });
 });

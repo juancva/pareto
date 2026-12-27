@@ -1,18 +1,3 @@
-/**
- * Unit tests for the HTML sanitizers (DOMPurify wrappers).
- *
- * Priority: P0 (this is the ONLY XSS guard on stored legal-page content; an admin
- * cookie used to write a script payload directly via the upsert RPC is neutralized
- * here, and the same subset is re-applied at render time by HtmlRenderer).
- *
- * Covers `sanitizeLegalPageHtml` (the strict legal-page whitelist used in
- * lib/actions/admin/upsert-legal-page.ts) and `sanitizeHtml` (the permissive
- * render-time pass used in components/html-renderer.tsx).
- *
- * Environment: jsdom (vitest default). isomorphic-dompurify bundles its own jsdom,
- * so it runs without extra setup.
- */
-
 import { describe, it, expect } from "vitest";
 
 import { sanitizeHtml, sanitizeLegalPageHtml } from "@/lib/sanitize-html";

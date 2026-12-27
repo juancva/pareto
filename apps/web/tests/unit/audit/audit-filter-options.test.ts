@@ -1,0 +1,75 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import type { ReactNode } from "react";
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { columns } from "@/app/(app)/admin/audit-logs/columns";
+import { AUDIT_ACTION_OPTIONS, ENTITY_TYPE_OPTIONS } from "@/lib/audit/types";
+
+const MIGRATIONS_DIR = join(__dirname, "../../../../../supabase/migrations");
+const FUNCTION_DEFINITION =
+  /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+"?public"?\."?(\w+)"?([\s\S]*?)(?=CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION|$)/gi;
+const AUDIT_INSERT = /INSERT INTO "?public"?\."?audit_logs"?[^;]*?'([a-z_.]+)'\s*,\s*'([a-z_]+)'/g;
+
+function newestFunctionBodies(): Map<string, string> {
+  const bodies = new Map<string, string>();
+  const files = readdirSync(MIGRATIONS_DIR).filter((file) => file.endsWith(".sql"));
+  for (const file of files.sort()) {
+    const sql = readFileSync(join(MIGRATIONS_DIR, file), "utf8");
+    for (const [, name = "", body = ""] of sql.matchAll(FUNCTION_DEFINITION))
+      bodies.set(name, body);
+  }
+  return bodies;
+}
+
+const auditRowsWrittenBySql = [...newestFunctionBodies()].flatMap(([name, body]) =>
+  [...body.matchAll(AUDIT_INSERT)].map(([, action, entityType]) => ({ name, action, entityType })),
+);
+
+function renderAction(action: string) {
+  const cell = columns.find(({ id }) => id === "action")?.cell as (context: unknown) => ReactNode;
+  render(cell({ row: { original: { action } } }));
+}
+
+describe("audit log filters", () => {
+  it("shows every action in the same neutral colour", () => {
+    AUDIT_ACTION_OPTIONS.forEach(({ value }) => renderAction(value));
+    const colours = [...document.querySelectorAll<HTMLElement>("[data-slot=badge]")].map(
+      (badge) => badge.dataset.variant,
+    );
+    expect(colours).toHaveLength(AUDIT_ACTION_OPTIONS.length);
+    expect(new Set(colours)).toEqual(new Set(["secondary"]));
+  });
+
+  it("finds the database functions that write audit rows", () => {
+    expect(auditRowsWrittenBySql.map(({ name }) => name)).toEqual(
+      expect.arrayContaining(["deactivate_user", "reactivate_user", "update_user_app_role"]),
+    );
+  });
+
+  it.each(auditRowsWrittenBySql)(
+    "offers the $action action and $entityType entity that $name writes",
+    ({ action, entityType }) => {
+      expect(AUDIT_ACTION_OPTIONS.map(({ value }) => value)).toContain(action);
+      expect(ENTITY_TYPE_OPTIONS.map(({ value }) => value)).toContain(entityType);
+    },
+  );
+
+  describe.each([
+    "password_reset_requested",
+    "password_reset_completed",
+    "magic_link_request",
+    "profile.created",
+    "user.signup",
+    "user.deleted",
+  ])("%s, which nothing writes any more", (action) => {
+    it("is not offered", () => {
+      expect(AUDIT_ACTION_OPTIONS.map(({ value }) => value)).not.toContain(action);
+    });
+
+    it("still names an old row", () => {
+      renderAction(action);
+      expect(screen.getByText(action.split(".").at(-1)!)).toBeInTheDocument();
+    });
+  });
+});

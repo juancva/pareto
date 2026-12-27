@@ -1,0 +1,137 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { unstable_getResponseFromNextConfig as responseFor } from "next/experimental/testing/server";
+import nextConfig from "@/next.config";
+import { ADMIN_ROUTES } from "@/lib/routes";
+
+async function redirectSources(): Promise<string[]> {
+  const redirects = await nextConfig.redirects!();
+  if (!Array.isArray(redirects)) throw new Error("next.config redirects must be a list");
+  return redirects.map((redirect) => redirect.source);
+}
+
+describe("next.config redirects", () => {
+  it("leaves /admin to its page, the only place that picks the landing screen", async () => {
+    expect(await redirectSources()).not.toContain(ADMIN_ROUTES.root);
+  });
+});
+
+async function securityHeader(name: string): Promise<string> {
+  const [everyRoute] = await nextConfig.headers!();
+  const header = everyRoute?.headers.find(({ key }) => key === name);
+  if (!header) throw new Error(`next.config does not send ${name}`);
+  return header.value;
+}
+
+describe("next.config security headers", () => {
+  it("forbids framing in both the old and the new header", async () => {
+    expect(await securityHeader("Content-Security-Policy")).toContain("frame-ancestors 'none'");
+    expect(await securityHeader("X-Frame-Options")).toBe("DENY");
+  });
+
+  it("forces HTTPS on this host only, because a fork's other subdomains may still need HTTP", async () => {
+    const hsts = await securityHeader("Strict-Transport-Security");
+    expect(hsts).toMatch(/^max-age=\d+/);
+    expect(hsts).not.toMatch(/includeSubDomains|preload/i);
+  });
+
+  it("names only features that browsers know", async () => {
+    const features = (await securityHeader("Permissions-Policy")).split(", ");
+    expect(features).toEqual(
+      expect.arrayContaining(["accelerometer=()", "gyroscope=()", "magnetometer=()"]),
+    );
+    expect(features).not.toContain("sensors=()");
+    expect(features).not.toContain("interest-cohort=()");
+  });
+});
+
+describe("next.config page caching", () => {
+  const cacheControl = async (path: string) => {
+    const response = await responseFor({ url: `https://app.example.com${path}`, nextConfig });
+    return response.headers.get("Cache-Control");
+  };
+
+  it.each(["/login", "/login?_rsc=abc", "/sign-up", "/forgot-password", "/logout"])(
+    "makes the browser ask again for %s, or a live refresh shows the version before the last one",
+    async (path) => {
+      expect(await cacheControl(path)).toBe("private, no-cache");
+    },
+  );
+
+  it.each([
+    "/",
+    "/legal/terms",
+    "/confirm",
+    "/update-password",
+    "/portal",
+    "/admin/users",
+    "/login/other",
+    "/_next/static/chunks/main.js",
+    "/api/auth/logout",
+  ])(
+    "leaves %s to Next, whose no-store on private pages this header would replace",
+    async (path) => {
+      expect(await cacheControl(path)).toBeNull();
+    },
+  );
+
+  it("keeps the response of /callback, which carries the session, out of every cache", async () => {
+    expect(await cacheControl("/callback")).toBe("private, no-store");
+  });
+});
+
+describe("the PostHog permission in the Content-Security-Policy", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  async function policyWith(key: string, host: string): Promise<string | undefined> {
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", key);
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_HOST", host);
+    vi.resetModules();
+    const { default: config } = await import("@/next.config");
+    const [everyRoute] = await config.headers!();
+    return everyRoute?.headers.find(({ key: name }) => name === "Content-Security-Policy")?.value;
+  }
+
+  it("is granted by the key that starts PostHog, even without a host", async () => {
+    expect(await policyWith("phc_test", "")).toContain("https://us.i.posthog.com");
+  });
+
+  it("covers a host of your own", async () => {
+    expect(await policyWith("phc_test", "https://ph.example.com")).toContain(
+      "https://ph.example.com",
+    );
+  });
+
+  it("is absent when PostHog never starts", async () => {
+    expect(await policyWith("", "https://us.i.posthog.com")).not.toContain("posthog.com");
+  });
+});
+
+describe("the database of a preview build", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.doUnmock("node:fs");
+    vi.resetModules();
+  });
+
+  async function build(environment: string, supabaseUrl: string) {
+    vi.stubEnv("VERCEL_ENV", environment);
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", supabaseUrl);
+    const readFileSync = () =>
+      'project_id = "app"\n\n[remotes.production]\nproject_id = "prodref"\n';
+    vi.doMock("node:fs", () => ({ readFileSync, default: { readFileSync } }));
+    vi.resetModules();
+    return import("@/next.config");
+  }
+
+  it("cannot be the production one", async () => {
+    await expect(build("preview", "https://prodref.supabase.co")).rejects.toThrow("prodref");
+  });
+
+  it("can be another one, and production uses its own", async () => {
+    await expect(build("preview", "https://testref.supabase.co")).resolves.toBeDefined();
+    await expect(build("production", "https://prodref.supabase.co")).resolves.toBeDefined();
+  });
+});

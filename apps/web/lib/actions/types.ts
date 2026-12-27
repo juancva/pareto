@@ -1,16 +1,4 @@
-/**
- * Canonical error codes for ActionResult. Add new codes here so consumers
- * can switch on them type-safely. Standard: docs/standards/observability-logging.md
- */
-export type ActionErrorCode =
-  | "auth_required"
-  | "deactivated"
-  | "forbidden"
-  | "invalid_input"
-  | "not_found"
-  | "conflict"
-  | "rate_limited"
-  | "unexpected";
+import { AppError, type AppErrorCode } from "@repo/db/errors";
 
 export interface ActionSuccess<T> {
   data: T;
@@ -19,15 +7,28 @@ export interface ActionSuccess<T> {
 
 export interface ActionError {
   data: null;
-  error: { code: ActionErrorCode | (string & {}); message: string };
+  error: { code: AppErrorCode; reference?: string };
 }
 
 export type ActionResult<T = null> = ActionSuccess<T> | ActionError;
 
-export function actionFail(code: ActionErrorCode | (string & {}), message: string): ActionError {
-  return { data: null, error: { code, message } };
+export const ALERTED_BY_THE_SERVER: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
+  "unexpected",
+  "unavailable",
+]);
+
+export function actionFail(code: AppErrorCode, reference?: string): ActionError {
+  return { data: null, error: reference ? { code, reference } : { code } };
 }
 
 export function actionOk<T>(data: T): ActionSuccess<T> {
   return { data, error: null };
+}
+
+export function unwrapAction<T>(result: ActionResult<T>): T {
+  if (result.error) {
+    const { code, reference } = result.error;
+    throw Object.assign(new AppError(code, { reference }), { failedOnServer: true });
+  }
+  return result.data;
 }

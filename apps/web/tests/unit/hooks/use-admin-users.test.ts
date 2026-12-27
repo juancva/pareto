@@ -1,11 +1,3 @@
-/**
- * Unit tests for lib/hooks/use-admin-users.ts
- * P1 - admin mutations call the right RPC and surface its errors.
- *
- * The RPCs write the audit row in their own transaction; that row is covered by
- * tests/integration/rls/role-change-rpcs.integration.test.ts.
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -25,7 +17,6 @@ const { mockRpc, mockToAppError, mockReportError, mockChannel } = vi.hoisted(() 
   };
 });
 
-// auth mock needed for use-realtime-admin-users.ts (onAuthStateChange TOKEN_REFRESHED guard)
 vi.mock("@repo/db", () => ({
   createClient: vi.fn(() => ({
     rpc: mockRpc,
@@ -37,7 +28,8 @@ vi.mock("@repo/db", () => ({
   })),
 }));
 
-vi.mock("@repo/db/errors", () => ({
+vi.mock("@repo/db/errors", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   toAppError: mockToAppError,
 }));
 
@@ -76,15 +68,15 @@ const RAW_USER = {
   last_name: "Reyes",
   avatar_url: null,
   app_role: "standard" as const,
-  org_role: "member" as const,
   is_active: true,
   created_at: "2025-02-01T00:00:00Z",
+  updated_at: "2025-02-02T00:00:00Z",
   deactivated_at: null,
+  last_sign_in_at: null,
+  last_active_at: null,
 };
 
 const RPC_RESPONSE = { data: [RAW_USER], total: 1, page: 1, page_size: 10, total_pages: 1 };
-
-// ─── useAdminUsers ────────────────────────────────────────────────────────────
 
 describe("useAdminUsers", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -116,16 +108,15 @@ describe("useAdminUsers", () => {
 
     await waitFor(() => {
       const d = result.current.data;
-      if (!result.current.isSuccess || d == null) return false;
-      const user = d.users[0];
+      if (d == null) throw new Error("still loading");
+      const [user] = d.users;
+      if (!user) throw new Error("no user");
       expect(user.id).toBe("user-111");
       expect(user.firstName).toBe("Elena");
       expect(user.lastName).toBe("Reyes");
       expect(user.appRole).toBe("standard");
-      expect(user.orgRole).toBe("member");
       expect(user.isActive).toBe(true);
       expect(user.createdAt).toBe("2025-02-01T00:00:00Z");
-      return true;
     });
   });
 
@@ -137,29 +128,11 @@ describe("useAdminUsers", () => {
 
     await waitFor(() => {
       const d = result.current.data;
-      if (!result.current.isSuccess || d == null) return false;
+      if (d == null) throw new Error("still loading");
       expect(d.total).toBe(1);
       expect(d.page).toBe(1);
       expect(d.pageSize).toBe(10);
       expect(d.totalPages).toBe(1);
-      return true;
-    });
-  });
-
-  it("handles empty users array from RPC gracefully", async () => {
-    mockRpc.mockResolvedValue({
-      data: { data: null, total: 0, page: 1, page_size: 10, total_pages: 1 },
-      error: null,
-    });
-    const { Wrapper } = makeWrapper();
-
-    const { result } = renderHook(() => useAdminUsers(ADMIN_PARAMS), { wrapper: Wrapper });
-
-    await waitFor(() => {
-      const d = result.current.data;
-      if (!result.current.isSuccess || d == null) return false;
-      expect(d.users).toEqual([]);
-      return true;
     });
   });
 
@@ -170,7 +143,7 @@ describe("useAdminUsers", () => {
 
     const { result } = renderHook(() => useAdminUsers(ADMIN_PARAMS), { wrapper: Wrapper });
 
-    await waitFor(() => result.current.isError);
+    await waitFor(() => expect(result.current.isError).toBe(true));
     expect(mockToAppError).toHaveBeenCalledWith(dbErr);
   });
 
@@ -180,30 +153,39 @@ describe("useAdminUsers", () => {
 
     const { result } = renderHook(() => useAdminUsers(ADMIN_PARAMS), { wrapper: Wrapper });
 
-    await waitFor(() => result.current.isSuccess && result.current.data != null);
-    // adminUsersKeys.list(filters) key starts with adminUsersKeys.all (["admin", "users"])
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
     const cached = queryClient.getQueriesData({ queryKey: adminUsersKeys.all });
     expect(cached.length).toBeGreaterThan(0);
   });
 });
 
-// ─── useUpdateUserRole ────────────────────────────────────────────────────────
-
 describe("useUpdateUserRole", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("calls update_user_app_role RPC with userId and newRole", async () => {
-    mockRpc.mockResolvedValue({ data: { id: "user-111", app_role: "admin" }, error: null });
+    mockRpc.mockResolvedValue({ data: { id: "user-111", updated_at: "version-2" }, error: null });
     const { Wrapper } = makeWrapper();
 
     const { result } = renderHook(() => useUpdateUserRole(), { wrapper: Wrapper });
-    result.current.mutate({ userId: "user-111", newRole: "admin" });
+    result.current.mutate({ userId: "user-111", newRole: "admin", expectedUpdatedAt: "version-1" });
 
     await waitFor(() => expect(mockRpc).toHaveBeenCalled());
     expect(mockRpc).toHaveBeenCalledWith("update_user_app_role", {
       p_user_id: "user-111",
       p_new_role: "admin",
+      p_expected_updated_at: "version-1",
     });
+  });
+
+  it("fails when the reply has no version, which the next save needs to detect a conflict", async () => {
+    mockRpc.mockResolvedValue({ data: { id: "user-111" }, error: null });
+    const { Wrapper } = makeWrapper();
+
+    const { result } = renderHook(() => useUpdateUserRole(), { wrapper: Wrapper });
+    result.current.mutate({ userId: "user-111", newRole: "admin", expectedUpdatedAt: "version-1" });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.error?.message).toContain("updated_at invalid_type");
   });
 
   it("throws toAppError when RPC returns an error", async () => {
@@ -212,9 +194,13 @@ describe("useUpdateUserRole", () => {
     const { Wrapper } = makeWrapper();
 
     const { result } = renderHook(() => useUpdateUserRole(), { wrapper: Wrapper });
-    result.current.mutate({ userId: "user-222", newRole: "standard" });
+    result.current.mutate({
+      userId: "user-222",
+      newRole: "standard",
+      expectedUpdatedAt: "version-1",
+    });
 
-    await waitFor(() => result.current.isError);
+    await waitFor(() => expect(result.current.isError).toBe(true));
     expect(mockToAppError).toHaveBeenCalledWith(dbErr);
   });
 
@@ -226,20 +212,18 @@ describe("useUpdateUserRole", () => {
     const { Wrapper } = makeWrapper();
 
     const { result } = renderHook(() => useUpdateUserRole(), { wrapper: Wrapper });
-    result.current.mutate({ userId: "user-333", newRole: "admin" });
+    result.current.mutate({ userId: "user-333", newRole: "admin", expectedUpdatedAt: "version-1" });
 
-    await waitFor(() => result.current.isError);
+    await waitFor(() => expect(result.current.isError).toBe(true));
     expect(mockReportError).toHaveBeenCalled();
   });
 });
-
-// ─── useDeactivateUser ────────────────────────────────────────────────────────
 
 describe("useDeactivateUser", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("calls deactivate_user RPC with userId", async () => {
-    mockRpc.mockResolvedValue({ data: null, error: null });
+    mockRpc.mockResolvedValue({ data: { status: "ok", user_id: "user-444" }, error: null });
     const { Wrapper } = makeWrapper();
 
     const { result } = renderHook(() => useDeactivateUser(), { wrapper: Wrapper });
@@ -257,18 +241,16 @@ describe("useDeactivateUser", () => {
     const { result } = renderHook(() => useDeactivateUser(), { wrapper: Wrapper });
     result.current.mutate("user-555");
 
-    await waitFor(() => result.current.isError);
+    await waitFor(() => expect(result.current.isError).toBe(true));
     expect(mockToAppError).toHaveBeenCalledWith(dbErr);
   });
 });
-
-// ─── useReactivateUser ────────────────────────────────────────────────────────
 
 describe("useReactivateUser", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("calls reactivate_user RPC with userId", async () => {
-    mockRpc.mockResolvedValue({ data: null, error: null });
+    mockRpc.mockResolvedValue({ data: { status: "ok", user_id: "user-666" }, error: null });
     const { Wrapper } = makeWrapper();
 
     const { result } = renderHook(() => useReactivateUser(), { wrapper: Wrapper });
@@ -286,7 +268,7 @@ describe("useReactivateUser", () => {
     const { result } = renderHook(() => useReactivateUser(), { wrapper: Wrapper });
     result.current.mutate("user-777");
 
-    await waitFor(() => result.current.isError);
+    await waitFor(() => expect(result.current.isError).toBe(true));
     expect(mockToAppError).toHaveBeenCalledWith(dbErr);
   });
 });

@@ -1,20 +1,18 @@
-// Server-safe module (no "use client"): types + queryOptions factories.
 import { queryOptions } from "@tanstack/react-query";
 import type { ParetoClient } from "@repo/db/types";
 import { toAppError } from "@repo/db/errors";
-import type { Database } from "@repo/types";
+import type { Json } from "@repo/types";
 
 import { appSettingsKeys } from "../query-keys/app-settings";
 import { CACHE_TIERS } from "../query-config";
 
-/** Narrow type matching actual RPC return (audit fields excluded). */
 export interface AppSetting {
   key: string;
-  value: Database["public"]["Tables"]["app_settings"]["Row"]["value"];
+  value: Json;
   description: string | null;
+  updatedAt: string;
 }
 
-/** All app settings (admin-only). */
 export function appSettingsQueryOptions(client: ParetoClient) {
   return queryOptions({
     queryKey: appSettingsKeys.all,
@@ -22,7 +20,12 @@ export function appSettingsQueryOptions(client: ParetoClient) {
     queryFn: async (): Promise<AppSetting[]> => {
       const { data, error } = await client.rpc("get_app_settings");
       if (error) throw toAppError(error);
-      return (data ?? []) as AppSetting[];
+      return (data ?? []).map(({ key, value, description, updated_at }) => ({
+        key,
+        value,
+        description,
+        updatedAt: updated_at,
+      }));
     },
   });
 }

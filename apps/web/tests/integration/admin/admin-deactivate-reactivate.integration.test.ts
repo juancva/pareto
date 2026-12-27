@@ -1,49 +1,18 @@
-/**
- * deactivate_user / reactivate_user invariant suite (integration).
- *
- * @priority P1 - admin user-management RPCs; security-critical (authz + last-admin lockout guard).
- * @type Integration (real local Supabase)
- * @gate process.env.SUPABASE_INTEGRATION === "1"
- * @dependencies running local Supabase (pnpm supabase:start) with the seeded admin.
- *
- * Why this exists (C6, architecture grilling 2026-06-11):
- *   The unit "contract" tests for these RPCs mocked supabase.rpc and asserted the mock
- *   received what the test passed in — zero production code involved, illusory coverage.
- *   The real invariants live in plpgsql (SECURITY DEFINER, authz inside the function,
- *   last-admin guard with FOR UPDATE) and are only observable through real PostgREST
- *   round-trips. Kill criterion: deleting the last-admin guard from the SQL MUST fail
- *   this suite — assertions match the SPECIFIC error message, because without the guard
- *   the self-deactivate check would still raise (a different error).
- *
- * Invariants covered:
- *   - deactivate_user: standard (non-admin) caller rejected (authz inside the RPC).
- *   - deactivate_user: self-deactivation rejected.
- *   - deactivate_user: with 2+ active admins, deactivating one succeeds + audit row.
- *   - deactivate_user: deactivating the LAST active admin fails (lockout guard).
- *   - reactivate_user: standard caller rejected; happy path reactivates + audit row.
- *
- * Run: SUPABASE_INTEGRATION=1 pnpm --filter @repo/web test -- tests/integration/admin
- * NOTE: shares the slot-0 local stack; do not run concurrently with other integration suites.
- */
-
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
-const SUPABASE_URL = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
-// Local Supabase publishable (anon) key; stable across `supabase start` unless the
-// local project rotates its anon JWT. Override via env var for non-local targets.
+const SUPABASE_URL = suiteAddress("SUPABASE_URL");
 const PUBLISHABLE_KEY =
   process.env.SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH";
-// Local service-role key; bypasses RLS (and protect_profile_fields, which exempts
-// service_role) to build fixtures, read audit rows, and clean up.
 const SERVICE_ROLE_KEY =
   process.env.SUPABASE_SERVICE_ROLE_KEY ??
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU";
 
-// Seeded fixtures from supabase/seed.sql.
 const ADMIN_A_EMAIL = "admin@example.com";
 const TEST_PASSWORD = "Ab12345678.";
 
@@ -54,15 +23,14 @@ function makeAnonClient(): SupabaseClient {
 }
 
 describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration)", () => {
-  let service: SupabaseClient; // service-role: fixtures + assertions + cleanup
-  let adminA: SupabaseClient; // seeded admin (caller for admin-side invariants)
+  let service: SupabaseClient;
+  let adminA: SupabaseClient;
   let adminAId: string;
-  let standardC: SupabaseClient; // created standard user (caller for authz invariants)
+  let standardC: SupabaseClient;
   let standardCId: string;
-  let adminBId: string; // created admin (deactivation target)
+  let adminBId: string;
   const runTag = Date.now();
 
-  /** Creates a confirmed user and returns its id. Profile row comes from the auto_create_profile trigger. */
   async function createUser(email: string): Promise<string> {
     const { data, error } = await service.auth.admin.createUser({
       email,
@@ -91,9 +59,7 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
     }
     adminAId = signIn.user.id;
 
-    // Fixture: a second admin (deactivation target) + a standard caller.
     adminBId = await createUser(`c6-admin-b-${runTag}@example.com`);
-    // Promotion via direct update: protect_profile_fields exempts service_role.
     const { error: promoteError } = await service
       .from("profiles")
       .update({ app_role: "admin" })
@@ -110,23 +76,8 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
   });
 
   afterAll(async () => {
-    // Best-effort: remove the audit rows this suite created, then the users
-    // (profiles cascade via profiles_new_id_fkey ON DELETE CASCADE).
-    await service
-      .from("audit_logs")
-      .delete()
-      .in("action", ["user.deactivated", "user.reactivated"])
-      .eq("entity_id", adminBId)
-      .then(
-        () => undefined,
-        () => undefined,
-      );
     for (const id of [adminBId, standardCId]) {
-      if (!id) continue;
-      await service.auth.admin.deleteUser(id).then(
-        () => undefined,
-        () => undefined,
-      );
+      await deleteTestUser(service, id);
     }
   });
 
@@ -147,8 +98,6 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
   });
 
   it("rejects self-deactivation even for an admin", async () => {
-    // Pre-condition: 2+ active admins (seed guarantees this), so the last-admin
-    // guard does not mask the self-deactivation check.
     const { count } = await service
       .from("profiles")
       .select("id", { count: "exact", head: true })
@@ -169,7 +118,6 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
     expect(error).toBeNull();
     expect(data).toMatchObject({ status: "ok", user_id: adminBId });
 
-    // State persisted (verified independently via service-role).
     const { data: persisted } = await service
       .from("profiles")
       .select("is_active, deactivated_at, deactivated_by")
@@ -179,7 +127,6 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
     expect(persisted?.deactivated_at).not.toBeNull();
     expect(persisted?.deactivated_by).toBe(adminAId);
 
-    // Audit row written by the RPC itself (same transaction), not the client.
     const { data: audit } = await service
       .from("audit_logs")
       .select("user_id, action, entity_type, entity_id, before_data, after_data")
@@ -225,10 +172,61 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
     });
   });
 
+  it("ends the sessions, pending links and pending codes for good, even after a reactivation", async () => {
+    const email = `c6-standard-c-${runTag}@example.com`;
+    const newRecovery = async () => {
+      const { data, error } = await service.auth.admin.generateLink({ type: "recovery", email });
+      if (error) throw error;
+      return data.properties;
+    };
+    const open = (tokenHash: string) =>
+      makeAnonClient().auth.verifyOtp({ type: "recovery", token_hash: tokenHash });
+
+    expect((await standardC.auth.refreshSession()).error).toBeNull();
+    expect((await open((await newRecovery()).hashed_token)).error).toBeNull();
+    const pending = await newRecovery();
+
+    const deactivated = await adminA.rpc("deactivate_user", { p_user_id: standardCId });
+    expect(deactivated.error).toBeNull();
+    expect(deactivated.data).toMatchObject({ status: "ok" });
+    const reactivated = await adminA.rpc("reactivate_user", { p_user_id: standardCId });
+    expect(reactivated.error).toBeNull();
+    expect(reactivated.data).toMatchObject({ status: "ok" });
+
+    expect((await standardC.auth.refreshSession()).error).not.toBeNull();
+    const opened = await open(pending.hashed_token);
+    expect(opened.error?.code).toBe("otp_expired");
+    const typed = await makeAnonClient().auth.verifyOtp({
+      type: "recovery",
+      email,
+      token: pending.email_otp,
+    });
+    expect(typed.error?.code).toBe("otp_expired");
+
+    const signedInAgain = await makeAnonClient().auth.signInWithPassword({
+      email,
+      password: TEST_PASSWORD,
+    });
+    expect(signedInAgain.error).toBeNull();
+  });
+
+  it("lets a deactivated person sign in only to learn that the account is deactivated", async () => {
+    const { error } = await adminA.rpc("deactivate_user", { p_user_id: standardCId });
+    expect(error).toBeNull();
+
+    const client = makeAnonClient();
+    const signIn = await client.auth.signInWithPassword({
+      email: `c6-standard-c-${runTag}@example.com`,
+      password: TEST_PASSWORD,
+    });
+    expect(signIn.error).toBeNull();
+
+    const profile = await client.rpc("get_my_profile");
+    expect(profile.error).toBeNull();
+    expect(profile.data).toMatchObject({ is_active: false });
+  });
+
   it("refuses to deactivate the LAST active admin (lockout guard)", async () => {
-    // Build the last-admin state: flip is_active off for every OTHER active admin
-    // (service_role bypasses protect_profile_fields), leaving adminA as the only
-    // active admin. Restored in finally even if the assertion throws.
     const { data: others, error: listError } = await service
       .from("profiles")
       .select("id")
@@ -242,7 +240,7 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
 
     const { error: flipError } = await service
       .from("profiles")
-      .update({ is_active: false })
+      .update({ is_active: false, deactivated_at: new Date().toISOString() })
       .in("id", otherIds);
     expect(flipError).toBeNull();
 
@@ -250,11 +248,8 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
       const { error } = await adminA.rpc("deactivate_user", { p_user_id: adminAId });
 
       expect(error).not.toBeNull();
-      // Message-specific on purpose: without the last-admin guard this call would
-      // still fail ("Cannot deactivate yourself"), which must NOT pass this test.
       expect(error?.message).toMatch(/last active admin/i);
 
-      // The guard aborted before any write: adminA remains active.
       const { data: a } = await service
         .from("profiles")
         .select("is_active")
@@ -262,8 +257,10 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
         .maybeSingle();
       expect(a?.is_active).toBe(true);
     } finally {
-      // Restore the flipped admins (is_active was the only column touched).
-      await service.from("profiles").update({ is_active: true }).in("id", otherIds);
+      await service
+        .from("profiles")
+        .update({ is_active: true, deactivated_at: null })
+        .in("id", otherIds);
     }
   });
 });

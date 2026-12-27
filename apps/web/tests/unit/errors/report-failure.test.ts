@@ -1,0 +1,93 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { mockReportError } = vi.hoisted(() => ({ mockReportError: vi.fn() }));
+vi.mock("@/lib/observability", () => ({ reportError: mockReportError }));
+
+import { actionFail, unwrapAction } from "@/lib/actions/types";
+import { reportFailure, reportHiddenFailure } from "@/lib/errors/report-failure";
+
+function thrownBy(run: () => unknown): unknown {
+  try {
+    run();
+  } catch (error) {
+    return error;
+  }
+  throw new Error("It did not throw");
+}
+
+beforeEach(() => vi.clearAllMocks());
+
+describe("reportFailure", () => {
+  it("reports the original error once, under the reference the user sees", () => {
+    const raw = new Error("cannot read properties of undefined");
+    const failure = reportFailure("profile-form", raw, { userId: "u1" });
+
+    expect(mockReportError).toHaveBeenCalledExactlyOnceWith(raw, {
+      userId: "u1",
+      source: "profile-form",
+      code: "unexpected",
+      reference: failure.reference,
+    });
+  });
+
+  it.each([
+    ["a page", () => Object.assign(new Error("redacted"), { digest: "SERVER01" })],
+    ["an action", () => thrownBy(() => unwrapAction(actionFail("unexpected", "SERVER01")))],
+  ])("does not repeat the alert that the server sent for %s", (_where, failOnTheServer) => {
+    expect(reportFailure("settings", failOnTheServer()).reference).toBe("SERVER01");
+    expect(mockReportError).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a page", () => Object.assign(new Error("redacted"), { digest: "unavailable" })],
+    ["an action", () => thrownBy(() => unwrapAction(actionFail("unavailable")))],
+  ])("does not repeat the alert of an outage that the server sent for %s", (_where, fail) => {
+    expect(reportFailure("settings", fail()).code).toBe("unavailable");
+    expect(mockReportError).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a page", () => Object.assign(new Error("redacted"), { digest: "forbidden" })],
+    ["an action", () => thrownBy(() => unwrapAction(actionFail("forbidden")))],
+  ])("reports a failure of %s that the server only logged", (_where, failOnTheServer) => {
+    reportFailure("settings", failOnTheServer());
+    expect(mockReportError).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
+      expect.objectContaining({ code: "forbidden" }),
+    );
+  });
+
+  it("stays quiet about a closed sign-up, which the owner chose", () => {
+    expect(reportFailure("sign-up", { code: "signup_disabled", message: "x" }).code).toBe(
+      "sign_up_closed",
+    );
+    expect(mockReportError).not.toHaveBeenCalled();
+  });
+
+  it("stays quiet about a wrong password, which the person fixes alone", () => {
+    const failure = reportFailure("login", { code: "invalid_credentials", message: "x" });
+
+    expect(failure.code).toBe("invalid_credentials");
+    expect(mockReportError).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["ORG01", "organization_needs_owner"],
+    ["INV03", "already_member"],
+    ["INV04", "too_many_invitations"],
+    ["INV05", "too_many_to_address"],
+    ["no_confirmed_email", "confirm_email_first"],
+  ])("stays quiet about %s, which the organization page explains", (providerCode, code) => {
+    expect(reportFailure("organization", { code: providerCode, message: "x" }).code).toBe(code);
+    expect(mockReportError).not.toHaveBeenCalled();
+  });
+
+  it("names the reason of the provider when the person is not told about it", () => {
+    reportHiddenFailure("magic-link", { code: "user_banned", message: "User is banned" });
+
+    expect(mockReportError).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.objectContaining({ source: "magic-link", providerCode: "user_banned" }),
+    );
+  });
+});

@@ -9,14 +9,6 @@ import {
   NOTIFICATION_FLAGS_QUERY_KEY,
 } from "./queries/notification-flags";
 
-/**
- * Reads admin notification flags + subscribes to the existing
- * app-settings-updates broadcast channel so a second admin session sees
- * toggles flip without a manual refresh.
- *
- * Used only by the admin Notifications tab. The welcome-email route reads
- * flags directly via the service-role-only get_notification_flag RPC.
- */
 export function useNotificationFlags() {
   useRealtimeChannel({
     channel: "app-settings-updates",

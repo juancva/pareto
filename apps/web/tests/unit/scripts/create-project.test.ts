@@ -1,0 +1,422 @@
+// @vitest-environment node
+import { execFileSync } from "node:child_process";
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  CHECKOUT_CONFIGS,
+  configWith,
+  envExampleWith,
+  type Ports,
+  readCheckout,
+  REPO_ROOT,
+  TEMPLATE_PORTS,
+} from "../../utils/checkout-addresses";
+
+vi.setConfig({ testTimeout: 30_000 });
+
+const FILES_WITH_PORTS = [
+  "supabase/config.toml",
+  "supabase/functions/.env.example",
+  "apps/web/.env.example",
+  ".github/workflows/web-ci.yml",
+];
+const MOVED_TEMPLATE = { api: 55321, inspector: 8083, app: 4000 };
+
+const gitEnv = {
+  ...process.env,
+  GIT_AUTHOR_NAME: "Test",
+  GIT_AUTHOR_EMAIL: "test@example.com",
+  GIT_COMMITTER_NAME: "Test",
+  GIT_COMMITTER_EMAIL: "test@example.com",
+};
+
+describe("the ports of a new project", () => {
+  let sandbox: string;
+
+  beforeEach(() => {
+    sandbox = mkdtempSync(join(tmpdir(), "create-project-ports-"));
+    mkdirSync(join(sandbox, "bin"));
+    for (const command of ["docker", "supabase", "pnpm"]) {
+      writeFileSync(join(sandbox, "bin", command), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    }
+  });
+  afterEach(() => rmSync(sandbox, { recursive: true, force: true }));
+
+  const at = (offset: number): Ports => ({
+    api: TEMPLATE_PORTS.api + offset,
+    inspector: TEMPLATE_PORTS.inspector + offset,
+    app: TEMPLATE_PORTS.app + offset / 10,
+  });
+  const configOf = (name: string) => join(sandbox, "home/code", name, "supabase/config.toml");
+  const addProject = (name: string, ports: Ports, extra = "") => {
+    mkdirSync(dirname(configOf(name)), { recursive: true });
+    writeFileSync(
+      configOf(name),
+      configWith(readCheckout("supabase/config.toml"), ports, name) + extra,
+    );
+  };
+  const portsWithWorktrees = (name: string) => {
+    const script = `source scripts/local-ports.sh
+for slot in 0 1 2 3 4 5 6 7 8 9; do
+  cp "${configOf(name)}" "${sandbox}/slot.toml"
+  shift_config_ports "${sandbox}/slot.toml" $slot
+  config_all_ports "${sandbox}/slot.toml"
+  config_app_port "${sandbox}/slot.toml"
+done`;
+    const ports = execFileSync("bash", ["-c", script], { cwd: REPO_ROOT, encoding: "utf8" });
+    return ports.trim().split("\n");
+  };
+  const createProject = (name: string) => {
+    const template = join(sandbox, "template");
+    if (!existsSync(template)) {
+      const write = (file: string, content: string) => {
+        mkdirSync(dirname(join(template, file)), { recursive: true });
+        writeFileSync(join(template, file), content);
+      };
+      write("package.json", "{}\n");
+      write(".templateignore", "");
+      write(
+        "supabase/config.toml",
+        configWith(readCheckout("supabase/config.toml"), TEMPLATE_PORTS),
+      );
+      for (const file of [
+        "supabase/functions/.env.example",
+        "apps/web/.env.example",
+        "scripts/create-project.sh",
+        "scripts/local-ports.sh",
+      ]) {
+        write(file, readCheckout(file));
+      }
+      const git = (...args: string[]) => execFileSync("git", args, { cwd: template, env: gitEnv });
+      git("init", "-q");
+      git("add", ".");
+      git("commit", "-q", "-m", "template");
+    }
+    execFileSync("bash", [join(template, "scripts/create-project.sh"), name, "--no-github"], {
+      env: {
+        ...gitEnv,
+        HOME: join(sandbox, "home"),
+        PATH: `${join(sandbox, "bin")}:${process.env.PATH}`,
+      },
+      stdio: "pipe",
+    });
+  };
+
+  it.each([
+    ["the first project", [], 100],
+    ["a project in the block before", [at(100)], 200],
+    ["an old project, whose worktrees end inside the next block", [at(90)], 200],
+    ["old projects ten ports apart", [at(10), at(20), at(130)], 300],
+    ["a project that moved its app port up", [{ ...at(100), app: 3025 }], 400],
+    ["a project that moved its inspector port up", [{ ...at(100), inspector: 8350 }], 400],
+  ])("are free in every worktree slot: %s", (_name, existing: Ports[], offset) => {
+    existing.forEach((ports, index) => addProject(`existing-${index}`, ports));
+    createProject("new-app");
+    const own = portsWithWorktrees("new-app");
+    expect(own).toContain(String(TEMPLATE_PORTS.api + offset));
+    for (const index of existing.keys()) {
+      const taken = new Set(portsWithWorktrees(`existing-${index}`));
+      expect(own.filter((port) => taken.has(port))).toEqual([]);
+    }
+  });
+
+  it("leave out any other port that an existing project uses", () => {
+    addProject("existing", at(100), `\n[new_service]\nport = ${TEMPLATE_PORTS.api + 250}\n`);
+    createProject("new-app");
+    expect(portsWithWorktrees("new-app")).toContain(String(TEMPLATE_PORTS.api + 400));
+  });
+
+  it("stop with a clear message when the block would pass the last port", () => {
+    addProject("existing", { ...at(0), api: 65400 });
+    expect(() => createProject("new-app")).toThrow(/would pass port 65535.*65400/);
+  });
+
+  it("are not given to a name that Supabase would cut, and nothing is written", () => {
+    expect(() => createProject("a".repeat(39))).toThrow(/project name .*39 characters.*38/);
+    expect(existsSync(join(sandbox, "home"))).toBe(false);
+    createProject("a".repeat(38));
+    expect(existsSync(configOf("a".repeat(38)))).toBe(true);
+  });
+
+  it.each(["my app", "_shop", "../shop"])(
+    "are not given to %s, a name that Supabase would rename",
+    (name) => {
+      expect(() => createProject(name)).toThrow(/letters, digits/);
+      expect(existsSync(join(sandbox, "home"))).toBe(false);
+    },
+  );
+
+  it("are free in every worktree slot of two projects created in a row", () => {
+    createProject("first-app");
+    createProject("second-app");
+    const first = new Set(portsWithWorktrees("first-app"));
+    expect(portsWithWorktrees("second-app").filter((port) => first.has(port))).toEqual([]);
+  });
+});
+
+describe("the issue with what to do before the first deploy", () => {
+  const CHECKLIST = "docs/operations-sop/pre-fork-security-checklist.md";
+  const REPO_URL = "https://github.com/tester/new-app";
+  const DOCS_URL = `${REPO_URL}/blob/main/docs`;
+  const HOW_TO_OPEN_IT = "bash scripts/open-first-deploy-issue.sh";
+  const FAKE_GH = `#!/bin/bash
+case "$1 $2" in
+  "api user") echo tester ;;
+  "repo create")
+    [ -z "$REPO_EXISTS" ] || exit 1
+    git remote add origin "${REPO_URL}.git"
+    git push -q origin HEAD ;;
+  "repo view") echo "${REPO_URL}" ;;
+  "issue create")
+    [ -z "$ISSUE_FAILS" ] || { echo "issues are disabled" >&2; exit 1; }
+    printf '%s\\0' "$@" >> "$ISSUES" ;;
+esac
+`;
+  let sandbox: string;
+
+  beforeEach(() => {
+    sandbox = mkdtempSync(join(tmpdir(), "create-project-issue-"));
+    const template = join(sandbox, "template");
+    const write = (path: string, content: string, mode = 0o644) => {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, content, { mode });
+    };
+    write(join(template, "package.json"), "{}\n");
+    for (const file of [
+      ".templateignore",
+      CHECKLIST,
+      "supabase/config.toml",
+      "supabase/functions/.env.example",
+      "apps/web/.env.example",
+      "scripts/create-project.sh",
+      "scripts/local-ports.sh",
+      "scripts/open-first-deploy-issue.sh",
+    ]) {
+      write(join(template, file), readCheckout(file));
+    }
+    for (const command of ["docker", "supabase", "pnpm"]) {
+      write(join(sandbox, "bin", command), "#!/bin/sh\nexit 0\n", 0o755);
+    }
+    write(join(sandbox, "bin/gh"), FAKE_GH, 0o755);
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: template, env: gitEnv });
+    git("init", "-q", "--bare", join(sandbox, "remote.git"));
+    git("init", "-q");
+    git("add", ".");
+    git("commit", "-q", "-m", "template");
+  });
+  afterEach(() => rmSync(sandbox, { recursive: true, force: true }));
+
+  const create = (env: Record<string, string> = {}, flags: string[] = []) =>
+    execFileSync(
+      "bash",
+      [join(sandbox, "template/scripts/create-project.sh"), "new-app", ...flags],
+      {
+        env: {
+          ...gitEnv,
+          HOME: join(sandbox, "home"),
+          PATH: `${join(sandbox, "bin")}:${process.env.PATH}`,
+          ISSUES: join(sandbox, "issues"),
+          GIT_CONFIG_COUNT: "1",
+          GIT_CONFIG_KEY_0: `url.${join(sandbox, "remote.git")}.insteadOf`,
+          GIT_CONFIG_VALUE_0: `${REPO_URL}.git`,
+          ...env,
+        },
+        stdio: "pipe",
+        encoding: "utf8",
+      },
+    );
+  const openedIssue = () => {
+    const issues = join(sandbox, "issues");
+    return existsSync(issues) ? readFileSync(issues, "utf8").split("\0").slice(0, -1) : [];
+  };
+
+  it("opens in the new repo, with one box for each row of the checklist and each guide", () => {
+    const output = create();
+    const issue = openedIssue();
+    const body = issue.pop() ?? "";
+    expect(issue).toEqual([
+      "issue",
+      "create",
+      "--repo",
+      REPO_URL,
+      "--title",
+      "Before the first deploy",
+      "--body",
+    ]);
+
+    const rows = readCheckout(CHECKLIST)
+      .split("\n")
+      .map((line) => line.split("|").map((cell) => cell.trim()))
+      .filter(([, number]) => /^\d+$/.test(number ?? ""))
+      .map(
+        ([, number, check]) =>
+          `- [ ] ${check} ([row ${number}](${DOCS_URL}/operations-sop/pre-fork-security-checklist.md))`,
+      );
+    expect(body.split("\n").filter((line) => line.startsWith("- "))).toEqual([
+      `- [ ] Connect the providers ([how](${DOCS_URL}/fork-guide.md#connect-the-providers))`,
+      ...rows,
+      `- [ ] Go through the release checklist ([how](${DOCS_URL}/operations-sop/release-checklist.md))`,
+    ]);
+    expect(body).toMatch(/firewall[^]*decoy path[^]*AI model/);
+    expect(output).not.toContain(HOW_TO_OPEN_IT);
+  });
+
+  it.each([
+    ["the repo already existed", { REPO_EXISTS: "1" }, []],
+    ["GitHub refuses the issue", { ISSUE_FAILS: "1" }, []],
+    ["the project has no GitHub repo", {}, ["--no-github"]],
+  ])("stays closed, and the script finishes and says how to open it, when %s", (...given) => {
+    const [, env, flags] = given;
+    const output = create(env, flags);
+    expect(openedIssue()).toEqual([]);
+    expect(output).toContain("=== Done! ===");
+    expect(output).toContain(HOW_TO_OPEN_IT);
+  });
+});
+
+describe.each(CHECKOUT_CONFIGS)(
+  "create-project.sh with the config of %s",
+  (_checkout, checkoutConfig) => {
+    describe.each([
+      ["the template ports", TEMPLATE_PORTS],
+      ["a template on other ports", MOVED_TEMPLATE],
+    ])("from %s", (_name, base) => {
+      const templateValue = new RegExp(
+        `\\b${String(base.api).slice(0, 4)}\\d\\b|\\b8083\\b|(?:localhost|127\\.0\\.0\\.1):${base.app}\\b|supabase_\\w+_pareto\\b`,
+      );
+      let sandbox: string;
+      let project: string;
+      let output: string;
+
+      const write = (path: string, content: string) => {
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, content);
+      };
+
+      beforeAll(() => {
+        sandbox = mkdtempSync(join(tmpdir(), "create-project-"));
+        const template = join(sandbox, "template");
+        const bin = join(sandbox, "bin");
+        const home = join(sandbox, "home");
+        project = join(home, "code", "new-app");
+
+        write(join(template, "package.json"), '{"name":"template"}\n');
+        write(join(template, "docs/kept.md"), "kept\n");
+        write(join(template, "excluded/tracked.md"), "excluded\n");
+        write(join(template, ".templateignore"), `${readCheckout(".templateignore")}\nexcluded\n`);
+        write(join(template, "CLAUDE.md"), "rules of the template\n");
+        write(join(template, "CLAUDE.md.template"), "rules of the project\n");
+        symlinkSync("CLAUDE.md", join(template, "AGENTS.md"));
+        write(join(template, ".gitignore"), ".env\n");
+        write(join(template, "supabase/config.toml"), configWith(checkoutConfig, base));
+        for (const file of ["supabase/functions/.env.example", "apps/web/.env.example"]) {
+          write(join(template, file), envExampleWith(readCheckout(file), base));
+        }
+        for (const file of [
+          ".github/workflows/web-ci.yml",
+          "scripts/create-project.sh",
+          "scripts/dev-start.sh",
+          "scripts/local-ports.sh",
+        ]) {
+          mkdirSync(dirname(join(template, file)), { recursive: true });
+          copyFileSync(join(REPO_ROOT, file), join(template, file));
+        }
+
+        for (const command of ["docker", "supabase", "pnpm"]) {
+          write(join(bin, command), "#!/bin/sh\nexit 0\n");
+          chmodSync(join(bin, command), 0o755);
+        }
+
+        const env = {
+          ...gitEnv,
+          HOME: home,
+          PATH: `${bin}:${process.env.PATH}`,
+        };
+        const git = (...args: string[]) => execFileSync("git", args, { cwd: template, env });
+        git("init", "-q");
+        git("add", ".");
+        git("commit", "-q", "-m", "template");
+        git("update-index", "--skip-worktree", "supabase/config.toml");
+
+        write(join(template, "supabase/functions/.env"), "DUMMY_SECRET=planted\n");
+        write(join(template, "untracked-notes.txt"), "planted\n");
+        write(
+          join(template, "supabase/config.toml"),
+          'project_id = "local-only"\n[api]\nport = 54999\n',
+        );
+
+        output = execFileSync(
+          "bash",
+          [join(template, "scripts/create-project.sh"), "new-app", "--no-github"],
+          { env, stdio: "pipe", encoding: "utf8" },
+        );
+      }, 30_000);
+
+      afterAll(() => rmSync(sandbox, { recursive: true, force: true }));
+
+      it("copies the tracked files", () => {
+        expect(existsSync(join(project, "docs/kept.md"))).toBe(true);
+        expect(existsSync(join(project, "scripts/create-project.sh"))).toBe(true);
+      });
+
+      it("does not copy a gitignored secret file", () => {
+        expect(existsSync(join(project, "supabase/functions/.env"))).toBe(false);
+      });
+
+      it("does not copy an untracked file", () => {
+        expect(existsSync(join(project, "untracked-notes.txt"))).toBe(false);
+      });
+
+      it("does not copy a tracked path listed in .templateignore", () => {
+        expect(existsSync(join(project, "excluded/tracked.md"))).toBe(false);
+      });
+
+      it.each(["CLAUDE.md", "AGENTS.md"])("gives agents that read %s the project rules", (file) => {
+        expect(readFileSync(join(project, file), "utf8")).toBe("rules of the project\n");
+      });
+
+      it("copies the committed config, not local edits hidden by skip-worktree", () => {
+        const config = readFileSync(join(project, "supabase/config.toml"), "utf8");
+        expect(config).toContain('project_id = "new-app"');
+        expect(config).not.toContain("54999");
+      });
+
+      it.each(FILES_WITH_PORTS)("leaves no template port in %s", (file) => {
+        const leftovers = readFileSync(join(project, file), "utf8")
+          .split("\n")
+          .filter((line) => templateValue.test(line));
+        expect(leftovers).toEqual([]);
+      });
+
+      it("points the email hook at the API port", () => {
+        const config = readFileSync(join(project, "supabase/config.toml"), "utf8");
+        expect(config).toContain(`[api]\nenabled = true\nport = ${base.api + 100}\n`);
+        expect(config).toContain(
+          `host.docker.internal:${base.api + 100}/functions/v1/send-email-hook`,
+        );
+      });
+
+      it("gives the example env file and the summary the assigned addresses", () => {
+        const appEnv = readFileSync(join(project, "apps/web/.env.example"), "utf8");
+        expect(appEnv).toContain(`NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:${base.api + 100}\n`);
+        expect(appEnv).toContain(`NEXT_PUBLIC_SITE_URL=http://localhost:${base.app + 10}\n`);
+        expect(output).toContain(`Supabase API: 127.0.0.1:${base.api + 100}\n`);
+        expect(output).toContain(`Supabase DB:  127.0.0.1:${base.api + 101}\n`);
+        expect(output).toContain(`Studio:       127.0.0.1:${base.api + 102}\n`);
+        expect(output).toContain(`Next.js:      localhost:${base.app + 10}\n`);
+      });
+    });
+  },
+);

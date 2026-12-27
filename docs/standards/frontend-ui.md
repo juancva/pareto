@@ -8,7 +8,9 @@
 
 `shadcn/ui` → `Supabase UI` → `shadcnblocks` → `Vercel AI Elements` → `Magic UI` → Custom (last resort, show evidence). Install via CLI only (`pnpm dlx shadcn@latest add <name>`). Extend via **variants**, not wrapper components.
 
-New unstyled primitives: **`@base-ui/react`** (ADR-0076). Existing Radix stays. Never mix Radix + Base UI in one component tree.
+Unstyled primitives come from **`radix-ui`**: `apps/web/components.json` uses the `radix-vega` style. `@base-ui/react` is not installed. Do not change the preset on its own, because the generated imports would stop matching, and never mix two primitive libraries in one component.
+
+Auth forms are custom. Do not install the Supabase UI auth components: they bring their own browser client, which duplicates ours and handles cookies a second way next to `proxy.ts`.
 
 ```tsx
 // ✅ variant  /  ❌ wrapper
@@ -41,13 +43,13 @@ Tailwind v4 token add (3 files must be atomic): define in `:root`/`.dark`, regis
 
 **Split threshold:**
 
-| Signal | Action |
-|---|---|
-| > 150 lines | Split |
-| > 3 responsibilities | Extract hook/sub-component |
-| Same pattern 3+ places | Extract reusable component |
-| Same pattern 2 places | Flag + ask (extract if clearly universal) |
-| > 5 primitive props | Group into object prop or compose |
+| Signal                 | Action                                    |
+| ---------------------- | ----------------------------------------- |
+| > 150 lines            | Split                                     |
+| > 3 responsibilities   | Extract hook/sub-component                |
+| Same pattern 3+ places | Extract reusable component                |
+| Same pattern 2 places  | Flag + ask (extract if clearly universal) |
+| > 5 primitive props    | Group into object prop or compose         |
 
 Template/boilerplate exception: extract at 2 occurrences for universally recurring patterns (loading/error/empty states).
 
@@ -79,23 +81,27 @@ Required states per element: disabled (grayed + `cursor-not-allowed` + tooltip W
 
 ```css
 /* apps/web/app/globals.css, @layer base */
-button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
+button:not(:disabled),
+[role="button"]:not(:disabled) {
+  cursor: pointer;
+}
 ```
 
 - ❌ Never `cursor-pointer` per-component on `<button>` or `<a>`.
 - ✅ Allowed: `cursor-pointer` on clickable `<TableRow>` (+ `tabIndex={0}` + `onKeyDown`) and `<Label>` over hidden radio/checkbox.
 - `cursor-default` = suppress I-beam on non-selectable metadata only.
-- **NEVER pair `cursor-default` with `pointer-events-none`**, unhoverable element never renders its own cursor; class is dead code. (Confirmed removed in commit `6478f3ef`.)
+- **NEVER pair `cursor-default` with `pointer-events-none`**, unhoverable element never renders its own cursor; class is dead code.
 
 ---
 
-## 6. Modals, sheets, drawers (ADR-0053/0084)
+## 6. Modals, sheets, drawers
 
 `AlertDialog` destructive confirm · `Dialog` focused form · `Sheet` right detail · `Drawer` mobile bottom (not installed: add it with `pnpm dlx shadcn@latest add drawer` when needed).
 
 Rules: no nested modals (state machine to sequence); every `DialogContent`/`SheetContent` needs `DialogTitle` + `DialogDescription` (`sr-only` when visual title exists); destructive trigger muted on main surface.
 
 Portal cleanup (prevents Radix `removeChild` error):
+
 ```tsx
 useEffect(() => () => setOpen(false), []);
 ```
@@ -110,31 +116,38 @@ useEffect(() => () => setOpen(false), []);
 
 ## 8. Forms
 
-One Zod schema per form in `schemas/`; client = UX, server = security, both use the same schema. RHF for 3+ fields; `useActionState` for 1-2 field actions. `onTouched` default. `aria-required` always; asterisk `aria-hidden`.
+One Zod schema per form in `schemas/`; client = UX, server = security, both use the same schema. RHF for 3+ fields; `useActionState` for 1-2 field actions. Validate with `mode: "onTouched"`: the first error appears when the user leaves the field, not while typing, and then updates live. A form with a link or a second button under a field has `onMouseDown={keepFocusOnPress}`: without it, the error that appears on the press moves the link, and the first click is lost. `aria-required` always: `globals.css` draws the asterisk from it. It also keeps every dialog inside the screen, with its own scroll.
 
-Field persistence: `onSubmit` only; defer file bytes; toggles `onChange` (ADR-0120). Re-entrancy: `isLoading` early return + `useRef` mirror; reset in `finally`. Controlled-input sync: gate `useEffect` with `document.activeElement !== inputRef.current` to avoid wiping in-progress typing.
+**Where an error goes**, first that fits: the field it is about; an Alert inside the form or dialog, which stays open; a toast, when the action has no form; the error screen (`ErrorState`) with Retry and the reference, when the content could not load. Text always from `errorText()` (`observability-logging.md` section 5).
+
+Field persistence: in a form with a Save button nothing persists before Save, files included, and if the upload fails the other fields are not saved either. A single toggle without a Save button may save `onChange`. Re-entrancy: `isLoading` early return + `useRef` mirror; reset in `finally`. Controlled-input sync: gate `useEffect` with `document.activeElement !== inputRef.current` to avoid wiping in-progress typing.
 
 ---
 
 ## 9. Tables, filters, pagination
 
 **Table composition (one wrapper):**
+
 ```tsx
 <div className="flex min-w-0 flex-col gap-4">
-  <Toolbar />{/* search + filters */}
-  <div className="rounded-md border"><Table /></div>
-  <DataTablePagination />   {/* portals (Sheet/Dialog) live outside */}
+  <Toolbar />
+  {/* search + filters */}
+  <div className="rounded-md border">
+    <Table />
+  </div>
+  <DataTablePagination /> {/* portals (Sheet/Dialog) live outside */}
 </div>
 ```
 
-Search mandatory on all data tables. Escape `\ % _`, reset page on new search; UUID: include `id::text ILIKE` in every RPC by default. Debounce/minLength values and the `placeholderData` focus-keeping mechanics are owned by [data-fetching.md](data-fetching.md) § Search hook.
+Search mandatory on all data tables. Escape `\ % _`, reset page on new search; UUID search: detect the UUID pattern and compare with equality, never `id::text ILIKE` ([database.md](database.md) § Query Anti-Patterns). Debounce/minLength values and the `placeholderData` focus-keeping mechanics are owned by [data-fetching.md](data-fetching.md) § Search hook.
 
 Filter layout: 1-3 inline · 4-6 hybrid (inline + `Filters(N)` Sheet) · 7+ full Sheet with Apply.
 
 **Scrollbar classification:** A (chrome) = `no-scrollbar` · B (transient) = styled · C (data/pre) = visible bar. Use `TableWithOverflowHint` for admin data tables (`ResizeObserver` hint when `scrollWidth > clientWidth + 8`).
 
 **Pagination:**
-- Offset (admin/search): `DataTablePagination` (`FIXED_ADMIN_TABLE_PAGE_SIZE` = 10; generic default = 20). Controls `basis-full justify-between` below `lg`.
+
+- Offset (admin/search): `DataTable` with `DataTablePagination`, 10 rows by default. `DataTable` never sorts, filters or pages by itself: the RPC does. Controls `basis-full justify-between` below `lg`.
 - Cursor (audit logs/feeds): `CursorPagination`. Never offset for append-only tables.
 - Response envelope contract: [data-fetching.md](data-fetching.md) (flat snake_case).
 
@@ -146,16 +159,14 @@ Never `.limit(10000)`. Offset always depth-limited (~50 pages) + bounding filter
 
 Badge helpers in `apps/web/lib/admin/utils.ts`:
 
-| Role/Status | Variant | Audit actions |
-|---|---|---|
-| admin | `default` | always `secondary` (uniform neutral) |
-| standard | `secondary` | |
-| active | `outline` | |
-| deactivated | `destructive` | |
+| Role/Status | Variant       | Audit actions                        |
+| ----------- | ------------- | ------------------------------------ |
+| admin       | `default`     | always `secondary` (uniform neutral) |
+| standard    | `secondary`   |                                      |
+| active      | `outline`     |                                      |
+| deactivated | `destructive` |                                      |
 
-Settings tabs: `?tab=` via nuqs from day one, never `useState`. Values kebab-case. Each tab = separate component.
-
-⚠️ `?tab=` query param is canonical for settings tabs (ADR-0117). `/admin/settings` uses it. Account's route-segment pattern is legacy, do NOT use as reference.
+Settings tabs are route segments (`/admin/settings/legal`, `/portal/account/profile`): a `[[...tab]]` page and `components/route-tabs.tsx`, never `?tab=` or `useState`, so each tab has its own link, title and breadcrumb. Each tab is a separate component.
 
 Destructive actions: `AlertDialog` only (title + email/name + consequences + `isPending` confirm). Never `window.confirm()`.
 
@@ -165,7 +176,7 @@ Audit log: the RPC or Server Action that makes the change writes the row. Never 
 
 ## 11. Navigation
 
-`use-nav-state.ts` resolver for area-relative twin routes (admin/portal render one shared component). User-menu in `useNavMenuItems`. Breadcrumbs drop leading area segment (ADR-0116). Mobile: `useSidebar().setOpenMobile(false)` on navigation.
+Pages that exist in both areas (`/admin/account`, `/portal/account`) render one shared component, and `use-nav-state.ts` resolves their links: the area the user is in wins. Admins get no link to the portal; it is for standard users. Never answer an area redirect with `permanent: true`: browsers cache it for good, and the route may need a page later. User-menu in `useNavMenuItems`. Breadcrumbs leave out the area root, because it is not a page the user chose. Mobile: `useSidebar().setOpenMobile(false)` on navigation.
 
 Tabs overflow: `TabsList`, `max-w-full justify-start overflow-x-auto overflow-y-hidden no-scrollbar`; triggers `flex-none`. Default `justify-center flex-1` hides first tab at narrow widths.
 
@@ -198,13 +209,18 @@ First above-the-fold `<Image>` in every marketing route MUST set `priority` + `s
 
 ---
 
-## 15. Miscellaneous Pareto gems
+## 15. Miscellaneous
 
+- **Dates:** format with `formatDate*` from `@repo/utils` and the zone from `useViewerTimeZone()`. It gives UTC while the page hydrates and then the zone of the person, so server and browser print the same text. `components/viewer-time.tsx` has `LocalDateTime`, and `RelativeTime`, which shows the date until the page is hydrated.
 - **SVG + dark mode:** inline React SVG `fill="currentColor"` for theme-adaptive logos; `next/image` for photos. Decorative `aria-hidden`; meaningful `aria-label` on parent.
 - **Semantic HTML `@layer base`:** element defaults in `apps/web/app/globals.css`. Do NOT base-style `<p>`, Radix `TooltipContent` uses naked `<p>` (dark, `text-xs`); opt into prose via `.prose`.
-- **Transactional emails:** every email wraps `EmailLayout`; tokens from `apps/web/lib/email/styles.ts`; one `EmailButton`; ship HTML + plain text; subject ≤ 60 chars. GoTrue: never edit baked `.html`; preserve `{{ .ConfirmationURL }}` verbatim.
-- **Toast (sonner):** one `<Toaster>` root, `top-right` always (bottom blocked by mobile nav). Toast = action confirmation only, not form validation or page-load errors. Destructive: soft delete + 6 s undo.
+- **Transactional emails:** [integrations.md](integrations.md) § Transactional email.
+- **Toast (sonner):** one `<Toaster>` root, `top-right` always (bottom blocked by mobile nav). Toast = the result of an action without a form, not form validation or page-load errors. Destructive: soft delete + 6 s undo.
 - **`Button asChild` + `Link` in RSC** renders empty HTML (Slot.Root); add `"use client"`.
-- **`browser-image-compression` hangs on SVG:** early-return `if (file.type === 'image/svg+xml')`.
-- **`sessionStorage` persists across auth:** clear filters on logout.
+- **`browser-image-compression` hangs on SVG:** early-return `if (file.type === 'image/svg+xml')`. Keep `useWebWorker: false` in `packages/storage`: the worker hangs inside a Radix dialog.
+- **`sessionStorage` persists across auth:** clear filters on logout, or the next user on that tab sees them. Clamp a restored page number to the pages that exist.
+- **A component whose root differs between loading and loaded** (skeleton or form) and sits inside a streamed `Suspense` needs the mounted gate of section 7. `HydrationBoundary` fills the cache but does not prevent the mismatch.
+- **Truncated text in a flex row** needs `min-w-0` on its flex parent, or the column grows instead of cutting the text.
+- **A skeleton takes the same prop that chooses the real content** (the active tab, the step), as `account-page-skeleton.tsx` does. Otherwise every state flashes the shape of the first one.
+- **`<legend>` ignores `gap`** inside a flex or grid `<fieldset>`: use a `<div role="group">` with `aria-labelledby`.
 - **UI text capitalization:** sentence case default (nav/buttons/labels/toasts); proper nouns/acronyms keep caps; UGC never re-cased.

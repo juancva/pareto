@@ -1,11 +1,15 @@
 "use client";
 
-import { useEffect } from "react";
-import { reportError } from "@/lib/observability";
+import { useEffect, useMemo } from "react";
+import { errorText } from "@repo/db/errors";
+import { failureOf, reportFailure } from "@/lib/errors/report-failure";
 
-/** Reports an error boundary error to observability. Use in error.tsx files. */
-export function useReportBoundaryError(error: Error & { digest?: string }) {
+export function useReportBoundaryError(error: Error & { digest?: string }): string {
+  const failure = useMemo(() => failureOf(error), [error]);
+
   useEffect(() => {
-    reportError(error, { source: "error-boundary", digest: error.digest });
-  }, [error]);
+    reportFailure("error-boundary", failure);
+  }, [failure]);
+
+  return errorText(failure);
 }

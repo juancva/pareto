@@ -1,8 +1,3 @@
-/**
- * Unit tests for withUploadTimeout.
- * P2 — storage utility coverage.
- */
-
 import { describe, it, expect, vi } from "vitest";
 import { withUploadTimeout } from "./timeout";
 
@@ -20,7 +15,7 @@ describe("withUploadTimeout", () => {
 
     vi.advanceTimersByTime(1001);
 
-    await expect(race).rejects.toThrow("Upload timed out");
+    await expect(race).rejects.toMatchObject({ code: "upload_timeout" });
 
     vi.useRealTimers();
   });

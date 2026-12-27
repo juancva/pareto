@@ -2,42 +2,61 @@
 
 import { useRef, useState, useEffect } from "react";
 import { Pencil } from "lucide-react";
+import { AppError, errorText } from "@repo/db/errors";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/user-avatar";
 
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
-// Mirror the file input's `accept` list. `image/*` would also let through SVG
-// (an XSS-adjacent format) and other unsupported types; gate on the exact set.
+const MAX_FILE_SIZE_MB = 5;
 const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
 export interface AvatarUploaderProps {
-  /** Server-persisted URL; used as preview fallback before Save. */
   currentAvatarUrl: string | null;
   firstName: string;
   lastName: string;
   email?: string;
-  /** Called when a valid file is selected. Parent stores the File for upload on Save. */
   onFileStaged: (file: File) => void;
-  /** Called when user clicks Remove. Parent clears the staged file reference. */
   onAvatarRemoved: () => void;
 }
 
-/**
- * Staged avatar upload widget. Manages its own client-side preview via
- * URL.createObjectURL — does NOT upload bytes to Storage. The caller is
- * responsible for calling uploadAvatar(stagedFile, userId) on form submit.
- *
- * Preview resolution order:
- *   - removed -> null (show initials fallback)
- *   - stagedObjectUrl (local blob preview)
- *   - currentAvatarUrl (server-persisted)
- *
- * Reset behaviour: when currentAvatarUrl changes (post-save invalidation),
- * the component resets staged state so the fresh server URL becomes the
- * new preview baseline.
- *
- * Margin-free: outer spacing is the parent's responsibility.
- */
+function fileProblem(file: File): AppError | null {
+  if (file.size > MAX_FILE_SIZE_MB * 1024 * 1024) {
+    return new AppError("file_over_limit", { values: { maxMb: MAX_FILE_SIZE_MB } });
+  }
+  return ACCEPTED_IMAGE_TYPES.includes(file.type) ? null : new AppError("image_invalid");
+}
+
+function useUnsavedPhoto(savedUrl: string | null) {
+  const [unsaved, setUnsaved] = useState<{ url: string | null } | null>(null);
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const [startedFromUrl, setStartedFromUrl] = useState(savedUrl);
+
+  if (savedUrl !== startedFromUrl) {
+    setStartedFromUrl(savedUrl);
+    setUnsaved(null);
+    setValidationError(null);
+  }
+
+  useEffect(() => {
+    const objectUrl = unsaved?.url;
+    if (!objectUrl) return;
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [unsaved]);
+
+  const choose = (file: File): boolean => {
+    const problem = fileProblem(file);
+    setValidationError(problem && errorText(problem));
+    if (!problem) setUnsaved({ url: URL.createObjectURL(file) });
+    return !problem;
+  };
+
+  const remove = () => {
+    setUnsaved({ url: null });
+    setValidationError(null);
+  };
+
+  return { previewUrl: unsaved ? unsaved.url : savedUrl, validationError, choose, remove };
+}
+
 export function AvatarUploader({
   currentAvatarUrl,
   firstName,
@@ -46,79 +65,20 @@ export function AvatarUploader({
   onFileStaged,
   onAvatarRemoved,
 }: AvatarUploaderProps) {
-  const [stagedObjectUrl, setStagedObjectUrl] = useState<string | null>(null);
-  const [removed, setRemoved] = useState(false);
-  const [validationError, setValidationError] = useState<string | null>(null);
+  const { previewUrl, validationError, choose, remove } = useUnsavedPhoto(currentAvatarUrl);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  // Ref tracks the current blob URL so the unmount cleanup always sees the
-  // latest value, avoiding the stale-closure bug where an empty-deps useEffect
-  // captures the initial null at mount time and never revokes a later blob.
-  const stagedObjectUrlRef = useRef<string | null>(null);
-
-  // When the server URL changes after a successful save, reset staged state so
-  // the new server value becomes the baseline. Revoke the blob URL to free memory.
-  useEffect(() => {
-    setStagedObjectUrl((prev) => {
-      if (prev) {
-        URL.revokeObjectURL(prev);
-        stagedObjectUrlRef.current = null;
-      }
-      return null;
-    });
-    setRemoved(false);
-    setValidationError(null);
-  }, [currentAvatarUrl]);
-
-  // Cleanup blob URL on unmount. Reads from the ref so it always sees the
-  // current URL regardless of when the component unmounts.
-  useEffect(() => {
-    return () => {
-      if (stagedObjectUrlRef.current) URL.revokeObjectURL(stagedObjectUrlRef.current);
-    };
-  }, []);
-
-  const previewUrl: string | null = removed ? null : (stagedObjectUrl ?? currentAvatarUrl);
-
-  const hasAvatar = !removed && (currentAvatarUrl !== null || stagedObjectUrl !== null);
+  const hasAvatar = previewUrl !== null;
 
   const handleSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    // Reset input so the same file can be re-selected after a remove.
     e.target.value = "";
-    if (!file) return;
-
-    if (file.size > MAX_FILE_SIZE) {
-      setValidationError("File must be smaller than 5 MB.");
-      return;
-    }
-
-    if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
-      setValidationError("Accepted formats: JPEG, PNG, WebP, GIF.");
-      return;
-    }
-
-    // Revoke previous blob URL before creating a new one.
-    if (stagedObjectUrlRef.current) URL.revokeObjectURL(stagedObjectUrlRef.current);
-
-    const url = URL.createObjectURL(file);
-    stagedObjectUrlRef.current = url;
-    setStagedObjectUrl(url);
-    setRemoved(false);
-    setValidationError(null);
-    onFileStaged(file);
+    if (file && choose(file)) onFileStaged(file);
   };
 
   const openFilePicker = () => fileInputRef.current?.click();
 
   const handleRemove = () => {
-    if (stagedObjectUrlRef.current) {
-      URL.revokeObjectURL(stagedObjectUrlRef.current);
-      stagedObjectUrlRef.current = null;
-      setStagedObjectUrl(null);
-    }
-    setRemoved(true);
-    setValidationError(null);
+    remove();
     onAvatarRemoved();
   };
 
@@ -164,15 +124,13 @@ export function AvatarUploader({
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif"
+          accept={ACCEPTED_IMAGE_TYPES.join(",")}
           aria-hidden="true"
           className="sr-only"
           tabIndex={-1}
           onChange={handleSelect}
         />
       </div>
-      {/* Always rendered with empty:hidden so assistive tech has a stable
-          live region to announce validation errors without DOM thrash. */}
       <p role="alert" aria-live="assertive" className="text-destructive text-sm empty:hidden">
         {validationError ?? ""}
       </p>

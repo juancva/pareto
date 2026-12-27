@@ -21,17 +21,9 @@ import { NavUserProfile, profileToNavUserBase } from "@/components/auth/nav-user
 import { useNavMenuItems } from "@/lib/hooks/use-nav-menu-items";
 import { NavUserDropdownItems } from "@/components/auth/nav-user-dropdown-items";
 
-/**
- * Live Query consumer (Mechanism A): reads the canonical useProfile() hook so
- * name/avatar/role updates broadcast from any tab render here without refresh.
- * The (app) layout seeds the cache server-side, so `data` is present on first
- * paint; the skeleton branch only covers the unseeded edge (e.g. cache reset).
- */
 export function NavUser() {
   const { isMobile, setOpenMobile } = useSidebar();
   const { data: profile } = useProfile();
-  // "standard" only feeds menu-item URL resolution during the unseeded frame,
-  // which the guard below never renders.
   const sections = useNavMenuItems(profile?.appRole ?? "standard");
 
   if (!profile) {

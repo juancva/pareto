@@ -22,7 +22,7 @@ the source of truth and may grow or shrink over time.
 Mirrored inline so they bind even in cloud review where the absolute paths above are
 unreachable. Treat any breach as a **hard violation**, never a judgement call:
 
-- **RLS INSERT/UPDATE parity.** Every table with RLS needs INSERT *and* UPDATE policies. A
+- **RLS INSERT/UPDATE parity.** Every table with RLS needs INSERT _and_ UPDATE policies. A
   missing one is privilege escalation, not an oversight.
 - **Least privilege, default restrictive.** Grants and policies deny by default.
 - **Never trust the frontend.** All authorization/validation happens server-side (RPC/RLS),

@@ -1,38 +1,25 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { formatRelativeTime } from "@repo/utils";
-import { UserAvatar } from "@/components/user-avatar";
+import { PersonCell } from "@/components/person-cell";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
+import { LocalDateTime, RelativeTime } from "@/components/viewer-time";
 import type { AdminUser } from "@/lib/hooks/use-admin-users";
+import { useIsHydrated } from "@/lib/hooks/use-is-hydrated";
 import { getRoleBadgeVariant, getStatusBadgeVariant } from "@/lib/admin/utils";
 
-const DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-});
-
-// S5-S03: formatRelativeTime now imported from @repo/utils (canonical).
-// Previously this file duplicated the 13-line implementation. Notification-list
-// already used the shared version; this file was the drift.
-
-// Active-now window: 2 minutes. Matches the client-side heartbeat (60s while
-// tab visible) + SQL throttle (1 min), with a grace buffer to avoid flicker
-// when a heartbeat is delayed by tab visibility changes or network jitter.
 function isActiveNow(iso: string): boolean {
   return Date.now() - new Date(iso).getTime() < 2 * 60_000;
 }
 
-function renderTimestampCell(iso: string | null, options?: { activeNow?: boolean }) {
+function TimestampCell({ iso, activeNow }: { iso: string | null; activeNow?: boolean }) {
+  const isHydrated = useIsHydrated();
   if (!iso) {
     return <span className="text-muted-foreground/60 text-sm">—</span>;
   }
-  const showDot = options?.activeNow && isActiveNow(iso);
+  const showDot = isHydrated && activeNow && isActiveNow(iso);
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -40,11 +27,13 @@ function renderTimestampCell(iso: string | null, options?: { activeNow?: boolean
           {showDot && (
             <span aria-label="Active now" className="bg-success size-2 shrink-0 rounded-full" />
           )}
-          {formatRelativeTime(iso)}
+          <RelativeTime iso={iso} />
         </span>
       </TooltipTrigger>
       <TooltipContent>
-        <p>{DATE_FORMATTER.format(new Date(iso))}</p>
+        <p>
+          <LocalDateTime iso={iso} />
+        </p>
         {showDot && <p className="text-xs">Active in the last 2 minutes</p>}
       </TooltipContent>
     </Tooltip>
@@ -56,26 +45,7 @@ export const columns: ColumnDef<AdminUser>[] = [
     id: "user",
     header: ({ column }) => <DataTableColumnHeader column={column} title="User" />,
     accessorFn: (row) => `${row.firstName} ${row.lastName}`,
-    cell: ({ row }) => {
-      const user = row.original;
-      const fullName = [user.firstName, user.lastName].filter(Boolean).join(" ") || "Unnamed";
-      return (
-        <div className="flex min-w-0 items-center gap-3">
-          <UserAvatar
-            src={user.avatarUrl}
-            firstName={user.firstName ?? undefined}
-            lastName={user.lastName ?? undefined}
-            email={user.email}
-            size="sm"
-            className="shrink-0"
-          />
-          <div className="flex min-w-0 flex-col">
-            <span className="truncate text-sm font-medium">{fullName}</span>
-            <span className="text-muted-foreground truncate text-xs">{user.email}</span>
-          </div>
-        </div>
-      );
-    },
+    cell: ({ row }) => <PersonCell person={row.original} />,
   },
   {
     id: "role",
@@ -113,7 +83,7 @@ export const columns: ColumnDef<AdminUser>[] = [
     accessorKey: "lastActiveAt",
     meta: { hideBelowLg: true },
     enableSorting: false,
-    cell: ({ row }) => renderTimestampCell(row.original.lastActiveAt, { activeNow: true }),
+    cell: ({ row }) => <TimestampCell iso={row.original.lastActiveAt} activeNow />,
   },
   {
     id: "last_login",
@@ -121,7 +91,7 @@ export const columns: ColumnDef<AdminUser>[] = [
     accessorKey: "lastSignInAt",
     meta: { hideBelowLg: true },
     enableSorting: false,
-    cell: ({ row }) => renderTimestampCell(row.original.lastSignInAt),
+    cell: ({ row }) => <TimestampCell iso={row.original.lastSignInAt} />,
   },
   {
     id: "joined",
@@ -132,11 +102,13 @@ export const columns: ColumnDef<AdminUser>[] = [
       <Tooltip>
         <TooltipTrigger asChild>
           <span className="text-muted-foreground cursor-default text-sm">
-            {formatRelativeTime(row.original.createdAt)}
+            <RelativeTime iso={row.original.createdAt} />
           </span>
         </TooltipTrigger>
         <TooltipContent>
-          <p>{DATE_FORMATTER.format(new Date(row.original.createdAt))}</p>
+          <p>
+            <LocalDateTime iso={row.original.createdAt} />
+          </p>
         </TooltipContent>
       </Tooltip>
     ),
@@ -144,7 +116,7 @@ export const columns: ColumnDef<AdminUser>[] = [
   {
     id: "actions",
     header: () => <span className="sr-only">Actions</span>,
-    cell: () => null, // Rendered by parent component via meta
+    cell: () => null,
     enableHiding: false,
   },
 ];

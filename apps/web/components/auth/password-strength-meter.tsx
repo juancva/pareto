@@ -1,5 +1,13 @@
-import { PASSWORD_RULES } from "@repo/validators";
+import { PASSWORD_RULES, passwordSchema } from "@repo/validators";
 import { cn } from "@repo/utils";
+
+function strengthOf(password: string, passed: number) {
+  if (passed <= 2) return { label: "Weak", color: "bg-destructive" };
+  if (passed < PASSWORD_RULES.length) return { label: "Medium", color: "bg-warning" };
+  return passwordSchema.safeParse(password).success
+    ? { label: "Strong", color: "bg-success" }
+    : { label: "Too long", color: "bg-destructive" };
+}
 
 export function PasswordStrengthMeter({
   password,
@@ -22,9 +30,7 @@ export function PasswordStrengthMeter({
   const passed = PASSWORD_RULES.filter((r) => r.regex.test(password)).length;
   const total = PASSWORD_RULES.length;
 
-  const color = passed <= 2 ? "bg-destructive" : passed === 3 ? "bg-warning" : "bg-success";
-
-  const label = passed <= 2 ? "Weak" : passed === 3 ? "Medium" : "Strong";
+  const { label, color } = strengthOf(password, passed);
 
   return (
     <div

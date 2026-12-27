@@ -120,9 +120,6 @@ BEGIN
     RAISE EXCEPTION 'user_not_found' USING ERRCODE = 'P0002';
   END IF;
 
-  -- No bypass: none of (first_name, last_name, avatar_url, updated_at) is
-  -- a protected column on profiles. Removing the prior app.bypass_trigger
-  -- closes the trigger-bypass scope finding.
   UPDATE public.profiles
      SET first_name = COALESCE(p_first_name, first_name),
          last_name  = COALESCE(p_last_name,  last_name),
@@ -134,12 +131,10 @@ BEGIN
    WHERE id = p_user_id
    RETURNING * INTO v_after;
 
-  -- Silent-success guard (from 20260514040329): catch a future WHERE drift.
   IF v_after.id IS NULL THEN
     RAISE EXCEPTION 'user_not_found' USING ERRCODE = 'P0002', HINT = 'profile_update_no_rows';
   END IF;
 
-  -- Audit only the fields that actually changed.
   v_before_data := '{}'::jsonb;
   v_after_data  := '{}'::jsonb;
 
@@ -158,9 +153,6 @@ BEGIN
     v_after_data  := v_after_data  || jsonb_build_object('avatar_url', v_after.avatar_url);
   END IF;
 
-  -- Direct INSERT (skips assert_internal_role gate which would reject authenticated
-  -- callers). This RPC is SECURITY DEFINER owned by postgres, so INSERT privilege is
-  -- held. Mirrors update_user_app_role / update_member_role (2026-05-23 regression fix).
   IF v_after_data <> '{}'::jsonb THEN
     INSERT INTO public.audit_logs (
       user_id, action, entity_type, entity_id, before_data, after_data
@@ -201,13 +193,10 @@ DECLARE
 BEGIN
   v_role := current_setting('role', true);
 
-  -- Direct-OK mode: accept literal 'none' (direct psql in seeds/migrations).
-  -- NULL is still rejected: a truly missing GUC is suspicious in any context.
   IF p_allow_direct AND v_role = 'none' THEN
     RETURN;
   END IF;
 
-  -- Strict path: positive allowlist, fails closed on NULL.
   IF v_role IS NULL
      OR v_role NOT IN ('service_role', 'supabase_admin', 'postgres') THEN
     RAISE EXCEPTION 'service_role required'
@@ -232,9 +221,6 @@ DECLARE
   v_org_id       uuid;
   v_display_name text;
 BEGIN
-  -- S2-EC03: idempotency guard. If a profile already exists for this auth user,
-  -- return silently. Prevents duplicate-key crashes if the trigger somehow
-  -- fires twice (replay, retry, manual fix-up scripts).
   IF EXISTS (SELECT 1 FROM public.profiles WHERE id = NEW.id) THEN
     RETURN NEW;
   END IF;
@@ -404,9 +390,6 @@ CREATE OR REPLACE FUNCTION "public"."broadcast_profile_change"() RETURNS "trigge
     SET "search_path" TO ''
     AS $$
 BEGIN
-  -- private=true: receivers must pass the realtime.messages SELECT policy below
-  -- (only the owner of the topic). Payload stripped to the event marker so
-  -- even a topic-policy regression cannot leak fields beyond "something changed".
   PERFORM realtime.send(
     jsonb_build_object('event', 'profile_updated'),
     'profile_updated',
@@ -430,7 +413,6 @@ CREATE OR REPLACE FUNCTION "public"."check_user_consent"("p_document_type" "text
     SET "search_path" TO ''
     AS $$
 BEGIN
-  -- Validate authentication
   IF (SELECT auth.uid()) IS NULL THEN
     RAISE EXCEPTION 'Not authenticated'
       USING ERRCODE = '28000';
@@ -514,7 +496,6 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
-  -- Allowlist: entity_type must be a known value (defense in depth against direct RPC callers).
   IF NOT public.is_valid_entity_type(p_entity_type) THEN
     RAISE EXCEPTION 'Invalid entity_type: %', p_entity_type
       USING ERRCODE = '22023';
@@ -536,7 +517,6 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
-  -- Idempotent: same entity already confirmed -> short-circuit success
   IF v_confirmed = true
      AND v_existing_et = p_entity_type
      AND v_existing_eid IS NOT DISTINCT FROM p_entity_id
@@ -544,7 +524,6 @@ BEGIN
     RETURN json_build_object('confirmed', true, 'was_idempotent', true);
   END IF;
 
-  -- Different entity already confirmed -> conflict
   IF v_confirmed = true THEN
     RAISE EXCEPTION 'File already confirmed for a different entity'
       USING ERRCODE = '40001';
@@ -600,9 +579,6 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
-  -- SEC-S2-002: storage_path must be owned by the caller (UID prefix).
-  -- Matches the storage policy contract: bucket policies enforce {uid}/<path> at
-  -- the binary layer; this enforces the same at the metadata layer.
   IF p_storage_path !~ ('^' || v_uid::text || '/') THEN
     RAISE EXCEPTION 'storage_path must be prefixed with caller UID'
       USING ERRCODE = '42501';
@@ -654,31 +630,22 @@ DECLARE
   v_claims  jsonb;
   v_app_role text;
 BEGIN
-  -- Existing claims (sub, exp, aud, role, ...). MUST be preserved in full.
   v_claims := event->'claims';
 
-  -- Read the role for this user. deleted_at IS NULL: a soft-deleted profile
-  -- has no active role, so it falls through to the 'standard' default below.
   SELECT p.app_role
     INTO v_app_role
     FROM public.profiles AS p
    WHERE p.id = (event->>'user_id')::uuid
      AND p.deleted_at IS NULL;
 
-  -- Add app_role (NEVER 'role'). coalesce keeps the fail-safe NON-admin default
-  -- when no active profile row exists (fresh signup mid-provisioning, etc.).
   v_claims := jsonb_set(
     v_claims,
     '{app_role}',
     to_jsonb(coalesce(v_app_role, 'standard'))
   );
 
-  -- Return the FULL event with updated claims, never a bare {app_role}.
   RETURN jsonb_set(event, '{claims}', v_claims);
 EXCEPTION
-  -- FAIL OPEN (anti-brick): token issuance must NEVER break because of this hook.
-  -- If anything raises (lookup error, cast failure), emit the event untouched.
-  -- The server-side requireRole floor still enforces correctness.
   WHEN OTHERS THEN
     RETURN event;
 END;
@@ -729,7 +696,6 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
-  -- Narrow bypass: only the three columns this RPC mutates.
   PERFORM set_config('app.bypass_columns', 'is_active,deactivated_at,deactivated_by', true);
 
   UPDATE public.profiles
@@ -741,9 +707,6 @@ BEGIN
 
   PERFORM set_config('app.bypass_columns', '', true);
 
-  -- Direct INSERT (skips assert_internal_role gate which would reject authenticated
-  -- callers). This RPC is SECURITY DEFINER owned by postgres, so INSERT privilege is
-  -- held. Same transaction as the UPDATE: no deactivation without its audit row.
   INSERT INTO public.audit_logs (
     user_id, action, entity_type, entity_id, before_data, after_data
   ) VALUES (
@@ -772,12 +735,6 @@ CREATE OR REPLACE FUNCTION "public"."enforce_append_only"() RETURNS "trigger"
     SET "search_path" TO 'pg_catalog'
     AS $$
 BEGIN
-  -- Privileged purge bypass: set ONLY inside the SECURITY DEFINER service_role
-  -- purge_* functions (assert_internal_role + set_config gate both required), and
-  -- honored ONLY for the retention-purgeable tables. The KEEP-forever tables
-  -- (audit_logs, user_consents) are deliberately excluded so the forensic + consent
-  -- record cannot be deleted even when the GUC is set.
-  -- current_setting(..., true) returns NULL when the GUC is unset (missing_ok=true).
   IF current_setting('app.purge_context', true) = 'true'
      AND TG_TABLE_NAME IN (
        'system_logs', 'integration_logs', 'analytics_events', 'email_logs', 'email_events'
@@ -843,10 +800,6 @@ BEGIN
       FROM pg_class WHERE relname = 'audit_logs';
 
       IF v_total_count <= 0 THEN
-        -- Capped fallback: reltuples is -1 on a freshly reset/restored DB, and 0
-        -- when the table was last analyzed while empty (stale estimate after
-        -- inserts). Counting at most 10000 rows keeps this branch from
-        -- full-scanning a large table in either case.
         SELECT count(*)::int INTO v_total_count
         FROM (SELECT 1 FROM public.audit_logs LIMIT 10000) capped;
       END IF;
@@ -1081,11 +1034,7 @@ BEGIN
       ua.last_active_at,
       COUNT(*) OVER() AS total_count
     FROM public.profiles p
-    -- SECURITY: only au.last_sign_in_at may be projected from auth.users.
-    -- Adding any other column from auth.users requires explicit security
-    -- review (encrypted_password, raw_user_meta_data, phone,
-    -- email_change_token_*, recovery_token, confirmation_token are
-    -- forbidden). is_admin() guard above is necessary but not sufficient.
+    -- Project only last_sign_in_at from auth.users; its other columns hold credentials and tokens.
     LEFT JOIN auth.users au ON au.id = p.id
     LEFT JOIN public.user_activity ua ON ua.user_id = p.id
     WHERE p.deleted_at IS NULL
@@ -1410,9 +1359,6 @@ CREATE OR REPLACE FUNCTION "public"."get_notification_flag"("p_key" "text") RETU
 DECLARE
   v_value jsonb;
 BEGIN
-  -- No is_admin() check: this RPC is service_role only via GRANTs below.
-  -- Returns true (fail-open) if flag does not exist, so a missing seed never
-  -- silently disables emails. Logged via the edge function's email_logs.
 
   SELECT value
     INTO v_value
@@ -1430,7 +1376,6 @@ BEGIN
     RETURN true;
   END IF;
 
-  -- jsonb -> boolean direct via #>> '{}' (Postgres has no jsonb::boolean cast).
   RETURN (v_value #>> '{}')::boolean;
 END;
 $$;
@@ -1483,7 +1428,6 @@ DECLARE
   v_max_page    int;
   v_safe_search text;
 BEGIN
-  -- Defense-in-depth: caller must belong to the target org
   IF (SELECT public.get_my_organization_id()) IS DISTINCT FROM p_org_id THEN
     RAISE EXCEPTION 'Not a member of this organization'
       USING ERRCODE = '42501';
@@ -1500,7 +1444,6 @@ BEGIN
   v_safe_search := TRIM(p_search);
   v_safe_search := replace(replace(replace(v_safe_search, '\', '\\'), '%', '\%'), '_', '\_');
 
-  -- Single query with COUNT(*) OVER() for total count
   SELECT
     COALESCE(json_agg(row_to_json(m) ORDER BY m.email), '[]'::json),
     COALESCE(max(m.total_count), 0)
@@ -1531,7 +1474,6 @@ BEGIN
     LIMIT p_page_size OFFSET (p_page - 1) * p_page_size
   ) m;
 
-  -- Calculate max page (1 when total is 0 for stable empty first page)
   v_max_page := GREATEST(CEIL(v_total::numeric / p_page_size), 1)::int;
 
   RETURN json_build_object(
@@ -1662,7 +1604,6 @@ CREATE OR REPLACE FUNCTION "public"."is_last_active_admin"("p_user_id" "uuid") R
 DECLARE
   v_admin_count int;
 BEGIN
-  -- Only relevant if the target user is an admin
   IF NOT EXISTS (
     SELECT 1 FROM public.profiles
     WHERE id = p_user_id AND app_role = 'admin' AND deleted_at IS NULL
@@ -1670,7 +1611,6 @@ BEGIN
     RETURN false;
   END IF;
 
-  -- Lock active admin rows to prevent TOCTOU race, then count
   PERFORM id FROM public.profiles
   WHERE app_role = 'admin'
     AND is_active = true
@@ -1740,8 +1680,6 @@ CREATE OR REPLACE FUNCTION "public"."log_analytics_event"("p_user_id" "uuid" DEF
     SET "search_path" TO ''
     AS $$
 BEGIN
-  -- Defense-in-depth role gate. Mirrors log_event pattern. p_allow_direct => true
-  -- so seeds work; runtime callers must be service_role (Edge Functions).
   PERFORM public.assert_internal_role(p_allow_direct => true);
 
   IF p_event_name IS NULL OR length(p_event_name) > 200 THEN
@@ -1749,8 +1687,6 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
-  -- 64KB payload cap matches log_event:p_context exactly. Without it, an
-  -- attacker (if grants ever regress) can spam 1MB rows.
   IF p_properties IS NOT NULL AND pg_column_size(p_properties) > 65536 THEN
     RAISE EXCEPTION 'p_properties exceeds 64KB cap'
       USING ERRCODE = '22023';
@@ -1774,9 +1710,6 @@ CREATE OR REPLACE FUNCTION "public"."log_audit_event"("p_user_id" "uuid", "p_act
     SET "search_path" TO ''
     AS $$
 BEGIN
-  -- Canonical role gate: accepts service_role, supabase_admin, postgres, and
-  -- 'none' (direct psql in seeds/migrations). Rejects NULL (anonymous callers).
-  -- Replaces inline check that had a NULL bypass (IS NOT NULL AND NOT IN ...).
   PERFORM public.assert_internal_role(p_allow_direct => true);
 
   INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data, after_data, ip_address)
@@ -1888,8 +1821,6 @@ BEGIN
     RAISE EXCEPTION 'Not authenticated' USING ERRCODE = '28000';
   END IF;
 
-  -- Allowlist: extend here when new client-side storage operations need
-  -- integration logging (e.g. 'file_upload'). Never accept free text.
   IF p_operation IS NULL OR p_operation NOT IN ('avatar_upload') THEN
     RAISE EXCEPTION 'Invalid storage operation: %', coalesce(p_operation, '<null>')
       USING ERRCODE = '22023';
@@ -1933,14 +1864,10 @@ DECLARE
     '{}'::text[]
   );
 BEGIN
-  -- service_role retains unconditional bypass (direct DB access, seed scripts).
   IF pg_catalog.current_setting('role', true) = 'service_role' THEN
     RETURN NEW;
   END IF;
 
-  -- Per-column gate. Each protected field only raises if changed AND not
-  -- declared in app.bypass_columns by the calling RPC. This eliminates the
-  -- "one toggle opens everything" class of bug.
   IF NEW.email IS DISTINCT FROM OLD.email
      AND NOT ('email' = ANY(v_allowed)) THEN
     RAISE EXCEPTION 'Cannot change email via direct update'
@@ -2172,7 +2099,6 @@ BEGIN
 
   PERFORM set_config('app.bypass_columns', '', true);
 
-  -- Direct INSERT, same transaction as the UPDATE (see deactivate_user above).
   INSERT INTO public.audit_logs (
     user_id, action, entity_type, entity_id, before_data, after_data
   ) VALUES (
@@ -2201,19 +2127,16 @@ CREATE OR REPLACE FUNCTION "public"."record_consent"("p_document_type" "text", "
     SET "search_path" TO ''
     AS $$
 BEGIN
-  -- Validate authentication
   IF (SELECT auth.uid()) IS NULL THEN
     RAISE EXCEPTION 'Not authenticated'
       USING ERRCODE = '28000';
   END IF;
 
-  -- Validate document_type
   IF p_document_type NOT IN ('terms_of_service', 'privacy_policy') THEN
     RAISE EXCEPTION 'Invalid document_type: must be terms_of_service or privacy_policy'
       USING ERRCODE = '22023';
   END IF;
 
-  -- Validate document_version is not empty
   IF p_document_version IS NULL OR length(trim(p_document_version)) = 0 THEN
     RAISE EXCEPTION 'document_version must not be empty'
       USING ERRCODE = '22023';
@@ -2243,7 +2166,7 @@ BEGIN
   VALUES (p_svix_id, p_email_id, p_event_type, p_occurred_at, p_payload)
   ON CONFLICT (svix_id) DO NOTHING;
 
-  RETURN FOUND;  -- true = newly recorded; false = duplicate (already processed)
+  RETURN FOUND;
 END;
 $$;
 
@@ -2358,10 +2281,6 @@ BEGIN
     RETURN;
   END IF;
 
-  -- Use now() directly (not EXCLUDED.last_active_at) in the UPDATE branch so
-  -- the source-of-truth timestamp is the server clock at update time, never
-  -- a value derived from the VALUES tuple. Defensive against future callers
-  -- that might pass an explicit timestamp.
   INSERT INTO public.user_activity (user_id, last_active_at)
   VALUES (v_uid, now())
   ON CONFLICT (user_id) DO UPDATE
@@ -2440,7 +2359,6 @@ BEGIN
     END IF;
   END IF;
 
-  -- No-op early return.
   IF v_target_current_role = p_new_role THEN
     RETURN json_build_object(
       'id',              p_user_id,
@@ -2470,7 +2388,6 @@ BEGIN
     RAISE EXCEPTION 'Failed to update role' USING ERRCODE = 'P0002';
   END IF;
 
-  -- Direct INSERT, see update_user_app_role for rationale.
   INSERT INTO public.audit_logs (
     user_id, action, entity_type, entity_id, before_data, after_data
   ) VALUES (
@@ -2503,14 +2420,12 @@ DECLARE
   v_is_active boolean;
   v_result    json;
 BEGIN
-  -- Explicit auth check (SECURITY DEFINER bypasses RLS)
   v_uid := (SELECT auth.uid());
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Not authenticated'
       USING ERRCODE = '28000';
   END IF;
 
-  -- Check active status
   SELECT is_active INTO v_is_active
   FROM public.profiles
   WHERE id = v_uid AND deleted_at IS NULL;
@@ -2520,7 +2435,6 @@ BEGIN
       USING ERRCODE = '28000';
   END IF;
 
-  -- Validate name
   p_name := NULLIF(TRIM(p_name), '');
   IF p_name IS NULL OR length(p_name) < 2 OR length(p_name) > 100 THEN
     RAISE EXCEPTION 'Organization name must be between 2 and 100 characters'
@@ -2592,7 +2506,6 @@ BEGIN
       RAISE EXCEPTION 'avatar_url must be 2048 characters or fewer'
         USING ERRCODE = '22023';
     END IF;
-    -- Storage path format: {uuid}/avatar.webp (no protocol, must contain /)
     IF p_avatar_url LIKE '%://%' OR position('/' in p_avatar_url) = 0 THEN
       RAISE EXCEPTION 'avatar_url must be a storage path (e.g., uuid/avatar.webp), not a full URL'
         USING ERRCODE = '22023';
@@ -2778,7 +2691,6 @@ BEGIN
     RAISE EXCEPTION 'Cannot demote the last active admin' USING ERRCODE = '42501';
   END IF;
 
-  -- Lock + read for FOR UPDATE consistency (avoids before/after race with concurrent admin).
   SELECT app_role INTO v_target_current_role
   FROM public.profiles
   WHERE id = p_user_id AND deleted_at IS NULL
@@ -2788,7 +2700,6 @@ BEGIN
     RAISE EXCEPTION 'User not found' USING ERRCODE = 'P0002';
   END IF;
 
-  -- Narrow bypass: app_role only.
   PERFORM set_config('app.bypass_columns', 'app_role', true);
 
   UPDATE public.profiles
@@ -2798,8 +2709,6 @@ BEGIN
 
   PERFORM set_config('app.bypass_columns', '', true);
 
-  -- Direct INSERT (skips assert_internal_role gate which would reject authenticated callers).
-  -- This RPC is SECURITY DEFINER owned by postgres, so INSERT privilege is held.
   INSERT INTO public.audit_logs (
     user_id, action, entity_type, entity_id, before_data, after_data
   ) VALUES (
@@ -2841,7 +2750,6 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
-  -- Validate value matches declared type
   v_json_type := jsonb_typeof(p_value);
   CASE p_value_type
     WHEN 'string' THEN
@@ -2860,7 +2768,7 @@ BEGIN
           USING ERRCODE = '22023';
       END IF;
     WHEN 'json' THEN
-      NULL; -- any valid JSON is fine
+      NULL;
     ELSE
       RAISE EXCEPTION 'Invalid value_type: must be string, integer, boolean, or json'
         USING ERRCODE = '22023';
@@ -2901,15 +2809,11 @@ DECLARE
   v_app_role      text;
   v_result        json;
 BEGIN
-  -- Defense-in-depth: only service_role may pass an explicit p_actor_id.
-  -- Any other role attempting to spoof an actor must use their JWT identity.
   IF p_actor_id IS NOT NULL AND (SELECT auth.role()) <> 'service_role' THEN
     RAISE EXCEPTION 'p_actor_id can only be set by service_role callers'
       USING ERRCODE = '42501';
   END IF;
 
-  -- Service-role callers (server actions, Edge Functions) pass the
-  -- verified admin id directly. Other callers fall back to the JWT.
   v_uid := COALESCE(p_actor_id, (SELECT auth.uid()));
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Not authenticated' USING ERRCODE = '28000';
@@ -4841,6 +4745,4 @@ CREATE POLICY "temp_select" ON "storage"."objects" FOR SELECT TO "authenticated"
 CREATE POLICY "temp_update" ON "storage"."objects" FOR UPDATE TO "authenticated" USING ((("bucket_id" = 'temp'::"text") AND (("storage"."foldername"("name"))[1] = (( SELECT "auth"."uid"() AS "uid"))::"text"))) WITH CHECK ((("bucket_id" = 'temp'::"text") AND (("storage"."foldername"("name"))[1] = (( SELECT "auth"."uid"() AS "uid"))::"text")));
 
 
--- Restore search_path for seed.sql: the pg_dump header sets search_path='' (session-level)
--- which would make unqualified table references in seed.sql fail if the CLI reuses the session.
 RESET search_path;

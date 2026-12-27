@@ -1,0 +1,27 @@
+{
+  "apps/web/app/(auth)/update-password/page.tsx": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "apps/web/lib/supabase/proxy.ts": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "apps/web/lib/supabase/server.ts": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "apps/web/next.config.ts": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "supabase/functions/send-email-hook/index.ts": {
+    "local/no-comments": {
+      "count": 2
+    }
+  }
+}

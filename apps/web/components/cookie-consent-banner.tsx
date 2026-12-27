@@ -10,20 +10,18 @@ import {
   subscribeToConsentChanges,
   CONSENT_GRANTED_EVENT,
 } from "@/lib/consent";
+import { keepFocusOnPress } from "@/lib/keep-focus-on-press";
 
-/** Fixed bottom banner for GDPR/CCPA cookie consent. */
 export function CookieConsentBanner() {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    // Sync with external system (localStorage) — same pattern as theme-switcher
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- consent is only readable in the browser, after hydration
     if (getConsentStatus() === null) setVisible(true);
 
-    // Sync banner with cross-tab consent changes
     return subscribeToConsentChanges((status) => {
       if (status !== null) setVisible(false);
-      else setVisible(true); // Re-show if consent cleared (e.g., localStorage.clear())
+      else setVisible(true);
     });
   }, []);
 
@@ -31,14 +29,14 @@ export function CookieConsentBanner() {
 
   function accept() {
     const saved = setConsentStatus("granted");
-    if (!saved) return; // Keep banner visible if localStorage write failed
+    if (!saved) return;
     window.dispatchEvent(new Event(CONSENT_GRANTED_EVENT));
     setVisible(false);
   }
 
   function decline() {
     const saved = setConsentStatus("denied");
-    if (!saved) return; // Keep banner visible if localStorage write failed
+    if (!saved) return;
     setVisible(false);
   }
 
@@ -59,7 +57,7 @@ export function CookieConsentBanner() {
               Privacy policy
             </Link>
           </p>
-          <div className="flex shrink-0 justify-end gap-2">
+          <div className="flex shrink-0 justify-end gap-2" onMouseDown={keepFocusOnPress}>
             <Button variant="outline" size="sm" onClick={decline}>
               Decline
             </Button>

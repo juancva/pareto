@@ -1,13 +1,4 @@
 // @vitest-environment jsdom
-/**
- * Unit tests for lib/consent/index.ts
- * P1 — consent gating controls observability initialization for GDPR/CCPA compliance.
- * A broken consent gate means analytics fire before user consent.
- *
- * getConsentStatus: reads from localStorage, returns null for unknown values.
- * setConsentStatus: persists to localStorage, returns false on failure.
- * subscribeToConsentChanges: registers storage event listener for cross-tab sync.
- */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
@@ -22,8 +13,6 @@ describe("CONSENT_GRANTED_EVENT", () => {
     expect(CONSENT_GRANTED_EVENT).toBe("cookie-consent-granted");
   });
 });
-
-// ─── getConsentStatus ─────────────────────────────────────────────────────────
 
 describe("getConsentStatus", () => {
   beforeEach(() => localStorage.clear());
@@ -56,8 +45,6 @@ describe("getConsentStatus", () => {
   });
 });
 
-// ─── setConsentStatus ─────────────────────────────────────────────────────────
-
 describe("setConsentStatus", () => {
   beforeEach(() => localStorage.clear());
 
@@ -88,8 +75,6 @@ describe("setConsentStatus", () => {
     spy.mockRestore();
   });
 });
-
-// ─── subscribeToConsentChanges ────────────────────────────────────────────────
 
 describe("subscribeToConsentChanges", () => {
   let cleanup: (() => void) | null = null;
@@ -135,7 +120,6 @@ describe("subscribeToConsentChanges", () => {
     const callback = vi.fn();
     cleanup = subscribeToConsentChanges(callback);
 
-    // localStorage.clear() dispatches storage event with key=null
     fireStorageEvent(null, null);
 
     expect(callback).toHaveBeenCalledWith(null);
@@ -154,7 +138,7 @@ describe("subscribeToConsentChanges", () => {
     const callback = vi.fn();
     const unsubscribe = subscribeToConsentChanges(callback);
     unsubscribe();
-    cleanup = null; // already cleaned up
+    cleanup = null;
 
     fireStorageEvent("cookie-consent", "granted");
 
@@ -167,7 +151,7 @@ describe("subscribeToConsentChanges", () => {
 
     expect(() => {
       unsubscribe();
-      unsubscribe(); // second call should be safe
+      unsubscribe();
     }).not.toThrow();
   });
 });

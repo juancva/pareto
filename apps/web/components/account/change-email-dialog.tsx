@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useEffect, useState } from "react";
+import { useForm, type UseFormReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { isAuthError } from "@supabase/supabase-js";
+import { Mail } from "lucide-react";
 import { createClient } from "@repo/db";
-import { handleAuthError } from "@repo/db/errors";
-import { logAuthEvent } from "@/lib/auth/server-actions";
+import { errorText, toAppError, type AppErrorCode } from "@repo/db/errors";
 import { changeEmailWithCurrentSchema, type ChangeEmailWithCurrentValues } from "@repo/validators";
-import { AlertCircle, Mail } from "lucide-react";
+import { confirmCurrentPassword } from "@/lib/auth/confirm-current-password";
+import { reportFailure } from "@/lib/errors/report-failure";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -20,18 +20,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
+import { Form } from "@/components/ui/form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { PasswordInput } from "@/components/auth/password-input";
+import { AuthFormError } from "@/components/auth/auth-form-error";
+import { CurrentPasswordField } from "@/components/auth/current-password-field";
+import { EmailField } from "@/components/auth/email-field";
 
 interface ChangeEmailDialogProps {
   currentEmail: string;
@@ -39,16 +32,35 @@ interface ChangeEmailDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
+const FIELD_BY_CODE: Partial<Record<AppErrorCode, keyof ChangeEmailWithCurrentValues>> = {
+  wrong_current_password: "currentPassword",
+  email_exists: "email",
+  invalid_email: "email",
+};
+
+function isSameEmail(a: string, b: string): boolean {
+  return a.normalize("NFC").toLowerCase() === b.normalize("NFC").toLowerCase();
+}
+
+async function requestEmailChange(
+  currentEmail: string,
+  { currentPassword, email }: ChangeEmailWithCurrentValues,
+): Promise<void> {
+  await confirmCurrentPassword({ email: currentEmail, password: currentPassword });
+
+  const { error } = await createClient().auth.updateUser({ email });
+  if (error) throw toAppError(error);
+}
+
 export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEmailDialogProps) {
   const [pendingEmail, setPendingEmail] = useState<string | null>(null);
-  const doneRef = useRef<HTMLButtonElement>(null);
 
   const form = useForm<ChangeEmailWithCurrentValues>({
     resolver: zodResolver(changeEmailWithCurrentSchema),
+    mode: "onTouched",
     defaultValues: { currentPassword: "", email: "" },
   });
 
-  // Reset on close only when not mid-submit
   useEffect(() => {
     if (!open && !form.formState.isSubmitting) {
       form.reset();
@@ -57,168 +69,129 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
     }
   }, [open, form]);
 
-  // Move focus to Done so screen readers announce the success Alert reliably.
-  useEffect(() => {
-    if (pendingEmail && doneRef.current) doneRef.current.focus();
-  }, [pendingEmail]);
-
-  // Block close while submitting
   const handleOpenChange = (next: boolean) => {
     if (!next && form.formState.isSubmitting) return;
     onOpenChange(next);
   };
 
   const onSubmit = async (values: ChangeEmailWithCurrentValues) => {
-    // NFC + lowercase to match send-email function's email comparison.
-    const newNorm = values.email.normalize("NFC").toLowerCase();
-    const currentNorm = currentEmail.normalize("NFC").toLowerCase();
-    if (newNorm === currentNorm) {
-      form.setError("email", {
-        message: "New email must be different from your current address",
-      });
+    if (isSameEmail(values.email, currentEmail)) {
+      form.setError(
+        "email",
+        { message: "New email must be different from your current address" },
+        { shouldFocus: true },
+      );
       return;
     }
 
     try {
-      const supabase = createClient();
-
-      // Step 1: Re-auth with current password
-      const { error: reauthError } = await supabase.auth.signInWithPassword({
-        email: currentEmail,
-        password: values.currentPassword,
-      });
-      if (reauthError) {
-        logAuthEvent("email_reauth_failed").catch(() => {});
-        form.setError("currentPassword", { message: "Current password is incorrect" });
-        return;
-      }
-
-      // Step 2: Request email change (Supabase sends confirmation to new address)
-      const { error } = await supabase.auth.updateUser({ email: values.email });
-      if (error) throw error;
-
-      logAuthEvent("email_change_requested").catch(() => {});
+      await requestEmailChange(currentEmail, values);
       setPendingEmail(values.email);
     } catch (err: unknown) {
-      logAuthEvent("email_update_failed").catch(() => {});
-      if (isAuthError(err)) {
-        const code = err.code ?? "";
-        if (code === "email_exists") {
-          form.setError("email", { message: handleAuthError(err) });
-          return;
-        }
-      }
-      form.setError("root", { message: handleAuthError(err) });
+      const failure = reportFailure("change-email", err);
+      form.setError(
+        FIELD_BY_CODE[failure.code] ?? "root",
+        { message: errorText(failure) },
+        { shouldFocus: true },
+      );
     }
   };
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent>
-        {/* Title and description update on success so screen readers announce the right context.
-            The Alert in the success branch carries the detail; DialogDescription stays brief. */}
         <DialogHeader>
           <DialogTitle>{pendingEmail ? "Confirmation sent" : "Change email address"}</DialogTitle>
           {!pendingEmail && (
             <DialogDescription>Enter your new email address below.</DialogDescription>
           )}
         </DialogHeader>
-
         {pendingEmail ? (
-          <div className="flex flex-col gap-4">
-            <Alert role="status">
-              <Mail className="h-4 w-4" aria-hidden="true" />
-              <AlertDescription id="email-change-success-description">
-                Check your email at <strong>{pendingEmail}</strong>. Your current address{" "}
-                <strong>{currentEmail}</strong> stays active until you confirm the change.
-              </AlertDescription>
-            </Alert>
-            <DialogFooter>
-              <Button
-                ref={doneRef}
-                type="button"
-                onClick={() => onOpenChange(false)}
-                aria-describedby="email-change-success-description"
-              >
-                Done
-              </Button>
-            </DialogFooter>
-          </div>
+          <ConfirmationSent
+            currentEmail={currentEmail}
+            pendingEmail={pendingEmail}
+            onDone={() => onOpenChange(false)}
+          />
         ) : (
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6" noValidate>
-              {form.formState.errors.root && (
-                <Alert variant="destructive" role="alert">
-                  <AlertCircle className="h-4 w-4" aria-hidden="true" />
-                  <AlertDescription>{form.formState.errors.root.message}</AlertDescription>
-                </Alert>
-              )}
-
-              <div className="flex flex-col gap-4">
-                <p className="text-muted-foreground text-sm">
-                  Current address:{" "}
-                  <span className="text-foreground font-medium">{currentEmail}</span>
-                </p>
-                <FormField
-                  control={form.control}
-                  name="email"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>New email address</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="email"
-                          autoComplete="email"
-                          autoFocus
-                          aria-required="true"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-
-              <Separator />
-
-              <div className="flex flex-col gap-4">
-                <FormField
-                  control={form.control}
-                  name="currentPassword"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Current password</FormLabel>
-                      <FormDescription>
-                        Just confirming it&rsquo;s you before we update your email.
-                      </FormDescription>
-                      <FormControl>
-                        <PasswordInput
-                          autoComplete="current-password"
-                          aria-required="true"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-
-              <DialogFooter>
-                <DialogClose asChild>
-                  <Button type="button" variant="outline">
-                    Cancel
-                  </Button>
-                </DialogClose>
-                <Button type="submit" disabled={form.formState.isSubmitting}>
-                  {form.formState.isSubmitting ? "Sending..." : "Change email"}
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
+          <NewEmailForm form={form} currentEmail={currentEmail} onSubmit={onSubmit} />
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function ConfirmationSent({
+  currentEmail,
+  pendingEmail,
+  onDone,
+}: {
+  currentEmail: string;
+  pendingEmail: string;
+  onDone: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-4">
+      <Alert role="status">
+        <Mail className="h-4 w-4" aria-hidden="true" />
+        <AlertDescription id="email-change-success-description">
+          We sent a link to <strong>{pendingEmail}</strong> and another to{" "}
+          <strong>{currentEmail}</strong>. You may need to open both to finish the change. Your
+          current address stays active until then.
+        </AlertDescription>
+      </Alert>
+      <DialogFooter>
+        <Button
+          type="button"
+          autoFocus
+          onClick={onDone}
+          aria-describedby="email-change-success-description"
+        >
+          Done
+        </Button>
+      </DialogFooter>
+    </div>
+  );
+}
+
+function NewEmailForm({
+  form,
+  currentEmail,
+  onSubmit,
+}: {
+  form: UseFormReturn<ChangeEmailWithCurrentValues>;
+  currentEmail: string;
+  onSubmit: (values: ChangeEmailWithCurrentValues) => Promise<void>;
+}) {
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6" noValidate>
+        <AuthFormError form={form} />
+        <div className="flex flex-col gap-4">
+          <p className="text-muted-foreground text-sm">
+            Current address: <span className="text-foreground font-medium">{currentEmail}</span>
+          </p>
+          <EmailField control={form.control} name="email" label="New email address" autoFocus />
+        </div>
+
+        <Separator />
+
+        <CurrentPasswordField
+          control={form.control}
+          name="currentPassword"
+          description="Just confirming it’s you before we update your email."
+        />
+
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button type="button" variant="outline">
+              Cancel
+            </Button>
+          </DialogClose>
+          <Button type="submit" disabled={form.formState.isSubmitting}>
+            {form.formState.isSubmitting ? "Sending..." : "Change email"}
+          </Button>
+        </DialogFooter>
+      </form>
+    </Form>
   );
 }

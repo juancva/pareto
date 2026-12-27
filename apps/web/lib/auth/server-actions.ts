@@ -1,93 +1,28 @@
 "use server";
 
 import { headers } from "next/headers";
-import { z } from "zod/v4";
-import { createClient } from "@/lib/supabase/server";
-import { logError, logAudit, logAnalytics } from "@/lib/logging";
-import {
-  AUDIT_ACTIONS,
-  AUTH_EVENT_ACTIONS,
-  ENTITY_TYPES,
-  type AuthEventAction,
-} from "@/lib/audit/types";
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
-import { getClientIp } from "@/lib/security/client-ip";
-import type { ConsentDocumentType } from "@repo/types/auth";
+import { recordShownConsent } from "@/lib/auth/record-consent";
 
-/** Runtime validation for consent document types. SSoT: DB CHECK constraint. */
-const consentDocumentTypeSchema = z.enum(["terms_of_service", "privacy_policy"]);
-const consentVersionSchema = z.string().min(1).max(50);
-
-/** Zod runtime gate built from the AUDIT_ACTIONS enum (single source of truth). */
-const authEventTypeSchema = z.enum([...AUTH_EVENT_ACTIONS] as [
-  AuthEventAction,
-  ...AuthEventAction[],
-]);
-
-const ANALYTICS_EVENTS: ReadonlySet<AuthEventAction> = new Set<AuthEventAction>([
-  AUDIT_ACTIONS.LOGIN,
-  AUDIT_ACTIONS.SIGNUP,
-]);
-
-/**
- * Records an auth event in audit_logs and analytics_events (login/signup only).
- * Resolves userId server-side from the session cookie (no client-controlled input).
- * Pre-auth events (password_reset_requested) log with null userId, which is expected.
- *
- * Security: TypeScript-typed parameters are not enforced at the network boundary
- * (Server Action endpoint receives JSON). Zod validation rejects arbitrary action
- * strings before they pollute audit_logs.action and analytics_events.event_name.
- */
-export async function logAuthEvent(type: unknown): Promise<void> {
-  const parsed = authEventTypeSchema.safeParse(type);
-  if (!parsed.success) {
-    void logError("logAuthEvent", "invalid_input", { received: typeof type });
-    return;
-  }
-  const eventType = parsed.data;
-
-  try {
-    const supabase = await createClient();
-    const { data } = await supabase.auth.getUser();
-    const userId = data.user?.id ?? null;
-
-    if (userId) {
-      void logAudit({ userId, action: eventType, entityType: ENTITY_TYPES.AUTH });
-    }
-    if (ANALYTICS_EVENTS.has(eventType)) {
-      void logAnalytics({ eventName: eventType, userId: userId ?? undefined });
-    }
-  } catch (err) {
-    logError("logAuthEvent", err instanceof Error ? err.message : String(err), {
-      type: eventType,
+export async function recordConsent(shownVersions: unknown) {
+  return withAction("auth.record_consent", { guard: "active" }, async ({ user }) => {
+    const failure = await recordShownConsent({
+      source: "action.auth.record_consent",
+      shownVersions: typeof shownVersions === "string" ? shownVersions : undefined,
+      userId: user.id,
+      requestHeaders: await headers(),
     });
-  }
+    return failure && actionFail(failure);
+  });
 }
 
-/**
- * Records user consent for a legal document (terms of service or privacy policy).
- * Uses server-side headers for real IP and user-agent (not spoofable from client).
- */
-export async function recordConsent(documentType: ConsentDocumentType, documentVersion: string) {
-  const parsedType = consentDocumentTypeSchema.safeParse(documentType);
-  if (!parsedType.success) return actionFail("invalid_input", "Invalid document type");
-
-  const parsedVersion = consentVersionSchema.safeParse(documentVersion);
-  if (!parsedVersion.success) return actionFail("invalid_input", "Invalid document version");
-
-  return withAction("auth.record_consent", { guard: "auth" }, async ({ supabase }) => {
-    const headerStore = await headers();
-    const ipAddress = getClientIp(headerStore);
-    const userAgent = (headerStore.get("user-agent") ?? "").slice(0, 512) || null;
-
-    const { error } = await supabase.rpc("record_consent", {
-      p_document_type: parsedType.data,
-      p_document_version: parsedVersion.data,
-      p_ip_address: ipAddress ?? undefined,
-      p_user_agent: userAgent ?? undefined,
-    });
-    if (error) throw error;
+export async function closeOtherSessions() {
+  return withAction("auth.close_other_sessions", {}, async ({ supabase }) => {
+    const { error } = await supabase.auth.signOut({ scope: "others" });
+    if (error) {
+      throw new Error(`Other sessions stayed open after an email change: ${error.message}`);
+    }
     return null;
   });
 }

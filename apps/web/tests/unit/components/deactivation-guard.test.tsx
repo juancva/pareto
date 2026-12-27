@@ -1,16 +1,3 @@
-/**
- * Unit tests for DeactivationGuard kick semantics.
- * The kick (toast + signOut + hard redirect) must fire exactly once per mount
- * even if the effect re-runs (late cache updates flipping isActive), and the
- * polling fallback must be wired into useProfile so a missed realtime
- * broadcast still deactivates the session (roadmap Phase 6B-5).
- *
- * @priority P1
- * @type Unit
- * @critical-path Yes
- * @runtime <1s
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render } from "@testing-library/react";
 
@@ -24,7 +11,7 @@ vi.mock("@repo/db", () => ({
   createClient: () => ({ auth: { signOut } }),
 }));
 vi.mock("@repo/hooks", () => ({
-  useProfile: (options?: unknown) => useProfileMock(options),
+  useProfile: useProfileMock,
 }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { error: toastError } }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
@@ -75,8 +62,6 @@ describe("DeactivationGuard", () => {
     const { rerender } = render(<DeactivationGuard />);
     await vi.waitFor(() => expect(locationReplace).toHaveBeenCalledTimes(1));
 
-    // A late cache update flips the dep (false -> true -> false), re-running
-    // the effect within the same mount; the kicked ref must latch.
     setProfile(true);
     rerender(<DeactivationGuard />);
     setProfile(false);
@@ -93,12 +78,5 @@ describe("DeactivationGuard", () => {
     render(<DeactivationGuard />);
 
     await vi.waitFor(() => expect(locationReplace).toHaveBeenCalledTimes(1));
-  });
-
-  it("wires the polling fallback into useProfile", () => {
-    setProfile(true);
-    render(<DeactivationGuard />);
-
-    expect(useProfileMock).toHaveBeenCalledWith({ pollIntervalMs: 10_000 });
   });
 });

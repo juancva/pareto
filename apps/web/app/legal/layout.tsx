@@ -18,8 +18,6 @@ export default async function LegalLayout({ children }: { children: React.ReactN
 
   return (
     <div className="flex min-h-svh flex-col">
-      {/* Live Refresh (Mechanism B), scoped: only /legal/* renders the
-          tag-cached legal pages, so the listener mounts here, not in root. */}
       <RealtimeRefreshListener channel="legal-pages-updates" event="legal_page_changed" />
       <Navbar
         logo={{ ...MARKETING_LOGO, title: appName }}
@@ -35,7 +33,7 @@ export default async function LegalLayout({ children }: { children: React.ReactN
           </Suspense>
         }
       />
-      <main id="main-content" className="mx-auto max-w-2xl flex-1 px-6 pt-8 pb-16">
+      <main id="main-content" className="mx-auto w-full max-w-2xl flex-1 px-6 pt-8 pb-16">
         <LegalNav />
         <article className="[&>p]:text-foreground space-y-4 [&>h1]:text-3xl [&>h1]:font-bold [&>h1]:tracking-tight [&>h2]:mt-8 [&>h2]:text-xl [&>h2]:font-semibold [&>p]:leading-relaxed">
           {children}

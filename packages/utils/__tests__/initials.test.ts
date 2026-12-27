@@ -35,12 +35,10 @@ describe("getInitials", () => {
   });
 
   it("should treat whitespace-only first name as empty and fall through", () => {
-    // whitespace trims to "", falls through to last name
     expect(getInitials("   ", "Rivera")).toBe("RI");
   });
 
   it("should treat whitespace-only last name as empty and fall through", () => {
-    // whitespace trims to "", falls through to email
     expect(getInitials("   ", "   ", "test@example.com")).toBe("T");
   });
 
@@ -49,7 +47,6 @@ describe("getInitials", () => {
   });
 
   it("should prefer both-names branch over single-name branch", () => {
-    // first name is 1 char — alone would return "A", but last name is present → "AD"
     expect(getInitials("A", "Diaz")).toBe("AD");
   });
 

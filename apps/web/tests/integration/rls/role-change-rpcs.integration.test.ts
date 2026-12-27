@@ -1,21 +1,13 @@
-/**
- * Organization and role RPCs: who may call them, and the audit row names the actor.
- *
- * @priority P0 - security-critical: privilege changes by a deactivated caller
- * @type Integration (real local Supabase)
- * @gate process.env.SUPABASE_INTEGRATION === "1"
- *
- * A deactivated user keeps a valid JWT until it expires, so the RPC itself has to
- * reject them. Env vars match multi-user-rls.integration.test.ts.
- */
-
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
+import { orgRoleOf, ownOrganizationId, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
-const SUPABASE_URL = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
+const SUPABASE_URL = suiteAddress("SUPABASE_URL");
 const PUBLISHABLE_KEY =
   process.env.SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH";
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
@@ -53,15 +45,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     if (error) throw new Error(`profile fixture update failed: ${error.message}`);
   }
 
-  async function orgRole(userId: string) {
-    const { data, error } = await admin
-      .from("profiles")
-      .select("org_role")
-      .eq("id", userId)
-      .single();
-    if (error) throw new Error(`org role lookup failed: ${error.message}`);
-    return data.org_role;
-  }
+  const orgRole = (userId: string) => orgRoleOf(admin, orgId, userId);
 
   async function latestAudit(action: string) {
     const { data, error } = await admin
@@ -95,22 +79,16 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
       createTestUser("other-owner"),
     ]);
 
-    const { data, error } = await admin
-      .from("profiles")
-      .select("organization_id")
-      .eq("id", owner.userId)
-      .single();
-    if (error) throw new Error(`owner org lookup failed: ${error.message}`);
-    orgId = data.organization_id;
-
-    await updateProfile(member.userId, { organization_id: orgId, org_role: "member" });
+    orgId = await ownOrganizationId(owner.client);
+    await setMembership(admin, orgId, member.userId, "member");
   });
 
-  afterAll(async () => {
-    for (const user of [owner, member, otherOwner]) {
-      if (user) await admin.auth.admin.deleteUser(user.userId);
-    }
-  });
+  afterAll(() =>
+    deleteTestColleagues(
+      admin,
+      [owner, member, otherOwner].map((user) => user?.userId),
+    ),
+  );
 
   it("records the caller, not the target, when an org role changes", async () => {
     const before = await auditCount();
@@ -122,7 +100,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     expect(error).toBeNull();
 
     expect(await auditCount()).toBe(before + 1);
-    const row = await latestAudit("user.role_changed");
+    const row = await latestAudit("organization.member_role_changed");
     expect(row.user_id).toBe(owner.userId);
     expect(row.entity_type).toBe("user");
     expect(row.entity_id).toBe(member.userId);
@@ -147,9 +125,40 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     expect(row.after_data).toEqual({ app_role: "admin" });
   });
 
+  it("cancels the links and codes sent to a user before they became an admin", async () => {
+    await updateProfile(owner.userId, { app_role: "admin" });
+    const email = `role-other-owner-${RUN_ID}@example.com`;
+    const newLink = async () => {
+      const { data, error } = await admin.auth.admin.generateLink({ type: "recovery", email });
+      if (error) throw new Error(`recovery link failed: ${error.message}`);
+      return data.properties;
+    };
+    const visitor = () =>
+      createClient(SUPABASE_URL, PUBLISHABLE_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      }).auth;
+    const before = await newLink();
+
+    const { error } = await owner.client.rpc("update_user_app_role", {
+      p_user_id: otherOwner.userId,
+      p_new_role: "admin",
+    });
+    expect(error).toBeNull();
+
+    const byLink = await visitor().verifyOtp({ type: "recovery", token_hash: before.hashed_token });
+    expect(byLink.error?.code).toBe("otp_expired");
+    const byCode = await visitor().verifyOtp({ type: "recovery", email, token: before.email_otp });
+    expect(byCode.error?.code).toBe("otp_expired");
+
+    const after = await newLink();
+    const fresh = await visitor().verifyOtp({ type: "recovery", token_hash: after.hashed_token });
+    expect(fresh.error).toBeNull();
+    await updateProfile(otherOwner.userId, { app_role: "standard" });
+  });
+
   it("rejects an org admin demoting an owner, even when another owner exists", async () => {
-    await updateProfile(otherOwner.userId, { organization_id: orgId, org_role: "owner" });
-    await updateProfile(member.userId, { org_role: "admin" });
+    await setMembership(admin, orgId, otherOwner.userId, "owner");
+    await setMembership(admin, orgId, member.userId, "admin");
 
     const { error } = await member.client.rpc("update_member_role", {
       p_user_id: otherOwner.userId,
@@ -172,7 +181,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
 
   it("rejects a plain member renaming the organization and allows an org admin", async () => {
     const rename = (user: TestUser, name: string) =>
-      user.client.rpc("update_my_organization_name", { p_name: name });
+      user.client.rpc("update_organization_name", { p_org_id: orgId, p_name: name });
 
     expect((await rename(otherOwner, "Renamed by member")).error?.code).toBe("42501");
 
@@ -182,6 +191,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
   });
 
   it("rejects a deactivated org owner whose session is still valid", async () => {
+    await setMembership(admin, orgId, otherOwner.userId, "owner");
     await updateProfile(owner.userId, {
       is_active: false,
       deactivated_at: new Date().toISOString(),

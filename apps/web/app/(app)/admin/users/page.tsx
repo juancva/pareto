@@ -25,18 +25,11 @@ export default async function AdminUsersPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  // requireRole is cached; the layout already called it, so this is a free
-  // re-read. Needed here to surface the current admin's id for the
-  // self-vs-other guard on the Reset password action.
   const { profile } = await requireRole("admin");
 
   const queryClient = getQueryClient();
   const supabase = await createClient();
 
-  // Read the SAME nuqs searchParams the table reads, so the prefetch queryKey
-  // matches the client useQuery. The shared parser map + toAdminUsersParams is
-  // the SSoT; if it drifted, the prefetch would land on a different cache slot
-  // and the client would skeleton + refetch.
   const params = toAdminUsersParams(await loadSearchParams(searchParams));
   await queryClient.prefetchQuery(adminUsersQueryOptions(supabase, params));
 

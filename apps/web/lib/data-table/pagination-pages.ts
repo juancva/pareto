@@ -1,7 +1,3 @@
-/**
- * Builds a 0-based page index sequence with gap markers for offset pagination UIs
- * (e.g. `1 … 4 5 6 … 20`). **`pageCount < 1`:** `[]`. **`pageCount === 1`:** `[0]` (single visible page chip).
- */
 export function getOffsetPaginationItems(
   pageIndex: number,
   pageCount: number,

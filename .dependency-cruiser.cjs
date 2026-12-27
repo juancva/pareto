@@ -1,25 +1,11 @@
-/**
- * Dependency-cruiser configuration for the Pareto monorepo.
- *
- * Resolves:
- *   - TypeScript via tsconfig.depcruise.json (flat, no workspace-package extends)
- *   - The @/ path alias -> apps/web/ (via tsconfig paths + enhancedResolveOptions.alias)
- *   - packages/* workspace imports (via tsconfig paths)
- *
- * Excludes: node_modules, build output (.next, dist), test files, Supabase Deno fns.
- *
- * Used by /clarity-census skill for indirection metrics (ADR-0114).
- */
-
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
   forbidden: [
-    // --------------- Architecture rules ---------------
     {
       name: "no-circular",
-      severity: "warn",
+      severity: "error",
       comment: "Circular dependencies make flow-tracing unreliable.",
-      from: {},
+      from: { pathNot: "^apps/web/components/ui/" },
       to: { circular: true },
     },
     {
@@ -49,53 +35,49 @@ module.exports = {
       comment: "Only import packages listed in a package.json.",
       from: { pathNot: "^node_modules" },
       to: {
-        dependencyTypes: [
-          "npm-no-pkg",
-          "npm-unknown",
-        ],
+        dependencyTypes: ["npm-no-pkg", "npm-unknown"],
       },
     },
     {
-      // Deps point INWARD: shared packages/* must never import app code.
-      // A packages/* file reaching into apps/* inverts the dependency direction
       name: "packages-no-apps",
       severity: "error",
       comment: "packages/* must not import from apps/* — dependencies point inward.",
       from: { path: "^packages/" },
       to: { path: "^apps/" },
     },
+    {
+      name: "package-internals-from-app",
+      severity: "error",
+      comment: "Import a package through its entry points, never its internal folders.",
+      from: { pathNot: "^packages/" },
+      to: { path: "^packages/[^/]+/src/[^/]+/" },
+    },
+    {
+      name: "package-internals-across-packages",
+      severity: "error",
+      comment: "Import another package through its entry points, never its internal folders.",
+      from: { path: "^packages/([^/]+)/" },
+      to: { path: "^packages/[^/]+/src/[^/]+/", pathNot: "^packages/$1/" },
+    },
   ],
 
   options: {
-    /* ---- Module systems ---- */
     moduleSystems: ["es6", "cjs", "tsd"],
 
-    /* ---- TypeScript ---- */
     tsConfig: {
-      // Flat tsconfig (no workspace-package extends) at repo root.
-      // Inlines all @repo/* paths and the @/ alias.
-      // apps/web/tsconfig.json was NOT used directly because it extends
-      // "@repo/config/typescript/nextjs" (a workspace package that depcruise
-      // cannot resolve via TS compiler when running at the repo root).
       fileName: "tsconfig.depcruise.json",
     },
 
-    // Follow type-only imports (import type {...}) before TS compilation.
     tsPreCompilationDeps: true,
 
-    /* ---- Exclusions ---- */
     exclude: {
       path: [
-        // Build output
         "\\.next",
         "/dist/",
         "\\.turbo",
         "/build/",
-        // Dependencies (followed shallowly via doNotFollow below)
         "node_modules",
-        // Deno / Supabase Edge Functions
         "supabase/functions",
-        // Test, storybook, type-gen files
         "\\.test\\.(ts|tsx|js)$",
         "\\.spec\\.(ts|tsx|js)$",
         "\\.stories\\.(ts|tsx)$",
@@ -104,37 +86,22 @@ module.exports = {
       ],
     },
 
-    /* ---- Don't recurse into node_modules ---- */
     doNotFollow: {
       path: "node_modules",
-      dependencyTypes: [
-        "npm",
-        "npm-dev",
-        "npm-optional",
-        "npm-peer",
-        "npm-bundled",
-        "npm-no-pkg",
-      ],
+      dependencyTypes: ["npm", "npm-dev", "npm-optional", "npm-peer", "npm-bundled", "npm-no-pkg"],
     },
 
-    /* ---- Enhanced resolver (webpack-resolve compatible) ---- */
     enhancedResolveOptions: {
       exportsFields: ["exports"],
       conditionNames: ["import", "require", "node", "default", "types"],
       extensions: [".ts", ".tsx", ".mjs", ".js", ".d.ts", ".cjs"],
       mainFields: ["main", "types", "typings"],
-      // NOTE: @/ alias resolution comes from tsconfig.depcruise.json paths entry
-      // "@/*": ["./apps/web/*"]. No extra alias map needed here; depcruise reads
-      // tsConfig.fileName and follows paths entries automatically.
     },
 
-    /* ---- Metrics (fan-in/out used by clarity-census) ---- */
     metrics: true,
 
-    /* ---- Performance ---- */
-    skipAnalysisNotInRules: false, // must be false to get full metrics in JSON output
+    skipAnalysisNotInRules: false,
 
-    /* ---- Reporter options ---- */
     reporterOptions: {
       dot: {
         collapsePattern: "node_modules/(?:@[^/]+/[^/]+|[^/]+)",

@@ -2,20 +2,13 @@
   "name": "pareto",
   "private": true,
   "scripts": {
-    "preinstall": "npx only-allow pnpm",
     "dev": "turbo run dev --filter=@repo/web",
     "dev:start": "./scripts/dev-start.sh",
-    "dev:fresh": "rm -rf apps/web/.next && pnpm dev",
-    "clean:next": "rm -rf apps/web/.next",
     "build": "turbo run build",
     "start": "turbo run start --filter=@repo/web",
-    "lint": "turbo run lint",
+    "lint": "eslint . --max-warnings 0 --cache --cache-location node_modules/.cache/eslint/",
     "test": "turbo run test",
-    "test:critical": "turbo run test:critical",
-    "test:pr": "turbo run test:pr",
-    "test:ci": "turbo run test:ci",
-    "test:all": "turbo run test:all",
-    "test:functions": "deno test --allow-env --allow-net --allow-read --node-modules-dir=auto --no-check supabase/functions/",
+    "test:functions": "deno test --config supabase/functions/deno.json --no-lock --allow-env --allow-net --allow-read --node-modules-dir=none supabase/functions/",
     "restore": "pnpm install --frozen-lockfile",
     "email:status": "bash scripts/email-mode.sh status",
     "email:mailpit": "bash scripts/email-mode.sh mailpit",
@@ -26,23 +19,25 @@
     "supabase:reset": "supabase db reset",
     "supabase:migration:new": "supabase migration new",
     "supabase:migration:up": "supabase migration up",
-    "supabase:db:diff": "supabase db diff",
-    "supabase:db:push": "supabase db push",
-    "supabase:db:lint": "supabase db lint",
-    "supabase:gen:types": "supabase gen types typescript --local > packages/types/src/database.types.ts && cp packages/types/src/database.types.ts supabase/functions/_shared/database.types.ts",
+    "supabase:gen:types": "bash scripts/gen-types.sh",
     "typecheck": "turbo run typecheck",
-    "typecheck:web": "turbo run typecheck --filter=@repo/web",
     "depcruise": "depcruise --config .dependency-cruiser.cjs",
     "depcruise:check": "depcruise --config .dependency-cruiser.cjs --output-type err apps/web packages",
-    "depcruise:metrics": "bash scripts/depcruise-run.sh",
-    "prepare": "husky"
+    "prepare": "husky",
+    "knip": "knip"
   },
   "devDependencies": {
     "dependency-cruiser": "^17.4.3",
+    "eslint": "^9",
+    "eslint-config-next": "16.5.3",
     "husky": "^9.1.7",
-    "tsx": "^4.19.2",
-    "turbo": "latest",
-    "typescript": "^5"
+    "knip": "^6.57.0",
+    "lint-staged": "^16.4.0",
+    "prettier": "^3.8.1",
+    "prettier-plugin-tailwindcss": "^0.8.0",
+    "turbo": "2.11.17",
+    "typescript": "^5",
+    "vite": "^8.1.7"
   },
   "pnpm": {
     "overrides": {
@@ -50,16 +45,22 @@
       "picomatch": ">=4.0.4",
       "esbuild": ">=0.28.1",
       "shell-quote": "^1.11.0",
-      "cross-spawn": "^7.1.0"
+      "cross-spawn": "^7.1.0",
+      "baseline-browser-mapping": "^2.11.0",
+      "@babel/core": "^7.29.6",
+      "ws": "^8.23.0",
+      "brace-expansion@1": "^1.1.21",
+      "postcss-selector-parser@6": "^6.1.6",
+      "semver@7": "^7.8.6"
     }
   },
   "engines": {
     "node": ">=22"
   },
-  "packageManager": "pnpm@10.11.0",
+  "packageManager": "pnpm@10.34.10",
   "lint-staged": {
-    "*.{ts,tsx}": [
-      "eslint --fix",
+    "*.{ts,tsx,js,mjs}": [
+      "eslint --fix --max-warnings 0 --no-warn-ignored",
       "prettier --write"
     ],
     "*.{json,md,css}": [

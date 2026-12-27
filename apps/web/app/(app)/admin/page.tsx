@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 
 import { ADMIN_ROUTES } from "@/lib/routes";
 
-// Redirect-only route: never indexed (no user-facing content of its own).
 export const metadata: Metadata = {
   title: "Admin",
   robots: { index: false, follow: false },

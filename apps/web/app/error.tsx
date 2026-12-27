@@ -3,10 +3,6 @@
 import { useReportBoundaryError } from "@/lib/hooks/use-report-boundary-error";
 import { ErrorState } from "@/components/error-state";
 
-/**
- * Detect stale-deploy chunk errors (e.g. user on old JS bundle after a deploy).
- * These manifest as ChunkLoadError or "Loading chunk ... failed" messages.
- */
 function isChunkError(error: Error): boolean {
   return (
     error.name === "ChunkLoadError" ||
@@ -17,16 +13,16 @@ function isChunkError(error: Error): boolean {
 
 export default function Error({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
-  useReportBoundaryError(error);
+  const description = useReportBoundaryError(error);
 
   if (isChunkError(error)) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center">
+      <div className="flex min-h-dvh flex-col items-center justify-center px-4">
         <ErrorState
           title="App updated"
           description="A new version is available. Please refresh the page."
@@ -37,8 +33,8 @@ export default function Error({
   }
 
   return (
-    <div className="flex min-h-[50vh] flex-col items-center justify-center">
-      <ErrorState onRetry={reset} />
+    <div className="flex min-h-[50vh] flex-col items-center justify-center px-4">
+      <ErrorState description={description} onRetry={retry} />
     </div>
   );
 }

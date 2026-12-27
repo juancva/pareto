@@ -1,18 +1,4 @@
-/**
- * Unit tests for packages/storage/src/file.ts
- * P2 — storage utility coverage.
- *
- * Mocks only external seams: @repo/db (supabase client) and
- * browser-image-compression (the npm dependency). Internal _internal/
- * modules run with real implementations; image tests use real magic bytes
- * so validateImageMagicBytes exercises actual byte-inspection logic.
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
-
-// ----------------------------------------------------------------
-// Mocks — must be hoisted before any import that pulls the module
-// ----------------------------------------------------------------
 
 const mockInvoke = vi.fn();
 const mockUploadToSignedUrl = vi.fn();
@@ -27,40 +13,41 @@ vi.mock("@repo/db", () => ({
   }),
 }));
 
-// Mock at the external npm seam; compressImage wraps this internally.
 vi.mock("browser-image-compression", () => ({
   default: vi.fn((file: File) => Promise.resolve(file)),
 }));
 
-// ----------------------------------------------------------------
-// Helpers
-// ----------------------------------------------------------------
-
 import { makeJpegFile, makePngFile } from "./_internal/test-helpers";
 
-function makeFile(
-  name = "document.pdf",
-  type = "application/pdf",
-  sizeBytes = 1024,
-): File {
+function httpError(context: Response): Error {
+  const error = new Error("Edge Function returned a non-2xx status code");
+  return Object.assign(error, { name: "FunctionsHttpError", context });
+}
+
+function refusal(code: string, status: number) {
+  const envelope = { data: null, error: { code, message: "Text of the function" } };
+  return { data: null, error: httpError(new Response(JSON.stringify(envelope), { status })) };
+}
+
+function makeFile(name = "document.pdf", type = "application/pdf", sizeBytes = 1024): File {
   const content = new Uint8Array(sizeBytes);
   return new File([content], name, { type });
 }
 
-// ----------------------------------------------------------------
-// Import after mocks
-// ----------------------------------------------------------------
-
 import imageCompression from "browser-image-compression";
-import { uploadFile, linkFile, deleteFile } from "./file";
+import { uploadFile as uploadFileWith, deleteFile, type UploadFileOptions } from "./file";
 
-// ----------------------------------------------------------------
-// uploadFile
-// ----------------------------------------------------------------
+const ENTITY = { type: "documents", id: "33333333-3333-4333-8333-333333333333" };
+const uploadFile = (file: File, options: Partial<UploadFileOptions> = {}) =>
+  uploadFileWith(file, { entity: ENTITY, ...options });
+
+const confirmed = { data: { data: { confirmed: true }, error: null }, error: null };
 
 describe("uploadFile", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
+    vi.mocked(imageCompression).mockImplementation((file: File) => Promise.resolve(file));
+    mockInvoke.mockResolvedValue(confirmed);
     mockStorageFrom.mockReturnValue({ uploadToSignedUrl: mockUploadToSignedUrl });
   });
 
@@ -84,12 +71,9 @@ describe("uploadFile", () => {
         body: expect.objectContaining({ bucket: "files", mimeType: "application/pdf" }),
       }),
     );
-    expect(mockUploadToSignedUrl).toHaveBeenCalledWith(
-      "uid/general/abc.pdf",
-      "tok123",
-      file,
-      { contentType: "application/pdf" },
-    );
+    expect(mockUploadToSignedUrl).toHaveBeenCalledWith("uid/general/abc.pdf", "tok123", file, {
+      contentType: "application/pdf",
+    });
   });
 
   it("rejects unsupported MIME type before any network call", async () => {
@@ -101,15 +85,13 @@ describe("uploadFile", () => {
   it("rejects empty file before any network call", async () => {
     const file = makeFile("empty.pdf", "application/pdf", 0);
     Object.defineProperty(file, "size", { value: 0 });
-    // file.ts:86-87 short-circuits with "File is empty." BEFORE the size
-    // guard runs; the "smaller than" assertion belongs to the oversize case.
     await expect(uploadFile(file)).rejects.toThrow("empty");
     expect(mockInvoke).not.toHaveBeenCalled();
   });
 
   it("rejects oversized file before any network call", async () => {
     const file = makeFile("big.pdf", "application/pdf", 1024);
-    Object.defineProperty(file, "size", { value: 60 * 1024 * 1024 }); // 60 MB
+    Object.defineProperty(file, "size", { value: 60 * 1024 * 1024 });
     await expect(uploadFile(file)).rejects.toThrow("smaller than");
     expect(mockInvoke).not.toHaveBeenCalled();
   });
@@ -156,7 +138,6 @@ describe("uploadFile", () => {
     });
     mockUploadToSignedUrl.mockResolvedValueOnce({ error: null });
 
-    // Plain Uint8Array, no magic bytes — would fail image validation if checked
     const file = makeFile("doc.pdf", "application/pdf", 512);
     const result = await uploadFile(file);
 
@@ -208,23 +189,31 @@ describe("uploadFile", () => {
     expect(imageCompression).not.toHaveBeenCalled();
   });
 
-  it("throws user-friendly message when EF returns an error envelope", async () => {
+  it.each([
+    ["invalid_mime", 400, "file_type_unsupported"],
+    ["rate_limit_exceeded", 429, "rate_limited"],
+    ["signed_url_failed", 500, "unavailable"],
+  ])("explains the %s that the function answers with status %i", async (code, status, expected) => {
+    mockInvoke.mockResolvedValueOnce(refusal(code, status));
+
+    const file = makeFile("doc.pdf", "application/pdf", 512);
+    await expect(uploadFile(file)).rejects.toMatchObject({ code: expected });
+  });
+
+  it("falls back to the general text when the failure has no envelope to read", async () => {
     mockInvoke.mockResolvedValueOnce({
-      data: {
-        data: null,
-        error: { code: "invalid_mime", message: "This file type is not allowed." },
-      },
-      error: null,
+      data: null,
+      error: httpError(new Response("<html>Bad gateway</html>", { status: 502 })),
     });
 
     const file = makeFile("doc.pdf", "application/pdf", 512);
-    await expect(uploadFile(file)).rejects.toThrow("This file type is not allowed.");
+    await expect(uploadFile(file)).rejects.toMatchObject({ code: "unexpected" });
   });
 
   it("throws user-friendly message when EF invoke itself errors", async () => {
     mockInvoke.mockResolvedValueOnce({
       data: null,
-      error: { message: "FunctionsFetchError: Failed to fetch" },
+      error: { name: "FunctionsFetchError", message: "Failed to send a request" },
     });
 
     const file = makeFile("doc.pdf", "application/pdf", 512);
@@ -240,7 +229,7 @@ describe("uploadFile", () => {
       error: null,
     });
     mockUploadToSignedUrl.mockResolvedValueOnce({
-      error: { message: "Payload too large", status: 413 },
+      error: { message: "The object exceeded the maximum size", statusCode: "413" },
     });
 
     const file = makeFile("doc.pdf", "application/pdf", 512);
@@ -264,102 +253,117 @@ describe("uploadFile", () => {
     expect(mockStorageFrom).toHaveBeenCalledWith("temp");
   });
 
-  it("passes entityType to the EF body", async () => {
+  it("links the file to its record only after storage accepted it", async () => {
     mockInvoke.mockResolvedValueOnce({
-      data: { data: { token: "tok", path: "uid/invoices/x.pdf", fileId: "f2" }, error: null },
+      data: { data: { token: "tok", path: "uid/documents/x.pdf", fileId: "f2" }, error: null },
       error: null,
     });
     mockUploadToSignedUrl.mockResolvedValueOnce({ error: null });
 
-    const file = makeFile("invoice.pdf", "application/pdf", 512);
-    await uploadFile(file, { entityType: "invoices" });
+    await uploadFile(makeFile("Año 1.pdf"));
 
-    expect(mockInvoke).toHaveBeenCalledWith(
-      "storage-create-upload-url",
-      expect.objectContaining({
-        body: expect.objectContaining({ entityType: "invoices" }),
-      }),
-    );
+    expect(mockInvoke.mock.calls).toEqual([
+      [
+        "storage-create-upload-url",
+        {
+          body: {
+            bucket: "files",
+            fileName: "Año 1.pdf",
+            mimeType: "application/pdf",
+            fileSize: 1024,
+            entityType: ENTITY.type,
+          },
+        },
+      ],
+      [
+        "storage-confirm-file",
+        { body: { fileId: "f2", entityType: ENTITY.type, entityId: ENTITY.id } },
+      ],
+    ]);
+    const [, confirmation = 0] = mockInvoke.mock.invocationCallOrder;
+    expect(mockUploadToSignedUrl.mock.invocationCallOrder[0]).toBeLessThan(confirmation);
   });
 
-  it("retries uploadToSignedUrl on transient failure and succeeds on second attempt", async () => {
-    vi.useFakeTimers();
+  it("does not link a file that storage refused", async () => {
     mockInvoke.mockResolvedValueOnce({
-      data: {
-        data: { token: "tok", path: "uid/general/retry.pdf", fileId: "retry-uuid" },
+      data: { data: { token: "tok", path: "uid/documents/x.pdf", fileId: "f2" }, error: null },
+      error: null,
+    });
+    mockUploadToSignedUrl.mockResolvedValueOnce({ error: { statusCode: "413" } });
+
+    await expect(uploadFile(makeFile())).rejects.toMatchObject({ code: "file_too_large" });
+    expect(mockInvoke).toHaveBeenCalledOnce();
+  });
+
+  it("sends the original name even when the photo is compressed to another file", async () => {
+    vi.mocked(imageCompression).mockResolvedValue(new File(["x"], "blob", { type: "image/webp" }));
+    await uploadFile(makeJpegFile("Playa.jpg")).catch(() => undefined);
+
+    expect(mockInvoke.mock.calls[0]?.[1].body).toMatchObject({
+      fileName: "Playa.jpg",
+      mimeType: "image/webp",
+    });
+  });
+
+  it.each([
+    ["upload_incomplete", "upload_incomplete"],
+    ["already_confirmed_different", "conflict"],
+    ["not_found", "not_found"],
+  ])("explains the %s that the last step answers", async (code, expected) => {
+    mockInvoke
+      .mockResolvedValueOnce({
+        data: { data: { token: "tok", path: "uid/documents/x.pdf", fileId: "f2" }, error: null },
         error: null,
-      },
-      error: null,
+      })
+      .mockResolvedValueOnce(refusal(code, 409));
+    mockUploadToSignedUrl.mockResolvedValueOnce({ error: null });
+
+    await expect(uploadFile(makeFile())).rejects.toMatchObject({ code: expected });
+  });
+
+  describe("when the upload answers with a failure", () => {
+    const answer = (statusCode: string) => ({
+      error: Object.assign(new Error("raw"), { status: 400, statusCode }),
     });
-    // First attempt: simulated network drop (plain Error, no status -> retryable).
-    // Second attempt: success.
-    mockUploadToSignedUrl
-      .mockRejectedValueOnce(new Error("network down"))
-      .mockResolvedValueOnce({ error: null });
 
-    const file = makeFile("retry.pdf", "application/pdf", 512);
-    const promise = uploadFile(file);
-    // Advance past the 1s retry delay (UPLOAD_RETRY_DELAYS_MS[0]).
-    await vi.advanceTimersByTimeAsync(1100);
-    const result = await promise;
+    async function uploadThrough(...answers: unknown[]) {
+      vi.useFakeTimers();
+      mockInvoke.mockResolvedValueOnce({
+        data: { data: { token: "tok", path: "uid/general/a.pdf", fileId: "f-uuid" }, error: null },
+        error: null,
+      });
+      for (const each of answers) mockUploadToSignedUrl.mockResolvedValueOnce(each);
+      const outcome = uploadFile(makeFile()).catch((error: unknown) => error);
+      await vi.runAllTimersAsync();
+      vi.useRealTimers();
+      return outcome;
+    }
 
-    expect(result.fileId).toBe("retry-uuid");
-    expect(mockUploadToSignedUrl).toHaveBeenCalledTimes(2);
-    vi.useRealTimers();
+    it("tries again when the storage service was down", async () => {
+      expect(await uploadThrough(answer("503"), { error: null })).toMatchObject({
+        fileId: "f-uuid",
+      });
+      expect(mockUploadToSignedUrl).toHaveBeenCalledTimes(2);
+    });
+
+    it("accepts that an earlier attempt already stored the file", async () => {
+      expect(await uploadThrough(answer("503"), answer("409"))).toMatchObject({
+        fileId: "f-uuid",
+      });
+    });
+
+    it("does not repeat a request that the storage refused", async () => {
+      expect(await uploadThrough(answer("403"))).toMatchObject({ code: "forbidden" });
+      expect(mockUploadToSignedUrl).toHaveBeenCalledOnce();
+    });
+
+    it("gives up after the last attempt", async () => {
+      const down = answer("503");
+      expect(await uploadThrough(down, down, down)).toMatchObject({ cause: down.error });
+      expect(mockUploadToSignedUrl).toHaveBeenCalledTimes(3);
+    });
   });
 });
-
-// ----------------------------------------------------------------
-// linkFile
-// ----------------------------------------------------------------
-
-describe("linkFile", () => {
-  beforeEach(() => vi.clearAllMocks());
-
-  it("resolves when EF returns no error", async () => {
-    mockInvoke.mockResolvedValueOnce({
-      data: { data: { confirmed: true }, error: null },
-      error: null,
-    });
-
-    await expect(
-      linkFile("file-uuid", { type: "documents", id: "entity-uuid" }),
-    ).resolves.toBeUndefined();
-
-    expect(mockInvoke).toHaveBeenCalledWith(
-      "storage-confirm-file",
-      expect.objectContaining({
-        body: { fileId: "file-uuid", entityType: "documents", entityId: "entity-uuid" },
-      }),
-    );
-  });
-
-  it("throws user-friendly message when EF invoke errors", async () => {
-    mockInvoke.mockResolvedValueOnce({
-      data: null,
-      error: { message: "Failed to fetch" },
-    });
-
-    await expect(linkFile("f-id", { type: "documents", id: "e-id" })).rejects.toThrow(
-      /Network error/i,
-    );
-  });
-
-  it("throws when EF returns error envelope", async () => {
-    mockInvoke.mockResolvedValueOnce({
-      data: { data: null, error: { code: "not_found", message: "File not found." } },
-      error: null,
-    });
-
-    await expect(linkFile("f-id", { type: "documents", id: "e-id" })).rejects.toThrow(
-      "File not found.",
-    );
-  });
-});
-
-// ----------------------------------------------------------------
-// deleteFile
-// ----------------------------------------------------------------
 
 describe("deleteFile", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -381,18 +385,15 @@ describe("deleteFile", () => {
   it("throws user-friendly message when EF invoke errors", async () => {
     mockInvoke.mockResolvedValueOnce({
       data: null,
-      error: { message: "Failed to fetch" },
+      error: { name: "FunctionsFetchError", message: "Failed to send a request" },
     });
 
     await expect(deleteFile("f-id")).rejects.toThrow(/Network error/i);
   });
 
   it("throws when EF returns error envelope", async () => {
-    mockInvoke.mockResolvedValueOnce({
-      data: { data: null, error: { code: "not_found", message: "File not found." } },
-      error: null,
-    });
+    mockInvoke.mockResolvedValueOnce(refusal("not_found", 404));
 
-    await expect(deleteFile("f-id")).rejects.toThrow("File not found.");
+    await expect(deleteFile("f-id")).rejects.toMatchObject({ code: "not_found" });
   });
 });

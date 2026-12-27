@@ -1,13 +1,10 @@
 import { describe, expect, it } from "vitest";
-import {
-  formatRelativeTime,
-  formatUpdatedAtPhrase,
-} from "../src/format-updated-at";
+import { formatRelativeTime, formatUpdatedAtPhrase } from "../src/format-updated-at";
 import { formatDateLong } from "../src/format-date";
 
 describe("formatDateLong", () => {
   it("uses long month name", () => {
-    expect(formatDateLong("2026-01-05T12:00:00.000Z")).toMatch(/January/);
+    expect(formatDateLong("2026-01-05T12:00:00.000Z", "UTC")).toMatch(/January/);
   });
 });
 
@@ -27,16 +24,16 @@ describe("formatRelativeTime", () => {
 describe("formatUpdatedAtPhrase", () => {
   it("returns null for null or empty", () => {
     expect(
-      formatUpdatedAtPhrase(null, { mode: "absolute", layout: "admin" }),
+      formatUpdatedAtPhrase(null, { mode: "absolute", layout: "admin", timeZone: "UTC" }),
     ).toBeNull();
     expect(
-      formatUpdatedAtPhrase("  ", { mode: "absolute", layout: "admin" }),
+      formatUpdatedAtPhrase("  ", { mode: "absolute", layout: "admin", timeZone: "UTC" }),
     ).toBeNull();
   });
 
   it("returns null for invalid ISO", () => {
     expect(
-      formatUpdatedAtPhrase("invalid", { mode: "absolute", layout: "admin" }),
+      formatUpdatedAtPhrase("invalid", { mode: "absolute", layout: "admin", timeZone: "UTC" }),
     ).toBeNull();
   });
 
@@ -44,6 +41,7 @@ describe("formatUpdatedAtPhrase", () => {
     const s = formatUpdatedAtPhrase("2026-03-10T18:30:00.000Z", {
       mode: "absolute",
       layout: "admin",
+      timeZone: "UTC",
       updatedBy: "Ada",
       now: new Date("2026-03-15T12:00:00.000Z"),
     });
@@ -54,6 +52,7 @@ describe("formatUpdatedAtPhrase", () => {
     const s = formatUpdatedAtPhrase("2026-03-10T18:30:00.000Z", {
       mode: "absolute",
       layout: "admin",
+      timeZone: "UTC",
       now: new Date("2026-03-15T12:00:00.000Z"),
     });
     expect(s).toMatch(/^Last updated on Mar 10, 2026,/);
@@ -64,6 +63,7 @@ describe("formatUpdatedAtPhrase", () => {
       mode: "absolute",
       absolutePreset: "dateLong",
       layout: "public",
+      timeZone: "UTC",
       now: new Date("2026-03-15T12:00:00.000Z"),
     });
     expect(s).toMatch(/^Last updated: \w+ \d+, 2026$/);
@@ -75,8 +75,8 @@ describe("formatUpdatedAtPhrase", () => {
     const s = formatUpdatedAtPhrase(then.toISOString(), {
       mode: "auto",
       layout: "admin",
+      timeZone: "UTC",
       now,
-      thresholdDays: 7,
     });
     expect(s).toMatch(/^Last updated /);
     expect(s).toMatch(/hour/);
@@ -88,8 +88,8 @@ describe("formatUpdatedAtPhrase", () => {
     const s = formatUpdatedAtPhrase(then.toISOString(), {
       mode: "auto",
       layout: "admin",
+      timeZone: "UTC",
       now,
-      thresholdDays: 7,
     });
     expect(s).toMatch(/^Last updated on Jan 1, 2026,/);
   });

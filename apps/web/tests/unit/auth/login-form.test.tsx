@@ -1,0 +1,104 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { AuthApiError } from "@supabase/supabase-js";
+
+const { mockSignIn, mockPush, address } = vi.hoisted(() => ({
+  mockSignIn: vi.fn(),
+  mockPush: vi.fn(),
+  address: { search: "" },
+}));
+
+vi.mock("@repo/db", () => ({
+  createClient: () => ({
+    auth: {
+      signInWithPassword: mockSignIn,
+      getClaims: async () => ({ data: { claims: { app_role: "user" } } }),
+    },
+  }),
+}));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: mockPush }),
+  useSearchParams: () => new URLSearchParams(address.search),
+}));
+vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
+vi.mock("@/components/auth/oauth-buttons", () => ({ OAuthButtons: () => null }));
+
+import { ERROR_TEXT } from "@repo/db/errors";
+import { LoginForm } from "@/components/auth/login-form";
+import { reportError } from "@/lib/observability";
+
+function openLogin(search = "") {
+  address.search = search;
+  render(<LoginForm shownVersions={null} />);
+}
+
+function logIn() {
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "maria@example.com" } });
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: "Str0ngPass!" } });
+  fireEvent.click(screen.getByRole("button", { name: "Login" }));
+}
+
+async function logInRefusedWith(error: AuthApiError) {
+  mockSignIn.mockResolvedValue({ error });
+  openLogin();
+  logIn();
+  return screen.findByRole("alert");
+}
+
+beforeEach(() => vi.clearAllMocks());
+
+describe("the reason in the address", () => {
+  it("closes the session of a deactivated account before it asks for a different one", () => {
+    openLogin("reason=deactivated");
+    expect(screen.getByRole("link", { name: "Sign in with a different account" })).toHaveAttribute(
+      "href",
+      "/logout",
+    );
+  });
+
+  it("says that the session ended, above a form that works", () => {
+    openLogin("reason=session-ended");
+    expect(screen.getByRole("alert")).toHaveTextContent("Your session ended");
+    expect(screen.getByRole("button", { name: "Login" })).toBeEnabled();
+  });
+
+  it.each(["", "reason=anything", "reason=constructor"])("adds nothing for %j", (search) => {
+    openLogin(search);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("an accepted login", () => {
+  it.each([
+    ["return-url=/portal/team", "/portal/team"],
+    ["return-url=https://evil.example", "/portal"],
+  ])("with %s opens %s", async (search, destination) => {
+    mockSignIn.mockResolvedValue({ error: null });
+    openLogin(search);
+    logIn();
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith(destination));
+    expect(mockSignIn).toHaveBeenCalledExactlyOnceWith({
+      email: "maria@example.com",
+      password: "Str0ngPass!",
+    });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("a refused login", () => {
+  it("reports a banned account and still answers like a wrong password", async () => {
+    const banned = new AuthApiError("User is banned", 400, "user_banned");
+    expect(await logInRefusedWith(banned)).toHaveTextContent(ERROR_TEXT.invalid_credentials);
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      banned,
+      expect.objectContaining({ source: "login", providerCode: "user_banned" }),
+    );
+  });
+
+  it("does not report a wrong password", async () => {
+    const wrong = new AuthApiError("Invalid login credentials", 400, "invalid_credentials");
+    expect(await logInRefusedWith(wrong)).toHaveTextContent(ERROR_TEXT.invalid_credentials);
+    expect(reportError).not.toHaveBeenCalled();
+  });
+});

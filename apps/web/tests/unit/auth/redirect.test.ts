@@ -1,24 +1,16 @@
-/**
- * Unit tests for validateRedirectUrl() and DEFAULT_AUTHENTICATED_ROUTE.
- * P0 — open redirect prevention is a security boundary.
- *
- * The function uses the URL parser to catch encoding tricks like %2F%2F
- * that bypass naive string checks.
- */
-
 import { describe, it, expect } from "vitest";
 import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 
 describe("DEFAULT_AUTHENTICATED_ROUTE", () => {
   it("is a valid internal path", () => {
-    expect(DEFAULT_AUTHENTICATED_ROUTE).toBe("/portal/dashboard");
+    expect(DEFAULT_AUTHENTICATED_ROUTE).toBe("/portal");
   });
 });
 
 describe("validateRedirectUrl", () => {
   describe("valid internal paths", () => {
     it("returns the path unchanged for a simple route", () => {
-      expect(validateRedirectUrl("/portal/dashboard")).toBe("/portal/dashboard");
+      expect(validateRedirectUrl("/portal")).toBe("/portal");
     });
 
     it("returns the path unchanged for a nested route", () => {
@@ -26,13 +18,11 @@ describe("validateRedirectUrl", () => {
     });
 
     it("preserves query params on a valid internal path", () => {
-      expect(validateRedirectUrl("/portal/dashboard?tab=billing")).toBe(
-        "/portal/dashboard?tab=billing",
-      );
+      expect(validateRedirectUrl("/portal?tab=billing")).toBe("/portal?tab=billing");
     });
 
     it("preserves fragment on a valid internal path", () => {
-      expect(validateRedirectUrl("/portal/dashboard#section")).toBe("/portal/dashboard#section");
+      expect(validateRedirectUrl("/portal#section")).toBe("/portal#section");
     });
 
     it("accepts the root path /", () => {
@@ -52,12 +42,10 @@ describe("validateRedirectUrl", () => {
     });
 
     it("returns default for protocol-relative URL (// prefix)", () => {
-      // //evil.com is parsed as an external host by the URL parser
       expect(validateRedirectUrl("//evil.com")).toBe(DEFAULT_AUTHENTICATED_ROUTE);
     });
 
     it("returns default for %2F%2F encoding trick (maps to // after decode)", () => {
-      // The URL parser decodes this to //evil.com which has host !== 'n'
       expect(validateRedirectUrl("%2F%2Fevil.com")).toBe(DEFAULT_AUTHENTICATED_ROUTE);
     });
 
@@ -76,6 +64,47 @@ describe("validateRedirectUrl", () => {
     it("returns default when url contains %0d (URL-encoded carriage return)", () => {
       expect(validateRedirectUrl("/path%0devil")).toBe(DEFAULT_AUTHENTICATED_ROUTE);
     });
+
+    it.each(["/.//evil.com", "/x/..//evil.com", "/%2e//evil.com"])(
+      "returns default when %s becomes another host after the browser resolves its dots",
+      (url) => {
+        expect(validateRedirectUrl(url)).toBe(DEFAULT_AUTHENTICATED_ROUTE);
+      },
+    );
+
+    it.each(["/./login", "/x/../login?return-url=/account"])(
+      "returns default when %s resolves to a sign-in page",
+      (url) => {
+        expect(validateRedirectUrl(url)).toBe(DEFAULT_AUTHENTICATED_ROUTE);
+      },
+    );
+
+    it.each([
+      "/logout",
+      "/logout/",
+      "/logout/now",
+      "/logout?x=1",
+      "/logout#x",
+      "/./logout",
+      "/portal/../logout",
+      "/portal/%2e%2e/logout",
+      "/%6cogout",
+      "/%6C%6F%67%6F%75%74",
+      "/logout%2Fnow",
+    ])("returns default for %s, which would end the session that just started", (url) => {
+      expect(validateRedirectUrl(url)).toBe(DEFAULT_AUTHENTICATED_ROUTE);
+    });
+
+    it.each(["/%6cogin", "/%2Fevil.com", "/portal/%"])("returns default for %s", (url) => {
+      expect(validateRedirectUrl(url)).toBe(DEFAULT_AUTHENTICATED_ROUTE);
+    });
+
+    it.each(["/logout-history", "/portal/logout", "/portal?from=/logout", "/portal/caf%C3%A9"])(
+      "keeps %s, which is another page",
+      (url) => {
+        expect(validateRedirectUrl(url)).toBe(url);
+      },
+    );
   });
 
   describe("null / empty / falsy inputs", () => {

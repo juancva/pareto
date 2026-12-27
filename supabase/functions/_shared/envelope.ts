@@ -1,13 +1,3 @@
-/**
- * Shared response-envelope helpers for Supabase Edge Functions.
- *
- * Every Edge Function MUST return:
- *   Success: { data, error: null } with HTTP 200
- *   Error:   { data: null, error: { code, message } } with HTTP 4xx/5xx
- *
- * SSoT: docs/standards/supabase-rpc-rls.md
- */
-
 import { corsHeaders } from "./cors.ts";
 
 export interface EnvelopeError {
@@ -34,21 +24,16 @@ function jsonHeaders(origin?: string | null): HeadersInit {
   };
 }
 
-/** Success envelope. Defaults to HTTP 200. Pass `origin` to include CORS headers. */
 export function envelopeOk<T>(
   data: T,
   init?: { status?: number; origin?: string | null },
 ): Response {
-  return new Response(
-    JSON.stringify({ data, error: null } satisfies EnvelopeSuccess<T>),
-    {
-      status: init?.status ?? 200,
-      headers: jsonHeaders(init?.origin),
-    },
-  );
+  return new Response(JSON.stringify({ data, error: null } satisfies EnvelopeSuccess<T>), {
+    status: init?.status ?? 200,
+    headers: jsonHeaders(init?.origin),
+  });
 }
 
-/** Error envelope. Status MUST be a 4xx/5xx. Pass `origin` to include CORS headers. */
 export function envelopeError(
   code: string,
   message: string,

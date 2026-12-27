@@ -1,24 +1,16 @@
-/**
- * Unit tests for lib/supabase/proxy.ts — the session-proxy middleware.
- * P0 deploy gate: every unauthenticated request to a protected route must redirect
- * to /login. Failures leave all protected pages wide open.
- *
- * Public surface tested:
- *   - isPublicRoute(pathname): route allowlist logic
- *   - PUBLIC_ROUTES, PUBLIC_FILES: exported constants
- *   - updateSession(request): session check + redirect/pass-through
- *
- * Mocking strategy:
- *   - @supabase/ssr createServerClient mocked at the JS SDK boundary
- *   - @/lib/env mocked so the t3-env validator does not require real env vars
- *   - next/server NextRequest/NextResponse used directly (real implementations)
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest, NextResponse } from "next/server";
+import { createServerClient } from "@supabase/ssr";
 
-const { mockGetClaims } = vi.hoisted(() => ({
+const { mockGetClaims, mockRpc, mockAfter } = vi.hoisted(() => ({
   mockGetClaims: vi.fn(),
+  mockRpc: vi.fn(),
+  mockAfter: vi.fn(),
+}));
+
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  after: mockAfter,
 }));
 
 vi.mock("@supabase/ssr", () => ({
@@ -26,10 +18,7 @@ vi.mock("@supabase/ssr", () => ({
     auth: {
       getClaims: mockGetClaims,
     },
-    // touch_user_activity fire-and-forget called inside updateSession on every
-    // authenticated non-public, non-API request. Mock returns a resolved promise
-    // so the .then(...) handler is a no-op in tests.
-    rpc: vi.fn(() => Promise.resolve({ error: null })),
+    rpc: mockRpc,
   })),
 }));
 
@@ -40,19 +29,12 @@ vi.mock("@/lib/env", () => ({
   },
 }));
 
-import {
-  isApiRoute,
-  isPublicRoute,
-  PUBLIC_ROUTES,
-  PUBLIC_FILES,
-  updateSession,
-} from "@/lib/supabase/proxy";
-import { MARKETING_PUBLIC_PREFIXES } from "@/lib/marketing/site-config";
+import { isApiRoute, isPublicRoute, PUBLIC_FILES, updateSession } from "@/lib/supabase/proxy";
 import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 
-function makeRequest(pathname: string): NextRequest {
+function makeRequest(pathname: string, method = "GET"): NextRequest {
   const url = new URL(`http://localhost:3000${pathname}`);
-  return new NextRequest(url.toString());
+  return new NextRequest(url.toString(), { method });
 }
 
 describe("isPublicRoute", () => {
@@ -70,7 +52,6 @@ describe("isPublicRoute", () => {
       "/sign-up",
       "/forgot-password",
       "/update-password",
-      "/sign-up-success",
       "/error",
       "/confirm",
       "/callback",
@@ -80,10 +61,6 @@ describe("isPublicRoute", () => {
       expect(isPublicRoute(route)).toBe(true);
     });
 
-    // Only PUBLIC_ROUTES (prefix-match: `/`, `/legal`, marketing) expose
-    // descendants. PUBLIC_AUTH_ROUTES are exact-match per the "descendant trap"
-    // closure (commit c4485c42, ADR slice 8). The companion regression suite
-    // for the auth-route side lives in `tests/unit/auth/proxy-public-routes.test.ts`.
     it.each(["/legal/terms", "/legal/privacy"])(
       "returns true for paths under a PUBLIC_ROUTES prefix: %s",
       (path) => {
@@ -100,16 +77,12 @@ describe("isPublicRoute", () => {
   });
 
   describe("protected routes", () => {
-    it("returns false for /portal/dashboard", () => {
-      expect(isPublicRoute("/portal/dashboard")).toBe(false);
+    it("returns false for /portal", () => {
+      expect(isPublicRoute("/portal")).toBe(false);
     });
 
     it("returns false for /admin/users", () => {
       expect(isPublicRoute("/admin/users")).toBe(false);
-    });
-
-    it("returns false for /account", () => {
-      expect(isPublicRoute("/account")).toBe(false);
     });
 
     it("returns false for /settings", () => {
@@ -134,32 +107,6 @@ describe("isPublicRoute", () => {
     });
   });
 
-  describe("MARKETING_PUBLIC_PREFIXES", () => {
-    // The template ships with MARKETING_ROUTES empty by default (see
-    // lib/marketing/site-config.ts). These tests assert integration once a
-    // fork adds at least one route; `it.skipIf` avoids false negatives on
-    // a fresh template.
-    const hasMarketingRoutes = MARKETING_PUBLIC_PREFIXES.length > 0;
-    const firstPrefix = MARKETING_PUBLIC_PREFIXES[0] ?? "";
-
-    it.skipIf(!hasMarketingRoutes)("returns true for the first marketing prefix", () => {
-      expect(isPublicRoute(firstPrefix)).toBe(true);
-    });
-
-    it.skipIf(!hasMarketingRoutes)(
-      "returns true for a path nested under a marketing prefix",
-      () => {
-        expect(isPublicRoute(`${firstPrefix}/getting-started`)).toBe(true);
-      },
-    );
-
-    it("includes all MARKETING_PUBLIC_PREFIXES in PUBLIC_ROUTES", () => {
-      for (const prefix of MARKETING_PUBLIC_PREFIXES) {
-        expect((PUBLIC_ROUTES as readonly string[]).includes(prefix)).toBe(true);
-      }
-    });
-  });
-
   describe("isApiRoute", () => {
     it("returns true for /api exact", () => {
       expect(isApiRoute("/api")).toBe(true);
@@ -180,17 +127,12 @@ describe("isPublicRoute", () => {
       expect(isApiRoute("/portal/api")).toBe(false);
     });
 
-    it("returns false for /portal/dashboard", () => {
-      expect(isApiRoute("/portal/dashboard")).toBe(false);
+    it("returns false for /portal", () => {
+      expect(isApiRoute("/portal")).toBe(false);
     });
   });
 
   describe("trailing slash edge cases", () => {
-    // /login itself is in PUBLIC_AUTH_ROUTES (exact-match). With the trailing
-    // slash it becomes a descendant, which under the post-ADR contract is no
-    // longer public — Next.js usually normalises `/login/` to `/login` before
-    // the proxy ever sees it, but if it ever does land here, the safe default
-    // is to require auth (closes the descendant trap).
     it("treats /login/ as a descendant of /login (auth required)", () => {
       expect(isPublicRoute("/login/")).toBe(false);
     });
@@ -213,12 +155,13 @@ describe("isPublicRoute", () => {
 describe("updateSession", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockRpc.mockResolvedValue({ error: null });
   });
 
   describe("authenticated session", () => {
     it("returns a NextResponse (passes through) when the user has claims", async () => {
       mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-123" } } });
-      const req = makeRequest("/portal/dashboard");
+      const req = makeRequest("/portal");
 
       const res = await updateSession(req);
 
@@ -229,7 +172,7 @@ describe("updateSession", () => {
 
     it("does not redirect an authenticated request to a protected route", async () => {
       mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-abc" } } });
-      const req = makeRequest("/portal/dashboard");
+      const req = makeRequest("/portal");
 
       const res = await updateSession(req);
 
@@ -237,10 +180,30 @@ describe("updateSession", () => {
     });
   });
 
+  it("keeps the server alive until the activity of the person is saved, without waiting for it", async () => {
+    let finishWrite!: (result: { error: null }) => void;
+    mockRpc.mockReturnValue(
+      new Promise((resolve) => {
+        finishWrite = resolve;
+      }),
+    );
+    mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-123" } } });
+
+    await updateSession(makeRequest("/portal"));
+
+    expect(mockAfter).toHaveBeenCalledOnce();
+    const onSaved = vi.fn();
+    const keptAlive = (mockAfter.mock.calls[0]![0] as Promise<void>).then(onSaved);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(onSaved).not.toHaveBeenCalled();
+    finishWrite({ error: null });
+    await keptAlive;
+  });
+
   describe("unauthenticated session on protected route", () => {
     it("redirects to /login when getClaims returns no claims", async () => {
       mockGetClaims.mockResolvedValue({ data: { claims: null } });
-      const req = makeRequest("/portal/dashboard");
+      const req = makeRequest("/portal");
 
       const res = await updateSession(req);
 
@@ -250,14 +213,20 @@ describe("updateSession", () => {
       expect(new URL(location!).pathname).toBe("/login");
     });
 
+    it("keeps the query of the requested page inside return-url only", async () => {
+      const response = await updateSession(makeRequest("/invitation?token=abc"));
+      const location = new URL(response.headers.get("location")!);
+      expect(location.search).toBe("?return-url=%2Finvitation%3Ftoken%3Dabc");
+    });
+
     it("includes return-url param pointing to the originally requested path", async () => {
       mockGetClaims.mockResolvedValue({ data: { claims: null } });
-      const req = makeRequest("/portal/dashboard");
+      const req = makeRequest("/portal");
 
       const res = await updateSession(req);
 
       const location = new URL(res.headers.get("location")!);
-      expect(location.searchParams.get("return-url")).toBe("/portal/dashboard");
+      expect(location.searchParams.get("return-url")).toBe("/portal");
     });
 
     it("redirects to /login for /admin/users without a session", async () => {
@@ -310,39 +279,125 @@ describe("updateSession", () => {
 
       expect(res.headers.get("location")).toBeNull();
     });
-
-    it.skipIf(MARKETING_PUBLIC_PREFIXES.length === 0)(
-      "does not redirect for a marketing prefix route without a session",
-      async () => {
-        mockGetClaims.mockResolvedValue({ data: { claims: null } });
-        const firstMarketingPrefix = MARKETING_PUBLIC_PREFIXES[0]!;
-        const req = makeRequest(firstMarketingPrefix);
-
-        const res = await updateSession(req);
-
-        expect(res.headers.get("location")).toBeNull();
-      },
-    );
   });
 
-  describe("supabaseResponse cookie contract", () => {
-    it("returns a response that has the cookies from the supabase client (contract: always return supabaseResponse)", async () => {
-      mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-xyz" } } });
-      const req = makeRequest("/portal/dashboard");
+  describe("a signed-in person who opens /login", () => {
+    async function locationFor(path: string, app_role?: string, method?: string) {
+      mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-1", app_role } } });
+      const location = (await updateSession(makeRequest(path, method))).headers.get("location");
+      return location?.replace("http://localhost:3000", "") ?? null;
+    }
 
-      const res = await updateSession(req);
+    it.each([
+      ["/login", "standard", "/portal"],
+      ["/login", "admin", "/admin/dashboard"],
+      ["/login", undefined, "/portal"],
+      ["/login?return-url=%2Fportal%2Faccount%3Ftab%3D1", "admin", "/portal/account?tab=1"],
+      ["/login?return-url=https%3A%2F%2Fevil.com", "standard", "/portal"],
+      ["/login?return-url=%2Flogin", "standard", "/portal"],
+      ["/login?return-url=/.//evil.com", "standard", "/portal"],
+      ["/login?return-url=/x/..//evil.com", "admin", "/admin/dashboard"],
+      ["/login?return-url=/logout", "standard", "/portal"],
+      ["/login?return-url=/logout/", "standard", "/portal"],
+      ["/login?return-url=/./logout", "standard", "/portal"],
+      ["/login?return-url=/x/../login?a=1", "standard", "/portal"],
+    ])("goes from %s as %s to %s", async (path, role, destination) => {
+      expect(await locationFor(path, role)).toBe(destination);
+    });
 
-      expect(res).toBeInstanceOf(NextResponse);
-      expect(typeof res.cookies).toBe("object");
+    it.each(["deactivated", "session-ended"])(
+      "stays when a guard sent them there because of %s, or it would loop",
+      async (reason) => {
+        expect(await locationFor(`/login?reason=${reason}`, "standard")).toBeNull();
+      },
+    );
+
+    it("keeps the server actions that the login page sends once it signed in", async () => {
+      expect(await locationFor("/login", "standard", "POST")).toBeNull();
     });
   });
 
-  // ADR-0129: the proxy edge-gates /admin/* on the app_role JWT claim as a
-  // fast-path UX optimization. requireRole("admin") in admin/layout.tsx is the
-  // real boundary (see route-guards.test.ts). Fail-safe direction: an absent or
-  // unknown claim is treated as NON-admin so a fork without the hook degrades to
-  // a redirect here, never to silent admin access.
-  describe("admin edge-gate (ADR-0129 — app_role claim, fail-safe)", () => {
+  describe("supabaseResponse cookie contract", () => {
+    const NO_STORE = { "Cache-Control": "private, no-store", Expires: "0", Pragma: "no-cache" };
+
+    function writeSessionCookie(value: string, claims: Record<string, unknown> | null) {
+      mockGetClaims.mockImplementation(async () => {
+        const { cookies } = vi.mocked(createServerClient).mock.lastCall![2];
+        await cookies.setAll!(
+          [{ name: "sb-auth-token", value, options: { path: "/", httpOnly: true } }],
+          NO_STORE,
+        );
+        return { data: { claims } };
+      });
+    }
+
+    it.each([
+      ["a redirect to /login", "/portal", null],
+      ["a redirect off /admin", "/admin/users", { sub: "user-1", app_role: "standard" }],
+      ["a normal page", "/portal", { sub: "user-1" }],
+    ])("tells a CDN not to store %s that sets the session cookie", async (_case, path, claims) => {
+      writeSessionCookie("refreshed", claims);
+
+      const res = await updateSession(makeRequest(path));
+
+      expect(Object.fromEntries(res.headers)).toMatchObject({
+        "cache-control": "private, no-store",
+        expires: "0",
+        pragma: "no-cache",
+      });
+    });
+
+    it("keeps the cookies and the headers of an earlier write when Auth writes twice", async () => {
+      mockGetClaims.mockImplementation(async () => {
+        const { cookies } = vi.mocked(createServerClient).mock.lastCall![2];
+        await cookies.setAll!([{ name: "first", value: "1", options: { path: "/" } }], NO_STORE);
+        await cookies.setAll!([{ name: "second", value: "2", options: { path: "/" } }], {});
+        return { data: { claims: null } };
+      });
+
+      const res = await updateSession(makeRequest("/portal"));
+
+      expect(res.cookies.getAll().map(({ name }) => name)).toEqual(["first", "second"]);
+      expect(res.headers.get("cache-control")).toBe("private, no-store");
+    });
+
+    it("keeps the refreshed session when it redirects a non-admin away from /admin", async () => {
+      writeSessionCookie("refreshed", { sub: "user-1", app_role: "standard" });
+
+      const res = await updateSession(makeRequest("/admin/users"));
+
+      expect(res.status).toBe(307);
+      expect(res.cookies.get("sb-auth-token")).toMatchObject({
+        value: "refreshed",
+        path: "/",
+        httpOnly: true,
+      });
+    });
+
+    it("clears a dead session in the browser when it redirects to /login", async () => {
+      writeSessionCookie("", null);
+
+      const res = await updateSession(makeRequest("/portal"));
+
+      expect(res.status).toBe(307);
+      expect(res.cookies.get("sb-auth-token")).toMatchObject({ value: "", path: "/" });
+    });
+
+    it("sends the refreshed session cookie to the browser and to the page it renders", async () => {
+      writeSessionCookie("refreshed", { sub: "user-xyz" });
+
+      const res = await updateSession(makeRequest("/portal"));
+
+      expect(res.cookies.get("sb-auth-token")).toMatchObject({
+        value: "refreshed",
+        path: "/",
+        httpOnly: true,
+      });
+      expect(res.headers.get("x-middleware-request-cookie")).toContain("sb-auth-token=refreshed");
+    });
+  });
+
+  describe("admin edge-gate (ADR-0129 — app_role claim)", () => {
     it("passes an admin claim through to /admin/*", async () => {
       mockGetClaims.mockResolvedValue({
         data: { claims: { sub: "admin-1", app_role: "admin" } },
@@ -367,14 +422,12 @@ describe("updateSession", () => {
       expect(new URL(res.headers.get("location")!).pathname).toBe(DEFAULT_AUTHENTICATED_ROUTE);
     });
 
-    it("redirects an ABSENT app_role claim away from /admin/* (fail-safe)", async () => {
+    it("lets an ABSENT app_role claim through, so the server guard reads the real role", async () => {
       mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-2" } } });
-      const req = makeRequest("/admin");
 
-      const res = await updateSession(req);
+      const res = await updateSession(makeRequest("/admin/users"));
 
-      expect(res.status).toBe(307);
-      expect(new URL(res.headers.get("location")!).pathname).toBe(DEFAULT_AUTHENTICATED_ROUTE);
+      expect(res.headers.get("location")).toBeNull();
     });
 
     it("drops any leftover query string when bouncing a non-admin off /admin/*", async () => {
@@ -394,7 +447,7 @@ describe("updateSession", () => {
       mockGetClaims.mockResolvedValue({
         data: { claims: { sub: "user-4", app_role: "standard" } },
       });
-      const req = makeRequest("/portal/dashboard");
+      const req = makeRequest("/portal");
 
       const res = await updateSession(req);
 

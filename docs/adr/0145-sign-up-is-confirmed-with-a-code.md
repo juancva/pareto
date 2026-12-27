@@ -1,0 +1,3 @@
+# Sign-up is confirmed with a code
+
+With email confirmation on, a stranger could sign up with the address of another person, and the stranger's password stayed when the owner confirmed. Now the page where a person signs up asks for the six digits sent to the address, a trigger deletes any password stored before the address was proved, and the tab that proved it saves the one it holds. The email carries no link, because a link can open in a tab that does not know the password. A failure in the middle leaves an account without a password, which a password reset fixes, never one with the password of a stranger.

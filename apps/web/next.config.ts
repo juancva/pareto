@@ -1,28 +1,37 @@
+import { readFileSync } from "node:fs";
 import type { NextConfig } from "next";
 import { withPostHogConfig } from "@posthog/nextjs-config";
+import { readPostHogConfig } from "./lib/observability/posthog-config";
 import { ADMIN_ROUTES } from "./lib/routes";
+
+if (process.env.VERCEL_ENV === "preview") {
+  const config = readFileSync("../../supabase/config.toml", "utf8");
+  const production = /^\[remotes\.production\]\n[^[]*?^project_id = "(.+)"/m.exec(config)?.[1];
+  if (production && process.env.NEXT_PUBLIC_SUPABASE_URL?.includes(production)) {
+    throw new Error(
+      `This preview uses the production database (${production}). In Vercel, give NEXT_PUBLIC_SUPABASE_URL and the keys of another Supabase project to Preview.`,
+    );
+  }
+}
 
 const securityHeaders = [
   { key: "X-DNS-Prefetch-Control", value: "on" },
-  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   {
     key: "Permissions-Policy",
     value:
-      "camera=(), microphone=(), geolocation=(), browsing-topics=(), payment=(), usb=(), interest-cohort=(), sensors=()",
+      "camera=(), microphone=(), geolocation=(), browsing-topics=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
   },
   { key: "X-XSS-Protection", value: "0" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   {
     key: "Strict-Transport-Security",
-    value: "max-age=63072000; includeSubDomains; preload",
+    value: "max-age=63072000",
   },
   {
-    // TODO: Upgrade to nonce-based CSP when Next.js supports it natively.
-    // 'unsafe-inline' is required for Next.js hydration scripts and Tailwind styles.
-    // Forks must extend CSP when adding: social auth (img-src avatar domains),
-    // web fonts (font-src CDN), or external media (media-src).
+    // Next.js hydration scripts need 'unsafe-inline' until the app uses nonces.
     key: "Content-Security-Policy",
     value: (() => {
       const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
@@ -34,26 +43,17 @@ const securityHeaders = [
       ];
       const imgSrc = ["'self'", "data:", "blob:", "https://*.supabase.co"];
 
-      // Local dev Supabase (http://127.0.0.1:54321) is not covered by *.supabase.co
-      // Must add both http:// (REST/auth) and ws:// (Realtime WebSocket) — they are distinct CSP schemes.
       if (supabaseUrl && !supabaseUrl.includes(".supabase.co")) {
         connectSrc.push(supabaseUrl);
         connectSrc.push(supabaseUrl.replace(/^http/, "ws"));
         imgSrc.push(supabaseUrl);
       }
 
-      // PostHog domains (only when observability is configured)
-      if (process.env.NEXT_PUBLIC_POSTHOG_HOST) {
-        connectSrc.push(
-          process.env.NEXT_PUBLIC_POSTHOG_HOST,
-          "https://*.posthog.com",
-          "https://*.i.posthog.com",
-        );
-        scriptSrc.push(
-          process.env.NEXT_PUBLIC_POSTHOG_HOST,
-          "https://*.posthog.com",
-          "https://*.i.posthog.com",
-        );
+      const posthog = readPostHogConfig();
+      if (posthog) {
+        const posthogSrc = [posthog.host, "https://*.posthog.com", "https://*.i.posthog.com"];
+        connectSrc.push(...posthogSrc);
+        scriptSrc.push(...posthogSrc);
       }
 
       return [
@@ -66,14 +66,19 @@ const securityHeaders = [
         "worker-src 'self' blob:",
         "object-src 'none'",
         "frame-ancestors 'none'",
-        // form-action: block credential theft via injected <form action="evil.com">
-        // base-uri: block <base href="evil.com"> redirecting all relative URLs
         "form-action 'self'",
         "base-uri 'self'",
       ].join("; ");
     })(),
   },
 ];
+
+const STATIC_PAGES_WITH_LIVE_DATA = "/:page(login|sign-up|forgot-password|logout)";
+
+const askTheServerEachTime = {
+  key: "Cache-Control",
+  value: "private, no-cache",
+};
 
 const nextConfig: NextConfig = {
   turbopack: {
@@ -90,11 +95,6 @@ const nextConfig: NextConfig = {
         source: `${ADMIN_ROUTES.auditLogLegacy}/`,
         destination: ADMIN_ROUTES.auditLogs,
         permanent: true,
-      },
-      {
-        source: ADMIN_ROUTES.root,
-        destination: ADMIN_ROUTES.users,
-        permanent: false,
       },
       {
         source: "/terms",
@@ -114,16 +114,24 @@ const nextConfig: NextConfig = {
         source: "/(.*)",
         headers: securityHeaders,
       },
+      {
+        source: STATIC_PAGES_WITH_LIVE_DATA,
+        headers: [askTheServerEachTime],
+      },
+      {
+        source: "/callback",
+        headers: [{ key: "Cache-Control", value: "private, no-store" }],
+      },
     ];
   },
 };
 
-const hasPostHogBuildConfig = !!process.env.POSTHOG_API_KEY && !!process.env.POSTHOG_PROJECT_ID;
+const { POSTHOG_API_KEY: personalApiKey, POSTHOG_PROJECT_ID: projectId } = process.env;
 
-export default hasPostHogBuildConfig
+export default personalApiKey && projectId
   ? withPostHogConfig(nextConfig, {
-      personalApiKey: process.env.POSTHOG_API_KEY!,
-      projectId: process.env.POSTHOG_PROJECT_ID!,
+      personalApiKey,
+      projectId,
       host: process.env.NEXT_PUBLIC_POSTHOG_HOST,
       sourcemaps: {
         enabled: true,

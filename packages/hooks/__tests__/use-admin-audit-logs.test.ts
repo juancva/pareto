@@ -1,11 +1,3 @@
-/**
- * Unit tests for lib/hooks/use-admin-audit-logs.ts
- * P1 — audit log hook must pass correct cursor pagination and filter params to the RPC.
- *
- * useAdminAuditLogs: calls get_admin_audit_logs with cursor pagination and filters,
- * transforms snake_case to camelCase, defaults pageSize to 10.
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -24,7 +16,6 @@ vi.mock("@repo/db/errors", () => ({
   toAppError: mockToAppError,
 }));
 
-// Silence realtime side-effect — not the focus of these tests
 vi.mock("../src/use-realtime-channel", () => ({
   useRealtimeChannel: vi.fn(),
 }));
@@ -50,6 +41,7 @@ const RAW_LOG_ENTRY = {
   user_last_name: "Mendez",
   user_email: "carlos.mendez@example.com",
   user_avatar_url: null,
+  user_updated_at: null,
   action: "role_changed",
   entity_type: "user",
   entity_id: "user-def",
@@ -63,9 +55,8 @@ const RPC_RESPONSE = {
   data: [RAW_LOG_ENTRY],
   has_more: false,
   next_cursor: null,
+  total_count: 1,
 };
-
-// ─── useAdminAuditLogs ────────────────────────────────────────────────────────
 
 describe("useAdminAuditLogs", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -132,8 +123,9 @@ describe("useAdminAuditLogs", () => {
 
     await waitFor(() => {
       const d = result.current.data;
-      if (!result.current.isSuccess || d == null) return false;
-      const entry = d.data[0];
+      if (d == null) throw new Error("still loading");
+      const [entry] = d.data;
+      if (!entry) throw new Error("no audit entry");
       expect(entry.id).toBe("log-001");
       expect(entry.userId).toBe("user-abc");
       expect(entry.userFirstName).toBe("Carlos");
@@ -146,7 +138,6 @@ describe("useAdminAuditLogs", () => {
       expect(entry.afterData).toEqual({ app_role: "admin" });
       expect(entry.ipAddress).toBe("192.168.1.1");
       expect(entry.createdAt).toBe("2025-03-15T10:00:00Z");
-      return true;
     });
   });
 
@@ -155,6 +146,7 @@ describe("useAdminAuditLogs", () => {
       data: [RAW_LOG_ENTRY],
       has_more: true,
       next_cursor: "next-cursor",
+      total_count: null,
     };
     mockRpc.mockResolvedValue({ data: withMore, error: null });
     const { Wrapper } = makeWrapper();
@@ -163,28 +155,25 @@ describe("useAdminAuditLogs", () => {
 
     await waitFor(() => {
       const d = result.current.data;
-      if (!result.current.isSuccess || d == null) return false;
+      if (d == null) throw new Error("still loading");
       expect(d.hasMore).toBe(true);
       expect(d.nextCursor).toBe("next-cursor");
-      return true;
     });
   });
 
-  it("handles empty data array gracefully", async () => {
+  it("refuses an entry without its action instead of showing a blank row", async () => {
     mockRpc.mockResolvedValue({
-      data: { data: null, has_more: false, next_cursor: null },
+      data: { ...RPC_RESPONSE, data: [{ ...RAW_LOG_ENTRY, action: null }] },
       error: null,
     });
     const { Wrapper } = makeWrapper();
 
     const { result } = renderHook(() => useAdminAuditLogs({}), { wrapper: Wrapper });
 
-    await waitFor(() => {
-      const d = result.current.data;
-      if (!result.current.isSuccess || d == null) return false;
-      expect(d.data).toEqual([]);
-      return true;
-    });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.error?.message).toContain(
+      "Unexpected reply from get_admin_audit_logs: data.0.action invalid_type",
+    );
   });
 
   it("throws toAppError when RPC returns an error", async () => {
@@ -194,12 +183,11 @@ describe("useAdminAuditLogs", () => {
 
     const { result } = renderHook(() => useAdminAuditLogs({}), { wrapper: Wrapper });
 
-    await waitFor(() => result.current.isError);
+    await waitFor(() => expect(result.current.isError).toBe(true));
     expect(mockToAppError).toHaveBeenCalledWith(dbErr);
   });
 
   it("uses CACHE_TIERS.STABLE stale time", () => {
-    // CACHE_TIERS.STABLE is the correct tier for admin data (not REALTIME)
     expect(CACHE_TIERS.STABLE).toBeGreaterThan(0);
   });
 });

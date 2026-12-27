@@ -1,9 +1,3 @@
-/**
- * Unit tests for useAppSettings, useUpsertAppSetting hooks.
- * Verifies RPC names, params, query keys, and mutation behavior.
- * P1: admin settings management hooks.
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -34,7 +28,8 @@ vi.mock("@/lib/actions/app-settings", () => ({
   upsertAppSettingAction: mockUpsertAction,
 }));
 
-vi.mock("@repo/db/errors", () => ({
+vi.mock("@repo/db/errors", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   toAppError: vi.fn((err: unknown) => new Error(String(err))),
 }));
 
@@ -42,7 +37,6 @@ vi.mock("@/lib/observability", () => ({
   reportError: vi.fn(),
 }));
 
-// Silence realtime side-effect — not the focus of these tests
 vi.mock("@repo/hooks", async (importOriginal) => {
   const original = await importOriginal<typeof import("@repo/hooks")>();
   return {
@@ -67,8 +61,18 @@ function makeWrapper() {
 }
 
 const MOCK_SETTINGS = [
-  { key: "site_name", value: "Pareto", description: "Site display name" },
-  { key: "maintenance_mode", value: false, description: null },
+  {
+    key: "site_name",
+    value: "Pareto",
+    description: "Site display name",
+    updated_at: "2026-05-02T01:00:00Z",
+  },
+  {
+    key: "maintenance_mode",
+    value: false,
+    description: null,
+    updated_at: "2026-05-02T02:00:00Z",
+  },
 ];
 
 describe("useAppSettings", () => {
@@ -105,7 +109,20 @@ describe("useAppSettings", () => {
     const { result } = renderHook(() => useAppSettings(), { wrapper: Wrapper });
 
     await waitFor(() => expect(result.current.data).toBeDefined());
-    expect(result.current.data).toEqual(MOCK_SETTINGS);
+    expect(result.current.data).toEqual([
+      {
+        key: "site_name",
+        value: "Pareto",
+        description: "Site display name",
+        updatedAt: "2026-05-02T01:00:00Z",
+      },
+      {
+        key: "maintenance_mode",
+        value: false,
+        description: null,
+        updatedAt: "2026-05-02T02:00:00Z",
+      },
+    ]);
   });
 
   it("returns empty array when RPC returns null data", async () => {
@@ -115,8 +132,7 @@ describe("useAppSettings", () => {
     const { result } = renderHook(() => useAppSettings(), { wrapper: Wrapper });
 
     await waitFor(() => expect(mockRpc).toHaveBeenCalled());
-    await waitFor(() => result.current.isSuccess);
-    // null data is normalized to []
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toEqual([]);
   });
 
@@ -126,7 +142,7 @@ describe("useAppSettings", () => {
 
     const { result } = renderHook(() => useAppSettings(), { wrapper: Wrapper });
 
-    await waitFor(() => result.current.isError);
+    await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.error).toBeDefined();
   });
 });
@@ -146,7 +162,7 @@ describe("useUpsertAppSetting", () => {
       result.current.mutate({ key: "site_name", value: "NewName" });
     });
 
-    await waitFor(() => result.current.isSuccess);
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
     expect(mockUpsertAction).toHaveBeenCalledWith({
       key: "site_name",
@@ -170,7 +186,7 @@ describe("useUpsertAppSetting", () => {
       });
     });
 
-    await waitFor(() => result.current.isSuccess);
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
     expect(mockUpsertAction).toHaveBeenCalledWith({
       key: "feature_flag",
@@ -191,7 +207,7 @@ describe("useUpsertAppSetting", () => {
       result.current.mutate({ key: "site_name", value: "Test" });
     });
 
-    await waitFor(() => result.current.isError);
+    await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.error).toBeDefined();
   });
 });

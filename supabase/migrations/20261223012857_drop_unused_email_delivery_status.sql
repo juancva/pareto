@@ -1,0 +1,7 @@
+DROP FUNCTION public.get_email_delivery_status(text);
+
+COMMENT ON FUNCTION public.record_email_event(text, text, text, timestamp with time zone, jsonb) IS 'Idempotent webhook event recorder for email delivery events. Dedup via svix_id UNIQUE + ON CONFLICT DO NOTHING. Returns true if the event was newly recorded, false if it was a duplicate (already processed). SECURITY DEFINER bypasses RLS; role gate via public.assert_internal_role(p_allow_direct => true). Does NOT mutate email_logs (append-only).';
+
+COMMENT ON TABLE public.email_events IS 'Append-only delivery-event log for emails (Resend webhooks). Deduped by svix_id (UNIQUE). Delivery status is never stored on email_logs, which is append-only. Writes only via public.record_email_event (SECURITY DEFINER, service_role); the enforce_append_only trigger blocks UPDATE/DELETE.';
+
+COMMENT ON TABLE public.organizations IS 'RLS: SELECT guarded by get_my_organization_id() (a user sees only their own org, resolved from profiles.organization_id). UPDATE: no client policy, only through functions (ADR-0140). INSERT: only via the auto_create_profile trigger (SECURITY DEFINER; bypasses RLS by design). DELETE: no policy by design; forks adding tenant-deletion must add an explicit DELETE policy or use a service-role RPC. Soft-delete via the deleted_at timestamp (RLS filters deleted_at IS NULL). Membership model: single-org-per-user (org_role on profiles, no organization_members junction table). Multi-org per user is a choice made when forking: see ADR-0118.';

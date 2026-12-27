@@ -1,46 +1,53 @@
 name: Web CI
 
-# Runs lint + typecheck + unit tests + production build for the Next.js app
-# on every PR to dev and on push to dev (post-merge verification).
-# Path filter limits CI to changes that can actually break the web build:
-# the web app itself or any package it consumes.
 on:
   pull_request:
     branches: [dev]
     paths:
-      - 'apps/web/**'
-      - 'supabase/**'
-      - 'packages/config/**'
-      - 'packages/db/**'
-      - 'packages/hooks/**'
-      - 'packages/storage/**'
-      - 'packages/types/**'
-      - 'packages/utils/**'
-      - 'packages/validators/**'
-      - 'pnpm-lock.yaml'
-      - 'package.json'
-      - '.npmrc'
-      - 'turbo.json'
-      - '.nvmrc'
-      - '.github/workflows/web-ci.yml'
+      - "apps/web/**"
+      - "supabase/**"
+      - "packages/config/**"
+      - "packages/db/**"
+      - "packages/hooks/**"
+      - "packages/storage/**"
+      - "packages/types/**"
+      - "packages/utils/**"
+      - "packages/validators/**"
+      - "pnpm-lock.yaml"
+      - "package.json"
+      - ".npmrc"
+      - "turbo.json"
+      - ".nvmrc"
+      - "scripts/**"
+      - "eslint.config.mjs"
+      - "eslint-suppressions.json"
+      - "knip.json"
+      - ".dependency-cruiser.cjs"
+      - ".github/workflows/web-ci.yml"
   push:
     branches: [dev]
     paths:
-      - 'apps/web/**'
-      - 'supabase/**'
-      - 'packages/config/**'
-      - 'packages/db/**'
-      - 'packages/hooks/**'
-      - 'packages/storage/**'
-      - 'packages/types/**'
-      - 'packages/utils/**'
-      - 'packages/validators/**'
-      - 'pnpm-lock.yaml'
-      - 'package.json'
-      - '.npmrc'
-      - 'turbo.json'
-      - '.nvmrc'
-      - '.github/workflows/web-ci.yml'
+      - "apps/web/**"
+      - "supabase/**"
+      - "packages/config/**"
+      - "packages/db/**"
+      - "packages/hooks/**"
+      - "packages/storage/**"
+      - "packages/types/**"
+      - "packages/utils/**"
+      - "packages/validators/**"
+      - "pnpm-lock.yaml"
+      - "package.json"
+      - ".npmrc"
+      - "turbo.json"
+      - ".nvmrc"
+      - "scripts/**"
+      - "eslint.config.mjs"
+      - "eslint-suppressions.json"
+      - "knip.json"
+      - ".dependency-cruiser.cjs"
+      - ".github/workflows/web-ci.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -50,15 +57,11 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Pinned: an unpinned `npx supabase` picks up new majors and breaks CI with no commit.
-  SUPABASE_CLI: '3.7.0'
-  # GoTrue's send_email hook (config.toml [auth.hook.send_email]) refuses to boot
-  # unless this secret is set in the format "v1,whsec_<base64 >= 32 chars>". CI sends
-  # no real email (the hook EF is never invoked), so a fixed public placeholder is
-  # enough to pass config validation at `supabase start`. Same rationale as the demo
-  # Supabase keys below: public, not a real secret. Locally, dev-start.sh sources the
-  # real value from supabase/functions/.env (ADR-0126).
-  SEND_EMAIL_HOOK_SECRET: 'v1,whsec_cGFyZXRvLWNpLXBsYWNlaG9sZGVyLW5vdC1hLXJlYWwtc2VjcmV0LTAwMA=='
+  SUPABASE_CLI: "3.7.0"
+  DENO: "2.9.10"
+  AGENT_BROWSER: "0.45.1"
+  # GoTrue does not start without this value; it is a public placeholder, not a secret.
+  SEND_EMAIL_HOOK_SECRET: "v1,whsec_cGFyZXRvLWNpLXBsYWNlaG9sZGVyLW5vdC1hLXJlYWwtc2VjcmV0LTAwMA=="
 
 jobs:
   ci:
@@ -67,24 +70,14 @@ jobs:
     timeout-minutes: 15
 
     env:
-      # Build-time env. Production values come from Vercel secrets.
-      # CI only needs values that satisfy "is defined" checks in the build;
-      # the build path does not call Supabase, so placeholders are enough.
-      #
-      # All three NEXT_PUBLIC_* below honor a matching repo Secret when forks
-      # extend CI to integration tests. URL + key must be overridden TOGETHER:
-      # if only one is set the realm mismatches and integration steps fail
-      # silently. Defaults target local Supabase.
-      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'http://127.0.0.1:54321' }}
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-key-replaced-in-real-deploys' }}
-      NEXT_PUBLIC_SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000' }}
-      # Keep observability silent on CI so the build does not attempt
-      # to ship telemetry to PostHog.
-      NEXT_PUBLIC_OBSERVABILITY_ENABLED: 'false'
+      NEXT_PUBLIC_OBSERVABILITY_ENABLED: "false"
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
@@ -92,8 +85,8 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
-          node-version-file: '.nvmrc'
-          cache: 'pnpm'
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -106,23 +99,29 @@ jobs:
             --include='*.cjs' --include='*.sh' --include='*.md' \
             | grep -v node_modules | grep -v '\.git/' \
             | grep -v 'pnpm-lock.yaml' \
-            | grep -vE '(^|/)docs/(decisions|archive|research|qa|security)/' \
-            | grep -vE '(^|/)CHANGELOG\.md' \
-            | grep -vE '(^|/)docs/index\.yml' \
             | grep -vE 'trees/' \
             | grep -vE '\.github/workflows/web-ci\.yml' \
             | grep -vE '\.c(ursor|laude)/rules/workspace-scope-neutral\.(mdc|md)' \
             | head -10)
           if [ -n "$FOUND" ]; then
-            echo "ERROR: @pareto/ scope found in non-historical files:"
+            echo "ERROR: @pareto/ scope found in these files:"
             echo "$FOUND"
             echo "The workspace scope must be @repo/*. See .claude/rules/workspace-scope-neutral.md"
             exit 1
           fi
-          echo "✓ Scope check passed: no @pareto/ references outside historical docs"
+          echo "✓ Scope check passed: no @pareto/ references"
 
       - name: Lint
-        run: pnpm turbo lint --filter=@repo/web...
+        run: pnpm lint
+
+      - name: Migrations that redefine a function name their source
+        run: node scripts/check-migration-markers.mjs
+
+      - name: Import cycles and package boundaries
+        run: pnpm depcruise:check
+
+      - name: Unused files, exports and dependencies
+        run: pnpm knip
 
       - name: Typecheck
         run: pnpm turbo typecheck --filter=@repo/web...
@@ -130,14 +129,24 @@ jobs:
       - name: Unit tests
         run: pnpm turbo test --filter=@repo/web...
 
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: ${{ env.DENO }}
+
+      - name: Edge Function tests
+        run: pnpm test:functions
+
+      - name: Read the local addresses from supabase/config.toml
+        run: bash scripts/local-ports.sh >> "$GITHUB_ENV"
+
       - name: Build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || env.SUPABASE_URL }}
+          NEXT_PUBLIC_SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL || env.APP_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ci-placeholder-key-replaced-in-real-deploys
         run: pnpm turbo build --filter=@repo/web
 
-  # Integration tests against a REAL local Supabase started on the runner.
-  # Blocking gate (P0/P1 per docs/standards/testing-tooling.md). ubuntu-latest
-  # has Docker, which `supabase start` needs.
-  # Local keys are the well-known demo JWTs (public, not secrets); captured from
-  # `supabase status -o env` so they survive any future key-format change.
   integration:
     name: Integration tests (local Supabase)
     runs-on: ubuntu-latest
@@ -146,6 +155,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
@@ -153,52 +164,74 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
-          node-version-file: '.nvmrc'
-          cache: 'pnpm'
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Bake GoTrue email templates
-        # GoTrue refuses to boot when config.toml references template files that don't exist.
-        run: bash .claude/skills/setup-providers/scripts/build-auth-templates.sh "Pareto" "support@example.com"
+      - name: Read the local addresses from supabase/config.toml
+        run: bash scripts/local-ports.sh >> "$GITHUB_ENV"
+
+      - name: Write the storage functions env
+        run: echo "ALLOWED_ORIGINS=${APP_URL}" > supabase/functions/.env
 
       - name: Start Supabase (migrations + seed)
-        # No second `db reset`: it only restarts containers on CI (flaky 502, no state gain).
         run: npx supabase@$SUPABASE_CLI start
 
+      - name: Generated types match the migrations
+        run: |
+          pnpm supabase:gen:types
+          git diff --exit-code -- packages/types/src/database.types.ts supabase/functions/_shared/database.types.ts
+
       - name: Capture local Supabase keys
-        # `supabase status -o env` emits KEY="value" with quotes; tr strips them (a quoted URL
-        # fails Zod url() at build time).
         run: npx supabase@$SUPABASE_CLI status -o env | grep -E '^(SERVICE_ROLE_KEY|PUBLISHABLE_KEY|API_URL)=' | tr -d '"' >> "$GITHUB_ENV"
 
       - name: Integration tests
         env:
-          CI: 'true'
-          SUPABASE_INTEGRATION: '1'
+          CI: "true"
+          SUPABASE_INTEGRATION: "1"
           SUPABASE_URL: ${{ env.API_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
           SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
         run: pnpm turbo test:integration --filter=@repo/web
 
-  # E2E tests (agent-browser headless) against a built web server + local Supabase.
-  # GATE POLICY (per docs/standards/testing-tooling.md): E2E is a STAGING gate,
-  # not a PR gate. It blocks on push-to-dev (the post-merge state that feeds the
-  # squash-to-main production release) but stays non-blocking on pull_request so PR
-  # feedback stays fast (unit + integration are the PR gate). Implemented via a
-  # conditional continue-on-error keyed on the event.
-  # Stability: proven green across 8 consecutive Linux runs since the CI-Linux email
-  # delivery fixes landed (functions/.env + inbucket container-name networking +
-  # SEND_EMAIL_HOOK_SECRET placeholder). DEBT-018 closed 2026-06-04.
+      - name: The check that runs after a squash passes on the migrations
+        run: |
+          source scripts/local-ports.sh
+          docker exec -i "supabase_db_$(config_project_id supabase/config.toml)" \
+            psql -U postgres -d postgres < scripts/verify-post-squash-hardening.sql
+
+      - name: The same check fails on storage policies that leak files
+        run: |
+          source scripts/local-ports.sh
+          database="supabase_db_$(config_project_id supabase/config.toml)"
+          while read -r leak; do
+            result=$({ echo "BEGIN; CREATE POLICY leak ON storage.objects $leak;"; cat scripts/verify-post-squash-hardening.sql; } |
+              docker exec -i "$database" psql -U postgres -d postgres 2>&1) || true
+            grep -q "Class C" <<< "$result" || { echo "Not caught: $leak"; echo "$result"; exit 1; }
+          done <<'LEAKS'
+          FOR ALL TO authenticated USING (bucket_id = 'files' AND public.is_active_user())
+          FOR SELECT USING (bucket_id IN ('app-assets', 'files'))
+          FOR SELECT TO authenticated USING (public.is_active_user() AND (storage.foldername(name))[1] IS NOT NULL)
+          FOR ALL TO authenticated USING (bucket_id <> 'app-assets' OR (SELECT public.is_admin()))
+          FOR SELECT TO authenticated USING (public.is_active_user() AND ((storage.foldername(name))[1] = (SELECT auth.uid())::text OR bucket_id = 'files'))
+          FOR SELECT TO authenticated USING (bucket_id = 'avatars')
+          FOR SELECT TO authenticated USING (bucket_id = 'files' AND (storage.foldername(name))[1] = (SELECT auth.uid())::text)
+          FOR SELECT TO authenticated USING (bucket_id = 'temp' AND (storage.foldername(name))[1] = (SELECT auth.uid())::text)
+          LEAKS
+
   e2e:
     name: E2E tests (agent-browser, blocking on push-to-dev)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    continue-on-error: ${{ github.event_name == 'pull_request' }}
+    if: github.event_name != 'pull_request'
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
@@ -206,69 +239,56 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
-          node-version-file: '.nvmrc'
-          cache: 'pnpm'
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Bake GoTrue email templates
-        # GoTrue refuses to boot when config.toml references template files that don't exist.
-        run: bash .claude/skills/setup-providers/scripts/build-auth-templates.sh "Pareto" "support@example.com"
+      - name: Read the local addresses from supabase/config.toml
+        run: bash scripts/local-ports.sh >> "$GITHUB_ENV"
 
-      - name: Write send-email-hook function env (ADR-0126)
-        # The send-email-hook Edge Function reads ALL of these at RUNTIME via Deno.env.get,
-        # which the edge runtime sources from supabase/functions/.env (gitignored, so absent
-        # in CI), NOT from the job/shell env. Without this file the EF has no secret (webhook
-        # verify fails) and no Mailpit routing, so email-change.spec.ts times out. This mirrors
-        # what scripts/dev-start.sh writes locally. Networking: on Linux (Docker Engine)
-        # host.docker.internal does not resolve inside a container, so we target the inbucket
-        # container by name (Supabase Docker DNS resolves it on any platform) at Mailpit's
-        # INTERNAL SMTP port 1025 (54325 is only the host mapping). project_id is "pareto".
-        # SEND_EMAIL_HOOK_SECRET must equal the one config.toml interpolates (env at workflow level).
+      - name: Write the function env (ADR-0126)
         run: |
           cat > supabase/functions/.env <<EOF
           SEND_EMAIL_HOOK_SECRET=${SEND_EMAIL_HOOK_SECRET}
           LOCAL_EMAIL_CAPTURE=true
-          MAILPIT_HOST=supabase_inbucket_pareto
+          MAILPIT_HOST=${MAILPIT_HOST}
           MAILPIT_PORT=1025
-          NEXT_PUBLIC_SITE_URL=http://localhost:3000
+          NEXT_PUBLIC_SITE_URL=${APP_URL}
+          LOCAL_API_URL=${SUPABASE_URL}
           RESEND_FROM_EMAIL=Pareto CI <noreply@localhost>
+          ALLOWED_ORIGINS=${APP_URL}
           EOF
 
       - name: Start Supabase (migrations + seed)
-        # No second `db reset`: it only restarts containers on CI (flaky 502, no state gain).
         run: npx supabase@$SUPABASE_CLI start
 
       - name: Capture local Supabase keys
-        # `supabase status -o env` emits KEY="value" with quotes; tr strips them (a quoted URL
-        # fails Zod url() at build time).
         run: npx supabase@$SUPABASE_CLI status -o env | grep -E '^(SERVICE_ROLE_KEY|PUBLISHABLE_KEY|API_URL)=' | tr -d '"' >> "$GITHUB_ENV"
 
       - name: Install agent-browser
-        run: npm install -g agent-browser
+        run: npm install -g agent-browser@$AGENT_BROWSER
 
       - name: Build web app (NEXT_PUBLIC_* inlined at build time)
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ env.API_URL }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
-          NEXT_PUBLIC_SITE_URL: http://localhost:3000
-          NEXT_PUBLIC_OBSERVABILITY_ENABLED: 'false'
+          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SITE_URL: ${{ env.APP_URL }}
+          NEXT_PUBLIC_OBSERVABILITY_ENABLED: "false"
         run: pnpm --filter @repo/web build
 
       - name: Start web server + wait for readiness
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ env.API_URL }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
-          # RESEND_API_KEY intentionally unset: lib/email dev-fallback returns success without
-          # hitting Resend. RESEND_FROM_EMAIL must be set or post-signup-email throws in
-          # production mode and the has_welcome_email poll in signup-direct-entry times out.
           SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
-          RESEND_FROM_EMAIL: "Pareto CI <noreply@localhost>"
+          PORT: ${{ env.APP_PORT }}
         run: |
           pnpm --filter @repo/web start &
           for i in $(seq 1 30); do
-            curl -sf http://localhost:3000 >/dev/null && echo "server up" && exit 0
+            curl -sf "$APP_URL" >/dev/null && echo "server up" && exit 0
             sleep 2
           done
           echo "server did not become ready in 60s" >&2
@@ -276,13 +296,29 @@ jobs:
 
       - name: E2E tests
         env:
-          CI: 'true'
-          E2E: '1'
-          APP_URL: http://localhost:3000
+          CI: "true"
+          E2E: "1"
           SUPABASE_URL: ${{ env.API_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
           SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
         run: pnpm turbo test:e2e --filter=@repo/web
+
+      - name: Restart Supabase asking for email confirmation, as production does
+        run: |
+          sed -i '/^\[auth.email\]$/,/^\[/ s/^enable_confirmations = false$/enable_confirmations = true/' supabase/config.toml
+          test "$(git diff --numstat supabase/config.toml | cut -f1)" = 1
+          npx supabase@$SUPABASE_CLI stop
+          npx supabase@$SUPABASE_CLI start
+
+      - name: E2E tests of the sign-up, the email change and the invitation with email confirmation
+        env:
+          CI: "true"
+          E2E: "1"
+          E2E_CONFIRMATIONS: "1"
+          SUPABASE_URL: ${{ env.API_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
+        run: pnpm --filter @repo/web exec vitest run tests/e2e/auth/signup-confirmation.spec.ts tests/e2e/auth/first-password-owner.spec.ts tests/e2e/auth/email-change.spec.ts tests/e2e/organization-invitation.spec.ts
 
       - name: Upload agent-browser artifacts on failure
         if: failure()

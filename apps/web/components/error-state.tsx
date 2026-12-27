@@ -1,11 +1,12 @@
 import { AlertCircle } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { ERROR_TEXT } from "@repo/db/errors";
 import { cn } from "@repo/utils";
 
 export function ErrorState({
   title = "Something went wrong",
-  description = "An unexpected error occurred. Please try again.",
+  description = ERROR_TEXT.unexpected,
   onRetry,
   className,
 }: {

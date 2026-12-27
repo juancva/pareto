@@ -144,5 +144,3 @@ export const SectionOne: React.FC<SectionOneProps> = ({
 };
 
 SectionOne.displayName = "SectionOne";
-
-export default SectionOne;

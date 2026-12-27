@@ -5,6 +5,7 @@ import { unstable_cache } from "next/cache";
 import { createAnonServerClient } from "@/lib/supabase/anon";
 import { AUTH_MAGIC_LINK_KEY, parseBooleanSetting } from "@/lib/settings/flags";
 import { logError } from "@/lib/logging";
+import { AppError, toAppError } from "@repo/db/errors";
 import type { Database } from "@repo/types";
 
 export const PUBLIC_APP_SETTINGS_TAG = "public-app-settings";
@@ -15,7 +16,6 @@ export type PublicAppSetting =
 export interface PublicAppSettings {
   appName: string;
   supportEmail: string;
-  /** Whether the login page offers magic-link (passwordless) sign-in. */
   magicLinkEnabled: boolean;
   raw: PublicAppSetting[];
 }
@@ -23,16 +23,26 @@ export interface PublicAppSettings {
 const FALLBACK_SUPPORT_EMAIL = "support@example.com";
 const FALLBACK_APP_NAME = "Pareto";
 
+const SECONDS_BETWEEN_FAILED_READS = 10;
+
+let lastFailure: { error: AppError; retryAt: number } | null = null;
+
 const fetchPublicAppSettings = unstable_cache(
   async (): Promise<PublicAppSetting[]> => {
+    if (lastFailure && Date.now() < lastFailure.retryAt) throw lastFailure.error;
     const supabase = createAnonServerClient();
     const { data, error } = await supabase.rpc("get_public_app_settings");
 
     if (error) {
+      const failure = toAppError(error);
+      lastFailure = {
+        error: failure,
+        retryAt: Date.now() + SECONDS_BETWEEN_FAILED_READS * 1000,
+      };
       await logError("settings.get_public_app_settings", error.message, {
         code: error.code,
       });
-      return [];
+      throw failure;
     }
 
     return data ?? [];
@@ -41,21 +51,27 @@ const fetchPublicAppSettings = unstable_cache(
   { tags: [PUBLIC_APP_SETTINGS_TAG], revalidate: 300 },
 );
 
-/**
- * Returns public app settings (anon-safe), cached server-side.
- * Cache invalidates via `revalidateTag(PUBLIC_APP_SETTINGS_TAG)` after admin updates.
- *
- * S1-S17: React.cache() deduplicates calls within the same RSC request (e.g., login/page.tsx
- * and AuthSplitLayout both call this; without cache() the DB round-trip runs twice).
- * unstable_cache() handles cross-request caching (5-minute TTL).
- */
+const limitStaticPageToSeconds = unstable_cache(
+  async () => true,
+  ["public-app-settings-unavailable"],
+  { revalidate: SECONDS_BETWEEN_FAILED_READS },
+);
+
+async function renderDefaultsUntilTheNextRead(failure: unknown): Promise<PublicAppSetting[]> {
+  if (!(failure instanceof AppError)) throw failure;
+  await limitStaticPageToSeconds();
+  return [];
+}
+
+function textSetting(settings: PublicAppSetting[], key: string): string | undefined {
+  const value = settings.find((setting) => setting.key === key)?.value;
+  return typeof value === "string" ? value : undefined;
+}
+
 export const getPublicAppSettings = cache(async (): Promise<PublicAppSettings> => {
-  const raw = await fetchPublicAppSettings();
-  const appName =
-    (raw.find((s) => s.key === "app_name")?.value as string | undefined) ?? FALLBACK_APP_NAME;
-  const supportEmail =
-    (raw.find((s) => s.key === "support_email")?.value as string | undefined) ??
-    FALLBACK_SUPPORT_EMAIL;
+  const raw = await fetchPublicAppSettings().catch(renderDefaultsUntilTheNextRead);
+  const appName = textSetting(raw, "app_name") ?? FALLBACK_APP_NAME;
+  const supportEmail = textSetting(raw, "support_email") ?? FALLBACK_SUPPORT_EMAIL;
   const magicLinkEnabled = parseBooleanSetting(
     raw.find((s) => s.key === AUTH_MAGIC_LINK_KEY)?.value,
   );

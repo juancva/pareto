@@ -24,9 +24,6 @@ export function RecoveryLinkView({ title, description, link }: Props) {
   const [copied, setCopied] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
 
-  // Move focus to Close on mount so the keyboard user lands inside this view
-  // after the parent swaps content. Radix AlertDialog only manages focus on
-  // initial open; subsequent content swaps need explicit handling.
   useEffect(() => {
     const id = requestAnimationFrame(() => closeRef.current?.focus());
     return () => cancelAnimationFrame(id);

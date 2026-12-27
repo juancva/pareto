@@ -1,9 +1,3 @@
-/**
- * Unit tests for lib/utils.ts cn() utility.
- * Verifies class merging via clsx + tailwind-merge.
- * P2: utility function.
- */
-
 import { describe, it, expect } from "vitest";
 import { cn } from "../src/index";
 
@@ -17,7 +11,6 @@ describe("cn", () => {
   });
 
   it("resolves conflicting Tailwind classes — last one wins", () => {
-    // tailwind-merge deduplications: p-2 and p-4 conflict, last wins
     expect(cn("p-2", "p-4")).toBe("p-4");
     expect(cn("text-red-500", "text-blue-500")).toBe("text-blue-500");
   });

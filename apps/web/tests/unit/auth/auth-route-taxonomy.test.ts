@@ -1,10 +1,3 @@
-/**
- * Guard tests for the auth route taxonomy (RELOGIN vs TERMINAL).
- * P0 — the taxonomy feeds validateRedirectUrl(), a security boundary:
- * a re-login candidate accepted as return-url creates an infinite redirect
- * loop; a misclassified terminal route silently breaks post-auth navigation.
- */
-
 import { describe, it, expect } from "vitest";
 import { RELOGIN_AUTH_ROUTES, TERMINAL_AUTH_ROUTES, PUBLIC_AUTH_ROUTES } from "@/lib/auth/routes";
 import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
@@ -16,13 +9,22 @@ describe("auth route taxonomy", () => {
     expect(overlap).toEqual([]);
   });
 
-  it("PUBLIC_AUTH_ROUTES is exactly the union of both lists", () => {
-    expect(PUBLIC_AUTH_ROUTES).toEqual([...RELOGIN_AUTH_ROUTES, ...TERMINAL_AUTH_ROUTES]);
+  it("opens exactly these auth pages to a visitor without a session", () => {
+    expect([...PUBLIC_AUTH_ROUTES].sort()).toEqual([
+      "/callback",
+      "/confirm",
+      "/error",
+      "/forgot-password",
+      "/login",
+      "/logout",
+      "/sign-up",
+      "/update-password",
+    ]);
   });
 });
 
 describe("validateRedirectUrl x taxonomy", () => {
-  describe.each([...RELOGIN_AUTH_ROUTES])("rejects re-login route %s as return-url", (route) => {
+  describe.each([...RELOGIN_AUTH_ROUTES, "/logout"])("rejects %s as return-url", (route) => {
     it("exact match", () => {
       expect(validateRedirectUrl(route)).toBe(DEFAULT_AUTHENTICATED_ROUTE);
     });
@@ -36,9 +38,12 @@ describe("validateRedirectUrl x taxonomy", () => {
     });
   });
 
-  describe.each([...TERMINAL_AUTH_ROUTES])("accepts terminal route %s as return-url", (route) => {
-    it("returns the route unchanged", () => {
-      expect(validateRedirectUrl(route)).toBe(route);
-    });
-  });
+  describe.each(TERMINAL_AUTH_ROUTES.filter((route) => route !== "/logout"))(
+    "accepts terminal route %s as return-url",
+    (route) => {
+      it("returns the route unchanged", () => {
+        expect(validateRedirectUrl(route)).toBe(route);
+      });
+    },
+  );
 });

@@ -1,136 +1,149 @@
-/**
- * GoTrue "Send Email" hook — sends EVERY auth email (signup, recovery, magic
- * link, email change, reauthentication, invite) through our branded templates.
- *
- * INERT until B4 wires it into supabase/config.toml. Building it now is safe:
- * GoTrue never calls it until the hook is registered.
- *
- * ── Why this is the highest-risk function in the plan ─────────────────────────
- * If this function fails silently, NO auth email goes out: users cannot confirm
- * signups or reset passwords, and the failure is invisible (the auth UI shows
- * "check your email" regardless). Therefore the contract is:
- *   - Auth is signature-only (verify_jwt=false). Fail CLOSED on any bad signature.
- *   - NEVER return 200 on a send failure. 5xx so GoTrue retries AND the dev sees it.
- *   - NEVER send a broken link silently (a missing token_hash is a 5xx, not a
- *     best-effort send).
- *   - NEVER log token / token_hash / full recipient email.
- *
- * ── Pipeline ──────────────────────────────────────────────────────────────────
- *   1. POST only.
- *   2. Read body with a 32 KB cap (before parse) — 413 if exceeded.
- *   3. Verify Standard Webhooks signature over the RAW body — 401 if invalid.
- *   4. JSON.parse + shape-validate the payload — 400 if malformed.
- *   5. Idempotency: dedup on token_hash + action — 200 (no resend) on replay.
- *   6. Build the /confirm action URL (pure) — throws -> 500 (never a dead link).
- *   7. Select template + subject by action type.
- *   8. Render React Email -> HTML + text, build From, send via transport.
- *   9. 200 on success; 5xx on any send/render failure.
- *
- * Standards: supabase/auth-hooks, supabase/webhook-handling,
- *   supabase/edge-function-body-cap, supabase/serverless-webhook-reliability,
- *   database/idempotency-and-dedup, global/logging-parameter-sanitizer,
- *   global/error-sanitization, global/security-first.
- */
-// render is re-exported from @react-email/components; pin the SAME version the
-// templates AND the Node adapter (apps/web ^1.0.10) use, for ADR-0080 render parity.
 import { render } from "npm:@react-email/components@1.0.10";
-// Pin the EXACT version in the repo lockfile (not the floating `@19`). Under
-// `pnpm test:functions` (--node-modules-dir=auto), a floating `@19` resolves to the
-// latest 19.x and rewrites node_modules/react, breaking apps/web's react/react-dom
-// parity until `pnpm install --frozen-lockfile`. The exact pin avoids that clobber.
-import React from "npm:react@19.2.0";
+import React from "npm:react@19.3.1";
+import "npm:react-dom@19.3.1";
 
 import { logger } from "../_shared/logger.ts";
-import { getBrand } from "../_shared/get-brand.ts";
+import { type Brand, getBrand } from "../_shared/get-brand.ts";
 import { readWithBodyCap } from "../_shared/body-cap.ts";
+import { isRecord } from "../_shared/is-record.ts";
 import { sendViaTransport } from "../_shared/send-email-transport.ts";
+import { createServiceClient } from "../_shared/supabase-client.ts";
+import { makeTrackError, trackUnverifiedWebhook } from "../_shared/track-error.ts";
 
 import { verifyStandardWebhook } from "./verify-webhook.ts";
-import { buildActionUrl, type EmailActionType } from "./build-action-url.ts";
-import { buildFrom } from "./build-from.ts";
+import { buildActionUrl, isLinkAction, type LinkAction } from "./build-action-url.ts";
+import { buildFrom } from "../_shared/build-from.ts";
 import { pruneExpired, recordSent, shouldSuppress } from "./dedup.ts";
 
 import ConfirmationEmail from "./templates/confirmation.tsx";
 import MagicLinkEmail from "./templates/magic-link.tsx";
 import PasswordResetEmail from "./templates/password-reset.tsx";
 import EmailChangeEmail from "./templates/email-change.tsx";
+import EmailChangedEmail from "./templates/email-changed.tsx";
+import PasswordChangedEmail from "./templates/password-changed.tsx";
+import InviteEmail from "./templates/invite.tsx";
+import ReauthenticationEmail from "./templates/reauthentication.tsx";
 
-// ── Constants ───────────────────────────────────────────────────────────────
+const SOURCE = "send-email-hook";
+const trackError = makeTrackError(SOURCE, createServiceClient());
 
-/** Body cap: 32 KB. GoTrue payloads are tiny (a few hundred bytes); this is headroom. */
 const MAX_BODY_BYTES = 32_768;
 
-/** Idempotency TTL: a replayed token within this window is acknowledged, not resent. */
 const DEDUP_TTL_MS = 5 * 60 * 1000;
 
-/**
- * In-memory idempotency store: key -> first-seen timestamp (ms).
- *
- * GoTrue retries on 5xx. Without dedup, a transient downstream blip that we
- * recover from could send the same email twice. Module-scope Map is correct for
- * the single-instance local edge runtime. PRODUCTION-GRADE UPGRADE (seam): a
- * durable store (a `sent_email_dedup` table, or reuse `integration_logs`) keyed
- * on token_hash+action, so dedup survives cold starts and multiple instances.
- * Keep it simple here (KISS); the seam is this Map being the only dedup surface.
- */
 const dedupStore = new Map<string, number>();
 
-// ── Payload types ─────────────────────────────────────────────────────────────
-
 type SendEmailHookPayload = {
-  user: { email: string; new_email?: string };
+  user: {
+    email: string;
+    new_email: string | undefined;
+    email_confirmed_at: string | undefined;
+  };
   email_data: {
+    token: string | undefined;
     token_hash: string;
-    redirect_to?: string;
-    email_action_type: string;
-    site_url?: string;
-    token_hash_new?: string;
+    redirect_to: string | undefined;
+    email_action_type: EmailAction;
+    site_url: string | undefined;
+    token_hash_new: string | undefined;
+    old_email: string | undefined;
   };
 };
 
 type TemplateChoice = {
   subject: string;
-  // deno-lint-ignore no-explicit-any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each template has its own props; Deno rejects ReactElement<unknown>
   element: React.ReactElement<any>;
 };
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
+type EmailPlan = {
+  recipient: string;
+  dedupKey: string;
+  compose: (brand: Brand) => TemplateChoice;
+};
 
-/** Mask a recipient for logs: "jane@acme.com" -> "***@acme.com". Never log the local part. */
-function maskEmail(email: string): string {
-  const at = email.indexOf("@");
-  if (at === -1) return "***";
-  return `***${email.slice(at)}`;
+const EMAIL_CHANGED_NOTICE = "email_changed_notification";
+const PASSWORD_CHANGED_NOTICE = "password_changed_notification";
+const SIGN_UP_WINDOW_MS = 60 * 60 * 1000;
+const CODE_ACTIONS = ["signup", "reauthentication"] as const;
+
+type CodeAction = (typeof CODE_ACTIONS)[number];
+type Notice = typeof EMAIL_CHANGED_NOTICE | typeof PASSWORD_CHANGED_NOTICE;
+type EmailAction = LinkAction | CodeAction | Notice;
+
+function isNotice(action: string): action is Notice {
+  return action === EMAIL_CHANGED_NOTICE || action === PASSWORD_CHANGED_NOTICE;
 }
 
-/** Validate the parsed payload has the fields we depend on. Returns null if valid. */
-function validatePayload(body: unknown): { ok: true; payload: SendEmailHookPayload } | {
-  ok: false;
-  reason: string;
-} {
-  if (!body || typeof body !== "object") return { ok: false, reason: "body_not_object" };
-  const b = body as Record<string, unknown>;
-  const user = b.user as Record<string, unknown> | undefined;
-  const emailData = b.email_data as Record<string, unknown> | undefined;
-  if (!user || typeof user.email !== "string" || user.email.trim() === "") {
-    return { ok: false, reason: "missing_user_email" };
-  }
-  if (!emailData || typeof emailData.email_action_type !== "string") {
-    return { ok: false, reason: "missing_action_type" };
-  }
-  if (typeof emailData.token_hash !== "string" || emailData.token_hash.trim() === "") {
-    return { ok: false, reason: "missing_token_hash" };
-  }
-  return { ok: true, payload: body as SendEmailHookPayload };
+function isCodeAction(action: string): action is CodeAction {
+  return CODE_ACTIONS.some((known) => known === action);
 }
 
-/**
- * Select the React Email template + subject for an action type.
- * Throws for an unknown/unsupported action (caller turns it into a 500 — better
- * than sending a blank email).
- */
+const textOrNothing = (value: unknown) => (typeof value === "string" ? value : undefined);
+
+function isFilled(value: unknown): value is string {
+  return typeof value === "string" && value.trim() !== "";
+}
+
+function missingField(user: Record<string, unknown>, emailData: Record<string, unknown>) {
+  switch (emailData.email_action_type) {
+    case EMAIL_CHANGED_NOTICE:
+      return isFilled(emailData.old_email) ? null : "missing_old_email";
+    case PASSWORD_CHANGED_NOTICE:
+      return null;
+    case "signup":
+    case "reauthentication":
+      return isFilled(emailData.token) ? null : "missing_token";
+    case "email_change":
+      if (!isFilled(user.new_email)) return "missing_new_email";
+  }
+  return isFilled(emailData.token_hash) ? null : "missing_token_hash";
+}
+
+function validatePayload(
+  body: unknown,
+):
+  | { ok: true; payload: SendEmailHookPayload }
+  | { ok: false; status: 400 | 422; reason: string; action?: string } {
+  if (!isRecord(body)) {
+    return { ok: false, status: 400, reason: "body_not_object" };
+  }
+  const { user, email_data: emailData } = body;
+  if (!isRecord(user) || !isFilled(user.email)) {
+    return { ok: false, status: 400, reason: "missing_user_email" };
+  }
+  const action = isRecord(emailData) ? emailData.email_action_type : undefined;
+  if (!isRecord(emailData) || typeof action !== "string") {
+    return { ok: false, status: 400, reason: "missing_action_type" };
+  }
+  if (!isLinkAction(action) && !isCodeAction(action) && !isNotice(action)) {
+    return { ok: false, status: 422, reason: "no_template_for_action", action };
+  }
+  const missing = missingField(user, emailData);
+  if (missing) return { ok: false, status: 400, reason: missing, action };
+  return {
+    ok: true,
+    payload: {
+      user: {
+        email: user.email,
+        new_email: textOrNothing(user.new_email),
+        email_confirmed_at: textOrNothing(user.email_confirmed_at),
+      },
+      email_data: {
+        token: textOrNothing(emailData.token),
+        token_hash: textOrNothing(emailData.token_hash) ?? "",
+        redirect_to: textOrNothing(emailData.redirect_to),
+        email_action_type: action,
+        site_url: textOrNothing(emailData.site_url),
+        token_hash_new: textOrNothing(emailData.token_hash_new),
+        old_email: textOrNothing(emailData.old_email),
+      },
+    },
+  };
+}
+
 function selectTemplate(
-  actionType: EmailActionType,
+  actionType: LinkAction,
   props: { appName: string; actionUrl: string; logoUrl?: string; supportEmail?: string },
   newEmail: string,
 ): TemplateChoice {
@@ -145,42 +158,166 @@ function selectTemplate(
         subject: "Your sign-in link",
         element: React.createElement(MagicLinkEmail, props),
       };
-    case "reauthentication":
-      // Reuse the magic-link template: same "here is your sign-in link" UX.
-      return {
-        subject: "Your sign-in link",
-        element: React.createElement(MagicLinkEmail, props),
-      };
-    case "signup":
-      return {
-        subject: "Confirm your email",
-        element: React.createElement(ConfirmationEmail, props),
-      };
     case "email_change":
       return {
-        subject: "Confirm your new email",
+        subject: "Approve your email change",
         element: React.createElement(EmailChangeEmail, { ...props, newEmail }),
       };
-    default:
-      // invite (no dedicated template yet) and any unknown type land here.
-      throw new Error(`No template for email_action_type "${actionType}"`);
+    case "invite":
+      return {
+        subject: "You have been invited",
+        element: React.createElement(InviteEmail, props),
+      };
   }
 }
 
-// Dedup helpers (shouldSuppress, recordSent, pruneExpired) live in ./dedup.ts.
+function planEmailChangedNotice({ user, email_data }: SendEmailHookPayload): EmailPlan {
+  const oldEmail = email_data.old_email ?? "";
+  return {
+    recipient: oldEmail,
+    dedupKey: `${oldEmail}:${user.email}:${EMAIL_CHANGED_NOTICE}`,
+    compose: ({ appName, logoUrl, supportEmail }) => ({
+      subject: "Your email address was changed",
+      element: React.createElement(EmailChangedEmail, {
+        appName,
+        logoUrl,
+        supportEmail: supportEmail || undefined,
+        newEmail: user.email,
+      }),
+    }),
+  };
+}
 
-// ── Core handler (exported for tests; no top-level Deno.serve when under test) ──
+function isFinishingSignUp({ user, email_data }: SendEmailHookPayload): boolean {
+  if (email_data.email_action_type !== PASSWORD_CHANGED_NOTICE) return false;
+  return Date.now() - Date.parse(user.email_confirmed_at ?? "") < SIGN_UP_WINDOW_MS;
+}
+
+function planPasswordChangedNotice({ user }: SendEmailHookPayload): EmailPlan {
+  return {
+    recipient: user.email,
+    dedupKey: crypto.randomUUID(),
+    compose: ({ appName, logoUrl, supportEmail }) => ({
+      subject: "Your password was changed",
+      element: React.createElement(PasswordChangedEmail, {
+        appName,
+        logoUrl,
+        supportEmail: supportEmail || undefined,
+      }),
+    }),
+  };
+}
+
+function planCodeEmail(
+  { user, email_data }: SendEmailHookPayload,
+  actionType: CodeAction,
+): EmailPlan {
+  const code = email_data.token ?? "";
+  return {
+    recipient: user.email,
+    dedupKey: `${user.email}:${code}:${actionType}`,
+    compose: ({ appName, logoUrl, supportEmail }) => {
+      const props = { appName, logoUrl, supportEmail: supportEmail || undefined, code };
+      return actionType === "signup"
+        ? {
+            subject: "Confirm your email",
+            element: React.createElement(ConfirmationEmail, props),
+          }
+        : {
+            subject: "Your verification code",
+            element: React.createElement(ReauthenticationEmail, props),
+          };
+    },
+  };
+}
+
+function planLinkEmail(
+  { user, email_data }: SendEmailHookPayload,
+  actionType: LinkAction,
+  recipient: string,
+  tokenHash: string,
+): EmailPlan {
+  return {
+    recipient,
+    dedupKey: `${tokenHash}:${actionType}`,
+    compose: ({ appName, logoUrl, supportEmail }) => {
+      // GoTrue's site_url points at its own API, not at the web app that serves /confirm.
+      const siteUrl = Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? email_data.site_url ?? "";
+      const actionUrl = buildActionUrl(actionType, tokenHash, siteUrl, email_data.redirect_to);
+      return selectTemplate(
+        actionType,
+        { appName, actionUrl, logoUrl, supportEmail: supportEmail || undefined },
+        user.new_email ?? user.email,
+      );
+    },
+  };
+}
+
+function planEmailChange(payload: SendEmailHookPayload): EmailPlan[] {
+  const { user, email_data } = payload;
+  const hashForNewAddress = email_data.token_hash;
+  const hashForCurrentAddress = email_data.token_hash_new;
+  const toNewAddress = planLinkEmail(
+    payload,
+    "email_change",
+    user.new_email ?? "",
+    hashForNewAddress,
+  );
+  return isFilled(hashForCurrentAddress)
+    ? [planLinkEmail(payload, "email_change", user.email, hashForCurrentAddress), toNewAddress]
+    : [toNewAddress];
+}
+
+function planEmails(payload: SendEmailHookPayload): EmailPlan[] {
+  const { user, email_data } = payload;
+  const action = email_data.email_action_type;
+  switch (action) {
+    case EMAIL_CHANGED_NOTICE:
+      return [planEmailChangedNotice(payload)];
+    case PASSWORD_CHANGED_NOTICE:
+      return [planPasswordChangedNotice(payload)];
+    case "signup":
+    case "reauthentication":
+      return [planCodeEmail(payload, action)];
+    case "email_change":
+      return planEmailChange(payload);
+    default:
+      return [planLinkEmail(payload, action, user.email, email_data.token_hash)];
+  }
+}
+
+async function sendPlanned(plan: EmailPlan, action: string, brand: Brand): Promise<boolean> {
+  const { subject, element } = plan.compose(brand);
+  const { error } = await sendViaTransport({
+    to: plan.recipient,
+    subject,
+    html: await render(element),
+    text: await render(element, { plainText: true }),
+    from: buildFrom(brand.appName, Deno.env.get("RESEND_FROM_EMAIL") ?? ""),
+    template: action,
+  });
+  if (error) {
+    trackError("transport reported failure", {
+      action,
+      code: error.code,
+      provider_error: error.providerError,
+    });
+    return false;
+  }
+  // Record only after a confirmed send, or a failed send blocks GoTrue's retry.
+  recordSent(dedupStore, plan.dedupKey, Date.now());
+  logger.info(SOURCE, "email sent", { action });
+  return true;
+}
 
 export async function handler(req: Request): Promise<Response> {
-  // 1. Method guard. This hook is POST-only.
   if (req.method !== "POST") {
     return jsonResponse(405, { error: "Method not allowed" });
   }
 
-  // 2. Body cap BEFORE parse (and the raw string is needed for signature verify).
   const capped = await readWithBodyCap(req, MAX_BODY_BYTES);
   if (!capped.ok) {
-    logger.warn("send-email-hook", "payload too large", {
+    logger.warn(SOURCE, "payload too large", {
       byteLength: capped.byteLength,
       cap: capped.cap,
     });
@@ -188,139 +325,67 @@ export async function handler(req: Request): Promise<Response> {
   }
   const rawBody = capped.raw;
 
-  // 3. Signature verification — the SOLE auth. Fail closed.
   const secret = Deno.env.get("SEND_EMAIL_HOOK_SECRET") ?? "";
-  const verification = await verifyStandardWebhook(rawBody, {
-    id: req.headers.get("webhook-id"),
-    timestamp: req.headers.get("webhook-timestamp"),
-    signature: req.headers.get("webhook-signature"),
-  }, secret);
+  const verification = await verifyStandardWebhook(
+    rawBody,
+    {
+      id: req.headers.get("webhook-id"),
+      timestamp: req.headers.get("webhook-timestamp"),
+      signature: req.headers.get("webhook-signature"),
+    },
+    secret,
+  );
   if (!verification.valid) {
-    // reason is safe to log (no secret, no token).
-    logger.error("send-email-hook", "signature verification failed", {
-      reason: verification.reason,
-    });
+    trackUnverifiedWebhook(SOURCE, trackError, verification.reason);
     return jsonResponse(401, { error: "Invalid signature" });
   }
 
-  // 4. Parse + validate the payload (signature is already verified over rawBody).
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawBody);
   } catch {
-    logger.error("send-email-hook", "payload is not valid JSON");
+    trackError("payload is not valid JSON", {});
     return jsonResponse(400, { error: "Invalid JSON" });
   }
   const validated = validatePayload(parsed);
   if (!validated.ok) {
-    logger.error("send-email-hook", "payload shape invalid", { reason: validated.reason });
-    return jsonResponse(400, { error: "Invalid payload" });
+    const { status, reason, action } = validated;
+    trackError("payload refused", { reason, action });
+    return jsonResponse(status, { error: reason });
   }
-  const { user, email_data } = validated.payload;
-  const actionType = email_data.email_action_type as EmailActionType;
+  const action = validated.payload.email_data.email_action_type;
 
-  // email_change: the confirm link must reach the NEW mailbox to prove the user
-  // controls it (double_confirm_changes=false => only the new address confirms).
-  // Fail-closed if GoTrue omitted new_email rather than silently mailing the OLD
-  // address (DEBT-018). 400 (not 5xx): a malformed payload won't change on retry.
-  if (actionType === "email_change" && (!user.new_email || user.new_email.trim() === "")) {
-    logger.error("send-email-hook", "email_change payload missing new_email", {
-      action: actionType,
-    });
-    return jsonResponse(400, { error: "Invalid payload" });
+  if (isFinishingSignUp(validated.payload)) {
+    logger.info(SOURCE, "no notice for the password of a new account", { action });
+    return jsonResponse(200, {});
   }
 
-  // Recipient + token are action-aware. email_change targets the NEW address (proves
-  // control of the new mailbox). For the token, GoTrue populates token_hash_new ONLY
-  // when double_confirm_changes=true (the two-email flow); under single-confirm it
-  // sends one operative token in token_hash and leaves token_hash_new EMPTY (""), so
-  // prefer token_hash_new only when non-empty (?? would keep "" and break the link).
-  // The new_email fallback never fires post-validation (the guard above ensures it).
-  const recipient = actionType === "email_change" ? user.new_email ?? user.email : user.email;
-  const linkToken = actionType === "email_change" && email_data.token_hash_new?.trim()
-    ? email_data.token_hash_new
-    : email_data.token_hash;
-  const maskedTo = maskEmail(recipient);
-
-  // 5. Idempotency: link token + action. Replay within TTL -> 200 without resend.
   const now = Date.now();
-  // Gate prune on size to avoid O(n) scan on every request when the store is small.
   if (dedupStore.size > 256) pruneExpired(dedupStore, now, DEDUP_TTL_MS);
-  const dedupKey = `${linkToken}:${actionType}`;
-  if (shouldSuppress(dedupStore, dedupKey, now, DEDUP_TTL_MS)) {
-    logger.info("send-email-hook", "duplicate suppressed", {
-      action: actionType,
-      to: maskedTo,
-    });
+  const pending = planEmails(validated.payload).filter(
+    ({ dedupKey }) => !shouldSuppress(dedupStore, dedupKey, now, DEDUP_TTL_MS),
+  );
+  if (pending.length === 0) {
+    logger.info(SOURCE, "duplicate suppressed", { action });
     return jsonResponse(200, {});
   }
 
-  // From here on, any failure must be a 5xx (never a silent success, never a
-  // broken-link send). We mark dedup only AFTER a successful send.
   try {
-    // 6. Build the action URL (pure; throws on empty token_hash -> caught below).
-    // PREFER NEXT_PUBLIC_SITE_URL: /confirm is a Next.js APP route, so the base must
-    // be the app origin (localhost:3000 / qa / prod), NOT email_data.site_url, which
-    // GoTrue populates with its own auth API origin (e.g. 127.0.0.1:54321). Using the
-    // env var also makes the link environment-correct per deployment (Bug 1).
-    const siteUrl = Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? email_data.site_url ?? "";
-    const actionUrl = buildActionUrl(
-      actionType,
-      linkToken,
-      siteUrl,
-      email_data.redirect_to,
-    );
-
-    // 7. + 8. Brand, From, template, render, send.
     const brand = await getBrand();
-    const from = buildFrom(brand.appName, Deno.env.get("RESEND_FROM_EMAIL") ?? "");
-
-    const { subject, element } = selectTemplate(
-      actionType,
-      {
-        appName: brand.appName,
-        actionUrl,
-        logoUrl: brand.logoUrl,
-        supportEmail: brand.supportEmail || undefined,
-      },
-      // email_change shows the new address; GoTrue puts it in user.new_email.
-      user.new_email ?? user.email,
-    );
-
-    const html = await render(element);
-    const text = await render(element, { plainText: true });
-
-    const result = await sendViaTransport({ to: recipient, subject, html, text, from });
-    if (result.error) {
-      // Transport already logged details; surface a 5xx so GoTrue retries.
-      logger.error("send-email-hook", "transport reported failure", {
-        action: actionType,
-        to: maskedTo,
-        code: result.error.code,
-      });
-      return jsonResponse(502, { error: "Email could not be sent" });
-    }
-
-    // 9. Success: record dedup AFTER confirmed success (so a failed send never
-    // suppresses GoTrue's retry). Uses the helper from ./dedup.ts.
-    recordSent(dedupStore, dedupKey, now);
-    logger.info("send-email-hook", "email sent", { action: actionType, to: maskedTo });
-    return jsonResponse(200, {});
+    const sent = await Promise.all(pending.map((plan) => sendPlanned(plan, action, brand)));
+    return sent.every(Boolean)
+      ? jsonResponse(200, {})
+      : jsonResponse(502, { error: "Email could not be sent" });
   } catch (err) {
-    // Render error, getBrand throw, buildActionUrl throw, unexpected: log + 500.
-    // NEVER swallow into a 200. The message may carry internals, so log it here
-    // (server-side, captured by Supabase) but return a generic body to GoTrue.
     const message = err instanceof Error ? err.message : String(err);
-    logger.error("send-email-hook", "unhandled failure while sending", {
-      action: actionType,
-      to: maskedTo,
+    trackError("unhandled failure while sending", {
+      action,
       error: message,
     });
     return jsonResponse(500, { error: "Internal error" });
   }
 }
 
-/** Small JSON response helper with consistent content-type. */
 function jsonResponse(status: number, body: Record<string, unknown>): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -328,8 +393,6 @@ function jsonResponse(status: number, body: Record<string, unknown>): Response {
   });
 }
 
-// Top-level serve, suppressed under test so importing the handler does not start
-// a listener that keeps the test process alive (same pattern as resend-webhook).
 if (!Deno.env.get("SEND_EMAIL_HOOK_TEST")) {
   Deno.serve(handler);
 }

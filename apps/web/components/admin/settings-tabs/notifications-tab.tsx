@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { AlertCircle, Lock } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -15,6 +14,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { toast } from "@/components/ui/sonner";
+import { errorText } from "@repo/db/errors";
 import { useNotificationFlags } from "@repo/hooks";
 import type { NotificationFlagKey } from "@repo/types";
 import { useToggleNotificationFlag } from "@/lib/hooks/use-notification-flags";
@@ -40,9 +40,6 @@ interface NotificationInfoItem {
   explainer: string;
 }
 
-// Always-on transactional emails. These are triggered by an explicit user action
-// (recovery / passwordless sign-in), so they cannot be disabled without breaking
-// the flow. Shown for transparency, with a popover explaining why the toggle is locked.
 const NOTIFICATION_INFO: ReadonlyArray<NotificationInfoItem> = [
   {
     id: "email_password_reset",
@@ -60,10 +57,6 @@ const NOTIFICATION_INFO: ReadonlyArray<NotificationInfoItem> = [
 
 export function NotificationsTabContent() {
   const { data, isLoading, isError } = useNotificationFlags();
-  const toggle = useToggleNotificationFlag();
-  // Per-key pending state so toggling one switch never disables the others.
-  // The hook's `isPending` is mutation-instance-wide; we need per-row.
-  const [pendingKey, setPendingKey] = useState<NotificationFlagKey | null>(null);
 
   return (
     <Card>
@@ -85,72 +78,81 @@ export function NotificationsTabContent() {
             </AlertDescription>
           </Alert>
         ) : (
-          NOTIFICATION_TOGGLES.map((item) => {
-            const checked = data?.[item.key] ?? true;
-            return (
-              <div
-                key={item.key}
-                className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"
-              >
-                <div className="min-w-0">
-                  <Label htmlFor={item.key}>{item.label}</Label>
-                  <p className="text-muted-foreground text-sm">{item.description}</p>
-                </div>
-                <Switch
-                  className="shrink-0"
-                  id={item.key}
-                  checked={checked}
-                  disabled={pendingKey === item.key}
-                  onCheckedChange={(value) => {
-                    setPendingKey(item.key);
-                    toggle.mutate(
-                      { key: item.key, value },
-                      {
-                        onSettled: () => setPendingKey(null),
-                        onError: () => {
-                          toast.error(`Could not update ${item.label.toLowerCase()}. Try again.`);
-                        },
-                      },
-                    );
-                  }}
-                />
-              </div>
-            );
-          })
+          <>
+            {NOTIFICATION_TOGGLES.map((item) => (
+              <NotificationToggle key={item.key} item={item} checked={data?.[item.key] ?? true} />
+            ))}
+            <Separator />
+            {NOTIFICATION_INFO.map((item) => (
+              <AlwaysOnNotification key={item.id} item={item} />
+            ))}
+          </>
         )}
-
-        {!isLoading && !isError && <Separator />}
-
-        {!isLoading &&
-          !isError &&
-          NOTIFICATION_INFO.map((item) => (
-            <div
-              key={item.id}
-              className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"
-            >
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <Label htmlFor={item.id}>{item.label}</Label>
-                  <Popover>
-                    <PopoverTrigger
-                      type="button"
-                      aria-label={`Why ${item.label} can't be turned off`}
-                      className="text-muted-foreground hover:text-foreground focus-visible:ring-ring rounded-sm focus-visible:ring-2 focus-visible:outline-none"
-                    >
-                      <Lock className="size-3.5" aria-hidden="true" />
-                    </PopoverTrigger>
-                    <PopoverContent align="start" className="w-64">
-                      <PopoverDescription>{item.explainer}</PopoverDescription>
-                    </PopoverContent>
-                  </Popover>
-                </div>
-                <p className="text-muted-foreground text-sm">{item.description}</p>
-              </div>
-              <Switch className="shrink-0" id={item.id} checked disabled aria-readonly="true" />
-            </div>
-          ))}
       </CardContent>
     </Card>
+  );
+}
+
+interface NotificationToggleProps {
+  item: NotificationToggleItem;
+  checked: boolean;
+}
+
+function NotificationToggle({ item, checked }: NotificationToggleProps) {
+  const toggle = useToggleNotificationFlag();
+
+  const save = (value: boolean) =>
+    toggle.mutate(
+      { key: item.key, value },
+      {
+        onError: (error) => {
+          toast.error(`Could not update ${item.label.toLowerCase()}`, {
+            description: errorText(error),
+          });
+        },
+      },
+    );
+
+  return (
+    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className="min-w-0">
+        <Label htmlFor={item.key}>{item.label}</Label>
+        <p className="text-muted-foreground text-sm">{item.description}</p>
+      </div>
+      <Switch
+        className="shrink-0"
+        id={item.key}
+        checked={checked}
+        disabled={toggle.isPending}
+        onCheckedChange={save}
+      />
+    </div>
+  );
+}
+
+function AlwaysOnNotification({ item }: { item: NotificationInfoItem }) {
+  return (
+    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className="min-w-0">
+        <div className="flex items-center gap-1.5">
+          <Label htmlFor={item.id}>{item.label}</Label>
+          <Popover>
+            <PopoverTrigger
+              type="button"
+              aria-label={`Why ${item.label} can't be turned off`}
+              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring rounded-sm focus-visible:ring-2 focus-visible:outline-none"
+            >
+              <Lock className="size-3.5" aria-hidden="true" />
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-64">
+              <PopoverDescription>{item.explainer}</PopoverDescription>
+            </PopoverContent>
+          </Popover>
+        </div>
+        <p className="text-muted-foreground text-sm">{item.description}</p>
+      </div>
+      <Switch className="shrink-0" id={item.id} checked disabled aria-readonly="true" />
+    </div>
   );
 }
 

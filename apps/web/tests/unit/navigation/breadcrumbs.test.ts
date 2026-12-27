@@ -1,13 +1,3 @@
-/**
- * Unit tests for buildCrumbs() breadcrumb builder.
- *
- * @priority P2
- * @type Unit
- * @critical-path No
- * @runtime <1s
- * @dependencies none
- */
-
 import { describe, it, expect } from "vitest";
 import { buildCrumbs } from "@/lib/navigation/breadcrumbs";
 
@@ -20,11 +10,12 @@ describe("buildCrumbs", () => {
     expect(buildCrumbs("")).toEqual([]);
   });
 
-  it("omits the area root: portal/dashboard -> Dashboard only", () => {
-    const crumbs = buildCrumbs("/portal/dashboard");
-    expect(crumbs).toHaveLength(1);
-    // "Portal" is dropped: the sidebar shell already conveys the area.
-    expect(crumbs[0]).toEqual({ label: "Dashboard", href: "/portal/dashboard" });
+  it("calls the root of an organization its Dashboard, and never shows the id", () => {
+    const root = "/portal/o/0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10";
+    expect(buildCrumbs(root)).toEqual([{ label: "Dashboard", href: root }]);
+    expect(buildCrumbs(`${root}/organization`)).toEqual([
+      { label: "Organization", href: `${root}/organization` },
+    ]);
   });
 
   it("omits the area root: portal/account -> Account only", () => {
@@ -73,13 +64,6 @@ describe("buildCrumbs", () => {
     });
   });
 
-  it("breadcrumbs the legacy /account page (non-area root, visited directly)", () => {
-    const crumbs = buildCrumbs("/account");
-    expect(crumbs).toHaveLength(1);
-    // /account is not a portal/admin root, so it is kept as its own crumb.
-    expect(crumbs[0]).toEqual({ label: "Account", href: "/account" });
-  });
-
   it("shows tab label in trail for /admin/account/profile", () => {
     const crumbs = buildCrumbs("/admin/account/profile");
     expect(crumbs).toHaveLength(2);
@@ -92,5 +76,12 @@ describe("buildCrumbs", () => {
     expect(crumbs).toHaveLength(2);
     expect(crumbs[0]).toEqual({ label: "Account", href: "/portal/account" });
     expect(crumbs[1]).toEqual({ label: "Security", href: "/portal/account/security" });
+  });
+
+  it("shows the settings tab in the trail", () => {
+    expect(buildCrumbs("/admin/settings/legal")).toEqual([
+      { label: "Settings", href: "/admin/settings" },
+      { label: "Legal", href: "/admin/settings/legal" },
+    ]);
   });
 });

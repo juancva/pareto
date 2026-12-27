@@ -1,7 +1,6 @@
 "use client";
 
 import { CalendarIcon, X } from "lucide-react";
-import { format } from "date-fns";
 import type { DateRange } from "react-day-picker";
 
 import { Button } from "@/components/ui/button";
@@ -16,11 +15,8 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { AUDIT_ACTION_OPTIONS, ENTITY_TYPE_OPTIONS } from "@/lib/audit/types";
-import { cn } from "@repo/utils";
-
-/* ------------------------------------------------------------------ */
-/*  Props                                                              */
-/* ------------------------------------------------------------------ */
+import { useViewerTimeZone } from "@/lib/hooks/use-viewer-time-zone";
+import { cn, formatDate } from "@repo/utils";
 
 interface AuditLogFiltersProps {
   filters: {
@@ -39,10 +35,6 @@ interface AuditLogFiltersProps {
   onDateRangeChange: (range: DateRange | undefined) => void;
   onClearFilters: () => void;
 }
-
-/* ------------------------------------------------------------------ */
-/*  Component                                                          */
-/* ------------------------------------------------------------------ */
 
 export function AuditLogFilters({
   filters,
@@ -66,69 +58,25 @@ export function AuditLogFilters({
         />
 
         <div className="grid w-full min-w-0 grid-cols-2 gap-2 lg:flex lg:w-auto lg:flex-nowrap lg:gap-3">
-          <Select value={filters.action ?? "all"} onValueChange={onActionChange}>
-            <SelectTrigger className="w-full min-w-0 lg:w-44" aria-label="Filter by action">
-              <SelectValue placeholder="All actions" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All actions</SelectItem>
-              {AUDIT_ACTION_OPTIONS.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value}>
-                  {opt.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Select value={filters["entity-type"] ?? "all"} onValueChange={onEntityTypeChange}>
-            <SelectTrigger className="w-full min-w-0 lg:w-36" aria-label="Filter by entity type">
-              <SelectValue placeholder="All entities" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All entities</SelectItem>
-              {ENTITY_TYPE_OPTIONS.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value}>
-                  {opt.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <OptionFilter
+            label="Filter by action"
+            allLabel="All actions"
+            value={filters.action}
+            options={AUDIT_ACTION_OPTIONS}
+            onChange={onActionChange}
+            className="lg:w-44"
+          />
+          <OptionFilter
+            label="Filter by entity type"
+            allLabel="All entities"
+            value={filters["entity-type"]}
+            options={ENTITY_TYPE_OPTIONS}
+            onChange={onEntityTypeChange}
+            className="lg:w-36"
+          />
         </div>
 
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button
-              variant="outline"
-              aria-label="Filter by date range"
-              className={cn(
-                "w-full justify-start text-left font-normal lg:w-60",
-                !dateRange && "text-muted-foreground",
-              )}
-            >
-              <CalendarIcon className="mr-2 size-4" />
-              {dateRange?.from ? (
-                dateRange.to ? (
-                  <>
-                    {format(dateRange.from, "LLL dd, y")} - {format(dateRange.to, "LLL dd, y")}
-                  </>
-                ) : (
-                  format(dateRange.from, "LLL dd, y")
-                )
-              ) : (
-                "Pick a date range"
-              )}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-auto p-0" align="start">
-            <Calendar
-              mode="range"
-              selected={dateRange}
-              onSelect={onDateRangeChange}
-              numberOfMonths={2}
-              autoFocus
-            />
-          </PopoverContent>
-        </Popover>
+        <DateRangeFilter range={dateRange} onChange={onDateRangeChange} />
 
         {hasActiveFilters && (
           <Button variant="ghost" size="sm" onClick={onClearFilters}>
@@ -139,4 +87,66 @@ export function AuditLogFilters({
       </div>
     </div>
   );
+}
+
+interface OptionFilterProps {
+  label: string;
+  allLabel: string;
+  value: string | null;
+  options: ReadonlyArray<{ value: string; label: string }>;
+  onChange: (value: string) => void;
+  className: string;
+}
+
+function OptionFilter({ label, allLabel, value, options, onChange, className }: OptionFilterProps) {
+  return (
+    <Select value={value ?? "all"} onValueChange={onChange}>
+      <SelectTrigger className={cn("w-full min-w-0", className)} aria-label={label}>
+        <SelectValue placeholder={allLabel} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="all">{allLabel}</SelectItem>
+        {options.map((option) => (
+          <SelectItem key={option.value} value={option.value}>
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+interface DateRangeFilterProps {
+  range: DateRange | undefined;
+  onChange: (range: DateRange | undefined) => void;
+}
+
+function DateRangeFilter({ range, onChange }: DateRangeFilterProps) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          variant="outline"
+          aria-label="Filter by date range"
+          className={cn(
+            "w-full justify-start text-left font-normal lg:w-60",
+            !range && "text-muted-foreground",
+          )}
+        >
+          <CalendarIcon className="mr-2 size-4" />
+          <DateRangeLabel range={range} />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto p-0" align="start">
+        <Calendar mode="range" selected={range} onSelect={onChange} numberOfMonths={2} autoFocus />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function DateRangeLabel({ range }: { range: DateRange | undefined }) {
+  const timeZone = useViewerTimeZone();
+  if (!range?.from) return <>Pick a date range</>;
+  const from = formatDate(range.from, timeZone);
+  return <>{range.to ? `${from} - ${formatDate(range.to, timeZone)}` : from}</>;
 }

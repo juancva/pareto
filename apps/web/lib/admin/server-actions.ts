@@ -2,292 +2,245 @@
 
 import { z } from "zod/v4";
 
+import { AppError } from "@repo/db/errors";
 import { env } from "@/lib/env";
+import { type ActionError, actionFail, actionOk, type ActionResult } from "@/lib/actions/types";
+import { failAction, type CodeOverrides } from "@/lib/errors/fail-action";
 import { logAudit, logError } from "@/lib/logging";
 import { requireAdminAction } from "@/lib/auth/action-guards";
 import { createServiceClient } from "@/lib/supabase/service";
+import { recordRefusal } from "@/lib/audit/record-refusal";
 import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 
-/* ------------------------------------------------------------------ */
-/*  Admin password reset / email change                                */
-/* ------------------------------------------------------------------ */
+const ADMIN_AUTH_CODES: CodeOverrides = {
+  user_not_found: "not_found",
+  validation_failed: "invalid_email",
+};
 
-/**
- * Stable error codes returned by the actions below. The client translates
- * these to user-facing copy.
- */
-export type AdminUserActionError =
-  | "forbidden"
-  | "invalid_input"
-  | "cannot_modify_admin"
-  | "email_exists"
-  | "invalid_email"
-  | "internal_error";
+const ATTEMPTED = {
+  recoveryLink: "admin-users.generate-recovery-link",
+  resetEmail: "admin-users.send-password-reset",
+  changeEmail: "admin-users.change-email",
+} as const;
 
-type AdminUserActionResult<T> =
-  | { data: T; error: null }
-  | { data: null; error: AdminUserActionError };
+type AttemptedAction = (typeof ATTEMPTED)[keyof typeof ATTEMPTED];
 
-/**
- * Privilege-escalation guard: blocks an admin from modifying another admin's
- * email or password. Mirrors update_user_app_role's "blocks self-change and
- * last-admin demotion" pattern.
- *
- * The target is keyed by the same identifier the downstream SDK will use:
- * - generateLink({ type: "recovery" }) keys by email -> pass { email }
- * - updateUserById(id) keys by id -> pass { id }
- *
- * This prevents the bypass where client passes a non-admin id but an admin email
- * (or vice versa): the lookup matches what the SDK actually acts on.
- *
- * Fail-closed: on DB error or missing profile, return cannot_modify_admin.
- */
 async function assertCanModifyUser(
+  attemptedAction: AttemptedAction,
   actorUserId: string,
-  target: { id: string } | { email: string },
-): Promise<
-  | { ok: true; targetUserId: string }
-  | { ok: false; error: "cannot_modify_admin" | "internal_error" }
-> {
-  const supabase = createServiceClient();
-  // entity-hook-ssot: bypass — service-role server action, no React Query context. Reads only 2 columns (id, app_role) for an admin guard check; extracting an RPC adds overhead without value for this narrow auth use case — authorized by juancva on 2026-05-13
-  const query = supabase.from("profiles").select("id, app_role");
-  const lookup = "id" in target ? query.eq("id", target.id) : query.eq("email", target.email);
-  const { data, error } = await lookup.maybeSingle();
+  targetUserId: string,
+): Promise<ActionResult<{ targetUserId: string; email: string }>> {
+  const { data, error } = await createServiceClient()
+    .from("profiles")
+    .select("id, app_role, email")
+    .eq("id", targetUserId)
+    .maybeSingle();
 
   if (error) {
-    void logError("assertCanModifyUser", error.message, {
-      key: "id" in target ? "id" : "email",
-    });
-    return { ok: false, error: "internal_error" };
+    return failAction("assertCanModifyUser", error);
   }
   if (!data) {
-    // Target profile missing: fail-closed. The auth user may still exist (e.g.
-    // generateLink resolves by email regardless of profile), so allowing the op
-    // would leave the admin guard inspecting nothing while the SDK acts.
-    void logError("assertCanModifyUser", "target_profile_missing", {
-      key: "id" in target ? "id" : "email",
+    void logError("assertCanModifyUser", "target_profile_missing");
+    await recordRefusal({
+      actorId: actorUserId,
+      attemptedAction,
+      reason: "target_not_found",
+      targetUserId,
     });
-    return { ok: false, error: "cannot_modify_admin" };
+    return actionFail("not_found");
   }
 
-  // Self-modification is always allowed, but only AFTER we have a verified id
-  // from the DB. Self-check is done on the server-resolved id, not on a
-  // client-supplied value.
-  if (data.id === actorUserId) return { ok: true, targetUserId: data.id };
-
-  if (data.app_role === "admin") return { ok: false, error: "cannot_modify_admin" };
-  return { ok: true, targetUserId: data.id };
+  const isSelf = data.id === actorUserId;
+  if (isSelf || data.app_role === "admin") {
+    const reason = isSelf ? "cannot_modify_self" : "cannot_modify_admin";
+    await recordRefusal({
+      actorId: actorUserId,
+      attemptedAction,
+      reason,
+      targetUserId: data.id,
+    });
+    return actionFail(reason);
+  }
+  return actionOk({ targetUserId: data.id, email: data.email });
 }
 
-/**
- * Maps a Supabase Auth error into a stable client-facing error code. Returns
- * `internal_error` for anything we do not explicitly recognize.
- */
-function mapAuthError(err: { code?: string; message?: string } | null): AdminUserActionError {
-  const code = err?.code;
-  if (code === "email_exists") return "email_exists";
-  if (code === "email_address_invalid" || code === "validation_failed") return "invalid_email";
-  return "internal_error";
-}
-
-const recoveryLinkInputSchema = z.object({
-  // email is the SDK key for generateLink; userId is intentionally not
-  // accepted because it would be ignored anyway (target is resolved server-side
-  // from the email to avoid a userId-vs-email mismatch bypass).
-  email: z.email(),
+const passwordResetInputSchema = z.object({
+  userId: z.guid(),
 });
 
-/**
- * Generates a password recovery link for a target user. Admin-initiated.
- * The link is returned to the admin (not emailed) so they can share it
- * out-of-band when the user is not receiving emails.
- *
- * Security: the target is resolved from `email` (the SDK key for generateLink).
- * The admin-on-admin guard runs against that resolved target, preventing the
- * "non-admin userId + admin email" bypass that would otherwise let an attacker
- * mint a recovery link for an admin account.
- */
 export async function generateRecoveryLinkAction(
   input: unknown,
-): Promise<AdminUserActionResult<{ actionLink: string }>> {
-  const parsed = recoveryLinkInputSchema.safeParse(input);
-  if (!parsed.success) {
-    return { data: null, error: "invalid_input" };
-  }
+): Promise<ActionResult<{ actionLink: string }>> {
+  const ctx = await requireAdminAction(ATTEMPTED.recoveryLink);
+  if ("error" in ctx) return ctx;
 
-  const ctx = await requireAdminAction();
-  if ("error" in ctx) return { data: null, error: "forbidden" };
+  const parsed = passwordResetInputSchema.safeParse(input);
+  if (!parsed.success) return actionFail("invalid_input");
 
-  const guard = await assertCanModifyUser(ctx.user.id, { email: parsed.data.email });
-  if (!guard.ok) return { data: null, error: guard.error };
+  const guard = await assertCanModifyUser(ATTEMPTED.recoveryLink, ctx.user.id, parsed.data.userId);
+  if (guard.error) return guard;
 
   try {
     const supabase = createServiceClient();
     const { data, error } = await supabase.auth.admin.generateLink({
       type: "recovery",
-      email: parsed.data.email,
-      // Admin-initiated generateLink emits an OTP-style token whose return URL
-      // carries #access_token in the hash. /update-password is a client page
-      // and supabase-js picks up the hash via detectSessionInUrl. Routing
-      // through /callback would lose the hash (servers do not see fragments).
-      options: { redirectTo: `${env.NEXT_PUBLIC_SITE_URL}/update-password` },
+      email: guard.data.email,
     });
-    if (error || !data?.properties?.action_link) {
-      void logError("generateRecoveryLinkAction", error?.message ?? "no_action_link", {
-        code: error?.code,
-      });
-      return { data: null, error: mapAuthError(error) };
+    if (error || !data?.properties?.hashed_token) {
+      return failAction("generateRecoveryLinkAction", error ?? "no_hashed_token", ADMIN_AUTH_CODES);
+    }
+    if (data.user.id !== guard.data.targetUserId) {
+      return failAction("generateRecoveryLinkAction", "link_for_another_user");
     }
 
     await logAudit({
       userId: ctx.user.id,
       action: AUDIT_ACTIONS.USER_PASSWORD_RESET_LINK_GENERATED_BY_ADMIN,
       entityType: ENTITY_TYPES.USER,
-      entityId: guard.targetUserId,
+      entityId: guard.data.targetUserId,
     });
 
-    return { data: { actionLink: data.properties.action_link }, error: null };
+    const confirmUrl = new URL("/confirm", env.NEXT_PUBLIC_SITE_URL);
+    confirmUrl.searchParams.set("token_hash", data.properties.hashed_token);
+    confirmUrl.searchParams.set("type", "recovery");
+    return actionOk({ actionLink: confirmUrl.toString() });
   } catch (err) {
-    void logError("generateRecoveryLinkAction", err instanceof Error ? err.message : String(err));
-    return { data: null, error: "internal_error" };
+    return failAction("generateRecoveryLinkAction", err);
   }
 }
 
-const sendResetEmailInputSchema = z.object({
-  email: z.email(),
-});
-
-/**
- * Admin-initiated "send password reset email". The email is dispatched by
- * Supabase via its template (same as the public /forgot-password flow), but
- * the trigger is gated by the admin guard and the audit row is written
- * server-side. Mirrors generateRecoveryLinkAction so both reset paths share
- * the same guard and audit trail.
- *
- * Why a Server Action: doing this client-side leaves three gaps - (1) the
- * admin-on-admin guard is unenforced, (2) the audit row is written from the
- * browser (DevTools can forge entity_id), (3) the redirectTo lives in client
- * code where it can drift from the canonical /callback?next=... route.
- */
 export async function sendPasswordResetEmailAction(
   input: unknown,
-): Promise<AdminUserActionResult<{ ok: true }>> {
-  const parsed = sendResetEmailInputSchema.safeParse(input);
-  if (!parsed.success) {
-    return { data: null, error: "invalid_input" };
-  }
+): Promise<ActionResult<{ email: string }>> {
+  const ctx = await requireAdminAction(ATTEMPTED.resetEmail);
+  if ("error" in ctx) return ctx;
 
-  const ctx = await requireAdminAction();
-  if ("error" in ctx) return { data: null, error: "forbidden" };
+  const parsed = passwordResetInputSchema.safeParse(input);
+  if (!parsed.success) return actionFail("invalid_input");
 
-  const guard = await assertCanModifyUser(ctx.user.id, { email: parsed.data.email });
-  if (!guard.ok) return { data: null, error: guard.error };
+  const guard = await assertCanModifyUser(ATTEMPTED.resetEmail, ctx.user.id, parsed.data.userId);
+  if (guard.error) return guard;
 
   try {
     const supabase = createServiceClient();
-    const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
-      // Service-client (no PKCE) -> Supabase emits an OTP token whose redirect
-      // returns with #access_token in the URL hash. The /update-password page
-      // is a client component that picks up the hash via supabase-js
-      // detectSessionInUrl and fires PASSWORD_RECOVERY. Server callback route
-      // cannot help here (browsers do not send hash fragments to servers).
+    const { error } = await supabase.auth.resetPasswordForEmail(guard.data.email, {
       redirectTo: `${env.NEXT_PUBLIC_SITE_URL}/update-password`,
     });
     if (error) {
-      void logError("sendPasswordResetEmailAction", error.message, {
-        code: error.code,
-      });
-      return { data: null, error: mapAuthError(error) };
+      return failAction("sendPasswordResetEmailAction", error, ADMIN_AUTH_CODES);
     }
 
     await logAudit({
       userId: ctx.user.id,
       action: AUDIT_ACTIONS.USER_PASSWORD_RESET_EMAIL_SENT_BY_ADMIN,
       entityType: ENTITY_TYPES.USER,
-      entityId: guard.targetUserId,
+      entityId: guard.data.targetUserId,
     });
 
-    return { data: { ok: true }, error: null };
+    return actionOk({ email: guard.data.email });
   } catch (err) {
-    void logError("sendPasswordResetEmailAction", err instanceof Error ? err.message : String(err));
-    return { data: null, error: "internal_error" };
+    return failAction("sendPasswordResetEmailAction", err);
   }
 }
 
-// Accept any UUID-format string. z.uuid() in zod v4 enforces the v1-v8 version
-// nibble, which rejects seeded fixture UUIDs (e.g. 00000000-0000-0000-0000-000000000011).
-// Real auth ids are gen_random_uuid() v4 and pass either way.
 const changeEmailInputSchema = z.object({
   userId: z.guid(),
   newEmail: z.email(),
+  expectedUpdatedAt: z.iso.datetime({ offset: true }),
 });
 
-/**
- * Changes a user's email. Admin-initiated. With `double_confirm_changes = false`
- * (current project state) the change is INSTANT and NO email is sent to either
- * address. The audit row captures both old and new email so the takeover is
- * forensically reconstructible.
- *
- * Toggling `double_confirm_changes = true` in supabase/config.toml switches
- * Supabase to send confirmation requests to both addresses; the dialog copy
- * would need to be updated to match that flow.
- */
-export async function changeUserEmailAction(
-  input: unknown,
-): Promise<AdminUserActionResult<{ ok: true }>> {
+async function hasProfileVersion(userId: string, updatedAt: string): Promise<boolean> {
+  const { data, error } = await createServiceClient()
+    .from("profiles")
+    .select("id")
+    .eq("id", userId)
+    .eq("updated_at", updatedAt)
+    .maybeSingle();
+  if (error) throw error;
+  return data !== null;
+}
+
+async function removeOldAccess(targetUserId: string): Promise<void> {
+  const { error } = await createServiceClient().rpc("close_user_sessions", {
+    p_user_id: targetUserId,
+  });
+  if (!error) return;
+  void logError(
+    "changeUserEmailAction",
+    `The old password, links and sessions stayed valid after an email change: ${error.message}`,
+    { code: error.code },
+    { alert: true },
+  );
+}
+
+async function belongsToAnotherUser(email: string, userId: string): Promise<boolean> {
+  const { data, error } = await createServiceClient()
+    .from("profiles")
+    .select("id")
+    .eq("email", email.toLowerCase())
+    .neq("id", userId)
+    .maybeSingle();
+  if (error) void logError("changeUserEmailAction", error.message, { code: error.code });
+  return data !== null;
+}
+
+async function updateEmailOfVersion(
+  userId: string,
+  { newEmail, expectedUpdatedAt }: z.infer<typeof changeEmailInputSchema>,
+): Promise<ActionError | null> {
+  if (!(await hasProfileVersion(userId, expectedUpdatedAt))) return actionFail("conflict");
+
+  const { error } = await createServiceClient().auth.admin.updateUserById(userId, {
+    email: newEmail,
+  });
+  if (!error) return null;
+
+  const isDuplicate = error.status === 500 && (await belongsToAnotherUser(newEmail, userId));
+  return failAction(
+    "changeUserEmailAction",
+    isDuplicate ? new AppError("email_exists", { cause: error }) : error,
+    ADMIN_AUTH_CODES,
+  );
+}
+
+export async function changeUserEmailAction(input: unknown): Promise<ActionResult<{ ok: true }>> {
+  const ctx = await requireAdminAction(ATTEMPTED.changeEmail);
+  if ("error" in ctx) return ctx;
+
   const parsed = changeEmailInputSchema.safeParse(input);
-  if (!parsed.success) {
-    return { data: null, error: "invalid_input" };
-  }
+  if (!parsed.success) return actionFail("invalid_input");
 
-  const ctx = await requireAdminAction();
-  if ("error" in ctx) return { data: null, error: "forbidden" };
-
-  const guard = await assertCanModifyUser(ctx.user.id, { id: parsed.data.userId });
-  if (!guard.ok) return { data: null, error: guard.error };
+  const guard = await assertCanModifyUser(ATTEMPTED.changeEmail, ctx.user.id, parsed.data.userId);
+  if (guard.error) return guard;
 
   try {
     const supabase = createServiceClient();
 
-    // Capture old email BEFORE the update so the audit row carries both
-    // sides of the change (forensic requirement for an account-takeover-class
-    // primitive). Fail-closed if the lookup fails or returns no user.
     const { data: existing, error: lookupError } = await supabase.auth.admin.getUserById(
-      guard.targetUserId,
+      guard.data.targetUserId,
     );
     if (lookupError || !existing?.user) {
-      void logError("changeUserEmailAction", lookupError?.message ?? "user_not_found", {
-        code: lookupError?.code,
-      });
-      return { data: null, error: "internal_error" };
+      return failAction("changeUserEmailAction", lookupError ?? "user_not_found", ADMIN_AUTH_CODES);
     }
     const oldEmail = existing.user.email ?? null;
 
-    const { error } = await supabase.auth.admin.updateUserById(guard.targetUserId, {
-      email: parsed.data.newEmail,
-    });
-    if (error) {
-      void logError("changeUserEmailAction", error.message, { code: error.code });
-      return { data: null, error: mapAuthError(error) };
-    }
+    const refusal = await updateEmailOfVersion(guard.data.targetUserId, parsed.data);
+    if (refusal) return refusal;
 
-    // unsafeAuditFullEmail=true: the full old→new email is intentionally preserved
-    // for forensic account-takeover reconstruction. audit_logs is admin-only and
-    // append-only (enforce_append_only trigger). See ADR-0122 + implementation-notes.
+    await removeOldAccess(guard.data.targetUserId);
+
     await logAudit({
       userId: ctx.user.id,
       action: AUDIT_ACTIONS.USER_EMAIL_CHANGED_BY_ADMIN,
       entityType: ENTITY_TYPES.USER,
-      entityId: guard.targetUserId,
+      entityId: guard.data.targetUserId,
       beforeData: { email: oldEmail },
       afterData: { email: parsed.data.newEmail },
       unsafeAuditFullEmail: true,
     });
 
-    return { data: { ok: true }, error: null };
+    return actionOk({ ok: true });
   } catch (err) {
-    void logError("changeUserEmailAction", err instanceof Error ? err.message : String(err));
-    return { data: null, error: "internal_error" };
+    return failAction("changeUserEmailAction", err);
   }
 }

@@ -19,7 +19,7 @@ Visiting {url} directly will crash. Add a page.tsx that either:
 
 ## Existing pattern
 
-See `apps/web/app/(app)/portal/page.tsx` (redirects to `/portal/dashboard`).
+See `apps/web/app/(app)/portal/page.tsx` (redirects to the organization to open).
 
 ## Skip when
 

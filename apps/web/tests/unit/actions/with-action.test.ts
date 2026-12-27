@@ -1,14 +1,3 @@
-/**
- * Unit tests for withAction wrapper (P1 - server action infrastructure).
- *
- * Covers:
- *  - guard levels (auth/active/admin) gate correctly
- *  - body errors mapped to ActionError (42501 -> forbidden, PGRST301 -> forbidden, else -> unexpected)
- *  - body returning ActionError short-circuits (no double-wrap)
- *  - revalidate single string + array
- *  - logError called with namespaced action.<name>
- */
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const { mockRequireAuth, mockRequireActive, mockRequireAdmin, mockLogError, mockRevalidatePath } =
@@ -56,7 +45,7 @@ describe("withAction - guards", () => {
 
   it("uses admin guard when guard=admin", async () => {
     await withAction("test", { guard: "admin" }, async () => "value");
-    expect(mockRequireAdmin).toHaveBeenCalled();
+    expect(mockRequireAdmin).toHaveBeenCalledExactlyOnceWith("test");
   });
 
   it("uses active guard when guard=active", async () => {
@@ -65,7 +54,7 @@ describe("withAction - guards", () => {
   });
 
   it("returns guard error without invoking fn", async () => {
-    mockRequireAuth.mockResolvedValue(actionFail("auth_required", "Sign in"));
+    mockRequireAuth.mockResolvedValue(actionFail("auth_required"));
     const fn = vi.fn();
     const result = await withAction("test", {}, fn);
     expect(fn).not.toHaveBeenCalled();
@@ -100,11 +89,11 @@ describe("withAction - error mapping", () => {
     expect(result.error?.code).toBe("forbidden");
   });
 
-  it("maps PostgREST PGRST301 to forbidden", async () => {
+  it("tells an expired token (PGRST301) apart from a missing permission", async () => {
     const result = await withAction("test", {}, async () => {
       throw Object.assign(new Error("rls denied"), { code: "PGRST301" });
     });
-    expect(result.error?.code).toBe("forbidden");
+    expect(result.error?.code).toBe("auth_required");
   });
 
   it("maps generic throw to unexpected and logs with namespace", async () => {
@@ -112,15 +101,17 @@ describe("withAction - error mapping", () => {
       throw new Error("boom");
     });
     expect(result.error?.code).toBe("unexpected");
-    expect(mockLogError).toHaveBeenCalledWith("action.test-name", "boom", undefined);
+    expect(mockLogError).toHaveBeenCalledWith(
+      "action.test-name",
+      "boom",
+      expect.objectContaining({ code: "unexpected", reference: result.error?.reference }),
+      { alert: true },
+    );
   });
 
   it("passes through ActionError returned from fn (no double wrap)", async () => {
-    const result = await withAction("test", {}, async () =>
-      actionFail("invalid_input", "Bad shape"),
-    );
-    expect(result.error?.code).toBe("invalid_input");
-    expect(result.error?.message).toBe("Bad shape");
+    const result = await withAction("test", {}, async () => actionFail("invalid_input"));
+    expect(result).toEqual({ data: null, error: { code: "invalid_input" } });
   });
 
   it("does NOT call revalidatePath on error", async () => {
@@ -130,8 +121,6 @@ describe("withAction - error mapping", () => {
     expect(mockRevalidatePath).not.toHaveBeenCalled();
   });
 
-  // Finding #1: confirm_user_file raises 40001 WITHOUT "concurrent_modification"
-  // substring. Must still map to conflict, not unexpected.
   it("maps 40001 to conflict regardless of message content (confirm_user_file path)", async () => {
     const result = await withAction("test", {}, async () => {
       throw Object.assign(new Error("File already confirmed for a different entity"), {

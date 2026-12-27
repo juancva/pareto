@@ -1,6 +1,6 @@
 # Pareto
 
-> Production-ready Next.js + Supabase starter template where best practices (auth, RLS, admin, email, notifications, legal CMS, marketing, AI chat) are baked in, not bolted on. Fork it and ship without gluing the foundations from scratch.
+> Production-ready Next.js + Supabase starter template where best practices (auth, RLS, admin, audit log, transactional email, legal pages, marketing site) are baked in, not bolted on. Fork it and ship without gluing the foundations from scratch.
 
 This is a forkable boilerplate. Replace this file's content with your product's description, key pages, and resource links when you fork. Keep the H1 (product name), the blockquote (one-line summary), and the link sections below so AI crawlers (Claude, GPT, Perplexity) can discover and cite your site accurately.
 
