@@ -12,6 +12,9 @@ const { mockInit, mockPathname, mockOptOut, mockOptIn, optedOut } = vi.hoisted((
 vi.mock("next/navigation", () => ({ usePathname: mockPathname }));
 vi.mock("posthog-js", () => ({
   default: {
+    get __loaded() {
+      return mockInit.mock.calls.length > 0;
+    },
     init: mockInit,
     captureException: vi.fn(),
     register: vi.fn(),
@@ -59,7 +62,7 @@ describe("PostHogProvider", () => {
     expect(mockOptOut).toHaveBeenCalledOnce();
   });
 
-  it("honors revocation during SDK loading and after a later grant", async () => {
+  it("honors withdrawal during loading and resumes when another tab grants consent again", async () => {
     mockPathname.mockReturnValue("/portal");
     render(<PostHogProvider>page</PostHogProvider>);
     setConsentStatus("denied");
@@ -75,9 +78,10 @@ describe("PostHogProvider", () => {
     );
     expect(mockOptOut).toHaveBeenCalledOnce();
 
-    optedOut.mockReturnValue(true);
     setConsentStatus("granted");
-    window.dispatchEvent(new Event(CONSENT_GRANTED_EVENT));
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: "cookie-consent", newValue: "granted" }),
+    );
     await waitFor(() => expect(mockOptIn).toHaveBeenCalledOnce());
   });
 

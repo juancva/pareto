@@ -25,6 +25,7 @@ export async function loadConsentedPostHog(signal?: AbortSignal) {
   try {
     const { default: client } = await import("posthog-js");
     if (signal?.aborted || !canCapture()) return null;
+    const resuming = client.__loaded && activeClient !== client;
     if (!client.__loaded) {
       client.init(config.key, {
         api_host: config.host,
@@ -32,7 +33,7 @@ export async function loadConsentedPostHog(signal?: AbortSignal) {
         ...PRIVATE_CAPTURE_OPTIONS,
       });
     }
-    if (client.has_opted_out_capturing()) client.opt_in_capturing();
+    if (resuming || client.has_opted_out_capturing()) client.opt_in_capturing();
     if (activeClient !== client) client.register({ environment: getEnvironment() });
     activeClient = client;
     return client;
