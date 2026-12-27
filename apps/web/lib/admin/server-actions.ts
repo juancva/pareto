@@ -160,17 +160,18 @@ async function hasProfileVersion(userId: string, updatedAt: string): Promise<boo
   return data !== null;
 }
 
-async function removeOldAccess(targetUserId: string): Promise<void> {
+async function removeOldAccess(targetUserId: string): Promise<boolean> {
   const { error } = await createServiceClient().rpc("close_user_sessions", {
     p_user_id: targetUserId,
   });
-  if (!error) return;
+  if (!error) return true;
   void logError(
     "changeUserEmailAction",
     `The old password, links and sessions stayed valid after an email change: ${error.message}`,
     { code: error.code },
     { alert: true },
   );
+  return false;
 }
 
 async function belongsToAnotherUser(email: string, userId: string): Promise<boolean> {
@@ -203,7 +204,9 @@ async function updateEmailOfVersion(
   );
 }
 
-export async function changeUserEmailAction(input: unknown): Promise<ActionResult<{ ok: true }>> {
+export async function changeUserEmailAction(
+  input: unknown,
+): Promise<ActionResult<{ oldAccessRemoved: boolean }>> {
   const ctx = await requireAdminAction(ATTEMPTED.changeEmail);
   if ("error" in ctx) return ctx;
 
@@ -227,7 +230,7 @@ export async function changeUserEmailAction(input: unknown): Promise<ActionResul
     const refusal = await updateEmailOfVersion(guard.data.targetUserId, parsed.data);
     if (refusal) return refusal;
 
-    await removeOldAccess(guard.data.targetUserId);
+    const oldAccessRemoved = await removeOldAccess(guard.data.targetUserId);
 
     await logAudit({
       userId: ctx.user.id,
@@ -239,7 +242,7 @@ export async function changeUserEmailAction(input: unknown): Promise<ActionResul
       unsafeAuditFullEmail: true,
     });
 
-    return actionOk({ ok: true });
+    return actionOk({ oldAccessRemoved });
   } catch (err) {
     return failAction("changeUserEmailAction", err);
   }

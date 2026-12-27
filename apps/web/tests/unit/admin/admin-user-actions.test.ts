@@ -452,7 +452,7 @@ describe("changeUserEmailAction", () => {
   });
 
   describe("happy path", () => {
-    it("closes the user's sessions, and alerts without failing when it cannot", async () => {
+    it("closes the user's sessions, and tells the admin when it cannot", async () => {
       mockRpc.mockResolvedValue({ error: { message: "down", code: "XX000" } });
       const res = await changeUserEmailAction({
         userId: STANDARD_TARGET,
@@ -467,7 +467,7 @@ describe("changeUserEmailAction", () => {
         { code: "XX000" },
         { alert: true },
       );
-      expect(res).toEqual({ data: { ok: true }, error: null });
+      expect(res).toEqual({ data: { oldAccessRemoved: false }, error: null });
     });
 
     it("calls updateUserById and writes the audit row with new_email", async () => {
@@ -477,7 +477,7 @@ describe("changeUserEmailAction", () => {
         expectedUpdatedAt: LOADED_VERSION,
       });
 
-      expect(res).toEqual({ data: { ok: true }, error: null });
+      expect(res).toEqual({ data: { oldAccessRemoved: true }, error: null });
       expect(mockUpdateUserById).toHaveBeenCalledWith(STANDARD_TARGET, {
         email: "new@example.com",
       });
