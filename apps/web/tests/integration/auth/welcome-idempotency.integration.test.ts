@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { runSqlLocally } from "@/tests/utils/run-sql";
 import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -78,5 +79,17 @@ describe.skipIf(!RUN)("welcome email idempotency (integration)", () => {
       .eq("template", "welcome");
     expect(error).toBeNull();
     expect(count).toBe(1);
+  });
+
+  it("still remembers the welcome after the log of the email expires", async () => {
+    runSqlLocally(`
+      begin;
+      select set_config('app.purge_context', 'true', true);
+      delete from public.email_logs where user_id = '${userId}';
+      commit;
+    `);
+    const { data, error } = await admin.rpc("has_welcome_email", { p_user_id: userId });
+    expect(error).toBeNull();
+    expect(data).toBe(true);
   });
 });

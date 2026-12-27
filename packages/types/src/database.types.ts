@@ -463,6 +463,7 @@ export type Database = {
           timezone: string | null;
           updated_at: string;
           updated_by: string | null;
+          welcomed_at: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -483,6 +484,7 @@ export type Database = {
           timezone?: string | null;
           updated_at?: string;
           updated_by?: string | null;
+          welcomed_at?: string | null;
         };
         Update: {
           app_role?: string;
@@ -502,6 +504,7 @@ export type Database = {
           timezone?: string | null;
           updated_at?: string;
           updated_by?: string | null;
+          welcomed_at?: string | null;
         };
         Relationships: [];
       };
