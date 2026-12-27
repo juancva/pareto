@@ -57,7 +57,7 @@ describe.skipIf(!RUN)("The organization in the address (E2E)", () => {
       .toBe(title);
 
   it(
-    "lands on an own organization first, and later on the last one visited",
+    "opens legacy and prefixed organization links and returns to the last visit",
     async () => {
       await open(`${APP_URL}/portal`);
       const own = await waitForUrlContains("/portal/o/", 20_000);
@@ -67,8 +67,15 @@ describe.skipIf(!RUN)("The organization in the address (E2E)", () => {
       await open(`${APP_URL}/portal/o/${shared}`);
       await seesTitle("Dashboard");
       await open(`${APP_URL}/portal`);
-      expect(await waitForUrlContains("/portal/o/", 20_000)).toBe(`/portal/o/${shared}`);
-      expect(own).not.toBe(`/portal/o/${shared}`);
+      expect(await waitForUrlContains("/portal/o/", 20_000)).toBe(`/portal/o/org_${shared}`);
+      await seesTitle("Dashboard");
+      expect(own).not.toContain(shared);
+      await open(`${APP_URL}/portal/o/org_${shared}/organization`);
+      await expect
+        .poll(() => evalJs("document.querySelector('[data-sidebar=header] button')?.innerText"), {
+          timeout: 20_000,
+        })
+        .toContain("Shared");
     },
     E2E_TEST_TIMEOUT_MS,
   );
@@ -94,7 +101,7 @@ describe.skipIf(!RUN)("The organization in the address (E2E)", () => {
       await leave(shared);
       await seesTitle("You no longer have access to Shared");
 
-      await click(`main a[href="/portal/o/${other}"]`);
+      await click(`main a[href="/portal/o/org_${other}"]`);
       await seesTitle("Dashboard");
       await evalJs("history.back()");
       await waitForUrlContains(shared, 20_000);
@@ -114,7 +121,7 @@ describe.skipIf(!RUN)("The organization in the address (E2E)", () => {
       await open(`${APP_URL}/portal`);
       await seesTitle("You do not belong to an organization");
       await setMembership(admin, shared, person.userId, "member");
-      expect(await waitForUrlContains("/portal/o/", 20_000)).toBe(`/portal/o/${shared}`);
+      expect(await waitForUrlContains("/portal/o/", 20_000)).toBe(`/portal/o/org_${shared}`);
     },
     E2E_TEST_TIMEOUT_MS,
   );

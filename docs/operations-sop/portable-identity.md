@@ -1,6 +1,6 @@
 # Portable app identity
 
-`profiles.id` is Pareto's permanent User UUID. The existing value becomes the app UUID during backfill. App data points to this UUID. `identity_private.logins` binds a provider issuer and subject to it. The database reserves retired pairs, including after hard account deletion. Only the Supabase Auth issuer can authorize a request in this release.
+`profiles.id` is Pareto's permanent User UUID. The existing value becomes the app UUID during backfill. App data points to this UUID. `identity_private.logins` binds a provider issuer and subject to it. The database reserves retired pairs, including after hard account deletion. Keep this binding in every fork, including Supabase-only deployments, so retiring a login never requires rewriting ownership. Supabase Auth is the default and only supported issuer. A WorkOS integration requires the checks below before it can become a setup option.
 
 ## Public ID contract
 
@@ -17,6 +17,8 @@ Supabase Data API functions, foreign keys, audit snapshots and Realtime topics k
 
 ## Apply in order
 
+From the repository root, run `node apps/web/tests/operations/test-identity-cutover.mjs` with Docker and Supabase CLI. This isolated local test signs in before expansion and reuses that exact token for reads and writes after both a refused and a successful cutover.
+
 Before the target cutover, record the project, release commit, and the exact migration commands. Rehearse the steps with the release tooling on an authorized non-production project. Verify that it applies and records only phase 1 before the issuer checkpoint. A command that applies every pending migration cannot be used to reach that checkpoint.
 
 1. **Expand.** Apply [login bindings](../../supabase/migrations/20261227035000_record_external_login_bindings.sql). Existing profiles and Supabase users are joined by their UUID. The Auth triggers record new users and reserve retired subjects. Account deletion still follows the old foreign keys during this phase. Freeze login retirement, profile closure and relinking before expansion. Keep the freeze while a legacy rollback is still an option.
@@ -26,7 +28,9 @@ Before the target cutover, record the project, release commit, and the exact mig
 
 Run the parity query as the database operator. For the cutover, investigate any result on an open profile. Phase 1 already reserves the subjects of profiles and provider accounts that were closed before backfill. Reconcile those rows against their closure records and leave their retired bindings in place. The pre-cutover result is the baseline for future checks.
 
-A legacy web build is eligible for rollback only while this query returns zero rows and login retirement has stayed frozen. A target with pre-existing closures reported below uses binding-aware rollback builds from the first cutover.
+Before any caller emits prefixed IDs, a legacy web build is eligible for rollback only while this query returns zero rows and login retirement has stayed frozen. Once prefixed IDs can reach clients, rule out UUID-only builds even with zero rows. Require each rollback candidate to accept both formats on the public surfaces above. Run the current release's [organization address suite](../../apps/web/tests/e2e/organization-address.spec.ts) against the candidate using the [E2E setup](../../apps/web/tests/e2e/README.md). Verify the same organization opens from an old UUID bookmark and a newly issued `org_` child link. If no compatible candidate passes, fix forward.
+
+A target with pre-existing closures reported below uses binding-aware rollback builds from the first cutover.
 
 ```sql
 SELECT p.id

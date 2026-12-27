@@ -122,7 +122,9 @@ describe.skipIf(!RUN)("An invitation by email (E2E)", () => {
       await waitForUrlContains("/invitation?token=", 20_000);
       await seesInvitation();
       await clickButton("Accept invitation");
-      expect(await waitForUrlContains("/portal/o/", 20_000)).toBe(`/portal/o/${organizationId}`);
+      expect(await waitForUrlContains("/portal/o/", 20_000)).toBe(
+        `/portal/o/org_${organizationId}`,
+      );
       expect(await guestMemberships()).toEqual([[organizationId, "admin"]]);
     },
     E2E_TEST_TIMEOUT_MS,
