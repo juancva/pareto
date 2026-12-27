@@ -29,8 +29,8 @@ describe("the decoy path", () => {
     rpc.mockResolvedValue({ error: null });
   });
 
-  it.each(["GET", "POST", "PUT", "PATCH", "DELETE"] as const)(
-    "answers %s like a page that does not exist, and alerts",
+  it.each(["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] as const)(
+    "answers %s with an empty 404, and alerts",
     async (method) => {
       const response = open(`203.0.113.${method.length}`, method);
       expect(response.status).toBe(404);
@@ -53,6 +53,23 @@ describe("the decoy path", () => {
         user_agent: "probe",
       },
     });
+  });
+
+  it("keeps the first 200 characters of what the visitor chooses", async () => {
+    decoy.GET(
+      new NextRequest(`http://localhost:3000/api/internal/${"a".repeat(300)}`, {
+        headers: { "x-forwarded-for": "203.0.113.51", "user-agent": "b".repeat(300) },
+      }),
+    );
+    await vi.waitFor(() => expect(rpc).toHaveBeenCalledTimes(1));
+    const { path, user_agent } = rpc.mock.calls[0]?.[1].p_context;
+    expect(path).toHaveLength(200);
+    expect(user_agent).toHaveLength(200);
+  });
+
+  it("records at most 20 visits a minute from one address", async () => {
+    for (let visit = 0; visit < 21; visit++) open("203.0.113.52");
+    await vi.waitFor(() => expect(rpc).toHaveBeenCalledTimes(20));
   });
 
   it("is not announced in robots.txt", () => {

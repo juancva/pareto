@@ -19,6 +19,13 @@ describe("scrubPII", () => {
     );
   });
 
+  it("redacts the IP address of a visitor", () => {
+    expect(scrubPII({ ip: "203.0.113.5", zip_file: "a.zip" })).toEqual({
+      ip: "[redacted]",
+      zip_file: "a.zip",
+    });
+  });
+
   it("walks nested objects", () => {
     const out = scrubPII({
       user: { email: "bob@example.com", id: "11111111-2222-4333-8444-555555555555" },

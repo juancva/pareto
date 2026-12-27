@@ -25,6 +25,7 @@ const ACCESS: Record<string, Access> = {
   "PUT /api/internal/[[...path]]": DECOY,
   "PATCH /api/internal/[[...path]]": DECOY,
   "DELETE /api/internal/[[...path]]": DECOY,
+  "OPTIONS /api/internal/[[...path]]": DECOY,
 };
 
 type Handler = (

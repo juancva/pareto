@@ -26,4 +26,5 @@ export {
   alertOfProbing as PUT,
   alertOfProbing as PATCH,
   alertOfProbing as DELETE,
+  alertOfProbing as OPTIONS,
 };
