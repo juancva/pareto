@@ -4,6 +4,8 @@ import { myOrganizationsQueryOptions } from "@repo/hooks";
 import { OrganizationGate } from "@/components/organizations/organization-gate";
 import { requireActiveUser } from "@/lib/auth/guards";
 import { getQueryClient } from "@/lib/get-query-client";
+import { notFound } from "next/navigation";
+import { parseOrganizationId } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/server";
 
 interface OrganizationLayoutProps {
@@ -13,7 +15,8 @@ interface OrganizationLayoutProps {
 
 export default async function OrganizationLayout({ children, params }: OrganizationLayoutProps) {
   await requireActiveUser();
-  const { organizationId } = await params;
+  const organizationId = parseOrganizationId((await params).organizationId);
+  if (!organizationId) notFound();
   const queryClient = getQueryClient();
   await queryClient.prefetchQuery(myOrganizationsQueryOptions(await createClient()));
 

@@ -1,3 +1,5 @@
+import { formatPublicId, parsePublicId } from "@repo/utils";
+
 const ADMIN_BASE = "/admin";
 const PORTAL_BASE = "/portal";
 
@@ -19,20 +21,18 @@ export const PORTAL_ROUTES = {
   account: `${PORTAL_BASE}/account`,
 } as const;
 
-const ORGANIZATION_ID = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}";
-const ORGANIZATION_ROOT = new RegExp(`^${PORTAL_BASE}/o/${ORGANIZATION_ID}(?=/|$)`);
+export const parseOrganizationId = (value: string) => parsePublicId("org", value);
 
-export function isOrganizationId(value: string | undefined): value is string {
-  return new RegExp(`^${ORGANIZATION_ID}$`).test(value ?? "");
-}
-
-export const organizationRoot = (organizationId: string) => `${PORTAL_BASE}/o/${organizationId}`;
+export const organizationRoot = (organizationId: string) =>
+  `${PORTAL_BASE}/o/${formatPublicId("org", organizationId)}`;
 
 export const organizationPage = (organizationId: string) =>
   `${organizationRoot(organizationId)}/organization`;
 
 export function openOrganizationRoot(pathname: string): string | null {
-  return ORGANIZATION_ROOT.exec(pathname)?.[0] ?? null;
+  const segment = /^\/portal\/o\/([^/]+)(?=\/|$)/.exec(pathname)?.[1];
+  const id = segment && parseOrganizationId(segment);
+  return id ? organizationRoot(id) : null;
 }
 
 export const INVITATION_ROUTE = "/invitation";

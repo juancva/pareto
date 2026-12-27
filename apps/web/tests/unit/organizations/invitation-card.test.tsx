@@ -42,7 +42,7 @@ describe("InvitationCard", () => {
     expect(screen.getByText("live from the start")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Accept invitation" }));
-    await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith(`/portal/o/${ID}`));
+    await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith(`/portal/o/org_${ID}`));
     expect(rpc).toHaveBeenCalledExactlyOnceWith("answer_my_invitation", {
       p_code: "c0de",
       p_accept: true,

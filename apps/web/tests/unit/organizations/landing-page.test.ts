@@ -34,7 +34,7 @@ describe("landing on /portal", () => {
 
   it("opens the organization the database chose", async () => {
     lastVisited.value = ID;
-    await expect(PortalPage()).rejects.toThrow(`redirect to /portal/o/${ID}`);
+    await expect(PortalPage()).rejects.toThrow(`redirect to /portal/o/org_${ID}`);
     expect(rpc).toHaveBeenCalledExactlyOnceWith("open_my_organization", { p_last_visited: ID });
   });
 
@@ -42,7 +42,7 @@ describe("landing on /portal", () => {
     "asks without a last visited one when the cookie holds %j, which the person can edit",
     async (value) => {
       lastVisited.value = value;
-      await expect(PortalPage()).rejects.toThrow(`redirect to /portal/o/${ID}`);
+      await expect(PortalPage()).rejects.toThrow(`redirect to /portal/o/org_${ID}`);
       expect(rpc).toHaveBeenCalledExactlyOnceWith("open_my_organization", {
         p_last_visited: undefined,
       });
