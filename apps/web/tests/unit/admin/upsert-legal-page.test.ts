@@ -35,7 +35,7 @@ vi.mock("@/lib/legal/get-legal-page", () => ({
 const FAKE_CTX = {
   user: { id: "u1" },
   supabase: { rpc: mockRpc },
-  profile: { app_role: "admin" },
+  profile: { id: "u1", app_role: "admin" },
 };
 
 beforeEach(() => {

@@ -31,8 +31,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   let userIdBeforeSignOut: string | null = null;
   try {
     const supabase = await createClient();
-    const { data: userData } = await supabase.auth.getUser();
-    userIdBeforeSignOut = userData.user?.id ?? null;
+    const { data: actorId, error: actorError } = await supabase.rpc("get_my_actor_id");
+    if (actorError && actorError.code !== "42501") {
+      void logError("auth.logout", actorError.message, { code: actorError.code });
+    }
+    userIdBeforeSignOut = actorId;
 
     const { error } = await supabase.auth.signOut({ scope: "local" });
     if (error) {

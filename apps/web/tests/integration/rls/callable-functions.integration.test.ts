@@ -42,7 +42,7 @@ interface Row {
 const FUNCTIONS: Record<string, Row> = {
   admin_update_user_profile: { allowed: ADMIN, args: () => ({ p_user_id: UNKNOWN_ID }) },
   check_user_consent: {
-    allowed: SIGNED_IN,
+    allowed: ACTIVE,
     args: () => ({ p_document_type: "privacy_policy", p_document_version: "1" }),
   },
   confirm_user_file: {
@@ -55,6 +55,7 @@ const FUNCTIONS: Record<string, Row> = {
   get_all_legal_pages: { allowed: ADMIN },
   get_app_settings: { allowed: SIGNED_IN },
   get_legal_page: { allowed: EVERYONE, args: () => ({ p_slug: "terms" }) },
+  get_my_actor_id: { allowed: SIGNED_IN },
   get_my_organizations: { allowed: SIGNED_IN },
   get_my_profile: { allowed: SIGNED_IN },
   get_notification_flags: { allowed: ADMIN },

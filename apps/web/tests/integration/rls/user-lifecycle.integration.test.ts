@@ -114,7 +114,7 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
       .single();
     expect(row.error).toBeNull();
 
-    expect((await service.auth.admin.deleteUser(leaving.id)).error).toBeNull();
+    await deleteTestUser(service, leaving.id);
     users.splice(users.indexOf(leaving), 1);
 
     const after = await service.from(table).select().eq("id", row.data.id).single();
@@ -148,7 +148,7 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
     expect(uploadError).toBeNull();
 
     try {
-      expect((await service.auth.admin.deleteUser(leaving.id)).error).toBeNull();
+      await deleteTestUser(service, leaving.id);
       users.splice(users.indexOf(leaving), 1);
       const profile = await service.from("profiles").select("id").eq("id", leaving.id);
       expect(profile.data).toEqual([]);
@@ -281,15 +281,15 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
     });
 
     it("refuses to delete its only owner", async () => {
-      expect((await service.auth.admin.deleteUser(owner.id)).error).not.toBeNull();
+      expect((await service.from("profiles").delete().eq("id", owner.id)).error).not.toBeNull();
       expect(await isActive(owner)).toBe(true);
     });
 
     it("refuses to delete its only owner while a deactivated member could come back", async () => {
       expect((await deactivate(member)).error).toBeNull();
-      expect((await service.auth.admin.deleteUser(owner.id)).error).not.toBeNull();
+      expect((await service.from("profiles").delete().eq("id", owner.id)).error).not.toBeNull();
       expect((await deactivate(owner)).error).toBeNull();
-      expect((await service.auth.admin.deleteUser(owner.id)).error).not.toBeNull();
+      expect((await service.from("profiles").delete().eq("id", owner.id)).error).not.toBeNull();
       await setProfile(owner, { is_active: true, deactivated_at: null });
       await setProfile(member, { is_active: true, deactivated_at: null });
     });

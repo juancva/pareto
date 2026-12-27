@@ -2,7 +2,6 @@
 
 import { z } from "zod/v4";
 
-import { AppError } from "@repo/db/errors";
 import { env } from "@/lib/env";
 import { type ActionError, actionFail, actionOk, type ActionResult } from "@/lib/actions/types";
 import { failAction, type CodeOverrides } from "@/lib/errors/fail-action";
@@ -29,11 +28,13 @@ async function assertCanModifyUser(
   attemptedAction: AttemptedAction,
   actorUserId: string,
   targetUserId: string,
-): Promise<ActionResult<{ targetUserId: string; email: string }>> {
-  const { data, error } = await createServiceClient()
+): Promise<ActionResult<{ targetUserId: string; subject: string; email: string }>> {
+  const service = createServiceClient();
+  const { data, error } = await service
     .from("profiles")
-    .select("id, app_role, email")
+    .select("id, app_role")
     .eq("id", targetUserId)
+    .is("deleted_at", null)
     .maybeSingle();
 
   if (error) {
@@ -61,7 +62,17 @@ async function assertCanModifyUser(
     });
     return actionFail(reason);
   }
-  return actionOk({ targetUserId: data.id, email: data.email });
+  const { data: subject, error: loginError } = await service.rpc("get_supabase_login_subject", {
+    p_user_id: data.id,
+  });
+  if (loginError) return failAction("assertCanModifyUser", loginError);
+  if (!subject) return actionFail("not_found");
+
+  const { data: login, error: lookupError } = await service.auth.admin.getUserById(subject);
+  if (lookupError || !login?.user?.email) {
+    return failAction("assertCanModifyUser", lookupError ?? "user_not_found", ADMIN_AUTH_CODES);
+  }
+  return actionOk({ targetUserId: data.id, subject, email: login.user.email });
 }
 
 const passwordResetInputSchema = z.object({
@@ -77,7 +88,11 @@ export async function generateRecoveryLinkAction(
   const parsed = passwordResetInputSchema.safeParse(input);
   if (!parsed.success) return actionFail("invalid_input");
 
-  const guard = await assertCanModifyUser(ATTEMPTED.recoveryLink, ctx.user.id, parsed.data.userId);
+  const guard = await assertCanModifyUser(
+    ATTEMPTED.recoveryLink,
+    ctx.profile.id,
+    parsed.data.userId,
+  );
   if (guard.error) return guard;
 
   try {
@@ -89,12 +104,12 @@ export async function generateRecoveryLinkAction(
     if (error || !data?.properties?.hashed_token) {
       return failAction("generateRecoveryLinkAction", error ?? "no_hashed_token", ADMIN_AUTH_CODES);
     }
-    if (data.user.id !== guard.data.targetUserId) {
+    if (data.user.id !== guard.data.subject) {
       return failAction("generateRecoveryLinkAction", "link_for_another_user");
     }
 
     await logAudit({
-      userId: ctx.user.id,
+      userId: ctx.profile.id,
       action: AUDIT_ACTIONS.USER_PASSWORD_RESET_LINK_GENERATED_BY_ADMIN,
       entityType: ENTITY_TYPES.USER,
       entityId: guard.data.targetUserId,
@@ -118,7 +133,7 @@ export async function sendPasswordResetEmailAction(
   const parsed = passwordResetInputSchema.safeParse(input);
   if (!parsed.success) return actionFail("invalid_input");
 
-  const guard = await assertCanModifyUser(ATTEMPTED.resetEmail, ctx.user.id, parsed.data.userId);
+  const guard = await assertCanModifyUser(ATTEMPTED.resetEmail, ctx.profile.id, parsed.data.userId);
   if (guard.error) return guard;
 
   try {
@@ -131,7 +146,7 @@ export async function sendPasswordResetEmailAction(
     }
 
     await logAudit({
-      userId: ctx.user.id,
+      userId: ctx.profile.id,
       action: AUDIT_ACTIONS.USER_PASSWORD_RESET_EMAIL_SENT_BY_ADMIN,
       entityType: ENTITY_TYPES.USER,
       entityId: guard.data.targetUserId,
@@ -173,34 +188,19 @@ async function removeOldAccess(targetUserId: string): Promise<void> {
   );
 }
 
-async function belongsToAnotherUser(email: string, userId: string): Promise<boolean> {
-  const { data, error } = await createServiceClient()
-    .from("profiles")
-    .select("id")
-    .eq("email", email.toLowerCase())
-    .neq("id", userId)
-    .maybeSingle();
-  if (error) void logError("changeUserEmailAction", error.message, { code: error.code });
-  return data !== null;
-}
-
 async function updateEmailOfVersion(
   userId: string,
+  subject: string,
   { newEmail, expectedUpdatedAt }: z.infer<typeof changeEmailInputSchema>,
 ): Promise<ActionError | null> {
   if (!(await hasProfileVersion(userId, expectedUpdatedAt))) return actionFail("conflict");
 
-  const { error } = await createServiceClient().auth.admin.updateUserById(userId, {
+  const { error } = await createServiceClient().auth.admin.updateUserById(subject, {
     email: newEmail,
   });
   if (!error) return null;
 
-  const isDuplicate = error.status === 500 && (await belongsToAnotherUser(newEmail, userId));
-  return failAction(
-    "changeUserEmailAction",
-    isDuplicate ? new AppError("email_exists", { cause: error }) : error,
-    ADMIN_AUTH_CODES,
-  );
+  return failAction("changeUserEmailAction", error, ADMIN_AUTH_CODES);
 }
 
 export async function changeUserEmailAction(input: unknown): Promise<ActionResult<{ ok: true }>> {
@@ -210,31 +210,29 @@ export async function changeUserEmailAction(input: unknown): Promise<ActionResul
   const parsed = changeEmailInputSchema.safeParse(input);
   if (!parsed.success) return actionFail("invalid_input");
 
-  const guard = await assertCanModifyUser(ATTEMPTED.changeEmail, ctx.user.id, parsed.data.userId);
+  const guard = await assertCanModifyUser(
+    ATTEMPTED.changeEmail,
+    ctx.profile.id,
+    parsed.data.userId,
+  );
   if (guard.error) return guard;
 
   try {
-    const supabase = createServiceClient();
-
-    const { data: existing, error: lookupError } = await supabase.auth.admin.getUserById(
+    const refusal = await updateEmailOfVersion(
       guard.data.targetUserId,
+      guard.data.subject,
+      parsed.data,
     );
-    if (lookupError || !existing?.user) {
-      return failAction("changeUserEmailAction", lookupError ?? "user_not_found", ADMIN_AUTH_CODES);
-    }
-    const oldEmail = existing.user.email ?? null;
-
-    const refusal = await updateEmailOfVersion(guard.data.targetUserId, parsed.data);
     if (refusal) return refusal;
 
     await removeOldAccess(guard.data.targetUserId);
 
     await logAudit({
-      userId: ctx.user.id,
+      userId: ctx.profile.id,
       action: AUDIT_ACTIONS.USER_EMAIL_CHANGED_BY_ADMIN,
       entityType: ENTITY_TYPES.USER,
       entityId: guard.data.targetUserId,
-      beforeData: { email: oldEmail },
+      beforeData: { email: guard.data.email },
       afterData: { email: parsed.data.newEmail },
       unsafeAuditFullEmail: true,
     });

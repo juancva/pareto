@@ -79,13 +79,18 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     const created = await call("storage-create-upload-url", { ...UPLOAD, bucket });
     expect(created).toMatchObject({ status: 200 });
     const { path, fileId } = created.data;
+    expect(fileId).toMatch(/^file_/);
     await putObject(bucket, created.data, CONTENT);
 
     const link = linkTo(fileId);
     expect(await call("storage-confirm-file", link)).toMatchObject({ status: 200 });
     expect(await call("storage-confirm-file", link)).toMatchObject({ status: 200 });
 
-    const row = await owner.from("user_files").select().eq("id", fileId).single();
+    const row = await owner
+      .from("user_files")
+      .select()
+      .eq("id", fileId.slice("file_".length))
+      .single();
     expect(row.data).toMatchObject({
       file_name: UPLOAD.fileName,
       storage_path: path,
@@ -220,7 +225,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
       const { error: ageError } = await service
         .from("user_files")
         .update({ created_at: new Date(Date.now() - 25 * 3_600_000).toISOString() })
-        .eq("id", abandoned.data.fileId);
+        .eq("id", abandoned.data.fileId.slice("file_".length));
       expect(ageError).toBeNull();
 
       expect(await call("storage-delete-file", { fileId: deleted.data.fileId })).toMatchObject({
@@ -364,7 +369,8 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     pathsToRemove.push(path);
     await putObject("files", created.data, CONTENT);
     const readable = async () => ({
-      rows: (await owner.from("user_files").select("id").eq("id", fileId)).data?.length,
+      rows: (await owner.from("user_files").select("id").eq("id", fileId.slice("file_".length)))
+        .data?.length,
       object: (await owner.storage.from("files").download(path)).data !== null,
     });
     expect(await readable()).toEqual({ rows: 1, object: true });

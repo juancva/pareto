@@ -1,0 +1,56 @@
+# Portable app identity
+
+`profiles.id` is Pareto's permanent User UUID. The existing value becomes the app UUID during backfill. App data points to this UUID. `identity_private.logins` binds a provider issuer and subject to it. The database reserves retired pairs, including after hard account deletion. Only the Supabase Auth issuer can authorize a request in this release.
+
+## Public ID contract
+
+The canonical form is the lowercase type prefix, an underscore and the lowercase PostgreSQL UUID with hyphens. For example, `user_0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10`. The same UUID can appear in different types. Decode only the expected type and authorize the underlying resource on every request. The ID carries no permissions.
+
+| Type      | Public surface                                                                                         | Compatibility                                                                                                           |
+| --------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `user_`   | Audit actor search and the audit detail for a deleted actor                                            | The `user-id` selector and audit search still accept a UUID.                                                            |
+| `org_`    | `/portal/o/<id>` and its child routes. The `organization_id` field in the send-invitation Edge request | Existing UUID routes, last-visit cookies and Edge requests still resolve. Newly generated links carry the prefix.       |
+| `file_`   | `fileId` in the storage Edge upload response, confirm request and delete request                       | Confirm and delete also accept the previous UUID. SQL predicates and the object path use the UUID.                      |
+| `invite_` | The invitation record `id` returned by the send-invitation Edge endpoint                               | Acceptance continues through the original invitation URL and its bearer code. The app's SQL withdrawal RPC uses a UUID. |
+
+Supabase Data API functions, foreign keys, audit snapshots and Realtime topics keep their existing UUID contracts. Legal pages use slugs. App settings use keys. Organization invitations carry a separate bearer code. Storage paths, upload tokens, cursor tokens, Auth subjects and provider IDs keep their own contracts. A provider value spelled `user_` still needs its provider and issuer context.
+
+## Apply in order
+
+1. **Expand.** Apply [login bindings](../../supabase/migrations/20261227035000_record_external_login_bindings.sql). Existing profiles and Supabase users are joined by their UUID. The Auth triggers record new users and reserve retired subjects. Account deletion still follows the old foreign keys during this phase. Freeze login retirement, hard erasure and relinking between phases.
+2. **Check the issuer and parity in the target.** Obtain `iss` from a token issued by that project's Supabase Auth through a trusted operator session. Register the exact value using `SELECT identity_private.set_supabase_issuer('<verified-iss>');` as the database operator. Pareto's Auth hook can initialize an empty registry on first trusted issuance in a fresh environment. Check parity with the query below before proceeding.
+3. **Switch database authorization.** Apply [app actor resolution](../../supabase/migrations/20261227035001_resolve_the_app_actor.sql). This transaction changes the foreign keys and actor resolution together. Confirm signed-in HTTP reads and writes with an existing token, a new token, and a different organization's token. Check roles, audit attribution, email administration, Storage and Realtime.
+4. **Deploy callers.** Deploy the Edge Functions and web app after the database RPCs exist. Keep the old UUID inputs accepted. Complete the checks before authorizing the first login retirement or new subject.
+
+Run the parity query as the database operator. A legacy web build is eligible for rollback only while this query returns zero rows and login retirement has stayed frozen. It checks that the UUID-only app interpretation agrees with the binding model.
+
+```sql
+SELECT p.id
+FROM public.profiles p
+LEFT JOIN auth.users u ON u.id = p.id AND u.deleted_at IS NULL
+LEFT JOIN identity_private.logins l
+  ON l.issuer_key = 'supabase' AND l.subject = p.id::text
+  AND l.user_id = p.id AND l.retired_at IS NULL
+WHERE u.id IS NULL OR l.user_id IS NULL
+UNION
+SELECT user_id FROM identity_private.logins
+WHERE user_id IS NOT NULL
+  AND (retired_at IS NOT NULL OR issuer_key <> 'supabase' OR subject <> user_id::text);
+```
+
+After the first divergent or retired subject, roll back only to builds that honor the live binding, or fix forward. Keep the binding and tombstones in any recovery. Never restore the old `auth.users` cascades or grant access through the prior subject. An issuer URL change also needs an explicit change in provider trust and bindings. Preserve the previous exact issuer and test the new one before revoking it.
+
+## Lifecycle and access inventory
+
+- **Identity and sessions.** Supabase verifies the token signature. Postgres requires the registered issuer, the `authenticated` audience and role, a non-anonymous and unexpired token, the matching live first-party Supabase session and an active profile. A retired subject or a removed session immediately loses data access. The JWT app role is a navigation hint. Organization permissions come from current memberships.
+- **Onboarding and administration.** Supabase signup provisions and binds the profile transactionally. Login, signup, password and email audit triggers attribute events to the app UUID. Email recovery and account administration resolve the current Supabase subject. An invitation requires its bearer code and the current provider-confirmed email. It is independent of login replacement and confers only the invitation's organization role.
+- **Storage and Realtime.** File owners, avatar folders and personal topic names use the app UUID. An avatar can remain referenced after its login is gone. Current policies evaluate live app permissions on joins and data requests. Realtime can cache channel authorization on an established connection. Broadcasts carry invalidation events only. Reconnection and data fetches recheck permission.
+- **Retention.** Setting the app account inactive pauses access and ends its current Supabase sessions. Deleting a Supabase login retires that login and keeps the profile, memberships, consents and files. Erasing a business account is a separate authorized operation on the profile, followed by removing its provider credentials. The existing last-owner guards still apply to app-account erasure. Business-owned file and activity references cascade on that operation. Consent and other retained references are cleared according to their foreign keys. The append-only audit log keeps the app actor UUID.
+
+## Replacing a login
+
+There is no user-facing linking API. A database operator may call `identity_private.bind_verified_login(issuer, subject, user_id, migration_evidence)` only with an approved and verified correspondence. Store an opaque evidence reference that covers the exact target, issuer and subject. Keep the proof in the approved operational record. The private function does not verify the external proof itself. The same reference can retry only the same association after it succeeds. Conflicting associations and retired subjects are refused. Email equality never establishes continuity.
+
+For a same-issuer move, retire the old binding and reserve the new one in the same transaction. Complete the provider provisioning for the reserved exact subject using the authorized workflow. Access through the new binding starts when that subject can present a valid session. If provisioning fails after commit, retry for the reserved subject and keep the retired binding retired. Verify access with the new session and denial with the previous token before deleting old credentials. Supabase owns the login in this release. Enabling another provider requires its signed-token verifier, exact issuer and client context, lifecycle integration and the same cross-account tests.
+
+In local tests, `portable-identity.integration.test.ts` exercises both login retirement and replacement with Supabase sessions, plus two distinct issuer bindings, replay, contention, rollback, current permissions and preservation of an aged avatar.

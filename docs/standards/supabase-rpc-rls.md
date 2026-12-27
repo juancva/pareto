@@ -62,7 +62,7 @@ CREATE POLICY "post_select" ON posts FOR SELECT USING (
 );
 ```
 
-### Performance: cache auth.uid() per statement
+### Resolve the app actor once per statement
 
 ```sql
 -- ❌ SLOW: auth.uid() called once per row
@@ -70,6 +70,8 @@ USING (user_id = auth.uid())
 -- ✅ FAST: cached per statement (99%+ speedup at scale)
 USING (user_id = (SELECT auth.uid()))
 ```
+
+For Pareto business ownership, use `(SELECT public.get_my_actor_id())` in place of the provider subject shown in the examples above. The actor comes from the verified session and current login binding. Keep role and membership decisions in their existing Postgres helpers.
 
 Index every RLS column. Composite for membership: `(user_id, account_id)`.
 Partial for soft-delete: `WHERE deleted_at IS NULL`.

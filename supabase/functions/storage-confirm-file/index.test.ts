@@ -71,6 +71,7 @@ Deno.test({
     await withStubbedFetch(
       {
         "/auth/v1/user": signedInUser,
+        "/rest/v1/rpc/get_my_actor_id": () => Response.json(USER_ID),
         "/rest/v1/rpc/confirm_user_file": () =>
           Response.json({ code: "P0002", message: "missing" }, { status: 404 }),
       },
@@ -94,6 +95,7 @@ Deno.test({
     await withStubbedFetch(
       {
         "/auth/v1/user": signedInUser,
+        "/rest/v1/rpc/get_my_actor_id": () => Response.json(USER_ID),
         "/rest/v1/rpc/confirm_user_file": () =>
           Response.json({ confirmed: true, was_idempotent: false }),
         "/rest/v1/rpc/log_event": () => Response.json(null),
@@ -121,6 +123,7 @@ Deno.test({
     await withStubbedFetch(
       {
         "/auth/v1/user": signedInUser,
+        "/rest/v1/rpc/get_my_actor_id": () => Response.json(USER_ID),
         "/rest/v1/rpc/confirm_user_file": () =>
           Response.json({ code: "55000", message: "missing" }, { status: 500 }),
       },

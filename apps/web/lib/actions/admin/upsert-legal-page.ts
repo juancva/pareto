@@ -22,7 +22,7 @@ const upsertLegalPageSchema = z.object({
 });
 
 export async function upsertLegalPageAction(raw: unknown) {
-  return withAction("legal-pages.upsert", { guard: "admin" }, async ({ user }) => {
+  return withAction("legal-pages.upsert", { guard: "admin" }, async ({ profile }) => {
     const parsed = upsertLegalPageSchema.safeParse(raw);
     if (!parsed.success) return actionFail("invalid_input");
     const input = parsed.data;
@@ -37,7 +37,7 @@ export async function upsertLegalPageAction(raw: unknown) {
       p_content_html: safeHtml,
       p_is_published: input.isPublished,
       p_expected_updated_at: input.expectedUpdatedAt ?? undefined,
-      p_actor_id: user.id,
+      p_actor_id: profile.id,
     };
 
     const { data, error } = await service.rpc("upsert_legal_page", rpcArgs);
@@ -46,7 +46,7 @@ export async function upsertLegalPageAction(raw: unknown) {
     updateTag(LEGAL_PAGES_TAG);
 
     void logAudit({
-      userId: user.id,
+      userId: profile.id,
       action: AUDIT_ACTIONS.SETTING_UPDATED,
       entityType: ENTITY_TYPES.SETTING,
       entityId: `legal_page:${input.slug}`,

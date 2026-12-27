@@ -68,6 +68,7 @@ Deno.test({
     await withStubbedFetch(
       {
         "/auth/v1/user": signedInUser,
+        "/rest/v1/rpc/get_my_actor_id": () => Response.json(USER_ID),
         "/rest/v1/rpc/create_user_file": () =>
           Response.json({ code: "XX000", message: "boom" }, { status: 500 }),
         "/rest/v1/rpc/log_event": () => Response.json(null),
@@ -103,6 +104,7 @@ async function createdRow(upload: Record<string, unknown>) {
   await withStubbedFetch(
     {
       "/auth/v1/user": signedInUser,
+      "/rest/v1/rpc/get_my_actor_id": () => Response.json(USER_ID),
       "/rest/v1/rpc/create_user_file": () => Response.json({ file_id: FILE_ID }),
       "/storage/v1/object/upload/sign/": () => Response.json({ url: "/signed?token=tok" }),
     },

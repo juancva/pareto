@@ -32,6 +32,7 @@ async function call(body: unknown = VALID, routes: FetchRoutes = {}) {
   const userId = crypto.randomUUID();
   const authorization = `Bearer ${fakeUserJwt(userId)}`;
   const healthyRoutes: FetchRoutes = {
+    "/rest/v1/rpc/get_my_actor_id": () => Response.json(userId),
     "/auth/v1/user": () =>
       Response.json({
         id: userId,
@@ -80,7 +81,7 @@ async function call(body: unknown = VALID, routes: FetchRoutes = {}) {
 Deno.test("invites as the caller and sends the link only to the invited address", async () => {
   const { status, body, text, requests, authorization, emails, logged } = await call();
   assertEquals(status, 200);
-  assertEquals(body, { data: { id: INVITATION_ID }, error: null });
+  assertEquals(body, { data: { id: `invite_${INVITATION_ID}` }, error: null });
   const invite = requests.find(({ path }) => path.endsWith("/invite_to_organization"));
   assertEquals(invite?.authorization, authorization);
   assertEquals(JSON.parse(invite?.body ?? "{}"), {

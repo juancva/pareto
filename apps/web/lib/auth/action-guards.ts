@@ -1,4 +1,4 @@
-import type { SupabaseClient, User } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { createClient } from "@/lib/supabase/server";
 import { recordRefusal, type RefusalReason } from "@/lib/audit/record-refusal";
@@ -12,7 +12,6 @@ import type { Database } from "@repo/types";
 type SupabaseServerClient = SupabaseClient<Database>;
 
 export interface AuthContext {
-  user: User;
   supabase: SupabaseServerClient;
 }
 
@@ -28,16 +27,16 @@ export async function requireAuthAction(): Promise<AuthContext | ActionError> {
   } = await supabase.auth.getUser();
   if (error && isOutage(error)) return failAction("action-guards/get_user", error);
   if (!user) return actionFail("auth_required");
-  return { user, supabase };
+  return { supabase };
 }
 
 async function refuse(
-  user: User,
+  actorId: string,
   attemptedAction: string | undefined,
   reason: Extract<RefusalReason, "deactivated" | "forbidden">,
 ): Promise<ActionError> {
   if (attemptedAction) {
-    await recordRefusal({ actorId: user.id, attemptedAction, reason });
+    await recordRefusal({ actorId, attemptedAction, reason });
   }
   return actionFail(reason);
 }
@@ -54,7 +53,7 @@ export async function requireActiveUserAction(
   }
   const profile = result.profile;
   if (!profile.is_active) {
-    return refuse(auth.user, attemptedAdminAction, "deactivated");
+    return refuse(profile.id, attemptedAdminAction, "deactivated");
   }
   return { ...auth, profile };
 }
@@ -66,7 +65,7 @@ export async function requireRoleAction(
   const ctx = await requireActiveUserAction(attemptedAction);
   if ("error" in ctx) return ctx;
   if (ctx.profile.app_role !== role) {
-    return refuse(ctx.user, attemptedAction, "forbidden");
+    return refuse(ctx.profile.id, attemptedAction, "forbidden");
   }
   return ctx;
 }

@@ -45,6 +45,7 @@ DECLARE
     'public.purge_email_logs()',
     'public.purge_email_events()',
     'public.purge_organization_invitations()',
+    'public.get_supabase_login_subject(uuid)',
     'public.only_unlinks_deleted_users(jsonb, jsonb, text[])',
     'public.require_active_user()',
     'public.close_user_sessions(uuid)',
@@ -143,13 +144,13 @@ BEGIN
           WHEN rule ~ '''app-assets''' THEN rule ~ '^\(\(bucket_id = ''app-assets''::text\) AND \( SELECT (public\.)?is_admin\(\) AS is_admin\)\)$'
           ELSE rule ~ 'is_active_user\(\)'
             AND regexp_replace(rule, ' OR \( SELECT (public\.)?is_admin\(\) AS is_admin\)', '') !~ ' OR '
-            AND rule ~ 'foldername\(name\)\)\[1\] = \(\( SELECT auth\.uid\(\)'
+            AND rule ~ 'foldername\(name\)\)\[1\] = \(\( SELECT (public\.)?get_my_actor_id\(\)'
         END
       )
     );
   IF storage_unsafe_count > 0 THEN
     RAISE EXCEPTION
-      'POST-SQUASH HARDENING REGRESSED (Class C): % storage policies let in signed-out or deactivated users, or let one user list the files of another. Restore them TO authenticated, each checking public.is_active_user(), or public.is_admin() for app-assets; those on any other bucket also compare the folder with auth.uid().', storage_unsafe_count;
+      'POST-SQUASH HARDENING REGRESSED (Class C): % storage policies let in signed-out or deactivated users, or let one user list the files of another. Restore them TO authenticated, each checking public.is_active_user(), or public.is_admin() for app-assets; those on any other bucket also compare the folder with public.get_my_actor_id().', storage_unsafe_count;
   END IF;
 
   FOREACH sig IN ARRAY d1_no_anon_no_auth LOOP

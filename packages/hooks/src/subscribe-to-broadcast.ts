@@ -62,9 +62,14 @@ function connect(channel: BroadcastChannel): SharedConnection {
     const attempt = ++latestAttempt;
     let name = channel;
     if (typeof name === "function") {
-      const { data } = await supabase.auth.getClaims();
-      if (!data?.claims.sub || attempt !== latestAttempt) return;
-      name = name(data.claims.sub);
+      const { data: actorId } = await supabase.rpc("get_my_actor_id");
+      if (attempt !== latestAttempt) return;
+      if (!actorId) {
+        close();
+        mayHaveMissedEvents = true;
+        return;
+      }
+      name = name(actorId);
     }
     if (active && name === activeName) return;
     close();
