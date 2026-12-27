@@ -44,7 +44,7 @@ export function useAdminUpdateProfile() {
 }
 
 const OLD_ACCESS_STILL_WORKS =
-  "The email changed, but the old password and open sessions still work. Deactivate this user to block them.";
+  "The email changed, but the old password and open sessions may still work. Deactivate this user to keep them out of the app until this is fixed.";
 
 interface UpdateEmailInput {
   userId: string;
