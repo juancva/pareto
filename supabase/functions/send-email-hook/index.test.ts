@@ -1,8 +1,8 @@
 Deno.env.set("SEND_EMAIL_HOOK_TEST", "1");
 Deno.env.set("ENV", "production");
 Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
-Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key");
-Deno.env.set("SUPABASE_ANON_KEY", "test-anon-key");
+Deno.env.set("SUPABASE_SECRET_KEYS", '{"default":"test-secret-key"}');
+Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
 Deno.env.set("RESEND_API_KEY", "test-resend-key");
 Deno.env.set("RESEND_FROM_EMAIL", "noreply@example.com");
 Deno.env.set("LOCAL_EMAIL_CAPTURE", "false");
@@ -150,16 +150,22 @@ async function deliver(payload: unknown, routes: FetchRoutes = {}) {
       Response.json([{ key: "app_name", value: "Pareto" }]),
     "/rest/v1/rpc/log_email": () => new Response(null, { status: 204 }),
     "/rest/v1/rpc/log_event": () => Response.json(null),
+    "/rest/v1/rpc/create_sign_up_code": () => Response.json("384206"),
     "/emails": () => Response.json({ id: "email_1" }),
   };
+  let answer: unknown;
   await withStubbedFetch({ ...healthyRoutes, ...routes }, async (captured) => {
-    status = (await handler(await signedRequest(JSON.stringify(payload)))).status;
+    const response = await handler(await signedRequest(JSON.stringify(payload)));
+    status = response.status;
+    answer = await response.json();
     requests = captured;
   });
   const bodiesOf = (target: string) =>
     requests.filter(({ path }) => path === target).map(({ body }) => JSON.parse(body));
   return {
     status,
+    answer,
+    codeRequests: bodiesOf("/rest/v1/rpc/create_sign_up_code"),
     emails: bodiesOf("/emails"),
     records: bodiesOf("/rest/v1/rpc/log_email"),
     errors: bodiesOf("/rest/v1/rpc/log_event"),
@@ -322,18 +328,18 @@ Deno.test("a secure change that fails for one address repeats only that one", as
   );
 });
 
-const codeEmail = (action: string, token: string) => ({
+const codeEmail = (action: string, token: string, tokenHash = `hash-${crypto.randomUUID()}`) => ({
   user: { email: "sarah@example.com" },
   email_data: {
     email_action_type: action,
     site_url: "http://x",
     token,
-    token_hash: "code-hash",
+    token_hash: tokenHash,
   },
 });
 
 Deno.test("a sign-up code says what to do when its page is closed", async () => {
-  const { emails } = await deliver(codeEmail("signup", "517304"));
+  const { emails } = await deliver(codeEmail("signup", "9517304286"));
   assertStringIncludes(
     emails[0].text.replace(/\s+/g, " "),
     "If you closed that page, sign up again",
@@ -342,7 +348,7 @@ Deno.test("a sign-up code says what to do when its page is closed", async () => 
 
 for (const action of ["signup", "reauthentication"]) {
   Deno.test(`${action} sends the code, never a link`, async () => {
-    const { status, emails, records } = await deliver(codeEmail(action, "384206"));
+    const { status, emails, records } = await deliver(codeEmail(action, "384206", "code-hash"));
     assertEquals(status, 200);
     assertEquals(emails.length, 1);
     assertStringIncludes(emails[0].html, "Pareto");
@@ -353,11 +359,45 @@ for (const action of ["signup", "reauthentication"]) {
     assertEquals(records[0].p_template, action);
     assertEquals(JSON.stringify([emails[0].subject, records]).includes("384206"), false);
   });
-
-  Deno.test(`${action} without a code returns 400`, async () => {
-    assertEquals((await deliver(codeEmail(action, ""))).status, 400);
-  });
 }
+
+Deno.test("an identity code without its digits returns 400", async () => {
+  assertEquals((await deliver(codeEmail("reauthentication", ""))).status, 400);
+});
+
+Deno.test("a sign-up without a token to protect returns 400", async () => {
+  assertEquals((await deliver(codeEmail("signup", "9517304286", ""))).status, 400);
+});
+
+Deno.test("a sign-up email carries our code, and never the digits of Supabase Auth", async () => {
+  const { emails, codeRequests } = await deliver(codeEmail("signup", "9517304286", "own-code"));
+  assertEquals(codeRequests, [{ p_email: "sarah@example.com", p_token_hash: "own-code" }]);
+  assertStringIncludes(emails[0].text, "384206");
+  assertEquals(JSON.stringify(emails).includes("9517304286"), false);
+});
+
+Deno.test(
+  "too many codes reach the person through Supabase Auth, and nothing is sent",
+  async () => {
+    const { status, answer, emails, errors } = await deliver(codeEmail("signup", "9517304286"), {
+      "/rest/v1/rpc/create_sign_up_code": () =>
+        Response.json({ code: "SUC01", message: "Too many" }, { status: 400 }),
+    });
+    assertEquals(status, 200, "Supabase Auth relays the message only of a 200");
+    assertEquals(answer, { error: { http_code: 429, message: "too_many_codes" } });
+    assertEquals([emails, errors], [[], []]);
+  },
+);
+
+Deno.test("a code that could not be stored sends nothing and is recorded", async () => {
+  const { status, emails, errors } = await deliver(codeEmail("signup", "9517304286"), {
+    "/rest/v1/rpc/create_sign_up_code": () =>
+      Response.json({ code: "XX000", message: "down" }, { status: 500 }),
+  });
+  assertEquals(status, 500);
+  assertEquals(emails, []);
+  assertEquals(errors.length, 1);
+});
 
 const passwordChanged = (email: string, confirmedMinutesAgo: number) => ({
   user: {

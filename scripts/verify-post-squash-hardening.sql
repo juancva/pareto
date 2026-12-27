@@ -64,7 +64,9 @@ DECLARE
     'public.close_invitations_of_former_member()',
     'public.lock_organization_to_invite(uuid)',
     'public.can_be_used(public.organization_invitations)',
-    'public.my_open_invitation(text)'
+    'public.my_open_invitation(text)',
+    'public.create_sign_up_code(text, text)',
+    'public.redeem_sign_up_code(text, text)'
   ];
   d2_no_anon_keep_auth text[] := ARRAY[
     'public.is_admin()',

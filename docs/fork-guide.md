@@ -97,7 +97,7 @@ secure_password_change = true
 require_current_password = true
 double_confirm_changes = true
 max_frequency = "60s"
-otp_length = 6
+otp_length = 10
 otp_expiry = 3600
 
 [remotes.production.auth.sessions]
@@ -106,7 +106,7 @@ inactivity_timeout = "30m"
 ```
 
 - Keep `enable_confirmations` and `double_confirm_changes` on together: without the first, Supabase Auth ignores the second, and a stolen session can move the account to another address with one link. Invitations need the first one in every environment that sends real email (ADR-0144).
-- A sign-up is finished with the emailed code (ADR-0145). The page accepts six digits, and only the send-email hook sends them: until it is on, nobody can finish a sign-up.
+- A sign-up is finished with the emailed code (ADR-0145). The page accepts six digits, and only the send-email hook makes and sends them (ADR-0146): until it is on, nobody can finish a sign-up. `otp_length` is the code of Supabase Auth that nobody receives; keep it at 10, because its endpoint is public and does not count tries by code.
 - Session limits: `8h` and `30m` for financial or health data, `12h` and `1h` for internal tools, `24h` and `8h` for consumer products.
 - Closed sign-up: set `enable_signup = false` only in `[remotes.production.auth]`. In `[remotes.production.auth.email]` it also turns off password login for everyone. With sign-up closed, an invited person without an account cannot accept: create each account, the first admin included, in the Supabase dashboard. With it open, a stranger can register but sees no organization except their own.
 

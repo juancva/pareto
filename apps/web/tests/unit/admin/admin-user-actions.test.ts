@@ -477,7 +477,7 @@ describe("changeUserEmailAction", () => {
       expect(
         mockRpc.mock.calls.filter(([name]) => name === "close_supabase_login_sessions"),
       ).toHaveLength(2);
-      expect(res).toEqual({ data: null, error: { code: "email_credentials_pending" } });
+      expect(res).toEqual({ data: { oldAccessRemoved: false }, error: null });
     });
 
     it("calls updateUserById and writes the audit row with new_email", async () => {
@@ -487,7 +487,7 @@ describe("changeUserEmailAction", () => {
         expectedUpdatedAt: LOADED_VERSION,
       });
 
-      expect(res).toEqual({ data: { ok: true }, error: null });
+      expect(res).toEqual({ data: { oldAccessRemoved: true }, error: null });
       expect(mockUpdateUserById).toHaveBeenCalledWith(SUPABASE_SUBJECT, {
         email: "new@example.com",
       });

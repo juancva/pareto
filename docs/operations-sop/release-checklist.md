@@ -49,12 +49,13 @@ Run it before a production deploy, and the smoke test right after. Before the fi
 
   For each file in use of `files` or `temp`, confirm its `user_files` row and clear its `deleted_at`, or add a confirmed row. Its path must start with the id of its user; if it does not, move the file first. Move a file in use of `avatars` to another bucket. Run the query again until it lists no file in use
 
-- [ ] The Vault holds `project_url` and `service_role_key` (the legacy JWT, not `sb_secret_`), created once per project with `select vault.create_secret('<value>', '<name>')`. Without them the daily job cannot remove leftover uploads from storage, and says so in `system_logs`. The answers of that call are in `net._http_response`
+- [ ] The project has a publishable key and a secret key in Settings, API Keys: Edge Functions do not start without one of each. Once nothing uses the legacy `anon` and `service_role` keys, turn them off there
+- [ ] The Vault holds `project_url` and `secret_key` (it starts with `sb_secret_`), created once per project with `select vault.create_secret('<value>', '<name>')`. Without them the daily job cannot remove leftover uploads from storage, and says so in `system_logs`. The answers of that call are in `net._http_response`
 
 **Auth and email**
 
 - [ ] The `app_role` hook and the send-email hook are enabled in the dashboard. Without the second, the email of a sign-up brings a link instead of the code and nobody can finish
-- [ ] The email code has 6 digits and expires in 3600 seconds in the dashboard: the sign-up page accepts only 6 (ADR-0145)
+- [ ] The email code has 10 digits and expires in 3600 seconds in the dashboard. Nobody receives it: the six digits of a sign-up are ours and last 10 minutes (ADR-0146)
 - [ ] "Confirm email" and "Secure email change" are both on in the dashboard. Without either one, a stolen session can move the account to another address. Without the first, a stranger can register an invited address (ADR-0144)
 - [ ] The "Email address changed" and "Password changed" notifications are on in the dashboard
 - [ ] The sending domain is verified in Resend, with SPF, DKIM and DMARC

@@ -13,13 +13,13 @@
 
 - **Project ID:** `<FILL_IN>` (create at supabase.com/dashboard)
 - **URL:** `https://<FILL_IN>.supabase.co`
-- **Anon Key:** `<FILL_IN>`
+- **Publishable Key:** `<FILL_IN>`
 
 ## Production
 
 - **Project ID:** `<FILL_IN>` (create at supabase.com/dashboard)
 - **URL:** `https://<FILL_IN>.supabase.co`
-- **Anon Key:** `<FILL_IN>`
+- **Publishable Key:** `<FILL_IN>`
 
 ## Project Targeting Safety (MANDATORY)
 

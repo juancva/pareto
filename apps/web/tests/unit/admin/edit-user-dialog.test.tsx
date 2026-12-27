@@ -36,7 +36,7 @@ vi.mock("@repo/storage", async (importOriginal) => ({
 }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/components/ui/sonner", () => ({
-  toast: { success: toastSuccess, error: vi.fn(), info: vi.fn() },
+  toast: { success: toastSuccess, error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
 vi.mock("@/components/admin/avatar-uploader", () => ({
   AvatarUploader: (props: { onFileStaged: (file: File) => void; onAvatarRemoved: () => void }) => (
@@ -107,7 +107,7 @@ beforeEach(() => {
     data: { id: user.id, updated_at: `version-${++version}` },
     error: null,
   }));
-  changeEmail.mockResolvedValue({ data: { status: "ok" }, error: null });
+  changeEmail.mockResolvedValue({ data: { oldAccessRemoved: true }, error: null });
   uploadAvatar.mockResolvedValue("path/to/avatar");
   removeUnusedAvatars.mockResolvedValue(undefined);
   removeUnsavedAvatar.mockResolvedValue(undefined);
@@ -223,6 +223,29 @@ describe("EditUserDialog", () => {
       expect.objectContaining({ p_first_name: "Grace", p_expected_updated_at: "version-1" }),
     ]);
   });
+
+  it.each([
+    { oldAccessRemoved: true, warnings: [] },
+    {
+      oldAccessRemoved: false,
+      warnings: [
+        [expect.stringMatching(/new@example\.com.*Deactivate this user/), { duration: Infinity }],
+      ],
+    },
+  ])(
+    "warns the admin only when the old access still works (removed: $oldAccessRemoved)",
+    async ({ oldAccessRemoved, warnings }) => {
+      vi.mocked(toast.warning).mockClear();
+      changeEmail.mockResolvedValueOnce({ data: { oldAccessRemoved }, error: null });
+      const { onClose } = renderDialog();
+      type("Email", "new@example.com");
+      save();
+      fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
+
+      await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+      expect(vi.mocked(toast.warning).mock.calls).toEqual(warnings);
+    },
+  );
 
   it("refuses to promote and change the email together, before any write", async () => {
     const { onClose } = renderDialog();

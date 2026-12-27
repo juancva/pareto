@@ -190,7 +190,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
       expect({ remaining: await remaining(), answers }).toEqual({ remaining: [], answers: "" });
     }
 
-    const SECRET_NAMES = "('project_url', 'service_role_key')";
+    const SECRET_NAMES = "('project_url', 'secret_key')";
     let previousSecrets: Record<string, string>;
 
     function setSecrets(secrets: Record<string, string | undefined>) {
@@ -212,7 +212,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
       );
       setSecrets({
         project_url: GATEWAY_INSIDE_DOCKER,
-        service_role_key: process.env.SUPABASE_SERVICE_ROLE_KEY,
+        secret_key: process.env.SUPABASE_SERVICE_ROLE_KEY,
       });
     });
 
@@ -244,8 +244,8 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
       makeADayOld(ownerId);
 
       expect(await call("storage-remove-leftovers", {})).toEqual({
-        status: 403,
-        code: "forbidden",
+        status: 401,
+        code: "unauthorized",
       });
       expect(await Promise.all(paths.map((path) => isStored("files", path)))).toEqual([
         true,

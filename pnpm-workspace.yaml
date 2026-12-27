@@ -3,6 +3,8 @@ packages:
   - packages/*
 
 minimumReleaseAge: 4320
+strictDepBuilds: true
+blockExoticSubdeps: true
 
 onlyBuiltDependencies:
   - "@posthog/cli"

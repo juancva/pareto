@@ -1,8 +1,8 @@
 Deno.env.set("STORAGE_CREATE_UPLOAD_URL_TEST", "1");
 Deno.env.set("ENV", "development");
 Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
-Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key");
-Deno.env.set("SUPABASE_ANON_KEY", "test-anon-key");
+Deno.env.set("SUPABASE_SECRET_KEYS", '{"default":"test-secret-key"}');
+Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
 
 import { assertEquals, assertMatch } from "jsr:@std/assert@1";
 
@@ -89,7 +89,7 @@ Deno.test({
         const errorLogs = requests.filter(({ path }) => path === "/rest/v1/rpc/log_event");
         assertEquals(
           errorLogs.map(({ authorization }) => authorization),
-          ["Bearer test-service-role-key"],
+          ["Bearer test-secret-key"],
         );
       },
     );
@@ -127,7 +127,7 @@ Deno.test({
   async fn() {
     const { row, authorization } = await createdRow({ ...PNG, p_user_id: FILE_ID });
 
-    assertEquals(authorization, "Bearer test-service-role-key");
+    assertEquals(authorization, "Bearer test-secret-key");
     assertEquals(row.p_user_id, USER_ID);
   },
 });

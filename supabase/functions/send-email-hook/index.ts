@@ -13,6 +13,7 @@ import { makeTrackError, trackUnverifiedWebhook } from "../_shared/track-error.t
 import { verifyStandardWebhook } from "./verify-webhook.ts";
 import { buildActionUrl, isLinkAction, type LinkAction } from "./build-action-url.ts";
 import { buildFrom } from "../_shared/build-from.ts";
+import { createSignUpCode, TooManyCodesError } from "./create-sign-up-code.ts";
 import { pruneExpired, recordSent, shouldSuppress } from "./dedup.ts";
 
 import ConfirmationEmail from "./templates/confirmation.tsx";
@@ -25,7 +26,8 @@ import InviteEmail from "./templates/invite.tsx";
 import ReauthenticationEmail from "./templates/reauthentication.tsx";
 
 const SOURCE = "send-email-hook";
-const trackError = makeTrackError(SOURCE, createServiceClient());
+const admin = createServiceClient();
+const trackError = makeTrackError(SOURCE, admin);
 
 const MAX_BODY_BYTES = 32_768;
 
@@ -59,7 +61,7 @@ type TemplateChoice = {
 type EmailPlan = {
   recipient: string;
   dedupKey: string;
-  compose: (brand: Brand) => TemplateChoice;
+  compose: (brand: Brand) => TemplateChoice | Promise<TemplateChoice>;
 };
 
 const EMAIL_CHANGED_NOTICE = "email_changed_notification";
@@ -91,7 +93,6 @@ function missingField(user: Record<string, unknown>, emailData: Record<string, u
       return isFilled(emailData.old_email) ? null : "missing_old_email";
     case PASSWORD_CHANGED_NOTICE:
       return null;
-    case "signup":
     case "reauthentication":
       return isFilled(emailData.token) ? null : "missing_token";
     case "email_change":
@@ -208,26 +209,36 @@ function planPasswordChangedNotice({ user }: SendEmailHookPayload): EmailPlan {
   };
 }
 
-function planCodeEmail(
-  { user, email_data }: SendEmailHookPayload,
-  actionType: CodeAction,
-): EmailPlan {
+function planSignUpEmail({ user, email_data }: SendEmailHookPayload): EmailPlan {
+  return {
+    recipient: user.email,
+    dedupKey: `${email_data.token_hash}:signup`,
+    compose: async ({ appName, logoUrl, supportEmail }) => ({
+      subject: "Confirm your email",
+      element: React.createElement(ConfirmationEmail, {
+        appName,
+        logoUrl,
+        supportEmail: supportEmail || undefined,
+        code: await createSignUpCode(admin, user.email, email_data.token_hash),
+      }),
+    }),
+  };
+}
+
+function planReauthenticationEmail({ user, email_data }: SendEmailHookPayload): EmailPlan {
   const code = email_data.token ?? "";
   return {
     recipient: user.email,
-    dedupKey: `${user.email}:${code}:${actionType}`,
-    compose: ({ appName, logoUrl, supportEmail }) => {
-      const props = { appName, logoUrl, supportEmail: supportEmail || undefined, code };
-      return actionType === "signup"
-        ? {
-            subject: "Confirm your email",
-            element: React.createElement(ConfirmationEmail, props),
-          }
-        : {
-            subject: "Your verification code",
-            element: React.createElement(ReauthenticationEmail, props),
-          };
-    },
+    dedupKey: `${user.email}:${code}:reauthentication`,
+    compose: ({ appName, logoUrl, supportEmail }) => ({
+      subject: "Your verification code",
+      element: React.createElement(ReauthenticationEmail, {
+        appName,
+        logoUrl,
+        supportEmail: supportEmail || undefined,
+        code,
+      }),
+    }),
   };
 }
 
@@ -277,8 +288,9 @@ function planEmails(payload: SendEmailHookPayload): EmailPlan[] {
     case PASSWORD_CHANGED_NOTICE:
       return [planPasswordChangedNotice(payload)];
     case "signup":
+      return [planSignUpEmail(payload)];
     case "reauthentication":
-      return [planCodeEmail(payload, action)];
+      return [planReauthenticationEmail(payload)];
     case "email_change":
       return planEmailChange(payload);
     default:
@@ -287,7 +299,7 @@ function planEmails(payload: SendEmailHookPayload): EmailPlan[] {
 }
 
 async function sendPlanned(plan: EmailPlan, action: string, brand: Brand): Promise<boolean> {
-  const { subject, element } = plan.compose(brand);
+  const { subject, element } = await plan.compose(brand);
   const { error } = await sendViaTransport({
     to: plan.recipient,
     subject,
@@ -377,6 +389,10 @@ export async function handler(req: Request): Promise<Response> {
       ? jsonResponse(200, {})
       : jsonResponse(502, { error: "Email could not be sent" });
   } catch (err) {
+    if (err instanceof TooManyCodesError) {
+      logger.warn(SOURCE, "too many sign-up codes for one address", { action });
+      return refuseThroughAuth(429, "too_many_codes");
+    }
     const message = err instanceof Error ? err.message : String(err);
     trackError("unhandled failure while sending", {
       action,
@@ -384,6 +400,10 @@ export async function handler(req: Request): Promise<Response> {
     });
     return jsonResponse(500, { error: "Internal error" });
   }
+}
+
+function refuseThroughAuth(httpCode: number, message: string): Response {
+  return jsonResponse(200, { error: { http_code: httpCode, message } });
 }
 
 function jsonResponse(status: number, body: Record<string, unknown>): Response {

@@ -182,9 +182,9 @@ describe("upsertLegalPageAction — audit trail", () => {
     expect(mockLogAudit).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: "u1",
-        action: "setting.updated",
-        entityType: "setting",
-        entityId: "legal_page:terms",
+        action: "legal_page.updated",
+        entityType: "legal_page",
+        entityId: "terms",
         afterData: expect.objectContaining({
           slug: "terms",
           title: "Terms v2",

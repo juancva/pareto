@@ -209,7 +209,9 @@ async function updateEmailOfVersion(
   return failAction("changeUserEmailAction", error, ADMIN_AUTH_CODES);
 }
 
-export async function changeUserEmailAction(input: unknown): Promise<ActionResult<{ ok: true }>> {
+export async function changeUserEmailAction(
+  input: unknown,
+): Promise<ActionResult<{ oldAccessRemoved: boolean }>> {
   const ctx = await requireAdminAction(ATTEMPTED.changeEmail);
   if ("error" in ctx) return ctx;
 
@@ -231,7 +233,7 @@ export async function changeUserEmailAction(input: unknown): Promise<ActionResul
     );
     if (refusal) return refusal;
 
-    const credentialsRevoked = await removeOldAccess(guard.data.targetUserId, guard.data.subject);
+    const oldAccessRemoved = await removeOldAccess(guard.data.targetUserId, guard.data.subject);
 
     await logAudit({
       userId: ctx.profile.id,
@@ -243,7 +245,7 @@ export async function changeUserEmailAction(input: unknown): Promise<ActionResul
       unsafeAuditFullEmail: true,
     });
 
-    return credentialsRevoked ? actionOk({ ok: true }) : actionFail("email_credentials_pending");
+    return actionOk({ oldAccessRemoved });
   } catch (err) {
     return failAction("changeUserEmailAction", err);
   }
