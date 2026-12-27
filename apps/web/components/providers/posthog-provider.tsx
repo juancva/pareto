@@ -4,32 +4,23 @@ import { loadConsentedPostHog } from "@/lib/observability";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { getEnvironment } from "@/lib/observability/environment";
-import { readPostHogConfig } from "@/lib/observability/posthog-config";
-import { PRIVATE_CAPTURE_OPTIONS } from "@/lib/observability/scrub-event";
 import { subscribeToConsentChanges, CONSENT_GRANTED_EVENT } from "@/lib/consent";
 
 export function PostHogProvider({ children }: { children: React.ReactNode }) {
-  const client = useRef<Awaited<ReturnType<typeof loadConsentedPostHog>>>(null);
+  const client = useRef<Awaited<ReturnType<typeof loadConsentedPostHog>> | undefined>(undefined);
   const addressHoldsOneTimeCode = usePathname() === "/confirm";
 
   useEffect(() => {
-    let disposed = false;
+    const controller = new AbortController();
 
     async function start() {
-      const config = readPostHogConfig();
-      if (!config || addressHoldsOneTimeCode || client.current) return;
-      const posthog = await loadConsentedPostHog();
-      if (!posthog || disposed || client.current) return;
-      if (posthog.__loaded) {
+      if (addressHoldsOneTimeCode || client.current) return;
+      const posthog = await loadConsentedPostHog(controller.signal);
+      if (!posthog || controller.signal.aborted || client.current) return;
+      if (client.current === null) {
         posthog.opt_in_capturing();
-      } else {
-        posthog.init(config.key, {
-          api_host: config.host,
-          defaults: "2026-01-30",
-          ...PRIVATE_CAPTURE_OPTIONS,
-        });
+        posthog.register({ environment: getEnvironment() });
       }
-      posthog.register({ environment: getEnvironment() });
       client.current = posthog;
     }
 
@@ -46,7 +37,7 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
     });
 
     return () => {
-      disposed = true;
+      controller.abort();
       window.removeEventListener(CONSENT_GRANTED_EVENT, start);
       unsubscribe();
     };

@@ -1,14 +1,30 @@
 import { getConsentStatus } from "@/lib/consent";
-import { isObservabilityEnabled } from "./environment";
+import { getEnvironment, isObservabilityEnabled } from "./environment";
+import { readPostHogConfig } from "./posthog-config";
+import { PRIVATE_CAPTURE_OPTIONS } from "./scrub-event";
 import { scrubContext, scrubError } from "./scrub";
 
 const isServer = typeof window === "undefined";
 
-export async function loadConsentedPostHog() {
-  if (!isObservabilityEnabled() || getConsentStatus() !== "granted") return null;
+function canCapture() {
+  return !isServer && window.location.pathname !== "/confirm" && getConsentStatus() === "granted";
+}
+
+export async function loadConsentedPostHog(signal?: AbortSignal) {
+  const config = readPostHogConfig();
+  if (!config || !isObservabilityEnabled() || !canCapture()) return null;
   try {
     const { default: client } = await import("posthog-js");
-    return getConsentStatus() === "granted" ? client : null;
+    if (signal?.aborted || !canCapture()) return null;
+    if (!client.__loaded) {
+      client.init(config.key, {
+        api_host: config.host,
+        defaults: "2026-01-30",
+        ...PRIVATE_CAPTURE_OPTIONS,
+      });
+      client.register({ environment: getEnvironment() });
+    }
+    return client;
   } catch (error) {
     if (process.env.NODE_ENV === "development") console.warn("[observability]", error);
     return null;

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 const {
   mockIsObservabilityEnabled,
@@ -9,6 +9,8 @@ const {
 } = vi.hoisted(() => {
   const mockCaptureException = vi.fn();
   const mockPosthogClient = {
+    init: vi.fn(),
+    register: vi.fn(),
     captureException: mockCaptureException,
   };
 
@@ -29,10 +31,12 @@ const {
 import { setConsentStatus } from "@/lib/consent";
 
 vi.mock("./environment", () => ({
+  getEnvironment: () => "production",
   isObservabilityEnabled: mockIsObservabilityEnabled,
 }));
 
 vi.mock("@/lib/observability/environment", () => ({
+  getEnvironment: () => "production",
   isObservabilityEnabled: mockIsObservabilityEnabled,
 }));
 
@@ -45,6 +49,11 @@ vi.mock("@/lib/observability/posthog-server", () => ({
 }));
 
 import { reportError } from "@/lib/observability";
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  localStorage.clear();
+});
 
 describe("when observability is disabled", () => {
   beforeEach(() => {
@@ -64,6 +73,7 @@ describe("client-side when observability is enabled", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockIsObservabilityEnabled.mockReturnValue(true);
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
     setConsentStatus("granted");
   });
 
@@ -73,9 +83,21 @@ describe("client-side when observability is enabled", () => {
     expect(mockCaptureException).not.toHaveBeenCalled();
   });
 
+  it("does not start analytics for an error on a confirmation link", async () => {
+    history.replaceState(null, "", "/confirm?code=private");
+    try {
+      await reportError(new Error("confirmation"));
+      expect(mockPosthogClient.init).not.toHaveBeenCalled();
+      expect(mockCaptureException).not.toHaveBeenCalled();
+    } finally {
+      history.replaceState(null, "", "/");
+    }
+  });
+
   it("reportError calls client captureException with the error and context", async () => {
     const err = new Error("client error");
     await reportError(err, { page: "checkout" });
+    expect(mockPosthogClient.init).toHaveBeenCalledBefore(mockCaptureException);
     expect(mockCaptureException).toHaveBeenCalledWith(
       err,
       expect.objectContaining({ page: "checkout" }),

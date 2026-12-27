@@ -53,7 +53,7 @@ Skipping `logError()` in a server catch block is a defect. The other two are bes
 ## 3. Observability functions (lib/observability/)
 
 ```ts
-// Available exports (apps/web/lib/observability/index.ts)
+// Error reporting (apps/web/lib/observability/index.ts)
 reportError(error: unknown, context?: Record<string, unknown>): Promise<void>
 ```
 
