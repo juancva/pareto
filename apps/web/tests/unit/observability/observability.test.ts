@@ -10,6 +10,7 @@ const {
   const mockCaptureException = vi.fn();
   const mockPosthogClient = {
     init: vi.fn(),
+    has_opted_out_capturing: () => false,
     register: vi.fn(),
     captureException: mockCaptureException,
   };

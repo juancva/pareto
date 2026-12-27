@@ -6,6 +6,15 @@ import { scrubContext, scrubError } from "./scrub";
 
 const isServer = typeof window === "undefined";
 
+let activeClient: typeof import("posthog-js").default | null = null;
+
+export function revokePostHog() {
+  if (!activeClient) return;
+  activeClient.reset();
+  activeClient.opt_out_capturing();
+  activeClient = null;
+}
+
 function canCapture() {
   return !isServer && window.location.pathname !== "/confirm" && getConsentStatus() === "granted";
 }
@@ -22,8 +31,10 @@ export async function loadConsentedPostHog(signal?: AbortSignal) {
         defaults: "2026-01-30",
         ...PRIVATE_CAPTURE_OPTIONS,
       });
-      client.register({ environment: getEnvironment() });
     }
+    if (client.has_opted_out_capturing()) client.opt_in_capturing();
+    if (activeClient !== client) client.register({ environment: getEnvironment() });
+    activeClient = client;
     return client;
   } catch (error) {
     if (process.env.NODE_ENV === "development") console.warn("[observability]", error);

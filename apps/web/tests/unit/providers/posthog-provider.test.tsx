@@ -1,21 +1,32 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-const { mockInit, mockPathname, mockOptOut } = vi.hoisted(() => ({
+const { mockInit, mockPathname, mockOptOut, mockOptIn, optedOut } = vi.hoisted(() => ({
   mockInit: vi.fn(),
   mockOptOut: vi.fn(),
+  mockOptIn: vi.fn(),
+  optedOut: vi.fn(),
   mockPathname: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({ usePathname: mockPathname }));
 vi.mock("posthog-js", () => ({
-  default: { init: mockInit, register: vi.fn(), reset: vi.fn(), opt_out_capturing: mockOptOut },
+  default: {
+    init: mockInit,
+    captureException: vi.fn(),
+    register: vi.fn(),
+    reset: vi.fn(),
+    opt_out_capturing: mockOptOut,
+    opt_in_capturing: mockOptIn,
+    has_opted_out_capturing: optedOut,
+  },
 }));
 vi.mock("@/lib/observability/environment", () => ({
   getEnvironment: () => "production",
   isObservabilityEnabled: () => true,
 }));
 import { CONSENT_GRANTED_EVENT, setConsentStatus } from "@/lib/consent";
+import { reportError } from "@/lib/observability";
 import { PostHogProvider } from "@/components/providers/posthog-provider";
 import {
   hidePersonInAttribute,
@@ -26,12 +37,26 @@ import {
 describe("PostHogProvider", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    optedOut.mockReturnValue(false);
     vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
     setConsentStatus("granted");
   });
   afterEach(() => {
     localStorage.clear();
     vi.unstubAllEnvs();
+  });
+
+  it("revokes a client that reported an error before the provider mounted", async () => {
+    await reportError(new Error("first render"));
+    expect(mockInit).toHaveBeenCalledOnce();
+    mockPathname.mockReturnValue("/portal");
+    render(<PostHogProvider>page</PostHogProvider>);
+    setConsentStatus("denied");
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: "cookie-consent", newValue: "denied" }),
+    );
+    await vi.dynamicImportSettled();
+    expect(mockOptOut).toHaveBeenCalledOnce();
   });
 
   it("honors revocation during SDK loading and after a later grant", async () => {
@@ -49,6 +74,23 @@ describe("PostHogProvider", () => {
       new StorageEvent("storage", { key: "cookie-consent", newValue: "denied" }),
     );
     expect(mockOptOut).toHaveBeenCalledOnce();
+
+    optedOut.mockReturnValue(true);
+    setConsentStatus("granted");
+    window.dispatchEvent(new Event(CONSENT_GRANTED_EVENT));
+    await waitFor(() => expect(mockOptIn).toHaveBeenCalledOnce());
+  });
+
+  it("resumes after a new grant when the SDK kept the previous opt-out across reloads", async () => {
+    mockPathname.mockReturnValue("/portal");
+    optedOut.mockReturnValue(true);
+    localStorage.clear();
+    render(<PostHogProvider>page</PostHogProvider>);
+    await vi.dynamicImportSettled();
+    expect(mockOptIn).not.toHaveBeenCalled();
+    setConsentStatus("granted");
+    window.dispatchEvent(new Event(CONSENT_GRANTED_EVENT));
+    await waitFor(() => expect(mockOptIn).toHaveBeenCalledOnce());
   });
 
   it("stays off while the address holds a one-time code, and starts on the next page", async () => {
