@@ -1,32 +1,40 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { createClient } from "@repo/db";
 import { useProfile } from "@repo/hooks";
 import { toast } from "@/components/ui/sonner";
 import { reportError } from "@/lib/observability";
 
-export function DeactivationGuard() {
-  const { data: profile } = useProfile();
+export function DeactivationGuard({ children }: { children?: ReactNode }) {
+  const { data: profile, error } = useProfile();
+  const code = error && "code" in error ? error.code : null;
+  const sessionEnded = code === "auth_required" || code === "not_found" || profile === null;
+  const deactivated = profile?.isActive === false;
   const kicked = useRef(false);
 
   useEffect(() => {
     if (kicked.current) return;
-    if (profile?.isActive !== false) return;
+    if (!deactivated && !sessionEnded) return;
     kicked.current = true;
 
     const supabase = createClient();
-    toast.error("Your account has been deactivated. Signing you out.");
+    if (deactivated) toast.error("Your account has been deactivated. Signing you out.");
 
     void supabase.auth
-      .signOut()
+      .signOut({ scope: "local" })
+      .then(({ error }) => {
+        if (error) reportError(error, { source: "deactivation-guard" });
+      })
       .catch((err: unknown) => {
         reportError(err, { source: "deactivation-guard" });
       })
       .finally(() => {
-        window.location.replace("/login?reason=deactivated");
+        window.location.replace(
+          deactivated ? "/login?reason=deactivated" : "/login?reason=session-ended",
+        );
       });
-  }, [profile?.isActive]);
+  }, [deactivated, sessionEnded]);
 
-  return null;
+  return deactivated || sessionEnded ? null : children;
 }

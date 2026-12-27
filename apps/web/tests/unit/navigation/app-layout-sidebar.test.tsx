@@ -17,7 +17,9 @@ vi.mock("@/components/app-sidebar", () => ({ AppSidebar: () => null }));
 vi.mock("@/components/site-header", () => ({ SiteHeader: () => null }));
 vi.mock("@/components/theme-sync", () => ({ ThemeSync: () => null }));
 vi.mock("@/components/activity-heartbeat", () => ({ ActivityHeartbeat: () => null }));
-vi.mock("@/components/deactivation-guard", () => ({ DeactivationGuard: () => null }));
+vi.mock("@/components/deactivation-guard", () => ({
+  DeactivationGuard: ({ children }: { children: ReactNode }) => children,
+}));
 vi.mock("@/components/ui/sidebar", () => ({
   SidebarProvider: ({ defaultOpen }: { defaultOpen: boolean }) => (defaultOpen ? "open" : "closed"),
   SidebarInset: ({ children }: { children: ReactNode }) => children,

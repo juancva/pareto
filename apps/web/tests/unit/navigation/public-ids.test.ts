@@ -49,8 +49,9 @@ describe("public IDs", () => {
       "date-from": null,
       "date-to": null,
     };
-    expect(toAdminAuditLogsParams({ ...filters, "user-id": id }).userId).toBe(id);
-    expect(toAdminAuditLogsParams({ ...filters, "user-id": `user_${id}` }).userId).toBe(id);
-    expect(toAdminAuditLogsParams({ ...filters, "user-id": `org_${id}` }).userId).toBeNull();
+    expect(toAdminAuditLogsParams({ ...filters, "user-id": id })?.userId).toBe(id);
+    expect(toAdminAuditLogsParams({ ...filters, "user-id": `user_${id}` })?.userId).toBe(id);
+    expect(toAdminAuditLogsParams({ ...filters, "user-id": `org_${id}` })).toBeNull();
+    expect(toAdminAuditLogsParams({ ...filters, "user-id": null })).toMatchObject({ userId: null });
   });
 });

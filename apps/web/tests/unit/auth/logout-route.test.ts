@@ -113,6 +113,7 @@ describe("POST /api/auth/logout — fail-safe (always 200)", () => {
     const res = await POST(makeRequest({ origin: "https://example.test" }));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
+    expect(mockLogAudit).not.toHaveBeenCalled();
     expect(mockLogError).toHaveBeenCalledWith(
       "auth.logout",
       "signOut returned error",
@@ -125,6 +126,7 @@ describe("POST /api/auth/logout — fail-safe (always 200)", () => {
     const res = await POST(makeRequest({ origin: "https://example.test" }));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
+    expect(mockLogAudit).not.toHaveBeenCalled();
     expect(mockLogError).toHaveBeenCalledWith(
       "auth.logout",
       "signOut threw",

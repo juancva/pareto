@@ -3,6 +3,8 @@
 import { useRef, useState } from "react";
 import type { AuditLogEntry } from "@repo/hooks";
 
+import { toAdminAuditLogsParams } from "@/app/(app)/admin/audit-logs/search-params";
+import { Button } from "@/components/ui/button";
 import { AuditLogDetailSheet } from "@/components/admin/audit-log/detail-sheet";
 import { AuditLogFilters } from "@/components/admin/audit-log/filters";
 import { AuditLogPagedRows } from "@/components/admin/audit-log/paged-rows";
@@ -13,6 +15,18 @@ export function AdminAuditLogTable() {
   const [selectedEntry, setSelectedEntry] = useState<AuditLogEntry | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const triggerRowRef = useRef<HTMLTableRowElement | null>(null);
+
+  const params = toAdminAuditLogsParams(filterState.filters);
+  if (!params) {
+    return (
+      <div role="alert">
+        <p>Invalid user ID. Clear the filters to see all audit logs.</p>
+        <Button variant="outline" onClick={filterState.clearFilters}>
+          Clear filters
+        </Button>
+      </div>
+    );
+  }
 
   const handleRowOpen = (entry: AuditLogEntry, row: HTMLTableRowElement) => {
     triggerRowRef.current = row;
@@ -41,7 +55,7 @@ export function AdminAuditLogTable() {
       />
 
       <div className="flex min-w-0 flex-col gap-4">
-        <AuditLogPagedRows filterState={filterState} onRowOpen={handleRowOpen} />
+        <AuditLogPagedRows params={params} filterState={filterState} onRowOpen={handleRowOpen} />
       </div>
 
       <AuditLogDetailSheet

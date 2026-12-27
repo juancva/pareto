@@ -15,9 +15,10 @@ export const adminAuditLogsSearchParams = {
 
 type AdminAuditLogsUrlState = inferParserType<typeof adminAuditLogsSearchParams>;
 
-export function toAdminAuditLogsParams(state: AdminAuditLogsUrlState): AuditLogParams {
+export function toAdminAuditLogsParams(state: AdminAuditLogsUrlState): AuditLogParams | null {
   const searchUser = state.search?.startsWith("user_") ? parsePublicId("user", state.search) : null;
   const filterUser = parsePublicId("user", state["user-id"] ?? "");
+  if (state["user-id"] !== null && !filterUser) return null;
   return {
     cursor: null,
     pageSize: state["page-size"],

@@ -39,9 +39,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const { error } = await supabase.auth.signOut({ scope: "local" });
     if (error) {
       void logError("auth.logout", "signOut returned error", { message: error.message });
-    }
-
-    if (result.ok) {
+    } else if (result.ok) {
       const ipAddress = getClientIp(request.headers) ?? undefined;
       void logAudit({
         userId: result.profile.id,

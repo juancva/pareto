@@ -74,7 +74,7 @@ async function answerAll() {
   });
 }
 
-async function renderFirstPage(searchParams = "") {
+function renderTable(searchParams: string) {
   render(
     <NuqsTestingAdapter searchParams={searchParams} hasMemory>
       <QueryClientProvider client={new QueryClient()}>
@@ -82,9 +82,26 @@ async function renderFirstPage(searchParams = "") {
       </QueryClientProvider>
     </NuqsTestingAdapter>,
   );
+}
+
+async function renderFirstPage(searchParams = "") {
+  renderTable(searchParams);
   await answerAll();
   await screen.findByRole("row", { name: "View audit log: page.one" });
 }
+
+it.each(["org_0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10", ""])(
+  "rejects invalid actor %s before requesting rows",
+  async (actor) => {
+    renderTable("?user-id=" + actor);
+    expect(screen.getByRole("alert")).toHaveTextContent("Invalid user ID");
+    expect(mockRpc).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    await vi.waitFor(() => expect(mockRpc).toHaveBeenCalled());
+    await answerAll();
+    await screen.findByRole("row", { name: "View audit log: page.one" });
+  },
+);
 
 const next = () => screen.getByRole("button", { name: /next page/i });
 const previous = () => screen.getByRole("button", { name: /previous page/i });

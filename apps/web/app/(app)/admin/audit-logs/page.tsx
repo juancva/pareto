@@ -31,7 +31,7 @@ export default async function AdminAuditLogPage({
   const supabase = await createClient();
 
   const params = toAdminAuditLogsParams(await loadSearchParams(searchParams));
-  await queryClient.prefetchQuery(adminAuditLogsQueryOptions(supabase, params));
+  if (params) await queryClient.prefetchQuery(adminAuditLogsQueryOptions(supabase, params));
 
   return (
     <PageShell title="Audit logs" description="Track all user and system actions.">
