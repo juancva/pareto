@@ -86,3 +86,17 @@ Code explains itself: do not write docs that restate it. Write down only what th
 `CLAUDE.md` plus the rules without `paths:` load in every session. Keep them under 500 lines together.
 
 Sub-agents do not inherit this context: give them the standards they need by path.
+
+## Agent skills
+
+### Issue tracker
+
+Gestiona specs y tickets en GitHub Issues. Consulta [issue tracker](docs/agents/issue-tracker.md).
+
+### Triage labels
+
+Usa las cinco [etiquetas de triage](docs/agents/triage-labels.md) al clasificar tickets.
+
+### Domain docs
+
+Toda la plantilla comparte un contexto. Consulta [domain docs](docs/agents/domain.md).
