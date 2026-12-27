@@ -6,7 +6,8 @@ export async function deleteTestUser(service: SupabaseClient, userId: string | n
   if (profileError)
     throw new Error(`could not close test account ${userId}: ${profileError.message}`);
   const { error } = await service.auth.admin.deleteUser(userId);
-  if (error) throw new Error(`could not delete test user ${userId}: ${error.message}`);
+  if (error && error.code !== "user_not_found")
+    throw new Error(`could not delete test user ${userId}: ${error.message}`);
 }
 
 export async function deleteTestColleagues(
