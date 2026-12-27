@@ -440,7 +440,7 @@ case "$*" in "volume ls "*) echo supabase_db_pareto-${slot} ;; esac`,
       setup(config);
       const lock = join(project, LOCK);
       if (held) mkdirSync(lock);
-      stub("mkdir", `/bin/mkdir "$@"; status=$?; kill -TERM "$PPID"; exit "$status"`);
+      stub("mkdir", `/bin/mkdir "$@"; status=$?; kill -TERM "$PPID" "$$"; exit "$status"`);
       await expect(devStartInBackground()).rejects.toMatchObject({ code: 143 });
       expect(existsSync(lock)).toBe(held);
     },
