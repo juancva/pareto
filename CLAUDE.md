@@ -6,6 +6,8 @@
 
 A Next.js (App Router) + Supabase template in a Turborepo monorepo, web only (ADR-0137), meant to be forked. A shortcut taken here is copied into every fork, so existing code that breaks a standard is debt to fix, never a pattern to copy.
 
+The template itself has no production users or data. Propose a deep refactor or a better tool when it leaves the template simpler, faster or more current, and replace the old way completely, with no compatibility layer. A project made from it loses this freedom with its first real user.
+
 Built for SaaS, marketplaces, internal tools, admin dashboards, portals, community, booking, CRM and e-commerce.
 
 ## Where things are
