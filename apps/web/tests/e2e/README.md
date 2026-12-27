@@ -42,6 +42,6 @@ intent visible.
 ## Browser isolation
 
 Each spec needs its own process and agent-browser session. Sharing the daemon let one
-file's cleanup hang the next file. Vitest runs at most two isolated forks at once.
+file's cleanup hang the next file. Vitest runs at most four isolated forks at once.
 Use a unique recipient and read only its messages. Clearing Mailpit would delete
 mail that the other spec is waiting for.
