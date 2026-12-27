@@ -9,6 +9,7 @@ import { signUpCodeSchema, type SignUpCodeValues } from "@repo/validators";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { redeemSignUpCode } from "@/lib/auth/redeem-sign-up-code";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
+import { useHumanCheck } from "@/lib/auth/use-human-check";
 import { useCooldown } from "@/lib/hooks/use-cooldown";
 import { keepFocusOnPress } from "@/lib/keep-focus-on-press";
 import { AuthFormError } from "@/components/auth/auth-form-error";
@@ -90,6 +91,7 @@ export function SignUpCodeStep({
 }
 
 function useNewCode(email: string, form: UseFormReturn<SignUpCodeValues>) {
+  const { humanCheck, asHuman } = useHumanCheck();
   const cooldown = useCooldown(RESEND_COOLDOWN_SECONDS, RESEND_COOLDOWN_SECONDS);
   const [isSending, setIsSending] = useState(false);
   const [wasSent, setWasSent] = useState(false);
@@ -99,7 +101,9 @@ function useNewCode(email: string, form: UseFormReturn<SignUpCodeValues>) {
     setWasSent(false);
     form.clearErrors("root");
     try {
-      const { error } = await createClient().auth.resend({ type: "signup", email });
+      const { error } = await asHuman((captchaToken) =>
+        createClient().auth.resend({ type: "signup", email, options: { captchaToken } }),
+      );
       if (error) throw error;
       flushSync(() => form.reset());
       form.setFocus("code");
@@ -112,7 +116,7 @@ function useNewCode(email: string, form: UseFormReturn<SignUpCodeValues>) {
     }
   };
 
-  return { send, isSending, wasSent, secondsLeft: cooldown.remaining };
+  return { send, isSending, wasSent, humanCheck, secondsLeft: cooldown.remaining };
 }
 
 interface EnterCodeProps {
@@ -174,6 +178,7 @@ function EnterCode({
           >
             {isConfirming ? "Confirming..." : "Confirm email"}
           </Button>
+          {newCode.humanCheck}
           <div className="flex flex-col items-center text-sm">
             <SendAgain
               secondsLeft={newCode.secondsLeft}

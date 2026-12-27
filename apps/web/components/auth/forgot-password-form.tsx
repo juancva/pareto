@@ -8,6 +8,7 @@ import { forgotPasswordSchema, type ForgotPasswordValues } from "@repo/validator
 import { env } from "@/lib/env";
 import { requestAccountEmail } from "@/lib/auth/request-account-email";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
+import { useHumanCheck } from "@/lib/auth/use-human-check";
 import { AuthFormError } from "@/components/auth/auth-form-error";
 import { EmailField } from "@/components/auth/email-field";
 import { Button } from "@/components/ui/button";
@@ -61,15 +62,19 @@ function CheckYourEmailCard({ email }: { email: string }) {
 }
 
 function RequestResetCard({ onRequested }: { onRequested: (email: string) => void }) {
+  const { humanCheck, asHuman } = useHumanCheck();
   const { form, isSubmitting, submit } = useAuthForm<ForgotPasswordValues>({
     source: "forgot-password",
     schema: forgotPasswordSchema,
     defaultValues: { email: "" },
     onSubmit: async ({ email }) => {
-      await requestAccountEmail("forgot-password", () =>
-        createClient().auth.resetPasswordForEmail(email, {
-          redirectTo: `${env.NEXT_PUBLIC_SITE_URL}/update-password`,
-        }),
+      await asHuman((captchaToken) =>
+        requestAccountEmail("forgot-password", () =>
+          createClient().auth.resetPasswordForEmail(email, {
+            redirectTo: `${env.NEXT_PUBLIC_SITE_URL}/update-password`,
+            captchaToken,
+          }),
+        ),
       );
       onRequested(email);
     },
@@ -90,6 +95,7 @@ function RequestResetCard({ onRequested }: { onRequested: (email: string) => voi
           <form onSubmit={submit} onMouseDown={keepFocusOnPress} noValidate>
             <div className="flex flex-col gap-6">
               <EmailField control={form.control} name="email" autoFocus />
+              {humanCheck}
               <AuthFormError form={form} />
               <Button type="submit" className="w-full" disabled={isSubmitting}>
                 {isSubmitting ? (

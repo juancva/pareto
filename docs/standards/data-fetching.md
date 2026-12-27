@@ -284,15 +284,15 @@ The `NODE_ENV` check enables dead-code elimination at build time; `dynamic()` ke
 
 ## Violation severity
 
-| Violation                                                            | Severity                                           |
-| -------------------------------------------------------------------- | -------------------------------------------------- |
-| Factory carries `"use client"`                                       | critical                                           |
-| Factory imports `next/headers` or cookie-bound client                | critical                                           |
-| RSC casts raw RPC response as DTO without mapper                     | critical                                           |
-| Hybrid page reads different params than client (no shared nuqs SSoT) | should-fix                                         |
-| `initialData` instead of `HydrationBoundary`                         | should-fix                                         |
-| Param defaults outside the factory                                   | should-fix                                         |
-| Mutable-data hook missing `useRealtimeChannel`                       | critical (⚠️ also enforced by realtime-by-default) |
+| Violation                                                            | Severity                                    |
+| -------------------------------------------------------------------- | ------------------------------------------- |
+| Factory carries `"use client"`                                       | critical                                    |
+| Factory imports `next/headers` or cookie-bound client                | critical                                    |
+| RSC casts raw RPC response as DTO without mapper                     | critical                                    |
+| Hybrid page reads different params than client (no shared nuqs SSoT) | should-fix                                  |
+| `initialData` instead of `HydrationBoundary`                         | should-fix                                  |
+| Param defaults outside the factory                                   | should-fix                                  |
+| Mutable-data hook missing `useRealtimeChannel`                       | critical (no check detects it; review does) |
 
 ---
 
