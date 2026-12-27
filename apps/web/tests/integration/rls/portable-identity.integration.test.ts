@@ -219,8 +219,28 @@ it.skipIf(!run)(
       expect(created.error).toBeNull();
       expect(created.data.user?.id).toBe(nextSubject);
       expect(
+        (
+          await colleague.rpc("remove_organization_member", {
+            p_user_id: colleagueId,
+            p_org_id: orgId,
+          })
+        ).error?.code,
+      ).toBe("ORG01");
+      expect(
         (await service.auth.admin.updateUserById(nextSubject, { email_confirm: true })).error,
       ).toBeNull();
+      expect((await replacement.auth.signInWithPassword({ email, password })).error).toBeNull();
+      expect(
+        (
+          await service.rpc("close_supabase_login_sessions", {
+            p_user_id: actorId,
+            p_expected_subject: actorId,
+          })
+        ).error?.code,
+      ).toBe("22023");
+      expect((await service.rpc("close_user_sessions", { p_user_id: actorId })).error?.code).toBe(
+        "22023",
+      );
       expect((await replacement.auth.signInWithPassword({ email, password })).error).toBeNull();
       expect((await replacement.rpc("get_my_actor_id")).data).toBe(actorId);
       expect((await replacement.rpc("get_my_profile")).data).toMatchObject({

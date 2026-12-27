@@ -882,6 +882,10 @@ export type Database = {
           deleted_count: number;
         }[];
       };
+      close_supabase_login_sessions: {
+        Args: { p_expected_subject: string; p_user_id: string };
+        Returns: undefined;
+      };
       close_user_sessions: { Args: { p_user_id: string }; Returns: undefined };
       confirm_user_file: {
         Args: { p_entity_id: string; p_entity_type: string; p_file_id: string };

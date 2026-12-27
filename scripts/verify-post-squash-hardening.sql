@@ -49,6 +49,7 @@ DECLARE
     'public.only_unlinks_deleted_users(jsonb, jsonb, text[])',
     'public.require_active_user()',
     'public.close_user_sessions(uuid)',
+    'public.close_supabase_login_sessions(uuid, uuid)',
     'public.get_client_table_privileges()',
     'public.create_user_file(uuid, text, text, text, bigint, text, text)',
     'public.get_leftover_uploads()',

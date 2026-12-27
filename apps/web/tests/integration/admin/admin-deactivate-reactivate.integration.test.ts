@@ -189,11 +189,17 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
     const deactivated = await adminA.rpc("deactivate_user", { p_user_id: standardCId });
     expect(deactivated.error).toBeNull();
     expect(deactivated.data).toMatchObject({ status: "ok" });
+    const suspended = makeAnonClient();
+    expect(
+      (await suspended.auth.signInWithPassword({ email, password: TEST_PASSWORD })).error,
+    ).toBeNull();
+    expect((await suspended.rpc("get_my_actor_id")).data).toBeNull();
     const reactivated = await adminA.rpc("reactivate_user", { p_user_id: standardCId });
     expect(reactivated.error).toBeNull();
     expect(reactivated.data).toMatchObject({ status: "ok" });
 
     expect((await standardC.auth.refreshSession()).error).not.toBeNull();
+    expect((await suspended.rpc("get_my_actor_id")).data).toBeNull();
     const opened = await open(pending.hashed_token);
     expect(opened.error?.code).toBe("otp_expired");
     const typed = await makeAnonClient().auth.verifyOtp({

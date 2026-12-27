@@ -175,9 +175,10 @@ async function hasProfileVersion(userId: string, updatedAt: string): Promise<boo
   return data !== null;
 }
 
-async function removeOldAccess(targetUserId: string): Promise<void> {
-  const { error } = await createServiceClient().rpc("close_user_sessions", {
+async function removeOldAccess(targetUserId: string, expectedSubject: string): Promise<void> {
+  const { error } = await createServiceClient().rpc("close_supabase_login_sessions", {
     p_user_id: targetUserId,
+    p_expected_subject: expectedSubject,
   });
   if (!error) return;
   void logError(
@@ -225,7 +226,7 @@ export async function changeUserEmailAction(input: unknown): Promise<ActionResul
     );
     if (refusal) return refusal;
 
-    await removeOldAccess(guard.data.targetUserId);
+    await removeOldAccess(guard.data.targetUserId, guard.data.subject);
 
     await logAudit({
       userId: ctx.profile.id,

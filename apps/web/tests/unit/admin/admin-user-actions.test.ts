@@ -434,7 +434,7 @@ describe("changeUserEmailAction", () => {
       const res = await change("2026-12-22T09:00:00+00:00");
       expect(res).toEqual({ data: null, error: { code: "conflict" } });
       expect(mockUpdateUserById).not.toHaveBeenCalled();
-      expect(mockRpc).not.toHaveBeenCalledWith("close_user_sessions", expect.anything());
+      expect(mockRpc).not.toHaveBeenCalledWith("close_supabase_login_sessions", expect.anything());
     });
 
     it("changes nothing when the version cannot be read", async () => {
@@ -464,7 +464,10 @@ describe("changeUserEmailAction", () => {
         expectedUpdatedAt: LOADED_VERSION,
       });
 
-      expect(mockRpc).toHaveBeenCalledWith("close_user_sessions", { p_user_id: STANDARD_TARGET });
+      expect(mockRpc).toHaveBeenCalledWith("close_supabase_login_sessions", {
+        p_user_id: STANDARD_TARGET,
+        p_expected_subject: SUPABASE_SUBJECT,
+      });
       expect(mockLogError).toHaveBeenCalledWith(
         "changeUserEmailAction",
         expect.stringContaining("stayed valid after an email change"),

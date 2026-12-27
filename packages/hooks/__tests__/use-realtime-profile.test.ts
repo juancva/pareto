@@ -180,12 +180,13 @@ describe("useRealtimeProfile — connection lifecycle", () => {
     renderHook(() => useRealtimeProfile(), { wrapper: Wrapper });
     await vi.waitFor(() => expect(mockChannel).toHaveBeenCalledOnce());
 
-    mockMyActor.mockResolvedValueOnce({ data: null, error: { code: "PGRST000" } });
+    const unavailable = { data: null, error: { code: "PGRST000" } };
+    mockMyActor.mockResolvedValueOnce(unavailable).mockResolvedValueOnce(unavailable);
     fireAuthEvent("TOKEN_REFRESHED");
     await vi.waitFor(() => expect(mockMyActor).toHaveBeenCalledTimes(2));
     expect(mockRemoveChannel).not.toHaveBeenCalled();
 
-    await vi.waitFor(() => expect(mockMyActor).toHaveBeenCalledTimes(3), { timeout: 1_500 });
+    await vi.waitFor(() => expect(mockMyActor).toHaveBeenCalledTimes(4), { timeout: 3_800 });
     expect(mockChannel).toHaveBeenCalledOnce();
     expect(mockRemoveChannel).not.toHaveBeenCalled();
   });

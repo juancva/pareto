@@ -270,8 +270,7 @@ BEGIN
 END;
 $function$;
 
--- replaces close_user_sessions from 20261224225300_clear_the_password_after_admin_email_change.sql
-CREATE OR REPLACE FUNCTION public.close_user_sessions(p_user_id uuid)
+CREATE FUNCTION public.close_supabase_login_sessions(p_user_id uuid, p_expected_subject uuid)
  RETURNS void
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -281,6 +280,9 @@ DECLARE
   v_subject uuid := identity_private.supabase_subject(p_user_id);
 BEGIN
   PERFORM public.assert_internal_role();
+  IF v_subject IS NULL OR v_subject IS DISTINCT FROM p_expected_subject THEN
+    RAISE EXCEPTION 'Supabase login changed' USING ERRCODE = '22023';
+  END IF;
   UPDATE auth.users SET encrypted_password = '' WHERE id = v_subject;
   UPDATE auth.users
   SET confirmation_token = '',
@@ -298,6 +300,14 @@ BEGIN
   DELETE FROM auth.sessions WHERE user_id = v_subject;
 END;
 $function$;
+
+REVOKE ALL ON FUNCTION public.close_supabase_login_sessions(uuid, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.close_supabase_login_sessions(uuid, uuid) TO service_role;
+
+-- replaces close_user_sessions from 20261224225300_clear_the_password_after_admin_email_change.sql
+CREATE OR REPLACE FUNCTION public.close_user_sessions(p_user_id uuid) RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path = ''
+AS $$ SELECT public.close_supabase_login_sessions(p_user_id, p_user_id) $$;
 
 -- replaces deactivate_user from 20261224155000_cancel_pending_codes_on_deactivation.sql
 CREATE OR REPLACE FUNCTION public.deactivate_user(p_user_id uuid)
@@ -721,6 +731,29 @@ AS $function$
     AND (SELECT public.is_active_user())
 $function$;
 
+-- replaces can_be_used from 20261224003324_invite_people_to_an_organization.sql
+CREATE OR REPLACE FUNCTION public.can_be_used(p_invitation public.organization_invitations)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  SELECT p_invitation.accepted_at IS NULL
+    AND p_invitation.revoked_at IS NULL
+    AND p_invitation.expires_at > now()
+    AND EXISTS (
+      SELECT 1
+      FROM public.organizations o
+      JOIN public.organization_members inviter
+        ON inviter.organization_id = o.id
+       AND inviter.user_id = p_invitation.invited_by
+       AND inviter.deleted_at IS NULL
+       AND (inviter.org_role = 'owner' OR (inviter.org_role = 'admin' AND p_invitation.org_role <> 'owner'))
+      JOIN public.profiles p ON p.id = inviter.user_id AND p.is_active AND p.deleted_at IS NULL
+      WHERE o.id = p_invitation.organization_id AND o.deleted_at IS NULL
+    );
+$function$;
+
 -- replaces my_open_invitation from 20261224003324_invite_people_to_an_organization.sql
 CREATE OR REPLACE FUNCTION public.my_open_invitation(p_code text)
  RETURNS organization_invitations
@@ -792,6 +825,7 @@ CREATE OR REPLACE FUNCTION public.reactivate_user(p_user_id uuid)
 AS $function$
 DECLARE
   v_current_state record;
+  v_subject uuid;
 BEGIN
   IF NOT public.is_admin() THEN
     RAISE EXCEPTION 'Access denied'
@@ -823,6 +857,10 @@ BEGIN
   IF v_current_state.is_active = true THEN
     RETURN jsonb_build_object('status', 'no_change', 'user_id', p_user_id);
   END IF;
+
+  v_subject := identity_private.supabase_subject(p_user_id);
+  PERFORM id FROM auth.users WHERE id = v_subject FOR UPDATE;
+  DELETE FROM auth.sessions WHERE user_id = v_subject;
 
   PERFORM set_config('app.bypass_columns', 'is_active,deactivated_at,deactivated_by', true);
 
@@ -1465,6 +1503,16 @@ BEGIN
 END;
 $function$;
 
+CREATE FUNCTION identity_private.usable_supabase_subject(p_user_id uuid) RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
+AS $$
+  SELECT u.id FROM auth.users u
+  WHERE u.id = identity_private.supabase_subject(p_user_id)
+    AND u.confirmed_at IS NOT NULL
+    AND (u.banned_until IS NULL OR u.banned_until <= now())
+$$;
+REVOKE ALL ON FUNCTION identity_private.usable_supabase_subject(uuid) FROM PUBLIC, anon, authenticated, service_role;
+
 -- replaces has_other_active_owner from 20261223180000_let_a_person_belong_to_several_organizations.sql
 CREATE OR REPLACE FUNCTION public.has_other_active_owner(p_org_id uuid, p_user_id uuid)
  RETURNS boolean
@@ -1483,7 +1531,7 @@ AS $function$
       AND p.is_active
       AND p.deactivated_at IS NULL
       AND p.deleted_at IS NULL
-      AND identity_private.supabase_subject(p.id) IS NOT NULL
+      AND identity_private.usable_supabase_subject(p.id) IS NOT NULL
   )
 $function$;
 
@@ -1500,7 +1548,7 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.profiles
     WHERE id = p_user_id AND app_role = 'admin' AND deleted_at IS NULL
-      AND identity_private.supabase_subject(id) IS NOT NULL
+      AND identity_private.usable_supabase_subject(id) IS NOT NULL
   ) THEN
     RETURN false;
   END IF;
@@ -1516,7 +1564,7 @@ BEGIN
   WHERE app_role = 'admin'
     AND is_active = true
     AND deleted_at IS NULL
-    AND identity_private.supabase_subject(id) IS NOT NULL;
+    AND identity_private.usable_supabase_subject(id) IS NOT NULL;
 
   RETURN v_admin_count <= 1;
 END;
@@ -1541,7 +1589,7 @@ BEGIN
       SELECT count(*) AS members,
              count(*) FILTER (WHERE p.deactivated_at IS NULL) AS active_members,
              count(*) FILTER (WHERE p.deactivated_at IS NULL AND m.org_role = 'owner'
-               AND identity_private.supabase_subject(p.id) IS NOT NULL) AS active_owners
+               AND identity_private.usable_supabase_subject(p.id) IS NOT NULL) AS active_owners
       FROM public.organization_members m
       JOIN public.profiles p ON p.id = m.user_id AND p.deleted_at IS NULL
       WHERE m.organization_id = mine.organization_id
@@ -1731,7 +1779,9 @@ COMMENT ON FUNCTION public.get_my_profile() IS
 COMMENT ON FUNCTION public.get_leftover_uploads() IS
   'Finds expired orphan uploads and avatars no longer referenced by their app profile. Removing a login does not unreference an avatar.';
 COMMENT ON FUNCTION public.close_user_sessions(uuid) IS
-  'Revokes the current Supabase login sessions, codes, password and linked providers after an administrator changes the address.';
+  'Legacy email cleanup for accounts whose Supabase subject still equals their app UUID.';
+COMMENT ON FUNCTION public.close_supabase_login_sessions(uuid, uuid) IS
+  'Revokes credentials after an administrator changes the address on the expected Supabase subject.';
 COMMENT ON FUNCTION public.deactivate_user(uuid) IS
   'Pauses the app account and cancels its current Supabase sessions and outstanding codes. Reactivation requires a new session.';
 

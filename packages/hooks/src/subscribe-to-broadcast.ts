@@ -24,6 +24,17 @@ const isRefusedJoin = (error: Error | undefined) => /^Unauthorized\b/.test(error
 
 const connections = new Map<BroadcastChannel, SharedConnection>();
 
+function listenForBroadcasts(
+  channel: ReturnType<ReturnType<typeof createClient>["channel"]>,
+  listeners: Set<BroadcastListener>,
+) {
+  return channel.on("broadcast", { event: "*" }, (message) => {
+    listeners.forEach(({ event, onChange }) => {
+      if (event === message.event) onChange();
+    });
+  });
+}
+
 export function subscribeToBroadcast({
   channel,
   event,
@@ -60,7 +71,7 @@ function connect(channel: BroadcastChannel): SharedConnection {
     if (closing) void supabase.removeChannel(closing);
   };
 
-  const open = async (mayRetry = true) => {
+  const open = async (retryDelay = 1_000) => {
     clearTimeout(retry);
     const attempt = ++latestAttempt;
     let name = channel;
@@ -68,7 +79,8 @@ function connect(channel: BroadcastChannel): SharedConnection {
       const { data: actorId, error } = await supabase.rpc("get_my_actor_id");
       if (attempt !== latestAttempt) return;
       if (error && error.code !== "42501") {
-        if (mayRetry) retry = setTimeout(() => void open(false), 1_000);
+        mayHaveMissedEvents = true;
+        retry = setTimeout(() => void open(Math.min(retryDelay * 2, 8_000)), retryDelay);
         return;
       }
       if (!actorId) {
@@ -77,29 +89,27 @@ function connect(channel: BroadcastChannel): SharedConnection {
       }
       name = name(actorId);
     }
-    if (active && name === activeName) return;
+    if (active && name === activeName) {
+      if (!mayHaveMissedEvents) return;
+      mayHaveMissedEvents = false;
+      return listeners.forEach(({ onChange }) => onChange());
+    }
     close();
 
     activeName = name;
     const opened = supabase.channel(name, { config: { private: true } });
     active = opened;
-    opened
-      .on("broadcast", { event: "*" }, (message) => {
-        listeners.forEach(({ event, onChange }) => {
-          if (event === message.event) onChange();
-        });
-      })
-      .subscribe((status, error) => {
-        if (opened !== active) return;
-        const recovered = status === "SUBSCRIBED" && mayHaveMissedEvents;
-        mayHaveMissedEvents = status !== "SUBSCRIBED";
-        if (status === "CLOSED") active = null;
-        if (hasSignedOut && isRefusedJoin(error)) close();
-        if (status !== "SUBSCRIBED") return;
-        listeners.forEach(({ onChange, alsoOnConnect }) => {
-          if (recovered || alsoOnConnect) onChange();
-        });
+    listenForBroadcasts(opened, listeners).subscribe((status, error) => {
+      if (opened !== active) return;
+      const recovered = status === "SUBSCRIBED" && mayHaveMissedEvents;
+      mayHaveMissedEvents = status !== "SUBSCRIBED";
+      if (status === "CLOSED") active = null;
+      if (hasSignedOut && isRefusedJoin(error)) close();
+      if (status !== "SUBSCRIBED") return;
+      listeners.forEach(({ onChange, alsoOnConnect }) => {
+        if (recovered || alsoOnConnect) onChange();
       });
+    });
   };
 
   void open();
