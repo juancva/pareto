@@ -47,9 +47,9 @@ export async function upsertLegalPageAction(raw: unknown) {
 
     void logAudit({
       userId: user.id,
-      action: AUDIT_ACTIONS.SETTING_UPDATED,
-      entityType: ENTITY_TYPES.SETTING,
-      entityId: `legal_page:${input.slug}`,
+      action: AUDIT_ACTIONS.LEGAL_PAGE_UPDATED,
+      entityType: ENTITY_TYPES.LEGAL_PAGE,
+      entityId: input.slug,
       afterData: {
         slug: input.slug,
         title: input.title,
