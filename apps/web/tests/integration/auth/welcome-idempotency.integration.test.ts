@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -14,9 +14,9 @@ const SERVICE_ROLE_KEY =
   process.env.SUPABASE_SERVICE_ROLE_KEY ??
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU";
 
-const MIGRATIONS = join(__dirname, "../../../../../supabase/migrations");
-const migrationUntilTheNextSquash = readdirSync(MIGRATIONS).find((file) =>
-  file.endsWith("_remember_the_welcome_on_the_profile.sql"),
+const MIGRATION = join(
+  __dirname,
+  "../../../../../supabase/migrations/20261227035654_remember_the_welcome_on_the_profile.sql",
 );
 
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -45,23 +45,20 @@ describe.skipIf(!RUN)("welcome email idempotency (integration)", () => {
     await deleteTestUser(admin, userId);
   });
 
-  it.skipIf(!migrationUntilTheNextSquash)(
-    "the migration copies the date of a welcome sent before it, and of no other email",
-    () => {
-      const stored = runSqlLocally(`
+  it("the migration copies the date of a welcome sent before it, and of no other email", () => {
+    const stored = runSqlLocally(`
         \\set QUIET on
         begin;
         alter table public.profiles drop column welcomed_at;
         insert into public.email_logs (to_email, subject, template, user_id, created_at)
         values ('${email}', 'Welcome', 'welcome', '${userId}', '2026-01-02T00:00:00Z'),
           ('${email}', 'Other', 'other', '${userId}', '2026-01-03T00:00:00Z');
-        ${readFileSync(join(MIGRATIONS, migrationUntilTheNextSquash!), "utf8")}
+        ${readFileSync(MIGRATION, "utf8")}
         select extract(epoch from welcomed_at)::bigint from public.profiles where id = '${userId}';
         rollback;
       `);
-      expect(Number(stored)).toBe(Date.parse("2026-01-02T00:00:00Z") / 1000);
-    },
-  );
+    expect(Number(stored)).toBe(Date.parse("2026-01-02T00:00:00Z") / 1000);
+  });
 
   it("has_welcome_email is false before any welcome log", async () => {
     const { data, error } = await admin.rpc("has_welcome_email", { p_user_id: userId });
