@@ -12,7 +12,7 @@ const { auth, script } = vi.hoisted(() => ({
     updateUser: vi.fn(),
     signOut: vi.fn(),
   },
-  script: { loads: true },
+  script: { answers: "onReady" },
 }));
 
 vi.mock("@repo/db", () => ({ createClient: () => ({ auth }) }));
@@ -29,9 +29,9 @@ vi.mock("next/navigation", () => ({
 vi.mock("next/script", async () => {
   const { useEffect } = await import("react");
   return {
-    default: function Script({ onReady, onError }: { onReady: () => void; onError: () => void }) {
+    default: function Script(props: Record<string, () => void>) {
       // eslint-disable-next-line react-hooks/exhaustive-deps -- a script loads once
-      useEffect(() => (script.loads ? onReady() : onError()), []);
+      useEffect(() => props[script.answers]!(), []);
       return null;
     },
   };
@@ -121,7 +121,7 @@ const tokenSentTo = (call: { mock: { lastCall?: unknown[] } }) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  script.loads = true;
+  script.answers = "onReady";
   renderWidget.mockReturnValue("widget");
   window.turnstile = { render: renderWidget, remove: vi.fn() };
   for (const call of Object.values(auth)) call.mockResolvedValue(REFUSED);
@@ -184,10 +184,24 @@ describe("with a Turnstile site key", () => {
   });
 
   it("says so at once when the script is blocked", async () => {
-    script.loads = false;
+    script.answers = "onError";
     logIn();
     expect(await screen.findByText(NOT_HUMAN)).toBeInTheDocument();
     expect(auth.signInWithPassword).not.toHaveBeenCalled();
+  });
+
+  it("starts in a second form that mounts while the script loads, where Next only calls onLoad", async () => {
+    script.answers = "onLoad";
+    logIn();
+    await act(async () => widget().callback("proof-1"));
+    await waitFor(() => expect(auth.signInWithPassword).toHaveBeenCalledTimes(1));
+  });
+
+  it("fails at once in a second form after the script was blocked, where Next calls onLoad too", async () => {
+    script.answers = "onLoad";
+    delete window.turnstile;
+    logIn();
+    expect(await screen.findByText(NOT_HUMAN)).toBeInTheDocument();
   });
 
   it("works again when the widget recovers by itself", async () => {
@@ -205,6 +219,15 @@ describe("with a Turnstile site key", () => {
     expect(screen.getByTestId("human-check")).toHaveClass("absolute");
     act(() => widget()["before-interactive-callback"]());
     expect(screen.getByTestId("human-check")).not.toHaveClass("absolute");
+    expect(screen.getByText("Confirm that you are human to continue.")).toBeInTheDocument();
+  });
+
+  it("gives that space back for the next try", async () => {
+    logIn();
+    act(() => widget()["before-interactive-callback"]());
+    await act(async () => widget().callback("proof-1"));
+    await screen.findByText(NOT_HUMAN);
+    expect(screen.getByTestId("human-check")).toHaveClass("absolute");
   });
 });
 

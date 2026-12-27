@@ -63,17 +63,24 @@ function HumanCheckBox({ siteKey, proof, round }: HumanCheckBoxProps) {
     });
     return () => {
       proof.expired();
+      setAsksThePerson(false);
       if (widgetId) window.turnstile?.remove(widgetId);
     };
   }, [isLoaded, siteKey, theme, proof, round]);
+
+  const start = () => (window.turnstile ? setIsLoaded(true) : proof.failed());
 
   return (
     <>
       <Script
         src={`${TURNSTILE_ORIGIN}/turnstile/v0/api.js?render=explicit`}
-        onReady={() => setIsLoaded(true)}
+        onLoad={start}
+        onReady={start}
         onError={proof.failed}
       />
+      <p role="status" className="sr-only">
+        {asksThePerson && "Confirm that you are human to continue."}
+      </p>
       <div ref={box} data-testid="human-check" className={asksThePerson ? undefined : "absolute"} />
     </>
   );
