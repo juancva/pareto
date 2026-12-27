@@ -158,6 +158,14 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Reserve the local Supabase ports
+        run: &reserve-ports |
+          source scripts/local-ports.sh
+          print_local_addresses supabase/config.toml >> "$GITHUB_ENV"
+          ports=$(config_all_ports supabase/config.toml | paste -sd, -)
+          reserved=$(cat /proc/sys/net/ipv4/ip_local_reserved_ports)
+          sudo sysctl -w "net.ipv4.ip_local_reserved_ports=${reserved:+$reserved,}$ports"
+
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
 
@@ -169,9 +177,6 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-
-      - name: Read the local addresses from supabase/config.toml
-        run: bash scripts/local-ports.sh >> "$GITHUB_ENV"
 
       - name: Write the storage functions env
         run: echo "ALLOWED_ORIGINS=${APP_URL}" > supabase/functions/.env
@@ -233,6 +238,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Reserve the local Supabase ports
+        run: *reserve-ports
+
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
 
@@ -244,9 +252,6 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-
-      - name: Read the local addresses from supabase/config.toml
-        run: bash scripts/local-ports.sh >> "$GITHUB_ENV"
 
       - name: Write the function env (ADR-0126)
         run: |
