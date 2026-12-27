@@ -176,7 +176,7 @@ Audit log: the RPC or Server Action that makes the change writes the row. Never 
 
 ## 11. Navigation
 
-Pages that exist in both areas (`/admin/account`, `/portal/account`) render one shared component, and `use-nav-state.ts` resolves their links: the area the user is in wins. Admins get no link to the portal; it is for standard users. Never answer an area redirect with `permanent: true`: browsers cache it for good, and the route may need a page later. User-menu in `useNavMenuItems`. Breadcrumbs leave out the area root, because it is not a page the user chose. Mobile: `useSidebar().setOpenMobile(false)` on navigation.
+Pages that exist in both areas (`/admin/account`, `/portal/account`) render one shared component, and `use-nav-state.ts` resolves their links: the area the user is in wins. The user menu of an app admin links to the portal too, because an admin can belong to organizations. Never answer an area redirect with `permanent: true`: browsers cache it for good, and the route may need a page later. User-menu in `useNavMenuItems`. Breadcrumbs leave out the area root, because it is not a page the user chose. Mobile: `useSidebar().setOpenMobile(false)` on navigation.
 
 Tabs overflow: `TabsList`, `max-w-full justify-start overflow-x-auto overflow-y-hidden no-scrollbar`; triggers `flex-none`. Default `justify-center flex-1` hides first tab at narrow widths.
 

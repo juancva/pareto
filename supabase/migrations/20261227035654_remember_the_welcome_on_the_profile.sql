@@ -21,7 +21,7 @@ BEGIN
   VALUES (p_to_email, p_subject, p_template, p_provider_id, p_status, p_error_message, p_metadata, p_user_id);
 
   IF p_template = 'welcome' THEN
-    UPDATE public.profiles SET welcomed_at = now() WHERE id = p_user_id AND welcomed_at IS NULL;
+    UPDATE public.profiles SET welcomed_at = pg_catalog.now() WHERE id = p_user_id AND welcomed_at IS NULL;
   END IF;
 END;
 $function$;
