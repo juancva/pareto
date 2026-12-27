@@ -49,6 +49,7 @@ const invalid = {
   "no body": "",
   "a list": "[]",
   "no email": JSON.stringify({ code: "384206" }),
+  "a control character in the email": JSON.stringify({ ...ATTEMPT, email: "a\u0000" }),
   "a code that is a number": JSON.stringify({ ...ATTEMPT, code: 384206 }),
   "a code of seven digits": JSON.stringify({ ...ATTEMPT, code: "3842061" }),
   "too much text": JSON.stringify({ ...ATTEMPT, email: "a".repeat(3_000) }),
@@ -63,17 +64,20 @@ for (const [what, body] of Object.entries(invalid)) {
 }
 
 Deno.test({
-  name: "reports a database failure without the email or the code",
+  name: "reports a database failure once a minute, without the email or the code",
   sanitizeOps: false,
   sanitizeResources: false,
   async fn() {
-    const { response, logs } = await answerWithStubbedLogs(handler, post(JSON.stringify(ATTEMPT)), {
-      [REDEEM]: () => Response.json({ message: "down", code: "XX000" }, { status: 500 }),
-    });
+    const failOnce = () =>
+      answerWithStubbedLogs(handler, post(JSON.stringify(ATTEMPT)), {
+        [REDEEM]: () => Response.json({ message: "down", code: "XX000" }, { status: 500 }),
+      });
+    const { response, logs } = await failOnce();
     assertEquals(response.status, 500);
     assertEquals((await response.json()).error.code, "unexpected");
     assertEquals(logs.length, 1);
     assertEquals(/ana@example|384206/.test(JSON.stringify(logs)), false);
+    assertEquals((await failOnce()).logs, []);
   },
 });
 

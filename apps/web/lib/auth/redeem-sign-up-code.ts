@@ -2,6 +2,7 @@ import { z } from "zod/v4";
 import { createClient } from "@repo/db";
 import { callFunction } from "@repo/db/call-function";
 import { AppError, toAppError } from "@repo/db/errors";
+import { parseReply } from "@repo/db/parse-reply";
 
 const answerSchema = z.object({
   data: z.discriminatedUnion("status", [
@@ -11,9 +12,8 @@ const answerSchema = z.object({
 });
 
 export async function redeemSignUpCode(email: string, code: string): Promise<string> {
-  const { data: answer } = answerSchema.parse(
-    await callFunction("redeem-sign-up-code", { email, code }),
-  );
+  const reply = await callFunction("redeem-sign-up-code", { email, code });
+  const { data: answer } = parseReply(answerSchema, reply, "redeem-sign-up-code");
   if (answer.status !== "ok") throw new AppError(answer.status);
 
   const proof = { type: "signup", token_hash: answer.token_hash } as const;

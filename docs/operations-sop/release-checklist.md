@@ -49,7 +49,7 @@ Run it before a production deploy, and the smoke test right after. Before the fi
 
   For each file in use of `files` or `temp`, confirm its `user_files` row and clear its `deleted_at`, or add a confirmed row. Its path must start with the id of its user; if it does not, move the file first. Move a file in use of `avatars` to another bucket. Run the query again until it lists no file in use
 
-- [ ] The project has a publishable key and a secret key named `default` in Settings, API Keys: Edge Functions do not start without them. Once nothing uses the legacy `anon` and `service_role` keys, turn them off there
+- [ ] The project has a publishable key and a secret key in Settings, API Keys: Edge Functions do not start without one of each. Once nothing uses the legacy `anon` and `service_role` keys, turn them off there
 - [ ] The Vault holds `project_url` and `secret_key` (it starts with `sb_secret_`), created once per project with `select vault.create_secret('<value>', '<name>')`. Without them the daily job cannot remove leftover uploads from storage, and says so in `system_logs`. The answers of that call are in `net._http_response`
 
 **Auth and email**

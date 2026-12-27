@@ -3,7 +3,7 @@ import { corsHeaders } from "../_shared/cors.ts";
 import { envelopeError, envelopeOk } from "../_shared/envelope.ts";
 import { isRecord } from "../_shared/is-record.ts";
 import { createServiceClient } from "../_shared/supabase-client.ts";
-import { makeTrackError } from "../_shared/track-error.ts";
+import { makeTrackError, trackOncePerMinute } from "../_shared/track-error.ts";
 
 const SOURCE = "redeem-sign-up-code";
 const MAX_BODY_BYTES = 2_000;
@@ -16,7 +16,7 @@ function parseAttempt(raw: string): { email: string; code: string } | null {
     if (!isRecord(body)) return null;
     const { email, code } = body;
     if (typeof email !== "string" || typeof code !== "string") return null;
-    return email !== "" && /^\d{6}$/.test(code) ? { email, code } : null;
+    return /^[^\s\p{Cc}]+$/u.test(email) && /^\d{6}$/.test(code) ? { email, code } : null;
   } catch {
     return null;
   }
@@ -37,7 +37,10 @@ export async function handler(req: Request): Promise<Response> {
     .rpc("redeem_sign_up_code", { p_email: attempt.email, p_code: attempt.code })
     .single();
   if (error) {
-    trackError("redeem_sign_up_code RPC failed", { error: error.message, code: error.code });
+    trackOncePerMinute(SOURCE, trackError, "redeem_sign_up_code RPC failed", {
+      error: error.message,
+      code: error.code,
+    });
     return envelopeError("unexpected", "An unexpected error occurred.", 500, { origin });
   }
   return envelopeOk({ status: data.status, token_hash: data.token_hash }, { origin });

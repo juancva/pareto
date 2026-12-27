@@ -470,6 +470,19 @@ describe("SignUpForm", () => {
       expect(mockUpdateUser).not.toHaveBeenCalled();
     });
 
+    it.each([
+      ["is empty", { data: null, error: null }],
+      ["is not the agreed one", { data: { data: { status: "new" } }, error: null }],
+    ])("does not blame the code when the answer %s", async (_case, answer) => {
+      mockRedeem.mockResolvedValue(answer);
+      await openCodeStep();
+      typeCode("482913");
+      confirm();
+      expect(await screen.findByRole("alert")).toHaveTextContent(/^Something went wrong/);
+      expect(screen.getByLabelText("Code")).not.toHaveAttribute("aria-invalid", "true");
+      expect(reportError).toHaveBeenCalledOnce();
+    });
+
     it("saves only the password again when it failed after a correct code", async () => {
       mockUpdateUser.mockResolvedValueOnce({ data: {}, error: OFFLINE });
       await openCodeStep("3,2");
