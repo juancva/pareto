@@ -125,7 +125,7 @@ local_publishable_key() {
     key="${key%\"}"; key="${key#\"}"; key="${key%\'}"; key="${key#\'}"
   fi
   if [ -z "$key" ] && command -v supabase >/dev/null 2>&1; then
-    key="$(supabase status -o json 2>/dev/null | jq -r '.ANON_KEY // empty' 2>/dev/null || true)"
+    key="$(supabase status -o json 2>/dev/null | jq -r '.PUBLISHABLE_KEY // empty' 2>/dev/null || true)"
   fi
   echo "$key"
 }

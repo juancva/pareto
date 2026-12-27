@@ -508,21 +508,22 @@ export type Database = {
       sign_up_codes: {
         Row: {
           address_hash: string;
-          code_hash: string;
+          code: string;
           created_at: string;
           failed_attempts: number;
           token_hash: string;
         };
+        ComputedFields: never;
         Insert: {
           address_hash: string;
-          code_hash: string;
+          code: string;
           created_at?: string;
           failed_attempts?: number;
           token_hash: string;
         };
         Update: {
           address_hash?: string;
-          code_hash?: string;
+          code?: string;
           created_at?: string;
           failed_attempts?: number;
           token_hash?: string;
@@ -713,10 +714,7 @@ export type Database = {
         Args: { p_entity_id: string; p_entity_type: string; p_file_id: string };
         Returns: Json;
       };
-      create_sign_up_code: {
-        Args: { p_email: string; p_token_hash: string };
-        Returns: string;
-      };
+      create_sign_up_code: { Args: { p_email: string; p_token_hash: string }; Returns: string };
       create_user_file: {
         Args: {
           p_bucket: string;

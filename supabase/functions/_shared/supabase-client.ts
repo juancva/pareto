@@ -14,15 +14,13 @@ function requireEnv(name: string): string {
   return value;
 }
 
-function requireKeys(name: string): { default: string; all: string[] } {
+function requireKeys(name: string): { current: string; all: string[] } {
   const keys: unknown = JSON.parse(requireEnv(name));
-  if (!isRecord(keys) || typeof keys.default !== "string") {
-    throw new Error(`${name} has no key named "default". Create it in Settings > API Keys.`);
-  }
-  return {
-    default: keys.default,
-    all: Object.values(keys).filter((key) => typeof key === "string"),
-  };
+  const named = isRecord(keys) ? keys : {};
+  const all = Object.values(named).filter((key) => typeof key === "string");
+  const current = typeof named.default === "string" ? named.default : all[0];
+  if (!current) throw new Error(`${name} has no key. Create one in Settings > API Keys.`);
+  return { current, all };
 }
 
 const SUPABASE_URL = requireEnv("SUPABASE_URL");
@@ -32,11 +30,11 @@ const PUBLISHABLE_KEYS = requireKeys("SUPABASE_PUBLISHABLE_KEYS");
 const ONE_REQUEST = { autoRefreshToken: false, persistSession: false };
 
 export function createServiceClient(): SupabaseClient<Database> {
-  return createClient<Database>(SUPABASE_URL, SECRET_KEYS.default, { auth: ONE_REQUEST });
+  return createClient<Database>(SUPABASE_URL, SECRET_KEYS.current, { auth: ONE_REQUEST });
 }
 
 export function createAuthClient(authHeader: string): SupabaseClient<Database> {
-  return createClient<Database>(SUPABASE_URL, PUBLISHABLE_KEYS.default, {
+  return createClient<Database>(SUPABASE_URL, PUBLISHABLE_KEYS.current, {
     auth: ONE_REQUEST,
     global: { headers: { Authorization: authHeader } },
   });

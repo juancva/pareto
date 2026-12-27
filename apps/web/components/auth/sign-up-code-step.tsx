@@ -164,13 +164,13 @@ function EnterCode({
         >
           <CodeField control={form.control} isDisabled={isCodeUsedUp} />
           <p role="status" className="text-muted-foreground text-sm empty:hidden">
-            {newCode.wasSent && "We sent a new code. Only the latest one works."}
+            {newCode.wasSent && !isCodeUsedUp && "We sent a new code. Only the latest one works."}
           </p>
           <AuthFormError form={form} />
           <Button
             type="submit"
             className="h-11 w-full"
-            disabled={isIncomplete || isConfirming || isCodeUsedUp}
+            disabled={isIncomplete || isConfirming || newCode.isSending || isCodeUsedUp}
           >
             {isConfirming ? "Confirming..." : "Confirm email"}
           </Button>

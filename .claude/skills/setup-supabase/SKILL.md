@@ -97,7 +97,7 @@ If the remote already has migrations: ASK. Do not auto-push (risk of destructive
 
 ### Step 6: Set `ALLOWED_ORIGINS` for the Edge Functions
 
-Without it `storage-*`, `send-welcome-email`, `send-organization-invitation` and `resend-webhook` do not start, so uploads, the welcome email and invitations fail. State the project ref, show the origins, and get a yes first:
+Without it `redeem-sign-up-code`, `storage-*`, `send-welcome-email`, `send-organization-invitation` and `resend-webhook` do not start, so sign-ups, uploads, the welcome email and invitations fail. State the project ref, show the origins, and get a yes first:
 
 ```bash
 supabase secrets set ALLOWED_ORIGINS="http://localhost:<app-port>" --remote=<ref>
@@ -113,7 +113,7 @@ Read the file first. Locate the `## Preview / Staging` section. Verify it still 
 
 - `Project ID:` <- `<ref>`
 - `URL:` <- `https://<ref>.supabase.co`
-- `Anon Key:` <- the publishable key
+- `Publishable Key:` <- the publishable key
 
 If the section already has real values (not FILL_IN), ASK before overwriting. Production section stays FILL_IN regardless.
 

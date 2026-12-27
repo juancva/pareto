@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 const {
   mockInvoke,
   mockSignUp,
-  mockRpc,
+  mockRedeem,
   mockVerifyOtp,
   mockResend,
   mockUpdateUser,
@@ -16,7 +16,7 @@ const {
 } = vi.hoisted(() => ({
   mockInvoke: vi.fn(),
   mockSignUp: vi.fn(),
-  mockRpc: vi.fn(),
+  mockRedeem: vi.fn(),
   mockVerifyOtp: vi.fn(),
   mockResend: vi.fn(),
   mockUpdateUser: vi.fn(),
@@ -36,8 +36,10 @@ vi.mock("@repo/db", () => ({
       updateUser: mockUpdateUser,
       getSession: mockGetSession,
     },
-    functions: { invoke: mockInvoke },
-    rpc: (...call: unknown[]) => ({ single: () => mockRpc(...call) }),
+    functions: {
+      invoke: (name: string, options: { body?: unknown }) =>
+        name === "redeem-sign-up-code" ? mockRedeem(options.body) : mockInvoke(name, options),
+    },
   }),
 }));
 vi.mock("next/navigation", () => ({
@@ -308,14 +310,14 @@ describe("SignUpForm", () => {
   describe("when the email must be proved with a code", () => {
     const EXPIRED = new AuthApiError("Token has expired or is invalid", 403, "otp_expired");
     const answerOf = (status: string, token_hash: string | null = null) => ({
-      data: { status, token_hash },
+      data: { data: { status, token_hash }, error: null },
       error: null,
     });
     const OFFLINE = new AuthRetryableFetchError("Failed to fetch", 0);
 
     beforeEach(() => {
       mockInvoke.mockResolvedValue({ data: null, error: null });
-      mockRpc.mockResolvedValue(answerOf("ok", "real-token"));
+      mockRedeem.mockResolvedValue(answerOf("ok", "real-token"));
       mockVerifyOtp.mockResolvedValue({ data: { user: { id: "new-user" } }, error: null });
       mockGetSession.mockResolvedValue({
         data: { session: { user: { id: "new-user" } } },
@@ -360,9 +362,9 @@ describe("SignUpForm", () => {
       confirm();
 
       await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith("/portal/team"));
-      expect(mockRpc).toHaveBeenCalledExactlyOnceWith("redeem_sign_up_code", {
-        p_email: "new@example.com",
-        p_code: "482913",
+      expect(mockRedeem).toHaveBeenCalledExactlyOnceWith({
+        email: "new@example.com",
+        code: "482913",
       });
       expect(mockVerifyOtp).toHaveBeenCalledExactlyOnceWith({
         token_hash: "real-token",
@@ -394,7 +396,7 @@ describe("SignUpForm", () => {
     });
 
     it("says that a code is wrong, saves nothing and lets the person try another", async () => {
-      mockRpc.mockResolvedValueOnce(answerOf("wrong_code"));
+      mockRedeem.mockResolvedValueOnce(answerOf("wrong_code"));
       await openCodeStep("3,2");
       typeCode("000000");
       confirm();
@@ -421,8 +423,17 @@ describe("SignUpForm", () => {
       expect(screen.getByLabelText("Code")).toBeEnabled();
     });
 
+    it("cannot send the old code while a new one is on its way", async () => {
+      mockResend.mockReturnValueOnce(new Promise(() => {}));
+      const sendAgain = await waitForNewCode();
+      typeCode("482913");
+      fireEvent.click(sendAgain);
+      expect(await screen.findByRole("button", { name: "Sending..." })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Confirm email" })).toBeDisabled();
+    });
+
     it("closes the field when the code has no tries left, until a new one goes out", async () => {
-      mockRpc.mockResolvedValueOnce(answerOf("code_used_up"));
+      mockRedeem.mockResolvedValueOnce(answerOf("code_used_up"));
       mockResend.mockResolvedValueOnce({
         error: new AuthApiError("too_many_codes", 429, undefined),
       });
@@ -448,7 +459,7 @@ describe("SignUpForm", () => {
     });
 
     it.each([
-      ["the code cannot be checked", mockRpc],
+      ["the code cannot be checked", mockRedeem],
       ["the session cannot be opened", mockVerifyOtp],
     ])("does not blame the code when %s", async (_case, call) => {
       call.mockResolvedValue({ data: { session: null }, error: OFFLINE });

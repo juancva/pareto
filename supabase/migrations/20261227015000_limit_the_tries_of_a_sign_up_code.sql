@@ -1,7 +1,7 @@
 CREATE TABLE public.sign_up_codes (
   token_hash      text PRIMARY KEY,
   address_hash    bytea NOT NULL,
-  code_hash       bytea NOT NULL,
+  code            text NOT NULL,
   failed_attempts integer NOT NULL DEFAULT 0,
   created_at      timestamptz NOT NULL DEFAULT now()
 );
@@ -12,7 +12,7 @@ ALTER TABLE public.sign_up_codes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.sign_up_codes FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.sign_up_codes FROM PUBLIC, anon, authenticated;
 
-COMMENT ON TABLE public.sign_up_codes IS 'The six digits emailed for a sign-up, for an hour. token_hash is the token that Supabase Auth keeps for the same email in auth.one_time_tokens. It has no foreign key, because the code is stored before Auth commits the new user. Only create_sign_up_code and redeem_sign_up_code use it (ADR-0146).';
+COMMENT ON TABLE public.sign_up_codes IS 'The six digits emailed for a sign-up. A row counts toward the limit of its address for an hour and leaves with the next code after that. token_hash is the token that Supabase Auth keeps for the same email in auth.one_time_tokens. It has no foreign key, because the code is stored before Auth commits the new user. The code is not hashed, because token_hash alone already opens the account: the protection is that no client role can read this table. Only create_sign_up_code and redeem_sign_up_code use it (ADR-0146).';
 
 CREATE FUNCTION public.create_sign_up_code(p_email text, p_token_hash text)
  RETURNS text
@@ -43,15 +43,16 @@ BEGIN
     '0'
   );
 
-  INSERT INTO public.sign_up_codes (token_hash, address_hash, code_hash)
-  VALUES (p_token_hash, v_address_hash, sha256(convert_to(p_token_hash || v_code, 'UTF8')))
-  ON CONFLICT (token_hash) DO UPDATE SET code_hash = EXCLUDED.code_hash;
+  INSERT INTO public.sign_up_codes AS sent (token_hash, address_hash, code)
+  VALUES (p_token_hash, v_address_hash, v_code)
+  ON CONFLICT (token_hash) DO UPDATE SET code = sent.code
+  RETURNING sent.code INTO v_code;
 
   RETURN v_code;
 END;
 $function$;
 
-COMMENT ON FUNCTION public.create_sign_up_code(text, text) IS 'Makes the six digits that send-email-hook puts in the email of a sign-up. Raises SUC01 at the sixth code of an hour for one address. A repeated call with the same token replaces the code, keeps its failed tries and does not count again, because Auth can call the hook twice.';
+COMMENT ON FUNCTION public.create_sign_up_code(text, text) IS 'Makes the six digits that send-email-hook puts in the email of a sign-up. Raises SUC01 at the sixth code of an hour for one address. A repeated call with the same token returns the same code, keeps its failed tries and does not count again, because Auth can call the hook twice.';
 
 REVOKE ALL ON FUNCTION public.create_sign_up_code(text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.create_sign_up_code(text, text) TO service_role;
@@ -67,6 +68,8 @@ DECLARE
   c_lifetime       constant interval := interval '10 minutes';
   v_sent           public.sign_up_codes;
 BEGIN
+  PERFORM public.assert_internal_role();
+
   SELECT sent.* INTO v_sent
   FROM public.sign_up_codes sent
   JOIN auth.one_time_tokens pending
@@ -85,7 +88,7 @@ BEGIN
     RETURN;
   END IF;
 
-  IF v_sent.code_hash = sha256(convert_to(v_sent.token_hash || p_code, 'UTF8')) THEN
+  IF v_sent.code = p_code THEN
     RETURN QUERY SELECT 'ok', v_sent.token_hash;
     RETURN;
   END IF;
@@ -100,7 +103,7 @@ BEGIN
 END;
 $function$;
 
-COMMENT ON FUNCTION public.redeem_sign_up_code(text, text) IS 'Trades the emailed code of a sign-up for the token that Supabase Auth accepts. A code dies at its third wrong try or after 10 minutes. The answer is a status and never an error, because an error would undo the count. A visitor calls it, so anon can execute it. A correct code can be sent again until Auth spends the token, so a lost answer does not lose the sign-up.';
+COMMENT ON FUNCTION public.redeem_sign_up_code(text, text) IS 'Trades the emailed code of a sign-up for the token that Supabase Auth accepts. A code dies at its third wrong try or after 10 minutes. The answer is a status and never an error, because an error would undo the count. Only the Edge Function redeem-sign-up-code calls it: whoever calls a function through the REST API can also filter or cast its answer, make that fail and undo the count. A correct code can be sent again until Auth spends the token, so a lost answer does not lose the sign-up.';
 
-REVOKE ALL ON FUNCTION public.redeem_sign_up_code(text, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.redeem_sign_up_code(text, text) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.redeem_sign_up_code(text, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.redeem_sign_up_code(text, text) TO service_role;

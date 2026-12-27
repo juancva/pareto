@@ -85,10 +85,6 @@ const FUNCTIONS: Record<string, Row> = {
     args: () => ({ p_operation: "unknown", p_success: true }),
   },
   reactivate_user: { allowed: ADMIN, args: ({ ids }) => ({ p_user_id: ids.member }) },
-  redeem_sign_up_code: {
-    allowed: EVERYONE,
-    args: () => ({ p_email: "nobody@example.com", p_code: "000000" }),
-  },
   remove_organization_member: {
     allowed: ORG_OWNER,
     args: ({ orgId }) => ({ p_org_id: orgId, p_user_id: UNKNOWN_ID }),

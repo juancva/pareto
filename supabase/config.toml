@@ -205,8 +205,10 @@ verify_jwt = false
 [functions.send-email-hook]
 verify_jwt = false
 
-# WHY: the scheduled job sends a secret key, which is not a JWT; the function compares it instead.
 [functions.storage-remove-leftovers]
+verify_jwt = false
+
+[functions.redeem-sign-up-code]
 verify_jwt = false
 
 [analytics]

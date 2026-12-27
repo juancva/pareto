@@ -10,7 +10,7 @@
 | OAuth client secrets        | 365 days                               | Supabase dashboard                                 |
 | GitHub Actions secrets      | 90 days                                | Repository settings                                |
 
-`SUPABASE_SERVICE_ROLE_KEY` holds a secret key, `sb_secret_...`. A project can have several at once, so create the new one before you delete the old. Edge Functions use the one named `default`; the storage cleanup accepts any of them.
+`SUPABASE_SERVICE_ROLE_KEY` holds a secret key, `sb_secret_...`. A project can have several at once: create the new one, put it in Vercel and Vault, then delete the old one in the dashboard. Edge Functions get the list from Supabase, so skip `supabase secrets set` for this one: they use the key named `default`, or the first one when there is no `default`, and the storage cleanup accepts any of them.
 
 Add a row when you add a secret.
 
