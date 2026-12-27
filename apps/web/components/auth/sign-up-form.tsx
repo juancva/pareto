@@ -15,6 +15,7 @@ import { signUpSchema, type SignUpValues } from "@repo/validators";
 import { authPageHref } from "@/lib/auth/auth-page-href";
 import { requestWelcomeEmail } from "@/lib/auth/request-welcome-email";
 import { sendSignupConsent } from "@/lib/auth/send-signup-consent";
+import { useHumanCheck } from "@/lib/auth/use-human-check";
 import { useReturnUrl } from "@/lib/auth/use-return-url";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
@@ -27,8 +28,12 @@ import { SignUpCodeStep } from "@/components/auth/sign-up-code-step";
 import { TermsConsent } from "@/components/auth/terms-consent";
 import { keepFocusOnPress } from "@/lib/keep-focus-on-press";
 
-async function createAccount({ email, password }: SignUpValues) {
-  const { data, error } = await createClient().auth.signUp({ email, password });
+async function createAccount({ email, password }: SignUpValues, captchaToken?: string) {
+  const { data, error } = await createClient().auth.signUp({
+    email,
+    password,
+    options: { captchaToken },
+  });
   const emailIsTaken = error
     ? toAppError(error).code === "email_exists"
     : data.user?.identities?.length === 0;
@@ -76,6 +81,7 @@ export function SignUpForm({ shownVersions, className, ...props }: SignUpFormPro
     void sendWelcomeEmail();
   };
 
+  const { humanCheck, asHuman } = useHumanCheck();
   const { form, isSubmitting, submit } = useAuthForm<SignUpValues>({
     source: "sign-up",
     schema: signUpSchema,
@@ -95,7 +101,7 @@ export function SignUpForm({ shownVersions, className, ...props }: SignUpFormPro
         router.refresh();
       }
       unwrapAction(check);
-      const { session } = await createAccount(values);
+      const { session } = await asHuman((token) => createAccount(values, token));
       if (!session) return setAwaitingCode(values);
       recordNewAccount();
       router.push(returnUrl);
@@ -134,6 +140,7 @@ export function SignUpForm({ shownVersions, className, ...props }: SignUpFormPro
                 isMissing={terms.isMissing}
               />
             )}
+            {humanCheck}
             <AuthFormError form={form} />
             <Button type="submit" className="w-full" disabled={isSubmitting}>
               {isSubmitting ? "Creating an account..." : "Sign up"}

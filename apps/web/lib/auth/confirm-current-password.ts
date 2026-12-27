@@ -1,11 +1,14 @@
 import { createClient } from "@repo/db";
 import { AppError, toAppError } from "@repo/db/errors";
 
-export async function confirmCurrentPassword(credentials: {
-  email: string;
-  password: string;
-}): Promise<void> {
-  const { error } = await createClient().auth.signInWithPassword(credentials);
+export async function confirmCurrentPassword(
+  credentials: { email: string; password: string },
+  captchaToken?: string,
+): Promise<void> {
+  const { error } = await createClient().auth.signInWithPassword({
+    ...credentials,
+    options: { captchaToken },
+  });
   if (!error) return;
 
   if (error.code === "invalid_credentials") {

@@ -56,6 +56,7 @@ Run it before a production deploy, and the smoke test right after. Before the fi
 
 - [ ] The `app_role` hook and the send-email hook are enabled in the dashboard. Without the second, the email of a sign-up brings a link instead of the code and nobody can finish
 - [ ] The email code has 10 digits and expires in 3600 seconds in the dashboard. Nobody receives it: the six digits of a sign-up are ours and last 10 minutes (ADR-0146)
+- [ ] If you use Turnstile: create the widget in Cloudflare for your domain only, set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` in Vercel and deploy, and only then turn on the captcha in the dashboard, Authentication, Attack Protection, with the secret key. In the other order nobody can log in. To turn it off, start with the dashboard
 - [ ] "Confirm email" and "Secure email change" are both on in the dashboard. Without either one, a stolen session can move the account to another address. Without the first, a stranger can register an invited address (ADR-0144)
 - [ ] The "Email address changed" and "Password changed" notifications are on in the dashboard
 - [ ] The sending domain is verified in Resend, with SPF, DKIM and DMARC

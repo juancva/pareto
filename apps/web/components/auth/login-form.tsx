@@ -12,6 +12,7 @@ import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { loginSchema, type LoginValues } from "@repo/validators";
 import { authPageHref } from "@/lib/auth/auth-page-href";
 import { resolveDestination, getAppRoleClaim } from "@/lib/auth/resolve-destination";
+import { useHumanCheck } from "@/lib/auth/use-human-check";
 import { useReturnUrl } from "@/lib/auth/use-return-url";
 import { Button } from "@/components/ui/button";
 import {
@@ -57,6 +58,7 @@ export function LoginForm({
   const reason = searchParams.get("reason") ?? "";
   const notice = REASON_MESSAGES.get(reason);
 
+  const { humanCheck, asHuman } = useHumanCheck();
   const { form, isSubmitting, submit } = useAuthForm<LoginValues>({
     source: "login",
     schema: loginSchema,
@@ -66,7 +68,9 @@ export function LoginForm({
     },
     onSubmit: async ({ email, password }) => {
       const supabase = createClient();
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      const { error } = await asHuman((captchaToken) =>
+        supabase.auth.signInWithPassword({ email, password, options: { captchaToken } }),
+      );
       if (error) throw reportIfBanned(error);
 
       const role = await getAppRoleClaim(supabase);
@@ -103,6 +107,7 @@ export function LoginForm({
           <div className="flex flex-col gap-6">
             <EmailField control={form.control} name="email" autoFocus />
             <LoginPasswordField control={form.control} />
+            {humanCheck}
             <AuthFormError form={form} />
             <Button type="submit" className="w-full" disabled={isSubmitting}>
               {isSubmitting ? "Logging in..." : "Login"}
