@@ -434,6 +434,18 @@ case "$*" in "volume ls "*) echo supabase_db_pareto-${slot} ;; esac`,
     expect(existsSync(join(project, LOCK))).toBe(true);
   });
 
+  it.each([true, false])(
+    "when interrupted during mkdir, only removes its own lock (already held: %s)",
+    async (held) => {
+      setup(config);
+      const lock = join(project, LOCK);
+      if (held) mkdirSync(lock);
+      stub("mkdir", `/bin/mkdir "$@"; status=$?; kill -TERM "$PPID"; exit "$status"`);
+      await expect(devStartInBackground()).rejects.toMatchObject({ code: 143 });
+      expect(existsSync(lock)).toBe(held);
+    },
+  );
+
   it("releases the lock when it is stopped while it chooses a slot", async () => {
     setup(config);
     stub("lsof", "sleep 0.05; exit 1");

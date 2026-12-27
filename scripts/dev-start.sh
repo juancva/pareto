@@ -26,17 +26,20 @@ clean_up_slot_choice() {
 }
 
 lock_slot_choice() {
-  local git_dir lock
+  local git_dir lock interrupted=""
   git_dir=$(git rev-parse --git-common-dir 2>/dev/null) || return 0
   lock="$(cd "$git_dir" && pwd -P)/dev-start-slot.lock"
   trap clean_up_slot_choice EXIT
-  trap 'exit 130' INT
-  trap 'exit 143' TERM
   for _ in $(seq 1 30); do
-    if mkdir "$lock" 2>/dev/null; then
+    trap 'interrupted=130' INT
+    trap 'interrupted=143' TERM
+    if (trap '' INT TERM; exec mkdir "$lock") 2>/dev/null; then
       SLOT_LOCK="$lock"
-      return
     fi
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    if [ -n "$interrupted" ]; then exit "$interrupted"; fi
+    if [ -n "$SLOT_LOCK" ]; then return; fi
     sleep 1
   done
   echo -e "${RED}Another pnpm dev:start has been choosing a slot for 30 seconds.${NC}" >&2
