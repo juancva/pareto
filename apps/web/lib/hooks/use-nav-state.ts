@@ -31,7 +31,7 @@ export function useNavState(role: AppRole): NavState {
     isOnAdmin,
     isOnPortal,
     showAdminLink: role === "admin" && !isOnAdmin,
-    showPortalLink: !isOnPortal && role !== "admin",
+    showPortalLink: !isOnPortal,
     accountUrl: inAdminArea
       ? `${ADMIN_ROUTES.account}/${DEFAULT_ACCOUNT_TAB}`
       : `${PORTAL_ROUTES.account}/${DEFAULT_ACCOUNT_TAB}`,
