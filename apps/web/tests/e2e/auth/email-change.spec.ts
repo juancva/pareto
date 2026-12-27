@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
   open,
   waitNetworkIdle,
@@ -8,7 +8,7 @@ import {
   click,
   close,
 } from "./helpers/agent-browser";
-import { clearMailpit, getEmailLink } from "./helpers/mailpit";
+import { getEmailLink } from "./helpers/mailpit";
 import { createAdminClient } from "./helpers/supabase-admin";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
@@ -44,11 +44,6 @@ describe.skipIf(!RUN)("Account email-change E2E (TC011)", () => {
 
   beforeAll(async () => {
     await assertAppReachable();
-  });
-
-  beforeEach(async () => {
-    await clearMailpit();
-    createdUserId = null;
   });
 
   afterEach(async () => {

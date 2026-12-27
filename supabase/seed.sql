@@ -145,7 +145,7 @@ SELECT
   gen_random_uuid(),
   '00000000-0000-0000-0000-000000000000'::uuid,
   'bulk-' || lpad(n::text, 5, '0') || '@example.com',
-  extensions.crypt('Ab12345678.', extensions.gen_salt('bf')),
+  (SELECT extensions.crypt('Ab12345678.', extensions.gen_salt('bf'))),
   now(),
   '{"provider": "email", "providers": ["email"]}'::jsonb,
   jsonb_build_object(
