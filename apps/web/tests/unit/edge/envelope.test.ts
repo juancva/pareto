@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, it, expect, vi } from "vitest";
 
 vi.mock("../../../../../supabase/functions/_shared/cors.ts", () => ({
