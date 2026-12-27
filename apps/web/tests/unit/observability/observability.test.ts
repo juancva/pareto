@@ -26,7 +26,7 @@ const {
   };
 });
 
-vi.mock("@/lib/consent", () => ({ getConsentStatus: () => "granted" }));
+import { setConsentStatus } from "@/lib/consent";
 
 vi.mock("./environment", () => ({
   isObservabilityEnabled: mockIsObservabilityEnabled,
@@ -64,12 +64,18 @@ describe("client-side when observability is enabled", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockIsObservabilityEnabled.mockReturnValue(true);
+    setConsentStatus("granted");
+  });
+
+  it("does not send a browser error after consent is withdrawn", async () => {
+    setConsentStatus("denied");
+    await reportError(new Error("not shared"));
+    expect(mockCaptureException).not.toHaveBeenCalled();
   });
 
   it("reportError calls client captureException with the error and context", async () => {
     const err = new Error("client error");
-    reportError(err, { page: "checkout" });
-    await new Promise((r) => setTimeout(r, 10));
+    await reportError(err, { page: "checkout" });
     expect(mockCaptureException).toHaveBeenCalledWith(
       err,
       expect.objectContaining({ page: "checkout" }),
@@ -84,8 +90,7 @@ describe("client-side when observability is enabled", () => {
     };
     const err = new Error("failed for jane@example.com", { cause });
     err.name = "AppError";
-    reportError(err);
-    await new Promise((r) => setTimeout(r, 10));
+    await reportError(err);
 
     const sent = mockCaptureException.mock.calls[0]?.[0] as Error;
     expect(sent).toBeInstanceOf(Error);
@@ -104,8 +109,7 @@ describe("client-side when observability is enabled", () => {
   it("reportError survives a self-referencing cause", async () => {
     const err = new Error("loop");
     err.cause = err;
-    expect(() => reportError(err)).not.toThrow();
-    await new Promise((r) => setTimeout(r, 10));
+    await expect(reportError(err)).resolves.toBeUndefined();
     expect(mockCaptureException).toHaveBeenCalledOnce();
   });
 });
