@@ -48,7 +48,8 @@ import { SignUpForm } from "@/components/auth/sign-up-form";
 
 type Options = Parameters<NonNullable<Window["turnstile"]>["render"]>[1];
 
-const NOT_HUMAN = "We could not check that you are human. Reload the page and try again.";
+const NOT_HUMAN =
+  "We could not check that you are human. Try again. If it keeps failing, reload the page.";
 const PASSWORD = "Ab12345678.";
 const error = new AuthApiError("raw", 400, "captcha_failed");
 const REFUSED = { data: { user: null, session: null }, error };
@@ -243,6 +244,13 @@ describe("with a Turnstile site key", () => {
     });
     expect(auth.signInWithPassword).not.toHaveBeenCalled();
     expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("asks next to the button of a new code, after the one that confirms the email", async () => {
+    resendCode();
+    const box = screen.getByTestId("human-check");
+    const confirm = screen.getByRole("button", { name: "Confirm email" });
+    expect(confirm.compareDocumentPosition(box)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it("says so at once when the script is blocked", async () => {

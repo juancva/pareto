@@ -27,7 +27,8 @@ export const ERROR_TEXT = {
     "Password must be at least 8 characters and include uppercase, lowercase, and a number.",
   same_password: "New password must be different from your current password.",
   oauth_failed: "Authentication failed. Please try signing in again.",
-  human_check_failed: "We could not check that you are human. Reload the page and try again.",
+  human_check_failed:
+    "We could not check that you are human. Try again. If it keeps failing, reload the page.",
   wrong_code: "That code is wrong or expired. Check it, or send a new one.",
   code_used_up: "Too many wrong tries. This code no longer works, so you need a new one.",
   too_many_codes: "Too many codes were sent to this address. Try again in an hour.",

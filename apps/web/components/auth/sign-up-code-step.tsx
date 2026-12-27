@@ -170,7 +170,6 @@ function EnterCode({
           <p role="status" className="text-muted-foreground text-sm empty:hidden">
             {newCode.wasSent && !isCodeUsedUp && "We sent a new code. Only the latest one works."}
           </p>
-          {newCode.humanCheck}
           <AuthFormError form={form} />
           <Button
             type="submit"
@@ -179,6 +178,7 @@ function EnterCode({
           >
             {isConfirming ? "Confirming..." : "Confirm email"}
           </Button>
+          {newCode.humanCheck}
           <div className="flex flex-col items-center text-sm">
             <SendAgain
               secondsLeft={newCode.secondsLeft}
