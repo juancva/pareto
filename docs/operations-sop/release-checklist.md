@@ -14,7 +14,7 @@ Run it before a production deploy, and the smoke test right after. Before the fi
 **Database**
 
 - [ ] CI is green on the commit you release
-- [ ] Migrations are applied (`supabase db push --remote=<ref>`), and the seed was not run. For the portable identity cutover, [register the issuer and verify parity between the two phases](portable-identity.md#apply-in-order)
+- [ ] Migrations are applied, and the seed was not run. For portable identity, use the [phased cutover](portable-identity.md#apply-in-order) with a pause to register the issuer and review parity. Other releases use `supabase db push --remote=<ref>`.
 - [ ] New tables have row security, tested with a user from another organization
 - [ ] Backups are on in the Supabase dashboard
 - [ ] Every Edge Function is deployed, with no function name (`supabase functions deploy --remote=<ref>`), right after the migrations they need. Uploads use the storage functions, and the daily job calls `storage-remove-leftovers`
@@ -119,7 +119,7 @@ In a private window, with a test account, never a real customer's:
 
    PostHog receives the uncaught errors of the Next.js server and the ones logged with `alert: true`. From Edge Functions it receives what goes through `trackError`, at most ten a minute for each message, without the context. It does not receive the errors of a scheduled job inside the database, nor the server errors logged without `alert: true`: those are only in `system_logs`. A function that only calls `logger.error` leaves its line in the function logs.
 
-Then close the test profile and remove its Supabase login. If a step fails, stop and follow the [identity rollback conditions](portable-identity.md#apply-in-order) before reverting the web build. Database migrations remain applied.
+Close the test profile and remove its Supabase login after the legacy rollback window closes. If a step fails, stop and follow the [identity rollback conditions](portable-identity.md#apply-in-order) before reverting the web build. Database migrations remain applied.
 
 ## First day
 
