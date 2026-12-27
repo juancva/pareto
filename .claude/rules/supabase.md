@@ -24,8 +24,8 @@ service role. Full table: `docs/standards/supabase-rpc-rls.md` section 1.
 ## Environment & Deployment (MANDATORY)
 
 - Never add prod secrets to `.env.local` — dev keys only
-- **NEVER push migrations or deploy Edge Functions to prod from a local machine**
-- Migrations flow: local → dev → prod via CI only
+- No workflow deploys to prod. Push migrations and deploy Edge Functions to prod from a local machine only with the checklist above: an explicit yes and the project named with `--remote=<ref>`
+- Migrations flow: local → dev → prod
 - Dev deploy: manual `supabase db push --remote=<ref>` / `supabase functions deploy --remote=<ref>` is acceptable
 
 ## RLS Policy Economy (MANDATORY)
