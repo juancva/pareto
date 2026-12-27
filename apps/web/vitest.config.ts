@@ -14,7 +14,9 @@ export default defineConfig({
     globals: true,
     setupFiles: [e2e ? "./tests/e2e/global-setup.ts" : "./vitest.setup.ts"],
     pool: e2e ? "forks" : "threads",
-    ...(e2e ? { maxWorkers: 2, hookTimeout: 40000, testTimeout: 60000 } : {}),
+    ...(e2e
+      ? { maxWorkers: process.env.CI === "true" ? 3 : 2, hookTimeout: 40000, testTimeout: 60000 }
+      : {}),
     ...(process.env.SUPABASE_INTEGRATION === "1" ? { hookTimeout: 30000, testTimeout: 30000 } : {}),
   },
   resolve: {
