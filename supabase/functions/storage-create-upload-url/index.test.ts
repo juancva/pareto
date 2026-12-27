@@ -13,8 +13,9 @@ const { handler } = await import("./index.ts");
 const URL = "http://localhost/storage-create-upload-url";
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
-const USER_JWT = fakeUserJwt(USER_ID);
-const signedInUser = () => Response.json({ id: USER_ID, aud: "authenticated" });
+const LOGIN_ID = "33333333-3333-4333-8333-333333333333";
+const USER_JWT = fakeUserJwt(LOGIN_ID);
+const signedInUser = () => Response.json({ id: LOGIN_ID, aud: "authenticated" });
 
 function signedInRequest(body: unknown): Request {
   return new Request(URL, {

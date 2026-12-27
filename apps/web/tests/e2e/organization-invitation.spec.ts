@@ -86,7 +86,7 @@ describe.skipIf(!RUN)("An invitation by email (E2E)", () => {
   async function guestMemberships() {
     const { data, error } = await admin
       .from("organization_members")
-      .select("organization_id, org_role, profiles!inner(email)")
+      .select("organization_id, org_role, profiles!organization_members_user_id_fkey!inner(email)")
       .eq("profiles.email", guest);
     expect(error).toBeNull();
     return data?.map(({ organization_id, org_role }) => [organization_id, org_role]);

@@ -17,6 +17,7 @@ writeFileSync(
   config,
   template
     .replace(/^project_id = .+$/m, `project_id = "${project}"`)
+    .replace("[local_smtp]\nenabled = true", "[local_smtp]\nenabled = false")
     .replace("[db.seed]\nenabled = true", "[db.seed]\nenabled = false")
     .replace("[auth.hook.send_email]\nenabled = true", "[auth.hook.send_email]\nenabled = false"),
 );
@@ -33,6 +34,7 @@ for (const name of readdirSync("supabase/migrations")) {
 }
 const cli = (...args) => spawnSync("supabase", ["--workdir", dir, ...args], { encoding: "utf8" });
 const check = ({ status, stderr, stdout }) => {
+  if (status && stdout.startsWith("{")) throw new Error(JSON.parse(stdout).error?.message);
   assert.equal(status, 0, stderr);
   return stdout;
 };
@@ -62,6 +64,8 @@ try {
     assert.deepEqual(rows.data, [{ id: org, name }]);
   }
   stage("20261227035000_record_external_login_bindings.sql");
+  check(cli("migration", "up", "--local"));
+  await verify("After expansion alone");
   stage("20261227035001_resolve_the_app_actor.sql");
   const refused = cli("migration", "up", "--local");
   assert.notEqual(refused.status, 0);

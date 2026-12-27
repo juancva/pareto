@@ -52,12 +52,12 @@ Multiple policies for the same operation are OR-ed (security risk).
 
 ```sql
 -- ❌ BAD: two SELECT policies OR-ed; each branch passes independently
-CREATE POLICY "authors_see_own" ON posts FOR SELECT USING (author_id = auth.uid());
+CREATE POLICY "authors_see_own" ON posts FOR SELECT USING (author_id = (SELECT public.get_my_actor_id()));
 CREATE POLICY "users_see_published" ON posts FOR SELECT USING (status = 'published');
 
 -- ✅ GOOD: one combined policy
 CREATE POLICY "post_select" ON posts FOR SELECT USING (
-  author_id = auth.uid()
+  author_id = (SELECT public.get_my_actor_id())
   OR (status = 'published' AND deleted_at IS NULL)
 );
 ```
@@ -65,13 +65,13 @@ CREATE POLICY "post_select" ON posts FOR SELECT USING (
 ### Resolve the app actor once per statement
 
 ```sql
--- ❌ SLOW: auth.uid() called once per row
-USING (user_id = auth.uid())
--- ✅ FAST: cached per statement (99%+ speedup at scale)
-USING (user_id = (SELECT auth.uid()))
+-- ❌ SLOW: public.get_my_actor_id() called once per row
+USING (user_id = public.get_my_actor_id())
+-- ✅ FAST: resolved once per statement
+USING (user_id = (SELECT public.get_my_actor_id()))
 ```
 
-For Pareto business ownership, use `(SELECT public.get_my_actor_id())` in place of the provider subject shown in the examples above. The actor comes from the verified session and current login binding. Keep role and membership decisions in their existing Postgres helpers.
+Keep provider subjects out of business policies. The actor comes from the verified session and current login binding. Keep role and membership decisions in their existing Postgres helpers.
 
 Index every RLS column. Composite for membership: `(user_id, account_id)`.
 Partial for soft-delete: `WHERE deleted_at IS NULL`.
@@ -87,8 +87,8 @@ later refuses to change.
 ```sql
 -- ❌ BAD: UPDATE locks app_role; INSERT has no policy (implicit deny is fragile)
 CREATE POLICY profiles_update ON profiles FOR UPDATE TO authenticated
-  USING (id = auth.uid())
-  WITH CHECK (id = auth.uid() AND app_role = (SELECT app_role FROM profiles WHERE id = auth.uid()));
+  USING (id = (SELECT public.get_my_actor_id()))
+  WITH CHECK (id = (SELECT public.get_my_actor_id()) AND app_role = (SELECT app_role FROM profiles WHERE id = (SELECT public.get_my_actor_id())));
 
 -- ✅ GOOD: explicit INSERT block documents the intent
 CREATE POLICY profiles_insert ON profiles FOR INSERT WITH CHECK (false);
@@ -398,7 +398,7 @@ function useProducts() {
 | Multiple SELECT policies on same table               | Merge into one combined `USING`                        |
 | `FOR ALL` policy                                     | Explicit SELECT/INSERT/UPDATE/DELETE                   |
 | No index on RLS columns                              | Add index; composite for membership                    |
-| `auth.uid()` per-row (no subquery)                   | `(SELECT auth.uid())` per-statement                    |
+| `public.get_my_actor_id()` per-row (no subquery)     | `(SELECT public.get_my_actor_id())` per-statement      |
 | UPDATE has business logic, INSERT missing            | Explicit `FOR INSERT WITH CHECK (false)`               |
 | `getClaims()` in a mutation or Server Action         | Switch to `getUser()`                                  |
 | Global Supabase client on server                     | New client per request                                 |

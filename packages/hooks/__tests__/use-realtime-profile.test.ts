@@ -175,6 +175,18 @@ describe("useRealtimeProfile — connection lifecycle", () => {
     expect(mockChannel).toHaveBeenCalledOnce();
   });
 
+  it("rechecks a cached profile when the refreshed session loses its actor", async () => {
+    const { Wrapper, queryClient } = makeWrapper();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    renderHook(() => useRealtimeProfile(), { wrapper: Wrapper });
+    await vi.waitFor(() => expect(mockSubscribe).toHaveBeenCalledOnce());
+    mockSubscribe.mock.calls[0]?.[0]?.("SUBSCRIBED");
+    mockMyActor.mockResolvedValueOnce({ data: null, error: null });
+    fireAuthEvent("TOKEN_REFRESHED");
+    await vi.waitFor(() => expect(mockRemoveChannel).toHaveBeenCalledOnce());
+    expect(invalidate).toHaveBeenCalledOnce();
+  });
+
   it("keeps the current channel during a temporary actor lookup failure and retries", async () => {
     const { Wrapper, queryClient } = makeWrapper();
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");

@@ -154,7 +154,7 @@ LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = pg_catalog, public
 
 -- ✅ SECURITY DEFINER (bypass RLS): empty path, fully qualify all refs
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
--- body: public.table, pg_catalog.now(), auth.uid(), no unqualified refs
+-- body: public.table, pg_catalog.now(), public.get_my_actor_id(), no unqualified refs
 
 REVOKE ALL ON FUNCTION public.my_fn() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.my_fn() TO service_role;

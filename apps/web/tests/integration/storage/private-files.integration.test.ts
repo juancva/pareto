@@ -323,7 +323,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     }, 60_000);
   });
 
-  it("lets nobody but the owner list the photos of a folder", async () => {
+  it("prevents another member from listing or replacing the owner’s photos", async () => {
     const photo = `${ownerId}/${randomUUID()}.webp`;
     const uploaded = await owner.storage
       .from("avatars")
@@ -335,6 +335,12 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     expect(await listedBy(owner, ownerId)).toContain(photo.split("/")[1]);
     expect(await listedBy(stranger, ownerId)).toEqual([]);
     expect(await listedBy(stranger, "")).not.toContain(ownerId);
+    const overwrite = await stranger.storage
+      .from("avatars")
+      .upload(photo, new Blob(["changed"], { type: "image/webp" }), { upsert: true });
+    expect(overwrite.error).toMatchObject({ statusCode: "403" });
+    const saved = await owner.storage.from("avatars").download(photo);
+    expect(await saved.data?.text()).toBe("x");
     await service.storage.from("avatars").remove([photo]);
   });
 

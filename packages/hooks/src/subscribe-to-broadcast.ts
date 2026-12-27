@@ -93,7 +93,8 @@ function connect(channel: BroadcastChannel): SharedConnection {
       }
       if (!actorId) {
         mayHaveMissedEvents = true;
-        return close();
+        close();
+        return refetchBroadcastListeners(listeners, true);
       }
       name = name(actorId);
     }

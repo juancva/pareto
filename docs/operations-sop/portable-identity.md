@@ -19,7 +19,7 @@ Supabase Data API functions, foreign keys, audit snapshots and Realtime topics k
 
 From the repository root, run `node apps/web/tests/operations/test-identity-cutover.mjs` with Docker and Supabase CLI. This isolated local test signs in before expansion and reuses that exact token for reads and writes after both a refused and a successful cutover.
 
-Before the target cutover, record the project, release commit, and the exact migration commands. Rehearse the steps with the release tooling on an authorized non-production project. Verify that it applies and records only phase 1 before the issuer checkpoint. A command that applies every pending migration cannot be used to reach that checkpoint.
+Before the target cutover, record the project, release commit, and the exact migration commands. Rehearse the steps with the release tooling on an authorized non-production project. Verify that it applies and records only phase 1 before the issuer checkpoint. Stage a migration directory ending at 20261227035000, run the approved migration command and verify the target history ends there. Only stage 20261227035001 after the issuer and parity checks. The isolated test deliberately tries the second phase early to prove rejection.
 
 1. **Expand.** Apply [login bindings](../../supabase/migrations/20261227035000_record_external_login_bindings.sql). Existing profiles and Supabase users are joined by their UUID. The Auth triggers record new users and reserve retired subjects. Account deletion still follows the old foreign keys during this phase. Freeze login retirement, profile closure and relinking before expansion. Keep the freeze while a legacy rollback is still an option.
 2. **Check the issuer and parity in the target.** Obtain `iss` from a token issued by that project's Supabase Auth through a trusted operator session. Register the exact value using `SELECT identity_private.set_supabase_issuer('<verified-iss>');` as the database operator. Pareto's Auth hook can initialize an empty registry on first trusted issuance in a fresh environment. Check parity with the query below before proceeding.
@@ -58,6 +58,8 @@ After the first divergent or retired subject, a rollback build must resolve the 
 ## Replacing a login
 
 There is no user-facing linking API. A database operator may call `identity_private.bind_verified_login(issuer, subject, user_id, migration_evidence)` only with an approved and verified correspondence. Store an opaque evidence reference that covers the exact target, issuer and subject. Keep the proof and the human operator's identity in the approved operational record. The function records the database session principal. It permits that principal to retry only the same association. Conflicting associations and retired subjects are refused. Email equality never establishes continuity.
+
+Before retiring anything, verify that the replacement can be provisioned with an available, independently verified address. If the old Supabase login holds the requested address, stop and keep it active. Same-address replacement needs a separately rehearsed provider transfer. Never delete the original login to free its email.
 
 For a same-issuer move, retire the old binding and reserve the new one in the same transaction. Verify that the retirement updates exactly the expected binding before committing:
 

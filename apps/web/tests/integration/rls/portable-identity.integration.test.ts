@@ -190,6 +190,13 @@ it.skipIf(!run)(
       ).toBeNull();
       expect((await original.rpc("update_my_profile", { p_avatar_url: path })).error).toBeNull();
       expect((await original.rpc("get_my_actor_id")).data).toBe(actorId);
+      const mismatched = localToken(originalSignup.data.session!.access_token, {
+        sub: colleagueId,
+      });
+      expect((await colleague.rpc("get_my_actor_id")).data).toBe(colleagueId);
+      const rejected = await withToken(mismatched).rpc("get_my_actor_id");
+      expect(rejected.error).toBeNull();
+      expect(rejected.data).toBeNull();
       expect(await joinProfile(original, actorId)).toMatchObject({ status: "SUBSCRIBED" });
       await setMembership(service, orgId, colleagueId, "owner");
 
@@ -348,6 +355,13 @@ it.skipIf(!run)(
         ).error,
       ).toBeNull();
       expect((await colleague.from("organizations").select("id").eq("id", orgId)).data).toEqual([]);
+      const removal = await service
+        .from("audit_logs")
+        .select("user_id")
+        .eq("action", "organization.member_removed")
+        .eq("entity_id", colleagueId)
+        .single();
+      expect(removal.data).toEqual({ user_id: actorId });
     } finally {
       await service.storage.from("avatars").remove([path, newPath]);
       await service
