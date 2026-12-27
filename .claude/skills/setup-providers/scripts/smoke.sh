@@ -272,7 +272,14 @@ smoke_app_role_claim() {
 
   app_role="$(jwt_payload_json "$access_token" | jq -r '.app_role // empty' 2>/dev/null || true)"
   if [ -n "$app_role" ]; then
-    echo "[smoke_app_role_claim] PASS: JWT carries app_role='${app_role}'."
+    if ! curl -fsS --max-time 15 -X POST "${api_url}/rest/v1/rpc/get_my_actor_id" \
+      -H "apikey: ${key}" -H "Authorization: Bearer ${access_token}" \
+      -H 'Content-Type: application/json' -d '{}' |
+      jq -e 'type == "string" and test("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")' >/dev/null; then
+      echo "[smoke_app_role_claim] FAIL: check the registered issuer, active login and profile."
+      return 1
+    fi
+    echo "[smoke_app_role_claim] PASS: JWT carries app_role and resolves an app user."
     return 0
   fi
 

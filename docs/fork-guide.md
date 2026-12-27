@@ -71,7 +71,7 @@ Previews get their own values, ticked for Preview only: the URL and keys of a se
 
 **Email.** Follow [integrations/email-resend.md](integrations/email-resend.md). Until you verify a domain, Resend delivers only to the account owner and reports success for the rest.
 
-**Role claim.** A database hook adds the `app_role` claim to the token (ADR-0129). The local config enables the hook; a remote project does not read that config. In the Supabase dashboard open Authentication, Hooks, "Customize Access Token (JWT) Claims" and select `public.custom_access_token_hook`. Register the exact token issuer explicitly for the target project as described in [the identity rollout](operations-sop/portable-identity.md#apply-in-order). The hook supplies the role hint used in navigation. Check it:
+**Role claim.** A database hook adds the `app_role` claim to the token (ADR-0129). The local config enables the hook; a remote project does not read that config. In the Supabase dashboard open Authentication, Hooks, "Customize Access Token (JWT) Claims" and select `public.custom_access_token_hook`. Register the exact token issuer explicitly for the target project as described in [the identity rollout](operations-sop/portable-identity.md#apply-in-order). The hook supplies the role hint used in navigation. Verify both that claim and the database identity with an active account:
 
 ```bash
 bash .claude/skills/setup-providers/scripts/smoke.sh smoke_app_role_claim

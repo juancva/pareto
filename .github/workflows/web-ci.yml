@@ -220,10 +220,10 @@ jobs:
           FOR SELECT USING (bucket_id IN ('app-assets', 'files'))
           FOR SELECT TO authenticated USING (public.is_active_user() AND (storage.foldername(name))[1] IS NOT NULL)
           FOR ALL TO authenticated USING (bucket_id <> 'app-assets' OR (SELECT public.is_admin()))
-          FOR SELECT TO authenticated USING (public.is_active_user() AND ((storage.foldername(name))[1] = (SELECT auth.uid())::text OR bucket_id = 'files'))
+          FOR SELECT TO authenticated USING (public.is_active_user() AND ((storage.foldername(name))[1] = (SELECT public.get_my_actor_id())::text OR bucket_id = 'files'))
           FOR SELECT TO authenticated USING (bucket_id = 'avatars')
-          FOR SELECT TO authenticated USING (bucket_id = 'files' AND (storage.foldername(name))[1] = (SELECT auth.uid())::text)
-          FOR SELECT TO authenticated USING (bucket_id = 'temp' AND (storage.foldername(name))[1] = (SELECT auth.uid())::text)
+          FOR SELECT TO authenticated USING (bucket_id = 'files' AND (storage.foldername(name))[1] = (SELECT public.get_my_actor_id())::text)
+          FOR SELECT TO authenticated USING (bucket_id = 'temp' AND (storage.foldername(name))[1] = (SELECT public.get_my_actor_id())::text)
           LEAKS
 
   e2e:
