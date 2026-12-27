@@ -20,16 +20,29 @@ CONFIG="supabase/config.toml"
 SLOT_LOCK=""
 CONFIG_TMP=""
 
-clean_up_slot_choice() {
-  if [ -n "$CONFIG_TMP" ]; then rm -f "$CONFIG_TMP"; fi
-  if [ -n "$SLOT_LOCK" ]; then rmdir "$SLOT_LOCK" 2>/dev/null || true; fi
+unlock_slot_choice() {
+  local interrupted=""
+  trap 'interrupted=130' INT
+  trap 'interrupted=143' TERM
+  trap - EXIT
+  if [ -n "$CONFIG_TMP" ]; then rm -f "$CONFIG_TMP" || true; fi
+  if [ -n "$SLOT_LOCK" ]; then
+    (trap '' INT TERM; exec rmdir "$SLOT_LOCK") 2>/dev/null || {
+      case "$?" in
+        130|143) (trap '' INT TERM; exec rmdir "$SLOT_LOCK") ;;
+      esac
+    }
+    SLOT_LOCK=""
+  fi
+  trap - INT TERM
+  if [ -n "$interrupted" ]; then exit "$interrupted"; fi
 }
 
 lock_slot_choice() {
   local git_dir lock interrupted=""
   git_dir=$(git rev-parse --git-common-dir 2>/dev/null) || return 0
   lock="$(cd "$git_dir" && pwd -P)/dev-start-slot.lock"
-  trap clean_up_slot_choice EXIT
+  trap unlock_slot_choice EXIT
   for _ in $(seq 1 30); do
     trap 'interrupted=130' INT
     trap 'interrupted=143' TERM
@@ -45,12 +58,6 @@ lock_slot_choice() {
   echo -e "${RED}Another pnpm dev:start has been choosing a slot for 30 seconds.${NC}" >&2
   echo -e "${YELLOW}If none is running, delete this folder and try again: ${lock}${NC}" >&2
   exit 1
-}
-
-unlock_slot_choice() {
-  clean_up_slot_choice
-  SLOT_LOCK=""
-  trap - EXIT INT TERM
 }
 
 is_valid_slot() { [[ "$1" =~ ^[0-9]$ ]]; }

@@ -446,6 +446,36 @@ case "$*" in "volume ls "*) echo supabase_db_pareto-${slot} ;; esac`,
     },
   );
 
+  it("finishes release when the child is interrupted before running rmdir", async () => {
+    setup(config);
+    stub(
+      "rmdir",
+      `if [ ! -f "$1.interrupted" ]; then
+  touch "$1.interrupted"
+  kill -TERM "$PPID"
+  exit 143
+fi
+exec /bin/rmdir "$@"`,
+    );
+    await expect(devStartInBackground()).rejects.toMatchObject({ code: 143 });
+    expect(existsSync(join(project, LOCK))).toBe(false);
+  });
+
+  it("keeps the next owner's lock when interrupted during release", async () => {
+    setup(config);
+    stub(
+      "rmdir",
+      `/bin/rmdir "$@" || exit 1
+if [ ! -f "$1.released" ]; then
+  touch "$1.released"
+  /bin/mkdir "$1"
+  kill -TERM "$PPID" "$$"
+fi`,
+    );
+    await expect(devStartInBackground()).rejects.toMatchObject({ code: 143 });
+    expect(existsSync(join(project, LOCK))).toBe(true);
+  });
+
   it("releases the lock when it is stopped while it chooses a slot", async () => {
     setup(config);
     stub("lsof", "sleep 0.05; exit 1");
