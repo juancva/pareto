@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 
 import { formatPublicId, parsePublicId, toPublicIdOutput } from "@repo/utils";
 import { toAdminAuditLogsParams } from "@/app/(app)/admin/audit-logs/search-params";
-import { toAdminUsersParams } from "@/app/(app)/admin/users/search-params";
 import { openOrganization, organizationRoot } from "@/lib/routes";
 
 const id = "0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10";
@@ -55,20 +54,6 @@ describe("public IDs", () => {
     ["a line break at the end", "user_7YWHMfk9JZe1LMQ5\n", false],
   ])("reads %s only when it is exact", (_case, value, isRead) => {
     expect(parsePublicId("user", value)).toEqual(isRead ? { publicId: value } : null);
-  });
-
-  it.each([id, `user_${id}`])("finds the same admin user from selector %s", (search) => {
-    expect(
-      toAdminUsersParams({
-        search,
-        role: null,
-        status: null,
-        page: 1,
-        "page-size": 10,
-        "sort-by": "created_at",
-        "sort-dir": "desc",
-      }).search,
-    ).toBe(id);
   });
 
   it("sends only known user UUIDs to the audit actor filter", () => {

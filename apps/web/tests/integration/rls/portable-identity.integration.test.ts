@@ -169,6 +169,9 @@ it.skipIf(!run)(
     expect(colleagueSignup.error).toBeNull();
     const actorId = originalSignup.data.user!.id;
     const colleagueId = colleagueSignup.data.user!.id;
+    const shortId = () =>
+      runSqlLocally(`SELECT public_id FROM public.profiles WHERE id = '${actorId}'`);
+    const shortIdBefore = shortId();
     const nextSubject = randomUUID();
     const orgId = await ownOrganizationId(original);
     const path = `${actorId}/${randomUUID()}.webp`;
@@ -312,6 +315,8 @@ it.skipIf(!run)(
         avatar_url: path,
         email,
       });
+      expect(shortIdBefore).toMatch(/^user_/);
+      expect(shortId()).toBe(shortIdBefore);
       expect((await rename(replacement, "After handoff")).error).toBeNull();
       expect(
         (await replacement.storage.from("avatars").list(actorId)).data?.map(({ name }) => name),

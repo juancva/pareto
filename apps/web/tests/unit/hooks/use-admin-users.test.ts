@@ -63,6 +63,7 @@ const ADMIN_PARAMS = { page: 1, pageSize: 10, search: "", role: null, status: nu
 
 const RAW_USER = {
   id: "user-111",
+  public_id: null,
   email: "elena.reyes@example.com",
   first_name: "Elena",
   last_name: "Reyes",

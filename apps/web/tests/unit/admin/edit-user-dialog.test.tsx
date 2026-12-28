@@ -58,6 +58,7 @@ import { RAW_ADMIN_USER, rawUsersPage } from "../../utils/raw-admin-user";
 
 const user: AdminUser = {
   id: "00000000-0000-0000-0000-000000000001",
+  publicId: null,
   email: "user@example.com",
   firstName: "Test",
   lastName: "User",

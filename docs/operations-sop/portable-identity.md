@@ -4,7 +4,13 @@
 
 ## Public ID contract
 
-The current form is the lowercase type prefix, an underscore and the lowercase PostgreSQL UUID with hyphens. For example, `user_0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10`. The same UUID can appear in different types. Decode only the expected type and authorize the underlying resource on every request. The ID carries no permissions.
+A User or an Organization can be written in three ways, and all three are read everywhere:
+
+- its bare PostgreSQL UUID, `0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10`
+- the type prefix and the UUID, `user_0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10`
+- its short ID, `user_7YWHMfk9JZe1LMQ5`: the type prefix and 16 random characters of the Bitcoin Base58 alphabet, stored in `public_id` (ADR-0149)
+
+A short ID is exact: case matters, it never changes and nobody receives it again, even after the account is erased. The same UUID can appear in different types. Decode only the expected type and authorize the underlying resource on every request. The ID carries no permissions.
 
 | Type      | Public surface                                                                                         | Compatibility                                                                                                            |
 | --------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
@@ -17,18 +23,29 @@ The current form is the lowercase type prefix, an underscore and the lowercase P
 
 One server setting, `public_id_output`, decides how the web app and the Edge Functions write a `user_` or `org_` ID. Every format stays readable whatever the output is, and the setting takes no part in authorization. `file_` and `invite_` IDs do not follow it.
 
-| Output          | What is written                                     |
-| --------------- | --------------------------------------------------- |
-| `prefixed_uuid` | `org_<uuid>`. The default when nobody chose another |
-| `uuid`          | The bare UUID                                       |
+| Output          | What is written                                              |
+| --------------- | ------------------------------------------------------------ |
+| `prefixed_uuid` | `org_<uuid>`. The default when nobody chose another          |
+| `uuid`          | The bare UUID                                                |
+| `compact`       | The short ID, or the bare UUID of a row that has none so far |
 
-Only the database operator changes it, and no migration does. `upsert_app_setting` refuses every key that starts with `public_id_`, so an App Admin cannot.
+An Edge Function follows a change on its next request. The web app reads its public settings from a cache of five minutes. A tab that is already open keeps the output it loaded with until it is reloaded, and its links keep working.
 
-```sql
-SELECT identity_private.set_public_id_output('uuid');
-```
+### Operator controls
 
-An Edge Function follows the change on its next request. The web app reads its public settings from a cache of five minutes. A tab that is already open keeps the output it loaded with until it is reloaded, and its links keep working.
+These functions run only as the database operator. No migration changes a setting, and `upsert_app_setting` refuses every key that starts with `public_id_`, so an App Admin cannot either. Output and generation are independent: going back to `uuid` keeps every short ID and goes on creating new ones.
+
+| Statement                                                    | Effect                                                                                               |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `SELECT identity_private.set_public_id_output('uuid');`      | Changes what is written. Refuses `compact` while a row has no short ID                               |
+| `SELECT identity_private.set_public_id_generation(false);`   | New rows are created without a short ID. Turn it on again with `true`                                |
+| `SELECT identity_private.fill_organization_public_ids();`    | Gives a short ID to 500 rows that have none and returns how many. Safe to stop and to run many times |
+| `SELECT identity_private.fill_profile_public_ids();`         | The same for Users                                                                                   |
+| `SELECT * FROM identity_private.count_missing_public_ids();` | How many rows have none                                                                              |
+
+A sign-up or a new Organization never fails because of its short ID. When the random generator is missing, or five IDs in a row were taken, the row is saved without one and `system_logs` receives an error from `trigger.assign_public_id`. Repair the cause and run the fill functions.
+
+### What does not change
 
 Supabase Data API functions, foreign keys, audit snapshots and Realtime topics keep their existing UUID contracts. The storage confirm request also keeps its polymorphic `entityId` UUID. Each fork owns the resource contract named by `entityType`. Legal pages use slugs. App settings use keys. Organization invitations carry a separate bearer code. Storage paths, upload tokens, cursor tokens, Auth subjects and provider IDs keep their own contracts. A provider value spelled `user_` still needs its provider and issuer context.
 

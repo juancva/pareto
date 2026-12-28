@@ -11,6 +11,7 @@ import { offsetPageOf } from "./page-schemas";
 
 const adminUserSchema = z.object({
   id: z.string(),
+  public_id: z.string().nullable(),
   email: z.string(),
   first_name: z.string().nullable(),
   last_name: z.string().nullable(),
@@ -35,6 +36,7 @@ export const userStatusChangeSchema = z.object({
 
 export interface AdminUser {
   id: string;
+  publicId: string | null;
   email: string;
   firstName: string | null;
   lastName: string | null;
@@ -69,6 +71,7 @@ export interface AdminUsersParams {
 function toAdminUser(raw: z.infer<typeof adminUserSchema>, client: ParetoClient): AdminUser {
   return {
     id: raw.id,
+    publicId: raw.public_id,
     email: raw.email,
     firstName: raw.first_name,
     lastName: raw.last_name,

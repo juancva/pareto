@@ -6,6 +6,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { createOrganization, ownOrganizationId, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { NO_GENERATOR, generatorAnswers, undone } from "@/tests/utils/public-id-generator";
 import { runSqlLocally } from "@/tests/utils/run-sql";
 import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
 import { suiteAddress } from "../../utils/suite-address";
@@ -19,16 +20,6 @@ const newClient = (key: string | undefined) =>
   createClient(suiteAddress("SUPABASE_URL"), key || "unset", {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-
-const undone = (sql: string) =>
-  JSON.parse(runSqlLocally(`\\set QUIET on\nbegin; ${sql}; rollback;`)) as Record<string, unknown>;
-
-const generatorAnswers = (body: string) => `
-  create sequence identity_private.calls;
-  create or replace function identity_private.new_public_id(p_type text) returns text
-    language plpgsql set search_path = '' as $stub$
-    declare v_call bigint := nextval('identity_private.calls');
-    begin ${body} end $stub$`;
 
 const TAKEN = "org_1111111111111111";
 const FREE = "org_2222222222222222";
@@ -70,12 +61,7 @@ describe.skipIf(!RUN)("how an organization receives its short ID (integration)",
   });
 
   it("creates it without the ID while the random generator is missing", () => {
-    const missing = `
-      create sequence identity_private.calls;
-      select replace(pg_get_functiondef(oid), 'extensions.gen_random_bytes', 'extensions.missing_random_bytes') as body
-      from pg_proc where oid = 'identity_private.new_public_id(text)'::regprocedure \\gset
-      :body`;
-    expect(undone(`${missing}; ${CREATE}; ${OUTCOME}`)).toMatchObject({
+    expect(undone(`${NO_GENERATOR}; ${CREATE}; ${OUTCOME}`)).toMatchObject({
       publicId: null,
       created: 1,
       logged: [problem("generator_unavailable")],
