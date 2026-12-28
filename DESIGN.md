@@ -79,7 +79,7 @@ The app name and support email are data: an admin edits them in `/admin/settings
 
 | What                     | Where                                                                                                                                       |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| App name, support email  | `/admin/settings`, or the `app_settings` rows in `supabase/seed.sql`                                                                        |
+| App name, support email  | `/admin/settings` in each hosted project; the `app_settings` rows of `supabase/seed.sql` for local                                          |
 | Fallback name            | `FALLBACK_APP_NAME` in `apps/web/lib/settings/get-public-app-settings.ts`, `MARKETING_LOGO` in `apps/web/lib/marketing/site-config.ts`      |
 | Primary color            | `--primary` and `--primary-foreground`, light and dark, in `globals.css`. Also `--sidebar-primary` and `--chart-*`, which use the same blue |
 | Roundness                | `--radius` in `globals.css`                                                                                                                 |

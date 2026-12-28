@@ -141,7 +141,7 @@ describe("GET /callback", () => {
       expect(mockRedirect).toHaveBeenCalledWith("/portal");
     });
 
-    it("routes an admin claim to the admin dashboard (ADR-0129)", async () => {
+    it("routes an admin claim to the admin dashboard", async () => {
       mockExchangeCodeForSession.mockResolvedValue({ data: { session: null }, error: null });
       mockGetClaims.mockResolvedValue({ data: { claims: { app_role: "admin" } } });
 

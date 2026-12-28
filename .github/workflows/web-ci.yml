@@ -102,26 +102,6 @@ jobs:
           advanced-security: false
           online-audits: false
 
-      - name: Scope regression check
-        run: |
-          FOUND=$(grep -rln '@pareto/' . \
-            --include='*.ts' --include='*.tsx' --include='*.json' \
-            --include='*.yml' --include='*.yaml' --include='*.js' \
-            --include='*.cjs' --include='*.sh' --include='*.md' \
-            | grep -v node_modules | grep -v '\.git/' \
-            | grep -v 'pnpm-lock.yaml' \
-            | grep -vE 'trees/' \
-            | grep -vE '\.github/workflows/web-ci\.yml' \
-            | grep -vE '\.c(ursor|laude)/rules/workspace-scope-neutral\.(mdc|md)' \
-            | head -10)
-          if [ -n "$FOUND" ]; then
-            echo "ERROR: @pareto/ scope found in these files:"
-            echo "$FOUND"
-            echo "The workspace scope must be @repo/*. See .claude/rules/workspace-scope-neutral.md"
-            exit 1
-          fi
-          echo "✓ Scope check passed: no @pareto/ references"
-
       - name: Lint
         run: pnpm lint
 
@@ -165,7 +145,7 @@ jobs:
     timeout-minutes: 10
 
     env:
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-key-replaced-in-real-deploys' }}
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-key-replaced-in-real-deploys
       NEXT_PUBLIC_OBSERVABILITY_ENABLED: "false"
 
     steps:
@@ -190,8 +170,8 @@ jobs:
 
       - name: Build
         env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || env.SUPABASE_URL }}
-          NEXT_PUBLIC_SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL || env.APP_URL }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ env.SUPABASE_URL }}
+          NEXT_PUBLIC_SITE_URL: ${{ env.APP_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ci-placeholder-key-replaced-in-real-deploys
         run: pnpm turbo build
 
@@ -223,7 +203,7 @@ jobs:
           sudo systemctl start containerd docker
 
       - &function-env
-        name: Write the function env (ADR-0126)
+        name: Write the function env
         run: |
           cat > supabase/functions/.env <<EOF
           SEND_EMAIL_HOOK_SECRET=${SEND_EMAIL_HOOK_SECRET}

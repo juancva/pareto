@@ -1,39 +1,37 @@
-# Supabase Projects
+# Supabase projects
 
-> After you fork, replace every `<FILL_IN>`. See `docs/fork-guide.md`.
+The target of every command is the local project, unless the user names preview, staging or production.
 
-**Default target is ALWAYS local** unless user says "preview", "staging", or "prod".
+| Environment | Project ID                             | URL and keys                                             |
+| ----------- | -------------------------------------- | -------------------------------------------------------- |
+| Local       | `project_id` in `supabase/config.toml` | `pnpm supabase:status`. Each project has its own ports   |
+| Preview     | `<FILL_IN>`                            | `https://<FILL_IN>.supabase.co`, publishable `<FILL_IN>` |
+| Production  | `<FILL_IN>`                            | `https://<FILL_IN>.supabase.co`, publishable `<FILL_IN>` |
 
-## Local (default)
+Replace each `<FILL_IN>` after you fork: `docs/fork-guide.md`.
 
-- **Project ID:** `project_id` in `supabase/config.toml`
-- **URL and keys:** `pnpm supabase:status`. Each project has its own ports
+## Before you touch a remote project
 
-## Preview / Staging
+1. Before anything destructive (`execute_sql`, `apply_migration`, `supabase db push`, `supabase secrets set`), and before any operation in production, state the project and the expected effect, and wait for an explicit yes. Never assume that the user means production.
+2. Check that the project ref is the one you named.
+3. Run one destructive operation at a time, never a batch.
+4. Verify the result with a read-only query.
 
-- **Project ID:** `<FILL_IN>` (create at supabase.com/dashboard)
-- **URL:** `https://<FILL_IN>.supabase.co`
-- **Publishable Key:** `<FILL_IN>`
+The token of the Supabase MCP server reaches every project of the account: only these steps stop a wrong target.
 
-## Production
+## Commands
 
-- **Project ID:** `<FILL_IN>` (create at supabase.com/dashboard)
-- **URL:** `https://<FILL_IN>.supabase.co`
-- **Publishable Key:** `<FILL_IN>`
-
-## Project Targeting Safety (MANDATORY)
-
-1. **Before ANY destructive operation** (`execute_sql`, `apply_migration`, `supabase db push`, `supabase secrets set`): state which project you are targeting and get user confirmation.
-2. **Prod operations require explicit user confirmation** — never assume prod intent.
-3. **Always name the project with `--remote=<ref>`** in CLI commands. Never rely on implicit linking: a bare `--remote` means the linked project, and without it `db`, `migration` and `gen types` run on the local database. Only `supabase link` takes `--project-ref <ref>`.
-4. **MCP token is account-scoped** — it can reach ALL projects. You must self-enforce correct targeting.
-
-## CLI Commands (always use --remote=<ref>)
-
-They need CLI 3, the version pinned as `SUPABASE_CLI` in `.github/workflows/web-ci.yml`. Check `supabase --version` first: on CLI 2 `--remote` does not exist and a bare `db push` writes to the linked project.
+Name the project with `--remote=<ref>`: a bare `--remote` means the linked project, and without it `db`, `migration` and `gen types` run on the local database. Only `supabase link` takes `--project-ref <ref>`.
 
 ```bash
 supabase db push --remote=<ref>
+supabase functions deploy --remote=<ref>
 supabase secrets list --remote=<ref>
-supabase gen types typescript --remote=<ref> > packages/types/src/database.types.ts
 ```
+
+They need CLI 3, the version pinned as `SUPABASE_CLI` in `.github/workflows/web-ci.yml`. Check `supabase --version` first: on CLI 2 `--remote` does not exist and a bare `db push` writes to the linked project.
+
+## Deploys and secrets
+
+- Migrations go to local, then preview, then production. No workflow deploys to production: push migrations and Edge Functions from a local machine, with the steps above.
+- Never put a production secret in `.env.local`.

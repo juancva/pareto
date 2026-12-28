@@ -4,8 +4,7 @@ import { runSqlLocally } from "../run-sql";
 import { READ_CALLS, type Person, type Step, type ViewerCase } from "./cases";
 
 const PROBE = readFileSync(resolve(__dirname, "probe.sql"), "utf8");
-const FIND_ROWS_BY_INDEX =
-  "set local enable_mergejoin = off; set local enable_seqscan = off;";
+const FIND_ROWS_BY_INDEX = "set local enable_mergejoin = off; set local enable_seqscan = off;";
 const OPERATIONS = ["INSERT", "UPDATE", "DELETE"] as const;
 
 export type Reads = Record<string, { tables: readonly string[] }>;

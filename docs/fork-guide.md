@@ -1,85 +1,78 @@
-# Fork guide
-
-How to start a new project from this template, and what to change in it.
-
-The shortest path is `/start-here` in Claude Code, run in the template repo. It asks for the name and runs the steps below in order. Use this guide to do it by hand, or to look up a step.
-
-## Create the project
-
-Needs Docker running, the Supabase CLI, pnpm and, unless you pass `--no-github`, an authenticated `gh`. `jq` is optional.
-
-```bash
-./scripts/create-project.sh <project-name>
-```
-
-Add `--no-github` to skip the GitHub repo.
-
-The script copies the last commit of the template to `~/code/<project-name>`, so local secrets and uncommitted changes stay behind, without the paths listed in `.templateignore`, renames `CLAUDE.md.template` to `CLAUDE.md`, sets the project name, assigns ports that no other project under `~/code` uses, nor its worktrees in slots 1 to 9, commits on `main` and `dev`, and opens the GitHub issue "Before the first deploy" with one checkbox for each pending item. If the repo already existed or you passed `--no-github`, open it later with `bash scripts/open-first-deploy-issue.sh`, inside the project. Migrations are kept as they are (ADR-0147). The project receives `.claude/rules` and the setup skills, so `/setup-providers` runs inside it. Only `/start-here` and this script run from the template.
-
-Do not rename the `@repo/*` package scope: it is neutral on purpose, and CI checks it (ADR-0137).
+# From a new project to its first deploy
 
 ## First run
 
 ```bash
-cd ~/code/<project-name>
 pnpm install
 pnpm dev:start
 pnpm typecheck && pnpm lint && pnpm test
 ```
 
-Use `pnpm dev:start`, not `pnpm dev`. The first one starts Supabase, writes `apps/web/.env.local` and uses the port assigned to the project. With plain `pnpm dev` the port does not match the auth redirect URLs, and login breaks. There is no root `tsconfig`, so `npx tsc --noEmit` at the root checks nothing; use `pnpm typecheck`.
+Use `pnpm dev:start`, not `pnpm dev`. The first one starts Supabase, writes `apps/web/.env.local` and uses the port assigned to the project. With plain `pnpm dev` the port does not match the auth redirect URLs, and login breaks. There is no root `tsconfig`, so `npx tsc --noEmit` at the root checks nothing.
 
-Test users and local services: [operations-sop/local-setup.md](operations-sop/local-setup.md).
+Test users and local services: [local-setup.md](operations-sop/local-setup.md).
 
 ## Decide before you build
 
-| Question                                      | Template default           | Cost of changing later                                                                                                              |
+| Question                                      | Default                    | Cost of changing later                                                                                                              |
 | --------------------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Can one user belong to several organizations? | Yes, with one role in each | High. It changes the schema and every policy (ADR-0143)                                                                             |
-| Is signup open?                               | Yes                        | Low. Organization invitations need it open (see Production)                                                                         |
+| Can one user belong to several organizations? | Yes, with one role in each | High. It changes the schema and every policy                                                                                        |
+| Is sign-up open?                              | Yes                        | Low. Organization invitations need it open (see Production)                                                                         |
 | Can users deactivate their own account?       | No, only an admin can      | Medium, see below                                                                                                                   |
 | How is English text capitalized?              | Sentence case everywhere   | Low, but pick one and write it in [DESIGN.md](../DESIGN.md). A common alternative is Title Case for navigation and page titles only |
 | Another backend than Supabase?                | Not supported              | High. Auth, row security, migrations and hooks depend on it                                                                         |
 
 **Account deactivation.** Admins use `deactivate_user` and `reactivate_user`. Before you add a self-service version, decide:
 
-- Whether other members still see a deactivated profile. Today they do not: a client reads only its own profile, and `get_organization_members`, which any current member can call, lists active members.
+- Whether other members still see a deactivated profile. Today they do not: `get_organization_members` lists active members.
 - What happens to the content they created. Today nothing changes.
 - Whether you also need deletion. Deactivation keeps the personal data, so it does not cover a legal request to be forgotten, and no delete flow exists.
 
-Deactivation ends the user's Supabase sessions. Postgres checks the current session, bound app actor and active profile on private reads and writes. Private layouts also call `requireActiveUser()` for navigation and feedback.
+**Personal organization.** Each person gets one on their first visit. If your customers must not create organizations, restrict `open_my_organization` in the database, not only in the navigation.
 
-**Personal organization.** Decide who should get one on first visit. For external customers, check the specific account or record relationship before granting access. Restrict `open_my_organization` on the server if customers must not create organizations. Test direct calls as well as navigation.
-
-**Replacing Auth.** Preserve the app UUID and follow the [portable identity rollout and verification](operations-sop/portable-identity.md).
+**Another login provider.** User ids do not depend on Supabase Auth: [portable-identity.md](operations-sop/portable-identity.md).
 
 ## Make it yours
 
-1. Fill the `<FILL_IN>` placeholders in `CLAUDE.md`.
+1. Fill the `<FILL_IN>` in `CLAUDE.md`.
 2. Apply your brand with the table in [DESIGN.md](../DESIGN.md#rebrand).
-3. Replace the marketing copy in `apps/web/components/marketing/`, or remove the `(marketing)` route group if the product starts at login.
-4. Replace the legal texts, edited in `/admin/settings`. The seeded ones are placeholders.
-5. Add your tables in new migrations. Never edit the existing ones.
+3. Replace the marketing copy in `apps/web/app/(marketing)/page.tsx` and `apps/web/components/marketing/`, or remove the `(marketing)` route group if the product starts at login.
+4. Rewrite the first paragraph of [GLOSSARY.md](../GLOSSARY.md), and add your terms.
+5. Add your tables in new migrations. Never edit, join or delete one that already ran in a hosted project.
 
-`components/ui/` stays managed by the shadcn CLI, and decision records are not edited to say something else: write a new one.
+Keep the `@repo/*` package names: they carry no brand.
 
 ## Connect the providers
 
-`/setup-providers` wires a remote Supabase project, Vercel and Resend, one after the other. By hand:
+Hosted commands need the Supabase CLI 3: with `supabase --version` below 3, `--remote` does not exist and a bare `db push` writes to the linked project.
 
-**Vercel.** Import the repo and set the root directory to `apps/web`, the install command to `cd ../.. && pnpm install --frozen-lockfile` and leave the default build command. Copy the variables from `apps/web/.env.example`, with production values, and tick only the Production environment.
+In this order, because each step needs values of the one before. Do it twice: a project with real data for Production, and a second Supabase project without real data for Preview. An agent names the project and waits for a yes before each command that writes to it.
 
-Previews get their own values, ticked for Preview only: the URL and keys of a second Supabase project that holds no real data, and no Resend key. Until that project exists leave them empty: the preview build fails, which is better than a preview that writes to production data. Once `[remotes.production]` below has the project ref, a preview build whose Supabase URL contains it stops with an error; a custom Supabase domain is not recognized.
+### Supabase
 
-**Email.** Follow [integrations/email-resend.md](integrations/email-resend.md). Until you verify a domain, Resend delivers only to the account owner and reports success for the rest.
+1. Create the project, and write its ref in `.claude/rules/supabase-project.md`.
+2. Check that `supabase migration list --remote=<ref>` shows nothing applied, then `supabase db push --remote=<ref>`.
+3. In the dashboard open Authentication, Hooks, "Customize Access Token (JWT) Claims" and enable `public.custom_access_token_hook`. The first login registers the project in the database through it: until it is on, people log in and every request they make is refused. `config.toml` enables hooks only for local.
+4. In Settings, API Keys, create a publishable key and a secret key named `default` if there are none. Do not use the legacy `anon` and `service_role` keys.
 
-**Role claim.** A database hook adds the `app_role` claim to the token (ADR-0129). The local config enables the hook; a remote project does not read that config. In the Supabase dashboard open Authentication, Hooks, "Customize Access Token (JWT) Claims" and select `public.custom_access_token_hook`. Register the exact token issuer explicitly for the target project as described in [the identity rollout](operations-sop/portable-identity.md#apply-in-order). The hook supplies the role hint used in navigation. Verify both that claim and the database identity with an active account:
+Keys of a hosted project never go in `apps/web/.env.local`: `pnpm dev:start` writes the local ones over them on every run.
 
-```bash
-bash .claude/skills/setup-providers/scripts/smoke.sh smoke_app_role_claim
-```
+### Vercel
 
-Locally, a change to any hook applies only after `supabase stop && supabase start`; `supabase db reset` does not reload it.
+Import the repo, set the root directory to `apps/web` and the install command to `cd ../.. && pnpm install --frozen-lockfile`, and keep the default build command. Then add these variables, each environment with the values of its own Supabase project:
+
+| Variable                               | Value                                      |
+| -------------------------------------- | ------------------------------------------ |
+| `NEXT_PUBLIC_SUPABASE_URL`             | `https://<ref>.supabase.co`                |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The publishable key, `sb_publishable_...`  |
+| `SUPABASE_SERVICE_ROLE_KEY`            | The secret key, `sb_secret_...`            |
+| `NEXT_PUBLIC_SITE_URL`                 | The address of the app in that environment |
+
+The optional ones are in `apps/web/.env.example`. Until the Preview project exists leave its variables empty: the preview build fails, which is better than a preview that writes to production data. Once `[remotes.production]` below has the project ref, a preview build whose Supabase URL contains it stops with an error; a custom Supabase domain is not recognized.
+
+### Email and Edge Functions
+
+Follow [email-resend.md](operations-sop/email-resend.md). It deploys the Edge Functions and sets their secrets, among them `ALLOWED_ORIGINS`: the address of the app in Vercel, without which sign-up, uploads and invitations fail. For Preview use the address of the `dev` branch, which does not change with each deploy. Until you verify a domain, Resend delivers only to the account owner and reports success for the rest.
 
 ## Production
 
@@ -107,20 +100,11 @@ timebox = "8h"
 inactivity_timeout = "30m"
 ```
 
-- Keep `enable_confirmations` and `double_confirm_changes` on together: without the first, Supabase Auth ignores the second, and a stolen session can move the account to another address with one link. Invitations need the first one in every environment that sends real email (ADR-0144).
-- A sign-up is finished with the emailed code (ADR-0145). The page accepts six digits, and only the send-email hook makes and sends them (ADR-0146): until it is on, nobody can finish a sign-up. `otp_length` is the code of Supabase Auth that nobody receives; keep it at 10, because its endpoint is public and does not count tries by code.
+- Keep `enable_confirmations` and `double_confirm_changes` on together: without the first, Supabase Auth ignores the second, and a stolen session can move the account to another address with one link. Every environment that sends real invitations needs the first one: without it a stranger can register an invited address and accept the invitation.
+- A sign-up is finished with the emailed code of six digits, which only the send-email hook makes and sends: until it is on, nobody can finish a sign-up. `otp_length` is the code of Supabase Auth that nobody receives; keep it at 10, because its endpoint is public and does not count tries by code.
 - Session limits: `8h` and `30m` for financial or health data, `12h` and `1h` for internal tools, `24h` and `8h` for consumer products.
 - Closed sign-up: set `enable_signup = false` only in `[remotes.production.auth]`. In `[remotes.production.auth.email]` it also turns off password login for everyone. With sign-up closed, an invited person without an account cannot accept: create each account, the first admin included, in the Supabase dashboard. With it open, a stranger can register but sees no organization except their own.
 
-Then go through [operations-sop/pre-fork-security-checklist.md](operations-sop/pre-fork-security-checklist.md) and [operations-sop/release-checklist.md](operations-sop/release-checklist.md).
+**What is not in the migrations.** Once you are the first admin ([release-checklist.md](operations-sop/release-checklist.md)), write in `/admin/settings` of the hosted project the app name, which starts as "Pareto", and both legal pages, which start empty. In the Supabase dashboard upload your logo to the `app-assets` bucket as `branding/email-logo.png`: without it the emails show a broken image.
 
-## Take the live screens into a project with users
-
-A project made before ADR-0151 that already has users needs two releases. Tabs that are open during the first one listen only to the old triggers, and would go silent without them.
-
-1. Everything except `supabase/migrations/20261228053000_remove_the_old_realtime_layer.sql`. Until the second release three checks fail because the old layer is there: `scripts/verify-post-squash-hardening.sql`, and `change-notices` and `welcome-idempotency` in `apps/web/tests/integration/`.
-2. That migration, once no tab from before the first release is open. Give it a date later than your last migration, or `supabase db push` refuses it.
-
-## Keep template content out of forks
-
-`.templateignore` lists what a fork does not receive. Add a line when you add something that only makes sense here.
+Then go through [pre-fork-security-checklist.md](operations-sop/pre-fork-security-checklist.md) and [release-checklist.md](operations-sop/release-checklist.md). `bash scripts/open-first-deploy-issue.sh` opens a GitHub issue with one checkbox for each item, if the project does not have it yet.

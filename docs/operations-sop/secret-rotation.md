@@ -11,7 +11,7 @@
 | OAuth client secrets        | 365 days                               | Supabase dashboard                                 |
 | GitHub Actions secrets      | 90 days                                | Repository settings                                |
 
-`SUPABASE_SERVICE_ROLE_KEY` holds a secret key, `sb_secret_...`. A project can have several at once: create the new one, put it in Vercel and Vault, then delete the old one in the dashboard. Edge Functions get the list from Supabase, so skip `supabase secrets set` for this one: they use the key named `default`, or the first one when there is no `default`, and the storage cleanup accepts any of them.
+`SUPABASE_SERVICE_ROLE_KEY` holds a secret key, `sb_secret_...`, and a project can have several at once. Edge Functions get the list from Supabase, so skip `supabase secrets set` for this one.
 
 Add a row when you add a secret.
 
@@ -34,6 +34,6 @@ A secret that reached git is compromised even after you clean the history.
    - Vault: `select vault.update_secret(id, '<new>') from vault.secrets where name = '<name>'`.
 3. Use the feature that needs it and confirm it works.
 4. Revoke the old one, within 72 hours. If the secret leaked, revoke it as soon as step 3 passes.
-5. Write down the date, the secret and who did it, in the place your team keeps such records. Never the value.
+5. Write down the date, the secret and who did it. Never the value.
 
 `SEND_EMAIL_HOOK_SECRET` is shared by both sides, so no auth email goes out between the first change and the second. Change both within the same minute.
