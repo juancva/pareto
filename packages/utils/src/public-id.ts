@@ -12,7 +12,7 @@ export interface PublicResource {
 export type PublicIdSelector =
   { id: string; publicId?: undefined } | { id?: undefined; publicId: string };
 
-const ALIAS = /^[a-z]+_[1-9A-HJ-NP-Za-km-z]{16}$/;
+const SHORT_ID = /^[a-z]+_[1-9A-HJ-NP-Za-km-z]{16}$/;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const isCanonicalUuid = (value: string) => value.length === 36 && UUID.test(value);
 
@@ -32,7 +32,7 @@ export function formatPublicId(
 export function parsePublicId(type: PublicIdType, value: string): PublicIdSelector | null {
   const prefix = `${type}_`;
   const prefixed = value.startsWith(prefix);
-  if (prefixed && ALIAS.test(value)) {
+  if (prefixed && SHORT_ID.test(value)) {
     return { publicId: value };
   }
   const id = prefixed ? value.slice(prefix.length) : value;

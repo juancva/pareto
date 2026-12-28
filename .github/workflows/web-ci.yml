@@ -168,8 +168,18 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Write the storage functions env
-        run: echo "ALLOWED_ORIGINS=${APP_URL}" > supabase/functions/.env
+      - name: Write the function env (ADR-0126)
+        run: &function-env |
+          cat > supabase/functions/.env <<EOF
+          SEND_EMAIL_HOOK_SECRET=${SEND_EMAIL_HOOK_SECRET}
+          LOCAL_EMAIL_CAPTURE=true
+          MAILPIT_HOST=${MAILPIT_HOST}
+          MAILPIT_PORT=1025
+          NEXT_PUBLIC_SITE_URL=${APP_URL}
+          LOCAL_API_URL=${SUPABASE_URL}
+          RESEND_FROM_EMAIL=Pareto CI <noreply@localhost>
+          ALLOWED_ORIGINS=${APP_URL}
+          EOF
 
       - name: Start Supabase (migrations + seed)
         run: npx "supabase@$SUPABASE_CLI" start -x studio,logflare,vector
@@ -247,17 +257,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Write the function env (ADR-0126)
-        run: |
-          cat > supabase/functions/.env <<EOF
-          SEND_EMAIL_HOOK_SECRET=${SEND_EMAIL_HOOK_SECRET}
-          LOCAL_EMAIL_CAPTURE=true
-          MAILPIT_HOST=${MAILPIT_HOST}
-          MAILPIT_PORT=1025
-          NEXT_PUBLIC_SITE_URL=${APP_URL}
-          LOCAL_API_URL=${SUPABASE_URL}
-          RESEND_FROM_EMAIL=Pareto CI <noreply@localhost>
-          ALLOWED_ORIGINS=${APP_URL}
-          EOF
+        run: *function-env
 
       - name: Start Supabase (migrations + seed)
         run: npx "supabase@$SUPABASE_CLI" start -x studio,logflare,vector

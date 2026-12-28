@@ -59,6 +59,7 @@ const sql = (statement) =>
   execFileSync("docker", [...PSQL, "-v", "ON_ERROR_STOP=1"], {
     input: statement,
     encoding: "utf8",
+    timeout: 60_000,
     stdio: "pipe",
   }).trim();
 const json = (query) => JSON.parse(sql(query));
@@ -211,16 +212,18 @@ async function repairInBatches({ ada, stranger, organizationId }) {
     assert.deepEqual(foreign.heard, []);
   };
 
+  let before = snapshot();
   let noticesBefore = notices();
   assert.equal(fill("profile", 400), 400);
   assert.equal(fill("organization", 200), 200);
   const firstBatch = aliases();
+  assert.deepEqual(snapshot(), before);
   assert.equal(notices(), noticesBefore);
   assert.deepEqual(own.heard, []);
   await edit("between two batches");
   prove("Between two batches, a rename and a profile edit reach their reader and no stranger.");
 
-  const before = snapshot();
+  before = snapshot();
   noticesBefore = notices();
   assert.throws(() =>
     sql(`do $$ begin

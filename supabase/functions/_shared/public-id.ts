@@ -25,13 +25,13 @@ export function formatPublicId(
 
 export type PublicIdSelector = { id: string } | { publicId: string };
 
-const ALIAS = /^[a-z]+_[1-9A-HJ-NP-Za-km-z]{16}$/;
+const SHORT_ID = /^[a-z]+_[1-9A-HJ-NP-Za-km-z]{16}$/;
 
 export function parsePublicId(type: PublicIdType, value: unknown): PublicIdSelector | null {
   if (typeof value !== "string") return null;
   const prefix = `${type}_`;
   const prefixed = value.startsWith(prefix);
-  if (prefixed && ALIAS.test(value)) {
+  if (prefixed && SHORT_ID.test(value)) {
     return { publicId: value };
   }
   const uuid = prefixed ? value.slice(prefix.length) : value;
