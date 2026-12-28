@@ -1,13 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [ $# -gt 0 ]; then
+  echo "This script takes no arguments: it only protects main." >&2
+  exit 2
+fi
+
 cd "$(dirname "$0")/.."
 
 REPO=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
 RULESET="Protect main"
 GITHUB_ACTIONS_APP=15368
 
-if ! RULESET_ID=$(gh api "repos/$REPO/rulesets" --jq ".[] | select(.name == \"$RULESET\") | .id"); then
+if ! RULESET_ID=$(gh api "repos/$REPO/rulesets?includes_parents=false" --jq ".[] | select(.name == \"$RULESET\") | .id"); then
   echo "main of $REPO is not protected. A private repo needs GitHub Pro or Team for rulesets." >&2
   exit 1
 fi
@@ -55,7 +60,7 @@ JSON
 echo "main of $REPO only takes a squash merge with green Web CI."
 
 if gh api -X PATCH "repos/$REPO/code-scanning/default-setup" -f state=configured -f query_suite=default --silent; then
-  echo "CodeQL is on."
+  echo "CodeQL setup requested."
 else
-  echo "CodeQL is off. A private repo needs GitHub Code Security for it." >&2
+  echo "CodeQL setup failed: see the error above. A private repo needs an organization with GitHub Code Security." >&2
 fi
