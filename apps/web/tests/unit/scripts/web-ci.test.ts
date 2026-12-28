@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, matchesGlob } from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
@@ -259,6 +260,14 @@ describe("Web CI", () => {
   it("checks the import boundaries of every app", () => {
     const { scripts } = JSON.parse(read("package.json")) as { scripts: Record<string, string> };
     expect(scripts["depcruise:check"]).toMatch(/ apps packages$/);
+  });
+
+  it("reads TypeScript files when it checks the import boundaries", () => {
+    const info = execFileSync(join(ROOT, "node_modules/.bin/depcruise"), ["--info"], {
+      cwd: ROOT,
+      encoding: "utf8",
+    });
+    expect(stripVTControlCharacters(info)).toMatch(/✔ \.ts\n\s*✔ \.tsx\n/);
   });
 
   it("tests the protection hook again when it changes", () => {
