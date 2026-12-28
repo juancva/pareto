@@ -354,11 +354,12 @@ jobs:
         run: |
           test "$PUBLISHABLE_KEY" = "$LOCAL_PUBLISHABLE_KEY"
           export SUPABASE_SERVICE_ROLE_KEY="$SECRET_KEY" PORT="$APP_PORT"
+          mkdir -p apps/web/test-results
           curl -sS --max-time 30 -o /dev/null -w '%{http_code}' "$API_URL/functions/v1/send-email-hook" | grep -qx 405 &
           warmup=$!
           pnpm --filter @repo/web build --experimental-build-mode generate
           wait "$warmup"
-          pnpm --filter @repo/web start &
+          pnpm --filter @repo/web start > apps/web/test-results/server.log 2>&1 &
           curl -sSf --retry 60 --retry-delay 1 --retry-connrefused -o /dev/null "$APP_URL"
           build=$(curl -sS -o /dev/null -D - "$APP_URL/favicon.ico" | tr -d '\r' | sed -n 's/^x-build-id: //Ip')
           grep -rqF "${build:?the server names no build}" apps/web/.next/static
