@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { rpc, reportError } = vi.hoisted(() => ({ rpc: vi.fn(), reportError: vi.fn() }));
 
-vi.mock("server-only", () => ({}));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceClient: () => ({ rpc }) }));
 vi.mock("@/lib/observability", () => ({ reportError }));

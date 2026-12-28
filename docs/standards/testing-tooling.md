@@ -37,7 +37,7 @@ E2E also needs `agent-browser` on the PATH, in the version that `AGENT_BROWSER` 
 
 `ci`, `integration` and `e2e` are the three results that `main` requires. Each one only collects the jobs that do the work, and only on a PR to `main`: a new job goes in the `needs` of one of them, or its failure blocks nothing. They carry another name outside a PR to `main`, because GitHub would accept an older result of the same commit while the new one is not there yet. `scripts/protect-main.sh` makes the three required and asks GitHub to turn CodeQL on. Change the rules in that script, because running it replaces what someone changed on GitHub.
 
-A PR to `main` runs nothing again when, in the last 72 hours, a push to `dev` with exactly the same files passed on its first attempt and none failed. It cannot see a new runner, secret or image: after such a change, run the last Web CI of `dev` again, because a second attempt is never reused. So merge `main` into `dev`, wait for green there, and open the PR then. A push that changes only docs starts no Web CI, so its PR runs everything.
+A PR to `main` runs nothing again when, in the last 72 hours, a push to `dev` with exactly the same files passed on its first attempt and none failed. It cannot see a new runner, secret or image: after such a change, run the last Web CI of `dev` again, because a second attempt is never reused. So merge `main` into `dev`, wait for green there, and open the PR then. A push that changes only the docs in `paths-ignore` starts no Web CI, so its PR runs everything. Do not add a file there that a test reads.
 
 - GitHub bills every job of a private repo rounded up to a minute, so measure the wait and the billed minutes of a change together. Put a new check in the job that ends first; add a job or a shard only when the longest job is the one it shortens.
 - Vitest gives each runner whole files of about the same total size (`apps/web/tests/utils/shards-of-equal-size.ts`). When one runner takes much longer than the others, split its slowest file.
@@ -49,7 +49,7 @@ A PR to `main` runs nothing again when, in the last 72 hours, a push to `dev` wi
 - A test that passes only on retry is a failure. Find the cause; do not add `retry`. A flaky test you cannot fix gets `test.skip` and an issue.
 - A gated suite uses `requireSuiteEnv()` with `describe.skipIf`. It throws in CI when the flag is missing, so a badly configured job fails instead of passing with nothing run.
 - The `e2e` job runs `next start`, which means `NODE_ENV=production`. Set server variables on the step that starts the server. Email settings go in the `supabase/functions/.env` that the job writes, because the functions send every email.
-- Web CI runs for a change in any app or package, but the integration and E2E jobs test only `apps/web`: a second app adds its own.
+- Web CI runs for every change outside `paths-ignore`, but the integration and E2E jobs test only `apps/web`: a second app adds its own.
 
 ## Lint
 

@@ -6,23 +6,13 @@ on:
     types: [opened, synchronize, reopened, edited]
   push:
     branches: [dev]
-    paths:
-      - "apps/**"
-      - "packages/**"
-      - "supabase/**"
-      - ".claude/**"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
-      - "package.json"
-      - ".npmrc"
-      - "turbo.json"
-      - ".nvmrc"
-      - "scripts/**"
-      - "oxlint.config.mts"
-      - "knip.json"
-      - ".dependency-cruiser.cjs"
-      - "tsconfig.depcruise.json"
-      - ".github/workflows/**"
+    paths-ignore:
+      - "docs/standards/**"
+      - "docs/fork-guide.md"
+      - "README.md"
+      - "CODING_STANDARDS.md"
+      - "DESIGN.md"
+      - "GLOSSARY.md"
   workflow_dispatch:
 
 permissions:

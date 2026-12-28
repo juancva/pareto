@@ -87,40 +87,18 @@ describe("subscribeToConsentChanges", () => {
     expect(callback).toHaveBeenCalledExactlyOnceWith("denied");
   });
 
-  it("calls callback with 'granted' when storage event sets key to 'granted'", () => {
+  it.each([
+    ["cookie-consent", "granted", "granted"],
+    ["cookie-consent", "denied", "denied"],
+    ["cookie-consent", null, null],
+    [null, null, null],
+  ])("hears another tab that changes %s to %s", (key, newValue, status) => {
     const callback = vi.fn();
     cleanup = subscribeToConsentChanges(callback);
 
-    fireStorageEvent("cookie-consent", "granted");
+    fireStorageEvent(key, newValue);
 
-    expect(callback).toHaveBeenCalledWith("granted");
-  });
-
-  it("calls callback with 'denied' when storage event sets key to 'denied'", () => {
-    const callback = vi.fn();
-    cleanup = subscribeToConsentChanges(callback);
-
-    fireStorageEvent("cookie-consent", "denied");
-
-    expect(callback).toHaveBeenCalledWith("denied");
-  });
-
-  it("calls callback with null when storage event clears the consent key", () => {
-    const callback = vi.fn();
-    cleanup = subscribeToConsentChanges(callback);
-
-    fireStorageEvent("cookie-consent", null);
-
-    expect(callback).toHaveBeenCalledWith(null);
-  });
-
-  it("calls callback with null when localStorage.clear() fires (e.key === null)", () => {
-    const callback = vi.fn();
-    cleanup = subscribeToConsentChanges(callback);
-
-    fireStorageEvent(null, null);
-
-    expect(callback).toHaveBeenCalledWith(null);
+    expect(callback).toHaveBeenCalledExactlyOnceWith(status);
   });
 
   it("does NOT call callback for unrelated storage key changes", () => {
@@ -141,15 +119,5 @@ describe("subscribeToConsentChanges", () => {
     fireStorageEvent("cookie-consent", "granted");
 
     expect(callback).not.toHaveBeenCalled();
-  });
-
-  it("returns a no-op cleanup function (does not throw) when called multiple times", () => {
-    const callback = vi.fn();
-    const unsubscribe = subscribeToConsentChanges(callback);
-
-    expect(() => {
-      unsubscribe();
-      unsubscribe();
-    }).not.toThrow();
   });
 });

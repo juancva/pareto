@@ -28,10 +28,10 @@ const ACCESS: Record<string, Access> = {
     },
   },
   "apps/web/lib/admin/server-actions.ts generateRecoveryLinkAction": {
-    validInput: { email: "member@example.com" },
+    validInput: { userId: "00000000-0000-4000-8000-000000000001" },
   },
   "apps/web/lib/admin/server-actions.ts sendPasswordResetEmailAction": {
-    validInput: { email: "member@example.com" },
+    validInput: { userId: "00000000-0000-4000-8000-000000000001" },
   },
   "apps/web/lib/auth/check-shown-terms.ts checkShownTerms": {
     publicBecause:

@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import { extractStatusCode } from "./extract-status-code";
 
 describe("extractStatusCode", () => {
-  it("reads numeric status (RN adapter errors)", () => {
+  it("reads a numeric status", () => {
     expect(extractStatusCode(Object.assign(new Error("x"), { status: 413 }))).toBe(413);
   });
 

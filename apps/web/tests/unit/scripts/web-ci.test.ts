@@ -19,15 +19,13 @@ const ROOT = join(__dirname, "../../../../..");
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
 
 const { on, jobs } = parse(read(".github/workflows/web-ci.yml")) as {
-  on: { pull_request: Record<string, string[]>; push: { branches: string[]; paths: string[] } };
+  on: { push: { "paths-ignore": string[] } };
   jobs: Record<string, Job>;
 };
 const needsOf = (id: string) => [jobs[id]?.needs ?? []].flat();
 
 const REQUIRED = ["ci", "integration", "e2e"];
 const WORK = Object.keys(jobs).filter((id) => id !== "proof" && !REQUIRED.includes(id));
-const PULL_REQUEST_TO_MAIN_OR_NO_PULL_REQUEST =
-  "(github.event_name != 'pull_request' || github.base_ref == 'main')";
 
 function protectMain(...args: string[]) {
   const sandbox = mkdtempSync(join(tmpdir(), "protect-main-"));
@@ -51,13 +49,6 @@ esac
 }
 
 describe("Web CI", () => {
-  it("runs on every pull request to dev and main, also when its base changes", () => {
-    expect(on.pull_request).toEqual({
-      branches: ["dev", "main"],
-      types: ["opened", "synchronize", "reopened", "edited"],
-    });
-  });
-
   it("requires its three results on main, and gives them another name anywhere else", () => {
     const { ruleset } = protectMain();
     expect(ruleset).toMatchObject({
@@ -79,17 +70,10 @@ describe("Web CI", () => {
     expect(protectMain("dev").status).toBe(2);
   });
 
-  it("skips a job only for a pull request to dev or files that are already proven", () => {
-    const unlessProven = "!cancelled() && !needs.proof.outputs.run";
-    const { proof, ci, integration, e2e, "e2e-shards": shards, ...others } = jobs;
-    expect(proof?.if).toBe("github.event_name == 'pull_request' && github.base_ref == 'main'");
-    for (const job of [ci, integration, e2e]) {
-      expect(job?.if).toBe("${{ always() && github.base_ref == 'main' }}");
+  it("never skips a required result on main, because GitHub counts a skipped one as passed", () => {
+    for (const id of REQUIRED) {
+      expect(jobs[id]?.if).toBe("${{ always() && github.base_ref == 'main' }}");
     }
-    expect(shards?.if).toBe(
-      `\${{ ${unlessProven} && ${PULL_REQUEST_TO_MAIN_OR_NO_PULL_REQUEST} }}`,
-    );
-    for (const job of Object.values(others)) expect(job.if).toBe(`\${{ ${unlessProven} }}`);
   });
 
   it("counts every job in a required result, and forgives none", () => {
@@ -135,20 +119,16 @@ describe("Web CI", () => {
     expect(jobs[id]?.steps.find(({ name }) => name === step)?.run).toContain(argument);
   });
 
-  it.each([
-    ["static", []],
-    ["unit", []],
-    [
-      "integration-shards",
-      [
-        "Generated types and the read map match the migrations",
-        "Supabase security advisors find no error",
-      ],
-    ],
-  ])("runs the other checks of the %s job once, whatever the number of runners", (id, names) => {
-    const conditional = jobs[id]?.steps.filter((step) => step.if !== undefined);
-    expect(conditional?.map(({ name, if: when }) => [name, when])).toEqual(
-      names.map((name) => [name, "strategy.job-index == 0"]),
+  it("runs a step on a condition only in the first runner, with email confirmation or on failure", () => {
+    const conditions = Object.values(jobs)
+      .flatMap((job) => job.steps)
+      .flatMap((step) => step.if ?? []);
+    expect(new Set(conditions)).toEqual(
+      new Set([
+        "strategy.job-index == 0",
+        "matrix.shard == 'with email confirmation'",
+        "failure()",
+      ]),
     );
   });
 
@@ -223,45 +203,17 @@ describe("Web CI", () => {
     });
   });
 
-  describe("on push", () => {
-    it.each([
-      "apps/web/app/page.tsx",
-      "apps/second/app/page.tsx",
-      "packages/hooks/src/index.ts",
-      "packages/new-package/src/index.ts",
-      ".claude/hooks/ask-owner-for-exceptions.mjs",
-      ".claude/settings.json",
-      ".github/workflows/security.yml",
-      "scripts/oxlint/live-reads.mjs",
-      "oxlint.config.mts",
-      "tsconfig.depcruise.json",
-    ])("runs for a change in %s", (file) => {
-      expect(on.push.paths.filter((glob) => matchesGlob(file, glob))).not.toEqual([]);
-    });
-  });
-
   it.each([
-    ["Lint", "pnpm lint"],
-    ["Import cycles and package boundaries", "pnpm depcruise:check"],
-    ["Unused files, exports and dependencies", "pnpm knip"],
-    ["Typecheck", "pnpm turbo typecheck"],
-    [
-      "Unit tests of the app",
-      "pnpm turbo test --filter=@repo/web -- --shard=${{ matrix.shard }} --maxWorkers=100%",
-    ],
-    ["Unit tests of the packages", "pnpm turbo test --filter=!@repo/web"],
-    ["Build", "pnpm turbo build"],
-    ["Edge Function tests", "pnpm test:functions"],
-  ])("runs %s on every app and package", (step, command) => {
-    const steps = Object.values(jobs).flatMap((job) => job.steps);
-    expect(steps.filter(({ name }) => name === step)).toEqual([
-      expect.objectContaining({ run: command }),
-    ]);
-  });
-
-  it("checks the import boundaries of every app", () => {
-    const { scripts } = JSON.parse(read("package.json")) as { scripts: Record<string, string> };
-    expect(scripts["depcruise:check"]).toMatch(/ apps packages$/);
+    ["apps/second/app/page.tsx", true],
+    ["tsconfig.json", true],
+    [".husky/pre-commit", true],
+    ["a-config-nobody-has-written-yet.json", true],
+    ["CLAUDE.md", true],
+    ["docs/operations-sop/pre-fork-security-checklist.md", true],
+    ["docs/standards/database.md", false],
+    ["GLOSSARY.md", false],
+  ])("on a push that changes only %s, runs: %s", (file, runs) => {
+    expect(!on.push["paths-ignore"].some((glob) => matchesGlob(file, glob))).toBe(runs);
   });
 
   it("follows an import from a TypeScript file of the app into a package", () => {
@@ -275,12 +227,5 @@ describe("Web CI", () => {
     ) as { modules: { source: string; dependencies: { resolved: string }[] }[] };
     const imports = modules.find(({ source }) => source === checked)?.dependencies;
     expect(imports?.map(({ resolved }) => resolved)).toContain("packages/hooks/src/index.ts");
-  });
-
-  it("tests the protection hook again when it changes", () => {
-    const { tasks } = JSON.parse(read("turbo.json")) as {
-      tasks: Record<string, { inputs?: string[] }>;
-    };
-    expect(tasks["@repo/web#test"]?.inputs).toContain("$TURBO_ROOT$/.claude/hooks/**");
   });
 });

@@ -1,12 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-const {
-  mockIsObservabilityEnabled,
-  mockCaptureException,
-  mockPosthogClient,
-  mockGetPostHogServer,
-  mockCaptureExceptionServer,
-} = vi.hoisted(() => {
+const { mockIsObservabilityEnabled, mockCaptureException, mockPosthogClient } = vi.hoisted(() => {
   const mockCaptureException = vi.fn();
   const mockPosthogClient = {
     init: vi.fn(),
@@ -14,27 +8,10 @@ const {
     register: vi.fn(),
     captureException: mockCaptureException,
   };
-
-  const mockCaptureExceptionServer = vi.fn();
-  const mockGetPostHogServer = vi.fn(() => ({
-    captureExceptionImmediate: mockCaptureExceptionServer,
-  }));
-
-  return {
-    mockIsObservabilityEnabled: vi.fn(),
-    mockCaptureException,
-    mockPosthogClient,
-    mockGetPostHogServer,
-    mockCaptureExceptionServer,
-  };
+  return { mockIsObservabilityEnabled: vi.fn(), mockCaptureException, mockPosthogClient };
 });
 
 import { setConsentStatus } from "@/lib/consent";
-
-vi.mock("./environment", () => ({
-  getEnvironment: () => "production",
-  isObservabilityEnabled: mockIsObservabilityEnabled,
-}));
 
 vi.mock("@/lib/observability/environment", () => ({
   getEnvironment: () => "production",
@@ -43,10 +20,6 @@ vi.mock("@/lib/observability/environment", () => ({
 
 vi.mock("posthog-js", () => ({
   default: mockPosthogClient,
-}));
-
-vi.mock("@/lib/observability/posthog-server", () => ({
-  getPostHogServer: mockGetPostHogServer,
 }));
 
 import { reportError } from "@/lib/observability";
@@ -60,13 +33,13 @@ describe("when observability is disabled", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockIsObservabilityEnabled.mockReturnValue(false);
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+    setConsentStatus("granted");
   });
 
-  it("reportError does not call any PostHog method", async () => {
-    reportError(new Error("silent error"));
-    await new Promise((r) => setTimeout(r, 0));
+  it("reportError sends nothing, even with a key and consent", async () => {
+    await reportError(new Error("silent error"));
     expect(mockCaptureException).not.toHaveBeenCalled();
-    expect(mockCaptureExceptionServer).not.toHaveBeenCalled();
   });
 });
 

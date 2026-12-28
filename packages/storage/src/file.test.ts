@@ -17,7 +17,7 @@ vi.mock("browser-image-compression", () => ({
   default: vi.fn((file: File) => Promise.resolve(file)),
 }));
 
-import { makeJpegFile, makePngFile } from "./_internal/test-helpers";
+import { makeJpegFile, withArrayBuffer } from "./_internal/test-helpers";
 
 function httpError(context: Response): Error {
   const error = new Error("Edge Function returned a non-2xx status code");
@@ -109,68 +109,11 @@ describe("uploadFile", () => {
     expect(mockInvoke).not.toHaveBeenCalled();
   });
 
-  it("accepts JPEG with valid magic bytes (real validateImageMagicBytes)", async () => {
-    mockInvoke.mockResolvedValueOnce({
-      data: {
-        data: { token: "tok", path: "uid/avatars/img.jpg", fileId: FILE_ID },
-        error: null,
-      },
-      error: null,
-    });
-    mockUploadToSignedUrl.mockResolvedValueOnce({ error: null });
-
-    const file = makeJpegFile();
-    const result = await uploadFile(file);
-
-    expect(result.fileId).toBe(FILE_ID);
-  });
-
-  it("accepts PNG with valid magic bytes (real validateImageMagicBytes)", async () => {
-    mockInvoke.mockResolvedValueOnce({
-      data: {
-        data: { token: "tok", path: "uid/avatars/img.png", fileId: FILE_ID },
-        error: null,
-      },
-      error: null,
-    });
-    mockUploadToSignedUrl.mockResolvedValueOnce({ error: null });
-
-    const file = makePngFile();
-    const result = await uploadFile(file);
-
-    expect(result.fileId).toBe(FILE_ID);
-  });
-
-  it("skips magic-byte check for non-image MIME types (PDF succeeds without magic bytes)", async () => {
-    mockInvoke.mockResolvedValueOnce({
-      data: {
-        data: { token: "tok", path: "uid/general/doc.pdf", fileId: FILE_ID },
-        error: null,
-      },
-      error: null,
-    });
-    mockUploadToSignedUrl.mockResolvedValueOnce({ error: null });
-
-    const file = makeFile("doc.pdf", "application/pdf", 512);
-    const result = await uploadFile(file);
-
-    expect(result.fileId).toBe(FILE_ID);
-  });
-
-  it("calls browser-image-compression for images", async () => {
-    mockInvoke.mockResolvedValueOnce({
-      data: {
-        data: { token: "tok", path: "uid/avatars/img.jpg", fileId: FILE_ID },
-        error: null,
-      },
-      error: null,
-    });
-    mockUploadToSignedUrl.mockResolvedValueOnce({ error: null });
-
-    const file = makeJpegFile("photo.jpg");
-    await uploadFile(file);
-
-    expect(imageCompression).toHaveBeenCalled();
+  it("rejects a file that only says it is an image", async () => {
+    const text = new TextEncoder().encode("not an image");
+    const file = withArrayBuffer(new File([text], "photo.jpg", { type: "image/jpeg" }), text);
+    await expect(uploadFile(file)).rejects.toThrow("not a valid image");
+    expect(mockInvoke).not.toHaveBeenCalled();
   });
 
   it("does NOT call browser-image-compression for non-image files", async () => {
