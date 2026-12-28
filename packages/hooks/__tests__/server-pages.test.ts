@@ -7,6 +7,7 @@ import {
   ADA,
   MINUTE,
   openScreen,
+  openSettings,
   SECOND,
   signIn,
   startSupabase,
@@ -120,6 +121,27 @@ describe("the server parts of the visible page", () => {
       expect(refreshPage).toHaveBeenCalledOnce();
     },
   );
+
+  it("stay as they are after a new release, because Next would reload the page and lose unsaved text, while the queries stay live", async () => {
+    vi.stubEnv("NEXT_PUBLIC_BUILD_ID", "build-1");
+    let serverBuild = "build-1";
+    supabase.appServerAnswers = async () =>
+      new Response(null, { headers: { "X-Build-Id": serverBuild } });
+    await signIn();
+    const { shown } = openSettings();
+    await wait(3 * SECOND);
+    refreshPage.mockClear();
+    supabase.notice("public", "app_settings");
+    await wait(3 * SECOND);
+    expect(refreshPage).toHaveBeenCalledOnce();
+
+    serverBuild = "build-2";
+    supabase.settingValue = "second";
+    supabase.notice("public", "app_settings");
+    await wait(10 * MINUTE);
+    expect(refreshPage).toHaveBeenCalledOnce();
+    expect(shown()).toBe("second of user-1");
+  });
 
   it("refresh in an app without the file that the check asks for", async () => {
     await openPage();

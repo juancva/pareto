@@ -159,3 +159,12 @@ describe("the database of a preview build", () => {
     await expect(build("production", "https://prodref.supabase.co")).resolves.toBeDefined();
   });
 });
+
+describe("next.config build", () => {
+  it("tells an open page which build the server runs, with the value written in its own code", async () => {
+    const build = nextConfig.env?.NEXT_PUBLIC_BUILD_ID;
+    const response = await responseFor({ url: "https://app.example.com/favicon.ico", nextConfig });
+    expect(build).toBeTruthy();
+    expect(response.headers.get("X-Build-Id")).toBe(build);
+  });
+});

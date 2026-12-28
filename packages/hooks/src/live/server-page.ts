@@ -13,10 +13,11 @@ export function useRefreshServerPage(): () => void {
 
 const LIGHT_ADDRESS = "/favicon.ico";
 
-async function serverAnswers(): Promise<boolean> {
+async function serverAnswersFromThisBuild(): Promise<boolean> {
   try {
-    const { status } = await fetch(LIGHT_ADDRESS, { method: "HEAD", cache: "no-store" });
-    return status < 500;
+    const { status, headers } = await fetch(LIGHT_ADDRESS, { method: "HEAD", cache: "no-store" });
+    const serverBuild = headers.get("X-Build-Id");
+    return status < 500 && (!serverBuild || serverBuild === process.env.NEXT_PUBLIC_BUILD_ID);
   } catch {
     return false;
   }
@@ -28,7 +29,7 @@ export function keepServerPageCurrent(refresh: () => void) {
 
   const refreshWithoutLosingThePage = async () => {
     if (!focusManager.isFocused() || !onlineManager.isOnline()) return;
-    if ((await serverAnswers()) && !hasStopped) refresh();
+    if ((await serverAnswersFromThisBuild()) && !hasStopped) refresh();
   };
   const refreshIfPossible = () => void refreshWithoutLosingThePage();
   const timedRefresh = setInterval(refreshIfPossible, SERVER_PAGE_REFRESH_MS);
