@@ -45,6 +45,18 @@ These functions run only as the database operator. No migration changes a settin
 
 A sign-up or a new Organization never fails because of its short ID. When the random generator is missing, or five IDs in a row were taken, the row is saved without one and `system_logs` receives an error from `trigger.assign_public_id`. Repair the cause and run the fill functions.
 
+### Activate and roll back the short IDs
+
+Rehearse first: from the repository root, `node apps/web/tests/operations/test-public-id-rollout.mjs` with Docker and Supabase CLI 3. It fills a copy of the previous schema with synthetic people, applies the migrations, interrupts and resumes the repair, holds a sign-up and a first visit open across the check, and runs without the generator. It deletes the copy at the end.
+
+1. Apply the migrations. They change no existing row and send no Realtime notice.
+2. Deploy the Edge Functions and the web app, and verify that they read the three formats. Every build that can be a rollback target must read them too: a build from before the short IDs answers 404 to a short link.
+3. Run each fill function until it returns 0. A batch that fails leaves nothing behind, so run it again. Repairing changes no other column and notifies nobody.
+4. Check that `count_missing_public_ids()` returns zeros, and run `set_public_id_output('compact')`.
+5. Check again. The first check does not wait for a transaction that was still open, so a row that commits late can lack its short ID. It shows its UUID until you run the fill functions once more.
+
+To roll back, run `set_public_id_output('uuid')` or `set_public_id_output('prefixed_uuid')`. Nothing else is needed: short links that people saved keep working, and new rows keep receiving short IDs. Never drop the column or the registry `identity_private.issued_public_ids`, which is what stops an ID from being issued twice.
+
 ### Search by ID
 
 Admin user search and audit search treat text that looks like an ID as an ID: a UUID, or anything that starts with `user_` or `org_`. It matches exactly and is never searched as text, so a person whose name contains that ID does not appear.
