@@ -125,12 +125,13 @@ A test of an email flow reads the real email through Mailpit's API and follows i
 
 A new or changed screen needs these, cheapest first:
 
-| Level                                          | What it proves                                             | When it runs                                                                                         |
-| ---------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Typecheck and lint                             | The screen reads through an approved path                  | While you write, and every PR                                                                        |
-| Viewer test (`viewers.integration.test.ts`)    | Its tables announce to the right people and to nobody else | Every PR. A new read or table adds its cases ([supabase-rpc-rls.md](supabase-rpc-rls.md), section 6) |
-| Faked connection (`packages/hooks/__tests__/`) | Lost notices, reconnection, closed channels                | Every PR. It grows only when the connection changes                                                  |
-| Walk by hand                                   | It updates in front of a person, without flicker           | Only when the change is visible or touches the connection                                            |
+| Level                                          | What it proves                                                   | When it runs                                                                                         |
+| ---------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Typecheck and lint                             | The screen reads through an approved path                        | While you write, and every PR                                                                        |
+| Viewer test (`viewers.integration.test.ts`)    | Its tables announce to the right people and to nobody else       | Every PR. A new read or table adds its cases ([supabase-rpc-rls.md](supabase-rpc-rls.md), section 6) |
+| Faked connection (`packages/hooks/__tests__/`) | Lost notices, reconnection, closed channels                      | Every PR. It grows only when the connection changes                                                  |
+| Two real browsers (`live-name.spec.ts`)        | The whole path works, from one person's save to another's screen | Every push to `dev`. One path for the whole app, not one per screen                                  |
+| Walk by hand                                   | It updates in front of a person, without flicker                 | Only when the change is visible or touches the connection                                            |
 
 Do the walk in this order, because a save, a click, a tab switch and the timed refetch also read again:
 
