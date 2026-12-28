@@ -9,12 +9,14 @@ import { liveQueryOptions } from "../reads/live-query";
 
 export interface MyOrganization {
   id: string;
+  publicId: string | null;
   name: string;
   orgRole: OrgRole;
 }
 
 const myOrganizationSchema = z.object({
   id: z.string(),
+  public_id: z.string().nullable(),
   name: z.string(),
   org_role: z.enum(ORG_ROLES),
 });
@@ -30,7 +32,12 @@ export function myOrganizationsQueryOptions(
     staleTime: CACHE_TIERS.REALTIME,
     toData: (reply): MyOrganization[] =>
       parseReply(z.array(myOrganizationSchema), reply, "get_my_organizations").map(
-        ({ id, name, org_role }) => ({ id, name, orgRole: org_role }),
+        ({ id, public_id, name, org_role }) => ({
+          id,
+          publicId: public_id,
+          name,
+          orgRole: org_role,
+        }),
       ),
   });
 }

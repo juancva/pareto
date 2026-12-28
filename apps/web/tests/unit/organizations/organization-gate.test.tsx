@@ -13,15 +13,24 @@ vi.mock("@repo/hooks", async (original) => ({
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 
 import { organizationKeys } from "@repo/hooks";
+import type { PublicIdSelector } from "@repo/utils";
 import { NoOrganization } from "@/components/organizations/no-organization";
 import { OrganizationGate } from "@/components/organizations/organization-gate";
 
-const ACME = { id: "0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10", name: "Acme", orgRole: "member" };
+const ACME = {
+  id: "0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10",
+  publicId: "org_7YWHMfk9JZe1LMQ5",
+  name: "Acme",
+  orgRole: "member",
+};
 const NORTHWIND = {
   id: "5d0f7bb8-9d2c-4f0f-8b36-2f8f6a9a2f11",
+  publicId: "org_7YWHMfk9JZe1LMQ6",
   name: "Northwind",
   orgRole: "owner",
 };
+
+type MyOrganizationRow = Omit<typeof ACME, "publicId"> & { publicId: string | null };
 
 const refetch = vi.fn();
 const reads = (state: object) =>
@@ -33,7 +42,7 @@ const reads = (state: object) =>
     refetch,
     ...state,
   });
-const belongsTo = (data: (typeof ACME)[], isFetching = false) => reads({ data, isFetching });
+const belongsTo = (data: MyOrganizationRow[], isFetching = false) => reads({ data, isFetching });
 const FAILED_READS = [
   ["failed", { error: new Error("down") }],
   ["is waiting for a connection", { isPaused: true }],
@@ -47,8 +56,8 @@ const render = (screen: React.ReactElement) =>
     ),
   });
 
-const Screen = () => (
-  <OrganizationGate organizationId={ACME.id}>
+const Screen = ({ selector = { id: ACME.id } }: { selector?: PublicIdSelector }) => (
+  <OrganizationGate selector={selector}>
     <p>Inside</p>
   </OrganizationGate>
 );
@@ -65,6 +74,29 @@ describe("OrganizationGate", () => {
     render(<Screen />);
     expect(screen.getByText("Inside")).toBeInTheDocument();
     expect(document.cookie).toContain(`last_organization=${ACME.id}`);
+  });
+
+  it("opens the one its short ID names, and closes it like any other", () => {
+    belongsTo([NORTHWIND, ACME]);
+    const { rerender } = render(<Screen selector={{ publicId: ACME.publicId }} />);
+    expect(screen.getByText("Inside")).toBeInTheDocument();
+    expect(document.cookie).toContain(`last_organization=${ACME.id}`);
+    queryClient.setQueryData(organizationKeys.invitations(ACME.id), []);
+    belongsTo([NORTHWIND]);
+    rerender(<Screen selector={{ publicId: ACME.publicId }} />);
+    expect(
+      screen.getByRole("heading", { name: "You no longer have access to Acme" }),
+    ).toBeVisible();
+    expect(queryClient.getQueryData(organizationKeys.invitations(ACME.id))).toBeUndefined();
+  });
+
+  it("opens none when no organization of the person has the short ID", () => {
+    belongsTo([NORTHWIND, { ...ACME, publicId: null }]);
+    render(<Screen selector={{ publicId: ACME.publicId }} />);
+    expect(screen.queryByText("Inside")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "This organization is not available to you" }),
+    ).toBeVisible();
   });
 
   it("closes at once when the person is removed, and offers another organization", () => {

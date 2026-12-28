@@ -20,12 +20,23 @@ import { PublicIdOutputProvider } from "@/components/providers/public-id-output-
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
-const ACME = { id: "0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10", name: "Acme", orgRole: "member" };
-const OTHER = { id: "5d0f7bb8-9d2c-4f0f-8b36-2f8f6a9a2f11", name: "Other", orgRole: "owner" };
+const ACME = {
+  id: "0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10",
+  publicId: "org_7YWHMfk9JZe1LMQ5",
+  name: "Acme",
+  orgRole: "member",
+};
+const OTHER = {
+  id: "5d0f7bb8-9d2c-4f0f-8b36-2f8f6a9a2f11",
+  publicId: null,
+  name: "Other",
+  orgRole: "owner",
+};
 
 const WRITTEN: [PublicIdOutput, string][] = [
   ["prefixed_uuid", `/portal/o/org_${ACME.id}`],
   ["uuid", `/portal/o/${ACME.id}`],
+  ["compact", `/portal/o/${ACME.publicId}`],
 ];
 const OPENED = WRITTEN.map(([, root]) => root);
 
@@ -71,6 +82,9 @@ describe.each(WRITTEN)("the links of an open organization, written as %s", (outp
 it.each([
   "/portal/o/user_0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10",
   "/portal/o/acme",
+  "/portal/o/org_7YWHMfk9JZe1LMQ4",
+  "/portal/o/user_7YWHMfk9JZe1LMQ5",
+  "/portal/o/org_7ywhmfk9jze1lmq5",
   "/portal/o/org_11111111-1111-4111-8111-111111111111",
 ])("selects no organization at %s", (pathname) => {
   openAt(pathname, "prefixed_uuid");

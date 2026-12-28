@@ -34,17 +34,36 @@ describe("landing on /portal", () => {
     vi.clearAllMocks();
     lastVisited.value = undefined;
     settings.publicIdOutput = "prefixed_uuid";
-    rpc.mockResolvedValue({ data: ID, error: null });
+    rpc.mockImplementation(async (name: string) => ({
+      data:
+        name === "get_my_organizations"
+          ? [{ id: ID, public_id: "org_7YWHMfk9JZe1LMQ5", name: "Acme", org_role: "owner" }]
+          : ID,
+      error: null,
+    }));
   });
 
   it("opens the organization the database chose", async () => {
     lastVisited.value = ID;
     await expect(PortalPage()).rejects.toThrow(`redirect to /portal/o/org_${ID}`);
-    expect(rpc).toHaveBeenCalledExactlyOnceWith("open_my_organization", { p_last_visited: ID });
+    expect(rpc).toHaveBeenCalledWith("open_my_organization", { p_last_visited: ID });
   });
 
-  it("writes the address in the output the operator chose", async () => {
-    settings.publicIdOutput = "uuid";
+  it.each([
+    ["uuid", ID],
+    ["compact", "org_7YWHMfk9JZe1LMQ5"],
+  ])("writes the address as %s when the operator chose it", async (output, shown) => {
+    settings.publicIdOutput = output;
+    await expect(PortalPage()).rejects.toThrow(`redirect to /portal/o/${shown}`);
+  });
+
+  it("still opens it, by its UUID, when the list could not be read", async () => {
+    settings.publicIdOutput = "compact";
+    rpc.mockImplementation(async (name: string) =>
+      name === "get_my_organizations"
+        ? { data: null, error: { message: "down" } }
+        : { data: ID, error: null },
+    );
     await expect(PortalPage()).rejects.toThrow(`redirect to /portal/o/${ID}`);
   });
 
@@ -53,7 +72,7 @@ describe("landing on /portal", () => {
     async (value) => {
       lastVisited.value = value;
       await expect(PortalPage()).rejects.toThrow(`redirect to /portal/o/org_${ID}`);
-      expect(rpc).toHaveBeenCalledExactlyOnceWith("open_my_organization", {
+      expect(rpc).toHaveBeenCalledWith("open_my_organization", {
         p_last_visited: undefined,
       });
     },

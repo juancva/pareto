@@ -25,16 +25,20 @@ export default async function PortalPage() {
   const lastVisited = (await cookies()).get(LAST_ORGANIZATION_COOKIE)?.value;
   const supabase = await createClient();
   const { data: organizationId, error } = await supabase.rpc("open_my_organization", {
-    p_last_visited: parseOrganizationId(lastVisited ?? "") ?? undefined,
+    p_last_visited: parseOrganizationId(lastVisited ?? "")?.id,
   });
   if (error) throw failPage("portal/landing", error);
-  if (organizationId) {
-    const { publicIdOutput } = await getPublicAppSettings();
-    redirect(organizationRoot({ id: organizationId }, publicIdOutput));
-  }
 
   const queryClient = getQueryClient();
-  await queryClient.prefetchQuery(myOrganizationsQueryOptions(supabase));
+  const mine = myOrganizationsQueryOptions(supabase);
+  await queryClient.prefetchQuery(mine);
+  if (organizationId) {
+    const { publicIdOutput } = await getPublicAppSettings();
+    const organizations = queryClient.getQueryData(mine.queryKey);
+    const opened = organizations?.find(({ id }) => id === organizationId);
+    redirect(organizationRoot(opened ?? { id: organizationId }, publicIdOutput));
+  }
+
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
       <NoOrganization />

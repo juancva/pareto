@@ -15,14 +15,15 @@ interface OrganizationLayoutProps {
 
 export default async function OrganizationLayout({ children, params }: OrganizationLayoutProps) {
   await requireActiveUser();
-  const organizationId = parseOrganizationId((await params).organizationId);
-  if (!organizationId) notFound();
+  const { organizationId } = await params;
+  const selector = parseOrganizationId(organizationId);
+  if (!selector) notFound();
   const queryClient = getQueryClient();
   await queryClient.prefetchQuery(myOrganizationsQueryOptions(await createClient()));
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <OrganizationGate key={organizationId} organizationId={organizationId}>
+      <OrganizationGate key={organizationId} selector={selector}>
         {children}
       </OrganizationGate>
     </HydrationBoundary>

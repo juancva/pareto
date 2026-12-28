@@ -9,6 +9,10 @@ export interface PublicResource {
   publicId?: string | null;
 }
 
+export type PublicIdSelector =
+  { id: string; publicId?: undefined } | { id?: undefined; publicId: string };
+
+const ALIAS = /^[a-z]+_[1-9A-HJ-NP-Za-km-z]{16}$/;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const isCanonicalUuid = (value: string) => value.length === 36 && UUID.test(value);
 
@@ -25,8 +29,15 @@ export function formatPublicId(
   return output === "compact" && publicId ? publicId : id;
 }
 
-export function parsePublicId(type: PublicIdType, value: string): string | null {
+export function parsePublicId(type: PublicIdType, value: string): PublicIdSelector | null {
   const prefix = `${type}_`;
-  const uuid = value.startsWith(prefix) ? value.slice(prefix.length) : value;
-  return isCanonicalUuid(uuid) ? uuid : null;
+  const prefixed = value.startsWith(prefix);
+  if (prefixed && value.length === prefix.length + 16 && ALIAS.test(value)) {
+    return { publicId: value };
+  }
+  const id = prefixed ? value.slice(prefix.length) : value;
+  return isCanonicalUuid(id) ? { id } : null;
 }
+
+export const isNamedBy = ({ id, publicId }: PublicResource, selector: PublicIdSelector) =>
+  selector.id === undefined ? publicId === selector.publicId : id === selector.id;

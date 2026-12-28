@@ -49,6 +49,7 @@ const FUNCTIONS: Record<string, Row> = {
     args: () => ({ p_file_id: UNKNOWN_ID, p_entity_type: "avatar", p_entity_id: UNKNOWN_ID }),
   },
   deactivate_user: { allowed: ADMIN, args: ({ ids }) => ({ p_user_id: ids.deactivated }) },
+  find_my_organization: { allowed: SIGNED_IN, args: ({ orgId }) => ({ p_id: orgId }) },
   get_admin_audit_logs: { allowed: ADMIN },
   get_admin_users: { allowed: ADMIN },
   get_all_legal_pages: { allowed: ADMIN },

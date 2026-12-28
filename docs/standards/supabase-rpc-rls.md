@@ -369,7 +369,7 @@ A refresh also needs the browser to ask the server. Next sends a static page wit
 When a screen starts reading a table, `viewers.integration.test.ts` and `change-notices.integration.test.ts` fail until it has:
 
 1. `who_hears_about_<table>(p_changed public.<table>[])`: everyone a screen shows those rows to, or whose access depends on them. It receives the rows before and after the change. Return only active people. Do not list columns: a new column must announce too.
-2. The triggers `announce_insert`, `announce_update` and `announce_delete`, for each statement, with the transition tables named `before_change` and `after_change`.
+2. The triggers `announce_insert`, `announce_update` and `announce_delete`, for each statement, with the transition tables named `before_change` and `after_change`. When a backfill of one column must stay silent, name that column as the argument of `announce_change` in `announce_update`: a row where it changed is left out, so let a guard refuse any other change together with it.
 3. The revokes from `PUBLIC`, `anon` and `authenticated`, and its line in `scripts/verify-post-squash-hardening.sql`.
 4. Cases in `apps/web/tests/utils/viewers/cases.ts`: insert, update and delete, one that changes each read, and each change that ends or returns access.
 

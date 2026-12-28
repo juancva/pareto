@@ -67,6 +67,8 @@ async function openCard() {
 }
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
+const cookieWritten = vi.spyOn(document, "cookie", "set");
+
 describe("InvitationCard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -83,7 +85,10 @@ describe("InvitationCard", () => {
     expect(screen.getByText(/ada@example.com invited you to be an admin/)).toBeInTheDocument();
 
     press("Accept invitation");
-    await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith(`/portal/o/org_${ID}`));
+    await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith("/portal"));
+    expect(cookieWritten).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining(`last_organization=${ID};`),
+    );
     expect(callsTo("answer_my_invitation")).toEqual([
       ["answer_my_invitation", { p_code: "c0de", p_accept: true }],
     ]);
@@ -96,6 +101,7 @@ describe("InvitationCard", () => {
     await openCard();
     press("Decline invitation");
     await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith("/portal"));
+    expect(cookieWritten).not.toHaveBeenCalled();
     expect(callsTo("answer_my_invitation")[0]?.[1]).toMatchObject({ p_accept: false });
   });
 

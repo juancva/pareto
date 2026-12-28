@@ -2,6 +2,7 @@ import {
   formatPublicId,
   parsePublicId,
   type PublicIdOutput,
+  type PublicIdSelector,
   type PublicResource,
 } from "@repo/utils";
 
@@ -33,10 +34,15 @@ export const organizationRoot = (organization: PublicResource, output: PublicIdO
 
 export const organizationPageOf = (root: string) => `${root}/organization`;
 
-export function openOrganization(pathname: string): { root: string; id: string } | null {
+interface OpenOrganization {
+  root: string;
+  selector: PublicIdSelector;
+}
+
+export function openOrganization(pathname: string): OpenOrganization | null {
   const [root, segment = ""] = /^\/portal\/o\/([^/]+)(?=\/|$)/.exec(pathname) ?? [];
-  const id = parseOrganizationId(segment);
-  return root && id ? { root, id } : null;
+  const selector = parseOrganizationId(segment);
+  return root && selector ? { root, selector } : null;
 }
 
 export const INVITATION_ROUTE = "/invitation";

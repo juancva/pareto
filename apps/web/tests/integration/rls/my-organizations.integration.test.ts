@@ -88,8 +88,15 @@ describe.skipIf(!RUN)("the organizations of a person (integration)", () => {
     const first = await createOrganization("A first one");
     await setMembership(service, first, idOf("ben"), "admin");
     const list = await listOf("ben");
-    expect(list[0]).toEqual({ id: first, name: `A first one ${first}`, org_role: "admin" });
-    expect(list).toContainEqual({ id: shared, name: `Shared ${shared}`, org_role: "member" });
+    expect(list[0]).toEqual({
+      id: first,
+      public_id: expect.stringMatching(/^org_/),
+      name: `A first one ${first}`,
+      org_role: "admin",
+    });
+    expect(list).toContainEqual(
+      expect.objectContaining({ id: shared, name: `Shared ${shared}`, org_role: "member" }),
+    );
     expect(await listOf("outsider")).toEqual([]);
   });
 

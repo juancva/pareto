@@ -8,12 +8,12 @@ import { useAnswerInvitation, useMyInvitation } from "@repo/hooks";
 import type { OrgRole } from "@repo/types/auth";
 
 import { FormAlert } from "@/components/form-alert";
-import { usePublicIdOutput } from "@/components/providers/public-id-output-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { authPageHref } from "@/lib/auth/auth-page-href";
 import { performLogout } from "@/lib/auth/logout";
-import { INVITATION_ROUTE, PORTAL_ROUTES, organizationRoot } from "@/lib/routes";
+import { rememberLastOrganization } from "@/lib/organizations/last-visited";
+import { INVITATION_ROUTE, PORTAL_ROUTES } from "@/lib/routes";
 
 interface InvitationCardProps {
   code: string;
@@ -28,7 +28,6 @@ const ROLE_OFFERED: Record<OrgRole, string> = {
 
 export function InvitationCard({ code, email }: InvitationCardProps) {
   const router = useRouter();
-  const output = usePublicIdOutput();
   const { mutate, isPending, isSuccess, error } = useAnswerInvitation();
   const [isSigningOut, setIsSigningOut] = useState(false);
   const isBusy = isPending || isSuccess;
@@ -41,10 +40,10 @@ export function InvitationCard({ code, email }: InvitationCardProps) {
     mutate(
       { code, accept },
       {
-        onSuccess: (organizationId) =>
-          router.replace(
-            organizationId ? organizationRoot({ id: organizationId }, output) : PORTAL_ROUTES.home,
-          ),
+        onSuccess: (joinedId) => {
+          if (joinedId) rememberLastOrganization(joinedId);
+          router.replace(PORTAL_ROUTES.home);
+        },
       },
     );
   };

@@ -6,14 +6,15 @@ export const SUPABASE_SECRET_KEY_RE = /\bsb_secret_[\w-]+/g;
 
 export const LINK_TOKEN_RE = /(?<=\btoken_hash=)["<]?[^\s&#"<>]+/gi;
 
-export const INVITATION_CODE_RE =
-  /(?:(?<![0-9a-f])|(?<=%[0-9a-f]{2}))[0-9a-f]{64}(?![0-9a-f])/gi;
+export const INVITATION_CODE_RE = /(?:(?<![0-9a-f])|(?<=%[0-9a-f]{2}))[0-9a-f]{64}(?![0-9a-f])/gi;
 
 export const CARD_LIKE_RE =
   /(?<![\w-])(?:\d{4}([ -]?)\d{4}\1\d{4}\1\d{4}|3[47]\d{2}([ -]?)\d{6}\2\d{5})(?!\w)/g;
 
 export const UUID_RE =
   /\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b/g;
+
+export const PUBLIC_ID_RE = /\b(?:user|org)_[1-9A-HJ-NP-Za-km-z]{16}\b/g;
 
 export const URL_QUERY_OR_FRAGMENT_RE =
   /(?<=\/[^\s?#"<>]*[?#])(?:(?!(?::\d+:\d+)?\)?(?:[\s"<>]|$))[^\s"<>])+/g;

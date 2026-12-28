@@ -490,6 +490,7 @@ export type Database = {
           deleted_by: string | null;
           id: string;
           name: string;
+          public_id: string | null;
           timezone: string | null;
           updated_at: string;
           updated_by: string | null;
@@ -502,6 +503,7 @@ export type Database = {
           deleted_by?: string | null;
           id?: string;
           name: string;
+          public_id?: string | null;
           timezone?: string | null;
           updated_at?: string;
           updated_by?: string | null;
@@ -513,6 +515,7 @@ export type Database = {
           deleted_by?: string | null;
           id?: string;
           name?: string;
+          public_id?: string | null;
           timezone?: string | null;
           updated_at?: string;
           updated_by?: string | null;
@@ -914,6 +917,7 @@ export type Database = {
       };
       custom_access_token_hook: { Args: { event: Json }; Returns: Json };
       deactivate_user: { Args: { p_user_id: string }; Returns: Json };
+      find_my_organization: { Args: { p_id?: string; p_public_id?: string }; Returns: Json };
       get_admin_audit_logs: {
         Args: {
           p_action?: string;

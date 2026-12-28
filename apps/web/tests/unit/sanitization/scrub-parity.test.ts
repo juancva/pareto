@@ -18,6 +18,7 @@ const dirtyPayload = () => ({
   message: `contact alice@example.com with ${JWT}`,
   path: `/admin/users/${UUID}`,
   user_id: UUID,
+  shared_link: "/portal/o/org_7YWHMfk9JZe1LMQ5/organization",
   queryKey: ["organizations", "invitation", INVITATION_CODE],
   queryHash: JSON.stringify(["organizations", "invitation", INVITATION_CODE]),
   returnTo: `/login?return-url=%2Finvitation%3Ftoken%3D${INVITATION_CODE}`,
@@ -81,6 +82,8 @@ describe("scrub parity: DB_POLICY vs POSTHOG_POLICY (same dirty payload)", () =>
   it("UUID divergence: PostHog REDACTS UUIDs (anti-enumeration)", () => {
     expect(ph.user_id).toBe("[redacted]");
     expect(ph.path).toBe("/admin/users/[redacted]");
+    expect(ph.shared_link).toBe("/portal/o/[redacted]/organization");
+    expect(db.shared_link).toBe("/portal/o/org_7YWHMfk9JZe1LMQ5/organization");
     expect(ph.nested.entity_id).toBe("[redacted]");
   });
 

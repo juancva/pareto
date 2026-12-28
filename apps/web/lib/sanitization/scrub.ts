@@ -4,6 +4,7 @@ import {
   INVITATION_CODE_RE,
   JWT_RE,
   LINK_TOKEN_RE,
+  PUBLIC_ID_RE,
   REFUSED_BY_POSTGRES_RE,
   SUPABASE_SECRET_KEY_RE,
   URL_CREDENTIAL_RE,
@@ -37,7 +38,7 @@ export const DB_POLICY: ScrubPolicy = {
 
 export const POSTHOG_POLICY: ScrubPolicy = {
   redactionToken: "[redacted]",
-  valuePatterns: [...SECRETS_AND_PERSONAL_DATA, UUID_RE],
+  valuePatterns: [...SECRETS_AND_PERSONAL_DATA, UUID_RE, PUBLIC_ID_RE],
   emailKeyMode: "redact",
   redactedKeys: ["ip"],
 };

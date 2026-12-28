@@ -15,8 +15,8 @@ describe("public IDs", () => {
     const native = organizationRoot({ id }, "uuid");
     expect([prefixed, native]).toEqual([`/portal/o/org_${id}`, `/portal/o/${id}`]);
     for (const root of [prefixed, native]) {
-      expect(openOrganization(`${root}/organization`)).toEqual({ root, id });
-      expect(openOrganization(root)).toEqual({ root, id });
+      expect(openOrganization(`${root}/organization`)).toEqual({ root, selector: { id } });
+      expect(openOrganization(root)).toEqual({ root, selector: { id } });
     }
     expect(openOrganization(`/portal/o/user_${id}/organization`)).toBeNull();
     expect(openOrganization("/portal/account")).toBeNull();
@@ -38,11 +38,23 @@ describe("public IDs", () => {
   );
 
   it("decodes only the expected type or a canonical legacy UUID", () => {
-    expect(parsePublicId("user", `user_${id}`)).toBe(id);
-    expect(parsePublicId("user", id)).toBe(id);
+    expect(parsePublicId("user", `user_${id}`)).toEqual({ id });
+    expect(parsePublicId("user", id)).toEqual({ id });
     expect(parsePublicId("user", `org_${id}`)).toBeNull();
     expect(parsePublicId("user", `user_${id.toUpperCase()}`)).toBeNull();
     expect(parsePublicId("user", `user_${id}/`)).toBeNull();
+  });
+
+  it.each([
+    ["the short ID of the type", "user_7YWHMfk9JZe1LMQ5", true],
+    ["another type", "org_7YWHMfk9JZe1LMQ5", false],
+    ["one character less", "user_7YWHMfk9JZe1LMQ", false],
+    ["one character more", "user_7YWHMfk9JZe1LMQ55", false],
+    ["an ambiguous character", "user_7YWHMfk9JZe1LMQ0", false],
+    ["an uppercase type", "USER_7YWHMfk9JZe1LMQ5", false],
+    ["a line break at the end", "user_7YWHMfk9JZe1LMQ5\n", false],
+  ])("reads %s only when it is exact", (_case, value, isRead) => {
+    expect(parsePublicId("user", value)).toEqual(isRead ? { publicId: value } : null);
   });
 
   it.each([id, `user_${id}`])("finds the same admin user from selector %s", (search) => {

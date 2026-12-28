@@ -23,7 +23,7 @@ export function toAdminUsersParams(state: AdminUsersUrlState): AdminUsersParams 
   return {
     page: state.page,
     pageSize: state["page-size"],
-    search: parsePublicId("user", state.search) ?? state.search,
+    search: parsePublicId("user", state.search)?.id ?? state.search,
     role: state.role,
     status: state.status,
     sortBy: state["sort-by"],

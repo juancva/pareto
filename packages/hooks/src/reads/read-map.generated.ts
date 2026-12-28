@@ -1,4 +1,8 @@
 export const READS = {
+  find_my_organization: {
+    tables: ["organization_members", "organizations", "profiles"],
+    refetchMs: 300000,
+  },
   get_admin_audit_logs: { tables: ["audit_logs", "profiles"], refetchMs: 300000 },
   get_admin_users: { tables: ["profiles"], refetchMs: 60000 },
   get_all_legal_pages: { tables: ["legal_pages", "profiles"], refetchMs: 300000 },

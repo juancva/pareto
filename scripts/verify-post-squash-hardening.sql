@@ -92,6 +92,7 @@ DECLARE
     'public.get_app_settings()',
     'public.get_organization_members(uuid, integer, integer, text)',
     'public.get_my_organizations()',
+    'public.find_my_organization(uuid, text)',
     'public.get_my_profile()',
     'public.update_my_profile(text, text, text, text, text, boolean, boolean, boolean, boolean)',
     'public.update_organization_name(uuid, text)',
