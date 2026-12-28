@@ -46,7 +46,7 @@ beforeEach(() => {
   mockLogError.mockResolvedValue(undefined);
 });
 
-import { getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
+import { FALLBACK_APP_NAME, getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
 
 const MOCK_SETTINGS = [
   { key: "app_name", value: "Pareto", is_public: true },
@@ -62,7 +62,7 @@ describe("getPublicAppSettings", () => {
 
       expect(result.raw).toEqual(MOCK_SETTINGS);
       expect(result.supportEmail).toBe("hello@pareto.dev");
-      expect(result.appName).toBe("Pareto");
+      expect(result.appName).toBe(FALLBACK_APP_NAME);
     });
 
     it("returns the full raw array from the RPC", async () => {
@@ -119,7 +119,7 @@ describe("getPublicAppSettings", () => {
       expect(result.appName).toBe("Acme Inc");
     });
 
-    it("falls back to 'Pareto' when app_name row is absent", async () => {
+    it("falls back to the name in the code when app_name row is absent", async () => {
       mockRpc.mockResolvedValue({
         data: [{ key: "support_email", value: "x@y.com", is_public: true }],
         error: null,
@@ -127,15 +127,15 @@ describe("getPublicAppSettings", () => {
 
       const result = await getPublicAppSettings();
 
-      expect(result.appName).toBe("Pareto");
+      expect(result.appName).toBe(FALLBACK_APP_NAME);
     });
 
-    it("falls back to 'Pareto' when raw array is empty", async () => {
+    it("falls back to the name in the code when raw array is empty", async () => {
       mockRpc.mockResolvedValue({ data: [], error: null });
 
       const result = await getPublicAppSettings();
 
-      expect(result.appName).toBe("Pareto");
+      expect(result.appName).toBe(FALLBACK_APP_NAME);
     });
   });
 
@@ -150,7 +150,7 @@ describe("getPublicAppSettings", () => {
 
     const result = await getPublicAppSettings();
 
-    expect(result.appName).toBe("Pareto");
+    expect(result.appName).toBe(FALLBACK_APP_NAME);
     expect(result.supportEmail).toBe("support@example.com");
   });
 
@@ -167,7 +167,7 @@ describe("getPublicAppSettings", () => {
 
       expect(result.raw).toEqual([]);
       expect(result.supportEmail).toBe("support@example.com");
-      expect(result.appName).toBe("Pareto");
+      expect(result.appName).toBe(FALLBACK_APP_NAME);
     });
 
     it("calls logError when RPC returns an error", async () => {

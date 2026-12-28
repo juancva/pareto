@@ -88,7 +88,7 @@ function makeWrapper(onError?: (error: Error) => void) {
   return { Wrapper, queryClient };
 }
 
-describe("the App Role in the session, after a notice about profiles (ADR-0129)", () => {
+describe("the App Role in the session, after a notice about profiles", () => {
   const rawProfile = (appRole: "admin" | "standard") => ({
     id: "user-123",
     email: "user@example.com",

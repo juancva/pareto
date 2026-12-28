@@ -4,8 +4,7 @@
     "ask": [
       "Edit(/packages/hooks/src/reads/exceptions.ts)",
       "Edit(/packages/hooks/src/reads/authorization-callers.ts)"
-    ],
-    "additionalDirectories": ["~/.claude/skills"]
+    ]
   },
   "hooks": {
     "PreToolUse": [
