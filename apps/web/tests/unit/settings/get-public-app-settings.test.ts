@@ -62,7 +62,7 @@ describe("getPublicAppSettings", () => {
 
       expect(result.raw).toEqual(MOCK_SETTINGS);
       expect(result.supportEmail).toBe("hello@pareto.dev");
-      expect(result.appName).toBe(FALLBACK_APP_NAME);
+      expect(result.appName).toBe("Pareto");
     });
 
     it("returns the full raw array from the RPC", async () => {
