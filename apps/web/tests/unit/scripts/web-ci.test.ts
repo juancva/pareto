@@ -143,8 +143,6 @@ describe("Web CI", () => {
       [
         "Generated types and the read map match the migrations",
         "Supabase security advisors find no error",
-        "The permissions check passes on the migrations",
-        "The same check fails on storage policies that leak files",
       ],
     ],
   ])("runs the other checks of the %s job once, whatever the number of runners", (id, names) => {

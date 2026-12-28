@@ -20,7 +20,7 @@ Server code that uses the service role may also read one row by key to decide ac
 
 - **One policy for each operation**, never `FOR ALL`. Postgres joins two policies for the same operation with `OR`, so each one opens the table alone. Look at the existing ones first: `SELECT policyname, cmd, qual, with_check FROM pg_policies WHERE tablename = '<table>'`.
 - **Few and simple policies.** One that is too strict fails in silence: HTTP 200 and 0 rows. Test a user who may and one who may not: [testing-tooling.md](testing-tooling.md), "RLS and RPC tests".
-- **Wrap the actor in a `SELECT`:** `user_id = (SELECT public.get_my_actor_id())` runs once for each statement, and without the `SELECT` once for each row. Never use `auth.uid()`: it is the id of the login, not of the Profile, and `scripts/verify-post-squash-hardening.sql` rejects it.
+- **Wrap the actor in a `SELECT`:** `user_id = (SELECT public.get_my_actor_id())` runs once for each statement, and without the `SELECT` once for each row. Never use `auth.uid()`: it is the id of the login, not of the Profile, and `policy-rules.integration.test.ts` rejects it.
 - **Ask a helper function**, such as `is_admin()`, and never repeat its lookup in a policy.
 - **Filter soft-deleted rows in the `SELECT` policy**, so no caller can forget it.
 - **`NULL = anything` is `NULL`**, which denies, but it leaks through `OR` and negation. Make state and permission columns `NOT NULL`, or use `COALESCE(flag, false)`.
@@ -181,10 +181,11 @@ When a screen starts reading a table, `viewers.integration.test.ts` and `change-
 
 1. `who_hears_about_<table>(p_changed public.<table>[])`: everyone a screen shows those rows to, or whose access depends on them. It receives the rows before and after the change. Return only active people. Do not list columns: a new column must announce too.
 2. The triggers `announce_insert`, `announce_update` and `announce_delete`, for each statement, with the transition tables named `before_change` and `after_change`.
-3. The revokes from `PUBLIC`, `anon` and `authenticated`, and its line in `scripts/verify-post-squash-hardening.sql`. A new topic also needs its policy in the `b_topic_policies` list there, in alphabetical order.
-4. Cases in `apps/web/tests/utils/viewers/cases.ts`: insert, update and delete, one that changes each read, and each change that ends or returns access.
+3. Cases in `apps/web/tests/utils/viewers/cases.ts`: insert, update and delete, one that changes each read, and each change that ends or returns access.
 
-Copy the newest migration that creates a `who_hears_about_*` function. An error in that function never cancels the save: it goes to `system_logs`, with the source `trigger.announce_change`.
+A new topic also needs its policy on `realtime.messages`, and its name in `policy-rules.integration.test.ts`.
+
+Copy a `who_hears_about_*` function and its triggers from `supabase/migrations/20260101001000_realtime.sql`. An error in that function never cancels the save: it goes to `system_logs`, with the source `trigger.announce_change`.
 
 ### Known limits
 
