@@ -10,6 +10,7 @@ interface Job {
   name: string;
   if?: string;
   needs?: string | string[];
+  strategy?: { matrix: { shard: string[] } };
   steps: { name: string; run?: string; if?: string; "continue-on-error"?: boolean }[];
   "continue-on-error"?: boolean;
 }
@@ -114,6 +115,17 @@ describe("Web CI", () => {
       });
       expect(status === 0).toBe(passes);
     }
+  });
+
+  it.each([
+    ["unit", "Unit tests of the app", "--shard=${{ matrix.shard }}"],
+    ["integration-shards", "Integration tests", "--shard=${{ matrix.shard }}"],
+    ["e2e-shards", "E2E tests", '--shard="$SHARD"'],
+  ])("gives the %s job every part of its suite", (id, step, argument) => {
+    const parts = jobs[id]?.strategy?.matrix.shard.filter((shard) => shard.includes("/")) ?? [];
+    expect(parts).toEqual(parts.map((_, at) => `${at + 1}/${parts.length}`));
+    expect(parts).not.toEqual([]);
+    expect(jobs[id]?.steps.find(({ name }) => name === step)?.run).toContain(argument);
   });
 
   describe("on push", () => {
