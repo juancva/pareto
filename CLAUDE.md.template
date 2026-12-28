@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Where things are
 
-- How to build here: `PROJECT_STANDARDS.md`, the index of `docs/standards/`.
+- How to build here: `CODING_STANDARDS.md`, the index of `docs/standards/`.
 - Which module to imitate: `docs/standards/canonical-modules.md`.
 - Domain words: `GLOSSARY.md`. Replace the template's terms with yours.
 - Tokens and look: `DESIGN.md`.

@@ -7,7 +7,7 @@ paths:
 
 **Policy:** mutable data NEVER travels as a static RSC prop into a client component. A server component that fetches a mutable listed entity either seeds the canonical hook's cache (Mechanism A "Live Query": prefetch/setQueryData + HydrationBoundary) or stays RSC-pure and reads with `readForServerPage` (Mechanism B "Live Refresh"). Never both for the same UI.
 
-Standard (SSoT): `PROJECT_STANDARDS.md` (`supabase-rpc-rls`) ("RSC boundary" section), which also defines both mechanisms.
+Standard (SSoT): `CODING_STANDARDS.md` (`supabase-rpc-rls`) ("RSC boundary" section), which also defines both mechanisms.
 
 ## Trigger
 
@@ -44,6 +44,6 @@ Fix (pick ONE):
 
 ## Reference
 
-- Standard: `PROJECT_STANDARDS.md` (`supabase-rpc-rls`) (RSC boundary section)
-- Data fetching: `PROJECT_STANDARDS.md` (`data-fetching`)
+- Standard: `CODING_STANDARDS.md` (`supabase-rpc-rls`) (RSC boundary section)
+- Data fetching: `CODING_STANDARDS.md` (`data-fetching`)
 - Exemplars: `docs/standards/canonical-modules.md` (the two "Live data" rows)

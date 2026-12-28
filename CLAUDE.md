@@ -14,7 +14,7 @@ Built for SaaS, marketplaces, internal tools, admin dashboards, portals, communi
 
 | Need                                | Read                                                                                                                         |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| How to build in this stack          | [PROJECT_STANDARDS.md](PROJECT_STANDARDS.md), the index of `docs/standards/`                                                 |
+| How to build in this stack          | [CODING_STANDARDS.md](CODING_STANDARDS.md), the index of `docs/standards/`                                                   |
 | Words of the domain                 | [GLOSSARY.md](GLOSSARY.md), before you name anything                                                                         |
 | Why it is this way                  | `docs/adr/`. Decisions are not debated again; a new one replaces an old one                                                  |
 | Tokens, look, rebranding            | [DESIGN.md](DESIGN.md)                                                                                                       |
