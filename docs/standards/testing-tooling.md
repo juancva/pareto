@@ -42,7 +42,7 @@ A PR to `main` runs nothing again when, in the last 72 hours, a push to `dev` wi
 - Vitest gives each runner whole files of about the same total size (`apps/web/tests/utils/shards-of-equal-size.ts`). When one runner takes much longer than the others, split its slowest file.
 - Supabase starts from its slim images with Docker in memory. Migrations and seed always run from zero: do not cache a database.
 - To try another runner, such as Blacksmith, set the repository variable `CI_RUNNER`. Blacksmith needs the repo in a GitHub organization. Runners of your own must be new for each job, with no access to a private network, because a pull request runs its code there.
-- The version after a pinned action (`# v7.0.1`) is not a comment to clean: zizmor compares it with the commit.
+- The version after a pinned action (`# v7.0.1`) is not a comment to clean: zizmor compares it with the commit. Dependabot opens one PR to `dev` each month that moves both. It reads its settings only from `main`.
 
 - A test that passes only on retry is a failure. Find the cause; do not add `retry`. A flaky test you cannot fix gets `test.skip` and an issue.
 - A gated suite uses `requireSuiteEnv()` with `describe.skipIf`. It throws in CI when the flag is missing, so a badly configured job fails instead of passing with nothing run.
