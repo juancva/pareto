@@ -83,8 +83,9 @@ describe("Web CI", () => {
     const unlessProven = "!cancelled() && !needs.proof.outputs.run";
     const { proof, ci, integration, e2e, "e2e-shards": shards, ...others } = jobs;
     expect(proof?.if).toBe("github.event_name == 'pull_request' && github.base_ref == 'main'");
-    expect([ci?.if, integration?.if]).toEqual(["always()", "always()"]);
-    expect(e2e?.if).toBe(`\${{ always() && ${PULL_REQUEST_TO_MAIN_OR_NO_PULL_REQUEST} }}`);
+    for (const job of [ci, integration, e2e]) {
+      expect(job?.if).toBe("${{ always() && github.base_ref == 'main' }}");
+    }
     expect(shards?.if).toBe(
       `\${{ ${unlessProven} && ${PULL_REQUEST_TO_MAIN_OR_NO_PULL_REQUEST} }}`,
     );
@@ -121,7 +122,6 @@ describe("Web CI", () => {
   });
 
   it.each([
-    ["unit", "Unit tests of the app", "--shard=${{ matrix.shard }}"],
     ["integration-shards", "Integration tests", "--shard=${{ matrix.shard }}"],
     ["e2e-shards", "E2E tests", '--shard="$SHARD"'],
   ])("gives the %s job every part of its suite", (id, step, argument) => {
@@ -132,6 +132,20 @@ describe("Web CI", () => {
       expect(jobs[id]?.strategy?.matrix.shard).toContain("with email confirmation");
     }
     expect(jobs[id]?.steps.find(({ name }) => name === step)?.run).toContain(argument);
+  });
+
+  it("runs the database checks once, whatever the number of runners", () => {
+    const steps = jobs["integration-shards"]?.steps ?? [];
+    expect(
+      steps.filter((step) => step.if !== undefined).map(({ name, if: when }) => [name, when]),
+    ).toEqual(
+      [
+        "Generated types and the read map match the migrations",
+        "Supabase security advisors find no error",
+        "The permissions check passes on the migrations",
+        "The same check fails on storage policies that leak files",
+      ].map((name) => [name, "strategy.job-index == 0"]),
+    );
   });
 
   describe("a pull request to main", () => {
@@ -226,7 +240,7 @@ describe("Web CI", () => {
     ["Import cycles and package boundaries", "pnpm depcruise:check"],
     ["Unused files, exports and dependencies", "pnpm knip"],
     ["Typecheck", "pnpm turbo typecheck"],
-    ["Unit tests of the app", "pnpm turbo test --filter=@repo/web -- --shard=${{ matrix.shard }}"],
+    ["Unit tests of the app", "pnpm turbo test --filter=@repo/web"],
     ["Unit tests of the packages", "pnpm turbo test --filter=!@repo/web"],
     ["Build", "pnpm turbo build"],
   ])("runs %s on every app and package", (step, command) => {
