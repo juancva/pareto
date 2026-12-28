@@ -4,6 +4,8 @@ import { runSqlLocally } from "../run-sql";
 import { READ_CALLS, type Person, type Step, type ViewerCase } from "./cases";
 
 const PROBE = readFileSync(resolve(__dirname, "probe.sql"), "utf8");
+const FIND_ROWS_BY_INDEX =
+  "set local enable_mergejoin = off; set local enable_seqscan = off;";
 const OPERATIONS = ["INSERT", "UPDATE", "DELETE"] as const;
 
 export type Reads = Record<string, { tables: readonly string[] }>;
@@ -34,6 +36,7 @@ export function inViewerTest(sql: string, reads: Reads): string {
     \\set QUIET on
     set client_min_messages = error;
     begin isolation level repeatable read;
+    ${FIND_ROWS_BY_INDEX}
     \\o /dev/null
     ${PROBE}
     select probe.record_changes_of(${quoteSql(tablesOf(reads))});
