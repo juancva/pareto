@@ -205,6 +205,10 @@ WHERE u.email IN ('admin@example.com', 'owner@example.com', 'member@example.com'
    OR u.email LIKE 'bulk-%@example.com'
 ON CONFLICT (issuer_key, subject) DO NOTHING;
 
+UPDATE public.profiles
+SET public_id = identity_private.issue_public_id('user')
+WHERE public_id IS NULL;
+
 SET session_replication_role = 'origin';
 
 INSERT INTO legal_pages (slug, title, content_html, is_published, published_at, created_by, updated_by)

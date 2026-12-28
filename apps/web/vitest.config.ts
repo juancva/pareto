@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import path from "path";
 import { setLocalAddresses } from "./tests/utils/set-local-addresses";
 import { isSuiteOn } from "./tests/utils/suite-address";
+import { ShardsOfEqualSize } from "./tests/utils/shards-of-equal-size";
 
 const e2e = process.env.E2E === "1";
 if (isSuiteOn()) setLocalAddresses();
@@ -12,6 +13,7 @@ export default defineConfig({
   test: {
     environment: isSuiteOn() ? "node" : "jsdom",
     globals: true,
+    sequence: { sequencer: ShardsOfEqualSize },
     setupFiles: [e2e ? "./tests/e2e/global-setup.ts" : "./vitest.setup.ts"],
     pool: e2e ? "forks" : "threads",
     ...(e2e ? { maxWorkers: 2, hookTimeout: 40000, testTimeout: 60000 } : {}),

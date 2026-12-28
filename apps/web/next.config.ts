@@ -96,6 +96,7 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: "../..",
   },
+  typescript: { ignoreBuildErrors: process.env.TYPES_CHECKED_IN_ANOTHER_JOB === "true" },
   async redirects() {
     return [
       {

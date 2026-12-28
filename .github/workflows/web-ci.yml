@@ -32,37 +32,64 @@ concurrency:
 
 env:
   SUPABASE_CLI: "3.8.0"
+  SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
   DENO: "2.9.10"
   AGENT_BROWSER: "0.45.1"
   # GoTrue does not start without this value; it is a public placeholder, not a secret.
   SEND_EMAIL_HOOK_SECRET: "v1,whsec_cGFyZXRvLWNpLXBsYWNlaG9sZGVyLW5vdC1hLXJlYWwtc2VjcmV0LTAwMA=="
 
 jobs:
-  ci:
-    name: Lint, Typecheck, Test, Build
+  proof:
+    name: Same files already green on dev
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 15
-
-    env:
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-key-replaced-in-real-deploys' }}
-      NEXT_PUBLIC_OBSERVABILITY_ENABLED: "false"
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.find.outputs.run }}
 
     steps:
-      - name: Checkout repository
+      - name: Find a first-attempt green push to dev with exactly these files
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha)
+          since=$(date -u -d '3 days ago' +%F)
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/web-ci.yml/runs?branch=dev&event=push&status=success&created=%3E%3D$since&per_page=100" \
+            | jq -r --arg tree "$tree" '[.workflow_runs[] | select(.run_attempt == 1 and .head_commit.tree_id == $tree) | .html_url][0] // empty')
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "${run:-No green push to dev has these files: every check runs.}" >> "$GITHUB_STEP_SUMMARY"
+
+  static:
+    name: Lint and types
+    needs: proof
+    if: &unless-proven ${{ !cancelled() && !needs.proof.outputs.run }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+
+    steps:
+      - &checkout
+        name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Setup pnpm
+      - &pnpm
+        name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - name: Setup Node.js
+      - &node
+        name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: ".nvmrc"
           cache: "pnpm"
 
-      - name: Install dependencies
+      - &install
+        name: Install dependencies
         run: pnpm install --frozen-lockfile
 
       - name: Scope regression check
@@ -100,8 +127,45 @@ jobs:
       - name: Typecheck
         run: pnpm turbo typecheck
 
-      - name: Unit tests
-        run: pnpm turbo test
+  unit:
+    name: Unit tests (${{ matrix.shard }})
+    needs: proof
+    if: *unless-proven
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/3, 2/3, 3/3]
+
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *install
+
+      - name: Unit tests of the app
+        run: pnpm turbo test --filter=@repo/web -- --shard=${{ matrix.shard }}
+
+  build:
+    name: Build, packages and Edge Functions
+    needs: proof
+    if: *unless-proven
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+
+    env:
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'ci-placeholder-key-replaced-in-real-deploys' }}
+      NEXT_PUBLIC_OBSERVABILITY_ENABLED: "false"
+
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *install
+
+      - name: Unit tests of the packages
+        run: pnpm turbo test --filter=!@repo/web
 
       - name: Setup Deno
         uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
@@ -121,39 +185,28 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ci-placeholder-key-replaced-in-real-deploys
         run: pnpm turbo build
 
-  integration:
-    name: Integration tests (local Supabase)
+  database:
+    name: Database checks
+    needs: proof
+    if: *unless-proven
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 20
+    timeout-minutes: 10
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - *checkout
 
-      - name: Reserve the local Supabase ports
-        run: &reserve-ports |
+      - &reserve-ports
+        name: Reserve the local Supabase ports
+        run: |
           source scripts/local-ports.sh
           print_local_addresses supabase/config.toml >> "$GITHUB_ENV"
           ports=$(config_all_ports supabase/config.toml | paste -sd, -)
           reserved=$(cat /proc/sys/net/ipv4/ip_local_reserved_ports)
           sudo sysctl -w "net.ipv4.ip_local_reserved_ports=${reserved:+$reserved,}$ports"
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: ".nvmrc"
-          cache: "pnpm"
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Write the function env (ADR-0126)
-        run: &function-env |
+      - &function-env
+        name: Write the function env (ADR-0126)
+        run: |
           cat > supabase/functions/.env <<EOF
           SEND_EMAIL_HOOK_SECRET=${SEND_EMAIL_HOOK_SECRET}
           LOCAL_EMAIL_CAPTURE=true
@@ -165,8 +218,25 @@ jobs:
           ALLOWED_ORIGINS=${APP_URL}
           EOF
 
-      - name: Start Supabase (migrations + seed)
-        run: npx "supabase@$SUPABASE_CLI" start -x studio,logflare,vector
+      - &start-supabase
+        name: Start Supabase in the background (migrations + seed)
+        run: |
+          (
+            npx "supabase@$SUPABASE_CLI" start -x studio,logflare,vector
+            touch "$RUNNER_TEMP/supabase-is-up"
+          ) > "$RUNNER_TEMP/supabase.log" 2>&1 &
+          echo "SUPABASE_START=$!" >> "$GITHUB_ENV"
+
+      - *pnpm
+      - *node
+      - *install
+
+      - &wait-for-supabase
+        name: Wait for Supabase and read its keys
+        run: |
+          tail --pid="$SUPABASE_START" -n +1 -f "$RUNNER_TEMP/supabase.log"
+          test -f "$RUNNER_TEMP/supabase-is-up"
+          npx "supabase@$SUPABASE_CLI" status -o env | grep -E '^(SECRET_KEY|PUBLISHABLE_KEY|API_URL)=' | tr -d '"' >> "$GITHUB_ENV"
 
       - name: Generated types and the read map match the migrations
         run: |
@@ -175,18 +245,6 @@ jobs:
 
       - name: Supabase security advisors find no error
         run: npx "supabase@$SUPABASE_CLI" db advisors --type security --fail-on error
-
-      - name: Capture local Supabase keys
-        run: npx "supabase@$SUPABASE_CLI" status -o env | grep -E '^(SECRET_KEY|PUBLISHABLE_KEY|API_URL)=' | tr -d '"' >> "$GITHUB_ENV"
-
-      - name: Integration tests
-        env:
-          CI: "true"
-          SUPABASE_INTEGRATION: "1"
-          SUPABASE_URL: ${{ env.API_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SECRET_KEY }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
-        run: pnpm turbo test:integration --filter=@repo/web
 
       - name: The permissions check passes on the migrations
         run: |
@@ -213,72 +271,94 @@ jobs:
           FOR SELECT TO authenticated USING (bucket_id = 'temp' AND (storage.foldername(name))[1] = (SELECT public.get_my_actor_id())::text)
           LEAKS
 
-  e2e:
-    name: E2E tests (agent-browser)
+  integration-shards:
+    name: Integration tests (${{ matrix.shard }})
+    needs: proof
+    if: *unless-proven
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 30
-    if: github.event_name != 'pull_request' || github.base_ref == 'main'
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/3, 2/3, 3/3]
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - *checkout
+      - *reserve-ports
+      - *function-env
+      - *start-supabase
+      - *pnpm
+      - *node
+      - *install
+      - *wait-for-supabase
 
-      - name: Reserve the local Supabase ports
-        run: *reserve-ports
+      - name: Integration tests
+        env:
+          CI: "true"
+          SUPABASE_INTEGRATION: "1"
+          SUPABASE_URL: ${{ env.API_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SECRET_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
+        run: pnpm turbo test:integration --filter=@repo/web -- --shard=${{ matrix.shard }}
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+  e2e-shards:
+    name: E2E tests (${{ matrix.shard }})
+    needs: proof
+    if: ${{ !cancelled() && !needs.proof.outputs.run && (github.event_name != 'pull_request' || github.base_ref == 'main') }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/3, 2/3, 3/3, with email confirmation]
 
-      - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: ".nvmrc"
-          cache: "pnpm"
+    env:
+      LOCAL_PUBLISHABLE_KEY: sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+    steps:
+      - *checkout
+      - *reserve-ports
+      - *function-env
 
-      - name: Write the function env (ADR-0126)
-        run: *function-env
+      - name: Ask for email confirmation, as production does
+        if: matrix.shard == 'with email confirmation'
+        run: |
+          sed -i '/^\[auth.email\]$/,/^\[/ s/^enable_confirmations = false$/enable_confirmations = true/' supabase/config.toml
+          test "$(git diff --numstat supabase/config.toml | cut -f1)" = 1
+          echo "E2E_CONFIRMATIONS=1" >> "$GITHUB_ENV"
 
-      - name: Start Supabase (migrations + seed)
-        run: npx "supabase@$SUPABASE_CLI" start -x studio,logflare,vector
-
-      - name: Capture local Supabase keys
-        run: npx "supabase@$SUPABASE_CLI" status -o env | grep -E '^(SECRET_KEY|PUBLISHABLE_KEY|API_URL)=' | tr -d '"' >> "$GITHUB_ENV"
+      - *start-supabase
+      - *pnpm
+      - *node
+      - *install
 
       - name: Install agent-browser
         run: npm install -g "agent-browser@$AGENT_BROWSER"
 
-      - name: Build web app (NEXT_PUBLIC_* inlined at build time)
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ env.API_URL }}
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SECRET_KEY }}
+      - name: Compile the web app while Supabase starts (NEXT_PUBLIC_* inlined here)
+        env: &web-env
+          NEXT_PUBLIC_SUPABASE_URL: ${{ env.SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ env.LOCAL_PUBLISHABLE_KEY }}
           NEXT_PUBLIC_SITE_URL: ${{ env.APP_URL }}
           NEXT_PUBLIC_OBSERVABILITY_ENABLED: "false"
+          TYPES_CHECKED_IN_ANOTHER_JOB: "true"
+        run: pnpm --filter @repo/web build --experimental-build-mode compile
+
+      - *wait-for-supabase
+
+      - name: Prerender with the database, start the server and wake the email hook
+        env: *web-env
         run: |
+          test "$PUBLISHABLE_KEY" = "$LOCAL_PUBLISHABLE_KEY"
+          export SUPABASE_SERVICE_ROLE_KEY="$SECRET_KEY" PORT="$APP_PORT"
           curl -sS --max-time 30 -o /dev/null -w '%{http_code}' "$API_URL/functions/v1/send-email-hook" | grep -qx 405 &
           warmup=$!
-          pnpm --filter @repo/web build
+          pnpm --filter @repo/web build --experimental-build-mode generate
           wait "$warmup"
-
-      - name: Start web server + wait for readiness
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ env.API_URL }}
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SECRET_KEY }}
-          PORT: ${{ env.APP_PORT }}
-        run: |
           pnpm --filter @repo/web start &
-          for _ in $(seq 1 30); do
-            curl -sf "$APP_URL" >/dev/null && echo "server up" && exit 0
-            sleep 2
-          done
-          echo "server did not become ready in 60s" >&2
-          exit 1
+          curl -sSf --retry 60 --retry-delay 1 --retry-connrefused -o /dev/null "$APP_URL"
+          build=$(curl -sSI "$APP_URL/favicon.ico" | tr -d '\r' | sed -n 's/^x-build-id: //Ip')
+          grep -rqF "${build:?the server names no build}" apps/web/.next/static
 
       - name: E2E tests
         env:
@@ -287,31 +367,52 @@ jobs:
           SUPABASE_URL: ${{ env.API_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ env.SECRET_KEY }}
           SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
-        run: pnpm turbo test:e2e --filter=@repo/web
-
-      - name: Restart Supabase asking for email confirmation, as production does
+          SHARD: ${{ matrix.shard }}
         run: |
-          sed -i '/^\[auth.email\]$/,/^\[/ s/^enable_confirmations = false$/enable_confirmations = true/' supabase/config.toml
-          test "$(git diff --numstat supabase/config.toml | cut -f1)" = 1
-          npx "supabase@$SUPABASE_CLI" stop
-          npx "supabase@$SUPABASE_CLI" start -x studio,logflare,vector
-
-      - name: E2E tests of the sign-up, the email change and the invitation with email confirmation
-        env:
-          CI: "true"
-          E2E: "1"
-          E2E_CONFIRMATIONS: "1"
-          SUPABASE_URL: ${{ env.API_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SECRET_KEY }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ env.PUBLISHABLE_KEY }}
-        run: pnpm --filter @repo/web exec vitest run tests/e2e/auth/signup-confirmation.spec.ts tests/e2e/auth/first-password-owner.spec.ts tests/e2e/auth/email-change.spec.ts tests/e2e/organization-invitation.spec.ts
+          if [ "${E2E_CONFIRMATIONS:-}" = 1 ]; then
+            pnpm --filter @repo/web exec vitest run tests/e2e/auth/signup-confirmation.spec.ts tests/e2e/auth/first-password-owner.spec.ts tests/e2e/auth/email-change.spec.ts tests/e2e/organization-invitation.spec.ts
+          else
+            pnpm turbo test:e2e --filter=@repo/web -- --shard="$SHARD"
+          fi
 
       - name: Upload agent-browser artifacts on failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-artifacts
+          name: e2e-artifacts-${{ strategy.job-index }}
           path: |
             apps/web/test-results/**
             apps/web/screenshots/**
           if-no-files-found: ignore
+
+  ci:
+    name: Lint, Typecheck, Test, Build
+    needs: [proof, static, unit, build]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps: &every-check-passed
+      - name: Every check passed, here or on the same files in dev
+        env:
+          PROOF: ${{ needs.proof.outputs.run }}
+          JOBS: ${{ toJSON(needs) }}
+        run: |
+          echo "${PROOF:-Checked in this run}"
+          jq -e --arg expected "$([ -n "$PROOF" ] && echo skipped || echo success)" \
+            'del(.proof) | length > 0 and all(.[]; .result == $expected)' <<< "$JOBS"
+
+  integration:
+    name: Integration tests (local Supabase)
+    needs: [proof, database, integration-shards]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps: *every-check-passed
+
+  e2e:
+    name: E2E tests (agent-browser)
+    needs: [proof, e2e-shards]
+    if: ${{ always() && (github.event_name != 'pull_request' || github.base_ref == 'main') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps: *every-check-passed
