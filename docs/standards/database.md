@@ -70,8 +70,6 @@ deleted_by uuid        REFERENCES public.profiles(id) ON DELETE SET NULL
 CREATE TRIGGER set_orders_updated_at BEFORE UPDATE ON orders FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 ```
 
-⚠️ **Trigger gotcha, `profiles` from `auth.users`:** omitting `created_by`/`updated_by` in the INSERT causes silent "Database error creating new user". Always include them, set to `NEW.id`.
-
 Junction tables: include `created_at`, `deleted_at/by`; skip `updated_at/by`.
 
 ---
