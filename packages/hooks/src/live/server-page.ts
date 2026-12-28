@@ -1,9 +1,12 @@
 "use client";
 
-import { focusManager, onlineManager } from "@tanstack/react-query";
+import { focusManager, onlineManager, type QueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+import { createClient } from "@repo/db";
+import { SESSION_ENDED, toAppError } from "@repo/db/errors";
 
-import { SERVER_PAGE_REFRESH_MS } from "../reads/server-read";
+import { profileQueryOptions } from "../queries/profile";
+import { readForServerPage, SERVER_PAGE_REFRESH_MS } from "../reads/server-read";
 import { RECOVERY } from "./recovery-timing";
 
 export function useRefreshServerPage(): () => void {
@@ -23,13 +26,31 @@ async function serverAnswersFromThisBuild(): Promise<boolean> {
   }
 }
 
-export function keepServerPageCurrent(refresh: () => void) {
+async function supabaseAnswersWhatThePageNeeds(queryClient: QueryClient): Promise<boolean> {
+  const supabase = createClient();
+  const { data, error } = await supabase.auth.getSession();
+  if (error) return false;
+  if (!data.session) {
+    const visitorRead = await readForServerPage(supabase, "get_public_app_settings");
+    return !visitorRead.error;
+  }
+  const profile = profileQueryOptions(supabase);
+  await queryClient.invalidateQueries({ queryKey: profile.queryKey, refetchType: "none" });
+  try {
+    return (await queryClient.fetchQuery(profile)) !== null;
+  } catch (failure) {
+    return SESSION_ENDED.has(toAppError(failure).code);
+  }
+}
+
+export function keepServerPageCurrent(queryClient: QueryClient, refresh: () => void) {
   let waitingForTheCache: ReturnType<typeof setTimeout> | undefined;
   let hasStopped = false;
 
   const refreshWithoutLosingThePage = async () => {
     if (!focusManager.isFocused() || !onlineManager.isOnline()) return;
-    if ((await serverAnswersFromThisBuild()) && !hasStopped) refresh();
+    if (!(await serverAnswersFromThisBuild()) || hasStopped) return;
+    if ((await supabaseAnswersWhatThePageNeeds(queryClient)) && !hasStopped) refresh();
   };
   const refreshIfPossible = () => void refreshWithoutLosingThePage();
   const timedRefresh = setInterval(refreshIfPossible, SERVER_PAGE_REFRESH_MS);

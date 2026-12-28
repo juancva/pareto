@@ -26,6 +26,9 @@ export function tokenOf(userId: string, appRole = "standard", version = 1): stri
   ].join(".");
 }
 
+const asksForConfirmation = ({ config }: Record<string, unknown>) =>
+  JSON.stringify(config).includes('"replication_ready":true');
+
 function claimsOf(token: unknown): { sub?: string; app_role?: string } {
   const body = typeof token === "string" ? token.split(".")[1] : undefined;
   return body ? JSON.parse(atob(body)) : {};
@@ -54,6 +57,8 @@ export class FakeSupabase {
   actorAfterMs = 0;
   isRealtimeDown = false;
   isApiDown = false;
+  isSessionClosed = false;
+  failingReads: string[] = [];
   hasActor = true;
   sockets: FakeSocket[] = [];
   reads: string[] = [];
@@ -132,8 +137,12 @@ export class FakeSupabase {
   }
 
   private replyTo(name: string, userId: string | undefined): Response {
-    if (this.isApiDown)
+    if (this.isApiDown || this.failingReads.includes(name))
       return Response.json({ code: "PGRST000", message: "down" }, { status: 503 });
+    if (name === "get_public_app_settings") return Response.json([]);
+    if (this.isSessionClosed) {
+      return Response.json({ code: "28000", message: "session closed" }, { status: 403 });
+    }
     if (!userId || (name === "get_my_actor_id" && !this.hasActor)) {
       return Response.json({ code: "42501", message: "permission denied" }, { status: 403 });
     }
@@ -217,7 +226,7 @@ class FakeSocket extends EventTarget {
     this.channels.set(topic, { joinRef, isListening: false });
     reply("ok");
     const { confirmAfterMs } = this.server;
-    if (confirmAfterMs !== "never") {
+    if (asksForConfirmation(payload) && confirmAfterMs !== "never") {
       setTimeout(() => {
         if (this.channels.get(topic)?.joinRef === joinRef) this.system(topic, "ok");
       }, confirmAfterMs);

@@ -295,7 +295,7 @@ The buttons on `/login` and `/sign-up` show that continuing accepts the terms, a
 
 ## 6. Realtime Channels Mechanism
 
-Why it works this way, and its known limits: ADR-0151. How to prove that a screen is live: [testing-tooling.md](testing-tooling.md).
+Why it works this way: ADR-0151. How to prove that a screen is live: [testing-tooling.md](testing-tooling.md).
 
 ### Auth-event contract (SSoT)
 
@@ -323,7 +323,22 @@ A query needs no code to stay current: build it with `liveQueryOptions` (`data-f
 - after the first connection, a reconnect and the return to the tab;
 - every 5 minutes.
 
-A hidden or offline tab does not refresh: it does so when it returns. When a refresh fails, Next loads the whole page again and unsaved text is lost, so `LiveUpdates` first asks the server for `/favicon.ico`, which needs no session and renders no page. If the server does not answer, it skips this refresh and the next one tries again. A new release still reloads an open page at its next refresh, unless the host keeps serving the old one.
+A hidden or offline tab does not refresh: it does so when it returns. A refresh that fails replaces the page and unsaved text is lost, so `LiveUpdates` checks two things before each one. If a check fails it skips this refresh, and the next one tries again:
+
+1. The server answers `/favicon.ico`, which needs no session and renders no page, from the build of this page. With another build Next would load the whole page again.
+2. Supabase answers the browser: `get_my_profile`, which the guards also read, or the public settings for a visitor. When it answers that the session ended, the page does refresh, and the guard sends the person to log in.
+
+### Known limits
+
+- Supabase does not guarantee delivery. A lost notice corrects itself at the next timed read, and in a legal page within about 10 minutes, because it also has a server cache.
+- One notice goes to each person. A change to a Profile with 100 connected colleagues is about 200 messages, and the Free plan of Supabase allows 100 per second.
+- A change that was already saving when a person was removed can still send them one notice, with a table name and nothing else.
+- A Deactivated User cannot join their personal topic. Only a channel that was already open hears that they were deactivated.
+- A statement that inserts some rows and updates others can send two notices to one person. Emptying a table without deleting its rows sends none.
+- An error while sending never cancels a save, but a statement timeout does, because Postgres does not let a function catch it.
+- After a new release, a tab opened before it does not refresh its server parts (the app name and other public settings, and the legal pages) until the person goes to another page or reloads. Its queries stay current.
+- The checks before a refresh leave two cases that still lose unsaved text: a failure between the check and the refresh, and one that only the server sees, such as its own connection to Supabase or another read of that page.
+- Hosted Realtime, and many people who reconnect together, are not measured.
 
 ### RSC boundary: two-primitive system
 
@@ -349,7 +364,7 @@ A refresh also needs the browser to ask the server. Next sends a static page wit
 
 ### Who hears about a change
 
-`announce_change()` sends the event `table_changed` with only `{"table": "<name>"}` to `user:<id>:profile` of each person, and to `public` for what a visitor can see. No other function sends: `change-notices.integration.test.ts` fails if one does.
+`announce_change()` sends the event `table_changed` with only `{"table": "<name>", "id": "<random>"}` to `user:<id>:profile` of each person, and to `public` for what a visitor can see. No other function sends: `change-notices.integration.test.ts` fails if one does.
 
 When a screen starts reading a table, `viewers.integration.test.ts` and `change-notices.integration.test.ts` fail until it has:
 

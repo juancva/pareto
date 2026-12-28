@@ -112,6 +112,13 @@ inactivity_timeout = "30m"
 
 Then go through [operations-sop/pre-fork-security-checklist.md](operations-sop/pre-fork-security-checklist.md) and [operations-sop/release-checklist.md](operations-sop/release-checklist.md).
 
+## Take the live screens into a project with users
+
+A project made before ADR-0151 that already has users needs two releases. Tabs that are open during the first one listen only to the old triggers, and would go silent without them.
+
+1. Everything except `supabase/migrations/20261228053000_remove_the_old_realtime_layer.sql`. Until the second release three checks fail because the old layer is there: `scripts/verify-post-squash-hardening.sql`, and `change-notices` and `welcome-idempotency` in `apps/web/tests/integration/`.
+2. That migration, once no tab from before the first release is open. Give it a date later than your last migration, or `supabase db push` refuses it.
+
 ## Keep template content out of forks
 
 `.templateignore` lists what a fork does not receive. Add a line when you add something that only makes sense here.

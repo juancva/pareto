@@ -63,6 +63,11 @@ export const ERROR_TEXT = {
 
 export type AppErrorCode = keyof typeof ERROR_TEXT;
 
+export const SESSION_ENDED: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
+  "auth_required",
+  "not_found",
+]);
+
 const PROVIDER_CODES: ReadonlyMap<unknown, AppErrorCode> = new Map([
   ["23505", "already_exists"],
   ["23503", "record_in_use"],

@@ -52,6 +52,7 @@ vi.mock("@repo/db", () => ({
       return channel;
     },
     removeChannel: ({ name }: { name: string }) => topics.delete(name),
+    rpc: async () => ({ data: [], error: null }),
     functions: { invoke: async () => ({ data: null, error: null }) },
     auth: {
       signUp: mockSignUp,

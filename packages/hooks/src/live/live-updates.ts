@@ -46,7 +46,7 @@ function createSoonest(run: () => void) {
 function listen(queryClient: QueryClient, refreshPage: () => void): () => void {
   const refetchLive = createLiveRefetch(queryClient);
   const syncRoleClaim = createRoleClaimSync(queryClient);
-  const serverPage = keepServerPageCurrent(refreshPage);
+  const serverPage = keepServerPageCurrent(queryClient, refreshPage);
   let hasStopped = false;
   const changedTables = new Set<unknown>();
 

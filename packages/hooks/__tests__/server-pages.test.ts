@@ -122,6 +122,41 @@ describe("the server parts of the visible page", () => {
     },
   );
 
+  it.each([
+    ["a visitor", "Supabase", () => (supabase.isApiDown = true)],
+    [
+      "a visitor",
+      "the read of a public page",
+      () => supabase.failingReads.push("get_public_app_settings"),
+    ],
+    ["a person", "Supabase", () => (supabase.isApiDown = true)],
+    ["a person", "the read of the guards", () => supabase.failingReads.push("get_my_profile")],
+  ])(
+    "keep what %s has on screen while %s fails, because an error page would replace it and lose unsaved text",
+    async (who, _what, fail) => {
+      if (who === "a person") await signIn();
+      await openPage();
+      fail();
+      supabase.notice("public", "app_settings");
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+      await wait(10 * MINUTE);
+      expect(refreshPage).not.toHaveBeenCalled();
+      supabase.isApiDown = false;
+      supabase.failingReads = [];
+      await wait(5 * MINUTE);
+      expect(refreshPage).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("refresh when the server closed the session, so the guard sends the person to log in", async () => {
+    await signIn();
+    await openPage();
+    supabase.isSessionClosed = true;
+    await wait(5 * MINUTE);
+    expect(refreshPage).toHaveBeenCalledOnce();
+  });
+
   it("stay as they are after a new release, because Next would reload the page and lose unsaved text, while the queries stay live", async () => {
     vi.stubEnv("NEXT_PUBLIC_BUILD_ID", "build-1");
     let serverBuild = "build-1";
