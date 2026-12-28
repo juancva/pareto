@@ -135,25 +135,42 @@ describe("Web CI", () => {
   });
 
   describe("a pull request to main", () => {
-    const green = { conclusion: "success", run_attempt: 1, tree: "same" };
-    const findProof = (
-      runs: { conclusion: string | null; run_attempt: number; tree: string }[],
-    ) => {
+    const green = {
+      conclusion: "success" as string | null,
+      run_attempt: 1,
+      tree: "same",
+      hoursAgo: 1,
+      branch: "dev",
+      event: "push",
+    };
+    const answerAsGitHub = (answerFile: string) => `#!${process.execPath}
+      const url = new URL(process.argv[3], "https://api.github.com");
+      const asked = (name) => url.searchParams.get(name);
+      if (url.pathname.includes("/git/commits/")) {
+        console.log("same");
+      } else {
+        const since = Date.parse((asked("created") ?? "").replace(/^>=/, "")) || 0;
+        const runs = JSON.parse(require("node:fs").readFileSync("${answerFile}", "utf8"));
+        const workflow_runs = runs.filter(
+          (run) =>
+            Date.parse(run.created_at) >= since &&
+            ["event", "branch"].every((name) => [null, run[name]].includes(asked(name))) &&
+            [null, run.conclusion].includes(asked("status")),
+        );
+        console.log(JSON.stringify({ workflow_runs }));
+      }
+    `;
+    const findProof = (runs: (typeof green)[]) => {
       const sandbox = mkdtempSync(join(tmpdir(), "find-proof-"));
-      const answer = {
-        workflow_runs: runs.map(({ tree, ...run }, at) => ({
-          ...run,
-          head_commit: { tree_id: tree },
-          html_url: `run-${at}`,
-        })),
-      };
+      const answer = runs.map(({ tree, hoursAgo, ...run }, at) => ({
+        ...run,
+        created_at: new Date(Date.now() - hoursAgo * 3_600_000).toISOString(),
+        head_commit: { tree_id: tree },
+        html_url: `run-${at}`,
+      }));
       const output = join(sandbox, "output");
       writeFileSync(join(sandbox, "answer"), JSON.stringify(answer));
-      writeFileSync(
-        join(sandbox, "gh"),
-        `#!/bin/bash\ncase "$2" in */git/commits/*) echo same ;; *) cat "${sandbox}/answer" ;; esac\n`,
-        { mode: 0o755 },
-      );
+      writeFileSync(join(sandbox, "gh"), answerAsGitHub(join(sandbox, "answer")), { mode: 0o755 });
       try {
         spawnSync("bash", ["-e", "-c", jobs.proof?.steps[0]?.run ?? ""], {
           env: {
@@ -171,6 +188,7 @@ describe("Web CI", () => {
 
     it("reuses the newest push to dev with the same files", () => {
       expect(findProof([{ ...green, tree: "other" }, green, green])).toBe("run=run-1");
+      expect(findProof([{ ...green, hoursAgo: 71 }])).toBe("run=run-0");
     });
 
     it.each([
@@ -179,6 +197,9 @@ describe("Web CI", () => {
       ["one of them failed", [{ ...green, conclusion: "failure" }, green]],
       ["one of them is still running", [{ ...green, conclusion: null }, green]],
       ["it passed only on a second attempt", [{ ...green, run_attempt: 2 }]],
+      ["it passed more than 72 hours ago", [{ ...green, hoursAgo: 73 }]],
+      ["it passed on another branch", [{ ...green, branch: "feat/x" }]],
+      ["it was started by hand", [{ ...green, event: "workflow_dispatch" }]],
     ])("runs everything when %s", (_case, runs) => {
       expect(findProof(runs)).toBe("run=");
     });
