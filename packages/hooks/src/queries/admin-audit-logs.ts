@@ -13,6 +13,7 @@ const jsonRecord = z.record(z.string(), z.unknown());
 const auditLogEntrySchema = z.object({
   id: z.string(),
   user_id: z.string().nullable(),
+  user_public_id: z.string().nullable(),
   user_first_name: z.string().nullable(),
   user_last_name: z.string().nullable(),
   user_email: z.string().nullable(),
@@ -34,6 +35,7 @@ const auditLogPageSchema = cursorPageOf(auditLogEntrySchema).extend({
 export interface AuditLogEntry {
   id: string;
   userId: string | null;
+  userPublicId: string | null;
   userFirstName: string | null;
   userLastName: string | null;
   userEmail: string | null;
@@ -61,6 +63,7 @@ export interface AuditLogParams {
   pageSize?: number;
   search?: string | null;
   userId?: string | null;
+  userPublicId?: string | null;
   action?: string | null;
   entityType?: string | null;
   dateFrom?: string | null;
@@ -74,6 +77,7 @@ function toAuditLogEntry(
   return {
     id: raw.id,
     userId: raw.user_id,
+    userPublicId: raw.user_public_id,
     userFirstName: raw.user_first_name,
     userLastName: raw.user_last_name,
     userEmail: raw.user_email,
@@ -100,6 +104,7 @@ const ALL_AUDIT_LOGS = {
   pageSize: ADMIN_AUDIT_LOGS_DEFAULT_PAGE_SIZE,
   search: null,
   userId: null,
+  userPublicId: null,
   action: null,
   entityType: null,
   dateFrom: null,
@@ -116,6 +121,7 @@ export function adminAuditLogsQueryOptions(client: ParetoClient, params?: AuditL
       p_page_size: filters.pageSize,
       p_search: filters.search ?? undefined,
       p_user_id: filters.userId ?? undefined,
+      p_user_public_id: filters.userPublicId ?? undefined,
       p_action: filters.action ?? undefined,
       p_entity_type: filters.entityType ?? undefined,
       p_date_from: filters.dateFrom ?? undefined,
@@ -124,7 +130,8 @@ export function adminAuditLogsQueryOptions(client: ParetoClient, params?: AuditL
     queryKey: adminAuditLogsKeys.list(filters),
     staleTime: CACHE_TIERS.FRESH,
     keepPrevious: true,
-    toData: (reply): AuditLogsResponse => {
+    toDataWhenRefused: ({ code }) => (code === "user_id_unavailable" ? null : undefined),
+    toData: (reply): AuditLogsResponse | null => {
       const page = parseReply(auditLogPageSchema, reply, "get_admin_audit_logs");
       return {
         data: page.data.map((row) => toAuditLogEntry(row, client)),

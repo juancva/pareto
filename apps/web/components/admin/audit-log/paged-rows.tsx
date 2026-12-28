@@ -3,6 +3,7 @@ import { errorText } from "@repo/db/errors";
 import { useAdminAuditLogs, type AuditLogParams, type AuditLogEntry } from "@repo/hooks";
 
 import { AuditLogRowsTable } from "@/components/admin/audit-log/rows-table";
+import { UnavailableUserId } from "@/components/admin/audit-log/unavailable-user-id";
 import type { useAuditLogFilters } from "@/components/admin/audit-log/use-audit-log-filters";
 import { CursorPagination } from "@/components/data-table/cursor-pagination";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
@@ -47,6 +48,7 @@ export function AuditLogPagedRows({ params, filterState, onRowOpen }: AuditLogPa
       />
     );
   }
+  if (data === null) return <UnavailableUserId onClearFilters={clearFilters} />;
   if (!data) return <DataTableSkeleton columnCount={4} />;
 
   return (

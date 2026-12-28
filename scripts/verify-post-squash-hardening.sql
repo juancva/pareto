@@ -88,7 +88,7 @@ DECLARE
     'public.upsert_app_setting(text, jsonb, text, text, boolean, timestamp with time zone)',
     'public.update_notification_flag(text, boolean)',
     'public.get_admin_users(integer, integer, text, text, text, text, text)',
-    'public.get_admin_audit_logs(text, integer, text, uuid, text, text, timestamp with time zone, timestamp with time zone)',
+    'public.get_admin_audit_logs(text, integer, text, uuid, text, text, timestamp with time zone, timestamp with time zone, text)',
     'public.get_app_settings()',
     'public.get_organization_members(uuid, integer, integer, text)',
     'public.get_my_organizations()',

@@ -56,7 +56,7 @@ describe("public IDs", () => {
     expect(parsePublicId("user", value)).toEqual(isRead ? { publicId: value } : null);
   });
 
-  it("sends only known user UUIDs to the audit actor filter", () => {
+  it("sends only well-formed user IDs to the audit actor filter", () => {
     const filters = {
       search: null,
       "page-size": 20,
@@ -67,7 +67,12 @@ describe("public IDs", () => {
     };
     expect(toAdminAuditLogsParams({ ...filters, "user-id": id })?.userId).toBe(id);
     expect(toAdminAuditLogsParams({ ...filters, "user-id": `user_${id}` })?.userId).toBe(id);
-    expect(toAdminAuditLogsParams({ ...filters, "user-id": `org_${id}` })).toBeNull();
+    expect(
+      toAdminAuditLogsParams({ ...filters, "user-id": "user_123456789ABCDEFG" }),
+    ).toMatchObject({ userId: null, userPublicId: "user_123456789ABCDEFG" });
+    for (const wrong of [`org_${id}`, "org_123456789ABCDEFG", "user_123456789ABCDEF", ""]) {
+      expect(toAdminAuditLogsParams({ ...filters, "user-id": wrong })).toBeNull();
+    }
     expect(toAdminAuditLogsParams({ ...filters, "user-id": null })).toMatchObject({ userId: null });
   });
 });

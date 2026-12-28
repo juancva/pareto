@@ -931,6 +931,7 @@ export type Database = {
           p_page_size?: number;
           p_search?: string;
           p_user_id?: string;
+          p_user_public_id?: string;
         };
         Returns: Json;
       };

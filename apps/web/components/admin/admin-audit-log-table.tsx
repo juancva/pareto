@@ -4,10 +4,10 @@ import { useRef, useState } from "react";
 import type { AuditLogEntry } from "@repo/hooks";
 
 import { toAdminAuditLogsParams } from "@/app/(app)/admin/audit-logs/search-params";
-import { Button } from "@/components/ui/button";
 import { AuditLogDetailSheet } from "@/components/admin/audit-log/detail-sheet";
 import { AuditLogFilters } from "@/components/admin/audit-log/filters";
 import { AuditLogPagedRows } from "@/components/admin/audit-log/paged-rows";
+import { UnavailableUserId } from "@/components/admin/audit-log/unavailable-user-id";
 import { useAuditLogFilters } from "@/components/admin/audit-log/use-audit-log-filters";
 
 export function AdminAuditLogTable() {
@@ -17,16 +17,7 @@ export function AdminAuditLogTable() {
   const triggerRowRef = useRef<HTMLTableRowElement | null>(null);
 
   const params = toAdminAuditLogsParams(filterState.filters);
-  if (!params) {
-    return (
-      <div role="alert">
-        <p>Invalid user ID. Clear the filters to see all audit logs.</p>
-        <Button variant="outline" onClick={filterState.clearFilters}>
-          Clear filters
-        </Button>
-      </div>
-    );
-  }
+  if (!params) return <UnavailableUserId onClearFilters={filterState.clearFilters} />;
 
   const handleRowOpen = (entry: AuditLogEntry, row: HTMLTableRowElement) => {
     triggerRowRef.current = row;

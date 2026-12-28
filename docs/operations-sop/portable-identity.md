@@ -45,6 +45,12 @@ These functions run only as the database operator. No migration changes a settin
 
 A sign-up or a new Organization never fails because of its short ID. When the random generator is missing, or five IDs in a row were taken, the row is saved without one and `system_logs` receives an error from `trigger.assign_public_id`. Repair the cause and run the fill functions.
 
+### Search by ID
+
+Admin user search and audit search treat text that looks like an ID as an ID: a UUID, or anything that starts with `user_` or `org_`. It matches exactly and is never searched as text, so a person whose name contains that ID does not appear.
+
+An erased account keeps its UUID in the audit log and loses its short ID. The audit log answers every short ID that names nobody, whether it was erased, never existed or is damaged, with the same notice (SQLSTATE `UID01`), and suggests the UUID.
+
 ### What does not change
 
 Supabase Data API functions, foreign keys, audit snapshots and Realtime topics keep their existing UUID contracts. The storage confirm request also keeps its polymorphic `entityId` UUID. Each fork owns the resource contract named by `entityType`. Legal pages use slugs. App settings use keys. Organization invitations carry a separate bearer code. Storage paths, upload tokens, cursor tokens, Auth subjects and provider IDs keep their own contracts. A provider value spelled `user_` still needs its provider and issuer context.

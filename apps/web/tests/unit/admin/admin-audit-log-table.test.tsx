@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 
@@ -47,6 +47,7 @@ const PAGE_AFTER: Record<string, { row: string; next: string | null }> = {
 const auditRow = (action: string) => ({
   id: action,
   user_id: null,
+  user_public_id: null,
   user_first_name: null,
   user_last_name: null,
   user_email: null,
@@ -94,11 +95,37 @@ it.each(["org_0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10", ""])(
   "rejects invalid actor %s before requesting rows",
   async (actor) => {
     renderTable("?user-id=" + actor);
-    expect(screen.getByRole("alert")).toHaveTextContent("Invalid user ID");
+    expect(screen.getByRole("alert")).toHaveTextContent("This user ID is not available");
     expect(mockRpc).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     await vi.waitFor(() => expect(mockRpc).toHaveBeenCalled());
     await answerAll();
+    await screen.findByRole("row", { name: "View audit log: page.one" });
+  },
+);
+
+it.each(["?search=user_1111111111111111", "?user-id=user_1111111111111111"])(
+  "says that the ID of %s is not available instead of showing an empty history",
+  async (searchParams) => {
+    mockRpc.mockImplementation(async (_name: string, args: Record<string, unknown>) =>
+      args.p_search || args.p_user_public_id
+        ? { data: null, error: { code: "UID01", message: "No user has this ID" } }
+        : {
+            data: {
+              data: [auditRow("page.one")],
+              has_more: false,
+              next_cursor: null,
+              total_count: 1,
+            },
+            error: null,
+          },
+    );
+    renderTable(searchParams);
+    const notice = await screen.findByRole("alert");
+    expect(notice).toHaveTextContent("This user ID is not available");
+    expect(notice).toHaveTextContent("use the UUID that their audit entries keep");
+    expect(screen.queryByText(/No audit logs/)).not.toBeInTheDocument();
+    fireEvent.click(within(notice).getByRole("button", { name: "Clear filters" }));
     await screen.findByRole("row", { name: "View audit log: page.one" });
   },
 );

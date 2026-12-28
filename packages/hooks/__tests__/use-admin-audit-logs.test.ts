@@ -33,6 +33,7 @@ function makeWrapper() {
 const RAW_LOG_ENTRY = {
   id: "log-001",
   user_id: "user-abc",
+  user_public_id: null,
   user_first_name: "Carlos",
   user_last_name: "Mendez",
   user_email: "carlos.mendez@example.com",
