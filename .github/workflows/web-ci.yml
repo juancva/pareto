@@ -53,15 +53,16 @@ jobs:
       run: ${{ steps.find.outputs.run }}
 
     steps:
-      - name: Find a first-attempt green push to dev with exactly these files
+      - name: Find a push to dev with exactly these files that never failed
         id: find
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha)
-          since=$(date -u -d '3 days ago' +%F)
-          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/web-ci.yml/runs?branch=dev&event=push&status=success&created=%3E%3D$since&per_page=100" \
-            | jq -r --arg tree "$tree" '[.workflow_runs[] | select(.run_attempt == 1 and .head_commit.tree_id == $tree) | .html_url][0] // empty')
+          since=$(jq -rn 'now - 3 * 86400 | todate')
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/web-ci.yml/runs?branch=dev&event=push&created=%3E%3D$since&per_page=100" \
+            | jq -r --arg tree "$tree" '[.workflow_runs[] | select(.head_commit.tree_id == $tree)]
+              | if all(.conclusion == "success" and .run_attempt == 1) then .[0].html_url // empty else empty end')
           echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "${run:-No green push to dev has these files: every check runs.}" >> "$GITHUB_STEP_SUMMARY"
 
@@ -390,7 +391,7 @@ jobs:
           if-no-files-found: ignore
 
   ci:
-    name: Lint, Typecheck, Test, Build
+    name: "Lint, Typecheck, Test, Build${{ github.base_ref != 'main' && ', not for main' || '' }}"
     needs: [proof, static, unit, build]
     if: always()
     runs-on: ubuntu-latest
@@ -406,7 +407,7 @@ jobs:
             'del(.proof) | length > 0 and all(.[]; .result == $expected)' <<< "$JOBS"
 
   integration:
-    name: Integration tests (local Supabase)
+    name: "Integration tests (local Supabase)${{ github.base_ref != 'main' && ', not for main' || '' }}"
     needs: [proof, database, integration-shards]
     if: always()
     runs-on: ubuntu-latest
@@ -414,7 +415,7 @@ jobs:
     steps: *every-check-passed
 
   e2e:
-    name: E2E tests (agent-browser)
+    name: "E2E tests (agent-browser)${{ github.base_ref != 'main' && ', not for main' || '' }}"
     needs: [proof, e2e-shards]
     if: ${{ always() && (github.event_name != 'pull_request' || github.base_ref == 'main') }}
     runs-on: ubuntu-latest

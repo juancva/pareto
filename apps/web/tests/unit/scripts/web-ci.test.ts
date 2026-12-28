@@ -58,7 +58,7 @@ describe("Web CI", () => {
     });
   });
 
-  it("requires its three results on main, and nothing else", () => {
+  it("requires its three results on main, and gives them another name anywhere else", () => {
     const { ruleset } = protectMain();
     expect(ruleset).toMatchObject({
       enforcement: "active",
@@ -67,8 +67,11 @@ describe("Web CI", () => {
     const { parameters } = ruleset.rules.find(
       ({ type }: { type: string }) => type === "required_status_checks",
     );
+    const onlyForMain = "${{ github.base_ref != 'main' && ', not for main' || '' }}";
     expect(
-      parameters.required_status_checks.map(({ context }: { context: string }) => context),
+      parameters.required_status_checks.map(
+        ({ context }: { context: string }) => `${context}${onlyForMain}`,
+      ),
     ).toEqual(REQUIRED.map((id) => jobs[id]?.name));
   });
 
@@ -125,7 +128,60 @@ describe("Web CI", () => {
     const parts = jobs[id]?.strategy?.matrix.shard.filter((shard) => shard.includes("/")) ?? [];
     expect(parts).toEqual(parts.map((_, at) => `${at + 1}/${parts.length}`));
     expect(parts).not.toEqual([]);
+    if (id === "e2e-shards") {
+      expect(jobs[id]?.strategy?.matrix.shard).toContain("with email confirmation");
+    }
     expect(jobs[id]?.steps.find(({ name }) => name === step)?.run).toContain(argument);
+  });
+
+  describe("a pull request to main", () => {
+    const green = { conclusion: "success", run_attempt: 1, tree: "same" };
+    const findProof = (
+      runs: { conclusion: string | null; run_attempt: number; tree: string }[],
+    ) => {
+      const sandbox = mkdtempSync(join(tmpdir(), "find-proof-"));
+      const answer = {
+        workflow_runs: runs.map(({ tree, ...run }, at) => ({
+          ...run,
+          head_commit: { tree_id: tree },
+          html_url: `run-${at}`,
+        })),
+      };
+      const output = join(sandbox, "output");
+      writeFileSync(join(sandbox, "answer"), JSON.stringify(answer));
+      writeFileSync(
+        join(sandbox, "gh"),
+        `#!/bin/bash\ncase "$2" in */git/commits/*) echo same ;; *) cat "${sandbox}/answer" ;; esac\n`,
+        { mode: 0o755 },
+      );
+      try {
+        spawnSync("bash", ["-e", "-c", jobs.proof?.steps[0]?.run ?? ""], {
+          env: {
+            ...process.env,
+            PATH: `${sandbox}:${process.env.PATH}`,
+            GITHUB_OUTPUT: output,
+            GITHUB_STEP_SUMMARY: join(sandbox, "summary"),
+          },
+        });
+        return readFileSync(output, "utf8").trim();
+      } finally {
+        rmSync(sandbox, { recursive: true, force: true });
+      }
+    };
+
+    it("reuses the newest push to dev with the same files", () => {
+      expect(findProof([{ ...green, tree: "other" }, green, green])).toBe("run=run-1");
+    });
+
+    it.each([
+      ["no push has the same files", [{ ...green, tree: "other" }]],
+      ["there is no push", []],
+      ["one of them failed", [{ ...green, conclusion: "failure" }, green]],
+      ["one of them is still running", [{ ...green, conclusion: null }, green]],
+      ["it passed only on a second attempt", [{ ...green, run_attempt: 2 }]],
+    ])("runs everything when %s", (_case, runs) => {
+      expect(findProof(runs)).toBe("run=");
+    });
   });
 
   describe("on push", () => {
