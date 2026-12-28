@@ -15,6 +15,12 @@ const BREAK_RECIPIENTS = `select probe.rewrite('who_hears_about_profiles', 'SELE
 const BREAK_LOG = `alter table public.system_logs add constraint planted check (false) not valid`;
 const DROP_MESSAGES = `select probe.rewrite('announce_change', 'c_event, topic, true', 'c_event, NULL, true')`;
 
+const STAMP_WITH_TRANSACTION_START = `
+  create function probe.stamp() returns trigger language plpgsql
+    as $body$ begin new.inserted_at := timezone('utc', now()); return new; end $body$;
+  create trigger stamp before insert on realtime.messages for each row execute function probe.stamp()`;
+const SAVE_ONCE = `update public.profiles set first_name = 'Yan' where id = probe.id('member')`;
+
 const SENDERS = `(select jsonb_agg(p.oid::regprocedure::text order by p.oid::regprocedure::text)
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where p.prokind in ('f', 'p') and n.nspname not in ('realtime', 'probe') and n.nspname !~ '^pg_'
@@ -25,6 +31,8 @@ const QUESTIONS = {
   healthySave: "probe.save_with('select 1')",
   saveWithBrokenRecipients: `probe.save_with($plant$${BREAK_RECIPIENTS}$plant$)`,
   saveWithDroppedMessages: `probe.save_with($plant$${DROP_MESSAGES}$plant$)`,
+  saveStampedWithTransactionStart: `probe.save_with($plant$${STAMP_WITH_TRANSACTION_START}$plant$)`,
+  saveDroppedAfterAnother: `probe.save_with($plant$${STAMP_WITH_TRANSACTION_START}; ${SAVE_ONCE}; ${DROP_MESSAGES}$plant$)`,
   saveWithBrokenRecipientsAndLog: `probe.save_with($plant$${BREAK_RECIPIENTS}; ${BREAK_LOG}$plant$)`,
   payloads: `(select jsonb_agg(distinct payload - 'id') from realtime.messages
               where event = 'table_changed' and inserted_at >= timezone('utc', now())
@@ -55,6 +63,8 @@ interface Answers {
   healthySave: Save;
   saveWithBrokenRecipients: Save;
   saveWithDroppedMessages: Save;
+  saveStampedWithTransactionStart: Save;
+  saveDroppedAfterAnother: Save;
   saveWithBrokenRecipientsAndLog: Save;
   payloads: unknown[];
   announced: Record<string, string[]>;
@@ -126,6 +136,13 @@ describe.skipIf(!RUN)("how a change is announced (integration)", () => {
         },
       ],
     });
+  });
+
+  it("counts the notices also when Supabase stamps them with the start of the transaction", () => {
+    expect(answers.saveStampedWithTransactionStart.logged).toEqual([]);
+    expect(answers.saveDroppedAfterAnother.logged).toMatchObject([
+      { error: "realtime.send dropped 7 of 7 notices" },
+    ]);
   });
 
   it("keeps the save when the log fails too", () => {

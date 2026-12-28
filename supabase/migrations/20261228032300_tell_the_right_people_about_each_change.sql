@@ -1,5 +1,3 @@
-CREATE INDEX profiles_app_admins ON public.profiles (id) WHERE app_role = 'admin';
-
 CREATE FUNCTION public.who_hears_about_profiles(p_changed public.profiles[])
  RETURNS TABLE (person_id uuid, is_public boolean)
  LANGUAGE sql
@@ -158,7 +156,7 @@ CREATE FUNCTION public.announce_change()
 AS $function$
 DECLARE
   c_event   constant text := 'table_changed';
-  v_start   timestamp := timezone('utc', clock_timestamp());
+  v_id      text := gen_random_uuid();
   v_topics  text[];
   v_unsent  int;
   v_problem text;
@@ -178,14 +176,15 @@ BEGIN
       'who_hears_about_' || TG_TABLE_NAME
     ) INTO v_topics;
 
-    PERFORM realtime.send(jsonb_build_object('table', TG_TABLE_NAME), c_event, topic, true)
+    PERFORM realtime.send(jsonb_build_object('table', TG_TABLE_NAME, 'id', v_id), c_event, topic, true)
     FROM unnest(v_topics) topic;
 
     SELECT count(*) INTO v_unsent
     FROM unnest(v_topics) expected
     WHERE NOT EXISTS (
       SELECT FROM realtime.messages m
-      WHERE m.topic = expected AND m.event = c_event AND m.inserted_at >= v_start
+      WHERE m.topic = expected AND m.extension = 'broadcast' AND m.private
+        AND m.inserted_at >= timezone('utc', now()) AND m.payload->>'id' = v_id
     );
     IF v_unsent > 0 THEN
       v_problem := format('realtime.send dropped %s of %s notices', v_unsent, cardinality(v_topics));
@@ -210,7 +209,7 @@ BEGIN
 END;
 $function$;
 
-COMMENT ON FUNCTION public.announce_change() IS 'The only sender of change notices. Asks who_hears_about_<table>() over the rows before and after a statement and sends each person, or the topic public, one notice with the table name. It has no list of columns, so a new one is announced too. A failure is written to system_logs and never cancels the save; it writes there directly because log_event() refuses a signed-in user, also from a trigger. realtime.send() hides its own errors, so the messages are counted. Topic ACL: "Profile topic owner only" and "Public topic everyone".';
+COMMENT ON FUNCTION public.announce_change() IS 'The only sender of change notices. Asks who_hears_about_<table>() over the rows before and after a statement and sends each person, or the topic public, one notice with the table name. It has no list of columns, so a new one is announced too. A failure is written to system_logs and never cancels the save; it writes there directly because log_event() refuses a signed-in user, also from a trigger. realtime.send() hides its own errors, so the messages are counted: by the id of this announcement, and from the start of the transaction because a version of Realtime may stamp them with it. extension and private make the count use the index of realtime.messages. Topic ACL: "Profile topic owner only" and "Public topic everyone".';
 
 REVOKE ALL ON FUNCTION public.announce_change() FROM PUBLIC, anon, authenticated;
 
