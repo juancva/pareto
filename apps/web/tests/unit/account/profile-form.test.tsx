@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const { mockRpc, mockUploadAvatar, mockRemoveUnusedAvatars, mockRemoveUnsavedAvatar } = vi.hoisted(
@@ -36,6 +36,7 @@ vi.mock("@repo/storage", () => ({
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
+import { profileKeys } from "@repo/hooks";
 import { toast } from "@/components/ui/sonner";
 import { ProfileForm } from "@/components/account/profile-form";
 import { RAW_PROFILE } from "../../utils/raw-profile";
@@ -52,13 +53,13 @@ type Answer = { data: unknown; error: unknown };
 let answers: Record<string, () => Answer>;
 
 function openForm() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
+    <QueryClientProvider client={client}>
       <ProfileForm />
     </QueryClientProvider>,
   );
+  return client;
 }
 
 beforeEach(() => {
@@ -86,6 +87,19 @@ describe("ProfileForm when the profile does not load", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByLabelText("First name")).toHaveValue("Maria");
   });
+});
+
+it("keeps unsaved text when the profile changes elsewhere, and updates the untouched field", async () => {
+  const client = openForm();
+  fireEvent.change(await screen.findByLabelText("First name"), { target: { value: "Ana" } });
+
+  const changed = { ...PROFILE, first_name: "Mia", last_name: "Lopez", updated_at: "later" };
+  answers.get_my_profile = () => ({ data: changed, error: null });
+  await act(() => client.invalidateQueries({ queryKey: profileKeys.mine() }));
+
+  await waitFor(() => expect(screen.getByLabelText("Last name")).toHaveValue("Lopez"));
+  expect(screen.getByLabelText("First name")).toHaveValue("Ana");
+  expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
 });
 
 describe("ProfileForm save", () => {

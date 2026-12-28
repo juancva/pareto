@@ -12,12 +12,12 @@ Cross-refs: [database.md](database.md) DDL/function-security/search_path;
 
 ## 1. RPC-First Data Access
 
-| Context                | Method               | Why                              |
-| ---------------------- | -------------------- | -------------------------------- |
-| Public catalog, search | `supabase.rpc()`     | Encapsulates logic, hides schema |
-| User purchases, cart   | `supabase.rpc()`     | Server validates ownership       |
-| Any write              | `supabase.rpc()`     | Clients have no write grants     |
-| Realtime subscriptions | `useRealtimeChannel` | See section 6                    |
+| Context                | Method           | Why                              |
+| ---------------------- | ---------------- | -------------------------------- |
+| Public catalog, search | `supabase.rpc()` | Encapsulates logic, hides schema |
+| User purchases, cart   | `supabase.rpc()` | Server validates ownership       |
+| Any write              | `supabase.rpc()` | Clients have no write grants     |
+| Realtime subscriptions | `LiveUpdates`    | See section 6                    |
 
 ```ts
 // ✅ RPC for public/user-facing data
@@ -299,20 +299,25 @@ The realtime-by-default policy anchor stays in AGENTS.md. This section is the me
 
 ### Auth-event contract (SSoT)
 
-`subscribeToBroadcast` (`packages/hooks/src/subscribe-to-broadcast.ts`) is the only code that opens a channel. `useRealtimeChannel`, `useRealtimeProfile` and `RealtimeRefreshListener` call it. It takes a channel name, or a function that builds the name from the user id, and shares one connection per channel.
+`subscribeToBroadcast` (`packages/hooks/src/subscribe-to-broadcast.ts`) is the only code that opens a channel. `LiveUpdates` calls it for the topic `public` and for the personal topic of the signed-in person, and `RealtimeRefreshListener` for the server-rendered pages. It takes a channel name, or a function that builds the name from the user id. Neither it nor the read map leaves `@repo/hooks`.
 
-| What happens                                 | Action                                                                                                                                                                                                        |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TOKEN_REFRESHED`, `SIGNED_IN`               | Keep the open channel: Supabase sends it the new token and uses it to rejoin. Open one if none is open, or if the user id changed the name. `SIGNED_IN` also fires each time the tab regains focus            |
-| `SIGNED_OUT`                                 | Close the channel. One with a fixed name opens again as a visitor and refetches when it joins. If the policies refuse the visitor, or the name comes from the user id, it stays closed until the next sign-in |
-| `CHANNEL_ERROR`, `TIMED_OUT`, then connected | Refetch once. Supabase rejoins by itself, but does not resend events missed meanwhile                                                                                                                         |
-| `CLOSED` by the server                       | Supabase does not rejoin. The next `SIGNED_IN` or `TOKEN_REFRESHED` reopens the channel and refetches                                                                                                         |
+A channel is ready when the server confirms it with a `system` event, not when the join succeeds: a joined channel can still miss notices. All waits are in `packages/hooks/src/live/recovery-timing.ts`.
 
-The first connection does not refetch. A change made between the initial fetch and that connection stays unseen until the next event or refetch. Where missing one is not acceptable, such as losing access to an organization, pass `alsoOnConnect` and seed the query on the server: a refetch does not restart a first read that has no data yet.
+| What happens                             | Action                                                                                                                                                                                                        |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TOKEN_REFRESHED`, `SIGNED_IN`           | Keep the open channel: Supabase sends it the new token and uses it to rejoin. Open one if none is open, or if the user id changed the name. `SIGNED_IN` also fires each time the tab regains focus            |
+| `SIGNED_OUT`                             | Close the channel. One with a fixed name opens again as a visitor and refetches when it joins. If the policies refuse the visitor, or the name comes from the user id, it stays closed until the next sign-in |
+| The server confirms the channel          | Refetch once. After a reconnect, wait a random time of up to 5 seconds first, so all the screens do not read together                                                                                         |
+| No confirmation in 5 seconds             | Refetch once and plan a new opening. Keep the old channel until then: a late confirmation cancels the plan                                                                                                    |
+| `CLOSED` by the server, or a busy server | Plan a new opening after 1 second, then double the wait up to 60 seconds. After 60 seconds ready it starts again at 1 second                                                                                  |
+| The connection drops                     | Supabase rejoins by itself. The rules above apply to the new join                                                                                                                                             |
+| The server refuses the token             | Do not try again until there is a different token                                                                                                                                                             |
+
+A notice names a table. `LiveUpdates` groups the notices of 250 ms and reads again each mounted query that uses those tables. A query that is still reading finishes first and then reads again, so it cannot keep data from before the change. If a notice is lost, each query also reads again on its own interval, 5 minutes unless the read map says another, only while the tab is visible.
 
 The `onAuthStateChange` callback stays synchronous: awaiting a Supabase call inside it can deadlock the client.
 
-Client code uses `useRealtimeChannel` for a query and `RealtimeRefreshListener` for a server-rendered surface.
+A query needs no code to stay current: build it with `liveQueryOptions` (`data-fetching.md`). A server-rendered surface uses `RealtimeRefreshListener`, which does not refetch on the first connection.
 
 ### RSC boundary: two-primitive system
 
@@ -339,7 +344,7 @@ A refresh also needs the browser to ask the server. Next sends a static page wit
 
 ### Who hears about a change
 
-Two senders work side by side until the hooks above listen to the new one: the older `broadcast_*` triggers, which those hooks use, and `announce_change()`, which sends the event `table_changed` with only `{"table": "<name>"}` to `user:<id>:profile` of each person, and to `public` for what a visitor can see.
+Two senders work side by side until the server-rendered pages listen to the new one: the older `broadcast_*` triggers, which `RealtimeRefreshListener` uses, and `announce_change()`, which sends the event `table_changed` with only `{"table": "<name>"}` to `user:<id>:profile` of each person, and to `public` for what a visitor can see.
 
 When a screen starts reading a table, `viewers.integration.test.ts` and `change-notices.integration.test.ts` fail until it has:
 
@@ -416,6 +421,6 @@ function useProducts() {
 | `getClaims()` in a mutation or Server Action         | Switch to `getUser()`                                  |
 | Global Supabase client on server                     | New client per request                                 |
 | Static RSC prop for mutable data to client component | Mechanism A or B                                       |
-| `setInterval` / `refetchInterval` polling            | Replace with Realtime subscription                     |
-| `supabase.channel()` in a component or hook          | `subscribeToBroadcast`, which also cleans up           |
+| `setInterval` / `refetchInterval` polling            | `liveQueryOptions`, which sets the interval            |
+| `supabase.channel()` in a component or hook          | `liveQueryOptions` for a query; `LiveUpdates` listens  |
 | `gen types` output to `src/types/`                   | Correct target: `packages/types/src/database.types.ts` |

@@ -79,10 +79,11 @@ function renderDialog(target = user, currentUserId = "another-admin") {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  render(<EditUserDialog user={target} currentUserId={currentUserId} onClose={onClose} />, {
-    wrapper,
-  });
-  return { onClose };
+  const dialog = (shown: AdminUser) => (
+    <EditUserDialog user={shown} currentUserId={currentUserId} onClose={onClose} />
+  );
+  const { rerender } = render(dialog(target), { wrapper });
+  return { onClose, receive: (changed: AdminUser) => rerender(dialog(changed)) };
 }
 
 const type = (label: string, value: string) =>
@@ -114,6 +115,22 @@ beforeEach(() => {
 });
 
 describe("EditUserDialog", () => {
+  it("keeps the typed text and the version it opened with when the user changes elsewhere", async () => {
+    const { receive } = renderDialog();
+    type("First name", "Grace");
+
+    receive({ ...user, firstName: "Other", lastName: "Admin", updatedAt: "version-9" });
+
+    expect(screen.getByLabelText("First name")).toHaveValue("Grace");
+    expect(screen.getByLabelText("Last name")).toHaveValue("User");
+    save();
+    await waitFor(() => expect(callsTo("admin_update_user_profile")).toHaveLength(1));
+    expect(callsTo("admin_update_user_profile")[0]).toMatchObject({
+      p_first_name: "Grace",
+      p_expected_updated_at: "version-1",
+    });
+  });
+
   it("keeps the email read-only only on the admin's own account, and says where to change it", () => {
     const where = "Change your email from your account page.";
     renderDialog(adminUser);

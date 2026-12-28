@@ -1,12 +1,11 @@
-import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod/v4";
 import type { ParetoClient } from "@repo/db/types";
-import { toAppError } from "@repo/db/errors";
 import { parseReply } from "@repo/db/parse-reply";
 import { ORG_ROLES, type OrgRole } from "@repo/types/auth";
 
 import { organizationKeys } from "../query-keys/organizations";
 import { CACHE_TIERS } from "../query-config";
+import { liveQueryOptions } from "../reads/live-query";
 
 export interface MyOrganization {
   id: string;
@@ -20,21 +19,24 @@ const myOrganizationSchema = z.object({
   org_role: z.enum(ORG_ROLES),
 });
 
-export function myOrganizationsQueryOptions(client: ParetoClient) {
-  return queryOptions({
+interface Pause {
+  enabled?: boolean;
+}
+
+export function myOrganizationsQueryOptions(client: ParetoClient, { enabled }: Pause = {}) {
+  return liveQueryOptions(client, {
+    read: "get_my_organizations",
+    enabled,
     queryKey: organizationKeys.mine(),
     staleTime: CACHE_TIERS.REALTIME,
-    queryFn: async (): Promise<MyOrganization[]> => {
-      const { data, error } = await client.rpc("get_my_organizations");
-      if (error) throw toAppError(error);
-      return parseReply(z.array(myOrganizationSchema), data, "get_my_organizations").map(
+    toData: (reply): MyOrganization[] =>
+      parseReply(z.array(myOrganizationSchema), reply, "get_my_organizations").map(
         ({ id, name, org_role }) => ({ id, name, orgRole: org_role }),
-      );
-    },
+      ),
   });
 }
 
-export interface MyInvitation {
+interface MyInvitation {
   organizationName: string;
   orgRole: OrgRole;
   invitedBy: string;
@@ -46,13 +48,33 @@ const myInvitationSchema = z.object({
   invited_by: z.string(),
 });
 
-export async function readMyInvitation(client: ParetoClient, code: string): Promise<MyInvitation> {
-  const { data, error } = await client.rpc("get_my_invitation", { p_code: code });
-  if (error) throw toAppError(error);
-  const { organization_name, org_role, invited_by } = parseReply(
-    myInvitationSchema,
-    data,
-    "get_my_invitation",
-  );
-  return { organizationName: organization_name, orgRole: org_role, invitedBy: invited_by };
+export type InvitationReading =
+  { invitation: MyInvitation } | { refusal: "invitation_closed" | "invitation_for_another" };
+
+export function myInvitationQueryOptions(
+  client: ParetoClient,
+  code: string,
+  { enabled }: Pause = {},
+) {
+  return liveQueryOptions(client, {
+    read: "get_my_invitation",
+    args: { p_code: code },
+    enabled,
+    queryKey: organizationKeys.myInvitation(code),
+    staleTime: CACHE_TIERS.REALTIME,
+    toData: (reply): InvitationReading => {
+      const invitation = parseReply(myInvitationSchema, reply, "get_my_invitation");
+      return {
+        invitation: {
+          organizationName: invitation.organization_name,
+          orgRole: invitation.org_role,
+          invitedBy: invitation.invited_by,
+        },
+      };
+    },
+    toDataWhenRefused: ({ code: refusal }) =>
+      refusal === "invitation_closed" || refusal === "invitation_for_another"
+        ? { refusal }
+        : undefined,
+  });
 }

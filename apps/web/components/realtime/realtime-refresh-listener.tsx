@@ -2,20 +2,18 @@
 
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { subscribeToBroadcast, type BroadcastChannel } from "@repo/hooks";
+import { subscribeToPageTopic } from "@repo/hooks";
 
 interface RealtimeRefreshListenerProps {
-  channel: BroadcastChannel;
+  channel: "app-settings-updates" | "legal-pages-updates";
   event: string;
   debounceMs?: number;
-  alsoOnConnect?: boolean;
 }
 
 export function RealtimeRefreshListener({
   channel,
   event,
   debounceMs = 1000,
-  alsoOnConnect,
 }: RealtimeRefreshListenerProps) {
   const router = useRouter();
   const routerRef = useRef(router);
@@ -33,18 +31,13 @@ export function RealtimeRefreshListener({
       }, debounceMs);
     };
 
-    const unsubscribe = subscribeToBroadcast({
-      channel,
-      event,
-      onChange: scheduleRefresh,
-      alsoOnConnect,
-    });
+    const unsubscribe = subscribeToPageTopic({ channel, event, onChange: scheduleRefresh });
 
     return () => {
       if (refreshTimer) clearTimeout(refreshTimer);
       unsubscribe();
     };
-  }, [channel, event, debounceMs, alsoOnConnect]);
+  }, [channel, event, debounceMs]);
 
   return null;
 }

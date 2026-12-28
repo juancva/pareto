@@ -3,7 +3,7 @@
 One pattern with two layers:
 
 - **Factory** (`packages/hooks/src/queries/<entity>.ts`): server-safe core. Owns query key, RPC call, DTO mapping, and param defaults. Shared by RSC prefetch and the browser hook.
-- **Thin hook** (`packages/hooks/src/use-<entity>.ts`): client wrapper. Adds `"use client"`, browser Supabase client, realtime subscription, and cache invalidation.
+- **Thin hook** (`packages/hooks/src/use-<entity>.ts`): client wrapper. Adds `"use client"`, the browser Supabase client and cache invalidation.
 
 Every new entity requires BOTH files. Client code goes through the hook; RSC prefetch imports the factory directly. A component that reads the entity by another path misses the mapping, the avatar cache version or the live update.
 
@@ -25,8 +25,8 @@ Admin tables and list pages are **Hybrid** by default: they have filters + realt
 
 ```ts
 // packages/hooks/src/queries/admin-users.ts   ← NO "use client"
-import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod/v4";
+import { liveQueryOptions } from "../reads/live-query";
 import { parseReply } from "@repo/db/parse-reply";
 import type { ParetoClient } from "@repo/db/types";
 
@@ -35,22 +35,24 @@ const adminUserPageSchema = offsetPageOf(z.object({ id: z.string() /* … */ }))
 export function adminUsersQueryOptions(client: ParetoClient, params?: AdminUsersParams) {
   // ✅ Param defaults INSIDE the factory so queryKey is identical on server and client.
   const filters = { page: params?.page ?? 1, pageSize: params?.pageSize ?? 20 };
-  return queryOptions({
+  return liveQueryOptions(client, {
+    read: "get_admin_users",
+    args: { p_page: filters.page, p_page_size: filters.pageSize },
     queryKey: adminUsersKeys.list(filters),
     staleTime: CACHE_TIERS.FRESH,
-    queryFn: async () => {
-      const { data, error } = await client.rpc("get_admin_users", filters);
-      if (error) throw toAppError(error);
-      const page = parseReply(adminUserPageSchema, data, "get_admin_users");
-      return page.data.map((row) => toAdminUser(row, client));
-    },
-    placeholderData: (prev) => prev,
+    toData: (reply) =>
+      parseReply(adminUserPageSchema, reply, "get_admin_users").data.map((row) =>
+        toAdminUser(row, client),
+      ),
+    keepPrevious: true,
   });
 }
 ```
 
 **Inviolable factory constraints:**
 
+- ✅ Every browser read is built with `liveQueryOptions` (`packages/hooks/src/reads/live-query.ts`). It accepts only the name of a read, and that name tells `LiveUpdates` which tables the query uses, so it stays current without more code.
+- ✅ `enabled: false` pauses a query and its updates. It reads again when it resumes.
 - ✅ An RPC that returns `Json` goes through `parseReply(schema, data, "rpc_name")`, never through `as`. The schema lives in the factory of its entity and the row type is `z.infer` of it. A bad reply becomes an `unexpected` error that names the fields, not their values. RPCs that return a table already have generated types: do not parse them.
 - ❌ `"use client"` in `packages/hooks/src/queries/*.ts`, breaks RSC import (critical).
 - ❌ `import` from `next/headers` or any cookie-bound server client, same reason (critical).
@@ -65,18 +67,11 @@ export function adminUsersQueryOptions(client: ParetoClient, params?: AdminUsers
 // packages/hooks/src/use-admin-users.ts   ← "use client"
 "use client";
 export function useAdminUsers(params?: AdminUsersParams) {
-  useRealtimeChannel({
-    channel: "admin-users-updates",
-    event: "user_updated",
-    invalidateKey: adminUsersKeys.all,
-  });
   return useQuery(adminUsersQueryOptions(createClient(), params));
 }
 ```
 
-The hook adds exactly three things the factory cannot: `"use client"` boundary, a browser-bound Supabase client, and the realtime subscription. No mapping logic, no param defaults, no queryKey duplication.
-
-When one event refreshes several hooks used all over an area, the subscription is a hook of its own that the layout of that area mounts once: `useRealtimeOrganizations` in `portal/layout.tsx`. Otherwise each component would read everything again on every event.
+The hook adds exactly two things the factory cannot: `"use client"` boundary and a browser-bound Supabase client. No mapping logic, no param defaults, no queryKey duplication, no subscription: `LiveUpdates`, mounted once inside the query provider of each app, listens for all of them (`supabase-rpc-rls.md` section 6).
 
 ---
 
@@ -274,8 +269,8 @@ The `NODE_ENV` check enables dead-code elimination at build time; `dynamic()` ke
 
 ## Adding a new entity (checklist)
 
-1. `packages/hooks/src/queries/{entity}.ts`, factory: raw+DTO types, `to{Entity}(raw, client)` mapper, `{entity}QueryOptions(client, params?)` with `queryOptions(...)`.
-2. `packages/hooks/src/use-{entity}.ts`, thin hook: `useRealtimeChannel(...)` + `useQuery({entity}QueryOptions(createClient(), params))`.
+1. `packages/hooks/src/queries/{entity}.ts`, factory: raw+DTO types, `to{Entity}(raw, client)` mapper, `{entity}QueryOptions(client, params?)` with `liveQueryOptions(...)`.
+2. `packages/hooks/src/use-{entity}.ts`, thin hook: `useQuery({entity}QueryOptions(createClient(), params))`.
 3. Export both from `packages/hooks/src/index.ts`.
 4. For Hybrid pages: add `search-params.ts` SSoT; prefetch with the same factory.
 5. For mutations: `packages/hooks/src/use-update-{entity}.ts` (or `apps/web/lib/hooks/` if it depends on Next.js or web-only code).
@@ -292,7 +287,7 @@ The `NODE_ENV` check enables dead-code elimination at build time; `dynamic()` ke
 | Hybrid page reads different params than client (no shared nuqs SSoT) | should-fix                                  |
 | `initialData` instead of `HydrationBoundary`                         | should-fix                                  |
 | Param defaults outside the factory                                   | should-fix                                  |
-| Mutable-data hook missing `useRealtimeChannel`                       | critical (no check detects it; review does) |
+| Browser read not built with `liveQueryOptions`                       | critical (no check detects it; review does) |
 
 ---
 
@@ -304,7 +299,7 @@ RSC-only (no factory): marketing/static pages, one-shot Server Action reads, tes
 
 ## Cross-links
 
-- Realtime channel setup (how `useRealtimeChannel` works): `supabase-rpc-rls.md`
+- How a screen stays current: `supabase-rpc-rls.md` section 6
 - RPC envelope shape (`{data, total, ...}`): `supabase-rpc-rls.md`
 - Pagination UI (`DataTablePagination`, `CursorPagination`): `frontend-ui.md`
 - Backend layer choice (RPC vs Edge vs Route Handler): `backend-layers.md`

@@ -37,14 +37,6 @@ vi.mock("@/lib/observability", () => ({
   reportError: vi.fn(),
 }));
 
-vi.mock("@repo/hooks", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@repo/hooks")>();
-  return {
-    ...original,
-    useRealtimeChannel: vi.fn(),
-  };
-});
-
 import { useAppSettings, useUpsertAppSetting } from "@/lib/hooks/use-app-settings";
 import { appSettingsKeys } from "@repo/hooks";
 

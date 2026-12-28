@@ -47,7 +47,7 @@ const hardCodedColors = [
 const openChannel = {
   selector: "CallExpression[callee.property.name='channel']",
   message:
-    "Only subscribeToBroadcast opens a channel. Use useRealtimeChannel for a query, or RealtimeRefreshListener for a server-rendered page.",
+    "Only subscribeToBroadcast opens a channel. Build a query with liveQueryOptions, or use RealtimeRefreshListener for a server-rendered page.",
 };
 const localDateText = {
   selector: "CallExpression[callee.property.name=/^toLocale(Date|Time)String$/]",

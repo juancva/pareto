@@ -19,7 +19,7 @@ the `queryKey` is built, not in the page/hook caller.
 // ✅ inside the factory
 export function xQueryOptions(client: ParetoClient, params?: XParams) {
   const filters = { page: params?.page ?? 1, pageSize: params?.pageSize ?? 10 /* ... */ };
-  return queryOptions({ queryKey: xKeys.list(filters) /* ... */ });
+  return liveQueryOptions(client, { read: "get_x", queryKey: xKeys.list(filters) /* ... */ });
 }
 ```
 

@@ -1,13 +1,12 @@
-import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod/v4";
 import type { ParetoClient } from "@repo/db/types";
-import { toAppError } from "@repo/db/errors";
 import { parseReply } from "@repo/db/parse-reply";
 import { getPublicStorageUrl, STORAGE_BUCKETS } from "@repo/db/storage";
 import { APP_ROLES, type AppRole, type ThemePreference, type UserProfile } from "@repo/types/auth";
 
 import { profileKeys } from "../query-keys/profile";
 import { CACHE_TIERS } from "../query-config";
+import { liveQueryOptions } from "../reads/live-query";
 
 interface Profile {
   id: string;
@@ -59,15 +58,12 @@ export function toProfile(raw: UserProfile, supabase: ParetoClient): Profile {
 }
 
 export function profileQueryOptions(client: ParetoClient) {
-  return queryOptions({
+  return liveQueryOptions(client, {
+    read: "get_my_profile",
     queryKey: profileKeys.mine(),
     staleTime: CACHE_TIERS.STABLE,
-    queryFn: async (): Promise<Profile | null> => {
-      const { data, error } = await client.rpc("get_my_profile");
-      if (error) throw toAppError(error);
-      if (!data) return null;
-      return toProfile(parseReply(profileSchema, data, "get_my_profile"), client);
-    },
+    toData: (reply): Profile | null =>
+      reply ? toProfile(parseReply(profileSchema, reply, "get_my_profile"), client) : null,
   });
 }
 

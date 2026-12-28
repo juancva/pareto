@@ -16,10 +16,6 @@ vi.mock("@repo/db/errors", () => ({
   toAppError: mockToAppError,
 }));
 
-vi.mock("../src/use-realtime-channel", () => ({
-  useRealtimeChannel: vi.fn(),
-}));
-
 import { useAdminAuditLogs, CACHE_TIERS } from "../src/index";
 
 function makeWrapper() {

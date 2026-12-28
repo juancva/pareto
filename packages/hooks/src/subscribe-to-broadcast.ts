@@ -2,147 +2,251 @@
 
 import { createClient, forgetRealtimeUser } from "@repo/db";
 
-export type BroadcastChannel = string | ((userId: string) => string);
+import { RECOVERY } from "./live/recovery-timing";
 
-export const personalChannel = (userId: string) => `user:${userId}:profile`;
+export type Topic = string | ((userId: string) => string);
 
-interface BroadcastSubscription {
-  channel: BroadcastChannel;
-  event: string;
-  onChange: () => void;
-  alsoOnConnect?: boolean;
+export interface TopicListener {
+  onMessage: (event: string, payload: unknown) => void;
+  onRecover: (isReconnect: boolean) => void;
 }
 
-type BroadcastListener = Omit<BroadcastSubscription, "channel">;
+type Client = ReturnType<typeof createClient>;
+type Channel = ReturnType<Client["channel"]>;
+type Timer = ReturnType<typeof setTimeout>;
 
-interface SharedConnection {
-  listeners: Set<BroadcastListener>;
-  disconnect: () => void;
+const NO_ACTOR = "42501";
+const REFUSED_FOR_THIS_TOKEN = /^(Unauthorized|InvalidJWTToken|MalformedJWT|JwtSignatureError)\b/;
+
+const isAnswerToJoin = ({ cause, message }: Error) =>
+  typeof cause === "object" && cause !== null && "reason" in cause && cause.reason === message;
+
+function nextWait(failures: number): number {
+  const { firstWaitMs, longestWaitMs, waitVariation } = RECOVERY;
+  const wait = Math.min(firstWaitMs * 2 ** failures, longestWaitMs);
+  return wait * (1 - Math.random() * waitVariation);
 }
 
-const isRefusedJoin = (error: Error | undefined) => /^Unauthorized\b/.test(error?.message ?? "");
-
-const connections = new Map<BroadcastChannel, SharedConnection>();
-
-function refetchBroadcastListeners(listeners: Set<BroadcastListener>, recovered: boolean) {
-  listeners.forEach(({ onChange, alsoOnConnect }) => {
-    if (recovered || alsoOnConnect) onChange();
-  });
+export function subscribeToBroadcast(topic: Topic, listener: TopicListener): () => void {
+  const connection = new TopicConnection(topic, listener);
+  return () => connection.stop();
 }
 
-function listenForBroadcasts(
-  channel: ReturnType<ReturnType<typeof createClient>["channel"]>,
-  listeners: Set<BroadcastListener>,
-) {
-  return channel.on("broadcast", { event: "*" }, (message) => {
-    listeners.forEach(({ event, onChange }) => {
-      if (event === message.event) onChange();
+class TopicConnection {
+  private readonly client = createClient();
+  private readonly stopHearingAuth: () => void;
+
+  private channel: Channel | null = null;
+  private name: string | null = null;
+  private isListening = false;
+  private hasRefetched = false;
+  private hasOpenedBefore = false;
+
+  private failures = 0;
+  private isOpeningDue = false;
+  private latestCheck = 0;
+  private nextOpening: Timer | undefined;
+  private confirmDeadline: Timer | undefined;
+  private steadyTimer: Timer | undefined;
+
+  private userId: string | null | undefined;
+  private token: string | undefined;
+  private refused: { token: string | undefined } | null = null;
+
+  constructor(
+    private readonly topic: Topic,
+    private readonly listener: TopicListener,
+  ) {
+    void this.check();
+    const { data } = this.client.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT") return this.leaveAccount();
+      this.token = session?.access_token;
+      this.noticeUser(session?.user?.id ?? null);
+      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") void this.check();
     });
-  });
-}
+    this.stopHearingAuth = () => data.subscription.unsubscribe();
+  }
 
-export function subscribeToBroadcast({
-  channel,
-  event,
-  onChange,
-  alsoOnConnect = false,
-}: BroadcastSubscription): () => void {
-  const listener = { event, onChange, alsoOnConnect };
-  const connection = connections.get(channel) ?? connect(channel);
-  connections.set(channel, connection);
-  connection.listeners.add(listener);
+  stop(): void {
+    this.stopHearingAuth();
+    this.close();
+  }
 
-  return () => {
-    if (!connection.listeners.delete(listener) || connection.listeners.size > 0) return;
-    connections.delete(channel);
-    connection.disconnect();
-  };
-}
+  private noticeUser(userId: string | null): void {
+    const isAnotherUser = this.userId !== undefined && this.userId !== userId;
+    this.userId = userId;
+    if (!isAnotherUser) return;
+    this.failures = 0;
+    if (typeof this.topic === "function") return this.close();
+    if (!this.nextOpening) return;
+    this.cancelNextOpening();
+    this.isOpeningDue = true;
+  }
 
-function connect(channel: BroadcastChannel): SharedConnection {
-  const supabase = createClient();
-  const listeners = new Set<BroadcastListener>();
-  let active: ReturnType<typeof supabase.channel> | null = null;
-  let activeName: string | null = null;
-  let subscribed = false;
-  let latestAttempt = 0;
-  let mayHaveMissedEvents = false;
-  let hasSignedOut = false;
-  let retry: ReturnType<typeof setTimeout> | undefined;
+  private leaveAccount(): void {
+    this.close();
+    this.userId = null;
+    this.token = undefined;
+    this.refused = null;
+    this.failures = 0;
+    if (typeof this.topic !== "string") return;
+    forgetRealtimeUser(this.client);
+    void this.check();
+  }
 
-  const close = () => {
-    clearTimeout(retry);
-    latestAttempt += 1;
-    const closing = active;
-    active = null;
-    subscribed = false;
-    if (closing) void supabase.removeChannel(closing);
-  };
+  private async check(): Promise<void> {
+    const check = ++this.latestCheck;
+    const { topic } = this;
+    const name = typeof topic === "function" ? await this.personalName(topic, check) : topic;
+    if (!name || check !== this.latestCheck) return;
+    if (this.refused && this.refused.token === this.token) return;
+    const isWaiting = !this.isOpeningDue && (this.channel || this.nextOpening);
+    if (name === this.name && (this.isListening || isWaiting)) return;
+    if (name !== this.name) this.failures = 0;
+    this.open(name);
+  }
 
-  const open = async (retryDelay = 1_000) => {
-    clearTimeout(retry);
-    const attempt = ++latestAttempt;
-    let name = channel;
-    if (typeof name === "function") {
-      const { data: actorId, error } = await supabase.rpc("get_my_actor_id");
-      if (attempt !== latestAttempt) return;
-      if (error && error.code !== "42501") {
-        mayHaveMissedEvents = true;
-        retry = setTimeout(() => void open(Math.min(retryDelay * 2, 8_000)), retryDelay);
-        return;
-      }
-      if (!actorId) {
-        mayHaveMissedEvents = true;
-        close();
-        return refetchBroadcastListeners(listeners, true);
-      }
-      name = name(actorId);
+  private async personalName(
+    nameFor: (userId: string) => string,
+    check: number,
+  ): Promise<string | null> {
+    const { data } = await this.client.auth.getSession();
+    if (check !== this.latestCheck) return null;
+    if (!data.session) {
+      this.close();
+      return null;
     }
-    if (active && name === activeName) {
-      if (!subscribed || !mayHaveMissedEvents) return;
-      mayHaveMissedEvents = false;
-      return refetchBroadcastListeners(listeners, true);
+    this.token = data.session.access_token;
+    const { data: actorId, error } = await this.client.rpc("get_my_actor_id");
+    if (check !== this.latestCheck) return null;
+    if (actorId) return nameFor(actorId);
+    if (error && error.code !== NO_ACTOR) {
+      this.planOpening();
+    } else {
+      this.close();
+      this.recover();
     }
-    close();
+    return null;
+  }
 
-    activeName = name;
+  private open(name: string): void {
+    if (name !== this.name) this.hasOpenedBefore = false;
+    this.close();
+    this.name = name;
+    this.refused = null;
+    this.expectConfirmation();
+
+    const { token } = this;
     // oxlint-disable-next-line eslint-js/no-restricted-syntax -- the one place that opens a channel
-    const opened = supabase.channel(name, { config: { private: true } });
-    active = opened;
-    listenForBroadcasts(opened, listeners).subscribe((status, error) => {
-      if (opened !== active) return;
-      subscribed = status === "SUBSCRIBED";
-      const recovered = subscribed && mayHaveMissedEvents;
-      mayHaveMissedEvents = !subscribed;
-      if (status === "CLOSED") active = null;
-      if (hasSignedOut && isRefusedJoin(error)) close();
-      if (subscribed) refetchBroadcastListeners(listeners, recovered);
+    const channel = this.client.channel(name, {
+      config: { private: true, broadcast: { replication_ready: true } },
     });
-  };
+    this.channel = channel;
+    const whileOpen =
+      <Args extends unknown[]>(react: (...args: Args) => void) =>
+      (...args: Args) => {
+        if (channel === this.channel) react(...args);
+      };
+    channel
+      .on(
+        "system",
+        {},
+        whileOpen(({ extension, status }) => {
+          if (extension !== "system") return;
+          if (status === "ok") this.confirm();
+          else this.giveUpOnOpening();
+        }),
+      )
+      .on(
+        "broadcast",
+        { event: "*" },
+        whileOpen(({ event, payload }) => this.listener.onMessage(event, payload)),
+      )
+      .subscribe(
+        whileOpen((status, error) => {
+          if (status === "CLOSED") {
+            this.channel = null;
+            this.giveUpOnOpening();
+          } else if (error && REFUSED_FOR_THIS_TOKEN.test(error.message)) {
+            this.refuse(token);
+          } else if (error && isAnswerToJoin(error)) {
+            this.dropChannel();
+            this.giveUpOnOpening();
+          } else if (status !== "SUBSCRIBED" && this.isListening) {
+            this.expectConfirmation();
+          }
+        }),
+      );
+  }
 
-  void open();
+  private expectConfirmation(): void {
+    clearTimeout(this.steadyTimer);
+    clearTimeout(this.confirmDeadline);
+    this.isListening = false;
+    this.hasRefetched = false;
+    this.confirmDeadline = setTimeout(() => this.giveUpOnOpening(), RECOVERY.confirmWithinMs);
+  }
 
-  const {
-    data: { subscription },
-  } = supabase.auth.onAuthStateChange((authEvent) => {
-    if (authEvent === "TOKEN_REFRESHED" || authEvent === "SIGNED_IN") {
-      hasSignedOut = false;
-      void open();
-    } else if (authEvent === "SIGNED_OUT") {
-      close();
-      mayHaveMissedEvents = true;
-      hasSignedOut = true;
-      if (typeof channel !== "string") return;
-      forgetRealtimeUser(supabase);
-      void open();
-    }
-  });
+  private confirm(): void {
+    clearTimeout(this.confirmDeadline);
+    this.cancelNextOpening();
+    this.isListening = true;
+    this.isOpeningDue = false;
+    clearTimeout(this.steadyTimer);
+    this.steadyTimer = setTimeout(() => {
+      this.failures = 0;
+    }, RECOVERY.steadyAfterMs);
+    this.recover();
+  }
 
-  return {
-    listeners,
-    disconnect: () => {
-      subscription.unsubscribe();
-      close();
-    },
-  };
+  private giveUpOnOpening(): void {
+    clearTimeout(this.confirmDeadline);
+    clearTimeout(this.steadyTimer);
+    this.isListening = false;
+    if (!this.hasRefetched) this.recover();
+    this.planOpening();
+  }
+
+  private refuse(token: string | undefined): void {
+    this.close();
+    this.refused = { token };
+    void this.check();
+  }
+
+  private planOpening(): void {
+    this.isOpeningDue = false;
+    this.nextOpening ??= setTimeout(() => {
+      this.nextOpening = undefined;
+      this.isOpeningDue = true;
+      void this.check();
+    }, nextWait(this.failures++));
+  }
+
+  private cancelNextOpening(): void {
+    clearTimeout(this.nextOpening);
+    this.nextOpening = undefined;
+  }
+
+  private recover(): void {
+    this.hasRefetched = true;
+    this.listener.onRecover(this.hasOpenedBefore);
+    this.hasOpenedBefore = true;
+  }
+
+  private dropChannel(): void {
+    const closing = this.channel;
+    this.channel = null;
+    if (closing) void this.client.removeChannel(closing);
+  }
+
+  private close(): void {
+    clearTimeout(this.confirmDeadline);
+    clearTimeout(this.steadyTimer);
+    this.cancelNextOpening();
+    this.latestCheck += 1;
+    this.isOpeningDue = false;
+    this.isListening = false;
+    this.name = null;
+    this.dropChannel();
+  }
 }

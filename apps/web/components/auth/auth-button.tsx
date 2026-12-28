@@ -1,20 +1,17 @@
 import { cache } from "react";
 import Link from "next/link";
-import type { AppRole } from "@repo/types";
-import { toProfile } from "@repo/hooks";
+import { HydrationBoundary, type DehydratedState } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
-import { NavUserMenu } from "@/components/auth/nav-user-menu";
-import { profileToNavUserBase, type NavUserBase } from "@/components/auth/nav-user-profile";
+import { dehydratedProfileState } from "@/lib/auth/profile-cache";
+import { SessionMenu } from "@/components/auth/session-menu";
 import { logError } from "@/lib/logging";
 
 interface AuthSession {
-  user: NavUserBase;
-  role: AppRole;
+  email: string;
+  profileState: DehydratedState | null;
 }
-
-const NAMELESS_USER = { firstName: null, lastName: null, avatarUrl: null };
 
 const getAuthSession = cache(async (): Promise<AuthSession | null> => {
   const supabase = await createClient();
@@ -29,12 +26,10 @@ const getAuthSession = cache(async (): Promise<AuthSession | null> => {
       user_id: claims.sub,
     });
   }
-  const profile = result.ok ? toProfile(result.profile, supabase) : null;
-  const user = profile ? profileToNavUserBase(profile) : NAMELESS_USER;
 
   return {
-    user: { ...user, email: claims.email ?? "" },
-    role: profile?.appRole ?? "standard",
+    email: claims.email ?? "",
+    profileState: result.ok ? await dehydratedProfileState(result.profile) : null,
   };
 });
 
@@ -64,7 +59,11 @@ export async function AuthButton() {
     );
   }
 
-  return <NavUserMenu user={session.user} role={session.role} className="hidden lg:flex" />;
+  return (
+    <HydrationBoundary state={session.profileState}>
+      <SessionMenu email={session.email} className="hidden lg:flex" />
+    </HydrationBoundary>
+  );
 }
 
 export async function AuthButtonCompact() {
@@ -81,5 +80,9 @@ export async function AuthButtonCompact() {
       </div>
     );
   }
-  return <NavUserMenu user={session.user} role={session.role} compact />;
+  return (
+    <HydrationBoundary state={session.profileState}>
+      <SessionMenu email={session.email} compact />
+    </HydrationBoundary>
+  );
 }

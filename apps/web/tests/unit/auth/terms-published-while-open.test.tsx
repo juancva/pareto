@@ -40,8 +40,8 @@ vi.mock("@repo/db", () => ({
     channel: (name: string, config: unknown) => {
       const channel = {
         name,
-        on: (_type: string, _filter: unknown, deliver: (message: Message) => void) => {
-          topics.set(name, { config, deliver });
+        on: (type: string, _filter: unknown, deliver: (message: Message) => void) => {
+          if (type === "broadcast") topics.set(name, { config, deliver });
           return channel;
         },
         subscribe: () => channel,
@@ -167,7 +167,9 @@ it.each(Object.keys(pagesWithTerms))(
 
     expect(await screen.findAllByRole("link", { name: /terms of service/i })).not.toHaveLength(0);
     expect(refresh).toHaveBeenCalledOnce();
-    expect(topics.get("legal-pages-updates")?.config).toEqual({ config: { private: true } });
+    expect(topics.get("legal-pages-updates")?.config).toMatchObject({
+      config: { private: true },
+    });
   },
 );
 

@@ -15,6 +15,8 @@ export function useAnswerInvitation() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    onMutate: ({ code }) =>
+      queryClient.cancelQueries({ queryKey: organizationKeys.myInvitation(code) }),
     mutationFn: async ({ code, accept }: Answer): Promise<string | null> => {
       const { data, error } = await createClient().rpc("answer_my_invitation", {
         p_code: code,
@@ -24,5 +26,8 @@ export function useAnswerInvitation() {
       return data;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: organizationKeys.all }),
+    onError: (_error, { code }) => {
+      void queryClient.invalidateQueries({ queryKey: organizationKeys.myInvitation(code) });
+    },
   });
 }

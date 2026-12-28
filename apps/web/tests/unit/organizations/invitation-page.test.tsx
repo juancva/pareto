@@ -1,0 +1,52 @@
+import type { ReactNode } from "react";
+import { beforeEach, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+const { rpc, logError } = vi.hoisted(() => ({ rpc: vi.fn(), logError: vi.fn() }));
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
+vi.mock("@repo/db", () => ({ createClient: () => ({ rpc: () => new Promise(() => {}) }) }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ rpc }) }));
+vi.mock("@/lib/logging", () => ({ logError }));
+vi.mock("@/lib/auth/logout", () => ({ performLogout: vi.fn() }));
+vi.mock("@/lib/auth/guards", () => ({
+  requireActiveUser: async () => ({ profile: { email: "guest@example.com" } }),
+}));
+vi.mock("@/lib/get-query-client", () => ({
+  getQueryClient: () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+}));
+vi.mock("@/components/auth/auth-split-layout", () => ({
+  AuthSplitLayout: ({ children }: { children: ReactNode }) => children,
+}));
+
+import Page from "@/app/(auth)/invitation/page";
+
+const open = async () => {
+  const page = await Page({ searchParams: Promise.resolve({ token: "c0de" }) });
+  render(<QueryClientProvider client={new QueryClient()}>{page}</QueryClientProvider>);
+};
+beforeEach(() => vi.clearAllMocks());
+
+it("shows the invitation before the browser has read anything", async () => {
+  const data = { organization_name: "Acme", org_role: "member", invited_by: "ada@example.com" };
+  rpc.mockResolvedValue({ data, error: null });
+  await open();
+  expect(screen.getByRole("heading", { name: "Join Acme" })).toBeInTheDocument();
+  expect(rpc).toHaveBeenCalledExactlyOnceWith("get_my_invitation", { p_code: "c0de" });
+});
+
+it("explains a refusal instead of failing", async () => {
+  rpc.mockResolvedValue({ data: null, error: { code: "INV02", message: "x" } });
+  await open();
+  expect(
+    screen.getByRole("heading", { name: "This invitation is for another address" }),
+  ).toBeInTheDocument();
+  expect(logError).not.toHaveBeenCalled();
+});
+
+it("reports any other failure and opens the error page", async () => {
+  rpc.mockResolvedValue({ data: null, error: { code: "XX000", message: "down" } });
+  await expect(open()).rejects.toMatchObject({ digest: expect.any(String) });
+  expect(logError).toHaveBeenCalledOnce();
+});
