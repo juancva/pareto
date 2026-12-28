@@ -15,7 +15,10 @@ import { dirname, join } from "node:path";
 const REPO_ROOT = join(__dirname, "../../../../..");
 
 export type Planted = { path: string; code: string };
-type Report = { diagnostics: { code?: string; message: string; filename: string }[] };
+type Report = {
+  diagnostics: { code?: string; message: string; filename: string }[];
+  number_of_files: number;
+};
 
 export function lintPlanted(files: Planted[]): Map<string, string[]> {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "planted-lint-")));
@@ -40,7 +43,10 @@ export function lintPlanted(files: Planted[]): Map<string, string[]> {
     );
     if (!stdout.startsWith("{")) throw new Error(`Oxlint did not run: ${stdout}${stderr}`);
 
-    const { diagnostics }: Report = JSON.parse(stdout);
+    const { diagnostics, number_of_files }: Report = JSON.parse(stdout);
+    if (number_of_files !== files.length) {
+      throw new Error(`Oxlint checked ${number_of_files} of ${files.length} planted files`);
+    }
     const broken = new Map(paths.map((path): [string, string[]] => [path, []]));
     for (const { code, message, filename } of diagnostics) {
       const rules = broken.get(filename);
@@ -51,8 +57,4 @@ export function lintPlanted(files: Planted[]): Map<string, string[]> {
   } finally {
     rmSync(root, { recursive: true });
   }
-}
-
-export function brokenRules(code: string, path: string): string[] {
-  return lintPlanted([{ path, code }]).get(path) ?? [];
 }

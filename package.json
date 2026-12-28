@@ -27,6 +27,7 @@
     "knip": "knip"
   },
   "devDependencies": {
+    "@next/eslint-plugin-next": "16.5.3",
     "dependency-cruiser": "^17.4.3",
     "husky": "^9.1.7",
     "knip": "^6.57.0",
@@ -51,10 +52,19 @@
       "ws": "^8.23.0",
       "postcss-selector-parser@6": "^6.1.6",
       "semver@7": "^7.8.6"
+    },
+    "packageExtensions": {
+      "@eslint-community/eslint-utils": {
+        "peerDependenciesMeta": {
+          "eslint": {
+            "optional": true
+          }
+        }
+      }
     }
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "packageManager": "pnpm@10.34.10",
   "lint-staged": {

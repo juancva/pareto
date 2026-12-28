@@ -106,6 +106,7 @@ function connect(channel: BroadcastChannel): SharedConnection {
     close();
 
     activeName = name;
+    // oxlint-disable-next-line eslint-js/no-restricted-syntax -- the one place that opens a channel
     const opened = supabase.channel(name, { config: { private: true } });
     active = opened;
     listenForBroadcasts(opened, listeners).subscribe((status, error) => {

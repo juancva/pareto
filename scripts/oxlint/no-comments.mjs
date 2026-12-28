@@ -1,4 +1,4 @@
-const ruleName = String.raw`[@\w]+([/-][@\w]+)*`;
+const ruleName = String.raw`(?!local/no-comments(?![\w/-]))[@\w]+([/-][@\w]+)*`;
 const ruleNames = String.raw`${ruleName}(\s*,\s*${ruleName})*`;
 const reason = String.raw`\s+--\s+\S[\s\S]*`;
 
@@ -18,14 +18,7 @@ const toolDirectives = [
 ].map((directive) => new RegExp(String.raw`^\s*${directive}\s*$`));
 
 const jsTypeAnnotation = /^\*\s*@((type|satisfies|param|returns|typedef)\s+\{|import\s)/;
-const disableDirective = /^\s*oxlint-disable(?<scope>-next-line|-line)?(?=\s|$)(?<rules>[^]*)$/;
-
-const disablesThisRule = (value) => {
-  const directive = disableDirective.exec(value);
-  if (!directive) return false;
-  const rules = directive.groups.rules.split(/\s--\s/)[0].trim();
-  return rules === "" || rules.split(/\s*,\s*/).includes("local/no-comments");
-};
+const disableDirective = /^\s*oxlint-disable(?<scope>-next-line|-line)?(?=\s|$)/;
 
 const beforeItsOwnReach = ({ value, loc: { start } }) =>
   disableDirective.exec(value).groups.scope === "-line"
@@ -66,10 +59,10 @@ export const noComments = {
       Program(program) {
         const narrating = [];
         for (const comment of context.sourceCode.getAllComments()) {
-          const isMalformedDisable = disableDirective.test(comment.value) && !isAllowed(comment);
-          if (isMalformedDisable || disablesThisRule(comment.value)) {
+          if (isAllowed(comment)) continue;
+          if (disableDirective.test(comment.value)) {
             context.report({ loc: beforeItsOwnReach(comment), messageId: "noSelfDisable" });
-          } else if (!isAllowed(comment)) {
+          } else {
             narrating.push(comment);
           }
         }

@@ -19,7 +19,7 @@ Not included: payments, AI features, in-app notifications and mobile apps.
 
 ## Run it
 
-You need Node 22 or later, Docker running and the Supabase CLI.
+You need Node 22.18 or later, Docker running and the Supabase CLI.
 
 ```bash
 corepack enable

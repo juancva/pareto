@@ -3,7 +3,7 @@ import { RuleTester } from "oxlint/plugins-dev";
 import { describe, expect, it } from "vitest";
 
 import { noComments } from "../../../../../scripts/oxlint/no-comments.mjs";
-import { brokenRules } from "./lint-planted";
+import { lintPlanted } from "./lint-planted";
 
 const accepted = [
   "const url = 'https://example.com';",
@@ -62,47 +62,60 @@ new RuleTester().run("no-comments", noComments, {
   ],
 });
 
-describe("no-comments cannot be disabled inline", () => {
-  it.each([
-    "// oxlint-disable-next-line local/no-comments -- approved\n// a narrating comment\nrun();",
-    "/* oxlint-disable */\n// a narrating comment\nrun();",
-    "/* oxlint-disable -- everything */\n// a narrating comment\nrun();",
-    "run(); // oxlint-disable-line -- everything",
-    "/* oxlint-disable local/no-comments -- approved */\n// a narrating comment\nrun();",
-    "run(); // oxlint-disable-line local/no-comments -- approved",
-    "/* oxlint-disable no-comments -- approved */\n// a narrating comment\nrun();",
-    "/* oxlint-disable --approved */\n// a narrating comment\nrun();",
-    "/* oxlint-disable --approved -- twice */\n// a narrating comment\nrun();",
-    "/* oxlint-disable all -- approved */\n// a narrating comment\nrun();",
-    "/* oxlint-disable no-var local/no-comments -- approved */\n// a narrating comment\nrun();",
-    "/* oxlint-disable local/no-comments-- approved */\n// a narrating comment\nrun();",
-    "/* oxlint-disable local/no-comments--x -- approved */\n// a narrating comment\nrun();",
-    "/* oxlint-disable local/no-comments --- approved */\n// a narrating comment\nrun();",
-    "// oxlint-disable-next-line no-console\nconsole.log(1);",
-  ])("reports %j", (code) => {
-    expect(brokenRules(code, "scripts/sample.ts")).toContain("local(no-comments)");
-  });
-});
-
-const COMMENTED = "// a narrating comment\nexport const a = 1;\n";
-
-it.each([
+const selfDisables = [
+  "// oxlint-disable-next-line local/no-comments -- approved\n// a narrating comment\nrun();",
+  "/* oxlint-disable */\n// a narrating comment\nrun();",
+  "/* oxlint-disable -- everything */\n// a narrating comment\nrun();",
+  "run(); // oxlint-disable-line -- everything",
+  "/* oxlint-disable local/no-comments -- approved */\n// a narrating comment\nrun();",
+  "run(); // oxlint-disable-line local/no-comments -- approved",
+  "/* oxlint-disable no-comments -- approved */\n// a narrating comment\nrun();",
+  "/* oxlint-disable --approved */\n// a narrating comment\nrun();",
+  "/* oxlint-disable --approved -- twice */\n// a narrating comment\nrun();",
+  "/* oxlint-disable all -- approved */\n// a narrating comment\nrun();",
+  "/* oxlint-disable no-var local/no-comments -- approved */\n// a narrating comment\nrun();",
+  "/* oxlint-disable local/no-comments-- approved */\n// a narrating comment\nrun();",
+  "/* oxlint-disable local/no-comments--x -- approved */\n// a narrating comment\nrun();",
+  "/* oxlint-disable local/no-comments --- approved */\n// a narrating comment\nrun();",
+  "// oxlint-disable-next-line no-console\nconsole.log(1);",
+];
+const commentedPaths = [
   "apps/web/lib/a.ts",
   "apps/web/tests/a.test.ts",
   "packages/utils/src/a.ts",
   "supabase/functions/a/index.ts",
   "scripts/a.mjs",
-])("rejects a comment in %s", (path) => {
-  expect(brokenRules(COMMENTED, path)).toEqual(["local(no-comments)"]);
+];
+const VENDORED = "apps/web/components/ui/a.tsx";
+const UNUSED_DISABLE = "apps/web/lib/unused-disable.ts";
+const pathOf = (code: string) => `scripts/sample-${selfDisables.indexOf(code)}.ts`;
+
+const broken = lintPlanted([
+  ...selfDisables.map((code) => ({ path: pathOf(code), code })),
+  ...[...commentedPaths, VENDORED].map((path) => ({
+    path,
+    code: "// a narrating comment\nexport const a = 1;\n",
+  })),
+  {
+    path: UNUSED_DISABLE,
+    code: "// oxlint-disable-next-line no-var -- old browsers\nexport const a = 1;\n",
+  },
+]);
+
+it.each(selfDisables)("cannot be disabled inline by %j", (code) => {
+  expect(broken.get(pathOf(code))).toContain("local(no-comments)");
+});
+
+it.each(commentedPaths)("rejects a comment in %s", (path) => {
+  expect(broken.get(path)).toEqual(["local(no-comments)"]);
 });
 
 it("leaves comments to vendored UI", () => {
-  expect(brokenRules(COMMENTED, "apps/web/components/ui/a.tsx")).toEqual([]);
+  expect(broken.get(VENDORED)).toEqual([]);
 });
 
 it("rejects a disable directive that hides nothing", () => {
-  const code = "// oxlint-disable-next-line no-var -- old browsers\nexport const a = 1;\n";
-  expect(brokenRules(code, "apps/web/lib/a.ts")).toEqual([
+  expect(broken.get(UNUSED_DISABLE)).toEqual([
     expect.stringContaining("Unused oxlint-disable directive"),
   ]);
 });

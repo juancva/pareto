@@ -13,8 +13,6 @@ const approvedComments = {
   "apps/web/next.config.ts": 1,
   "supabase/functions/send-email-hook/index.ts": 2,
 };
-const checkTheValue =
-  "This hides a wrong value from the compiler. Check it: isRecord() or typeof, or change the type.";
 
 const tailwindPalette =
   "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose";
@@ -57,16 +55,11 @@ const localDateText = {
     "Server and browser can print different days. Use formatDate* from @repo/utils with the zone from useViewerTimeZone().",
 };
 
-const castsInEdgeFunctions = [
-  "TSAsExpression:not([typeAnnotation.typeName.name='const'])",
-  "TSTypeAssertion:not([typeAnnotation.typeName.name='const'])",
-  "TSNonNullExpression",
-].map((selector) => ({ selector, message: checkTheValue }));
-
 export default defineConfig({
   plugins: ["import", "jsx-a11y", "nextjs", "react", "typescript"],
   jsPlugins: [
     { name: "eslint-js", specifier: "oxlint-plugin-eslint" },
+    { name: "next-js", specifier: "@next/eslint-plugin-next" },
     { name: "local", specifier: "./scripts/oxlint/local-rules.mjs" },
   ],
   categories: { correctness: "off" },
@@ -97,9 +90,16 @@ export default defineConfig({
   rules: {
     "no-array-constructor": "error",
     "no-unused-expressions": "error",
-    "no-unused-vars": "error",
+    "no-unused-vars": [
+      "error",
+      { argsIgnorePattern: "^_", varsIgnorePattern: "^_", ignoreRestSiblings: true },
+    ],
+    "no-var": "error",
+    "prefer-const": "error",
+    "prefer-rest-params": "error",
+    "prefer-spread": "error",
     "import/no-anonymous-default-export": "error",
-    "jsx-a11y/alt-text": ["warn", { elements: ["img"], img: ["Image"] }],
+    "jsx-a11y/alt-text": ["error", { elements: ["img"], img: ["Image"] }],
     "jsx-a11y/aria-props": "error",
     "jsx-a11y/aria-proptypes": "error",
     "jsx-a11y/aria-unsupported-elements": "error",
@@ -172,27 +172,9 @@ export default defineConfig({
     "typescript/prefer-as-const": "error",
     "typescript/prefer-namespace-keyword": "error",
     "typescript/triple-slash-reference": "error",
-    "local/no-relative-location": "error",
+    "next-js/no-location-assign-relative-destination": "error",
   },
   overrides: [
-    {
-      files: ["**/*.{ts,tsx,mts,cts}"],
-      rules: {
-        "no-var": "error",
-        "prefer-const": "error",
-        "prefer-rest-params": "error",
-        "prefer-spread": "error",
-      },
-    },
-    {
-      files: ["**/*.{ts,tsx}"],
-      rules: {
-        "no-unused-vars": [
-          "error",
-          { argsIgnorePattern: "^_", varsIgnorePattern: "^_", ignoreRestSiblings: true },
-        ],
-      },
-    },
     {
       files: ["**/*"],
       excludeFiles: vendoredUi,
@@ -221,13 +203,13 @@ export default defineConfig({
       },
     },
     {
-      files: ["packages/hooks/src/subscribe-to-broadcast.ts"],
-      rules: { "eslint-js/no-restricted-syntax": ["error", ...hardCodedColors, localDateText] },
-    },
-    {
       files: ["supabase/functions/**/*.{ts,tsx}"],
       excludeFiles: tests,
-      rules: { "eslint-js/no-restricted-syntax": ["error", ...castsInEdgeFunctions, openChannel] },
+      rules: {
+        "eslint-js/no-restricted-syntax": ["error", openChannel],
+        "typescript/consistent-type-assertions": ["error", { assertionStyle: "never" }],
+        "typescript/no-non-null-assertion": "error",
+      },
     },
     ...Object.entries(approvedComments).map(([file, approved]) => ({
       files: [file],
