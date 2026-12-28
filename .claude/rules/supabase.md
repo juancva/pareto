@@ -32,7 +32,7 @@ service role. Full table: `docs/standards/supabase-rpc-rls.md` section 1.
 
 - **Fewer, well-designed policies > many granular policies.** Overly restrictive RLS breaks legitimate operations silently (HTTP 200, 0 rows).
 - Before creating a new policy, check existing policies on the table: `SELECT policyname, cmd, qual, with_check FROM pg_policies WHERE tablename = '<table>'`
-- Prefer reusable helper functions (`is_admin()`, `is_owner()`) over inline conditions duplicated across policies
+- Prefer reusable helper functions (`is_admin()`, `my_memberships()`) over inline conditions duplicated across policies
 - One policy per operation per role is the target. Don't split the same access pattern into multiple policies
 - **Test both positive AND negative cases** — verify authorized users CAN access and unauthorized users CANNOT
 - When in doubt, start with minimal policies and expand. It's easier to add access than to debug silent 0-row failures

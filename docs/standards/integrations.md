@@ -97,43 +97,15 @@ payment_intent_data: {
 
 The repo has no AI code. When a fork adds it, use this stack.
 
-Three components that COMPOSE, not alternatives:
+The parts work together; they are not alternatives:
 
 | Layer             | Choice                                     | Role                                                         |
 | ----------------- | ------------------------------------------ | ------------------------------------------------------------ |
 | **Library**       | Vercel AI SDK (`ai` package)               | Streaming, tool calls, `useChat`/`useCompletion` React hooks |
 | **Gateway**       | OpenRouter (`@openrouter/ai-sdk-provider`) | Default provider; routes to any model; no lock-in            |
-| **Default model** | Latest Claude (e.g. `claude-sonnet-4-5`)   | Set in `app_settings`; admin-changeable without deploy       |
+| **Default model** | Latest Claude                              | Set in `app_settings`; admin-changeable without deploy       |
 
-✅ `gpt-4o-mini` as a hardcoded default (or fallback) is **dead**. Both tiers route through OpenRouter to a Claude model; do not carry the OpenAI default forward.
-
-### Provider factory
-
-```ts
-// apps/web/lib/ai/provider.ts
-import { createOpenRouter } from "@openrouter/ai-sdk-provider";
-import { customProvider } from "ai";
-
-export function createAIProvider(settings: AppSettings) {
-  const openrouter = createOpenRouter({ apiKey: settings.openrouter_api_key });
-  return customProvider({
-    languageModels: {
-      primary: openrouter(settings.ai_model ?? "anthropic/claude-sonnet-4-5"),
-      fallback: openrouter(settings.ai_fallback_model ?? "anthropic/claude-haiku-4.5"),
-    },
-  });
-}
-```
-
-`settings.ai_model` comes from `app_settings` table, never hardcode at call sites.
-
-### Call patterns
-
-```ts
-const { text }   = await generateText({ model: provider('primary'), prompt })
-const result     = streamText({ model: provider('primary'), prompt })  // -> toDataStreamResponse()
-const { object } = await generateObject({ model: provider('primary'), schema: z.object({...}), prompt })
-```
+The model name comes from `app_settings`, never from a call site. The API key is a server secret, never a setting: browsers can read `app_settings`.
 
 ---
 

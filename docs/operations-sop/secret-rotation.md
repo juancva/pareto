@@ -7,6 +7,7 @@
 | `RESEND_API_KEY`            | 90 days                                | Edge Function secrets                              |
 | `SEND_EMAIL_HOOK_SECRET`    | 180 days                               | Supabase auth hook settings, Edge Function secrets |
 | `RESEND_WEBHOOK_SECRET`     | 180 days, or when the endpoint changes | Resend webhook, Edge Function secrets              |
+| Turnstile secret            | 180 days                               | Cloudflare, Supabase auth settings                 |
 | OAuth client secrets        | 365 days                               | Supabase dashboard                                 |
 | GitHub Actions secrets      | 90 days                                | Repository settings                                |
 
