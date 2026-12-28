@@ -79,7 +79,7 @@ describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
         entity_type: "setting",
         entity_id: SETTING_KEY,
         before_data: null,
-        after_data: { value: "Acme", isPublic: true },
+        after_data: { value: "Acme", is_public: true },
       },
     ]);
   });

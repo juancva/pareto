@@ -11,11 +11,10 @@ RETURNS json
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_safe_search      text;
-  v_unaccent_search  text;
-  v_total            bigint;
-  v_users            json;
-  v_max_page         int;
+  v_pattern  text := public.search_pattern(p_search);
+  v_total    bigint;
+  v_users    json;
+  v_max_page int;
 BEGIN
   IF NOT public.is_admin() THEN
     RAISE EXCEPTION 'Access denied'
@@ -43,22 +42,16 @@ BEGIN
   p_page      := GREATEST(p_page, 1);
   p_page_size := GREATEST(LEAST(p_page_size, 100), 1);
 
-  v_safe_search := TRIM(COALESCE(p_search, ''));
-  v_safe_search := replace(replace(replace(v_safe_search, '\', '\\'), '%', '\%'), '_', '\_');
-
-  v_unaccent_search := public.immutable_unaccent(v_safe_search);
-
   WITH matching AS (
     SELECT p.id
     FROM public.profiles p
     WHERE p.deleted_at IS NULL
       AND (
-        v_safe_search = '' OR (
-          p.public_id = TRIM(p_search)
-          OR public.immutable_unaccent(p.first_name) ILIKE '%' || v_unaccent_search || '%'
-          OR public.immutable_unaccent(p.last_name) ILIKE '%' || v_unaccent_search || '%'
-          OR public.immutable_unaccent(p.email) ILIKE '%' || v_unaccent_search || '%'
-        )
+        v_pattern IS NULL
+        OR p.public_id = TRIM(p_search)
+        OR public.immutable_unaccent(p.first_name) ILIKE v_pattern
+        OR public.immutable_unaccent(p.last_name) ILIKE v_pattern
+        OR public.immutable_unaccent(p.email) ILIKE v_pattern
       )
       AND (p_role IS NULL OR p.app_role = p_role)
       AND (
@@ -270,7 +263,7 @@ BEGIN
     RAISE EXCEPTION 'Access denied' USING ERRCODE = '42501';
   END IF;
 
-  IF p_new_role NOT IN ('admin', 'standard') THEN
+  IF p_new_role IS NULL OR p_new_role NOT IN ('admin', 'standard') THEN
     RAISE EXCEPTION 'Invalid role: %. Allowed: admin, standard', p_new_role
       USING ERRCODE = '22023';
   END IF;
@@ -287,6 +280,10 @@ BEGIN
   FROM public.profiles
   WHERE id = p_user_id AND deleted_at IS NULL
   FOR UPDATE;
+
+  IF NOT public.is_admin() THEN
+    RAISE EXCEPTION 'Access denied' USING ERRCODE = '42501';
+  END IF;
 
   IF v_target_current_role IS NULL THEN
     RAISE EXCEPTION 'User not found' USING ERRCODE = 'P0002';

@@ -13,7 +13,6 @@ interface Evidence {
   table: string;
   row: Record<string, unknown>;
   change: Record<string, string | boolean>;
-  refusal: string;
 }
 
 describe.skipIf(!RUN)("evidence cannot be rewritten, even by service_role (integration)", () => {
@@ -28,16 +27,14 @@ describe.skipIf(!RUN)("evidence cannot be rewritten, even by service_role (integ
       table: "audit_logs",
       row: { action: `append-only.${randomUUID()}` },
       change: { action: "tampered" },
-      refusal: "permission denied for table audit_logs",
     },
     {
       table: "user_consents",
       row: { document_type: "terms_of_service", document_version: randomUUID() },
       change: { accepted: false },
-      refusal: "is append-only",
     },
-  ])("$table refuses UPDATE and DELETE", async ({ table, row, change, refusal }) => {
-    const refused = { code: "42501", message: expect.stringContaining(refusal) };
+  ])("$table refuses UPDATE and DELETE", async ({ table, row, change }) => {
+    const refused = { code: "42501", message: `permission denied for table ${table}` };
     const stored = await service.from(table).insert(row).select().single();
     expect(stored.error).toBeNull();
     const { id } = stored.data;
@@ -51,13 +48,20 @@ describe.skipIf(!RUN)("evidence cannot be rewritten, even by service_role (integ
     expect(after.data).toEqual(stored.data);
   });
 
-  it("audit_logs gives service_role nothing but reading and adding rows", () => {
-    const privileges = runSqlLocally(`
-      select privilege_type from pg_class, aclexplode(relacl)
-      where oid = 'public.audit_logs'::regclass and grantee = 'service_role'::regrole
-      order by 1
+  it("no append-only table lets a role change, delete or empty its rows", () => {
+    const tables = runSqlLocally(`
+      select distinct tgrelid::regclass from pg_trigger
+      where tgfoid = 'public.enforce_append_only()'::regprocedure order by 1
+    `).split("\n");
+    expect(tables).toEqual(expect.arrayContaining(["audit_logs", "user_consents", "email_events"]));
+
+    const grants = runSqlLocally(`
+      select relname, grantee::regrole, privilege_type from pg_class, aclexplode(relacl)
+      where oid in (select tgrelid from pg_trigger
+          where tgfoid = 'public.enforce_append_only()'::regprocedure)
+        and grantee <> relowner and privilege_type not in ('SELECT', 'INSERT')
     `);
-    expect(privileges.split("\n")).toEqual(["INSERT", "SELECT"]);
+    expect(grants).toBe("");
   });
 
   it.each([
@@ -81,11 +85,12 @@ describe.skipIf(!RUN)("evidence cannot be rewritten, even by service_role (integ
     expect(() => runSqlLocally(purge)).toThrow(`Table ${table} is append-only`);
   });
 
-  it("an email event is never rewritten", () => {
+  it("an email event is never rewritten, not even by a retention purge", () => {
     const id = `append-only.${randomUUID()}`;
     const rewrite = `begin;
-      insert into public.email_events (svix_id, email_id, event_type, occurred_at, payload)
-        values ('${id}', '${id}', 'clicked', now(), '{}');
+      set local app.purge_context = 'true';
+      insert into public.email_events (svix_id, email_id, event_type, occurred_at)
+        values ('${id}', '${id}', 'clicked', now());
       update public.email_events set event_type = 'opened' where svix_id = '${id}';
       rollback;`;
     expect(() => runSqlLocally(rewrite)).toThrow("Table email_events is append-only");

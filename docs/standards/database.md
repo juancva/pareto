@@ -150,11 +150,11 @@ A search over text that people write ignores accents, through `public.immutable_
 CREATE INDEX idx_customers_name_trgm ON public.customers
   USING gin (public.immutable_unaccent(name) extensions.gin_trgm_ops);
 
-v_search := public.immutable_unaccent(p_search);
-... WHERE public.immutable_unaccent(name) ILIKE '%' || v_search || '%'
+v_pattern := public.search_pattern(p_search);
+... WHERE v_pattern IS NULL OR public.immutable_unaccent(name) ILIKE v_pattern
 ```
 
-The index and the query must use the same expression. Compute the search term once, and escape `\`, `%` and `_` in it first. A trigram index needs at least 3 characters. Add it when the search takes more than 200 ms: a table under 10,000 rows works without it. Copy the search block of `get_admin_users`.
+The index and the query must use the same expression. `search_pattern()` escapes what the person typed and returns `NULL` when there is nothing to search. Compute it once. A trigram index needs at least 3 characters. Add it when the search takes more than 200 ms: a table under 10,000 rows works without it. Copy the search block of `get_admin_users`.
 
 ## Pages and counts
 
@@ -186,6 +186,6 @@ The extra row says if there are more. The cursor travels encoded in base64. Copy
 
 Write through the `log_*` RPCs, not with a direct `INSERT`. The exception is an RPC that writes its own audit row: [backend-layers.md](backend-layers.md), "Mutation routing and audit".
 
-The append-only trigger allows a delete only on the tables that expire, and only when the transaction sets `app.purge_context`, which only the purge functions do. This is safe because clients have no `DELETE` grant on those tables: never add one.
+The append-only trigger allows a delete only on the tables that expire, and only when the transaction sets `app.purge_context`, which only the purge functions do. Grant only `SELECT` and `INSERT` on an append-only table, to `service_role` too: the trigger does not see a `TRUNCATE`.
 
 `audit_logs` holds the ids of who acted, deleted users included, IP addresses, and both full email addresses after an admin changes one, because a masked address cannot show if someone took over the account. So an erasure request must also cover it and `user_consents`. How long to keep it is a decision of each fork with its lawyer. That is not built: a fork under GDPR adds it before it has real users.

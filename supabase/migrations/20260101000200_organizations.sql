@@ -368,10 +368,10 @@ RETURNS json
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_total       bigint;
-  v_members     json;
-  v_max_page    int;
-  v_safe_search text;
+  v_total    bigint;
+  v_members  json;
+  v_max_page int;
+  v_pattern  text := public.search_pattern(p_search);
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.my_memberships() WHERE organization_id = p_org_id) THEN
     RAISE EXCEPTION 'Access denied'
@@ -380,9 +380,6 @@ BEGIN
 
   p_page      := GREATEST(p_page, 1);
   p_page_size := GREATEST(LEAST(p_page_size, 100), 1);
-
-  v_safe_search := public.immutable_unaccent(TRIM(p_search));
-  v_safe_search := replace(replace(replace(v_safe_search, '\', '\\'), '%', '\%'), '_', '\_');
 
   WITH matching AS (
     SELECT pr.id, m.org_role
@@ -393,11 +390,10 @@ BEGIN
       AND pr.deleted_at IS NULL
       AND pr.is_active
       AND (
-        v_safe_search = '' OR (
-          public.immutable_unaccent(pr.first_name) ILIKE '%' || v_safe_search || '%'
-          OR public.immutable_unaccent(pr.last_name) ILIKE '%' || v_safe_search || '%'
-          OR public.immutable_unaccent(pr.email) ILIKE '%' || v_safe_search || '%'
-        )
+        v_pattern IS NULL
+        OR public.immutable_unaccent(pr.first_name) ILIKE v_pattern
+        OR public.immutable_unaccent(pr.last_name) ILIKE v_pattern
+        OR public.immutable_unaccent(pr.email) ILIKE v_pattern
       )
   ),
   counted AS (

@@ -70,6 +70,15 @@ $$;
 COMMENT ON FUNCTION public.immutable_unaccent(text) IS 'An index needs an immutable function, and extensions.unaccent() is only stable because its dictionary could change.';
 GRANT EXECUTE ON FUNCTION public.immutable_unaccent(text) TO anon, authenticated, service_role;
 
+CREATE FUNCTION public.search_pattern(p_search text)
+RETURNS text
+LANGUAGE sql IMMUTABLE SET search_path = ''
+AS $$
+  SELECT '%' || replace(replace(replace(
+    NULLIF(public.immutable_unaccent(TRIM(p_search)), ''), '\', '\\'), '%', '\%'), '_', '\_') || '%'
+$$;
+COMMENT ON FUNCTION public.search_pattern(text) IS 'What a person typed, as the pattern of an ILIKE against public.immutable_unaccent(column), or NULL when there is nothing to search. It escapes after it removes the accents, because unaccent turns a full-width percent sign into a wildcard.';
+
 CREATE FUNCTION public.set_updated_at()
 RETURNS trigger
 LANGUAGE plpgsql SET search_path = ''

@@ -5,13 +5,10 @@ CREATE TABLE public.email_logs (
   subject       text        NOT NULL,
   template      text        NOT NULL,
   provider_id   text,
-  status        text        NOT NULL DEFAULT 'sent'
-                            CHECK (status IN ('sent', 'delivered', 'opened', 'bounced', 'failed', 'complained', 'delivery_delayed')),
+  status        text        NOT NULL DEFAULT 'sent' CHECK (status IN ('sent', 'failed')),
   error_message text,
   metadata      jsonb       DEFAULT '{}',
-  created_at    timestamptz NOT NULL DEFAULT now(),
-  delivered_at  timestamptz,
-  opened_at     timestamptz
+  created_at    timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE UNIQUE INDEX email_logs_welcome_per_user ON public.email_logs (user_id, template) WHERE template = 'welcome' AND user_id IS NOT NULL;
@@ -27,8 +24,7 @@ ALTER TABLE public.email_logs FORCE ROW LEVEL SECURITY;
 CREATE POLICY email_logs_select_admin ON public.email_logs FOR SELECT TO authenticated
   USING ((SELECT public.is_admin()));
 GRANT SELECT ON public.email_logs TO authenticated;
-GRANT ALL ON public.email_logs TO service_role;
-GRANT ALL ON SEQUENCE public.email_logs_id_seq TO service_role;
+GRANT SELECT, INSERT ON public.email_logs TO service_role;
 
 CREATE FUNCTION public.log_email(
   p_to_email text,
@@ -97,11 +93,9 @@ CREATE TABLE public.email_events (
   event_type  text        NOT NULL
                           CHECK (event_type IN ('sent', 'delivered', 'delivery_delayed', 'opened', 'clicked', 'bounced', 'complained')),
   occurred_at timestamptz NOT NULL,
-  payload     jsonb       NOT NULL DEFAULT '{}',
   created_at  timestamptz NOT NULL DEFAULT now()
 );
-COMMENT ON TABLE public.email_events IS 'Delivery events from the Resend webhook. What happened to an email after it was sent is here and not in email_logs, which is append-only.';
-COMMENT ON COLUMN public.email_events.payload IS 'Always empty. The event of the provider can carry links and personal data, and the product uses only the email id, the type and the time, which have their own columns.';
+COMMENT ON TABLE public.email_events IS 'Delivery events from the Resend webhook. What happened to an email after it was sent is here and not in email_logs, which is append-only. The rest of an event is not kept, because it can carry links and personal data.';
 
 CREATE INDEX idx_email_events_email_id ON public.email_events (email_id);
 
@@ -113,15 +107,13 @@ ALTER TABLE public.email_events FORCE ROW LEVEL SECURITY;
 CREATE POLICY email_events_select_admin ON public.email_events FOR SELECT TO authenticated
   USING ((SELECT public.is_admin()));
 GRANT SELECT ON public.email_events TO authenticated;
-GRANT ALL ON public.email_events TO service_role;
-GRANT ALL ON SEQUENCE public.email_events_id_seq TO service_role;
+GRANT SELECT ON public.email_events TO service_role;
 
 CREATE FUNCTION public.record_email_event(
   p_svix_id text,
   p_email_id text,
   p_event_type text,
-  p_occurred_at timestamptz,
-  p_payload jsonb DEFAULT '{}'
+  p_occurred_at timestamptz
 )
 RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
@@ -129,15 +121,15 @@ AS $$
 BEGIN
   PERFORM public.assert_internal_role(p_allow_direct => true);
 
-  INSERT INTO public.email_events (svix_id, email_id, event_type, occurred_at, payload)
-  VALUES (p_svix_id, p_email_id, p_event_type, p_occurred_at, p_payload)
+  INSERT INTO public.email_events (svix_id, email_id, event_type, occurred_at)
+  VALUES (p_svix_id, p_email_id, p_event_type, p_occurred_at)
   ON CONFLICT (svix_id) DO NOTHING;
 
   RETURN FOUND;
 END;
 $$;
-COMMENT ON FUNCTION public.record_email_event(text, text, text, timestamptz, jsonb) IS 'Returns false for an event that is already recorded, because Resend can send the same webhook more than once.';
-GRANT EXECUTE ON FUNCTION public.record_email_event(text, text, text, timestamptz, jsonb) TO service_role;
+COMMENT ON FUNCTION public.record_email_event(text, text, text, timestamptz) IS 'Returns false for an event that is already recorded, because Resend can send the same webhook more than once.';
+GRANT EXECUTE ON FUNCTION public.record_email_event(text, text, text, timestamptz) TO service_role;
 
 CREATE FUNCTION public.purge_email_events()
 RETURNS integer

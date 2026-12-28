@@ -1,8 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { orgRoleOf, ownOrganizationId, publicIdOf, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { commitOnceSomeoneWaits, isHoldingItsLocks } from "@/tests/utils/run-sql";
 import { changeAppRole, changeMemberRole, renameOrganization } from "@/tests/utils/versioned-edits";
 import { suiteAddress } from "../../utils/suite-address";
 
@@ -126,6 +127,25 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     expect(row.entity_id).toBe(memberPublicId);
     expect(row.before_data).toEqual({ app_role: "standard" });
     expect(row.after_data).toEqual({ app_role: "admin" });
+  });
+
+  it("refuses the change of an admin who lost the role while waiting", async () => {
+    await updateProfile(owner.userId, { app_role: "admin" });
+    await updateProfile(otherOwner.userId, { app_role: "standard" });
+    const demotion = commitOnceSomeoneWaits(`
+      select 1 from public.profiles where id = '${otherOwner.userId}' for update;
+      set local app.bypass_columns = 'app_role';
+      update public.profiles set app_role = 'standard' where id = '${owner.userId}'
+    `);
+    const [change] = await Promise.all([
+      vi
+        .waitUntil(isHoldingItsLocks, { timeout: 5_000 })
+        .then(() => changeAppRole(admin, owner.client, otherOwner.userId, "admin")),
+      demotion,
+    ]);
+    expect(change.error?.code).toBe("42501");
+    const target = await admin.from("profiles").select("app_role").eq("id", otherOwner.userId);
+    expect(target.data).toEqual([{ app_role: "standard" }]);
   });
 
   it("cancels the links and codes sent to a user before they became an admin", async () => {

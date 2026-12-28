@@ -123,7 +123,7 @@ BEGIN
   RETURN v_result;
 END;
 $$;
-GRANT EXECUTE ON FUNCTION public.get_legal_page(text) TO PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_legal_page(text) TO anon, authenticated, service_role;
 
 CREATE FUNCTION public.get_all_legal_pages()
 RETURNS json
@@ -253,7 +253,6 @@ CREATE TABLE public.user_consents (
 );
 
 CREATE INDEX idx_user_consents_lookup ON public.user_consents (user_id, document_type, created_at DESC);
-CREATE INDEX idx_user_consents_user_id ON public.user_consents (user_id);
 
 CREATE TRIGGER append_only_user_consents BEFORE DELETE OR UPDATE ON public.user_consents
   FOR EACH ROW EXECUTE FUNCTION public.enforce_append_only();
@@ -263,7 +262,7 @@ ALTER TABLE public.user_consents FORCE ROW LEVEL SECURITY;
 CREATE POLICY users_read_own_consents ON public.user_consents FOR SELECT TO authenticated
   USING ((SELECT public.get_my_actor_id()) = user_id);
 GRANT SELECT ON public.user_consents TO authenticated;
-GRANT ALL ON public.user_consents TO service_role;
+GRANT SELECT, INSERT ON public.user_consents TO service_role;
 
 CREATE FUNCTION public.record_consent(
   p_user_id uuid,

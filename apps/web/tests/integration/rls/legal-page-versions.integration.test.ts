@@ -133,6 +133,18 @@ describe.skipIf(!RUN)("versions of the legal pages (integration)", () => {
     });
   });
 
+  it("has a version with the same text for every published page", () => {
+    const withoutOne = runSqlLocally(`
+      select slug from public.legal_pages page
+      where is_published and deleted_at is null and not exists (
+        select from public.legal_page_versions kept
+        where (kept.slug, kept.version, kept.title, kept.content_html)
+          = (page.slug, page.version, page.title, page.content_html)
+      )
+    `);
+    expect(withoutOne).toBe("");
+  });
+
   it("keeps the replaced text", async () => {
     const text = newText();
     const version = await publish(text);

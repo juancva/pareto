@@ -1,5 +1,5 @@
 CREATE TABLE public.profiles (
-  id               uuid        CONSTRAINT profiles_new_pkey PRIMARY KEY,
+  id               uuid        CONSTRAINT profiles_pkey PRIMARY KEY,
   public_id        text        NOT NULL DEFAULT public.new_public_id('user')
                                CONSTRAINT profiles_public_id_format CHECK (public_id ~ '^user_[123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz]{16}$'),
   email            text        NOT NULL,
@@ -7,17 +7,17 @@ CREATE TABLE public.profiles (
   last_name        text        CONSTRAINT profiles_last_name_max_length CHECK (last_name IS NULL OR char_length(last_name) <= 100),
   avatar_url       text        CONSTRAINT profiles_avatar_url_max_length CHECK (avatar_url IS NULL OR char_length(avatar_url) <= 2048),
   theme_preference text        NOT NULL DEFAULT 'light' CHECK (theme_preference IN ('light', 'dark', 'system')),
-  app_role         text        NOT NULL DEFAULT 'standard' CONSTRAINT profiles_new_app_role_check CHECK (app_role IN ('admin', 'standard')),
+  app_role         text        NOT NULL DEFAULT 'standard' CONSTRAINT profiles_app_role_check CHECK (app_role IN ('admin', 'standard')),
   is_active        boolean     NOT NULL DEFAULT true,
   deactivated_at   timestamptz,
-  deactivated_by   uuid        CONSTRAINT profiles_new_deactivated_by_fkey REFERENCES public.profiles(id) ON DELETE SET NULL,
+  deactivated_by   uuid        CONSTRAINT profiles_deactivated_by_fkey REFERENCES public.profiles(id) ON DELETE SET NULL,
   welcomed_at      timestamptz,
   created_at       timestamptz NOT NULL DEFAULT now(),
-  created_by       uuid        CONSTRAINT profiles_new_created_by_fkey REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_by       uuid        CONSTRAINT profiles_created_by_fkey REFERENCES public.profiles(id) ON DELETE SET NULL,
   updated_at       timestamptz NOT NULL DEFAULT now(),
-  updated_by       uuid        CONSTRAINT profiles_new_updated_by_fkey REFERENCES public.profiles(id) ON DELETE SET NULL,
+  updated_by       uuid        CONSTRAINT profiles_updated_by_fkey REFERENCES public.profiles(id) ON DELETE SET NULL,
   deleted_at       timestamptz,
-  deleted_by       uuid        CONSTRAINT profiles_new_deleted_by_fkey REFERENCES public.profiles(id) ON DELETE SET NULL,
+  deleted_by       uuid        CONSTRAINT profiles_deleted_by_fkey REFERENCES public.profiles(id) ON DELETE SET NULL,
   CONSTRAINT profiles_active_state_agrees CHECK (is_active = (deactivated_at IS NULL))
 );
 COMMENT ON TABLE public.profiles IS 'Only auto_create_profile() inserts here. To close an account use deactivate_user(): a fork that must erase one adds its own function.';
@@ -301,9 +301,7 @@ ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.profiles FORCE ROW LEVEL SECURITY;
 CREATE POLICY profiles_select ON public.profiles FOR SELECT TO authenticated
   USING (id = (SELECT public.get_my_actor_id()) AND deleted_at IS NULL);
-CREATE POLICY profiles_select_auth_admin ON public.profiles FOR SELECT TO supabase_auth_admin
-  USING (true);
-GRANT SELECT ON public.profiles TO authenticated, supabase_auth_admin;
+GRANT SELECT ON public.profiles TO authenticated;
 GRANT ALL ON public.profiles TO service_role;
 
 CREATE FUNCTION public.auto_create_profile()

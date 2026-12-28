@@ -47,7 +47,7 @@ AS $$
     AND a.deleted_at IS NULL
   ORDER BY a.key;
 $$;
-GRANT EXECUTE ON FUNCTION public.get_public_app_settings() TO PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_public_app_settings() TO anon, authenticated, service_role;
 
 CREATE FUNCTION public.get_app_settings()
 RETURNS TABLE(
@@ -152,7 +152,7 @@ BEGIN
     'setting.updated',
     'setting',
     v_result.key,
-    jsonb_build_object('value', v_result.value, 'isPublic', v_result.is_public)
+    jsonb_build_object('value', v_result.value, 'is_public', v_result.is_public)
   );
 
   RETURN v_result;
@@ -242,7 +242,7 @@ BEGIN
    RETURNING * INTO v_result;
 
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'Notification flag % not found. Run baseline seed.', p_key
+    RAISE EXCEPTION 'Notification flag % has no row in app_settings', p_key
       USING ERRCODE = 'P0002';
   END IF;
 

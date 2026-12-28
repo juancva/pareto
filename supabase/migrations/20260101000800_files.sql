@@ -66,28 +66,13 @@ CREATE TABLE public.user_files (
   updated_at   timestamptz NOT NULL DEFAULT now(),
   updated_by   uuid        REFERENCES public.profiles(id) ON DELETE SET NULL,
   deleted_at   timestamptz,
-  deleted_by   uuid        REFERENCES public.profiles(id) ON DELETE SET NULL
+  deleted_by   uuid        REFERENCES public.profiles(id) ON DELETE SET NULL,
+  CONSTRAINT user_files_in_owner_folder CHECK (starts_with(storage_path, user_id::text || '/'))
 );
 
 CREATE INDEX idx_user_files_user_active ON public.user_files (user_id, created_at DESC) WHERE deleted_at IS NULL;
 CREATE INDEX idx_user_files_unconfirmed ON public.user_files (created_at) WHERE is_confirmed = false;
 
-CREATE FUNCTION public.keep_file_in_owner_folder()
-RETURNS trigger
-LANGUAGE plpgsql SET search_path = ''
-AS $$
-BEGIN
-  IF starts_with(NEW.storage_path, NEW.user_id::text || '/') THEN
-    RETURN NEW;
-  END IF;
-  RAISE EXCEPTION 'A file row must point inside the folder of its owner'
-    USING ERRCODE = '23514';
-END;
-$$;
-COMMENT ON FUNCTION public.keep_file_in_owner_folder() IS 'A trigger and not a CHECK NOT VALID: Postgres evaluates a CHECK on every update of an old row, so one bad old row would stop the daily cleanup and the deletion of its user.';
-
-CREATE TRIGGER keep_file_in_owner_folder BEFORE INSERT OR UPDATE OF user_id, bucket, storage_path ON public.user_files
-  FOR EACH ROW EXECUTE FUNCTION public.keep_file_in_owner_folder();
 CREATE TRIGGER set_updated_at BEFORE UPDATE ON public.user_files
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 

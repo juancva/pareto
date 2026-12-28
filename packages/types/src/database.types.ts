@@ -118,7 +118,6 @@ export type Database = {
           event_type: string;
           id: number;
           occurred_at: string;
-          payload: NonNullable<Json>;
           svix_id: string;
         };
         ComputedFields: never;
@@ -128,7 +127,6 @@ export type Database = {
           event_type: string;
           id?: never;
           occurred_at: string;
-          payload?: NonNullable<Json>;
           svix_id: string;
         };
         Update: {
@@ -137,7 +135,6 @@ export type Database = {
           event_type?: string;
           id?: never;
           occurred_at?: string;
-          payload?: NonNullable<Json>;
           svix_id?: string;
         };
         Relationships: [];
@@ -145,11 +142,9 @@ export type Database = {
       email_logs: {
         Row: {
           created_at: string;
-          delivered_at: string | null;
           error_message: string | null;
           id: number;
           metadata: Json | null;
-          opened_at: string | null;
           provider_id: string | null;
           status: string;
           subject: string;
@@ -160,11 +155,9 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           created_at?: string;
-          delivered_at?: string | null;
           error_message?: string | null;
           id?: never;
           metadata?: Json | null;
-          opened_at?: string | null;
           provider_id?: string | null;
           status?: string;
           subject: string;
@@ -174,11 +167,9 @@ export type Database = {
         };
         Update: {
           created_at?: string;
-          delivered_at?: string | null;
           error_message?: string | null;
           id?: never;
           metadata?: Json | null;
-          opened_at?: string | null;
           provider_id?: string | null;
           status?: string;
           subject?: string;
@@ -538,28 +529,28 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "profiles_new_created_by_fkey";
+            foreignKeyName: "profiles_created_by_fkey";
             columns: ["created_by"];
             isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "profiles_new_deactivated_by_fkey";
+            foreignKeyName: "profiles_deactivated_by_fkey";
             columns: ["deactivated_by"];
             isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "profiles_new_deleted_by_fkey";
+            foreignKeyName: "profiles_deleted_by_fkey";
             columns: ["deleted_by"];
             isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "profiles_new_updated_by_fkey";
+            foreignKeyName: "profiles_updated_by_fkey";
             columns: ["updated_by"];
             isOneToOne: false;
             referencedRelation: "profiles";
@@ -1027,7 +1018,6 @@ export type Database = {
           p_email_id: string;
           p_event_type: string;
           p_occurred_at: string;
-          p_payload?: Json;
           p_svix_id: string;
         };
         Returns: boolean;
@@ -1045,6 +1035,7 @@ export type Database = {
         Args: { p_invitation_id: string; p_org_id: string };
         Returns: undefined;
       };
+      search_pattern: { Args: { p_search: string }; Returns: string };
       soft_delete_user_file: { Args: { p_file_id: string }; Returns: Json };
       touch_user_activity: { Args: Record<PropertyKey, never>; Returns: undefined };
       update_member_role: {

@@ -3,13 +3,9 @@ RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
-  IF current_setting('app.purge_context', true) = 'true'
+  IF TG_OP = 'DELETE' AND current_setting('app.purge_context', true) = 'true'
      AND TG_TABLE_NAME IN ('system_logs', 'email_logs', 'email_events') THEN
-    IF TG_OP = 'DELETE' THEN
-      RETURN OLD;
-    ELSE
-      RETURN NEW;
-    END IF;
+    RETURN OLD;
   END IF;
 
   IF TG_OP = 'UPDATE' AND TG_TABLE_NAME <> 'audit_logs' AND public.only_unlinks_deleted_users(
@@ -46,8 +42,7 @@ ALTER TABLE public.system_logs FORCE ROW LEVEL SECURITY;
 CREATE POLICY system_logs_select_admin ON public.system_logs FOR SELECT TO authenticated
   USING ((SELECT public.is_admin()));
 GRANT SELECT ON public.system_logs TO authenticated;
-GRANT ALL ON public.system_logs TO service_role;
-GRANT ALL ON SEQUENCE public.system_logs_id_seq TO service_role;
+GRANT SELECT, INSERT ON public.system_logs TO service_role;
 
 CREATE FUNCTION public.log_event(p_level text, p_source text, p_message text, p_context jsonb DEFAULT '{}')
 RETURNS void
@@ -192,10 +187,7 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
   v_page_size   int := GREATEST(LEAST(p_page_size, 100), 1);
-  v_search      text := COALESCE(TRIM(p_search), '');
-  v_pattern     text := '%' || public.immutable_unaccent(
-    replace(replace(replace(v_search, '\', '\\'), '%', '\%'), '_', '\_')
-  ) || '%';
+  v_pattern     text := public.search_pattern(p_search);
   v_people      uuid[];
   v_cursor_ts   timestamptz;
   v_cursor_id   uuid;
@@ -218,7 +210,7 @@ BEGIN
     END;
   END IF;
 
-  IF v_search <> '' THEN
+  IF v_pattern IS NOT NULL THEN
     v_people := ARRAY(
       SELECT p.id
       FROM public.profiles p
@@ -235,11 +227,11 @@ BEGIN
     SELECT al.*
     FROM public.audit_logs al
     WHERE (
-        v_search = ''
+        v_pattern IS NULL
         OR public.immutable_unaccent(al.action) ILIKE v_pattern
         OR public.immutable_unaccent(al.entity_type) ILIKE v_pattern
         OR public.immutable_unaccent(al.entity_id) ILIKE v_pattern
-        OR al.user_public_id = v_search
+        OR al.user_public_id = TRIM(p_search)
         OR al.user_id = ANY (v_people)
       )
       AND (p_action IS NULL OR al.action = p_action)
