@@ -208,7 +208,10 @@ describe.skipIf(!RUN)("who hears about each change (integration)", () => {
       plant,
       steps: caseNamed(during).steps.slice(0, stopAfter),
     }));
-    const problems = findProblems(runCases(planted, reads), reads);
+    const namedReads = Object.keys(reads).filter((read) =>
+      MISTAKES.some(({ objection }) => objection.includes(read)),
+    );
+    const problems = findProblems(runCases(planted, reads, namedReads), reads);
     const silent = MISTAKES.filter(
       ({ mistake, objection }) =>
         !problems.some((problem) => problem.startsWith(mistake) && problem.includes(objection)),

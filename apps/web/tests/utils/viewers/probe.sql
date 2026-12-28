@@ -1,3 +1,7 @@
+SELECT gin_clean_pending_list(index.oid)
+FROM pg_class index JOIN pg_am method ON method.oid = index.relam
+WHERE method.amname = 'gin' AND index.relkind = 'i' AND index.relnamespace = 'public'::regnamespace;
+
 SET LOCAL session_replication_role = replica;
 UPDATE public.profiles SET app_role = 'standard' WHERE app_role = 'admin';
 SET LOCAL session_replication_role = DEFAULT;
@@ -75,6 +79,7 @@ CREATE FUNCTION probe.plan_once(p_function regprocedure) RETURNS void LANGUAGE p
 AS $$
 DECLARE
   v_body       text := (SELECT prosrc FROM pg_proc WHERE oid = p_function);
+  v_is_set     boolean := (SELECT proretset FROM pg_proc WHERE oid = p_function);
   v_definition text := pg_get_functiondef(p_function);
 BEGIN
   IF v_definition NOT LIKE '%LANGUAGE sql%' THEN
@@ -82,16 +87,22 @@ BEGIN
   END IF;
   EXECUTE replace(
     replace(v_definition, 'LANGUAGE sql', 'LANGUAGE plpgsql'),
-    v_body, ' BEGIN RETURN (' || rtrim(v_body, E'; \n') || '); END '
+    v_body, format(
+      CASE WHEN v_is_set THEN ' #variable_conflict use_column BEGIN RETURN QUERY %s; END ' ELSE ' BEGIN RETURN (%s); END ' END,
+      rtrim(v_body, E'; \n')
+    )
   );
 END $$;
 SELECT probe.plan_once(slow) FROM unnest(ARRAY[
   'identity_private.session_actor(boolean)', 'identity_private.usable_supabase_subject(uuid)',
   'identity_private.supabase_subject(uuid)', 'public.has_other_active_owner(uuid, uuid)',
-  'public.can_be_used(public.organization_invitations)', 'public.is_active_user()', 'public.is_admin()'
+  'public.can_be_used(public.organization_invitations)', 'public.is_active_user()', 'public.is_admin()',
+  'public.get_my_actor_id()', 'public.is_org_admin(uuid)', 'public.my_memberships()',
+  'public.get_my_organizations()'
 ]::regprocedure[]) slow;
 
-SELECT realtime.send('{}', 'viewer_test', 'viewer-test', true);
+INSERT INTO realtime.messages (id, topic, extension, event, private)
+VALUES (probe.id('message'), 'viewer-test', 'broadcast', 'viewer_test', true);
 
 CREATE FUNCTION probe.rewrite(p_function text, p_from text, p_to text) RETURNS void LANGUAGE plpgsql
 AS $$
@@ -144,23 +155,25 @@ BEGIN
   END LOOP;
 END $$;
 
-CREATE FUNCTION probe.become(p_name text) RETURNS void LANGUAGE sql
-AS $$
-  SELECT set_config('request.jwt.claims', CASE WHEN person.id IS NULL THEN '{}' ELSE jsonb_build_object(
+CREATE FUNCTION probe.become(p_name text) RETURNS void LANGUAGE plpgsql
+AS $$ BEGIN
+  PERFORM set_config('request.jwt.claims', CASE WHEN person.id IS NULL THEN '{}' ELSE jsonb_build_object(
            'sub', person.id, 'session_id', person.id, 'iss', 'viewer-test', 'aud', 'authenticated',
            'role', 'authenticated', 'exp', extract(epoch FROM now() + interval '1 hour')
          )::text END, true),
          set_config('role', CASE WHEN person.id IS NOT NULL THEN 'authenticated' WHEN p_name = 'visitor' THEN 'anon'
            WHEN p_name = 'service' THEN 'service_role' ELSE 'none' END, true)
-  FROM (SELECT p_name) asked LEFT JOIN probe.person ON person.name = p_name;
-$$;
+  FROM (VALUES (p_name)) asked (name) LEFT JOIN probe.person USING (name);
+END $$;
 
 CREATE FUNCTION probe.can_join(p_name text, p_topic text) RETURNS boolean LANGUAGE plpgsql
 AS $$
-DECLARE v_joins boolean;
+DECLARE
+  v_message uuid := probe.id('message');
+  v_joins   boolean;
 BEGIN
   PERFORM probe.become(p_name), set_config('realtime.topic', p_topic, true);
-  SELECT EXISTS (SELECT FROM realtime.messages) INTO v_joins;
+  SELECT EXISTS (SELECT FROM realtime.messages WHERE id = v_message) INTO v_joins;
   PERFORM set_config('role', 'none', true), set_config('request.jwt.claims', '{}', true);
   RETURN v_joins;
 END $$;
@@ -177,44 +190,62 @@ EXCEPTION WHEN insufficient_privilege THEN
 END $$;
 
 CREATE TABLE probe.answer (turn int, person text, read text, call text, result text, refused boolean);
-CREATE FUNCTION probe.ask_everyone(p_turn int, p_calls jsonb) RETURNS void LANGUAGE plpgsql
+CREATE FUNCTION probe.ask_about(p_calls jsonb) RETURNS void LANGUAGE plpgsql
 AS $$
-DECLARE v_person text; v_read text; v_call text; v_result text; v_refused boolean;
+DECLARE v_questions text := (
+  SELECT string_agg(format(
+    'BEGIN
+       v_refused := false;
+       SELECT jsonb_agg(to_jsonb(answer))::text INTO v_result FROM public.%1$s answer;
+     EXCEPTION WHEN OTHERS THEN
+       v_refused := SQLSTATE IN (''42501'', ''28000'', ''P0002'', ''INV01'', ''INV02'');
+       v_result := CASE WHEN v_refused THEN ''refused'' ELSE ''broken: '' || SQLSTATE || '' '' || SQLERRM END;
+     END;
+     v_answers := v_answers || (p_turn, v_person, %2$L, %1$L, v_result, v_refused)::probe.answer;', call.sql, call.read
+  ), E'\n')
+  FROM jsonb_to_recordset(p_calls) call (read text, sql text)
+);
 BEGIN
-  FOR v_person, v_read, v_call IN
-    SELECT person.name, call->>'read', call->>'sql'
-    FROM (SELECT name FROM probe.person UNION ALL SELECT 'visitor') person, jsonb_array_elements(p_calls) call
-  LOOP
-    v_refused := false;
-    BEGIN
-      PERFORM probe.become(v_person);
-      EXECUTE format('SELECT jsonb_agg(to_jsonb(answer))::text FROM public.%s answer', v_call) INTO v_result;
-    EXCEPTION WHEN OTHERS THEN
-      v_refused := SQLSTATE IN ('42501', '28000', 'P0002', 'INV01', 'INV02');
-      v_result := CASE WHEN v_refused THEN 'refused' ELSE 'broken: ' || SQLSTATE || ' ' || SQLERRM END;
-    END;
-    PERFORM set_config('role', 'none', true), set_config('request.jwt.claims', '{}', true);
-    INSERT INTO probe.answer VALUES (p_turn, v_person, v_read, v_call, v_result, v_refused);
-  END LOOP;
+  EXECUTE format(
+    'CREATE FUNCTION probe.ask_everyone(p_turn int) RETURNS void LANGUAGE plpgsql AS $ask$
+     DECLARE v_person text; v_result text; v_refused boolean; v_answers probe.answer[];
+     BEGIN
+       FOREACH v_person IN ARRAY (SELECT array_agg(name) || ''visitor''::text FROM probe.person) LOOP
+         PERFORM probe.become(v_person);
+         %s
+         PERFORM set_config(''role'', ''none'', true), set_config(''request.jwt.claims'', ''{}'', true);
+       END LOOP;
+       INSERT INTO probe.answer SELECT * FROM unnest(v_answers);
+     END $ask$', v_questions
+  );
 END $$;
 
 CREATE FUNCTION probe.who_can_join() RETURNS text[] LANGUAGE sql
 AS $$ SELECT coalesce(array_agg(name) FILTER (WHERE probe.can_join(name, 'user:' || id || ':profile')), '{}') FROM probe.person $$;
 
+CREATE TABLE probe.notice (topic text, table_name text, inserted_at timestamp);
+CREATE FUNCTION probe.record_notice() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+AS $$ BEGIN
+  INSERT INTO probe.notice VALUES (NEW.topic, NEW.payload->>'table', NEW.inserted_at);
+  RETURN NULL;
+END $$;
+CREATE TRIGGER record_notice AFTER INSERT ON realtime.messages FOR EACH ROW
+WHEN (NEW.event = 'table_changed') EXECUTE FUNCTION probe.record_notice();
+
 CREATE FUNCTION probe.notices_since(p_start timestamptz) RETURNS jsonb LANGUAGE sql
 AS $$
   SELECT coalesce(jsonb_agg(jsonb_build_object('who', who, 'table', table_name, 'count', sent)), '[]')
   FROM (
-    SELECT CASE WHEN m.topic = 'public' THEN 'public' ELSE coalesce(person.name, m.topic) END AS who,
-           m.payload->>'table' AS table_name, count(*) AS sent
-    FROM realtime.messages m
-    LEFT JOIN probe.person ON m.topic = 'user:' || person.id || ':profile'
-    WHERE m.event = 'table_changed' AND m.inserted_at >= timezone('utc', p_start)
+    SELECT CASE WHEN n.topic = 'public' THEN 'public' ELSE coalesce(person.name, n.topic) END AS who,
+           n.table_name, count(*) AS sent
+    FROM probe.notice n
+    LEFT JOIN probe.person ON n.topic = 'user:' || person.id || ':profile'
+    WHERE n.inserted_at >= timezone('utc', p_start)
     GROUP BY 1, 2
   ) notice;
 $$;
 
-CREATE FUNCTION probe.run_step(p_turn int, p_step jsonb, p_calls jsonb) RETURNS jsonb LANGUAGE plpgsql
+CREATE FUNCTION probe.run_step(p_turn int, p_step jsonb) RETURNS jsonb LANGUAGE plpgsql
 AS $$
 DECLARE
   v_joined text[] := probe.who_can_join();
@@ -229,7 +260,7 @@ BEGIN
     v_error := SQLSTATE || ' ' || SQLERRM;
   END;
   PERFORM set_config('role', 'none', true), set_config('request.jwt.claims', '{}', true);
-  PERFORM probe.ask_everyone(p_turn, p_calls);
+  PERFORM probe.ask_everyone(p_turn);
   RETURN jsonb_build_object(
     'error', v_error,
     'changes', (
@@ -254,7 +285,7 @@ BEGIN
   );
 END $$;
 
-CREATE FUNCTION probe.run_case(p_case jsonb, p_calls jsonb) RETURNS jsonb LANGUAGE plpgsql
+CREATE FUNCTION probe.run_case(p_case jsonb) RETURNS jsonb LANGUAGE plpgsql
 AS $$
 DECLARE
   v_step    jsonb;
@@ -268,10 +299,10 @@ BEGIN
     IF v_step ? 'before' THEN
       EXECUTE v_step->>'before';
       v_turn := v_turn + 1;
-      PERFORM probe.ask_everyone(v_turn, p_calls);
+      PERFORM probe.ask_everyone(v_turn);
     END IF;
     v_turn := v_turn + 1;
-    v_results := v_results || probe.run_step(v_turn, v_step, p_calls);
+    v_results := v_results || probe.run_step(v_turn, v_step);
   END LOOP;
   RAISE EXCEPTION 'undo' USING ERRCODE = 'ZZ001';
 EXCEPTION WHEN SQLSTATE 'ZZ001' THEN

@@ -45,17 +45,19 @@ export function inViewerTest(sql: string, reads: Reads): string {
     rollback;`);
 }
 
-export function runCases(cases: readonly ViewerCase[], reads: Reads): CheckedStep[] {
-  const calls = Object.keys(reads).flatMap((read) =>
-    (READ_CALLS[read] ?? []).map((sql) => ({ read, sql })),
-  );
+export function runCases(
+  cases: readonly ViewerCase[],
+  reads: Reads,
+  asked = Object.keys(reads),
+): CheckedStep[] {
+  const calls = asked.flatMap((read) => (READ_CALLS[read] ?? []).map((sql) => ({ read, sql })));
   const output = inViewerTest(
     `\\o /dev/null
-     create table probe.call as select ${quoteSql(calls)}::jsonb as list;
-     select probe.ask_everyone(0, list) from probe.call;
+     select probe.ask_about(${quoteSql(calls)});
+     select probe.ask_everyone(0);
      \\o
-     select jsonb_agg(probe.run_case(one_case, probe.call.list) order by position)
-     from probe.call, jsonb_array_elements(${quoteSql(cases)}::jsonb)
+     select jsonb_agg(probe.run_case(one_case) order by position)
+     from jsonb_array_elements(${quoteSql(cases)}::jsonb)
        with ordinality as listed (one_case, position)`,
     reads,
   );
