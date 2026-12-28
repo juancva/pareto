@@ -58,9 +58,3 @@ gh api -X "$METHOD" "$ENDPOINT" --silent --input - <<JSON
 }
 JSON
 echo "main of $REPO only takes a squash merge with green Web CI."
-
-if gh api -X PATCH "repos/$REPO/code-scanning/default-setup" -f state=configured -f query_suite=default --silent; then
-  echo "CodeQL setup requested."
-else
-  echo "CodeQL setup failed: see the error above. A private repo needs an organization with GitHub Code Security." >&2
-fi
