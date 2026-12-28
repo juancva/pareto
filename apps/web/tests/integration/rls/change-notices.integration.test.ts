@@ -15,7 +15,13 @@ const BREAK_RECIPIENTS = `select probe.rewrite('who_hears_about_profiles', 'SELE
 const BREAK_LOG = `alter table public.system_logs add constraint planted check (false) not valid`;
 const DROP_MESSAGES = `select probe.rewrite('announce_change', 'c_event, topic, true', 'c_event, NULL, true')`;
 
+const SENDERS = `(select jsonb_agg(p.oid::regprocedure::text order by p.oid::regprocedure::text)
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where p.prokind in ('f', 'p') and n.nspname not in ('realtime', 'probe') and n.nspname !~ '^pg_'
+    and pg_get_functiondef(p.oid) ~* '\\mrealtime\\M.*\\m(send|send_binary|broadcast_changes|messages)\\M')`;
+
 const QUESTIONS = {
+  senders: SENDERS,
   healthySave: "probe.save_with('select 1')",
   saveWithBrokenRecipients: `probe.save_with($plant$${BREAK_RECIPIENTS}$plant$)`,
   saveWithDroppedMessages: `probe.save_with($plant$${DROP_MESSAGES}$plant$)`,
@@ -32,11 +38,20 @@ const QUESTIONS = {
   publishes: "probe.who_can('publish')",
 };
 
+const OTHER_SENDERS = `
+  create function public.planted_call() returns void language sql
+    as $$ select realtime.send('{}', 'other', 'public', true) $$;
+  create function public.planted_path() returns void language plpgsql set search_path = 'realtime'
+    as $$ begin perform send('{}', 'other', 'public', true); end $$;
+  create procedure public.planted_insert() language sql
+    as $$ insert into realtime.messages (topic, extension) values ('public', 'broadcast') $$`;
+
 const PUBLISH_POLICY = `create policy planted on realtime.messages for insert to authenticated
   with check (realtime.topic() = 'public')`;
 
 type Save = { name: string; notices: number; logged: Record<string, string>[] };
 interface Answers {
+  senders: string[];
   healthySave: Save;
   saveWithBrokenRecipients: Save;
   saveWithDroppedMessages: Save;
@@ -51,19 +66,23 @@ interface Answers {
 describe.skipIf(!RUN)("how a change is announced (integration)", () => {
   let answers: Answers;
   let publishesWithPolicy: string[];
+  let sendersWithOthers: string[];
   let screenTables: string[];
 
   beforeAll(() => {
     const reads = readsOf(scanClientFunctions());
     screenTables = [...new Set(Object.values(reads).flatMap(({ tables }) => tables))].sort();
-    const [first = "", second = ""] = inViewerTest(
+    const [first = "", second = "", third = ""] = inViewerTest(
       `select jsonb_build_object(${Object.entries(QUESTIONS).flatMap(([name, sql]) => [`'${name}'`, sql])});
        ${PUBLISH_POLICY};
-       select probe.who_can('publish')`,
+       select probe.who_can('publish');
+       ${OTHER_SENDERS};
+       select ${SENDERS}`,
       reads,
     ).split("\n");
     answers = JSON.parse(first) as Answers;
     publishesWithPolicy = JSON.parse(second) as string[];
+    sendersWithOthers = JSON.parse(third) as string[];
   });
 
   it("gives every table a screen reads its triggers and recipient query, and no other table", () => {
@@ -72,6 +91,16 @@ describe.skipIf(!RUN)("how a change is announced (integration)", () => {
     for (const operations of Object.values(answers.announced)) {
       expect(operations).toEqual(["announce_delete", "announce_insert", "announce_update"]);
     }
+  });
+
+  it("sends from one function only", () => {
+    expect(answers.senders).toEqual(["announce_change()"]);
+    expect(sendersWithOthers).toEqual([
+      "announce_change()",
+      "planted_call()",
+      "planted_insert()",
+      "planted_path()",
+    ]);
   });
 
   it("says only which table changed", () => {

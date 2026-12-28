@@ -295,7 +295,7 @@ The buttons on `/login` and `/sign-up` show that continuing accepts the terms, a
 
 ## 6. Realtime Channels Mechanism
 
-The realtime-by-default policy anchor stays in AGENTS.md. This section is the mechanism.
+Why it works this way, and its known limits: ADR-0151. How to prove that a screen is live: [testing-tooling.md](testing-tooling.md).
 
 ### Auth-event contract (SSoT)
 
@@ -349,7 +349,7 @@ A refresh also needs the browser to ask the server. Next sends a static page wit
 
 ### Who hears about a change
 
-`announce_change()` sends the event `table_changed` with only `{"table": "<name>"}` to `user:<id>:profile` of each person, and to `public` for what a visitor can see. The older `broadcast_*` triggers still send, but nothing listens to them.
+`announce_change()` sends the event `table_changed` with only `{"table": "<name>"}` to `user:<id>:profile` of each person, and to `public` for what a visitor can see. No other function sends: `change-notices.integration.test.ts` fails if one does.
 
 When a screen starts reading a table, `viewers.integration.test.ts` and `change-notices.integration.test.ts` fail until it has:
 

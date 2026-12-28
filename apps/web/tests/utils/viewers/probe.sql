@@ -309,7 +309,7 @@ AS $$
         FROM probe.person WHERE name IN ('outsider', 'southOwner')
         UNION ALL SELECT 'public', 'public' UNION ALL SELECT 'admin:users', 'admin:users') topic
   WHERE CASE p_action
-    WHEN 'join' THEN topic.name <> 'admin:users' AND probe.can_join(person.name, topic.topic)
+    WHEN 'join' THEN probe.can_join(person.name, topic.topic)
     ELSE probe.can_publish(person.name, topic.topic)
   END;
 $$;

@@ -146,13 +146,13 @@ Tier names and values are the code SSoT: `packages/hooks/src/query-config.ts`. D
 
 Assignment guide:
 
-| Data type                        | Tier                                    |
-| -------------------------------- | --------------------------------------- |
-| Realtime-subscribed              | `REALTIME` (0), channel handles updates |
-| Admin lists, active sessions     | `FRESH`                                 |
-| Search results, user data        | `STANDARD`                              |
-| Settings, feature flags, lookups | `STABLE`                                |
-| Inactive query memory            | `GC` (gcTime only)                      |
+| Data type                        | Tier               |
+| -------------------------------- | ------------------ |
+| Organizations and their people   | `REALTIME` (0)     |
+| Admin lists, active sessions     | `FRESH`            |
+| Search results, user data        | `STANDARD`         |
+| Settings, feature flags, lookups | `STABLE`           |
+| Inactive query memory            | `GC` (gcTime only) |
 
 Additional React Query defaults: `retry: 1`; `keepPrevious: true` on paginated/search factories for perceived speed.
 
@@ -281,15 +281,14 @@ The `NODE_ENV` check enables dead-code elimination at build time; `dynamic()` ke
 
 ## Violation severity
 
-| Violation                                                            | Severity                   |
-| -------------------------------------------------------------------- | -------------------------- |
-| Factory carries `"use client"`                                       | critical                   |
-| Factory imports `next/headers` or cookie-bound client                | critical                   |
-| RSC casts raw RPC response as DTO without mapper                     | critical                   |
-| Hybrid page reads different params than client (no shared nuqs SSoT) | should-fix                 |
-| `initialData` instead of `HydrationBoundary`                         | should-fix                 |
-| Param defaults outside the factory                                   | should-fix                 |
-| Browser read not built with `liveQueryOptions`                       | critical (lint rejects it) |
+| Violation                                                            | Severity   |
+| -------------------------------------------------------------------- | ---------- |
+| Factory carries `"use client"`                                       | critical   |
+| Factory imports `next/headers` or cookie-bound client                | critical   |
+| RSC casts raw RPC response as DTO without mapper                     | critical   |
+| Hybrid page reads different params than client (no shared nuqs SSoT) | should-fix |
+| `initialData` instead of `HydrationBoundary`                         | should-fix |
+| Param defaults outside the factory                                   | should-fix |
 
 ---
 

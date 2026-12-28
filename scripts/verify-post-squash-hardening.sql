@@ -18,11 +18,6 @@ DECLARE
     'public.record_auth_change()',
     'public.clear_unproved_password()',
     'public.record_consent(uuid, text, text, inet, text)',
-    'public.broadcast_admin_users_change()',
-    'public.broadcast_app_settings_change()',
-    'public.broadcast_audit_log_insert()',
-    'public.broadcast_legal_pages_change()',
-    'public.broadcast_profile_change()',
     'public.enforce_append_only()',
     'public.record_legal_page_version()',
     'public.validate_legal_page_text()',
@@ -59,8 +54,6 @@ DECLARE
     'public.need_active_owner_to_return()',
     'public.has_other_active_owner(uuid, uuid)',
     'public.keep_file_in_owner_folder()',
-    'public.broadcast_organization_change()',
-    'public.broadcast_colleague_change()',
     'public.close_invitations_of_former_member()',
     'public.lock_organization_to_invite(uuid)',
     'public.can_be_used(public.organization_invitations)',
@@ -116,8 +109,9 @@ DECLARE
     'public.get_all_legal_pages()',
     'public.immutable_unaccent(text)'
   ];
+  b_topic_policies text[] := ARRAY['Profile topic owner only', 'Public topic everyone'];
   sig text;
-  realtime_policy_count int;
+  realtime_policies text[];
   storage_unsafe_count int;
 BEGIN
   FOREACH sig IN ARRAY fn_signatures LOOP
@@ -128,20 +122,12 @@ BEGIN
     END IF;
   END LOOP;
 
-  SELECT count(*) INTO realtime_policy_count
+  SELECT array_agg(policyname::text ORDER BY policyname) INTO realtime_policies
   FROM pg_policies
-  WHERE schemaname = 'realtime' AND tablename = 'messages'
-    AND policyname IN (
-      'Admin realtime topics',
-      'App settings topic all authenticated',
-      'App settings topic anon',
-      'Legal pages topic public',
-      'Profile topic owner only',
-      'Public topic everyone'
-    );
-  IF realtime_policy_count < 6 THEN
+  WHERE schemaname = 'realtime' AND tablename = 'messages';
+  IF realtime_policies IS DISTINCT FROM b_topic_policies THEN
     RAISE EXCEPTION
-      'POST-SQUASH HARDENING REGRESSED (Class B): realtime.messages is missing one of the 6 named topic policies (Admin realtime topics, App settings topic all authenticated, App settings topic anon, Legal pages topic public, Profile topic owner only, Public topic everyone); found % of 6. Private broadcasts are silently dropped.', realtime_policy_count;
+      'POST-SQUASH HARDENING REGRESSED (Class B): the policies of realtime.messages must be %, and they are %. Without its policy a notice is silently dropped, and one more opens a topic.', b_topic_policies, realtime_policies;
   END IF;
 
   SELECT count(*) INTO storage_unsafe_count
@@ -379,5 +365,5 @@ BEGIN
   END LOOP;
 
   RAISE NOTICE 'Post-squash hardening verified: Class A locked, Class B % policies, Class C role-scoped, Class D1 locked (%), Class D2 anon-dropped/auth-kept (%), Class E anon-preserved (%), Class F tables read-only for browser roles and evidence append-only, Class G access-token-hook primitives intact, Class H search_path empty, Class I retention scheduled, Class J required settings present, Class K auth triggers present, Class L bucket limits present.',
-    realtime_policy_count, array_length(d1_no_anon_no_auth, 1), array_length(d2_no_anon_keep_auth, 1), array_length(e_keep_anon, 1);
+    array_length(realtime_policies, 1), array_length(d1_no_anon_no_auth, 1), array_length(d2_no_anon_keep_auth, 1), array_length(e_keep_anon, 1);
 END $$;

@@ -70,7 +70,7 @@ describe.skipIf(!RUN)("the organizations of a person (integration)", () => {
     const count = () =>
       new Map(
         runSqlLocally(
-          "select topic, count(*) from realtime.messages where event = 'organizations_changed' group by topic",
+          "select topic, count(*) from realtime.messages where event = 'table_changed' group by topic",
         )
           .split("\n")
           .map((line) => line.split("|") as [string, string]),
@@ -130,14 +130,16 @@ describe.skipIf(!RUN)("the organizations of a person (integration)", () => {
     expect(await toldBy(change)).toEqual(["ana", "ben"]);
   });
 
-  it("tells the invited person too when an invitation changes", async () => {
+  const inAWeek = () => new Date(Date.now() + 7 * 86_400_000).toISOString();
+
+  it("tells those who manage invitations and the invited person when one changes", async () => {
     const { data } = await service.auth.admin.getUserById(idOf("outsider"));
     const invitation = {
       organization_id: shared,
       email: data.user!.email!,
       org_role: "member",
       code_hash: `\\x${randomUUID().replaceAll("-", "")}`,
-      expires_at: new Date().toISOString(),
+      expires_at: inAWeek(),
     };
     const invite = () => service.from("organization_invitations").insert(invitation);
     const revoke = () =>
@@ -145,27 +147,28 @@ describe.skipIf(!RUN)("the organizations of a person (integration)", () => {
         .from("organization_invitations")
         .update({ revoked_at: new Date().toISOString() })
         .eq("organization_id", shared);
-    expect(await toldBy(invite)).toEqual(["ana", "ben", "outsider"]);
-    expect(await toldBy(revoke)).toEqual(["ana", "ben", "outsider"]);
+    expect(await toldBy(invite)).toEqual(["ana", "outsider"]);
+    expect(await toldBy(revoke)).toEqual(["ana", "outsider"]);
   });
 
-  it("tells the people invited when the members change, because the inviter may be one", async () => {
+  it("tells the person invited when who invited them leaves", async () => {
     const { data } = await service.auth.admin.getUserById(idOf("outsider"));
     await service.from("organization_invitations").insert({
       organization_id: shared,
       email: data.user!.email!,
       org_role: "member",
+      invited_by: idOf("ben"),
       code_hash: `\\x${randomUUID().replaceAll("-", "")}`,
-      expires_at: new Date().toISOString(),
+      expires_at: inAWeek(),
     });
     expect(await toldBy(() => leave("ben"))).toEqual(["ana", "ben", "outsider"]);
     await service.from("organization_invitations").delete().eq("organization_id", shared);
   });
 
-  it("stays quiet when a name is saved without a change", async () => {
+  it("tells the members when a name is saved again, because its date changes", async () => {
     const save = () => service.from("organizations").update({ name: "Same" }).eq("id", shared);
     await save();
-    expect(await toldBy(save)).toEqual([]);
+    expect(await toldBy(save)).toEqual(["ana", "ben"]);
   });
 
   it("does not write to a deactivated member", async () => {
@@ -200,17 +203,17 @@ describe.skipIf(!RUN)("the organizations of a person (integration)", () => {
   it.each([
     ["a new name", { first_name: "Benedict" }],
     ["a new photo", { avatar_url: "ben/photo.webp" }],
+    ["a new time zone", { timezone: "America/Bogota" }],
   ])("tells the colleagues of a person, and nobody else, about %s", async (_change, values) => {
     const save = () => service.from("profiles").update(values).eq("id", idOf("ben"));
     expect(await toldBy(save)).toEqual(["ana", "ben"]);
-    expect(await toldBy(save)).toEqual([]);
   });
 
   it("tells each colleague once when many people change together", async () => {
     const noticesTo = (name: string) =>
       Number(
         runSqlLocally(
-          `select count(*) from realtime.messages where event = 'organizations_changed' and topic = 'user:${idOf(name)}:profile'`,
+          `select count(*) from realtime.messages where event = 'table_changed' and topic = 'user:${idOf(name)}:profile'`,
         ),
       );
     const before = noticesTo("ana");
@@ -222,7 +225,7 @@ describe.skipIf(!RUN)("the organizations of a person (integration)", () => {
     expect(noticesTo("ana") - before).toBe(1);
   });
 
-  it("tells the colleagues when a person is deactivated", async () => {
+  it("tells the person and their colleagues when a person is deactivated", async () => {
     const setActive = (active: boolean) =>
       runSqlLocally(`
         begin;
@@ -237,14 +240,6 @@ describe.skipIf(!RUN)("the organizations of a person (integration)", () => {
       return { error: null };
     });
     setActive(true);
-    expect(told).toEqual(["ana"]);
-  });
-
-  it("carries no data in the notice", async () => {
-    expect(
-      runSqlLocally(
-        "select distinct payload - 'id' from realtime.messages where event = 'organizations_changed'",
-      ),
-    ).toBe('{"event": "organizations_changed"}');
+    expect(told).toEqual(["ana", "ben"]);
   });
 });

@@ -121,6 +121,25 @@ A test of an email flow reads the real email through Mailpit's API and follows i
 
 ---
 
+## How to prove a screen is live
+
+A new or changed screen needs these, cheapest first:
+
+| Level                                          | What it proves                                             | When it runs                                                                                         |
+| ---------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Typecheck and lint                             | The screen reads through an approved path                  | While you write, and every PR                                                                        |
+| Viewer test (`viewers.integration.test.ts`)    | Its tables announce to the right people and to nobody else | Every PR. A new read or table adds its cases ([supabase-rpc-rls.md](supabase-rpc-rls.md), section 6) |
+| Faked connection (`packages/hooks/__tests__/`) | Lost notices, reconnection, closed channels                | Every PR. It grows only when the connection changes                                                  |
+| Walk by hand                                   | It updates in front of a person, without flicker           | Only when the change is visible or touches the connection                                            |
+
+Do the walk in this order, because a save, a click, a tab switch and the timed refetch also read again:
+
+1. Session A opens the screen, waits until it settles, and leaves it untouched and in front.
+2. Session B, a separate one, makes the change through the app's own save. A direct write to the database leaves the old server cache of the public settings and legal pages.
+3. The screen of A shows it within 5 seconds, twice in a row, so that a timer does not pass by luck.
+
+---
+
 ## Browser checks by hand
 
 Use `agent-browser` for evidence and quick checks, not as a substitute for a test. Order matters: `open`, `wait --load networkidle`, then `snapshot -i`. A snapshot taken before hydration returns stale refs, and refs expire after any navigation or DOM change.
