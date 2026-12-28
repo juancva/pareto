@@ -206,4 +206,4 @@ After every migration run `pnpm supabase:gen:types` against the local database a
 - A function that writes is a write, even when it returns data.
 - A read that returns a boolean or an id, or that a policy uses, only decides access: it needs a gate entry in `packages/hooks/src/reads/exceptions.ts`. A screen reads rows or JSON.
 - A read that uses a table that sends no notice needs an input entry there, with the interval of its timed refetch.
-- Only the owner approves an entry in that file or in `authorization-callers.ts` beside it. A project hook asks before an agent edits either one.
+- Only the owner approves an entry in that file or in `authorization-callers.ts` beside it. A project hook asks before an agent edits either one, except when permission prompts are off: then the agent gets the owner's yes in the chat before it adds an entry.

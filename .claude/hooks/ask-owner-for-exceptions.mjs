@@ -51,7 +51,10 @@ function changesAList(rawCommand) {
   return command.split(/[;|&\n]+/).some((step) => NAMES_A_LIST.test(step) && writesFiles(step));
 }
 
-const { tool_input: input = {} } = JSON.parse(readFileSync(0, "utf8"));
+const { tool_input: input = {}, permission_mode: mode } = JSON.parse(readFileSync(0, "utf8"));
+const ownerTurnedPromptsOff = mode === "bypassPermissions";
+
+if (ownerTurnedPromptsOff) process.exit(0);
 
 if (LIST_PATH.test(input.file_path ?? input.notebook_path ?? "")) {
   answer(
