@@ -32,11 +32,12 @@ E2E=1 pnpm turbo test:e2e --filter=@repo/web        # how to run it: apps/web/te
 
 ## CI gate mapping
 
-Everything below lives in `.github/workflows/web-ci.yml`, except the first two rows.
+Everything below lives in `.github/workflows/web-ci.yml`, except the first three rows.
 
 | Gate              | Trigger                             | Must pass                                                                                                                                                          | Blocks                                                                                            |
 | ----------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
 | Agent edit        | Claude Code edits a TS/JS file      | Oxlint on that file (`.claude/hooks/lint-edited-file.sh`)                                                                                                          | Nothing; returns the errors to the agent                                                          |
+| Owner's answer    | Claude Code edits a read exception  | The owner allows it. The shell cannot write `exceptions.ts` nor `authorization-callers.ts` (`.claude/hooks/ask-owner-for-exceptions.mjs`)                          | The edit. It does not stop a person, another tool or an unusual script                            |
 | Pre-commit        | `git commit`                        | Oxlint + Prettier on staged files                                                                                                                                  | Local commit                                                                                      |
 | `ci` job          | PR to `dev`, push to `dev`, by hand | Scope check, lint, migration markers (below), import rules (`pnpm depcruise:check`), unused code (`pnpm knip`), types, unit tests, Edge Function tests, build      | Merge to `dev`                                                                                    |
 | `integration` job | same                                | Generated types and the read map match the migrations, the Supabase advisors, the integration suite, then the permissions check, on a local Supabase in the runner | Merge to `dev`                                                                                    |

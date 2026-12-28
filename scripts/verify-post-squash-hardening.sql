@@ -66,7 +66,15 @@ DECLARE
     'public.can_be_used(public.organization_invitations)',
     'public.my_open_invitation(text)',
     'public.create_sign_up_code(text, text)',
-    'public.redeem_sign_up_code(text, text)'
+    'public.redeem_sign_up_code(text, text)',
+    'public.announce_change()',
+    'public.who_hears_about_profiles(public.profiles[])',
+    'public.who_hears_about_organization_members(public.organization_members[])',
+    'public.who_hears_about_organizations(public.organizations[])',
+    'public.who_hears_about_organization_invitations(public.organization_invitations[])',
+    'public.who_hears_about_app_settings(public.app_settings[])',
+    'public.who_hears_about_legal_pages(public.legal_pages[])',
+    'public.who_hears_about_audit_logs(public.audit_logs[])'
   ];
   d2_no_anon_keep_auth text[] := ARRAY[
     'public.is_admin()',
@@ -128,11 +136,12 @@ BEGIN
       'App settings topic all authenticated',
       'App settings topic anon',
       'Legal pages topic public',
-      'Profile topic owner only'
+      'Profile topic owner only',
+      'Public topic everyone'
     );
-  IF realtime_policy_count < 5 THEN
+  IF realtime_policy_count < 6 THEN
     RAISE EXCEPTION
-      'POST-SQUASH HARDENING REGRESSED (Class B): realtime.messages is missing one of the 5 named topic policies (Admin realtime topics, App settings topic all authenticated, App settings topic anon, Legal pages topic public, Profile topic owner only); found % of 5. Private broadcasts are silently dropped.', realtime_policy_count;
+      'POST-SQUASH HARDENING REGRESSED (Class B): realtime.messages is missing one of the 6 named topic policies (Admin realtime topics, App settings topic all authenticated, App settings topic anon, Legal pages topic public, Profile topic owner only, Public topic everyone); found % of 6. Private broadcasts are silently dropped.', realtime_policy_count;
   END IF;
 
   SELECT count(*) INTO storage_unsafe_count

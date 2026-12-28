@@ -65,7 +65,7 @@ describe("the read map", () => {
         { read: "get_orders", table: "public.visits", refetchMs: 60_000, ...APPROVAL },
       ],
     });
-    expect(map.reads.get_orders?.refetchMs).toBe(60_000);
+    expect(map.reads.get_orders).toEqual({ tables: ["orders"], refetchMs: 60_000 });
   });
 
   it.each<[string, ClientFunctionScan, ReadExceptions, string]>([
@@ -104,6 +104,12 @@ describe("the read map", () => {
         inputs: [{ read: "get_orders", table: "auth.users", refetchMs: 60_000, ...APPROVAL }],
       },
       "get_orders: its input entry for auth.users matches nothing",
+    ],
+    [
+      "a private table without an input entry",
+      scanOf(read("get_orders", { tables: ["auth.users", "public.orders"] })),
+      NO_EXCEPTIONS,
+      "get_orders: reads auth.users, which never sends a notice. It needs an approved input entry",
     ],
     [
       "a read that no notice could refresh",

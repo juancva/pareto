@@ -75,6 +75,10 @@ _Avoid_: Audit Log, error log
 Platform-wide values an App Admin can change without a release, such as the app name.
 _Avoid_: Configuration, preferences
 
+**Notice**:
+A message that tells an open screen which table changed, and nothing else. It goes to each person who sees that row or whose access depends on it.
+_Avoid_: Notification, which a person reads
+
 ## Legal
 
 **Legal Page**:

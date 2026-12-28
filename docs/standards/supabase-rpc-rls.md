@@ -337,7 +337,18 @@ Never both mechanisms for the same UI. The one second wait in Live Refresh is th
 
 A refresh also needs the browser to ask the server. Next sends a static page with `stale-while-revalidate`, and Chrome then answers each refresh from its own cache, one version late. `next.config.ts` sends `private, no-cache` for the static pages that show live data, so the browser asks each time and the server cache still works. Add a new static page with live data to that list (`next build` marks it `○`), never a dynamic one: this header would replace the `no-store` that Next sends for a private page.
 
-Broadcast trigger DDL lives in the realtime migrations under `supabase/migrations/`.
+### Who hears about a change
+
+Two senders work side by side until the hooks above listen to the new one: the older `broadcast_*` triggers, which those hooks use, and `announce_change()`, which sends the event `table_changed` with only `{"table": "<name>"}` to `user:<id>:profile` of each person, and to `public` for what a visitor can see.
+
+When a screen starts reading a table, `viewers.integration.test.ts` and `change-notices.integration.test.ts` fail until it has:
+
+1. `who_hears_about_<table>(p_changed public.<table>[])`: everyone a screen shows those rows to, or whose access depends on them. It receives the rows before and after the change. Return only active people. Do not list columns: a new column must announce too.
+2. The triggers `announce_insert`, `announce_update` and `announce_delete`, for each statement, with the transition tables named `before_change` and `after_change`.
+3. The revokes from `PUBLIC`, `anon` and `authenticated`, and its line in `scripts/verify-post-squash-hardening.sql`.
+4. Cases in `apps/web/tests/utils/viewers/cases.ts`: insert, update and delete, one that changes each read, and each change that ends or returns access.
+
+Copy the newest migration that creates a `who_hears_about_*` function. An error in that function never cancels the save: it goes to `system_logs`, with the source `trigger.announce_change`.
 
 The `supabase_realtime` publication has no tables on purpose: all realtime here is broadcast on private topics, sent by triggers. A `postgres_changes` subscription therefore receives nothing and reports no error.
 
@@ -358,7 +369,7 @@ npx supabase gen types typescript --remote="$SUPABASE_PROJECT_REF" \
 The script uses the CLI version pinned in `.github/workflows/web-ci.yml`, whatever version is installed, and CI fails when either copy or the read map differs from the migrations. Regenerate after every migration and commit the generated files with it.
 Never edit a generated file manually.
 
-**The read map** (`packages/hooks/src/reads/read-map.generated.ts`) says which tables each function that clients can call reads, found in the database catalog. Nobody declares it. A function that writes is a write, even when it returns data. A read that returns a boolean or an id, or that a policy uses, only decides access: it needs a gate entry in `packages/hooks/src/reads/exceptions.ts`, with the owner's approval. A screen reads rows or JSON.
+**The read map** (`packages/hooks/src/reads/read-map.generated.ts`) says which tables each function that clients can call reads, found in the database catalog. Nobody declares it. A function that writes is a write, even when it returns data. A read that returns a boolean or an id, or that a policy uses, only decides access: it needs a gate entry in `packages/hooks/src/reads/exceptions.ts`, with the owner's approval. A screen reads rows or JSON. A read that uses a table that sends no notice needs an input entry there, with the interval of its timed refetch. A project hook asks the owner before an agent edits that file or `authorization-callers.ts` beside it, the list of files that may call a read to decide access.
 
 ```ts
 import type { Database } from "@repo/types";

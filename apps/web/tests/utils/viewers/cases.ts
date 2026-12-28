@@ -1,0 +1,574 @@
+export type Person =
+  | "admin"
+  | "otherAdmin"
+  | "formerAdmin"
+  | "owner"
+  | "member"
+  | "southOwner"
+  | "orgAdmin"
+  | "southMember"
+  | "invited"
+  | "otherInvited"
+  | "outsider"
+  | "deactivated"
+  | "former"
+  | "newcomer"
+  | "visitor";
+
+type Listener = Exclude<Person, "visitor"> | "public";
+
+export interface Step {
+  before?: string;
+  as?: Person | "service";
+  do: string;
+  hears: Record<string, readonly Listener[]>;
+  mayAlsoHear?: Record<string, readonly Listener[]>;
+  refuses?: { table: string; operation: "UPDATE" | "DELETE" };
+  alters?: Record<string, readonly Person[]>;
+  changesNothing?: true;
+  cannotJoin?: readonly Person[];
+}
+
+export interface ViewerCase {
+  name: string;
+  plant?: string;
+  steps: readonly Step[];
+}
+
+const ADMINS = ["admin", "otherAdmin"] as const;
+const SOUTH = ["southOwner", "orgAdmin", "member", "southMember"] as const;
+const SOUTH_MANAGERS = ["southOwner", "orgAdmin"] as const;
+const BOTH_INVITED = ["invited", "otherInvited"] as const;
+
+const id = (name: string) => `probe.id('${name}')`;
+const invitationCode = (name: string) => `code of ${name}`;
+
+export const READ_CALLS: Record<string, readonly string[]> = {
+  get_admin_audit_logs: ["get_admin_audit_logs(p_page_size => 100, p_date_from => now())"],
+  get_admin_users: ["get_admin_users(p_page_size => 100, p_search => 'viewer-')"],
+  get_all_legal_pages: ["get_all_legal_pages()"],
+  get_app_settings: ["get_app_settings()"],
+  get_legal_page: ["get_legal_page('terms')", "get_legal_page('privacy')"],
+  get_my_invitation: ["invited", "otherInvited"].map(
+    (name) => `get_my_invitation('${invitationCode(name)}')`,
+  ),
+  get_my_organizations: ["get_my_organizations()"],
+  get_my_profile: ["get_my_profile()"],
+  get_notification_flags: ["get_notification_flags()"],
+  get_organization_invitations: ["north", "south"].map(
+    (name) => `get_organization_invitations(${id(name)})`,
+  ),
+  get_organization_members: ["north", "south"].map(
+    (name) => `get_organization_members(${id(name)})`,
+  ),
+  get_public_app_settings: ["get_public_app_settings()"],
+};
+
+const setProfile = (person: Person, values: string) =>
+  `update public.profiles set ${values} where id = ${id(person)}`;
+const setMembership = (person: Person, values: string) =>
+  `update public.organization_members set ${values}
+   where user_id = ${id(person)} and organization_id = ${id("south")}`;
+const setInvitation = (person: Person, values: string) =>
+  `update public.organization_invitations set ${values} where id = ${id(`invitation of ${person}`)}`;
+const setSetting = (key: string, values: string) =>
+  `update public.app_settings set ${values} where key = '${key}'`;
+const setPage = (slug: string, values: string) =>
+  `update public.legal_pages set ${values} where slug = '${slug}'`;
+
+const PROFILE_CASES: ViewerCase[] = [
+  {
+    name: "a person in two Organizations changes their name",
+    steps: [
+      {
+        as: "member",
+        do: "select public.update_my_profile(p_first_name => 'Zed')",
+        hears: { profiles: ["owner", ...SOUTH, ...ADMINS] },
+      },
+    ],
+  },
+  {
+    name: "a person outside every Organization changes their name",
+    steps: [
+      {
+        as: "service",
+        do: setProfile("outsider", "first_name = 'Zed'"),
+        hears: { profiles: ["outsider", ...ADMINS] },
+      },
+    ],
+  },
+  {
+    name: "several people change in one statement",
+    steps: [
+      {
+        as: "service",
+        do: `update public.profiles set last_name = 'Zed'
+             where id in (${id("member")}, ${id("southMember")}, ${id("outsider")})`,
+        hears: { profiles: ["owner", "outsider", ...SOUTH, ...ADMINS] },
+      },
+    ],
+  },
+  {
+    name: "a new column of the members read changes alone",
+    steps: [
+      {
+        before: `alter table public.profiles add column nickname text;
+          select probe.rewrite('get_organization_members', 'pr.avatar_url,', 'pr.avatar_url, pr.nickname,')`,
+        as: "service",
+        do: setProfile("southMember", "nickname = 'Zed'"),
+        hears: { profiles: [...SOUTH, ...ADMINS] },
+        alters: { get_organization_members: SOUTH },
+      },
+    ],
+  },
+  {
+    name: "the Owner and an inviter change their address",
+    steps: [
+      {
+        as: "service",
+        do: setProfile("orgAdmin", "email = 'viewer-z@example.com'"),
+        hears: { profiles: [...SOUTH, "invited", ...ADMINS] },
+      },
+      {
+        as: "service",
+        do: setProfile("southOwner", "email = 'viewer-y@example.com'"),
+        hears: { profiles: [...SOUTH, ...BOTH_INVITED, ...ADMINS] },
+      },
+    ],
+  },
+  {
+    name: "the inviter of an expired invitation changes their name",
+    steps: [
+      {
+        before: setInvitation("invited", "expires_at = now() - interval '1 minute'"),
+        as: "service",
+        do: setProfile("orgAdmin", "first_name = 'Zed'"),
+        hears: { profiles: [...SOUTH, ...ADMINS] },
+      },
+    ],
+  },
+  {
+    name: "a Deactivated User is renamed, and comes back",
+    steps: [
+      {
+        as: "service",
+        do: setProfile("deactivated", "first_name = 'Zed'"),
+        hears: { profiles: ["deactivated", ...SOUTH, ...ADMINS] },
+        cannotJoin: ["deactivated"],
+      },
+      {
+        as: "service",
+        do: setProfile("deactivated", "is_active = true, deactivated_at = null"),
+        hears: { profiles: ["deactivated", ...SOUTH, ...ADMINS] },
+      },
+    ],
+  },
+  {
+    name: "an App Admin deactivates and reactivates a Member",
+    steps: [
+      {
+        as: "admin",
+        do: `select public.deactivate_user(${id("southMember")})`,
+        hears: { profiles: [...SOUTH, ...ADMINS], audit_logs: ADMINS },
+      },
+      {
+        as: "admin",
+        do: `select public.reactivate_user(${id("southMember")})`,
+        hears: { profiles: [...SOUTH, ...ADMINS], audit_logs: ADMINS },
+      },
+    ],
+  },
+  {
+    name: "who invited is deactivated and reactivated",
+    steps: [
+      {
+        as: "service",
+        do: setProfile("orgAdmin", "is_active = false, deactivated_at = now()"),
+        hears: { profiles: [...SOUTH, "invited", ...ADMINS] },
+      },
+      {
+        as: "service",
+        do: setProfile("orgAdmin", "is_active = true, deactivated_at = null"),
+        hears: { profiles: [...SOUTH, "invited", ...ADMINS] },
+      },
+    ],
+  },
+  {
+    name: "an App Admin loses the App Role and gets it back",
+    steps: [
+      {
+        as: "otherAdmin",
+        do: `select public.update_user_app_role(${id("admin")}, 'standard', now())`,
+        hears: { profiles: ADMINS, audit_logs: ["otherAdmin"] },
+      },
+      {
+        as: "service",
+        do: setProfile("outsider", "first_name = 'Zed'"),
+        hears: { profiles: ["outsider", "otherAdmin"] },
+      },
+      {
+        as: "otherAdmin",
+        do: `select public.update_user_app_role(${id("admin")}, 'admin', now())`,
+        hears: { profiles: ADMINS, audit_logs: ADMINS },
+      },
+    ],
+  },
+  {
+    name: "a person signs up",
+    steps: [
+      {
+        do: "select probe.sign_up('newcomer')",
+        hears: { profiles: ["newcomer", ...ADMINS], audit_logs: ADMINS },
+      },
+    ],
+  },
+  {
+    name: "a person without a Membership is deleted for good",
+    steps: [
+      {
+        as: "service",
+        do: `delete from public.profiles where id = ${id("outsider")}`,
+        hears: { profiles: ["outsider", ...ADMINS] },
+      },
+    ],
+  },
+  {
+    name: "a person who invited is deleted for good",
+    steps: [
+      {
+        as: "service",
+        do: `delete from public.profiles where id = ${id("orgAdmin")}`,
+        hears: {
+          profiles: ["orgAdmin", ...ADMINS],
+          organization_members: ["southOwner", "member", "southMember"],
+          organization_invitations: ["southOwner", "invited"],
+        },
+        mayAlsoHear: { organization_members: ["invited"] },
+      },
+    ],
+  },
+  {
+    name: "a save that finds no Profile",
+    steps: [
+      {
+        as: "service",
+        do: "update public.profiles set first_name = 'Zed' where false",
+        hears: {},
+        changesNothing: true,
+      },
+    ],
+  },
+];
+
+const MEMBERSHIP_CASES: ViewerCase[] = [
+  {
+    name: "the Owner removes a Member, who then misses a change, and comes back",
+    steps: [
+      {
+        as: "southOwner",
+        do: `select public.remove_organization_member(${id("south")}, ${id("southMember")})`,
+        hears: { organization_members: SOUTH, audit_logs: ADMINS },
+      },
+      {
+        as: "service",
+        do: setMembership("orgAdmin", "org_role = 'admin'"),
+        hears: { organization_members: ["southOwner", "orgAdmin", "member", "invited"] },
+      },
+      {
+        as: "service",
+        do: `insert into public.organization_members (organization_id, user_id, org_role)
+             values (${id("south")}, ${id("southMember")}, 'member')`,
+        hears: { organization_members: SOUTH },
+      },
+    ],
+  },
+  {
+    name: "the Owner changes the Org Role of a Member",
+    steps: [
+      {
+        as: "southOwner",
+        do: `select public.update_member_role(${id("southMember")}, 'admin', ${id("south")})`,
+        hears: { organization_members: SOUTH, audit_logs: ADMINS },
+      },
+    ],
+  },
+  {
+    name: "the last other Owner leaves and comes back",
+    steps: [
+      {
+        as: "service",
+        do: setMembership("southOwner", "deleted_at = now()"),
+        hears: { organization_members: [...SOUTH, ...BOTH_INVITED] },
+      },
+      {
+        as: "service",
+        do: setMembership("southOwner", "deleted_at = null"),
+        hears: { organization_members: [...SOUTH, ...BOTH_INVITED] },
+      },
+    ],
+  },
+  {
+    name: "the only Owner stops being one and is one again",
+    steps: [
+      {
+        as: "service",
+        do: setMembership("southOwner", "org_role = 'member'"),
+        hears: { organization_members: [...SOUTH, ...BOTH_INVITED] },
+      },
+      {
+        as: "service",
+        do: setMembership("southOwner", "org_role = 'owner'"),
+        hears: { organization_members: [...SOUTH, ...BOTH_INVITED] },
+      },
+    ],
+  },
+  {
+    name: "who invited is demoted and restored",
+    steps: [
+      {
+        as: "service",
+        do: setMembership("orgAdmin", "org_role = 'member'"),
+        hears: { organization_members: [...SOUTH, "invited"] },
+      },
+      {
+        as: "service",
+        do: setMembership("orgAdmin", "org_role = 'admin'"),
+        hears: { organization_members: [...SOUTH, "invited"] },
+      },
+    ],
+  },
+  {
+    name: "a Membership is deleted for good",
+    steps: [
+      {
+        as: "service",
+        do: `delete from public.organization_members where user_id = ${id("southMember")}`,
+        hears: { organization_members: SOUTH },
+      },
+    ],
+  },
+  {
+    name: "the Membership that a former Member lost is corrected",
+    steps: [
+      {
+        as: "service",
+        do: setMembership("former", "deleted_by = user_id"),
+        hears: { organization_members: [] },
+      },
+    ],
+  },
+];
+
+const ORGANIZATION_CASES: ViewerCase[] = [
+  {
+    name: "the Owner renames the Organization",
+    steps: [
+      {
+        as: "southOwner",
+        do: `select public.update_organization_name(${id("south")}, 'Zed')`,
+        hears: { organizations: [...SOUTH, ...BOTH_INVITED] },
+      },
+    ],
+  },
+  {
+    name: "an Organization without people is created and deleted",
+    steps: [
+      {
+        as: "service",
+        do: `insert into public.organizations (id, name) values (${id("empty")}, 'Empty')`,
+        hears: { organizations: [] },
+      },
+      {
+        as: "service",
+        do: `delete from public.organizations where id = ${id("empty")}`,
+        hears: { organizations: [] },
+      },
+    ],
+  },
+  {
+    name: "an Organization is closed",
+    steps: [
+      {
+        as: "service",
+        do: `update public.organizations set deleted_at = now() where id = ${id("south")}`,
+        hears: { organizations: [...SOUTH, ...BOTH_INVITED] },
+      },
+    ],
+  },
+  {
+    name: "an Organization with Members and open invitations is deleted for good",
+    steps: [
+      {
+        as: "service",
+        do: `delete from public.organizations where id = ${id("south")}`,
+        hears: {
+          organizations: [],
+          organization_members: SOUTH,
+          organization_invitations: BOTH_INVITED,
+        },
+        mayAlsoHear: {
+          organization_members: BOTH_INVITED,
+          organization_invitations: SOUTH_MANAGERS,
+        },
+      },
+    ],
+  },
+  {
+    name: "a person is invited",
+    steps: [
+      {
+        as: "orgAdmin",
+        do: `select public.invite_to_organization(${id("south")}, 'viewer-outsider@example.com', 'member')`,
+        hears: { organization_invitations: [...SOUTH_MANAGERS, "outsider"], audit_logs: ADMINS },
+      },
+    ],
+  },
+  {
+    name: "an invitation is revoked",
+    steps: [
+      {
+        as: "orgAdmin",
+        do: `select public.revoke_organization_invitation(${id("south")}, ${id("invitation of invited")})`,
+        hears: { organization_invitations: [...SOUTH_MANAGERS, "invited"], audit_logs: ADMINS },
+      },
+    ],
+  },
+  {
+    name: "an invitation is accepted",
+    steps: [
+      {
+        as: "invited",
+        do: `select public.answer_my_invitation('${invitationCode("invited")}', true)`,
+        hears: {
+          organization_invitations: [...SOUTH_MANAGERS, "invited"],
+          organization_members: [...SOUTH, "invited"],
+          audit_logs: ADMINS,
+        },
+      },
+    ],
+  },
+  {
+    name: "an open invitation is deleted for good",
+    steps: [
+      {
+        as: "service",
+        do: `delete from public.organization_invitations where id = ${id("invitation of invited")}`,
+        hears: { organization_invitations: [...SOUTH_MANAGERS, "invited"] },
+      },
+    ],
+  },
+];
+
+const APP_CASES: ViewerCase[] = [
+  {
+    name: "a private setting is saved, published, saved again and unpublished",
+    steps: [
+      {
+        as: "admin",
+        do: `select public.upsert_app_setting('viewer_private', '"b"', p_expected_updated_at => now())`,
+        hears: { app_settings: ADMINS, audit_logs: ADMINS },
+      },
+      {
+        as: "service",
+        do: setSetting("viewer_private", "is_public = true"),
+        hears: { app_settings: [...ADMINS, "public"] },
+      },
+      {
+        as: "service",
+        do: setSetting("viewer_private", `value = '"c"'`),
+        hears: { app_settings: [...ADMINS, "public"] },
+      },
+      {
+        as: "service",
+        do: setSetting("viewer_private", "is_public = false"),
+        hears: { app_settings: [...ADMINS, "public"] },
+      },
+    ],
+  },
+  {
+    name: "settings are added and deleted",
+    steps: [
+      {
+        as: "service",
+        do: `insert into public.app_settings (key, value) values ('email_viewer_new', 'true')`,
+        hears: { app_settings: ADMINS },
+      },
+      {
+        as: "service",
+        do: "delete from public.app_settings where key = 'email_viewer_new'",
+        hears: { app_settings: ADMINS },
+      },
+      {
+        as: "service",
+        do: "delete from public.app_settings where key = 'viewer_public'",
+        hears: { app_settings: [...ADMINS, "public"] },
+      },
+    ],
+  },
+  {
+    name: "a legal page is saved, published and unpublished",
+    steps: [
+      {
+        as: "service",
+        do: setPage("privacy", "title = 'Draft'"),
+        hears: { legal_pages: ADMINS },
+      },
+      {
+        as: "service",
+        do: setPage("privacy", "is_published = true"),
+        hears: { legal_pages: [...ADMINS, "public"] },
+      },
+      {
+        as: "service",
+        do: setPage("privacy", "is_published = false"),
+        hears: { legal_pages: [...ADMINS, "public"] },
+      },
+    ],
+  },
+  {
+    name: "legal pages are deleted and added",
+    steps: [
+      {
+        as: "service",
+        do: "delete from public.legal_pages where slug = 'privacy'",
+        hears: { legal_pages: ADMINS },
+      },
+      {
+        as: "service",
+        do: "insert into public.legal_pages (slug, title) values ('privacy', 'Privacy')",
+        hears: { legal_pages: ADMINS },
+      },
+      {
+        as: "service",
+        do: "delete from public.legal_pages where slug = 'terms'",
+        hears: { legal_pages: [...ADMINS, "public"] },
+      },
+    ],
+  },
+  {
+    name: "the Audit Log only grows",
+    steps: [
+      {
+        do: `insert into public.audit_logs (user_id, action) values (${id("member")}, 'viewer.more')`,
+        hears: { audit_logs: ADMINS },
+      },
+      {
+        do: "update public.audit_logs set action = 'viewer.less'",
+        hears: {},
+        refuses: { table: "audit_logs", operation: "UPDATE" },
+      },
+      {
+        do: "delete from public.audit_logs",
+        hears: {},
+        refuses: { table: "audit_logs", operation: "DELETE" },
+      },
+    ],
+  },
+];
+
+export const VIEWER_CASES: readonly ViewerCase[] = [
+  ...PROFILE_CASES,
+  ...MEMBERSHIP_CASES,
+  ...ORGANIZATION_CASES,
+  ...APP_CASES,
+];

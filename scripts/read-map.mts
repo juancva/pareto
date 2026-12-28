@@ -31,7 +31,11 @@ const PUBLIC_SCHEMA = "public.";
 const isRead = (fn: ClientFunction) => fn.readsTables && !fn.writes;
 const namesOf = (functions: ClientFunction[]) => functions.map(({ name }) => name);
 
-function findFunctionProblems(functions: ClientFunction[], gates: Set<string>): string[] {
+const hasInputEntry = ({ inputs }: ReadExceptions, read: string, table: string) =>
+  inputs.some((entry) => entry.read === read && entry.table === table);
+
+function findFunctionProblems(functions: ClientFunction[], exceptions: ReadExceptions): string[] {
+  const gates = new Set(exceptions.gates.map((entry) => entry.function));
   const seen = new Set<string>();
   return functions.flatMap((fn) => {
     const problems = fn.problems.map((problem) => `${fn.name}: ${problem}`);
@@ -45,6 +49,15 @@ function findFunctionProblems(functions: ClientFunction[], gates: Set<string>): 
       } else if (fn.tables.length === 0) {
         problems.push(`${fn.name}: reads only the session, so no notice can refresh it`);
       }
+      problems.push(
+        ...fn.tables
+          .filter((table) => !table.startsWith(PUBLIC_SCHEMA))
+          .filter((table) => !hasInputEntry(exceptions, fn.name, table))
+          .map(
+            (table) =>
+              `${fn.name}: reads ${table}, which never sends a notice. It needs an approved input entry`,
+          ),
+      );
     }
     return problems;
   });
@@ -67,7 +80,7 @@ export function buildReadMap(scan: ClientFunctionScan, exceptions: ReadException
   const gates = new Set(exceptions.gates.map((entry) => entry.function));
   const reads = scan.functions.filter((fn) => isRead(fn) && !gates.has(fn.name));
   const problems = [
-    ...findFunctionProblems(scan.functions, gates),
+    ...findFunctionProblems(scan.functions, exceptions),
     ...findUnmatchedEntries(scan.functions, exceptions),
   ];
   if (reads.length === 0) problems.unshift("The scan found no read, so the map would be empty");
@@ -87,6 +100,7 @@ export function buildReadMap(scan: ClientFunctionScan, exceptions: ReadException
         {
           tables: tables
             .filter((table) => table.startsWith(PUBLIC_SCHEMA))
+            .filter((table) => !hasInputEntry(exceptions, name, table))
             .map((table) => table.slice(PUBLIC_SCHEMA.length)),
           refetchMs: refetchMsOf(name),
         },

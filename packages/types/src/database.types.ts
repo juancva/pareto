@@ -1238,6 +1238,55 @@ export type Database = {
         };
         Returns: Json;
       };
+      who_hears_about_app_settings: {
+        Args: { p_changed: Database["public"]["Tables"]["app_settings"]["Row"][] };
+        Returns: {
+          is_public: boolean;
+          person_id: string;
+        }[];
+      };
+      who_hears_about_audit_logs: {
+        Args: { p_changed: Database["public"]["Tables"]["audit_logs"]["Row"][] };
+        Returns: {
+          is_public: boolean;
+          person_id: string;
+        }[];
+      };
+      who_hears_about_legal_pages: {
+        Args: { p_changed: Database["public"]["Tables"]["legal_pages"]["Row"][] };
+        Returns: {
+          is_public: boolean;
+          person_id: string;
+        }[];
+      };
+      who_hears_about_organization_invitations: {
+        Args: { p_changed: Database["public"]["Tables"]["organization_invitations"]["Row"][] };
+        Returns: {
+          is_public: boolean;
+          person_id: string;
+        }[];
+      };
+      who_hears_about_organization_members: {
+        Args: { p_changed: Database["public"]["Tables"]["organization_members"]["Row"][] };
+        Returns: {
+          is_public: boolean;
+          person_id: string;
+        }[];
+      };
+      who_hears_about_organizations: {
+        Args: { p_changed: Database["public"]["Tables"]["organizations"]["Row"][] };
+        Returns: {
+          is_public: boolean;
+          person_id: string;
+        }[];
+      };
+      who_hears_about_profiles: {
+        Args: { p_changed: Database["public"]["Tables"]["profiles"]["Row"][] };
+        Returns: {
+          is_public: boolean;
+          person_id: string;
+        }[];
+      };
     };
     Enums: {
       [_ in never]: never;
