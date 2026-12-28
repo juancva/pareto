@@ -18,11 +18,6 @@ DECLARE
     'public.record_auth_change()',
     'public.clear_unproved_password()',
     'public.record_consent(uuid, text, text, inet, text)',
-    'public.broadcast_admin_users_change()',
-    'public.broadcast_app_settings_change()',
-    'public.broadcast_audit_log_insert()',
-    'public.broadcast_legal_pages_change()',
-    'public.broadcast_profile_change()',
     'public.enforce_append_only()',
     'public.record_legal_page_version()',
     'public.validate_legal_page_text()',
@@ -45,9 +40,11 @@ DECLARE
     'public.purge_email_logs()',
     'public.purge_email_events()',
     'public.purge_organization_invitations()',
+    'public.get_supabase_login_subject(uuid)',
     'public.only_unlinks_deleted_users(jsonb, jsonb, text[])',
     'public.require_active_user()',
     'public.close_user_sessions(uuid)',
+    'public.close_supabase_login_sessions(uuid, uuid)',
     'public.get_client_table_privileges()',
     'public.create_user_file(uuid, text, text, text, bigint, text, text)',
     'public.get_leftover_uploads()',
@@ -57,12 +54,20 @@ DECLARE
     'public.need_active_owner_to_return()',
     'public.has_other_active_owner(uuid, uuid)',
     'public.keep_file_in_owner_folder()',
-    'public.broadcast_organization_change()',
-    'public.broadcast_colleague_change()',
     'public.close_invitations_of_former_member()',
     'public.lock_organization_to_invite(uuid)',
     'public.can_be_used(public.organization_invitations)',
-    'public.my_open_invitation(text)'
+    'public.my_open_invitation(text)',
+    'public.create_sign_up_code(text, text)',
+    'public.redeem_sign_up_code(text, text)',
+    'public.announce_change()',
+    'public.who_hears_about_profiles(public.profiles[])',
+    'public.who_hears_about_organization_members(public.organization_members[])',
+    'public.who_hears_about_organizations(public.organizations[])',
+    'public.who_hears_about_organization_invitations(public.organization_invitations[])',
+    'public.who_hears_about_app_settings(public.app_settings[])',
+    'public.who_hears_about_legal_pages(public.legal_pages[])',
+    'public.who_hears_about_audit_logs(public.audit_logs[])'
   ];
   d2_no_anon_keep_auth text[] := ARRAY[
     'public.is_admin()',
@@ -83,10 +88,11 @@ DECLARE
     'public.upsert_app_setting(text, jsonb, text, text, boolean, timestamp with time zone)',
     'public.update_notification_flag(text, boolean)',
     'public.get_admin_users(integer, integer, text, text, text, text, text)',
-    'public.get_admin_audit_logs(text, integer, text, uuid, text, text, timestamp with time zone, timestamp with time zone)',
+    'public.get_admin_audit_logs(text, integer, text, uuid, text, text, timestamp with time zone, timestamp with time zone, text)',
     'public.get_app_settings()',
     'public.get_organization_members(uuid, integer, integer, text)',
     'public.get_my_organizations()',
+    'public.find_my_organization(uuid, text)',
     'public.get_my_profile()',
     'public.update_my_profile(text, text, text, text, text, boolean, boolean, boolean, boolean)',
     'public.update_organization_name(uuid, text)',
@@ -104,8 +110,9 @@ DECLARE
     'public.get_all_legal_pages()',
     'public.immutable_unaccent(text)'
   ];
+  b_topic_policies text[] := ARRAY['Profile topic owner only', 'Public topic everyone'];
   sig text;
-  realtime_policy_count int;
+  realtime_policies text[];
   storage_unsafe_count int;
 BEGIN
   FOREACH sig IN ARRAY fn_signatures LOOP
@@ -116,19 +123,12 @@ BEGIN
     END IF;
   END LOOP;
 
-  SELECT count(*) INTO realtime_policy_count
+  SELECT array_agg(policyname::text ORDER BY policyname) INTO realtime_policies
   FROM pg_policies
-  WHERE schemaname = 'realtime' AND tablename = 'messages'
-    AND policyname IN (
-      'Admin realtime topics',
-      'App settings topic all authenticated',
-      'App settings topic anon',
-      'Legal pages topic public',
-      'Profile topic owner only'
-    );
-  IF realtime_policy_count < 5 THEN
+  WHERE schemaname = 'realtime' AND tablename = 'messages';
+  IF realtime_policies IS DISTINCT FROM b_topic_policies THEN
     RAISE EXCEPTION
-      'POST-SQUASH HARDENING REGRESSED (Class B): realtime.messages is missing one of the 5 named topic policies (Admin realtime topics, App settings topic all authenticated, App settings topic anon, Legal pages topic public, Profile topic owner only); found % of 5. Private broadcasts are silently dropped.', realtime_policy_count;
+      'POST-SQUASH HARDENING REGRESSED (Class B): the policies of realtime.messages must be %, and they are %. Without its policy a notice is silently dropped, and one more opens a topic.', b_topic_policies, realtime_policies;
   END IF;
 
   SELECT count(*) INTO storage_unsafe_count
@@ -143,13 +143,24 @@ BEGIN
           WHEN rule ~ '''app-assets''' THEN rule ~ '^\(\(bucket_id = ''app-assets''::text\) AND \( SELECT (public\.)?is_admin\(\) AS is_admin\)\)$'
           ELSE rule ~ 'is_active_user\(\)'
             AND regexp_replace(rule, ' OR \( SELECT (public\.)?is_admin\(\) AS is_admin\)', '') !~ ' OR '
-            AND rule ~ 'foldername\(name\)\)\[1\] = \(\( SELECT auth\.uid\(\)'
+            AND rule ~ 'foldername\(name\)\)\[1\] = \(\( SELECT (public\.)?get_my_actor_id\(\)'
         END
       )
     );
   IF storage_unsafe_count > 0 THEN
     RAISE EXCEPTION
-      'POST-SQUASH HARDENING REGRESSED (Class C): % storage policies let in signed-out or deactivated users, or let one user list the files of another. Restore them TO authenticated, each checking public.is_active_user(), or public.is_admin() for app-assets; those on any other bucket also compare the folder with auth.uid().', storage_unsafe_count;
+      'POST-SQUASH HARDENING REGRESSED (Class C): % storage policies let in signed-out or deactivated users, or let one user list the files of another. Restore them TO authenticated, each checking public.is_active_user(), or public.is_admin() for app-assets; those on any other bucket also compare the folder with public.get_my_actor_id().', storage_unsafe_count;
+  END IF;
+
+  IF EXISTS (
+    SELECT FROM pg_policies
+    WHERE schemaname IN ('public', 'storage', 'realtime')
+      AND concat_ws(' ', qual, with_check) ~* 'auth\.uid\s*\('
+  ) OR EXISTS (
+    SELECT FROM pg_proc
+    WHERE pronamespace = 'public'::regnamespace AND prosrc ~* 'auth\.uid\s*\('
+  ) THEN
+    RAISE EXCEPTION 'Business authorization must use public.get_my_actor_id() instead of auth.uid()';
   END IF;
 
   FOREACH sig IN ARRAY d1_no_anon_no_auth LOOP
@@ -355,5 +366,5 @@ BEGIN
   END LOOP;
 
   RAISE NOTICE 'Post-squash hardening verified: Class A locked, Class B % policies, Class C role-scoped, Class D1 locked (%), Class D2 anon-dropped/auth-kept (%), Class E anon-preserved (%), Class F tables read-only for browser roles and evidence append-only, Class G access-token-hook primitives intact, Class H search_path empty, Class I retention scheduled, Class J required settings present, Class K auth triggers present, Class L bucket limits present.',
-    realtime_policy_count, array_length(d1_no_anon_no_auth, 1), array_length(d2_no_anon_keep_auth, 1), array_length(e_keep_anon, 1);
+    array_length(realtime_policies, 1), array_length(d1_no_anon_no_auth, 1), array_length(d2_no_anon_keep_auth, 1), array_length(e_keep_anon, 1);
 END $$;

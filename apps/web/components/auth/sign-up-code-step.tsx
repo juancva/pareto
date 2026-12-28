@@ -1,12 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import type { Control } from "react-hook-form";
+import { flushSync } from "react-dom";
+import type { Control, UseFormReturn } from "react-hook-form";
 import { createClient } from "@repo/db";
-import { errorText, ERROR_TEXT, toAppError, type AppErrorCode } from "@repo/db/errors";
+import { errorText, toAppError, type AppErrorCode } from "@repo/db/errors";
 import { signUpCodeSchema, type SignUpCodeValues } from "@repo/validators";
 import { reportFailure } from "@/lib/errors/report-failure";
+import { redeemSignUpCode } from "@/lib/auth/redeem-sign-up-code";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
+import { useHumanCheck } from "@/lib/auth/use-human-check";
 import { useCooldown } from "@/lib/hooks/use-cooldown";
 import { keepFocusOnPress } from "@/lib/keep-focus-on-press";
 import { AuthFormError } from "@/components/auth/auth-form-error";
@@ -24,6 +27,11 @@ import { Input } from "@/components/ui/input";
 
 const CODE_LENGTH = 6;
 const RESEND_COOLDOWN_SECONDS = 60;
+
+const ABOUT_THE_CODE: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
+  "wrong_code",
+  "code_used_up",
+]);
 
 const SAVED_BY_AN_EARLIER_TRY: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
   "wrong_current_password",
@@ -82,6 +90,35 @@ export function SignUpCodeStep({
   );
 }
 
+function useNewCode(email: string, form: UseFormReturn<SignUpCodeValues>) {
+  const { humanCheck, asHuman } = useHumanCheck();
+  const cooldown = useCooldown(RESEND_COOLDOWN_SECONDS, RESEND_COOLDOWN_SECONDS);
+  const [isSending, setIsSending] = useState(false);
+  const [wasSent, setWasSent] = useState(false);
+
+  const send = async () => {
+    setIsSending(true);
+    setWasSent(false);
+    form.clearErrors("root");
+    try {
+      const { error } = await asHuman((captchaToken) =>
+        createClient().auth.resend({ type: "signup", email, options: { captchaToken } }),
+      );
+      if (error) throw error;
+      flushSync(() => form.reset());
+      form.setFocus("code");
+      setWasSent(true);
+      cooldown.start();
+    } catch (error) {
+      form.setError("root", { message: errorText(reportFailure("sign-up.resend", error)) });
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  return { send, isSending, wasSent, humanCheck, secondsLeft: cooldown.remaining };
+}
+
 interface EnterCodeProps {
   email: string;
   onEmailProved: () => void;
@@ -97,47 +134,27 @@ function EnterCode({
   savePassword,
   isLeaving,
 }: EnterCodeProps) {
-  const cooldown = useCooldown(RESEND_COOLDOWN_SECONDS, RESEND_COOLDOWN_SECONDS);
-  const [isSendingAgain, setIsSendingAgain] = useState(false);
-  const [wasSentAgain, setWasSentAgain] = useState(false);
-
   const { form, isSubmitting, submit } = useAuthForm<SignUpCodeValues>({
     source: "sign-up.code",
     schema: signUpCodeSchema,
     defaultValues: { code: "" },
     onSubmit: async ({ code }) => {
-      const proof = { email, token: code, type: "signup" } as const;
-      const { data, error } = await createClient().auth.verifyOtp(proof);
-      if (error && toAppError(error).code === "link_expired") {
-        form.setError("code", { message: ERROR_TEXT.wrong_code }, { shouldFocus: true });
-        return;
-      }
-      if (error || !data.user) throw error ?? new Error("The code was accepted without a user");
+      const userId = await redeemSignUpCode(email, code).catch((error: unknown) => {
+        const failure = toAppError(error);
+        if (!ABOUT_THE_CODE.has(failure.code)) throw error;
+        const refusal = { type: failure.code, message: failure.message };
+        form.setError("code", refusal, { shouldFocus: true });
+      });
+      if (!userId) return;
       onEmailProved();
-      await savePassword(data.user.id);
+      await savePassword(userId);
     },
   });
 
-  const sendAgain = async () => {
-    setIsSendingAgain(true);
-    setWasSentAgain(false);
-    form.clearErrors();
-    try {
-      const { error } = await createClient().auth.resend({ type: "signup", email });
-      if (error) throw error;
-      form.reset();
-      form.setFocus("code");
-      setWasSentAgain(true);
-      cooldown.start();
-    } catch (error) {
-      form.setError("root", { message: errorText(reportFailure("sign-up.resend", error)) });
-    } finally {
-      setIsSendingAgain(false);
-    }
-  };
-
+  const newCode = useNewCode(email, form);
   const isConfirming = isSubmitting || isLeaving;
   const isIncomplete = form.watch("code").length < CODE_LENGTH;
+  const isCodeUsedUp = form.formState.errors.code?.type === "code_used_up";
 
   return (
     <>
@@ -149,20 +166,25 @@ function EnterCode({
           noValidate
           className="flex flex-col gap-5"
         >
-          <CodeField control={form.control} />
+          <CodeField control={form.control} isDisabled={isCodeUsedUp} />
           <p role="status" className="text-muted-foreground text-sm empty:hidden">
-            {wasSentAgain && "We sent a new code. Only the latest one works."}
+            {newCode.wasSent && !isCodeUsedUp && "We sent a new code. Only the latest one works."}
           </p>
           <AuthFormError form={form} />
-          <Button type="submit" className="h-11 w-full" disabled={isIncomplete || isConfirming}>
+          <Button
+            type="submit"
+            className="h-11 w-full"
+            disabled={isIncomplete || isConfirming || newCode.isSending || isCodeUsedUp}
+          >
             {isConfirming ? "Confirming..." : "Confirm email"}
           </Button>
+          {newCode.humanCheck}
           <div className="flex flex-col items-center text-sm">
             <SendAgain
-              secondsLeft={cooldown.remaining}
-              isSending={isSendingAgain}
+              secondsLeft={newCode.secondsLeft}
+              isSending={newCode.isSending}
               isDisabled={isConfirming}
-              onClick={sendAgain}
+              onClick={newCode.send}
             />
             <TextButton onClick={onChangeEmail} disabled={isConfirming}>
               Use a different email
@@ -205,7 +227,12 @@ function CodeSentTo({ email }: { email: string }) {
   );
 }
 
-function CodeField({ control }: { control: Control<SignUpCodeValues> }) {
+interface CodeFieldProps {
+  control: Control<SignUpCodeValues>;
+  isDisabled: boolean;
+}
+
+function CodeField({ control, isDisabled }: CodeFieldProps) {
   return (
     <FormField
       control={control}
@@ -221,6 +248,7 @@ function CodeField({ control }: { control: Control<SignUpCodeValues> }) {
               aria-required="true"
               className="h-11 text-xl tracking-[0.35em] tabular-nums md:text-xl"
               {...field}
+              disabled={isDisabled}
               onChange={({ target }) =>
                 field.onChange(target.value.replace(/\D/g, "").slice(0, CODE_LENGTH))
               }

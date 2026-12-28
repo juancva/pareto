@@ -45,7 +45,7 @@ interface InviteDialogProps {
 }
 
 export function InviteDialog({ organization, onClose }: InviteDialogProps) {
-  const invitation = useSendInvitation(organization.id, ({ email }) => {
+  const invitation = useSendInvitation(organization, ({ email }) => {
     toast.success(`Invitation sent to ${email}`);
     onClose();
   });

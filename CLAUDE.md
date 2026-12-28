@@ -6,18 +6,20 @@
 
 A Next.js (App Router) + Supabase template in a Turborepo monorepo, web only (ADR-0137), meant to be forked. A shortcut taken here is copied into every fork, so existing code that breaks a standard is debt to fix, never a pattern to copy.
 
+The template itself has no production users or data. Propose a deep refactor or a better tool when it leaves the template simpler, faster or more current, and replace the old way completely, with no compatibility layer. A project made from it loses this freedom with its first real user.
+
 Built for SaaS, marketplaces, internal tools, admin dashboards, portals, community, booking, CRM and e-commerce.
 
 ## Where things are
 
 | Need                                | Read                                                                                                                         |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| How to build in this stack          | [PROJECT_STANDARDS.md](PROJECT_STANDARDS.md), the index of `docs/standards/`                                                 |
+| How to build in this stack          | [CODING_STANDARDS.md](CODING_STANDARDS.md), the index of `docs/standards/`                                                   |
 | Words of the domain                 | [GLOSSARY.md](GLOSSARY.md), before you name anything                                                                         |
 | Why it is this way                  | `docs/adr/`. Decisions are not debated again; a new one replaces an old one                                                  |
 | Tokens, look, rebranding            | [DESIGN.md](DESIGN.md)                                                                                                       |
 | Which module to imitate             | [docs/standards/canonical-modules.md](docs/standards/canonical-modules.md), before a list, feed, form, dialog or detail view |
-| Setup, release, squash, secrets     | `docs/operations-sop/`                                                                                                       |
+| Setup, release, secrets             | `docs/operations-sop/`                                                                                                       |
 | Making a project from this template | [docs/fork-guide.md](docs/fork-guide.md) or `/start-here`                                                                    |
 
 Before you write a function, hook, component or RPC, search the code for one that does it: `packages/hooks/src/`, `packages/utils/src/`, `apps/web/components/`, `supabase/migrations/`. There is no inventory to consult or update.
@@ -47,7 +49,7 @@ Which suite gates what: `docs/standards/testing-tooling.md`. A test that passes 
 
 ## Branches
 
-`feat/*` merges into `dev`; `dev` reaches `main` only through `scripts/squash-to-main.sh`. Never commit to `main`. There is no staging branch (ADR-0009). After a squash follow `docs/operations-sop/post-squash-hardening.md`.
+`feat/*` merges into `dev`; `dev` reaches `main` only through a pull request, squash-merged when Web CI is green on that commit; then merge `main` back into `dev`. Never commit to `main`. Migrations are never consolidated, and there is no staging branch (ADR-0147).
 
 A branch is ready for `dev` when typecheck, lint and tests pass and the review findings that matter are fixed. One commit per task of the plan.
 
@@ -57,7 +59,7 @@ A branch is ready for `dev` when typecheck, lint and tests pass and the review f
 - **UI:** semantic tokens only. Named exports. `components/ui/` belongs to the shadcn CLI: do not edit it.
 - **Marketing:** the first `<Image>` above the fold has `priority`.
 - **Comments:** none, only complete tool directives, enforced by lint (`docs/standards/testing-tooling.md`). A reason goes in a name, a type or a test that fails without it.
-- **Realtime:** any screen that shows data that changes is live, through Supabase Realtime. Skipping it needs the owner's approval and `// realtime: skipped: {reason}: authorized by {name} on {date}`.
+- **Realtime:** any screen that shows data that changes is live, through Supabase Realtime. Lint rejects a read by another path. Skipping it needs the owner's approval, recorded in `packages/hooks/src/reads/exceptions.ts`.
 - **Logging:** `logError()` from `apps/web/lib/logging/` in every server `catch` that handles an error. PostHog only through `apps/web/lib/observability/`; it is off on localhost (ADR-0022).
 - **Names:** `~/.agents/skills/standards/reference/naming-conventions.md` when available: kebab-case files, snake_case data.
 

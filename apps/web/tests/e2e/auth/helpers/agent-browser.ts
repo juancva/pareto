@@ -7,6 +7,7 @@ const TRANSIENT_DAEMON_RE =
   /Connection refused|Failed to connect: No such file|daemon may be busy|daemon.*unresponsive/i;
 
 interface RunOptions {
+  session?: string;
   stateFile?: string;
   timeoutMs?: number;
 }
@@ -45,6 +46,7 @@ function runCommand(args: string[], timeoutMs: number): Promise<RunResult> {
 
 async function run(args: string[], opts: RunOptions = {}): Promise<string> {
   const fullArgs = [...args];
+  if (opts.session) fullArgs.unshift("--session", opts.session);
   if (opts.stateFile) fullArgs.unshift("--state", opts.stateFile);
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 

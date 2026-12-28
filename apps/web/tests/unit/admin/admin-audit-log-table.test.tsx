@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 
@@ -47,6 +47,7 @@ const PAGE_AFTER: Record<string, { row: string; next: string | null }> = {
 const auditRow = (action: string) => ({
   id: action,
   user_id: null,
+  user_public_id: null,
   user_first_name: null,
   user_last_name: null,
   user_email: null,
@@ -74,7 +75,7 @@ async function answerAll() {
   });
 }
 
-async function renderFirstPage(searchParams = "") {
+function renderTable(searchParams: string) {
   render(
     <NuqsTestingAdapter searchParams={searchParams} hasMemory>
       <QueryClientProvider client={new QueryClient()}>
@@ -82,9 +83,48 @@ async function renderFirstPage(searchParams = "") {
       </QueryClientProvider>
     </NuqsTestingAdapter>,
   );
+}
+
+async function renderFirstPage(searchParams = "") {
+  renderTable(searchParams);
   await answerAll();
   await screen.findByRole("row", { name: "View audit log: page.one" });
 }
+
+it.each(["org_0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10", ""])(
+  "rejects invalid actor %s before requesting rows",
+  async (actor) => {
+    renderTable("?user-id=" + actor);
+    expect(screen.getByRole("alert")).toHaveTextContent("This ID is not available");
+    expect(mockRpc).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    await vi.waitFor(() => expect(mockRpc).toHaveBeenCalled());
+    await answerAll();
+    await screen.findByRole("row", { name: "View audit log: page.one" });
+  },
+);
+
+it.each(["?search=user_1111111111111111", "?user-id=user_1111111111111111"])(
+  "says that the ID of %s is not available instead of showing an empty history",
+  async (searchParams) => {
+    const whenAsked = mockRpc.getMockImplementation();
+    mockRpc.mockImplementation(async (name: string, args: Record<string, unknown>) =>
+      args.p_search || args.p_user_public_id
+        ? { data: null, error: { code: "UID01", message: "No user has this ID" } }
+        : whenAsked?.(name, args),
+    );
+    renderTable(searchParams);
+    const notice = await screen.findByRole("alert");
+    expect(notice).toHaveTextContent("This ID is not available");
+    expect(notice).toHaveTextContent("use the UUID that their audit entries keep");
+    expect(screen.queryByText(/No audit logs/)).not.toBeInTheDocument();
+    fireEvent.click(within(notice).getByRole("button", { name: "Clear filters" }));
+    await vi.waitFor(() => expect(answerPending).toHaveLength(1));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await answerAll();
+    await screen.findByRole("row", { name: "View audit log: page.one" });
+  },
+);
 
 const next = () => screen.getByRole("button", { name: /next page/i });
 const previous = () => screen.getByRole("button", { name: /previous page/i });
@@ -212,8 +252,9 @@ describe("AdminAuditLogTable filters", () => {
 });
 
 describe("AdminAuditLogTable detail", () => {
-  it("names a deleted user by the id, in the table and in the detail", async () => {
-    const deleted = { ...auditRow("page.one"), user_id: "deleted-user-id" };
+  it("names a deleted user by the ID the operator chose, in the table and in the detail", async () => {
+    const id = "0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10";
+    const deleted = { ...auditRow("page.one"), user_id: id };
     mockRpc.mockResolvedValue({
       data: { data: [deleted], has_more: false, next_cursor: null, total_count: 1 },
       error: null,
@@ -221,12 +262,12 @@ describe("AdminAuditLogTable detail", () => {
     await renderFirstPage();
     const row = screen.getByRole("row", { name: "View audit log: page.one" });
     expect(row).toHaveTextContent("Deleted user");
-    expect(row).toHaveTextContent("deleted-user-id");
+    expect(row).toHaveTextContent(`user_${id}`);
 
     fireEvent.click(row);
     const detail = await screen.findByRole("dialog");
     expect(detail).toHaveTextContent("Deleted user");
-    expect(detail).toHaveTextContent("deleted-user-id");
+    expect(detail).toHaveTextContent(`user_${id}`);
   });
 
   it("labels both snapshots and lets the keyboard scroll them", async () => {

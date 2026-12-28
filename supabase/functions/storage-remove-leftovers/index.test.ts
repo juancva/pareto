@@ -1,8 +1,8 @@
 Deno.env.set("STORAGE_REMOVE_LEFTOVERS_TEST", "1");
 Deno.env.set("ENV", "development");
 Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
-Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key");
-Deno.env.set("SUPABASE_ANON_KEY", "test-anon-key");
+Deno.env.set("SUPABASE_SECRET_KEYS", '{"default":"test-secret-key","cleanup":"test-second-key"}');
+Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
 
 import { assertEquals } from "jsr:@std/assert@1";
 
@@ -12,12 +12,30 @@ const { handler } = await import("./index.ts");
 
 const FUNCTION_URL = "http://localhost/storage-remove-leftovers";
 const LEFTOVERS = "/rest/v1/rpc/get_leftover_uploads";
-const call = (authorization = "Bearer key-of-the-caller") =>
-  handler(new Request(FUNCTION_URL, { method: "POST", headers: { authorization } }));
+const call = (apikey = "test-secret-key") =>
+  handler(new Request(FUNCTION_URL, { method: "POST", headers: { apikey } }));
 
-Deno.test("needs a caller", async () => {
-  const res = await handler(new Request(FUNCTION_URL, { method: "POST" }));
-  assertEquals(res.status, 401);
+const refused = {
+  "no key": {},
+  "the publishable key": { apikey: "test-publishable-key" },
+  "a wrong key": { apikey: "test-secret-kex" },
+  "an empty key": { apikey: "" },
+  "the secret key as a session": { authorization: "Bearer test-secret-key" },
+};
+for (const [what, headers] of Object.entries(refused)) {
+  Deno.test(`reads and removes nothing for ${what}`, async () => {
+    await withStubbedFetch({}, async (requests) => {
+      const res = await handler(new Request(FUNCTION_URL, { method: "POST", headers }));
+      assertEquals(res.status, 401);
+      assertEquals(requests, []);
+    });
+  });
+}
+
+Deno.test("accepts any secret key of the project, so one can be rotated", async () => {
+  await withStubbedFetch({ [LEFTOVERS]: () => Response.json([]) }, async () => {
+    assertEquals((await call("test-second-key")).status, 200);
+  });
 });
 
 Deno.test("refuses other methods", async () => {
@@ -25,7 +43,7 @@ Deno.test("refuses other methods", async () => {
 });
 
 Deno.test({
-  name: "lists and removes with the caller's own key, one request per bucket",
+  name: "lists and removes with the secret key, one request per bucket",
   sanitizeOps: false,
   sanitizeResources: false,
   async fn() {
@@ -45,31 +63,16 @@ Deno.test({
         assertEquals(
           requests.map(({ path, authorization, body }) => [path, authorization, body]),
           [
-            [LEFTOVERS, "Bearer key-of-the-caller", "{}"],
+            [LEFTOVERS, "Bearer test-secret-key", "{}"],
             [
               "/storage/v1/object/files",
-              "Bearer key-of-the-caller",
+              "Bearer test-secret-key",
               '{"prefixes":["u/a.pdf","u/c.pdf"]}',
             ],
-            ["/storage/v1/object/temp", "Bearer key-of-the-caller", '{"prefixes":["u/b.pdf"]}'],
-            [LEFTOVERS, "Bearer key-of-the-caller", "{}"],
+            ["/storage/v1/object/temp", "Bearer test-secret-key", '{"prefixes":["u/b.pdf"]}'],
+            [LEFTOVERS, "Bearer test-secret-key", "{}"],
           ],
         );
-      },
-    );
-  },
-});
-
-Deno.test({
-  name: "removes nothing for a caller the database refuses",
-  sanitizeOps: false,
-  sanitizeResources: false,
-  async fn() {
-    await withStubbedFetch(
-      { [LEFTOVERS]: () => Response.json({ code: "42501", message: "denied" }, { status: 403 }) },
-      async (requests) => {
-        assertEquals((await call()).status, 403);
-        assertEquals(requests.length, 1);
       },
     );
   },

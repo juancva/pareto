@@ -3,25 +3,21 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { errorText, toAppError } from "@repo/db/errors";
-import { personalChannel, useAnswerInvitation, type MyInvitation } from "@repo/hooks";
+import { errorText } from "@repo/db/errors";
+import { useAnswerInvitation, useMyInvitation } from "@repo/hooks";
 import type { OrgRole } from "@repo/types/auth";
 
-import { RealtimeRefreshListener } from "@/components/realtime/realtime-refresh-listener";
 import { FormAlert } from "@/components/form-alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { authPageHref } from "@/lib/auth/auth-page-href";
 import { performLogout } from "@/lib/auth/logout";
-import { INVITATION_ROUTE, PORTAL_ROUTES, organizationRoot } from "@/lib/routes";
-
-export type InvitationReading =
-  { invitation: MyInvitation } | { refusal: "invitation_closed" | "invitation_for_another" };
+import { rememberLastOrganization } from "@/lib/organizations/last-visited";
+import { INVITATION_ROUTE, PORTAL_ROUTES } from "@/lib/routes";
 
 interface InvitationCardProps {
   code: string;
   email: string;
-  reading: InvitationReading;
 }
 
 const ROLE_OFFERED: Record<OrgRole, string> = {
@@ -30,32 +26,38 @@ const ROLE_OFFERED: Record<OrgRole, string> = {
   member: "a member",
 };
 
-export function InvitationCard({ code, email, reading }: InvitationCardProps) {
+export function InvitationCard({ code, email }: InvitationCardProps) {
   const router = useRouter();
   const { mutate, isPending, isSuccess, error } = useAnswerInvitation();
+  const [isSigningOut, setIsSigningOut] = useState(false);
   const isBusy = isPending || isSuccess;
+  const { data: latest } = useMyInvitation(code, { enabled: !isBusy && !isSigningOut });
+  const [answered, setAnswered] = useState(latest);
+  const reading = isBusy ? answered : latest;
 
-  const answer = (accept: boolean) =>
+  const answer = (accept: boolean) => {
+    setAnswered(latest);
     mutate(
       { code, accept },
       {
-        onSuccess: (organizationId) =>
-          router.replace(organizationId ? organizationRoot(organizationId) : PORTAL_ROUTES.home),
-        onError: (failure) => {
-          if (toAppError(failure).code !== "network") router.refresh();
+        onSuccess: (joinedId) => {
+          if (joinedId) rememberLastOrganization(joinedId);
+          router.replace(PORTAL_ROUTES.home);
         },
       },
     );
+  };
 
+  const switchAccount = async () => {
+    setIsSigningOut(true);
+    await performLogout();
+    const returnUrl = `${INVITATION_ROUTE}?token=${encodeURIComponent(code)}`;
+    window.location.replace(authPageHref("/login", returnUrl));
+  };
+
+  if (!reading) return null;
   return (
     <Card>
-      {!isBusy && (
-        <RealtimeRefreshListener
-          channel={personalChannel}
-          event="organizations_changed"
-          alsoOnConnect
-        />
-      )}
       {"invitation" in reading ? (
         <>
           <InvitationHeader title={`Join ${reading.invitation.organizationName}`}>
@@ -80,7 +82,12 @@ export function InvitationCard({ code, email, reading }: InvitationCardProps) {
           </CardContent>
         </>
       ) : (
-        <Refusal refusal={reading.refusal} code={code} email={email} />
+        <Refusal
+          refusal={reading.refusal}
+          email={email}
+          isSigningOut={isSigningOut}
+          onSwitchAccount={switchAccount}
+        />
       )}
     </Card>
   );
@@ -97,16 +104,14 @@ function InvitationHeader({ title, children }: { title: string; children: React.
   );
 }
 
-function Refusal({
-  refusal,
-  code,
-  email,
-}: {
+interface RefusalProps {
   refusal: "invitation_closed" | "invitation_for_another";
-  code: string;
   email: string;
-}) {
-  const [isSigningOut, setIsSigningOut] = useState(false);
+  isSigningOut: boolean;
+  onSwitchAccount: () => void;
+}
+
+function Refusal({ refusal, email, isSigningOut, onSwitchAccount }: RefusalProps) {
   if (refusal === "invitation_closed") {
     return (
       <>
@@ -122,20 +127,13 @@ function Refusal({
     );
   }
 
-  const switchAccount = async () => {
-    setIsSigningOut(true);
-    await performLogout();
-    const returnUrl = `${INVITATION_ROUTE}?token=${encodeURIComponent(code)}`;
-    window.location.replace(authPageHref("/login", returnUrl));
-  };
-
   return (
     <>
       <InvitationHeader title="This invitation is for another address">
         You are signed in as {email}. Sign in with the address that received the email.
       </InvitationHeader>
       <CardContent>
-        <Button className="min-h-11 w-full" disabled={isSigningOut} onClick={switchAccount}>
+        <Button className="min-h-11 w-full" disabled={isSigningOut} onClick={onSwitchAccount}>
           {isSigningOut ? "Signing out..." : "Use another account"}
         </Button>
       </CardContent>

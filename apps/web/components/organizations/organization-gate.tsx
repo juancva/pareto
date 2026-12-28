@@ -3,27 +3,25 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ERROR_TEXT, errorText } from "@repo/db/errors";
-import { organizationKeys, useMyOrganizations } from "@repo/hooks";
+import { organizationKeys, useMyOrganizations, type MyOrganization } from "@repo/hooks";
+import { findNamed, type PublicIdSelector } from "@repo/utils";
 
 import { ErrorState } from "@/components/error-state";
 import { OrganizationNotice } from "@/components/organizations/organization-notice";
 import { rememberLastOrganization } from "@/lib/organizations/last-visited";
 
 interface OrganizationGateProps {
-  organizationId: string;
+  selector: PublicIdSelector;
   children: React.ReactNode;
 }
 
-export function OrganizationGate({ organizationId, children }: OrganizationGateProps) {
+export function OrganizationGate({ selector, children }: OrganizationGateProps) {
   const { data: organizations, error, isFetching, isPaused, refetch } = useMyOrganizations();
-  const current = organizations?.find(({ id }) => id === organizationId);
+  const current = findNamed(organizations, selector);
   const isMember = current !== undefined;
-  const [lastName, setLastName] = useState<string>();
-  if (current && current.name !== lastName) setLastName(current.name);
-
-  useEffect(() => {
-    if (isMember) rememberLastOrganization(organizationId);
-  }, [isMember, organizationId]);
+  const [lastSeen, setLastSeen] = useState<MyOrganization>();
+  if (current && current !== lastSeen) setLastSeen(current);
+  useRememberVisit(current);
 
   const readFailed = error !== null || isPaused;
   const [isRefused, setIsRefused] = useState(false);
@@ -35,7 +33,14 @@ export function OrganizationGate({ organizationId, children }: OrganizationGateP
     return <CouldNotRead error={error} onRetry={() => refetch()} />;
   }
 
-  return <Refusal organizationId={organizationId} lastName={lastName} next={organizations?.[0]} />;
+  return <Refusal lastSeen={lastSeen} next={organizations?.[0]} />;
+}
+
+function useRememberVisit(organization: MyOrganization | undefined) {
+  const id = organization?.id;
+  useEffect(() => {
+    if (id) rememberLastOrganization(id);
+  }, [id]);
 }
 
 function CouldNotRead({ error, onRetry }: { error: Error | null; onRetry: () => void }) {
@@ -51,19 +56,18 @@ function CouldNotRead({ error, onRetry }: { error: Error | null; onRetry: () => 
 }
 
 interface RefusalProps {
-  organizationId: string;
-  lastName?: string;
-  next?: { id: string; name: string };
+  lastSeen?: MyOrganization;
+  next?: MyOrganization;
 }
 
-function Refusal({ organizationId, lastName, next }: RefusalProps) {
+function Refusal({ lastSeen, next }: RefusalProps) {
   const queryClient = useQueryClient();
-  useEffect(
-    () => queryClient.removeQueries({ queryKey: organizationKeys.one(organizationId) }),
-    [organizationId, queryClient],
-  );
+  const closedId = lastSeen?.id;
+  useEffect(() => {
+    if (closedId) queryClient.removeQueries({ queryKey: organizationKeys.one(closedId) });
+  }, [closedId, queryClient]);
 
-  return lastName === undefined ? (
+  return lastSeen === undefined ? (
     <OrganizationNotice
       title="This organization is not available to you"
       description="The link is wrong, or you are not a member."
@@ -71,7 +75,7 @@ function Refusal({ organizationId, lastName, next }: RefusalProps) {
     />
   ) : (
     <OrganizationNotice
-      title={`You no longer have access to ${lastName}`}
+      title={`You no longer have access to ${lastSeen.name}`}
       description="You are not a member anymore, or the organization no longer exists."
       next={next}
     />

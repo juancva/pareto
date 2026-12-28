@@ -36,7 +36,7 @@ vi.mock("@repo/storage", async (importOriginal) => ({
 }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/components/ui/sonner", () => ({
-  toast: { success: toastSuccess, error: vi.fn(), info: vi.fn() },
+  toast: { success: toastSuccess, error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
 vi.mock("@/components/admin/avatar-uploader", () => ({
   AvatarUploader: (props: { onFileStaged: (file: File) => void; onAvatarRemoved: () => void }) => (
@@ -58,6 +58,7 @@ import { RAW_ADMIN_USER, rawUsersPage } from "../../utils/raw-admin-user";
 
 const user: AdminUser = {
   id: "00000000-0000-0000-0000-000000000001",
+  publicId: null,
   email: "user@example.com",
   firstName: "Test",
   lastName: "User",
@@ -79,10 +80,11 @@ function renderDialog(target = user, currentUserId = "another-admin") {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  render(<EditUserDialog user={target} currentUserId={currentUserId} onClose={onClose} />, {
-    wrapper,
-  });
-  return { onClose };
+  const dialog = (shown: AdminUser) => (
+    <EditUserDialog user={shown} currentUserId={currentUserId} onClose={onClose} />
+  );
+  const { rerender } = render(dialog(target), { wrapper });
+  return { onClose, receive: (changed: AdminUser) => rerender(dialog(changed)) };
 }
 
 const type = (label: string, value: string) =>
@@ -107,13 +109,29 @@ beforeEach(() => {
     data: { id: user.id, updated_at: `version-${++version}` },
     error: null,
   }));
-  changeEmail.mockResolvedValue({ data: { status: "ok" }, error: null });
+  changeEmail.mockResolvedValue({ data: { oldAccessRemoved: true }, error: null });
   uploadAvatar.mockResolvedValue("path/to/avatar");
   removeUnusedAvatars.mockResolvedValue(undefined);
   removeUnsavedAvatar.mockResolvedValue(undefined);
 });
 
 describe("EditUserDialog", () => {
+  it("keeps the typed text and the version it opened with when the user changes elsewhere", async () => {
+    const { receive } = renderDialog();
+    type("First name", "Grace");
+
+    receive({ ...user, firstName: "Other", lastName: "Admin", updatedAt: "version-9" });
+
+    expect(screen.getByLabelText("First name")).toHaveValue("Grace");
+    expect(screen.getByLabelText("Last name")).toHaveValue("User");
+    save();
+    await waitFor(() => expect(callsTo("admin_update_user_profile")).toHaveLength(1));
+    expect(callsTo("admin_update_user_profile")[0]).toMatchObject({
+      p_first_name: "Grace",
+      p_expected_updated_at: "version-1",
+    });
+  });
+
   it("keeps the email read-only only on the admin's own account, and says where to change it", () => {
     const where = "Change your email from your account page.";
     renderDialog(adminUser);
@@ -223,6 +241,29 @@ describe("EditUserDialog", () => {
       expect.objectContaining({ p_first_name: "Grace", p_expected_updated_at: "version-1" }),
     ]);
   });
+
+  it.each([
+    { oldAccessRemoved: true, warnings: [] },
+    {
+      oldAccessRemoved: false,
+      warnings: [
+        [expect.stringMatching(/new@example\.com.*Deactivate this user/), { duration: Infinity }],
+      ],
+    },
+  ])(
+    "warns the admin only when the old access still works (removed: $oldAccessRemoved)",
+    async ({ oldAccessRemoved, warnings }) => {
+      vi.mocked(toast.warning).mockClear();
+      changeEmail.mockResolvedValueOnce({ data: { oldAccessRemoved }, error: null });
+      const { onClose } = renderDialog();
+      type("Email", "new@example.com");
+      save();
+      fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
+
+      await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+      expect(vi.mocked(toast.warning).mock.calls).toEqual(warnings);
+    },
+  );
 
   it("refuses to promote and change the email together, before any write", async () => {
     const { onClose } = renderDialog();

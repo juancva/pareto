@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
   open,
   waitNetworkIdle,
@@ -9,7 +9,7 @@ import {
   evalJs,
   close,
 } from "./helpers/agent-browser";
-import { clearMailpit, getEmailLink, waitForEmailTo } from "./helpers/mailpit";
+import { getEmailLink, waitForEmailTo } from "./helpers/mailpit";
 import { createAdminClient } from "./helpers/supabase-admin";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
@@ -47,11 +47,6 @@ describe.skipIf(!RUN)("Password recovery E2E (TC007)", () => {
 
   beforeAll(async () => {
     await assertAppReachable();
-  });
-
-  beforeEach(async () => {
-    await clearMailpit();
-    createdUserId = null;
   });
 
   afterEach(async () => {

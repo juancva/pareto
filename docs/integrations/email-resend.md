@@ -32,10 +32,11 @@ A hosted project does not read these values from the file by itself. Check them 
 
 1. **Domain.** In Resend add a subdomain such as `mail.yourapp.com`, never the root domain, so a spam problem does not touch the reputation of the main one. Add the DNS records Resend shows and verify. It usually takes minutes, sometimes two hours. Then add DMARC, or mail lands in spam: a TXT record `_dmarc.mail` with `v=DMARC1; p=none; rua=mailto:<your address>`.
 2. **Key.** Create an API key with "Sending access" only.
-3. **Functions.** They send every email. In the hosted Supabase project:
+3. **Functions.** They send every email, and `redeem-sign-up-code` checks the code of a sign-up. In the hosted Supabase project:
 
    ```bash
    supabase functions deploy send-email-hook --remote=<ref>
+   supabase functions deploy redeem-sign-up-code --remote=<ref>
    supabase functions deploy send-welcome-email --remote=<ref>
    supabase functions deploy send-organization-invitation --remote=<ref>
    supabase secrets set --remote=<ref> \
@@ -49,7 +50,7 @@ A hosted project does not read these values from the file by itself. Check them 
 
    `ENV=production` belongs in the production project only. In a preview or staging project leave it out and set `EMAIL_REDIRECT_TO=<your inbox>`: every email then goes to that address. With neither, nothing is sent and the function logs `EMAIL_REDIRECT_TO`.
 
-   `NEXT_PUBLIC_SITE_URL` is the address of the app: the links in the emails are built from it. Without `ALLOWED_ORIGINS` `send-welcome-email` and `send-organization-invitation` do not start. No email value goes in Vercel.
+   `NEXT_PUBLIC_SITE_URL` is the address of the app: the links in the emails are built from it. Without `ALLOWED_ORIGINS` `redeem-sign-up-code`, `send-welcome-email` and `send-organization-invitation` do not start. No email value goes in Vercel.
 
 4. **Auth emails.** In the dashboard open Authentication, Hooks, Send Email, enter the URL of `send-email-hook` and the same `SEND_EMAIL_HOOK_SECRET`. Turn on the "Email address changed" and "Password changed" security notifications too, or nobody is told when an account changes email or password: `config.toml` turns them on only for local.
 

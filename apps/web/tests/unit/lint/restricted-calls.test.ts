@@ -1,49 +1,58 @@
 // @vitest-environment node
-import { join } from "node:path";
-import { ESLint } from "eslint";
 import { expect, it } from "vitest";
 
-const REPO_ROOT = join(__dirname, "../../../../..");
-const eslint = new ESLint({
-  cwd: REPO_ROOT,
-  overrideConfig: {
-    languageOptions: { parserOptions: { projectService: false } },
-    rules: {
-      "@typescript-eslint/no-unsafe-type-assertion": "off",
-      "@typescript-eslint/switch-exhaustiveness-check": "off",
-    },
-  },
-});
+import { lintPlanted } from "./lint-planted";
 
-const OPENER = "packages/hooks/src/subscribe-to-broadcast.ts";
+const RESTRICTED = "eslint-js(no-restricted-syntax)";
+const RELATIVE_LOCATION = "next-js(no-location-assign-relative-destination)";
 const opensChannel = `export const open = (supabase: { channel: (name: string) => void }) =>
   supabase.channel("orders");
 `;
-
-async function brokenRules(code: string, filePath: string) {
-  const [result] = await eslint.lintText(code, { filePath: join(REPO_ROOT, filePath) });
-  return result?.messages.map(({ ruleId, message }) => ruleId ?? message);
-}
-
-it.each([
+const channelPaths = [
   "apps/web/components/orders.tsx",
   "packages/hooks/src/use-orders.ts",
   "supabase/functions/orders/index.ts",
-])("rejects a channel opened in %s", { timeout: 60_000 }, async (filePath) => {
-  expect(await brokenRules(opensChannel, filePath)).toEqual(["no-restricted-syntax"]);
-});
+];
+const DATE = "apps/web/components/date.tsx";
 
-it("lets subscribeToBroadcast open a channel, and still checks its colors", async () => {
-  expect(await brokenRules(opensChannel, OPENER)).toEqual([]);
-  expect(await brokenRules('export const color = "bg-red-500";\n', OPENER)).toEqual([
-    "no-restricted-syntax",
-  ]);
-});
-
-it.each(["apps/web/components/orders.tsx", OPENER])(
-  "rejects a date printed in the zone of the machine in %s",
-  async (filePath) => {
-    const code = "export const show = (date: Date) => date.toLocaleDateString();\n";
-    expect(await brokenRules(code, filePath)).toEqual(["no-restricted-syntax"]);
+const internalPages = [
+  { what: "a path", code: 'location.href = "/settings";' },
+  { what: "a path behind window", code: 'window.location.assign("/settings");' },
+  { what: "a path behind globalThis", code: 'globalThis.location.href = "/settings";' },
+  {
+    what: "a path that ends in a value",
+    code: "export const open = (id: string) => location.assign(`/users/${id}`);",
   },
-);
+  {
+    what: "a path in an object",
+    code: 'const routes = { a: "/a" };\nlocation.assign(routes.a);',
+  },
+  { what: "a path in a variable", code: 'const next = "/a";\ndocument.location.href = next;' },
+].map((page, index) => ({ ...page, path: `apps/web/lib/internal-${index}.ts` }));
+const otherNavigations = [
+  'location.href = "https://example.com";',
+  "export const open = (url: string) => location.assign(url);",
+].map((code, index) => ({ code, path: `apps/web/lib/other-${index}.ts` }));
+
+const broken = lintPlanted([
+  ...channelPaths.map((path) => ({ path, code: opensChannel })),
+  { path: DATE, code: "export const show = (date: Date) => date.toLocaleDateString();\n" },
+  ...internalPages,
+  ...otherNavigations,
+]);
+
+it.each(channelPaths)("rejects a channel opened in %s", (path) => {
+  expect(broken.get(path)).toEqual([RESTRICTED]);
+});
+
+it("rejects a date printed in the zone of the machine", () => {
+  expect(broken.get(DATE)).toEqual([RESTRICTED]);
+});
+
+it.each(internalPages)("rejects a full page load of $what", ({ path }) => {
+  expect(broken.get(path)).toEqual([RELATIVE_LOCATION]);
+});
+
+it.each(otherNavigations)("accepts the navigation $code", ({ path }) => {
+  expect(broken.get(path)).toEqual([]);
+});

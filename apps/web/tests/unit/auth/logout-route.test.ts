@@ -1,20 +1,22 @@
+// @vitest-environment node
+
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { type NextRequest } from "next/server";
 import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 
-const { mockGetUser, mockSignOut, mockLogAudit, mockLogError, mockGetClientIp } = vi.hoisted(
-  () => ({
-    mockGetUser: vi.fn(),
-    mockSignOut: vi.fn(),
-    mockLogAudit: vi.fn(),
-    mockLogError: vi.fn(),
-    mockGetClientIp: vi.fn(),
-  }),
-);
+const { mockActor, mockSignOut, mockLogAudit, mockLogError, mockGetClientIp } = vi.hoisted(() => ({
+  mockActor: vi.fn(),
+  mockSignOut: vi.fn(),
+  mockLogAudit: vi.fn(),
+  mockLogError: vi.fn(),
+  mockGetClientIp: vi.fn(),
+}));
+
+vi.mock("@/lib/auth/load-my-profile", () => ({ loadMyProfile: mockActor }));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
-    auth: { getUser: mockGetUser, signOut: mockSignOut },
+    auth: { signOut: mockSignOut },
   }),
 }));
 
@@ -43,7 +45,7 @@ function makeRequest(headers: Record<string, string | null>): NextRequest {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockGetUser.mockResolvedValue({ data: { user: { id: "user-123" } } });
+  mockActor.mockResolvedValue({ ok: true, profile: { id: "user-123", is_active: false } });
   mockSignOut.mockResolvedValue({ error: null });
   mockGetClientIp.mockReturnValue("1.2.3.4");
 });
@@ -100,7 +102,7 @@ describe("POST /api/auth/logout — audit attribution", () => {
   });
 
   it("does NOT write an audit row when there is no authenticated user", async () => {
-    mockGetUser.mockResolvedValue({ data: { user: null } });
+    mockActor.mockResolvedValue({ ok: false, reason: "rpc_failed", detail: { code: "28000" } });
     const res = await POST(makeRequest({ origin: "https://example.test" }));
     expect(res.status).toBe(200);
     expect(mockLogAudit).not.toHaveBeenCalled();
@@ -113,6 +115,7 @@ describe("POST /api/auth/logout — fail-safe (always 200)", () => {
     const res = await POST(makeRequest({ origin: "https://example.test" }));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
+    expect(mockLogAudit).not.toHaveBeenCalled();
     expect(mockLogError).toHaveBeenCalledWith(
       "auth.logout",
       "signOut returned error",
@@ -125,6 +128,7 @@ describe("POST /api/auth/logout — fail-safe (always 200)", () => {
     const res = await POST(makeRequest({ origin: "https://example.test" }));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
+    expect(mockLogAudit).not.toHaveBeenCalled();
     expect(mockLogError).toHaveBeenCalledWith(
       "auth.logout",
       "signOut threw",

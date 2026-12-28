@@ -39,13 +39,14 @@ function renderWithClient() {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  render(<GeneralTabContent initialAppName="Acme" />, { wrapper });
+  return render(<GeneralTabContent initialAppName="Acme" />, { wrapper });
 }
 
 async function renderTab() {
-  renderWithClient();
+  const tab = renderWithClient();
   await waitFor(() => expect(rpc).toHaveBeenCalled());
   await waitFor(() => expect(input()).toBeEnabled());
+  return tab;
 }
 
 async function anotherAdminSaves(value: string, updatedAt: string) {
@@ -83,6 +84,20 @@ describe("GeneralTabContent", () => {
     await waitFor(() => expect(upsert).toHaveBeenCalled());
     expect(upsert).toHaveBeenCalledWith(
       expect.objectContaining({ value: "My draft 2", expectedUpdatedAt: "version-1" }),
+    );
+  });
+
+  it("keeps the unsaved name and its version when the page refreshes with another name", async () => {
+    const { rerender } = await renderTab();
+    fireEvent.change(input(), { target: { value: "My draft" } });
+    await anotherAdminSaves("Globex", "version-2");
+    rerender(<GeneralTabContent initialAppName="Globex" />);
+    expect(input().value).toBe("My draft");
+    fireEvent.click(save());
+    await waitFor(() =>
+      expect(upsert).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ value: "My draft", expectedUpdatedAt: "version-1" }),
+      ),
     );
   });
 

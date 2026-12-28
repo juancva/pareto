@@ -38,10 +38,13 @@ export async function recordOAuthConsent({
   try {
     const claims = await readOAuthClaims(supabase);
     if (!claims) return;
+    const { data: actorId, error } = await supabase.rpc("get_my_actor_id");
+    if (error) throw error;
+    if (!actorId) return;
     await recordShownConsent({
       source: "auth/callback",
       shownVersions: versionsFromCookie,
-      userId: claims.sub,
+      userId: actorId,
       requestHeaders,
       keepPending: (documents) => notAcceptedYet(supabase, documents),
     });

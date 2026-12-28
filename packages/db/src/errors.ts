@@ -27,7 +27,11 @@ export const ERROR_TEXT = {
     "Password must be at least 8 characters and include uppercase, lowercase, and a number.",
   same_password: "New password must be different from your current password.",
   oauth_failed: "Authentication failed. Please try signing in again.",
+  human_check_failed:
+    "We could not check that you are human. Try again. If it keeps failing, reload the page.",
   wrong_code: "That code is wrong or expired. Check it, or send a new one.",
+  code_used_up: "Too many wrong tries. This code no longer works, so you need a new one.",
+  too_many_codes: "Too many codes were sent to this address. Try again in an hour.",
   link_expired: "This link is invalid or has expired. Please request a new one.",
   link_incomplete: "The link you followed is incomplete. Please request a new one.",
 
@@ -37,6 +41,7 @@ export const ERROR_TEXT = {
   cannot_deactivate_self: "You can't deactivate your own account.",
   organization_needs_owner:
     "An organization needs an active owner. Make someone else an owner first, or reactivate the owner it has.",
+  user_id_unavailable: "This ID is not available.",
   invitation_closed: "This invitation no longer works. Ask for a new one.",
   invitation_for_another: "This invitation is for a different email address.",
   already_member: "This person is already a member.",
@@ -59,6 +64,11 @@ export const ERROR_TEXT = {
 
 export type AppErrorCode = keyof typeof ERROR_TEXT;
 
+export const SESSION_ENDED: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
+  "auth_required",
+  "not_found",
+]);
+
 const PROVIDER_CODES: ReadonlyMap<unknown, AppErrorCode> = new Map([
   ["23505", "already_exists"],
   ["23503", "record_in_use"],
@@ -68,6 +78,7 @@ const PROVIDER_CODES: ReadonlyMap<unknown, AppErrorCode> = new Map([
   ["40001", "conflict"],
   ["P0002", "not_found"],
   ["ORG01", "organization_needs_owner"],
+  ["UID01", "user_id_unavailable"],
   ["INV01", "invitation_closed"],
   ["INV02", "invitation_for_another"],
   ["INV03", "already_member"],
@@ -86,6 +97,7 @@ const PROVIDER_CODES: ReadonlyMap<unknown, AppErrorCode> = new Map([
   ["invalid_credentials", "invalid_credentials"],
   ["user_not_found", "invalid_credentials"],
   ["user_banned", "invalid_credentials"],
+  ["captcha_failed", "human_check_failed"],
   ["signup_disabled", "sign_up_closed"],
   ["email_not_confirmed", "email_not_confirmed"],
   ["email_exists", "email_exists"],
@@ -117,6 +129,10 @@ const PROVIDER_CODES: ReadonlyMap<unknown, AppErrorCode> = new Map([
   ["unavailable", "unavailable"],
   ["upload_incomplete", "upload_incomplete"],
   ["already_confirmed_different", "conflict"],
+]);
+
+const REFUSED_BY_THE_EMAIL_HOOK: ReadonlyMap<unknown, AppErrorCode> = new Map([
+  ["too_many_codes", "too_many_codes"],
 ]);
 
 const EMPTY_CODE_OF_A_FAILED_FETCH = "";
@@ -165,13 +181,16 @@ export function errorDetail(error: unknown): { message: string; providerCode?: s
   };
 }
 
-type ErrorFields = { [field in "name" | "code" | "status" | "statusCode"]?: unknown };
+type ErrorFields = { [field in "name" | "message" | "code" | "status" | "statusCode"]?: unknown };
 
 function codeOf(error: unknown): AppErrorCode {
   if (typeof error !== "object" || error === null) return "unexpected";
-  const { name, code, status, statusCode }: ErrorFields = error;
+  const { name, message, code, status, statusCode }: ErrorFields = error;
 
-  const known = PROVIDER_CODES.get(code) ?? PROVIDER_CODES.get(statusCode);
+  const known =
+    PROVIDER_CODES.get(code) ??
+    PROVIDER_CODES.get(statusCode) ??
+    REFUSED_BY_THE_EMAIL_HOOK.get(message);
   if (known) return known;
   if (code === EMPTY_CODE_OF_A_FAILED_FETCH) return "network";
 

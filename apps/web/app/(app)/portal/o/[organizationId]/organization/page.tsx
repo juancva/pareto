@@ -6,11 +6,14 @@ import {
   organizationInvitationsQueryOptions,
   organizationMembersQueryOptions,
 } from "@repo/hooks";
+import { findNamed } from "@repo/utils";
 
 import { OrganizationPage } from "@/components/organizations/organization-page";
 import { requireActiveUser } from "@/lib/auth/guards";
 import { getQueryClient } from "@/lib/get-query-client";
 import { managesOrganization } from "@/lib/organizations/org-roles";
+import { notFound } from "next/navigation";
+import { parseOrganizationId } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/server";
 import { membersSearchParams, toMembersParams } from "./search-params";
 
@@ -32,27 +35,28 @@ interface PageProps {
 
 export default async function Page({ params, searchParams }: PageProps) {
   const { profile } = await requireActiveUser();
-  const { organizationId } = await params;
+  const selector = parseOrganizationId((await params).organizationId);
+  if (!selector) notFound();
   const members = toMembersParams(await loadSearchParams(searchParams));
 
   const supabase = await createClient();
   const queryClient = getQueryClient();
   const mine = myOrganizationsQueryOptions(supabase);
   await queryClient.prefetchQuery(mine);
-  const organization = queryClient
-    .getQueryData(mine.queryKey)
-    ?.find(({ id }) => id === organizationId);
+  const organization = findNamed(queryClient.getQueryData(mine.queryKey), selector);
   if (organization) {
     await Promise.all([
-      queryClient.prefetchQuery(organizationMembersQueryOptions(supabase, organizationId, members)),
+      queryClient.prefetchQuery(
+        organizationMembersQueryOptions(supabase, organization.id, members),
+      ),
       managesOrganization(organization.orgRole) &&
-        queryClient.prefetchQuery(organizationInvitationsQueryOptions(supabase, organizationId)),
+        queryClient.prefetchQuery(organizationInvitationsQueryOptions(supabase, organization.id)),
     ]);
   }
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <OrganizationPage organizationId={organizationId} viewerId={profile.id} />
+      <OrganizationPage selector={selector} viewerId={profile.id} />
     </HydrationBoundary>
   );
 }

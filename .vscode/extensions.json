@@ -2,7 +2,7 @@
   "recommendations": [
     "denoland.vscode-deno",
     "esbenp.prettier-vscode",
-    "dbaeumer.vscode-eslint",
+    "oxc.oxc-vscode",
     "bradlc.vscode-tailwindcss"
   ]
 }

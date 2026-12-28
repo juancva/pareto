@@ -6,11 +6,11 @@ import { actionFail } from "@/lib/actions/types";
 import { recordShownConsent } from "@/lib/auth/record-consent";
 
 export async function recordConsent(shownVersions: unknown) {
-  return withAction("auth.record_consent", { guard: "active" }, async ({ user }) => {
+  return withAction("auth.record_consent", { guard: "active" }, async ({ profile }) => {
     const failure = await recordShownConsent({
       source: "action.auth.record_consent",
       shownVersions: typeof shownVersions === "string" ? shownVersions : undefined,
-      userId: user.id,
+      userId: profile.id,
       requestHeaders: await headers(),
     });
     return failure && actionFail(failure);

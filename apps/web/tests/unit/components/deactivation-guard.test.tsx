@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { toAppError } from "@repo/db/errors";
 import { render } from "@testing-library/react";
 
 const { signOut, toastError, useProfileMock } = vi.hoisted(() => ({
@@ -45,6 +46,30 @@ describe("DeactivationGuard", () => {
 
     expect(signOut).not.toHaveBeenCalled();
     expect(locationReplace).not.toHaveBeenCalled();
+  });
+
+  it("hides stale content and ends only this session after revocation", async () => {
+    setProfile(true);
+    const { rerender, queryByText } = render(<DeactivationGuard>Private</DeactivationGuard>);
+    expect(queryByText("Private")).toBeInTheDocument();
+    useProfileMock.mockReturnValue({
+      data: { isActive: true },
+      error: toAppError({ code: "28000" }),
+    });
+    rerender(<DeactivationGuard>Private</DeactivationGuard>);
+    expect(queryByText("Private")).toBeNull();
+    expect(signOut).toHaveBeenCalledExactlyOnceWith({ scope: "local" });
+    await vi.waitFor(() =>
+      expect(locationReplace).toHaveBeenCalledWith("/login?reason=session-ended"),
+    );
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it("keeps a session during a transient profile failure", () => {
+    useProfileMock.mockReturnValue({ data: { isActive: true }, error: toAppError({ code: "" }) });
+    const { getByText } = render(<DeactivationGuard>Private</DeactivationGuard>);
+    expect(getByText("Private")).toBeInTheDocument();
+    expect(signOut).not.toHaveBeenCalled();
   });
 
   it("kicks once when isActive flips to false (toast + signOut + redirect)", async () => {

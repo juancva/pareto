@@ -6,12 +6,9 @@ import { toAppError } from "@repo/db/errors";
 import type { ThemePreference } from "@repo/types/auth";
 
 import { profileKeys } from "./query-keys/profile";
-import { useRealtimeProfile } from "./use-realtime-profile";
 import { profileQueryOptions } from "./queries/profile";
 
 function useProfile() {
-  useRealtimeProfile();
-
   return useQuery(profileQueryOptions(createClient()));
 }
 

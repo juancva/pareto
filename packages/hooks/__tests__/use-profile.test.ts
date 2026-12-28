@@ -27,10 +27,6 @@ vi.mock("@repo/db/storage", () => ({
   STORAGE_BUCKETS: { AVATARS: "avatars" },
 }));
 
-vi.mock("../src/use-realtime-profile", () => ({
-  useRealtimeProfile: vi.fn(),
-}));
-
 import { useProfile, useUpdateProfile } from "../src/index";
 import { profileKeys } from "../src/index";
 

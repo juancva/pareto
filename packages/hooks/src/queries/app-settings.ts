@@ -1,10 +1,9 @@
-import { queryOptions } from "@tanstack/react-query";
 import type { ParetoClient } from "@repo/db/types";
-import { toAppError } from "@repo/db/errors";
 import type { Json } from "@repo/types";
 
 import { appSettingsKeys } from "../query-keys/app-settings";
 import { CACHE_TIERS } from "../query-config";
+import { liveQueryOptions } from "../reads/live-query";
 
 export interface AppSetting {
   key: string;
@@ -14,18 +13,16 @@ export interface AppSetting {
 }
 
 export function appSettingsQueryOptions(client: ParetoClient) {
-  return queryOptions({
+  return liveQueryOptions(client, {
+    read: "get_app_settings",
     queryKey: appSettingsKeys.all,
     staleTime: CACHE_TIERS.STABLE,
-    queryFn: async (): Promise<AppSetting[]> => {
-      const { data, error } = await client.rpc("get_app_settings");
-      if (error) throw toAppError(error);
-      return (data ?? []).map(({ key, value, description, updated_at }) => ({
+    toData: (reply): AppSetting[] =>
+      (reply ?? []).map(({ key, value, description, updated_at }) => ({
         key,
         value,
         description,
         updatedAt: updated_at,
-      }));
-    },
+      })),
   });
 }

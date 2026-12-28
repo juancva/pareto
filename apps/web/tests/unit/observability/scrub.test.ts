@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, it, expect } from "vitest";
 import { scrubPII, scrubContext, scrubError } from "@/lib/observability/scrub";
 
@@ -15,6 +17,13 @@ describe("scrubPII", () => {
     expect(scrubPII("/admin/users/00000000-0000-4000-8000-000000000000")).toBe(
       "/admin/users/[redacted]",
     );
+  });
+
+  it("redacts the IP address of a visitor", () => {
+    expect(scrubPII({ ip: "203.0.113.5", zip_file: "a.zip" })).toEqual({
+      ip: "[redacted]",
+      zip_file: "a.zip",
+    });
   });
 
   it("walks nested objects", () => {

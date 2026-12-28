@@ -1,17 +1,17 @@
-import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod/v4";
 import type { ParetoClient } from "@repo/db/types";
-import { toAppError } from "@repo/db/errors";
 import { parseReply } from "@repo/db/parse-reply";
 import { getPublicStorageUrl, STORAGE_BUCKETS } from "@repo/db/storage";
 import { APP_ROLES, type AppRole } from "@repo/types/auth";
 
 import { adminUsersKeys } from "../query-keys/admin";
 import { CACHE_TIERS } from "../query-config";
+import { liveQueryOptions } from "../reads/live-query";
 import { offsetPageOf } from "./page-schemas";
 
 const adminUserSchema = z.object({
   id: z.string(),
+  public_id: z.string().nullable(),
   email: z.string(),
   first_name: z.string().nullable(),
   last_name: z.string().nullable(),
@@ -36,6 +36,7 @@ export const userStatusChangeSchema = z.object({
 
 export interface AdminUser {
   id: string;
+  publicId: string | null;
   email: string;
   firstName: string | null;
   lastName: string | null;
@@ -70,6 +71,7 @@ export interface AdminUsersParams {
 function toAdminUser(raw: z.infer<typeof adminUserSchema>, client: ParetoClient): AdminUser {
   return {
     id: raw.id,
+    publicId: raw.public_id,
     email: raw.email,
     firstName: raw.first_name,
     lastName: raw.last_name,
@@ -86,6 +88,16 @@ function toAdminUser(raw: z.infer<typeof adminUserSchema>, client: ParetoClient)
   };
 }
 
+const toArgs = ({ page, pageSize, search, role, status, sortBy, sortDir }: AdminUsersParams) => ({
+  p_page: page,
+  p_page_size: pageSize,
+  p_search: search,
+  p_role: role ?? undefined,
+  p_status: status ?? undefined,
+  p_sort_by: sortBy ?? "created_at",
+  p_sort_dir: sortDir ?? "desc",
+});
+
 export function adminUsersQueryOptions(client: ParetoClient, params?: AdminUsersParams) {
   const filters = {
     page: params?.page ?? 1,
@@ -97,21 +109,14 @@ export function adminUsersQueryOptions(client: ParetoClient, params?: AdminUsers
     sortDir: params?.sortDir ?? null,
   };
 
-  return queryOptions({
+  return liveQueryOptions(client, {
+    read: "get_admin_users",
+    args: toArgs(filters),
     queryKey: adminUsersKeys.list(filters),
-    queryFn: async (): Promise<AdminUsersResponse> => {
-      const { data, error } = await client.rpc("get_admin_users", {
-        p_page: filters.page,
-        p_page_size: filters.pageSize,
-        p_search: filters.search,
-        p_role: filters.role ?? undefined,
-        p_status: filters.status ?? undefined,
-        p_sort_by: filters.sortBy ?? "created_at",
-        p_sort_dir: filters.sortDir ?? "desc",
-      });
-      if (error) throw toAppError(error);
-
-      const page = parseReply(adminUserPageSchema, data, "get_admin_users");
+    staleTime: CACHE_TIERS.FRESH,
+    keepPrevious: true,
+    toData: (reply): AdminUsersResponse => {
+      const page = parseReply(adminUserPageSchema, reply, "get_admin_users");
       return {
         users: page.data.map((row) => toAdminUser(row, client)),
         total: page.total,
@@ -120,7 +125,5 @@ export function adminUsersQueryOptions(client: ParetoClient, params?: AdminUsers
         totalPages: page.total_pages,
       };
     },
-    staleTime: CACHE_TIERS.FRESH,
-    placeholderData: (prev) => prev,
   });
 }

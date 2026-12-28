@@ -19,7 +19,9 @@ CREATE TABLE invoices (
 -- ❌ invoice_id as PK, stale convention, ambiguous in JOINs
 ```
 
-**Optional `public_id`:** for URL/API-exposed entities, add a Stripe-style prefixed column (`inv_abc123`). Internal `id` (uuid) is never shown to clients.
+**Public identifiers.** Users and Organizations expose `user_` and `org_` followed by 16 random Bitcoin Base58 characters. Store the complete value in a unique, case-sensitive `public_id` column and keep the native UUID as the primary key. Resolve public selectors at system boundaries under the caller's authorization. Accept legacy UUID and prefixed UUID selectors. All business operations continue to use UUIDs. Other resources retain their existing identifier contracts unless a separate decision requires a public alias.
+
+Use `profiles.id` for new relationships that follow the app user’s lifecycle. For records that must survive login deletion, choose the business owner and deletion behavior explicitly (see ADR-0142 for audit history).
 
 **Model business objects, not screens.** One table per independently-changing concept. Apply the one-feature-forward test before finalizing columns.
 
@@ -55,11 +57,11 @@ Every table gets these 6 columns by default. Ask before omitting.
 
 ```sql
 created_at timestamptz NOT NULL DEFAULT now()
-created_by uuid        REFERENCES auth.users(id)
+created_by uuid        REFERENCES public.profiles(id)
 updated_at timestamptz NOT NULL DEFAULT now()
-updated_by uuid        REFERENCES auth.users(id)
+updated_by uuid        REFERENCES public.profiles(id)
 deleted_at timestamptz DEFAULT NULL
-deleted_by uuid        REFERENCES auth.users(id)
+deleted_by uuid        REFERENCES public.profiles(id)
 ```
 
 ```sql
@@ -144,15 +146,15 @@ Every FK requires explicit `ON DELETE`. Document reasoning in the migration.
 
 ## Function Security
 
-**ALL functions MUST have `SET search_path`**, without it, unqualified names are hijack-able.
+**ALL functions MUST have `SET search_path = ''`** and qualify every name. A function that clients can call, and each function it calls, also has no dynamic SQL: the scan that finds which tables it reads would miss one, and `pnpm supabase:gen:types` fails and names it.
 
 ```sql
 -- ✅ SECURITY INVOKER (preferred, runs as caller, inherits RLS)
-LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = pg_catalog, public
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = ''
 
--- ✅ SECURITY DEFINER (bypass RLS): empty path, fully qualify all refs
+-- ✅ SECURITY DEFINER (bypass RLS)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
--- body: public.table, pg_catalog.now(), auth.uid(), no unqualified refs
+-- body: public.table, pg_catalog.now(), public.get_my_actor_id(), no unqualified refs
 
 REVOKE ALL ON FUNCTION public.my_fn() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.my_fn() TO service_role;
@@ -284,7 +286,7 @@ Default for all search RPCs over user-generated text (names, addresses).
 ```sql
 -- ✅ Immutable wrapper (STABLE unaccent() can't be used in index expressions)
 CREATE OR REPLACE FUNCTION public.immutable_unaccent(text)
-RETURNS text LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT SET search_path = extensions
+RETURNS text LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT SET search_path = ''
 AS $$ SELECT extensions.unaccent($1) $$;
 
 -- ✅ Functional GIN index (raw-column GIN won't match the query expression)
@@ -355,7 +357,7 @@ If data corruption equals financial loss, enforce at DB layer. Both layers must 
 
 ## Trigger Naming
 
-`set_{table}_{field}` | `sync_{data}_to_{dest}` | `validate_{constraint}` | `enforce_{policy}` | `broadcast_{table}_{change}` | `on_auth_user_{event}` / `on_auth_session_{event}` (triggers on `auth` tables)
+`set_{table}_{field}` | `sync_{data}_to_{dest}` | `validate_{constraint}` | `enforce_{policy}` | `announce_{operation}` | `on_auth_user_{event}` / `on_auth_session_{event}` (triggers on `auth` tables)
 
 ```sql
 -- ✅ WHEN clause: skip when irrelevant column unchanged

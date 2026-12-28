@@ -1,16 +1,11 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import type { AppErrorCode } from "@repo/db/errors";
+import { SESSION_ENDED } from "@repo/db/errors";
 import { failPage } from "@/lib/errors/fail-page";
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import type { AppRole, AuthGuardResult, RequireRoleOptions } from "@repo/types/auth";
-
-const SESSION_ENDED: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
-  "auth_required",
-  "not_found",
-]);
 
 function refuseWithoutProfile(cause: unknown): never {
   const failure = failPage("auth/guards", cause);

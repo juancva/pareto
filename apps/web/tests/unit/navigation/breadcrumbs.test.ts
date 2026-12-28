@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, it, expect } from "vitest";
 import { buildCrumbs } from "@/lib/navigation/breadcrumbs";
 
@@ -11,7 +13,7 @@ describe("buildCrumbs", () => {
   });
 
   it("calls the root of an organization its Dashboard, and never shows the id", () => {
-    const root = "/portal/o/0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10";
+    const root = "/portal/o/org_0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10";
     expect(buildCrumbs(root)).toEqual([{ label: "Dashboard", href: root }]);
     expect(buildCrumbs(`${root}/organization`)).toEqual([
       { label: "Organization", href: `${root}/organization` },

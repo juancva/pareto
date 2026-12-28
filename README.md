@@ -19,7 +19,7 @@ Not included: payments, AI features, in-app notifications and mobile apps.
 
 ## Run it
 
-You need Node 22 or later, Docker running and the Supabase CLI.
+You need Node 22.18 or later, Docker running and the Supabase CLI.
 
 ```bash
 corepack enable
@@ -37,14 +37,14 @@ Before you send email to real people read [docs/integrations/email-resend.md](do
 
 ## Where things are
 
-| You want                      | Look at                                      |
-| ----------------------------- | -------------------------------------------- |
-| How we build here             | [PROJECT_STANDARDS.md](PROJECT_STANDARDS.md) |
-| Why it is built this way      | [docs/adr/](docs/adr/)                       |
-| What the words mean           | [GLOSSARY.md](GLOSSARY.md)                   |
-| Look, tokens and rebranding   | [DESIGN.md](DESIGN.md)                       |
-| Instructions for AI agents    | [CLAUDE.md](CLAUDE.md)                       |
-| How to report a vulnerability | [.github/SECURITY.md](.github/SECURITY.md)   |
+| You want                      | Look at                                    |
+| ----------------------------- | ------------------------------------------ |
+| How we build here             | [CODING_STANDARDS.md](CODING_STANDARDS.md) |
+| Why it is built this way      | [docs/adr/](docs/adr/)                     |
+| What the words mean           | [GLOSSARY.md](GLOSSARY.md)                 |
+| Look, tokens and rebranding   | [DESIGN.md](DESIGN.md)                     |
+| Instructions for AI agents    | [CLAUDE.md](CLAUDE.md)                     |
+| How to report a vulnerability | [.github/SECURITY.md](.github/SECURITY.md) |
 
 ## Credits
 

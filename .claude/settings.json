@@ -1,9 +1,25 @@
 {
   "permissions": {
     "allow": [],
+    "ask": [
+      "Edit(/packages/hooks/src/reads/exceptions.ts)",
+      "Edit(/packages/hooks/src/reads/authorization-callers.ts)"
+    ],
     "additionalDirectories": ["~/.claude/skills"]
   },
   "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit|Bash|PowerShell|Monitor",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/ask-owner-for-exceptions.mjs",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "Edit|Write",

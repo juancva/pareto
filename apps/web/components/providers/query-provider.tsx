@@ -2,6 +2,7 @@
 
 import { QueryClient, QueryCache, QueryClientProvider } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
+import { LiveUpdates } from "@repo/hooks";
 import { useState } from "react";
 import { useForgetPreviousUser } from "@/lib/auth/use-forget-previous-user";
 import { defaultQueryOptions } from "@/lib/query-defaults";
@@ -34,6 +35,7 @@ function QueryProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <LiveUpdates />
       {children}
       {ReactQueryDevtools && <ReactQueryDevtools initialIsOpen={false} />}
     </QueryClientProvider>

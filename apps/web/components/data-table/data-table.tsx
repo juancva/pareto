@@ -77,7 +77,7 @@ export function DataTable<TData, TValue>({
 }: DataTableProps<TData, TValue>) {
   const pageIndex = useExistingPageIndex(pagination, pageCount, onPaginationChange);
 
-  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table is not React Compiler-compatible; this is the canonical usage.
+  // oxlint-disable-next-line react/incompatible-library -- TanStack Table is not React Compiler-compatible; this is the canonical usage.
   const table = useReactTable({
     data,
     columns,

@@ -1,6 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { NextConfig } from "next";
 import { withPostHogConfig } from "@posthog/nextjs-config";
+import { readTurnstileSiteKey, TURNSTILE_ORIGIN } from "./lib/auth/turnstile";
 import { readPostHogConfig } from "./lib/observability/posthog-config";
 import { ADMIN_ROUTES } from "./lib/routes";
 
@@ -56,9 +58,16 @@ const securityHeaders = [
         scriptSrc.push(...posthogSrc);
       }
 
+      const frameSrc = ["'self'"];
+      if (readTurnstileSiteKey()) {
+        scriptSrc.push(TURNSTILE_ORIGIN);
+        frameSrc.push(TURNSTILE_ORIGIN);
+      }
+
       return [
         "default-src 'self'",
         `script-src ${scriptSrc.join(" ")}`,
+        `frame-src ${frameSrc.join(" ")}`,
         "style-src 'self' 'unsafe-inline'",
         `connect-src ${connectSrc.join(" ")}`,
         `img-src ${imgSrc.join(" ")}`,
@@ -80,7 +89,10 @@ const askTheServerEachTime = {
   value: "private, no-cache",
 };
 
+const buildId = randomUUID();
+
 const nextConfig: NextConfig = {
+  env: { NEXT_PUBLIC_BUILD_ID: buildId },
   turbopack: {
     root: "../..",
   },
@@ -113,6 +125,10 @@ const nextConfig: NextConfig = {
       {
         source: "/(.*)",
         headers: securityHeaders,
+      },
+      {
+        source: "/favicon.ico",
+        headers: [{ key: "X-Build-Id", value: buildId }],
       },
       {
         source: STATIC_PAGES_WITH_LIVE_DATA,

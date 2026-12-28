@@ -1,8 +1,10 @@
 import { SENSITIVE_KEYS, EMAIL_KEYS, keyMatches } from "./keys";
 import {
   EMAIL_RE,
+  INVITATION_CODE_RE,
   JWT_RE,
   LINK_TOKEN_RE,
+  PUBLIC_ID_RE,
   REFUSED_BY_POSTGRES_RE,
   SUPABASE_SECRET_KEY_RE,
   URL_CREDENTIAL_RE,
@@ -16,20 +18,29 @@ export interface ScrubPolicy {
   redactionToken: string;
   valuePatterns: readonly RegExp[];
   emailKeyMode: EmailKeyMode;
+  redactedKeys: readonly string[];
 }
 
-const SECRETS_AND_PERSONAL_DATA = [JWT_RE, EMAIL_RE, SUPABASE_SECRET_KEY_RE, LINK_TOKEN_RE];
+const SECRETS_AND_PERSONAL_DATA = [
+  JWT_RE,
+  EMAIL_RE,
+  SUPABASE_SECRET_KEY_RE,
+  LINK_TOKEN_RE,
+  INVITATION_CODE_RE,
+];
 
 export const DB_POLICY: ScrubPolicy = {
   redactionToken: "[REDACTED]",
   valuePatterns: [REFUSED_BY_POSTGRES_RE, ...SECRETS_AND_PERSONAL_DATA],
   emailKeyMode: "mask",
+  redactedKeys: [],
 };
 
 export const POSTHOG_POLICY: ScrubPolicy = {
   redactionToken: "[redacted]",
-  valuePatterns: [...SECRETS_AND_PERSONAL_DATA, UUID_RE],
+  valuePatterns: [...SECRETS_AND_PERSONAL_DATA, UUID_RE, PUBLIC_ID_RE],
   emailKeyMode: "redact",
+  redactedKeys: ["ip"],
 };
 
 const MAX_DEPTH = 16;
@@ -99,7 +110,7 @@ const scrubValue = (
         if (keyMatches(key, EMAIL_KEYS)) {
           return [key, scrubEmailValue(val, policy)];
         }
-        if (keyMatches(key, SENSITIVE_KEYS)) {
+        if (keyMatches(key, SENSITIVE_KEYS) || policy.redactedKeys.includes(key)) {
           return [key, policy.redactionToken];
         }
         return [key, scrubValue(val, policy, depth + 1, ancestors)];

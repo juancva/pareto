@@ -24,7 +24,7 @@ Each level is a superset of cost and complexity. Never skip left without a reaso
 | Business logic, not SQL-pure                  | **Edge Function**                              | Single source; decoupled from Vercel deploy; survives rollbacks          |
 | Webhooks (Stripe, Resend, RevenueCat, Twilio) | **Edge Function** ✅                           | Stable URL; raw body; rollback-safe (billing critical)                   |
 | Cron / scheduled jobs                         | **pg_cron or Edge Function**                   | Single location; logs in Supabase                                        |
-| AI streaming, tool calls, agents              | **Route Handler** + Vercel AI SDK + AI Gateway | Node ecosystem; streaming; multi-provider fallback; best observability   |
+| AI streaming, tool calls, agents              | **Route Handler** + Vercel AI SDK + OpenRouter | Node ecosystem; streaming; multi-provider fallback; best observability   |
 | Heavy Node-only SDK (Puppeteer, Sharp)        | **Route Handler** (Fluid Compute)              | Node 24 LTS; 300s timeout; full npm                                      |
 | Public endpoints (health, OG, sitemap)        | **Route Handler**                              | Edge cache, ISR                                                          |
 | Form only the web app will ever call          | **Server Action**                              | Only if it passes the 2-year test                                        |
@@ -97,49 +97,11 @@ The matrix above picks the layer. This table says who writes the audit row.
 
 ---
 
-## Response-first webhook pattern
+## Webhook acceptance
 
-Return 200 **before** non-critical work. Critical path must complete before the response; non-critical work delegates to a separate async function.
+Verify the signature and reject replays before processing. For money, access changes or required deferred work, persist the event under a unique provider and event key before acknowledging it. Return a retryable failure if persistence fails. Retry unfinished work with bounded backoff. Make each effect idempotent even if two deliveries overlap or a worker crashes after committing. See [Stripe handling](integrations.md).
 
-```ts
-// BAD: process everything inline (6-10 seconds; provider retries)
-Deno.serve(async (req) => {
-  const event = await verifySignature(req);
-  await updatePurchase(event); // critical
-  await sendBuyerEmail(event); // 2-3s, provider already retrying
-  await sendSellerEmails(event); // 2-3s per seller
-  return new Response("ok", { status: 200 });
-});
-
-// GOOD: respond after critical path, delegate non-critical
-Deno.serve(async (req) => {
-  const event = await verifySignature(req);
-  await updatePurchase(event); // critical, ~200ms
-
-  const response = new Response(JSON.stringify({ received: true }), { status: 200 });
-
-  // Non-critical: separate async invocation
-  try {
-    await supabase.functions.invoke("process-async", {
-      body: { purchaseId: event.metadata.purchase_id },
-    });
-  } catch {
-    await logError("webhook", "Async processing deferred", { purchaseId });
-  }
-
-  return response;
-});
-```
-
-| Phase 1 (before 200)           | Phase 2 (async, separate function) |
-| ------------------------------ | ---------------------------------- |
-| Signature verification         | Fee / commission capture           |
-| Event deduplication            | Cart / session cleanup             |
-| Amount / currency verification | Email notifications                |
-| Status update (DB write)       | Analytics, audit enrichment        |
-| Access grant / revoke          | ,                                  |
-
-Cold-start mitigation: declare Stripe and Supabase clients at **module scope** (singleton), not inside `Deno.serve`. Lazy-init optional SDKs (Sentry, analytics) on first use.
+Only dispensable work may be lost after acknowledgement. Keep request credentials and user-scoped clients local to each request.
 
 ---
 
@@ -156,28 +118,6 @@ This is the stack expression of the "deep modules" and "RPC-first" pillars in `~
 ## Code patterns
 
 A Server Action checks the session with `getUser()` before it calls the RPC, and returns a typed error without one. RLS still decides; the check only gives a clear message.
-
-```ts
-// RPC: default for SQL-pure reads and writes
-const { data } = await supabase.rpc("get_user_orders", { p_user_id: userId });
-
-// Edge Function: business logic that does not fit in SQL
-const { data } = await supabase.functions.invoke("process-order", { body: { orderId } });
-
-// Route Handler: AI streaming with Vercel AI SDK + Gateway
-export async function POST(req: Request) {
-  const { messages } = await req.json();
-  const result = streamText({ model: gateway("anthropic/claude-sonnet-4"), messages });
-  return result.toDataStreamResponse();
-}
-
-// Server Action: web-only form (passed 2-year test)
-("use server");
-export async function updateAdminSetting(formData: FormData) {
-  const supabase = await createClient();
-  await supabase.rpc("update_admin_setting", { p_key: formData.get("key") });
-}
-```
 
 A Server Action is a public endpoint: anyone can call it. Its first line is a guard from `apps/web/lib/auth/action-guards.ts`, before reading the input. RLS and the RPC still decide on the data. Wrap it with `withAction` (`apps/web/lib/actions/with-action.ts`) as the existing ones do. An error that a signed-out visitor can cause at will goes through `logVisitorError` (`apps/web/lib/logging/log-visitor-error.ts`), which limits it per address. No action writes an audit row from what a browser reports. Triggers on `auth.sessions` and `auth.users` record sign-ups, sign-ins, password changes and email changes, requested and done, so a browser can neither skip nor invent one. Asking again for the address that is already pending writes no second row. A `signup` row is written once, when the email becomes confirmed, so an accepted invitation and an account that an admin creates confirmed have one too. A `login` row means a new session, not always a visit: entering the current password again to change an email or a password also creates one.
 
@@ -201,16 +141,11 @@ Edge Functions run on Deno and cannot import from `apps/web`, so some utilities 
 
 - `apps/web/lib/security/rate-limit.ts` and `supabase/functions/_shared/rate-limit.ts`. The count lives in one instance and resets when it restarts: for a paid call or a guessable code, count in Postgres.
 - the storage constants, which a test in `packages/storage` compares
+- `packages/utils/src/public-id.ts` and `supabase/functions/_shared/public-id.ts`. The Deno one also takes an uppercase bare UUID, and it alone knows `file_` and `invite_`
 
 Do not create a second version of something only one runtime uses.
 
 The address of the caller is the opposite case, because each host writes its own header: `getClientIp()` trusts only `x-forwarded-for`, which Vercel overwrites, and `rateLimitKeyFromRequest()` trusts only `cf-connecting-ip`, which Cloudflare writes in front of Supabase. A caller can invent any other one. On another host, change the header first. The local stack has no Cloudflare in front, so a local call to `resend-webhook` answers 400 unless you send a `cf-connecting-ip` header yourself.
-
----
-
-## Non-Supabase stacks
-
-Replace "Edge Function" with: **Cloudflare Worker (Hono)** (closest analog), **Railway / Fly.io** (long-running / heavy SDK), or **split Vercel deployment** (isolated webhook surface). The webhook isolation rule is unchanged: never in the same deploy as your frontend.
 
 ---
 
@@ -219,5 +154,4 @@ Replace "Edge Function" with: **Cloudflare Worker (Hono)** (closest analog), **R
 - RPC body / RLS policy patterns / response-envelope: `supabase-rpc-rls.md`
 - DB function-security (SECURITY DEFINER, search_path): `database.md`
 - Stripe signature / replay / amount validation: `integrations.md`
-- Webhook dedup table and 4-step process: see the Webhooks section above
 - Session proxy pattern: `supabase-rpc-rls.md`

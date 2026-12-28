@@ -11,6 +11,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { usePublicIdOutput } from "@/components/providers/public-id-output-provider";
 import { SidebarMenuButton } from "@/components/ui/sidebar";
 import { ORG_ROLE_LABEL } from "@/lib/organizations/org-roles";
 import { organizationRoot } from "@/lib/routes";
@@ -26,6 +27,7 @@ export function OrganizationSwitcher({
   current,
   onSwitch,
 }: OrganizationSwitcherProps) {
+  const output = usePublicIdOutput();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -49,7 +51,7 @@ export function OrganizationSwitcher({
         {organizations.map((organization) => (
           <DropdownMenuItem key={organization.id} asChild className="min-h-11 gap-3">
             <Link
-              href={organizationRoot(organization.id)}
+              href={organizationRoot(organization, output)}
               aria-current={organization === current ? "true" : undefined}
               onClick={onSwitch}
             >

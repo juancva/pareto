@@ -88,15 +88,6 @@ export function extractLink(
   return match[0].replace(/['"<>\s]+$/, "");
 }
 
-export async function clearMailpit(): Promise<void> {
-  const res = await fetch(`${MAILPIT_BASE}/api/v1/messages`, {
-    method: "DELETE",
-  });
-  if (!res.ok) {
-    throw new Error(`clearMailpit: DELETE /api/v1/messages returned ${res.status}`);
-  }
-}
-
 export interface GetEmailLinkOptions extends WaitForEmailOptions {
   linkPattern?: RegExp;
 }

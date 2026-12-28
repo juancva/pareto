@@ -13,7 +13,11 @@ import {
   DEFAULT_ADMIN_SETTINGS_TAB,
   isAdminSettingsTab,
 } from "@/lib/routes";
-import { appSettingsQueryOptions, legalPagesQueryOptions } from "@repo/hooks";
+import {
+  appSettingsQueryOptions,
+  legalPagesQueryOptions,
+  notificationFlagsQueryOptions,
+} from "@repo/hooks";
 
 interface PageProps {
   params: Promise<{ tab?: string[] }>;
@@ -38,11 +42,12 @@ export default async function AdminSettingsPage({ params }: PageProps) {
   const queryClient = getQueryClient();
   const supabase = await createClient();
 
-  const [{ appName }] = await Promise.all([
-    getPublicAppSettings(),
-    queryClient.prefetchQuery(appSettingsQueryOptions(supabase)),
-    queryClient.prefetchQuery(legalPagesQueryOptions(supabase)),
-  ]);
+  const prefetch = {
+    general: () => queryClient.prefetchQuery(appSettingsQueryOptions(supabase)),
+    legal: () => queryClient.prefetchQuery(legalPagesQueryOptions(supabase)),
+    notifications: () => queryClient.prefetchQuery(notificationFlagsQueryOptions(supabase)),
+  };
+  const [{ appName }] = await Promise.all([getPublicAppSettings(), prefetch[tab]()]);
 
   return (
     <PageShell title="Settings" description="Manage notifications and legal pages.">

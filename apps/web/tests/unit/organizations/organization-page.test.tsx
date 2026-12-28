@@ -62,7 +62,7 @@ const refused = (code: string) => ({ data: null, error: { code, message: "raw sq
 
 function openPageAs(role: OrgRole, answers: Answers = {}) {
   const replies: Answers = {
-    get_my_organizations: [{ id: ACME, name: "Acme", org_role: role }],
+    get_my_organizations: [{ id: ACME, public_id: null, name: "Acme", org_role: role }],
     get_organization_members: page([
       person("viewer", role),
       person("other-owner", "owner"),
@@ -80,7 +80,7 @@ function openPageAs(role: OrgRole, answers: Answers = {}) {
   render(
     <NuqsTestingAdapter>
       <QueryClientProvider client={queryClient}>
-        <OrganizationPage organizationId={ACME} viewerId="viewer" />
+        <OrganizationPage selector={{ id: ACME }} viewerId="viewer" />
       </QueryClientProvider>
     </NuqsTestingAdapter>,
   );
@@ -255,7 +255,10 @@ describe("managing the people of an organization", () => {
   it("closes the invitation form of a person who stops managing, and does not bring it back", async () => {
     const answers: Answers = {};
     const setRole = async (org_role: OrgRole) => {
-      answers.get_my_organizations = { data: [{ id: ACME, name: "Acme", org_role }], error: null };
+      answers.get_my_organizations = {
+        data: [{ id: ACME, public_id: null, name: "Acme", org_role }],
+        error: null,
+      };
       await readAgain();
     };
     await openPageAs("admin", answers);
@@ -357,7 +360,7 @@ describe("inviting to an organization", () => {
       expect(toast.success).toHaveBeenCalledWith("Invitation sent to new@example.com"),
     );
     expect(invoke).toHaveBeenCalledExactlyOnceWith("send-organization-invitation", {
-      body: { organization_id: ACME, email: "new@example.com", org_role: "member" },
+      body: { organization_id: `org_${ACME}`, email: "new@example.com", org_role: "member" },
     });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
@@ -383,7 +386,7 @@ describe("inviting to an organization", () => {
     chooseInMenu("Send again");
     await waitFor(() => expect(invoke).toHaveBeenCalledOnce());
     expect(invoke.mock.calls[0]?.[1]).toEqual({
-      body: { organization_id: ACME, email: "late@example.com", org_role: "member" },
+      body: { organization_id: `org_${ACME}`, email: "late@example.com", org_role: "member" },
     });
   });
 

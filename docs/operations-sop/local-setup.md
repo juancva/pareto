@@ -1,6 +1,6 @@
 # Local setup
 
-Needs Node 22 or later, pnpm (`corepack enable`), Docker running and the Supabase CLI.
+Needs Node 22.18 or later, pnpm (`corepack enable`), Docker running and the Supabase CLI.
 
 ```bash
 pnpm install

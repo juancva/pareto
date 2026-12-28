@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useForm, type UseFormReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Mail } from "lucide-react";
@@ -8,6 +8,7 @@ import { createClient } from "@repo/db";
 import { errorText, toAppError, type AppErrorCode } from "@repo/db/errors";
 import { changeEmailWithCurrentSchema, type ChangeEmailWithCurrentValues } from "@repo/validators";
 import { confirmCurrentPassword } from "@/lib/auth/confirm-current-password";
+import { useHumanCheck, type SendAsHuman } from "@/lib/auth/use-human-check";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -45,8 +46,11 @@ function isSameEmail(a: string, b: string): boolean {
 async function requestEmailChange(
   currentEmail: string,
   { currentPassword, email }: ChangeEmailWithCurrentValues,
+  asHuman: SendAsHuman,
 ): Promise<void> {
-  await confirmCurrentPassword({ email: currentEmail, password: currentPassword });
+  await asHuman((captchaToken) =>
+    confirmCurrentPassword({ email: currentEmail, password: currentPassword }, captchaToken),
+  );
 
   const { error } = await createClient().auth.updateUser({ email });
   if (error) throw toAppError(error);
@@ -55,6 +59,7 @@ async function requestEmailChange(
 export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEmailDialogProps) {
   const [pendingEmail, setPendingEmail] = useState<string | null>(null);
 
+  const { humanCheck, asHuman } = useHumanCheck();
   const form = useForm<ChangeEmailWithCurrentValues>({
     resolver: zodResolver(changeEmailWithCurrentSchema),
     mode: "onTouched",
@@ -64,7 +69,7 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
   useEffect(() => {
     if (!open && !form.formState.isSubmitting) {
       form.reset();
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset form state on dialog close
+      // oxlint-disable-next-line react/set-state-in-effect -- reset form state on dialog close
       setPendingEmail(null);
     }
   }, [open, form]);
@@ -85,7 +90,7 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
     }
 
     try {
-      await requestEmailChange(currentEmail, values);
+      await requestEmailChange(currentEmail, values, asHuman);
       setPendingEmail(values.email);
     } catch (err: unknown) {
       const failure = reportFailure("change-email", err);
@@ -113,7 +118,12 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
             onDone={() => onOpenChange(false)}
           />
         ) : (
-          <NewEmailForm form={form} currentEmail={currentEmail} onSubmit={onSubmit} />
+          <NewEmailForm
+            form={form}
+            currentEmail={currentEmail}
+            humanCheck={humanCheck}
+            onSubmit={onSubmit}
+          />
         )}
       </DialogContent>
     </Dialog>
@@ -156,10 +166,12 @@ function ConfirmationSent({
 function NewEmailForm({
   form,
   currentEmail,
+  humanCheck,
   onSubmit,
 }: {
   form: UseFormReturn<ChangeEmailWithCurrentValues>;
   currentEmail: string;
+  humanCheck: ReactNode;
   onSubmit: (values: ChangeEmailWithCurrentValues) => Promise<void>;
 }) {
   return (
@@ -181,6 +193,7 @@ function NewEmailForm({
           description="Just confirming it’s you before we update your email."
         />
 
+        {humanCheck}
         <DialogFooter>
           <DialogClose asChild>
             <Button type="button" variant="outline">

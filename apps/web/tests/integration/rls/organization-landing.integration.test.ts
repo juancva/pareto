@@ -7,6 +7,7 @@ import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { orgRoleOf, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { commitOnceSomeoneWaits, isHoldingItsLocks } from "@/tests/utils/run-sql";
+import { createSignedInPerson } from "@/tests/utils/test-person";
 import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -25,14 +26,9 @@ describe.skipIf(!RUN)("the organization a person lands on (integration)", () => 
   let userId: string;
 
   beforeEach(async () => {
-    client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
-    const { data, error } = await client.auth.signUp({
-      email: `landing-${randomUUID()}@example.com`,
-      password: "Ab12345678.",
-      options: { data: { first_name: "Ada" } },
-    });
-    if (error || !data.user) throw new Error(`signUp failed: ${error?.message}`);
-    userId = data.user.id;
+    const person = await createSignedInPerson(service, "landing", { first_name: "Ada" });
+    client = person.client;
+    userId = person.id;
     userIds.push(userId);
   });
 

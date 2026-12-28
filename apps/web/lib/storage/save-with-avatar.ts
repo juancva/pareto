@@ -1,4 +1,4 @@
-import type { FetchQueryOptions, QueryClient, QueryKey } from "@tanstack/react-query";
+import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import { AppError } from "@repo/db/errors";
 import { removeUnsavedAvatar, removeUnusedAvatars } from "@repo/storage";
 import { reportHiddenFailure } from "@/lib/errors/report-failure";
@@ -10,17 +10,12 @@ interface AvatarOnProfile {
   readProfile: () => Promise<{ avatarUrl: string | null } | null | undefined>;
 }
 
-type QueryToRead<T, TKey extends QueryKey> = {
-  queryKey: TKey;
-  queryFn?: FetchQueryOptions<T, Error, T, TKey>["queryFn"];
-};
-
-export async function fetchFresh<T, TKey extends QueryKey>(
+export async function makeNextReadFresh(
   queryClient: QueryClient,
-  { queryKey, queryFn }: QueryToRead<T, TKey>,
-): Promise<T> {
+  queryKey: QueryKey,
+): Promise<void> {
   await queryClient.cancelQueries({ queryKey, exact: true });
-  return queryClient.fetchQuery({ queryKey, queryFn, staleTime: 0 });
+  await queryClient.invalidateQueries({ queryKey, exact: true, refetchType: "none" });
 }
 
 export async function saveWithAvatar(

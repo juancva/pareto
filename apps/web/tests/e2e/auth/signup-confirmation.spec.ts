@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type User } from "@supabase/supabase-js";
 import {
   open,
@@ -11,7 +11,7 @@ import {
   close,
   evalJs,
 } from "./helpers/agent-browser";
-import { clearMailpit, getEmailCode } from "./helpers/mailpit";
+import { getEmailCode } from "./helpers/mailpit";
 import { consentsOf, publishedVersions } from "./helpers/legal-consent";
 import { countRecordedSignups } from "./helpers/recorded-signups";
 import { createAdminClient, SUPABASE_URL } from "./helpers/supabase-admin";
@@ -47,11 +47,6 @@ describe.skipIf(!RUN)("Signup confirmation E2E (TC004)", () => {
 
   beforeAll(async () => {
     await assertAppReachable();
-  });
-
-  beforeEach(async () => {
-    await clearMailpit();
-    createdUserId = null;
   });
 
   afterEach(async () => {
@@ -133,6 +128,33 @@ describe.skipIf(!RUN)("Signup confirmation E2E (TC004)", () => {
           true,
         );
       }
+    },
+    E2E_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "says that an address got too many codes, with the reason that crosses Supabase Auth",
+    async () => {
+      const email = `capped-e2e-${RUN_ID}@example.com`;
+      for (const n of [1, 2, 3, 4, 5]) {
+        const { error } = await adminClient.rpc("create_sign_up_code", {
+          p_email: email,
+          p_token_hash: `${RUN_ID}-${n}`,
+        });
+        expect(error).toBeNull();
+      }
+
+      await open(`${APP_URL}/sign-up`);
+      await waitForSelector("input[name=password]", 20_000);
+      await fill("input[name=email]", email);
+      await fill("input[name=password]", "Ab12345678.");
+      await fill("input[name=confirmPassword]", "Ab12345678.");
+      await check("#terms");
+      await click("button[type=submit]");
+
+      await expect
+        .poll(() => evalJs("document.body.innerText"), { timeout: 15_000, interval: 300 })
+        .toContain("Too many codes were sent to this address");
     },
     E2E_TEST_TIMEOUT_MS,
   );

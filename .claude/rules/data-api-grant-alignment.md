@@ -28,4 +28,5 @@ GRANT EXECUTE ON FUNCTION public.your_fn(uuid) TO authenticated;
 Do not explain it in a `--` comment. The statement and a check say it:
 
 - **Function:** `REVOKE EXECUTE ... FROM PUBLIC, anon, authenticated`, and add it to the `d1_no_anon_no_auth` list in `scripts/verify-post-squash-hardening.sql`. A function that clients may call gets a row in `callable-functions.integration.test.ts` instead.
+- **Broadcast topic:** add its policy to the `b_topic_policies` list of the same script, in alphabetical order.
 - **Table:** grant only `service_role`. If the reason is not obvious from its name, use `COMMENT ON TABLE`.

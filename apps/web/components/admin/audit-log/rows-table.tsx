@@ -49,7 +49,7 @@ export function AuditLogRowsTable({
   onClearFilters,
   onRowOpen,
 }: AuditLogRowsTableProps) {
-  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table is not React Compiler-compatible; this is the canonical usage.
+  // oxlint-disable-next-line react/incompatible-library -- TanStack Table is not React Compiler-compatible; this is the canonical usage.
   const table = useReactTable({ data: entries, columns, getCoreRowModel: getCoreRowModel() });
   const { rows } = table.getRowModel();
 

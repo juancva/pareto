@@ -1,24 +1,35 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-const { mockInit, mockPathname, mockConsentStatus } = vi.hoisted(() => ({
+const { mockInit, mockPathname, mockOptOut, mockOptIn, optedOut } = vi.hoisted(() => ({
   mockInit: vi.fn(),
-  mockConsentStatus: vi.fn(),
+  mockOptOut: vi.fn(),
+  mockOptIn: vi.fn(),
+  optedOut: vi.fn(),
   mockPathname: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({ usePathname: mockPathname }));
-vi.mock("posthog-js", () => ({ default: { init: mockInit, register: vi.fn() } }));
+vi.mock("posthog-js", () => ({
+  default: {
+    get __loaded() {
+      return mockInit.mock.calls.length > 0;
+    },
+    init: mockInit,
+    captureException: vi.fn(),
+    register: vi.fn(),
+    reset: vi.fn(),
+    opt_out_capturing: mockOptOut,
+    opt_in_capturing: mockOptIn,
+    has_opted_out_capturing: optedOut,
+  },
+}));
 vi.mock("@/lib/observability/environment", () => ({
   getEnvironment: () => "production",
   isObservabilityEnabled: () => true,
 }));
-vi.mock("@/lib/consent", () => ({
-  CONSENT_GRANTED_EVENT: "consent-granted",
-  getConsentStatus: mockConsentStatus,
-  subscribeToConsentChanges: () => () => {},
-}));
-
+import { CONSENT_GRANTED_EVENT, setConsentStatus } from "@/lib/consent";
+import { reportError } from "@/lib/observability";
 import { PostHogProvider } from "@/components/providers/posthog-provider";
 import {
   hidePersonInAttribute,
@@ -29,24 +40,77 @@ import {
 describe("PostHogProvider", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    optedOut.mockReturnValue(false);
     vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
-    mockConsentStatus.mockReturnValue("granted");
+    setConsentStatus("granted");
   });
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => {
+    localStorage.clear();
+    vi.unstubAllEnvs();
+  });
 
-  it("stays off while the address holds a one-time code, and starts on the next page", () => {
+  it("revokes a client that reported an error before the provider mounted", async () => {
+    await reportError(new Error("first render"));
+    expect(mockInit).toHaveBeenCalledOnce();
+    mockPathname.mockReturnValue("/portal");
+    render(<PostHogProvider>page</PostHogProvider>);
+    setConsentStatus("denied");
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: "cookie-consent", newValue: "denied" }),
+    );
+    await vi.dynamicImportSettled();
+    expect(mockOptOut).toHaveBeenCalledOnce();
+  });
+
+  it("honors withdrawal during loading and resumes when another tab grants consent again", async () => {
+    mockPathname.mockReturnValue("/portal");
+    render(<PostHogProvider>page</PostHogProvider>);
+    setConsentStatus("denied");
+    await vi.dynamicImportSettled();
+    expect(mockInit).not.toHaveBeenCalled();
+
+    setConsentStatus("granted");
+    window.dispatchEvent(new Event(CONSENT_GRANTED_EVENT));
+    await waitFor(() => expect(mockInit).toHaveBeenCalledOnce());
+    setConsentStatus("denied");
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: "cookie-consent", newValue: "denied" }),
+    );
+    expect(mockOptOut).toHaveBeenCalledOnce();
+
+    setConsentStatus("granted");
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: "cookie-consent", newValue: "granted" }),
+    );
+    await waitFor(() => expect(mockOptIn).toHaveBeenCalledOnce());
+  });
+
+  it("resumes after a new grant when the SDK kept the previous opt-out across reloads", async () => {
+    mockPathname.mockReturnValue("/portal");
+    optedOut.mockReturnValue(true);
+    localStorage.clear();
+    render(<PostHogProvider>page</PostHogProvider>);
+    await vi.dynamicImportSettled();
+    expect(mockOptIn).not.toHaveBeenCalled();
+    setConsentStatus("granted");
+    window.dispatchEvent(new Event(CONSENT_GRANTED_EVENT));
+    await waitFor(() => expect(mockOptIn).toHaveBeenCalledOnce());
+  });
+
+  it("stays off while the address holds a one-time code, and starts on the next page", async () => {
     mockPathname.mockReturnValue("/confirm");
     const { rerender } = render(<PostHogProvider>page</PostHogProvider>);
+    await vi.dynamicImportSettled();
     expect(mockInit).not.toHaveBeenCalled();
 
     mockPathname.mockReturnValue("/portal");
     rerender(<PostHogProvider>page</PostHogProvider>);
-    expect(mockInit).toHaveBeenCalledOnce();
+    await waitFor(() => expect(mockInit).toHaveBeenCalledOnce());
   });
 
-  it("keeps what a person typed when they accept the cookies", () => {
+  it("keeps what a person typed when they accept the cookies", async () => {
     mockPathname.mockReturnValue("/sign-up");
-    mockConsentStatus.mockReturnValue("pending");
+    localStorage.clear();
     render(
       <PostHogProvider>
         <input aria-label="Email" />
@@ -54,16 +118,17 @@ describe("PostHogProvider", () => {
     );
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "new@example.com" } });
 
-    mockConsentStatus.mockReturnValue("granted");
-    act(() => void window.dispatchEvent(new Event("consent-granted")));
-    expect(mockInit).toHaveBeenCalledOnce();
+    setConsentStatus("granted");
+    act(() => void window.dispatchEvent(new Event(CONSENT_GRANTED_EVENT)));
+    await waitFor(() => expect(mockInit).toHaveBeenCalledOnce());
     expect(screen.getByLabelText("Email")).toHaveValue("new@example.com");
   });
 
-  it("cleans every address before PostHog receives it", () => {
+  it("cleans every address before PostHog receives it", async () => {
     mockPathname.mockReturnValue("/portal");
     render(<PostHogProvider>page</PostHogProvider>);
 
+    await waitFor(() => expect(mockInit).toHaveBeenCalledOnce());
     const [, options] = mockInit.mock.lastCall!;
     expect(options).toMatchObject({
       before_send: scrubEvent,
@@ -76,18 +141,20 @@ describe("PostHogProvider", () => {
     );
   });
 
-  it("never records network bodies or headers, whatever the PostHog project asks for", () => {
+  it("never records network bodies or headers, whatever the PostHog project asks for", async () => {
     mockPathname.mockReturnValue("/portal");
     render(<PostHogProvider>page</PostHogProvider>);
 
+    await waitFor(() => expect(mockInit).toHaveBeenCalledOnce());
     const [, options] = mockInit.mock.lastCall!;
     expect(options.session_recording).toMatchObject({ recordBody: false, recordHeaders: false });
   });
 
-  it("hides every text and input of the screen in a replay", () => {
+  it("hides every text and input of the screen in a replay", async () => {
     mockPathname.mockReturnValue("/portal");
     render(<PostHogProvider>page</PostHogProvider>);
 
+    await waitFor(() => expect(mockInit).toHaveBeenCalledOnce());
     const [, options] = mockInit.mock.lastCall!;
     expect(options.session_recording).toMatchObject({
       maskTextSelector: "*",

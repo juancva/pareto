@@ -1,26 +1,6 @@
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
-  graphql_public: {
-    Tables: {
-      [_ in never]: never;
-    };
-    Views: {
-      [_ in never]: never;
-    };
-    Functions: {
-      graphql: {
-        Args: { extensions?: Json; operationName?: string; query?: string; variables?: Json };
-        Returns: Json;
-      };
-    };
-    Enums: {
-      [_ in never]: never;
-    };
-    CompositeTypes: {
-      [_ in never]: never;
-    };
-  };
   public: {
     Tables: {
       analytics_events: {
@@ -49,7 +29,15 @@ export type Database = {
           session_id?: string | null;
           user_id?: string | null;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "analytics_events_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       app_settings: {
         Row: {
@@ -95,7 +83,29 @@ export type Database = {
           value?: NonNullable<Json>;
           value_type?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "app_settings_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "app_settings_deleted_by_fkey";
+            columns: ["deleted_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "app_settings_updated_by_fkey";
+            columns: ["updated_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       audit_logs: {
         Row: {
@@ -209,7 +219,15 @@ export type Database = {
           to_email?: string;
           user_id?: string | null;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "email_logs_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       integration_logs: {
         Row: {
@@ -274,7 +292,15 @@ export type Database = {
           title?: string;
           version?: number;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "legal_page_versions_published_by_fkey";
+            columns: ["published_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       legal_pages: {
         Row: {
@@ -323,7 +349,29 @@ export type Database = {
           updated_by?: string | null;
           version?: number | null;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "legal_pages_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "legal_pages_deleted_by_fkey";
+            columns: ["deleted_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "legal_pages_updated_by_fkey";
+            columns: ["updated_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       organization_invitations: {
         Row: {
@@ -412,6 +460,13 @@ export type Database = {
         };
         Relationships: [
           {
+            foreignKeyName: "organization_members_deleted_by_fkey";
+            columns: ["deleted_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
             foreignKeyName: "organization_members_organization_id_fkey";
             columns: ["organization_id"];
             isOneToOne: false;
@@ -435,6 +490,7 @@ export type Database = {
           deleted_by: string | null;
           id: string;
           name: string;
+          public_id: string | null;
           timezone: string | null;
           updated_at: string;
           updated_by: string | null;
@@ -447,6 +503,7 @@ export type Database = {
           deleted_by?: string | null;
           id?: string;
           name: string;
+          public_id?: string | null;
           timezone?: string | null;
           updated_at?: string;
           updated_by?: string | null;
@@ -458,11 +515,34 @@ export type Database = {
           deleted_by?: string | null;
           id?: string;
           name?: string;
+          public_id?: string | null;
           timezone?: string | null;
           updated_at?: string;
           updated_by?: string | null;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "organizations_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "organizations_deleted_by_fkey";
+            columns: ["deleted_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "organizations_updated_by_fkey";
+            columns: ["updated_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       profiles: {
         Row: {
@@ -479,10 +559,12 @@ export type Database = {
           id: string;
           is_active: boolean;
           last_name: string | null;
+          public_id: string | null;
           theme_preference: string;
           timezone: string | null;
           updated_at: string;
           updated_by: string | null;
+          welcomed_at: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -499,10 +581,12 @@ export type Database = {
           id: string;
           is_active?: boolean;
           last_name?: string | null;
+          public_id?: string | null;
           theme_preference?: string;
           timezone?: string | null;
           updated_at?: string;
           updated_by?: string | null;
+          welcomed_at?: string | null;
         };
         Update: {
           app_role?: string;
@@ -518,10 +602,66 @@ export type Database = {
           id?: string;
           is_active?: boolean;
           last_name?: string | null;
+          public_id?: string | null;
           theme_preference?: string;
           timezone?: string | null;
           updated_at?: string;
           updated_by?: string | null;
+          welcomed_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "profiles_new_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "profiles_new_deactivated_by_fkey";
+            columns: ["deactivated_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "profiles_new_deleted_by_fkey";
+            columns: ["deleted_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "profiles_new_updated_by_fkey";
+            columns: ["updated_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      sign_up_codes: {
+        Row: {
+          address_hash: string;
+          code: string;
+          created_at: string;
+          failed_attempts: number;
+          token_hash: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          address_hash: string;
+          code: string;
+          created_at?: string;
+          failed_attempts?: number;
+          token_hash: string;
+        };
+        Update: {
+          address_hash?: string;
+          code?: string;
+          created_at?: string;
+          failed_attempts?: number;
+          token_hash?: string;
         };
         Relationships: [];
       };
@@ -567,7 +707,15 @@ export type Database = {
           last_active_at?: string;
           user_id?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "user_activity_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: true;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       user_consents: {
         Row: {
@@ -604,7 +752,22 @@ export type Database = {
           user_agent?: string | null;
           user_id?: string | null;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "user_consents_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "user_consents_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       user_files: {
         Row: {
@@ -665,7 +828,36 @@ export type Database = {
           updated_by?: string | null;
           user_id?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "user_files_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "user_files_deleted_by_fkey";
+            columns: ["deleted_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "user_files_updated_by_fkey";
+            columns: ["updated_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "user_files_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
     };
     Views: {
@@ -704,11 +896,16 @@ export type Database = {
           deleted_count: number;
         }[];
       };
+      close_supabase_login_sessions: {
+        Args: { p_expected_subject: string; p_user_id: string };
+        Returns: undefined;
+      };
       close_user_sessions: { Args: { p_user_id: string }; Returns: undefined };
       confirm_user_file: {
         Args: { p_entity_id: string; p_entity_type: string; p_file_id: string };
         Returns: Json;
       };
+      create_sign_up_code: { Args: { p_email: string; p_token_hash: string }; Returns: string };
       create_user_file: {
         Args: {
           p_bucket: string;
@@ -723,6 +920,7 @@ export type Database = {
       };
       custom_access_token_hook: { Args: { event: Json }; Returns: Json };
       deactivate_user: { Args: { p_user_id: string }; Returns: Json };
+      find_my_organization: { Args: { p_id?: string; p_public_id?: string }; Returns: Json };
       get_admin_audit_logs: {
         Args: {
           p_action?: string;
@@ -733,6 +931,7 @@ export type Database = {
           p_page_size?: number;
           p_search?: string;
           p_user_id?: string;
+          p_user_public_id?: string;
         };
         Returns: Json;
       };
@@ -783,6 +982,7 @@ export type Database = {
         }[];
       };
       get_legal_page: { Args: { p_slug: string }; Returns: Json };
+      get_my_actor_id: { Args: Record<PropertyKey, never>; Returns: string };
       get_my_invitation: { Args: { p_code: string }; Returns: Json };
       get_my_organizations: { Args: Record<PropertyKey, never>; Returns: Json };
       get_my_profile: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -803,6 +1003,7 @@ export type Database = {
           value_type: string;
         }[];
       };
+      get_supabase_login_subject: { Args: { p_user_id: string }; Returns: string };
       get_tables_without_rls: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -943,6 +1144,13 @@ export type Database = {
         };
         Returns: boolean;
       };
+      redeem_sign_up_code: {
+        Args: { p_code: string; p_email: string };
+        Returns: {
+          status: string;
+          token_hash: string;
+        }[];
+      };
       remove_organization_member: { Args: { p_org_id: string; p_user_id: string }; Returns: Json };
       require_active_user: { Args: Record<PropertyKey, never>; Returns: string };
       revoke_organization_invitation: {
@@ -1037,6 +1245,55 @@ export type Database = {
           p_title: string;
         };
         Returns: Json;
+      };
+      who_hears_about_app_settings: {
+        Args: { p_changed: Database["public"]["Tables"]["app_settings"]["Row"][] };
+        Returns: {
+          is_public: boolean;
+          person_id: string;
+        }[];
+      };
+      who_hears_about_audit_logs: {
+        Args: { p_changed: Database["public"]["Tables"]["audit_logs"]["Row"][] };
+        Returns: {
+          is_public: boolean;
+          person_id: string;
+        }[];
+      };
+      who_hears_about_legal_pages: {
+        Args: { p_changed: Database["public"]["Tables"]["legal_pages"]["Row"][] };
+        Returns: {
+          is_public: boolean;
+          person_id: string;
+        }[];
+      };
+      who_hears_about_organization_invitations: {
+        Args: { p_changed: Database["public"]["Tables"]["organization_invitations"]["Row"][] };
+        Returns: {
+          is_public: boolean;
+          person_id: string;
+        }[];
+      };
+      who_hears_about_organization_members: {
+        Args: { p_changed: Database["public"]["Tables"]["organization_members"]["Row"][] };
+        Returns: {
+          is_public: boolean;
+          person_id: string;
+        }[];
+      };
+      who_hears_about_organizations: {
+        Args: { p_changed: Database["public"]["Tables"]["organizations"]["Row"][] };
+        Returns: {
+          is_public: boolean;
+          person_id: string;
+        }[];
+      };
+      who_hears_about_profiles: {
+        Args: { p_changed: Database["public"]["Tables"]["profiles"]["Row"][] };
+        Returns: {
+          is_public: boolean;
+          person_id: string;
+        }[];
       };
     };
     Enums: {
@@ -1150,9 +1407,6 @@ export type CompositeTypes<
     : never;
 
 export const Constants = {
-  graphql_public: {
-    Enums: {},
-  },
   public: {
     Enums: {},
   },

@@ -36,10 +36,10 @@ describe("useNavState area resolution", () => {
     expect(s.dashboardUrl).toBe(ADMIN_ROUTES.dashboard);
   });
 
-  it("admin on a neutral page sees only the Admin Portal link (Portal is standard-only)", () => {
+  it("admin on a neutral page can enter both areas", () => {
     const s = navState("/legal/terms", "admin");
     expect(s.showAdminLink).toBe(true);
-    expect(s.showPortalLink).toBe(false);
+    expect(s.showPortalLink).toBe(true);
   });
 
   it("standard user always resolves to the portal twins (with default tab)", () => {
@@ -62,16 +62,16 @@ describe("useNavState area resolution", () => {
   });
 
   it("keeps the Dashboard link inside the organization that is open", () => {
-    const open = "/portal/o/0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10";
+    const open = "/portal/o/org_0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10";
     expect(navState(open, "standard").dashboardUrl).toBe(open);
     expect(navState(`${open}/anything`, "standard").dashboardUrl).toBe(open);
     expect(navState("/portal/account/profile", "standard").dashboardUrl).toBe(PORTAL_ROUTES.home);
     expect(navState("/portal/o/not-an-id", "standard").dashboardUrl).toBe(PORTAL_ROUTES.home);
   });
 
-  it("admin inside the admin area sees no switcher links (Portal is standard-only, already in admin)", () => {
+  it("admin inside the admin area can go to the portal, where their organizations are", () => {
     const s = navState("/admin/users", "admin");
-    expect(s.showPortalLink).toBe(false);
+    expect(s.showPortalLink).toBe(true);
     expect(s.showAdminLink).toBe(false);
   });
 });

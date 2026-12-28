@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ADMIN_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
 import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";

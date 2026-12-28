@@ -1,4 +1,5 @@
 export const RAW_ADMIN_USER = {
+  public_id: null,
   id: "user-111",
   email: "elena.reyes@example.com",
   first_name: "Elena",

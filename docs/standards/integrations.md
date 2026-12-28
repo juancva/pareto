@@ -97,43 +97,15 @@ payment_intent_data: {
 
 The repo has no AI code. When a fork adds it, use this stack.
 
-Three components that COMPOSE, not alternatives:
+The parts work together; they are not alternatives:
 
 | Layer             | Choice                                     | Role                                                         |
 | ----------------- | ------------------------------------------ | ------------------------------------------------------------ |
 | **Library**       | Vercel AI SDK (`ai` package)               | Streaming, tool calls, `useChat`/`useCompletion` React hooks |
 | **Gateway**       | OpenRouter (`@openrouter/ai-sdk-provider`) | Default provider; routes to any model; no lock-in            |
-| **Default model** | Latest Claude (e.g. `claude-sonnet-4-5`)   | Set in `app_settings`; admin-changeable without deploy       |
+| **Default model** | Latest Claude                              | Set in `app_settings`; admin-changeable without deploy       |
 
-✅ `gpt-4o-mini` as a hardcoded default (or fallback) is **dead**. Both tiers route through OpenRouter to a Claude model; do not carry the OpenAI default forward.
-
-### Provider factory
-
-```ts
-// apps/web/lib/ai/provider.ts
-import { createOpenRouter } from "@openrouter/ai-sdk-provider";
-import { customProvider } from "ai";
-
-export function createAIProvider(settings: AppSettings) {
-  const openrouter = createOpenRouter({ apiKey: settings.openrouter_api_key });
-  return customProvider({
-    languageModels: {
-      primary: openrouter(settings.ai_model ?? "anthropic/claude-sonnet-4-5"),
-      fallback: openrouter(settings.ai_fallback_model ?? "anthropic/claude-haiku-4.5"),
-    },
-  });
-}
-```
-
-`settings.ai_model` comes from `app_settings` table, never hardcode at call sites.
-
-### Call patterns
-
-```ts
-const { text }   = await generateText({ model: provider('primary'), prompt })
-const result     = streamText({ model: provider('primary'), prompt })  // -> toDataStreamResponse()
-const { object } = await generateObject({ model: provider('primary'), schema: z.object({...}), prompt })
-```
+The model name comes from `app_settings`, never from a call site. The API key is a server secret, never a setting: browsers can read `app_settings`.
 
 ---
 
@@ -149,7 +121,7 @@ const { object } = await generateObject({ model: provider('primary'), schema: z.
 
 Every email leaves through `supabase/functions/_shared/send-email-transport.ts`. The web app sends none.
 
-`double_confirm_changes` is on in `supabase/config.toml`, because the current password of an email change is checked only in the browser: the link to the current address is what stops a stolen session from taking the account. An email change therefore sends two emails: Supabase Auth names the hashes backwards, so `token_hash_new` goes to the current address and `token_hash` to the new one. Supabase Auth asks for both links only while `enable_confirmations` is on too, as in production; with it off, as locally, both links arrive but the first one opened makes the change. With `double_confirm_changes` off, only the new address gets a link. A person who lost the old mailbox needs an admin to change the address. If one of the two fails the hook answers 502, and a retry within five minutes with the same hashes repeats only that one. Sign-up (ADR-0145) and reauthentication send a six-digit code and no link.
+`double_confirm_changes` is on in `supabase/config.toml`, because the current password of an email change is checked only in the browser: the link to the current address is what stops a stolen session from taking the account. An email change therefore sends two emails: Supabase Auth names the hashes backwards, so `token_hash_new` goes to the current address and `token_hash` to the new one. Supabase Auth asks for both links only while `enable_confirmations` is on too, as in production; with it off, as locally, both links arrive but the first one opened makes the change. With `double_confirm_changes` off, only the new address gets a link. A person who lost the old mailbox needs an admin to change the address. If one of the two fails the hook answers 502, and a retry within five minutes with the same hashes repeats only that one. Sign-up (ADR-0145) sends six digits that `create_sign_up_code` makes, reauthentication sends the ten of Supabase Auth, and neither has a link. To refuse an email with a reason that the person reads, the hook answers 200 with `{error: {http_code, message}}`: Supabase Auth relays only those two, and `toAppError()` finds the message.
 
 The hook has a template for every action it accepts. For any other, such as the phone, identity or MFA notifications, it sends nothing, logs `no_template_for_action` and answers 422. Those notifications are off in `supabase/config.toml`; Supabase Auth completes the change even when the hook refuses one, so add the template before you turn one on.
 

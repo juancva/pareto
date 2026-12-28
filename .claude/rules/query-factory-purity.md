@@ -8,7 +8,7 @@ paths:
 
 `packages/hooks/src/queries/<entity>.ts` factories are imported by BOTH Server Components (prefetch)
 and the browser hook. For hydration to be a no-op, both callers MUST build the identical `queryKey`.
-Full HOW: `PROJECT_STANDARDS.md` (`data-fetching`).
+Full HOW: `CODING_STANDARDS.md` (`data-fetching`).
 
 ## Defaults live INSIDE the factory (MUST)
 
@@ -19,7 +19,7 @@ the `queryKey` is built, not in the page/hook caller.
 // ✅ inside the factory
 export function xQueryOptions(client: ParetoClient, params?: XParams) {
   const filters = { page: params?.page ?? 1, pageSize: params?.pageSize ?? 10 /* ... */ };
-  return queryOptions({ queryKey: xKeys.list(filters) /* ... */ });
+  return liveQueryOptions(client, { read: "get_x", queryKey: xKeys.list(filters) /* ... */ });
 }
 ```
 

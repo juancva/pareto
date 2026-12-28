@@ -46,9 +46,10 @@ type Answer = { data: unknown; error: unknown };
 let deactivate: () => Promise<Answer>;
 
 function openTableOf(row: ReturnType<typeof user>) {
-  mockRpc.mockImplementation((name: string) =>
-    name === "deactivate_user" ? deactivate() : Promise.resolve(rawUsersPage([row])),
-  );
+  mockRpc.mockImplementation((name: string) => {
+    if (name === "get_my_actor_id") return Promise.resolve({ data: ADMIN, error: null });
+    return name === "deactivate_user" ? deactivate() : Promise.resolve(rawUsersPage([row]));
+  });
   render(
     <NuqsTestingAdapter>
       <QueryClientProvider client={new QueryClient()}>

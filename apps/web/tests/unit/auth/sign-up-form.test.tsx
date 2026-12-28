@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 const {
   mockInvoke,
   mockSignUp,
+  mockRedeem,
   mockVerifyOtp,
   mockResend,
   mockUpdateUser,
@@ -15,6 +16,7 @@ const {
 } = vi.hoisted(() => ({
   mockInvoke: vi.fn(),
   mockSignUp: vi.fn(),
+  mockRedeem: vi.fn(),
   mockVerifyOtp: vi.fn(),
   mockResend: vi.fn(),
   mockUpdateUser: vi.fn(),
@@ -34,7 +36,10 @@ vi.mock("@repo/db", () => ({
       updateUser: mockUpdateUser,
       getSession: mockGetSession,
     },
-    functions: { invoke: mockInvoke },
+    functions: {
+      invoke: (name: string, options: { body?: unknown }) =>
+        name === "redeem-sign-up-code" ? mockRedeem(options.body) : mockInvoke(name, options),
+    },
   }),
 }));
 vi.mock("next/navigation", () => ({
@@ -275,6 +280,16 @@ describe("SignUpForm", () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
+  it("says when the address already got too many codes", async () => {
+    mockSignUp.mockResolvedValue({
+      data: { user: null, session: null },
+      error: new AuthApiError("too_many_codes", 429, undefined),
+    });
+    submitSignUp();
+    expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TEXT.too_many_codes);
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
   it("reports an account that could not be created, without the person's data", async () => {
     const failure = new AuthApiError("Database error saving new user", 500, "unexpected_failure");
     mockSignUp.mockResolvedValue({ data: { user: null, session: null }, error: failure });
@@ -293,11 +308,16 @@ describe("SignUpForm", () => {
   });
 
   describe("when the email must be proved with a code", () => {
-    const WRONG = new AuthApiError("Token has expired or is invalid", 403, "otp_expired");
+    const EXPIRED = new AuthApiError("Token has expired or is invalid", 403, "otp_expired");
+    const answerOf = (status: string, token_hash: string | null = null) => ({
+      data: { data: { status, token_hash }, error: null },
+      error: null,
+    });
     const OFFLINE = new AuthRetryableFetchError("Failed to fetch", 0);
 
     beforeEach(() => {
       mockInvoke.mockResolvedValue({ data: null, error: null });
+      mockRedeem.mockResolvedValue(answerOf("ok", "real-token"));
       mockVerifyOtp.mockResolvedValue({ data: { user: { id: "new-user" } }, error: null });
       mockGetSession.mockResolvedValue({
         data: { session: { user: { id: "new-user" } } },
@@ -342,9 +362,12 @@ describe("SignUpForm", () => {
       confirm();
 
       await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith("/portal/team"));
-      expect(mockVerifyOtp).toHaveBeenCalledExactlyOnceWith({
+      expect(mockRedeem).toHaveBeenCalledExactlyOnceWith({
         email: "new@example.com",
-        token: "482913",
+        code: "482913",
+      });
+      expect(mockVerifyOtp).toHaveBeenCalledExactlyOnceWith({
+        token_hash: "real-token",
         type: "signup",
       });
       expect(mockUpdateUser).toHaveBeenCalledExactlyOnceWith({ password: "Str0ngPass!" });
@@ -373,13 +396,14 @@ describe("SignUpForm", () => {
     });
 
     it("says that a code is wrong, saves nothing and lets the person try another", async () => {
-      mockVerifyOtp.mockResolvedValueOnce({ data: { session: null }, error: WRONG });
+      mockRedeem.mockResolvedValueOnce(answerOf("wrong_code"));
       await openCodeStep("3,2");
       typeCode("000000");
       confirm();
 
       expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TEXT.wrong_code);
       expect(screen.getByLabelText("Code")).toHaveAttribute("aria-invalid", "true");
+      expect(mockVerifyOtp).not.toHaveBeenCalled();
       expect(mockUpdateUser).not.toHaveBeenCalled();
       expect(mockRecordConsent).not.toHaveBeenCalled();
       expect(reportError).not.toHaveBeenCalled();
@@ -390,13 +414,73 @@ describe("SignUpForm", () => {
       await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/portal/team"));
     });
 
-    it("does not blame the code when Supabase cannot be reached", async () => {
-      mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: OFFLINE });
+    it("says that a code is wrong when Supabase Auth has already spent its token", async () => {
+      mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: EXPIRED });
+      await openCodeStep();
+      typeCode("482913");
+      confirm();
+      expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TEXT.wrong_code);
+      expect(screen.getByLabelText("Code")).toBeEnabled();
+    });
+
+    it("cannot send the old code while a new one is on its way", async () => {
+      mockResend.mockReturnValueOnce(new Promise(() => {}));
+      const sendAgain = await waitForNewCode();
+      typeCode("482913");
+      fireEvent.click(sendAgain);
+      expect(await screen.findByRole("button", { name: "Sending..." })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Confirm email" })).toBeDisabled();
+    });
+
+    it("closes the field when the code has no tries left, until a new one goes out", async () => {
+      mockRedeem.mockResolvedValueOnce(answerOf("code_used_up"));
+      mockResend.mockResolvedValueOnce({
+        error: new AuthApiError("too_many_codes", 429, undefined),
+      });
+      const sendAgain = await waitForNewCode();
+      typeCode("000000");
+      confirm();
+
+      expect(await screen.findByText(ERROR_TEXT.code_used_up)).toHaveAttribute("role", "alert");
+      expect(screen.getByLabelText("Code")).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Confirm email" })).toBeDisabled();
+
+      fireEvent.click(sendAgain);
+      expect(await screen.findByText(ERROR_TEXT.too_many_codes)).toBeInTheDocument();
+      expect(screen.getByText(ERROR_TEXT.code_used_up)).toBeInTheDocument();
+      expect(screen.getByLabelText("Code")).toBeDisabled();
+      expect(reportError).not.toHaveBeenCalled();
+
+      fireEvent.click(await screen.findByRole("button", { name: "Send a new code" }));
+      await waitFor(() => expect(screen.getByLabelText("Code")).toBeEnabled());
+      expect(screen.getByLabelText("Code")).toHaveValue("");
+      expect(screen.getByLabelText("Code")).toHaveFocus();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ["the code cannot be checked", mockRedeem],
+      ["the session cannot be opened", mockVerifyOtp],
+    ])("does not blame the code when %s", async (_case, call) => {
+      call.mockResolvedValue({ data: { session: null }, error: OFFLINE });
       await openCodeStep();
       typeCode("482913");
       confirm();
       expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TEXT.network);
       expect(mockUpdateUser).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["is empty", { data: null, error: null }],
+      ["is not the agreed one", { data: { data: { status: "new" } }, error: null }],
+    ])("does not blame the code when the answer %s", async (_case, answer) => {
+      mockRedeem.mockResolvedValue(answer);
+      await openCodeStep();
+      typeCode("482913");
+      confirm();
+      expect(await screen.findByRole("alert")).toHaveTextContent(/^Something went wrong/);
+      expect(screen.getByLabelText("Code")).not.toHaveAttribute("aria-invalid", "true");
+      expect(reportError).toHaveBeenCalledOnce();
     });
 
     it("saves only the password again when it failed after a correct code", async () => {
@@ -481,6 +565,7 @@ describe("SignUpForm", () => {
       expect(mockResend).toHaveBeenCalledExactlyOnceWith({
         type: "signup",
         email: "new@example.com",
+        options: { captchaToken: undefined },
       });
       expect(screen.getByLabelText("Code")).toHaveValue("");
       expect(screen.getByLabelText("Code")).toHaveFocus();

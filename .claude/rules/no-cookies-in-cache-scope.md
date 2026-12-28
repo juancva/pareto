@@ -46,9 +46,7 @@ On 2026-04-06, the login page broke after `getPublicAppSettings()` called `creat
 - File is a test file
 - File is `lib/supabase/server.ts` itself (the definition site)
 
-## Related standard
-
-Full HOW: `PROJECT_STANDARDS.md` (`supabase-rpc-rls`) -- documents the client variants:
+## Client variants
 
 1. browser (`@repo/db`)
 2. server with cookies (`@/lib/supabase/server`)

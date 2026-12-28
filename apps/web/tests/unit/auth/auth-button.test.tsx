@@ -1,27 +1,30 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-const { getClaims, rpc, logError, NavUserMenu } = vi.hoisted(() => ({
+const { getClaims, rpc, browserRpc, logError, NavUserMenu } = vi.hoisted(() => ({
   getClaims: vi.fn(),
   rpc: vi.fn(),
+  browserRpc: vi.fn(),
   logError: vi.fn(),
   NavUserMenu: vi.fn((_props: object) => null),
 }));
 
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({
-    auth: { getClaims },
-    rpc,
-    storage: {
-      from: (bucket: string) => ({
-        getPublicUrl: (path: string) => ({ data: { publicUrl: `https://cdn/${bucket}/${path}` } }),
-      }),
-    },
-  }),
+const { storage } = vi.hoisted(() => ({
+  storage: {
+    from: (bucket: string) => ({
+      getPublicUrl: (path: string) => ({ data: { publicUrl: `https://cdn/${bucket}/${path}` } }),
+    }),
+  },
 }));
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => ({ auth: { getClaims }, rpc, storage }),
+}));
+vi.mock("@repo/db", () => ({ createClient: () => ({ rpc: browserRpc, storage }) }));
 vi.mock("@/lib/logging", () => ({ logError }));
 vi.mock("@/components/auth/nav-user-menu", () => ({ NavUserMenu }));
 
+import { profileKeys } from "@repo/hooks";
 import { AuthButton } from "@/components/auth/auth-button";
 import { RAW_PROFILE } from "../../utils/raw-profile";
 
@@ -37,14 +40,24 @@ const PROFILE = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  browserRpc.mockResolvedValue({ data: null, error: { message: "down", code: "XX000" } });
   getClaims.mockResolvedValue({ data: { claims: { sub: "user-1", email: "ada@example.com" } } });
 });
 
-const menuProps = () => NavUserMenu.mock.calls[0]?.[0];
+const menuProps = () => NavUserMenu.mock.lastCall?.[0];
+
+async function openPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const button = await AuthButton();
+  await act(async () =>
+    render(<QueryClientProvider client={client}>{button}</QueryClientProvider>),
+  );
+  return client;
+}
 
 it("shows the name and photo of the profile, with the email of the session", async () => {
   rpc.mockResolvedValue({ data: PROFILE, error: null });
-  render(await AuthButton());
+  await openPage();
   expect(menuProps()).toMatchObject({
     user: {
       firstName: "Ada",
@@ -56,15 +69,28 @@ it("shows the name and photo of the profile, with the email of the session", asy
   });
 });
 
+it("shows a new name without a reload", async () => {
+  rpc.mockResolvedValue({ data: PROFILE, error: null });
+  const client = await openPage();
+  browserRpc.mockResolvedValue({ data: { ...PROFILE, first_name: "Augusta" }, error: null });
+  await act(() => client.invalidateQueries({ queryKey: profileKeys.mine() }));
+  await vi.waitFor(() =>
+    expect(menuProps()).toMatchObject({
+      user: { firstName: "Augusta", email: "ada@example.com" },
+      role: "admin",
+    }),
+  );
+});
+
 it("has no photo when the profile has none", async () => {
   rpc.mockResolvedValue({ data: { ...PROFILE, avatar_url: null }, error: null });
-  render(await AuthButton());
+  await openPage();
   expect(menuProps()).toMatchObject({ user: { firstName: "Ada", avatarUrl: null } });
 });
 
 it("falls back to the email and the standard role when the profile does not load", async () => {
   rpc.mockResolvedValue({ data: null, error: { message: "down", code: "XX000" } });
-  render(await AuthButton());
+  await openPage();
   expect(menuProps()).toMatchObject({
     user: { firstName: null, lastName: null, email: "ada@example.com", avatarUrl: null },
     role: "standard",
@@ -74,7 +100,7 @@ it("falls back to the email and the standard role when the profile does not load
 
 it("offers to log in when there is no session", async () => {
   getClaims.mockResolvedValue({ data: null });
-  render(await AuthButton());
+  await openPage();
   expect(screen.getAllByRole("link", { name: "Log in" })[0]).toHaveAttribute("href", "/login");
   expect(NavUserMenu).not.toHaveBeenCalled();
 });

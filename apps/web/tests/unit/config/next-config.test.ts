@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { unstable_getResponseFromNextConfig as responseFor } from "next/experimental/testing/server";
 import nextConfig from "@/next.config";
@@ -109,6 +111,28 @@ describe("the PostHog permission in the Content-Security-Policy", () => {
   });
 });
 
+describe("the Turnstile permission in the Content-Security-Policy", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it.each([
+    ["site-key", true],
+    ["", false],
+  ])("with the site key %j is %s for its script and its frame", async (siteKey, isGranted) => {
+    vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", siteKey);
+    vi.resetModules();
+    const { default: config } = await import("@/next.config");
+    const [everyRoute] = await config.headers!();
+    const policy = everyRoute!.headers.find(({ key }) => key === "Content-Security-Policy")!.value;
+    for (const directive of ["script-src", "frame-src"]) {
+      const rule = policy.split("; ").find((part) => part.startsWith(directive));
+      expect(rule?.includes("https://challenges.cloudflare.com")).toBe(isGranted);
+    }
+  });
+});
+
 describe("the database of a preview build", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -133,5 +157,14 @@ describe("the database of a preview build", () => {
   it("can be another one, and production uses its own", async () => {
     await expect(build("preview", "https://testref.supabase.co")).resolves.toBeDefined();
     await expect(build("production", "https://prodref.supabase.co")).resolves.toBeDefined();
+  });
+});
+
+describe("next.config build", () => {
+  it("tells an open page which build the server runs, with the value written in its own code", async () => {
+    const build = nextConfig.env?.NEXT_PUBLIC_BUILD_ID;
+    const response = await responseFor({ url: "https://app.example.com/favicon.ico", nextConfig });
+    expect(build).toBeTruthy();
+    expect(response.headers.get("X-Build-Id")).toBe(build);
   });
 });

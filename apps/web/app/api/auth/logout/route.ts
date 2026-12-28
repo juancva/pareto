@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
 import { logAudit, logError } from "@/lib/logging";
 import { logVisitorError } from "@/lib/logging/log-visitor-error";
+import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { getClientIp } from "@/lib/security/client-ip";
 import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 
@@ -28,21 +29,20 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ ok: false, error: "origin_mismatch" }, { status: 403 });
   }
 
-  let userIdBeforeSignOut: string | null = null;
   try {
     const supabase = await createClient();
-    const { data: userData } = await supabase.auth.getUser();
-    userIdBeforeSignOut = userData.user?.id ?? null;
+    const result = await loadMyProfile(supabase);
+    if (!result.ok && result.detail && !["42501", "28000"].includes(result.detail.code ?? "")) {
+      void logError("auth.logout", result.detail.message, { code: result.detail.code });
+    }
 
     const { error } = await supabase.auth.signOut({ scope: "local" });
     if (error) {
       void logError("auth.logout", "signOut returned error", { message: error.message });
-    }
-
-    if (userIdBeforeSignOut) {
+    } else if (result.ok) {
       const ipAddress = getClientIp(request.headers) ?? undefined;
       void logAudit({
-        userId: userIdBeforeSignOut,
+        userId: result.profile.id,
         action: AUDIT_ACTIONS.LOGOUT,
         entityType: ENTITY_TYPES.AUTH,
         ipAddress,

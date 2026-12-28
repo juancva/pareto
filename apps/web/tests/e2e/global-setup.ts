@@ -1,12 +1,13 @@
-import { execFileSync } from "node:child_process";
+import { afterAll, beforeAll } from "vitest";
+import { close, open } from "./auth/helpers/agent-browser";
 import { suiteAddress } from "../utils/suite-address";
 
-const BIN = process.env.AGENT_BROWSER_BIN ?? "agent-browser";
-const APP_URL = suiteAddress("APP_URL");
+process.env.AGENT_BROWSER_SESSION = `e2e-${process.pid}`;
 
-export async function setup(): Promise<void> {
-  try {
-    execFileSync(BIN, ["open", `${APP_URL}/login`], { timeout: 30_000, stdio: "ignore" });
-    execFileSync(BIN, ["get", "url"], { timeout: 15_000, stdio: "ignore" });
-  } catch {}
-}
+beforeAll(async () => {
+  await open(`${suiteAddress("APP_URL")}/login`, { timeoutMs: 30_000 });
+});
+
+afterAll(async () => {
+  await close();
+});

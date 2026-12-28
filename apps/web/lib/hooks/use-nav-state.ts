@@ -7,13 +7,12 @@ import {
   DEFAULT_ACCOUNT_TAB,
   isUnderAdmin,
   isUnderPortal,
-  openOrganizationRoot,
+  openOrganization,
 } from "@/lib/routes";
 import type { AppRole } from "@repo/types";
 
 export interface NavState {
   isOnAdmin: boolean;
-  isOnPortal: boolean;
   showAdminLink: boolean;
   showPortalLink: boolean;
   accountUrl: string;
@@ -29,14 +28,13 @@ export function useNavState(role: AppRole): NavState {
 
   return {
     isOnAdmin,
-    isOnPortal,
     showAdminLink: role === "admin" && !isOnAdmin,
-    showPortalLink: !isOnPortal && role !== "admin",
+    showPortalLink: !isOnPortal,
     accountUrl: inAdminArea
       ? `${ADMIN_ROUTES.account}/${DEFAULT_ACCOUNT_TAB}`
       : `${PORTAL_ROUTES.account}/${DEFAULT_ACCOUNT_TAB}`,
     dashboardUrl: inAdminArea
       ? ADMIN_ROUTES.dashboard
-      : (openOrganizationRoot(pathname) ?? PORTAL_ROUTES.home),
+      : (openOrganization(pathname)?.root ?? PORTAL_ROUTES.home),
   };
 }

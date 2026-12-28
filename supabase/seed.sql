@@ -125,6 +125,10 @@ VALUES
   )
 ON CONFLICT (id) DO NOTHING;
 
+UPDATE identity_private.logins
+SET user_id = NULL, retired_at = COALESCE(retired_at, now())
+WHERE user_id IN (SELECT id FROM public.profiles WHERE email LIKE 'bulk-%@example.com');
+
 DELETE FROM public.organization_members WHERE user_id IN (SELECT id FROM public.profiles WHERE email LIKE 'bulk-%@example.com');
 DELETE FROM public.profiles WHERE email LIKE 'bulk-%@example.com';
 DELETE FROM auth.identities WHERE identity_data->>'email' LIKE 'bulk-%@example.com';
@@ -145,7 +149,7 @@ SELECT
   gen_random_uuid(),
   '00000000-0000-0000-0000-000000000000'::uuid,
   'bulk-' || lpad(n::text, 5, '0') || '@example.com',
-  extensions.crypt('Ab12345678.', extensions.gen_salt('bf')),
+  (SELECT extensions.crypt('Ab12345678.', extensions.gen_salt('bf'))),
   now(),
   '{"provider": "email", "providers": ["email"]}'::jsonb,
   jsonb_build_object(
@@ -193,6 +197,13 @@ SELECT
   'member'
 FROM profiles p
 WHERE p.email LIKE 'bulk-%@example.com';
+
+INSERT INTO identity_private.logins (issuer_key, subject, user_id)
+SELECT 'supabase', u.id::text, p.id
+FROM auth.users u JOIN public.profiles p ON p.id = u.id
+WHERE u.email IN ('admin@example.com', 'owner@example.com', 'member@example.com')
+   OR u.email LIKE 'bulk-%@example.com'
+ON CONFLICT (issuer_key, subject) DO NOTHING;
 
 SET session_replication_role = 'origin';
 

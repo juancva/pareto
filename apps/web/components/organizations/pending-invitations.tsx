@@ -89,7 +89,7 @@ interface InvitationRowProps {
 
 function InvitationRow({ organization, invitation, onWithdraw }: InvitationRowProps) {
   const { email, orgRole, expiresAt, isUsable } = invitation;
-  const resend = useSendInvitation(organization.id, () =>
+  const resend = useSendInvitation(organization, () =>
     toast.success(`Invitation sent to ${email}`),
   );
 

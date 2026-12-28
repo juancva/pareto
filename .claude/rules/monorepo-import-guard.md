@@ -36,9 +36,10 @@ Exception: `typeof window !== 'undefined'` guard is acceptable for SSR checks.
 
 1. If editing a shared file in `packages/` and you need a Next.js or browser-only import: move that code to `apps/web/`, or pass the dependency in as an argument
 2. If the import is for types only: use `import type` (type-only imports are safe)
-3. Reference: `PROJECT_STANDARDS.md` (`monorepo-conventions`)
+3. Reference: `CODING_STANDARDS.md` (`monorepo-conventions`)
 
 ## Scope
 
 - Applies to: `packages/**/*.ts`, `packages/**/*.tsx`
 - Does NOT apply to: `apps/web/**`, test files
+- One exception: `packages/hooks/src/live/server-page.ts` imports `next/navigation` to refresh the server parts of the page

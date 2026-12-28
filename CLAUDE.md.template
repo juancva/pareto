@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Where things are
 
-- How to build here: `PROJECT_STANDARDS.md`, the index of `docs/standards/`.
+- How to build here: `CODING_STANDARDS.md`, the index of `docs/standards/`.
 - Which module to imitate: `docs/standards/canonical-modules.md`.
 - Domain words: `GLOSSARY.md`. Replace the template's terms with yours.
 - Tokens and look: `DESIGN.md`.
@@ -22,7 +22,7 @@ Do not write docs that restate the code. If a change makes a doc false, fix it i
 ```bash
 pnpm dev:start          # Full startup: Docker + Supabase + dev server, on this project's port
 pnpm build              # Production build
-pnpm lint               # ESLint
+pnpm lint               # Oxlint
 pnpm supabase:gen:types # Generate database.types.ts from local schema
 
 # Tests
@@ -85,7 +85,7 @@ Hierarchy: **RPC > Edge Function > Route Handler > Server Action**. Use the simp
 
 ## Realtime by Default (MANDATORY)
 
-Every UI displaying mutable data MUST subscribe via Supabase Realtime: `useRealtimeChannel` for a query, `RealtimeRefreshListener` for a server-rendered page. Lint rejects `.channel(` anywhere outside `packages/hooks/src/subscribe-to-broadcast.ts`. Skipping requires authorization comment `// realtime: skipped: {reason}: authorized by {name} on {date}`.
+Every UI displaying mutable data MUST be live through Supabase Realtime: build its query with `liveQueryOptions`, or read it with `readForServerPage` in a server-rendered page. `LiveUpdates`, mounted once in the query provider, does the rest. Lint rejects a read by another path. Skipping needs the owner's approval, recorded in `packages/hooks/src/reads/exceptions.ts`.
 
 ## Logging Strategy
 

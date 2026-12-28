@@ -1,5 +1,6 @@
 "use client";
 
+import { formatPublicId, type PublicResource } from "@repo/utils";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
 import { callFunction } from "@repo/db/call-function";
@@ -8,6 +9,7 @@ import { organizationKeys } from "@repo/hooks";
 import type { OrgRole } from "@repo/types/auth";
 import type { InvitePersonValues } from "@repo/validators";
 
+import { usePublicIdOutput } from "@/components/providers/public-id-output-provider";
 import { reportFailure } from "@/lib/errors/report-failure";
 
 async function succeed(request: PromiseLike<{ error: unknown }>): Promise<void> {
@@ -17,15 +19,19 @@ async function succeed(request: PromiseLike<{ error: unknown }>): Promise<void> 
 
 type OnDone<Input> = (input: Input) => void;
 
+interface OrganizationChange<Input> {
+  mutationFn: (input: Input) => Promise<unknown>;
+  onDone: OnDone<Input>;
+}
+
 function useOrganizationChange<Input>(
   source: string,
-  change: (input: Input) => Promise<unknown>,
-  onDone: OnDone<Input>,
+  { mutationFn, onDone }: OrganizationChange<Input>,
 ) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: change,
+    mutationFn,
     onSuccess: (_reply, input) => onDone(input),
     onSettled: () => queryClient.invalidateQueries({ queryKey: organizationKeys.all }),
     onError: (error) => reportFailure(`organization.${source}`, error),
@@ -33,14 +39,13 @@ function useOrganizationChange<Input>(
 }
 
 export const useRenameOrganization = (organizationId: string, onDone: OnDone<string>) =>
-  useOrganizationChange(
-    "rename",
-    (name) =>
+  useOrganizationChange("rename", {
+    mutationFn: (name) =>
       succeed(
         createClient().rpc("update_organization_name", { p_org_id: organizationId, p_name: name }),
       ),
     onDone,
-  );
+  });
 
 interface RoleChange {
   userId: string;
@@ -48,9 +53,8 @@ interface RoleChange {
 }
 
 export const useChangeMemberRole = (organizationId: string, onDone: OnDone<RoleChange>) =>
-  useOrganizationChange(
-    "change-role",
-    ({ userId, orgRole }) =>
+  useOrganizationChange("change-role", {
+    mutationFn: ({ userId, orgRole }) =>
       succeed(
         createClient().rpc("update_member_role", {
           p_org_id: organizationId,
@@ -59,12 +63,11 @@ export const useChangeMemberRole = (organizationId: string, onDone: OnDone<RoleC
         }),
       ),
     onDone,
-  );
+  });
 
 export const useRemoveMember = (organizationId: string, onDone: OnDone<string>) =>
-  useOrganizationChange(
-    "remove-member",
-    (userId) =>
+  useOrganizationChange("remove-member", {
+    mutationFn: (userId) =>
       succeed(
         createClient().rpc("remove_organization_member", {
           p_org_id: organizationId,
@@ -72,24 +75,27 @@ export const useRemoveMember = (organizationId: string, onDone: OnDone<string>) 
         }),
       ),
     onDone,
-  );
+  });
 
-export const useSendInvitation = (organizationId: string, onDone: OnDone<InvitePersonValues>) =>
-  useOrganizationChange(
-    "invite",
-    ({ email, orgRole }) =>
+export function useSendInvitation(
+  organization: PublicResource,
+  onDone: OnDone<InvitePersonValues>,
+) {
+  const output = usePublicIdOutput();
+  return useOrganizationChange("invite", {
+    mutationFn: ({ email, orgRole }) =>
       callFunction("send-organization-invitation", {
-        organization_id: organizationId,
+        organization_id: formatPublicId("org", organization, output),
         email,
         org_role: orgRole,
       }),
     onDone,
-  );
+  });
+}
 
 export const useWithdrawInvitation = (organizationId: string, onDone: OnDone<string>) =>
-  useOrganizationChange(
-    "withdraw-invitation",
-    (invitationId) =>
+  useOrganizationChange("withdraw-invitation", {
+    mutationFn: (invitationId) =>
       succeed(
         createClient().rpc("revoke_organization_invitation", {
           p_org_id: organizationId,
@@ -97,4 +103,4 @@ export const useWithdrawInvitation = (organizationId: string, onDone: OnDone<str
         }),
       ),
     onDone,
-  );
+  });

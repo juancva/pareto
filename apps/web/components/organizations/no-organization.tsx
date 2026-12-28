@@ -5,17 +5,20 @@ import { useRouter } from "next/navigation";
 import { useMyOrganizations } from "@repo/hooks";
 
 import { OrganizationNotice } from "@/components/organizations/organization-notice";
+import { usePublicIdOutput } from "@/components/providers/public-id-output-provider";
 import { organizationRoot } from "@/lib/routes";
 
 export function NoOrganization() {
   const router = useRouter();
   const { data: organizations, error, isFetching, isPaused } = useMyOrganizations();
   const isCurrent = !isFetching && !isPaused && !error;
-  const joinedId = isCurrent ? organizations?.[0]?.id : undefined;
+  const output = usePublicIdOutput();
+  const joined = isCurrent ? organizations?.[0] : undefined;
+  const joinedRoot = joined && organizationRoot(joined, output);
 
   useEffect(() => {
-    if (joinedId) router.replace(organizationRoot(joinedId));
-  }, [joinedId, router]);
+    if (joinedRoot) router.replace(joinedRoot);
+  }, [joinedRoot, router]);
 
   return (
     <OrganizationNotice

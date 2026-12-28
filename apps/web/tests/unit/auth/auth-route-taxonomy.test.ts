@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, it, expect } from "vitest";
 import { RELOGIN_AUTH_ROUTES, TERMINAL_AUTH_ROUTES, PUBLIC_AUTH_ROUTES } from "@/lib/auth/routes";
 import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";

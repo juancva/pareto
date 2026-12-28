@@ -1,9 +1,9 @@
 import { useRef } from "react";
 import { errorText } from "@repo/db/errors";
-import { useAdminAuditLogs, type AuditLogEntry } from "@repo/hooks";
+import { useAdminAuditLogs, type AuditLogParams, type AuditLogEntry } from "@repo/hooks";
 
-import { toAdminAuditLogsParams } from "@/app/(app)/admin/audit-logs/search-params";
 import { AuditLogRowsTable } from "@/components/admin/audit-log/rows-table";
+import { UnavailableUserId } from "@/components/admin/audit-log/unavailable-user-id";
 import type { useAuditLogFilters } from "@/components/admin/audit-log/use-audit-log-filters";
 import { CursorPagination } from "@/components/data-table/cursor-pagination";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
@@ -25,13 +25,13 @@ function useSecondTapOfAPageChange() {
 }
 
 interface AuditLogPagedRowsProps {
+  params: AuditLogParams;
   filterState: ReturnType<typeof useAuditLogFilters>;
   onRowOpen: (entry: AuditLogEntry, row: HTMLTableRowElement) => void;
 }
 
-export function AuditLogPagedRows({ filterState, onRowOpen }: AuditLogPagedRowsProps) {
+export function AuditLogPagedRows({ params, filterState, onRowOpen }: AuditLogPagedRowsProps) {
   const { filters, hasActiveFilters, clearFilters, changePageSize } = filterState;
-  const params = toAdminAuditLogsParams(filters);
   const pages = useCursorPages(JSON.stringify(params));
   const { beforeChange, isSecondTap } = useSecondTapOfAPageChange();
   const { data, isError, error, isPlaceholderData, refetch } = useAdminAuditLogs({
@@ -48,6 +48,8 @@ export function AuditLogPagedRows({ filterState, onRowOpen }: AuditLogPagedRowsP
       />
     );
   }
+  if (data === null && !isPlaceholderData)
+    return <UnavailableUserId onClearFilters={clearFilters} />;
   if (!data) return <DataTableSkeleton columnCount={4} />;
 
   return (

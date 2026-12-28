@@ -10,6 +10,7 @@ import {
   type ChangePasswordWithCurrentValues,
 } from "@repo/validators";
 import { confirmCurrentPassword } from "@/lib/auth/confirm-current-password";
+import { useHumanCheck, type SendAsHuman } from "@/lib/auth/use-human-check";
 import { reportFailure, reportHiddenFailure } from "@/lib/errors/report-failure";
 import { toast } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
@@ -44,8 +45,11 @@ const FIELD_BY_CODE: Partial<Record<AppErrorCode, keyof ChangePasswordWithCurren
 async function changePassword(
   email: string,
   { currentPassword, password }: ChangePasswordWithCurrentValues,
+  asHuman: SendAsHuman,
 ): Promise<{ otherSessionsClosed: boolean }> {
-  await confirmCurrentPassword({ email, password: currentPassword });
+  await asHuman((captchaToken) =>
+    confirmCurrentPassword({ email, password: currentPassword }, captchaToken),
+  );
 
   const { auth } = createClient();
   const { error } = await auth.updateUser({ password, current_password: currentPassword });
@@ -57,6 +61,7 @@ async function changePassword(
 }
 
 export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswordDialogProps) {
+  const { humanCheck, asHuman } = useHumanCheck();
   const form = useForm<ChangePasswordWithCurrentValues>({
     resolver: zodResolver(changePasswordWithCurrentSchema),
     mode: "onTouched",
@@ -74,7 +79,7 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
 
   const onSubmit = async (values: ChangePasswordWithCurrentValues) => {
     try {
-      const { otherSessionsClosed } = await changePassword(email, values);
+      const { otherSessionsClosed } = await changePassword(email, values, asHuman);
       toast.success(
         otherSessionsClosed
           ? "Password updated. All other sessions have been signed out."
@@ -120,6 +125,7 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
               />
             </div>
 
+            {humanCheck}
             <DialogFooter>
               <DialogClose asChild>
                 <Button type="button" variant="outline">

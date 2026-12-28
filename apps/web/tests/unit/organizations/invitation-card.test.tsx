@@ -1,100 +1,219 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  dehydrate,
+  HydrationBoundary,
+  QueryClient,
+  QueryClientProvider,
+  type DehydratedState,
+} from "@tanstack/react-query";
 
-const { rpc, replace, refresh, performLogout } = vi.hoisted(() => ({
+const { rpc, replace, performLogout } = vi.hoisted(() => ({
   rpc: vi.fn(),
   replace: vi.fn(),
-  refresh: vi.fn(),
   performLogout: vi.fn(),
 }));
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, refresh }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 vi.mock("@repo/db", () => ({ createClient: () => ({ rpc }) }));
 vi.mock("@/lib/auth/logout", () => ({ performLogout }));
-vi.mock("@/components/realtime/realtime-refresh-listener", () => ({
-  RealtimeRefreshListener: ({ alsoOnConnect }: { alsoOnConnect?: boolean }) => (
-    <span>{alsoOnConnect ? "live from the start" : "live"}</span>
-  ),
-}));
 
-import { InvitationCard, type InvitationReading } from "@/components/organizations/invitation-card";
+import { organizationKeys, type InvitationReading } from "@repo/hooks";
+import { InvitationCard } from "@/components/organizations/invitation-card";
 
 const ID = "0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10";
-const OPEN: InvitationReading = {
-  invitation: { organizationName: "Acme", orgRole: "admin", invitedBy: "ada@example.com" },
+const openInvitation = (organization_name = "Acme") => ({
+  data: { organization_name, org_role: "admin", invited_by: "ada@example.com" },
+  error: null,
+});
+const refusedWith = (code: string) => ({ data: null, error: { code, message: "x" } });
+const CLOSED = refusedWith("INV01");
+const FOR_ANOTHER = refusedWith("INV02");
+
+const server = {
+  invitation: async (): Promise<unknown> => openInvitation(),
+  answer: async (): Promise<unknown> => ({ data: ID, error: null }),
+};
+const callsTo = (name: string) => rpc.mock.calls.filter(([called]) => called === name);
+const reads = () => callsTo("get_my_invitation").length;
+
+const later = () => {
+  let settle: (reply: unknown) => void = () => {};
+  const reply = new Promise((resolve) => (settle = resolve));
+  return { reply: () => reply, settle: (value: unknown) => act(async () => settle(value)) };
 };
 
-const card = (reading: InvitationReading) => (
-  <QueryClientProvider client={new QueryClient()}>
-    <InvitationCard code="c0de" email="guest@example.com" reading={reading} />
-  </QueryClientProvider>
-);
+async function openCard() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const page = (state?: DehydratedState) => (
+    <QueryClientProvider client={client}>
+      <HydrationBoundary state={state}>
+        <InvitationCard code="c0de" email="guest@example.com" />
+      </HydrationBoundary>
+    </QueryClientProvider>
+  );
+  const { rerender } = render(page());
+  await screen.findByRole("heading");
+  const hearChange = () =>
+    act(async () => void client.invalidateQueries({ queryKey: organizationKeys.all }));
+  const refreshPageWith = (reading: InvitationReading) => {
+    const serverClient = new QueryClient();
+    serverClient.setQueryData(organizationKeys.myInvitation("c0de"), reading, {
+      updatedAt: Date.now() + 1000,
+    });
+    return act(async () => rerender(page(dehydrate(serverClient))));
+  };
+  return { client, hearChange, refreshPageWith };
+}
+const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
+const cookieWritten = vi.spyOn(document, "cookie", "set");
 
 describe("InvitationCard", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    server.invitation = async () => openInvitation();
+    server.answer = async () => ({ data: ID, error: null });
+    rpc.mockImplementation((name: string) =>
+      name === "get_my_invitation" ? server.invitation() : server.answer(),
+    );
+  });
 
   it("says who invites, to what and with which role, and opens the organization on accept", async () => {
-    rpc.mockResolvedValue({ data: ID, error: null });
-    render(card(OPEN));
+    await openCard();
     expect(screen.getByRole("heading", { name: "Join Acme" })).toBeInTheDocument();
     expect(screen.getByText(/ada@example.com invited you to be an admin/)).toBeInTheDocument();
-    expect(screen.getByText("live from the start")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Accept invitation" }));
-    await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith(`/portal/o/${ID}`));
-    expect(rpc).toHaveBeenCalledExactlyOnceWith("answer_my_invitation", {
-      p_code: "c0de",
-      p_accept: true,
-    });
+    press("Accept invitation");
+    await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith("/portal"));
+    expect(cookieWritten).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining(`last_organization=${ID};`),
+    );
+    expect(callsTo("answer_my_invitation")).toEqual([
+      ["answer_my_invitation", { p_code: "c0de", p_accept: true }],
+    ]);
     expect(screen.getByRole("button", { name: "One moment..." })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Accept invitation" })).not.toBeInTheDocument();
-    expect(screen.queryByText(/^live/)).not.toBeInTheDocument();
   });
 
   it("goes to the landing page on decline", async () => {
-    rpc.mockResolvedValue({ data: null, error: null });
-    render(card(OPEN));
-    fireEvent.click(screen.getByRole("button", { name: "Decline invitation" }));
+    server.answer = async () => ({ data: null, error: null });
+    await openCard();
+    press("Decline invitation");
     await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith("/portal"));
-    expect(rpc.mock.calls[0]?.[1]).toMatchObject({ p_accept: false });
+    expect(cookieWritten).not.toHaveBeenCalled();
+    expect(callsTo("answer_my_invitation")[0]?.[1]).toMatchObject({ p_accept: false });
   });
 
-  it("keeps both answers and says why when it fails", async () => {
-    rpc.mockResolvedValue({ data: null, error: { code: "INV01", message: "x" } });
-    render(card(OPEN));
-    fireEvent.click(screen.getByRole("button", { name: "Accept invitation" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("no longer works");
+  it("shows an invitation that is withdrawn while it is open", async () => {
+    const { hearChange } = await openCard();
+    server.invitation = async () => CLOSED;
+    await hearChange();
+    expect(
+      await screen.findByRole("heading", { name: "This invitation no longer works" }),
+    ).toBeInTheDocument();
+  });
+
+  it("does not read the invitation again while the answer is sent, nor after it succeeds", async () => {
+    const { hearChange } = await openCard();
+    const answer = later();
+    server.answer = answer.reply;
+    press("Accept invitation");
+    await screen.findByRole("button", { name: "One moment..." });
+    server.invitation = async () => CLOSED;
+    const readsBefore = reads();
+
+    await hearChange();
+    expect(reads()).toBe(readsBefore);
+
+    await answer.settle({ data: ID, error: null });
+    await hearChange();
+    expect(replace).toHaveBeenCalledOnce();
+    expect(reads()).toBe(readsBefore);
+    expect(screen.getByRole("heading", { name: "Join Acme" })).toBeInTheDocument();
+  });
+
+  it("keeps the invitation when the page refreshes with the effect of the answer", async () => {
+    const { refreshPageWith } = await openCard();
+    const answer = later();
+    server.answer = answer.reply;
+    press("Accept invitation");
+    await screen.findByRole("button", { name: "One moment..." });
+
+    await refreshPageWith({ refusal: "invitation_closed" });
+    expect(screen.getByRole("heading", { name: "Join Acme" })).toBeInTheDocument();
+
+    await answer.settle({ data: ID, error: null });
+    await refreshPageWith({ refusal: "invitation_closed" });
+    expect(replace).toHaveBeenCalledOnce();
+    expect(screen.getByRole("heading", { name: "Join Acme" })).toBeInTheDocument();
+  });
+
+  it("ignores a reading that was on its way when the person answered", async () => {
+    const { hearChange } = await openCard();
+    const reading = later();
+    server.invitation = reading.reply;
+    await hearChange();
+
+    const answer = later();
+    server.answer = answer.reply;
+    press("Accept invitation");
+    await screen.findByRole("button", { name: "One moment..." });
+    await reading.settle(CLOSED);
+    await answer.settle({ data: ID, error: null });
+
+    expect(replace).toHaveBeenCalledOnce();
+    expect(screen.getByRole("heading", { name: "Join Acme" })).toBeInTheDocument();
+  });
+
+  it("says why an answer failed and reads the invitation again", async () => {
+    const { hearChange } = await openCard();
+    server.answer = async () => refusedWith("");
+    server.invitation = async () => openInvitation("Acme Two");
+    press("Accept invitation");
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Join Acme Two" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Accept invitation" })).toBeEnabled();
     expect(replace).not.toHaveBeenCalled();
-    expect(refresh).toHaveBeenCalledOnce();
+
+    server.invitation = async () => openInvitation("Acme Three");
+    await hearChange();
+    expect(await screen.findByRole("heading", { name: "Join Acme Three" })).toBeInTheDocument();
   });
 
-  it("does not reload the page while there is no connection", async () => {
-    rpc.mockResolvedValue({
-      data: null,
-      error: { code: "", message: "TypeError: Failed to fetch" },
-    });
-    render(card(OPEN));
-    fireEvent.click(screen.getByRole("button", { name: "Accept invitation" }));
+  it("keeps both answers when there is no connection", async () => {
+    await openCard();
+    const offline = { data: null, error: { code: "", message: "TypeError: Failed to fetch" } };
+    server.answer = async () => offline;
+    server.invitation = async () => offline;
+    press("Accept invitation");
     expect(await screen.findByRole("alert")).toHaveTextContent("Network error");
-    expect(refresh).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Accept invitation" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Decline invitation" })).toBeEnabled();
   });
 
-  it("offers no answer for an invitation that is closed", () => {
-    render(card({ refusal: "invitation_closed" }));
+  it("offers no answer for an invitation that is closed", async () => {
+    server.invitation = async () => CLOSED;
+    await openCard();
     expect(
       screen.getByRole("heading", { name: "This invitation no longer works" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
-  it("signs out before another account is used", () => {
+  it("signs out before another account is used, without reading as nobody", async () => {
+    server.invitation = async () => FOR_ANOTHER;
     performLogout.mockReturnValue(new Promise(() => {}));
-    render(card({ refusal: "invitation_for_another" }));
+    const { client, hearChange } = await openCard();
     expect(screen.getByText(/signed in as guest@example.com/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Use another account" }));
+    const readsBefore = reads();
+
+    press("Use another account");
+    await hearChange();
+    await act(async () => client.clear());
     expect(performLogout).toHaveBeenCalledOnce();
     expect(screen.getByRole("button", { name: "Signing out..." })).toBeDisabled();
+    expect(reads()).toBe(readsBefore);
   });
 });

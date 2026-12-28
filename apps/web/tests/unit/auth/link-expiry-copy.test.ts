@@ -5,6 +5,8 @@ import { expect, it } from "vitest";
 
 const ROOT = resolve(__dirname, "../../../../..");
 const TEMPLATES = "supabase/functions/send-email-hook/templates";
+const SIGN_UP_CODE = `${TEMPLATES}/confirmation.tsx`;
+const MIGRATIONS = "supabase/migrations";
 const SECONDS = { minute: 60, hour: 3600, day: 86400 };
 
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
@@ -21,6 +23,7 @@ const filesThatMayPromiseATime = [
 const promises = filesThatMayPromiseATime.flatMap((path) =>
   [...read(path).matchAll(/expires in\s+(\S+)\s+(minute|hour|day)s?/g)].map(
     ([text, amount, unit]) => ({
+      path,
       where: `${path}: ${text}`,
       seconds: Number(amount) * SECONDS[unit as keyof typeof SECONDS],
     }),
@@ -33,5 +36,20 @@ it("says how long a link lasts exactly as Supabase is configured", () => {
   );
   expect(configured).toBeGreaterThan(0);
   expect(promises.length).toBeGreaterThanOrEqual(4);
-  expect(promises.filter(({ seconds }) => seconds !== configured)).toEqual([]);
+  const links = promises.filter(({ path }) => path !== SIGN_UP_CODE);
+  expect(links.filter(({ seconds }) => seconds !== configured)).toEqual([]);
+});
+
+it("says how long a sign-up code lasts exactly as the database does", () => {
+  const lifetimes = readdirSync(join(ROOT, MIGRATIONS))
+    .sort()
+    .flatMap((name) => [
+      ...read(`${MIGRATIONS}/${name}`).matchAll(
+        /redeem_sign_up_code[\s\S]*?c_lifetime\s+constant interval := interval '(\d+) minutes'/g,
+      ),
+    ]);
+  const minutes = Number(lifetimes.at(-1)?.[1]);
+  expect(minutes).toBeGreaterThan(0);
+  const code = promises.filter(({ path }) => path === SIGN_UP_CODE);
+  expect(code.map(({ seconds }) => seconds)).toEqual([minutes * SECONDS.minute]);
 });

@@ -41,8 +41,13 @@ describe.skipIf(!RUN)("Two sign-ups with one address (E2E)", () => {
     expect(second.error).toBeNull();
     expect(second.data.session).toBeNull();
 
-    const token = await getEmailCode(email, { since, timeoutMs: 20_000 });
-    const proved = await owner.auth.verifyOtp({ type: "signup", email, token });
+    const code = await getEmailCode(email, { since, timeoutMs: 20_000 });
+    const direct = await owner.auth.verifyOtp({ type: "signup", email, token: code });
+    expect(direct.error?.code).toBe("otp_expired");
+    const redeemed = await owner.functions.invoke("redeem-sign-up-code", { body: { email, code } });
+    expect(redeemed.data?.data?.status).toBe("ok");
+    const { token_hash } = redeemed.data.data;
+    const proved = await owner.auth.verifyOtp({ type: "signup", token_hash });
     expect(proved.error).toBeNull();
     expect(proved.data.user?.id).toBe(userId);
     expect((await signIn(FIRST_PASSWORD)).error?.code).toBe("invalid_credentials");

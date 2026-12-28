@@ -4,7 +4,7 @@ import { cn } from "@repo/utils";
 
 interface Footer7Props {
   className?: string;
-  copyright?: string;
+  copyright: string;
   legalLinks?: Array<{
     name: string;
     href: string;
@@ -18,11 +18,7 @@ const defaultLegalLinks = [
   { name: "Privacy Policy", href: "#" },
 ];
 
-const Footer7 = ({
-  copyright = `© ${new Date().getFullYear()} Brand. All rights reserved.`,
-  legalLinks = defaultLegalLinks,
-  className,
-}: Footer7Props) => {
+const Footer7 = ({ copyright, legalLinks = defaultLegalLinks, className }: Footer7Props) => {
   return (
     <footer aria-label="Site footer" className={cn("py-4", className)}>
       <div className="container">

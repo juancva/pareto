@@ -20,12 +20,14 @@ export const AUDIT_ACTIONS = {
   USER_PASSWORD_RESET_LINK_GENERATED_BY_ADMIN: "user.password_reset_link_generated_by_admin",
   USER_EMAIL_CHANGED_BY_ADMIN: "user.email_changed_by_admin",
   SETTING_UPDATED: "setting.updated",
+  LEGAL_PAGE_UPDATED: "legal_page.updated",
   ACCESS_REFUSED: "access.refused",
 } as const;
 
 export const ENTITY_TYPES = {
   USER: "user",
   SETTING: "setting",
+  LEGAL_PAGE: "legal_page",
   ORGANIZATION: "organization",
   AUTH: "auth",
 } as const;
@@ -58,12 +60,14 @@ export const AUDIT_ACTION_OPTIONS = [
   },
   { value: AUDIT_ACTIONS.USER_EMAIL_CHANGED_BY_ADMIN, label: "Admin: Email Changed" },
   { value: AUDIT_ACTIONS.SETTING_UPDATED, label: "Setting Updated" },
+  { value: AUDIT_ACTIONS.LEGAL_PAGE_UPDATED, label: "Legal Page Updated" },
   { value: AUDIT_ACTIONS.ACCESS_REFUSED, label: "Access Refused" },
 ] as const;
 
 export const ENTITY_TYPE_OPTIONS = [
   { value: ENTITY_TYPES.USER, label: "User" },
   { value: ENTITY_TYPES.SETTING, label: "Setting" },
+  { value: ENTITY_TYPES.LEGAL_PAGE, label: "Legal page" },
   { value: ENTITY_TYPES.ORGANIZATION, label: "Organization" },
   { value: ENTITY_TYPES.AUTH, label: "Auth" },
 ] as const;

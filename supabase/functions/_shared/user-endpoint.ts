@@ -84,7 +84,13 @@ async function openCall(
     return answers.fail("unavailable", "Please try again in a moment.", 503);
   }
   if (error || !data.user) return answers.fail("unauthorized", "Unauthorized", 401);
-  const { id: userId, email, email_confirmed_at } = data.user;
+  const { email, email_confirmed_at } = data.user;
+  const { data: userId, error: actorError } = await supabase.rpc("get_my_actor_id");
+  if (actorError) {
+    shared.trackError("App actor could not be checked", { code: actorError.code });
+    return answers.fail("unavailable", "Please try again in a moment.", 503);
+  }
+  if (!userId) return answers.fail("forbidden", "Not authorized.", 403);
 
   const limit = checkRateLimit(`${source}:${userId}`, {
     maxRequests: maxRequestsPerMinute,

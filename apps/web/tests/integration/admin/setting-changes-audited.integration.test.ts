@@ -108,43 +108,25 @@ describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
   });
 
   it(
-    "tells open pages that a setting was created, without naming it",
+    "tells open pages that a public setting was created, without naming it",
     { timeout: 30_000 },
     async () => {
-      const key = `broadcast_${SETTING_KEY}`;
+      const key = `announced_${SETTING_KEY}`;
       const listening: string[] = [];
-      const received: { payload: { updated_at?: string } }[] = [];
+      const received: unknown[] = [];
       const channel = admin
-        .channel("app-settings-updates", {
-          config: { private: true, broadcast: { replication_ready: true } },
-        })
+        .channel("public", { config: { private: true, broadcast: { replication_ready: true } } })
         .on("system", {}, ({ status }) => listening.push(status))
-        .on("broadcast", { event: "settings_changed" }, ({ payload }) => received.push({ payload }))
+        .on("broadcast", { event: "table_changed" }, ({ payload }) => received.push(payload))
         .subscribe();
 
       try {
         await vi.waitFor(() => expect(listening).toContain("ok"), { timeout: 15_000 });
-        expect((await saveSetting(admin, { p_key: key })).error).toBeNull();
-        const { data: created } = await service
-          .from("app_settings")
-          .select("updated_at")
-          .eq("key", key)
-          .single();
-        expect(created).not.toBeNull();
-        const createdAt = Date.parse(created?.updated_at);
-
-        const aboutTheNewSetting = await vi.waitFor(
-          () => {
-            const messages = received.filter(
-              ({ payload }) => Date.parse(payload.updated_at ?? "") === createdAt,
-            );
-            expect(messages).toHaveLength(1);
-            return messages;
-          },
+        expect((await saveSetting(admin, { p_key: key, p_is_public: true })).error).toBeNull();
+        await vi.waitFor(
+          () => expect(received).toEqual([{ table: "app_settings", id: expect.any(String) }]),
           { timeout: 10_000 },
         );
-        expect(JSON.stringify(aboutTheNewSetting)).not.toContain(key);
-        expect(aboutTheNewSetting[0]?.payload).not.toHaveProperty("key");
       } finally {
         await admin.removeChannel(channel);
         await service.from("app_settings").delete().eq("key", key);

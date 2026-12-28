@@ -2,7 +2,7 @@ import {
   ACCOUNT_TAB_LABELS,
   ADMIN_BREADCRUMB_SEGMENTS,
   ADMIN_SETTINGS_TAB_LABELS,
-  openOrganizationRoot,
+  openOrganization,
 } from "@/lib/routes";
 
 export interface Crumb {
@@ -21,14 +21,15 @@ const SEGMENT_LABELS: Record<string, string> = {
   ...ADMIN_SETTINGS_TAB_LABELS,
 };
 
-export function buildCrumbs(pathname: string): Crumb[] {
-  const organization = openOrganizationRoot(pathname);
-  if (organization === pathname) return [{ label: "Dashboard", href: pathname }];
+export function buildCrumbs(pathname: string, organizationHref?: string): Crumb[] {
+  const organization = openOrganization(pathname);
+  const root = organization?.root ?? /^\/(?:portal|admin)(?=\/|$)/.exec(pathname)?.[0] ?? "";
+  const href = (organization && organizationHref) ?? root;
+  if (organization && root === pathname) return [{ label: "Dashboard", href }];
 
-  const root = organization ?? /^\/(?:portal|admin)(?=\/|$)/.exec(pathname)?.[0] ?? "";
   const segments = pathname.slice(root.length).split("/").filter(Boolean);
   return segments.map((segment, i) => ({
     label: SEGMENT_LABELS[segment] ?? segment,
-    href: `${root}/${segments.slice(0, i + 1).join("/")}`,
+    href: `${href}/${segments.slice(0, i + 1).join("/")}`,
   }));
 }

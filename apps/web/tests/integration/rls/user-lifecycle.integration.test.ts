@@ -2,15 +2,15 @@
 
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createClient } from "@supabase/supabase-js";
 import { deleteTestColleagues, deleteTestUser } from "@/tests/utils/delete-test-user";
 import { ownOrganizationId, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
 import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const SUPABASE_URL = suiteAddress("SUPABASE_URL");
-const PASSWORD = "Ab12345678.";
 const DENIED = "42501";
 const NEEDS_OWNER = "ORG01";
 
@@ -19,30 +19,20 @@ const newClient = (key: string | undefined) =>
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-interface TestUser {
-  id: string;
-  email: string;
-  client: SupabaseClient;
-}
-
 describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integration)", () => {
   const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY || "unset");
-  const users: TestUser[] = [];
-  let first: TestUser;
-  let second: TestUser;
+  const users: TestPerson[] = [];
+  let first: TestPerson;
+  let second: TestPerson;
   let orgId: string;
 
-  async function createUser(label: string): Promise<TestUser> {
-    const email = `lifecycle-${label}-${randomUUID()}@example.com`;
-    const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
-    const { data, error } = await client.auth.signUp({ email, password: PASSWORD });
-    if (error || !data.user) throw new Error(`signUp failed: ${error?.message}`);
-    const user = { id: data.user.id, email, client };
+  async function createUser(label: string): Promise<TestPerson> {
+    const user = await createSignedInPerson(service, `lifecycle-${label}`);
     users.push(user);
     return user;
   }
 
-  async function setProfile(user: TestUser, values: Record<string, unknown>) {
+  async function setProfile(user: TestPerson, values: Record<string, unknown>) {
     const { error } = await service.from("profiles").update(values).eq("id", user.id);
     if (error) throw new Error(`profile fixture failed: ${error.message}`);
   }
@@ -114,7 +104,7 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
       .single();
     expect(row.error).toBeNull();
 
-    expect((await service.auth.admin.deleteUser(leaving.id)).error).toBeNull();
+    await deleteTestUser(service, leaving.id);
     users.splice(users.indexOf(leaving), 1);
 
     const after = await service.from(table).select().eq("id", row.data.id).single();
@@ -148,7 +138,7 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
     expect(uploadError).toBeNull();
 
     try {
-      expect((await service.auth.admin.deleteUser(leaving.id)).error).toBeNull();
+      await deleteTestUser(service, leaving.id);
       users.splice(users.indexOf(leaving), 1);
       const profile = await service.from("profiles").select("id").eq("id", leaving.id);
       expect(profile.data).toEqual([]);
@@ -231,7 +221,7 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
   });
 
   it("keeps an owner when two owners demote each other at the same time", async () => {
-    const demote = (caller: TestUser, target: TestUser) =>
+    const demote = (caller: TestPerson, target: TestPerson) =>
       caller.client.rpc("update_member_role", {
         p_user_id: target.id,
         p_new_role: "member",
@@ -248,18 +238,18 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
 
   describe("an organization with members keeps an owner", () => {
     const refusal = { code: NEEDS_OWNER };
-    let owner: TestUser;
-    let member: TestUser;
-    let admin: TestUser;
+    let owner: TestPerson;
+    let member: TestPerson;
+    let admin: TestPerson;
     let sharedOrgId: string;
 
-    const deactivate = (user: TestUser) =>
+    const deactivate = (user: TestPerson) =>
       service
         .from("profiles")
         .update({ is_active: false, deactivated_at: new Date().toISOString() })
         .eq("id", user.id);
 
-    async function isActive(user: TestUser) {
+    async function isActive(user: TestPerson) {
       const { data } = await service.from("profiles").select("is_active").eq("id", user.id);
       return data?.[0]?.is_active;
     }
@@ -281,15 +271,15 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
     });
 
     it("refuses to delete its only owner", async () => {
-      expect((await service.auth.admin.deleteUser(owner.id)).error).not.toBeNull();
+      expect((await service.from("profiles").delete().eq("id", owner.id)).error).not.toBeNull();
       expect(await isActive(owner)).toBe(true);
     });
 
     it("refuses to delete its only owner while a deactivated member could come back", async () => {
       expect((await deactivate(member)).error).toBeNull();
-      expect((await service.auth.admin.deleteUser(owner.id)).error).not.toBeNull();
+      expect((await service.from("profiles").delete().eq("id", owner.id)).error).not.toBeNull();
       expect((await deactivate(owner)).error).toBeNull();
-      expect((await service.auth.admin.deleteUser(owner.id)).error).not.toBeNull();
+      expect((await service.from("profiles").delete().eq("id", owner.id)).error).not.toBeNull();
       await setProfile(owner, { is_active: true, deactivated_at: null });
       await setProfile(member, { is_active: true, deactivated_at: null });
     });

@@ -65,12 +65,10 @@ Then use `bg-brand text-brand-foreground`.
 
 - Only semantic tokens. No hex, no `bg-blue-500`, no `text-black`: lint rejects them. One exception, inside `components/ui/`: the backdrop of a dialog or sheet uses `bg-black/50`, because `foreground` turns light in dark mode and would wash the page out instead of dimming it.
 - `components/ui/` is managed by the shadcn CLI. Add with `pnpm dlx shadcn@latest add <name>` from `apps/web`; change looks through tokens, variants and `cn()`, not by editing the file.
-- Headings, links and lists get their base style from `globals.css`. `<p>` does not, on purpose: tooltips render a bare `<p>`. Use `prose` for long text.
+- Headings, links and lists get their base style from `globals.css`. `<p>` does not, on purpose: tooltips render a bare `<p>`, dark and in `text-xs`. Use `prose` for long text.
 - Look for an existing component before building one. The order is in [frontend-ui.md](docs/standards/frontend-ui.md) section 1.
 - Unstyled primitives come from `radix-ui`. Base UI is not installed.
-- Page content goes inside `PageShell` (`apps/web/components/page-shell.tsx`), which owns width and padding.
-- Rich text input is `RichTextEditor` (`apps/web/components/rich-text-editor.tsx`). It loads the editor only on the routes that use it. The editor and `sanitizeLegalPageHtml()` read one list of formats, `apps/web/lib/rich-text/formats.ts`, so nothing the user sees is lost on save. Save its HTML through that function and show it with `HtmlRenderer`.
-- Visible English text is in sentence case.
+- Visible English text is in sentence case: navigation, buttons, labels, toasts. Proper nouns and acronyms keep their capitals, and text a user wrote is never changed.
 - Registries configured besides shadcn: `@shadcnblocks` (Pro blocks need your own license and `SHADCNBLOCKS_API_KEY`) and `@diceui`.
 
 Emails cannot read CSS variables, so they keep literal values in their own token files. See [integrations.md](docs/standards/integrations.md) and change them together with the brand.

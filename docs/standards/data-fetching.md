@@ -3,7 +3,7 @@
 One pattern with two layers:
 
 - **Factory** (`packages/hooks/src/queries/<entity>.ts`): server-safe core. Owns query key, RPC call, DTO mapping, and param defaults. Shared by RSC prefetch and the browser hook.
-- **Thin hook** (`packages/hooks/src/use-<entity>.ts`): client wrapper. Adds `"use client"`, browser Supabase client, realtime subscription, and cache invalidation.
+- **Thin hook** (`packages/hooks/src/use-<entity>.ts`): client wrapper. Adds `"use client"`, the browser Supabase client and cache invalidation.
 
 Every new entity requires BOTH files. Client code goes through the hook; RSC prefetch imports the factory directly. A component that reads the entity by another path misses the mapping, the avatar cache version or the live update.
 
@@ -13,7 +13,7 @@ Every new entity requires BOTH files. Client code goes through the hook; RSC pre
 
 | Tier                           | When                                                                             | Pattern                                                                                                 |
 | ------------------------------ | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| **RSC-only**                   | Static/one-shot data, no interactivity, no realtime                              | `await supabase.rpc(...)` directly in Server Component. No React Query.                                 |
+| **RSC-only**                   | Public settings and legal pages, shown by a server page                          | `readForServerPage(client, name)` in the Server Component. No React Query.                              |
 | **Hybrid (DEFAULT for lists)** | Filters, pagination, or realtime AND benefit from server-rendered first paint    | RSC `prefetchQuery` + `HydrationBoundary`; client `useQuery` via thin hook. Both call the SAME factory. |
 | **Client-only**                | Data behind an interaction (modal, lazy tab) where a server prefetch wastes TTFB | Browser `useQuery` via thin hook. No prefetch.                                                          |
 
@@ -25,8 +25,8 @@ Admin tables and list pages are **Hybrid** by default: they have filters + realt
 
 ```ts
 // packages/hooks/src/queries/admin-users.ts   ← NO "use client"
-import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod/v4";
+import { liveQueryOptions } from "../reads/live-query";
 import { parseReply } from "@repo/db/parse-reply";
 import type { ParetoClient } from "@repo/db/types";
 
@@ -35,22 +35,24 @@ const adminUserPageSchema = offsetPageOf(z.object({ id: z.string() /* … */ }))
 export function adminUsersQueryOptions(client: ParetoClient, params?: AdminUsersParams) {
   // ✅ Param defaults INSIDE the factory so queryKey is identical on server and client.
   const filters = { page: params?.page ?? 1, pageSize: params?.pageSize ?? 20 };
-  return queryOptions({
+  return liveQueryOptions(client, {
+    read: "get_admin_users",
+    args: { p_page: filters.page, p_page_size: filters.pageSize },
     queryKey: adminUsersKeys.list(filters),
     staleTime: CACHE_TIERS.FRESH,
-    queryFn: async () => {
-      const { data, error } = await client.rpc("get_admin_users", filters);
-      if (error) throw toAppError(error);
-      const page = parseReply(adminUserPageSchema, data, "get_admin_users");
-      return page.data.map((row) => toAdminUser(row, client));
-    },
-    placeholderData: (prev) => prev,
+    toData: (reply) =>
+      parseReply(adminUserPageSchema, reply, "get_admin_users").data.map((row) =>
+        toAdminUser(row, client),
+      ),
+    keepPrevious: true,
   });
 }
 ```
 
 **Inviolable factory constraints:**
 
+- ✅ Every browser read is built with `liveQueryOptions` (`packages/hooks/src/reads/live-query.ts`). It accepts only the name of a read, and that name tells `LiveUpdates` which tables the query uses, so it stays current without more code.
+- ✅ `enabled: false` pauses a query and its updates. It reads again when it resumes.
 - ✅ An RPC that returns `Json` goes through `parseReply(schema, data, "rpc_name")`, never through `as`. The schema lives in the factory of its entity and the row type is `z.infer` of it. A bad reply becomes an `unexpected` error that names the fields, not their values. RPCs that return a table already have generated types: do not parse them.
 - ❌ `"use client"` in `packages/hooks/src/queries/*.ts`, breaks RSC import (critical).
 - ❌ `import` from `next/headers` or any cookie-bound server client, same reason (critical).
@@ -65,18 +67,11 @@ export function adminUsersQueryOptions(client: ParetoClient, params?: AdminUsers
 // packages/hooks/src/use-admin-users.ts   ← "use client"
 "use client";
 export function useAdminUsers(params?: AdminUsersParams) {
-  useRealtimeChannel({
-    channel: "admin-users-updates",
-    event: "user_updated",
-    invalidateKey: adminUsersKeys.all,
-  });
   return useQuery(adminUsersQueryOptions(createClient(), params));
 }
 ```
 
-The hook adds exactly three things the factory cannot: `"use client"` boundary, a browser-bound Supabase client, and the realtime subscription. No mapping logic, no param defaults, no queryKey duplication.
-
-When one event refreshes several hooks used all over an area, the subscription is a hook of its own that the layout of that area mounts once: `useRealtimeOrganizations` in `portal/layout.tsx`. Otherwise each component would read everything again on every event.
+The hook adds exactly two things the factory cannot: `"use client"` boundary and a browser-bound Supabase client. No mapping logic, no param defaults, no queryKey duplication, no subscription: `LiveUpdates`, mounted once inside the query provider of each app, listens for all of them (`supabase-rpc-rls.md` section 6).
 
 ---
 
@@ -130,7 +125,7 @@ queryKey: ["admin", "users", page, search];
 - Keys are hierarchical: `[scope, resource, ...params]`; filters go as the LAST element (object), never spread.
 - The key of an organization's data starts with `organizationKeys.one(organizationId)`: that prefix is what gets cleared when the person loses access.
 - ONE `queryFn` per key. Two hooks sharing the same key with different `queryFn`s cause cache collisions.
-- Use `select` for consumer-specific transforms of the shared queryFn result.
+- Lint rejects a query call that changes what the factory returns, also with `select`. Derive a value for one consumer in its hook or component.
 
 ---
 
@@ -151,32 +146,34 @@ Tier names and values are the code SSoT: `packages/hooks/src/query-config.ts`. D
 
 Assignment guide:
 
-| Data type                        | Tier                                    |
-| -------------------------------- | --------------------------------------- |
-| Realtime-subscribed              | `REALTIME` (0), channel handles updates |
-| Admin lists, active sessions     | `FRESH`                                 |
-| Search results, user data        | `STANDARD`                              |
-| Settings, feature flags, lookups | `STABLE`                                |
-| Inactive query memory            | `GC` (gcTime only)                      |
+| Data type                        | Tier               |
+| -------------------------------- | ------------------ |
+| Organizations and their people   | `REALTIME` (0)     |
+| Admin lists, active sessions     | `FRESH`            |
+| Search results, user data        | `STANDARD`         |
+| Settings, feature flags, lookups | `STABLE`           |
+| Inactive query memory            | `GC` (gcTime only) |
 
-Additional React Query defaults: `retry: 1`; `placeholderData: (prev) => prev` on paginated/search hooks for perceived speed.
+Additional React Query defaults: `retry: 1`; `keepPrevious: true` on paginated/search factories for perceived speed.
 
 ---
 
 ## Search hook: debounce + minLength guard
 
 ```ts
-const { data } = useQuery({
-  queryKey: adminUsersKeys.list({ search: debouncedSearch, ...filters }),
-  queryFn: ({ signal }) => fetchAdminUsers({ search: debouncedSearch, signal }),
-  enabled: debouncedSearch.length === 0 || debouncedSearch.length >= 3,
-  placeholderData: (prev) => prev, // ✅ keeps previous results; prevents SearchInput focus loss
+return liveQueryOptions(client, {
+  read: "get_admin_users",
+  args: { p_search: filters.search },
+  queryKey: adminUsersKeys.list(filters),
+  toData: toAdminUsers,
+  enabled: filters.search.length === 0 || filters.search.length >= 3,
+  keepPrevious: true, // ✅ keeps previous results; prevents SearchInput focus loss
 });
 ```
 
 - Debounce: 300-500ms before updating `queryKey`.
 - `minLength=3`: skip queries for 1-2 character inputs (`enabled` condition above).
-- `placeholderData: (prev) => prev`: keeps the previous page visible while the new query loads, so the search input does not lose focus from a re-render.
+- `keepPrevious: true`: keeps the previous page visible while the new query loads, so the search input does not lose focus from a re-render.
 
 ---
 
@@ -189,7 +186,7 @@ Never duplicate mapping logic in the page.
 
 The mapper also turns a stored file path into its public URL with `getPublicStorageUrl()`, so no component builds storage URLs. A file in a private bucket stays a path in the DTO, and its consumer asks for a signed URL when it needs one, because signed URLs expire inside the cache.
 
-Two hooks never share a `queryKey` with different `queryFn`s: they overwrite each other's cache. Derive with `select` instead.
+Two hooks never share a `queryKey` with different `queryFn`s: they overwrite each other's cache. Derive from the result instead.
 
 ---
 
@@ -250,7 +247,7 @@ onSettled: () => queryClient.invalidateQueries({ queryKey: cartKeys.all(userId) 
 ```
 
 - Always: cancel in-flight first, snapshot before update, invalidate in `onSettled` (re-sync regardless of outcome).
-- For add operations use a temp id (`temp-` + index) and an `_optimistic` flag; replace with the server row in `onSuccess`.
+- On create, use the confirmed server row and its ID before adding it to the cache.
 - Never leave the UI optimistic without a timeout: if `onSettled` does not fire within 10s, force invalidation. On rollback, toast "Action failed, reverted" with the reason.
 
 ---
@@ -274,8 +271,8 @@ The `NODE_ENV` check enables dead-code elimination at build time; `dynamic()` ke
 
 ## Adding a new entity (checklist)
 
-1. `packages/hooks/src/queries/{entity}.ts`, factory: raw+DTO types, `to{Entity}(raw, client)` mapper, `{entity}QueryOptions(client, params?)` with `queryOptions(...)`.
-2. `packages/hooks/src/use-{entity}.ts`, thin hook: `useRealtimeChannel(...)` + `useQuery({entity}QueryOptions(createClient(), params))`.
+1. `packages/hooks/src/queries/{entity}.ts`, factory: raw+DTO types, `to{Entity}(raw, client)` mapper, `{entity}QueryOptions(client, params?)` with `liveQueryOptions(...)`.
+2. `packages/hooks/src/use-{entity}.ts`, thin hook: `useQuery({entity}QueryOptions(createClient(), params))`.
 3. Export both from `packages/hooks/src/index.ts`.
 4. For Hybrid pages: add `search-params.ts` SSoT; prefetch with the same factory.
 5. For mutations: `packages/hooks/src/use-update-{entity}.ts` (or `apps/web/lib/hooks/` if it depends on Next.js or web-only code).
@@ -284,27 +281,26 @@ The `NODE_ENV` check enables dead-code elimination at build time; `dynamic()` ke
 
 ## Violation severity
 
-| Violation                                                            | Severity                                           |
-| -------------------------------------------------------------------- | -------------------------------------------------- |
-| Factory carries `"use client"`                                       | critical                                           |
-| Factory imports `next/headers` or cookie-bound client                | critical                                           |
-| RSC casts raw RPC response as DTO without mapper                     | critical                                           |
-| Hybrid page reads different params than client (no shared nuqs SSoT) | should-fix                                         |
-| `initialData` instead of `HydrationBoundary`                         | should-fix                                         |
-| Param defaults outside the factory                                   | should-fix                                         |
-| Mutable-data hook missing `useRealtimeChannel`                       | critical (⚠️ also enforced by realtime-by-default) |
+| Violation                                                            | Severity   |
+| -------------------------------------------------------------------- | ---------- |
+| Factory carries `"use client"`                                       | critical   |
+| Factory imports `next/headers` or cookie-bound client                | critical   |
+| RSC casts raw RPC response as DTO without mapper                     | critical   |
+| Hybrid page reads different params than client (no shared nuqs SSoT) | should-fix |
+| `initialData` instead of `HydrationBoundary`                         | should-fix |
+| Param defaults outside the factory                                   | should-fix |
 
 ---
 
 ## Skip / authorized bypass
 
-RSC-only (no factory): marketing/static pages, one-shot Server Action reads, test fixtures. Any other bypass of a canonical hook needs the owner's approval, recorded as a count for that file in `eslint-suppressions.json` (`testing-tooling.md` § Lint and size limits). A comment alone does not authorize it. No lint rule detects a raw query, so review checks this.
+`readForServerPage` accepts only public settings and the legal page. Test fixtures are exempt. Any other bypass needs the owner's approval: a caller that only decides access goes in `packages/hooks/src/reads/authorization-callers.ts`, and a read without live updates in `exceptions.ts` beside it. Lint (`local/live-reads`) rejects every other read, and a comment cannot turn it off. It misses an unusual way to read, a live value copied into local state, and the result of a write shown as live data: review checks those.
 
 ---
 
 ## Cross-links
 
-- Realtime channel setup (how `useRealtimeChannel` works): `supabase-rpc-rls.md`
+- How a screen stays current: `supabase-rpc-rls.md` section 6
 - RPC envelope shape (`{data, total, ...}`): `supabase-rpc-rls.md`
 - Pagination UI (`DataTablePagination`, `CursorPagination`): `frontend-ui.md`
 - Backend layer choice (RPC vs Edge vs Route Handler): `backend-layers.md`

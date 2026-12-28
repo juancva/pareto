@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
 
@@ -32,12 +34,13 @@ const FAKE_USER = { id: "00000000-0000-0000-0000-000000000001" } as const;
 
 const ACTIVE_ADMIN = {
   ...RAW_PROFILE,
-  id: FAKE_USER.id,
+  id: "00000000-0000-0000-0000-000000000002",
   email: "admin@example.com",
   app_role: "admin" as const,
 };
 
 const ACTIVE_STANDARD = { ...ACTIVE_ADMIN, app_role: "standard" as const };
+const APP_ACTOR = "00000000-0000-0000-0000-000000000002";
 const DEACTIVATED = { ...ACTIVE_ADMIN, is_active: false };
 
 beforeEach(() => {
@@ -70,14 +73,10 @@ describe("requireAuthAction", () => {
     expect(mockLogError).not.toHaveBeenCalled();
   });
 
-  it("returns user + supabase when authenticated", async () => {
+  it("returns the client for the verified provider session", async () => {
     mockGetUser.mockResolvedValue({ data: { user: FAKE_USER } });
     const result = await requireAuthAction();
-    expect("user" in result).toBe(true);
-    if ("user" in result) {
-      expect(result.user.id).toBe(FAKE_USER.id);
-      expect(result.supabase).toBeDefined();
-    }
+    expect("supabase" in result).toBe(true);
   });
 });
 
@@ -145,7 +144,7 @@ describe("requireRoleAction", () => {
 
 describe("requireRoleAction: refusals leave a record", () => {
   const refusal = (reason: string) => ({
-    userId: FAKE_USER.id,
+    userId: APP_ACTOR,
     action: "access.refused",
     afterData: { attempted_action: "legal-pages.upsert", reason },
   });
@@ -174,8 +173,8 @@ describe("requireRoleAction: refusals leave a record", () => {
   });
 
   it("stops recording a flood of the same refusal, and keeps refusing", async () => {
-    mockGetUser.mockResolvedValue({ data: { user: { id: "flooding-actor" } } });
-    mockRpc.mockResolvedValue({ data: ACTIVE_STANDARD, error: null });
+    mockGetUser.mockResolvedValue({ data: { user: FAKE_USER } });
+    mockRpc.mockResolvedValue({ data: { ...ACTIVE_STANDARD, id: "flooding-actor" }, error: null });
 
     const results = [];
     for (let i = 0; i < 50; i++) results.push(await requireRoleAction("admin", "users.export"));
@@ -186,7 +185,7 @@ describe("requireRoleAction: refusals leave a record", () => {
 
     mockLogAudit.mockClear();
     await requireRoleAction("admin", "legal-pages.upsert");
-    mockGetUser.mockResolvedValue({ data: { user: { id: "another-actor" } } });
+    mockRpc.mockResolvedValue({ data: { ...ACTIVE_STANDARD, id: "another-actor" }, error: null });
     await requireRoleAction("admin", "users.export");
     expect(mockLogAudit).toHaveBeenCalledTimes(2);
   });

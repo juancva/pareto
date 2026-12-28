@@ -4,8 +4,8 @@ import { captureConsole } from "./capture-console.ts";
 import { withStubbedFetch } from "./stub-fetch.ts";
 
 Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
-Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key");
-Deno.env.set("SUPABASE_ANON_KEY", "test-anon-key");
+Deno.env.set("SUPABASE_SECRET_KEYS", '{"default":"test-secret-key"}');
+Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
 
 const { sendViaTransport } = await import("./send-email-transport.ts");
 
