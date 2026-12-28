@@ -103,7 +103,7 @@ export function LoginForm({
         </Alert>
       )}
       <Form {...form}>
-        <form onSubmit={submit} onMouseDown={keepFocusOnPress} noValidate>
+        <form method="post" onSubmit={submit} onMouseDown={keepFocusOnPress} noValidate>
           <div className="flex flex-col gap-6">
             <EmailField control={form.control} name="email" autoFocus />
             <LoginPasswordField control={form.control} />

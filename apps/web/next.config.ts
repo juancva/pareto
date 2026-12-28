@@ -93,6 +93,7 @@ const buildId = process.env.NEXT_PUBLIC_BUILD_ID ?? randomUUID();
 
 const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_BUILD_ID: buildId },
+  allowedDevOrigins: ["127.0.0.1"],
   turbopack: {
     root: "../..",
   },
