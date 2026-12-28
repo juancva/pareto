@@ -5,7 +5,7 @@ file=$(node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).tool_input?.fi
 root="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}"
 
 case "$file" in
-  "$root"/*.ts | "$root"/*.tsx | "$root"/*.js | "$root"/*.mjs) ;;
+  "$root"/*.ts | "$root"/*.tsx | "$root"/*.mts | "$root"/*.js | "$root"/*.mjs) ;;
   *) exit 0 ;;
 esac
 [ -f "$file" ] && [ -x "$root/node_modules/.bin/oxlint" ] || exit 0

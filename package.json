@@ -58,7 +58,7 @@
   },
   "packageManager": "pnpm@10.34.10",
   "lint-staged": {
-    "*.{ts,tsx,js,mjs}": [
+    "*.{ts,tsx,mts,js,mjs}": [
       "oxlint --fix --no-error-on-unmatched-pattern",
       "prettier --write"
     ],
