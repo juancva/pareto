@@ -3,7 +3,6 @@ name: Web CI
 on:
   pull_request:
     branches: [dev, main]
-    types: [opened, synchronize, reopened, edited]
   push:
     branches: [dev]
     paths-ignore:
@@ -312,7 +311,8 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: |
           if [ "${E2E_CONFIRMATIONS:-}" = 1 ]; then
-            pnpm --filter @repo/web exec vitest run tests/e2e/auth/signup-confirmation.spec.ts tests/e2e/auth/first-password-owner.spec.ts tests/e2e/auth/email-change.spec.ts tests/e2e/organization-invitation.spec.ts
+            cd apps/web
+            grep -rl --include='*.spec.ts' E2E_CONFIRMATIONS tests/e2e | xargs pnpm exec vitest run
           else
             pnpm turbo test:e2e --filter=@repo/web -- --shard="$SHARD"
           fi

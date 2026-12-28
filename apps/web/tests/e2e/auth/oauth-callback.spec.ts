@@ -1,12 +1,10 @@
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
-  navigateAndReadLocation,
   readDocumentCookie,
   setCookie,
   open,
-  waitNetworkIdle,
-  evalJs,
   close,
+  waitForUrlContains,
 } from "./helpers/agent-browser";
 import { provisionOAuthFixture, type FixtureHandle } from "./fixtures/oauth-session";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
@@ -17,26 +15,8 @@ const APP_URL = suiteAddress("APP_URL");
 
 const E2E_TEST_TIMEOUT_MS = 60_000;
 
-async function assertAppReachable(): Promise<void> {
-  try {
-    const res = await fetch(APP_URL, { method: "HEAD" });
-    if (!res.ok && res.status !== 405) {
-      throw new Error(`HEAD ${APP_URL} returned ${res.status}`);
-    }
-  } catch (err) {
-    throw new Error(
-      `Dev server is not reachable at ${APP_URL}. Run \`pnpm dev\` and retry.\n` +
-        `Underlying error: ${(err as Error).message}`,
-    );
-  }
-}
-
-describe.skipIf(!RUN)("OAuth callback E2E (BUG-005)", () => {
+describe.skipIf(!RUN)("OAuth callback E2E", () => {
   let fixture: FixtureHandle | null = null;
-
-  beforeAll(async () => {
-    await assertAppReachable();
-  });
 
   afterEach(async () => {
     await close().catch(() => undefined);
@@ -45,7 +25,8 @@ describe.skipIf(!RUN)("OAuth callback E2E (BUG-005)", () => {
   it(
     "Case 1: missing code -> /error?reason=invalid-params",
     async () => {
-      const location = await navigateAndReadLocation(`${APP_URL}/callback`);
+      await open(`${APP_URL}/callback`);
+      const location = await waitForUrlContains("/error?");
       expect(location).toBe("/error?reason=invalid-params");
     },
     E2E_TEST_TIMEOUT_MS,
@@ -54,9 +35,8 @@ describe.skipIf(!RUN)("OAuth callback E2E (BUG-005)", () => {
   it(
     "Case 2: invalid code -> /error?reason=oauth-failed",
     async () => {
-      const location = await navigateAndReadLocation(
-        `${APP_URL}/callback?code=not-a-real-pkce-code`,
-      );
+      await open(`${APP_URL}/callback?code=not-a-real-pkce-code`);
+      const location = await waitForUrlContains("/error?");
       expect(location).toBe("/error?reason=oauth-failed");
     },
     E2E_TEST_TIMEOUT_MS,
@@ -72,9 +52,7 @@ describe.skipIf(!RUN)("OAuth callback E2E (BUG-005)", () => {
           await setCookie({ ...cookie, path: "/", sameSite: "Lax" });
         }
         await open(`${APP_URL}/portal`);
-        await waitNetworkIdle();
-        const location = await evalJs("location.pathname + location.search");
-
+        const location = await waitForUrlContains("/portal/o/", 20_000);
         expect(location.startsWith("/portal/o/")).toBe(true);
 
         const cookieString = await readDocumentCookie();

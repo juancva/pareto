@@ -20,6 +20,8 @@ SUPABASE_INTEGRATION=1 pnpm turbo test:integration --filter=@repo/web
 E2E=1 pnpm turbo test:e2e --filter=@repo/web
 ```
 
+Both suites take their addresses and keys from the local Supabase of this checkout, and stop when it is not running or when the shell names another project.
+
 E2E also needs `agent-browser` on the PATH, in the version that `AGENT_BROWSER` names in `web-ci.yml`, and the email mode `mailpit` (`pnpm email:status`).
 
 ## What gates what
@@ -33,19 +35,17 @@ E2E also needs `agent-browser` on the PATH, in the version that `AGENT_BROWSER` 
 | `integration` result        | Same                                           | Generated types and read map match the migrations, Supabase advisors, integration suite                                                                                                                              |
 | `e2e` result                | PR to `main`, push to `dev`                    | E2E suite. It does not run on a PR to `dev`: run it on your machine when you touch a flow it covers                                                                                                                  |
 | `security.yml`              | The lockfile or `.github/` change, Mondays     | `pnpm audit` and zizmor. An action that is not pinned to a commit fails, because whoever controls a tag can move it. It blocks nothing; the zizmor step in the `ci` job does, without the advisories it reads online |
-| CodeQL                      | PR to `main`, every week                       | It is on in the repository settings, not in a file                                                                                                                                                                   |
+| CodeQL                      | PR to `main`, every week                       | It is on in the repository settings, not in a file. A private repo needs GitHub Code Security for it                                                                                                                 |
 
-`ci`, `integration` and `e2e` are the three results that `main` requires. Each one only collects the jobs that do the work, and only on a PR to `main`: a new job goes in the `needs` of one of them, or its failure blocks nothing. They carry another name outside a PR to `main`, because GitHub would accept an older result of the same commit while the new one is not there yet. `scripts/protect-main.sh` makes the three required and asks GitHub to turn CodeQL on. Change the rules in that script, because running it replaces what someone changed on GitHub.
+`ci`, `integration` and `e2e` are the three results that `main` requires. A new job goes in the `needs` of one of them, or its failure blocks nothing. `scripts/protect-main.sh` makes the three required and asks GitHub to turn CodeQL on. Change the rules in that script, because running it replaces what someone changed on GitHub.
 
-A PR to `main` runs nothing again when, in the last 72 hours, a push to `dev` with exactly the same files passed on its first attempt and none failed. It cannot see a new runner, secret or image: after such a change, run the last Web CI of `dev` again, because a second attempt is never reused. So merge `main` into `dev`, wait for green there, and open the PR then. A push that changes only the docs in `paths-ignore` starts no Web CI, so its PR runs everything. Do not add a file there that a test reads.
+A PR to `main` runs nothing again when, in the last 72 hours, a push to `dev` with exactly the same files passed on its first attempt and none failed. It cannot see a new runner, secret or image: after such a change, run the last Web CI of `dev` again, because a second attempt is never reused. So merge `main` into `dev`, wait for green there, and open the PR then. After you change the base of an open PR to `main`, close and reopen it, or its required checks never start. Do not add to `paths-ignore` a file that a test reads.
 
 - GitHub bills every job of a private repo rounded up to a minute, so measure the wait and the billed minutes of a change together. Put a new check in the job that ends first; add a job or a shard only when the longest job is the one it shortens.
 - Vitest gives each runner whole files of about the same total size (`apps/web/tests/utils/shards-of-equal-size.ts`). When one runner takes much longer than the others, split its slowest file.
-- The unit tests ask for `--maxWorkers=100%`: Vitest leaves one core free, and a private repo's runner has only two.
-- Supabase starts from its slim images with Docker in memory. Migrations and seed always run from zero: do not cache a database.
-- To try another runner, such as Blacksmith, set the repository variable `CI_RUNNER`. Blacksmith needs the repo in a GitHub organization. Runners of your own must be new for each job, with no access to a private network, because a pull request runs its code there.
-- The version after a pinned action (`# v7.0.1`) is not a comment to clean: zizmor compares it with the commit. Dependabot opens one PR to `dev` each month that moves both. It reads its settings only from `main`.
-
+- Migrations and seed always run from zero: do not cache a database.
+- To try another runner, such as Blacksmith, set the repository variable `CI_RUNNER`. Runners of your own must be new for each job, with no access to a private network, because a pull request runs its code there.
+- The version after a pinned action (`# v7.0.1`) is not a comment to clean: zizmor compares it with the commit. Dependabot opens one PR to `dev` each month that moves both, and another one with the npm packages, without major versions. It reads its settings only from `main`.
 - A test that passes only on retry is a failure. Find the cause; do not add `retry`. A flaky test you cannot fix gets `test.skip` and an issue.
 - A gated suite uses `requireSuiteEnv()` with `describe.skipIf`. It throws in CI when the flag is missing, so a badly configured job fails instead of passing with nothing run.
 - The `e2e` job runs `next start`, which means `NODE_ENV=production`. Set server variables on the step that starts the server. Email settings go in the `supabase/functions/.env` that the job writes, because the functions send every email.

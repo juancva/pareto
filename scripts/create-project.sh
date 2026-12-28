@@ -41,10 +41,7 @@ if [[ -d "$TARGET_DIR" ]] && [[ "$(ls -A "$TARGET_DIR" 2>/dev/null)" ]]; then
   fail "$TARGET_DIR exists and is not empty."
 fi
 
-for tool in docker supabase pnpm jq; do
-  command -v "$tool" >/dev/null 2>&1 || fail "$tool not found"
-done
-docker info >/dev/null 2>&1 || fail "Docker not running"
+command -v jq >/dev/null 2>&1 || fail "jq not found"
 git -C / -c user.useConfigOnly=true var GIT_COMMITTER_IDENT >/dev/null 2>&1 ||
   fail "git does not know who commits. Run git config --global user.name <name> and git config --global user.email <email>."
 
@@ -60,26 +57,22 @@ echo "All checks passed."
 
 echo ""
 echo "=== Step 1: Copying pareto to $TARGET_DIR ==="
+echo "From $(git -C "$PARETO_DIR" rev-parse --abbrev-ref HEAD) at $(git -C "$PARETO_DIR" log -1 --format='%h (%s)')"
 mkdir -p "$TARGET_DIR"
-
-COMMITTED_FILES="$(mktemp -d)"
-trap 'rm -rf "$COMMITTED_FILES"' EXIT
-git -C "$PARETO_DIR" archive HEAD | tar -x -C "$COMMITTED_FILES"
-rsync -a --exclude-from="$COMMITTED_FILES/.templateignore" \
-  "$COMMITTED_FILES/" "$TARGET_DIR/"
+git -C "$PARETO_DIR" archive HEAD | tar -x -C "$TARGET_DIR"
 
 echo "Copied $(find "$TARGET_DIR" -type f | wc -l | tr -d ' ') files."
 
 echo ""
 echo "=== Step 2: Giving the project its own name and purpose ==="
 
-awk '
+git -C "$PARETO_DIR" show HEAD:CLAUDE.md | awk '
   /^## / { in_purpose = ($0 == "## Purpose") }
   $0 == "## Purpose" {
     print "## Purpose\n\n<FILL_IN: in one or two sentences, what this app does and who it serves>\n"
   }
   !in_purpose
-' "$COMMITTED_FILES/CLAUDE.md" > "$TARGET_DIR/CLAUDE.md"
+' > "$TARGET_DIR/CLAUDE.md"
 
 cat > "$TARGET_DIR/README.md" <<README
 # $PROJECT_NAME
@@ -96,8 +89,8 @@ pnpm dev:start
 - From new project to first deploy: [docs/fork-guide.md](docs/fork-guide.md)
 README
 
-jq --arg name "$PROJECT_NAME" '.name = $name | .description = ""' \
-  "$COMMITTED_FILES/package.json" > "$TARGET_DIR/package.json"
+git -C "$PARETO_DIR" show HEAD:package.json |
+  jq --arg name "$PROJECT_NAME" '.name = $name | .description = ""' > "$TARGET_DIR/package.json"
 
 CONFIG_TOML="$TARGET_DIR/supabase/config.toml"
 sedi "s/project_id = \"pareto\"/project_id = \"$PROJECT_NAME\"/" "$CONFIG_TOML"

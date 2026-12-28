@@ -1,12 +1,5 @@
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import {
-  click,
-  close,
-  navigateAndReadLocation,
-  open,
-  waitForSelector,
-  waitForUrlContains,
-} from "./helpers/agent-browser";
+import { afterEach, describe, expect, it } from "vitest";
+import { click, close, open, waitForSelector, waitForUrlContains } from "./helpers/agent-browser";
 import { createAdminClient } from "./helpers/supabase-admin";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
@@ -17,19 +10,8 @@ const APP_URL = suiteAddress("APP_URL");
 const E2E_TEST_TIMEOUT_MS = 60_000;
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-async function assertAppReachable(): Promise<void> {
-  const res = await fetch(APP_URL, { method: "HEAD" });
-  if (!res.ok && res.status !== 405) {
-    throw new Error(`Dev server not reachable at ${APP_URL}. Run pnpm dev.`);
-  }
-}
-
 describe.skipIf(!RUN)("OTP confirm route E2E (/confirm)", () => {
   let createdUserId: string | null = null;
-
-  beforeAll(async () => {
-    await assertAppReachable();
-  });
 
   afterEach(async () => {
     await close().catch(() => undefined);
@@ -42,7 +24,8 @@ describe.skipIf(!RUN)("OTP confirm route E2E (/confirm)", () => {
   it(
     "missing params redirects to /error?reason=invalid-params",
     async () => {
-      const location = await navigateAndReadLocation(`${APP_URL}/confirm`);
+      await open(`${APP_URL}/confirm`);
+      const location = await waitForUrlContains("/error?");
       expect(location).toBe("/error?reason=invalid-params");
     },
     E2E_TEST_TIMEOUT_MS,

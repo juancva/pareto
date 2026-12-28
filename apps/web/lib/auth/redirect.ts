@@ -1,7 +1,6 @@
-import { appConfig } from "@/lib/config/app";
 import { RELOGIN_AUTH_ROUTES } from "@/lib/auth/routes";
 
-export const DEFAULT_AUTHENTICATED_ROUTE = appConfig.defaultAuthenticatedRoute;
+export const DEFAULT_AUTHENTICATED_ROUTE = "/portal";
 
 const NEVER_A_DESTINATION = [...RELOGIN_AUTH_ROUTES, "/logout"];
 

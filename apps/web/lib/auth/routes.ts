@@ -15,12 +15,7 @@ export const PUBLIC_AUTH_ROUTES: readonly string[] = [
 
 export const PUBLIC_ROUTES: readonly string[] = ["/", "/legal"];
 
-export const PUBLIC_FILES: readonly string[] = [
-  "/robots.txt",
-  "/sitemap.xml",
-  "/manifest.json",
-  "/llms.txt",
-];
+export const PUBLIC_FILES: readonly string[] = ["/robots.txt", "/sitemap.xml", "/manifest.json"];
 
 const PUBLIC_FILES_SET = new Set(PUBLIC_FILES);
 const PUBLIC_AUTH_ROUTES_SET = new Set(PUBLIC_AUTH_ROUTES);

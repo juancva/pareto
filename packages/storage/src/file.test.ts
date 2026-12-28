@@ -230,6 +230,14 @@ describe("uploadFile", () => {
     });
   });
 
+  it("sends the photo as it is when compressing makes it larger", async () => {
+    const larger = new File(["x".repeat(99)], "blob", { type: "image/webp" });
+    vi.mocked(imageCompression).mockResolvedValue(larger);
+    await uploadFile(makeJpegFile()).catch(() => undefined);
+
+    expect(mockInvoke.mock.calls[0]?.[1].body).toMatchObject({ mimeType: "image/jpeg" });
+  });
+
   it.each([
     ["upload_incomplete", "upload_incomplete"],
     ["not_found", "not_found"],
@@ -263,8 +271,8 @@ describe("uploadFile", () => {
       return outcome;
     }
 
-    it("tries again when the storage service was down", async () => {
-      expect(await uploadThrough(answer("503"), { error: null })).toMatchObject({
+    it.each(["503", "408", "429"])("tries again after a %s", async (status) => {
+      expect(await uploadThrough(answer(status), { error: null })).toMatchObject({
         fileId: FILE_ID,
       });
       expect(mockUploadToSignedUrl).toHaveBeenCalledTimes(2);

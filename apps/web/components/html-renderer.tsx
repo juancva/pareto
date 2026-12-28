@@ -1,5 +1,3 @@
-"use client";
-
 import { sanitizeHtml } from "@/lib/sanitize-html";
 import { cn } from "@repo/utils";
 

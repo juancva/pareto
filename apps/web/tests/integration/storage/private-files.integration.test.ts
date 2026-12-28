@@ -86,7 +86,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     expect(row.data).toMatchObject({
       file_name: UPLOAD.fileName,
       storage_path: path,
-      is_confirmed: true,
+      confirmed_at: expect.any(String),
     });
     const stored = await owner.storage.from("files").download(row.data.storage_path);
     expect(await stored.data?.text()).toBe(CONTENT);
@@ -120,7 +120,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
 
     expect(answers.map(({ error }) => error)).toEqual([null, null]);
     const { data: row } = await owner.from("user_files").select().eq("id", fileId).single();
-    expect(row).toMatchObject({ is_confirmed: true, storage_path: path });
+    expect(row).toMatchObject({ confirmed_at: expect.any(String), storage_path: path });
   });
 
   describe("the daily cleanup", () => {

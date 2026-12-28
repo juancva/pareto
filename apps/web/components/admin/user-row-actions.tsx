@@ -24,15 +24,19 @@ export function UserRowActions({ user, currentUserId, onAction }: Props) {
   return (
     <RowMenu about={user.email}>
       <DropdownMenuItem onSelect={() => onAction("edit", user)}>Edit user</DropdownMenuItem>
-      <ResetPasswordItem
+      <BlockableItem
+        label="Reset password"
         blockedBecause={resetBlockedBecause(user, currentUserId)}
         onSelect={() => onAction("reset-password", user)}
       />
       <DropdownMenuSeparator />
       {user.isActive ? (
-        <DropdownMenuItem className="text-destructive" onSelect={() => onAction("status", user)}>
-          Deactivate
-        </DropdownMenuItem>
+        <BlockableItem
+          label="Deactivate"
+          className="text-destructive"
+          blockedBecause={user.id === currentUserId ? "You cannot deactivate yourself" : null}
+          onSelect={() => onAction("status", user)}
+        />
       ) : (
         <DropdownMenuItem onSelect={() => onAction("status", user)}>Reactivate</DropdownMenuItem>
       )}
@@ -40,11 +44,20 @@ export function UserRowActions({ user, currentUserId, onAction }: Props) {
   );
 }
 
-type ResetPasswordItemProps = { blockedBecause: string | null; onSelect: () => void };
+type BlockableItemProps = {
+  label: string;
+  blockedBecause: string | null;
+  onSelect: () => void;
+  className?: string;
+};
 
-function ResetPasswordItem({ blockedBecause, onSelect }: ResetPasswordItemProps) {
+function BlockableItem({ label, blockedBecause, onSelect, className }: BlockableItemProps) {
   if (!blockedBecause) {
-    return <DropdownMenuItem onSelect={onSelect}>Reset password</DropdownMenuItem>;
+    return (
+      <DropdownMenuItem className={className} onSelect={onSelect}>
+        {label}
+      </DropdownMenuItem>
+    );
   }
   return (
     <TooltipProvider delayDuration={150}>
@@ -52,7 +65,7 @@ function ResetPasswordItem({ blockedBecause, onSelect }: ResetPasswordItemProps)
         <TooltipTrigger asChild>
           <span tabIndex={0} className="block">
             <DropdownMenuItem disabled aria-disabled="true" onSelect={(e) => e.preventDefault()}>
-              Reset password
+              {label}
             </DropdownMenuItem>
           </span>
         </TooltipTrigger>

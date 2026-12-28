@@ -1,18 +1,10 @@
-"use client";
-
 import { focusManager, onlineManager, type QueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { createClient } from "@repo/db";
 import { SESSION_ENDED, toAppError } from "@repo/db/errors";
 
 import { profileQueryOptions } from "../queries/profile";
 import { readForServerPage, SERVER_PAGE_REFRESH_MS } from "../reads/server-read";
 import { RECOVERY } from "./recovery-timing";
-
-export function useRefreshServerPage(): () => void {
-  const { refresh } = useRouter();
-  return refresh;
-}
 
 const LIGHT_ADDRESS = "/favicon.ico";
 

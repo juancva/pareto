@@ -7,13 +7,9 @@ import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { getClientIp } from "@/lib/security/client-ip";
 import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 
-function isFromThisSite(address: string | null): boolean {
-  if (!address) return false;
-  try {
-    return new URL(address).origin === new URL(env.NEXT_PUBLIC_SITE_URL).origin;
-  } catch {
-    return false;
-  }
+function originOf(address: string | null): string | null {
+  if (!address) return null;
+  return URL.canParse(address) ? new URL(address).origin : "unreadable";
 }
 
 async function endSession(requestHeaders: Headers): Promise<void> {
@@ -37,13 +33,14 @@ async function endSession(requestHeaders: Headers): Promise<void> {
 }
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
-  const origin = request.headers.get("origin");
-  const referer = request.headers.get("referer");
+  const origin = originOf(request.headers.get("origin"));
+  const referer = originOf(request.headers.get("referer"));
+  const thisSite = originOf(env.NEXT_PUBLIC_SITE_URL);
 
-  if ((origin || referer) && !isFromThisSite(origin) && !isFromThisSite(referer)) {
+  if ((origin || referer) && origin !== thisSite && referer !== thisSite) {
     void logVisitorError(request.headers, "auth.logout", "origin_mismatch", {
-      origin: String(origin).slice(0, 200),
-      referer: String(referer).slice(0, 200),
+      origin,
+      referer,
     });
     return NextResponse.json({ ok: false, error: "origin_mismatch" }, { status: 403 });
   }

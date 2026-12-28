@@ -10,7 +10,6 @@ export interface LegalPageInput {
   slug: LegalSlug;
   title: string;
   contentHtml: string;
-  isPublished: boolean;
   expectedUpdatedAt: string | null;
 }
 

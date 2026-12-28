@@ -9,7 +9,7 @@ const DESCRIPTION =
   "Next.js + Supabase boilerplate with auth, admin, observability, and the best practices serious apps need. Fork and start building today.";
 
 export const metadata: Metadata = {
-  title: TITLE,
+  title: { absolute: TITLE },
   description: DESCRIPTION,
   alternates: {
     canonical: "/",

@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import type { Control, UseFormReturn } from "react-hook-form";
 import { createClient } from "@repo/db";
 import { errorText, toAppError, type AppErrorCode } from "@repo/db/errors";
+import { isSignedInAs } from "@/lib/auth/is-signed-in-as";
 import { signUpCodeSchema, type SignUpCodeValues } from "@repo/validators";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { redeemSignUpCode } from "@/lib/auth/redeem-sign-up-code";
@@ -45,12 +46,6 @@ interface SignUpCodeStepProps {
   onFinished: () => void;
   onSessionLost: () => void;
   onChangeEmail: () => void;
-}
-
-async function isSignedInAs(userId: string): Promise<boolean> {
-  const { data, error } = await createClient().auth.getSession();
-  if (error) throw error;
-  return data.session?.user.id === userId;
 }
 
 export function SignUpCodeStep({

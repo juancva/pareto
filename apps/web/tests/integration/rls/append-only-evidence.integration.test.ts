@@ -31,7 +31,7 @@ describe.skipIf(!RUN)("evidence cannot be rewritten, even by service_role (integ
     {
       table: "user_consents",
       row: { document_type: "terms_of_service", document_version: randomUUID() },
-      change: { accepted: false },
+      change: { document_version: "tampered" },
     },
   ])("$table refuses UPDATE and DELETE", async ({ table, row, change }) => {
     const refused = { code: "42501", message: `permission denied for table ${table}` };

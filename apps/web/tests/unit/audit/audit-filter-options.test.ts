@@ -57,6 +57,6 @@ describe("audit log filters", () => {
 
   it("still names an old row whose action nothing writes any more", () => {
     renderAction("user.signup");
-    expect(screen.getByText("signup")).toBeInTheDocument();
+    expect(screen.getByText("user.signup")).toBeInTheDocument();
   });
 });

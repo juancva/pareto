@@ -4,7 +4,7 @@ Functions, policies, response shapes, sessions and realtime. Tables, function se
 
 ## 1. Data access goes through functions
 
-Every write from a client and every read that a screen shows is a `supabase.rpc()`. It checks who asks and does not expose the schema. `supabase.storage.from()` is the exception, for avatars, `app-assets` and signed uploads.
+Every write from a client and every read that a screen shows is a `supabase.rpc()`. It checks who asks and does not expose the schema. `supabase.storage.from()` is the exception, for avatars and signed uploads.
 
 Server code that uses the service role may also read one row by key to decide access, after its own access check. The owner approves the file and the table in `packages/hooks/src/reads/authorization-callers.ts`, and lint rejects any other table read in `apps/` and `packages/`.
 
@@ -18,7 +18,7 @@ Server code that uses the service role may also read one row by key to decide ac
 
 ## 2. RLS policy rules
 
-- **One policy for each operation**, never `FOR ALL`. Postgres joins two policies for the same operation with `OR`, so each one opens the table alone. Look at the existing ones first: `SELECT policyname, cmd, qual, with_check FROM pg_policies WHERE tablename = '<table>'`.
+- **A policy names its operation**, never `FOR ALL`, and an operation has one policy unless two groups of people need different rules. Postgres joins them with `OR`, so each one opens the table alone. Look at the existing ones first: `SELECT policyname, cmd, qual, with_check FROM pg_policies WHERE tablename = '<table>'`.
 - **Few and simple policies.** One that is too strict fails in silence: HTTP 200 and 0 rows. Test a user who may and one who may not: [testing-tooling.md](testing-tooling.md), "RLS and RPC tests".
 - **Wrap the actor in a `SELECT`:** `user_id = (SELECT public.get_my_actor_id())` runs once for each statement, and without the `SELECT` once for each row. Never use `auth.uid()`: it is the id of the login, not of the Profile, and `policy-rules.integration.test.ts` rejects it.
 - **Ask a helper function**, such as `is_admin()`, and never repeat its lookup in a policy.
@@ -40,14 +40,14 @@ Server code that uses the service role may also read one row by key to decide ac
 
 - Nobody inserts into `profiles`: the signup trigger creates the row. A user reads only their own row. Other members come from `get_organization_members()`, which returns only the columns a colleague may see.
 - Roles change only through `update_member_role()` and `update_user_app_role()`.
-- Nothing is stored in the `files` bucket without a `user_files` row, or the daily cleanup job deletes it after a day. A trigger keeps that row inside the folder of its owner. It is not a `CHECK ... NOT VALID`, because that also runs on every later update of an old row and would block the deletion of its user.
+- Nothing is stored in the `files` bucket without a `user_files` row, or the daily cleanup job deletes it after a day. A `CHECK` keeps that row inside the folder of its owner.
 - A folder in `avatars` is the id of its user. The same job deletes, after a day, each photo in such a folder that is not the current one of that user.
 
 ### Accepted risks
 
 Known, and left as they are on purpose. Look at them again when the condition changes.
 
-- **Avatars are public.** The `avatars` bucket serves `{user_id}/{uuid}.webp` to anyone who has the URL, so pages need no signed URLs. Never store identity documents, medical images or anything sensitive in it.
+- **Avatars are public.** The `avatars` bucket serves each photo to anyone who has the URL, so pages need no signed URLs. Never store identity documents, medical images or anything sensitive in it.
 - **Image content is checked only in the browser**, by its first bytes. The bucket checks the declared type and the size. Repeat the check on the server if other people download the files.
 - **A secret key sits in the Vault**, and in the `pg_net` queue until the daily storage cleanup is sent, so that job can call an Edge Function. Only roles that connect straight to the database read either one.
 - **The CSP allows `'unsafe-inline'` scripts.** Next.js needs it to hydrate until the app uses nonces. Until then `sanitizeHtml()` is what protects raw HTML: never render user HTML without it.
@@ -196,11 +196,10 @@ Copy a `who_hears_about_*` function and its triggers from `supabase/migrations/2
 - An error while sending never cancels a save, but a statement timeout does, because Postgres does not let a function catch it.
 - After a new release, a tab opened before it does not refresh its server parts until the person goes to another page or reloads. Its queries stay current.
 - A failure between the check and the refresh, or one that only the server sees, still loses unsaved text.
-- Hosted Realtime, and many people who reconnect together, are not measured.
 
 ## 7. Generated types
 
-After every migration run `pnpm supabase:gen:types` against the local database and commit what it writes: `packages/types/src/database.types.ts`, its copy for Edge Functions and the read map. CI fails when one differs from the migrations. Never edit them by hand, and take row types from `Database["public"]["Tables"]` instead of writing an interface.
+After every migration run `pnpm supabase:gen:types` against the local database and commit what it writes: `packages/types/src/database.types.ts`, its copy for Edge Functions and the read map. CI fails when one differs from the migrations. Never edit them by hand, and take row types from `Database["public"]["Tables"]`. Write an interface only for what an RPC returns as `Json`, such as `UserProfile`, with a Zod schema that checks it.
 
 **The read map** (`packages/hooks/src/reads/read-map.generated.ts`) says which tables each function that clients can call reads, found in the database catalog. Nobody declares it.
 

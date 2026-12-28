@@ -203,7 +203,17 @@ describe("how often a screen reads", () => {
 
   it("reads the admin users every minute", async () => {
     await signIn();
-    openScreen(() => useAdminUsers());
+    openScreen(() =>
+      useAdminUsers({
+        page: 1,
+        pageSize: 10,
+        search: "",
+        role: null,
+        status: null,
+        sortBy: "created_at",
+        sortDir: "desc",
+      }),
+    );
     await wait(2 * SECOND);
     supabase.reads = [];
     await wait(3 * MINUTE);

@@ -1,16 +1,7 @@
 import { createClient, type Session } from "@supabase/supabase-js";
 import { MAX_CHUNK_SIZE, createChunks } from "@supabase/ssr";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
-import { suiteAddress } from "../../../utils/suite-address";
-
-const SUPABASE_URL = suiteAddress("SUPABASE_URL");
-
-const PUBLISHABLE_KEY =
-  process.env.SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH";
-
-const SERVICE_ROLE_KEY =
-  process.env.SUPABASE_SERVICE_ROLE_KEY ??
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU";
+import { createAdminClient, SUPABASE_URL } from "../helpers/supabase-admin";
 
 const FIXTURE_PASSWORD = "Password123!";
 const BASE64_PREFIX = "base64-";
@@ -44,9 +35,7 @@ function base64UrlEncode(value: string): string {
 
 export async function provisionOAuthFixture(opts: FixtureOptions = {}): Promise<FixtureHandle> {
   const domain = opts.domain ?? "localhost";
-  const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  const admin = createAdminClient();
 
   const runId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const email = `oauth-fixture-${runId}@example.com`;
@@ -78,7 +67,7 @@ export async function provisionOAuthFixture(opts: FixtureOptions = {}): Promise<
       }
     }
 
-    const userClient = createClient(SUPABASE_URL, PUBLISHABLE_KEY, {
+    const userClient = createClient(SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY || "unset", {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const signin = await userClient.auth.signInWithPassword({ email, password: FIXTURE_PASSWORD });

@@ -18,7 +18,6 @@ const upsertLegalPageSchema = z.object({
   slug: z.enum(LEGAL_SLUGS),
   title: z.string().min(1).max(200),
   contentHtml: z.string().max(200_000),
-  isPublished: z.boolean(),
   expectedUpdatedAt: z.string().nullable().optional(),
 });
 
@@ -29,14 +28,14 @@ export async function upsertLegalPageAction(raw: unknown) {
     const input = parsed.data;
 
     const safeHtml = sanitizeLegalPageHtml(input.contentHtml);
-    if (input.isPublished && !hasVisibleText(safeHtml)) return actionFail("legal_page_empty");
+    if (!hasVisibleText(safeHtml)) return actionFail("legal_page_empty");
 
     const service = createServiceClient();
     const rpcArgs = {
       p_slug: input.slug,
       p_title: input.title,
       p_content_html: safeHtml,
-      p_is_published: input.isPublished,
+      p_is_published: true,
       p_expected_updated_at: input.expectedUpdatedAt ?? undefined,
       p_actor_id: profile.id,
     };
@@ -51,11 +50,7 @@ export async function upsertLegalPageAction(raw: unknown) {
       action: AUDIT_ACTIONS.LEGAL_PAGE_UPDATED,
       entityType: ENTITY_TYPES.LEGAL_PAGE,
       entityId: input.slug,
-      afterData: {
-        slug: input.slug,
-        title: input.title,
-        isPublished: input.isPublished,
-      },
+      afterData: { slug: input.slug, title: input.title },
     });
 
     return toLegalPage(parseReply(legalPageSchema, data, "upsert_legal_page"));

@@ -1,21 +1,29 @@
+import { useEffect } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
 import { ERROR_TEXT } from "@repo/db/errors";
-import { AvatarUploader } from "@/components/admin/avatar-uploader";
+import { AvatarUploader } from "@/components/avatar-uploader";
+import { useStagedAvatar, type StagedAvatar } from "@/lib/hooks/use-staged-avatar";
 
-const onFileStaged = vi.fn();
-const onAvatarRemoved = vi.fn();
+let staged: StagedAvatar;
 
-const uploader = (currentAvatarUrl: string | null) => (
-  <AvatarUploader
-    currentAvatarUrl={currentAvatarUrl}
-    firstName="Ada"
-    lastName="Lovelace"
-    onFileStaged={onFileStaged}
-    onAvatarRemoved={onAvatarRemoved}
-  />
-);
+function Uploader({ savedUrl }: { savedUrl: string | null }) {
+  const avatar = useStagedAvatar();
+  useEffect(() => {
+    staged = avatar.staged;
+  });
+  return (
+    <AvatarUploader
+      avatar={avatar}
+      savedUrl={savedUrl}
+      firstName="Ada"
+      lastName="Lovelace"
+      email="ada@example.com"
+    />
+  );
+}
+const uploader = (savedUrl: string | null) => <Uploader savedUrl={savedUrl} />;
 
 const png = (name: string) => new File(["png"], name, { type: "image/png" });
 
@@ -36,7 +44,7 @@ describe("AvatarUploader", () => {
   it("rejects an SVG, which can carry scripts", () => {
     render(uploader(null));
     choose(new File(["<svg onload='alert(1)'/>"], "a.svg", { type: "image/svg+xml" }));
-    expect(onFileStaged).not.toHaveBeenCalled();
+    expect(staged.kind).toBe("unchanged");
     expect(screen.getByRole("alert")).toHaveTextContent(ERROR_TEXT.image_invalid);
   });
 
@@ -45,12 +53,12 @@ describe("AvatarUploader", () => {
     const heavy = png("heavy.png");
     Object.defineProperty(heavy, "size", { value: 5 * 1024 * 1024 + 1 });
     choose(heavy);
-    expect(onFileStaged).not.toHaveBeenCalled();
+    expect(staged.kind).toBe("unchanged");
     expect(screen.getByRole("alert")).toHaveTextContent("5");
 
     choose(png("light.png"));
     expect(screen.getByRole("alert")).toBeEmptyDOMElement();
-    expect(onFileStaged).toHaveBeenCalledOnce();
+    expect(staged).toMatchObject({ kind: "new", previewUrl: "blob:light.png" });
   });
 
   it("offers to remove a chosen file, and frees each preview it replaces", () => {
@@ -66,7 +74,7 @@ describe("AvatarUploader", () => {
     expect(revoked()).toEqual(["blob:one.png"]);
 
     fireEvent.click(removeButton()!);
-    expect(onAvatarRemoved).toHaveBeenCalledOnce();
+    expect(staged.kind).toBe("removed");
     expect(removeButton()).toBeNull();
     expect(revoked()).toEqual(["blob:one.png", "blob:two.png"]);
 

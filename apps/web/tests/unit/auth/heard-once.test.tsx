@@ -6,7 +6,7 @@ vi.mock("@repo/db", () => ({
   createClient: () => ({
     auth: {
       onAuthStateChange: (listener: (event: string, session: unknown) => void) => {
-        listener("PASSWORD_RECOVERY", { user: {} });
+        listener("PASSWORD_RECOVERY", { user: { id: "user-1" } });
         return { data: { subscription: { unsubscribe: vi.fn() } } };
       },
       getSession: () => Promise.resolve({ data: { session: {} } }),

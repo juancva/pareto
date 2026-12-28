@@ -13,41 +13,29 @@ ON CONFLICT (id) DO UPDATE
 
 CREATE POLICY "Anyone can view app assets" ON storage.objects FOR SELECT
   USING (bucket_id = 'app-assets');
-CREATE POLICY "Admins can upload app assets" ON storage.objects FOR INSERT TO authenticated
-  WITH CHECK (bucket_id = 'app-assets' AND (SELECT public.is_admin()));
-CREATE POLICY "Admins can update app assets" ON storage.objects FOR UPDATE TO authenticated
-  USING (bucket_id = 'app-assets' AND (SELECT public.is_admin()))
-  WITH CHECK (bucket_id = 'app-assets' AND (SELECT public.is_admin()));
-CREATE POLICY "Admins can delete app assets" ON storage.objects FOR DELETE TO authenticated
-  USING (bucket_id = 'app-assets' AND (SELECT public.is_admin()));
 
 CREATE POLICY "User or admin can list avatars" ON storage.objects FOR SELECT TO authenticated
   USING (
     bucket_id = 'avatars'
-    AND (SELECT public.is_active_user())
     AND ((storage.foldername(name))[1] = (SELECT public.get_my_actor_id())::text OR (SELECT public.is_admin()))
   );
 CREATE POLICY "User or admin can upload avatar" ON storage.objects FOR INSERT TO authenticated
   WITH CHECK (
     bucket_id = 'avatars'
-    AND (SELECT public.is_active_user())
     AND ((storage.foldername(name))[1] = (SELECT public.get_my_actor_id())::text OR (SELECT public.is_admin()))
   );
 CREATE POLICY "User or admin can update avatar" ON storage.objects FOR UPDATE TO authenticated
   USING (
     bucket_id = 'avatars'
-    AND (SELECT public.is_active_user())
     AND ((storage.foldername(name))[1] = (SELECT public.get_my_actor_id())::text OR (SELECT public.is_admin()))
   )
   WITH CHECK (
     bucket_id = 'avatars'
-    AND (SELECT public.is_active_user())
     AND ((storage.foldername(name))[1] = (SELECT public.get_my_actor_id())::text OR (SELECT public.is_admin()))
   );
 CREATE POLICY "User or admin can delete avatar" ON storage.objects FOR DELETE TO authenticated
   USING (
     bucket_id = 'avatars'
-    AND (SELECT public.is_active_user())
     AND ((storage.foldername(name))[1] = (SELECT public.get_my_actor_id())::text OR (SELECT public.is_admin()))
   );
 
@@ -59,7 +47,6 @@ CREATE TABLE public.user_files (
   file_name    text        NOT NULL,
   file_size    bigint      NOT NULL,
   mime_type    text        NOT NULL,
-  is_confirmed boolean     NOT NULL DEFAULT false,
   confirmed_at timestamptz,
   created_at   timestamptz NOT NULL DEFAULT now(),
   created_by   uuid        REFERENCES public.profiles(id) ON DELETE SET NULL,
@@ -71,7 +58,7 @@ CREATE TABLE public.user_files (
 );
 
 CREATE INDEX idx_user_files_user_active ON public.user_files (user_id, created_at DESC) WHERE deleted_at IS NULL;
-CREATE INDEX idx_user_files_unconfirmed ON public.user_files (created_at) WHERE is_confirmed = false;
+CREATE INDEX idx_user_files_unconfirmed ON public.user_files (created_at) WHERE confirmed_at IS NULL;
 
 CREATE TRIGGER set_updated_at BEFORE UPDATE ON public.user_files
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -82,7 +69,6 @@ CREATE POLICY user_files_select ON public.user_files FOR SELECT TO authenticated
   USING (
     user_id = (SELECT public.get_my_actor_id())
     AND deleted_at IS NULL
-    AND (SELECT public.is_active_user())
   );
 GRANT SELECT ON public.user_files TO authenticated;
 GRANT ALL ON public.user_files TO service_role;
@@ -91,7 +77,6 @@ CREATE POLICY files_select ON storage.objects FOR SELECT TO authenticated
   USING (
     bucket_id = 'files'
     AND (storage.foldername(name))[1] = (SELECT public.get_my_actor_id())::text
-    AND (SELECT public.is_active_user())
     AND EXISTS (
       SELECT 1
       FROM public.user_files AS file
@@ -169,7 +154,7 @@ BEGIN
       USING ERRCODE = 'P0002';
   END IF;
 
-  IF v_file.is_confirmed THEN
+  IF v_file.confirmed_at IS NOT NULL THEN
     RETURN json_build_object('confirmed', true, 'was_idempotent', true);
   END IF;
 
@@ -186,8 +171,7 @@ BEGIN
   END IF;
 
   UPDATE public.user_files
-     SET is_confirmed = true,
-         confirmed_at = now(),
+     SET confirmed_at = now(),
          updated_by   = v_uid
    WHERE id = p_file_id;
 
@@ -220,7 +204,6 @@ BEGIN
    WHERE id = p_file_id
      AND user_id = v_uid
      AND deleted_at IS NULL
-     AND starts_with(storage_path, v_uid::text || '/')
   RETURNING bucket, storage_path
     INTO v_bucket, v_path;
 
@@ -286,7 +269,7 @@ BEGIN
        SET deleted_at = pg_catalog.now(),
            deleted_by = NULL
      WHERE uf.deleted_at IS NULL
-       AND uf.is_confirmed = false
+       AND uf.confirmed_at IS NULL
        AND uf.created_at < pg_catalog.now() - INTERVAL '24 hours'
     RETURNING uf.id
   )

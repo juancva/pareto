@@ -14,14 +14,12 @@ export interface TestPerson {
 export async function createSignedInPerson(
   service: SupabaseClient,
   label: string,
-  userMetadata: Record<string, string> = {},
 ): Promise<TestPerson> {
   const email = `${label}-${randomUUID()}@example.com`;
   const created = await service.auth.admin.createUser({
     email,
     password_hash: LOW_COST_HASH_OF_PASSWORD,
     email_confirm: true,
-    user_metadata: userMetadata,
   });
   if (created.error) throw new Error(`createUser failed: ${created.error.message}`);
   const client = createClient(

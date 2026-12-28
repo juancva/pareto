@@ -1,4 +1,13 @@
-import { expect, expectTypeOf, it } from "vitest";
+import { createElement, type ReactNode } from "react";
+import {
+  dehydrate,
+  hydrate,
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from "@tanstack/react-query";
+import { renderHook } from "@testing-library/react";
+import { expect, expectTypeOf, it, vi } from "vitest";
 import type { DbClient } from "@repo/db/types";
 
 import * as entry from "../src/index";
@@ -37,6 +46,23 @@ it("takes the name of a read and refuses a gate and a write, by type", () => {
 it("passes on whether the query is enabled", () => {
   expect(entry.myOrganizationsQueryOptions(client, { enabled: false }).enabled).toBe(false);
   expect(entry.myInvitationQueryOptions(client, "c0de", { enabled: false }).enabled).toBe(false);
+});
+
+it("does not read again in the browser what the server read a moment before", async () => {
+  const rpc = vi.fn(async () => ({ data: [], error: null }));
+  const server = new QueryClient();
+  await server.prefetchQuery(entry.myOrganizationsQueryOptions({ rpc } as never));
+  const browser = new QueryClient();
+  hydrate(browser, dehydrate(server));
+  const { result } = renderHook(
+    () => useQuery(entry.myOrganizationsQueryOptions({ rpc } as never)),
+    {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(QueryClientProvider, { client: browser }, children),
+    },
+  );
+  expect(result.current.data).toEqual([]);
+  expect(rpc).toHaveBeenCalledOnce();
 });
 
 it("keeps the map, the exceptions, the factory and the connection out of the entry point", () => {

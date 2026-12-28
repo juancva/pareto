@@ -2,17 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-const { flags, setFlagAction } = vi.hoisted(() => ({ flags: vi.fn(), setFlagAction: vi.fn() }));
+const { settings, upsert } = vi.hoisted(() => ({ settings: vi.fn(), upsert: vi.fn() }));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useNotificationFlags: flags,
+  useAppSettings: settings,
 }));
 vi.mock("@repo/db", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
-vi.mock("@/lib/actions/notification-flags", () => ({
-  updateNotificationFlagAction: setFlagAction,
-}));
+vi.mock("@/lib/actions/app-settings", () => ({ upsertAppSettingAction: upsert }));
 
 import { AppError, ERROR_TEXT } from "@repo/db/errors";
 import { NotificationsTabContent } from "@/components/admin/settings-tabs/notifications-tab";
@@ -25,6 +23,9 @@ const renderTab = () =>
     </QueryClientProvider>,
   );
 
+const welcomeEmail = (value: boolean) => [
+  { key: "email_welcome_enabled", value, updatedAt: "version-1" },
+];
 const welcome = () => screen.getByRole("switch", { name: "Welcome email" });
 
 beforeEach(() => vi.clearAllMocks());
@@ -32,16 +33,17 @@ beforeEach(() => vi.clearAllMocks());
 describe("NotificationsTabContent", () => {
   it("locks the switch only while its change is being saved", async () => {
     const saving = Promise.withResolvers<unknown>();
-    setFlagAction.mockReturnValue(saving.promise);
-    flags.mockReturnValue({ data: { email_welcome_enabled: false }, isLoading: false });
+    upsert.mockReturnValue(saving.promise);
+    settings.mockReturnValue({ data: welcomeEmail(false), isLoading: false });
     renderTab();
 
     expect(welcome()).not.toBeChecked();
     fireEvent.click(welcome());
     await waitFor(() => expect(welcome()).toBeDisabled());
-    expect(setFlagAction).toHaveBeenCalledExactlyOnceWith({
+    expect(upsert).toHaveBeenCalledExactlyOnceWith({
       key: "email_welcome_enabled",
       value: true,
+      expectedUpdatedAt: "version-1",
     });
 
     saving.resolve(actionOk(null));
@@ -49,7 +51,7 @@ describe("NotificationsTabContent", () => {
   });
 
   it("shows the emails that cannot be turned off as on and locked", () => {
-    flags.mockReturnValue({ data: { email_welcome_enabled: true }, isLoading: false });
+    settings.mockReturnValue({ data: welcomeEmail(true), isLoading: false });
     renderTab();
     for (const name of ["Password reset", "Magic link sign-in"]) {
       expect(screen.getByRole("switch", { name })).toBeChecked();
@@ -64,7 +66,7 @@ describe("NotificationsTabContent", () => {
     ["while it loads", { error: null, isLoading: true }],
     ["when it fails", { error: new AppError("network"), isLoading: false }],
   ])("shows no switch %s", (_name, state) => {
-    flags.mockReturnValue({ data: undefined, ...state });
+    settings.mockReturnValue({ data: undefined, ...state });
     renderTab();
     expect(screen.queryByRole("switch")).toBeNull();
     expect(screen.queryAllByRole("alert")).toHaveLength(state.error ? 1 : 0);
@@ -72,8 +74,8 @@ describe("NotificationsTabContent", () => {
 
   it("keeps the switches when a refresh fails, and offers to retry", () => {
     const refetch = vi.fn();
-    flags.mockReturnValue({
-      data: { email_welcome_enabled: true },
+    settings.mockReturnValue({
+      data: welcomeEmail(true),
       error: new AppError("network"),
       refetch,
     });

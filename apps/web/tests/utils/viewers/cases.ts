@@ -58,7 +58,6 @@ export const READ_CALLS: Record<string, readonly string[]> = {
   ),
   get_my_organizations: ["get_my_organizations()"],
   get_my_profile: ["get_my_profile()"],
-  get_notification_flags: ["get_notification_flags()"],
   get_organization_invitations: ["north", "south"].map(
     (name) => `get_organization_invitations(${id(name)})`,
   ),

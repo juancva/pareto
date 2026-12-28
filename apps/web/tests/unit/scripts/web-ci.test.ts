@@ -19,7 +19,7 @@ const ROOT = join(__dirname, "../../../../..");
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
 
 const { on, jobs } = parse(read(".github/workflows/web-ci.yml")) as {
-  on: { push: { "paths-ignore": string[] } };
+  on: { pull_request: { types?: string[] }; push: { "paths-ignore": string[] } };
   jobs: Record<string, Job>;
 };
 const needsOf = (id: string) => [jobs[id]?.needs ?? []].flat();
@@ -203,13 +203,17 @@ describe("Web CI", () => {
     });
   });
 
+  it("does not start again when only the text of a pull request changes", () => {
+    expect(on.pull_request.types ?? []).not.toContain("edited");
+  });
+
   it.each([
     ["apps/second/app/page.tsx", true],
     ["tsconfig.json", true],
     [".husky/pre-commit", true],
     ["a-config-nobody-has-written-yet.json", true],
     ["CLAUDE.md", true],
-    ["docs/operations-sop/pre-fork-security-checklist.md", true],
+    ["docs/operations-sop/first-deploy-checklist.md", true],
     ["docs/standards/database.md", false],
     ["GLOSSARY.md", false],
   ])("on a push that changes only %s, runs: %s", (file, runs) => {

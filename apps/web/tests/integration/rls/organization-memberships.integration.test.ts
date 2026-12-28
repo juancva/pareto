@@ -194,6 +194,34 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
     expect((await remove(ana, benOrg, third)).error).toBeNull();
   });
 
+  it("lets who manages it end the membership of a deactivated person before they return", async () => {
+    const [paused, member] = [await createUser("paused"), await createUser("member")];
+    await setMembership(service, benOrg, paused.id, "admin");
+    await setMembership(service, benOrg, member.id, "member");
+    expect((await pause(paused)).error).toBeNull();
+
+    const seenBy = async (viewer: TestPerson) => {
+      const { data } = await viewer.client.rpc("get_organization_members", { p_org_id: benOrg });
+      return data.data.find(({ id }: { id: string }) => id === paused.id);
+    };
+    expect(await seenBy(member)).toBeUndefined();
+    expect(await seenBy(ben)).toMatchObject({ org_role: "admin", is_active: false });
+    const invited = await ben.client.rpc("invite_to_organization", {
+      p_org_id: benOrg,
+      p_email: paused.email,
+      p_org_role: "member",
+    });
+    expect(invited.error?.code).toBe("INV03");
+
+    expect((await remove(ben, benOrg, paused)).error).toBeNull();
+    const back = await service
+      .from("profiles")
+      .update({ is_active: true, deactivated_at: null })
+      .eq("id", paused.id);
+    expect(back.error).toBeNull();
+    expect(await visibleOrganizations(paused)).toEqual([]);
+  });
+
   it("refuses every way for the last active owner to go, even alone", async () => {
     expect((await remove(ben, benOrg, ben)).error?.code).toBe(NEEDS_OWNER);
     expect((await changeRole(ben, benOrg, ben, "member")).error?.code).toBe(NEEDS_OWNER);

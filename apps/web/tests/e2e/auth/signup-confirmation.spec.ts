@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { createClient, type User } from "@supabase/supabase-js";
 import {
   open,
@@ -9,7 +9,7 @@ import {
   check,
   clickButton,
   close,
-  evalJs,
+  waitForText,
 } from "./helpers/agent-browser";
 import { getEmailCode } from "./helpers/mailpit";
 import { consentsOf, publishedVersions } from "./helpers/legal-consent";
@@ -26,28 +26,10 @@ const E2E_TEST_TIMEOUT_MS = 90_000;
 
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-async function assertAppReachable(): Promise<void> {
-  try {
-    const res = await fetch(APP_URL, { method: "HEAD" });
-    if (!res.ok && res.status !== 405) {
-      throw new Error(`HEAD ${APP_URL} returned ${res.status}`);
-    }
-  } catch (err) {
-    throw new Error(
-      `Dev server not reachable at ${APP_URL}. Run \`pnpm dev\` and retry.\n` +
-        `Underlying error: ${(err as Error).message}`,
-    );
-  }
-}
-
-describe.skipIf(!RUN)("Signup confirmation E2E (TC004)", () => {
+describe.skipIf(!RUN)("Signup confirmation E2E", () => {
   let createdUserId: string | null = null;
 
   const adminClient = createAdminClient();
-
-  beforeAll(async () => {
-    await assertAppReachable();
-  });
 
   afterEach(async () => {
     await close().catch(() => undefined);
@@ -92,9 +74,7 @@ describe.skipIf(!RUN)("Signup confirmation E2E (TC004)", () => {
 
       await fill("input[name=code]", code === "000000" ? "111111" : "000000");
       await clickButton("Confirm email");
-      await expect
-        .poll(() => evalJs("document.body.innerText"), { timeout: 15_000, interval: 300 })
-        .toContain("That code is wrong or expired");
+      await waitForText("That code is wrong or expired");
 
       await fill("input[name=code]", code);
       await clickButton("Confirm email");
@@ -152,9 +132,7 @@ describe.skipIf(!RUN)("Signup confirmation E2E (TC004)", () => {
       await check("#terms");
       await click("button[type=submit]");
 
-      await expect
-        .poll(() => evalJs("document.body.innerText"), { timeout: 15_000, interval: 300 })
-        .toContain("Too many codes were sent to this address");
+      await waitForText("Too many codes were sent to this address");
     },
     E2E_TEST_TIMEOUT_MS,
   );

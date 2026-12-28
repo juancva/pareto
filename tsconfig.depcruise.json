@@ -1,46 +1,10 @@
 {
-  "$schema": "https://json.schemastore.org/tsconfig",
-  "comment": "Standalone tsconfig for dependency-cruiser. Inlines the @repo/config chain so depcruise does not need to resolve workspace packages during config loading. NOT used for compilation.",
   "compilerOptions": {
-    "target": "ES2017",
-    "lib": ["esnext", "dom", "dom.iterable"],
-    "allowJs": true,
-    "skipLibCheck": true,
-    "strict": true,
-    "forceConsistentCasingInFileNames": true,
-    "noEmit": true,
-    "esModuleInterop": true,
     "module": "esnext",
     "moduleResolution": "bundler",
-    "resolveJsonModule": true,
-    "isolatedModules": true,
     "jsx": "react-jsx",
-    "incremental": false,
     "paths": {
-      "@/*": ["./apps/web/*"],
-      "@repo/db": ["./packages/db/src/client.ts"],
-      "@repo/db/*": ["./packages/db/src/*"],
-      "@repo/hooks": ["./packages/hooks/src/index.ts"],
-      "@repo/hooks/*": ["./packages/hooks/src/*"],
-      "@repo/types": ["./packages/types/src/index.ts"],
-      "@repo/types/*": ["./packages/types/src/*"],
-      "@repo/utils": ["./packages/utils/src/index.ts"],
-      "@repo/utils/*": ["./packages/utils/src/*"],
-      "@repo/validators": ["./packages/validators/src/index.ts"],
-      "@repo/validators/*": ["./packages/validators/src/*"],
-      "@repo/storage": ["./packages/storage/src/index.ts"],
-      "@repo/storage/*": ["./packages/storage/src/*"]
+      "@/*": ["./apps/web/*"]
     }
-  },
-  "include": ["apps/**/*.ts", "apps/**/*.tsx", "packages/**/*.ts", "packages/**/*.tsx"],
-  "exclude": [
-    "node_modules",
-    "**/.next/**",
-    "**/dist/**",
-    "**/*.test.ts",
-    "**/*.test.tsx",
-    "**/*.spec.ts",
-    "**/*.spec.tsx",
-    "supabase/functions"
-  ]
+  }
 }

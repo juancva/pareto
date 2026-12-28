@@ -108,7 +108,7 @@ const passwordResetInputSchema = z.object({
 
 export async function generateRecoveryLinkAction(
   rawInput: unknown,
-): Promise<ActionResult<{ actionLink: string }>> {
+): Promise<ActionResult<{ actionLink: string; email: string }>> {
   const attempt = {
     attemptedAction: ATTEMPTED.recoveryLink,
     schema: passwordResetInputSchema,
@@ -136,7 +136,7 @@ export async function generateRecoveryLinkAction(
     const confirmUrl = new URL("/confirm", env.NEXT_PUBLIC_SITE_URL);
     confirmUrl.searchParams.set("token_hash", data.properties.hashed_token);
     confirmUrl.searchParams.set("type", "recovery");
-    return { actionLink: confirmUrl.toString() };
+    return { actionLink: confirmUrl.toString(), email: user.email };
   });
 }
 

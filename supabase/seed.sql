@@ -5,12 +5,8 @@ VALUES
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO app_settings (key, value, description, value_type, is_public)
-VALUES
-  ('app_name',      '"Pareto"'::jsonb,          'Application display name',  'string', true),
-  ('support_email', '"support@example.com"'::jsonb, 'Support contact email',    'string', true),
-  ('postal_address', '""'::jsonb, 'Physical mailing address for email footers (CAN-SPAM compliance). Empty = omit footer address.',               'string', true),
-  ('auth_magic_link_enabled', 'true'::jsonb, 'Whether the login page offers magic-link (passwordless) sign-in.', 'boolean', true)
-ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, description = EXCLUDED.description;
+VALUES ('support_email', '"support@example.com"'::jsonb, 'Support contact email', 'string', true)
+ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
 
 SET session_replication_role = 'replica';
 

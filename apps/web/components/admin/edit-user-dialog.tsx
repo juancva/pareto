@@ -42,7 +42,7 @@ interface OpenEditUserDialogProps {
 }
 
 function OpenEditUserDialog({ user, isSelf, onClose }: OpenEditUserDialogProps) {
-  const { form, focusRefusedEmail, setAvatar, submit, isSaving, ...email } = useEditUserForm(
+  const { form, focusRefusedEmail, avatar, submit, isSaving, ...email } = useEditUserForm(
     user,
     onClose,
   );
@@ -64,7 +64,9 @@ function OpenEditUserDialog({ user, isSelf, onClose }: OpenEditUserDialogProps) 
 
           <Form {...form}>
             <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-              <EditUserFields user={user} isSelf={isSelf} onAvatarChange={setAvatar} />
+              <fieldset disabled={isSaving} className="flex min-w-0 flex-col gap-4">
+                <EditUserFields user={user} isSelf={isSelf} avatar={avatar} />
+              </fieldset>
               <FormAlert message={form.formState.errors.root?.message} />
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>

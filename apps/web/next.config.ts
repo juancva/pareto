@@ -37,19 +37,13 @@ const securityHeaders = [
     key: "Content-Security-Policy",
     value: (() => {
       const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-      const connectSrc = ["'self'", "https://*.supabase.co", "wss://*.supabase.co"];
+      const connectSrc = ["'self'", supabaseUrl, supabaseUrl.replace(/^http/, "ws")];
       const scriptSrc = [
         "'self'",
         "'unsafe-inline'",
         ...(process.env.NODE_ENV === "development" ? ["'unsafe-eval'"] : []),
       ];
-      const imgSrc = ["'self'", "data:", "blob:", "https://*.supabase.co"];
-
-      if (supabaseUrl && !supabaseUrl.includes(".supabase.co")) {
-        connectSrc.push(supabaseUrl);
-        connectSrc.push(supabaseUrl.replace(/^http/, "ws"));
-        imgSrc.push(supabaseUrl);
-      }
+      const imgSrc = ["'self'", "data:", "blob:", supabaseUrl];
 
       const posthog = readPostHogConfig();
       if (posthog) {

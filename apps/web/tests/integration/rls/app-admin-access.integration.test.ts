@@ -61,7 +61,7 @@ describe.skipIf(!RUN)("who is an App Admin and who is active (integration)", () 
 
   it("answers with the state of the Profile, not only its role", async () => {
     const answers = async ({ client }: TestPerson) => [
-      (await client.rpc("is_active_user")).data,
+      (await client.rpc("get_my_actor_id")).data !== null,
       (await client.rpc("is_admin")).data,
     ];
     expect(await answers(admin)).toEqual([true, true]);

@@ -1,10 +1,16 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 
 const REPO_ROOT = resolve(__dirname, "../../../..");
 
 const SUPABASE_SUITES = ["E2E", "SUPABASE_INTEGRATION"];
 const WRITTEN_BY_SUPABASE_SUITES = ["SUPABASE_URL", "MAILPIT_URL"];
+const KEYS = {
+  SUPABASE_PUBLISHABLE_KEY: "PUBLISHABLE_KEY",
+  SUPABASE_SERVICE_ROLE_KEY: "SECRET_KEY",
+};
+
+type Env = Record<string, string | undefined>;
 
 const comparable = (address: string) =>
   address.replace("//localhost:", "//127.0.0.1:").replace(/\/$/, "");
@@ -17,20 +23,36 @@ function assertOwnAddress(name: string, inherited: string, own: string): void {
   );
 }
 
-export function setLocalAddresses(
-  env: Record<string, string | undefined> = process.env,
-  checkout = REPO_ROOT,
-): void {
+function setLocalKeys(env: Env, checkout: string): void {
+  if (Object.keys(KEYS).every((name) => env[name])) return;
+  const status = spawnSync("supabase", ["status", "-o", "env"], {
+    cwd: checkout,
+    encoding: "utf8",
+  });
+  for (const [name, nameInSupabase] of Object.entries(KEYS)) {
+    env[name] ||= new RegExp(`^${nameInSupabase}="?([^"\\n]+)`, "m").exec(status.stdout ?? "")?.[1];
+    if (!env[name]) {
+      throw new Error(
+        "The local Supabase of this checkout gave no keys. Run pnpm dev:start first.",
+      );
+    }
+  }
+}
+
+export function setLocalAddresses(env: Env = process.env, checkout = REPO_ROOT): void {
   const script = resolve(checkout, "scripts/local-ports.sh");
   const usesSupabase = SUPABASE_SUITES.some((flag) => env[flag] === "1");
+  const written =
+    env.E2E === "1" ? [...WRITTEN_BY_SUPABASE_SUITES, "APP_URL"] : WRITTEN_BY_SUPABASE_SUITES;
   const args = usesSupabase ? [script, "--own-database"] : [script];
   const output = execFileSync("bash", args, { encoding: "utf8", stdio: "pipe" });
   for (const [, name, value] of output.matchAll(/^(\w+)=(.+)$/gm)) {
     if (!name || !value) continue;
     const inherited = env[name];
-    if (inherited && usesSupabase && WRITTEN_BY_SUPABASE_SUITES.includes(name)) {
+    if (inherited && usesSupabase && written.includes(name)) {
       assertOwnAddress(name, inherited, value);
     }
     env[name] ??= value;
   }
+  if (usesSupabase) setLocalKeys(env, checkout);
 }

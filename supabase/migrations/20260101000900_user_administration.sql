@@ -16,10 +16,7 @@ DECLARE
   v_users    json;
   v_max_page int;
 BEGIN
-  IF NOT public.is_admin() THEN
-    RAISE EXCEPTION 'Access denied'
-      USING ERRCODE = '42501';
-  END IF;
+  PERFORM public.require_admin();
 
   IF p_role IS NOT NULL AND p_role NOT IN ('admin', 'standard') THEN
     RAISE EXCEPTION 'Invalid role filter: %. Allowed: admin, standard', p_role
@@ -156,15 +153,13 @@ DECLARE
   v_after          public.profiles;
   v_changed_fields text[];
 BEGIN
-  IF NOT public.is_admin() THEN
-    RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
-  END IF;
+  PERFORM public.require_admin();
 
   v_actor_id := public.get_my_actor_id();
 
   p_first_name := TRIM(p_first_name);
   p_last_name  := TRIM(p_last_name);
-  PERFORM public.assert_profile_fields(p_first_name, p_last_name, p_avatar_url);
+  PERFORM public.assert_profile_fields(p_user_id, p_first_name, p_last_name, p_avatar_url);
 
   SELECT * INTO v_before
   FROM public.profiles
@@ -239,15 +234,30 @@ BEGIN
   FOR UPDATE;
 
   SELECT array_agg(id) INTO v_admins
-  FROM public.profiles
-  WHERE app_role = 'admin' AND is_active AND deleted_at IS NULL
-    AND identity_private.usable_supabase_subject(id) IS NOT NULL;
+  FROM public.active_admin_ids() id
+  WHERE identity_private.usable_supabase_subject(id) IS NOT NULL;
 
   RETURN v_admins IS NOT DISTINCT FROM ARRAY[p_user_id];
 END;
 $$;
 COMMENT ON FUNCTION public.is_last_active_admin(uuid) IS 'Locks the active admins, so that two demotions at once cannot both pass. An admin whose login cannot be used does not count as another one.';
 GRANT EXECUTE ON FUNCTION public.is_last_active_admin(uuid) TO service_role;
+
+CREATE FUNCTION identity_private.clear_login_tokens(p_subject uuid)
+RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path = ''
+AS $$
+  UPDATE auth.users
+  SET confirmation_token = '',
+      recovery_token = '',
+      email_change_token_current = '',
+      email_change_token_new = '',
+      phone_change_token = '',
+      reauthentication_token = ''
+  WHERE id = p_subject;
+  DELETE FROM auth.one_time_tokens WHERE user_id = p_subject;
+$$;
+COMMENT ON FUNCTION identity_private.clear_login_tokens(uuid) IS 'Cancels the pending email links and codes of a login. Supabase Auth checks a link in auth.one_time_tokens and a typed code in auth.users, so both are cleared, the user row first to wait for a code being issued. confirmation_sent_at stays, because clear_unproved_password() reads it.';
 
 CREATE FUNCTION public.update_user_app_role(p_user_id uuid, p_new_role text, p_expected_updated_at timestamptz)
 RETURNS json
@@ -259,9 +269,7 @@ DECLARE
   v_target_current_role text;
   v_updated_at          timestamptz;
 BEGIN
-  IF NOT public.is_admin() THEN
-    RAISE EXCEPTION 'Access denied' USING ERRCODE = '42501';
-  END IF;
+  PERFORM public.require_admin();
 
   IF p_new_role IS NULL OR p_new_role NOT IN ('admin', 'standard') THEN
     RAISE EXCEPTION 'Invalid role: %. Allowed: admin, standard', p_new_role
@@ -281,9 +289,7 @@ BEGIN
   WHERE id = p_user_id AND deleted_at IS NULL
   FOR UPDATE;
 
-  IF NOT public.is_admin() THEN
-    RAISE EXCEPTION 'Access denied' USING ERRCODE = '42501';
-  END IF;
+  PERFORM public.require_admin();
 
   IF v_target_current_role IS NULL THEN
     RAISE EXCEPTION 'User not found' USING ERRCODE = 'P0002';
@@ -293,6 +299,10 @@ BEGIN
     RAISE EXCEPTION 'concurrent_modification'
       USING ERRCODE = '40001',
             DETAIL = json_build_object('current_updated_at', v_updated_at)::text;
+  END IF;
+
+  IF v_target_current_role = p_new_role THEN
+    RETURN json_build_object('id', p_user_id, 'app_role', p_new_role, 'updated_at', v_updated_at);
   END IF;
 
   PERFORM set_config('app.bypass_columns', 'app_role', true);
@@ -307,15 +317,7 @@ BEGIN
 
   IF p_new_role = 'admin' THEN
     v_subject := identity_private.supabase_subject(p_user_id);
-    UPDATE auth.users
-    SET confirmation_token = '',
-        recovery_token = '',
-        email_change_token_current = '',
-        email_change_token_new = '',
-        phone_change_token = '',
-        reauthentication_token = ''
-    WHERE id = v_subject;
-    DELETE FROM auth.one_time_tokens WHERE user_id = v_subject;
+    PERFORM identity_private.clear_login_tokens(v_subject);
   END IF;
 
   INSERT INTO public.audit_logs (
@@ -332,7 +334,7 @@ BEGIN
   RETURN json_build_object('id', p_user_id, 'app_role', p_new_role, 'updated_at', v_updated_at);
 END;
 $$;
-COMMENT ON FUNCTION public.update_user_app_role(uuid, text, timestamptz) IS 'Changes the app role of a user and writes the audit row itself, because log_audit_event rejects authenticated callers. App admin only. It raises 40001 when the profile changed after the admin loaded it. A new admin starts without pending email links or codes: Supabase Auth checks a link in auth.one_time_tokens and a typed code in auth.users, so both are cleared, the user row first to wait for a code being issued. confirmation_sent_at stays, because clear_unproved_password() reads it.';
+COMMENT ON FUNCTION public.update_user_app_role(uuid, text, timestamptz) IS 'Changes the app role of a user and writes the audit row itself, because log_audit_event rejects authenticated callers. App admin only. It raises 40001 when the profile changed after the admin loaded it. A new admin starts without pending email links or codes. The role that the user already has changes nothing.';
 GRANT EXECUTE ON FUNCTION public.update_user_app_role(uuid, text, timestamptz) TO authenticated, service_role;
 
 CREATE FUNCTION public.deactivate_user(p_user_id uuid)
@@ -343,16 +345,10 @@ DECLARE
   v_subject uuid;
   v_current_state record;
 BEGIN
-  IF NOT public.is_admin() THEN
-    RAISE EXCEPTION 'Access denied'
-      USING ERRCODE = '42501';
-  END IF;
+  PERFORM public.require_admin();
 
   PERFORM public.lock_organizations_of(p_user_id);
-  IF NOT public.is_admin() THEN
-    RAISE EXCEPTION 'Access denied'
-      USING ERRCODE = '42501';
-  END IF;
+  PERFORM public.require_admin();
 
   SELECT id, is_active
   INTO v_current_state
@@ -391,15 +387,7 @@ BEGIN
   PERFORM set_config('app.bypass_columns', '', true);
 
   v_subject := identity_private.supabase_subject(p_user_id);
-  UPDATE auth.users
-  SET confirmation_token = '',
-      recovery_token = '',
-      email_change_token_current = '',
-      email_change_token_new = '',
-      phone_change_token = '',
-      reauthentication_token = ''
-  WHERE id = v_subject;
-  DELETE FROM auth.one_time_tokens WHERE user_id = v_subject;
+  PERFORM identity_private.clear_login_tokens(v_subject);
   DELETE FROM auth.sessions WHERE user_id = v_subject;
 
   INSERT INTO public.audit_logs (
@@ -427,10 +415,7 @@ DECLARE
   v_current_state record;
   v_subject uuid;
 BEGIN
-  IF NOT public.is_admin() THEN
-    RAISE EXCEPTION 'Access denied'
-      USING ERRCODE = '42501';
-  END IF;
+  PERFORM public.require_admin();
 
   IF p_user_id = (SELECT public.get_my_actor_id()) THEN
     RAISE EXCEPTION 'Cannot reactivate yourself'
@@ -438,10 +423,7 @@ BEGIN
   END IF;
 
   PERFORM public.lock_organizations_of(p_user_id);
-  IF NOT public.is_admin() THEN
-    RAISE EXCEPTION 'Access denied'
-      USING ERRCODE = '42501';
-  END IF;
+  PERFORM public.require_admin();
 
   SELECT id, is_active
   INTO v_current_state
@@ -502,18 +484,12 @@ BEGIN
   END IF;
   UPDATE auth.users SET encrypted_password = '' WHERE id = v_subject;
   UPDATE auth.users
-  SET confirmation_token = '',
-      recovery_token = '',
-      email_change = '',
-      email_change_token_current = '',
-      email_change_token_new = '',
-      email_change_confirm_status = 0,
-      phone_change_token = '',
-      reauthentication_token = ''
+  SET email_change = '',
+      email_change_confirm_status = 0
   WHERE id = v_subject;
+  PERFORM identity_private.clear_login_tokens(v_subject);
   DELETE FROM auth.identities
   WHERE user_id = v_subject AND provider NOT IN ('email', 'phone');
-  DELETE FROM auth.one_time_tokens WHERE user_id = v_subject;
   DELETE FROM auth.sessions WHERE user_id = v_subject;
 END;
 $$;

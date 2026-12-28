@@ -27,13 +27,18 @@ ALTER TABLE public.organization_invitations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.organization_invitations FORCE ROW LEVEL SECURITY;
 GRANT ALL ON public.organization_invitations TO service_role;
 
+CREATE FUNCTION public.is_open(p_invitation public.organization_invitations)
+RETURNS boolean
+LANGUAGE sql STABLE SET search_path = ''
+AS $$
+  SELECT p_invitation.accepted_at IS NULL AND p_invitation.revoked_at IS NULL AND p_invitation.expires_at > now()
+$$;
+
 CREATE FUNCTION public.can_be_used(p_invitation public.organization_invitations)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
-  SELECT p_invitation.accepted_at IS NULL
-    AND p_invitation.revoked_at IS NULL
-    AND p_invitation.expires_at > now()
+  SELECT public.is_open(p_invitation)
     AND EXISTS (
       SELECT 1
       FROM public.organizations o
@@ -143,7 +148,7 @@ BEGIN
   IF EXISTS (
     SELECT 1
     FROM public.organization_members m
-    JOIN public.profiles p ON p.id = m.user_id AND p.is_active AND p.deleted_at IS NULL
+    JOIN public.profiles p ON p.id = m.user_id AND p.deleted_at IS NULL
     JOIN auth.users u ON u.id = identity_private.supabase_subject(m.user_id)
     WHERE m.organization_id = p_org_id AND m.deleted_at IS NULL
       AND u.email_confirmed_at IS NOT NULL AND lower(u.email) = v_email

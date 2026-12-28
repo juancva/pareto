@@ -73,9 +73,9 @@ export function ResetPasswordDialog({ user, onClose }: Props) {
       <AlertDialogContent>
         {recoveryLink.data ? (
           <RecoveryLinkView
-            title="Reset password link"
-            description="Copy this link and share it with the user securely. It expires in 60 minutes."
             link={recoveryLink.data.actionLink}
+            email={recoveryLink.data.email}
+            emailOnRow={user.email}
           />
         ) : (
           <>

@@ -5,15 +5,10 @@ CREATE TABLE public.email_logs (
   subject       text        NOT NULL,
   template      text        NOT NULL,
   provider_id   text,
-  status        text        NOT NULL DEFAULT 'sent' CHECK (status IN ('sent', 'failed')),
-  error_message text,
-  metadata      jsonb       DEFAULT '{}',
   created_at    timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE UNIQUE INDEX email_logs_welcome_per_user ON public.email_logs (user_id, template) WHERE template = 'welcome' AND user_id IS NOT NULL;
-CREATE INDEX idx_email_logs_provider_id ON public.email_logs (provider_id) WHERE provider_id IS NOT NULL;
-CREATE INDEX idx_email_logs_template_status ON public.email_logs (template, status);
 CREATE INDEX idx_email_logs_user_template ON public.email_logs (user_id, template);
 
 CREATE TRIGGER append_only_email_logs BEFORE DELETE OR UPDATE ON public.email_logs
@@ -31,9 +26,6 @@ CREATE FUNCTION public.log_email(
   p_subject text,
   p_template text,
   p_provider_id text DEFAULT NULL,
-  p_status text DEFAULT 'sent',
-  p_error_message text DEFAULT NULL,
-  p_metadata jsonb DEFAULT '{}',
   p_user_id uuid DEFAULT NULL
 )
 RETURNS void
@@ -42,16 +34,16 @@ AS $$
 BEGIN
   PERFORM public.assert_internal_role(p_allow_direct => true);
 
-  INSERT INTO public.email_logs (to_email, subject, template, provider_id, status, error_message, metadata, user_id)
-  VALUES (p_to_email, p_subject, p_template, p_provider_id, p_status, p_error_message, p_metadata, p_user_id);
+  INSERT INTO public.email_logs (to_email, subject, template, provider_id, user_id)
+  VALUES (p_to_email, p_subject, p_template, p_provider_id, p_user_id);
 
   IF p_template = 'welcome' THEN
     UPDATE public.profiles SET welcomed_at = pg_catalog.now() WHERE id = p_user_id AND welcomed_at IS NULL;
   END IF;
 END;
 $$;
-COMMENT ON FUNCTION public.log_email(text, text, text, text, text, text, jsonb, uuid) IS 'A second welcome email for the same user raises 23505 through the index email_logs_welcome_per_user, and the caller takes it as already sent. The first one also sets profiles.welcomed_at.';
-GRANT EXECUTE ON FUNCTION public.log_email(text, text, text, text, text, text, jsonb, uuid) TO service_role;
+COMMENT ON FUNCTION public.log_email(text, text, text, text, uuid) IS 'A second welcome email for the same user raises 23505 through the index email_logs_welcome_per_user, and the caller takes it as already sent. The first one also sets profiles.welcomed_at.';
+GRANT EXECUTE ON FUNCTION public.log_email(text, text, text, text, uuid) TO service_role;
 
 CREATE FUNCTION public.has_welcome_email(p_user_id uuid)
 RETURNS boolean
@@ -96,8 +88,6 @@ CREATE TABLE public.email_events (
   created_at  timestamptz NOT NULL DEFAULT now()
 );
 COMMENT ON TABLE public.email_events IS 'Delivery events from the Resend webhook. What happened to an email after it was sent is here and not in email_logs, which is append-only. The rest of an event is not kept, because it can carry links and personal data.';
-
-CREATE INDEX idx_email_events_email_id ON public.email_events (email_id);
 
 CREATE TRIGGER append_only_email_events BEFORE DELETE OR UPDATE ON public.email_events
   FOR EACH ROW EXECUTE FUNCTION public.enforce_append_only();

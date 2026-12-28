@@ -4,11 +4,11 @@ import type { PaginationState } from "@tanstack/react-table";
 
 import {
   RowsPerPageSelect,
-  TABLE_PAGE_SIZE_OPTIONS,
   TablePaginationNumberedRail,
   TablePaginationShell,
   TablePaginationSummaryText,
 } from "@/components/data-table/table-pagination-shared";
+import { PAGE_SIZE_OPTIONS } from "@/lib/data-table/page-size";
 import { getOffsetPaginationItems } from "@/lib/data-table/pagination-pages";
 import { formatNumber } from "@repo/utils";
 
@@ -39,7 +39,7 @@ export function DataTablePagination({
   const { pageIndex, pageSize } = pagination;
   const goToPage = (target: number) => onPaginationChange({ pageIndex: target, pageSize });
 
-  const canChangePageSize = pageCount > 1 || (totalCount ?? 0) > TABLE_PAGE_SIZE_OPTIONS[0];
+  const canChangePageSize = pageCount > 1 || (totalCount ?? 0) > PAGE_SIZE_OPTIONS[0];
   const siblingCount = pageCount >= 100 ? 0 : 1;
   const pageItems = getOffsetPaginationItems(pageIndex, pageCount, siblingCount);
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { AdminUser } from "@repo/hooks";
 
@@ -38,19 +38,6 @@ vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/components/ui/sonner", () => ({
   toast: { success: toastSuccess, error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
-vi.mock("@/components/admin/avatar-uploader", () => ({
-  AvatarUploader: (props: { onFileStaged: (file: File) => void; onAvatarRemoved: () => void }) => (
-    <>
-      <button type="button" onClick={() => props.onFileStaged(new File(["x"], "face.png"))}>
-        Stage photo
-      </button>
-      <button type="button" onClick={props.onAvatarRemoved}>
-        Remove photo
-      </button>
-    </>
-  ),
-}));
-
 import { AppError, ERROR_TEXT } from "@repo/db/errors";
 import { toast } from "@/components/ui/sonner";
 import { EditUserDialog } from "@/components/admin/edit-user-dialog";
@@ -89,6 +76,11 @@ function renderDialog(target = user, currentUserId = "another-admin") {
 
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const stagePhoto = (name = "face.png") =>
+  fireEvent.change(document.querySelector("input[type=file]")!, {
+    target: { files: [new File(["x"], name, { type: "image/png" })] },
+  });
+const pressRemove = () => fireEvent.click(screen.getByRole("button", { name: "Remove" }));
 const save = () => fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
 
 function chooseRole(name: "Admin" | "Standard") {
@@ -104,6 +96,8 @@ const conflict = { data: null, error: { code: "40001", message: "concurrent_modi
 beforeEach(() => {
   vi.clearAllMocks();
   Element.prototype.scrollIntoView = vi.fn();
+  URL.createObjectURL = vi.fn((file) => `blob:${(file as File).name}`);
+  URL.revokeObjectURL = vi.fn();
   let version = 1;
   rpc.mockImplementation(async () => ({
     data: { id: user.id, updated_at: `version-${++version}` },
@@ -132,16 +126,59 @@ describe("EditUserDialog", () => {
     });
   });
 
-  it("keeps the email read-only only on the admin's own account, and says where to change it", () => {
-    const where = "Change your email from your account page.";
-    renderDialog(adminUser);
-    expect(screen.getByLabelText("Email")).not.toHaveAttribute("readonly");
-    expect(screen.queryByText(where)).toBeNull();
-    cleanup();
-
+  it("locks the email and the role on the admin's own account, and says why", () => {
     renderDialog(adminUser, adminUser.id);
     expect(screen.getByLabelText("Email")).toHaveAttribute("readonly");
-    expect(screen.getByText(where)).toBeInTheDocument();
+    expect(screen.getByText("Change your email from your account page.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Role")).toBeDisabled();
+    expect(screen.getByText("You cannot change your own role.")).toBeInTheDocument();
+  });
+
+  it("locks the email of another admin until the role goes to Standard", () => {
+    renderDialog(adminUser);
+    expect(screen.getByLabelText("Email")).toHaveAttribute("readonly");
+    expect(screen.getByText("Only the email of a standard user can change.")).toBeInTheDocument();
+    chooseRole("Standard");
+    expect(screen.getByLabelText("Email")).not.toHaveAttribute("readonly");
+  });
+
+  it("cannot be edited while it saves, so nothing typed is lost when it closes", async () => {
+    let finishUpload!: (path: string) => void;
+    uploadAvatar.mockReturnValue(new Promise((resolve) => (finishUpload = resolve)));
+    const { onClose } = renderDialog();
+    stagePhoto();
+    save();
+    await waitFor(() => expect(uploadAvatar).toHaveBeenCalled());
+
+    for (const label of ["First name", "Last name", "Email", "Role"]) {
+      expect(screen.getByLabelText(label)).toBeDisabled();
+    }
+    expect(screen.getByRole("button", { name: "Change photo" })).toBeDisabled();
+    await act(async () => finishUpload("path/to/avatar"));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  });
+
+  it.each([
+    ["a new photo", () => stagePhoto(), true, "path/to/avatar"],
+    ["a removed photo", () => pressRemove(), false, undefined],
+  ])("keeps showing %s after the email question is cancelled", async (_w, stage, shows, saved) => {
+    const { onClose } = renderDialog({ ...user, avatarUrl: "https://cdn/old.webp" });
+    stage();
+    type("Email", "new@example.com");
+    save();
+    const question = await screen.findByRole("alertdialog");
+    fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
+    await screen.findByLabelText("Email");
+
+    expect(screen.queryByRole("button", { name: "Remove" }) !== null).toBe(shows);
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+    type("Email", user.email);
+    save();
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(callsTo("admin_update_user_profile").at(-1)).toMatchObject({
+      p_avatar_url: saved,
+      p_clear_avatar: !shows,
+    });
   });
 
   it("renders the form with noValidate so custom validation is the only surface", () => {
@@ -212,7 +249,7 @@ describe("EditUserDialog", () => {
 
   it("writes no name when only the photo changed", async () => {
     const { onClose } = renderDialog();
-    fireEvent.click(screen.getByRole("button", { name: "Stage photo" }));
+    stagePhoto();
     save();
 
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
@@ -272,9 +309,7 @@ describe("EditUserDialog", () => {
     await waitFor(() => expect(screen.getByLabelText("Role")).toHaveFocus());
     save();
 
-    expect(
-      await screen.findByText("Save the new email first, then make this user an admin."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/^The email of an admin cannot change/)).toBeInTheDocument();
     expect(screen.getByLabelText("Email")).toHaveFocus();
     expect(screen.queryByRole("button", { name: "Change email" })).toBeNull();
     expect(rpc).not.toHaveBeenCalled();
@@ -301,9 +336,7 @@ describe("EditUserDialog", () => {
       chooseRole("Admin");
       save();
 
-      expect(
-        await screen.findByText("Save the new email first, then make this user an admin."),
-      ).toBeInTheDocument();
+      expect(await screen.findByText(/^The email of an admin cannot change/)).toBeInTheDocument();
       expect(rpc).not.toHaveBeenCalled();
       expect(changeEmail).not.toHaveBeenCalled();
     });
@@ -329,14 +362,14 @@ describe("EditUserDialog", () => {
     rpc.mockResolvedValue(conflict);
     const { onClose } = renderDialog(adminUser);
     chooseRole("Standard");
-    fireEvent.click(screen.getByRole("button", { name: "Stage photo" }));
+    stagePhoto();
     type("Email", "new@example.com");
     save();
     fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      `Nothing was saved. ${ERROR_TEXT.conflict}`,
-    );
+    expect(
+      await screen.findByText(`Nothing was saved. ${ERROR_TEXT.conflict}`),
+    ).toBeInTheDocument();
     expect(callsTo("update_user_app_role")).toEqual([]);
     expect(uploadAvatar).not.toHaveBeenCalled();
     expect(changeEmail).not.toHaveBeenCalled();
@@ -346,7 +379,7 @@ describe("EditUserDialog", () => {
   it("uploads the photo after the version check and then saves everything at once", async () => {
     const { onClose } = renderDialog();
     type("First name", "Grace");
-    fireEvent.click(screen.getByRole("button", { name: "Stage photo" }));
+    stagePhoto();
     save();
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -365,7 +398,7 @@ describe("EditUserDialog", () => {
 
   it("removes the old photo only once the profile points at the new one", async () => {
     const { onClose } = renderDialog();
-    fireEvent.click(screen.getByRole("button", { name: "Stage photo" }));
+    stagePhoto();
     save();
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -391,7 +424,7 @@ describe("EditUserDialog", () => {
   it("removes the stored photo once the profile has none", async () => {
     const avatarUrl = "https://cdn.example.com/avatars/old.webp";
     const { onClose } = renderDialog({ ...user, avatarUrl });
-    fireEvent.click(screen.getByRole("button", { name: "Remove photo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     save();
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -402,7 +435,7 @@ describe("EditUserDialog", () => {
 
   it("keeps the current photo and removes the new one when another admin saves during the upload", async () => {
     renderDialog();
-    fireEvent.click(screen.getByRole("button", { name: "Stage photo" }));
+    stagePhoto();
     uploadAvatar.mockImplementation(async () => {
       rpc.mockResolvedValue(conflict);
       return "path/to/avatar";
@@ -439,12 +472,12 @@ describe("EditUserDialog", () => {
     uploadAvatar.mockRejectedValue(new Error("network"));
     const { onClose } = renderDialog();
     type("First name", "Grace");
-    fireEvent.click(screen.getByRole("button", { name: "Stage photo" }));
+    stagePhoto();
     save();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      `Nothing was saved. ${ERROR_TEXT.unexpected}`,
-    );
+    expect(
+      await screen.findByText(new RegExp(`Nothing was saved. ${ERROR_TEXT.unexpected}`)),
+    ).toBeInTheDocument();
     expect(callsTo("admin_update_user_profile").map((args) => args.p_first_name)).toEqual([
       undefined,
     ]);
@@ -511,7 +544,7 @@ describe("EditUserDialog", () => {
     it("does not upload the photo again after it was saved", async () => {
       changeEmail.mockResolvedValueOnce({ data: null, error: { code: "email_exists" } });
       const { onClose } = renderDialog();
-      fireEvent.click(screen.getByRole("button", { name: "Stage photo" }));
+      stagePhoto();
       type("Email", "taken@example.com");
       save();
       fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
@@ -532,9 +565,9 @@ describe("EditUserDialog", () => {
       save();
       fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(
-        `Not saved: role, email. ${ERROR_TEXT.unavailable}`,
-      );
+      expect(
+        await screen.findByText(`Not saved: role, email. ${ERROR_TEXT.unavailable}`),
+      ).toBeInTheDocument();
       expect(changeEmail).not.toHaveBeenCalled();
     });
   });
@@ -570,7 +603,7 @@ describe("EditUserDialog", () => {
   it("says why the photo did not upload", async () => {
     uploadAvatar.mockRejectedValue(new AppError("image_invalid"));
     renderDialog();
-    fireEvent.click(screen.getByRole("button", { name: "Stage photo" }));
+    stagePhoto();
     save();
     expect(await screen.findByText(/Nothing was saved/)).toHaveTextContent("not a valid image");
   });

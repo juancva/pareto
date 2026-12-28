@@ -25,15 +25,11 @@ vi.mock("@repo/db", () => ({
 }));
 
 vi.mock("browser-image-compression", () => ({
-  default: vi.fn((file: File) => Promise.resolve(file)),
+  default: vi.fn(() => Promise.resolve(new File(["webp"], "photo", { type: "image/webp" }))),
 }));
 
-import {
-  uploadAvatar,
-  removeUnsavedAvatar,
-  removeUnusedAvatars,
-  getPublicAvatarUrl,
-} from "./avatar";
+import imageCompression from "browser-image-compression";
+import { uploadAvatar, removeUnsavedAvatar, removeUnusedAvatars } from "./avatar";
 import { makeJpegFile, makePngFile, withArrayBuffer } from "./_internal/test-helpers";
 
 describe("uploadAvatar", () => {
@@ -54,6 +50,24 @@ describe("uploadAvatar", () => {
       expect.objectContaining({ upsert: false, contentType: "image/webp" }),
     );
   });
+
+  it.each(["webp", "png"])(
+    "names and declares the photo as the %s that the browser made, even when it is larger",
+    async (format) => {
+      const type = `image/${format}`;
+      const converted = new File(["x".repeat(99)], "photo", { type });
+      vi.mocked(imageCompression).mockResolvedValueOnce(converted);
+
+      const path = await uploadAvatar(makeJpegFile(), "user-123");
+
+      expect(path).toMatch(new RegExp(`\\.${format}$`));
+      expect(mockUpload).toHaveBeenCalledWith(
+        path,
+        converted,
+        expect.objectContaining({ contentType: type }),
+      );
+    },
+  );
 
   it("lets caches keep it one minute, so a removed photo soon stops being served", async () => {
     await uploadAvatar(makeJpegFile(), "user-123");
@@ -191,20 +205,5 @@ describe("the photos that nobody uses", () => {
   it("keeps it when the save did arrive and only its answer was lost", async () => {
     await removeUnsavedAvatar("user-123/new.webp", savedIs("user-123/new.webp"));
     expect(mockRemove).not.toHaveBeenCalled();
-  });
-});
-
-describe("getPublicAvatarUrl", () => {
-  beforeEach(() => vi.clearAllMocks());
-
-  it("returns the public URL from storage.getPublicUrl", () => {
-    mockGetPublicUrl.mockReturnValue({
-      data: { publicUrl: "https://cdn.example.com/avatars/user-123/avatar.webp" },
-    });
-
-    const url = getPublicAvatarUrl("user-123/avatar.webp");
-
-    expect(url).toBe("https://cdn.example.com/avatars/user-123/avatar.webp");
-    expect(mockGetPublicUrl).toHaveBeenCalledWith("user-123/avatar.webp");
   });
 });

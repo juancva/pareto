@@ -10,15 +10,15 @@ import { toast } from "@/components/ui/sonner";
 import { partsSummary, type PartsFailure } from "@/lib/errors/save-parts";
 import {
   changedParts,
-  isPromotionWithNewEmail,
+  isNewEmailOfAdmin,
   useSaveUser,
   valuesOf,
-  type AvatarChange,
   type UserPart,
 } from "@/lib/hooks/use-save-user";
+import { useStagedAvatar } from "@/lib/hooks/use-staged-avatar";
 
-const EMAIL_BEFORE_PROMOTION = "Save the new email first, then make this user an admin.";
-const NO_AVATAR_CHANGE: AvatarChange = { kind: "none" };
+const EMAIL_OF_AN_ADMIN =
+  "The email of an admin cannot change. Save the new email with the Standard role.";
 
 const FIXED_IN_THE_EMAIL_FIELD: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
   "email_exists",
@@ -43,14 +43,14 @@ export function useEditUserForm(user: AdminUser, onClose: () => void) {
     mode: "onTouched",
     defaultValues: valuesOf(user),
   });
-  const [avatar, setAvatar] = useState(NO_AVATAR_CHANGE);
+  const avatar = useStagedAvatar();
   const [awaitingEmailConfirm, setAwaitingEmailConfirm] = useState<AdminEditUserInput | null>(null);
 
   const save = async (values: AdminEditUserInput) => {
     try {
-      const failure = await saveUser(values, avatar);
+      const failure = await saveUser(values, avatar.staged);
       if (failure) {
-        if (failure.saved.some(({ key }) => key === "profile")) setAvatar(NO_AVATAR_CHANGE);
+        if (failure.saved.some(({ key }) => key === "profile")) avatar.markSaved();
         showFailure(form, failure);
       } else {
         toast.success("Changes saved.");
@@ -63,9 +63,9 @@ export function useEditUserForm(user: AdminUser, onClose: () => void) {
   };
 
   const submitValid = form.handleSubmit(async (values) => {
-    if (isPromotionWithNewEmail(readSaved(), values)) {
-      form.setError("email", { message: EMAIL_BEFORE_PROMOTION }, { shouldFocus: true });
-    } else if (changedParts(readSaved(), values, avatar).includes("email")) {
+    if (isNewEmailOfAdmin(readSaved(), values)) {
+      form.setError("email", { message: EMAIL_OF_AN_ADMIN }, { shouldFocus: true });
+    } else if (changedParts(readSaved(), values, avatar.staged).includes("email")) {
       setAwaitingEmailConfirm(values);
     } else {
       await save(values);
@@ -75,7 +75,7 @@ export function useEditUserForm(user: AdminUser, onClose: () => void) {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (isSaving) return;
-    if (changedParts(readSaved(), form.getValues(), avatar).length === 0) {
+    if (changedParts(readSaved(), form.getValues(), avatar.staged).length === 0) {
       toast.info("No changes to save.");
       return;
     }
@@ -91,7 +91,7 @@ export function useEditUserForm(user: AdminUser, onClose: () => void) {
   return {
     form,
     focusRefusedEmail,
-    setAvatar,
+    avatar,
     submit,
     isSaving,
     awaitingEmailConfirm,

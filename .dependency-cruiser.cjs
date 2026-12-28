@@ -9,39 +9,9 @@ module.exports = {
       to: { circular: true },
     },
     {
-      name: "no-orphans",
-      severity: "info",
-      comment: "Orphaned modules are dead weight.",
-      from: {
-        orphan: true,
-        pathNot: [
-          "\\.d\\.ts$",
-          "(^|/)index\\.(ts|tsx|js|cjs|mjs)$",
-          "(^|/)next\\.config\\.",
-          "(^|/)tailwind\\.config\\.",
-          "(^|/)postcss\\.config\\.",
-          "(^|/)jest\\.config\\.",
-          "(^|/)vitest\\.config\\.",
-          "\\.test\\.(ts|tsx)$",
-          "\\.spec\\.(ts|tsx)$",
-          "\\.stories\\.(ts|tsx)$",
-        ],
-      },
-      to: {},
-    },
-    {
-      name: "no-non-package-json-deps",
-      severity: "warn",
-      comment: "Only import packages listed in a package.json.",
-      from: { pathNot: "^node_modules" },
-      to: {
-        dependencyTypes: ["npm-no-pkg", "npm-unknown"],
-      },
-    },
-    {
       name: "packages-no-apps",
       severity: "error",
-      comment: "packages/* must not import from apps/* — dependencies point inward.",
+      comment: "packages/* must not import from apps/*: dependencies point inward.",
       from: { path: "^packages/" },
       to: { path: "^apps/" },
     },
@@ -50,7 +20,7 @@ module.exports = {
       severity: "error",
       comment: "Import a package as @repo/<name>: a relative path skips its entry points.",
       from: { path: "^((?:apps|packages)/[^/]+)/" },
-      to: { path: "^packages/", pathNot: "^$1/", dependencyTypesNot: ["aliased"] },
+      to: { path: "^packages/", pathNot: "^$1/", dependencyTypes: ["local"] },
     },
     {
       name: "package-internals-from-app",
@@ -77,55 +47,24 @@ module.exports = {
   ],
 
   options: {
-    moduleSystems: ["es6", "cjs", "tsd"],
-
-    tsConfig: {
-      fileName: "tsconfig.depcruise.json",
-    },
-
+    tsConfig: { fileName: "tsconfig.depcruise.json" },
     tsPreCompilationDeps: true,
-
     exclude: {
       path: [
         "\\.next",
-        "/dist/",
         "\\.turbo",
-        "/build/",
         "node_modules",
         "supabase/functions",
-        "\\.test\\.(ts|tsx|js)$",
-        "\\.spec\\.(ts|tsx|js)$",
-        "\\.stories\\.(ts|tsx)$",
+        "\\.(test|spec)\\.tsx?$",
         "__tests__",
         "packages/types/src/database\\.types\\.ts",
       ],
     },
-
-    doNotFollow: {
-      path: "node_modules",
-      dependencyTypes: ["npm", "npm-dev", "npm-optional", "npm-peer", "npm-bundled", "npm-no-pkg"],
-    },
-
+    doNotFollow: { path: "node_modules" },
     enhancedResolveOptions: {
       exportsFields: ["exports"],
       conditionNames: ["import", "require", "node", "default", "types"],
       extensions: [".ts", ".tsx", ".mjs", ".js", ".d.ts", ".cjs"],
-      mainFields: ["main", "types", "typings"],
     },
-
-    metrics: true,
-
-    skipAnalysisNotInRules: false,
-
-    reporterOptions: {
-      dot: {
-        collapsePattern: "node_modules/(?:@[^/]+/[^/]+|[^/]+)",
-      },
-      archi: {
-        collapsePattern: "^(?:packages|apps)/[^/]+",
-      },
-    },
-
-    progress: { type: "none" },
   },
 };

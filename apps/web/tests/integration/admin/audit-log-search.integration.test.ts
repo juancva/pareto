@@ -49,10 +49,14 @@ describe.skipIf(!RUN)("search in the Audit Log (integration)", () => {
   beforeAll(async () => {
     [admin, author, other] = await Promise.all([
       createSignedInPerson(service, "audit-reader"),
-      createSignedInPerson(service, "audit-author", { first_name: `Zoé${TAG}` }),
+      createSignedInPerson(service, "audit-author"),
       createSignedInPerson(service, "audit-other"),
     ]);
     await service.from("profiles").update({ app_role: "admin" }).eq("id", admin.id);
+    await service
+      .from("profiles")
+      .update({ first_name: `Zoé${TAG}` })
+      .eq("id", author.id);
     const rows = [
       { user_id: author.id, action: `${TAG}.opened`, entity_type: "door" },
       { user_id: other.id, action: `${TAG}.opened`, entity_type: `window${TAG}` },
@@ -97,12 +101,12 @@ describe.skipIf(!RUN)("search in the Audit Log (integration)", () => {
     const closed = { p_search: TAG, p_action: `${TAG}.closed` };
     expect(await found(closed)).toEqual(["2", "3"]);
     expect(await found({ ...closed, p_entity_type: "door" })).toEqual(["2"]);
-    const between = { p_date_from: pairShares(2), p_date_to: pairShares(3) };
+    const between = { p_date_from: pairShares(2), p_date_to: pairShares(4) };
     expect(await found({ p_search: `${TAG}-`, ...between })).toEqual(["2", "3"]);
     expect(await found({ p_search: `nothing-${TAG}` })).toEqual([]);
   });
 
-  it.each([{ p_search: `${TAG}-` }, { p_date_from: pairShares(0), p_date_to: pairShares(4) }])(
+  it.each([{ p_search: `${TAG}-` }, { p_date_from: pairShares(0), p_date_to: pairShares(6) }])(
     "gives every row once, newest first, page after page",
     async (filters) => {
       const pages: AuditPage[] = [];

@@ -2,9 +2,9 @@ import { createClient } from "@repo/db";
 import { callFunction } from "@repo/db/call-function";
 import { AppError, toAppError } from "@repo/db/errors";
 import { parseReply } from "@repo/db/parse-reply";
+import { STORAGE_BUCKETS } from "@repo/db/storage";
 import { z } from "zod/v4";
 import {
-  FILES_BUCKET,
   FILE_UPLOAD_MAX_SIZE_BYTES,
   FILE_UPLOAD_MIME_TYPES,
   UPLOAD_TIMEOUT_MIN_MS,
@@ -16,6 +16,7 @@ import { sendUpload } from "./_internal/send-upload";
 import { withUploadTimeout } from "./_internal/timeout";
 
 const BYTES_PER_MB = 1_048_576;
+const IMAGE_MAX_DIMENSION = 1920;
 
 const uploadTargetSchema = z.object({
   data: z.object({
@@ -53,13 +54,18 @@ async function assertUploadable(file: File): Promise<void> {
   if (isImage(file)) await validateImageMagicBytes(file);
 }
 
+async function smallestVersionOf(image: File): Promise<File> {
+  const compressed = await compressImage(image, IMAGE_MAX_DIMENSION);
+  return compressed.size > image.size ? image : compressed;
+}
+
 const callStorageFunction = (name: string, body: Record<string, unknown>, timeoutMs: number) =>
   withUploadTimeout((signal) => callFunction(name, body, signal), timeoutMs);
 
 export async function uploadFile(file: File): Promise<FileUploadResult> {
   await assertUploadable(file);
 
-  const fileToUpload = isImage(file) ? await compressImage(file) : file;
+  const fileToUpload = isImage(file) ? await smallestVersionOf(file) : file;
   assertAllowedType(fileToUpload);
 
   const answer = await callStorageFunction(
@@ -76,7 +82,7 @@ export async function uploadFile(file: File): Promise<FileUploadResult> {
   await sendUpload(
     () =>
       createClient()
-        .storage.from(FILES_BUCKET)
+        .storage.from(STORAGE_BUCKETS.FILES)
         .uploadToSignedUrl(target.path, target.token, fileToUpload, {
           contentType: fileToUpload.type,
         }),

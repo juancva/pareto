@@ -2,7 +2,7 @@
 
 Each entity has two files:
 
-- **Factory**, `packages/hooks/src/queries/<entity>.ts`: names the read, its query key, its param defaults and the mapping of the reply. The server prefetch and the browser hook share it.
+- **Factory**, `packages/hooks/src/queries/<entity>.ts`: names the read, its query key and the mapping of the reply. The server prefetch and the browser hook share it.
 - **Hook**, `packages/hooks/src/use-<entity>.ts`: adds `"use client"` and the browser Supabase client, and nothing else.
 
 Client code uses the hook. A Server Component that prefetches uses the factory. Lint (`local/live-reads`) rejects a read by another path.
@@ -20,14 +20,11 @@ Client code uses the hook. A Server Component that prefetches uses the factory. 
 Copy `packages/hooks/src/queries/admin-users.ts`. In short:
 
 ```ts
-const FIRST_USERS = { page: 1, pageSize: 10 };
-
-export function adminUsersQueryOptions(client: DbClient, params?: AdminUsersParams) {
-  const filters = { ...FIRST_USERS, ...params };
+export function adminUsersQueryOptions(client: DbClient, params: AdminUsersParams) {
   return liveQueryOptions(client, {
     read: "get_admin_users",
-    args: { p_page: filters.page, p_page_size: filters.pageSize },
-    queryKey: adminUsersKeys.list(filters),
+    args: { p_page: params.page, p_page_size: params.pageSize },
+    queryKey: adminUsersKeys.list(params),
     staleTime: CACHE_TIERS.FRESH,
     keepPrevious: true,
     toData: (reply) => toAdminUsers(parseReply(adminUserPageSchema, reply, "get_admin_users")),
@@ -36,9 +33,9 @@ export function adminUsersQueryOptions(client: DbClient, params?: AdminUsersPara
 ```
 
 - `liveQueryOptions` accepts only the name of a read, and that name tells `LiveUpdates` which tables the query uses. That is all a query needs to stay live ([supabase-rpc-rls.md](supabase-rpc-rls.md) section 6).
-- Every param default lives inside the factory: page, page size, search, sort and filters. With a default in the page or the hook, the server and the browser build different keys, the prefetch is wasted and the user sees a skeleton flash.
+- The factory has no param defaults: every param is required. The defaults live once, in the URL parsers of `search-params.ts`, which the page and the client share. A second copy lets the server and the browser build different keys, so the prefetch is wasted and the user sees a skeleton flash.
 - The client comes in as a `DbClient` argument. A factory has no `"use client"`, no `next/headers` and no import of a client bound to cookies, or the server and the browser cannot share it.
-- An RPC that returns `Json` goes through `parseReply(schema, data, "rpc_name")`, never through `as`. The schema lives in the factory and the row type is its `z.infer`. A bad reply becomes an `unexpected` error that names the fields, not their values. An RPC that returns a table already has generated types: do not parse it.
+- An RPC that returns `Json` goes through `parseReply(schema, data, "rpc_name")`, never through `as`. The schema lives in the factory and the type a screen gets is the `ReturnType` of the mapper, never a second list of the fields. A bad reply becomes an `unexpected` error that names the fields, not their values. An RPC that returns a table already has generated types: do not parse it.
 - The mapper turns snake_case into camelCase and a stored avatar path into its public URL with `getPublicStorageUrl()`, so no component builds a storage URL. A file in a private bucket stays a path, and its consumer asks for a signed URL when it needs one, because signed URLs expire inside the cache.
 - `enabled: false` pauses a query and its updates. It reads again when it resumes.
 
@@ -64,8 +61,7 @@ Take `staleTime` from `CACHE_TIERS` (`packages/hooks/src/query-config.ts`), neve
 
 | Data                             | Tier       |
 | -------------------------------- | ---------- |
-| Organizations and their people   | `REALTIME` |
-| Admin lists                      | `FRESH`    |
+| Organizations, admin lists       | `FRESH`    |
 | Search results, user data        | `STANDARD` |
 | Settings, feature flags, lookups | `STABLE`   |
 
@@ -89,7 +85,7 @@ Never read `cookies()`, `headers()`, `draftMode()` or the client bound to cookie
 - Validate with Zod where untrusted data enters: a form or a webhook. Data that TypeScript already typed between our own functions is not validated again. The schema lives in `packages/validators`, so the form and the server share it. Zod checks the shape; the database checks uniqueness, references and business rules.
 - After a creation, put in the cache only the row that the server confirmed.
 
-**Optimistic updates** are only for what can be undone at once, such as a switch or the order of a list. Never for a creation, a mutation with several steps, or money. Copy `apps/web/lib/hooks/use-notification-flags.ts`: cancel the reads in flight, keep the previous value, write the new one, restore it on error, and invalidate in `onSettled`. Tell the user when it was undone.
+**Optimistic updates** are only for what can be undone at once, such as a switch or the order of a list. Never for a creation, a mutation with several steps, or money. In `onMutate`, cancel the reads in flight, keep the previous value, write the new one; restore it on error, and invalidate in `onSettled`. Tell the user when it was undone.
 
 ## New entity
 

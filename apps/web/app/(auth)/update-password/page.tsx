@@ -13,12 +13,11 @@ export default async function Page({
 }) {
   // @supabase/ssr strips ?code= in the browser before the form can read it.
   const { code, recovery } = await searchParams;
-  const cameViaRecovery = Boolean(code || recovery);
 
   return (
     <AuthSplitLayout>
       <Suspense fallback={<AuthFormSkeleton />}>
-        <UpdatePasswordForm cameViaRecovery={cameViaRecovery} />
+        <UpdatePasswordForm recoveredUserId={recovery} cameWithCode={Boolean(code)} />
       </Suspense>
     </AuthSplitLayout>
   );

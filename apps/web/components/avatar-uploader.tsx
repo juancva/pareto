@@ -1,79 +1,38 @@
 "use client";
 
-import { useRef, useState, useEffect } from "react";
+import { useRef, type ChangeEvent } from "react";
 import { Pencil } from "lucide-react";
-import { AppError, errorText } from "@repo/db/errors";
+import { errorText } from "@repo/db/errors";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/user-avatar";
+import { ACCEPTED_IMAGE_TYPES, type useStagedAvatar } from "@/lib/hooks/use-staged-avatar";
 
-const MAX_FILE_SIZE_MB = 5;
-const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-
-export interface AvatarUploaderProps {
-  currentAvatarUrl: string | null;
+interface AvatarUploaderProps {
+  avatar: ReturnType<typeof useStagedAvatar>;
+  savedUrl: string | null;
   firstName: string;
   lastName: string;
-  email?: string;
-  onFileStaged: (file: File) => void;
-  onAvatarRemoved: () => void;
-}
-
-function fileProblem(file: File): AppError | null {
-  if (file.size > MAX_FILE_SIZE_MB * 1024 * 1024) {
-    return new AppError("file_over_limit", { values: { maxMb: MAX_FILE_SIZE_MB } });
-  }
-  return ACCEPTED_IMAGE_TYPES.includes(file.type) ? null : new AppError("image_invalid");
-}
-
-function useUnsavedPhoto(savedUrl: string | null) {
-  const [unsaved, setUnsaved] = useState<{ url: string | null } | null>(null);
-  const [validationError, setValidationError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const objectUrl = unsaved?.url;
-    if (!objectUrl) return;
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [unsaved]);
-
-  const choose = (file: File): boolean => {
-    const problem = fileProblem(file);
-    setValidationError(problem && errorText(problem));
-    if (!problem) setUnsaved({ url: URL.createObjectURL(file) });
-    return !problem;
-  };
-
-  const remove = () => {
-    setUnsaved({ url: null });
-    setValidationError(null);
-  };
-
-  return { previewUrl: unsaved ? unsaved.url : savedUrl, validationError, choose, remove };
+  email: string;
 }
 
 export function AvatarUploader({
-  currentAvatarUrl,
+  avatar,
+  savedUrl,
   firstName,
   lastName,
   email,
-  onFileStaged,
-  onAvatarRemoved,
 }: AvatarUploaderProps) {
-  const { previewUrl, validationError, choose, remove } = useUnsavedPhoto(currentAvatarUrl);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const hasAvatar = previewUrl !== null;
+  const shownUrl = avatar.shownUrl(savedUrl);
+  const hasAvatar = shownUrl !== null;
 
-  const handleSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (file && choose(file)) onFileStaged(file);
+  const handleSelect = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) avatar.choose(file);
   };
 
   const openFilePicker = () => fileInputRef.current?.click();
-
-  const handleRemove = () => {
-    remove();
-    onAvatarRemoved();
-  };
 
   return (
     <div className="flex flex-col gap-2">
@@ -85,7 +44,7 @@ export function AvatarUploader({
           aria-label={hasAvatar ? "Change profile photo" : "Upload profile photo"}
         >
           <UserAvatar
-            src={previewUrl}
+            src={shownUrl}
             firstName={firstName}
             lastName={lastName}
             email={email}
@@ -109,7 +68,7 @@ export function AvatarUploader({
             {hasAvatar ? "Change photo" : "Upload photo"}
           </Button>
           {hasAvatar && (
-            <Button type="button" variant="ghost" size="default" onClick={handleRemove}>
+            <Button type="button" variant="ghost" size="default" onClick={avatar.remove}>
               Remove
             </Button>
           )}
@@ -125,7 +84,7 @@ export function AvatarUploader({
         />
       </div>
       <p role="alert" aria-live="assertive" className="text-destructive text-sm empty:hidden">
-        {validationError ?? ""}
+        {avatar.problem && errorText(avatar.problem)}
       </p>
     </div>
   );

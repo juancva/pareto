@@ -32,7 +32,6 @@ CREATE TABLE public.system_logs (
 );
 
 CREATE INDEX idx_system_logs_created_at ON public.system_logs (created_at);
-CREATE INDEX idx_system_logs_level ON public.system_logs (level);
 
 CREATE TRIGGER append_only_system_logs BEFORE DELETE OR UPDATE ON public.system_logs
   FOR EACH ROW EXECUTE FUNCTION public.enforce_append_only();
@@ -196,9 +195,7 @@ DECLARE
   v_next_cursor text;
   v_total_count int;
 BEGIN
-  IF NOT public.is_admin() THEN
-    RAISE EXCEPTION 'Access denied' USING ERRCODE = '42501';
-  END IF;
+  PERFORM public.require_admin();
 
   IF p_cursor IS NOT NULL THEN
     BEGIN
@@ -237,7 +234,7 @@ BEGIN
       AND (p_action IS NULL OR al.action = p_action)
       AND (p_entity_type IS NULL OR al.entity_type = p_entity_type)
       AND (p_date_from IS NULL OR al.created_at >= p_date_from)
-      AND (p_date_to IS NULL OR al.created_at <= p_date_to)
+      AND (p_date_to IS NULL OR al.created_at < p_date_to)
   ),
   with_one_more AS (
     SELECT * FROM matching m
@@ -336,7 +333,7 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-COMMENT ON FUNCTION public.record_signup() IS 'Writes the signup audit row once per user, when the email becomes confirmed: at creation where no confirmation is asked, or later through the emailed code, an accepted invitation or an admin. Its own failure goes to the Postgres log and never blocks the sign-up.';
+COMMENT ON FUNCTION public.record_signup() IS 'Writes the signup audit row once per user, and copies the address of a login that replaced another to the Profile, when the email becomes confirmed: at creation where no confirmation is asked, or later through the emailed code, an accepted invitation or an admin. Its own failure goes to the Postgres log and never blocks the sign-up.';
 
 CREATE TRIGGER on_auth_user_created_confirmed AFTER INSERT ON auth.users
   FOR EACH ROW WHEN (NEW.email_confirmed_at IS NOT NULL) EXECUTE FUNCTION public.record_signup();

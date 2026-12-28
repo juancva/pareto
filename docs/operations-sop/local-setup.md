@@ -1,6 +1,6 @@
 # Local setup
 
-Needs Node 22.18, 24, 26 or later (dependency-cruiser refuses 23 and 25), pnpm (`corepack enable`), Docker running and the Supabase CLI (version 3 to deploy).
+Needs the Node version of `.nvmrc` (24 and 26 work too), pnpm (`corepack enable`; from Node 25 run `npm install -g corepack` first), Docker running and the Supabase CLI (version 3 to deploy).
 
 ```bash
 pnpm install
@@ -9,14 +9,7 @@ pnpm dev:start
 
 `dev:start` starts Supabase, creates `supabase/functions/.env` and `apps/web/.env.local` if they are missing, writes the local Supabase keys into them and starts Next.js. Run it again whenever something looks out of place: it is safe to repeat.
 
-| Service                  | Address                |
-| ------------------------ | ---------------------- |
-| App                      | http://localhost:3000  |
-| Supabase API             | http://127.0.0.1:54321 |
-| Supabase Studio          | http://127.0.0.1:54323 |
-| Mailpit (captured email) | http://127.0.0.1:54324 |
-
-A project made from the template has other ports: `pnpm supabase:status` shows them.
+`dev:start` prints the address of the app, and `pnpm supabase:status` those of the Supabase API, Studio and Mailpit, which catches the email.
 
 ## Test users
 

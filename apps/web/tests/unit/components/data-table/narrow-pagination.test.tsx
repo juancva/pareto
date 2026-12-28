@@ -28,10 +28,20 @@ const cursorPage = (page: number, pageCount: number) => (
     onGoToFirst={vi.fn()}
     currentCount={10}
     totalCount={pageCount * 10}
+    isTotalEstimated={false}
     pageSize={10}
     onPageSizeChange={vi.fn()}
   />
 );
+
+it("counts the page on screen and the next one when the estimate is lower", () => {
+  render(cursorPage(3, 2));
+  expect(screen.getByRole("button", { name: "Go to page 3" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  expect(screen.getByRole("button", { name: "Go to page 4" })).toBeEnabled();
+});
 
 it.each([
   ["users, page 5 of 10", offsetPage(5, 10), "5"],

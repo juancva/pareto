@@ -152,6 +152,36 @@ describe("ProfileForm when the person keeps editing during a save", () => {
     });
   });
 
+  it("shows the newer name that someone else saved before this save ended", async () => {
+    const client = openForm();
+    await screen.findByLabelText("First name");
+    typeFirstName("Ana");
+    pressSave();
+    await waitFor(() => expect(savesSent()).toHaveLength(1));
+
+    const newer = { ...PROFILE, first_name: "Mia", last_name: "Lopez", updated_at: "later" };
+    answers.get_my_profile = () => ({ data: newer, error: null });
+    await act(() => client.invalidateQueries({ queryKey: profileKeys.mine() }));
+    await waitFor(() => expect(screen.getByLabelText("Last name")).toHaveValue("Lopez"));
+    await act(async () => finishSave());
+    await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
+    expect(screen.getByLabelText("First name")).toHaveValue("Mia");
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  });
+
+  it("shows the name it saved when the profile cannot be read again", async () => {
+    openForm();
+    await screen.findByLabelText("First name");
+    typeFirstName("Ana");
+    const saved = { ...PROFILE, first_name: "Ana", updated_at: SAVED_AT };
+    answers.get_my_profile = () => ({ data: null, error: { code: "XX000", message: "raw" } });
+    answers.update_my_profile = () => ({ data: saved, error: null });
+    mockRpc.mockImplementation((name: string) => Promise.resolve(answers[name]?.()));
+    pressSave();
+    await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
+    expect(screen.getByLabelText("First name")).toHaveValue("Ana");
+  });
+
   it("uploads, in the next save, the photo chosen during the first one", async () => {
     mockUploadAvatar.mockImplementation(async (file: File) => `u1/${file.name}`);
     openForm();
@@ -238,7 +268,7 @@ describe("ProfileForm save", () => {
     );
   });
 
-  it.each(["A", ""])("refuses the name '%s' without calling the server", async (name) => {
+  it.each(["A", "", "A "])("refuses the name '%s' without calling the server", async (name) => {
     await rename(name);
     expect(await screen.findByText(/at least 2 characters/)).toBeInTheDocument();
     expect(screen.getByLabelText("First name")).toHaveFocus();

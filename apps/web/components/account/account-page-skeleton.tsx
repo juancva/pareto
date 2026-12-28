@@ -110,4 +110,4 @@ function AccountPageSkeleton({ activeTab }: { activeTab: AccountTab }) {
   );
 }
 
-export { AccountPageSkeleton, ThemeOptionsSkeleton };
+export { AccountPageSkeleton, SecurityTabSkeleton, ThemeOptionsSkeleton };

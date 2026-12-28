@@ -1,4 +1,4 @@
-import { Resend } from "npm:resend@6";
+import { Resend } from "npm:resend@6.51.2";
 
 import { logger } from "./logger.ts";
 

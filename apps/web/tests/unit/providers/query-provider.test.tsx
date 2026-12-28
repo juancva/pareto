@@ -85,7 +85,15 @@ it("listens for changes on every page", () => {
 it("reports a failed search by the name of its read, without what the person typed", async () => {
   rpc.mockResolvedValue({ data: null, error: { code: "42P01", message: "missing table" } });
   function Search() {
-    useAdminUsers({ search: "Maria Lopez" });
+    useAdminUsers({
+      page: 1,
+      pageSize: 10,
+      search: "Maria Lopez",
+      role: null,
+      status: null,
+      sortBy: "created_at",
+      sortDir: "desc",
+    });
     return null;
   }
   render(

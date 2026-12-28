@@ -4,11 +4,7 @@ import { FileText } from "lucide-react";
 import { HtmlRenderer } from "@/components/html-renderer";
 import { LocalDate } from "@/components/viewer-time";
 import { getLegalPage } from "@/lib/legal/get-legal-page";
-import { findLegalSlug, LEGAL_PAGES, LEGAL_SLUGS, legalPath } from "@/lib/legal/legal-pages";
-
-export async function generateStaticParams() {
-  return LEGAL_SLUGS.map((slug) => ({ slug }));
-}
+import { findLegalSlug, LEGAL_PAGES, legalPath } from "@/lib/legal/legal-pages";
 
 export async function generateMetadata({
   params,

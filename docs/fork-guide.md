@@ -28,19 +28,36 @@ Test users and local services: [local-setup.md](operations-sop/local-setup.md).
 - What happens to the content they created. Today nothing changes.
 - Whether you also need deletion. Deactivation keeps the personal data, so it does not cover a legal request to be forgotten, and no delete flow exists.
 
-**Personal organization.** Each person gets one on their first visit. If your customers must not create organizations, restrict `open_my_organization` in the database, not only in the navigation.
+**Personal organization.** Whoever has never been a member of an organization gets one on their first visit; an invited person who accepted does not. If your customers must not create organizations, restrict `open_my_organization` in the database, not only in the navigation.
 
 **Another login provider.** User ids do not depend on Supabase Auth: [portable-identity.md](operations-sop/portable-identity.md).
 
 ## Make it yours
 
-1. Fill the `<FILL_IN>` in `CLAUDE.md`.
+1. Fill the `<FILL_IN>` in `CLAUDE.md` and in `.github/SECURITY.md`.
 2. Apply your brand with the table in [DESIGN.md](../DESIGN.md#rebrand).
-3. Replace the marketing copy in `apps/web/app/(marketing)/page.tsx` and `apps/web/components/marketing/`, or remove the `(marketing)` route group if the product starts at login.
+3. Replace the marketing copy in `apps/web/app/(marketing)/page.tsx` and `apps/web/components/marketing/`. If the product starts at login, follow [Start at login](#start-at-login) instead.
 4. Rewrite the first paragraph of [GLOSSARY.md](../GLOSSARY.md), and add your terms.
 5. Add your tables in new migrations. Never edit, join or delete one that already ran in a hosted project.
 
 Keep the `@repo/*` package names: they carry no brand.
+
+### Start at login
+
+Keep the `(marketing)` folder and its layout: the legal pages use the same frame, and the logo links to `/`.
+
+1. Replace `apps/web/app/(marketing)/page.tsx` with:
+
+   ```tsx
+   import { redirect } from "next/navigation";
+
+   export default function Home() {
+     redirect("/login");
+   }
+   ```
+
+2. Delete `hero.tsx`, `feature-showcase.tsx` and `cta-section.tsx` in `apps/web/components/marketing/`, and the folder `apps/web/public/marketing/`.
+3. Delete the entry of the home page, the one with `url: baseUrl`, in `apps/web/app/sitemap.ts`, and its `"/"` in the sitemap test of `apps/web/tests/unit/legal/legal-pages.test.tsx`.
 
 ## Connect the providers
 
@@ -76,7 +93,7 @@ Follow [email-resend.md](operations-sop/email-resend.md). It deploys the Edge Fu
 
 ## Production
 
-Add this to `supabase/config.toml`. It replaces the relaxed local values.
+Add this to `supabase/config.toml`. It changes nothing in the hosted project by itself: after `supabase config diff --remote=<ref>`, which only reads, settle each difference in the dashboard.
 
 ```toml
 [remotes.production]
@@ -105,7 +122,9 @@ inactivity_timeout = "30m"
 - Session limits: `8h` and `30m` for financial or health data, `12h` and `1h` for internal tools, `24h` and `8h` for consumer products.
 - Closed sign-up: set `enable_signup = false` only in `[remotes.production.auth]`. In `[remotes.production.auth.email]` it also turns off password login for everyone. With sign-up closed, an invited person without an account cannot accept: create each account, the first admin included, in the Supabase dashboard. With it open, a stranger can register but sees no organization except their own.
 
-**What is not in the migrations.** Once you are the first admin ([release-checklist.md](operations-sop/release-checklist.md)), write in `/admin/settings` of the hosted project the app name, which starts as "Pareto", and both legal pages, which start empty. In the Supabase dashboard upload your logo to the `app-assets` bucket as `branding/email-logo.png`: without it the emails show a broken image.
+### What is not in the migrations
+
+Once you are the [first admin](operations-sop/first-deploy-checklist.md#first-admin), write in `/admin/settings` of the hosted project the app name, which starts as "Pareto", and both legal pages, which start empty. In the Supabase dashboard upload your logo to the `app-assets` bucket as `branding/email-logo.png`: without it the emails show a broken image.
 
 The support email and the postal address have no screen. Write them in the SQL editor of the hosted project. Until you do, the login page tells a blocked person to write to `support@example.com`, and the emails name no contact or address.
 
@@ -117,4 +136,4 @@ values
 on conflict (key) do update set value = excluded.value, is_public = true;
 ```
 
-Then go through [pre-fork-security-checklist.md](operations-sop/pre-fork-security-checklist.md) and [release-checklist.md](operations-sop/release-checklist.md). `bash scripts/open-first-deploy-issue.sh` opens a GitHub issue with one checkbox for each item, if the project does not have it yet.
+Then go through [first-deploy-checklist.md](operations-sop/first-deploy-checklist.md) and [release-checklist.md](operations-sop/release-checklist.md). `bash scripts/open-first-deploy-issue.sh` opens a GitHub issue with one checkbox for each row, if the project does not have it yet.

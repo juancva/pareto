@@ -132,22 +132,29 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
         </LoadedContent>
       </div>
 
-      <UserDialogs target={target} currentUserId={currentUserId} onClose={() => setTarget(null)} />
+      <UserDialogs
+        target={target}
+        rows={data?.users}
+        currentUserId={currentUserId}
+        onClose={() => setTarget(null)}
+      />
     </>
   );
 }
 
 type UserDialogsProps = {
   target: DialogTarget | null;
+  rows: AdminUser[] | undefined;
   currentUserId: string;
   onClose: () => void;
 };
 
-function UserDialogs({ target, currentUserId, onClose }: UserDialogsProps) {
+function UserDialogs({ target, rows, currentUserId, onClose }: UserDialogsProps) {
+  const latest = rows?.find(({ id }) => id === target?.user.id) ?? target?.user ?? null;
   return (
     <>
       <EditUserDialog
-        user={target?.action === "edit" ? target.user : null}
+        user={target?.action === "edit" ? latest : null}
         currentUserId={currentUserId}
         onClose={onClose}
       />

@@ -51,12 +51,11 @@ export function exampleLinesThatDisagree(config: string, env: string): string[] 
 
 export const readCheckout = (file: string) => readFileSync(resolve(REPO_ROOT, file), "utf8");
 
-const ownConfig = readCheckout("supabase/config.toml");
+export const REMOTES = `
+[remotes.production]
+project_id = "abcdefghijklmnopqrst"
 
-export const CHECKOUT_CONFIGS: [name: string, config: string][] = [
-  ["this checkout", ownConfig],
-  [
-    "a project already renamed and shifted",
-    configWith(ownConfig, { api: 54371, inspector: 8133, app: 3005 }, "new-app"),
-  ],
-];
+[remotes.production.auth]
+site_url = "https://app.example.com"
+additional_redirect_urls = ["https://app.example.com/**"]
+`;

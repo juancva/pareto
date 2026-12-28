@@ -8,13 +8,13 @@ interface AccountRoutePageProps {
 }
 
 export async function AccountRoutePage({ tab, basePath }: AccountRoutePageProps) {
-  const activeTab = tab?.[0];
+  const [activeTab, ...rest] = tab ?? [];
 
   if (!activeTab) {
     redirect(`${basePath}/${DEFAULT_ACCOUNT_TAB}`);
   }
 
-  if (!isAccountTab(activeTab)) {
+  if (!isAccountTab(activeTab) || rest.length > 0) {
     notFound();
   }
 

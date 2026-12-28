@@ -13,8 +13,6 @@ CREATE TABLE public.app_settings (
   deleted_by  uuid        REFERENCES public.profiles(id) ON DELETE SET NULL
 );
 
-CREATE INDEX idx_app_settings_key_pattern ON public.app_settings (key text_pattern_ops) WHERE deleted_at IS NULL;
-
 CREATE TRIGGER set_audit_user BEFORE INSERT OR UPDATE ON public.app_settings
   FOR EACH ROW EXECUTE FUNCTION public.set_audit_user();
 CREATE TRIGGER set_updated_at BEFORE UPDATE ON public.app_settings
@@ -84,10 +82,7 @@ DECLARE
   v_json_type text;
   v_current_updated_at timestamptz;
 BEGIN
-  IF NOT public.is_admin() THEN
-    RAISE EXCEPTION 'Admin access required'
-      USING ERRCODE = '42501';
-  END IF;
+  PERFORM public.require_admin();
 
   IF p_key !~ '^[a-z][a-z0-9_]{1,63}$' THEN
     RAISE EXCEPTION 'Invalid setting key: must be 2-64 lowercase alphanumeric chars starting with a letter'
@@ -161,29 +156,6 @@ $$;
 COMMENT ON FUNCTION public.upsert_app_setting(text, jsonb, text, text, boolean, timestamptz) IS 'Inserts or updates a global app setting and writes the audit row itself, because an admin can call it from the browser. App admin only. p_expected_updated_at is the date of the setting that the admin loaded; without it the admin saw no setting. A deleted setting counts as none, so it can be written again. Any difference raises 40001, and the lock on the key makes two first saves wait for each other.';
 GRANT EXECUTE ON FUNCTION public.upsert_app_setting(text, jsonb, text, text, boolean, timestamptz) TO authenticated, service_role;
 
-CREATE FUNCTION public.get_notification_flags()
-RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
-AS $$
-DECLARE
-  v_result jsonb;
-BEGIN
-  IF NOT public.is_admin() THEN
-    RAISE EXCEPTION 'Admin access required'
-      USING ERRCODE = '42501';
-  END IF;
-
-  SELECT jsonb_object_agg(key, value)
-    INTO v_result
-    FROM public.app_settings
-   WHERE deleted_at IS NULL
-     AND key LIKE 'email\_%' ESCAPE '\';
-
-  RETURN COALESCE(v_result, '{}'::jsonb);
-END;
-$$;
-GRANT EXECUTE ON FUNCTION public.get_notification_flags() TO authenticated, service_role;
-
 CREATE FUNCTION public.get_notification_flag(p_key text)
 RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
@@ -212,52 +184,3 @@ END;
 $$;
 COMMENT ON FUNCTION public.get_notification_flag(text) IS 'A missing key or a value that is not a boolean returns true, so a broken setting does not stop the emails.';
 GRANT EXECUTE ON FUNCTION public.get_notification_flag(text) TO service_role;
-
-CREATE FUNCTION public.update_notification_flag(p_key text, p_value boolean)
-RETURNS public.app_settings
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
-AS $$
-DECLARE
-  v_result public.app_settings;
-  v_allowed_keys text[] := ARRAY[
-    'email_welcome_enabled'
-  ];
-BEGIN
-  IF NOT public.is_admin() THEN
-    RAISE EXCEPTION 'Admin access required'
-      USING ERRCODE = '42501';
-  END IF;
-
-  IF NOT (p_key = ANY (v_allowed_keys)) THEN
-    RAISE EXCEPTION 'Unknown notification flag: %', p_key
-      USING ERRCODE = '22023';
-  END IF;
-
-  UPDATE public.app_settings
-     SET value      = to_jsonb(p_value),
-         updated_at = now(),
-         updated_by = (SELECT public.get_my_actor_id())
-   WHERE key = p_key
-     AND deleted_at IS NULL
-   RETURNING * INTO v_result;
-
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'Notification flag % has no row in app_settings', p_key
-      USING ERRCODE = 'P0002';
-  END IF;
-
-  INSERT INTO public.audit_logs (
-    user_id, action, entity_type, entity_id, after_data
-  ) VALUES (
-    (SELECT public.get_my_actor_id()),
-    'setting.updated',
-    'setting',
-    v_result.key,
-    jsonb_build_object('value', v_result.value)
-  );
-
-  RETURN v_result;
-END;
-$$;
-COMMENT ON FUNCTION public.update_notification_flag(text, boolean) IS 'Updates a notification flag and writes the audit row itself, because an admin can call it from the browser. App admin only. Accepts only known keys.';
-GRANT EXECUTE ON FUNCTION public.update_notification_flag(text, boolean) TO authenticated, service_role;

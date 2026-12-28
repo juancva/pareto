@@ -11,8 +11,13 @@ const LINK_NOT_CHECKED: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
   "rate_limited",
 ]);
 
+export interface RecoveryArrival {
+  recoveredUserId?: string;
+  cameWithCode?: boolean;
+}
+
 export interface RecoverySession {
-  hasSession: boolean | null;
+  userId: string | null | undefined;
   failure: AppError | null;
 }
 
@@ -21,8 +26,11 @@ function throwIfLinkNotChecked(error: unknown): void {
   if (LINK_NOT_CHECKED.has(failure.code)) throw failure;
 }
 
-export function useRecoverySession(cameViaRecovery: boolean): RecoverySession {
-  const [hasSession, setHasSession] = useState<boolean | null>(null);
+export function useRecoverySession({
+  recoveredUserId,
+  cameWithCode = false,
+}: RecoveryArrival): RecoverySession {
+  const [userId, setUserId] = useState<string | null>();
   const [failure, setFailure] = useState<AppError | null>(null);
 
   useEffect(() => {
@@ -30,23 +38,25 @@ export function useRecoverySession(cameViaRecovery: boolean): RecoverySession {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "PASSWORD_RECOVERY" || (cameViaRecovery && session)) {
-        setHasSession(true);
-      } else if (event === "SIGNED_OUT") {
-        setHasSession(false);
-      }
+      const sessionUserId = session?.user.id ?? null;
+      const isUnlocked =
+        event === "PASSWORD_RECOVERY" || cameWithCode || sessionUserId === recoveredUserId;
+      setUserId((current) => {
+        if (current && current !== sessionUserId) return null;
+        return sessionUserId && isUnlocked ? sessionUserId : current;
+      });
     });
 
     supabase.auth
       .getSession()
       .then(({ error }) => {
         if (error) throwIfLinkNotChecked(error);
-        setHasSession((current) => current ?? false);
+        setUserId((current) => current ?? null);
       })
       .catch((error: unknown) => setFailure(reportFailure("recovery-session", error)));
 
     return () => subscription.unsubscribe();
-  }, [cameViaRecovery]);
+  }, [recoveredUserId, cameWithCode]);
 
-  return { hasSession, failure };
+  return { userId, failure };
 }

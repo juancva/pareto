@@ -1,7 +1,7 @@
 import { useFormContext } from "react-hook-form";
 import type { AdminUser } from "@repo/hooks";
 import type { AdminEditUserInput } from "@repo/validators";
-import { AvatarUploader } from "@/components/admin/avatar-uploader";
+import { AvatarUploader } from "@/components/avatar-uploader";
 import {
   FormControl,
   FormDescription,
@@ -18,7 +18,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { AvatarChange } from "@/lib/hooks/use-save-user";
+import type { useStagedAvatar } from "@/lib/hooks/use-staged-avatar";
+
+function Hint({ children }: { children: string }) {
+  return <FormDescription className="text-xs leading-none">{children}</FormDescription>;
+}
 
 interface TextFieldProps {
   name: "firstName" | "lastName" | "email";
@@ -46,7 +50,7 @@ function TextField({ name, label, type = "text", hint, readOnly }: TextFieldProp
               {...field}
             />
           </FormControl>
-          {hint && <FormDescription className="text-xs leading-none">{hint}</FormDescription>}
+          {hint && <Hint>{hint}</Hint>}
           <FormMessage role="alert" />
         </FormItem>
       )}
@@ -54,7 +58,7 @@ function TextField({ name, label, type = "text", hint, readOnly }: TextFieldProp
   );
 }
 
-function RoleField() {
+function RoleField({ isSelf }: { isSelf: boolean }) {
   const { control } = useFormContext<AdminEditUserInput>();
   return (
     <FormField
@@ -63,7 +67,7 @@ function RoleField() {
       render={({ field: { value, onChange, onBlur } }) => (
         <FormItem>
           <FormLabel>Role</FormLabel>
-          <Select value={value} onValueChange={onChange}>
+          <Select value={value} onValueChange={onChange} disabled={isSelf}>
             <FormControl>
               <SelectTrigger aria-required="true" className="w-full" onBlur={onBlur}>
                 <SelectValue />
@@ -74,6 +78,7 @@ function RoleField() {
               <SelectItem value="standard">Standard</SelectItem>
             </SelectContent>
           </Select>
+          {isSelf && <Hint>You cannot change your own role.</Hint>}
           <FormMessage role="alert" />
         </FormItem>
       )}
@@ -81,26 +86,29 @@ function RoleField() {
   );
 }
 
+function emailHint(isSelf: boolean, isLocked: boolean): string {
+  if (isSelf) return "Change your email from your account page.";
+  if (isLocked) return "Only the email of a standard user can change.";
+  return "Sign-in email updates instantly. User isn't notified.";
+}
+
 interface EditUserFieldsProps {
   user: AdminUser;
   isSelf: boolean;
-  onAvatarChange: (change: AvatarChange) => void;
+  avatar: ReturnType<typeof useStagedAvatar>;
 }
 
-export function EditUserFields({ user, isSelf, onAvatarChange }: EditUserFieldsProps) {
-  const [firstName, lastName] = useFormContext<AdminEditUserInput>().watch([
-    "firstName",
-    "lastName",
-  ]);
+export function EditUserFields({ user, isSelf, avatar }: EditUserFieldsProps) {
+  const { firstName, lastName, email, appRole } = useFormContext<AdminEditUserInput>().watch();
+  const isEmailLocked = isSelf || (appRole === "admin" && email === user.email);
   return (
     <>
       <AvatarUploader
-        currentAvatarUrl={user.avatarUrl}
+        avatar={avatar}
+        savedUrl={user.avatarUrl}
         firstName={firstName || (user.firstName ?? "")}
         lastName={lastName || (user.lastName ?? "")}
         email={user.email}
-        onFileStaged={(file) => onAvatarChange({ kind: "upload", file })}
-        onAvatarRemoved={() => onAvatarChange({ kind: "remove" })}
       />
       <TextField name="firstName" label="First name" />
       <TextField name="lastName" label="Last name" />
@@ -108,14 +116,10 @@ export function EditUserFields({ user, isSelf, onAvatarChange }: EditUserFieldsP
         name="email"
         label="Email"
         type="email"
-        readOnly={isSelf}
-        hint={
-          isSelf
-            ? "Change your email from your account page."
-            : "Sign-in email updates instantly. User isn't notified."
-        }
+        readOnly={isEmailLocked}
+        hint={emailHint(isSelf, isEmailLocked)}
       />
-      <RoleField />
+      <RoleField isSelf={isSelf} />
     </>
   );
 }

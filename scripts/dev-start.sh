@@ -258,7 +258,7 @@ apply_slot_offset_to_config() {
   printf '%s\n' "$marker" > "$CONFIG_TMP"
   cat "$config" >> "$CONFIG_TMP"
   shift_config_ports "$CONFIG_TMP" "$slot"
-  sedi -E "s/^project_id = \"([^\"]+)\"$/project_id = \"\1-${slot}\"/" "$CONFIG_TMP"
+  sedi -E "1,/^\[/ s/^project_id = \"([^\"]+)\"$/project_id = \"\1-${slot}\"/" "$CONFIG_TMP"
 
   mv "$CONFIG_TMP" "$config"
   CONFIG_TMP=""

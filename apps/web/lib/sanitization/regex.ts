@@ -16,6 +16,12 @@ export const UUID_RE =
 
 export const PUBLIC_ID_RE = /\b(?:user|org)_[1-9A-HJ-NP-Za-km-z]{16}\b/g;
 
+export const IPV4_RE =
+  /(?<![\d.]|[a-z]\/)(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?!\.?\d)/gi;
+
+export const IPV6_RE =
+  /(?<![\w:])(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*::(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*)?|::[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*)(?![\w:])/gi;
+
 export const URL_QUERY_OR_FRAGMENT_RE =
   /(?<=\/[^\s?#"<>]*[?#])(?:(?!(?::\d+:\d+)?\)?(?:[\s"<>]|$))[^\s"<>])+/g;
 

@@ -17,7 +17,6 @@ export const READS = {
     refetchMs: 300000,
   },
   get_my_profile: { tables: ["profiles"], refetchMs: 300000 },
-  get_notification_flags: { tables: ["app_settings", "profiles"], refetchMs: 300000 },
   get_organization_invitations: {
     tables: ["organization_invitations", "organization_members", "organizations", "profiles"],
     refetchMs: 300000,
@@ -32,7 +31,6 @@ export type ReadName = keyof typeof READS;
 export const GATES = [
   "check_user_consent",
   "get_my_actor_id",
-  "is_active_user",
   "is_admin",
   "is_org_admin",
   "my_memberships",
@@ -52,7 +50,6 @@ export const WRITES = [
   "touch_user_activity",
   "update_member_role",
   "update_my_profile",
-  "update_notification_flag",
   "update_organization_name",
   "update_user_app_role",
   "upsert_app_setting",

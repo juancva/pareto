@@ -69,6 +69,23 @@ describe("changing a user", () => {
     expect(mockReportError).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    ["update_user_app_role", changeRole, "cannot_change_own_role"],
+    ["deactivate_user", deactivate, "cannot_deactivate_self"],
+  ])(
+    "%s explains a refusal on the admin's own account, and does not report it",
+    async (name, change, code) => {
+      mockRpc.mockImplementation(async (called: string) =>
+        called === name
+          ? { data: null, error: { code: "42501", message: "raw" } }
+          : { data: "user-1", error: null },
+      );
+      const result = change();
+      await waitFor(() => expect(result.current.error).toMatchObject({ code }));
+      expect(mockReportError).not.toHaveBeenCalled();
+    },
+  );
+
   it("fails when the reply has no version, which the next save needs to detect a conflict", async () => {
     mockRpc.mockResolvedValue({ data: { id: "user-1" }, error: null });
     const result = changeRole();
