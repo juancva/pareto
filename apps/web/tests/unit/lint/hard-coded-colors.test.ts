@@ -1,39 +1,14 @@
 // @vitest-environment node
-import { join } from "node:path";
-import { ESLint } from "eslint";
-import { beforeAll, expect, it } from "vitest";
+import { expect, it } from "vitest";
 
-const REPO_ROOT = join(__dirname, "../../../../..");
-const RULE = "no-restricted-syntax";
-const eslint = new ESLint({
-  cwd: REPO_ROOT,
-  overrideConfig: {
-    linterOptions: { reportUnusedDisableDirectives: "off" },
-    languageOptions: { parserOptions: { projectService: false } },
-    rules: {
-      "@typescript-eslint/no-unsafe-type-assertion": "off",
-      "@typescript-eslint/switch-exhaustiveness-check": "off",
-    },
-  },
-});
+import { lintPlanted } from "./lint-planted";
 
-async function colorErrors(code: string, filePath = "apps/web/components/sample.tsx") {
-  const [result] = await eslint.lintText(code, { filePath: join(REPO_ROOT, filePath) });
-  if (!result) throw new Error(`ESLint ignores ${filePath}`);
-  const parseError = result.messages.find(({ fatal }) => fatal);
-  if (parseError) throw new Error(parseError.message);
-  return result.messages.filter(({ ruleId }) => ruleId === RULE);
-}
+const RULE = "eslint-js(no-restricted-syntax)";
 
-function withClass(className: string): string {
-  return `export const Sample = () => <p className="${className}" />;`;
-}
+const withClass = (className: string) =>
+  `export const Sample = () => <p className="${className}" />;`;
 
-beforeAll(async () => {
-  await colorErrors(withClass("text-foreground"));
-}, 60_000);
-
-it.each([
+const rejectedClasses = [
   "text-red-500",
   "p-4 dark:hover:bg-slate-900/50",
   "border-t-zinc-200",
@@ -49,11 +24,9 @@ it.each([
   "bg-[color(display-p3_1_0_0)]",
   "[fill:#fff]",
   "[color:red]",
-])("rejects the class %s", async (className) => {
-  expect(await colorErrors(withClass(className))).toHaveLength(1);
-});
+];
 
-it.each([
+const rejectedCode = [
   'export const Sample = () => <path fill="#1f2937" />;',
   'export const Sample = () => <p style={{ color: "rgb(0 0 0)" }} />;',
   'export const chart = { stroke: "oklch(0.5 0.2 30)" };',
@@ -71,21 +44,17 @@ it.each([
   'export const Sample = ({ bad }: { bad: boolean }) => <path fill={bad ? "red" : "none"} />;',
   "export const sample = (size: string) => `bg-red-500 ${size}`;",
   "export const sample = (size: string) => `${size} #FFFFFF`;",
-])("rejects the color in %s", async (code) => {
-  expect(await colorErrors(code)).toHaveLength(1);
-});
+];
 
-it.each([
+const acceptedClasses = [
   "bg-background text-foreground/80 border-border",
   "bg-success text-destructive-foreground ring-ring/50",
   "bg-transparent text-current fill-current",
   "grid-cols-[1fr_auto] text-[length:var(--size)] bg-(--sidebar)",
   "whitespace-nowrap border-2 text-sm",
-])("accepts %s", async (className) => {
-  expect(await colorErrors(withClass(className))).toEqual([]);
-});
+];
 
-it.each([
+const acceptedCode = [
   'export const Sample = () => <a href="#main-content">Skip</a>;',
   'export const Sample = () => <a href="#feed">Feed</a>;',
   'export const Sample = () => <a href={"#feed"}>Feed</a>;',
@@ -96,19 +65,48 @@ it.each([
   'export const Sample = () => <path fill="none" stroke="currentColor" />;',
   'export const Sample = () => <p style={{ color: "var(--primary)" }} />;',
   'export const answer = "red";',
-])("accepts %s", async (code) => {
-  expect(await colorErrors(code)).toEqual([]);
-});
+];
 
-it("checks the packages too", async () => {
-  const code = 'export const badge = "bg-red-500";';
-  expect(await colorErrors(code, "packages/utils/src/sample.ts")).toHaveLength(1);
-});
-
-it.each([
+const LITERAL_COLOR = 'export const color = "#1f2937";';
+const PACKAGE = "packages/utils/src/sample.ts";
+const exemptPaths = [
   "apps/web/components/ui/sample.tsx",
   "apps/web/tests/unit/sample.test.ts",
   "packages/utils/__tests__/sample.test.ts",
-])("leaves literal colors to %s", async (filePath) => {
-  expect(await colorErrors('export const color = "#1f2937";', filePath)).toEqual([]);
+];
+
+const snippets = [
+  ...[...rejectedClasses, ...acceptedClasses].map(withClass),
+  ...rejectedCode,
+  ...acceptedCode,
+];
+const pathOf = (code: string) => `apps/web/components/sample-${snippets.indexOf(code)}.tsx`;
+const broken = lintPlanted([
+  ...snippets.map((code) => ({ path: pathOf(code), code })),
+  { path: PACKAGE, code: LITERAL_COLOR },
+  ...exemptPaths.map((path) => ({ path, code: LITERAL_COLOR })),
+]);
+
+it.each(rejectedClasses)("rejects the class %s", (className) => {
+  expect(broken.get(pathOf(withClass(className)))).toEqual([RULE]);
+});
+
+it.each(rejectedCode)("rejects the color in %s", (code) => {
+  expect(broken.get(pathOf(code))).toEqual([RULE]);
+});
+
+it.each(acceptedClasses)("accepts the class %s", (className) => {
+  expect(broken.get(pathOf(withClass(className)))).toEqual([]);
+});
+
+it.each(acceptedCode)("accepts %s", (code) => {
+  expect(broken.get(pathOf(code))).toEqual([]);
+});
+
+it("checks the packages too", () => {
+  expect(broken.get(PACKAGE)).toEqual([RULE]);
+});
+
+it.each(exemptPaths)("leaves literal colors to %s", (path) => {
+  expect(broken.get(path)).toEqual([]);
 });

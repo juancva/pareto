@@ -1,14 +1,15 @@
 // @vitest-environment node
-import { Linter, RuleTester } from "eslint";
+import { RuleTester } from "oxlint/plugins-dev";
 import { describe, expect, it } from "vitest";
 
-import { noComments } from "../../../../../scripts/eslint/no-comments.mjs";
+import { noComments } from "../../../../../scripts/oxlint/no-comments.mjs";
+import { brokenRules } from "./lint-planted";
 
 const accepted = [
   "const url = 'https://example.com';",
   "#!/usr/bin/env node\nrun();",
-  "// eslint-disable-next-line no-console -- the CLI prints its result\nconsole.log(1);",
-  "/* eslint-disable no-console, no-alert -- the CLI prints its result */\nconsole.log(1);",
+  "// oxlint-disable-next-line no-console -- the CLI prints its result\nconsole.log(1);",
+  "/* oxlint-disable no-console, no-alert -- the CLI prints its result */\nconsole.log(1);",
   "// @ts-expect-error the fixture is partial\nrun();",
   "// @vitest-environment node",
   "// prettier-ignore\nrun();",
@@ -16,7 +17,7 @@ const accepted = [
   "// realtime: skipped: the page is static: authorized by Ana on 2026-01-31\nrun();",
   {
     filename: "tool.mjs",
-    code: "/** @type {import('eslint').Linter.Config} */\nexport default {};",
+    code: "/** @type {import('next').NextConfig} */\nexport default {};",
   },
 ];
 
@@ -27,8 +28,9 @@ const rejected = [
   "/** Runs the job. */\nrun();",
   "// global state lives here\nrun();",
   "// exported for tests\nrun();",
-  "// eslint does not like this\nrun();",
-  "// eslint-disable-next-line no-console\nconsole.log(1);",
+  "// oxlint does not like this\nrun();",
+  "// oxlint-disable-next-line no-console\nconsole.log(1);",
+  "// eslint-disable-next-line no-console -- the CLI prints its result\nconsole.log(1);",
   "// prettier-ignore because it looks nicer\nrun();",
   "// @ts-expect-errors are fun\nrun();",
   "// realtime: skipped\nrun();",
@@ -45,29 +47,54 @@ const asCase = (entry: string | { filename: string; code: string }) =>
 
 RuleTester.describe = describe;
 RuleTester.it = it;
-new RuleTester({ linterOptions: { reportUnusedDisableDirectives: "off" } }).run(
-  "no-comments",
-  noComments,
-  {
-    valid: accepted.map(asCase),
-    invalid: rejected.map((entry) => ({ ...asCase(entry), errors: [{ messageId: "noComment" }] })),
-  },
-);
+new RuleTester().run("no-comments", noComments, {
+  valid: [
+    ...accepted.map(asCase),
+    { code: "// one approved fact\nrun();", options: [{ approved: 1 }] },
+  ],
+  invalid: [
+    ...rejected.map((entry) => ({ ...asCase(entry), errors: [{ messageId: "noComment" }] })),
+    {
+      code: "// one approved fact\n// one more\nrun();",
+      options: [{ approved: 1 }],
+      errors: [{ messageId: "noComment" }, { messageId: "noComment" }],
+    },
+    { code: "run();", options: [{ approved: 1 }], errors: [{ messageId: "staleApproval" }] },
+  ],
+});
 
 describe("no-comments cannot be disabled inline", () => {
   it.each([
-    "// eslint-disable-next-line local/no-comments -- approved\n// a narrating comment\nrun();",
-    "/* eslint-disable */\n// a narrating comment\nrun();",
-    "/* eslint-disable -- everything */\n// a narrating comment\nrun();",
-    "run(); // eslint-disable-line -- everything",
-    "/* eslint-disable local/no-comments -- approved */\n// a narrating comment\nrun();",
-    "run(); // eslint-disable-line local/no-comments -- approved",
+    "// oxlint-disable-next-line local/no-comments -- approved\n// a narrating comment\nrun();",
+    "/* oxlint-disable */\n// a narrating comment\nrun();",
+    "/* oxlint-disable -- everything */\n// a narrating comment\nrun();",
+    "run(); // oxlint-disable-line -- everything",
+    "/* oxlint-disable local/no-comments -- approved */\n// a narrating comment\nrun();",
+    "run(); // oxlint-disable-line local/no-comments -- approved",
   ])("reports %j", (code) => {
-    const messages = new Linter().verify(code, {
-      plugins: { local: { rules: { "no-comments": noComments } } },
-      rules: { "local/no-comments": "error" },
-    });
-
-    expect(messages.map(({ messageId }) => messageId)).toContain("noSelfDisable");
+    expect(brokenRules(code, "scripts/sample.ts")).toContain("local(no-comments)");
   });
+});
+
+const COMMENTED = "// a narrating comment\nexport const a = 1;\n";
+
+it.each([
+  "apps/web/lib/a.ts",
+  "apps/web/tests/a.test.ts",
+  "packages/utils/src/a.ts",
+  "supabase/functions/a/index.ts",
+  "scripts/a.mjs",
+])("rejects a comment in %s", (path) => {
+  expect(brokenRules(COMMENTED, path)).toEqual(["local(no-comments)"]);
+});
+
+it("leaves comments to vendored UI", () => {
+  expect(brokenRules(COMMENTED, "apps/web/components/ui/a.tsx")).toEqual([]);
+});
+
+it("rejects a disable directive that hides nothing", () => {
+  const code = "// oxlint-disable-next-line no-var -- old browsers\nexport const a = 1;\n";
+  expect(brokenRules(code, "apps/web/lib/a.ts")).toEqual([
+    expect.stringContaining("Unused oxlint-disable directive"),
+  ]);
 });

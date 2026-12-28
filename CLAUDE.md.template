@@ -22,7 +22,7 @@ Do not write docs that restate the code. If a change makes a doc false, fix it i
 ```bash
 pnpm dev:start          # Full startup: Docker + Supabase + dev server, on this project's port
 pnpm build              # Production build
-pnpm lint               # ESLint
+pnpm lint               # Oxlint
 pnpm supabase:gen:types # Generate database.types.ts from local schema
 
 # Tests

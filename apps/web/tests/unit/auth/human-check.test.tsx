@@ -31,7 +31,7 @@ vi.mock("next/script", async () => {
   const { useEffect } = await import("react");
   return {
     default: function Script(props: Record<string, () => void>) {
-      // eslint-disable-next-line react-hooks/exhaustive-deps -- a script loads once
+      // oxlint-disable-next-line react/exhaustive-deps -- a script loads once
       useEffect(() => props[script.answers]!(), []);
       return null;
     },

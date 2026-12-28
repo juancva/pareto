@@ -19,7 +19,7 @@ export function AppearanceSettings() {
   const updateProfile = useUpdateProfile();
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- mounted flag for next-themes SSR hydration
+    // oxlint-disable-next-line react/set-state-in-effect -- mounted flag for next-themes SSR hydration
     setMounted(true);
   }, []);
 

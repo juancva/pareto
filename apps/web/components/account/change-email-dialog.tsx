@@ -69,7 +69,7 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
   useEffect(() => {
     if (!open && !form.formState.isSubmitting) {
       form.reset();
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset form state on dialog close
+      // oxlint-disable-next-line react/set-state-in-effect -- reset form state on dialog close
       setPendingEmail(null);
     }
   }, [open, form]);

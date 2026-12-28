@@ -54,7 +54,7 @@ type SendEmailHookPayload = {
 
 type TemplateChoice = {
   subject: string;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each template has its own props; Deno rejects ReactElement<unknown>
+  // oxlint-disable-next-line typescript/no-explicit-any -- each template has its own props; Deno rejects ReactElement<unknown>
   element: React.ReactElement<any>;
 };
 

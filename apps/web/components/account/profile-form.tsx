@@ -42,7 +42,7 @@ export function ProfileForm() {
 
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- post-hydration flag
+    // oxlint-disable-next-line react/set-state-in-effect -- post-hydration flag
     setMounted(true);
   }, []);
 

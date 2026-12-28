@@ -2,8 +2,8 @@ const ruleNames = String.raw`[@\w/-]+(\s*,\s*[@\w/-]+)*`;
 const reason = String.raw`\s+--\s+\S[\s\S]*`;
 
 const toolDirectives = [
-  String.raw`eslint-disable(-next-line|-line)?\s+${ruleNames}${reason}`,
-  String.raw`eslint-enable(\s+${ruleNames})?(${reason})?`,
+  String.raw`oxlint-disable(-next-line|-line)?\s+${ruleNames}${reason}`,
+  String.raw`oxlint-enable(\s+${ruleNames})?(${reason})?`,
   String.raw`@ts-(expect-error|nocheck|check)(\s[\s\S]*)?`,
   String.raw`deno-(lint|fmt)-ignore(-file)?(\s[\s\S]*)?`,
   String.raw`@deno-types=\S+`,
@@ -17,7 +17,7 @@ const toolDirectives = [
 ].map((directive) => new RegExp(String.raw`^\s*${directive}\s*$`));
 
 const jsTypeAnnotation = /^\*\s*@((type|satisfies|param|returns|typedef)\s+\{|import\s)/;
-const disableDirective = /^\s*eslint-disable(?<scope>-next-line|-line)?(?=\s|$)(?<rules>[^]*)$/;
+const disableDirective = /^\s*oxlint-disable(?<scope>-next-line|-line)?(?=\s|$)(?<rules>[^]*)$/;
 
 const disablesThisRule = (value) => {
   const directive = disableDirective.exec(value);
@@ -29,23 +29,32 @@ const disablesThisRule = (value) => {
 const beforeItsOwnReach = ({ value, loc: { start } }) =>
   disableDirective.exec(value).groups.scope === "-line"
     ? { line: start.line - 1, column: 0 }
-    : { line: start.line, column: start.column - 1 };
+    : { line: start.line, column: Math.max(start.column - 1, 0) };
 
-/** @type {import("eslint").Rule.RuleModule} */
+/** @type {Parameters<import("oxlint/plugins-dev").RuleTester["run"]>[1]} */
 export const noComments = {
   meta: {
     type: "suggestion",
-    schema: [],
+    schema: [
+      {
+        type: "object",
+        properties: { approved: { type: "integer", minimum: 1 } },
+        additionalProperties: false,
+      },
+    ],
     messages: {
+      staleApproval:
+        "This file has fewer comments than approvedComments (oxlint.config.mts) allows. Lower its count there.",
       noComment:
         "Delete this comment. Put the reason in a name, a type or a test that fails without it. " +
-        "Only a vendor or platform fact may stay, as a new count in eslint-suppressions.json that the owner approves. " +
+        "Only a vendor or platform fact may stay, as a new count in approvedComments (oxlint.config.mts) that the owner approves. " +
         "Tool directives need their full format: docs/standards/testing-tooling.md.",
       noSelfDisable:
-        "This directive also disables local/no-comments. Name only the rules you need, or ask the owner to approve a new count in eslint-suppressions.json.",
+        "This directive also disables local/no-comments. Name only the rules you need, or ask the owner to approve a new count in approvedComments (oxlint.config.mts).",
     },
   },
   create(context) {
+    const approved = context.options[0]?.approved ?? 0;
     const isJsFile = /\.[cm]?js$/.test(context.filename);
     const isAllowed = ({ type, value }) =>
       type === "Shebang" ||
@@ -53,13 +62,19 @@ export const noComments = {
       (isJsFile && type === "Block" && jsTypeAnnotation.test(value));
 
     return {
-      Program() {
+      Program(program) {
+        const narrating = [];
         for (const comment of context.sourceCode.getAllComments()) {
           if (disablesThisRule(comment.value)) {
             context.report({ loc: beforeItsOwnReach(comment), messageId: "noSelfDisable" });
           } else if (!isAllowed(comment)) {
-            context.report({ loc: comment.loc, messageId: "noComment" });
+            narrating.push(comment);
           }
+        }
+        if (narrating.length > approved) {
+          for (const { loc } of narrating) context.report({ loc, messageId: "noComment" });
+        } else if (narrating.length < approved) {
+          context.report({ node: program, messageId: "staleApproval" });
         }
       },
     };

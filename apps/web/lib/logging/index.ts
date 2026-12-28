@@ -29,7 +29,7 @@ async function writeRow(
   try {
     params = buildParams();
     const supabase = createServiceClient();
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the generated argument types reject null, which these functions accept
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the generated argument types reject null, which these functions accept
     const { error } = await supabase.rpc(fnName, params as never);
     if (error) throw new Error(`RPC ${fnName} failed`, { cause: error });
   } catch (err) {

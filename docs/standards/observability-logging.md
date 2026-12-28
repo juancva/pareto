@@ -67,7 +67,7 @@ On the server these promises end when PostHog received the event, and they never
 
 ## 4. Parameter sanitizer
 
-Do not call `sanitize()` before a logging call: every function in `apps/web/lib/logging/index.ts` already runs it on its payload. Call it yourself only when you persist user data by another path. An exception to that rule needs the owner's approval, recorded as a count for that file in `eslint-suppressions.json` (`testing-tooling.md` § Lint and size limits); a comment alone does not authorize it.
+Do not call `sanitize()` before a logging call: every function in `apps/web/lib/logging/index.ts` already runs it on its payload. Call it yourself only when you persist user data by another path. An exception to that rule needs the owner's approval, recorded as a count for that file in `approvedComments` (`oxlint.config.mts`) (`testing-tooling.md` § Lint and size limits); a comment alone does not authorize it.
 
 **Behavior** (`apps/web/lib/sanitization/`; the key list is `keys.ts`):
 

@@ -36,7 +36,7 @@ export function useHorizontalOverflow(
     return () => {
       ro.disconnect();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- ref identity is stable
+    // oxlint-disable-next-line react/exhaustive-deps -- ref identity is stable
   }, [enabled]);
 
   if (!enabled) {
