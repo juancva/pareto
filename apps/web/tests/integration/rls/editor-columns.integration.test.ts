@@ -75,6 +75,34 @@ describe.skipIf(!RUN)("who edited the settings and legal pages (integration)", (
     expect((await standard.rpc("get_app_settings")).error).toBeNull();
   });
 
+  it("never gives a private or deleted setting as a public one", async () => {
+    const setting = (name: string, changes: object) => ({
+      key: `${name}_${randomUUID().replaceAll("-", "_")}`,
+      value: "secret",
+      value_type: "string",
+      ...changes,
+    });
+    const hidden = [
+      setting("private", { is_public: false }),
+      setting("deleted", { is_public: true, deleted_at: new Date().toISOString() }),
+    ];
+    const shown = setting("public", { is_public: true });
+    const keys = [...hidden, shown].map(({ key }) => key);
+    for (const row of [...hidden, shown]) {
+      expect((await service.from("app_settings").insert(row)).error).toBeNull();
+    }
+    try {
+      for (const client of [visitor, standard, admin]) {
+        const { data, error } = await client.rpc("get_public_app_settings");
+        expect(error).toBeNull();
+        const returned = data.map(({ key }: { key: string }) => key);
+        expect(returned.filter((key: string) => keys.includes(key))).toEqual([shown.key]);
+      }
+    } finally {
+      expect((await service.from("app_settings").delete().in("key", keys)).error).toBeNull();
+    }
+  });
+
   it("still tells an admin who edited a legal page", async () => {
     const { data, error } = await admin.rpc("get_all_legal_pages");
     expect(error).toBeNull();

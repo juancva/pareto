@@ -8,7 +8,7 @@ Stack: Turborepo + pnpm workspaces. This file covers the rules that the workspac
 
 - `supabase/` lives at repo root; never duplicate inside an app.
 - Root `package.json` carries devDeps only; never app-level deps.
-- Type generation target: `packages/types/src/database.types.ts`. `pnpm supabase:gen:types` also copies it to `supabase/functions/_shared/`.
+- Type generation target: `packages/types/src/database.types.ts`. `pnpm supabase:gen:types` also copies it to `supabase/functions/_shared/` and generates the read map, `packages/hooks/src/reads/read-map.generated.ts`.
 
 ### Most violated rules
 

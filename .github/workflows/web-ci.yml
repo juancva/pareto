@@ -184,10 +184,10 @@ jobs:
       - name: Start Supabase (migrations + seed)
         run: npx "supabase@$SUPABASE_CLI" start -x studio,logflare,vector
 
-      - name: Generated types match the migrations
+      - name: Generated types and the read map match the migrations
         run: |
           pnpm supabase:gen:types
-          git diff --exit-code -- packages/types/src/database.types.ts supabase/functions/_shared/database.types.ts
+          git diff --exit-code -- packages/types/src/database.types.ts supabase/functions/_shared/database.types.ts packages/hooks/src/reads/read-map.generated.ts
 
       - name: Supabase security advisors find no error
         run: npx "supabase@$SUPABASE_CLI" db advisors --type security --fail-on error

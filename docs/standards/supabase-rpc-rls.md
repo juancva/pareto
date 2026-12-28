@@ -349,14 +349,16 @@ Without codegen, `supabase.rpc()` returns `any`. Canonical output path:
 `packages/types/src/database.types.ts`.
 
 ```bash
-pnpm supabase:gen:types          # local (default target); also refreshes supabase/functions/_shared/database.types.ts
+pnpm supabase:gen:types          # local (default target); also refreshes supabase/functions/_shared/database.types.ts and the read map
 
 npx supabase gen types typescript --remote="$SUPABASE_PROJECT_REF" \
   > packages/types/src/database.types.ts   # remote (always name the project)
 ```
 
-The script uses the CLI version pinned in `.github/workflows/web-ci.yml`, whatever version is installed, and CI fails when either copy differs from the migrations. Regenerate after every migration. Commit `database.types.ts` alongside the migration.
-Never edit the generated file manually.
+The script uses the CLI version pinned in `.github/workflows/web-ci.yml`, whatever version is installed, and CI fails when either copy or the read map differs from the migrations. Regenerate after every migration and commit the generated files with it.
+Never edit a generated file manually.
+
+**The read map** (`packages/hooks/src/reads/read-map.generated.ts`) says which tables each function that clients can call reads, found in the database catalog. Nobody declares it. A function that writes is a write, even when it returns data. A read that returns a boolean or an id, or that a policy uses, only decides access: it needs a gate entry in `packages/hooks/src/reads/exceptions.ts`, with the owner's approval. A screen reads rows or JSON.
 
 ```ts
 import type { Database } from "@repo/types";

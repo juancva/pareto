@@ -1,8 +1,9 @@
 {
   "workspaces": {
     ".": {
-      "entry": ["supabase/functions/*/index.ts", "supabase/functions/**/*test.ts"],
+      "entry": ["scripts/*.mts", "supabase/functions/*/index.ts", "supabase/functions/**/*test.ts"],
       "project": [
+        "scripts/*.mts",
         "supabase/functions/**/*.{ts,tsx}",
         "!supabase/functions/_shared/database.types.ts"
       ],

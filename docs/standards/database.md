@@ -146,13 +146,13 @@ Every FK requires explicit `ON DELETE`. Document reasoning in the migration.
 
 ## Function Security
 
-**ALL functions MUST have `SET search_path`**, without it, unqualified names are hijack-able.
+**ALL functions MUST have `SET search_path = ''`** and qualify every name. A function that clients can call, and each function it calls, also has no dynamic SQL: the scan that finds which tables it reads would miss one, and `pnpm supabase:gen:types` fails and names it.
 
 ```sql
 -- ✅ SECURITY INVOKER (preferred, runs as caller, inherits RLS)
-LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = pg_catalog, public
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = ''
 
--- ✅ SECURITY DEFINER (bypass RLS): empty path, fully qualify all refs
+-- ✅ SECURITY DEFINER (bypass RLS)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 -- body: public.table, pg_catalog.now(), public.get_my_actor_id(), no unqualified refs
 
@@ -286,7 +286,7 @@ Default for all search RPCs over user-generated text (names, addresses).
 ```sql
 -- ✅ Immutable wrapper (STABLE unaccent() can't be used in index expressions)
 CREATE OR REPLACE FUNCTION public.immutable_unaccent(text)
-RETURNS text LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT SET search_path = extensions
+RETURNS text LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT SET search_path = ''
 AS $$ SELECT extensions.unaccent($1) $$;
 
 -- ✅ Functional GIN index (raw-column GIN won't match the query expression)
