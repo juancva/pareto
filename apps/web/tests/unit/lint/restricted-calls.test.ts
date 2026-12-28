@@ -18,6 +18,7 @@ const DATE = "apps/web/components/date.tsx";
 const internalPages = [
   { what: "a path", code: 'location.href = "/settings";' },
   { what: "a path behind window", code: 'window.location.assign("/settings");' },
+  { what: "a path behind globalThis", code: 'globalThis.location.href = "/settings";' },
   {
     what: "a path that ends in a value",
     code: "export const open = (id: string) => location.assign(`/users/${id}`);",

@@ -69,7 +69,7 @@ export default defineConfig({
     reportUnusedDisableDirectives: "error",
     respectEslintDisableDirectives: false,
   },
-  env: { browser: true, node: true },
+  env: { browser: true, builtin: true, node: true },
   settings: { next: { rootDir: "apps/web/" }, react: { version: "19" } },
   ignorePatterns: [
     "**/node_modules/",
