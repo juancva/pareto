@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { runSqlLocally } from "@/tests/utils/run-sql";
 import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -48,6 +49,46 @@ describe.skipIf(!RUN)("evidence cannot be rewritten, even by service_role (integ
 
     const after = await service.from(table).select().eq("id", id).single();
     expect(after.data).toEqual(stored.data);
+  });
+
+  it("audit_logs gives service_role nothing but reading and adding rows", () => {
+    const privileges = runSqlLocally(`
+      select privilege_type from pg_class, aclexplode(relacl)
+      where oid = 'public.audit_logs'::regclass and grantee = 'service_role'::regrole
+      order by 1
+    `);
+    expect(privileges.split("\n")).toEqual(["INSERT", "SELECT"]);
+  });
+
+  it.each([
+    ["audit_logs", "insert into public.audit_logs (action) values ('probe')"],
+    [
+      "user_consents",
+      `insert into public.user_consents (document_type, document_version)
+        values ('terms_of_service', 'probe')`,
+    ],
+    [
+      "legal_page_versions",
+      `insert into public.legal_page_versions (slug, version, title, content_html)
+        values ('terms', 2147483647, 'probe', 'probe')`,
+    ],
+  ])("a retention purge cannot delete from %s", (table, insert) => {
+    const purge = `begin;
+      set local app.purge_context = 'true';
+      ${insert};
+      delete from public.${table};
+      rollback;`;
+    expect(() => runSqlLocally(purge)).toThrow(`Table ${table} is append-only`);
+  });
+
+  it("an email event is never rewritten", () => {
+    const id = `append-only.${randomUUID()}`;
+    const rewrite = `begin;
+      insert into public.email_events (svix_id, email_id, event_type, occurred_at, payload)
+        values ('${id}', '${id}', 'clicked', now(), '{}');
+      update public.email_events set event_type = 'opened' where svix_id = '${id}';
+      rollback;`;
+    expect(() => runSqlLocally(rewrite)).toThrow("Table email_events is append-only");
   });
 
   it("the retention purge still deletes expired system logs", async () => {

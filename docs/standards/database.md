@@ -9,7 +9,7 @@ Tables, columns, functions, migrations and indexes. Policies, response shapes an
 - The primary key is always `id`. `{entity}_id` is only for foreign keys.
 - One table for each concept that changes on its own. Model business objects, not screens.
 
-**Public identifiers.** Users and Organizations have a `public_id`, `user_` or `org_` and 16 random characters, that `new_public_id()` writes as the column default. Everything a person or a caller outside sees or sends uses it. Resolve it to the UUID at the boundary, with the permissions of the caller; the code inside uses the UUID. The random part is long enough that no list of used IDs is needed, and the unique constraint is the last guard.
+**Public identifiers.** Users and Organizations have a `public_id`, `user_` or `org_` and 16 random characters, that `new_public_id()` writes as the column default. Everything a person or a caller outside sees or sends uses it. Resolve it to the UUID at the boundary, with the permissions of the caller; the code inside uses the UUID. The random part is long enough that no list of used IDs is needed, and the unique index is the last guard.
 
 **Who a row belongs to.** Reference `profiles.id`, not `auth.users`: the Profile is the permanent identity and a login can be replaced. For a record that must survive the deletion of a user, choose its owner and its deletion behavior explicitly.
 
@@ -77,7 +77,7 @@ Delete and insert at most 2,000 rows in each batch.
 
 ## Function security
 
-Every function has `SET search_path = ''` and qualifies every name: a function that searches `pg_temp` can be tricked with a temporary object of the expected name. A name without its schema fails when the function runs, not when it is created, so test it. To fix an old function use `ALTER FUNCTION ... SET search_path = ''`, which leaves the body alone. `scripts/verify-post-squash-hardening.sql` fails when a function in `public` has another path.
+Every function has `SET search_path = ''` and qualifies every name: a function that searches `pg_temp` can be tricked with a temporary object of the expected name. A name without its schema fails when the function runs, not when it is created, so test it. To fix an old function use `ALTER FUNCTION ... SET search_path = ''`, which leaves the body alone. `silent-dependencies.integration.test.ts` fails when a function in `public` has another path.
 
 A function that clients can call, and each function it calls, has no dynamic SQL: the scan that finds which tables it reads would miss one, and `pnpm supabase:gen:types` fails and names it.
 
@@ -111,7 +111,6 @@ ALTER TABLE public.your_table FORCE ROW LEVEL SECURITY;
 GRANT SELECT ON TABLE public.your_table TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.your_table TO service_role;
 
-REVOKE EXECUTE ON FUNCTION public.your_fn(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.your_fn(uuid) TO authenticated;
 ```
 
@@ -119,9 +118,8 @@ GRANT EXECUTE ON FUNCTION public.your_fn(uuid) TO authenticated;
 - A table that clients read also needs a `SELECT` policy. Grant to `anon` only what a visitor needs, with a policy for `anon`.
 - Clients only read tables and write through functions. With direct writes each rule was repeated in the grants, the policies and the function, and the copy that somebody forgot was the way in. `table-privileges.integration.test.ts` fails on any other grant.
 - `anon` reads only `app_settings` and `legal_pages`. `SELECT` on those two is granted by column, without the ones that say who edited (`created_by`, `updated_by`, `deleted_by`), so grant each new column too. `editor-columns.integration.test.ts` fails when those three become readable.
-- Revoke from `PUBLIC` too. `REVOKE ... FROM authenticated` alone does nothing against a grant to `PUBLIC`, which `authenticated` inherits.
-- A function that clients may call gets a row in `callable-functions.integration.test.ts`.
-- A function that clients must not reach: `REVOKE EXECUTE ... FROM PUBLIC, anon, authenticated`, and its signature in the `d1_no_anon_no_auth` list of `scripts/verify-post-squash-hardening.sql`.
+- A function that clients may call gets a row in `callable-functions.integration.test.ts`, the only list of them. One that clients must not reach is granted to `service_role` only, or to nobody, and that test fails when `anon` or `authenticated` can execute it.
+- To take a grant away, revoke from `PUBLIC` too. `REVOKE ... FROM authenticated` alone does nothing against a grant to `PUBLIC`, which `authenticated` inherits.
 - A table that clients must not reach: grant only `service_role`. If its name does not explain why, use `COMMENT ON TABLE`.
 
 ### Triggers

@@ -242,32 +242,6 @@ jobs:
         if: strategy.job-index == 0
         run: npx "supabase@$SUPABASE_CLI" db advisors --type security --fail-on error
 
-      - name: The permissions check passes on the migrations
-        if: strategy.job-index == 0
-        run: |
-          source scripts/local-ports.sh
-          docker exec -i "supabase_db_$(config_project_id supabase/config.toml)" \
-            psql -U postgres -d postgres < scripts/verify-post-squash-hardening.sql
-
-      - name: The same check fails on storage policies that leak files
-        if: strategy.job-index == 0
-        run: |
-          source scripts/local-ports.sh
-          database="supabase_db_$(config_project_id supabase/config.toml)"
-          while read -r leak; do
-            result=$({ echo "BEGIN; CREATE POLICY leak ON storage.objects $leak;"; cat scripts/verify-post-squash-hardening.sql; } |
-              docker exec -i "$database" psql -U postgres -d postgres 2>&1) || true
-            grep -q "Class C" <<< "$result" || { echo "Not caught: $leak"; echo "$result"; exit 1; }
-          done <<'LEAKS'
-          FOR ALL TO authenticated USING (bucket_id = 'files' AND public.is_active_user())
-          FOR SELECT USING (bucket_id IN ('app-assets', 'files'))
-          FOR SELECT TO authenticated USING (public.is_active_user() AND (storage.foldername(name))[1] IS NOT NULL)
-          FOR ALL TO authenticated USING (bucket_id <> 'app-assets' OR (SELECT public.is_admin()))
-          FOR SELECT TO authenticated USING (public.is_active_user() AND ((storage.foldername(name))[1] = (SELECT public.get_my_actor_id())::text OR bucket_id = 'files'))
-          FOR SELECT TO authenticated USING (bucket_id = 'avatars')
-          FOR SELECT TO authenticated USING (bucket_id = 'files' AND (storage.foldername(name))[1] = (SELECT public.get_my_actor_id())::text)
-          LEAKS
-
       - name: Integration tests
         env:
           CI: "true"

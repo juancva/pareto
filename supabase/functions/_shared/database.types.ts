@@ -3,42 +3,6 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
-      analytics_events: {
-        Row: {
-          created_at: string;
-          event_name: string;
-          id: string;
-          properties: Json | null;
-          session_id: string | null;
-          user_id: string | null;
-        };
-        ComputedFields: never;
-        Insert: {
-          created_at?: string;
-          event_name: string;
-          id?: string;
-          properties?: Json | null;
-          session_id?: string | null;
-          user_id?: string | null;
-        };
-        Update: {
-          created_at?: string;
-          event_name?: string;
-          id?: string;
-          properties?: Json | null;
-          session_id?: string | null;
-          user_id?: string | null;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "analytics_events_user_id_fkey";
-            columns: ["user_id"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
       app_settings: {
         Row: {
           created_at: string;
@@ -231,40 +195,6 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
-      };
-      integration_logs: {
-        Row: {
-          created_at: string;
-          direction: string;
-          duration_ms: number | null;
-          id: string;
-          request_summary: string | null;
-          response_summary: string | null;
-          service: string;
-          status_code: number | null;
-        };
-        ComputedFields: never;
-        Insert: {
-          created_at?: string;
-          direction: string;
-          duration_ms?: number | null;
-          id?: string;
-          request_summary?: string | null;
-          response_summary?: string | null;
-          service: string;
-          status_code?: number | null;
-        };
-        Update: {
-          created_at?: string;
-          direction?: string;
-          duration_ms?: number | null;
-          id?: string;
-          request_summary?: string | null;
-          response_summary?: string | null;
-          service?: string;
-          status_code?: number | null;
-        };
-        Relationships: [];
       };
       legal_page_versions: {
         Row: {
