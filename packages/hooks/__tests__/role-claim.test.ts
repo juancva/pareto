@@ -119,7 +119,7 @@ describe("the App Role in the session, after a notice about profiles (ADR-0129)"
   });
 
   async function startWithNotice(onError?: (error: Error) => void) {
-    const { Wrapper } = makeWrapper(onError);
+    const { Wrapper, queryClient } = makeWrapper(onError);
     renderHook(() => LiveUpdates(), { wrapper: Wrapper });
     await vi.waitFor(() => expect(mockOn).toHaveBeenCalled());
 
@@ -127,6 +127,7 @@ describe("the App Role in the session, after a notice about profiles (ADR-0129)"
 
     await vi.waitFor(() => expect(mockRpc).toHaveBeenCalledWith("get_my_profile"));
     await vi.waitFor(() => expect(mockGetClaims).toHaveBeenCalledTimes(1));
+    return queryClient;
   }
 
   it("does NOT refresh the session on a non-role field change (anti-loop)", async () => {
@@ -161,6 +162,22 @@ describe("the App Role in the session, after a notice about profiles (ADR-0129)"
     mockRefreshSession.mockResolvedValue({ data: {}, error: failure });
 
     await startWithNotice(onError);
+
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledOnce());
+    expect(onError.mock.calls[0]?.[0]).toBe(failure);
+  });
+
+  it("reports it also when the cache was emptied while Supabase answered", async () => {
+    const onError = vi.fn();
+    const failure = new Error("refresh token revoked");
+    let answer: (reply: object) => void = () => {};
+    mockRpc.mockResolvedValue({ data: rawProfile("admin"), error: null });
+    mockRefreshSession.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+
+    const queryClient = await startWithNotice(onError);
+    await vi.waitFor(() => expect(mockRefreshSession).toHaveBeenCalledOnce());
+    queryClient.clear();
+    answer({ data: {}, error: failure });
 
     await vi.waitFor(() => expect(onError).toHaveBeenCalledOnce());
     expect(onError.mock.calls[0]?.[0]).toBe(failure);

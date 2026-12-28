@@ -2,7 +2,6 @@ import type { QueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
 
 import { profileQueryOptions } from "../queries/profile";
-import { profileKeys } from "../query-keys/profile";
 
 export function createRoleClaimSync(queryClient: QueryClient): () => Promise<void> {
   const supabase = createClient();
@@ -32,19 +31,17 @@ export function createRoleClaimSync(queryClient: QueryClient): () => Promise<voi
     }
   };
 
-  const report = (error: unknown) => {
-    const cache = queryClient.getQueryCache();
-    const query = cache.find<unknown, unknown>({ queryKey: profileKeys.mine() });
-    if (query && error instanceof Error) cache.config.onError?.(error, query);
-  };
-
   return async () => {
     const { data } = await supabase.auth.getSession();
     if (!data.session) return;
     const profile = profileQueryOptions(supabase);
     await queryClient.prefetchQuery(profile);
     const role = queryClient.getQueryData(profile.queryKey)?.appRole;
-    if (!role) return;
-    await refreshRoleClaim(role).catch(report);
+    const cache = queryClient.getQueryCache();
+    const query = cache.find<unknown, unknown>({ queryKey: profile.queryKey });
+    if (!role || !query) return;
+    await refreshRoleClaim(role).catch((error: unknown) => {
+      if (error instanceof Error) cache.config.onError?.(error, query);
+    });
   };
 }
