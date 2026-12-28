@@ -104,6 +104,7 @@ beforeEach(() => {
   sandbox = mkdtempSync(join(tmpdir(), "dev-start-"));
   project = join(sandbox, "project");
   const stubs = {
+    curl: "echo 401",
     docker:
       '[ "$1" = ps ] && sed -nE \'s/^project_id = "(.*)"/supabase_db_\\1/p\' supabase/config.toml',
     lsof: "exit 1",
