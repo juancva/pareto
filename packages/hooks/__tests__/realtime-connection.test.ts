@@ -204,7 +204,11 @@ describe("a channel that the server closes", () => {
 });
 
 describe("a join that the server answers with an error", () => {
-  it("is not tried again until a different token arrives", async () => {
+  it.each([
+    ["at once", 0],
+    ["after 5 seconds, as the real server does", 5_020],
+  ])("is not tried again until a different token arrives, refused %s", async (_when, after) => {
+    supabase.refuseAfterMs = after;
     supabase.answerJoin = ({ topic }) => (topic.includes("user-1") ? refusal : "ok");
     const token = tokenOf("user-1");
     await signIn(token);
@@ -229,7 +233,7 @@ describe("a join that the server answers with an error", () => {
     await signIn();
     openSettings();
     await wait(30 * SECOND);
-    expect(secondsBetweenJoins()).toEqual([1, 2, 4, 8]);
+    expect(secondsBetweenJoins()).toEqual([6, 7, 9]);
   });
 });
 

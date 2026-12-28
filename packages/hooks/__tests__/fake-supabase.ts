@@ -49,6 +49,7 @@ export async function oneClientPerTest(importOriginal: <T>() => Promise<T>) {
 export class FakeSupabase {
   joins: Join[] = [];
   confirmAfterMs: number | "never" = 0;
+  refuseAfterMs = 5_020;
   replyAfterMs = 0;
   actorAfterMs = 0;
   isRealtimeDown = false;
@@ -206,7 +207,10 @@ class FakeSocket extends EventTarget {
     const join = { topic, token: payload.access_token, at: Date.now() };
     this.server.joins.push(join);
     const answer = this.server.answerJoin(join);
-    if (answer !== "ok") return reply("error", { reason: answer.refusedWith });
+    if (answer !== "ok") {
+      setTimeout(() => reply("error", { reason: answer.refusedWith }), this.server.refuseAfterMs);
+      return;
+    }
 
     this.channels.set(topic, { joinRef, isListening: false });
     reply("ok");
