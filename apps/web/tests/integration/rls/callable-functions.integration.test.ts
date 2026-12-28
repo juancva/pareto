@@ -3,13 +3,12 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { ownOrganizationId, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { createSignedInPerson } from "@/tests/utils/test-person";
 import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
 const SUPABASE_URL = suiteAddress("SUPABASE_URL");
-const PASSWORD = "Ab12345678.";
-const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const UNKNOWN_ID = "00000000-0000-4000-8000-000000000000";
 
 const PERSONAS = [
@@ -129,21 +128,9 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
   const fixture: Fixture = { orgId: "", ids: {} as Fixture["ids"] };
 
   async function createPersona(persona: Signed) {
-    const email = `matrix-${persona.toLowerCase()}-${RUN_ID}@example.com`;
-    const { data, error } = await service.auth.admin.createUser({
-      email,
-      password: PASSWORD,
-      email_confirm: true,
-    });
-    if (error || !data.user) throw new Error(`createUser failed: ${error?.message}`);
-    fixture.ids[persona] = data.user.id;
-
-    clients[persona] = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
-    const { error: signInError } = await clients[persona].auth.signInWithPassword({
-      email,
-      password: PASSWORD,
-    });
-    if (signInError) throw new Error(`sign-in failed: ${signInError.message}`);
+    const person = await createSignedInPerson(service, `matrix-${persona.toLowerCase()}`);
+    fixture.ids[persona] = person.id;
+    clients[persona] = person.client;
   }
 
   async function setProfile(persona: Signed, values: Record<string, unknown>) {

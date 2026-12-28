@@ -1,23 +1,17 @@
 // @vitest-environment node
 
-import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { createOrganization, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { runSqlLocally } from "@/tests/utils/run-sql";
+import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
 import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const PASSWORD = "Ab12345678.";
 const EXPIRES_IN_MS = 300;
-
-interface Person {
-  id: string;
-  email: string;
-  client: SupabaseClient;
-}
 
 const newClient = (key: string | undefined) =>
   createClient(suiteAddress("SUPABASE_URL"), key || "unset", {
@@ -28,9 +22,9 @@ describe.skipIf(!RUN)("time and sign-in changes, which send no notice (integrati
   const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY);
   const userIds: string[] = [];
   let organizationId: string;
-  let appAdmin: Person;
-  let inviter: Person;
-  let invited: Person;
+  let appAdmin: TestPerson;
+  let inviter: TestPerson;
+  let invited: TestPerson;
 
   async function signIn(email: string) {
     const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
@@ -39,24 +33,18 @@ describe.skipIf(!RUN)("time and sign-in changes, which send no notice (integrati
     return client;
   }
 
-  async function signUp(name: string): Promise<Person> {
-    const email = `unannounced-${name}-${randomUUID()}@example.com`;
-    const { data, error } = await service.auth.admin.createUser({
-      email,
-      password: PASSWORD,
-      email_confirm: true,
-    });
-    if (error) throw error;
-    userIds.push(data.user.id);
-    return { id: data.user.id, email, client: await signIn(email) };
+  async function createPerson(name: string): Promise<TestPerson> {
+    const person = await createSignedInPerson(service, `unannounced-${name}`);
+    userIds.push(person.id);
+    return person;
   }
 
   beforeAll(async () => {
     organizationId = await createOrganization(service, "Unannounced");
     [appAdmin, inviter, invited] = await Promise.all([
-      signUp("admin"),
-      signUp("inviter"),
-      signUp("invited"),
+      createPerson("admin"),
+      createPerson("inviter"),
+      createPerson("invited"),
     ]);
     const { error } = await service
       .from("profiles")
@@ -94,7 +82,7 @@ describe.skipIf(!RUN)("time and sign-in changes, which send no notice (integrati
     return data.map(({ is_usable }: { is_usable: boolean }) => is_usable);
   }
 
-  async function lastSignInOf({ email }: Person): Promise<number> {
+  async function lastSignInOf({ email }: TestPerson): Promise<number> {
     const { data, error } = await appAdmin.client.rpc("get_admin_users", { p_search: email });
     if (error) throw error;
     return Date.parse(data.data[0].last_sign_in_at);

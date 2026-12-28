@@ -2,16 +2,16 @@
 
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { runSqlLocally } from "@/tests/utils/run-sql";
+import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
 import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const SUPABASE_URL = suiteAddress("SUPABASE_URL");
-const RUN_ID = randomUUID();
 
 const newClient = (key: string | undefined) =>
   createClient(SUPABASE_URL, key || "unset", {
@@ -20,7 +20,7 @@ const newClient = (key: string | undefined) =>
 
 describe.skipIf(!RUN)("the organizations of a person (integration)", () => {
   const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY);
-  const people: Record<string, { id: string; client: SupabaseClient }> = {};
+  const people: Record<string, TestPerson> = {};
   const organizationIds: string[] = [];
   let shared: string;
 
@@ -28,13 +28,7 @@ describe.skipIf(!RUN)("the organizations of a person (integration)", () => {
 
   beforeAll(async () => {
     for (const name of ["ana", "ben", "outsider"]) {
-      const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
-      const { data, error } = await client.auth.signUp({
-        email: `${name}-${RUN_ID}@example.com`,
-        password: "Ab12345678.",
-      });
-      if (error || !data.user) throw new Error(`signUp failed: ${error?.message}`);
-      people[name] = { id: data.user.id, client };
+      people[name] = await createSignedInPerson(service, name);
     }
   });
 

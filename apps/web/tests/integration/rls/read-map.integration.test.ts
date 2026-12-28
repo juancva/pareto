@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import { READ_EXCEPTIONS } from "../../../../../packages/hooks/src/reads/exceptions";
@@ -9,10 +8,10 @@ import { ownOrganizationId } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { runSqlLocally } from "@/tests/utils/run-sql";
 import { scanClientFunctions } from "@/tests/utils/scan-client-functions";
+import { createSignedInPerson } from "@/tests/utils/test-person";
 import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
-const PASSWORD = "Ab12345678.";
 
 const functionNamed = (scan: ClientFunctionScan, name: string) => {
   const found = scan.functions.find((fn) => fn.name === name);
@@ -179,24 +178,15 @@ describe.skipIf(!RUN)("the read map (integration)", () => {
     let claims = "";
     let args: Record<string, string> = {};
 
-    async function signUp(name: string) {
-      const email = `read-map-${name}-${randomUUID()}@example.com`;
-      const created = await service.auth.admin.createUser({
-        email,
-        password: PASSWORD,
-        email_confirm: true,
-      });
-      if (created.error) throw created.error;
-      userIds.push(created.data.user.id);
-      const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
-      const signedIn = await client.auth.signInWithPassword({ email, password: PASSWORD });
-      if (signedIn.error) throw signedIn.error;
-      return { client, email, id: created.data.user.id, token: signedIn.data.session.access_token };
+    async function createPerson(name: string) {
+      const person = await createSignedInPerson(service, `read-map-${name}`);
+      userIds.push(person.id);
+      return person;
     }
 
     beforeAll(async () => {
-      const admin = await signUp("admin");
-      const inviter = await signUp("inviter");
+      const admin = await createPerson("admin");
+      const inviter = await createPerson("inviter");
       const promoted = await service
         .from("profiles")
         .update({ app_role: "admin" })
@@ -210,7 +200,8 @@ describe.skipIf(!RUN)("the read map (integration)", () => {
       if (invitation.error) throw invitation.error;
 
       const organization = `'${await ownOrganizationId(admin.client)}'`;
-      claims = Buffer.from(admin.token.split(".")[1]!, "base64url").toString();
+      const { data } = await admin.client.auth.getSession();
+      claims = Buffer.from(data.session!.access_token.split(".")[1]!, "base64url").toString();
       args = {
         check_user_consent: "'privacy_policy', '1'",
         get_legal_page: "'terms'",
