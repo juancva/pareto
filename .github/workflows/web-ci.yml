@@ -21,6 +21,7 @@ on:
       - "oxlint.config.mts"
       - "knip.json"
       - ".dependency-cruiser.cjs"
+      - "tsconfig.depcruise.json"
       - ".github/workflows/**"
   workflow_dispatch:
 

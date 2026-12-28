@@ -3,7 +3,6 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, matchesGlob } from "node:path";
-import { stripVTControlCharacters } from "node:util";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
@@ -236,6 +235,7 @@ describe("Web CI", () => {
       ".github/workflows/security.yml",
       "scripts/oxlint/live-reads.mjs",
       "oxlint.config.mts",
+      "tsconfig.depcruise.json",
     ])("runs for a change in %s", (file) => {
       expect(on.push.paths.filter((glob) => matchesGlob(file, glob))).not.toEqual([]);
     });
@@ -265,12 +265,17 @@ describe("Web CI", () => {
     expect(scripts["depcruise:check"]).toMatch(/ apps packages$/);
   });
 
-  it("reads TypeScript files when it checks the import boundaries", () => {
-    const info = execFileSync(join(ROOT, "node_modules/.bin/depcruise"), ["--info"], {
-      cwd: ROOT,
-      encoding: "utf8",
-    });
-    expect(stripVTControlCharacters(info)).toMatch(/✔ \.ts\n\s*✔ \.tsx\n/);
+  it("follows an import from a TypeScript file of the app into a package", () => {
+    const config = ["--config", ".dependency-cruiser.cjs", "--output-type", "json"];
+    const checked = "apps/web/components/providers/query-provider.tsx";
+    const { modules } = JSON.parse(
+      execFileSync(join(ROOT, "node_modules/.bin/depcruise"), [...config, checked], {
+        cwd: ROOT,
+        encoding: "utf8",
+      }),
+    ) as { modules: { source: string; dependencies: { resolved: string }[] }[] };
+    const imports = modules.find(({ source }) => source === checked)?.dependencies;
+    expect(imports?.map(({ resolved }) => resolved)).toContain("packages/hooks/src/index.ts");
   });
 
   it("tests the protection hook again when it changes", () => {

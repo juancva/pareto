@@ -17,7 +17,7 @@ Not included: payments, AI features, in-app notifications and mobile apps.
 
 ## Run it
 
-You need Node 22.18 or later, Docker running and the Supabase CLI (version 3 to deploy).
+You need Node 22.18, 24, 26 or later (dependency-cruiser refuses 23 and 25), Docker running and the Supabase CLI (version 3 to deploy).
 
 ```bash
 corepack enable

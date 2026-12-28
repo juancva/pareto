@@ -32,8 +32,7 @@
       "@repo/storage/*": ["./packages/storage/src/*"],
       "@repo/config": ["./packages/config/index.ts"],
       "@repo/config/*": ["./packages/config/*"]
-    },
-    "baseUrl": "."
+    }
   },
   "include": ["apps/**/*.ts", "apps/**/*.tsx", "packages/**/*.ts", "packages/**/*.tsx"],
   "exclude": [

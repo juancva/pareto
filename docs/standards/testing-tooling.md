@@ -64,6 +64,8 @@ Put a reason in a name, a type or a test that fails when the handling is removed
 
 One SQL comment is required. A migration that redefines a function or view starts from its newest definition and names it on its own line: `-- replaces <name> from <migration file>`. `scripts/check-migration-markers.mjs` fails without it, and also when a migration has a future date, because an older definition would run after a newer one.
 
+Upgrade `typescript` and `dependency-cruiser` together: an old `dependency-cruiser` reads no TypeScript file and passes. The editor needs the extension in `.vscode/extensions.json`, because TypeScript 7 ships no server for the built-in one.
+
 ## RLS and RPC tests
 
 Assert through a signed-in user. `service_role` is only for setup and cleanup. Exemplar: `apps/web/tests/integration/rls/multi-user-rls.integration.test.ts`.

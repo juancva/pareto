@@ -3,6 +3,7 @@
     "denoland.vscode-deno",
     "esbenp.prettier-vscode",
     "oxc.oxc-vscode",
-    "bradlc.vscode-tailwindcss"
+    "bradlc.vscode-tailwindcss",
+    "TypeScriptTeam.native-preview"
   ]
 }
