@@ -3,7 +3,7 @@
 import { loadConsentedPostHog, revokePostHog } from "@/lib/observability";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
-import { subscribeToConsentChanges, CONSENT_GRANTED_EVENT } from "@/lib/consent";
+import { subscribeToConsentChanges } from "@/lib/consent";
 
 export function PostHogProvider({ children }: { children: React.ReactNode }) {
   const addressHoldsOneTimeCode = usePathname() === "/confirm";
@@ -16,7 +16,6 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
     }
 
     start();
-    window.addEventListener(CONSENT_GRANTED_EVENT, start);
     const unsubscribe = subscribeToConsentChanges((status) => {
       if (status === "granted") start();
       else revokePostHog();
@@ -24,7 +23,6 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       controller.abort();
-      window.removeEventListener(CONSENT_GRANTED_EVENT, start);
       unsubscribe();
     };
   }, [addressHoldsOneTimeCode]);

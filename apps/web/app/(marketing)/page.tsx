@@ -34,11 +34,6 @@ export default function Home() {
             href: "https://github.com/juancva/pareto",
             variant: "default",
           },
-          {
-            text: "Read the docs",
-            href: "/legal/terms",
-            variant: "outline",
-          },
         ]}
       />
     </>

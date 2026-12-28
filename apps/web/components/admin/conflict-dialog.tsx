@@ -25,7 +25,7 @@ export function ConflictDialog({ title, open, onOpenChange, onLoadLatest }: Conf
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>
-            Someone else saved changes while you were editing, so yours cannot be saved. Loading the
+            Newer changes were saved while you were editing, so yours cannot be saved. Loading the
             latest version replaces your edits. To keep a copy, choose Keep editing and copy your
             text first.
           </AlertDialogDescription>

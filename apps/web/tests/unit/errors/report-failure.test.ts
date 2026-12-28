@@ -32,6 +32,11 @@ describe("reportFailure", () => {
     });
   });
 
+  it("does not report an edit that lost against a newer version", () => {
+    expect(reportFailure("profile-form", { code: "40001" }).code).toBe("conflict");
+    expect(mockReportError).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["a page", () => Object.assign(new Error("redacted"), { digest: "SERVER01" })],
     ["an action", () => thrownBy(() => unwrapAction(actionFail("unexpected", "SERVER01")))],

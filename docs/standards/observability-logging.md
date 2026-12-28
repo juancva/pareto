@@ -9,6 +9,7 @@
 
 - PostHog is off on localhost. `NEXT_PUBLIC_OBSERVABILITY_ENABLED=true` turns it on for a check. In the browser it also needs the person's consent.
 - The browser cannot write to the log tables: their functions run only for `service_role`, so nobody can flood them with a public key. A browser failure goes only to PostHog, and without PostHog it leaves no record.
+- `QueryProvider` reports a failed mutation whose hook has no `onError`. A hook with its own `onError` calls `reportFailure()` there, or nobody hears of the failure. The browser also reports what nobody caught.
 - Never import `posthog-js` or `posthog-node` outside `apps/web/lib/observability/`. In an Edge Function, use `trackError`.
 - There is no health endpoint and no correlation id. Do not write code that assumes them.
 

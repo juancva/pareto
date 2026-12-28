@@ -317,7 +317,7 @@ DECLARE
 BEGIN
   EXECUTE p_plant;
   PERFORM probe.become('member');
-  PERFORM public.update_my_profile(p_first_name => 'Zed');
+  PERFORM public.update_my_profile(now(), p_first_name => 'Zed');
   PERFORM set_config('role', 'none', true), set_config('request.jwt.claims', '{}', true);
   v_saved := jsonb_build_object(
     'name', (SELECT first_name FROM public.profiles WHERE id = probe.id('member')),

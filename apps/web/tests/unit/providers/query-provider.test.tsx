@@ -1,17 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render } from "@testing-library/react";
-import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
 type Session = { user: { id: string } } | null;
 type AuthListener = (event: string, session: Session) => void;
 
-const { auth, nav, mockRefresh, mockChannel } = vi.hoisted(() => {
+const { auth, nav, mockRefresh, mockChannel, rpc, reportError } = vi.hoisted(() => {
   const listeners = new Set<AuthListener>();
   const emit: AuthListener = (event, session) => listeners.forEach((hear) => hear(event, session));
   return {
     auth: { listeners, emit, storedSession: null as Session },
     nav: { pathname: "/portal" },
     mockRefresh: vi.fn(),
+    rpc: vi.fn(async (): Promise<object> => ({ data: null, error: null })),
+    reportError: vi.fn(),
     mockChannel: vi.fn(() => {
       const channel = { on: () => channel, subscribe: () => channel };
       return channel;
@@ -25,7 +27,7 @@ vi.mock("@repo/db", async (importOriginal) => ({
   createClient: () => ({
     channel: mockChannel,
     removeChannel: vi.fn(),
-    rpc: async () => ({ data: null, error: null }),
+    rpc,
     auth: {
       getSession: () => Promise.resolve({ data: { session: auth.storedSession }, error: null }),
       onAuthStateChange: (listener: AuthListener) => {
@@ -40,8 +42,10 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: mockRefresh }),
   usePathname: () => nav.pathname,
 }));
-vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
+vi.mock("@/lib/observability", () => ({ reportError }));
 
+import { useAdminUsers, useAnswerInvitation } from "@repo/hooks";
+import { reportFailure } from "@/lib/errors/report-failure";
 import { QueryProvider } from "@/components/providers/query-provider";
 
 const mockReload = vi.fn();
@@ -76,6 +80,69 @@ function openTabWithDataOf(userId: string): QueryClient {
 it("listens for changes on every page", () => {
   render(<QueryProvider>screen</QueryProvider>);
   expect(mockChannel).toHaveBeenCalledWith("public", expect.anything());
+});
+
+it("reports a failed search by the name of its read, without what the person typed", async () => {
+  rpc.mockResolvedValue({ data: null, error: { code: "42P01", message: "missing table" } });
+  function Search() {
+    useAdminUsers({ search: "Maria Lopez" });
+    return null;
+  }
+  render(
+    <QueryProvider>
+      <Search />
+    </QueryProvider>,
+  );
+  await waitFor(() => expect(reportError).toHaveBeenCalledOnce(), { timeout: 5000 });
+  expect(reportError).toHaveBeenCalledWith(
+    expect.objectContaining({ message: "missing table" }),
+    expect.objectContaining({ source: "react-query", read: "get_admin_users" }),
+  );
+  expect(JSON.stringify(reportError.mock.calls)).not.toContain("Maria");
+});
+
+it("reports a failed change whose hook does not report it, without what was sent", async () => {
+  reportError.mockClear();
+  rpc.mockResolvedValue({ data: null, error: { code: "42P01", message: "missing table" } });
+  function Invitation() {
+    const { mutate } = useAnswerInvitation();
+    return <button onClick={() => mutate({ code: "secret-code", accept: true })}>Accept</button>;
+  }
+  render(
+    <QueryProvider>
+      <Invitation />
+    </QueryProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+  await waitFor(() => expect(reportError).toHaveBeenCalledOnce());
+  expect(reportError).toHaveBeenCalledWith(
+    expect.objectContaining({ message: "missing table" }),
+    expect.objectContaining({ mutationKey: ["organizations", "answer-invitation"] }),
+  );
+  expect(JSON.stringify(reportError.mock.calls)).not.toContain("secret-code");
+});
+
+it("leaves the report to the hook that has its own", async () => {
+  reportError.mockClear();
+  function Failing() {
+    const { mutate } = useMutation({
+      mutationFn: () => Promise.reject(new Error("refused")),
+      onError: (error) => reportFailure("own-source", error),
+    });
+    return <button onClick={() => mutate()}>Change</button>;
+  }
+  render(
+    <QueryProvider>
+      <Failing />
+    </QueryProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Change" }));
+  await waitFor(() =>
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.objectContaining({ source: "own-source" }),
+    ),
+  );
 });
 
 describe("QueryProvider when the account changes", () => {

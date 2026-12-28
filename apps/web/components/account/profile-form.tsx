@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState, type SyntheticEvent } from "react";
+import { useState, type SyntheticEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { createClient } from "@repo/db";
-import { ERROR_TEXT, errorText } from "@repo/db/errors";
+import { ERROR_TEXT, errorText, toAppError } from "@repo/db/errors";
 import {
   profileQueryOptions,
+  useEditVersion,
   useProfile,
   useServerSyncedField,
   useUpdateProfile,
@@ -14,9 +15,11 @@ import {
 } from "@repo/hooks";
 import { firstErrorByField } from "@/lib/errors/field-errors";
 import { reportFailure } from "@/lib/errors/report-failure";
+import { useIsHydrated } from "@/lib/hooks/use-is-hydrated";
 import { useStagedAvatar } from "@/lib/hooks/use-staged-avatar";
 import { makeNextReadFresh, saveWithAvatar } from "@/lib/storage/save-with-avatar";
 import { AvatarUploader } from "@/components/admin/avatar-uploader";
+import { ConflictDialog } from "@/components/admin/conflict-dialog";
 import { ErrorState } from "@/components/error-state";
 import { FormAlert } from "@/components/form-alert";
 import { TextField } from "@/components/text-field";
@@ -39,14 +42,9 @@ type FieldKey = keyof z.infer<typeof profileSchema>;
 
 export function ProfileForm() {
   const { data: profile, isPending, error, refetch } = useProfile();
+  const isHydrated = useIsHydrated();
 
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- post-hydration flag
-    setMounted(true);
-  }, []);
-
-  if (!mounted || isPending) return <ProfileFormSkeleton />;
+  if (!isHydrated || isPending) return <ProfileFormSkeleton />;
   if (!profile) {
     return (
       <ErrorState
@@ -82,18 +80,45 @@ function ProfileFormSkeleton() {
   );
 }
 
-function useProfileEditor(profile: Profile) {
-  const queryClient = useQueryClient();
-  const updateProfile = useUpdateProfile();
+function useProfileDraft(profile: Profile) {
   const firstName = useServerSyncedField(profile.firstName ?? undefined, "");
   const lastName = useServerSyncedField(profile.lastName ?? undefined, "");
   const avatar = useStagedAvatar(profile.id);
-  const [fieldErrors, setFieldErrors] = useState<Partial<Record<FieldKey, string>>>({});
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const isBusy = updateProfile.isPending || avatar.isUploading;
+  const isDirty = firstName.isDirty || lastName.isDirty || avatar.isChanged;
+  const { version, continueFrom } = useEditVersion(profile.updatedAt, isDirty);
+
+  return {
+    firstName,
+    lastName,
+    avatar,
+    isDirty,
+    version,
+    markSaved: ({ updatedAt }: Profile) => {
+      firstName.markSaved(firstName.value);
+      lastName.markSaved(lastName.value);
+      avatar.markSaved();
+      continueFrom(updatedAt);
+    },
+    loadLatest: () => {
+      firstName.loadLatest();
+      lastName.loadLatest();
+      avatar.discard();
+    },
+  };
+}
+
+function useSaveProfile(profile: Profile, draft: ReturnType<typeof useProfileDraft>) {
+  const queryClient = useQueryClient();
+  const updateProfile = useUpdateProfile();
+  const { avatar, version, markSaved } = draft;
+
+  const uploadAvatar = () =>
+    avatar.upload().catch((error: unknown) => {
+      throw reportFailure("profile-form.avatar", error);
+    });
 
   const save = async (names: Partial<z.infer<typeof profileSchema>>) => {
-    const avatarUrl = avatar.isRemoved ? null : await avatar.upload();
+    const avatarUrl = avatar.isRemoved ? null : await uploadAvatar();
     await saveWithAvatar(
       {
         userId: profile.id,
@@ -105,12 +130,23 @@ function useProfileEditor(profile: Profile) {
           return queryClient.fetchQuery(saved);
         },
       },
-      () => updateProfile.mutateAsync({ ...names, avatarUrl }),
+      async () =>
+        markSaved(
+          await updateProfile.mutateAsync({ ...names, avatarUrl, expectedUpdatedAt: version }),
+        ),
     );
-    firstName.resetDirty();
-    lastName.resetDirty();
-    avatar.reset();
   };
+
+  return { save, isBusy: updateProfile.isPending || avatar.isUploading };
+}
+
+function useProfileEditor(profile: Profile) {
+  const draft = useProfileDraft(profile);
+  const { firstName, lastName, avatar, isDirty, loadLatest } = draft;
+  const { save, isBusy } = useSaveProfile(profile, draft);
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<FieldKey, string>>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [conflictOpen, setConflictOpen] = useState(false);
 
   const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -134,7 +170,8 @@ function useProfileEditor(profile: Profile) {
       await save(parsed.data);
       toast.success("Profile updated.");
     } catch (err: unknown) {
-      setSubmitError(errorText(reportFailure("profile-form", err)));
+      if (toAppError(err).code === "conflict") setConflictOpen(true);
+      else setSubmitError(errorText(err));
     }
   };
 
@@ -145,18 +182,20 @@ function useProfileEditor(profile: Profile) {
     fieldErrors,
     submitError,
     isBusy,
-    isDirty: firstName.isDirty || lastName.isDirty || avatar.isChanged,
+    isDirty,
     submit,
+    conflict: { open: conflictOpen, onOpenChange: setConflictOpen, onLoadLatest: loadLatest },
   };
 }
 
 function ProfileEditor({ profile }: { profile: Profile }) {
-  const { firstName, lastName, avatar, fieldErrors, submitError, isBusy, isDirty, submit } =
+  const { firstName, lastName, avatar, fieldErrors, isBusy, isDirty, submit, ...status } =
     useProfileEditor(profile);
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-6" noValidate>
       <AvatarUploader
+        key={avatar.revision}
         currentAvatarUrl={profile.avatarUrl}
         firstName={firstName.value || (profile.firstName ?? "")}
         lastName={lastName.value || (profile.lastName ?? "")}
@@ -180,12 +219,13 @@ function ProfileEditor({ profile }: { profile: Profile }) {
         autoComplete="family-name"
         error={fieldErrors.lastName}
       />
-      <FormAlert message={submitError} />
+      <FormAlert message={status.submitError} />
       <div className="flex justify-end">
         <Button type="submit" disabled={!isDirty || isBusy} aria-busy={isBusy}>
           {isBusy ? "Saving..." : "Save changes"}
         </Button>
       </div>
+      <ConflictDialog title="Your profile changed somewhere else" {...status.conflict} />
     </form>
   );
 }

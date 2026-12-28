@@ -1,5 +1,6 @@
 const CONSENT_KEY = "cookie-consent";
-export const CONSENT_GRANTED_EVENT = "cookie-consent-granted";
+const CONSENT_CHANGED_EVENT = "cookie-consent-changed";
+const PREFERENCES_OPENED_EVENT = "cookie-preferences-opened";
 
 export type ConsentStatus = "granted" | "denied";
 
@@ -18,6 +19,7 @@ export function setConsentStatus(status: ConsentStatus): boolean {
   try {
     if (typeof window === "undefined") return false;
     localStorage.setItem(CONSENT_KEY, status);
+    window.dispatchEvent(new Event(CONSENT_CHANGED_EVENT));
     return true;
   } catch {
     return false;
@@ -29,7 +31,8 @@ export function subscribeToConsentChanges(
 ): () => void {
   if (typeof window === "undefined") return () => {};
 
-  function handler(e: StorageEvent) {
+  const hearThisTab = () => callback(getConsentStatus());
+  function hearOtherTabs(e: StorageEvent) {
     if (e.key !== null && e.key !== CONSENT_KEY) return;
     if (e.newValue === "granted" || e.newValue === "denied") {
       callback(e.newValue);
@@ -37,6 +40,19 @@ export function subscribeToConsentChanges(
       callback(null);
     }
   }
-  window.addEventListener("storage", handler);
-  return () => window.removeEventListener("storage", handler);
+  window.addEventListener(CONSENT_CHANGED_EVENT, hearThisTab);
+  window.addEventListener("storage", hearOtherTabs);
+  return () => {
+    window.removeEventListener(CONSENT_CHANGED_EVENT, hearThisTab);
+    window.removeEventListener("storage", hearOtherTabs);
+  };
+}
+
+export function openCookiePreferences(): void {
+  window.dispatchEvent(new Event(PREFERENCES_OPENED_EVENT));
+}
+
+export function subscribeToPreferencesOpened(callback: () => void): () => void {
+  window.addEventListener(PREFERENCES_OPENED_EVENT, callback);
+  return () => window.removeEventListener(PREFERENCES_OPENED_EVENT, callback);
 }

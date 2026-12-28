@@ -18,10 +18,10 @@ const DATA: Feature[] = [
     icon: Lock,
   },
   {
-    id: "rls-parity",
-    title: "RLS parity",
+    id: "row-security",
+    title: "Row-level security",
     description:
-      "Row-level security policies with INSERT/UPDATE parity to block privilege escalation.",
+      "The database decides who reads each row, and every change goes through a function that checks permissions.",
     icon: Shield,
   },
   {

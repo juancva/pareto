@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { updateMyProfile } from "@/tests/utils/versioned-edits";
 import { runSqlLocally } from "@/tests/utils/run-sql";
 import { suiteAddress } from "../../utils/suite-address";
 
@@ -279,7 +280,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
         return path;
       };
       const [saved, unused] = [await upload(), await upload()];
-      const { error } = await owner.rpc("update_my_profile", { p_avatar_url: saved });
+      const { error } = await updateMyProfile(owner, { p_avatar_url: saved });
       expect(error).toBeNull();
       makeADayOld(ownerId);
       const recent = await upload();
@@ -290,7 +291,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
         true,
       ]);
 
-      const withVersion = await owner.rpc("update_my_profile", { p_avatar_url: `${saved}?v=1` });
+      const withVersion = await updateMyProfile(owner, { p_avatar_url: `${saved}?v=1` });
       expect(withVersion.error).toBeNull();
       const { data: leftovers } = await service.rpc("get_leftover_uploads");
       expect(leftovers?.map((file: { storage_path: string }) => file.storage_path)).not.toContain(
@@ -380,6 +381,23 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
       });
       expect(error?.code).toBe("23514");
     }
+  });
+
+  it("refuses a deleted file to its owner before the cleanup removes it", async () => {
+    const created = await call("storage-create-upload-url", { ...UPLOAD, bucket: "files" });
+    const { fileId, path } = created.data;
+    pathsToRemove.push(path);
+    await putObject("files", created.data, CONTENT);
+    const download = () => owner.storage.from("files").download(path);
+    expect((await download()).error).toBeNull();
+
+    const { error } = await service
+      .from("user_files")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", fileId.slice("file_".length));
+    expect(error).toBeNull();
+
+    expect((await download()).data).toBeNull();
   });
 
   it("refuses every storage function and every private file to a deactivated user", async () => {

@@ -34,13 +34,28 @@ function scrubDeep(value: unknown): unknown {
   );
 }
 
+function scrubExceptionMessages(exceptions: unknown): unknown {
+  if (!Array.isArray(exceptions)) return exceptions;
+  return exceptions.map((exception: unknown) =>
+    isPlainObject(exception) && typeof exception.value === "string"
+      ? { ...exception, value: scrubText(exception.value, POSTHOG_POLICY) }
+      : exception,
+  );
+}
+
 export function scrubEvent(event: CaptureResult): CaptureResult {
   const isCompressedRecording = event.event === "$snapshot";
   if (isCompressedRecording) return event;
 
+  const properties = scrubDeep(event.properties);
   return {
     ...event,
-    properties: scrubDeep(event.properties),
+    properties: {
+      ...properties,
+      ...("$exception_list" in properties && {
+        $exception_list: scrubExceptionMessages(properties.$exception_list),
+      }),
+    },
     ...(event.$set && { $set: scrubDeep(event.$set) }),
     ...(event.$set_once && { $set_once: scrubDeep(event.$set_once) }),
   };
@@ -59,6 +74,7 @@ export function hidePersonInAttribute(name: string, value: string): string {
 
 export const PRIVATE_CAPTURE_OPTIONS = {
   before_send: scrubEvent,
+  capture_exceptions: true,
   mask_all_text: true,
   mask_all_element_attributes: true,
   session_recording: {

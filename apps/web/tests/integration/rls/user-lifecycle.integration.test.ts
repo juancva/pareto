@@ -226,6 +226,7 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
         p_user_id: target.id,
         p_new_role: "member",
         p_org_id: orgId,
+        p_expected_role: "owner",
       });
 
     for (let round = 0; round < 15; round += 1) {
@@ -294,6 +295,7 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
             p_user_id: colleague.id,
             p_new_role: "member",
             p_org_id: sharedOrgId,
+            p_expected_role: "owner",
           }),
           admin.client.rpc("deactivate_user", { p_user_id: colleague.id }),
         ]);

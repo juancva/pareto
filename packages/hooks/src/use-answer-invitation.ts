@@ -15,6 +15,7 @@ export function useAnswerInvitation() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    mutationKey: [...organizationKeys.all, "answer-invitation"],
     onMutate: ({ code }) =>
       queryClient.cancelQueries({ queryKey: organizationKeys.myInvitation(code) }),
     mutationFn: async ({ code, accept }: Answer): Promise<string | null> => {

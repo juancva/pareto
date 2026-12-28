@@ -1,12 +1,12 @@
 "use client";
 
-import { AlertCircle, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
+import { LoadedContent } from "@/components/loaded-content";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Popover,
   PopoverContent,
@@ -56,7 +56,8 @@ const NOTIFICATION_INFO: ReadonlyArray<NotificationInfoItem> = [
 ];
 
 export function NotificationsTabContent() {
-  const { data, isLoading, isError } = useNotificationFlags();
+  const query = useNotificationFlags();
+  const flags = query.data;
 
   return (
     <Card>
@@ -68,26 +69,21 @@ export function NotificationsTabContent() {
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
-        {isLoading ? (
-          <NotificationsLoading />
-        ) : isError ? (
-          <Alert variant="destructive">
-            <AlertCircle className="h-4 w-4" aria-hidden="true" />
-            <AlertDescription>
-              Could not load notification settings. Try refreshing the page.
-            </AlertDescription>
-          </Alert>
-        ) : (
-          <>
-            {NOTIFICATION_TOGGLES.map((item) => (
-              <NotificationToggle key={item.key} item={item} checked={data?.[item.key] ?? true} />
-            ))}
-            <Separator />
-            {NOTIFICATION_INFO.map((item) => (
-              <AlwaysOnNotification key={item.id} item={item} />
-            ))}
-          </>
-        )}
+        <LoadedContent name="the notification settings" query={query}>
+          {flags ? (
+            <>
+              {NOTIFICATION_TOGGLES.map((item) => (
+                <NotificationToggle key={item.key} item={item} checked={flags[item.key]} />
+              ))}
+              <Separator />
+              {NOTIFICATION_INFO.map((item) => (
+                <AlwaysOnNotification key={item.id} item={item} />
+              ))}
+            </>
+          ) : (
+            <NotificationsLoading />
+          )}
+        </LoadedContent>
       </CardContent>
     </Card>
   );

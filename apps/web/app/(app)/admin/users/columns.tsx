@@ -19,22 +19,25 @@ function TimestampCell({ iso, activeNow }: { iso: string | null; activeNow?: boo
   if (!iso) {
     return <span className="text-muted-foreground/60 text-sm">—</span>;
   }
-  const showDot = isHydrated && activeNow && isActiveNow(iso);
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
-        <span className="text-muted-foreground inline-flex cursor-default items-center gap-2 text-sm">
-          {showDot && (
-            <span aria-label="Active now" className="bg-success size-2 shrink-0 rounded-full" />
-          )}
+      <TooltipTrigger
+        type="button"
+        className="text-muted-foreground focus-visible:ring-ring inline-flex cursor-default items-center gap-2 rounded-sm text-sm focus-visible:ring-2 focus-visible:outline-none"
+      >
+        {isHydrated && activeNow && isActiveNow(iso) ? (
+          <>
+            <span aria-hidden="true" className="bg-success size-2 shrink-0 rounded-full" />
+            Active now
+          </>
+        ) : (
           <RelativeTime iso={iso} />
-        </span>
+        )}
       </TooltipTrigger>
       <TooltipContent>
         <p>
           <LocalDateTime iso={iso} />
         </p>
-        {showDot && <p className="text-xs">Active in the last 2 minutes</p>}
       </TooltipContent>
     </Tooltip>
   );
@@ -98,20 +101,7 @@ export const columns: ColumnDef<AdminUser>[] = [
     header: ({ column }) => <DataTableColumnHeader column={column} title="Joined" />,
     accessorKey: "createdAt",
     meta: { hideBelowLg: true },
-    cell: ({ row }) => (
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span className="text-muted-foreground cursor-default text-sm">
-            <RelativeTime iso={row.original.createdAt} />
-          </span>
-        </TooltipTrigger>
-        <TooltipContent>
-          <p>
-            <LocalDateTime iso={row.original.createdAt} />
-          </p>
-        </TooltipContent>
-      </Tooltip>
-    ),
+    cell: ({ row }) => <TimestampCell iso={row.original.createdAt} />,
   },
   {
     id: "actions",

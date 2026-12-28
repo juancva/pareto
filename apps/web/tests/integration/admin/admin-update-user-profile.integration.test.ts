@@ -20,6 +20,7 @@ describe.skipIf(!RUN)("admin_update_user_profile (integration)", () => {
   let adminClient: SupabaseClient;
   let service: SupabaseClient;
   let originalFirstName: string | null = null;
+  let loadedVersion: string;
   const newFirstName = `RegressionEdit-${Date.now()}`;
 
   beforeAll(async () => {
@@ -43,10 +44,11 @@ describe.skipIf(!RUN)("admin_update_user_profile (integration)", () => {
 
     const { data } = await service
       .from("profiles")
-      .select("first_name")
+      .select("first_name, updated_at")
       .eq("id", TARGET_ID)
       .maybeSingle();
     originalFirstName = data?.first_name ?? null;
+    loadedVersion = data?.updated_at;
   });
 
   afterAll(async () => {
@@ -64,6 +66,7 @@ describe.skipIf(!RUN)("admin_update_user_profile (integration)", () => {
     const { data, error } = await adminClient.rpc("admin_update_user_profile", {
       p_user_id: TARGET_ID,
       p_first_name: newFirstName,
+      p_expected_updated_at: loadedVersion,
     });
 
     expect(error).toBeNull();

@@ -49,6 +49,8 @@ const PROFILE = {
   last_name: "Garcia",
 };
 
+const SAVED_AT = "2026-02-02T00:00:00Z";
+
 type Answer = { data: unknown; error: unknown };
 let answers: Record<string, () => Answer>;
 
@@ -66,7 +68,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   answers = {
     get_my_profile: () => ({ data: PROFILE, error: null }),
-    update_my_profile: () => ({ data: null, error: null }),
+    update_my_profile: () => ({ data: PROFILE, error: null }),
   };
   mockRpc.mockImplementation((name: string) => Promise.resolve(answers[name]?.()));
 });
@@ -100,6 +102,124 @@ it("keeps unsaved text when the profile changes elsewhere, and updates the untou
   await waitFor(() => expect(screen.getByLabelText("Last name")).toHaveValue("Lopez"));
   expect(screen.getByLabelText("First name")).toHaveValue("Ana");
   expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
+});
+
+describe("ProfileForm when the person keeps editing during a save", () => {
+  let finishSave: () => void;
+
+  beforeEach(() => {
+    URL.createObjectURL = vi.fn((file) => `blob:${(file as File).name}`);
+    URL.revokeObjectURL = vi.fn();
+    mockRemoveUnusedAvatars.mockResolvedValue(undefined);
+    mockRpc.mockImplementation((name: string) =>
+      name === "update_my_profile"
+        ? new Promise(
+            (resolve) =>
+              (finishSave = () =>
+                resolve({ data: { ...PROFILE, updated_at: SAVED_AT }, error: null })),
+          )
+        : Promise.resolve(answers[name]?.()),
+    );
+  });
+
+  const choosePhoto = (name: string) =>
+    fireEvent.change(document.querySelector("input[type=file]")!, {
+      target: { files: [new File(["x"], name, { type: "image/png" })] },
+    });
+  const typeFirstName = (value: string) =>
+    fireEvent.change(screen.getByLabelText("First name"), { target: { value } });
+  const pressSave = () => fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  const savesSent = () => mockRpc.mock.calls.filter(([name]) => name === "update_my_profile");
+
+  it("keeps the new text as an unsaved change that can be saved", async () => {
+    openForm();
+    await screen.findByLabelText("First name");
+    typeFirstName("Ana");
+    pressSave();
+    await waitFor(() => expect(savesSent()).toHaveLength(1));
+    typeFirstName("Ana Maria");
+
+    answers.get_my_profile = () => ({ data: { ...PROFILE, first_name: "Ana" }, error: null });
+    await act(async () => finishSave());
+    await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
+    expect(screen.getByLabelText("First name")).toHaveValue("Ana Maria");
+
+    pressSave();
+    await waitFor(() => expect(savesSent()).toHaveLength(2));
+    expect(savesSent()[1]?.[1]).toMatchObject({
+      p_first_name: "Ana Maria",
+      p_expected_updated_at: SAVED_AT,
+    });
+  });
+
+  it("uploads, in the next save, the photo chosen during the first one", async () => {
+    mockUploadAvatar.mockImplementation(async (file: File) => `u1/${file.name}`);
+    openForm();
+    await screen.findByLabelText("First name");
+    choosePhoto("one.png");
+    pressSave();
+    await waitFor(() => expect(savesSent()).toHaveLength(1));
+    choosePhoto("two.png");
+    await act(async () => finishSave());
+    await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
+
+    pressSave();
+    await waitFor(() => expect(savesSent()).toHaveLength(2));
+    expect(savesSent()[1]?.[1]).toMatchObject({ p_avatar_url: "u1/two.png" });
+  });
+
+  it("keeps showing the photo it will upload when the profile changes elsewhere", async () => {
+    answers.get_my_profile = () => ({
+      data: { ...PROFILE, avatar_url: "u1/old.webp" },
+      error: null,
+    });
+    const client = openForm();
+    await screen.findByLabelText("First name");
+    choosePhoto("one.png");
+    answers.get_my_profile = () => ({
+      data: { ...PROFILE, last_name: "Lopez", avatar_url: "u1/old.webp", updated_at: "later" },
+      error: null,
+    });
+    await act(() => client.invalidateQueries({ queryKey: profileKeys.mine() }));
+    await waitFor(() => expect(screen.getByLabelText("Last name")).toHaveValue("Lopez"));
+
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
+  });
+
+  it("shows the stored photo again once the chosen one is saved", async () => {
+    mockUploadAvatar.mockResolvedValue("u1/new.webp");
+    openForm();
+    await screen.findByLabelText("First name");
+    choosePhoto("one.png");
+    pressSave();
+    await waitFor(() => expect(savesSent()).toHaveLength(1));
+    await act(async () => finishSave());
+    await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:one.png"));
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  });
+});
+
+it("refuses to overwrite a newer profile, and loads it when the person asks", async () => {
+  const client = openForm();
+  fireEvent.change(await screen.findByLabelText("First name"), { target: { value: "Ana" } });
+  const newer = { ...PROFILE, first_name: "Mia", last_name: "Lopez", updated_at: SAVED_AT };
+  answers.get_my_profile = () => ({ data: newer, error: null });
+  answers.update_my_profile = () => ({ data: null, error: { code: "40001", message: "raw" } });
+  await act(() => client.invalidateQueries({ queryKey: profileKeys.mine() }));
+  await waitFor(() => expect(screen.getByLabelText("Last name")).toHaveValue("Lopez"));
+
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+    "Your profile changed somewhere else",
+  );
+  expect(mockRpc).toHaveBeenCalledWith(
+    "update_my_profile",
+    expect.objectContaining({ p_expected_updated_at: PROFILE.updated_at }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Load latest" }));
+  await waitFor(() => expect(screen.getByLabelText("First name")).toHaveValue("Mia"));
+  expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
 });
 
 describe("ProfileForm save", () => {
@@ -179,7 +299,6 @@ describe("ProfileForm save", () => {
           p_avatar_url: "u1/new.webp",
           p_first_name: undefined,
           p_last_name: undefined,
-          p_clear_first_name: false,
         }),
       );
     });

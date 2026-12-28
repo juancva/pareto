@@ -39,7 +39,7 @@ export default async function LegalLayout({ children }: { children: React.ReactN
       </main>
       <Footer
         copyright={`© ${MARKETING_COPYRIGHT_YEAR} ${appName}. All rights reserved.`}
-        legalLinks={MARKETING_LEGAL_LINKS.map((link) => ({ ...link }))}
+        legalLinks={MARKETING_LEGAL_LINKS}
       />
     </div>
   );

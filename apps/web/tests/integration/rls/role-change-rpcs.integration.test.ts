@@ -3,6 +3,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { orgRoleOf, ownOrganizationId, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { changeAppRole, changeMemberRole, renameOrganization } from "@/tests/utils/versioned-edits";
 import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -92,10 +93,10 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
 
   it("records the caller, not the target, when an org role changes", async () => {
     const before = await auditCount();
-    const { error } = await owner.client.rpc("update_member_role", {
-      p_user_id: member.userId,
-      p_new_role: "admin",
-      p_org_id: orgId,
+    const { error } = await changeMemberRole(admin, owner.client, {
+      organizationId: orgId,
+      userId: member.userId,
+      newRole: "admin",
     });
     expect(error).toBeNull();
 
@@ -111,10 +112,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     await updateProfile(owner.userId, { app_role: "admin" });
 
     const before = await auditCount();
-    const { error } = await owner.client.rpc("update_user_app_role", {
-      p_user_id: member.userId,
-      p_new_role: "admin",
-    });
+    const { error } = await changeAppRole(admin, owner.client, member.userId, "admin");
     expect(error).toBeNull();
 
     expect(await auditCount()).toBe(before + 1);
@@ -139,10 +137,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
       }).auth;
     const before = await newLink();
 
-    const { error } = await owner.client.rpc("update_user_app_role", {
-      p_user_id: otherOwner.userId,
-      p_new_role: "admin",
-    });
+    const { error } = await changeAppRole(admin, owner.client, otherOwner.userId, "admin");
     expect(error).toBeNull();
 
     const byLink = await visitor().verifyOtp({ type: "recovery", token_hash: before.hashed_token });
@@ -160,20 +155,20 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     await setMembership(admin, orgId, otherOwner.userId, "owner");
     await setMembership(admin, orgId, member.userId, "admin");
 
-    const { error } = await member.client.rpc("update_member_role", {
-      p_user_id: otherOwner.userId,
-      p_new_role: "member",
-      p_org_id: orgId,
+    const { error } = await changeMemberRole(admin, member.client, {
+      organizationId: orgId,
+      userId: otherOwner.userId,
+      newRole: "member",
     });
     expect(error?.code).toBe("42501");
     expect(await orgRole(otherOwner.userId)).toBe("owner");
   });
 
   it("lets an owner demote another owner while one remains", async () => {
-    const { error } = await owner.client.rpc("update_member_role", {
-      p_user_id: otherOwner.userId,
-      p_new_role: "member",
-      p_org_id: orgId,
+    const { error } = await changeMemberRole(admin, owner.client, {
+      organizationId: orgId,
+      userId: otherOwner.userId,
+      newRole: "member",
     });
     expect(error).toBeNull();
     expect(await orgRole(otherOwner.userId)).toBe("member");
@@ -181,7 +176,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
 
   it("rejects a plain member renaming the organization and allows an org admin", async () => {
     const rename = (user: TestUser, name: string) =>
-      user.client.rpc("update_organization_name", { p_org_id: orgId, p_name: name });
+      renameOrganization(admin, user.client, orgId, name);
 
     expect((await rename(otherOwner, "Renamed by member")).error?.code).toBe("42501");
 
@@ -197,10 +192,10 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
       deactivated_at: new Date().toISOString(),
     });
 
-    const { error } = await owner.client.rpc("update_member_role", {
-      p_user_id: member.userId,
-      p_new_role: "member",
-      p_org_id: orgId,
+    const { error } = await changeMemberRole(admin, owner.client, {
+      organizationId: orgId,
+      userId: member.userId,
+      newRole: "member",
     });
     expect(error?.code).toBe("28000");
 

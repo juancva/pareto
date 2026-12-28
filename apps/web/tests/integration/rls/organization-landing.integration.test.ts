@@ -6,6 +6,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { orgRoleOf, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { updateMyProfile } from "@/tests/utils/versioned-edits";
 import { commitOnceSomeoneWaits, isHoldingItsLocks } from "@/tests/utils/run-sql";
 import { createSignedInPerson } from "@/tests/utils/test-person";
 import { suiteAddress } from "../../utils/suite-address";
@@ -151,7 +152,7 @@ describe.skipIf(!RUN)("the organization a person lands on (integration)", () => 
 
   it("keeps the organization name when the person changes their own", async () => {
     const own = await land();
-    const { error } = await client.rpc("update_my_profile", { p_first_name: "Grace" });
+    const { error } = await updateMyProfile(client, { p_first_name: "Grace" });
     expect(error).toBeNull();
     const { data } = await client.from("organizations").select("name").eq("id", own).single();
     expect(data?.name).toBe("Ada's organization");

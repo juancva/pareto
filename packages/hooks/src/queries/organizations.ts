@@ -11,6 +11,7 @@ export interface MyOrganization {
   id: string;
   publicId: string | null;
   name: string;
+  updatedAt: string;
   orgRole: OrgRole;
 }
 
@@ -18,6 +19,7 @@ const myOrganizationSchema = z.object({
   id: z.string(),
   public_id: z.string().nullable(),
   name: z.string(),
+  updated_at: z.string(),
   org_role: z.enum(ORG_ROLES),
 });
 
@@ -32,10 +34,11 @@ export function myOrganizationsQueryOptions(
     staleTime: CACHE_TIERS.REALTIME,
     toData: (reply): MyOrganization[] =>
       parseReply(z.array(myOrganizationSchema), reply, "get_my_organizations").map(
-        ({ id, public_id, name, org_role }) => ({
+        ({ id, public_id, name, updated_at, org_role }) => ({
           id,
           publicId: public_id,
           name,
+          updatedAt: updated_at,
           orgRole: org_role,
         }),
       ),

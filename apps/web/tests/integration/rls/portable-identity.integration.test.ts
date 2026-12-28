@@ -7,6 +7,11 @@ import { expect, it, vi } from "vitest";
 import { ownOrganizationId, setMembership } from "@/tests/utils/memberships";
 import { commitOnceSomeoneWaits, isHoldingItsLocks, runSqlLocally } from "@/tests/utils/run-sql";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import {
+  changeMemberRole,
+  renameOrganization,
+  updateMyProfile,
+} from "@/tests/utils/versioned-edits";
 import { suiteAddress } from "@/tests/utils/suite-address";
 
 const run = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -107,12 +112,7 @@ it.skipIf(!run)(
       expect((await later.rpc("get_my_actor_id")).data).toBe(laterId);
       expect((await later.from("organizations").select("id").eq("id", orgId)).data).toEqual([]);
       expect(
-        (
-          await later.rpc("update_organization_name", {
-            p_org_id: orgId,
-            p_name: "Other account",
-          })
-        ).error,
+        (await renameOrganization(service, later, orgId, "Other account")).error,
       ).not.toBeNull();
       const invitation = await remainingOwner.rpc("invite_to_organization", {
         p_org_id: orgId,
@@ -184,14 +184,14 @@ it.skipIf(!run)(
     const retire = `UPDATE identity_private.logins SET retired_at = now()
       WHERE issuer_key = 'supabase' AND subject = '${actorId}'`;
     const rename = (acting: ReturnType<typeof client>, name: string) =>
-      acting.rpc("update_organization_name", { p_org_id: orgId, p_name: name });
+      renameOrganization(service, acting, orgId, name);
 
     try {
       const avatar = original.storage.from("avatars");
       expect(
         (await avatar.upload(path, new Blob(["my avatar"], { type: "image/webp" }))).error,
       ).toBeNull();
-      expect((await original.rpc("update_my_profile", { p_avatar_url: path })).error).toBeNull();
+      expect((await updateMyProfile(original, { p_avatar_url: path })).error).toBeNull();
       expect((await original.rpc("get_my_actor_id")).data).toBe(actorId);
       const mismatched = localToken(originalSignup.data.session!.access_token, {
         sub: colleagueId,
@@ -343,10 +343,10 @@ it.skipIf(!run)(
 
       expect(
         (
-          await replacement.rpc("update_member_role", {
-            p_user_id: colleagueId,
-            p_new_role: "member",
-            p_org_id: orgId,
+          await changeMemberRole(service, replacement, {
+            organizationId: orgId,
+            userId: colleagueId,
+            newRole: "member",
           })
         ).error,
       ).toBeNull();

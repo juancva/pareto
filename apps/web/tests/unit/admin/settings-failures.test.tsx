@@ -5,22 +5,20 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { AppError } from "@repo/db/errors";
 
-const { settings, flags, updateProfile, auditLogs, setFlagAction, upsertAction } = vi.hoisted(
-  () => ({
-    settings: vi.fn(),
-    flags: vi.fn(),
-    updateProfile: vi.fn(),
-    auditLogs: vi.fn(),
-    setFlagAction: vi.fn(),
-    upsertAction: vi.fn(),
-  }),
-);
+const { settings, flags, updateTheme, auditLogs, setFlagAction, upsertAction } = vi.hoisted(() => ({
+  settings: vi.fn(),
+  flags: vi.fn(),
+  updateTheme: vi.fn(),
+  auditLogs: vi.fn(),
+  setFlagAction: vi.fn(),
+  upsertAction: vi.fn(),
+}));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useAppSettings: settings,
   useNotificationFlags: flags,
-  useUpdateProfile: () => ({ mutate: updateProfile }),
+  useUpdateTheme: () => ({ mutate: updateTheme }),
   useAdminAuditLogs: auditLogs,
 }));
 vi.mock("@repo/db", () => ({ createClient: vi.fn() }));
@@ -70,7 +68,7 @@ beforeEach(() => vi.clearAllMocks());
 
 describe("a settings screen that fails says why", () => {
   it("when the theme is not saved", async () => {
-    updateProfile.mockImplementation((_input, { onError }) => onError(new AppError("forbidden")));
+    updateTheme.mockImplementation((_input, { onError }) => onError(new AppError("forbidden")));
     open(<AppearanceSettings />);
     fireEvent.click(await screen.findByLabelText("Dark"));
     await expectToastWith(FORBIDDEN);
@@ -97,7 +95,7 @@ describe("a settings screen that fails says why", () => {
 
   it("when the audit log does not load", () => {
     const error = new AppError("forbidden");
-    auditLogs.mockReturnValue({ isError: true, error, isLoading: false, refetch: vi.fn() });
+    auditLogs.mockReturnValue({ error, isLoading: false, refetch: vi.fn() });
     open(<AdminAuditLogTable />);
     expect(screen.getByRole("alert")).toHaveTextContent(FORBIDDEN);
   });

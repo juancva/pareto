@@ -8,9 +8,24 @@ type StagedAvatar = { kind: "unchanged" } | { kind: "removed" } | { kind: "new";
 
 const UNCHANGED: StagedAvatar = { kind: "unchanged" };
 
+interface AvatarDraft {
+  staged: StagedAvatar;
+  revision: number;
+}
+
+const cleared = ({ revision }: AvatarDraft): AvatarDraft => ({
+  staged: UNCHANGED,
+  revision: revision + 1,
+});
+
 export function useStagedAvatar(userId: string) {
-  const [staged, setStaged] = useState<StagedAvatar>(UNCHANGED);
+  const [{ staged, revision }, setState] = useState<AvatarDraft>({
+    staged: UNCHANGED,
+    revision: 0,
+  });
   const [isUploading, setIsUploading] = useState(false);
+
+  const setStaged = (next: StagedAvatar) => setState((current) => ({ ...current, staged: next }));
 
   const upload = async (): Promise<string | undefined> => {
     if (staged.kind !== "new") return undefined;
@@ -22,13 +37,20 @@ export function useStagedAvatar(userId: string) {
     }
   };
 
+  const markSaved = () =>
+    setState((current) =>
+      staged.kind === "unchanged" || current.staged !== staged ? current : cleared(current),
+    );
+
   return {
     isChanged: staged.kind !== "unchanged",
     isRemoved: staged.kind === "removed",
     isUploading,
     stage: (file: File) => setStaged({ kind: "new", file }),
     remove: () => setStaged({ kind: "removed" }),
-    reset: () => setStaged(UNCHANGED),
+    markSaved,
+    discard: () => setState(cleared),
+    revision,
     upload,
   };
 }

@@ -1,9 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { errorText } from "@repo/db/errors";
 import { useLegalPages, type LegalPage } from "@repo/hooks";
-import { ErrorState } from "@/components/error-state";
+import { LoadedContent } from "@/components/loaded-content";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const PAGE_NAMES = {
@@ -21,7 +20,8 @@ interface LegalPageLoaderProps {
 }
 
 export function LegalPageLoader({ slug, children }: LegalPageLoaderProps) {
-  const { data: pages, error, isPending, refetch } = useLegalPages();
+  const query = useLegalPages();
+  const { data: pages, isPending } = query;
   const name = PAGE_NAMES[slug];
 
   if (isPending) {
@@ -32,15 +32,10 @@ export function LegalPageLoader({ slug, children }: LegalPageLoaderProps) {
       </div>
     );
   }
-  if (!pages) {
-    return (
-      <ErrorState
-        title={`Could not load ${name}`}
-        description={errorText(error)}
-        onRetry={() => refetch()}
-      />
-    );
-  }
 
-  return children(pages.find((page) => page.slug === slug) ?? NOT_WRITTEN_YET);
+  return (
+    <LoadedContent name={name} query={query}>
+      {pages && children(pages.find((page) => page.slug === slug) ?? NOT_WRITTEN_YET)}
+    </LoadedContent>
+  );
 }

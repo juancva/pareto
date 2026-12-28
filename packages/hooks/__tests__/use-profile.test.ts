@@ -27,7 +27,7 @@ vi.mock("@repo/db/storage", () => ({
   STORAGE_BUCKETS: { AVATARS: "avatars" },
 }));
 
-import { useProfile, useUpdateProfile } from "../src/index";
+import { useProfile, useUpdateProfile, useUpdateTheme } from "../src/index";
 import { profileKeys } from "../src/index";
 
 function makeWrapper() {
@@ -165,11 +165,11 @@ describe("useUpdateProfile", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("calls update_my_profile RPC with correct params on success path", async () => {
-    mockRpc.mockResolvedValue({ data: { ok: true }, error: null });
+    mockRpc.mockResolvedValue({ data: VALID_PROFILE_RAW, error: null });
     const { Wrapper } = makeWrapper();
 
     const { result } = renderHook(() => useUpdateProfile(), { wrapper: Wrapper });
-    result.current.mutate({ firstName: "Ana", lastName: "Lopez" });
+    result.current.mutate({ expectedUpdatedAt: "version-1", firstName: "Ana", lastName: "Lopez" });
 
     await waitFor(() => expect(mockRpc).toHaveBeenCalled());
     expect(mockRpc).toHaveBeenCalledWith(
@@ -177,39 +177,23 @@ describe("useUpdateProfile", () => {
       expect.objectContaining({
         p_first_name: "Ana",
         p_last_name: "Lopez",
-        p_clear_first_name: false,
-        p_clear_last_name: false,
+        p_expected_updated_at: "version-1",
       }),
     );
   });
 
-  it("sets p_clear_first_name=true and leaves p_first_name unset when firstName=null", async () => {
-    mockRpc.mockResolvedValue({ data: null, error: null });
-    const { Wrapper } = makeWrapper();
-
-    const { result } = renderHook(() => useUpdateProfile(), { wrapper: Wrapper });
-    result.current.mutate({ firstName: null });
-
-    await waitFor(() => expect(mockRpc).toHaveBeenCalled());
-    const [, params] = mockRpc.mock.calls[0]!;
-    expect(params).toMatchObject({ p_clear_first_name: true });
-    expect((params as Record<string, unknown>).p_first_name).toBeUndefined();
-  });
-
   it("leaves unchanged-field params unset when only timezone is sent (keep-existing semantics)", async () => {
-    mockRpc.mockResolvedValue({ data: null, error: null });
+    mockRpc.mockResolvedValue({ data: VALID_PROFILE_RAW, error: null });
     const { Wrapper } = makeWrapper();
 
     const { result } = renderHook(() => useUpdateProfile(), { wrapper: Wrapper });
-    result.current.mutate({ timezone: "UTC" });
+    result.current.mutate({ expectedUpdatedAt: "version-1", timezone: "UTC" });
 
     await waitFor(() => expect(mockRpc).toHaveBeenCalled());
     const [, params] = mockRpc.mock.calls[0]!;
     expect(params).toMatchObject({
       p_timezone: "UTC",
       p_clear_timezone: false,
-      p_clear_first_name: false,
-      p_clear_last_name: false,
       p_clear_avatar_url: false,
     });
     expect((params as Record<string, unknown>).p_first_name).toBeUndefined();
@@ -223,23 +207,48 @@ describe("useUpdateProfile", () => {
     const { Wrapper } = makeWrapper();
 
     const { result } = renderHook(() => useUpdateProfile(), { wrapper: Wrapper });
-    result.current.mutate({ firstName: "Bad" });
+    result.current.mutate({ expectedUpdatedAt: "version-1", firstName: "Bad" });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(mockToAppError).toHaveBeenCalledWith(dbErr);
   });
 
   it("invalidates profileKeys.mine() on successful mutation", async () => {
-    mockRpc.mockResolvedValue({ data: null, error: null });
+    mockRpc.mockResolvedValue({ data: VALID_PROFILE_RAW, error: null });
     const { Wrapper, queryClient } = makeWrapper();
     const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
 
     const { result } = renderHook(() => useUpdateProfile(), { wrapper: Wrapper });
-    result.current.mutate({ firstName: "Ana" });
+    result.current.mutate({ expectedUpdatedAt: "version-1", firstName: "Ana" });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(invalidateSpy).toHaveBeenCalledWith(
       expect.objectContaining({ queryKey: profileKeys.mine() }),
     );
   });
+});
+
+it("changes the theme on the version the server has now, not the one in the cache", async () => {
+  vi.clearAllMocks();
+  let version = "version-1";
+  mockRpc.mockImplementation((name: string) => {
+    if (name === "update_my_profile") version = `after ${version}`;
+    return Promise.resolve({ data: { ...VALID_PROFILE_RAW, updated_at: version }, error: null });
+  });
+  const { Wrapper } = makeWrapper();
+  const { result } = renderHook(() => ({ profile: useProfile(), theme: useUpdateTheme() }), {
+    wrapper: Wrapper,
+  });
+  await waitFor(() => expect(result.current.profile.isSuccess).toBe(true));
+
+  version = "version-2";
+  result.current.theme.mutate("dark");
+  result.current.theme.mutate("light");
+
+  const saves = () => mockRpc.mock.calls.filter(([name]) => name === "update_my_profile");
+  await waitFor(() => expect(saves()).toHaveLength(2));
+  expect(saves().map(([, args]) => [args.p_theme_preference, args.p_expected_updated_at])).toEqual([
+    ["dark", "version-2"],
+    ["light", "after version-2"],
+  ]);
 });

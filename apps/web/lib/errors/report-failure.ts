@@ -27,6 +27,7 @@ const FIXED_BY_THE_PERSON: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
   "file_over_limit",
   "file_too_large",
   "image_invalid",
+  "conflict",
 ]);
 
 function digestOfServer(error: unknown): string | undefined {

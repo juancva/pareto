@@ -92,6 +92,7 @@ describe.skipIf(!RUN)("the organizations of a person (integration)", () => {
       id: first,
       public_id: expect.stringMatching(/^org_/),
       name: `A first one ${first}`,
+      updated_at: expect.any(String),
       org_role: "admin",
     });
     expect(list).toContainEqual(

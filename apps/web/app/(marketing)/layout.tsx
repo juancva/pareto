@@ -34,7 +34,7 @@ export default async function MarketingLayout({ children }: { children: React.Re
       </main>
       <Footer
         copyright={`© ${MARKETING_COPYRIGHT_YEAR} ${appName}. All rights reserved.`}
-        legalLinks={MARKETING_LEGAL_LINKS.map((link) => ({ ...link }))}
+        legalLinks={MARKETING_LEGAL_LINKS}
       />
     </div>
   );

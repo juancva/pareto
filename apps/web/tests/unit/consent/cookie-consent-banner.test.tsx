@@ -1,15 +1,8 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod/v4";
-
-vi.mock("@/lib/consent", () => ({
-  CONSENT_GRANTED_EVENT: "consent-granted",
-  getConsentStatus: () => null,
-  setConsentStatus: () => true,
-  subscribeToConsentChanges: () => () => undefined,
-}));
 
 import { CookieConsentBanner } from "@/components/cookie-consent-banner";
 import { EmailField } from "@/components/auth/email-field";
@@ -38,6 +31,7 @@ async function pressWithTheMouse(button: HTMLElement) {
 }
 
 beforeEach(() => {
+  localStorage.clear();
   render(
     <>
       <UntouchedForm />

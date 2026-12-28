@@ -83,7 +83,7 @@ const PROFILE_CASES: ViewerCase[] = [
     steps: [
       {
         as: "member",
-        do: "select public.update_my_profile(p_first_name => 'Zed')",
+        do: "select public.update_my_profile(now(), p_first_name => 'Zed')",
         hears: { profiles: ["owner", ...SOUTH, ...ADMINS] },
       },
     ],
@@ -288,7 +288,7 @@ const MEMBERSHIP_CASES: ViewerCase[] = [
     steps: [
       {
         as: "southOwner",
-        do: `select public.update_member_role(${id("southMember")}, 'admin', ${id("south")})`,
+        do: `select public.update_member_role(${id("southMember")}, 'admin', ${id("south")}, 'member')`,
         hears: { organization_members: SOUTH, audit_logs: ADMINS },
       },
     ],
@@ -366,8 +366,8 @@ const ORGANIZATION_CASES: ViewerCase[] = [
     steps: [
       {
         as: "southOwner",
-        do: `select public.update_organization_name(${id("south")}, 'Zed')`,
-        hears: { organizations: [...SOUTH, ...BOTH_INVITED] },
+        do: `select public.update_organization_name(${id("south")}, 'Zed', now())`,
+        hears: { organizations: [...SOUTH, ...BOTH_INVITED], audit_logs: ADMINS },
       },
     ],
   },

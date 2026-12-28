@@ -102,6 +102,7 @@ describe.skipIf(!RUN)("two admins edit the same thing (integration)", () => {
       const role = await first.client.rpc("update_user_app_role", {
         p_user_id: target.userId,
         p_new_role: "standard",
+        p_expected_updated_at: profile.data.updated_at,
       });
       expect(role.data.updated_at).not.toBe(profile.data.updated_at);
 

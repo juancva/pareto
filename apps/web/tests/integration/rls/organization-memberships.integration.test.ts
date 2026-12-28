@@ -6,6 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { orgRoleOf, ownOrganizationId, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { changeMemberRole, renameOrganization } from "@/tests/utils/versioned-edits";
 import { commitOnceSomeoneWaits, isHoldingItsLocks } from "@/tests/utils/run-sql";
 import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
 import { suiteAddress } from "../../utils/suite-address";
@@ -46,10 +47,10 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
     target: TestPerson,
     orgRole: string,
   ) =>
-    caller.client.rpc("update_member_role", {
-      p_org_id: organizationId,
-      p_user_id: target.id,
-      p_new_role: orgRole,
+    changeMemberRole(service, caller.client, {
+      organizationId,
+      userId: target.id,
+      newRole: orgRole,
     });
 
   const pause = (user: TestPerson) =>
@@ -117,7 +118,7 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
     expect(await visibleOrganizations(ana)).toEqual([anaOrg, benOrg].sort());
     expect(await visibleMembers(ana, benOrg)).toEqual([ana.id, ben.id].sort());
     const rename = (organizationId: string) =>
-      ana.client.rpc("update_organization_name", { p_org_id: organizationId, p_name: "Renamed" });
+      renameOrganization(service, ana.client, organizationId, "Renamed");
     expect((await rename(anaOrg)).error).toBeNull();
     expect((await rename(benOrg)).error?.code).toBe(DENIED);
     expect((await changeRole(ana, benOrg, ben, "member")).error?.code).toBe(DENIED);
@@ -132,10 +133,7 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
     expect(await visibleMembers(ana, benOrg)).toEqual([]);
     const members = await ana.client.rpc("get_organization_members", { p_org_id: benOrg });
     expect(members.error?.code).toBe(DENIED);
-    const renamed = await ana.client.rpc("update_organization_name", {
-      p_org_id: benOrg,
-      p_name: "Taken",
-    });
+    const renamed = await renameOrganization(service, ana.client, benOrg, "Taken");
     expect(renamed.error?.code).toBe(DENIED);
   });
 
@@ -276,9 +274,7 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
     const [rename] = await Promise.all([
       vi
         .waitUntil(isHoldingItsLocks, { timeout: 5_000 })
-        .then(() =>
-          ana.client.rpc("update_organization_name", { p_org_id: benOrg, p_name: "Too late" }),
-        ),
+        .then(() => renameOrganization(service, ana.client, benOrg, "Too late")),
       removal,
     ]);
     expect(rename.error?.code).toBe(DENIED);

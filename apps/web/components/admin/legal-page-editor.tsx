@@ -34,17 +34,17 @@ const SLUG_LABELS: Record<LegalSlug, { title: string; description: string }> = {
   },
 };
 
-function PreviewLink({ slug }: { slug: LegalSlug }) {
+function PublishedPageLink({ slug }: { slug: LegalSlug }) {
   return (
     <Button variant="outline" size="sm" asChild>
       <a
         href={`/legal/${slug}`}
         target="_blank"
         rel="noopener noreferrer"
-        aria-label={`Preview ${SLUG_LABELS[slug].title} (opens in new tab)`}
+        aria-label={`View published page: ${SLUG_LABELS[slug].title} (opens in new tab)`}
       >
         <Eye className="mr-1.5 size-4" aria-hidden />
-        Preview
+        View published page
       </a>
     </Button>
   );
@@ -56,7 +56,7 @@ function useLegalPageForm({ slug, initialContent, updatedAt, onSave }: LegalPage
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [conflictOpen, setConflictOpen] = useState(false);
-  const draft = useLegalPageDraft({ content: initialContent, updatedAt });
+  const draft = useLegalPageDraft(slug, { content: initialContent, updatedAt });
 
   async function save() {
     if (savingRef.current) return;
@@ -101,6 +101,7 @@ export function LegalPageEditor(props: LegalPageEditorProps) {
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <RichTextEditor
+            label={title}
             key={draft.revision}
             content={draft.content}
             onChange={draft.setDraft}
@@ -112,11 +113,11 @@ export function LegalPageEditor(props: LegalPageEditorProps) {
             <LastUpdatedCaption
               updatedAt={updatedAt}
               showBy={false}
-              mode="auto"
+              mode="absolute"
               absolutePreset="datetime"
             />
             <div className="flex gap-2">
-              <PreviewLink slug={slug} />
+              <PublishedPageLink slug={slug} />
               <Button size="sm" onClick={save} disabled={isSaving || conflictOpen}>
                 {isSaving && <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden />}
                 Save

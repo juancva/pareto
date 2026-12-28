@@ -6,6 +6,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { createOrganization, ownOrganizationId, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { renameOrganization } from "@/tests/utils/versioned-edits";
 import { NO_GENERATOR, generatorAnswers, undone } from "@/tests/utils/public-id-generator";
 import { runSqlLocally } from "@/tests/utils/run-sql";
 import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
@@ -234,8 +235,8 @@ describe.skipIf(!RUN)("who can use the short ID of an organization (integration)
       expect(await find(client, { p_public_id: "org_1111111111111111" })).toBeNull();
       const direct = await client.from("organizations").select("id").eq("public_id", publicId);
       expect(direct.data).toEqual([]);
-      const rename = { p_org_id: organizationId, p_name: "Taken over" };
-      expect((await client.rpc("update_organization_name", rename)).error).not.toBeNull();
+      const renamed = await renameOrganization(service, client, organizationId, "Taken over");
+      expect(renamed.error?.code).toBe("42501");
     },
   );
 

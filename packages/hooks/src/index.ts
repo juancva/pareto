@@ -19,6 +19,7 @@ export * from "./use-admin-audit-logs";
 export * from "./use-admin-users";
 export * from "./use-answer-invitation";
 export * from "./use-app-settings";
+export * from "./use-edit-version";
 export * from "./use-legal-pages";
 export * from "./use-my-organizations";
 export * from "./use-notification-flags";

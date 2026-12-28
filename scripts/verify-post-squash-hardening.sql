@@ -61,6 +61,7 @@ DECLARE
     'public.create_sign_up_code(text, text)',
     'public.redeem_sign_up_code(text, text)',
     'public.announce_change()',
+    'public.assert_profile_fields(text, text, text)',
     'public.who_hears_about_profiles(public.profiles[])',
     'public.who_hears_about_organization_members(public.organization_members[])',
     'public.who_hears_about_organizations(public.organizations[])',
@@ -80,9 +81,9 @@ DECLARE
     'public.revoke_organization_invitation(uuid, uuid)',
     'public.get_my_invitation(text)',
     'public.answer_my_invitation(text, boolean)',
-    'public.admin_update_user_profile(uuid, text, text, text, boolean, timestamp with time zone)',
+    'public.admin_update_user_profile(uuid, timestamp with time zone, text, text, text, boolean)',
     'public.update_user_app_role(uuid, text, timestamp with time zone)',
-    'public.update_member_role(uuid, text, uuid)',
+    'public.update_member_role(uuid, text, uuid, text)',
     'public.deactivate_user(uuid)',
     'public.reactivate_user(uuid)',
     'public.upsert_app_setting(text, jsonb, text, text, boolean, timestamp with time zone)',
@@ -94,8 +95,8 @@ DECLARE
     'public.get_my_organizations()',
     'public.find_my_organization(uuid, text)',
     'public.get_my_profile()',
-    'public.update_my_profile(text, text, text, text, text, boolean, boolean, boolean, boolean)',
-    'public.update_organization_name(uuid, text)',
+    'public.update_my_profile(timestamp with time zone, text, text, text, text, text, boolean, boolean)',
+    'public.update_organization_name(uuid, text, timestamp with time zone)',
     'public.remove_organization_member(uuid, uuid)',
     'public.touch_user_activity()',
     'public.log_storage_integration(text, boolean, integer, integer)',
@@ -107,7 +108,6 @@ DECLARE
   e_keep_anon text[] := ARRAY[
     'public.get_public_app_settings()',
     'public.get_legal_page(text)',
-    'public.get_all_legal_pages()',
     'public.immutable_unaccent(text)'
   ];
   b_topic_policies text[] := ARRAY['Profile topic owner only', 'Public topic everyone'];

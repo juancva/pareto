@@ -868,7 +868,7 @@ export type Database = {
         Args: {
           p_avatar_url?: string;
           p_clear_avatar?: boolean;
-          p_expected_updated_at?: string;
+          p_expected_updated_at: string;
           p_first_name?: string;
           p_last_name?: string;
           p_user_id: string;
@@ -877,6 +877,10 @@ export type Database = {
       };
       answer_my_invitation: { Args: { p_accept: boolean; p_code: string }; Returns: string };
       assert_internal_role: { Args: { p_allow_direct?: boolean }; Returns: undefined };
+      assert_profile_fields: {
+        Args: { p_avatar_url: string; p_first_name: string; p_last_name: string };
+        Returns: undefined;
+      };
       can_be_used: {
         Args: {
           p_invitation: Omit<
@@ -1160,16 +1164,15 @@ export type Database = {
       soft_delete_user_file: { Args: { p_file_id: string }; Returns: Json };
       touch_user_activity: { Args: Record<PropertyKey, never>; Returns: undefined };
       update_member_role: {
-        Args: { p_new_role: string; p_org_id: string; p_user_id: string };
+        Args: { p_expected_role: string; p_new_role: string; p_org_id: string; p_user_id: string };
         Returns: Json;
       };
       update_my_profile: {
         Args: {
           p_avatar_url?: string;
           p_clear_avatar_url?: boolean;
-          p_clear_first_name?: boolean;
-          p_clear_last_name?: boolean;
           p_clear_timezone?: boolean;
+          p_expected_updated_at: string;
           p_first_name?: string;
           p_last_name?: string;
           p_theme_preference?: string;
@@ -1200,9 +1203,12 @@ export type Database = {
           isSetofReturn: false;
         };
       };
-      update_organization_name: { Args: { p_name: string; p_org_id: string }; Returns: Json };
+      update_organization_name: {
+        Args: { p_expected_updated_at: string; p_name: string; p_org_id: string };
+        Returns: Json;
+      };
       update_user_app_role: {
-        Args: { p_expected_updated_at?: string; p_new_role: string; p_user_id: string };
+        Args: { p_expected_updated_at: string; p_new_role: string; p_user_id: string };
         Returns: Json;
       };
       upsert_app_setting: {

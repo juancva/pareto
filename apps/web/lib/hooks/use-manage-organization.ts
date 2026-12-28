@@ -38,11 +38,20 @@ function useOrganizationChange<Input>(
   });
 }
 
-export const useRenameOrganization = (organizationId: string, onDone: OnDone<string>) =>
+interface Rename {
+  name: string;
+  expectedUpdatedAt: string;
+}
+
+export const useRenameOrganization = (organizationId: string, onDone: OnDone<Rename>) =>
   useOrganizationChange("rename", {
-    mutationFn: (name) =>
+    mutationFn: ({ name, expectedUpdatedAt }) =>
       succeed(
-        createClient().rpc("update_organization_name", { p_org_id: organizationId, p_name: name }),
+        createClient().rpc("update_organization_name", {
+          p_org_id: organizationId,
+          p_name: name,
+          p_expected_updated_at: expectedUpdatedAt,
+        }),
       ),
     onDone,
   });
@@ -50,16 +59,18 @@ export const useRenameOrganization = (organizationId: string, onDone: OnDone<str
 interface RoleChange {
   userId: string;
   orgRole: OrgRole;
+  expectedRole: OrgRole;
 }
 
 export const useChangeMemberRole = (organizationId: string, onDone: OnDone<RoleChange>) =>
   useOrganizationChange("change-role", {
-    mutationFn: ({ userId, orgRole }) =>
+    mutationFn: ({ userId, orgRole, expectedRole }) =>
       succeed(
         createClient().rpc("update_member_role", {
           p_org_id: organizationId,
           p_user_id: userId,
           p_new_role: orgRole,
+          p_expected_role: expectedRole,
         }),
       ),
     onDone,

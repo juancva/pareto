@@ -28,6 +28,8 @@ const SIGNED_IN: Persona[] = [...ACTIVE, "deactivated"];
 const ORG_OWNER: Persona[] = ["orgOwner"];
 const ADMIN: Persona[] = ["admin"];
 
+const LONG_AGO = "2001-01-01T00:00:00Z";
+
 interface Fixture {
   orgId: string;
   ids: Record<Signed, string>;
@@ -39,7 +41,10 @@ interface Row {
 }
 
 const FUNCTIONS: Record<string, Row> = {
-  admin_update_user_profile: { allowed: ADMIN, args: () => ({ p_user_id: UNKNOWN_ID }) },
+  admin_update_user_profile: {
+    allowed: ADMIN,
+    args: () => ({ p_user_id: UNKNOWN_ID, p_expected_updated_at: LONG_AGO }),
+  },
   check_user_consent: {
     allowed: ACTIVE,
     args: () => ({ p_document_type: "privacy_policy", p_document_version: "1" }),
@@ -98,12 +103,13 @@ const FUNCTIONS: Record<string, Row> = {
       p_user_id: ids.member,
       p_new_role: "member",
       p_org_id: orgId,
+      p_expected_role: "member",
     }),
   },
-  update_my_profile: { allowed: ACTIVE, args: () => ({ p_first_name: "Matrix" }) },
+  update_my_profile: { allowed: ACTIVE, args: () => ({ p_expected_updated_at: LONG_AGO }) },
   update_organization_name: {
     allowed: ORG_OWNER,
-    args: ({ orgId }) => ({ p_org_id: orgId, p_name: "x" }),
+    args: ({ orgId }) => ({ p_org_id: orgId, p_name: "x", p_expected_updated_at: LONG_AGO }),
   },
   update_notification_flag: {
     allowed: ADMIN,
@@ -111,7 +117,11 @@ const FUNCTIONS: Record<string, Row> = {
   },
   update_user_app_role: {
     allowed: ADMIN,
-    args: ({ ids }) => ({ p_user_id: ids.member, p_new_role: "unknown" }),
+    args: ({ ids }) => ({
+      p_user_id: ids.member,
+      p_new_role: "unknown",
+      p_expected_updated_at: LONG_AGO,
+    }),
   },
   upsert_app_setting: { allowed: ADMIN, args: () => ({ p_key: "INVALID", p_value: "x" }) },
 };
@@ -183,9 +193,7 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
     const names = Object.keys(FUNCTIONS).sort();
     expect(callableBy("authenticated")).toEqual(names);
     expect(callableBy("anon")).toEqual(
-      names.filter(
-        (name) => FUNCTIONS[name]?.allowed.includes("signedOut") || name === "get_all_legal_pages",
-      ),
+      names.filter((name) => FUNCTIONS[name]?.allowed.includes("signedOut")),
     );
   });
 

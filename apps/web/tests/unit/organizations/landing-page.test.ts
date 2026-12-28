@@ -37,7 +37,15 @@ describe("landing on /portal", () => {
     rpc.mockImplementation(async (name: string) => ({
       data:
         name === "get_my_organizations"
-          ? [{ id: ID, public_id: "org_7YWHMfk9JZe1LMQ5", name: "Acme", org_role: "owner" }]
+          ? [
+              {
+                id: ID,
+                public_id: "org_7YWHMfk9JZe1LMQ5",
+                name: "Acme",
+                updated_at: "2026-01-01T00:00:00Z",
+                org_role: "owner",
+              },
+            ]
           : ID,
       error: null,
     }));

@@ -29,6 +29,7 @@ import { toast } from "@/components/ui/sonner";
 import { OrganizationPage } from "@/components/organizations/organization-page";
 
 const ACME = "0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10";
+const STARTED_AT = "2026-01-01T00:00:00Z";
 const VIEWER = "viewer@example.com";
 
 const person = (id: string, org_role: OrgRole) => ({
@@ -62,7 +63,9 @@ const refused = (code: string) => ({ data: null, error: { code, message: "raw sq
 
 function openPageAs(role: OrgRole, answers: Answers = {}) {
   const replies: Answers = {
-    get_my_organizations: [{ id: ACME, public_id: null, name: "Acme", org_role: role }],
+    get_my_organizations: [
+      { id: ACME, public_id: null, name: "Acme", org_role: role, updated_at: STARTED_AT },
+    ],
     get_organization_members: page([
       person("viewer", role),
       person("other-owner", "owner"),
@@ -156,6 +159,9 @@ describe("what each role sees of an organization", () => {
 });
 
 describe("managing the people of an organization", () => {
+  const readAgain = () =>
+    act(() => queryClient.invalidateQueries({ queryKey: organizationKeys.all }));
+
   it("changes a role and reads the people again", async () => {
     await openPageAs("owner");
     await openMenuOf("other-member@example.com");
@@ -164,9 +170,39 @@ describe("managing the people of an organization", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save role" }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Role changed"));
     expect(calls("update_member_role")).toEqual([
-      ["update_member_role", { p_org_id: ACME, p_user_id: "other-member", p_new_role: "admin" }],
+      [
+        "update_member_role",
+        {
+          p_org_id: ACME,
+          p_user_id: "other-member",
+          p_new_role: "admin",
+          p_expected_role: "member",
+        },
+      ],
     ]);
     await waitFor(() => expect(calls("get_organization_members")).toHaveLength(2));
+  });
+
+  it("refuses to change a role that someone else changed meanwhile, and loads the current one", async () => {
+    const answers: Answers = { update_member_role: refused("40001") };
+    await openPageAs("owner", answers);
+    await openMenuOf("other-member@example.com");
+    chooseInMenu("Change role");
+    fireEvent.click(await screen.findByLabelText("Owner"));
+    answers.get_organization_members = {
+      data: page([person("viewer", "owner"), person("other-member", "admin")]),
+      error: null,
+    };
+    await readAgain();
+    fireEvent.click(screen.getByRole("button", { name: "Save role" }));
+
+    const conflict = await screen.findByRole("alertdialog");
+    expect(conflict).toHaveTextContent("Someone else changed the role of other-member@example.com");
+    expect(calls("update_member_role")[0]?.[1]).toMatchObject({ p_expected_role: "member" });
+    expect(screen.queryByRole("dialog", { hidden: true })).not.toBeInTheDocument();
+    fireEvent.click(within(conflict).getByRole("button", { name: "Load latest" }));
+    await waitFor(() => expect(screen.getByLabelText("Admin")).toBeChecked());
+    expect(screen.getByRole("button", { name: "Save role" })).toBeDisabled();
   });
 
   it("removes a person only after a confirmation that names them", async () => {
@@ -182,9 +218,6 @@ describe("managing the people of an organization", () => {
       ["remove_organization_member", { p_org_id: ACME, p_user_id: "other-member" }],
     ]);
   });
-
-  const readAgain = () =>
-    act(() => queryClient.invalidateQueries({ queryKey: organizationKeys.all }));
 
   it("confirms a removal when the person leaves the list first, and asks nothing if they return", async () => {
     let finish = (_answer: unknown) => {};
@@ -256,7 +289,7 @@ describe("managing the people of an organization", () => {
     const answers: Answers = {};
     const setRole = async (org_role: OrgRole) => {
       answers.get_my_organizations = {
-        data: [{ id: ACME, public_id: null, name: "Acme", org_role }],
+        data: [{ id: ACME, public_id: null, name: "Acme", org_role, updated_at: STARTED_AT }],
         error: null,
       };
       await readAgain();
@@ -286,8 +319,52 @@ describe("managing the people of an organization", () => {
     fireEvent.click(save);
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Organization renamed"));
     expect(calls("update_organization_name")).toEqual([
-      ["update_organization_name", { p_org_id: ACME, p_name: "Acme Labs" }],
+      [
+        "update_organization_name",
+        { p_org_id: ACME, p_name: "Acme Labs", p_expected_updated_at: STARTED_AT },
+      ],
     ]);
+  });
+
+  it("refuses to overwrite a newer name, and loads it when the person asks", async () => {
+    const answers: Answers = { update_organization_name: refused("40001") };
+    await openPageAs("admin", answers);
+    const name = screen.getByLabelText("Name");
+    fireEvent.change(name, { target: { value: "Acme Labs" } });
+    const newer = { id: ACME, public_id: null, name: "Acme Group", org_role: "admin" };
+    answers.get_my_organizations = {
+      data: [{ ...newer, updated_at: "2026-02-02T00:00:00Z" }],
+      error: null,
+    };
+    await act(() => queryClient.invalidateQueries({ queryKey: organizationKeys.all }));
+    expect(await screen.findByText("Name and people of Acme Group.")).toBeVisible();
+    expect(name).toHaveValue("Acme Labs");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("Someone else renamed the organization");
+    expect(calls("update_organization_name")[0]?.[1]).toMatchObject({
+      p_expected_updated_at: STARTED_AT,
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Load latest" }));
+    await waitFor(() => expect(name).toHaveValue("Acme Group"));
+  });
+
+  it("keeps the people and an open dialog when a refresh fails", async () => {
+    const answers: Answers = {};
+    await openPageAs("admin", answers);
+    await screen.findByText("late@example.com");
+    await openMenuOf("other-member@example.com");
+    chooseInMenu("Change role");
+    await screen.findByRole("dialog");
+    answers.get_organization_members = refused("PGRST000");
+    answers.get_organization_invitations = refused("PGRST000");
+    await readAgain();
+    expect(await screen.findByText(/^Could not refresh the members/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Could not refresh the invitations/)).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByText("other-admin@example.com")).toBeInTheDocument();
+    expect(screen.getByText("late@example.com")).toBeInTheDocument();
   });
 
   it("says when the people cannot be read, and tries again", async () => {

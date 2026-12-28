@@ -1,18 +1,7 @@
 // @vitest-environment jsdom
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import {
-  getConsentStatus,
-  setConsentStatus,
-  subscribeToConsentChanges,
-  CONSENT_GRANTED_EVENT,
-} from "@/lib/consent";
-
-describe("CONSENT_GRANTED_EVENT", () => {
-  it("is the expected event name string", () => {
-    expect(CONSENT_GRANTED_EVENT).toBe("cookie-consent-granted");
-  });
-});
+import { getConsentStatus, setConsentStatus, subscribeToConsentChanges } from "@/lib/consent";
 
 describe("getConsentStatus", () => {
   beforeEach(() => localStorage.clear());
@@ -88,6 +77,15 @@ describe("subscribeToConsentChanges", () => {
     const event = new StorageEvent("storage", { key, newValue });
     window.dispatchEvent(event);
   }
+
+  it("tells the tab where the person answered", () => {
+    const callback = vi.fn();
+    cleanup = subscribeToConsentChanges(callback);
+
+    setConsentStatus("denied");
+
+    expect(callback).toHaveBeenCalledExactlyOnceWith("denied");
+  });
 
   it("calls callback with 'granted' when storage event sets key to 'granted'", () => {
     const callback = vi.fn();
