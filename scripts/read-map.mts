@@ -112,15 +112,15 @@ export function buildReadMap(scan: ClientFunctionScan, exceptions: ReadException
   };
 }
 
-const unionOf = (names: string[]) =>
-  names.length > 0 ? names.map((name) => JSON.stringify(name)).join(" | ") : "never";
-
 export function renderReadMap({ reads, gates, writes, withoutTables }: ReadMap): string {
   return `export const READS = ${JSON.stringify(reads)} as const;
 export type ReadName = keyof typeof READS;
-export type GateName = ${unionOf(gates)};
-export type WriteName = ${unionOf(writes)};
-export type NameWithoutTables = ${unionOf(withoutTables)};
+export const GATES = ${JSON.stringify(gates)} as const;
+export type GateName = (typeof GATES)[number];
+export const WRITES = ${JSON.stringify(writes)} as const;
+export type WriteName = (typeof WRITES)[number];
+export const NAMES_WITHOUT_TABLES = ${JSON.stringify(withoutTables)} as const;
+export type NameWithoutTables = (typeof NAMES_WITHOUT_TABLES)[number];
 `;
 }
 

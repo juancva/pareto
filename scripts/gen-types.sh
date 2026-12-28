@@ -19,5 +19,5 @@ done
 READ_MAP=packages/hooks/src/reads/read-map.generated.ts
 docker exec -i "supabase_db_$(config_project_id supabase/config.toml)" \
   psql -U postgres -d postgres -v ON_ERROR_STOP=1 -qAt < scripts/scan-client-functions.sql |
-  node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/read-map.mts > "$GENERATED"
+  node scripts/read-map.mts > "$GENERATED"
 pnpm exec prettier --stdin-filepath "$READ_MAP" < "$GENERATED" > "$READ_MAP"

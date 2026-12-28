@@ -2,6 +2,7 @@
   "name": "@repo/hooks",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
@@ -11,11 +12,13 @@
     "test:watch": "vitest"
   },
   "peerDependencies": {
+    "next": ">=16.0.0",
     "react": ">=18.0.0"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.0.0",
+    "@types/node": "^20",
     "@types/react": "^19",
     "@vitejs/plugin-react": "^4.0.0",
     "happy-dom": "^21.0.4",

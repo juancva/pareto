@@ -25,30 +25,35 @@ export const READS = {
   get_public_app_settings: { tables: ["app_settings"], refetchMs: 300000 },
 } as const;
 export type ReadName = keyof typeof READS;
-export type GateName =
-  | "check_user_consent"
-  | "get_my_actor_id"
-  | "is_active_user"
-  | "is_admin"
-  | "is_org_admin"
-  | "my_memberships";
-export type WriteName =
-  | "admin_update_user_profile"
-  | "answer_my_invitation"
-  | "confirm_user_file"
-  | "deactivate_user"
-  | "invite_to_organization"
-  | "log_storage_integration"
-  | "open_my_organization"
-  | "reactivate_user"
-  | "remove_organization_member"
-  | "revoke_organization_invitation"
-  | "soft_delete_user_file"
-  | "touch_user_activity"
-  | "update_member_role"
-  | "update_my_profile"
-  | "update_notification_flag"
-  | "update_organization_name"
-  | "update_user_app_role"
-  | "upsert_app_setting";
-export type NameWithoutTables = "immutable_unaccent";
+export const GATES = [
+  "check_user_consent",
+  "get_my_actor_id",
+  "is_active_user",
+  "is_admin",
+  "is_org_admin",
+  "my_memberships",
+] as const;
+export type GateName = (typeof GATES)[number];
+export const WRITES = [
+  "admin_update_user_profile",
+  "answer_my_invitation",
+  "confirm_user_file",
+  "deactivate_user",
+  "invite_to_organization",
+  "log_storage_integration",
+  "open_my_organization",
+  "reactivate_user",
+  "remove_organization_member",
+  "revoke_organization_invitation",
+  "soft_delete_user_file",
+  "touch_user_activity",
+  "update_member_role",
+  "update_my_profile",
+  "update_notification_flag",
+  "update_organization_name",
+  "update_user_app_role",
+  "upsert_app_setting",
+] as const;
+export type WriteName = (typeof WRITES)[number];
+export const NAMES_WITHOUT_TABLES = ["immutable_unaccent"] as const;
+export type NameWithoutTables = (typeof NAMES_WITHOUT_TABLES)[number];

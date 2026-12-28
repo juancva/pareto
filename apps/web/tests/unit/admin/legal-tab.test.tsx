@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 
@@ -31,6 +31,7 @@ vi.mock("@/components/rich-text-editor", () => ({
   ),
 }));
 
+import { legalKeys } from "@repo/hooks";
 import { ERROR_TEXT } from "@repo/db/errors";
 import { reportError } from "@/lib/observability";
 import { LegalTabContent } from "@/components/admin/settings-tabs/legal-tab";
@@ -59,6 +60,7 @@ function renderTab() {
     </NuqsTestingAdapter>
   );
   render(<LegalTabContent />, { wrapper });
+  return client;
 }
 
 async function saveAndConflict(
@@ -82,6 +84,30 @@ it("offers the other admin's text after a conflict, without waiting for Realtime
   });
   fireEvent.click(await screen.findByRole("button", { name: "Load latest" }));
   await waitFor(() => expect(screen.getByLabelText("Text")).toHaveValue("<p>theirs</p>"));
+});
+
+it("keeps the unsaved text and the version it started from when a live update brings another text", async () => {
+  rpc.mockResolvedValue({ data: [page("<p>v1</p>", "2026-05-02T01:00:00Z")], error: null });
+  upsert.mockResolvedValue({ data: { updatedAt: "2026-05-02T03:00:00Z" }, error: null });
+  const client = renderTab();
+  fireEvent.change(await screen.findByLabelText("Text"), { target: { value: "<p>mine</p>" } });
+  const caption = () => screen.getByText(/^Last updated/).textContent;
+  const captionBefore = caption();
+
+  rpc.mockResolvedValue({ data: [page("<p>theirs</p>", "2026-05-03T02:00:00Z")], error: null });
+  await act(() => client.invalidateQueries({ queryKey: legalKeys.all }));
+  await waitFor(() => expect(caption()).not.toBe(captionBefore));
+
+  expect(screen.getByLabelText("Text")).toHaveValue("<p>mine</p>");
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(upsert).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        contentHtml: "<p>mine</p>",
+        expectedUpdatedAt: "2026-05-02T01:00:00Z",
+      }),
+    ),
+  );
 });
 
 it("offers the first text of another admin when both opened a page that did not exist", async () => {

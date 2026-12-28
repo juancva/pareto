@@ -2,7 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-type Message = { event: string };
+type Message = { event: string; payload: unknown };
 
 type AuthListener = (event: string, session: unknown) => void;
 
@@ -22,7 +22,10 @@ const {
   const refresh = vi.fn();
   return {
     published: { version: null as number | null },
-    topics: new Map<string, { config: unknown; deliver: (message: { event: string }) => void }>(),
+    topics: new Map<
+      string,
+      { config: unknown; deliver: (message: { event: string; payload: unknown }) => void }
+    >(),
     authListeners: new Set<(event: string, session: unknown) => void>(),
     router: { refresh, push: vi.fn() },
     refresh,
@@ -63,6 +66,7 @@ vi.mock("@repo/db", () => ({
   }),
 }));
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
   useRouter: () => router,
   useSearchParams: () => new URLSearchParams(),
   redirect: vi.fn(),
@@ -97,6 +101,7 @@ import LoginPage from "@/app/(auth)/login/page";
 import LogoutPage from "@/app/(auth)/logout/page";
 import SignUpPage from "@/app/(auth)/sign-up/page";
 import UpdatePasswordPage from "@/app/(auth)/update-password/page";
+import { QueryProvider } from "@/components/providers/query-provider";
 
 vi.stubGlobal(
   "ResizeObserver",
@@ -122,9 +127,11 @@ async function open(path: string) {
 
 async function openPage(load: () => ReactNode | Promise<ReactNode>) {
   const draw = async () => (
-    <AuthLayout>
-      <Suspense>{await load()}</Suspense>
-    </AuthLayout>
+    <QueryProvider>
+      <AuthLayout>
+        <Suspense>{await load()}</Suspense>
+      </AuthLayout>
+    </QueryProvider>
   );
   const first = await draw();
   const { rerender } = await act(async () => render(first));
@@ -137,7 +144,7 @@ async function openPage(load: () => ReactNode | Promise<ReactNode>) {
 async function publish(version: number) {
   published.version = version;
   vi.useFakeTimers();
-  topics.get("legal-pages-updates")?.deliver({ event: "legal_page_changed" });
+  topics.get("public")?.deliver({ event: "table_changed", payload: { table: "legal_pages" } });
   await vi.advanceTimersByTimeAsync(1_000);
   vi.useRealTimers();
 }
@@ -167,7 +174,7 @@ it.each(Object.keys(pagesWithTerms))(
 
     expect(await screen.findAllByRole("link", { name: /terms of service/i })).not.toHaveLength(0);
     expect(refresh).toHaveBeenCalledOnce();
-    expect(topics.get("legal-pages-updates")?.config).toMatchObject({
+    expect(topics.get("public")?.config).toMatchObject({
       config: { private: true },
     });
   },
@@ -269,6 +276,7 @@ it("still hears a publication on a page where the session ended, and ends it onc
   });
   await openPage(() => <LogoutPage />);
   await waitFor(() => expect(router.push).toHaveBeenCalledExactlyOnceWith("/login"));
+  refresh.mockClear();
 
   await publish(1);
 
@@ -291,7 +299,7 @@ it("keeps the email typed on /forgot-password", async () => {
 it("keeps /update-password unlocked when the browser already removed the code from the address", async () => {
   const addressParams: { code?: string } = { code: "one-time" };
   await openPage(() => UpdatePasswordPage({ searchParams: Promise.resolve({ ...addressParams }) }));
-  await emitAuthEvent("SIGNED_IN", { access_token: "recovery" });
+  await emitAuthEvent("SIGNED_IN", { access_token: "recovery", user: { id: "ada" } });
   const typed = { target: { value: "Str0ngPass!" } };
   fireEvent.change(await screen.findByLabelText("New password"), typed);
   delete addressParams.code;

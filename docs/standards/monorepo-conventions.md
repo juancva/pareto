@@ -40,9 +40,11 @@ Prevents app-specific code from leaking into shared packages.
 | `packages/utils`      | `clsx`, `tailwind-merge`                                        | App-specific    |
 | `packages/db`         | `zod`, `@supabase/supabase-js`, `@supabase/ssr` (optional peer) | `next`          |
 | `packages/storage`    | `zod`, `@repo/db`                                               | `next`          |
-| `packages/hooks`      | `zod`, `@tanstack/react-query`, `@repo/db`, `@repo/types`       | `next`          |
+| `packages/hooks`      | `zod`, `@tanstack/react-query`, `@repo/db`, `@repo/types`       | `next` (*)      |
 
-**Forbidden in any `packages/*`:**
+(*) One file may import it: `packages/hooks/src/live/server-page.ts` takes `useRouter` from `next/navigation` to refresh the server parts of the page. So `next` is a peer of `@repo/hooks`.
+
+**Forbidden in any other `packages/*` file:**
 `next`, `next-themes`, `@supabase/ssr` (except in `packages/db`), `posthog-js`, `posthog-node`, `react-dom`, `nuqs`, any `@radix-ui/*`.
 
 `packages/db` declares `@supabase/ssr` as an optional peer, because the app installs it. Do not install an optional peer as a `devDependency` of the package: it defeats the isolation.

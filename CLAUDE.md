@@ -59,7 +59,7 @@ A branch is ready for `dev` when typecheck, lint and tests pass and the review f
 - **UI:** semantic tokens only. Named exports. `components/ui/` belongs to the shadcn CLI: do not edit it.
 - **Marketing:** the first `<Image>` above the fold has `priority`.
 - **Comments:** none, only complete tool directives, enforced by lint (`docs/standards/testing-tooling.md`). A reason goes in a name, a type or a test that fails without it.
-- **Realtime:** any screen that shows data that changes is live, through Supabase Realtime. Skipping it needs the owner's approval and `// realtime: skipped: {reason}: authorized by {name} on {date}`.
+- **Realtime:** any screen that shows data that changes is live, through Supabase Realtime. Lint rejects a read by another path. Skipping it needs the owner's approval, recorded in `packages/hooks/src/reads/exceptions.ts`.
 - **Logging:** `logError()` from `apps/web/lib/logging/` in every server `catch` that handles an error. PostHog only through `apps/web/lib/observability/`; it is off on localhost (ADR-0022).
 - **Names:** `~/.agents/skills/standards/reference/naming-conventions.md` when available: kebab-case files, snake_case data.
 

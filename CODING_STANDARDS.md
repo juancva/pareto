@@ -28,7 +28,8 @@ unreachable. Treat any breach as a **hard violation**, never a judgement call:
 - **Never trust the frontend.** All authorization/validation happens server-side (RPC/RLS),
   never in client code alone.
 - **Realtime by default (MANDATORY).** Every mutable-data UI must use Supabase Realtime.
-  Skipping requires the comment `// realtime: skipped: {reason}: authorized by {name} on {date}`.
+  Lint rejects a read by another path. Skipping needs the owner's approval, recorded in
+  `packages/hooks/src/reads/exceptions.ts`.
 - **Report once.** A catch that handles an error calls `logError()`. A catch that rethrows preserves `cause` and leaves reporting to the boundary.
 - **Never commit secrets.** Keys/tokens live in env, never in the diff.
 - **Stripe webhooks:** verify signature + prevent replay.

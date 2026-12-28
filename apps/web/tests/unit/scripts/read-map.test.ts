@@ -56,6 +56,15 @@ describe("the read map", () => {
     expect(renderReadMap(map)).not.toContain("users");
   });
 
+  it("writes the names of gates and writes as values, because lint reads them", () => {
+    const map = buildReadMap(
+      scanOf(read("get_orders"), gate, read("pay_order", { writes: true })),
+      ONE_GATE,
+    );
+    expect(renderReadMap(map)).toContain('GATES = ["is_admin"] as const');
+    expect(renderReadMap(map)).toContain('WRITES = ["pay_order"] as const');
+  });
+
   it("uses the shortest interval when a read has several inputs without a notice", () => {
     const orders = read("get_orders", { tables: ["auth.users", "public.orders", "public.visits"] });
     const map = buildReadMap(scanOf(orders), {

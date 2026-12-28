@@ -1,4 +1,4 @@
-const ruleName = String.raw`(?!local/no-comments(?![\w/-]))[@\w]+([/-][@\w]+)*`;
+const ruleName = String.raw`(?!(local/)?(no-comments|live-reads)(?![\w/-]))[@\w]+([/-][@\w]+)*`;
 const ruleNames = String.raw`${ruleName}(\s*,\s*${ruleName})*`;
 const reason = String.raw`\s+--\s+\S[\s\S]*`;
 
@@ -14,7 +14,6 @@ const toolDirectives = [
   String.raw`(v8|c8|istanbul) ignore (next( \d+)?|start|stop|file|if|else)(${reason})?`,
   String.raw`/\s*<reference\s[^>]*/>`,
   String.raw`[@#]__PURE__`,
-  String.raw`realtime: skipped: \S.*: authorized by \S.* on \d{4}-\d{2}-\d{2}`,
 ].map((directive) => new RegExp(String.raw`^\s*${directive}\s*$`));
 
 const jsTypeAnnotation = /^\*\s*@((type|satisfies|param|returns|typedef)\s+\{|import\s)/;
@@ -32,7 +31,10 @@ export const noComments = {
     schema: [
       {
         type: "object",
-        properties: { approved: { type: "integer", minimum: 1 } },
+        properties: {
+          approved: { type: "integer", minimum: 1 },
+          onlyDisables: { type: "boolean" },
+        },
         additionalProperties: false,
       },
     ],
@@ -44,11 +46,11 @@ export const noComments = {
         "Only a vendor or platform fact may stay, as a new count in approvedComments (oxlint.config.mts) that the owner approves. " +
         "Tool directives need their full format: docs/standards/testing-tooling.md.",
       noSelfDisable:
-        "A disable names its rules, separated by commas, and ends in ' -- reason'. It cannot name local/no-comments: ask the owner to approve a new count in approvedComments (oxlint.config.mts).",
+        "A disable names its rules, separated by commas, and ends in ' -- reason'. It cannot name local/no-comments or local/live-reads: ask the owner to approve a new count in approvedComments (oxlint.config.mts), or an entry in packages/hooks/src/reads.",
     },
   },
   create(context) {
-    const approved = context.options[0]?.approved ?? 0;
+    const { approved = 0, onlyDisables = false } = context.options[0] ?? {};
     const isJsFile = /\.[cm]?js$/.test(context.filename);
     const isAllowed = ({ type, value }) =>
       type === "Shebang" ||
@@ -62,7 +64,7 @@ export const noComments = {
           if (isAllowed(comment)) continue;
           if (disableDirective.test(comment.value)) {
             context.report({ loc: beforeItsOwnReach(comment), messageId: "noSelfDisable" });
-          } else {
+          } else if (!onlyDisables) {
             narrating.push(comment);
           }
         }

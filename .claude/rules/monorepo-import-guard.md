@@ -42,3 +42,4 @@ Exception: `typeof window !== 'undefined'` guard is acceptable for SSR checks.
 
 - Applies to: `packages/**/*.ts`, `packages/**/*.tsx`
 - Does NOT apply to: `apps/web/**`, test files
+- One exception: `packages/hooks/src/live/server-page.ts` imports `next/navigation` to refresh the server parts of the page

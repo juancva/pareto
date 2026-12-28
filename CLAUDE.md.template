@@ -85,7 +85,7 @@ Hierarchy: **RPC > Edge Function > Route Handler > Server Action**. Use the simp
 
 ## Realtime by Default (MANDATORY)
 
-Every UI displaying mutable data MUST subscribe via Supabase Realtime: `useRealtimeChannel` for a query, `RealtimeRefreshListener` for a server-rendered page. Lint rejects `.channel(` anywhere outside `packages/hooks/src/subscribe-to-broadcast.ts`. Skipping requires authorization comment `// realtime: skipped: {reason}: authorized by {name} on {date}`.
+Every UI displaying mutable data MUST be live through Supabase Realtime: build its query with `liveQueryOptions`, or read it with `readForServerPage` in a server-rendered page. `LiveUpdates`, mounted once in the query provider, does the rest. Lint rejects a read by another path. Skipping needs the owner's approval, recorded in `packages/hooks/src/reads/exceptions.ts`.
 
 ## Logging Strategy
 

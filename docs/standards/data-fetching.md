@@ -13,7 +13,7 @@ Every new entity requires BOTH files. Client code goes through the hook; RSC pre
 
 | Tier                           | When                                                                             | Pattern                                                                                                 |
 | ------------------------------ | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| **RSC-only**                   | Static/one-shot data, no interactivity, no realtime                              | `await supabase.rpc(...)` directly in Server Component. No React Query.                                 |
+| **RSC-only**                   | Public settings and legal pages, shown by a server page                          | `readForServerPage(client, name)` in the Server Component. No React Query.                              |
 | **Hybrid (DEFAULT for lists)** | Filters, pagination, or realtime AND benefit from server-rendered first paint    | RSC `prefetchQuery` + `HydrationBoundary`; client `useQuery` via thin hook. Both call the SAME factory. |
 | **Client-only**                | Data behind an interaction (modal, lazy tab) where a server prefetch wastes TTFB | Browser `useQuery` via thin hook. No prefetch.                                                          |
 
@@ -125,7 +125,7 @@ queryKey: ["admin", "users", page, search];
 - Keys are hierarchical: `[scope, resource, ...params]`; filters go as the LAST element (object), never spread.
 - The key of an organization's data starts with `organizationKeys.one(organizationId)`: that prefix is what gets cleared when the person loses access.
 - ONE `queryFn` per key. Two hooks sharing the same key with different `queryFn`s cause cache collisions.
-- Use `select` for consumer-specific transforms of the shared queryFn result.
+- Lint rejects a query call that changes what the factory returns, also with `select`. Derive a value for one consumer in its hook or component.
 
 ---
 
@@ -154,24 +154,26 @@ Assignment guide:
 | Settings, feature flags, lookups | `STABLE`                                |
 | Inactive query memory            | `GC` (gcTime only)                      |
 
-Additional React Query defaults: `retry: 1`; `placeholderData: (prev) => prev` on paginated/search hooks for perceived speed.
+Additional React Query defaults: `retry: 1`; `keepPrevious: true` on paginated/search factories for perceived speed.
 
 ---
 
 ## Search hook: debounce + minLength guard
 
 ```ts
-const { data } = useQuery({
-  queryKey: adminUsersKeys.list({ search: debouncedSearch, ...filters }),
-  queryFn: ({ signal }) => fetchAdminUsers({ search: debouncedSearch, signal }),
-  enabled: debouncedSearch.length === 0 || debouncedSearch.length >= 3,
-  placeholderData: (prev) => prev, // ✅ keeps previous results; prevents SearchInput focus loss
+return liveQueryOptions(client, {
+  read: "get_admin_users",
+  args: { p_search: filters.search },
+  queryKey: adminUsersKeys.list(filters),
+  toData: toAdminUsers,
+  enabled: filters.search.length === 0 || filters.search.length >= 3,
+  keepPrevious: true, // ✅ keeps previous results; prevents SearchInput focus loss
 });
 ```
 
 - Debounce: 300-500ms before updating `queryKey`.
 - `minLength=3`: skip queries for 1-2 character inputs (`enabled` condition above).
-- `placeholderData: (prev) => prev`: keeps the previous page visible while the new query loads, so the search input does not lose focus from a re-render.
+- `keepPrevious: true`: keeps the previous page visible while the new query loads, so the search input does not lose focus from a re-render.
 
 ---
 
@@ -184,7 +186,7 @@ Never duplicate mapping logic in the page.
 
 The mapper also turns a stored file path into its public URL with `getPublicStorageUrl()`, so no component builds storage URLs. A file in a private bucket stays a path in the DTO, and its consumer asks for a signed URL when it needs one, because signed URLs expire inside the cache.
 
-Two hooks never share a `queryKey` with different `queryFn`s: they overwrite each other's cache. Derive with `select` instead.
+Two hooks never share a `queryKey` with different `queryFn`s: they overwrite each other's cache. Derive from the result instead.
 
 ---
 
@@ -279,21 +281,21 @@ The `NODE_ENV` check enables dead-code elimination at build time; `dynamic()` ke
 
 ## Violation severity
 
-| Violation                                                            | Severity                                    |
-| -------------------------------------------------------------------- | ------------------------------------------- |
-| Factory carries `"use client"`                                       | critical                                    |
-| Factory imports `next/headers` or cookie-bound client                | critical                                    |
-| RSC casts raw RPC response as DTO without mapper                     | critical                                    |
-| Hybrid page reads different params than client (no shared nuqs SSoT) | should-fix                                  |
-| `initialData` instead of `HydrationBoundary`                         | should-fix                                  |
-| Param defaults outside the factory                                   | should-fix                                  |
-| Browser read not built with `liveQueryOptions`                       | critical (no check detects it; review does) |
+| Violation                                                            | Severity                   |
+| -------------------------------------------------------------------- | -------------------------- |
+| Factory carries `"use client"`                                       | critical                   |
+| Factory imports `next/headers` or cookie-bound client                | critical                   |
+| RSC casts raw RPC response as DTO without mapper                     | critical                   |
+| Hybrid page reads different params than client (no shared nuqs SSoT) | should-fix                 |
+| `initialData` instead of `HydrationBoundary`                         | should-fix                 |
+| Param defaults outside the factory                                   | should-fix                 |
+| Browser read not built with `liveQueryOptions`                       | critical (lint rejects it) |
 
 ---
 
 ## Skip / authorized bypass
 
-RSC-only (no factory): marketing/static pages, one-shot Server Action reads, test fixtures. Any other bypass of a canonical hook needs the owner's approval, recorded as a count for that file in `approvedComments` (`oxlint.config.mts`) (`testing-tooling.md` § Lint and size limits). A comment alone does not authorize it. No lint rule detects a raw query, so review checks this.
+`readForServerPage` accepts only public settings and the legal page. Test fixtures are exempt. Any other bypass needs the owner's approval: a caller that only decides access goes in `packages/hooks/src/reads/authorization-callers.ts`, and a read without live updates in `exceptions.ts` beside it. Lint (`local/live-reads`) rejects every other read, and a comment cannot turn it off. It misses an unusual way to read, a live value copied into local state, and the result of a write shown as live data: review checks those.
 
 ---
 

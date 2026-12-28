@@ -6,9 +6,9 @@ import { reportError } from "@/lib/observability";
 import { keepServerAliveUntil } from "@/lib/logging/keep-server-alive";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { sanitize, scrubMessage } from "@/lib/logging/sanitizer";
-import type { AuditEventPayload, IntegrationLogPayload, Database } from "@repo/types";
+import type { AuditEventPayload, IntegrationLogPayload } from "@repo/types";
 
-type LoggingRpcName = keyof Database["public"]["Functions"];
+type LoggingRpcName = "log_event" | "log_audit_event" | "log_integration_event";
 
 function callRpc(
   fnName: LoggingRpcName,

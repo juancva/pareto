@@ -11,7 +11,7 @@ import { savePartsInOrder, type PartsFailure, type SavePart } from "@/lib/errors
 import { reportLostUploadLog } from "@/lib/storage/report-lost-upload-log";
 import { useAdminUpdateEmail, useAdminUpdateProfile } from "@/lib/hooks/use-admin-update-user";
 import { useUpdateUserRole } from "@/lib/hooks/use-admin-users";
-import { fetchFresh, saveWithAvatar } from "@/lib/storage/save-with-avatar";
+import { makeNextReadFresh, saveWithAvatar } from "@/lib/storage/save-with-avatar";
 
 export type AvatarChange = { kind: "none" } | { kind: "remove" } | { kind: "upload"; file: File };
 export type UserPart = "profile" | "role" | "email";
@@ -65,7 +65,8 @@ export function useSaveUser(user: AdminUser) {
 
   async function readProfile() {
     const search = adminUsersQueryOptions(createClient(), { search: user.id });
-    const { users } = await fetchFresh(queryClient, search);
+    await makeNextReadFresh(queryClient, search.queryKey);
+    const { users } = await queryClient.fetchQuery(search);
     return users.find(({ id }) => id === user.id);
   }
 

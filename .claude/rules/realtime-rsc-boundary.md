@@ -5,7 +5,7 @@ paths:
 
 # Realtime RSC Boundary (Edit-Time Enforcement)
 
-**Policy:** mutable data NEVER travels as a static RSC prop into a client component. A server component that fetches a mutable listed entity either seeds the canonical hook's cache (Mechanism A "Live Query": prefetch/setQueryData + HydrationBoundary) or stays RSC-pure behind a `RealtimeRefreshListener` (Mechanism B "Live Refresh"). Never both for the same UI.
+**Policy:** mutable data NEVER travels as a static RSC prop into a client component. A server component that fetches a mutable listed entity either seeds the canonical hook's cache (Mechanism A "Live Query": prefetch/setQueryData + HydrationBoundary) or stays RSC-pure and reads with `readForServerPage` (Mechanism B "Live Refresh"). Never both for the same UI.
 
 Standard (SSoT): `PROJECT_STANDARDS.md` (`supabase-rpc-rls`) ("RSC boundary" section), which also defines both mechanisms.
 
@@ -16,7 +16,7 @@ Flag when ALL of these are true:
 1. Editing a `.tsx` file under `apps/web/app/**` with NO `"use client"` directive (a Server Component / layout / page)
 2. The file fetches a mutable listed entity (any `supabase.rpc("get_*")`, an auth guard like `requireActiveUser()`, or a `lib/**/get-*.ts` helper for a listed entity)
 3. A value derived from that fetch is passed as a prop to a client component (the prop carries entity fields: name, avatar, role, content, status)
-4. The file does NOT wrap the tree in `HydrationBoundary` seeding that entity's queryKey, AND no `RealtimeRefreshListener` covers the consuming surface
+4. The file does NOT wrap the tree in `HydrationBoundary` seeding that entity's queryKey, AND the read is not one of `readForServerPage`
 
 ## Listed entities
 
@@ -24,10 +24,10 @@ Profile, admin users, audit logs, app settings, notification flags, legal pages,
 
 ## Do NOT flag
 
-- Immutable/config props (route constants, feature flags resolved at build, `appName` when the surface is already covered by the app-settings listener)
+- Immutable/config props (route constants, feature flags resolved at build, `appName`, which `LiveUpdates` refreshes with the page)
 - Props passed between CLIENT components (the hook is upstream; live data flows)
 - Seeding code itself (`setQueryData`/`prefetchQuery` + `dehydrate` in the layout)
-- RSC-pure trees with a mounted listener for the entity's channel
+- RSC-pure trees that read with `readForServerPage`
 - Test files
 
 ## Flag format
@@ -38,8 +38,8 @@ The prop freezes at request time while the entity's realtime subscription update
 Fix (pick ONE):
 1. Mechanism A (default): {Component} consumes use{Entity}() from @repo/hooks; seed the cache in the layout
    (setQueryData/prefetchQuery with {entity}QueryOptions + HydrationBoundary). Exemplar: NavUser.
-2. Mechanism B (RSC-pure/anon surface): keep the prop server-side only and mount
-   <RealtimeRefreshListener channel="..." event="..." /> in the closest covering layout. Exemplar: legal pages.
+2. Mechanism B (RSC-pure/anon surface): keep the prop server-side only and read it with
+   readForServerPage, which accepts only public settings and the legal page. Exemplar: legal pages.
 ```
 
 ## Reference

@@ -9,10 +9,12 @@ import {
 } from "@tanstack/react-query";
 
 import { isLive, usesAnyOf } from "../reads/live-query";
+import { isShownByServerPages } from "../reads/server-read";
 import { subscribeToBroadcast } from "../subscribe-to-broadcast";
 import { RECOVERY } from "./recovery-timing";
 import { createLiveRefetch } from "./refetch-live-queries";
 import { createRoleClaimSync } from "./role-claim";
+import { keepServerPageCurrent, useRefreshServerPage } from "./server-page";
 
 const PUBLIC_TOPIC = "public";
 const personalTopic = (userId: string) => `user:${userId}:profile`;
@@ -41,9 +43,10 @@ function createSoonest(run: () => void) {
   return { within, cancel };
 }
 
-function listen(queryClient: QueryClient): () => void {
+function listen(queryClient: QueryClient, refreshPage: () => void): () => void {
   const refetchLive = createLiveRefetch(queryClient);
   const syncRoleClaim = createRoleClaimSync(queryClient);
+  const serverPage = keepServerPageCurrent(refreshPage);
   let hasStopped = false;
   const changedTables = new Set<unknown>();
 
@@ -64,6 +67,7 @@ function listen(queryClient: QueryClient): () => void {
     notices.cancel();
     changedTables.clear();
     void readAgain(isLive, true);
+    serverPage.refreshSoon();
   });
 
   const recoverSoon = () => recovery.within(RECOVERY.groupNoticesMs);
@@ -73,8 +77,10 @@ function listen(queryClient: QueryClient): () => void {
   const listener = {
     onMessage: (event: string, payload: unknown) => {
       if (event !== "table_changed") return;
-      changedTables.add(tableIn(payload));
+      const table = tableIn(payload);
+      changedTables.add(table);
       notices.within(RECOVERY.groupNoticesMs);
+      if (isShownByServerPages(table)) serverPage.refreshSoon();
     },
     onRecover: (isReconnect: boolean) => (isReconnect ? recoverAfterReconnect() : recoverSoon()),
   };
@@ -90,6 +96,7 @@ function listen(queryClient: QueryClient): () => void {
     }),
     notices.cancel,
     recovery.cancel,
+    serverPage.stop,
   ];
   return () => {
     hasStopped = true;
@@ -99,6 +106,7 @@ function listen(queryClient: QueryClient): () => void {
 
 export function LiveUpdates(): null {
   const queryClient = useQueryClient();
-  useEffect(() => listen(queryClient), [queryClient]);
+  const refreshPage = useRefreshServerPage();
+  useEffect(() => listen(queryClient, refreshPage), [queryClient, refreshPage]);
   return null;
 }

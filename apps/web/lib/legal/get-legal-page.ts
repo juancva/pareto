@@ -7,7 +7,7 @@ import { connection } from "next/server";
 import { createAnonServerClient } from "@/lib/supabase/anon";
 import { failPage } from "@/lib/errors/fail-page";
 import { parseReply } from "@repo/db/parse-reply";
-import { publishedLegalPageSchema, type LegalPage } from "@repo/hooks";
+import { publishedLegalPageSchema, readForServerPage, type LegalPage } from "@repo/hooks";
 
 export const LEGAL_PAGES_TAG = "legal-pages";
 
@@ -16,8 +16,9 @@ type PublishedLegalPage = Pick<LegalPage, "slug" | "title" | "contentHtml" | "up
 };
 
 export async function readLegalPage(slug: string) {
-  const supabase = createAnonServerClient();
-  const { data, error } = await supabase.rpc("get_legal_page", { p_slug: slug });
+  const { data, error } = await readForServerPage(createAnonServerClient(), "get_legal_page", {
+    p_slug: slug,
+  });
 
   if (error) throw failPage("legal.get_legal_page", error);
   if (data === null) return null;

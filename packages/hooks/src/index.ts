@@ -26,4 +26,4 @@ export * from "./use-organization-people";
 export * from "./use-profile";
 export * from "./use-server-synced-field";
 export * from "./live/live-updates";
-export * from "./live/old-page-topics";
+export { readForServerPage } from "./reads/server-read";

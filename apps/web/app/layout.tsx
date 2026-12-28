@@ -5,7 +5,6 @@ import { PostHogProvider } from "@/components/providers/posthog-provider";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { CookieConsentBanner } from "@/components/cookie-consent-banner";
-import { RealtimeRefreshListener } from "@/components/realtime/realtime-refresh-listener";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
 import { env } from "@/lib/env";
@@ -56,7 +55,6 @@ export default function RootLayout({
             >
               <NuqsAdapter>{children}</NuqsAdapter>
               <CookieConsentBanner />
-              <RealtimeRefreshListener channel="app-settings-updates" event="settings_changed" />
               <Toaster richColors closeButton position="top-right" />
             </ThemeProvider>
           </QueryProvider>

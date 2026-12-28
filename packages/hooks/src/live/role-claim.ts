@@ -18,7 +18,7 @@ export function createRoleClaimSync(queryClient: QueryClient): () => Promise<voi
 
   const refreshRoleClaim = async (role: string) => {
     const { data } = await supabase.auth.getClaims();
-    if (!data) return role;
+    if (!data) return;
     if (role === data.claims.app_role) {
       roleAlreadyRequested = null;
     } else if (role !== roleAlreadyRequested) {
@@ -30,7 +30,12 @@ export function createRoleClaimSync(queryClient: QueryClient): () => Promise<voi
         throw error;
       }
     }
-    return role;
+  };
+
+  const report = (error: unknown) => {
+    const cache = queryClient.getQueryCache();
+    const query = cache.find<unknown, unknown>({ queryKey: profileKeys.mine() });
+    if (query && error instanceof Error) cache.config.onError?.(error, query);
   };
 
   return async () => {
@@ -40,11 +45,6 @@ export function createRoleClaimSync(queryClient: QueryClient): () => Promise<voi
     await queryClient.prefetchQuery(profile);
     const role = queryClient.getQueryData(profile.queryKey)?.appRole;
     if (!role) return;
-    await queryClient.prefetchQuery({
-      queryKey: [...profileKeys.all, "role-claim", role],
-      queryFn: () => refreshRoleClaim(role),
-      staleTime: 0,
-      gcTime: 0,
-    });
+    await refreshRoleClaim(role).catch(report);
   };
 }

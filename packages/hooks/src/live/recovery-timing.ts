@@ -6,4 +6,5 @@ export const RECOVERY = {
   steadyAfterMs: 60_000,
   reconnectSpreadMs: 5_000,
   groupNoticesMs: 250,
+  serverCacheClearsInMs: 1_000,
 } as const;

@@ -299,7 +299,7 @@ The realtime-by-default policy anchor stays in AGENTS.md. This section is the me
 
 ### Auth-event contract (SSoT)
 
-`subscribeToBroadcast` (`packages/hooks/src/subscribe-to-broadcast.ts`) is the only code that opens a channel. `LiveUpdates` calls it for the topic `public` and for the personal topic of the signed-in person, and `RealtimeRefreshListener` for the server-rendered pages. It takes a channel name, or a function that builds the name from the user id. Neither it nor the read map leaves `@repo/hooks`.
+`subscribeToBroadcast` (`packages/hooks/src/subscribe-to-broadcast.ts`) is the only code that opens a channel. Only `LiveUpdates` calls it, for the topic `public` and for the personal topic of the signed-in person. It takes a channel name, or a function that builds the name from the user id. Neither it nor the read map leaves `@repo/hooks`.
 
 A channel is ready when the server confirms it with a `system` event, not when the join succeeds: a joined channel can still miss notices. All waits are in `packages/hooks/src/live/recovery-timing.ts`.
 
@@ -317,7 +317,13 @@ A notice names a table. `LiveUpdates` groups the notices of 250 ms and reads aga
 
 The `onAuthStateChange` callback stays synchronous: awaiting a Supabase call inside it can deadlock the client.
 
-A query needs no code to stay current: build it with `liveQueryOptions` (`data-fetching.md`). A server-rendered surface uses `RealtimeRefreshListener`, which does not refetch on the first connection.
+A query needs no code to stay current: build it with `liveQueryOptions` (`data-fetching.md`). A server page reads with `readForServerPage`, which accepts only public settings and the legal page. `LiveUpdates` refreshes the server parts of the visible page:
+
+- one second after a notice about a table of those reads, because the notice leaves before the action clears the cache;
+- after the first connection, a reconnect and the return to the tab;
+- every 5 minutes.
+
+A hidden or offline tab does not refresh: it does so when it returns. If the server cannot be reached while the browser says that it is online, Next loads the whole page again and unsaved text is lost.
 
 ### RSC boundary: two-primitive system
 
@@ -331,20 +337,19 @@ Server component fetches a mutable entity, who renders it?
 │       included). RSC seeds cache via HydrationBoundary + same queryOptions factory.
 │       Exemplar: NavUser (apps/web/app/(app)/layout.tsx + components/nav-user.tsx)
 └── RSC-pure surface (legal pages, marketing navbar, root <title>)
-    └── Mechanism B "Live Refresh": mount ONE <RealtimeRefreshListener> in closest layout.
-        Broadcast ping -> debounced 1s router.refresh(). Use updateTag() NOT revalidateTag()
-        in mutating server action (revalidateTag is stale-while-revalidate; silent no-op).
-        Anon surfaces need realtime.messages SELECT policy for the topic.
-        Exemplar: legal (apps/web/app/legal/layout.tsx + lib/legal/get-legal-page.ts)
+    └── Mechanism B "Live Refresh": read with readForServerPage; LiveUpdates refreshes the page.
+        Use updateTag() NOT revalidateTag() in mutating server action
+        (revalidateTag is stale-while-revalidate; silent no-op).
+        Exemplar: legal (apps/web/lib/legal/get-legal-page.ts)
 ```
 
-Never both mechanisms for the same UI. The one second wait in Live Refresh is there because the broadcast leaves before the action clears the cache.
+Never both mechanisms for the same UI.
 
 A refresh also needs the browser to ask the server. Next sends a static page with `stale-while-revalidate`, and Chrome then answers each refresh from its own cache, one version late. `next.config.ts` sends `private, no-cache` for the static pages that show live data, so the browser asks each time and the server cache still works. Add a new static page with live data to that list (`next build` marks it `○`), never a dynamic one: this header would replace the `no-store` that Next sends for a private page.
 
 ### Who hears about a change
 
-Two senders work side by side until the server-rendered pages listen to the new one: the older `broadcast_*` triggers, which `RealtimeRefreshListener` uses, and `announce_change()`, which sends the event `table_changed` with only `{"table": "<name>"}` to `user:<id>:profile` of each person, and to `public` for what a visitor can see.
+`announce_change()` sends the event `table_changed` with only `{"table": "<name>"}` to `user:<id>:profile` of each person, and to `public` for what a visitor can see. The older `broadcast_*` triggers still send, but nothing listens to them.
 
 When a screen starts reading a table, `viewers.integration.test.ts` and `change-notices.integration.test.ts` fail until it has:
 
@@ -394,15 +399,12 @@ type NewProfile = Database["public"]["Tables"]["profiles"]["Insert"];
 
 ```ts
 // ❌ BAD: raw DB columns leak to UI (created_at, deleted_at, seller_id...)
-// ✅ GOOD: transform in hook select, never in UI components
-function useProducts() {
-  return useQuery({
+// ✅ GOOD: transform in the query factory, never in UI components
+export function productsQueryOptions(client: ParetoClient) {
+  return liveQueryOptions(client, {
+    read: "get_products",
     queryKey: productKeys.list(),
-    queryFn: async () => {
-      const { data } = await supabase.rpc("get_products");
-      return data;
-    },
-    select: (data) => data?.map(toProductDTO),
+    toData: (rows) => rows.map(toProductDTO),
   });
 }
 ```

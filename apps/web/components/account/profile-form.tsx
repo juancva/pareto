@@ -15,7 +15,7 @@ import {
 import { firstErrorByField } from "@/lib/errors/field-errors";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { useStagedAvatar } from "@/lib/hooks/use-staged-avatar";
-import { fetchFresh, saveWithAvatar } from "@/lib/storage/save-with-avatar";
+import { makeNextReadFresh, saveWithAvatar } from "@/lib/storage/save-with-avatar";
 import { AvatarUploader } from "@/components/admin/avatar-uploader";
 import { ErrorState } from "@/components/error-state";
 import { FormAlert } from "@/components/form-alert";
@@ -99,7 +99,11 @@ function useProfileEditor(profile: Profile) {
         userId: profile.id,
         savedPath: avatarUrl,
         replacedUrl: profile.avatarUrl,
-        readProfile: () => fetchFresh(queryClient, profileQueryOptions(createClient())),
+        readProfile: async () => {
+          const saved = profileQueryOptions(createClient());
+          await makeNextReadFresh(queryClient, saved.queryKey);
+          return queryClient.fetchQuery(saved);
+        },
       },
       () => updateProfile.mutateAsync({ ...names, avatarUrl }),
     );

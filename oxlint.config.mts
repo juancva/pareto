@@ -2,9 +2,10 @@ import { defineConfig } from "oxlint";
 
 const codeLines = { skipBlankLines: true, skipComments: true };
 
-const vendoredUi = ["apps/web/components/ui/**"];
-const appCode = ["apps/web/**/*.{ts,tsx}", "packages/**/*.{ts,tsx}"];
-const tests = ["apps/web/tests/**", "**/__tests__/**", "**/*.test.{ts,tsx}", "**/test.ts"];
+const vendoredUi = ["apps/*/components/ui/**"];
+const appCode = ["apps/**/*.{ts,tsx}", "packages/**/*.{ts,tsx}"];
+const appScripts = ["apps/**/*.{ts,tsx,mts,js,jsx,mjs}", "packages/**/*.{ts,tsx,mts,js,jsx,mjs}"];
+const tests = ["apps/*/tests/**", "**/__tests__/**", "**/*.test.{ts,tsx}", "**/test.ts"];
 const testSuites = ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}", "**/test.ts"];
 const approvedComments = {
   "apps/web/app/(auth)/update-password/page.tsx": 1,
@@ -47,7 +48,7 @@ const hardCodedColors = [
 const openChannel = {
   selector: "CallExpression[callee.property.name='channel']",
   message:
-    "Only subscribeToBroadcast opens a channel. Build a query with liveQueryOptions, or use RealtimeRefreshListener for a server-rendered page.",
+    "Only subscribeToBroadcast opens a channel. LiveUpdates already listens for each query built with liveQueryOptions and for the server pages.",
 };
 const localDateText = {
   selector: "CallExpression[callee.property.name=/^toLocale(Date|Time)String$/]",
@@ -70,7 +71,7 @@ export default defineConfig({
     respectEslintDisableDirectives: false,
   },
   env: { browser: true, builtin: true, node: true },
-  settings: { next: { rootDir: "apps/web/" }, react: { version: "19" } },
+  settings: { next: { rootDir: "apps/*/" }, react: { version: "19" } },
   ignorePatterns: [
     "**/node_modules/",
     "**/.next/",
@@ -187,6 +188,8 @@ export default defineConfig({
         "local/no-comments": "error",
       },
     },
+    { files: vendoredUi, rules: { "local/no-comments": ["error", { onlyDisables: true }] } },
+    { files: appScripts, excludeFiles: tests, rules: { "local/live-reads": "error" } },
     { files: testSuites, rules: { "max-lines-per-function": "off" } },
     {
       files: appCode,

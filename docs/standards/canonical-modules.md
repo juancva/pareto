@@ -16,7 +16,7 @@ These are examples, not rules. If none fits, or one looks wrong for your case, s
 | Admin edit dialog                    | Edit user            | `apps/web/components/admin/edit-user-dialog.tsx`, with its schema in `packages/validators`                                                                                                                       |
 | Detail of one record                 | Audit log detail     | `apps/web/components/admin/audit-log/detail-sheet.tsx`                                                                                                                                                           |
 | Live data in a Client Component      | Sidebar user         | Cache seeded in `apps/web/app/(app)/layout.tsx`, read in `apps/web/components/nav-user.tsx`                                                                                                                      |
-| Live data in a server-only page      | Legal pages          | `apps/web/app/legal/layout.tsx`, `apps/web/lib/legal/get-legal-page.ts`, `apps/web/lib/actions/admin/upsert-legal-page.ts`                                                                                       |
+| Live data in a server-only page      | Legal pages          | `apps/web/lib/legal/get-legal-page.ts` with `readForServerPage`, `apps/web/lib/actions/admin/upsert-legal-page.ts`                                                                                               |
 | Dashboard with metrics               | None yet             | `dashboard-home.tsx` is a placeholder. Ask before you invent a pattern                                                                                                                                           |
 
 ## Before you copy
