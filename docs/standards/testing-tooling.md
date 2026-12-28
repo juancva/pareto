@@ -24,22 +24,29 @@ E2E also needs `agent-browser` on the PATH, in the version that `AGENT_BROWSER` 
 
 ## What gates what
 
-| Gate                     | When                                       | What it runs                                                                                                                                                    |
-| ------------------------ | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Agent edit               | Claude Code edits a TS or JS file          | Oxlint on that file; it returns the errors and blocks nothing                                                                                                   |
-| Owner's answer           | Claude Code edits a read exception         | The owner allows it, or the edit does not happen (`.claude/hooks/ask-owner-for-exceptions.mjs`)                                                                 |
-| Pre-commit               | `git commit`                               | Oxlint and Prettier on staged files                                                                                                                             |
-| `ci` job of `web-ci.yml` | PR to `dev` or `main`, push to `dev`       | Lint, migration markers, import rules, unused code, types, unit tests, Edge Function tests, build                                                               |
-| `integration` job        | Same                                       | Generated types and read map match the migrations, Supabase advisors, integration suite, permissions check                                                      |
-| `e2e` job                | PR to `main`, push to `dev`                | E2E suite. It does not run on a PR to `dev`: run it on your machine when you touch a flow it covers                                                             |
-| `security.yml`           | The lockfile or `.github/` change, Mondays | `pnpm audit` and zizmor. An action that is not pinned to a commit fails, because whoever controls a tag can move it. It blocks nothing: fix it before you merge |
-| CodeQL                   | PR to `main`, every week                   | It is on in the repository settings, not in a file                                                                                                              |
+| Gate                        | When                                       | What it runs                                                                                                                                                                                                         |
+| --------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Agent edit                  | Claude Code edits a TS or JS file          | Oxlint on that file; it returns the errors and blocks nothing                                                                                                                                                        |
+| Owner's answer              | Claude Code edits a read exception         | The owner allows it, or the edit does not happen (`.claude/hooks/ask-owner-for-exceptions.mjs`)                                                                                                                      |
+| Pre-commit                  | `git commit`                               | Oxlint and Prettier on staged files                                                                                                                                                                                  |
+| `ci` result of `web-ci.yml` | PR to `dev` or `main`, push to `dev`       | zizmor, lint, migration markers, import rules, unused code, types, unit tests, Edge Function tests, build                                                                                                            |
+| `integration` result        | Same                                       | Generated types and read map match the migrations, Supabase advisors, integration suite, permissions check                                                                                                           |
+| `e2e` result                | PR to `main`, push to `dev`                | E2E suite. It does not run on a PR to `dev`: run it on your machine when you touch a flow it covers                                                                                                                  |
+| `security.yml`              | The lockfile or `.github/` change, Mondays | `pnpm audit` and zizmor. An action that is not pinned to a commit fails, because whoever controls a tag can move it. It blocks nothing; the zizmor step in the `ci` job does, without the advisories it reads online |
+| CodeQL                      | PR to `main`, every week                   | It is on in the repository settings, not in a file                                                                                                                                                                   |
 
-`scripts/protect-main.sh` makes the three Web CI jobs required on `main` and turns CodeQL on. If you rename a job, change that script and run it again.
+`ci`, `integration` and `e2e` are the three results that `main` requires. Each one only collects the jobs that do the work at the same time on several runners: a new job goes in the `needs` of one of them, or its failure blocks nothing. They carry another name outside a PR to `main`, because GitHub would accept an older result of the same commit while the new one is not there yet. `scripts/protect-main.sh` makes the three required and asks GitHub to turn CodeQL on. Change the rules in that script, because running it replaces what someone changed on GitHub.
+
+A PR to `main` runs nothing again when, in the last three days, a push to `dev` with exactly the same files passed on its first attempt and none failed. It cannot see a new runner, secret or image: after such a change, push to `dev` again. So merge `main` into `dev`, wait for green there, and open the PR then. A push that changes only docs starts no Web CI, so its PR runs everything.
+
+- Vitest gives each runner whole files of about the same total size (`apps/web/tests/utils/shards-of-equal-size.ts`). When one runner takes much longer than the others, split its slowest file.
+- Supabase starts from its slim images with Docker in memory. Migrations and seed always run from zero: do not cache a database.
+- To try another runner, such as Blacksmith, set the repository variable `CI_RUNNER`. Blacksmith needs the repo in a GitHub organization. Runners of your own must be new for each job, with no access to a private network, because a pull request runs its code there.
+- The version after a pinned action (`# v7.0.1`) is not a comment to clean: zizmor compares it with the commit.
 
 - A test that passes only on retry is a failure. Find the cause; do not add `retry`. A flaky test you cannot fix gets `test.skip` and an issue.
 - A gated suite uses `requireSuiteEnv()` with `describe.skipIf`. It throws in CI when the flag is missing, so a badly configured job fails instead of passing with nothing run.
-- The `e2e` job runs `next start`, which means `NODE_ENV=production`. Set server variables on the "Start web server" step. Email settings go in the `supabase/functions/.env` that the job writes, because the functions send every email.
+- The `e2e` job runs `next start`, which means `NODE_ENV=production`. Set server variables on the step that starts the server. Email settings go in the `supabase/functions/.env` that the job writes, because the functions send every email.
 - Web CI runs for a change in any app or package, but the integration and E2E jobs test only `apps/web`: a second app adds its own.
 
 ## Lint
@@ -80,7 +87,7 @@ Seed accounts, their password and roles: [local setup](../operations-sop/local-s
 - Each spec has its own process and browser session, two at a time. With a shared one, the cleanup of a file left the next one hanging.
 - A test of an email flow reads the real email in Mailpit and follows its link or types its code. Poll for the message, use an address of its own and read only its messages. Never clear Mailpit: the other spec may be waiting for its mail.
 - `auth.admin.generateLink` sends nothing, so it proves nothing about an email.
-- The tests of the sign-up code, the first password and the two links of an email change need `enable_confirmations` on and `E2E_CONFIRMATIONS=1`. Web CI turns both on and runs them last.
+- The tests of the sign-up code, the first password and the two links of an email change need `enable_confirmations` on and `E2E_CONFIRMATIONS=1`. Web CI turns both on in a job of their own.
 - Delivery through the real provider is not covered: check it by hand after you set up a domain.
 
 ## How to prove a screen is live

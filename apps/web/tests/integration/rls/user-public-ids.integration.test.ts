@@ -24,6 +24,9 @@ const EMAIL = `same-${randomUUID()}@example.com`;
 const TAKE = `insert into identity_private.issued_public_ids (public_id) values ('${TAKEN}')`;
 const SIGN_UP = `insert into auth.users (id, email, aud, role, email_confirmed_at)
   values (gen_random_uuid(), '${EMAIL}', 'authenticated', 'authenticated', now())`;
+const SIGN_UP_TWO_MORE = `insert into auth.users (id, email, aud, role, email_confirmed_at)
+  select gen_random_uuid(), n || '-${EMAIL}', 'authenticated', 'authenticated', now()
+  from generate_series(1, 2) n`;
 const GENERATION_OFF = `do $$ begin perform identity_private.set_public_id_generation(false); end $$`;
 const OUTCOME = `select json_build_object(
   'publicIds', (select json_agg(public_id) from public.profiles where email = '${EMAIL}'),
@@ -85,24 +88,32 @@ describe.skipIf(!RUN)("how a person receives their short ID at sign-up (integrat
     expect(() => undone(`${broken}; ${SIGN_UP}; ${OUTCOME}`)).toThrow(/Could not create/);
   });
 
-  it("fills the missing ones once, without touching the profile or telling anyone", () => {
+  it("fills the missing ones once, a batch at a time, without touching the profile or telling anyone", () => {
     const answer = undone(`
-      ${GENERATION_OFF}; ${SIGN_UP};
+      ${GENERATION_OFF}; ${SIGN_UP}; ${SIGN_UP_TWO_MORE};
       alter table public.profiles disable trigger user;
-      update public.profiles set updated_at = '2020-01-01', updated_by = id where email = '${EMAIL}';
+      update public.profiles set updated_at = '2020-01-01', updated_by = id where public_id is null;
       alter table public.profiles enable trigger user;
       do $$ begin perform identity_private.set_public_id_generation(true); end $$;
       create temp table before_fill as select id, public_id, to_jsonb(p) - 'public_id' as kept from public.profiles p;
       create temp table notices as select count(*) from realtime.messages;
-      create temp table filled as select identity_private.fill_profile_public_ids(100000) as n;
-      insert into filled select identity_private.fill_profile_public_ids(100000);
+      create temp table filled (batch serial, n int);
+      insert into filled (n) select identity_private.fill_profile_public_ids(2);
+      insert into filled (n) select identity_private.fill_profile_public_ids(2);
+      insert into filled (n) select identity_private.fill_profile_public_ids(2);
       select json_build_object(
         'missing', (select profiles from identity_private.count_missing_public_ids()),
-        'last', (select min(n) from filled),
+        'filled', (select json_agg(n order by batch) from filled),
         'reassigned', (select count(*) from before_fill b join public.profiles p using (id) where b.public_id <> p.public_id),
         'touched', (select count(*) from before_fill b join public.profiles p using (id) where to_jsonb(p) - 'public_id' <> b.kept),
         'notices', (select count(*) from realtime.messages) - (select count from notices))`);
-    expect(answer).toEqual({ missing: 0, last: 0, reassigned: 0, touched: 0, notices: 0 });
+    expect(answer).toEqual({
+      missing: 0,
+      filled: [2, 1, 0],
+      reassigned: 0,
+      touched: 0,
+      notices: 0,
+    });
   });
 
   it("allows the compact output only once nobody is missing an ID", () => {
