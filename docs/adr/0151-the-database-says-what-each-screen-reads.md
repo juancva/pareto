@@ -12,4 +12,4 @@ What we accept:
 - An error while sending never cancels a save, but a statement timeout does, because Postgres does not let a function catch it.
 - We have not measured hosted Realtime, nor many people who reconnect together.
 
-A fork that already has users takes this in two releases: first everything except the migration `remove_the_old_realtime_layer`, and that migration once no tab from before is open. Those tabs listen only to the old triggers and would go silent.
+A fork that already has users takes this in two releases: first everything except the commit with the migration `remove_the_old_realtime_layer`, whose checks reject the old layer, and that commit once no tab from before is open. Those tabs listen only to the old triggers and would go silent.

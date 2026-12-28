@@ -19,6 +19,9 @@ const MIGRATION = join(
   "../../../../../supabase/migrations/20261227035654_remember_the_welcome_on_the_profile.sql",
 );
 
+const TRIGGER_OF_THAT_TIME = `create trigger broadcast_profile_update after update on public.profiles
+  for each row execute function public.set_updated_at()`;
+
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 describe.skipIf(!RUN)("welcome email idempotency (integration)", () => {
@@ -50,6 +53,7 @@ describe.skipIf(!RUN)("welcome email idempotency (integration)", () => {
         \\set QUIET on
         begin;
         alter table public.profiles drop column welcomed_at;
+        ${TRIGGER_OF_THAT_TIME};
         insert into public.email_logs (to_email, subject, template, user_id, created_at)
         values ('${email}', 'Welcome', 'welcome', '${userId}', '2026-01-02T00:00:00Z'),
           ('${email}', 'Other', 'other', '${userId}', '2026-01-03T00:00:00Z');
