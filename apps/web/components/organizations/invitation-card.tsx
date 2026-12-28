@@ -30,9 +30,12 @@ export function InvitationCard({ code, email }: InvitationCardProps) {
   const { mutate, isPending, isSuccess, error } = useAnswerInvitation();
   const [isSigningOut, setIsSigningOut] = useState(false);
   const isBusy = isPending || isSuccess;
-  const { data: reading } = useMyInvitation(code, { enabled: !isBusy && !isSigningOut });
+  const { data: latest } = useMyInvitation(code, { enabled: !isBusy && !isSigningOut });
+  const [answered, setAnswered] = useState(latest);
+  const reading = isBusy ? answered : latest;
 
-  const answer = (accept: boolean) =>
+  const answer = (accept: boolean) => {
+    setAnswered(latest);
     mutate(
       { code, accept },
       {
@@ -40,6 +43,7 @@ export function InvitationCard({ code, email }: InvitationCardProps) {
           router.replace(organizationId ? organizationRoot(organizationId) : PORTAL_ROUTES.home),
       },
     );
+  };
 
   const switchAccount = async () => {
     setIsSigningOut(true);

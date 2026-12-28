@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  dehydrate,
+  HydrationBoundary,
+  QueryClient,
+  QueryClientProvider,
+  type DehydratedState,
+} from "@tanstack/react-query";
 
 const { rpc, replace, performLogout } = vi.hoisted(() => ({
   rpc: vi.fn(),
@@ -12,7 +18,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 vi.mock("@repo/db", () => ({ createClient: () => ({ rpc }) }));
 vi.mock("@/lib/auth/logout", () => ({ performLogout }));
 
-import { organizationKeys } from "@repo/hooks";
+import { organizationKeys, type InvitationReading } from "@repo/hooks";
 import { InvitationCard } from "@/components/organizations/invitation-card";
 
 const ID = "0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10";
@@ -39,15 +45,25 @@ const later = () => {
 
 async function openCard() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  const page = (state?: DehydratedState) => (
     <QueryClientProvider client={client}>
-      <InvitationCard code="c0de" email="guest@example.com" />
-    </QueryClientProvider>,
+      <HydrationBoundary state={state}>
+        <InvitationCard code="c0de" email="guest@example.com" />
+      </HydrationBoundary>
+    </QueryClientProvider>
   );
+  const { rerender } = render(page());
   await screen.findByRole("heading");
   const hearChange = () =>
     act(async () => void client.invalidateQueries({ queryKey: organizationKeys.all }));
-  return { client, hearChange };
+  const refreshPageWith = (reading: InvitationReading) => {
+    const serverClient = new QueryClient();
+    serverClient.setQueryData(organizationKeys.myInvitation("c0de"), reading, {
+      updatedAt: Date.now() + 1000,
+    });
+    return act(async () => rerender(page(dehydrate(serverClient))));
+  };
+  return { client, hearChange, refreshPageWith };
 }
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
@@ -108,6 +124,22 @@ describe("InvitationCard", () => {
     await hearChange();
     expect(replace).toHaveBeenCalledOnce();
     expect(reads()).toBe(readsBefore);
+    expect(screen.getByRole("heading", { name: "Join Acme" })).toBeInTheDocument();
+  });
+
+  it("keeps the invitation when the page refreshes with the effect of the answer", async () => {
+    const { refreshPageWith } = await openCard();
+    const answer = later();
+    server.answer = answer.reply;
+    press("Accept invitation");
+    await screen.findByRole("button", { name: "One moment..." });
+
+    await refreshPageWith({ refusal: "invitation_closed" });
+    expect(screen.getByRole("heading", { name: "Join Acme" })).toBeInTheDocument();
+
+    await answer.settle({ data: ID, error: null });
+    await refreshPageWith({ refusal: "invitation_closed" });
+    expect(replace).toHaveBeenCalledOnce();
     expect(screen.getByRole("heading", { name: "Join Acme" })).toBeInTheDocument();
   });
 

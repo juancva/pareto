@@ -19,11 +19,10 @@ const myOrganizationSchema = z.object({
   org_role: z.enum(ORG_ROLES),
 });
 
-interface Pause {
-  enabled?: boolean;
-}
-
-export function myOrganizationsQueryOptions(client: ParetoClient, { enabled }: Pause = {}) {
+export function myOrganizationsQueryOptions(
+  client: ParetoClient,
+  { enabled }: { enabled?: boolean } = {},
+) {
   return liveQueryOptions(client, {
     read: "get_my_organizations",
     enabled,
@@ -54,7 +53,7 @@ export type InvitationReading =
 export function myInvitationQueryOptions(
   client: ParetoClient,
   code: string,
-  { enabled }: Pause = {},
+  { enabled }: { enabled?: boolean } = {},
 ) {
   return liveQueryOptions(client, {
     read: "get_my_invitation",
