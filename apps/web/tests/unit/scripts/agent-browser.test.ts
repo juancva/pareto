@@ -1,0 +1,82 @@
+// @vitest-environment node
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { inspect } from "node:util";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+const SECRET = "sentinel-secret";
+const LINK = `http://localhost:3000/confirm?token_hash=${SECRET}`;
+const ECHOES_EVERYTHING = 'echo "$*"; echo "$*" >&2; exit 3';
+
+let sandbox: string;
+
+async function browserThat(script: string) {
+  const bin = join(sandbox, "agent-browser");
+  writeFileSync(bin, `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+  vi.stubEnv("AGENT_BROWSER_BIN", bin);
+  vi.resetModules();
+  return import("../../e2e/auth/helpers/agent-browser");
+}
+const failureOf = async (action: Promise<unknown>) => {
+  const error = await action.then(
+    () => expect.unreachable("the action must fail"),
+    (reason: unknown) => reason,
+  );
+  return inspect(error, { depth: 5 });
+};
+
+beforeEach(() => {
+  sandbox = mkdtempSync(join(tmpdir(), "agent-browser-"));
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(sandbox, { recursive: true, force: true });
+});
+
+const withASecret = {
+  open: LINK,
+  cookies: { name: "sb-auth-token", value: SECRET, domain: "localhost" },
+  fill: SECRET,
+};
+
+it.each([
+  ["fails", ECHOES_EVERYTHING, undefined, /exited 3/],
+  ["hangs", "exec sleep 5", 200, /timed out/],
+])("names the operation and shows no secret when the browser %s", async (_, script, ms, says) => {
+  const browser = await browserThat(script);
+  const opts = { timeoutMs: ms };
+  const failures = {
+    open: await failureOf(browser.open(withASecret.open, opts)),
+    cookies: await failureOf(browser.setCookie(withASecret.cookies, opts)),
+    fill: await failureOf(browser.fill("#password", withASecret.fill, opts)),
+  };
+  for (const [operation, failure] of Object.entries(failures)) {
+    expect(failure).toMatch(new RegExp(`agent-browser ${operation} ${says.source} .*\\d+ms`));
+    expect(failure).not.toContain(SECRET);
+  }
+});
+
+it("shows no argument when the browser is not installed", async () => {
+  const browser = await browserThat("");
+  rmSync(join(sandbox, "agent-browser"));
+  const failure = await failureOf(browser.open(LINK));
+  expect(failure).toContain("ENOENT");
+  expect(failure).not.toContain(SECRET);
+});
+
+it("shows what the browser says about a click, without the query of an address", async () => {
+  const browser = await browserThat(`echo "Element is covered at ${LINK}" >&2; exit 1`);
+  const failure = await failureOf(browser.click("#save"));
+  expect(failure).toContain("Element is covered at http://localhost:3000/confirm");
+  expect(failure).not.toContain(SECRET);
+});
+
+it("shows the page and its text, without any query, when an address never comes", async () => {
+  const browser = await browserThat(
+    `echo "/confirm?token_hash=${SECRET}"; echo "Link expired, see ${LINK}"`,
+  );
+  const failure = await failureOf(browser.waitForUrlContains("/portal", 50));
+  expect(failure).toMatch(/"\/portal"[^]*\/confirm[^]*Link expired/);
+  expect(failure).not.toContain(SECRET);
+});

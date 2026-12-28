@@ -9,7 +9,7 @@ vi.mock("@/components/admin/settings-tabs/sign-in-methods-card", () => ({
   SignInMethodsCard: vi.fn(),
 }));
 vi.mock("@/components/admin/settings-tabs/legal-tab", () => ({ LegalTabContent: () => null }));
-vi.mock("@/hooks/use-horizontal-overflow", () => ({ useHorizontalOverflow: () => false }));
+vi.mock("@/lib/hooks/use-horizontal-overflow", () => ({ useHorizontalOverflow: () => false }));
 
 import { AdminSettingsTabs } from "@/components/admin/admin-settings-tabs";
 

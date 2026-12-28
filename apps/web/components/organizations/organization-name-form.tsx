@@ -5,7 +5,7 @@ import { errorText, toAppError } from "@repo/db/errors";
 import { useEditVersion, useServerSyncedField, type MyOrganization } from "@repo/hooks";
 import { organizationNameSchema } from "@repo/validators";
 
-import { ConflictDialog } from "@/components/admin/conflict-dialog";
+import { ConflictDialog } from "@/components/conflict-dialog";
 import { FormAlert } from "@/components/form-alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,11 +17,7 @@ const isConflict = (error: unknown) => toAppError(error).code === "conflict";
 
 export function OrganizationNameForm({ organization }: { organization: MyOrganization }) {
   const name = useServerSyncedField(organization.name, "");
-  const rename = useRenameOrganization(organization.id, ({ name: saved }) => {
-    name.setValue(saved);
-    name.markSaved(saved);
-    toast.success("Organization renamed");
-  });
+  const rename = useRenameOrganization(organization.id);
   const { version } = useEditVersion(organization.updatedAt, name.isDirty);
   const [refusal, setRefusal] = useState<string>();
   const [conflictOpen, setConflictOpen] = useState(false);
@@ -36,7 +32,13 @@ export function OrganizationNameForm({ organization }: { organization: MyOrganiz
     }
     rename.mutate(
       { name: parsed.data, expectedUpdatedAt: version },
-      { onError: (error) => setConflictOpen(isConflict(error)) },
+      {
+        onSuccess: () => {
+          name.loadLatest();
+          toast.success("Organization renamed");
+        },
+        onError: (error) => setConflictOpen(isConflict(error)),
+      },
     );
   };
 

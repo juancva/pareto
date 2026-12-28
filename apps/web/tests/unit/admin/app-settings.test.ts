@@ -45,9 +45,8 @@ beforeEach(() => {
 });
 
 import { upsertAppSettingAction } from "@/lib/actions/app-settings";
-import { updateNotificationFlagAction } from "@/lib/actions/notification-flags";
 
-describe("upsertAppSettingAction — discriminated union (Wave 3A)", () => {
+describe("upsertAppSettingAction", () => {
   it("accepts a valid app_name string value", async () => {
     const result = await upsertAppSettingAction({
       key: "app_name",
@@ -122,7 +121,7 @@ describe("upsertAppSettingAction — discriminated union (Wave 3A)", () => {
   });
 });
 
-describe("upsertAppSettingAction — auth_magic_link_enabled variant", () => {
+describe("upsertAppSettingAction: the magic link", () => {
   it("accepts a boolean value and stores it as a public boolean", async () => {
     const result = await upsertAppSettingAction({
       key: "auth_magic_link_enabled",
@@ -172,16 +171,17 @@ describe("upsertAppSettingAction — auth_magic_link_enabled variant", () => {
   });
 });
 
-describe("audit trail of a setting", () => {
-  it("is written by the database functions, so the actions add no second row", async () => {
-    const saved = await upsertAppSettingAction({ key: "app_name", value: "Pareto" });
-    const switched = await updateNotificationFlagAction({
-      key: "email_welcome_enabled",
-      value: true,
-    });
+it("keeps the switch of the welcome email out of what a visitor can read", async () => {
+  const saved = await upsertAppSettingAction({ key: "email_welcome_enabled", value: false });
+  expect(saved.error).toBeNull();
+  expect(mockRpc).toHaveBeenCalledWith(
+    "upsert_app_setting",
+    expect.objectContaining({ p_value: false, p_is_public: false }),
+  );
+});
 
-    expect([saved.error, switched.error]).toEqual([null, null]);
-    expect(mockRpc).toHaveBeenCalledTimes(2);
-    expect(mockLogAudit).not.toHaveBeenCalled();
-  });
+it("leaves the audit row to the database function", async () => {
+  expect((await upsertAppSettingAction({ key: "app_name", value: "Pareto" })).error).toBeNull();
+  expect(mockRpc).toHaveBeenCalledOnce();
+  expect(mockLogAudit).not.toHaveBeenCalled();
 });

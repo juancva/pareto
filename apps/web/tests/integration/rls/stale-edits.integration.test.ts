@@ -139,6 +139,7 @@ describe.skipIf(!RUN)("a save based on an old version (integration)", () => {
       { p_avatar_url: "//photos.example.com/face.webp" },
       { p_avatar_url: "../files/face.webp" },
       { p_avatar_url: "" },
+      { p_avatar_url: "00000000-0000-0000-0000-000000000010/photo-of-another-person.webp" },
     ];
 
     async function saveBothWays(fields: Record<string, unknown>) {

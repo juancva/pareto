@@ -114,6 +114,30 @@ describe("scrubContext", () => {
   });
 });
 
+describe("addresses in free text", () => {
+  it.each(["203.0.113.5", "2001:db8::1", "2001:db8:0:0:0:0:0:1", "::1"])(
+    "redacts %s in a message, a cause and a stack",
+    (address) => {
+      const error = new Error(`refused ${address}`, { cause: new Error(`from [${address}]:443`) });
+      error.stack = `Error: refused ${address}\n    at connect (net.js:12:34)`;
+      const safe = scrubError(error) as Error;
+      expect(safe.message).toBe("refused [redacted]");
+      expect(safe.stack).toBe("Error: refused [redacted]\n    at connect (net.js:12:34)");
+      expect((safe.cause as Error).message).toBe("from [[redacted]]:443");
+    },
+  );
+
+  it.each([
+    "Chrome/120.0.0.0 Safari/537.36",
+    "next 16.5.3",
+    "at 10:00:00",
+    "'x'::date and std::vector",
+    "css ::after",
+  ])("leaves %j alone", (text) => {
+    expect(scrubPII(text)).toBe(text);
+  });
+});
+
 describe("scrubError", () => {
   it("strips URL queries from message, stack and cause, and keeps the line numbers", () => {
     const error = new Error("Failed to parse URL from /api/x?token_hash=abc", {

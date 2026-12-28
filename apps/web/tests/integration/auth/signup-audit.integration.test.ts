@@ -73,18 +73,17 @@ describe.skipIf(!RUN)("sign-ups recorded by the database (integration)", () => {
 
   it("leaves a trace of a refused sign-up, with the account id and nothing personal", () => {
     const id = randomUUID();
-    const nameTooLong = "Maria".repeat(21);
     const signUp = () =>
       runSqlLocally(`
         set client_min_messages to log;
         begin;
-        insert into auth.users (id, email, raw_user_meta_data)
-        values ('${id}', 'signup-audit-${id}@example.test', '{"first_name": "${nameTooLong}"}');
+        insert into public.profiles (id, email) values ('${id}', 'taken@example.test');
+        insert into auth.users (id, email) values ('${id}', 'signup-audit-${id}@example.test');
         rollback;
       `);
 
-    expect(signUp).toThrow(`LOG:  auto_create_profile failed: user_id=${id} sqlstate=23514\n`);
-    expect(signUp).not.toThrow(/Maria|@example\.test/);
+    expect(signUp).toThrow(`LOG:  auto_create_profile failed: user_id=${id} sqlstate=23505\n`);
+    expect(signUp).not.toThrow(/@example\.test/);
   });
 
   it("lets no signed-in person invent one", async () => {

@@ -140,18 +140,6 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.is_active_user()
-RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
-AS $$
-  SELECT EXISTS (
-    SELECT 1
-    FROM public.profiles
-    WHERE id = (SELECT public.get_my_actor_id()) AND is_active AND deleted_at IS NULL
-  )
-$$;
-GRANT EXECUTE ON FUNCTION public.is_active_user() TO authenticated, service_role;
-
 CREATE FUNCTION public.is_active_admin(p_user_id uuid)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
@@ -170,6 +158,25 @@ AS $$
   SELECT public.is_active_admin(public.get_my_actor_id())
 $$;
 GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated, service_role;
+
+CREATE FUNCTION public.require_admin()
+RETURNS uuid
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
+AS $$
+BEGIN
+  IF NOT public.is_admin() THEN
+    RAISE EXCEPTION 'Access denied' USING ERRCODE = '42501';
+  END IF;
+  RETURN public.get_my_actor_id();
+END;
+$$;
+
+CREATE FUNCTION public.active_admin_ids()
+RETURNS SETOF uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
+AS $$
+  SELECT id FROM public.profiles WHERE app_role = 'admin' AND is_active AND deleted_at IS NULL
+$$;
 
 CREATE FUNCTION public.only_unlinks_deleted_users(p_old jsonb, p_new jsonb, p_columns text[])
 RETURNS boolean
@@ -200,6 +207,7 @@ DECLARE
     ),
     '{}'::text[]
   );
+  v_column text;
 BEGIN
   IF pg_catalog.current_setting('role', true) = 'service_role' THEN
     RETURN NEW;
@@ -212,64 +220,20 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  IF NEW.email IS DISTINCT FROM OLD.email
-     AND NOT ('email' = ANY(v_allowed)) THEN
-    RAISE EXCEPTION 'Cannot change email via direct update'
-      USING ERRCODE = '42501';
-  END IF;
-
-  IF NEW.app_role IS DISTINCT FROM OLD.app_role
-     AND NOT ('app_role' = ANY(v_allowed)) THEN
-    RAISE EXCEPTION 'Cannot change app_role'
-      USING ERRCODE = '42501';
-  END IF;
-
-  IF NEW.is_active IS DISTINCT FROM OLD.is_active
-     AND NOT ('is_active' = ANY(v_allowed)) THEN
-    RAISE EXCEPTION 'Cannot change is_active'
-      USING ERRCODE = '42501';
-  END IF;
-
-  IF NEW.deactivated_at IS DISTINCT FROM OLD.deactivated_at
-     AND NOT ('deactivated_at' = ANY(v_allowed)) THEN
-    RAISE EXCEPTION 'Cannot change deactivated_at'
-      USING ERRCODE = '42501';
-  END IF;
-
-  IF NEW.deactivated_by IS DISTINCT FROM OLD.deactivated_by
-     AND NOT ('deactivated_by' = ANY(v_allowed)) THEN
-    RAISE EXCEPTION 'Cannot change deactivated_by'
-      USING ERRCODE = '42501';
-  END IF;
-
-  IF NEW.deleted_at IS DISTINCT FROM OLD.deleted_at
-     AND NOT ('deleted_at' = ANY(v_allowed)) THEN
-    RAISE EXCEPTION 'Cannot change deleted_at'
-      USING ERRCODE = '42501';
-  END IF;
-
-  IF NEW.deleted_by IS DISTINCT FROM OLD.deleted_by
-     AND NOT ('deleted_by' = ANY(v_allowed)) THEN
-    RAISE EXCEPTION 'Cannot change deleted_by'
-      USING ERRCODE = '42501';
-  END IF;
-
-  IF NEW.created_at IS DISTINCT FROM OLD.created_at
-     AND NOT ('created_at' = ANY(v_allowed)) THEN
-    RAISE EXCEPTION 'Cannot change created_at'
-      USING ERRCODE = '42501';
-  END IF;
-
-  IF NEW.created_by IS DISTINCT FROM OLD.created_by
-     AND NOT ('created_by' = ANY(v_allowed)) THEN
-    RAISE EXCEPTION 'Cannot change created_by'
-      USING ERRCODE = '42501';
-  END IF;
+  FOREACH v_column IN ARRAY ARRAY[
+    'email', 'app_role', 'is_active', 'deactivated_at', 'deactivated_by',
+    'deleted_at', 'deleted_by', 'created_at', 'created_by'
+  ] LOOP
+    IF pg_catalog.to_jsonb(NEW) -> v_column IS DISTINCT FROM pg_catalog.to_jsonb(OLD) -> v_column
+       AND v_column <> ALL (v_allowed) THEN
+      RAISE EXCEPTION 'Cannot change %', v_column USING ERRCODE = '42501';
+    END IF;
+  END LOOP;
 
   RETURN NEW;
 END;
 $$;
-COMMENT ON FUNCTION public.protect_profile_fields() IS 'Refuses to change a protected column, except for service_role. A function that owns one names it in app.bypass_columns just for its update. A new protected column needs an IF block here, or any function can change it by mistake, and its name in app.bypass_columns in each function that writes it, or that function fails with 42501.';
+COMMENT ON FUNCTION public.protect_profile_fields() IS 'Refuses to change a protected column, except for service_role. A function that owns one names it in app.bypass_columns just for its update. A new protected column goes in the list here, or any function can change it by mistake, and its name in app.bypass_columns in each function that writes it, or that function fails with 42501.';
 GRANT EXECUTE ON FUNCTION public.protect_profile_fields() TO service_role;
 
 CREATE FUNCTION identity_private.retire_account_logins()
@@ -313,16 +277,8 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  INSERT INTO public.profiles (id, email, first_name, last_name, app_role, created_by, updated_by)
-  VALUES (
-    NEW.id,
-    NEW.email,
-    NULLIF(TRIM(NEW.raw_user_meta_data->>'first_name'), ''),
-    NULLIF(TRIM(NEW.raw_user_meta_data->>'last_name'), ''),
-    'standard',
-    NEW.id,
-    NEW.id
-  );
+  INSERT INTO public.profiles (id, email, created_by, updated_by)
+  VALUES (NEW.id, NEW.email, NEW.id, NEW.id);
 
   RETURN NEW;
 
@@ -559,7 +515,7 @@ $$;
 COMMENT ON FUNCTION public.get_my_profile() IS 'A session that is still valid can read its own deactivated Profile, so that the sign-in screen can say why it stops there.';
 GRANT EXECUTE ON FUNCTION public.get_my_profile() TO authenticated, service_role;
 
-CREATE FUNCTION public.assert_profile_fields(p_first_name text, p_last_name text, p_avatar_url text)
+CREATE FUNCTION public.assert_profile_fields(p_user_id uuid, p_first_name text, p_last_name text, p_avatar_url text)
 RETURNS void
 LANGUAGE plpgsql IMMUTABLE SET search_path = ''
 AS $$
@@ -572,13 +528,13 @@ BEGIN
     RAISE EXCEPTION 'last_name must be between 2 and 100 characters' USING ERRCODE = '22023';
   END IF;
 
-  IF length(p_avatar_url) > 2048 OR p_avatar_url !~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/[^/]+$' THEN
-    RAISE EXCEPTION 'avatar_url must be a path in the avatars bucket, such as <user id>/photo.webp'
+  IF length(p_avatar_url) > 2048 OR p_avatar_url !~ ('^' || p_user_id || '/[^/]+$') THEN
+    RAISE EXCEPTION 'avatar_url must be a path in the folder of the person, such as <user id>/photo.webp'
       USING ERRCODE = '22023';
   END IF;
 END;
 $$;
-COMMENT ON FUNCTION public.assert_profile_fields(text, text, text) IS 'The rules for the name and photo of a Profile, for the functions that edit one. NULL means the field was not sent.';
+COMMENT ON FUNCTION public.assert_profile_fields(uuid, text, text, text) IS 'The rules for the name and photo of a Profile, for the functions that edit one. NULL means the field was not sent.';
 
 CREATE FUNCTION public.update_my_profile(
   p_expected_updated_at timestamptz,
@@ -602,7 +558,7 @@ BEGIN
   p_last_name        := TRIM(p_last_name);
   p_theme_preference := NULLIF(TRIM(p_theme_preference), '');
 
-  PERFORM public.assert_profile_fields(p_first_name, p_last_name, p_avatar_url);
+  PERFORM public.assert_profile_fields(v_uid, p_first_name, p_last_name, p_avatar_url);
 
   IF p_theme_preference IS NOT NULL AND p_theme_preference NOT IN ('light', 'dark', 'system') THEN
     RAISE EXCEPTION 'theme_preference must be one of: light, dark, system'

@@ -5,27 +5,21 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { AppError } from "@repo/db/errors";
 
-const { settings, flags, updateTheme, auditLogs, setFlagAction, upsertAction } = vi.hoisted(() => ({
+const { settings, updateTheme, auditLogs, upsertAction } = vi.hoisted(() => ({
   settings: vi.fn(),
-  flags: vi.fn(),
   updateTheme: vi.fn(),
   auditLogs: vi.fn(),
-  setFlagAction: vi.fn(),
   upsertAction: vi.fn(),
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useAppSettings: settings,
-  useNotificationFlags: flags,
   useUpdateTheme: () => ({ mutate: updateTheme }),
   useAdminAuditLogs: auditLogs,
 }));
 vi.mock("@repo/db", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
-vi.mock("@/lib/actions/notification-flags", () => ({
-  updateNotificationFlagAction: setFlagAction,
-}));
 vi.mock("@/lib/actions/app-settings", () => ({ upsertAppSettingAction: upsertAction }));
 vi.mock("next-themes", () => ({ useTheme: () => ({ theme: "light", setTheme: vi.fn() }) }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -75,8 +69,11 @@ describe("a settings screen that fails says why", () => {
   });
 
   it("when a notification is not switched", async () => {
-    flags.mockReturnValue({ data: { email_welcome_enabled: true }, isLoading: false });
-    setFlagAction.mockResolvedValue(actionFail("forbidden"));
+    settings.mockReturnValue({
+      data: [{ key: "email_welcome_enabled", value: true }],
+      isLoading: false,
+    });
+    upsertAction.mockResolvedValue(actionFail("forbidden"));
     open(<NotificationsTabContent />);
     fireEvent.click(screen.getByLabelText("Welcome email"));
     await expectToastWith(FORBIDDEN);

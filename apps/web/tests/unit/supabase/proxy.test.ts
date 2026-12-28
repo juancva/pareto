@@ -46,7 +46,6 @@ describe("isPublicRoute", () => {
     "/robots.txt",
     "/sitemap.xml",
     "/manifest.json",
-    "/llms.txt",
   ])("opens %s to a visitor without a session", (path) => {
     expect(isPublicRoute(path)).toBe(true);
   });

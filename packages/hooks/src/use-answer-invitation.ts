@@ -27,5 +27,9 @@ export function useAnswerInvitation() {
       return data;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: organizationKeys.all }),
+    onSettled: (_publicId, error, { code }) => {
+      if (error)
+        void queryClient.invalidateQueries({ queryKey: organizationKeys.myInvitation(code) });
+    },
   });
 }

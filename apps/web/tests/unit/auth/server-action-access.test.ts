@@ -4,7 +4,6 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import "../../utils/request-without-session";
-import { NOTIFICATION_FLAG_KEYS } from "@repo/types";
 
 const REPO_ROOT = join(__dirname, "../../../../..");
 
@@ -12,13 +11,10 @@ type Access = { validInput: unknown } | { publicBecause: string };
 
 const ACCESS: Record<string, Access> = {
   "apps/web/lib/actions/admin/upsert-legal-page.ts upsertLegalPageAction": {
-    validInput: { slug: "terms", title: "Terms", contentHtml: "<p>Text</p>", isPublished: true },
+    validInput: { slug: "terms", title: "Terms", contentHtml: "<p>Text</p>" },
   },
   "apps/web/lib/actions/app-settings.ts upsertAppSettingAction": {
     validInput: { key: "app_name", value: "Acme" },
-  },
-  "apps/web/lib/actions/notification-flags.ts updateNotificationFlagAction": {
-    validInput: { key: NOTIFICATION_FLAG_KEYS[0], value: true },
   },
   "apps/web/lib/admin/server-actions.ts changeUserEmailAction": {
     validInput: {

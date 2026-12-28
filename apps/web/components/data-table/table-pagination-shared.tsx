@@ -20,8 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-
-export const TABLE_PAGE_SIZE_OPTIONS = [10, 20, 30, 50] as const;
+import { PAGE_SIZE_OPTIONS } from "@/lib/data-table/page-size";
 
 export const TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS =
   "box-border min-h-11 min-w-28 shrink-0 justify-center lg:h-9 lg:min-h-9 lg:w-auto lg:min-w-0 lg:justify-start [&_span]:block";
@@ -191,7 +190,7 @@ export function RowsPerPageSelect({
         </SelectTrigger>
         <SelectContent side="top" align="center">
           <SelectGroup>
-            {TABLE_PAGE_SIZE_OPTIONS.map((size) => (
+            {PAGE_SIZE_OPTIONS.map((size) => (
               <SelectItem key={size} value={`${size}`}>
                 {size}
               </SelectItem>

@@ -18,6 +18,7 @@ import { OrgRoleBadge } from "@/components/organizations/org-role-badge";
 import { RemoveMemberDialog } from "@/components/organizations/remove-member-dialog";
 import { RowMenu } from "@/components/row-menu";
 import { PersonCell } from "@/components/person-cell";
+import { Badge } from "@/components/ui/badge";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { managesOrganization, rolesManagedBy } from "@/lib/organizations/org-roles";
 
@@ -75,6 +76,15 @@ export function MembersTable({ organization, viewerId }: MembersTableProps) {
   );
 }
 
+function MemberBadges({ member }: { member: OrganizationMember }) {
+  return (
+    <span className="inline-flex flex-wrap gap-1.5">
+      <OrgRoleBadge orgRole={member.orgRole} />
+      {!member.isActive && <Badge variant="destructive">Deactivated</Badge>}
+    </span>
+  );
+}
+
 function canManage(viewerRole: OrgRole, viewerId: string, { id, orgRole }: OrganizationMember) {
   const isOwnRow = id === viewerId;
   return rolesManagedBy(viewerRole).includes(orgRole) && (!isOwnRow || viewerRole === "owner");
@@ -94,7 +104,7 @@ function columnsFor(
         <PersonCell
           person={original}
           isViewer={original.id === viewerId}
-          badgeBelowSm={<OrgRoleBadge orgRole={original.orgRole} />}
+          badgeBelowSm={<MemberBadges member={original} />}
         />
       ),
     },
@@ -103,7 +113,7 @@ function columnsFor(
       header: "Role",
       meta: { hideBelowSm: true },
       enableSorting: false,
-      cell: ({ row: { original } }) => <OrgRoleBadge orgRole={original.orgRole} />,
+      cell: ({ row: { original } }) => <MemberBadges member={original} />,
     },
   ];
   if (!managesOrganization(viewerRole)) return columns;

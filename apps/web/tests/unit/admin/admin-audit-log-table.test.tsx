@@ -126,7 +126,7 @@ beforeEach(() => {
               data: [auditRow(page.row)],
               has_more: page.next !== null,
               next_cursor: page.next,
-              total_count: args.p_cursor ? null : 3,
+              total_count: args.p_cursor ? null : 30,
             },
             error: null,
           }),
@@ -137,7 +137,7 @@ beforeEach(() => {
 
 describe("AdminAuditLogTable paging", () => {
   it("locks the entries of the previous page until the next one arrives", async () => {
-    await renderFirstPage("?page-size=1");
+    await renderFirstPage();
     const entries = (name: string) => screen.getByRole("row", { name }).closest("tbody");
     fireEvent.click(next());
     expect(entries("View audit log: page.one")).toHaveAttribute("inert");
@@ -148,7 +148,7 @@ describe("AdminAuditLogTable paging", () => {
   });
 
   it("advances one page when Next is clicked twice before the page arrives", async () => {
-    await renderFirstPage("?page-size=1");
+    await renderFirstPage();
     fireEvent.click(next());
     fireEvent.click(next());
     await answerAll();
@@ -164,7 +164,7 @@ describe("AdminAuditLogTable paging", () => {
 
   it("does not open the entry that lands under the second tap of a double tap", async () => {
     const clock = vi.spyOn(performance, "now").mockReturnValue(10_000);
-    await renderFirstPage("?page-size=1");
+    await renderFirstPage();
     const row = () => screen.getByRole("row", { name: "View audit log: page.two" });
     fireEvent.click(next());
     await answerAll();
@@ -180,7 +180,7 @@ describe("AdminAuditLogTable paging", () => {
   });
 
   it("can advance again once the page has arrived", async () => {
-    await renderFirstPage("?page-size=1");
+    await renderFirstPage();
     fireEvent.click(next());
     await answerAll();
     await screen.findByRole("row", { name: "View audit log: page.two" });
@@ -192,8 +192,8 @@ describe("AdminAuditLogTable paging", () => {
   });
 
   it("jumps from the last page to the first, and offers no page it has no cursor for", async () => {
-    await renderFirstPage("?page-size=1");
-    expect(screen.getByText("Showing 1 of 3 results")).toBeInTheDocument();
+    await renderFirstPage();
+    expect(screen.getByText("Showing 1 of about 30 results")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Go to page 3" })).toBeDisabled();
     for (const row of ["page.two", "page.three"]) {
       fireEvent.click(next());
@@ -207,7 +207,7 @@ describe("AdminAuditLogTable paging", () => {
   });
 
   it("starts a changed filter at its first page, never at the old cursor", async () => {
-    await renderFirstPage("?page-size=1&action=user.role_changed");
+    await renderFirstPage("?action=user.role_changed");
     fireEvent.click(next());
     await answerAll();
     expect(currentPage()).toBe("2");
@@ -229,9 +229,33 @@ describe("AdminAuditLogTable filters", () => {
     ]);
   });
 
+  it("asks up to the midnight that ends the chosen day, and still shows that day", async () => {
+    await renderFirstPage();
+    fireEvent.click(screen.getByRole("button", { name: "Filter by date range" }));
+    const today = new Date();
+    const midnightIn = (days: number) =>
+      new Date(today.getFullYear(), today.getMonth(), today.getDate() + days);
+    const dayButton = document.querySelector<HTMLElement>(
+      `button[data-day="${midnightIn(0).toLocaleDateString()}"]`,
+    );
+    fireEvent.click(dayButton!);
+    await answerAll();
+    expect(requests().at(-1)).toMatchObject({
+      p_date_from: midnightIn(0).toISOString(),
+      p_date_to: midnightIn(1).toISOString(),
+    });
+    const shown = screen.getByText(/^\w{3} \d+, \d{4} - /).textContent ?? "";
+    const [from, to] = shown.split(" - ");
+    expect(to).toBe(from);
+  });
+
   it.each([
-    ["Filter by action", "App Role Changed", { p_action: "user.role_changed" }],
-    ["Filter by action", "Org Role Changed", { p_action: "organization.member_role_changed" }],
+    ["Filter by action", "App role changed", { p_action: "user.role_changed" }],
+    [
+      "Filter by action",
+      "Organization role changed",
+      { p_action: "organization.member_role_changed" },
+    ],
     ["Filter by entity type", "Organization", { p_entity_type: "organization" }],
   ])("%s asks only for that filter, and All removes it", async (label, option, asked) => {
     const choose = async (name: string | RegExp) => {

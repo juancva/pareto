@@ -15,23 +15,9 @@ import {
 } from "@/components/ui/popover";
 import { toast } from "@/components/ui/sonner";
 import { errorText } from "@repo/db/errors";
-import { useNotificationFlags } from "@repo/hooks";
-import type { NotificationFlagKey } from "@repo/types";
-import { useToggleNotificationFlag } from "@/lib/hooks/use-notification-flags";
-
-interface NotificationToggleItem {
-  key: NotificationFlagKey;
-  label: string;
-  description: string;
-}
-
-const NOTIFICATION_TOGGLES: ReadonlyArray<NotificationToggleItem> = [
-  {
-    key: "email_welcome_enabled",
-    label: "Welcome email",
-    description: "Send a welcome email to new users after sign-up.",
-  },
-];
+import { useAppSettings, type AppSetting } from "@repo/hooks";
+import { useUpsertAppSetting } from "@/lib/hooks/use-app-settings";
+import { parseBooleanSetting, WELCOME_EMAIL_KEY } from "@/lib/settings/flags";
 
 interface NotificationInfoItem {
   id: string;
@@ -56,8 +42,7 @@ const NOTIFICATION_INFO: ReadonlyArray<NotificationInfoItem> = [
 ];
 
 export function NotificationsTabContent() {
-  const query = useNotificationFlags();
-  const flags = query.data;
+  const query = useAppSettings();
 
   return (
     <Card>
@@ -70,11 +55,11 @@ export function NotificationsTabContent() {
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
         <LoadedContent name="the notification settings" query={query}>
-          {flags ? (
+          {query.data ? (
             <>
-              {NOTIFICATION_TOGGLES.map((item) => (
-                <NotificationToggle key={item.key} item={item} checked={flags[item.key]} />
-              ))}
+              <WelcomeEmailToggle
+                setting={query.data.find(({ key }) => key === WELCOME_EMAIL_KEY)}
+              />
               <Separator />
               {NOTIFICATION_INFO.map((item) => (
                 <AlwaysOnNotification key={item.id} item={item} />
@@ -89,22 +74,15 @@ export function NotificationsTabContent() {
   );
 }
 
-interface NotificationToggleProps {
-  item: NotificationToggleItem;
-  checked: boolean;
-}
-
-function NotificationToggle({ item, checked }: NotificationToggleProps) {
-  const toggle = useToggleNotificationFlag();
+function WelcomeEmailToggle({ setting }: { setting: AppSetting | undefined }) {
+  const upsert = useUpsertAppSetting();
 
   const save = (value: boolean) =>
-    toggle.mutate(
-      { key: item.key, value },
+    upsert.mutate(
+      { key: WELCOME_EMAIL_KEY, value, expectedUpdatedAt: setting?.updatedAt },
       {
         onError: (error) => {
-          toast.error(`Could not update ${item.label.toLowerCase()}`, {
-            description: errorText(error),
-          });
+          toast.error("Could not update welcome email", { description: errorText(error) });
         },
       },
     );
@@ -112,14 +90,16 @@ function NotificationToggle({ item, checked }: NotificationToggleProps) {
   return (
     <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
       <div className="min-w-0">
-        <Label htmlFor={item.key}>{item.label}</Label>
-        <p className="text-muted-foreground text-sm">{item.description}</p>
+        <Label htmlFor={WELCOME_EMAIL_KEY}>Welcome email</Label>
+        <p className="text-muted-foreground text-sm">
+          Send a welcome email to new users after sign-up.
+        </p>
       </div>
       <Switch
         className="shrink-0"
-        id={item.key}
-        checked={checked}
-        disabled={toggle.isPending}
+        id={WELCOME_EMAIL_KEY}
+        checked={parseBooleanSetting(setting?.value)}
+        disabled={upsert.isPending}
         onCheckedChange={save}
       />
     </div>
@@ -154,19 +134,12 @@ function AlwaysOnNotification({ item }: { item: NotificationInfoItem }) {
 
 function NotificationsLoading() {
   return (
-    <div className="flex flex-col gap-4">
-      {NOTIFICATION_TOGGLES.map((item) => (
-        <div
-          key={item.key}
-          className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"
-        >
-          <div className="flex min-w-0 flex-col gap-2">
-            <Skeleton className="h-4 w-full max-w-40" />
-            <Skeleton className="h-3 w-full max-w-72" />
-          </div>
-          <Skeleton className="h-5 w-9 shrink-0 rounded-full" />
-        </div>
-      ))}
+    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex min-w-0 flex-col gap-2">
+        <Skeleton className="h-4 w-full max-w-40" />
+        <Skeleton className="h-3 w-full max-w-72" />
+      </div>
+      <Skeleton className="h-5 w-9 shrink-0 rounded-full" />
     </div>
   );
 }

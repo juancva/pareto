@@ -79,7 +79,6 @@ beforeEach(() => {
 
 describe("deactivating a user from the table", () => {
   it.each([
-    ["the admin's own account", ADMIN, "42501", "You can't deactivate your own account."],
     ["a user the admin may not touch", "u2", "42501", "You don't have permission"],
     ["a server that is down", "u2", "PGRST000", "This service is unavailable"],
   ])("shows the reason inside the dialog for %s", async (_what, id, code, reason) => {

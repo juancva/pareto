@@ -20,6 +20,11 @@ interface ShownConsent {
   keepPending?: (documents: LegalDocument[]) => Promise<LegalDocument[]>;
 }
 
+function loggableVersions(shownVersions: string | undefined): string {
+  if (!shownVersions) return "none";
+  return /^\d{1,9}(,\d{1,9}){0,9}$/.test(shownVersions) ? shownVersions : "unreadable";
+}
+
 export function reportLostConsent(
   requestHeaders: Headers,
   source: ConsentSource,
@@ -62,7 +67,7 @@ export async function recordShownConsent({
     if (!pending || !userId || shownVersions !== versionsOf(current)) {
       reportLostConsent(requestHeaders, source, {
         hasSession: Boolean(userId),
-        versions: shownVersions?.slice(0, 50) ?? "none",
+        versions: loggableVersions(shownVersions),
       });
       return "unexpected";
     }

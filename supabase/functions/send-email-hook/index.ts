@@ -46,7 +46,6 @@ type SendEmailHookPayload = {
     token_hash: string;
     redirect_to: string | undefined;
     email_action_type: EmailAction;
-    site_url: string | undefined;
     token_hash_new: string | undefined;
     old_email: string | undefined;
   };
@@ -135,7 +134,6 @@ function validatePayload(
         token_hash: textOrNothing(emailData.token_hash) ?? "",
         redirect_to: textOrNothing(emailData.redirect_to),
         email_action_type: action,
-        site_url: textOrNothing(emailData.site_url),
         token_hash_new: textOrNothing(emailData.token_hash_new),
         old_email: textOrNothing(emailData.old_email),
       },
@@ -252,8 +250,7 @@ function planLinkEmail(
     recipient,
     dedupKey: `${tokenHash}:${actionType}`,
     compose: ({ appName, logoUrl, supportEmail }) => {
-      // GoTrue's site_url points at its own API, not at the web app that serves /confirm.
-      const siteUrl = Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? email_data.site_url ?? "";
+      const siteUrl = Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? "";
       const actionUrl = buildActionUrl(actionType, tokenHash, siteUrl, email_data.redirect_to);
       return selectTemplate(
         actionType,

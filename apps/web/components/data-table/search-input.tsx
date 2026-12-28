@@ -11,15 +11,12 @@ interface SearchInputProps {
   placeholder?: string;
   "aria-label"?: string;
   defaultValue?: string;
-  minLength?: number;
   className?: string;
 }
 
-type DebouncedSearchOptions = Required<
-  Pick<SearchInputProps, "onChange" | "defaultValue" | "minLength">
->;
+const MIN_LENGTH = 3;
 
-function useDebouncedSearch({ onChange, defaultValue, minLength }: DebouncedSearchOptions) {
+function useDebouncedSearch(onChange: SearchInputProps["onChange"], defaultValue: string) {
   const [value, setValue] = useState(defaultValue);
   const inputRef = useRef<HTMLInputElement>(null);
   const onChangeRef = useRef(onChange);
@@ -43,15 +40,15 @@ function useDebouncedSearch({ onChange, defaultValue, minLength }: DebouncedSear
   }, []);
 
   useEffect(() => {
-    const isTooShort = value.length > 0 && value.length < minLength;
-    if (isTooShort && lastFiredRef.current.length < minLength) return;
+    const isTooShort = value.length > 0 && value.length < MIN_LENGTH;
+    if (isTooShort && lastFiredRef.current.length < MIN_LENGTH) return;
 
     const search = isTooShort ? "" : value;
     if (search === lastFiredRef.current) return;
 
     timerRef.current = setTimeout(() => fire(search), 300);
     return () => clearTimeout(timerRef.current);
-  }, [value, minLength, fire]);
+  }, [value, fire]);
 
   const clear = () => {
     clearTimeout(timerRef.current);
@@ -67,16 +64,11 @@ export function SearchInput({
   placeholder = "Search...",
   "aria-label": ariaLabel = "Search",
   defaultValue = "",
-  minLength = 3,
   className,
 }: SearchInputProps) {
-  const { value, setValue, clear, inputRef } = useDebouncedSearch({
-    onChange,
-    defaultValue,
-    minLength,
-  });
+  const { value, setValue, clear, inputRef } = useDebouncedSearch(onChange, defaultValue);
   const hintId = useId();
-  const showHint = value.length > 0 && value.length < minLength;
+  const showHint = value.length > 0 && value.length < MIN_LENGTH;
 
   return (
     <div className={cn("w-full min-w-0 lg:max-w-sm", className)}>
@@ -90,7 +82,7 @@ export function SearchInput({
           onKeyDown={(e) => {
             if (e.key === "Escape") clear();
           }}
-          className="pr-8 pl-8"
+          className="pr-11 pl-8"
           aria-label={ariaLabel}
           aria-describedby={showHint ? hintId : undefined}
         />
@@ -98,7 +90,7 @@ export function SearchInput({
           <button
             type="button"
             onClick={clear}
-            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-1 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute top-1/2 right-0 flex size-11 -translate-y-1/2 items-center justify-center rounded-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
             aria-label="Clear search"
           >
             <X className="size-4" />
@@ -107,7 +99,7 @@ export function SearchInput({
       </div>
       {showHint && (
         <p id={hintId} className="text-muted-foreground mt-1 text-xs">
-          Type at least {minLength} characters
+          Type at least {MIN_LENGTH} characters
         </p>
       )}
     </div>

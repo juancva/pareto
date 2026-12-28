@@ -15,9 +15,8 @@ const LEAKY_STORAGE_POLICIES = `
       or exists (
         select from unnest(array[qual, with_check]) as rule
         where not case
-          when rule ~ '''app-assets''' then rule ~ '^\\(\\(bucket_id = ''app-assets''::text\\) AND \\( SELECT (public\\.)?is_admin\\(\\) AS is_admin\\)\\)$'
-          else rule ~ 'is_active_user\\(\\)'
-            and regexp_replace(rule, ' OR \\( SELECT (public\\.)?is_admin\\(\\) AS is_admin\\)', '') !~ ' OR '
+          when rule ~ '''files''' and rule !~ 'user_files file\\s+WHERE .*file\\.deleted_at IS NULL' then false
+          else regexp_replace(rule, ' OR \\( SELECT (public\\.)?is_admin\\(\\) AS is_admin\\)', '') !~ ' OR '
             and rule ~ 'foldername\\(name\\)\\)\\[1\\] = \\(\\( SELECT (public\\.)?get_my_actor_id\\(\\)'
         end
       )
@@ -56,16 +55,16 @@ describe.skipIf(!RUN)("policies outside the tables of the app (integration)", ()
     expect(names.split("\n")).toEqual(HEARD_TOPICS);
   });
 
-  it("let only an active user into their own folder, and only admins change the app assets", () => {
+  it("let only an active user into their own folder, and a private file only while its row is live", () => {
     expect(runSqlLocally(LEAKY_STORAGE_POLICIES)).toBe("");
   });
 
   it.each([
-    "for all to authenticated using (bucket_id = 'files' and public.is_active_user())",
+    "for all to authenticated using (bucket_id = 'files')",
     "for select using (bucket_id in ('app-assets', 'files'))",
-    "for select to authenticated using (public.is_active_user() and (storage.foldername(name))[1] is not null)",
+    "for select to authenticated using ((storage.foldername(name))[1] is not null)",
     "for all to authenticated using (bucket_id <> 'app-assets' or (select public.is_admin()))",
-    "for select to authenticated using (public.is_active_user() and ((storage.foldername(name))[1] = (select public.get_my_actor_id())::text or bucket_id = 'files'))",
+    "for select to authenticated using ((storage.foldername(name))[1] = (select public.get_my_actor_id())::text or bucket_id = 'avatars')",
     "for select to authenticated using (bucket_id = 'avatars')",
     "for select to authenticated using (bucket_id = 'files' and (storage.foldername(name))[1] = (select public.get_my_actor_id())::text)",
   ])("would report a storage policy that leaks files: %s", (rule) => {

@@ -17,6 +17,7 @@ const memberPageSchema = offsetPageOf(
     last_name: z.string().nullable(),
     avatar_url: z.string().nullable(),
     org_role: z.enum(ORG_ROLES),
+    is_active: z.boolean(),
   }),
 );
 
@@ -27,6 +28,7 @@ export interface OrganizationMember {
   lastName: string | null;
   avatarUrl: string | null;
   orgRole: OrgRole;
+  isActive: boolean;
 }
 
 export interface OrganizationMembersParams {
@@ -44,7 +46,7 @@ export function organizationMembersQueryOptions(
     read: "get_organization_members",
     args: { p_org_id: organizationId, p_page: page, p_page_size: pageSize, p_search: search },
     queryKey: organizationKeys.members(organizationId, { page, pageSize, search }),
-    staleTime: CACHE_TIERS.REALTIME,
+    staleTime: CACHE_TIERS.FRESH,
     keepPrevious: true,
     toData: (reply) => {
       const members = parseReply(memberPageSchema, reply, "get_organization_members");
@@ -57,6 +59,7 @@ export function organizationMembersQueryOptions(
           avatarUrl:
             row.avatar_url && getPublicStorageUrl(client, STORAGE_BUCKETS.AVATARS, row.avatar_url),
           orgRole: row.org_role,
+          isActive: row.is_active,
         })),
         total: members.total,
         totalPages: members.total_pages,
@@ -86,7 +89,7 @@ export function organizationInvitationsQueryOptions(client: DbClient, organizati
     read: "get_organization_invitations",
     args: { p_org_id: organizationId },
     queryKey: organizationKeys.invitations(organizationId),
-    staleTime: CACHE_TIERS.REALTIME,
+    staleTime: CACHE_TIERS.FRESH,
     toData: (reply): PendingInvitation[] =>
       parseReply(z.array(invitationSchema), reply, "get_organization_invitations").map(
         ({ id, email, org_role, expires_at, is_usable }) => ({

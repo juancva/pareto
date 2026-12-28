@@ -16,14 +16,6 @@ export const organizationKeys = {
   invitations: (id: string) => [...organizationKeys.one(id), "invitations"] as const,
 };
 
-export interface MyOrganization {
-  id: string;
-  publicId: string;
-  name: string;
-  updatedAt: string;
-  orgRole: OrgRole;
-}
-
 const myOrganizationSchema = z.object({
   id: z.string(),
   public_id: z.string(),
@@ -31,6 +23,18 @@ const myOrganizationSchema = z.object({
   updated_at: z.string(),
   org_role: z.enum(ORG_ROLES),
 });
+
+function toMyOrganization(raw: z.infer<typeof myOrganizationSchema>) {
+  return {
+    id: raw.id,
+    publicId: raw.public_id,
+    name: raw.name,
+    updatedAt: raw.updated_at,
+    orgRole: raw.org_role,
+  };
+}
+
+export type MyOrganization = ReturnType<typeof toMyOrganization>;
 
 export function myOrganizationsQueryOptions(
   client: DbClient,
@@ -40,16 +44,10 @@ export function myOrganizationsQueryOptions(
     read: "get_my_organizations",
     enabled,
     queryKey: organizationKeys.mine(),
-    staleTime: CACHE_TIERS.REALTIME,
-    toData: (reply): MyOrganization[] =>
+    staleTime: CACHE_TIERS.FRESH,
+    toData: (reply) =>
       parseReply(z.array(myOrganizationSchema), reply, "get_my_organizations").map(
-        ({ id, public_id, name, updated_at, org_role }) => ({
-          id,
-          publicId: public_id,
-          name,
-          updatedAt: updated_at,
-          orgRole: org_role,
-        }),
+        toMyOrganization,
       ),
   });
 }
@@ -79,7 +77,7 @@ export function myInvitationQueryOptions(
     args: { p_code: code },
     enabled,
     queryKey: organizationKeys.myInvitation(code),
-    staleTime: CACHE_TIERS.REALTIME,
+    staleTime: CACHE_TIERS.FRESH,
     toData: (reply): InvitationReading => {
       const invitation = parseReply(myInvitationSchema, reply, "get_my_invitation");
       return {

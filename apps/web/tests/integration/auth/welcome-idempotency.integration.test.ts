@@ -49,7 +49,6 @@ describe.skipIf(!RUN)("welcome email idempotency (integration)", () => {
       p_to_email: email,
       p_subject: "Welcome",
       p_template: "welcome",
-      p_status: "sent",
       p_user_id: userId,
     });
     expect(logError).toBeNull();
@@ -64,7 +63,6 @@ describe.skipIf(!RUN)("welcome email idempotency (integration)", () => {
       p_to_email: email,
       p_subject: "Welcome again",
       p_template: "welcome",
-      p_status: "sent",
       p_user_id: userId,
     });
     expect(error).not.toBeNull();

@@ -3,7 +3,7 @@
 import { useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useHorizontalOverflow } from "@/hooks/use-horizontal-overflow";
+import { useHorizontalOverflow } from "@/lib/hooks/use-horizontal-overflow";
 
 interface RouteTabsProps<Tab extends string> {
   "aria-label": string;

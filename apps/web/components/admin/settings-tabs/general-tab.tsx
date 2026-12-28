@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ConflictDialog } from "@/components/admin/conflict-dialog";
+import { ConflictDialog } from "@/components/conflict-dialog";
 import { FormAlert } from "@/components/form-alert";
 import { LoadedContent } from "@/components/loaded-content";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";

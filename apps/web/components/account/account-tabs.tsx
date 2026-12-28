@@ -9,12 +9,11 @@ import { AppearanceSettings } from "@/components/account/appearance-settings";
 import { ACCOUNT_TAB_LABELS, type AccountTab } from "@/lib/routes";
 
 interface AccountTabsProps {
-  email: string;
   activeTab: AccountTab;
   basePath: string;
 }
 
-export function AccountTabs({ email, activeTab, basePath }: AccountTabsProps) {
+export function AccountTabs({ activeTab, basePath }: AccountTabsProps) {
   return (
     <RouteTabs
       aria-label="Account settings"
@@ -35,7 +34,7 @@ export function AccountTabs({ email, activeTab, basePath }: AccountTabsProps) {
       </TabsContent>
 
       <TabsContent value="security" className="flex max-w-2xl flex-col gap-6">
-        <SecuritySettings email={email} />
+        <SecuritySettings />
       </TabsContent>
 
       <TabsContent value="appearance" className="flex max-w-2xl flex-col gap-6">

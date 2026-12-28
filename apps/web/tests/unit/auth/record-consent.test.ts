@@ -90,6 +90,14 @@ describe("recordShownConsent", () => {
     },
   );
 
+  it.each(["3,2 maria@example.test", "<script>", "3".repeat(60)])(
+    "does not log the text %s, which did not come from the page",
+    async (shownVersions) => {
+      await record(shownVersions);
+      expectOneAlert(expect.objectContaining({ versions: "unreadable" }));
+    },
+  );
+
   it("raises an alert when there is nobody to attribute the consent to", async () => {
     await record("3,2", "");
     expect(mockRpc).not.toHaveBeenCalled();

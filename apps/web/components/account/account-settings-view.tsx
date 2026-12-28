@@ -18,7 +18,7 @@ interface AccountSettingsViewProps {
 }
 
 async function AccountContent({ activeTab, basePath }: AccountSettingsViewProps) {
-  const { profile } = await requireActiveUser();
+  await requireActiveUser();
 
   const queryClient = getQueryClient();
   const supabase = await createClient();
@@ -26,7 +26,7 @@ async function AccountContent({ activeTab, basePath }: AccountSettingsViewProps)
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <AccountTabs email={profile.email} activeTab={activeTab} basePath={basePath} />
+      <AccountTabs activeTab={activeTab} basePath={basePath} />
     </HydrationBoundary>
   );
 }

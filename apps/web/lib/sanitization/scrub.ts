@@ -2,6 +2,8 @@ import { SENSITIVE_KEYS, EMAIL_KEYS, keyMatches } from "./keys";
 import {
   EMAIL_RE,
   INVITATION_CODE_RE,
+  IPV4_RE,
+  IPV6_RE,
   JWT_RE,
   LINK_TOKEN_RE,
   PUBLIC_ID_RE,
@@ -38,7 +40,7 @@ export const DB_POLICY: ScrubPolicy = {
 
 export const POSTHOG_POLICY: ScrubPolicy = {
   redactionToken: "[redacted]",
-  valuePatterns: [...SECRETS_AND_PERSONAL_DATA, UUID_RE, PUBLIC_ID_RE],
+  valuePatterns: [...SECRETS_AND_PERSONAL_DATA, UUID_RE, PUBLIC_ID_RE, IPV4_RE, IPV6_RE],
   emailKeyMode: "redact",
   redactedKeys: ["ip"],
 };

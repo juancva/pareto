@@ -129,6 +129,17 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     expect(row.after_data).toEqual({ app_role: "admin" });
   });
 
+  it("changes nothing when the user already has the role", async () => {
+    await updateProfile(owner.userId, { app_role: "admin" });
+    const before = await auditCount();
+    const profile = () => admin.from("profiles").select("updated_at").eq("id", member.userId);
+    const { data } = await profile();
+    const { error } = await changeAppRole(admin, owner.client, member.userId, "admin");
+    expect(error).toBeNull();
+    expect((await profile()).data).toEqual(data);
+    expect(await auditCount()).toBe(before);
+  });
+
   it("refuses the change of an admin who lost the role while waiting", async () => {
     await updateProfile(owner.userId, { app_role: "admin" });
     await updateProfile(otherOwner.userId, { app_role: "standard" });

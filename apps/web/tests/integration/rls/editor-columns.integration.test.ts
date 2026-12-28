@@ -102,11 +102,4 @@ describe.skipIf(!RUN)("who edited the settings and legal pages (integration)", (
       expect((await service.from("app_settings").delete().in("key", keys)).error).toBeNull();
     }
   });
-
-  it("still tells an admin who edited a legal page", async () => {
-    const { data, error } = await admin.rpc("get_all_legal_pages");
-    expect(error).toBeNull();
-    expect(data[0]).toHaveProperty("updated_by");
-    expect((await admin.rpc("get_app_settings")).error).toBeNull();
-  });
 });

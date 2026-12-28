@@ -4,18 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 async function freshLimiter() {
   vi.resetModules();
-  return await import("@/lib/security/rate-limit");
-}
-
-async function freshDenoLimiter() {
-  vi.resetModules();
   return await import("../../../../../supabase/functions/_shared/rate-limit.ts");
 }
 
-describe.each([
-  ["the web app", freshLimiter],
-  ["the Edge Functions", freshDenoLimiter],
-])("checkRateLimit of %s", (_where, limiter) => {
+describe("checkRateLimit", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-05-05T10:00:00Z"));
@@ -26,7 +18,7 @@ describe.each([
   });
 
   it("allows up to maxRequests within the window", async () => {
-    const { checkRateLimit } = await limiter();
+    const { checkRateLimit } = await freshLimiter();
     const config = { maxRequests: 3, windowSeconds: 60 };
 
     expect(checkRateLimit("user:1", config).allowed).toBe(true);
@@ -38,7 +30,7 @@ describe.each([
   });
 
   it("resets the counter after the window expires", async () => {
-    const { checkRateLimit } = await limiter();
+    const { checkRateLimit } = await freshLimiter();
     const config = { maxRequests: 2, windowSeconds: 60 };
 
     checkRateLimit("user:2", config);
@@ -51,13 +43,13 @@ describe.each([
   });
 
   it("returns sane defaults when config is non-positive", async () => {
-    const { checkRateLimit } = await limiter();
+    const { checkRateLimit } = await freshLimiter();
     expect(checkRateLimit("k", { maxRequests: 0, windowSeconds: 60 }).allowed).toBe(true);
     expect(checkRateLimit("k", { maxRequests: 5, windowSeconds: 0 }).allowed).toBe(true);
   });
 
   it("isolates buckets by key", async () => {
-    const { checkRateLimit } = await limiter();
+    const { checkRateLimit } = await freshLimiter();
     const config = { maxRequests: 1, windowSeconds: 60 };
 
     expect(checkRateLimit("a", config).allowed).toBe(true);
@@ -66,7 +58,7 @@ describe.each([
   });
 
   it("re-anchors an active key on each call so flood-evicts attacker keys first", async () => {
-    const { checkRateLimit } = await limiter();
+    const { checkRateLimit } = await freshLimiter();
     const config = { maxRequests: 1_000, windowSeconds: 3_600 };
 
     checkRateLimit("active-legit", config);
@@ -89,7 +81,7 @@ describe.each([
   });
 
   it("evicts oldest entries when MAX_STORE_SIZE exceeded", async () => {
-    const { checkRateLimit } = await limiter();
+    const { checkRateLimit } = await freshLimiter();
     const config = { maxRequests: 5, windowSeconds: 3600 };
 
     for (let i = 0; i < 100; i++) {
@@ -108,7 +100,7 @@ describe.each([
   });
 
   it("evicts flood keys, not a returning user whose window just expired and restarted", async () => {
-    const { checkRateLimit } = await limiter();
+    const { checkRateLimit } = await freshLimiter();
     const userConfig = { maxRequests: 5, windowSeconds: 10 };
     const floodConfig = { maxRequests: 5, windowSeconds: 3_600 };
 
@@ -123,9 +115,9 @@ describe.each([
   });
 });
 
-describe("rateLimitKeyFromRequest (Deno helper)", () => {
+describe("rateLimitKeyFromRequest", () => {
   async function keyFor(headers: Record<string, string>, endpoint?: string) {
-    const { rateLimitKeyFromRequest } = await freshDenoLimiter();
+    const { rateLimitKeyFromRequest } = await freshLimiter();
     return rateLimitKeyFromRequest(new Request("http://x", { headers }), endpoint);
   }
 
@@ -148,9 +140,9 @@ describe("rateLimitKeyFromRequest (Deno helper)", () => {
   });
 });
 
-describe("rateLimitHeaders (Deno helper)", () => {
+describe("rateLimitHeaders", () => {
   it("emits X-RateLimit-Remaining and X-RateLimit-Reset (epoch seconds)", async () => {
-    const { rateLimitHeaders } = await freshDenoLimiter();
+    const { rateLimitHeaders } = await freshLimiter();
     const headers = rateLimitHeaders({
       allowed: true,
       remaining: 5,

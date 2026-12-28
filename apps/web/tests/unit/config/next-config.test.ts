@@ -70,6 +70,28 @@ describe("next.config page caching", () => {
   });
 });
 
+describe("the Supabase permission in the Content-Security-Policy", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it.each([
+    ["https://projectref.supabase.co", "wss://projectref.supabase.co"],
+    ["http://127.0.0.1:54321", "ws://127.0.0.1:54321"],
+  ])("names only the project %s", async (url, socket) => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", url);
+    vi.resetModules();
+    const { default: config } = await import("@/next.config");
+    const [everyRoute] = await config.headers!();
+    const policy = everyRoute!.headers.find(({ key }) => key === "Content-Security-Policy")!.value;
+    const rules = policy.split("; ");
+    expect(rules.find((rule) => rule.startsWith("connect-src"))).toContain(`${url} ${socket}`);
+    expect(rules.find((rule) => rule.startsWith("img-src"))).toContain(url);
+    expect(policy).not.toContain("*.supabase.co");
+  });
+});
+
 describe("the PostHog permission in the Content-Security-Policy", () => {
   afterEach(() => {
     vi.unstubAllEnvs();

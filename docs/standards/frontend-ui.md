@@ -4,7 +4,7 @@ Tokens, dark mode colors, typography and casing: [DESIGN.md](../../DESIGN.md). W
 
 ## 1. Where a component comes from
 
-In this order: `shadcn/ui`, Supabase UI, shadcnblocks, Vercel AI Elements, Magic UI, and your own last. Install with the CLI. Change the look with a variant (`<Button variant="destructive">`), not with a wrapper component.
+In this order: one that exists in `apps/web/components/`, `shadcn/ui`, another registry of the shadcn CLI, and your own last. Change the look with a variant (`<Button variant="destructive">`), not with a wrapper component.
 
 Unstyled primitives come from `radix-ui`: `apps/web/components.json` uses the `radix-vega` style. Do not change that preset on its own, because the generated imports would stop matching, and never mix two primitive libraries in one component.
 

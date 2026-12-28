@@ -142,11 +142,8 @@ export type Database = {
       email_logs: {
         Row: {
           created_at: string;
-          error_message: string | null;
           id: number;
-          metadata: Json | null;
           provider_id: string | null;
-          status: string;
           subject: string;
           template: string;
           to_email: string;
@@ -155,11 +152,8 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           created_at?: string;
-          error_message?: string | null;
           id?: never;
-          metadata?: Json | null;
           provider_id?: string | null;
-          status?: string;
           subject: string;
           template: string;
           to_email: string;
@@ -167,11 +161,8 @@ export type Database = {
         };
         Update: {
           created_at?: string;
-          error_message?: string | null;
           id?: never;
-          metadata?: Json | null;
           provider_id?: string | null;
-          status?: string;
           subject?: string;
           template?: string;
           to_email?: string;
@@ -310,8 +301,9 @@ export type Database = {
           organization_id: string;
           revoked_at: string | null;
           can_be_used: boolean | null;
+          is_open: boolean | null;
         };
-        ComputedFields: "can_be_used";
+        ComputedFields: "can_be_used" | "is_open";
         Insert: {
           accepted_at?: string | null;
           code_hash: string;
@@ -637,7 +629,6 @@ export type Database = {
       };
       user_consents: {
         Row: {
-          accepted: boolean;
           created_at: string;
           created_by: string | null;
           document_type: string;
@@ -649,7 +640,6 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
-          accepted?: boolean;
           created_at?: string;
           created_by?: string | null;
           document_type: string;
@@ -660,7 +650,6 @@ export type Database = {
           user_id?: string | null;
         };
         Update: {
-          accepted?: boolean;
           created_at?: string;
           created_by?: string | null;
           document_type?: string;
@@ -698,7 +687,6 @@ export type Database = {
           file_name: string;
           file_size: number;
           id: string;
-          is_confirmed: boolean;
           mime_type: string;
           storage_path: string;
           updated_at: string;
@@ -716,7 +704,6 @@ export type Database = {
           file_name: string;
           file_size: number;
           id?: string;
-          is_confirmed?: boolean;
           mime_type: string;
           storage_path: string;
           updated_at?: string;
@@ -733,7 +720,6 @@ export type Database = {
           file_name?: string;
           file_size?: number;
           id?: string;
-          is_confirmed?: boolean;
           mime_type?: string;
           storage_path?: string;
           updated_at?: string;
@@ -776,6 +762,7 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      active_admin_ids: { Args: Record<PropertyKey, never>; Returns: string[] };
       admin_update_user_profile: {
         Args: {
           p_avatar_url?: string;
@@ -790,7 +777,12 @@ export type Database = {
       answer_my_invitation: { Args: { p_accept: boolean; p_code: string }; Returns: string };
       assert_internal_role: { Args: { p_allow_direct?: boolean }; Returns: undefined };
       assert_profile_fields: {
-        Args: { p_avatar_url: string; p_first_name: string; p_last_name: string };
+        Args: {
+          p_avatar_url: string;
+          p_first_name: string;
+          p_last_name: string;
+          p_user_id: string;
+        };
         Returns: undefined;
       };
       can_be_used: {
@@ -867,21 +859,6 @@ export type Database = {
           value_type: string;
         }[];
       };
-      get_client_callable_functions: {
-        Args: Record<PropertyKey, never>;
-        Returns: {
-          function_name: string;
-          grantee: string;
-        }[];
-      };
-      get_client_table_privileges: {
-        Args: Record<PropertyKey, never>;
-        Returns: {
-          grantee: string;
-          privilege: string;
-          table_name: string;
-        }[];
-      };
       get_leftover_uploads: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -895,7 +872,6 @@ export type Database = {
       get_my_organizations: { Args: Record<PropertyKey, never>; Returns: Json };
       get_my_profile: { Args: Record<PropertyKey, never>; Returns: Json };
       get_notification_flag: { Args: { p_key: string }; Returns: boolean };
-      get_notification_flags: { Args: Record<PropertyKey, never>; Returns: Json };
       get_organization_invitations: { Args: { p_org_id: string }; Returns: Json };
       get_organization_members: {
         Args: { p_org_id: string; p_page?: number; p_page_size?: number; p_search?: string };
@@ -912,12 +888,6 @@ export type Database = {
         }[];
       };
       get_supabase_login_subject: { Args: { p_user_id: string }; Returns: string };
-      get_tables_without_rls: {
-        Args: Record<PropertyKey, never>;
-        Returns: {
-          table_name: string;
-        }[];
-      };
       has_other_active_owner: { Args: { p_org_id: string; p_user_id: string }; Returns: boolean };
       has_visible_text: { Args: { p_html: string }; Returns: boolean };
       has_welcome_email: { Args: { p_user_id: string }; Returns: boolean };
@@ -927,9 +897,17 @@ export type Database = {
         Returns: Json;
       };
       is_active_admin: { Args: { p_user_id: string }; Returns: boolean };
-      is_active_user: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_last_active_admin: { Args: { p_user_id: string }; Returns: boolean };
+      is_open: {
+        Args: {
+          p_invitation: Omit<
+            Database["public"]["Tables"]["organization_invitations"]["Row"],
+            Database["public"]["Tables"]["organization_invitations"]["ComputedFields"]
+          >;
+        };
+        Returns: boolean;
+      };
       is_org_admin: { Args: { p_org_id: string }; Returns: boolean };
       lock_organization_as_manager: { Args: { p_org_id: string }; Returns: string };
       lock_organization_as_member: { Args: { p_org_id: string }; Returns: string };
@@ -948,10 +926,7 @@ export type Database = {
       };
       log_email: {
         Args: {
-          p_error_message?: string;
-          p_metadata?: Json;
           p_provider_id?: string;
-          p_status?: string;
           p_subject: string;
           p_template: string;
           p_to_email: string;
@@ -1031,6 +1006,7 @@ export type Database = {
       };
       remove_organization_member: { Args: { p_org_id: string; p_user_id: string }; Returns: Json };
       require_active_user: { Args: Record<PropertyKey, never>; Returns: string };
+      require_admin: { Args: Record<PropertyKey, never>; Returns: string };
       revoke_organization_invitation: {
         Args: { p_invitation_id: string; p_org_id: string };
         Returns: undefined;
@@ -1052,29 +1028,6 @@ export type Database = {
           p_theme_preference?: string;
         };
         Returns: Json;
-      };
-      update_notification_flag: {
-        Args: { p_key: string; p_value: boolean };
-        Returns: {
-          created_at: string;
-          created_by: string | null;
-          deleted_at: string | null;
-          deleted_by: string | null;
-          description: string | null;
-          id: string;
-          is_public: boolean;
-          key: string;
-          updated_at: string;
-          updated_by: string | null;
-          value: NonNullable<Json>;
-          value_type: string;
-        };
-        SetofOptions: {
-          from: "*";
-          to: "app_settings";
-          isOneToOne: true;
-          isSetofReturn: false;
-        };
       };
       update_organization_name: {
         Args: { p_expected_updated_at: string; p_name: string; p_org_id: string };

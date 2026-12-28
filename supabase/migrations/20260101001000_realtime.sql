@@ -71,7 +71,7 @@ AS $$
   UNION
   SELECT person.id, false
   FROM (
-    SELECT id FROM public.profiles WHERE app_role = 'admin'
+    SELECT id FROM public.active_admin_ids() id
     UNION
     SELECT colleague.user_id
     FROM unnest(p_changed) changed
@@ -83,7 +83,7 @@ AS $$
     FROM unnest(p_changed) changed
     JOIN public.organization_invitations i ON i.invited_by = changed.id
     JOIN public.profiles invited ON invited.email = i.email
-    WHERE i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now()
+    WHERE public.is_open(i)
     UNION
     SELECT invited.id
     FROM unnest(p_changed) changed
@@ -91,7 +91,7 @@ AS $$
       ON owner.user_id = changed.id AND owner.org_role = 'owner' AND owner.deleted_at IS NULL
     JOIN public.organization_invitations i ON i.organization_id = owner.organization_id
     JOIN public.profiles invited ON invited.email = i.email
-    WHERE i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now()
+    WHERE public.is_open(i)
   ) recipient
   JOIN public.profiles person ON person.id = recipient.id AND person.is_active AND person.deleted_at IS NULL;
 $$;
@@ -118,7 +118,7 @@ AS $$
     FROM unnest(p_changed) changed
     JOIN public.organization_invitations i ON i.organization_id = changed.id
     JOIN public.profiles invited ON invited.email = i.email
-    WHERE i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now()
+    WHERE public.is_open(i)
   ) recipient
   JOIN public.profiles person ON person.id = recipient.id AND person.is_active AND person.deleted_at IS NULL;
 $$;
@@ -152,7 +152,7 @@ AS $$
       ON i.organization_id = changed.organization_id
      AND (changed.org_role = 'owner' OR i.invited_by = changed.user_id)
     JOIN public.profiles invited ON invited.email = i.email
-    WHERE i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now()
+    WHERE public.is_open(i)
   ) recipient
   JOIN public.profiles person ON person.id = recipient.id AND person.is_active AND person.deleted_at IS NULL;
 $$;
@@ -196,7 +196,7 @@ CREATE FUNCTION public.who_hears_about_app_settings(p_changed public.app_setting
 RETURNS TABLE(person_id uuid, is_public boolean)
 LANGUAGE sql STABLE SET search_path = ''
 AS $$
-  SELECT id, false FROM public.profiles WHERE app_role = 'admin' AND is_active AND deleted_at IS NULL
+  SELECT id, false FROM public.active_admin_ids() id
   UNION
   SELECT NULL, true FROM unnest(p_changed) changed WHERE changed.is_public AND changed.deleted_at IS NULL;
 $$;
@@ -213,7 +213,7 @@ CREATE FUNCTION public.who_hears_about_legal_pages(p_changed public.legal_pages[
 RETURNS TABLE(person_id uuid, is_public boolean)
 LANGUAGE sql STABLE SET search_path = ''
 AS $$
-  SELECT id, false FROM public.profiles WHERE app_role = 'admin' AND is_active AND deleted_at IS NULL
+  SELECT id, false FROM public.active_admin_ids() id
   UNION
   SELECT NULL, true FROM unnest(p_changed) changed WHERE changed.is_published AND changed.deleted_at IS NULL;
 $$;
@@ -230,7 +230,7 @@ CREATE FUNCTION public.who_hears_about_audit_logs(p_changed public.audit_logs[])
 RETURNS TABLE(person_id uuid, is_public boolean)
 LANGUAGE sql STABLE SET search_path = ''
 AS $$
-  SELECT id, false FROM public.profiles WHERE app_role = 'admin' AND is_active AND deleted_at IS NULL;
+  SELECT id, false FROM public.active_admin_ids() id;
 $$;
 COMMENT ON FUNCTION public.who_hears_about_audit_logs(public.audit_logs[]) IS 'App Admins.';
 

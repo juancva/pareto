@@ -122,7 +122,7 @@ const MISTAKES: {
   },
   {
     mistake: "a former App Admin and an outsider hear about the Audit Log",
-    plant: rewrite("who_hears_about_audit_logs", "app_role = 'admin' AND", ""),
+    plant: rewrite("active_admin_ids", "app_role = 'admin' AND", ""),
     during: "the Audit Log only grows",
     stopAfter: 1,
     objection: "formerAdmin heard about INSERT on audit_logs and must not",

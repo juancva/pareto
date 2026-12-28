@@ -2,7 +2,7 @@ import "server-only";
 
 import { logError } from "@/lib/logging";
 import { getClientIp } from "@/lib/security/client-ip";
-import { checkRateLimit } from "@/lib/security/rate-limit";
+import { checkRateLimit } from "../../../../supabase/functions/_shared/rate-limit.ts";
 
 const VISITOR_LOG_LIMIT = { maxRequests: 20, windowSeconds: 60 };
 

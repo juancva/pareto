@@ -4,7 +4,7 @@ import { errorDetail } from "@repo/db/errors";
 import { createServiceClient } from "@/lib/supabase/service";
 import { reportError } from "@/lib/observability";
 import { keepServerAliveUntil } from "@/lib/logging/keep-server-alive";
-import { checkRateLimit } from "@/lib/security/rate-limit";
+import { checkRateLimit } from "../../../../supabase/functions/_shared/rate-limit.ts";
 import { sanitize, scrubMessage } from "@/lib/logging/sanitizer";
 import type { AuditEventPayload } from "@repo/types";
 

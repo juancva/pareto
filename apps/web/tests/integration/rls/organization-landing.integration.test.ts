@@ -33,7 +33,8 @@ describe.skipIf(!RUN)("the organization a person lands on (integration)", () => 
   let userId: string;
 
   beforeEach(async () => {
-    const person = await createSignedInPerson(service, "landing", { first_name: "Ada" });
+    const person = await createSignedInPerson(service, "landing");
+    await service.from("profiles").update({ first_name: "Ada" }).eq("id", person.id);
     client = person.client;
     userId = person.id;
     userIds.push(userId);

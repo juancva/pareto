@@ -3,6 +3,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { ownOrganizationId, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { runSqlLocally } from "@/tests/utils/run-sql";
 import { createSignedInPerson } from "@/tests/utils/test-person";
 import { suiteAddress } from "../../utils/suite-address";
 
@@ -63,7 +64,6 @@ const FUNCTIONS: Record<string, Row> = {
   get_my_actor_id: { allowed: SIGNED_IN },
   get_my_organizations: { allowed: SIGNED_IN },
   get_my_profile: { allowed: SIGNED_IN },
-  get_notification_flags: { allowed: ADMIN },
   get_organization_members: {
     allowed: ["member", "orgOwner"],
     args: ({ orgId }) => ({ p_org_id: orgId }),
@@ -81,7 +81,6 @@ const FUNCTIONS: Record<string, Row> = {
   },
   get_my_invitation: { allowed: ACTIVE, args: () => ({ p_code: "unknown" }) },
   answer_my_invitation: { allowed: ACTIVE, args: () => ({ p_code: "unknown", p_accept: true }) },
-  is_active_user: { allowed: SIGNED_IN },
   is_admin: { allowed: SIGNED_IN },
   is_org_admin: { allowed: SIGNED_IN, args: ({ orgId }) => ({ p_org_id: orgId }) },
   my_memberships: { allowed: SIGNED_IN },
@@ -106,10 +105,6 @@ const FUNCTIONS: Record<string, Row> = {
   update_organization_name: {
     allowed: ORG_OWNER,
     args: ({ orgId }) => ({ p_org_id: orgId, p_name: "x", p_expected_updated_at: LONG_AGO }),
-  },
-  update_notification_flag: {
-    allowed: ADMIN,
-    args: () => ({ p_key: "unknown", p_value: true }),
   },
   update_user_app_role: {
     allowed: ADMIN,
@@ -177,13 +172,13 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
     return DENIED_CODES.includes(error?.code ?? "");
   }
 
-  it("has a row for every callable function, granted to the roles its row needs", async () => {
-    const { data, error } = await service.rpc("get_client_callable_functions");
-    expect(error).toBeNull();
-    const callableBy = (grantee: string) =>
-      (data as { function_name: string; grantee: string }[])
-        .filter((row) => row.grantee === grantee)
-        .map((row) => row.function_name)
+  it("has a row for every callable function, granted to the roles its row needs", () => {
+    const callableBy = (role: string) =>
+      runSqlLocally(`
+        select proname from pg_proc
+        where pronamespace = 'public'::regnamespace and has_function_privilege('${role}', oid, 'EXECUTE')
+      `)
+        .split("\n")
         .sort();
 
     const names = Object.keys(FUNCTIONS).sort();
@@ -205,7 +200,7 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
 
   it("answers false or empty to a deactivated admin and owner", async () => {
     const { deactivated } = clients;
-    expect((await deactivated.rpc("is_active_user")).data).toBe(false);
+    expect((await deactivated.rpc("get_my_actor_id")).data).toBeNull();
     expect((await deactivated.rpc("is_admin")).data).toBe(false);
     expect((await deactivated.rpc("is_org_admin", { p_org_id: fixture.orgId })).data).toBe(false);
     expect((await deactivated.rpc("my_memberships")).data).toEqual([]);

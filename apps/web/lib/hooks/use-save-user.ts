@@ -6,13 +6,17 @@ import { createClient } from "@repo/db";
 import { adminUsersQueryOptions, type AdminUser } from "@repo/hooks";
 import type { AdminEditUserInput } from "@repo/validators";
 import { uploadAvatar } from "@repo/storage";
+import {
+  loadAdminUsersSearchParams,
+  toAdminUsersParams,
+} from "@/app/(app)/admin/users/search-params";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { savePartsInOrder, type PartsFailure, type SavePart } from "@/lib/errors/save-parts";
 import { useAdminUpdateEmail, useAdminUpdateProfile } from "@/lib/hooks/use-admin-update-user";
 import { useUpdateUserRole } from "@/lib/hooks/use-admin-users";
+import type { StagedAvatar } from "@/lib/hooks/use-staged-avatar";
 import { makeNextReadFresh, saveWithAvatar } from "@/lib/storage/save-with-avatar";
 
-export type AvatarChange = { kind: "none" } | { kind: "remove" } | { kind: "upload"; file: File };
 export type UserPart = "profile" | "role" | "email";
 
 export function valuesOf(user: AdminUser): AdminEditUserInput {
@@ -35,18 +39,18 @@ function changedNames(saved: AdminEditUserInput, typed: AdminEditUserInput) {
 export function changedParts(
   saved: AdminEditUserInput,
   typed: AdminEditUserInput,
-  avatar: AvatarChange,
+  avatar: StagedAvatar,
 ): UserPart[] {
   const nameChanged = Object.keys(changedNames(saved, typed)).length > 0;
   return [
-    ...(nameChanged || avatar.kind !== "none" ? (["profile"] as const) : []),
+    ...(nameChanged || avatar.kind !== "unchanged" ? (["profile"] as const) : []),
     ...(typed.appRole !== saved.appRole ? (["role"] as const) : []),
     ...(typed.email !== saved.email ? (["email"] as const) : []),
   ];
 }
 
-export function isPromotionWithNewEmail(saved: AdminEditUserInput, typed: AdminEditUserInput) {
-  return typed.appRole === "admin" && saved.appRole !== "admin" && typed.email !== saved.email;
+export function isNewEmailOfAdmin(saved: AdminEditUserInput, typed: AdminEditUserInput) {
+  return typed.appRole === "admin" && typed.email !== saved.email;
 }
 
 function useUpdatesInSequence({ id: userId, updatedAt }: AdminUser) {
@@ -80,7 +84,8 @@ export function useSaveUser(user: AdminUser) {
   const claimProfile = () => saveProfile({});
 
   async function readProfile() {
-    const search = adminUsersQueryOptions(createClient(), { search: user.publicId });
+    const onlyThisUser = loadAdminUsersSearchParams({ search: user.publicId });
+    const search = adminUsersQueryOptions(createClient(), toAdminUsersParams(onlyThisUser));
     await makeNextReadFresh(queryClient, search.queryKey);
     const { users } = await queryClient.fetchQuery(search);
     return users.find(({ id }) => id === user.id);
@@ -93,11 +98,11 @@ export function useSaveUser(user: AdminUser) {
     });
   }
 
-  async function saveInOrder(values: AdminEditUserInput, avatar: AvatarChange) {
+  async function saveInOrder(values: AdminEditUserInput, avatar: StagedAvatar) {
     const { appRole, email } = values;
     const changed = changedParts(savedRef.current, values, avatar);
-    const avatarUrl = avatar.kind === "upload" ? await replacePhoto(avatar.file) : undefined;
-    const clearAvatar = avatar.kind === "remove";
+    const avatarUrl = avatar.kind === "new" ? await replacePhoto(avatar.file) : undefined;
+    const clearAvatar = avatar.kind === "removed";
 
     const parts: SavePart<UserPart>[] = [
       {
@@ -130,7 +135,7 @@ export function useSaveUser(user: AdminUser) {
     for (const { key } of failure?.saved ?? []) Object.assign(savedRef.current, valuesByPart[key]);
   }
 
-  async function saveUser(values: AdminEditUserInput, avatar: AvatarChange) {
+  async function saveUser(values: AdminEditUserInput, avatar: StagedAvatar) {
     setIsSaving(true);
     try {
       return await saveInOrder(values, avatar);

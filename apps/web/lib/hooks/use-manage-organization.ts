@@ -19,7 +19,7 @@ type OnDone<Input> = (input: Input) => void;
 
 interface OrganizationChange<Input> {
   mutationFn: (input: Input) => Promise<unknown>;
-  onDone: OnDone<Input>;
+  onDone?: OnDone<Input>;
 }
 
 function useOrganizationChange<Input>(
@@ -30,7 +30,7 @@ function useOrganizationChange<Input>(
 
   return useMutation({
     mutationFn,
-    onSuccess: (_reply, input) => onDone(input),
+    onSuccess: (_reply, input) => onDone?.(input),
     onSettled: () => queryClient.invalidateQueries({ queryKey: organizationKeys.all }),
     onError: (error) => reportFailure(`organization.${source}`, error),
   });
@@ -41,9 +41,9 @@ interface Rename {
   expectedUpdatedAt: string;
 }
 
-export const useRenameOrganization = (organizationId: string, onDone: OnDone<Rename>) =>
+export const useRenameOrganization = (organizationId: string) =>
   useOrganizationChange("rename", {
-    mutationFn: ({ name, expectedUpdatedAt }) =>
+    mutationFn: ({ name, expectedUpdatedAt }: Rename) =>
       succeed(
         createClient().rpc("update_organization_name", {
           p_org_id: organizationId,
@@ -51,7 +51,6 @@ export const useRenameOrganization = (organizationId: string, onDone: OnDone<Ren
           p_expected_updated_at: expectedUpdatedAt,
         }),
       ),
-    onDone,
   });
 
 interface RoleChange {

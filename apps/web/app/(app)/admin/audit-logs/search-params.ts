@@ -1,10 +1,6 @@
-import {
-  parseAsString,
-  parseAsInteger,
-  parseAsIsoDateTime,
-  type inferParserType,
-} from "nuqs/server";
-import { ADMIN_AUDIT_LOGS_DEFAULT_PAGE_SIZE, type AuditLogParams } from "@repo/hooks";
+import { parseAsString, parseAsIsoDateTime, type inferParserType } from "nuqs/server";
+import type { AuditLogParams } from "@repo/hooks";
+import { parseAsPageSize } from "@/lib/data-table/page-size";
 
 export const adminAuditLogsSearchParams = {
   search: parseAsString,
@@ -12,7 +8,7 @@ export const adminAuditLogsSearchParams = {
   "entity-type": parseAsString,
   "date-from": parseAsIsoDateTime,
   "date-to": parseAsIsoDateTime,
-  "page-size": parseAsInteger.withDefault(ADMIN_AUDIT_LOGS_DEFAULT_PAGE_SIZE),
+  "page-size": parseAsPageSize,
 };
 
 type AdminAuditLogsUrlState = inferParserType<typeof adminAuditLogsSearchParams>;

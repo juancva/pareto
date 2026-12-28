@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
 
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { toast } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,12 +16,12 @@ import {
 } from "@/components/ui/alert-dialog";
 
 type Props = {
-  title: string;
-  description: string;
   link: string;
+  email: string;
+  emailOnRow: string;
 };
 
-export function RecoveryLinkView({ title, description, link }: Props) {
+export function RecoveryLinkView({ link, email, emailOnRow }: Props) {
   const [copied, setCopied] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
 
@@ -45,9 +46,20 @@ export function RecoveryLinkView({ title, description, link }: Props) {
         {copied ? "Link copied to clipboard" : ""}
       </span>
       <AlertDialogHeader>
-        <AlertDialogTitle>{title}</AlertDialogTitle>
-        <AlertDialogDescription>{description}</AlertDialogDescription>
+        <AlertDialogTitle>Reset password link</AlertDialogTitle>
+        <AlertDialogDescription>
+          Copy this link and send it securely to{" "}
+          <span className="text-foreground font-medium">{email}</span>. It expires in 60 minutes.
+        </AlertDialogDescription>
       </AlertDialogHeader>
+      {email !== emailOnRow && (
+        <Alert variant="destructive">
+          <AlertDescription>
+            This user&apos;s email changed from {emailOnRow} to {email}. Do not send the link to the
+            old address.
+          </AlertDescription>
+        </Alert>
+      )}
       <div className="flex items-center gap-2">
         <Input
           readOnly

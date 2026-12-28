@@ -9,15 +9,7 @@ How to set email up and what the provider does not tell you. How the code is bui
 
 ## Limits
 
-Checked in 2026-06. Look at [resend.com/pricing](https://resend.com/pricing) again before you rely on them.
-
-| Limit (free plan)    | Value                                              |
-| -------------------- | -------------------------------------------------- |
-| Emails               | 100 per day, 3,000 per month                       |
-| Verified domains     | 1                                                  |
-| Log retention        | 30 days                                            |
-| API requests         | 5 per second per team, then 429 with `retry-after` |
-| Recipients per email | 50                                                 |
+Resend limits the emails of each day and month, the domains and the requests per second of each plan: [resend.com/pricing](https://resend.com/pricing).
 
 Supabase has its own limits, in `[auth.rate_limit]` and `[auth.email]` of `supabase/config.toml`:
 
@@ -56,11 +48,11 @@ A hosted project does not read these values from the file by itself. Check them 
 
 ## Local and tests
 
-`LOCAL_EMAIL_CAPTURE=true` sends every email to Mailpit (http://127.0.0.1:54324) and none to real people. In `resend` mode every email goes to `EMAIL_REDIRECT_TO`, never to the user. Switch with `pnpm email:mailpit` and `pnpm email:resend`, which change `supabase/functions/.env` and restart Supabase.
+`LOCAL_EMAIL_CAPTURE=true` sends every email to Mailpit, at the address that `pnpm email:status` prints, and none to real people. In `resend` mode every email goes to `EMAIL_REDIRECT_TO`, never to the user. Switch with `pnpm email:mailpit` and `pnpm email:resend`, which change `supabase/functions/.env` and restart Supabase.
 
 **Never set it in production.** The hook would try to reach a local mail server, and every auth email would fail.
 
-- Automated tests read Mailpit: `GET http://127.0.0.1:54324/api/v1/messages`.
+- Automated tests read Mailpit: `/api/v1/messages` at that address.
 - To test real delivery, write to the addresses Resend simulates: `delivered@resend.dev`, `bounced@resend.dev`, `complained@resend.dev`, `suppressed@resend.dev`.
 - With no domain yet, send from `onboarding@resend.dev` to the account owner.
 
@@ -71,7 +63,7 @@ A hosted project does not read these values from the file by itself. Check them 
 | Log says `RESEND_API_KEY is not set`                | The key is missing in the function secrets, so nothing was sent                               |
 | Log says `Nothing was sent: outside production`     | `ENV=production` is missing in production, or `EMAIL_REDIRECT_TO` anywhere else               |
 | Success, but nothing arrives                        | The domain is not verified, or it is in spam. The first mail to a new inbox often is          |
-| Links open port 54321 or the wrong site             | `NEXT_PUBLIC_SITE_URL` in the function secrets                                                |
+| Links open a local address or the wrong site        | `NEXT_PUBLIC_SITE_URL` in the function secrets                                                |
 | A change in `supabase/functions/.env` has no effect | The local functions read it only at start: `supabase stop && pnpm dev:start`                  |
 | Sign up fails with a hook error                     | The function returned an error, and Supabase has no fallback. Read its logs                   |
 | Auth emails arrive, the welcome email does not      | `send-welcome-email` is not deployed, or `ALLOWED_ORIGINS` is missing in the function secrets |

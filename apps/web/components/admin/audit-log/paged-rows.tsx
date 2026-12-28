@@ -60,6 +60,7 @@ export function AuditLogPagedRows({ params, filterState }: AuditLogPagedRowsProp
               onGoToFirst={beforeChange(pages.goToFirst)}
               currentCount={data.data.length}
               totalCount={data.totalCount ?? pages.totalCount}
+              isTotalEstimated={!hasActiveFilters}
               pageSize={filters["page-size"]}
               onPageSizeChange={changePageSize}
             />

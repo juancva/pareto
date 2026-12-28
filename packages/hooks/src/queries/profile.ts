@@ -2,7 +2,7 @@ import { z } from "zod/v4";
 import type { DbClient } from "@repo/db/types";
 import { parseReply } from "@repo/db/parse-reply";
 import { getPublicStorageUrl, STORAGE_BUCKETS } from "@repo/db/storage";
-import { APP_ROLES, type AppRole, type ThemePreference, type UserProfile } from "@repo/types/auth";
+import { APP_ROLES, type UserProfile } from "@repo/types/auth";
 
 import { CACHE_TIERS } from "../query-config";
 import { liveQueryOptions } from "../reads/live-query";
@@ -10,20 +10,6 @@ import { liveQueryOptions } from "../reads/live-query";
 export const profileKeys = {
   mine: () => ["profile", "mine"] as const,
 };
-
-interface Profile {
-  id: string;
-  email: string;
-  firstName: string | null;
-  lastName: string | null;
-  avatarUrl: string | null;
-  themePreference: ThemePreference;
-  appRole: AppRole;
-  isActive: boolean;
-  deactivatedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
 
 export const profileSchema: z.ZodType<UserProfile> = z.object({
   id: z.string(),
@@ -39,7 +25,7 @@ export const profileSchema: z.ZodType<UserProfile> = z.object({
   updated_at: z.string(),
 });
 
-export function toProfile(raw: UserProfile, supabase: DbClient): Profile {
+export function toProfile(raw: UserProfile, supabase: DbClient) {
   return {
     id: raw.id,
     email: raw.email,
@@ -57,6 +43,8 @@ export function toProfile(raw: UserProfile, supabase: DbClient): Profile {
   };
 }
 
+export type Profile = ReturnType<typeof toProfile>;
+
 export function profileQueryOptions(client: DbClient) {
   return liveQueryOptions(client, {
     read: "get_my_profile",
@@ -66,5 +54,3 @@ export function profileQueryOptions(client: DbClient) {
       reply ? toProfile(parseReply(profileSchema, reply, "get_my_profile"), client) : null,
   });
 }
-
-export type { Profile };

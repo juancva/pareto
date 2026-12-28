@@ -5,7 +5,7 @@ import { errorText, toAppError } from "@repo/db/errors";
 import type { MyOrganization, OrganizationMember } from "@repo/hooks";
 import type { OrgRole } from "@repo/types/auth";
 
-import { ConflictDialog } from "@/components/admin/conflict-dialog";
+import { ConflictDialog } from "@/components/conflict-dialog";
 import { FormAlert } from "@/components/form-alert";
 import { RolePicker } from "@/components/organizations/role-picker";
 import { Button } from "@/components/ui/button";

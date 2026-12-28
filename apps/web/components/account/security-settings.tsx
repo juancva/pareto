@@ -1,12 +1,34 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { ERROR_TEXT, errorText } from "@repo/db/errors";
+import { useProfile } from "@repo/hooks";
+import { SecurityTabSkeleton } from "@/components/account/account-page-skeleton";
 import { ChangeEmailDialog } from "@/components/account/change-email-dialog";
 import { ChangePasswordDialog } from "@/components/account/change-password-dialog";
+import { ErrorState } from "@/components/error-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useIsHydrated } from "@/lib/hooks/use-is-hydrated";
 
-export function SecuritySettings({ email }: { email: string }) {
+export function SecuritySettings() {
+  const { data: profile, isPending, error, refetch } = useProfile();
+  const isHydrated = useIsHydrated();
+
+  if (!isHydrated || isPending) return <SecurityTabSkeleton />;
+  if (!profile) {
+    return (
+      <ErrorState
+        title="Could not load your profile"
+        description={error ? errorText(error) : ERROR_TEXT.not_found}
+        onRetry={() => refetch()}
+      />
+    );
+  }
+  return <Credentials email={profile.email} />;
+}
+
+function Credentials({ email }: { email: string }) {
   const [openDialog, setOpenDialog] = useState<"password" | "email" | null>(null);
 
   return (

@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { Eye, History, Loader2 } from "lucide-react";
 import { errorText, toAppError } from "@repo/db/errors";
-import { ConflictDialog } from "@/components/admin/conflict-dialog";
+import { ConflictDialog } from "@/components/conflict-dialog";
 import { FormAlert } from "@/components/form-alert";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { Button } from "@/components/ui/button";
@@ -74,7 +74,6 @@ function useLegalPageForm({ slug, initialContent, updatedAt, onSave }: LegalPage
         slug,
         title,
         contentHtml: content,
-        isPublished: true,
         expectedUpdatedAt,
       });
       draft.markSaved({ content, updatedAt: saved.updatedAt });

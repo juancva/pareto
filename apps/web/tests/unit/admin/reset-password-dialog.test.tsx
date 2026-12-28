@@ -73,4 +73,19 @@ describe("ResetPasswordDialog", () => {
     expect(onClose).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["the address on the row", USER.email, false],
+    ["another address, after the email changed", "maria.new@example.test", true],
+  ])("says whose link it is when it belongs to %s", async (_case, email, isWarned) => {
+    mockLink.mockResolvedValue(actionOk({ actionLink: "https://example.test/confirm", email }));
+    openDialog();
+    fireEvent.click(button("Get reset link"));
+
+    await screen.findByLabelText("Recovery link");
+    expect(screen.getByRole("alertdialog")).toHaveAccessibleDescription(new RegExp(email));
+    const warning = screen.queryByRole("alert");
+    expect(warning !== null).toBe(isWarned);
+    if (warning) expect(warning).toHaveTextContent(`from ${USER.email} to ${email}`);
+  });
 });

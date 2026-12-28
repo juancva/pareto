@@ -20,7 +20,8 @@ function readUploadRequest({ body, fail }: UserCall): UploadRequest | Response {
   if (typeof mimeType !== "string" || !Object.hasOwn(MIME_EXTENSIONS, mimeType)) {
     return fail("invalid_mime", "This file type is not allowed.", 400);
   }
-  if (typeof fileSize !== "number" || fileSize <= 0 || fileSize > FILE_UPLOAD_MAX_SIZE_BYTES) {
+  const isWholeNumber = typeof fileSize === "number" && Number.isSafeInteger(fileSize);
+  if (!isWholeNumber || fileSize <= 0 || fileSize > FILE_UPLOAD_MAX_SIZE_BYTES) {
     const maxMb = Math.round(FILE_UPLOAD_MAX_SIZE_BYTES / BYTES_PER_MB);
     return fail("invalid_size", `File size must be between 1 byte and ${maxMb} MB.`, 400);
   }

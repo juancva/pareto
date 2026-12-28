@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { User } from "@supabase/supabase-js";
 import {
   open,
@@ -23,28 +23,10 @@ const E2E_TEST_TIMEOUT_MS = 90_000;
 
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-async function assertAppReachable(): Promise<void> {
-  try {
-    const res = await fetch(APP_URL, { method: "HEAD" });
-    if (!res.ok && res.status !== 405) {
-      throw new Error(`HEAD ${APP_URL} returned ${res.status}`);
-    }
-  } catch (err) {
-    throw new Error(
-      `Dev server not reachable at ${APP_URL}. Run \`pnpm dev\` and retry.\n` +
-        `Underlying error: ${(err as Error).message}`,
-    );
-  }
-}
-
 describe.skipIf(!RUN)("Signup direct-entry E2E (zero-friction default)", () => {
   let createdUserId: string | null = null;
 
   const adminClient = createAdminClient();
-
-  beforeAll(async () => {
-    await assertAppReachable();
-  });
 
   beforeEach(() => {
     createdUserId = null;

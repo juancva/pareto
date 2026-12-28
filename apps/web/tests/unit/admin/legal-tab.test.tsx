@@ -42,11 +42,7 @@ const page = (contentHtml: string, updatedAt: string) => ({
   slug: "terms",
   title: "Terms of service",
   content_html: contentHtml,
-  is_published: true,
-  published_at: null,
   updated_at: updatedAt,
-  updated_by: null,
-  updated_by_name: null,
 });
 
 beforeEach(() => vi.clearAllMocks());
@@ -148,7 +144,6 @@ it("publishes the first text of a page that did not exist", async () => {
       slug: "terms",
       title: "Terms of service",
       contentHtml: "<p>first</p>",
-      isPublished: true,
       expectedUpdatedAt: null,
     }),
   );

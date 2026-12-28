@@ -3,7 +3,7 @@
 import * as React from "react";
 
 import { HorizontalOverflowHint } from "@/components/horizontal-overflow-hint";
-import { useHorizontalOverflow } from "@/hooks/use-horizontal-overflow";
+import { useHorizontalOverflow } from "@/lib/hooks/use-horizontal-overflow";
 import { cn } from "@repo/utils";
 
 function Table({

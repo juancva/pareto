@@ -13,11 +13,7 @@ import {
   DEFAULT_ADMIN_SETTINGS_TAB,
   isAdminSettingsTab,
 } from "@/lib/routes";
-import {
-  appSettingsQueryOptions,
-  legalPagesQueryOptions,
-  notificationFlagsQueryOptions,
-} from "@repo/hooks";
+import { appSettingsQueryOptions, legalPagesQueryOptions } from "@repo/hooks";
 
 const DESCRIPTION = "Manage the app name, sign-in methods, notifications and legal pages.";
 
@@ -36,9 +32,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function AdminSettingsPage({ params }: PageProps) {
   await requireRole("admin");
 
-  const tab = (await params).tab?.[0];
+  const [tab, ...rest] = (await params).tab ?? [];
   if (!tab) redirect(`${ADMIN_ROUTES.settings}/${DEFAULT_ADMIN_SETTINGS_TAB}`);
-  if (!isAdminSettingsTab(tab)) notFound();
+  if (!isAdminSettingsTab(tab) || rest.length > 0) notFound();
 
   const queryClient = getQueryClient();
   const supabase = await createClient();
@@ -46,7 +42,7 @@ export default async function AdminSettingsPage({ params }: PageProps) {
   const prefetch = {
     general: () => queryClient.prefetchQuery(appSettingsQueryOptions(supabase)),
     legal: () => queryClient.prefetchQuery(legalPagesQueryOptions(supabase)),
-    notifications: () => queryClient.prefetchQuery(notificationFlagsQueryOptions(supabase)),
+    notifications: () => queryClient.prefetchQuery(appSettingsQueryOptions(supabase)),
   };
   const [{ appName }] = await Promise.all([getPublicAppSettings(), prefetch[tab]()]);
 

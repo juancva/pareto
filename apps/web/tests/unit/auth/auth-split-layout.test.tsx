@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 
 vi.mock("@/lib/settings/get-public-app-settings", () => ({
@@ -8,13 +8,10 @@ vi.mock("@/components/app-logo", () => ({ AppLogo: () => <svg aria-hidden="true"
 
 import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 
-describe("AuthSplitLayout logo link (WQ2 / WCAG 2.5.3)", () => {
-  it("logo links expose the visible brand text as their accessible name (no aria-label mismatch)", async () => {
-    const ui = await AuthSplitLayout({ children: <div>form</div> });
-    render(ui);
+it("names the logo links with the brand text that people see", async () => {
+  render(await AuthSplitLayout({ children: <div>form</div> }));
 
-    const homeLinks = screen.getAllByRole("link", { name: /pareto/i });
-    expect(homeLinks.length).toBeGreaterThan(0);
-    expect(screen.queryByRole("link", { name: /go to homepage/i })).toBeNull();
-  });
+  const names = screen.getAllByRole("link").map((link) => link.textContent);
+  expect(names).toEqual(["Pareto", "Pareto"]);
+  expect(screen.getAllByRole("link", { name: "Pareto" })).toHaveLength(2);
 });

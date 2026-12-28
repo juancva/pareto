@@ -47,9 +47,9 @@ AS $$
   SELECT m.organization_id, m.org_role
   FROM public.organization_members m
   JOIN public.organizations o ON o.id = m.organization_id AND o.deleted_at IS NULL
+  JOIN public.profiles p ON p.id = m.user_id AND p.is_active
   WHERE m.user_id = (SELECT public.get_my_actor_id())
     AND m.deleted_at IS NULL
-    AND (SELECT public.is_active_user())
 $$;
 COMMENT ON FUNCTION public.my_memberships() IS 'The caller''s current Memberships, or none for a deactivated person. The only place that decides access to an Organization. A policy uses organization_id IN (SELECT organization_id FROM public.my_memberships()), which runs once per query and not once per row.';
 GRANT EXECUTE ON FUNCTION public.my_memberships() TO authenticated, service_role;
@@ -175,9 +175,7 @@ BEGIN
     FROM public.organization_members mine
     CROSS JOIN LATERAL (
       SELECT count(*) AS members,
-             count(*) FILTER (WHERE p.is_active) AS active_members,
-             count(*) FILTER (WHERE p.is_active AND m.org_role = 'owner'
-               AND identity_private.usable_supabase_subject(p.id) IS NOT NULL) AS active_owners
+             count(*) FILTER (WHERE p.is_active) AS active_members
       FROM public.organization_members m
       JOIN public.profiles p ON p.id = m.user_id AND p.deleted_at IS NULL
       WHERE m.organization_id = mine.organization_id
@@ -187,7 +185,7 @@ BEGIN
     WHERE mine.user_id = OLD.id
       AND mine.org_role = 'owner'
       AND mine.deleted_at IS NULL
-      AND others.active_owners = 0
+      AND NOT public.has_other_active_owner(mine.organization_id, OLD.id)
       AND (
         (OLD.is_active AND others.active_members > 0)
         OR (v_goes_for_good AND others.members > 0)
@@ -372,6 +370,7 @@ DECLARE
   v_members  json;
   v_max_page int;
   v_pattern  text := public.search_pattern(p_search);
+  v_manages  boolean := public.is_org_admin(p_org_id);
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.my_memberships() WHERE organization_id = p_org_id) THEN
     RAISE EXCEPTION 'Access denied'
@@ -388,7 +387,7 @@ BEGIN
     WHERE m.organization_id = p_org_id
       AND m.deleted_at IS NULL
       AND pr.deleted_at IS NULL
-      AND pr.is_active
+      AND (pr.is_active OR v_manages)
       AND (
         v_pattern IS NULL
         OR public.immutable_unaccent(pr.first_name) ILIKE v_pattern
@@ -410,7 +409,6 @@ BEGIN
       pr.last_name,
       pr.avatar_url,
       pr.is_active,
-      pr.created_at,
       matching.org_role
     FROM matching
     JOIN public.profiles pr ON pr.id = matching.id
@@ -436,6 +434,7 @@ BEGIN
   );
 END;
 $$;
+COMMENT ON FUNCTION public.get_organization_members(uuid, integer, integer, text) IS 'Only who manages the Organization sees its deactivated Members: their Membership comes back with them, so it can be removed before.';
 GRANT EXECUTE ON FUNCTION public.get_organization_members(uuid, integer, integer, text) TO authenticated, service_role;
 
 CREATE FUNCTION public.update_member_role(p_user_id uuid, p_new_role text, p_org_id uuid, p_expected_role text)
@@ -443,15 +442,11 @@ RETURNS json
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_caller_id   uuid := (SELECT public.get_my_actor_id());
+  v_caller_id   uuid := public.require_active_user();
   v_caller_role text;
   v_may_give    text[];
   v_target_role text;
 BEGIN
-  IF v_caller_id IS NULL THEN
-    RAISE EXCEPTION 'Not authenticated' USING ERRCODE = '28000';
-  END IF;
-
   IF p_new_role IS NULL OR p_new_role <> ALL (public.org_roles_managed_by('owner')) THEN
     RAISE EXCEPTION 'Invalid role: %', p_new_role
       USING ERRCODE = '22023';
@@ -515,15 +510,11 @@ RETURNS json
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_caller_id   uuid := (SELECT public.get_my_actor_id());
-  v_leaves      boolean := p_user_id IS NOT DISTINCT FROM (SELECT public.get_my_actor_id());
+  v_caller_id   uuid := public.require_active_user();
+  v_leaves      boolean := p_user_id IS NOT DISTINCT FROM v_caller_id;
   v_caller_role text;
   v_target_role text;
 BEGIN
-  IF v_caller_id IS NULL THEN
-    RAISE EXCEPTION 'Not authenticated' USING ERRCODE = '28000';
-  END IF;
-
   IF v_leaves THEN
     v_caller_role := public.lock_organization_as_member(p_org_id);
   ELSE

@@ -5,6 +5,7 @@ import { columns } from "@/app/(app)/admin/audit-logs/columns";
 import { ResultsTable } from "@/components/data-table/results-table";
 import { Button } from "@/components/ui/button";
 import { TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { auditActionLabel } from "@/lib/audit/types";
 
 type OnRowOpen = (entry: AuditLogEntry, row: HTMLTableRowElement) => void;
 
@@ -79,7 +80,7 @@ export function AuditLogRowsTable({
             key={row.id}
             className="hover:bg-accent/50 cursor-pointer transition-colors"
             tabIndex={0}
-            aria-label={`View audit log: ${row.original.action}`}
+            aria-label={`View audit log: ${auditActionLabel(row.original.action)}`}
             onClick={(e) => onRowOpen(row.original, e.currentTarget)}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {

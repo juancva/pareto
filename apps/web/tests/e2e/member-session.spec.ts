@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   click,
   close,
@@ -19,19 +19,8 @@ const E2E_TEST_TIMEOUT_MS = 90_000;
 const PROFILE_PATH = "/portal/account/profile";
 const DECLINE_COOKIES = '[aria-label="Cookie consent"] button:first-of-type';
 
-async function assertAppReachable(): Promise<void> {
-  const res = await fetch(APP_URL, { method: "HEAD" });
-  if (!res.ok && res.status !== 405) {
-    throw new Error(`Dev server not reachable at ${APP_URL} (status ${res.status}). Run pnpm dev.`);
-  }
-}
-
 describe.skipIf(!RUN)("Session of a member (E2E)", () => {
   let member: FixtureHandle | null = null;
-
-  beforeAll(async () => {
-    await assertAppReachable();
-  });
 
   beforeEach(async () => {
     member = await provisionOAuthFixture();

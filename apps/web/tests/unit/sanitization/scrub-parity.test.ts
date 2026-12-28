@@ -87,6 +87,12 @@ describe("scrub parity: DB_POLICY vs POSTHOG_POLICY (same dirty payload)", () =>
     expect(ph.nested.entity_id).toBe("[redacted]");
   });
 
+  it("address divergence: DB keeps an IP in free text, PostHog redacts it", () => {
+    const text = "refused 203.0.113.5";
+    expect(scrub(text, DB_POLICY)).toBe(text);
+    expect(scrub(text, POSTHOG_POLICY)).toBe("refused [redacted]");
+  });
+
   it("clean data survives untouched in BOTH sinks", () => {
     for (const out of [db, ph]) {
       expect(out.action).toBe("user.login");

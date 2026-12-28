@@ -41,7 +41,11 @@ function useProfileChange<Input>(
         p_clear_avatar_url: avatarUrl === null,
       });
       if (error) throw toAppError(error);
-      return toProfile(parseReply(profileSchema, data, "update_my_profile"), supabase);
+      const saved = toProfile(parseReply(profileSchema, data, "update_my_profile"), supabase);
+      queryClient.setQueryData(profileQueryOptions(supabase).queryKey, (cached) =>
+        cached?.updatedAt === update.expectedUpdatedAt ? saved : cached,
+      );
+      return saved;
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: profileKeys.mine() }),
   });

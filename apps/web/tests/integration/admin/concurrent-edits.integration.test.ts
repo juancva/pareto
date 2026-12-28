@@ -100,15 +100,18 @@ describe.skipIf(!RUN)("two admins edit the same thing (integration)", () => {
       const profile = await save(first, await openEditForm(first), { p_last_name: "King" });
       expect(profile.data.updated_at).toBe(await openEditForm(first));
 
-      const role = await first.client.rpc("update_user_app_role", {
-        p_user_id: target.userId,
-        p_new_role: "standard",
-        p_expected_updated_at: profile.data.updated_at,
-      });
-      expect(role.data.updated_at).not.toBe(profile.data.updated_at);
+      const changeRole = (p_new_role: string, p_expected_updated_at: string) =>
+        first.client.rpc("update_user_app_role", {
+          p_user_id: target.userId,
+          p_new_role,
+          p_expected_updated_at,
+        });
+      const promoted = await changeRole("admin", profile.data.updated_at);
+      expect(promoted.data.updated_at).not.toBe(profile.data.updated_at);
+      const demoted = await changeRole("standard", promoted.data.updated_at);
 
       expect((await save(first, profile.data.updated_at, {})).error?.code).toBe(CONFLICT);
-      expect((await save(first, role.data.updated_at, {})).error).toBeNull();
+      expect((await save(first, demoted.data.updated_at, {})).error).toBeNull();
     });
 
     it("refuses a role change based on an old version", async () => {

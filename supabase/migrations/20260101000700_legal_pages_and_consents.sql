@@ -129,44 +129,19 @@ CREATE FUNCTION public.get_all_legal_pages()
 RETURNS json
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
-DECLARE
-  v_result json;
 BEGIN
-  IF NOT public.is_admin() THEN
-    RAISE EXCEPTION 'Access denied' USING ERRCODE = '42501';
-  END IF;
+  PERFORM public.require_admin();
 
-  SELECT json_agg(
-    json_build_object(
-      'slug',            lp.slug,
-      'title',           lp.title,
-      'content_html',    lp.content_html,
-      'is_published',    lp.is_published,
-      'published_at',    lp.published_at,
-      'updated_at',      lp.updated_at,
-      'updated_by',      lp.updated_by,
-      'updated_by_name', CASE
-        WHEN lp.updated_by IS NULL THEN NULL::text
-        ELSE COALESCE(
-          (
-            SELECT COALESCE(
-              NULLIF(trim(concat_ws(' ', pr.first_name, pr.last_name)), ''),
-              pr.email
-            )
-            FROM public.profiles pr
-            WHERE pr.id = lp.updated_by
-              AND pr.deleted_at IS NULL
-            LIMIT 1
-          ),
-          'Unknown user'
-        )
-      END
-    ) ORDER BY lp.slug
-  ) INTO v_result
-  FROM public.legal_pages lp
-  WHERE lp.deleted_at IS NULL;
-
-  RETURN COALESCE(v_result, '[]'::json);
+  RETURN (
+    SELECT COALESCE(json_agg(json_build_object(
+      'slug',         slug,
+      'title',        title,
+      'content_html', content_html,
+      'updated_at',   updated_at
+    ) ORDER BY slug), '[]'::json)
+    FROM public.legal_pages
+    WHERE deleted_at IS NULL
+  );
 END;
 $$;
 GRANT EXECUTE ON FUNCTION public.get_all_legal_pages() TO authenticated, service_role;
@@ -245,7 +220,6 @@ CREATE TABLE public.user_consents (
   user_id          uuid        REFERENCES public.profiles(id) ON DELETE SET NULL,
   document_type    text        NOT NULL CHECK (document_type IN ('terms_of_service', 'privacy_policy')),
   document_version text        NOT NULL CONSTRAINT document_version_max_length CHECK (length(document_version) <= 50),
-  accepted         boolean     NOT NULL DEFAULT true,
   ip_address       inet,
   user_agent       text,
   created_at       timestamptz NOT NULL DEFAULT now(),
@@ -313,7 +287,6 @@ BEGIN
     WHERE uc.user_id = p_user_id
       AND uc.document_type = p_document_type
       AND uc.document_version = p_document_version
-      AND uc.accepted
       AND uc.created_at >= v.published_at
   ) THEN
     RETURN;
@@ -345,7 +318,6 @@ BEGIN
     WHERE uc.user_id = (SELECT public.get_my_actor_id())
       AND uc.document_type = p_document_type
       AND uc.document_version = p_document_version
-      AND uc.accepted = true
       AND uc.created_at >= v.published_at
   );
 END;

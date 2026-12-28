@@ -22,7 +22,7 @@ Links, screens, emails, the audit log and the invitation request name a User or 
 - **A session** gives access only with the registered issuer, a live Supabase session of a real login that is not banned, a binding that is not retired and an active profile. Removing any of them ends access at once. The role in the token only chooses where to go; permissions come from the database.
 - **Deactivating** pauses access and ends the sessions. Reactivating also ends any session created in between.
 - **Deleting a Supabase login** retires it and keeps the profile, memberships, consents and files.
-- **Erasing the account** is a separate operation on the profile, followed by deleting its login. Files and activity go with it, the last owner of an organization cannot be erased, and the audit log keeps the UUID and the public ID.
+- **Erasing the account** is a separate operation on the profile, followed by deleting its login. Files and activity go with it, the last active owner of an organization that still has other members cannot be erased, and the audit log keeps the UUID and the public ID.
 - **An invitation** needs its code and the confirmed address of the session. It gives only its role in that organization.
 - **Realtime** can keep the permission of an open connection for a while. Notices carry only a table name, and reading the data checks permission again.
 

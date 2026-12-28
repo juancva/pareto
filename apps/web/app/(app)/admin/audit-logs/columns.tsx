@@ -8,11 +8,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import type { AuditLogEntry } from "@repo/hooks";
 import { describeAuditActor } from "@/lib/admin/utils";
+import { auditActionLabel } from "@/lib/audit/types";
 import { LocalDateTime } from "@/components/viewer-time";
-
-function getActionLabel(action: string): string {
-  return action.split(".").at(-1) ?? action;
-}
 
 function ActorCell({ entry }: { entry: AuditLogEntry }) {
   if (!entry.userId) {
@@ -59,7 +56,7 @@ export const columns: ColumnDef<AuditLogEntry>[] = [
     accessorKey: "action",
     cell: ({ row }) => (
       <Badge variant="secondary" className="pointer-events-none">
-        {getActionLabel(row.original.action)}
+        {auditActionLabel(row.original.action)}
       </Badge>
     ),
   },

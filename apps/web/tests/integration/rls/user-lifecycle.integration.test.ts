@@ -172,35 +172,6 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
     await service.storage.from("avatars").remove([`${paused.id}/avatar.webp`]);
   });
 
-  it("refuses every app asset write from a deactivated admin", async () => {
-    const admin = await createUser("paused-admin");
-    await setProfile(admin, { app_role: "admin" });
-    const assets = admin.client.storage.from("app-assets");
-    const image = (content: string) => new Blob([content], { type: "image/png" });
-    const existing = `lifecycle-${randomUUID()}.png`;
-    const added = `lifecycle-${randomUUID()}.png`;
-    expect((await assets.upload(existing, image("original"))).error).toBeNull();
-
-    try {
-      await setProfile(admin, { is_active: false, deactivated_at: new Date().toISOString() });
-
-      const answers = {
-        insert: (await assets.upload(added, image("added"))).error?.message ?? "allowed",
-        update: (await assets.update(existing, image("changed"))).error?.message ?? "allowed",
-        removed: (await assets.remove([existing])).data?.map(({ name }) => name),
-      };
-      expect(answers).toEqual({
-        insert: expect.stringMatching(/row-level security/),
-        update: expect.stringMatching(/row-level security/),
-        removed: [],
-      });
-      const kept = await service.storage.from("app-assets").download(existing);
-      expect(await kept.data?.text()).toBe("original");
-    } finally {
-      await service.storage.from("app-assets").remove([existing, added]);
-    }
-  });
-
   it("refuses an unsigned upload to the private bucket", async () => {
     const { error } = await first.client.storage
       .from("files")

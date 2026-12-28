@@ -143,3 +143,25 @@ Deno.test({
     assertMatch(String(row.p_storage_path), new RegExp(`^${USER_ID}/[0-9a-f-]{36}\\.png$`));
   },
 });
+
+Deno.test({
+  name: "a size that is not a whole number of bytes returns 400",
+  sanitizeOps: false,
+  sanitizeResources: false,
+  async fn() {
+    await withStubbedFetch(
+      {
+        "/auth/v1/user": signedInUser,
+        "/rest/v1/rpc/get_my_actor_id": () => Response.json(USER_ID),
+        "/rest/v1/rpc/create_user_file": () =>
+          Response.json({ code: "22P02", message: "invalid bigint" }, { status: 400 }),
+        "/rest/v1/rpc/log_event": () => Response.json(null),
+      },
+      async () => {
+        const res = await handler(signedInRequest({ ...PNG, fileSize: 0.5 }));
+        assertEquals(res.status, 400);
+        assertEquals((await res.json()).error.code, "invalid_size");
+      },
+    );
+  },
+});

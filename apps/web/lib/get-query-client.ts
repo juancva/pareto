@@ -1,5 +1,7 @@
+import "server-only";
+
 import { cache } from "react";
-import { QueryClient, defaultShouldDehydrateQuery, isServer } from "@tanstack/react-query";
+import { QueryClient, defaultShouldDehydrateQuery } from "@tanstack/react-query";
 import { defaultQueryOptions } from "./query-defaults";
 
 function makeQueryClient(): QueryClient {
@@ -14,17 +16,4 @@ function makeQueryClient(): QueryClient {
   });
 }
 
-const getServerQueryClient = cache(makeQueryClient);
-
-let browserQueryClient: QueryClient | undefined;
-
-function getBrowserQueryClient(): QueryClient {
-  if (!browserQueryClient) {
-    browserQueryClient = makeQueryClient();
-  }
-  return browserQueryClient;
-}
-
-export function getQueryClient(): QueryClient {
-  return isServer ? getServerQueryClient() : getBrowserQueryClient();
-}
+export const getQueryClient = cache(makeQueryClient);

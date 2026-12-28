@@ -32,3 +32,13 @@ it.each([
   const item = await screen.findByRole("menuitem", { name: "Reset password" });
   expect(item.hasAttribute("data-disabled")).toBe(isBlocked);
 });
+
+it.each([
+  ["their own row", user({ id: "me", appRole: "admin" }), true],
+  ["another admin", user({ appRole: "admin" }), false],
+])("offers an admin a deactivation according to the row: %s", async (_case, row, isBlocked) => {
+  render(<UserRowActions user={row} currentUserId="me" onAction={vi.fn()} />);
+  fireEvent.keyDown(screen.getByRole("button"), { key: "Enter" });
+  const item = await screen.findByRole("menuitem", { name: "Deactivate" });
+  expect(item.hasAttribute("data-disabled")).toBe(isBlocked);
+});

@@ -2,7 +2,6 @@
 
 import { useState, type SyntheticEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { z } from "zod";
 import { createClient } from "@repo/db";
 import { ERROR_TEXT, errorText, toAppError } from "@repo/db/errors";
 import {
@@ -12,14 +11,17 @@ import {
   useServerSyncedField,
   useUpdateProfile,
   type Profile,
+  type UpdateProfileParams,
 } from "@repo/hooks";
+import { personNamesSchema } from "@repo/validators";
+import { uploadAvatar } from "@repo/storage";
 import { firstErrorByField } from "@/lib/errors/field-errors";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { useIsHydrated } from "@/lib/hooks/use-is-hydrated";
 import { useStagedAvatar } from "@/lib/hooks/use-staged-avatar";
 import { makeNextReadFresh, saveWithAvatar } from "@/lib/storage/save-with-avatar";
-import { AvatarUploader } from "@/components/admin/avatar-uploader";
-import { ConflictDialog } from "@/components/admin/conflict-dialog";
+import { AvatarUploader } from "@/components/avatar-uploader";
+import { ConflictDialog } from "@/components/conflict-dialog";
 import { ErrorState } from "@/components/error-state";
 import { FormAlert } from "@/components/form-alert";
 import { TextField } from "@/components/text-field";
@@ -27,18 +29,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/sonner";
 
-const profileSchema = z.object({
-  firstName: z
-    .string()
-    .min(2, "First name must be at least 2 characters")
-    .max(100, "First name must be 100 characters or fewer"),
-  lastName: z
-    .string()
-    .min(2, "Last name must be at least 2 characters")
-    .max(100, "Last name must be 100 characters or fewer"),
-});
-
-type FieldKey = keyof z.infer<typeof profileSchema>;
+type Names = Pick<UpdateProfileParams, "firstName" | "lastName">;
+type FieldKey = keyof Names;
 
 export function ProfileForm() {
   const { data: profile, isPending, error, refetch } = useProfile();
@@ -83,8 +75,8 @@ function ProfileFormSkeleton() {
 function useProfileDraft(profile: Profile) {
   const firstName = useServerSyncedField(profile.firstName ?? undefined, "");
   const lastName = useServerSyncedField(profile.lastName ?? undefined, "");
-  const avatar = useStagedAvatar(profile.id);
-  const isDirty = firstName.isDirty || lastName.isDirty || avatar.isChanged;
+  const avatar = useStagedAvatar();
+  const isDirty = firstName.isDirty || lastName.isDirty || avatar.staged.kind !== "unchanged";
   const { version, continueFrom } = useEditVersion(profile.updatedAt, isDirty);
 
   return {
@@ -110,15 +102,20 @@ function useProfileDraft(profile: Profile) {
 function useSaveProfile(profile: Profile, draft: ReturnType<typeof useProfileDraft>) {
   const queryClient = useQueryClient();
   const updateProfile = useUpdateProfile();
-  const { avatar, version, markSaved } = draft;
+  const { version, markSaved } = draft;
+  const { staged } = draft.avatar;
+  const [isBusy, setIsBusy] = useState(false);
 
-  const uploadAvatar = () =>
-    avatar.upload().catch((error: unknown) => {
+  const storeAvatar = async () => {
+    if (staged.kind === "unchanged") return undefined;
+    if (staged.kind === "removed") return null;
+    return uploadAvatar(staged.file, profile.id).catch((error: unknown) => {
       throw reportFailure("profile-form.avatar", error);
     });
+  };
 
-  const save = async (names: Partial<z.infer<typeof profileSchema>>) => {
-    const avatarUrl = avatar.isRemoved ? null : await uploadAvatar();
+  const saveAll = async (names: Names) => {
+    const avatarUrl = await storeAvatar();
     await saveWithAvatar(
       {
         userId: profile.id,
@@ -137,7 +134,12 @@ function useSaveProfile(profile: Profile, draft: ReturnType<typeof useProfileDra
     );
   };
 
-  return { save, isBusy: updateProfile.isPending || avatar.isUploading };
+  const save = async (names: Names) => {
+    setIsBusy(true);
+    await saveAll(names).finally(() => setIsBusy(false));
+  };
+
+  return { save, isBusy };
 }
 
 function useProfileEditor(profile: Profile) {
@@ -155,14 +157,12 @@ function useProfileEditor(profile: Profile) {
 
     const isNameChanged =
       firstName.value !== (profile.firstName ?? "") || lastName.value !== (profile.lastName ?? "");
-    const parsed = (isNameChanged ? profileSchema : z.object({})).safeParse({
-      firstName: firstName.value,
-      lastName: lastName.value,
-    });
-    setFieldErrors(parsed.success ? {} : firstErrorByField<FieldKey>(parsed.error.issues));
+    const names = { firstName: firstName.value, lastName: lastName.value };
+    const parsed = personNamesSchema.partial().safeParse(isNameChanged ? names : {});
+    const errors = firstErrorByField<FieldKey>(parsed.error?.issues ?? []);
+    setFieldErrors(errors);
     if (!parsed.success) {
-      const isFirstNameRefused = parsed.error.issues.some(({ path }) => path[0] === "firstName");
-      document.getElementById(isFirstNameRefused ? "first-name" : "last-name")?.focus();
+      document.getElementById(errors.firstName ? "first-name" : "last-name")?.focus();
       return;
     }
 
@@ -195,13 +195,11 @@ function ProfileEditor({ profile }: { profile: Profile }) {
   return (
     <form onSubmit={submit} className="flex flex-col gap-6" noValidate>
       <AvatarUploader
-        key={avatar.revision}
-        currentAvatarUrl={profile.avatarUrl}
+        avatar={avatar}
+        savedUrl={profile.avatarUrl}
         firstName={firstName.value || (profile.firstName ?? "")}
         lastName={lastName.value || (profile.lastName ?? "")}
         email={profile.email}
-        onFileStaged={avatar.stage}
-        onAvatarRemoved={avatar.remove}
       />
       <TextField
         id="first-name"

@@ -49,11 +49,7 @@ beforeEach(() => {
       slug: args.p_slug,
       title: args.p_title,
       content_html: args.p_content_html,
-      is_published: args.p_is_published,
-      published_at: null,
       updated_at: "2026-05-02T03:00:00Z",
-      updated_by: "u1",
-      updated_by_name: "Admin",
     },
     error: null,
   }));
@@ -61,20 +57,18 @@ beforeEach(() => {
 
 import { upsertLegalPageAction } from "@/lib/actions/admin/upsert-legal-page";
 
-describe("upsertLegalPageAction — server-side HTML sanitization (Wave 3B)", () => {
+describe("upsertLegalPageAction — server-side HTML sanitization", () => {
   it("strips <script> tags before persisting", async () => {
     const result = await upsertLegalPageAction({
       slug: "terms",
       title: "Terms",
       contentHtml: "<script>alert(1)</script><p>hi</p>",
-      isPublished: true,
       expectedUpdatedAt: null,
     });
     expect(result.error).toBeNull();
     expect(mockRpc).toHaveBeenCalledTimes(1);
     const args = mockRpc.mock.calls[0]?.[1] as { p_content_html: string } | undefined;
-    expect(args?.p_content_html).toBe("<p>hi</p>");
-    expect(args?.p_content_html).not.toContain("<script");
+    expect(args).toMatchObject({ p_content_html: "<p>hi</p>", p_is_published: true });
   });
 
   it("strips inline event handlers (onclick, onerror)", async () => {
@@ -82,7 +76,6 @@ describe("upsertLegalPageAction — server-side HTML sanitization (Wave 3B)", ()
       slug: "privacy",
       title: "Privacy",
       contentHtml: '<p onclick="evil()">hi</p>',
-      isPublished: true,
       expectedUpdatedAt: null,
     });
     const args = mockRpc.mock.calls[0]?.[1] as { p_content_html: string } | undefined;
@@ -95,7 +88,6 @@ describe("upsertLegalPageAction — server-side HTML sanitization (Wave 3B)", ()
       slug: "terms",
       title: "Terms",
       contentHtml: '<a href="javascript:alert(1)">click</a>',
-      isPublished: true,
       expectedUpdatedAt: null,
     });
     const args = mockRpc.mock.calls[0]?.[1] as { p_content_html: string } | undefined;
@@ -107,7 +99,6 @@ describe("upsertLegalPageAction — server-side HTML sanitization (Wave 3B)", ()
       slug: "terms",
       title: "Terms",
       contentHtml: '<iframe src="evil"></iframe><style>body{display:none}</style><p>ok</p>',
-      isPublished: true,
       expectedUpdatedAt: null,
     });
     const args = mockRpc.mock.calls[0]?.[1] as { p_content_html: string } | undefined;
@@ -121,7 +112,6 @@ describe("upsertLegalPageAction — server-side HTML sanitization (Wave 3B)", ()
       slug: "terms",
       title: "Terms",
       contentHtml: html,
-      isPublished: true,
       expectedUpdatedAt: null,
     });
     const args = mockRpc.mock.calls[0]?.[1] as { p_content_html: string } | undefined;
@@ -138,7 +128,6 @@ describe("upsertLegalPageAction — server-side HTML sanitization (Wave 3B)", ()
         slug: "terms",
         title: "Terms",
         contentHtml,
-        isPublished: true,
         expectedUpdatedAt: null,
       });
       expect(result.error?.code).toBe("legal_page_empty");
@@ -146,23 +135,11 @@ describe("upsertLegalPageAction — server-side HTML sanitization (Wave 3B)", ()
     },
   );
 
-  it("saves an empty page that is not published", async () => {
-    const result = await upsertLegalPageAction({
-      slug: "terms",
-      title: "Terms",
-      contentHtml: "",
-      isPublished: false,
-      expectedUpdatedAt: null,
-    });
-    expect(result.error).toBeNull();
-  });
-
   it("rejects invalid slug before sanitizing or calling the RPC", async () => {
     const result = await upsertLegalPageAction({
       slug: "evil",
       title: "x",
       contentHtml: "<p>x</p>",
-      isPublished: true,
       expectedUpdatedAt: null,
     });
     expect(result.data).toBeNull();
@@ -177,7 +154,6 @@ describe("upsertLegalPageAction — audit trail", () => {
       slug: "terms",
       title: "Terms v2",
       contentHtml: "<p>updated</p>",
-      isPublished: true,
       expectedUpdatedAt: null,
     });
 
@@ -187,11 +163,7 @@ describe("upsertLegalPageAction — audit trail", () => {
         action: "legal_page.updated",
         entityType: "legal_page",
         entityId: "terms",
-        afterData: expect.objectContaining({
-          slug: "terms",
-          title: "Terms v2",
-          isPublished: true,
-        }),
+        afterData: { slug: "terms", title: "Terms v2" },
       }),
     );
     expect(mockUpdateTag).toHaveBeenCalledWith("legal-pages");
@@ -204,7 +176,6 @@ describe("upsertLegalPageAction — audit trail", () => {
       slug: "terms",
       title: "Terms v3",
       contentHtml: "<p>saved</p>",
-      isPublished: false,
       expectedUpdatedAt: null,
     });
 
@@ -212,7 +183,7 @@ describe("upsertLegalPageAction — audit trail", () => {
     expect(mockUpdateTag).toHaveBeenCalledWith("legal-pages");
     expect(mockLogAudit).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
-        afterData: { slug: "terms", title: "Terms v3", isPublished: false },
+        afterData: { slug: "terms", title: "Terms v3" },
       }),
     );
   });
@@ -224,7 +195,6 @@ describe("upsertLegalPageAction — audit trail", () => {
       slug: "terms",
       title: "x",
       contentHtml: "<p>x</p>",
-      isPublished: true,
       expectedUpdatedAt: null,
     });
 
@@ -246,11 +216,7 @@ describe("upsertLegalPageAction — RPC method binding (regression)", () => {
           slug: args.p_slug,
           title: args.p_title,
           content_html: args.p_content_html,
-          is_published: args.p_is_published,
-          published_at: null,
           updated_at: "2026-05-02T03:00:00Z",
-          updated_by: "u1",
-          updated_by_name: "Admin",
         },
         error: null,
       };
@@ -260,7 +226,6 @@ describe("upsertLegalPageAction — RPC method binding (regression)", () => {
       slug: "terms",
       title: "Terms",
       contentHtml: "<p>ok</p>",
-      isPublished: true,
       expectedUpdatedAt: null,
     });
 

@@ -1,6 +1,6 @@
 import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 import { logAudit, logError } from "@/lib/logging";
-import { checkRateLimit } from "@/lib/security/rate-limit";
+import { checkRateLimit } from "../../../../supabase/functions/_shared/rate-limit.ts";
 
 const REFUSAL_RECORD_LIMIT = { maxRequests: 10, windowSeconds: 60 };
 const SUPPRESSION_NOTICE_LIMIT = { maxRequests: 1, windowSeconds: 60 };

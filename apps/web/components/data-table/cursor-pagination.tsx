@@ -31,10 +31,14 @@ export function getTrustedCursorTotalCount(
   return totalCount < currentCount ? undefined : totalCount;
 }
 
-function cursorPaginationSummaryText(currentCount: number, totalCount?: number): string {
+function cursorPaginationSummaryText(
+  currentCount: number,
+  totalCount: number | undefined,
+  isEstimate: boolean,
+): string {
   if (currentCount === 0) return "No results";
   if (totalCount !== undefined) {
-    return `Showing ${formatNumber(currentCount)} of ${formatNumber(totalCount)} ${totalCount === 1 ? "result" : "results"}`;
+    return `Showing ${formatNumber(currentCount)} of ${isEstimate ? "about " : ""}${formatNumber(totalCount)} ${totalCount === 1 ? "result" : "results"}`;
   }
   return `Showing ${formatNumber(currentCount)} ${currentCount === 1 ? "result" : "results"}`;
 }
@@ -47,6 +51,7 @@ interface CursorPaginationProps {
   onGoToFirst: () => void;
   currentCount: number;
   totalCount: number | undefined;
+  isTotalEstimated: boolean;
   pageSize: number;
   onPageSizeChange: (pageSize: number) => void;
 }
@@ -59,14 +64,15 @@ export function CursorPagination({
   onGoToFirst,
   currentCount,
   totalCount,
+  isTotalEstimated,
   pageSize,
   onPageSizeChange,
 }: CursorPaginationProps) {
   const trustedTotalCount = getTrustedCursorTotalCount(currentCount, totalCount);
-  const pageCount =
-    trustedTotalCount !== undefined && pageSize > 0
-      ? Math.ceil(trustedTotalCount / pageSize)
-      : getCursorVirtualPageCount(pageIndex, hasNext);
+  const pageCount = Math.max(
+    getCursorVirtualPageCount(pageIndex, hasNext),
+    Math.ceil((trustedTotalCount ?? 0) / pageSize),
+  );
 
   function handleGoToPage(target: number) {
     if (target === 0) onGoToFirst();
@@ -78,7 +84,7 @@ export function CursorPagination({
     <TablePaginationShell
       summary={
         <TablePaginationSummaryText>
-          {cursorPaginationSummaryText(currentCount, trustedTotalCount)}
+          {cursorPaginationSummaryText(currentCount, trustedTotalCount, isTotalEstimated)}
         </TablePaginationSummaryText>
       }
       controls={

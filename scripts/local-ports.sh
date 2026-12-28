@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 config_project_id() {
-  sed -nE 's/^project_id = "([^"]+)".*/\1/p' "$1" | head -1
+  sed -nE -e '/^\[/q' -e 's/^project_id = "([^"]+)".*/\1/p' "$1"
 }
 
 LONGEST_PROJECT_ID=38

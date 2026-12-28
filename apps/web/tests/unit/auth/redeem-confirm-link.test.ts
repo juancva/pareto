@@ -34,15 +34,18 @@ const reportedSources = () =>
 describe("redeemConfirmLink", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockVerifyOtp.mockResolvedValue({ data: { session: { access_token: "jwt" } }, error: null });
+    mockVerifyOtp.mockResolvedValue({
+      data: { user: { id: "user-1" }, session: { access_token: "jwt" } },
+      error: null,
+    });
     mockGetClaims.mockResolvedValue({ data: { claims: { app_role: "standard" } } });
     mockCloseOtherSessions.mockResolvedValue({ data: null, error: null });
     mockRecordConsent.mockResolvedValue({ data: null, error: null });
   });
 
   it.each([
-    ["recovery", "/update-password", "/update-password?recovery=1"],
-    ["recovery", "/update-password?a=1", "/update-password?a=1&recovery=1"],
+    ["recovery", "/update-password", "/update-password?recovery=user-1"],
+    ["recovery", "/update-password?a=1", "/update-password?a=1&recovery=user-1"],
     ["invite", "/portal", "/portal"],
     ["magiclink", "/portal/account", "/portal/account"],
   ] as const)("takes a %s link for %s to %s", async (type, next, destination) => {

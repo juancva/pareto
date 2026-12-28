@@ -3,7 +3,7 @@
 import { z } from "zod/v4";
 import { updateTag } from "next/cache";
 import { PUBLIC_APP_SETTINGS_TAG } from "@/lib/settings/get-public-app-settings";
-import { AUTH_MAGIC_LINK_KEY } from "@/lib/settings/flags";
+import { AUTH_MAGIC_LINK_KEY, WELCOME_EMAIL_KEY } from "@/lib/settings/flags";
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
 
@@ -11,7 +11,11 @@ const editedVersion = { expectedUpdatedAt: z.string().optional() };
 
 const upsertAppSettingSchema = z.discriminatedUnion("key", [
   z.object({ key: z.literal("app_name"), value: z.string().min(1).max(100), ...editedVersion }),
-  z.object({ key: z.literal(AUTH_MAGIC_LINK_KEY), value: z.boolean(), ...editedVersion }),
+  z.object({
+    key: z.enum([AUTH_MAGIC_LINK_KEY, WELCOME_EMAIL_KEY]),
+    value: z.boolean(),
+    ...editedVersion,
+  }),
 ]);
 
 export async function upsertAppSettingAction(raw: unknown) {
@@ -24,7 +28,7 @@ export async function upsertAppSettingAction(raw: unknown) {
       p_key: key,
       p_value: value,
       p_value_type: typeof value,
-      p_is_public: true,
+      p_is_public: key !== WELCOME_EMAIL_KEY,
       p_expected_updated_at: expectedUpdatedAt,
     });
     if (error) throw error;

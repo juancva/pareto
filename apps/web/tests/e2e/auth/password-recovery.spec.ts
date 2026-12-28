@@ -1,13 +1,12 @@
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, describe, it } from "vitest";
 import {
   open,
-  waitNetworkIdle,
   waitForSelector,
   waitForUrlContains,
   fill,
   click,
-  evalJs,
   close,
+  waitForText,
 } from "./helpers/agent-browser";
 import { getEmailLink, waitForEmailTo } from "./helpers/mailpit";
 import { createAdminClient } from "./helpers/supabase-admin";
@@ -26,28 +25,10 @@ const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const FIXTURE_PASSWORD = "Password123!";
 const NEW_PASSWORD = "RecoveryNewPass!2026";
 
-async function assertAppReachable(): Promise<void> {
-  try {
-    const res = await fetch(APP_URL, { method: "HEAD" });
-    if (!res.ok && res.status !== 405) {
-      throw new Error(`HEAD ${APP_URL} returned ${res.status}`);
-    }
-  } catch (err) {
-    throw new Error(
-      `Dev server not reachable at ${APP_URL}. Run \`pnpm dev\` and retry.\n` +
-        `Underlying error: ${(err as Error).message}`,
-    );
-  }
-}
-
-describe.skipIf(!RUN)("Password recovery E2E (TC007)", () => {
+describe.skipIf(!RUN)("Password recovery E2E", () => {
   let createdUserId: string | null = null;
 
   const adminClient = createAdminClient();
-
-  beforeAll(async () => {
-    await assertAppReachable();
-  });
 
   afterEach(async () => {
     await close().catch(() => undefined);
@@ -84,7 +65,7 @@ describe.skipIf(!RUN)("Password recovery E2E (TC007)", () => {
 
       await fill("input[name=email]", email);
       await click("button[type=submit]");
-      await waitNetworkIdle();
+      await waitForText("Check your email");
 
       const recoveryLink = await getEmailLink(email, {
         since: startedAt,
@@ -102,9 +83,7 @@ describe.skipIf(!RUN)("Password recovery E2E (TC007)", () => {
       await fill("input[name=confirmPassword]", NEW_PASSWORD);
       await click("button[type=submit]");
 
-      await expect
-        .poll(() => evalJs("document.body.innerText"), { timeout: 20_000, interval: 200 })
-        .toContain("Password updated");
+      await waitForText("Password updated");
       await waitForUrlContains("/portal/o/", 20_000);
       await waitForEmailTo(email, { since: startedAt, subjectIncludes: "password was changed" });
     },

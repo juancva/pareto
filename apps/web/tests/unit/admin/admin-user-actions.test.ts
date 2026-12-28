@@ -125,7 +125,6 @@ import {
 } from "@/lib/admin/server-actions";
 import { upsertLegalPageAction } from "@/lib/actions/admin/upsert-legal-page";
 import { upsertAppSettingAction } from "@/lib/actions/app-settings";
-import { updateNotificationFlagAction } from "@/lib/actions/notification-flags";
 
 describe("generateRecoveryLinkAction", () => {
   describe("admin guard", () => {
@@ -140,7 +139,7 @@ describe("generateRecoveryLinkAction", () => {
     });
   });
 
-  describe("admin-on-admin guard (P0 security)", () => {
+  describe("admin-on-admin guard", () => {
     it("blocks an admin from generating a reset link for another admin", async () => {
       mockProfileSelect.mockResolvedValue({
         data: { id: ADMIN_TARGET, app_role: "admin" },
@@ -228,7 +227,10 @@ describe("generateRecoveryLinkAction", () => {
       const res = await generateRecoveryLinkAction({ userId: STANDARD_TARGET });
 
       expect(res).toEqual({
-        data: { actionLink: "https://example.test/confirm?token_hash=hash%2Babc&type=recovery" },
+        data: {
+          actionLink: "https://example.test/confirm?token_hash=hash%2Babc&type=recovery",
+          email: "old@example.test",
+        },
         error: null,
       });
       expect(mockProfileSelect).toHaveBeenCalledWith("id", STANDARD_TARGET);
@@ -270,7 +272,7 @@ describe("sendPasswordResetEmailAction", () => {
     });
   });
 
-  describe("admin-on-admin guard (P0 security)", () => {
+  describe("admin-on-admin guard", () => {
     it("blocks an admin from triggering a reset email for another admin", async () => {
       mockProfileSelect.mockResolvedValue({
         data: { id: ADMIN_TARGET, app_role: "admin" },
@@ -413,7 +415,7 @@ describe("changeUserEmailAction", () => {
     });
   });
 
-  describe("admin-on-admin guard (P0 security)", () => {
+  describe("admin-on-admin guard", () => {
     it("blocks an admin from changing another admin's email", async () => {
       mockProfileSelect.mockResolvedValue({
         data: { id: ADMIN_TARGET, app_role: "admin" },
@@ -629,7 +631,6 @@ it.each([
   ["changeUserEmailAction", changeUserEmailAction, "admin-users.change-email"],
   ["upsertLegalPageAction", upsertLegalPageAction, "legal-pages.upsert"],
   ["upsertAppSettingAction", upsertAppSettingAction, "app-settings.upsert"],
-  ["updateNotificationFlagAction", updateNotificationFlagAction, "notification-flags.update"],
 ])("%s checks the role before it reads the input", async (_name, action, attempted) => {
   mockRequireAdminAction.mockResolvedValue(FORBIDDEN_CTX);
   expect(await action({ email: "not-an-email" })).toEqual(FORBIDDEN_CTX);

@@ -40,6 +40,7 @@ const person = (id: string, org_role: OrgRole) => ({
   last_name: null,
   avatar_url: null,
   org_role,
+  is_active: true,
 });
 const page = (rows: unknown[]) => ({
   data: rows,
@@ -329,6 +330,29 @@ describe("managing the people of an organization", () => {
         { p_org_id: ACME, p_name: "Acme Labs", p_expected_updated_at: STARTED_AT },
       ],
     ]);
+  });
+
+  it("says that the organization was renamed once the new name was read back", async () => {
+    const answers: Answers = {};
+    await openPageAs("admin", answers);
+    const name = screen.getByLabelText("Name");
+    const cached = () =>
+      JSON.stringify(queryClient.getQueriesData({ queryKey: organizationKeys.all }));
+    const whenAnnounced = new Promise<string>((resolve) => {
+      vi.mocked(toast.success).mockImplementationOnce(() => {
+        resolve(cached());
+        return "";
+      });
+    });
+    const renamed = { id: ACME, public_id: ACME_PUBLIC_ID, name: "Acme Labs", org_role: "admin" };
+    answers.get_my_organizations = {
+      data: [{ ...renamed, updated_at: "2026-02-02T00:00:00Z" }],
+      error: null,
+    };
+    fireEvent.change(name, { target: { value: "Acme Labs" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await whenAnnounced).toContain("Acme Labs");
+    await waitFor(() => expect(name).toHaveValue("Acme Labs"));
   });
 
   it("refuses to overwrite a newer name, and loads it when the person asks", async () => {

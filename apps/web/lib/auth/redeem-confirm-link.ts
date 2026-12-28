@@ -28,7 +28,7 @@ export async function redeemConfirmLink(
 
   if (type === "recovery") {
     const sep = next.includes("?") ? "&" : "?";
-    return { destination: `${next}${sep}recovery=1` };
+    return { destination: `${next}${sep}recovery=${data.user?.id ?? ""}` };
   }
   if (type === "email_change") {
     if (!data.session) return { otherAddressPending: true };

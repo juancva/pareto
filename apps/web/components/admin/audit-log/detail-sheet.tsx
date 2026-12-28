@@ -13,6 +13,7 @@ import {
   SheetDescription,
 } from "@/components/ui/sheet";
 import { describeAuditActor } from "@/lib/admin/utils";
+import { auditActionLabel } from "@/lib/audit/types";
 import { formatExactDateTime } from "@repo/utils";
 import { useViewerTimeZone } from "@/lib/hooks/use-viewer-time-zone";
 import type { AuditLogEntry } from "@repo/hooks";
@@ -71,7 +72,7 @@ function EntryFacts({ entry }: { entry: AuditLogEntry }) {
   return (
     <div className="flex flex-col gap-3">
       <Fact label="Action">
-        <Badge variant="secondary">{entry.action}</Badge>
+        <Badge variant="secondary">{auditActionLabel(entry.action)}</Badge>
       </Fact>
       <Fact label="User">
         <EntryUser entry={entry} />

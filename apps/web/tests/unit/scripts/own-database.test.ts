@@ -97,3 +97,22 @@ describe("email-mode.sh", () => {
     expect(readFileSync(calls, "utf8")).toContain("pnpm supabase:stop");
   });
 });
+
+describe.each(["supabase:reset", "supabase:migration:up", "supabase:stop"])("pnpm %s", (name) => {
+  const command = JSON.parse(readCheckout("package.json")).scripts[name];
+  const runIn = (checkout: string) =>
+    execFileSync("sh", ["-c", command], {
+      cwd: checkout,
+      env: { ...process.env, PATH: `${join(sandbox, "bin")}:${process.env.PATH}` },
+      stdio: "pipe",
+    });
+
+  it("reaches Supabase only from a checkout with its own database", () => {
+    expect(() => runIn(worktree)).toThrow(/database of the main checkout/);
+    expect(existsSync(calls)).toBe(false);
+
+    giveSlot(worktree);
+    expect(() => runIn(worktree)).toThrow();
+    expect(readFileSync(calls, "utf8")).toMatch(/^supabase /);
+  });
+});

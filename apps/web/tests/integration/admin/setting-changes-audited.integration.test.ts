@@ -8,7 +8,6 @@ const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
 const SUPABASE_URL = suiteAddress("SUPABASE_URL");
 const SETTING_KEY = `audited_${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
-const FLAG_KEY = "email_welcome_enabled";
 const LONG_AGO = "2001-01-01T00:00:00Z";
 
 const newClient = (key: string | undefined) =>
@@ -50,8 +49,6 @@ describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
 
   const saveSetting = (client: SupabaseClient, args: Record<string, unknown> = {}) =>
     client.rpc("upsert_app_setting", { p_key: SETTING_KEY, p_value: "Acme", ...args });
-  const saveFlag = (client: SupabaseClient, key = FLAG_KEY) =>
-    client.rpc("update_notification_flag", { p_key: key, p_value: true });
 
   beforeAll(async () => {
     const [signedAdmin, signedMember] = await Promise.all([
@@ -133,34 +130,4 @@ describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
       }
     },
   );
-
-  it("leaves one row when an admin switches a notification flag", async () => {
-    const added = await rowsAddedBy(FLAG_KEY, async () => {
-      expect((await saveFlag(admin)).error).toBeNull();
-    });
-    expect(added).toEqual([
-      {
-        id: expect.any(String),
-        user_id: adminId,
-        action: "setting.updated",
-        entity_type: "setting",
-        entity_id: FLAG_KEY,
-        before_data: null,
-        after_data: { value: true },
-      },
-    ]);
-  });
-
-  it("leaves no row when the switch of a flag is refused", async () => {
-    const added = await rowsAddedBy(FLAG_KEY, async () => {
-      expect((await saveFlag(member)).error?.code).toBe("42501");
-    });
-    expect(added).toEqual([]);
-
-    const unknownFlag = `unknown_${SETTING_KEY}`;
-    const addedForUnknown = await rowsAddedBy(unknownFlag, async () => {
-      expect((await saveFlag(admin, unknownFlag)).error?.code).toBe("22023");
-    });
-    expect(addedForUnknown).toEqual([]);
-  });
 });

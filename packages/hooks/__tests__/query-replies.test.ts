@@ -57,11 +57,7 @@ const RAW_PAGE = {
   slug: "terms",
   title: "Terms of service",
   content_html: "<p>These are the terms.</p>",
-  is_published: true,
-  published_at: "2026-01-01T00:00:00Z",
   updated_at: "2026-05-01T10:00:00Z",
-  updated_by: "user-abc",
-  updated_by_name: "Admin User",
 };
 
 const RAW_PROFILE = {
@@ -83,15 +79,32 @@ beforeEach(() => {
   queries.clear();
 });
 
+const USERS_PARAMS = {
+  page: 2,
+  pageSize: 10,
+  search: "",
+  role: null,
+  status: null,
+  sortBy: "created_at",
+  sortDir: "desc",
+};
+const LOGS_PARAMS = {
+  cursor: "cursor-1",
+  pageSize: 10,
+  search: null,
+  action: null,
+  entityType: "user",
+  dateFrom: null,
+  dateTo: null,
+};
+
 const usersFrom = (reply: unknown) => {
   rpc.mockResolvedValue({ data: reply, error: null });
-  return queries.fetchQuery(adminUsersQueryOptions(client, { page: 2, role: null }));
+  return queries.fetchQuery(adminUsersQueryOptions(client, USERS_PARAMS));
 };
 const logsFrom = (reply: unknown) => {
   rpc.mockResolvedValue({ data: reply, error: null });
-  return queries.fetchQuery(
-    adminAuditLogsQueryOptions(client, { cursor: "cursor-1", entityType: "user", dateTo: null }),
-  );
+  return queries.fetchQuery(adminAuditLogsQueryOptions(client, LOGS_PARAMS));
 };
 const settingsFrom = (reply: unknown) => {
   rpc.mockResolvedValue({ data: reply, error: null });
@@ -194,11 +207,7 @@ describe("what a screen gets from a reply of the database", () => {
         slug: "terms",
         title: "Terms of service",
         contentHtml: "<p>These are the terms.</p>",
-        isPublished: true,
-        publishedAt: "2026-01-01T00:00:00Z",
         updatedAt: "2026-05-01T10:00:00Z",
-        updatedBy: "user-abc",
-        updatedByName: "Admin User",
       },
     ]);
     expect(rpc).toHaveBeenCalledExactlyOnceWith("get_all_legal_pages");
@@ -259,8 +268,11 @@ describe("a malformed reply is refused instead of shown", () => {
 });
 
 it.each([
-  ["get_admin_users", () => queries.fetchQuery(adminUsersQueryOptions(client))],
-  ["get_admin_audit_logs", () => queries.fetchQuery(adminAuditLogsQueryOptions(client))],
+  ["get_admin_users", () => queries.fetchQuery(adminUsersQueryOptions(client, USERS_PARAMS))],
+  [
+    "get_admin_audit_logs",
+    () => queries.fetchQuery(adminAuditLogsQueryOptions(client, LOGS_PARAMS)),
+  ],
   ["get_app_settings", () => queries.fetchQuery(appSettingsQueryOptions(client))],
   ["get_all_legal_pages", () => queries.fetchQuery(legalPagesQueryOptions(client))],
   ["get_my_profile", () => queries.fetchQuery(profileQueryOptions(client))],

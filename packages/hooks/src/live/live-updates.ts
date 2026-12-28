@@ -7,6 +7,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 
 import { isLive, usesAnyOf } from "../reads/live-query";
 import { isShownByServerPages } from "../reads/server-read";
@@ -14,7 +15,7 @@ import { subscribeToBroadcast } from "../subscribe-to-broadcast";
 import { RECOVERY } from "./recovery-timing";
 import { createLiveRefetch } from "./refetch-live-queries";
 import { createRoleClaimSync } from "./role-claim";
-import { keepServerPageCurrent, useRefreshServerPage } from "./server-page";
+import { keepServerPageCurrent } from "./server-page";
 
 const PUBLIC_TOPIC = "public";
 const personalTopic = (userId: string) => `user:${userId}:profile`;
@@ -106,7 +107,7 @@ function listen(queryClient: QueryClient, refreshPage: () => void): () => void {
 
 export function LiveUpdates(): null {
   const queryClient = useQueryClient();
-  const refreshPage = useRefreshServerPage();
-  useEffect(() => listen(queryClient, refreshPage), [queryClient, refreshPage]);
+  const { refresh } = useRouter();
+  useEffect(() => listen(queryClient, refresh), [queryClient, refresh]);
   return null;
 }

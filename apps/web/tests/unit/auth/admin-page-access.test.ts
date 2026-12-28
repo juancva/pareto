@@ -28,7 +28,7 @@ vi.mock("@/lib/logging", () => ({ logError: vi.fn(), logAudit: vi.fn() }));
 type Page = (props: {
   params: Promise<Record<string, string | string[]>>;
   searchParams: Promise<Record<string, string>>;
-}) => unknown;
+}) => Promise<unknown>;
 type PageModule = { default: Page; generateMetadata?: Page };
 
 const pages = new Map<string, Page>();
@@ -47,8 +47,6 @@ function signInAs(app_role: "standard" | "admin") {
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
     const { pathname } = new URL(input instanceof Request ? input.url : input);
     requests.push(pathname);
-    if (pathname === "/rest/v1/rpc/get_notification_flags")
-      return Response.json({ email_welcome_enabled: true });
     return Response.json(pathname === PROFILE_READ ? { ...RAW_PROFILE, app_role } : []);
   });
 }
@@ -110,7 +108,7 @@ describe("access to admin pages", () => {
   it.each([
     ["general", "get_app_settings"],
     ["legal", "get_all_legal_pages"],
-    ["notifications", "get_notification_flags"],
+    ["notifications", "get_app_settings"],
   ])("loads only the active settings tab for %s", async (tab, rpc) => {
     signInAs("admin");
     await pages.get("settings/[[...tab]]/page.tsx")!({
@@ -122,6 +120,15 @@ describe("access to admin pages", () => {
         (path) => path !== PROFILE_READ && path !== "/rest/v1/rpc/get_public_app_settings",
       ),
     ).toEqual([`/rest/v1/rpc/${rpc}`]);
+  });
+
+  it("has no settings page below a tab", async () => {
+    signInAs("admin");
+    const outcome = await pages.get("settings/[[...tab]]/page.tsx")!({
+      params: Promise.resolve({ tab: ["legal", "typo"] }),
+      searchParams: Promise.resolve({}),
+    }).catch((error: Error) => error.message);
+    expect(outcome).toBe("not found");
   });
 
   it("sees the queries of a page that an admin opens", async () => {

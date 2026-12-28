@@ -16,10 +16,10 @@ import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  CHECKOUT_CONFIGS,
   configWith,
   envExampleWith,
   readCheckout,
+  REMOTES,
   REPO_ROOT,
   TEMPLATE_PORTS,
 } from "../../utils/checkout-addresses";
@@ -32,6 +32,7 @@ const APP_ENV = "apps/web/.env.local";
 
 const MARKER = "# WORKTREE_SLOT=2 (managed by scripts/dev-start.sh, do NOT commit)";
 
+const checkoutConfig = readCheckout(CONFIG);
 const FORK = { api: 54341, inspector: 8103, app: 3002 };
 
 let sandbox: string;
@@ -115,146 +116,143 @@ beforeEach(() => {
 
 afterEach(() => rmSync(sandbox, { recursive: true, force: true }));
 
-describe.each(CHECKOUT_CONFIGS)(
-  "dev-start.sh with the config of %s",
-  (_checkout, checkoutConfig) => {
-    describe.each([
-      ["the template", TEMPLATE_PORTS],
-      ["a fork", FORK],
-    ])("in %s", (_name, base) => {
-      it("moves every port of a worktree, the email hook and the app address included", () => {
-        setup(configWith(checkoutConfig, base));
-        const output = devStart(2);
+describe("dev-start.sh", () => {
+  describe.each([
+    ["the template", TEMPLATE_PORTS],
+    ["a fork", FORK],
+  ])("in %s", (_name, base) => {
+    it("moves every port of a worktree, the email hook and the app address included", () => {
+      setup(configWith(checkoutConfig, base) + REMOTES);
+      const output = devStart(2);
 
-        const shifted = { api: base.api + 20, inspector: base.inspector + 20, app: base.app + 2 };
-        const expected = configWith(checkoutConfig, shifted, "pareto-2");
-        const [marker, ...config] = read(CONFIG).split("\n");
-        expect(marker).toContain("WORKTREE_SLOT=2");
-        expect(config.join("\n")).toBe(expected);
-        expect(output).toContain(`next dev on ${shifted.app}`);
-      });
-
-      it("leaves the config of the main checkout alone", () => {
-        setup(configWith(checkoutConfig, base));
-        const before = read(CONFIG);
-        expect(devStart(0)).toContain(`next dev on ${base.app}`);
-        expect(read(CONFIG)).toBe(before);
-      });
-
-      it.each([0, 2])("gives the env files the app address in slot %i", (slot) => {
-        setup(configWith(checkoutConfig, base));
-        devStart(slot);
-        const address = `http://localhost:${base.app + slot}`;
-        expect(read(FUNCTIONS_ENV)).toContain(`\nNEXT_PUBLIC_SITE_URL=${address}\n`);
-        expect(read(FUNCTIONS_ENV)).toContain(`\nALLOWED_ORIGINS=${address}\n`);
-        expect(read(FUNCTIONS_ENV)).toContain(
-          `\nLOCAL_API_URL=http://127.0.0.1:${base.api + slot * 10}\n`,
-        );
-        expect(read(APP_ENV)).toContain(`\nNEXT_PUBLIC_SITE_URL=${address}\n`);
-        expect(read(APP_ENV)).toContain(
-          `\nNEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:${base.api + slot * 10}\n`,
-        );
-        expect(read(APP_ENV)).toContain("\nNEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=a\n");
-        expect(read(APP_ENV)).toContain("\nSUPABASE_SERVICE_ROLE_KEY=b\n");
-      });
+      const shifted = { api: base.api + 20, inspector: base.inspector + 20, app: base.app + 2 };
+      const expected = configWith(checkoutConfig, shifted, "pareto-2") + REMOTES;
+      const [marker, ...config] = read(CONFIG).split("\n");
+      expect(marker).toContain("WORKTREE_SLOT=2");
+      expect(config.join("\n")).toBe(expected);
+      expect(output).toContain(`next dev on ${shifted.app}`);
     });
 
-    describe("in any project", () => {
-      it("stops when Supabase does not give its keys", () => {
-        setup(configWith(checkoutConfig, FORK));
-        stub("pnpm", "");
-        expect(() => devStart(0)).toThrow(/Supabase did not give its keys/);
-      });
-
-      it("does not move the config twice", () => {
-        setup(configWith(checkoutConfig, FORK));
-        devStart(2);
-        const once = read(CONFIG);
-        devStart(2);
-        expect(read(CONFIG)).toBe(once);
-      });
-
-      it("keeps the addresses a developer chose", () => {
-        setup(configWith(checkoutConfig, FORK));
-        const chosen =
-          "NEXT_PUBLIC_SITE_URL=https://demo.example.com\n" +
-          "ALLOWED_ORIGINS=http://localhost:9000,https://demo.example.com\n";
-        write(`project/${FUNCTIONS_ENV}`, chosen);
-        devStart(2);
-        expect(read(FUNCTIONS_ENV)).toContain(chosen);
-      });
-
-      it("sets the function env API address, and keeps the one a developer chose", () => {
-        setup(configWith(checkoutConfig, FORK));
-        const phone = "LOCAL_API_URL=http://192.168.1.20:54321\n";
-        write(`project/${FUNCTIONS_ENV}`, phone);
-        devStart(2);
-        expect(read(FUNCTIONS_ENV).match(/^LOCAL_API_URL=.*\n/gm)).toEqual([phone]);
-
-        write(`project/${FUNCTIONS_ENV}`, "LOCAL_API_URL=http://localhost:54321\n");
-        devStart(2);
-        expect(read(FUNCTIONS_ENV)).toContain(`LOCAL_API_URL=http://localhost:${FORK.api + 20}\n`);
-      });
-
-      it("moves any other Supabase port, and keeps the port of an external mail server", () => {
-        const smtp = '\n[auth.email.smtp]\nhost = "smtp.example.com"\nport = 587\n';
-        const extra = (offset: number) =>
-          `\n[new_service]\npop3_port = ${FORK.api + 5 + offset}\nport = ${FORK.api + 7 + offset}\n`;
-        setup(configWith(checkoutConfig, FORK) + smtp + extra(0));
-        devStart(2);
-        expect(read(CONFIG)).toContain(smtp + extra(20));
-      });
-
-      it.each([
-        ["left the email hook behind", TEMPLATE_PORTS, "port = 54321", "port = 54341"],
-        [
-          "did not move the ports of a fork",
-          FORK,
-          'project_id = "pareto"',
-          'project_id = "pareto-2"',
-        ],
-      ])("stops on a worktree config where the old script %s", (_what, ports, before, after) => {
-        setup(configWith(checkoutConfig, ports));
-        const marked = `${MARKER}\n${read(CONFIG)}`.replace(before, after);
-        write(`project/${CONFIG}`, marked);
-        expect(() => devStart(2)).toThrow(/git checkout supabase\/config\.toml/);
-        expect(read(CONFIG)).toBe(marked);
-      });
+    it("leaves the config of the main checkout alone", () => {
+      setup(configWith(checkoutConfig, base));
+      const before = read(CONFIG);
+      expect(devStart(0)).toContain(`next dev on ${base.app}`);
+      expect(read(CONFIG)).toBe(before);
     });
 
-    describe("in a linked worktree, without SUPABASE_WORKTREE_SLOT", () => {
-      it("gives it its own slot wherever it lives, and none to the main checkout", () => {
-        setup(configWith(checkoutConfig, FORK));
-        const worktree = addWorktree("elsewhere/.claude/worktrees/my-feature");
-        const output = devStart(undefined, worktree);
-
-        const config = readFileSync(join(worktree, CONFIG), "utf8");
-        const slot = Number(/^# WORKTREE_SLOT=([1-9]) /.exec(config)?.[1]);
-        expect(slot).toBeGreaterThan(0);
-        expect(config).toContain(`project_id = "pareto-${slot}"`);
-        expect(output).toContain(`next dev on ${FORK.app + slot}`);
-
-        expect(devStart()).toContain(`next dev on ${FORK.app}\n`);
-        expect(read(CONFIG)).toBe(configWith(checkoutConfig, FORK));
-      });
-
-      it("skips the slots that other worktrees took", () => {
-        setup(configWith(checkoutConfig, FORK));
-        for (const taken of [1, 2, 3, 4, 5, 6, 8, 9]) {
-          addWorktree(`other ${taken}`, "--no-checkout");
-          write(`other ${taken}/${CONFIG}`, `# WORKTREE_SLOT=${taken} (managed)\n`);
-        }
-        const worktree = addWorktree("mine");
-        devStart(undefined, worktree);
-        expect(readFileSync(join(worktree, CONFIG), "utf8")).toMatch(/^# WORKTREE_SLOT=7 /);
-      });
+    it.each([0, 2])("gives the env files the app address in slot %i", (slot) => {
+      setup(configWith(checkoutConfig, base));
+      devStart(slot);
+      const address = `http://localhost:${base.app + slot}`;
+      expect(read(FUNCTIONS_ENV)).toContain(`\nNEXT_PUBLIC_SITE_URL=${address}\n`);
+      expect(read(FUNCTIONS_ENV)).toContain(`\nALLOWED_ORIGINS=${address}\n`);
+      expect(read(FUNCTIONS_ENV)).toContain(
+        `\nLOCAL_API_URL=http://127.0.0.1:${base.api + slot * 10}\n`,
+      );
+      expect(read(APP_ENV)).toContain(`\nNEXT_PUBLIC_SITE_URL=${address}\n`);
+      expect(read(APP_ENV)).toContain(
+        `\nNEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:${base.api + slot * 10}\n`,
+      );
+      expect(read(APP_ENV)).toContain("\nNEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=a\n");
+      expect(read(APP_ENV)).toContain("\nSUPABASE_SERVICE_ROLE_KEY=b\n");
     });
-  },
-);
+  });
+
+  describe("in any project", () => {
+    it("stops when Supabase does not give its keys", () => {
+      setup(configWith(checkoutConfig, FORK));
+      stub("pnpm", "");
+      expect(() => devStart(0)).toThrow(/Supabase did not give its keys/);
+    });
+
+    it("does not move the config twice", () => {
+      setup(configWith(checkoutConfig, FORK));
+      devStart(2);
+      const once = read(CONFIG);
+      devStart(2);
+      expect(read(CONFIG)).toBe(once);
+    });
+
+    it("keeps the addresses a developer chose", () => {
+      setup(configWith(checkoutConfig, FORK));
+      const chosen =
+        "NEXT_PUBLIC_SITE_URL=https://demo.example.com\n" +
+        "ALLOWED_ORIGINS=http://localhost:9000,https://demo.example.com\n";
+      write(`project/${FUNCTIONS_ENV}`, chosen);
+      devStart(2);
+      expect(read(FUNCTIONS_ENV)).toContain(chosen);
+    });
+
+    it("sets the function env API address, and keeps the one a developer chose", () => {
+      setup(configWith(checkoutConfig, FORK));
+      const phone = "LOCAL_API_URL=http://192.168.1.20:54321\n";
+      write(`project/${FUNCTIONS_ENV}`, phone);
+      devStart(2);
+      expect(read(FUNCTIONS_ENV).match(/^LOCAL_API_URL=.*\n/gm)).toEqual([phone]);
+
+      write(`project/${FUNCTIONS_ENV}`, "LOCAL_API_URL=http://localhost:54321\n");
+      devStart(2);
+      expect(read(FUNCTIONS_ENV)).toContain(`LOCAL_API_URL=http://localhost:${FORK.api + 20}\n`);
+    });
+
+    it("moves any other Supabase port, and keeps the port of an external mail server", () => {
+      const smtp = '\n[auth.email.smtp]\nhost = "smtp.example.com"\nport = 587\n';
+      const extra = (offset: number) =>
+        `\n[new_service]\npop3_port = ${FORK.api + 5 + offset}\nport = ${FORK.api + 7 + offset}\n`;
+      setup(configWith(checkoutConfig, FORK) + smtp + extra(0));
+      devStart(2);
+      expect(read(CONFIG)).toContain(smtp + extra(20));
+    });
+
+    it.each([
+      ["left the email hook behind", TEMPLATE_PORTS, "port = 54321", "port = 54341"],
+      [
+        "did not move the ports of a fork",
+        FORK,
+        'project_id = "pareto"',
+        'project_id = "pareto-2"',
+      ],
+    ])("stops on a worktree config where the old script %s", (_what, ports, before, after) => {
+      setup(configWith(checkoutConfig, ports));
+      const marked = `${MARKER}\n${read(CONFIG)}`.replace(before, after);
+      write(`project/${CONFIG}`, marked);
+      expect(() => devStart(2)).toThrow(/git checkout supabase\/config\.toml/);
+      expect(read(CONFIG)).toBe(marked);
+    });
+  });
+
+  describe("in a linked worktree, without SUPABASE_WORKTREE_SLOT", () => {
+    it("gives it its own slot wherever it lives, and none to the main checkout", () => {
+      setup(configWith(checkoutConfig, FORK));
+      const worktree = addWorktree("elsewhere/.claude/worktrees/my-feature");
+      const output = devStart(undefined, worktree);
+
+      const config = readFileSync(join(worktree, CONFIG), "utf8");
+      const slot = Number(/^# WORKTREE_SLOT=([1-9]) /.exec(config)?.[1]);
+      expect(slot).toBeGreaterThan(0);
+      expect(config).toContain(`project_id = "pareto-${slot}"`);
+      expect(output).toContain(`next dev on ${FORK.app + slot}`);
+
+      expect(devStart()).toContain(`next dev on ${FORK.app}\n`);
+      expect(read(CONFIG)).toBe(configWith(checkoutConfig, FORK));
+    });
+
+    it("skips the slots that other worktrees took", () => {
+      setup(configWith(checkoutConfig, FORK));
+      for (const taken of [1, 2, 3, 4, 5, 6, 8, 9]) {
+        addWorktree(`other ${taken}`, "--no-checkout");
+        write(`other ${taken}/${CONFIG}`, `# WORKTREE_SLOT=${taken} (managed)\n`);
+      }
+      const worktree = addWorktree("mine");
+      devStart(undefined, worktree);
+      expect(readFileSync(join(worktree, CONFIG), "utf8")).toMatch(/^# WORKTREE_SLOT=7 /);
+    });
+  });
+});
 
 describe("dev-start.sh when several checkouts start", () => {
   const LOCK = ".git/dev-start-slot.lock";
-  const config = configWith(readCheckout(CONFIG), FORK);
+  const config = configWith(checkoutConfig, FORK);
 
   function worktreesWithTheSameFirstSlot(): [string, string] {
     const seen = new Map<number, string>();
