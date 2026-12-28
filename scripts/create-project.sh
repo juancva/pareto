@@ -17,22 +17,27 @@ PARETO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 source "$PARETO_DIR/scripts/local-ports.sh"
 PROJECT_NAME="${1:-}"
 CREATE_GITHUB=true
+OWNER=""
 
 shift || true
 for arg in "$@"; do
   case "$arg" in
+    --owner=*) OWNER=${arg#*=}
+      [[ "$OWNER" =~ ^[a-zA-Z0-9][a-zA-Z0-9-]*$ ]] || fail "Invalid GitHub owner" ;;
     --no-github) CREATE_GITHUB=false ;;
     *) fail "Unknown flag: $arg" ;;
   esac
 done
 
 if [[ -z "$PROJECT_NAME" ]]; then
-  echo "Usage: ./scripts/create-project.sh <project-name> [--no-github]" >&2
+  echo "Usage: ./scripts/create-project.sh <project-name> [--owner=ACCOUNT | --no-github]" >&2
   exit 1
 fi
 
 assert_project_id_is_kept_by_supabase "project name" "$PROJECT_NAME"
 
+if ! $CREATE_GITHUB && [[ -n "$OWNER" ]]; then fail "Choose either --owner or --no-github"; fi
+REPO="${OWNER:+$OWNER/}$PROJECT_NAME"
 TARGET_DIR="$HOME/code/$PROJECT_NAME"
 
 echo "=== Pre-flight checks ==="
@@ -48,7 +53,7 @@ git -C / -c user.useConfigOnly=true var GIT_COMMITTER_IDENT >/dev/null 2>&1 ||
 if $CREATE_GITHUB; then
   command -v gh >/dev/null 2>&1 || fail "GitHub CLI not found"
   gh auth status >/dev/null 2>&1 || fail "GitHub CLI not authenticated"
-  if gh repo view "$PROJECT_NAME" >/dev/null 2>&1; then
+  if gh repo view "$REPO" >/dev/null 2>&1; then
     fail "You already have a GitHub repo named $PROJECT_NAME. Choose another name, or pass --no-github."
   fi
 fi
@@ -162,13 +167,18 @@ git commit -q -m "chore: initial setup from pareto"
 
 ISSUE_OPENED=false
 if $CREATE_GITHUB; then
-  if ! gh repo create "$PROJECT_NAME" --private --source=. --push; then
-    gh repo view "$PROJECT_NAME" >/dev/null 2>&1 &&
+  if ! gh repo create "$REPO" --private --source=. --push; then
+    gh repo view "$REPO" >/dev/null 2>&1 &&
       fail "The GitHub repo exists but is empty. Fix the error above, then in $TARGET_DIR run: git push -u origin main && git checkout -b dev && git push -u origin dev && bash scripts/open-first-deploy-issue.sh"
     fail "$TARGET_DIR has no GitHub repo. Fix the error above, delete that folder and run this script again."
   fi
   git checkout -q -b dev
   git push -q -u origin dev
+  if [[ -t 0 && -t 1 ]]; then
+    bash scripts/setup-security.sh || echo "Security setup incomplete. Retry with bash scripts/setup-security.sh." >&2
+  else
+    echo "Security setup pending. Run bash scripts/setup-security.sh with the project owner."
+  fi
   if bash scripts/open-first-deploy-issue.sh; then ISSUE_OPENED=true; fi
 else
   git checkout -q -b dev

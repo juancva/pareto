@@ -33,7 +33,7 @@ env:
 jobs:
   proof:
     name: Same files already green on dev
-    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    if: github.event_name == 'pull_request' && github.base_ref == 'main' && !vars.PARETO_SCANS
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 2
     permissions:
@@ -68,11 +68,21 @@ jobs:
       NEXT_PUBLIC_OBSERVABILITY_ENABLED: "false"
 
     steps:
-      - &checkout
-        name: Checkout repository
+      - name: Checkout repository for static checks
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: ${{ contains(vars.PARETO_SCANS, 'gitleaks') && '0' || '1' }}
+
+      - name: Run selected security checks
+        env:
+          SCANS: ${{ vars.PARETO_SCANS }}
+          SCAN_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ -n "$SCANS" ]]; then
+            read -r -a scans <<< "$SCANS"
+            bash scripts/security-scans.sh "${scans[@]}"
+          fi
 
       - &pnpm
         name: Setup pnpm
@@ -145,7 +155,12 @@ jobs:
         shard: [1/2, 2/2]
 
     steps:
-      - *checkout
+      - &checkout
+        name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - *pnpm
       - *node
       - *install
