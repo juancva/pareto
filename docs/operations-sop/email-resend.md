@@ -33,10 +33,11 @@ A hosted project does not read these values from the file by itself. Check them 
 3. **Functions.** They send every email, check the code of a sign-up and store files. In the hosted Supabase project:
 
    ```bash
+   HOOK_SECRET="v1,whsec_$(openssl rand -base64 32)"
    supabase functions deploy --remote=<ref>
    supabase secrets set --remote=<ref> \
      ENV=production \
-     SEND_EMAIL_HOOK_SECRET="v1,whsec_$(openssl rand -base64 32)" \
+     SEND_EMAIL_HOOK_SECRET="$HOOK_SECRET" \
      RESEND_API_KEY=<key> \
      RESEND_FROM_EMAIL=no-reply@mail.yourapp.com \
      NEXT_PUBLIC_SITE_URL=https://yourapp.com \
@@ -47,7 +48,7 @@ A hosted project does not read these values from the file by itself. Check them 
 
    `NEXT_PUBLIC_SITE_URL` is the address of the app: the links in the emails are built from it. `ALLOWED_ORIGINS` lists every origin whose browser calls the functions, separated by commas: scheme and host, no path, never `*`. The command replaces the whole list. Without it the functions that a browser calls do not start. No email value goes in Vercel.
 
-4. **Auth emails.** In the dashboard open Authentication, Hooks, Send Email, enter the URL of `send-email-hook` and the same `SEND_EMAIL_HOOK_SECRET`. Turn on the "Email address changed" and "Password changed" security notifications too, or nobody is told when an account changes email or password: `config.toml` turns them on only for local.
+4. **Auth emails.** In the dashboard open Authentication, Hooks, Send Email, enter the URL of `send-email-hook` and the same secret. In macOS `pbcopy <<< "$HOOK_SECRET"` copies it without printing it. Turn on the "Email address changed" and "Password changed" security notifications too, or nobody is told when an account changes email or password: `config.toml` turns them on only for local.
 
 5. **Check.** Reset the password of a real account. The mail arrives from your domain with your app name, and the link opens your app.
 

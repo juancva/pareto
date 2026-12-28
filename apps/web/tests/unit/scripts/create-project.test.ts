@@ -184,6 +184,7 @@ case "$1 $2" in
   "repo create")
     [ -z "$CREATE_FAILS" ] || { echo "GraphQL: something went wrong" >&2; exit 1; }
     git remote add origin "${REPO_URL}.git"
+    [ -z "$PUSH_FAILS" ] || { echo "remote: refused" >&2; exit 1; }
     git push -q origin HEAD ;;
   "repo view")
     [ -n "$REPO_EXISTS" ] || git remote get-url origin >/dev/null 2>&1 || exit 1
@@ -310,6 +311,12 @@ esac
       /GraphQL: something went wrong[^]*has no GitHub repo/,
     );
     expect(pushedBranches()).toEqual([]);
+  });
+
+  it("says how to finish when GitHub creates the repo and refuses the push", () => {
+    expect(() => create({ PUSH_FAILS: "1" })).toThrow(
+      /remote: refused[^]*repo exists but is empty[^]*git push -u origin main/,
+    );
   });
 
   it("writes nothing when git does not know who commits", () => {

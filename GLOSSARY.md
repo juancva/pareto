@@ -1,4 +1,4 @@
-# Pareto
+# Glossary
 
 A starting template for web apps: accounts, roles, organizations, administration and legal pages. It has no business domain of its own; a project made from it adds its own terms.
 

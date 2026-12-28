@@ -151,10 +151,21 @@ describe.each(CHECKOUT_CONFIGS)(
           `\nLOCAL_API_URL=http://127.0.0.1:${base.api + slot * 10}\n`,
         );
         expect(read(APP_ENV)).toContain(`\nNEXT_PUBLIC_SITE_URL=${address}\n`);
+        expect(read(APP_ENV)).toContain(
+          `\nNEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:${base.api + slot * 10}\n`,
+        );
+        expect(read(APP_ENV)).toContain("\nNEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=a\n");
+        expect(read(APP_ENV)).toContain("\nSUPABASE_SERVICE_ROLE_KEY=b\n");
       });
     });
 
     describe("in any project", () => {
+      it("stops when Supabase does not give its keys", () => {
+        setup(configWith(checkoutConfig, FORK));
+        stub("pnpm", "");
+        expect(() => devStart(0)).toThrow(/Supabase did not give its keys/);
+      });
+
       it("does not move the config twice", () => {
         setup(configWith(checkoutConfig, FORK));
         devStart(2);

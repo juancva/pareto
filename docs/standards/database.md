@@ -95,6 +95,7 @@ Prefer `SECURITY INVOKER`, which keeps the policies of the caller. Use `SECURITY
 | Caution     | `NOT NULL`, change of type, constraint | Three steps: add as nullable, backfill, constrain |
 | Destructive | Drop or rename of a column or a table  | Explicit human authorization                      |
 
+- Never edit, join or delete a migration that already ran in a hosted project: a schema dump loses function revokes, policies outside `public`, cron jobs and the rows of `app_settings`.
 - Create the file with `pnpm supabase:migration:new <verb_object>`. A function or view that already exists starts from its newest definition and names it: [testing-tooling.md](testing-tooling.md), "One SQL comment is required".
 - Before you drop or rename something, look for policies (`pg_policies`), dependencies (`pg_depend`) and foreign keys that use it. To replace a helper that policies use, drop those policies, replace the function, and create the policies and grants again.
 - Test a migration that rewrites rows on rows in the old shape, inserted before it runs. CI migrates before it seeds, so a wrong rewrite can still pass there.

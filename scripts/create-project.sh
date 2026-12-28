@@ -45,7 +45,7 @@ for tool in docker supabase pnpm jq; do
   command -v "$tool" >/dev/null 2>&1 || fail "$tool not found"
 done
 docker info >/dev/null 2>&1 || fail "Docker not running"
-git -c user.useConfigOnly=true var GIT_COMMITTER_IDENT >/dev/null 2>&1 ||
+git -C / -c user.useConfigOnly=true var GIT_COMMITTER_IDENT >/dev/null 2>&1 ||
   fail "git does not know who commits. Run git config --global user.name <name> and git config --global user.email <email>."
 
 if $CREATE_GITHUB; then
@@ -84,7 +84,7 @@ awk '
 cat > "$TARGET_DIR/README.md" <<README
 # $PROJECT_NAME
 
-You need the Node version of \`.nvmrc\`, Docker running and the Supabase CLI.
+You need the Node version of \`.nvmrc\`, Docker running and the Supabase CLI (version 3 to deploy).
 
 \`\`\`bash
 corepack enable
@@ -169,8 +169,11 @@ git commit -q -m "chore: initial setup from pareto"
 
 ISSUE_OPENED=false
 if $CREATE_GITHUB; then
-  gh repo create "$PROJECT_NAME" --private --source=. --push ||
-    fail "$TARGET_DIR has no GitHub repo. Read the error above. To try again, delete that folder and run this script again."
+  if ! gh repo create "$PROJECT_NAME" --private --source=. --push; then
+    gh repo view "$PROJECT_NAME" >/dev/null 2>&1 &&
+      fail "The GitHub repo exists but is empty. Fix the error above, then in $TARGET_DIR run: git push -u origin main && git checkout -b dev && git push -u origin dev"
+    fail "$TARGET_DIR has no GitHub repo. Fix the error above, delete that folder and run this script again."
+  fi
   git checkout -q -b dev
   git push -q -u origin dev
   if bash scripts/open-first-deploy-issue.sh; then ISSUE_OPENED=true; fi

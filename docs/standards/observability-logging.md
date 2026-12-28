@@ -64,4 +64,4 @@ Every function in `apps/web/lib/logging/index.ts` cleans its payload, so do not 
 
 What never reaches the person: SQL errors, names of tables or columns, stack traces, which half of a login is wrong, and that an email has no account. Say exactly what happened only when the person can fix it.
 
-An optional lookup that finds nothing answers 200 with null, not 404, because clients treat 404 as an error. The other statuses: [supabase-rpc-rls.md](supabase-rpc-rls.md).
+An optional lookup that finds nothing answers 200 with null, not 404, because clients treat 404 as an error. A conflict with a newer version answers 409, a rejected value 422, and a limit 429 with `Retry-After`.

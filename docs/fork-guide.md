@@ -37,12 +37,14 @@ Test users and local services: [local-setup.md](operations-sop/local-setup.md).
 1. Fill the `<FILL_IN>` in `CLAUDE.md`.
 2. Apply your brand with the table in [DESIGN.md](../DESIGN.md#rebrand).
 3. Replace the marketing copy in `apps/web/app/(marketing)/page.tsx` and `apps/web/components/marketing/`, or remove the `(marketing)` route group if the product starts at login.
-4. Replace the legal texts in `/admin/settings`. The seeded ones are placeholders.
-5. Add your tables in new migrations. Never edit one that already ran in a hosted project.
+4. Rewrite the first paragraph of [GLOSSARY.md](../GLOSSARY.md), and add your terms.
+5. Add your tables in new migrations. Never edit, join or delete one that already ran in a hosted project.
 
 Keep the `@repo/*` package names: they carry no brand.
 
 ## Connect the providers
+
+Hosted commands need the Supabase CLI 3: with `supabase --version` below 3, `--remote` does not exist and a bare `db push` writes to the linked project.
 
 In this order, because each step needs values of the one before. Do it twice: a project with real data for Production, and a second Supabase project without real data for Preview. An agent names the project and waits for a yes before each command that writes to it.
 
@@ -70,7 +72,7 @@ The optional ones are in `apps/web/.env.example`. Until the Preview project exis
 
 ### Email and Edge Functions
 
-Follow [email-resend.md](operations-sop/email-resend.md). It deploys the Edge Functions and sets their secrets, among them `ALLOWED_ORIGINS`: the address of the app in Vercel, without which sign-up, uploads and invitations fail. Until you verify a domain, Resend delivers only to the account owner and reports success for the rest.
+Follow [email-resend.md](operations-sop/email-resend.md). It deploys the Edge Functions and sets their secrets, among them `ALLOWED_ORIGINS`: the address of the app in Vercel, without which sign-up, uploads and invitations fail. For Preview use the address of the `dev` branch, which does not change with each deploy. Until you verify a domain, Resend delivers only to the account owner and reports success for the rest.
 
 ## Production
 
@@ -102,5 +104,7 @@ inactivity_timeout = "30m"
 - A sign-up is finished with the emailed code of six digits, which only the send-email hook makes and sends: until it is on, nobody can finish a sign-up. `otp_length` is the code of Supabase Auth that nobody receives; keep it at 10, because its endpoint is public and does not count tries by code.
 - Session limits: `8h` and `30m` for financial or health data, `12h` and `1h` for internal tools, `24h` and `8h` for consumer products.
 - Closed sign-up: set `enable_signup = false` only in `[remotes.production.auth]`. In `[remotes.production.auth.email]` it also turns off password login for everyone. With sign-up closed, an invited person without an account cannot accept: create each account, the first admin included, in the Supabase dashboard. With it open, a stranger can register but sees no organization except their own.
+
+**What is not in the migrations.** Once you are the first admin ([release-checklist.md](operations-sop/release-checklist.md)), write in `/admin/settings` of the hosted project the app name, which starts as "Pareto", and both legal pages, which start empty. In the Supabase dashboard upload your logo to the `app-assets` bucket as `branding/email-logo.png`: without it the emails show a broken image.
 
 Then go through [pre-fork-security-checklist.md](operations-sop/pre-fork-security-checklist.md) and [release-checklist.md](operations-sop/release-checklist.md). `bash scripts/open-first-deploy-issue.sh` opens a GitHub issue with one checkbox for each item, if the project does not have it yet.

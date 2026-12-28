@@ -114,7 +114,7 @@ In a private window, with a test account, never a real customer's:
 
    PostHog receives the uncaught errors of the Next.js server and the ones logged with `alert: true`. From Edge Functions it receives what goes through `trackError`, at most ten a minute for each message, without the context. It does not receive the errors of a scheduled job inside the database, nor the server errors logged without `alert: true`: those are only in `system_logs`. A function that only calls `logger.error` leaves its line in the function logs.
 
-Delete the test account when you finish. If a step fails, roll back the web app in Vercel; the migrations stay applied, so fix the database with a new one.
+Delete the test account when you finish: first its row in `profiles`, then its login in the Supabase dashboard, because the login alone leaves the person in the data. If a step fails, roll back the web app in Vercel; the migrations stay applied, so fix the database with a new one.
 
 ## First day
 
