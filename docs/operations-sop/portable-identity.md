@@ -49,8 +49,10 @@ A sign-up or a new Organization never fails because of its short ID. When the ra
 
 Rehearse first: from the repository root, `node apps/web/tests/operations/test-public-id-rollout.mjs` with Docker and Supabase CLI 3. It fills a copy of the previous schema with synthetic people, applies the migrations, interrupts and resumes the repair, holds a sign-up and a first visit open across the check, and runs without the generator. It deletes the copy at the end.
 
+Then rehearse in a browser with open tabs. Build the current release and the release that is live now, each in its own checkout, with the local Supabase keys and the same `APP_URL`. Stop any server on that port and run, from `apps/web`, `E2E=1 PRIOR_BUILD=<checkout of the live release> npx vitest run tests/operations/public-id-activation.spec.ts`. It serves both builds in turn, turns the short IDs on and off, and removes the setting at the end.
+
 1. Apply the migrations. They change no existing row and send no Realtime notice.
-2. Deploy the Edge Functions and the web app, and verify that they read the three formats. Every build that can be a rollback target must read them too: a build from before the short IDs answers 404 to a short link.
+2. Deploy the Edge Functions and the web app, and verify that they read the three formats. Every build that can be a rollback target must read them too: a build from before the short IDs answers "Page not found" to a short link. A tab that is open from an earlier build reloads by itself when it moves to another page.
 3. Run each fill function until it returns 0. A batch that fails leaves nothing behind, so run it again. Repairing changes no other column and notifies nobody.
 4. Check that `count_missing_public_ids()` returns zeros, and run `set_public_id_output('compact')`.
 5. Check again. The first check does not wait for a transaction that was still open, so a row that commits late can lack its short ID. It shows its UUID until you run the fill functions once more.
