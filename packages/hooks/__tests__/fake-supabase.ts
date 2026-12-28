@@ -59,6 +59,7 @@ export class FakeSupabase {
   reads: string[] = [];
   profile = { first_name: "Ada", app_role: "standard" };
   settingValue = "first";
+  appServerAnswers: () => Promise<Response> = async () => new Response(null);
   answerJoin: (join: Join) => JoinAnswer = ({ topic, token }) =>
     topic === "realtime:public" || topic === `realtime:user:${claimsOf(token).sub}:profile`
       ? "ok"
@@ -109,6 +110,7 @@ export class FakeSupabase {
     this.sockets.some((socket) => socket.readyState === 1 && socket.has(`realtime:${topic}`));
 
   private async answerRequest(url: string, init?: RequestInit): Promise<Response> {
+    if (url.startsWith("/")) return this.appServerAnswers();
     const token = new Headers(init?.headers).get("authorization")?.replace("Bearer ", "");
     const { sub } = claimsOf(token);
     if (url.includes("/auth/v1/token")) {

@@ -103,6 +103,43 @@ describe("the server parts of the visible page", () => {
     expect(refreshPage).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    ["cannot be reached", () => Promise.reject(new TypeError("Failed to fetch"))],
+    ["is replaced by an error of its proxy", async () => new Response(null, { status: 502 })],
+  ])(
+    "keep what is on screen while the server %s, because Next would reload the page and lose unsaved text",
+    async (_case, answer) => {
+      await openPage();
+      const healthy = supabase.appServerAnswers;
+      supabase.appServerAnswers = answer;
+      supabase.notice("public", "app_settings");
+      await wait(10 * MINUTE);
+      expect(refreshPage).not.toHaveBeenCalled();
+      supabase.appServerAnswers = healthy;
+      await wait(5 * MINUTE);
+      expect(refreshPage).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("refresh in an app without the file that the check asks for", async () => {
+    await openPage();
+    supabase.appServerAnswers = async () => new Response(null, { status: 404 });
+    supabase.notice("public", "app_settings");
+    await wait(MINUTE);
+    expect(refreshPage).toHaveBeenCalledOnce();
+  });
+
+  it("do not refresh when the server answers after the listener is gone", async () => {
+    const { unmount } = await openPage();
+    supabase.appServerAnswers = () =>
+      new Promise((answer) => setTimeout(() => answer(new Response(null)), 3 * SECOND));
+    supabase.notice("public", "app_settings");
+    await wait(2 * SECOND);
+    unmount();
+    await wait(MINUTE);
+    expect(refreshPage).not.toHaveBeenCalled();
+  });
+
   it("stop refreshing when the listener is gone", async () => {
     const { unmount } = await openPage();
     supabase.notice("public", "app_settings");

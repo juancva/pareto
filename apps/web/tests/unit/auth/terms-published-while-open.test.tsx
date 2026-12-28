@@ -156,6 +156,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   topics.clear();
   published.version = null;
+  vi.stubGlobal("fetch", async () => new Response(null));
   mockRecordConsent.mockResolvedValue({ data: null, error: null });
   mockSignUp.mockResolvedValue({
     data: { user: { id: "new", identities: [{ id: "identity" }] }, session: { access_token: "j" } },
@@ -269,7 +270,9 @@ it("does not confirm twice when /confirm refreshes after the click", async () =>
 
 it("still hears a publication on a page where the session ended, and ends it once", async () => {
   const requestLogout = vi.fn(async () => new Response(null, { status: 204 }));
-  vi.stubGlobal("fetch", requestLogout);
+  vi.stubGlobal("fetch", (url: string) =>
+    url === "/favicon.ico" ? new Response(null) : requestLogout(),
+  );
   mockSignOut.mockImplementation(async () => {
     await emitAuthEvent("SIGNED_OUT", null);
     return { error: null };

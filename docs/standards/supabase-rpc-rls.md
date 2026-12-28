@@ -323,7 +323,7 @@ A query needs no code to stay current: build it with `liveQueryOptions` (`data-f
 - after the first connection, a reconnect and the return to the tab;
 - every 5 minutes.
 
-A hidden or offline tab does not refresh: it does so when it returns. If the server cannot be reached while the browser says that it is online, Next loads the whole page again and unsaved text is lost.
+A hidden or offline tab does not refresh: it does so when it returns. When a refresh fails, Next loads the whole page again and unsaved text is lost, so `LiveUpdates` first asks the server for `/favicon.ico`, which needs no session and renders no page. If the server does not answer, it skips this refresh and the next one tries again. A new release still reloads an open page at its next refresh, unless the host keeps serving the old one.
 
 ### RSC boundary: two-primitive system
 

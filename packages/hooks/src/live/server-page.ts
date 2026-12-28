@@ -11,20 +11,35 @@ export function useRefreshServerPage(): () => void {
   return refresh;
 }
 
+const LIGHT_ADDRESS = "/favicon.ico";
+
+async function serverAnswers(): Promise<boolean> {
+  try {
+    const { status } = await fetch(LIGHT_ADDRESS, { method: "HEAD", cache: "no-store" });
+    return status < 500;
+  } catch {
+    return false;
+  }
+}
+
 export function keepServerPageCurrent(refresh: () => void) {
   let waitingForTheCache: ReturnType<typeof setTimeout> | undefined;
+  let hasStopped = false;
 
-  const refreshIfVisible = () => {
-    if (focusManager.isFocused() && onlineManager.isOnline()) refresh();
+  const refreshWithoutLosingThePage = async () => {
+    if (!focusManager.isFocused() || !onlineManager.isOnline()) return;
+    if ((await serverAnswers()) && !hasStopped) refresh();
   };
-  const timedRefresh = setInterval(refreshIfVisible, SERVER_PAGE_REFRESH_MS);
+  const refreshIfPossible = () => void refreshWithoutLosingThePage();
+  const timedRefresh = setInterval(refreshIfPossible, SERVER_PAGE_REFRESH_MS);
 
   return {
     refreshSoon: () => {
       clearTimeout(waitingForTheCache);
-      waitingForTheCache = setTimeout(refreshIfVisible, RECOVERY.serverCacheClearsInMs);
+      waitingForTheCache = setTimeout(refreshIfPossible, RECOVERY.serverCacheClearsInMs);
     },
     stop: () => {
+      hasStopped = true;
       clearTimeout(waitingForTheCache);
       clearInterval(timedRefresh);
     },
