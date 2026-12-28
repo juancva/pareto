@@ -223,33 +223,42 @@ describe.skipIf(!RUN)("the read map (integration)", () => {
 
     afterAll(() => deleteTestColleagues(service, userIds));
 
-    const lockedBy = (name: string): string[] =>
-      JSON.parse(
-        runSqlLocally(`
-          \\set QUIET on
-          begin;
-          \\o /dev/null
-          select set_config('request.jwt.claims', $claims$${claims}$claims$, true),
-                 set_config('role', 'authenticated', true);
-          select to_jsonb(result) from public.${name}(${args[name] ?? ""}) result;
-          select set_config('role', 'postgres', true);
-          \\o
-          select coalesce(json_agg(distinct format('%s.%s', n.nspname, c.relname)), '[]')
-          from pg_locks l
-          join pg_class c on c.oid = l.relation and c.relkind in ('r', 'p', 'm', 'f')
-          join pg_namespace n on n.oid = c.relnamespace and n.nspname <> 'pg_catalog'
-          where l.pid = pg_backend_pid();
-          rollback;`),
-      );
+    const askPostgres = (name: string) => `
+      begin;
+      \\o /dev/null
+      select set_config('request.jwt.claims', $claims$${claims}$claims$, true),
+             set_config('role', 'authenticated', true);
+      select to_jsonb(result) from public.${name}(${args[name] ?? ""}) result;
+      select set_config('role', 'postgres', true);
+      \\o
+      select json_build_object('name', '${name}', 'tables',
+        coalesce(json_agg(distinct format('%s.%s', n.nspname, c.relname)), '[]'))
+      from pg_locks l
+      join pg_class c on c.oid = l.relation and c.relkind in ('r', 'p', 'm', 'f')
+      join pg_namespace n on n.oid = c.relnamespace and n.nspname <> 'pg_catalog'
+      where l.pid = pg_backend_pid();
+      rollback;`;
 
-    it.each(reads.map(({ name, tables }) => [name, tables] as const))(
-      "%s uses no table that the scan missed",
-      (name, tables) => {
-        const locked = lockedBy(name);
-        expect(locked).not.toEqual([]);
+    it("no read uses a table that the scan missed", () => {
+      const answers = runSqlLocally(
+        `\\set QUIET on\n${reads.map(({ name }) => askPostgres(name)).join("\n")}`,
+      );
+      const locked = new Map(
+        answers.split("\n").map((line) => {
+          const { name, tables } = JSON.parse(line) as { name: string; tables: string[] };
+          return [name, tables];
+        }),
+      );
+      const checked = reads.map(({ name, tables }) => {
         const known = [...tables, ...scan.sessionTables];
-        expect(locked.filter((table) => !known.includes(table))).toEqual([]);
-      },
-    );
+        const found = locked.get(name) ?? [];
+        return {
+          name,
+          usesTables: found.length > 0,
+          missed: found.filter((table) => !known.includes(table)),
+        };
+      });
+      expect(checked).toEqual(reads.map(({ name }) => ({ name, usesTables: true, missed: [] })));
+    });
   });
 });
