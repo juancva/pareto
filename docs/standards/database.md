@@ -57,11 +57,11 @@ Every table gets these 6 columns by default. Ask before omitting.
 
 ```sql
 created_at timestamptz NOT NULL DEFAULT now()
-created_by uuid        REFERENCES public.profiles(id)
+created_by uuid        REFERENCES public.profiles(id) ON DELETE SET NULL
 updated_at timestamptz NOT NULL DEFAULT now()
-updated_by uuid        REFERENCES public.profiles(id)
+updated_by uuid        REFERENCES public.profiles(id) ON DELETE SET NULL
 deleted_at timestamptz DEFAULT NULL
-deleted_by uuid        REFERENCES public.profiles(id)
+deleted_by uuid        REFERENCES public.profiles(id) ON DELETE SET NULL
 ```
 
 ```sql
@@ -71,8 +71,6 @@ CREATE TRIGGER set_orders_updated_at BEFORE UPDATE ON orders FOR EACH ROW EXECUT
 ```
 
 ⚠️ **Trigger gotcha, `profiles` from `auth.users`:** omitting `created_by`/`updated_by` in the INSERT causes silent "Database error creating new user". Always include them, set to `NEW.id`.
-
-⚠️ **Sync trigger gotcha:** use `WHERE user_id = NEW.id` (FK), not `WHERE id = NEW.id` (profiles PK).
 
 Junction tables: include `created_at`, `deleted_at/by`; skip `updated_at/by`.
 
@@ -255,16 +253,6 @@ SELECT al.id FROM audit_logs al JOIN profiles p ON al.user_id = p.id WHERE p.fir
 
 Other: N+1 (loop query → JOIN or `.in()` ≤100), `select('*')` (name columns), `DISTINCT` (fix the JOIN), UPDATE/DELETE without WHERE, `COUNT(*)` for existence (use `LIMIT 1`).
 
-**Silent RLS UPDATE failure**:
-
-```ts
-// ❌ RLS block → HTTP 200 + empty array; error is null
-// ✅ Chain .select('id').single() to detect zero-row update
-const { data: updated, error } = await supabase
-  .from('table').update({...}).eq('id', id).select('id').single();
-if (error || !updated) throw new Error('Update failed or blocked by RLS');
-```
-
 ---
 
 ## Count Strategies
@@ -377,7 +365,7 @@ One function per purpose; reuse across tables (`set_updated_at()`).
 ## Batch Limits
 
 DELETE/INSERT: ≤2000 rows/batch. `.in()` filter: ≤100 items (URL length limit).
-FK deletion order: junction tables → children → parents → `auth.users` last. Clear nullable FKs before deleting referenced rows.
+FK deletion order: junction tables → children → parents → `profiles` last. The login in `auth.users` is a separate delete, because nothing cascades between it and `profiles` (ADR-0148). Clear nullable FKs before deleting referenced rows.
 
 ---
 

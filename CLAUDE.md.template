@@ -75,9 +75,9 @@ Hierarchy: **RPC > Edge Function > Route Handler > Server Action**. Use the simp
 
 ## Security Rules (CRITICAL, inviolable)
 
-- **RLS INSERT/UPDATE parity:** business logic on INSERT MUST also be on UPDATE. Missing = privilege escalation.
+- **RLS INSERT/UPDATE parity:** business logic on UPDATE MUST also be on INSERT, and the reverse. Missing = privilege escalation.
 - **Least privilege:** RLS restrictive by default; expand only with explicit justification.
-- **Public routes:** `PUBLIC_ROUTES` (prefix) + `PUBLIC_FILES` (exact) in `apps/web/lib/auth/routes.ts`. Everything else needs auth.
+- **Public routes:** `PUBLIC_ROUTES` (prefix), `PUBLIC_AUTH_ROUTES` and `PUBLIC_FILES` (exact) in `apps/web/lib/auth/routes.ts`. Everything else needs auth. The login redirect skips `/api`: each route handler answers 401 by itself, and `apps/web/tests/unit/auth/route-handler-access.test.ts` marks it protected or public.
 - **Never trust frontend:** business logic in Edge Functions or RPC, never client-side.
 - **Never commit secrets:** `.env` gitignored; never hardcode keys.
 - **Redirect validation:** use `validateRedirectUrl()` from `lib/auth/redirect.ts`. Canonical param: `return-url`.

@@ -34,9 +34,10 @@ const { data } = await supabase.from("products").select("*, categories(*)");
 **Naming:** `verb_noun` functions, `p_` params. Default `SECURITY INVOKER`; use
 `SECURITY DEFINER` only when deliberately bypassing RLS.
 
-**Exceptions:** `supabase.storage.from()` for avatars, `app-assets` and signed uploads (no RPC equivalent), and
-reading your own rows with `supabase.from()` when there are no joins, such as `user_files`. Server code that uses the
-service role may also read one row by key, after its own access check.
+**Exceptions:** `supabase.storage.from()` for avatars, `app-assets` and signed uploads (no RPC equivalent). Server
+code that uses the service role may also read one row by key to decide access, after its own access check. The owner
+approves the file and the table in `packages/hooks/src/reads/authorization-callers.ts`, and lint rejects any other
+table read in `apps/` and `packages/`.
 
 A function that writes for a signed-in user rejects a deactivated one, whose token may not have expired yet.
 Call `require_active_user()` first, which returns the user id. A function that needs a role reads it from
@@ -48,7 +49,7 @@ Call `require_active_user()` first, which returns the user id. A function that n
 
 ### One policy per operation
 
-Multiple policies for the same operation are OR-ed (security risk).
+Write one policy for each operation that clients may do, never `FOR ALL`. Multiple policies for the same operation are OR-ed (security risk).
 
 ```sql
 -- ❌ BAD: two SELECT policies OR-ed; each branch passes independently
@@ -84,29 +85,7 @@ Business logic on `UPDATE` MUST be mirrored on `INSERT`. Missing parity = privil
 escalation: a user who loses access can INSERT rows with escalated values that UPDATE
 later refuses to change.
 
-```sql
--- ❌ BAD: UPDATE locks app_role; INSERT has no policy (implicit deny is fragile)
-CREATE POLICY profiles_update ON profiles FOR UPDATE TO authenticated
-  USING (id = (SELECT public.get_my_actor_id()))
-  WITH CHECK (id = (SELECT public.get_my_actor_id()) AND app_role = (SELECT app_role FROM profiles WHERE id = (SELECT public.get_my_actor_id())));
-
--- ✅ GOOD: explicit INSERT block documents the intent
-CREATE POLICY profiles_insert ON profiles FOR INSERT WITH CHECK (false);
-COMMENT ON POLICY profiles_insert ON profiles IS
-  'Explicit block: profiles created only by auto_create_profile() trigger.';
-```
-
-Parity verification SQL (run after every policy migration; expected: 0 rows):
-
-```sql
-SELECT t.relname, COUNT(*) FILTER (WHERE p.cmd='UPDATE') upd,
-       COUNT(*) FILTER (WHERE p.cmd='INSERT') ins
-FROM pg_class t JOIN pg_policy p ON p.polrelid=t.oid
-WHERE t.relkind='r' AND t.relnamespace='public'::regnamespace
-GROUP BY t.relname
-HAVING COUNT(*) FILTER (WHERE p.cmd='UPDATE')>0
-   AND COUNT(*) FILTER (WHERE p.cmd='INSERT')=0;
-```
+Each such rule has a paired test: [testing-tooling.md](testing-tooling.md) § RLS and RPC tests.
 
 ### FORCE ROW LEVEL SECURITY on every table
 
@@ -409,35 +388,3 @@ export function createClient() {
 type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 type NewProfile = Database["public"]["Tables"]["profiles"]["Insert"];
 ```
-
-### DTO transformation at the hook boundary
-
-```ts
-// ❌ BAD: raw DB columns leak to UI (created_at, deleted_at, seller_id...)
-// ✅ GOOD: transform in the query factory, never in UI components
-export function productsQueryOptions(client: ParetoClient) {
-  return liveQueryOptions(client, {
-    read: "get_products",
-    queryKey: productKeys.list(),
-    toData: (rows) => rows.map(toProductDTO),
-  });
-}
-```
-
----
-
-## Anti-patterns (consolidated)
-
-| Anti-pattern                                         | Fix                                                    |
-| ---------------------------------------------------- | ------------------------------------------------------ |
-| Multiple SELECT policies on same table               | Merge into one combined `USING`                        |
-| `FOR ALL` policy                                     | Explicit SELECT/INSERT/UPDATE/DELETE                   |
-| No index on RLS columns                              | Add index; composite for membership                    |
-| `public.get_my_actor_id()` per-row (no subquery)     | `(SELECT public.get_my_actor_id())` per-statement      |
-| UPDATE has business logic, INSERT missing            | Explicit `FOR INSERT WITH CHECK (false)`               |
-| `getClaims()` in a mutation or Server Action         | Switch to `getUser()`                                  |
-| Global Supabase client on server                     | New client per request                                 |
-| Static RSC prop for mutable data to client component | Mechanism A or B                                       |
-| `setInterval` / `refetchInterval` polling            | `liveQueryOptions`, which sets the interval            |
-| `supabase.channel()` in a component or hook          | `liveQueryOptions` for a query; `LiveUpdates` listens  |
-| `gen types` output to `src/types/`                   | Correct target: `packages/types/src/database.types.ts` |

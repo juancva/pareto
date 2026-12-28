@@ -202,7 +202,7 @@ Validate mutation inputs with Zod at the system boundary (form submission, exter
 | Admin action with typed params | Light     | `.parse()` the critical fields only |
 
 ```ts
-// Schema at module scope (reusable, testable). Lives in src/lib/schemas/ or co-located with the hook.
+// In packages/validators, so the form and the server share it. Reply schemas stay in the query factory.
 const createResourceSchema = z.object({
   title: z.string().min(1).max(200),
   price: z.number().min(0),
@@ -252,23 +252,6 @@ onSettled: () => queryClient.invalidateQueries({ queryKey: cartKeys.all(userId) 
 
 ---
 
-## ReactQueryDevtools production gating
-
-Devtools add ~200KB to the production bundle if imported unconditionally. Gate by `NODE_ENV` so the import tree-shakes out of production builds.
-
-```tsx
-import dynamic from "next/dynamic";
-
-const ReactQueryDevtools =
-  process.env.NODE_ENV === "development"
-    ? dynamic(() => import("@tanstack/react-query-devtools").then((m) => m.ReactQueryDevtools))
-    : () => null;
-```
-
-The `NODE_ENV` check enables dead-code elimination at build time; `dynamic()` keeps the import client-side and dev-only. Without it, the devtools bundle ships to production users.
-
----
-
 ## Adding a new entity (checklist)
 
 1. `packages/hooks/src/queries/{entity}.ts`, factory: raw+DTO types, `to{Entity}(raw, client)` mapper, `{entity}QueryOptions(client, params?)` with `liveQueryOptions(...)`.
@@ -276,19 +259,6 @@ The `NODE_ENV` check enables dead-code elimination at build time; `dynamic()` ke
 3. Export both from `packages/hooks/src/index.ts`.
 4. For Hybrid pages: add `search-params.ts` SSoT; prefetch with the same factory.
 5. For mutations: `packages/hooks/src/use-update-{entity}.ts` (or `apps/web/lib/hooks/` if it depends on Next.js or web-only code).
-
----
-
-## Violation severity
-
-| Violation                                                            | Severity   |
-| -------------------------------------------------------------------- | ---------- |
-| Factory carries `"use client"`                                       | critical   |
-| Factory imports `next/headers` or cookie-bound client                | critical   |
-| RSC casts raw RPC response as DTO without mapper                     | critical   |
-| Hybrid page reads different params than client (no shared nuqs SSoT) | should-fix |
-| `initialData` instead of `HydrationBoundary`                         | should-fix |
-| Param defaults outside the factory                                   | should-fix |
 
 ---
 

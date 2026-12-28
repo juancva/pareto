@@ -9,9 +9,9 @@ paths:
 
 ## Query Access (MANDATORY)
 
-Use `supabase.rpc('function')`: every write from a client, and every read that joins or crosses users.
-`supabase.from('table')` only reads: your own rows without joins, or one row by key in server code that uses the
-service role. Full table: `docs/standards/supabase-rpc-rls.md` section 1.
+Use `supabase.rpc('function')` for every write from a client and every read that a screen shows.
+`supabase.from('table')` only reads one row by key to decide access, in server code that uses the service role and
+that the owner approved. Detail: `docs/standards/supabase-rpc-rls.md` section 1.
 
 ## Prod Operations Checklist (MANDATORY before ANY prod operation)
 

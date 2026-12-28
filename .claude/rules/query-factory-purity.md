@@ -42,5 +42,5 @@ Move all param defaults (?? fallbacks) inside the factory, before queryKey is bu
 
 ## Related (do not duplicate here)
 
-- `next/headers` / cookie-bound client / `"use client"` bans in `packages/**` are enforced by
-  `.claude/rules/monorepo-import-guard.md`. This rule covers ONLY default placement / queryKey parity.
+- `next/headers` and the cookie-bound client: `.claude/rules/monorepo-import-guard.md`.
+- No `"use client"` in a factory: `docs/standards/data-fetching.md`, "Inviolable factory constraints".
