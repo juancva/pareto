@@ -315,7 +315,7 @@ esac
 
   it("says how to finish when GitHub creates the repo and refuses the push", () => {
     expect(() => create({ PUSH_FAILS: "1" })).toThrow(
-      /remote: refused[^]*repo exists but is empty[^]*git push -u origin main/,
+      /remote: refused[^]*repo exists but is empty[^]*git push -u origin main && git checkout -b dev && git push -u origin dev && bash scripts\/open-first-deploy-issue\.sh/,
     );
   });
 

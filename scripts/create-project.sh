@@ -171,7 +171,7 @@ ISSUE_OPENED=false
 if $CREATE_GITHUB; then
   if ! gh repo create "$PROJECT_NAME" --private --source=. --push; then
     gh repo view "$PROJECT_NAME" >/dev/null 2>&1 &&
-      fail "The GitHub repo exists but is empty. Fix the error above, then in $TARGET_DIR run: git push -u origin main && git checkout -b dev && git push -u origin dev"
+      fail "The GitHub repo exists but is empty. Fix the error above, then in $TARGET_DIR run: git push -u origin main && git checkout -b dev && git push -u origin dev && bash scripts/open-first-deploy-issue.sh"
     fail "$TARGET_DIR has no GitHub repo. Fix the error above, delete that folder and run this script again."
   fi
   git checkout -q -b dev
