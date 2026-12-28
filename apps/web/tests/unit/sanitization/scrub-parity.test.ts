@@ -4,6 +4,7 @@ import { describe, it, expect } from "vitest";
 import { scrub, DB_POLICY, POSTHOG_POLICY } from "@/lib/sanitization/scrub";
 
 const JWT = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.PMo86dDbTQ8KQYUgFxqMABCDEF12345";
+const INVITATION_CODE = "0123456789abcdef".repeat(4);
 const UUID = "00000000-0000-4000-8000-000000000000";
 
 const dirtyPayload = () => ({
@@ -17,6 +18,8 @@ const dirtyPayload = () => ({
   message: `contact alice@example.com with ${JWT}`,
   path: `/admin/users/${UUID}`,
   user_id: UUID,
+  queryKey: ["organizations", "invitation", INVITATION_CODE],
+  queryHash: JSON.stringify(["organizations", "invitation", INVITATION_CODE]),
   action: "user.login",
   duration_ms: 42,
   nested: { note: `see bob@example.com`, entity_id: UUID },
@@ -59,6 +62,13 @@ describe("scrub parity: DB_POLICY vs POSTHOG_POLICY (same dirty payload)", () =>
     expect(ph.message).not.toContain("alice@example.com");
     expect(ph.message).not.toContain(JWT);
     expect(ph.nested.note).not.toContain("bob@example.com");
+  });
+
+  it("pattern-redaction: the code of an invitation never leaves in the key of its query", () => {
+    for (const out of [db, ph]) {
+      expect(JSON.stringify(out)).not.toContain(INVITATION_CODE);
+      expect(JSON.stringify(out)).toContain("invitation");
+    }
   });
 
   it("UUID divergence: DB PRESERVES UUIDs (forensic audit ids)", () => {

@@ -1,6 +1,7 @@
 import { SENSITIVE_KEYS, EMAIL_KEYS, keyMatches } from "./keys";
 import {
   EMAIL_RE,
+  INVITATION_CODE_RE,
   JWT_RE,
   LINK_TOKEN_RE,
   REFUSED_BY_POSTGRES_RE,
@@ -19,7 +20,13 @@ export interface ScrubPolicy {
   redactedKeys: readonly string[];
 }
 
-const SECRETS_AND_PERSONAL_DATA = [JWT_RE, EMAIL_RE, SUPABASE_SECRET_KEY_RE, LINK_TOKEN_RE];
+const SECRETS_AND_PERSONAL_DATA = [
+  JWT_RE,
+  EMAIL_RE,
+  SUPABASE_SECRET_KEY_RE,
+  LINK_TOKEN_RE,
+  INVITATION_CODE_RE,
+];
 
 export const DB_POLICY: ScrubPolicy = {
   redactionToken: "[REDACTED]",

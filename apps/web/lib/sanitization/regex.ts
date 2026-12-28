@@ -6,6 +6,8 @@ export const SUPABASE_SECRET_KEY_RE = /\bsb_secret_[\w-]+/g;
 
 export const LINK_TOKEN_RE = /(?<=\btoken_hash=)["<]?[^\s&#"<>]+/gi;
 
+export const INVITATION_CODE_RE = /\b[0-9a-f]{64}\b/gi;
+
 export const CARD_LIKE_RE =
   /(?<![\w-])(?:\d{4}([ -]?)\d{4}\1\d{4}\1\d{4}|3[47]\d{2}([ -]?)\d{6}\2\d{5})(?!\w)/g;
 
