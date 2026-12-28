@@ -246,7 +246,10 @@ describe("Web CI", () => {
     ["Import cycles and package boundaries", "pnpm depcruise:check"],
     ["Unused files, exports and dependencies", "pnpm knip"],
     ["Typecheck", "pnpm turbo typecheck"],
-    ["Unit tests of the app", "pnpm turbo test --filter=@repo/web -- --shard=${{ matrix.shard }}"],
+    [
+      "Unit tests of the app",
+      "pnpm turbo test --filter=@repo/web -- --shard=${{ matrix.shard }} --maxWorkers=100%",
+    ],
     ["Unit tests of the packages", "pnpm turbo test --filter=!@repo/web"],
     ["Build", "pnpm turbo build"],
     ["Edge Function tests", "pnpm test:functions"],

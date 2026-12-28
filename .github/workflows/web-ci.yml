@@ -150,7 +150,7 @@ jobs:
       - *install
 
       - name: Unit tests of the app
-        run: pnpm turbo test --filter=@repo/web -- --shard=${{ matrix.shard }}
+        run: pnpm turbo test --filter=@repo/web -- --shard=${{ matrix.shard }} --maxWorkers=100%
 
       - name: Unit tests of the packages
         if: strategy.job-index == 0

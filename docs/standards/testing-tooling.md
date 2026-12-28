@@ -41,6 +41,7 @@ A PR to `main` runs nothing again when, in the last 72 hours, a push to `dev` wi
 
 - GitHub bills every job of a private repo rounded up to a minute, so measure the wait and the billed minutes of a change together. Put a new check in the job that ends first; add a job or a shard only when the longest job is the one it shortens.
 - Vitest gives each runner whole files of about the same total size (`apps/web/tests/utils/shards-of-equal-size.ts`). When one runner takes much longer than the others, split its slowest file.
+- The unit tests ask for `--maxWorkers=100%`: Vitest leaves one core free, and a private repo's runner has only two.
 - Supabase starts from its slim images with Docker in memory. Migrations and seed always run from zero: do not cache a database.
 - To try another runner, such as Blacksmith, set the repository variable `CI_RUNNER`. Blacksmith needs the repo in a GitHub organization. Runners of your own must be new for each job, with no access to a private network, because a pull request runs its code there.
 - The version after a pinned action (`# v7.0.1`) is not a comment to clean: zizmor compares it with the commit. Dependabot opens one PR to `dev` each month that moves both. It reads its settings only from `main`.
