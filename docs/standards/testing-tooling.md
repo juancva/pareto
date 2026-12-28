@@ -98,6 +98,7 @@ expect(data).toHaveLength(1); // only their own row
 ## Test data
 
 - Create fresh users per test with a `RUN_ID` in the email and delete them in `afterEach` / `afterAll`.
+- The integration suite runs `analyze` once before the first file (`apps/web/tests/integration/global-setup.ts`). A database that just started has no statistics, and the planner then makes the viewer test several times slower.
 - Never test against production data.
 - **Always `@example.com`** (reserved by RFC 2606, never bounces). **Never `@test.com`:** it is a real domain, and hard bounces damage the sender reputation. Accounts that must receive real mail never appear in committed code.
 

@@ -18,7 +18,8 @@
         "app/**/error.tsx",
         "app/**/not-found.tsx",
         "next.config.{js,ts,mjs}",
-        "tests/e2e/global-setup.ts"
+        "tests/e2e/global-setup.ts",
+        "tests/integration/global-setup.ts"
       ],
       "project": ["**/*.{ts,tsx}!"],
       "ignore": ["components/ui/*", "**/*.d.ts"],
