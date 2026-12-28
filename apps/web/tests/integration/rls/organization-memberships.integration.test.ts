@@ -2,16 +2,16 @@
 
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { orgRoleOf, ownOrganizationId, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { commitOnceSomeoneWaits, isHoldingItsLocks } from "@/tests/utils/run-sql";
+import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
 import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const SUPABASE_URL = suiteAddress("SUPABASE_URL");
-const PASSWORD = "Ab12345678.";
 const DENIED = "42501";
 const NEEDS_OWNER = "ORG01";
 
@@ -20,41 +20,30 @@ const newClient = (key: string | undefined) =>
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-interface TestUser {
-  id: string;
-  client: SupabaseClient;
-}
-
 describe.skipIf(!RUN)("one person in several organizations (integration)", () => {
   const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY);
-  const users: TestUser[] = [];
-  let ana: TestUser;
-  let ben: TestUser;
+  const users: TestPerson[] = [];
+  let ana: TestPerson;
+  let ben: TestPerson;
   let anaOrg: string;
   let benOrg: string;
 
-  async function createUser(label: string): Promise<TestUser> {
-    const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
-    const { data, error } = await client.auth.signUp({
-      email: `membership-${label}-${randomUUID()}@example.com`,
-      password: PASSWORD,
-    });
-    if (error || !data.user) throw new Error(`signUp failed: ${error?.message}`);
-    const user = { id: data.user.id, client };
+  async function createUser(label: string): Promise<TestPerson> {
+    const user = await createSignedInPerson(service, `membership-${label}`);
     users.push(user);
     return user;
   }
 
-  const remove = (caller: TestUser, organizationId: string, target: TestUser) =>
+  const remove = (caller: TestPerson, organizationId: string, target: TestPerson) =>
     caller.client.rpc("remove_organization_member", {
       p_org_id: organizationId,
       p_user_id: target.id,
     });
 
   const changeRole = (
-    caller: TestUser,
+    caller: TestPerson,
     organizationId: string,
-    target: TestUser,
+    target: TestPerson,
     orgRole: string,
   ) =>
     caller.client.rpc("update_member_role", {
@@ -63,19 +52,19 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
       p_new_role: orgRole,
     });
 
-  const pause = (user: TestUser) =>
+  const pause = (user: TestPerson) =>
     service
       .from("profiles")
       .update({ is_active: false, deactivated_at: new Date().toISOString() })
       .eq("id", user.id);
 
-  async function visibleOrganizations(user: TestUser) {
+  async function visibleOrganizations(user: TestPerson) {
     const { data, error } = await user.client.from("organizations").select("id");
     if (error) throw new Error(`organizations read failed: ${error.message}`);
     return data.map(({ id }) => id).sort();
   }
 
-  async function visibleMembers(user: TestUser, organizationId: string) {
+  async function visibleMembers(user: TestPerson, organizationId: string) {
     const { data, error } = await user.client
       .from("organization_members")
       .select("user_id")
@@ -269,7 +258,7 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
     await setMembership(service, benOrg, member.id, "member");
     expect((await pause(member)).error).toBeNull();
     expect((await pause(ben)).error).toBeNull();
-    const reactivate = (user: TestUser) =>
+    const reactivate = (user: TestPerson) =>
       admin.client.rpc("reactivate_user", { p_user_id: user.id });
 
     expect((await reactivate(member)).error?.code).toBe(NEEDS_OWNER);

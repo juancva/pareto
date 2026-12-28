@@ -2,11 +2,12 @@
 
 import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { orgRoleOf, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { commitOnceSomeoneWaits, isHoldingItsLocks, runSqlLocally } from "@/tests/utils/run-sql";
+import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
 import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -15,12 +16,6 @@ const DENIED = "42501";
 const CLOSED = "INV01";
 const FOR_ANOTHER = "INV02";
 
-interface Person {
-  id: string;
-  email: string;
-  client: SupabaseClient;
-}
-
 const newClient = (key: string | undefined) =>
   createClient(SUPABASE_URL, key || "unset", {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -28,20 +23,16 @@ const newClient = (key: string | undefined) =>
 
 describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
   const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY);
-  const people: Person[] = [];
+  const people: TestPerson[] = [];
   const organizationIds: string[] = [];
   let organizationId: string;
-  let owner: Person;
-  let admin: Person;
-  let member: Person;
-  let guest: Person;
+  let owner: TestPerson;
+  let admin: TestPerson;
+  let member: TestPerson;
+  let guest: TestPerson;
 
-  async function signUp(name: string): Promise<Person> {
-    const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
-    const email = `${name}-${randomUUID()}@example.com`;
-    const { data, error } = await client.auth.signUp({ email, password: "Ab12345678." });
-    if (error || !data.user) throw new Error(`signUp failed: ${error?.message}`);
-    const person = { id: data.user.id, email, client };
+  async function createPerson(label: string): Promise<TestPerson> {
+    const person = await createSignedInPerson(service, label);
     people.push(person);
     return person;
   }
@@ -54,11 +45,14 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
       .insert({ id: organizationId, name: "Acme" });
     if (error) throw new Error(`organization fixture failed: ${error.message}`);
     [owner, admin, member, guest] = (await Promise.all(
-      ["owner", "admin", "member", "guest"].map(signUp),
-    )) as [Person, Person, Person, Person];
-    await setMembership(service, organizationId, owner.id, "owner");
-    await setMembership(service, organizationId, admin.id, "admin");
-    await setMembership(service, organizationId, member.id, "member");
+      ["owner", "admin", "member", "guest"].map(createPerson),
+    )) as [TestPerson, TestPerson, TestPerson, TestPerson];
+    const joined = await service.from("organization_members").insert([
+      { organization_id: organizationId, user_id: owner.id, org_role: "owner" },
+      { organization_id: organizationId, user_id: admin.id, org_role: "admin" },
+      { organization_id: organizationId, user_id: member.id, org_role: "member" },
+    ]);
+    if (joined.error) throw new Error(`membership fixture failed: ${joined.error.message}`);
   });
 
   afterAll(async () => {
@@ -69,31 +63,31 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     await service.from("organizations").delete().in("id", organizationIds);
   });
 
-  const invite = (caller: Person, orgRole = "member", email = guest.email) =>
+  const invite = (caller: TestPerson, orgRole = "member", email = guest.email) =>
     caller.client.rpc("invite_to_organization", {
       p_org_id: organizationId,
       p_email: email,
       p_org_role: orgRole,
     });
 
-  async function codeFrom(caller: Person, orgRole?: string, email?: string): Promise<string> {
+  async function codeFrom(caller: TestPerson, orgRole?: string, email?: string): Promise<string> {
     const { data, error } = await invite(caller, orgRole, email);
     if (error) throw new Error(`invite failed: ${error.message}`);
     return data.code;
   }
 
-  const read = (person: Person, code: string) =>
+  const read = (person: TestPerson, code: string) =>
     person.client.rpc("get_my_invitation", { p_code: code });
-  const answer = (person: Person, code: string, accept = true) =>
+  const answer = (person: TestPerson, code: string, accept = true) =>
     person.client.rpc("answer_my_invitation", { p_code: code, p_accept: accept });
-  const pending = (caller: Person) =>
+  const pending = (caller: TestPerson) =>
     caller.client.rpc("get_organization_invitations", { p_org_id: organizationId });
-  const revoke = (caller: Person, id: string) =>
+  const revoke = (caller: TestPerson, id: string) =>
     caller.client.rpc("revoke_organization_invitation", {
       p_org_id: organizationId,
       p_invitation_id: id,
     });
-  const roleOf = (person: Person) => orgRoleOf(service, organizationId, person.id);
+  const roleOf = (person: TestPerson) => orgRoleOf(service, organizationId, person.id);
 
   it.each(["closed profile", "retired login"])(
     "cannot grant membership through a pending invitation from an inviter with a %s",
@@ -312,7 +306,7 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
 
   it("stops working when it is revoked, and cannot be revoked from another organization", async () => {
     const { data } = await invite(admin);
-    const outsider = await signUp("outsider");
+    const outsider = await createPerson("outsider");
     const ownId = (await outsider.client.rpc("open_my_organization")).data;
     const foreign = await outsider.client.rpc("revoke_organization_invitation", {
       p_org_id: ownId,
