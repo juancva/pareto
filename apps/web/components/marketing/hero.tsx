@@ -1,0 +1,96 @@
+import Image from "next/image";
+import Link from "next/link";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { cn } from "@repo/utils";
+
+const STACK_LOGO_CLASS = "brightness-0 opacity-[0.82] dark:invert dark:opacity-[0.88]";
+
+const STACK_LOGOS = [
+  {
+    src: "/marketing/logos/shadcn-ui-wordmark.svg",
+    alt: "shadcn/ui",
+    width: 120,
+    height: 24,
+    heightClass: "h-6",
+  },
+  {
+    src: "/marketing/logos/vercel-wordmark.svg",
+    alt: "Vercel",
+    width: 100,
+    height: 20,
+    heightClass: "h-5",
+  },
+  {
+    src: "/marketing/logos/supabase-wordmark.svg",
+    alt: "Supabase",
+    width: 140,
+    height: 24,
+    heightClass: "h-6",
+  },
+  {
+    src: "/marketing/logos/tailwind-wordmark-light.svg",
+    alt: "Tailwind CSS",
+    width: 140,
+    height: 20,
+    heightClass: "h-5",
+  },
+];
+
+export function Hero() {
+  return (
+    <section aria-labelledby="hero-heading" className="relative p-0">
+      <div className="[mask-image:linear-gradient(to_right,theme(colors.border),transparent,transparent,theme(colors.border))] absolute h-full w-full bg-[url('/marketing/patterns/grid1.svg')] bg-contain bg-repeat opacity-100 lg:block"></div>
+      <div className="container py-20 md:py-24">
+        <div className="mx-auto flex max-w-5xl flex-col items-center">
+          <div className="z-10 mx-auto flex max-w-5xl flex-col items-center gap-6 text-center">
+            <Badge variant="outline" className="rounded-sm shadow-sm">
+              Next.js + Supabase boilerplate
+            </Badge>
+            <div>
+              <h1
+                id="hero-heading"
+                className="mb-6 text-4xl font-bold tracking-tight text-pretty md:text-5xl lg:text-7xl"
+              >
+                Start secure. Ship quality. Move fast.
+              </h1>
+              <p className="text-muted-foreground mx-auto max-w-2xl md:text-lg lg:text-xl">
+                Best practices baked in, not bolted on. The Pareto principle is the 20% of setup
+                that covers most of what serious apps need, from SaaS to marketplaces to internal
+                tools. Auth, admin, observability, and more. Fork it and start building.
+              </p>
+            </div>
+
+            <div className="mt-6 flex items-center gap-4">
+              <Button asChild variant="outline" size="lg" className="min-h-11 min-w-36 px-6">
+                <Link href="/login">Log in</Link>
+              </Button>
+              <Button asChild size="lg" className="min-h-11 min-w-36 px-6">
+                <Link href="/sign-up">Get started</Link>
+              </Button>
+            </div>
+
+            <div className="mt-12 flex flex-col items-center gap-4 lg:mt-16">
+              <p className="text-muted-foreground text-center text-sm">
+                Built with the modern stack
+              </p>
+              <div className="grid grid-cols-2 place-items-center items-center justify-center gap-6 md:grid-cols-4 md:gap-4">
+                {STACK_LOGOS.map(({ heightClass, ...logo }) => (
+                  <Image
+                    key={logo.src}
+                    {...logo}
+                    alt={logo.alt}
+                    priority
+                    sizes={`${logo.width}px`}
+                    className={cn(STACK_LOGO_CLASS, heightClass, "w-auto")}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

@@ -6,7 +6,10 @@ import { getQueryClient } from "@/lib/get-query-client";
 import { profileQueryOptions } from "@repo/hooks";
 import { AccountPageSkeleton } from "@/components/account/account-page-skeleton";
 import { AccountTabs } from "@/components/account/account-tabs";
+import { CookiePreferencesButton } from "@/components/cookie-preferences-button";
 import { PageShell } from "@/components/page-shell";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@repo/utils";
 import type { AccountTab } from "@/lib/routes";
 
 interface AccountSettingsViewProps {
@@ -34,6 +37,9 @@ export async function AccountSettingsView({ activeTab, basePath }: AccountSettin
       <Suspense fallback={<AccountPageSkeleton activeTab={activeTab} />}>
         <AccountContent activeTab={activeTab} basePath={basePath} />
       </Suspense>
+      <CookiePreferencesButton
+        className={cn(buttonVariants({ variant: "link" }), "min-h-11 self-start px-0")}
+      />
     </PageShell>
   );
 }

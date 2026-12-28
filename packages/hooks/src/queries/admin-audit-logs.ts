@@ -1,12 +1,15 @@
 import { z } from "zod/v4";
-import type { ParetoClient } from "@repo/db/types";
+import type { DbClient } from "@repo/db/types";
 import { parseReply } from "@repo/db/parse-reply";
 import { getPublicStorageUrl, STORAGE_BUCKETS } from "@repo/db/storage";
 
-import { adminAuditLogsKeys } from "../query-keys/admin";
 import { CACHE_TIERS } from "../query-config";
 import { liveQueryOptions } from "../reads/live-query";
 import { cursorPageOf } from "./page-schemas";
+
+const adminAuditLogsKeys = {
+  list: (filters: object) => ["admin", "audit-logs", filters] as const,
+};
 
 const jsonRecord = z.record(z.string(), z.unknown());
 
@@ -62,8 +65,6 @@ export interface AuditLogParams {
   cursor?: string | null;
   pageSize?: number;
   search?: string | null;
-  userId?: string | null;
-  userPublicId?: string | null;
   action?: string | null;
   entityType?: string | null;
   dateFrom?: string | null;
@@ -72,7 +73,7 @@ export interface AuditLogParams {
 
 function toAuditLogEntry(
   raw: z.infer<typeof auditLogEntrySchema>,
-  client: ParetoClient,
+  client: DbClient,
 ): AuditLogEntry {
   return {
     id: raw.id,
@@ -103,15 +104,13 @@ const ALL_AUDIT_LOGS = {
   cursor: null,
   pageSize: ADMIN_AUDIT_LOGS_DEFAULT_PAGE_SIZE,
   search: null,
-  userId: null,
-  userPublicId: null,
   action: null,
   entityType: null,
   dateFrom: null,
   dateTo: null,
 };
 
-export function adminAuditLogsQueryOptions(client: ParetoClient, params?: AuditLogParams) {
+export function adminAuditLogsQueryOptions(client: DbClient, params?: AuditLogParams) {
   const filters = { ...ALL_AUDIT_LOGS, ...params };
 
   return liveQueryOptions(client, {
@@ -120,8 +119,6 @@ export function adminAuditLogsQueryOptions(client: ParetoClient, params?: AuditL
       p_cursor: filters.cursor ?? undefined,
       p_page_size: filters.pageSize,
       p_search: filters.search ?? undefined,
-      p_user_id: filters.userId ?? undefined,
-      p_user_public_id: filters.userPublicId ?? undefined,
       p_action: filters.action ?? undefined,
       p_entity_type: filters.entityType ?? undefined,
       p_date_from: filters.dateFrom ?? undefined,
@@ -130,8 +127,7 @@ export function adminAuditLogsQueryOptions(client: ParetoClient, params?: AuditL
     queryKey: adminAuditLogsKeys.list(filters),
     staleTime: CACHE_TIERS.FRESH,
     keepPrevious: true,
-    toDataWhenRefused: ({ code }) => (code === "user_id_unavailable" ? null : undefined),
-    toData: (reply): AuditLogsResponse | null => {
+    toData: (reply): AuditLogsResponse => {
       const page = parseReply(auditLogPageSchema, reply, "get_admin_audit_logs");
       return {
         data: page.data.map((row) => toAuditLogEntry(row, client)),

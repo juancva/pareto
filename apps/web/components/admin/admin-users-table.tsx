@@ -7,10 +7,9 @@ import type { ColumnDef, SortingState } from "@tanstack/react-table";
 
 import { DataTable } from "@/components/data-table/data-table";
 import { columns as baseColumns } from "@/app/(app)/admin/users/columns";
-import { useAdminUsers, type AdminUser } from "@/lib/hooks/use-admin-users";
+import { useAdminUsers, type AdminUser } from "@repo/hooks";
 import { adminUsersSearchParams, toAdminUsersParams } from "@/app/(app)/admin/users/search-params";
-import { errorText } from "@repo/db/errors";
-import { ErrorState } from "@/components/error-state";
+import { LoadedContent } from "@/components/loaded-content";
 import { EditUserDialog } from "@/components/admin/edit-user-dialog";
 import { ResetPasswordDialog } from "@/components/admin/reset-password-dialog";
 import { UserRowActions, type UserAction } from "@/components/admin/user-row-actions";
@@ -72,7 +71,8 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
   const { filters } = table;
   const [target, setTarget] = useState<DialogTarget | null>(null);
 
-  const { data, isLoading, error, refetch } = useAdminUsers(toAdminUsersParams(filters));
+  const query = useAdminUsers(toAdminUsersParams(filters));
+  const { data, isLoading, isPlaceholderData } = query;
   const hasActiveFilters = hasUsersFilters(filters);
 
   const columns = useMemo<ColumnDef<AdminUser>[]>(
@@ -93,16 +93,6 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
     [currentUserId],
   );
 
-  if (error) {
-    return (
-      <ErrorState
-        title="Failed to load users"
-        description={errorText(error)}
-        onRetry={() => refetch()}
-      />
-    );
-  }
-
   return (
     <>
       <UsersFilters
@@ -111,29 +101,35 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
       />
 
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-        {data?.users.length === 0 && hasActiveFilters ? "No users match your search." : ""}
+        {data?.users.length === 0 && !isPlaceholderData && hasActiveFilters
+          ? "No users match your search."
+          : ""}
       </div>
 
       <div className="flex min-w-0 flex-col gap-4">
-        <DataTable
-          columns={columns}
-          data={data?.users ?? []}
-          isLoading={isLoading}
-          emptyMessage={{
-            filtered: "No users match your search or filters.",
-            empty: "No users yet.",
-          }}
-          hasActiveFilters={hasActiveFilters}
-          pageCount={data?.totalPages ?? 0}
-          totalCount={data?.total}
-          onPaginationChange={table.handlePaginationChange}
-          sorting={table.sorting}
-          onSortingChange={table.handleSortingChange}
-          pagination={{
-            pageIndex: filters.page - 1,
-            pageSize: filters["page-size"],
-          }}
-        />
+        <LoadedContent name="the users" query={query}>
+          <DataTable
+            columns={columns}
+            data={data?.users ?? []}
+            getRowId={({ id }) => id}
+            isLoading={isLoading}
+            isShowingPreviousRows={isPlaceholderData}
+            emptyMessage={{
+              filtered: "No users match your search or filters.",
+              empty: "No users yet.",
+            }}
+            hasActiveFilters={hasActiveFilters}
+            pageCount={data?.totalPages ?? 0}
+            totalCount={data?.total}
+            onPaginationChange={table.handlePaginationChange}
+            sorting={table.sorting}
+            onSortingChange={table.handleSortingChange}
+            pagination={{
+              pageIndex: filters.page - 1,
+              pageSize: filters["page-size"],
+            }}
+          />
+        </LoadedContent>
       </div>
 
       <UserDialogs target={target} currentUserId={currentUserId} onClose={() => setTarget(null)} />

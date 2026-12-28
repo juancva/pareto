@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { updateMyProfile } from "@/tests/utils/versioned-edits";
 import { runSqlLocally } from "@/tests/utils/run-sql";
 import { suiteAddress } from "../../utils/suite-address";
 
@@ -15,7 +16,6 @@ const UPLOAD = {
   fileName: "Año 1 (versión final).pdf",
   mimeType: "application/pdf",
   fileSize: CONTENT.length,
-  entityType: "documents",
 };
 
 const newClient = (key: string | undefined) =>
@@ -58,114 +58,69 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     for (const id of userIds) await deleteTestUser(service, id);
   });
 
-  async function putObject(
-    bucket: string,
-    created: { path: string; token: string },
-    bytes: string,
-  ) {
+  async function putObject(created: { path: string; token: string }, bytes: string) {
     const { error } = await owner.storage
-      .from(bucket)
+      .from("files")
       .uploadToSignedUrl(created.path, created.token, new Blob([bytes], { type: UPLOAD.mimeType }));
     expect(error).toBeNull();
   }
 
-  const linkTo = (fileId: string) => ({
-    fileId,
-    entityType: "documents",
-    entityId: randomUUID(),
-  });
-
-  it.each(["files", "temp"])("uploads, confirms and really deletes in %s", async (bucket) => {
-    const created = await call("storage-create-upload-url", { ...UPLOAD, bucket });
+  it("uploads, confirms and really deletes a file", async () => {
+    const created = await call("storage-create-upload-url", UPLOAD);
     expect(created).toMatchObject({ status: 200 });
     const { path, fileId } = created.data;
-    expect(fileId).toMatch(/^file_/);
-    await putObject(bucket, created.data, CONTENT);
+    await putObject(created.data, CONTENT);
 
-    const link = linkTo(fileId);
     const unknownId = randomUUID();
-    const missing = await call("storage-confirm-file", { ...link, fileId: unknownId }, stranger);
+    const missing = await call("storage-confirm-file", { fileId: unknownId }, stranger);
     expect(missing).toEqual({ status: 404, code: "not_found" });
-    expect(await call("storage-confirm-file", link, stranger)).toEqual(missing);
-    const confirmDirectly = (id: string) =>
-      stranger.rpc("confirm_user_file", {
-        p_file_id: id,
-        p_entity_type: link.entityType,
-        p_entity_id: link.entityId,
-      });
+    expect(await call("storage-confirm-file", { fileId }, stranger)).toEqual(missing);
+    const confirmDirectly = (id: string) => stranger.rpc("confirm_user_file", { p_file_id: id });
     const absent = await confirmDirectly(unknownId);
     expect(absent.error?.code).toBe("P0002");
-    expect(await confirmDirectly(fileId.slice("file_".length))).toEqual(absent);
-    expect(await call("storage-confirm-file", link)).toMatchObject({ status: 200 });
-    expect(await call("storage-confirm-file", link)).toMatchObject({ status: 200 });
+    expect(await confirmDirectly(fileId)).toEqual(absent);
+    expect(await call("storage-confirm-file", { fileId })).toMatchObject({ status: 200 });
+    expect(await call("storage-confirm-file", { fileId })).toMatchObject({ status: 200 });
 
-    const row = await owner
-      .from("user_files")
-      .select()
-      .eq("id", fileId.slice("file_".length))
-      .single();
+    const row = await owner.from("user_files").select().eq("id", fileId).single();
     expect(row.data).toMatchObject({
       file_name: UPLOAD.fileName,
       storage_path: path,
       is_confirmed: true,
-      entity_id: link.entityId,
     });
-    const stored = await owner.storage.from(bucket).download(row.data.storage_path);
+    const stored = await owner.storage.from("files").download(row.data.storage_path);
     expect(await stored.data?.text()).toBe(CONTENT);
 
     expect(await call("storage-delete-file", { fileId }, stranger)).toMatchObject({ status: 404 });
-    expect((await service.storage.from(bucket).exists(path)).data).toBe(true);
+    expect((await service.storage.from("files").exists(path)).data).toBe(true);
 
     expect(await call("storage-delete-file", { fileId })).toMatchObject({ status: 200 });
-    expect((await service.storage.from(bucket).exists(path)).data).toBe(false);
+    expect((await service.storage.from("files").exists(path)).data).toBe(false);
   });
 
   it("does not confirm a file until storage holds what was announced", async () => {
     const incomplete = { status: 409, code: "upload_incomplete" };
-    const missing = await call("storage-create-upload-url", { ...UPLOAD, bucket: "files" });
-    expect(await call("storage-confirm-file", linkTo(missing.data.fileId))).toEqual(incomplete);
+    const missing = await call("storage-create-upload-url", UPLOAD);
+    expect(await call("storage-confirm-file", { fileId: missing.data.fileId })).toEqual(incomplete);
 
-    const other = await call("storage-create-upload-url", { ...UPLOAD, bucket: "files" });
+    const other = await call("storage-create-upload-url", UPLOAD);
     pathsToRemove.push(other.data.path);
-    await putObject("files", other.data, `${CONTENT} and more`);
-    expect(await call("storage-confirm-file", linkTo(other.data.fileId))).toEqual(incomplete);
+    await putObject(other.data, `${CONTENT} and more`);
+    expect(await call("storage-confirm-file", { fileId: other.data.fileId })).toEqual(incomplete);
   });
 
-  it("links the file to one record when two confirmations arrive at once", async () => {
-    for (let round = 0; round < 10; round += 1) {
-      const path = `${ownerId}/documents/${randomUUID()}.pdf`;
-      pathsToRemove.push(path);
-      const file = new Blob([CONTENT], { type: UPLOAD.mimeType });
-      expect((await service.storage.from("files").upload(path, file)).error).toBeNull();
-      const created = await service.rpc("create_user_file", {
-        p_user_id: ownerId,
-        p_bucket: "files",
-        p_storage_path: path,
-        p_file_name: UPLOAD.fileName,
-        p_file_size: UPLOAD.fileSize,
-        p_mime_type: UPLOAD.mimeType,
-      });
-      const fileId = created.data.file_id;
-      const records = [randomUUID(), randomUUID()];
+  it("confirms a file once when two confirmations arrive at once", async () => {
+    const created = await call("storage-create-upload-url", UPLOAD);
+    const { fileId, path } = created.data;
+    pathsToRemove.push(path);
+    await putObject(created.data, CONTENT);
+    const confirm = () => owner.rpc("confirm_user_file", { p_file_id: fileId });
 
-      const answers = await Promise.all(
-        records.map((record) =>
-          owner.rpc("confirm_user_file", {
-            p_file_id: fileId,
-            p_entity_type: "documents",
-            p_entity_id: record,
-          }),
-        ),
-      );
+    const answers = await Promise.all([confirm(), confirm()]);
 
-      expect(answers.map(({ error }) => error?.code ?? "confirmed").sort()).toEqual([
-        "40001",
-        "confirmed",
-      ]);
-      const winner = records[answers.findIndex(({ error }) => !error)];
-      const { data: row } = await owner.from("user_files").select().eq("id", fileId).single();
-      expect(row.entity_id).toBe(winner);
-    }
+    expect(answers.map(({ error }) => error)).toEqual([null, null]);
+    const { data: row } = await owner.from("user_files").select().eq("id", fileId).single();
+    expect(row).toMatchObject({ is_confirmed: true, storage_path: path });
   });
 
   describe("the daily cleanup", () => {
@@ -228,26 +183,26 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     afterAll(() => setSecrets(previousSecrets));
 
     it("removes from storage what no live row uses, and only for the server", async () => {
-      const request = () => call("storage-create-upload-url", { ...UPLOAD, bucket: "files" });
+      const request = () => call("storage-create-upload-url", UPLOAD);
       const [abandoned, deleted, kept] = [await request(), await request(), await request()];
       const pathOf = ({ data }: { data?: { path: string } }) => data?.path ?? "";
       const paths = [pathOf(abandoned), pathOf(deleted), pathOf(kept)] as const;
       pathsToRemove.push(...paths);
 
-      await putObject("files", abandoned.data, CONTENT);
+      await putObject(abandoned.data, CONTENT);
       const { error: ageError } = await service
         .from("user_files")
         .update({ created_at: new Date(Date.now() - 25 * 3_600_000).toISOString() })
-        .eq("id", abandoned.data.fileId.slice("file_".length));
+        .eq("id", abandoned.data.fileId);
       expect(ageError).toBeNull();
 
       expect(await call("storage-delete-file", { fileId: deleted.data.fileId })).toMatchObject({
         status: 200,
       });
-      await putObject("files", deleted.data, CONTENT);
+      await putObject(deleted.data, CONTENT);
 
-      await putObject("files", kept.data, CONTENT);
-      expect(await call("storage-confirm-file", linkTo(kept.data.fileId))).toMatchObject({
+      await putObject(kept.data, CONTENT);
+      expect(await call("storage-confirm-file", { fileId: kept.data.fileId })).toMatchObject({
         status: 200,
       });
       makeADayOld(ownerId);
@@ -279,7 +234,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
         return path;
       };
       const [saved, unused] = [await upload(), await upload()];
-      const { error } = await owner.rpc("update_my_profile", { p_avatar_url: saved });
+      const { error } = await updateMyProfile(owner, { p_avatar_url: saved });
       expect(error).toBeNull();
       makeADayOld(ownerId);
       const recent = await upload();
@@ -290,7 +245,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
         true,
       ]);
 
-      const withVersion = await owner.rpc("update_my_profile", { p_avatar_url: `${saved}?v=1` });
+      const withVersion = await updateMyProfile(owner, { p_avatar_url: `${saved}?v=1` });
       expect(withVersion.error).toBeNull();
       const { data: leftovers } = await service.rpc("get_leftover_uploads");
       expect(leftovers?.map((file: { storage_path: string }) => file.storage_path)).not.toContain(
@@ -307,15 +262,13 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
         .from("avatars")
         .upload(photo, new Blob(["x"], { type: "image/webp" }));
       expect(uploaded.error).toBeNull();
-      const created = await call(
-        "storage-create-upload-url",
-        { ...UPLOAD, bucket: "files" },
-        leaving,
-      );
+      const created = await call("storage-create-upload-url", UPLOAD, leaving);
       const document = created.data.path as string;
-      await putObject("files", created.data, CONTENT);
-      const link = linkTo(created.data.fileId);
-      expect(await call("storage-confirm-file", link, leaving)).toMatchObject({ status: 200 });
+      await putObject(created.data, CONTENT);
+      const { fileId } = created.data;
+      expect(await call("storage-confirm-file", { fileId }, leaving)).toMatchObject({
+        status: 200,
+      });
 
       await deleteTestUser(service, leavingId);
       userIds.splice(userIds.indexOf(leavingId), 1);
@@ -353,18 +306,6 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     await service.storage.from("avatars").remove([photo]);
   });
 
-  it("stops logging uploads that one user reports without end", async () => {
-    const strangerId = userIds[1];
-    const report = () =>
-      stranger.rpc("log_storage_integration", { p_operation: "avatar_upload", p_success: false });
-    for (let call = 0; call < 12; call += 1) expect((await report()).error).toBeNull();
-    const logged = await service
-      .from("integration_logs")
-      .select("id")
-      .eq("request_summary", `avatar_upload uid=${strangerId}`);
-    expect(logged.data).toHaveLength(10);
-  });
-
   it("refuses a row that points outside its owner's folder", async () => {
     for (const target of [
       { bucket: "avatars", storage_path: `${userIds[1]}/photo.webp` },
@@ -382,14 +323,30 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     }
   });
 
-  it("refuses every storage function and every private file to a deactivated user", async () => {
-    const created = await call("storage-create-upload-url", { ...UPLOAD, bucket: "files" });
+  it("refuses a deleted file to its owner before the cleanup removes it", async () => {
+    const created = await call("storage-create-upload-url", UPLOAD);
     const { fileId, path } = created.data;
     pathsToRemove.push(path);
-    await putObject("files", created.data, CONTENT);
+    await putObject(created.data, CONTENT);
+    const download = () => owner.storage.from("files").download(path);
+    expect((await download()).error).toBeNull();
+
+    const { error } = await service
+      .from("user_files")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", fileId);
+    expect(error).toBeNull();
+
+    expect((await download()).data).toBeNull();
+  });
+
+  it("refuses every storage function and every private file to a deactivated user", async () => {
+    const created = await call("storage-create-upload-url", UPLOAD);
+    const { fileId, path } = created.data;
+    pathsToRemove.push(path);
+    await putObject(created.data, CONTENT);
     const readable = async () => ({
-      rows: (await owner.from("user_files").select("id").eq("id", fileId.slice("file_".length)))
-        .data?.length,
+      rows: (await owner.from("user_files").select("id").eq("id", fileId)).data?.length,
       object: (await owner.storage.from("files").download(path)).data !== null,
     });
     expect(await readable()).toEqual({ rows: 1, object: true });
@@ -401,16 +358,8 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     expect(error).toBeNull();
 
     const refused = { status: 403, code: "forbidden" };
-    expect(await call("storage-create-upload-url", { ...UPLOAD, bucket: "files" })).toEqual(
-      refused,
-    );
-    expect(
-      await call("storage-confirm-file", {
-        fileId,
-        entityType: "documents",
-        entityId: randomUUID(),
-      }),
-    ).toEqual(refused);
+    expect(await call("storage-create-upload-url", UPLOAD)).toEqual(refused);
+    expect(await call("storage-confirm-file", { fileId })).toEqual(refused);
     expect(await call("storage-delete-file", { fileId })).toEqual(refused);
     expect(await readable()).toEqual({ rows: 0, object: false });
   });

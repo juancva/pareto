@@ -5,7 +5,7 @@ import { SESSION_ENDED } from "@repo/db/errors";
 import { failPage } from "@/lib/errors/fail-page";
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
-import type { AppRole, AuthGuardResult, RequireRoleOptions } from "@repo/types/auth";
+import type { AppRole, AuthGuardResult } from "@repo/types/auth";
 
 function refuseWithoutProfile(cause: unknown): never {
   const failure = failPage("auth/guards", cause);
@@ -27,14 +27,11 @@ export const requireActiveUser = cache(async (): Promise<AuthGuardResult> => {
   return { profile: result.profile };
 });
 
-export async function requireRole(
-  role: AppRole,
-  options: RequireRoleOptions = {},
-): Promise<AuthGuardResult> {
+export async function requireRole(role: AppRole): Promise<AuthGuardResult> {
   const result = await requireActiveUser();
 
   if (result.profile.app_role !== role) {
-    redirect(options.redirectTo ?? DEFAULT_AUTHENTICATED_ROUTE);
+    redirect(DEFAULT_AUTHENTICATED_ROUTE);
   }
 
   return result;

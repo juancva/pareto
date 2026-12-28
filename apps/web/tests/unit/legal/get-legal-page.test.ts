@@ -7,7 +7,6 @@ const { mockRpc, mockConnection } = vi.hoisted(() => ({
   mockConnection: vi.fn(),
 }));
 
-vi.mock("server-only", () => ({}));
 vi.mock("react", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   cache: <T>(fn: T) => fn,

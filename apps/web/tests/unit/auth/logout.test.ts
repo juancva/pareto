@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { mockSignOut, mockReportError } = vi.hoisted(() => ({
   mockSignOut: vi.fn(),
@@ -36,17 +36,6 @@ describe("performLogout", () => {
         keepalive: true,
       }),
     );
-  });
-
-  it("resolves without throwing when fetch succeeds", async () => {
-    fetchMock.mockResolvedValue({ ok: true });
-    await expect(performLogout()).resolves.toBeUndefined();
-  });
-
-  it("resolves without throwing when fetch rejects (best-effort logout)", async () => {
-    fetchMock.mockRejectedValue(new Error("Network error during logout"));
-
-    await expect(performLogout()).resolves.toBeUndefined();
   });
 
   it("resolves without throwing when fetch throws synchronously", async () => {

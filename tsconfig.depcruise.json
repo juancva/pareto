@@ -29,11 +29,8 @@
       "@repo/validators": ["./packages/validators/src/index.ts"],
       "@repo/validators/*": ["./packages/validators/src/*"],
       "@repo/storage": ["./packages/storage/src/index.ts"],
-      "@repo/storage/*": ["./packages/storage/src/*"],
-      "@repo/config": ["./packages/config/index.ts"],
-      "@repo/config/*": ["./packages/config/*"]
-    },
-    "baseUrl": "."
+      "@repo/storage/*": ["./packages/storage/src/*"]
+    }
   },
   "include": ["apps/**/*.ts", "apps/**/*.tsx", "packages/**/*.ts", "packages/**/*.tsx"],
   "exclude": [

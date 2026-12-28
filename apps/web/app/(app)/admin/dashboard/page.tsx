@@ -5,12 +5,10 @@ import { requireRole } from "@/lib/auth/guards";
 
 export const metadata: Metadata = {
   title: "Dashboard",
-  description:
-    "Admin overview: manage users, review audit logs, configure app settings, and monitor platform health metrics at a glance.",
+  description: "The admin home page, ready for the content of your app.",
   openGraph: {
     title: "Dashboard",
-    description:
-      "Admin overview: manage users, review audit logs, configure app settings, and monitor platform health metrics at a glance.",
+    description: "The admin home page, ready for the content of your app.",
   },
 };
 

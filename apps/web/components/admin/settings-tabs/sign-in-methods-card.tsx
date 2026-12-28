@@ -1,23 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle } from "lucide-react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { LoadedContent } from "@/components/loaded-content";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/sonner";
 import { errorText } from "@repo/db/errors";
-import { useAppSettings, useUpsertAppSetting } from "@/lib/hooks/use-app-settings";
+import { useAppSettings } from "@repo/hooks";
+import { useUpsertAppSetting } from "@/lib/hooks/use-app-settings";
 import { AUTH_MAGIC_LINK_KEY, parseBooleanSetting } from "@/lib/settings/flags";
 
 function useMagicLinkSetting() {
-  const { data, isLoading, isError } = useAppSettings();
+  const query = useAppSettings();
   const upsert = useUpsertAppSetting();
 
-  const setting = data?.find(({ key }) => key === AUTH_MAGIC_LINK_KEY);
+  const setting = query.data?.find(({ key }) => key === AUTH_MAGIC_LINK_KEY);
   const enabled = parseBooleanSetting(setting?.value);
 
   const setFlag = (value: boolean, onSaved?: () => void) => {
@@ -25,8 +25,6 @@ function useMagicLinkSetting() {
       {
         key: AUTH_MAGIC_LINK_KEY,
         value,
-        valueType: "boolean",
-        isPublic: true,
         expectedUpdatedAt: setting?.updatedAt,
       },
       {
@@ -43,9 +41,8 @@ function useMagicLinkSetting() {
   };
 
   return {
+    query,
     enabled,
-    isLoading,
-    isError,
     isSaving: upsert.isPending,
     saveError: upsert.error,
     forgetSaveError: upsert.reset,
@@ -54,8 +51,7 @@ function useMagicLinkSetting() {
 }
 
 export function SignInMethodsCard() {
-  const { enabled, isLoading, isError, isSaving, saveError, forgetSaveError, setFlag } =
-    useMagicLinkSetting();
+  const { query, enabled, isSaving, saveError, forgetSaveError, setFlag } = useMagicLinkSetting();
   const [confirmingDisable, setConfirmingDisable] = useState(false);
 
   return (
@@ -67,41 +63,36 @@ export function SignInMethodsCard() {
           sessions.
         </CardDescription>
       </CardHeader>
-      <CardContent>
-        {isLoading ? (
-          <SignInMethodsLoading />
-        ) : isError ? (
-          <Alert variant="destructive">
-            <AlertCircle className="h-4 w-4" aria-hidden="true" />
-            <AlertDescription>
-              Could not load sign-in settings. Try refreshing the page.
-            </AlertDescription>
-          </Alert>
-        ) : (
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="min-w-0">
-              <Label htmlFor={AUTH_MAGIC_LINK_KEY}>Magic link (passwordless)</Label>
-              <p className="text-muted-foreground text-sm">
-                Show the &ldquo;Sign in without password&rdquo; option on the login page. Links
-                already sent keep working.
-              </p>
+      <CardContent className="flex flex-col gap-6">
+        <LoadedContent name="the sign-in methods" query={query}>
+          {query.data ? (
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="min-w-0">
+                <Label htmlFor={AUTH_MAGIC_LINK_KEY}>Magic link (passwordless)</Label>
+                <p className="text-muted-foreground text-sm">
+                  Show the &ldquo;Sign in without password&rdquo; option on the login page. Links
+                  already sent keep working.
+                </p>
+              </div>
+              <Switch
+                className="shrink-0"
+                id={AUTH_MAGIC_LINK_KEY}
+                checked={enabled}
+                disabled={isSaving}
+                onCheckedChange={(value) => {
+                  if (value) {
+                    setFlag(true);
+                  } else {
+                    forgetSaveError();
+                    setConfirmingDisable(true);
+                  }
+                }}
+              />
             </div>
-            <Switch
-              className="shrink-0"
-              id={AUTH_MAGIC_LINK_KEY}
-              checked={enabled}
-              disabled={isSaving}
-              onCheckedChange={(value) => {
-                if (value) {
-                  setFlag(true);
-                } else {
-                  forgetSaveError();
-                  setConfirmingDisable(true);
-                }
-              }}
-            />
-          </div>
-        )}
+          ) : (
+            <SignInMethodsLoading />
+          )}
+        </LoadedContent>
 
         {confirmingDisable && (
           <ConfirmDialog

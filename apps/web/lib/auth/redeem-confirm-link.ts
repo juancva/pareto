@@ -1,7 +1,7 @@
 import { createClient } from "@repo/db";
 import type { AppErrorCode } from "@repo/db/errors";
 import type { ConfirmLink } from "@/lib/auth/confirm-link";
-import { getAppRoleClaim, resolveDestination } from "@/lib/auth/resolve-destination";
+import { resolveDestination } from "@/lib/auth/resolve-destination";
 import { unwrapAction } from "@/lib/actions/types";
 import { closeOtherSessions } from "@/lib/auth/server-actions";
 import { sendSignupConsent } from "@/lib/auth/send-signup-consent";
@@ -40,6 +40,5 @@ export async function redeemConfirmLink(
   }
   if (type === "invite") await sendSignupConsent(shownVersions);
 
-  const role = await getAppRoleClaim(supabase);
-  return { destination: await resolveDestination({ role, returnUrl: next, supabase }) };
+  return { destination: await resolveDestination(supabase, next) };
 }

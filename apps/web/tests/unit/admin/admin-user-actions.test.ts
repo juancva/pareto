@@ -374,7 +374,7 @@ describe("changeUserEmailAction", () => {
     if (data === null) expect(result.error?.code).toBe("not_found");
     else
       expect(mockLogError).toHaveBeenCalledWith(
-        "assertCanModifyUser",
+        "findLogin",
         "invalid_login_subject",
         expect.anything(),
         expect.anything(),

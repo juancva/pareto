@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const { upsert, rpc, toastError } = vi.hoisted(() => ({
@@ -30,12 +30,14 @@ beforeEach(() => {
   upsert.mockResolvedValue({ data: null, error: null });
 });
 
+let client: QueryClient;
+
 async function renderCard(value: boolean) {
   rpc.mockResolvedValue({
     data: [{ key: "auth_magic_link_enabled", value, description: null, updated_at: "version-1" }],
     error: null,
   });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
@@ -99,4 +101,14 @@ it.each([
   fireEvent.click(screen.getByRole("switch"));
   await screen.findByRole("alertdialog");
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("keeps the switch and the open question when a refresh fails", async () => {
+  fireEvent.click(await renderCard(true));
+  await screen.findByRole("alertdialog");
+  rpc.mockResolvedValue({ data: null, error: { code: "", message: "Failed to fetch" } });
+  await act(() => client.invalidateQueries());
+  expect(await screen.findByText(/^Could not refresh the sign-in methods/)).toBeInTheDocument();
+  expect(screen.getByRole("switch", { hidden: true })).toBeChecked();
+  expect(screen.getByRole("alertdialog")).toBeInTheDocument();
 });

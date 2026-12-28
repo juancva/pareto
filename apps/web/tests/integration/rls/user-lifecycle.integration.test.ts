@@ -92,14 +92,16 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
     }
   });
 
-  it.each([
-    ["analytics_events", { event_name: "lifecycle.test" }],
-    ["email_logs", { to_email: "leaving@example.test", subject: "Hi", template: "lifecycle" }],
-  ])("deleting a user keeps their %s row without their id", async (table, values) => {
-    const leaving = await createUser(`with-${table.replace("_", "-")}`);
+  it("deleting a user keeps their email log without their id", async () => {
+    const leaving = await createUser("with-email-logs");
     const row = await service
-      .from(table)
-      .insert({ user_id: leaving.id, ...values })
+      .from("email_logs")
+      .insert({
+        user_id: leaving.id,
+        to_email: "leaving@example.test",
+        subject: "Hi",
+        template: "lifecycle",
+      })
       .select()
       .single();
     expect(row.error).toBeNull();
@@ -107,7 +109,7 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
     await deleteTestUser(service, leaving.id);
     users.splice(users.indexOf(leaving), 1);
 
-    const after = await service.from(table).select().eq("id", row.data.id).single();
+    const after = await service.from("email_logs").select().eq("id", row.data.id).single();
     expect(after.data).toEqual({ ...row.data, user_id: null });
   });
 
@@ -199,9 +201,9 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
     }
   });
 
-  it.each(["files", "temp"])("refuses an unsigned upload to the %s bucket", async (bucket) => {
+  it("refuses an unsigned upload to the private bucket", async () => {
     const { error } = await first.client.storage
-      .from(bucket)
+      .from("files")
       .upload(`${first.id}/${randomUUID()}.pdf`, new Blob(["x"], { type: "application/pdf" }));
     expect(error?.message).toMatch(/row-level security/);
   });
@@ -226,6 +228,7 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
         p_user_id: target.id,
         p_new_role: "member",
         p_org_id: orgId,
+        p_expected_role: "owner",
       });
 
     for (let round = 0; round < 15; round += 1) {
@@ -294,6 +297,7 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
             p_user_id: colleague.id,
             p_new_role: "member",
             p_org_id: sharedOrgId,
+            p_expected_role: "owner",
           }),
           admin.client.rpc("deactivate_user", { p_user_id: colleague.id }),
         ]);

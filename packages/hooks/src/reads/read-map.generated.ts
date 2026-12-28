@@ -44,7 +44,6 @@ export const WRITES = [
   "confirm_user_file",
   "deactivate_user",
   "invite_to_organization",
-  "log_storage_integration",
   "open_my_organization",
   "reactivate_user",
   "remove_organization_member",

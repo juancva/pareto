@@ -28,13 +28,6 @@ function fileProblem(file: File): AppError | null {
 function useUnsavedPhoto(savedUrl: string | null) {
   const [unsaved, setUnsaved] = useState<{ url: string | null } | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
-  const [startedFromUrl, setStartedFromUrl] = useState(savedUrl);
-
-  if (savedUrl !== startedFromUrl) {
-    setStartedFromUrl(savedUrl);
-    setUnsaved(null);
-    setValidationError(null);
-  }
 
   useEffect(() => {
     const objectUrl = unsaved?.url;

@@ -44,7 +44,10 @@ const id = (name: string) => `probe.id('${name}')`;
 const invitationCode = (name: string) => `code of ${name}`;
 
 export const READ_CALLS: Record<string, readonly string[]> = {
-  find_my_organization: ["north", "south"].map((name) => `find_my_organization(${id(name)})`),
+  find_my_organization: ["north", "south"].map(
+    (name) =>
+      `find_my_organization((select public_id from public.organizations where id = ${id(name)}))`,
+  ),
   get_admin_audit_logs: ["get_admin_audit_logs(p_page_size => 100, p_date_from => now())"],
   get_admin_users: ["get_admin_users(p_page_size => 100, p_search => 'viewer-')"],
   get_all_legal_pages: ["get_all_legal_pages()"],
@@ -83,7 +86,7 @@ const PROFILE_CASES: ViewerCase[] = [
     steps: [
       {
         as: "member",
-        do: "select public.update_my_profile(p_first_name => 'Zed')",
+        do: "select public.update_my_profile(now(), p_first_name => 'Zed')",
         hears: { profiles: ["owner", ...SOUTH, ...ADMINS] },
       },
     ],
@@ -288,7 +291,7 @@ const MEMBERSHIP_CASES: ViewerCase[] = [
     steps: [
       {
         as: "southOwner",
-        do: `select public.update_member_role(${id("southMember")}, 'admin', ${id("south")})`,
+        do: `select public.update_member_role(${id("southMember")}, 'admin', ${id("south")}, 'member')`,
         hears: { organization_members: SOUTH, audit_logs: ADMINS },
       },
     ],
@@ -366,8 +369,8 @@ const ORGANIZATION_CASES: ViewerCase[] = [
     steps: [
       {
         as: "southOwner",
-        do: `select public.update_organization_name(${id("south")}, 'Zed')`,
-        hears: { organizations: [...SOUTH, ...BOTH_INVITED] },
+        do: `select public.update_organization_name(${id("south")}, 'Zed', now())`,
+        hears: { organizations: [...SOUTH, ...BOTH_INVITED], audit_logs: ADMINS },
       },
     ],
   },

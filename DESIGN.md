@@ -75,20 +75,21 @@ Emails cannot read CSS variables, so they keep literal values in their own token
 
 ## Rebrand
 
-The app name and support email are data: an admin edits them in `/admin/settings`, and pages and emails follow. The rest is changed once, in code.
+The app name, support email and postal address are rows of `app_settings`, which pages and emails read. The rest is changed once, in code.
 
-| What                     | Where                                                                                                                                       |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| App name, support email  | `/admin/settings` in each hosted project; the `app_settings` rows of `supabase/seed.sql` for local                                          |
-| Fallback name            | `FALLBACK_APP_NAME` in `apps/web/lib/settings/get-public-app-settings.ts`, `MARKETING_LOGO` in `apps/web/lib/marketing/site-config.ts`      |
-| Primary color            | `--primary` and `--primary-foreground`, light and dark, in `globals.css`. Also `--sidebar-primary` and `--chart-*`, which use the same blue |
-| Roundness                | `--radius` in `globals.css`                                                                                                                 |
-| Font                     | The `next/font/google` import in `apps/web/app/layout.tsx`. Keep the variable name `--font-sans`                                            |
-| Logo in the app          | The SVG in `apps/web/components/pareto-logo.tsx`                                                                                            |
-| Favicon and share images | `favicon.ico`, `opengraph-image.png` and `twitter-image.png` in `apps/web/app/`                                                             |
-| Email logo               | `supabase/storage/app-assets/branding/email-logo.png`. A horizontal PNG, because mail clients do not render SVG                             |
-| Email colors             | `supabase/functions/_shared/email-styles.ts`                                                                                                |
-| Site description         | `description` in `apps/web/app/layout.tsx`, and `apps/web/public/llms.txt`                                                                  |
+| What                          | Where                                                                                                                                       |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| App name                      | `/admin/settings` in each hosted project; `supabase/seed.sql` for local                                                                     |
+| Support email, postal address | No screen: the SQL in [fork-guide.md](docs/fork-guide.md#production) in each hosted project; `supabase/seed.sql` for local                  |
+| Fallback name                 | `FALLBACK_APP_NAME` in `apps/web/lib/settings/get-public-app-settings.ts`, `DEFAULT_APP_NAME` in `supabase/functions/_shared/get-brand.ts`  |
+| Primary color                 | `--primary` and `--primary-foreground`, light and dark, in `globals.css`. Also `--sidebar-primary` and `--chart-*`, which use the same blue |
+| Roundness                     | `--radius` in `globals.css`                                                                                                                 |
+| Font                          | The `next/font/google` import in `apps/web/app/layout.tsx`. Keep the variable name `--font-sans`                                            |
+| Logo in the app               | The SVG in `apps/web/components/app-logo.tsx`                                                                                               |
+| Favicon and share images      | `favicon.ico`, `opengraph-image.png` and `twitter-image.png` in `apps/web/app/`                                                             |
+| Email logo                    | `supabase/storage/app-assets/branding/email-logo.png`. A horizontal PNG, because mail clients do not render SVG                             |
+| Email colors                  | `supabase/functions/_shared/email-styles.ts`                                                                                                |
+| Site description              | `description` in `apps/web/app/layout.tsx`, and `apps/web/public/llms.txt`                                                                  |
 
 Leave `background`, `card`, `muted`, `border` and the status colors alone unless the brand really needs it: they work with any accent. After changing `--primary`, check that its foreground still has a contrast of at least 4.5:1 in both themes.
 

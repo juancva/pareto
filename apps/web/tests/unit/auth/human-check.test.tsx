@@ -61,7 +61,7 @@ const type = (label: string, value: string) =>
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
 function logIn() {
-  const page = render(<LoginForm shownVersions={null} />);
+  const page = render(<LoginForm supportEmail="help@example.test" shownVersions={null} />);
   type("Email", "maria@example.test");
   type("Password", PASSWORD);
   press("Login");
@@ -192,7 +192,7 @@ describe("with a Turnstile site key", () => {
   });
 
   it("never sends a proof that expired", async () => {
-    render(<LoginForm shownVersions={null} />);
+    render(<LoginForm supportEmail="help@example.test" shownVersions={null} />);
     act(() => widget().callback("old"));
     act(() => widget()["expired-callback"]());
     type("Email", "maria@example.test");
@@ -283,7 +283,7 @@ describe("with a Turnstile site key", () => {
   });
 
   it("takes space in the form only when the person has to act", () => {
-    render(<LoginForm shownVersions={null} />);
+    render(<LoginForm supportEmail="help@example.test" shownVersions={null} />);
     expect(screen.getByTestId("human-check")).toHaveClass("absolute");
     act(() => widget()["before-interactive-callback"]());
     expect(screen.getByTestId("human-check")).not.toHaveClass("absolute");

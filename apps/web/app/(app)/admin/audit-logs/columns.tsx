@@ -2,7 +2,6 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import { ChevronRight } from "lucide-react";
-import { usePublicIdOutput } from "@/components/providers/public-id-output-provider";
 import { UserAvatar } from "@/components/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -16,11 +15,10 @@ function getActionLabel(action: string): string {
 }
 
 function ActorCell({ entry }: { entry: AuditLogEntry }) {
-  const output = usePublicIdOutput();
   if (!entry.userId) {
     return <span className="text-muted-foreground text-sm italic">System</span>;
   }
-  const { name, detail } = describeAuditActor(entry, output);
+  const { name, detail } = describeAuditActor(entry);
   return (
     <div className="flex min-w-0 items-center gap-3">
       <UserAvatar

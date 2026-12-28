@@ -3,18 +3,12 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { redirect } from "next/navigation";
 
-const { mockRpc, mockGetClaims } = vi.hoisted(() => ({
+const { mockRpc } = vi.hoisted(() => ({
   mockRpc: vi.fn().mockResolvedValue({ data: null, error: null }),
-  mockGetClaims: vi.fn().mockResolvedValue({ data: { claims: null }, error: null }),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: vi.fn().mockResolvedValue({
-    rpc: mockRpc,
-    auth: {
-      getClaims: mockGetClaims,
-    },
-  }),
+  createClient: async () => ({ rpc: mockRpc }),
 }));
 
 vi.mock("@/lib/logging", () => ({
@@ -67,11 +61,7 @@ describe("requireActiveUser", () => {
     makeRedirectThrow();
     mockRpc.mockResolvedValueOnce({ data: DEACTIVATED_PROFILE, error: null });
 
-    try {
-      await requireActiveUser();
-    } catch {}
-
-    expect(mockRedirect).toHaveBeenCalledWith("/login?reason=deactivated");
+    await expect(requireActiveUser()).rejects.toThrow("/login?reason=deactivated");
   });
 
   it.each([
@@ -136,57 +126,18 @@ describe("requireRole", () => {
     expect(mockRedirect).not.toHaveBeenCalled();
   });
 
-  it("calls redirect('/portal') when role does not match (default redirectTo)", async () => {
+  it("calls redirect('/portal') when role does not match", async () => {
     makeRedirectThrow();
     mockRpc.mockResolvedValueOnce({ data: RAW_PROFILE, error: null });
 
-    try {
-      await requireRole("admin");
-    } catch {}
-
-    expect(mockRedirect).toHaveBeenCalledWith("/portal");
-  });
-
-  it("calls redirect to custom path when options.redirectTo is provided", async () => {
-    makeRedirectThrow();
-    mockRpc.mockResolvedValueOnce({ data: RAW_PROFILE, error: null });
-
-    try {
-      await requireRole("admin", { redirectTo: "/dashboard" });
-    } catch {}
-
-    expect(mockRedirect).toHaveBeenCalledWith("/dashboard");
+    await expect(requireRole("admin")).rejects.toThrow("/portal");
   });
 
   it("calls redirect('/login?reason=deactivated') before role check when user is deactivated", async () => {
     makeRedirectThrow();
     mockRpc.mockResolvedValueOnce({ data: DEACTIVATED_PROFILE, error: null });
 
-    try {
-      await requireRole("admin");
-    } catch {}
-
-    expect(mockRedirect).toHaveBeenCalledWith("/login?reason=deactivated");
-  });
-
-  it("admits an admin via the DB profile even when the JWT app_role claim is absent (claim is optimization only)", async () => {
-    mockRpc.mockResolvedValueOnce({ data: ADMIN_PROFILE, error: null });
-
-    const result = await requireRole("admin");
-
-    expect(result.profile.app_role).toBe("admin");
-    expect(mockRedirect).not.toHaveBeenCalled();
-  });
-
-  it("bounces a non-admin via the DB profile even when the JWT app_role claim is absent/stale (server floor survives)", async () => {
-    makeRedirectThrow();
-    mockRpc.mockResolvedValueOnce({ data: RAW_PROFILE, error: null });
-
-    try {
-      await requireRole("admin");
-    } catch {}
-
-    expect(mockRedirect).toHaveBeenCalledWith("/portal");
+    await expect(requireRole("admin")).rejects.toThrow("/login?reason=deactivated");
   });
 });
 

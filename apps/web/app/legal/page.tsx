@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { legalPath } from "@/lib/legal/legal-pages";
 
 export const metadata: Metadata = {
   title: "Legal",
@@ -7,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function LegalIndexPage() {
-  redirect("/legal/terms");
+  redirect(legalPath("terms"));
 }

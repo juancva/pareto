@@ -2,7 +2,6 @@
 
 import { usePathname } from "next/navigation";
 import { useMyOrganizations } from "@repo/hooks";
-import { findNamed } from "@repo/utils";
 
 import { isUnderPortal, openOrganization } from "@/lib/routes";
 
@@ -16,6 +15,6 @@ export function useOpenOrganization() {
   return {
     organizations,
     isLoading,
-    current: open ? findNamed(organizations, open.selector) : undefined,
+    current: organizations.find(({ publicId }) => publicId === open?.publicId),
   };
 }

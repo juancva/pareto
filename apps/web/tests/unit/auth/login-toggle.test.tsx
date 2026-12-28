@@ -39,16 +39,12 @@ beforeEach(() => {
   mockSignInWithOtp.mockResolvedValue({ error: null });
 });
 
-it.each(["return-url", "returnUrl"])(
-  "a magic link keeps the page asked for in %s",
-  async (name) => {
-    const target = await linkTargetFor(
-      new URLSearchParams({ [name]: "/portal/team?a=1" }).toString(),
-    );
-    expect(target.origin + target.pathname).toBe("https://app.example.com/confirm");
-    expect(Object.fromEntries(target.searchParams)).toEqual({ next: "/portal/team?a=1" });
-  },
-);
+it("a magic link keeps the page asked for in return-url", async () => {
+  const search = new URLSearchParams({ "return-url": "/portal/team?a=1" });
+  const target = await linkTargetFor(search.toString());
+  expect(target.origin + target.pathname).toBe("https://app.example.com/confirm");
+  expect(Object.fromEntries(target.searchParams)).toEqual({ next: "/portal/team?a=1" });
+});
 
 it.each(["https://evil.example", "//evil.example", "/\\evil.example"])(
   "a magic link never asks for %s",

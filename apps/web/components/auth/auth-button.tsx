@@ -33,31 +33,23 @@ const getAuthSession = cache(async (): Promise<AuthSession | null> => {
   };
 });
 
+function LoggedOutLinks() {
+  return (
+    <div className="flex items-center gap-2">
+      <Button asChild size="sm" variant="outline">
+        <Link href="/login">Log in</Link>
+      </Button>
+      <Button asChild size="sm">
+        <Link href="/sign-up">Sign up</Link>
+      </Button>
+    </div>
+  );
+}
+
 export async function AuthButton() {
   const session = await getAuthSession();
 
-  if (!session) {
-    return (
-      <>
-        <div className="hidden items-center gap-2 lg:flex">
-          <Button asChild size="sm" variant="outline">
-            <Link href="/login">Log in</Link>
-          </Button>
-          <Button asChild size="sm">
-            <Link href="/sign-up">Sign up</Link>
-          </Button>
-        </div>
-        <div className="flex flex-col gap-3 lg:hidden">
-          <Button asChild className="min-h-11 w-full" variant="outline">
-            <Link href="/login">Log in</Link>
-          </Button>
-          <Button asChild className="min-h-11 w-full">
-            <Link href="/sign-up">Sign up</Link>
-          </Button>
-        </div>
-      </>
-    );
-  }
+  if (!session) return <LoggedOutLinks />;
 
   return (
     <HydrationBoundary state={session.profileState}>
@@ -68,18 +60,8 @@ export async function AuthButton() {
 
 export async function AuthButtonCompact() {
   const session = await getAuthSession();
-  if (!session) {
-    return (
-      <div className="flex items-center gap-2">
-        <Button asChild size="sm" variant="outline">
-          <Link href="/login">Log in</Link>
-        </Button>
-        <Button asChild size="sm">
-          <Link href="/sign-up">Sign up</Link>
-        </Button>
-      </div>
-    );
-  }
+  if (!session) return <LoggedOutLinks />;
+
   return (
     <HydrationBoundary state={session.profileState}>
       <SessionMenu email={session.email} compact />

@@ -107,4 +107,14 @@ inactivity_timeout = "30m"
 
 **What is not in the migrations.** Once you are the first admin ([release-checklist.md](operations-sop/release-checklist.md)), write in `/admin/settings` of the hosted project the app name, which starts as "Pareto", and both legal pages, which start empty. In the Supabase dashboard upload your logo to the `app-assets` bucket as `branding/email-logo.png`: without it the emails show a broken image.
 
+The support email and the postal address have no screen. Write them in the SQL editor of the hosted project. Until you do, the login page tells a blocked person to write to `support@example.test`, and the emails name no contact or address.
+
+```sql
+insert into public.app_settings (key, value, is_public)
+values
+  ('support_email', '"help@your-domain.com"', true),
+  ('postal_address', '"123 Main St, City, Country"', true)
+on conflict (key) do update set value = excluded.value, is_public = true;
+```
+
 Then go through [pre-fork-security-checklist.md](operations-sop/pre-fork-security-checklist.md) and [release-checklist.md](operations-sop/release-checklist.md). `bash scripts/open-first-deploy-issue.sh` opens a GitHub issue with one checkbox for each item, if the project does not have it yet.

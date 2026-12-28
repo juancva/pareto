@@ -19,15 +19,13 @@ const ROOT = join(__dirname, "../../../../..");
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
 
 const { on, jobs } = parse(read(".github/workflows/web-ci.yml")) as {
-  on: { pull_request: Record<string, string[]>; push: { branches: string[]; paths: string[] } };
+  on: { push: { "paths-ignore": string[] } };
   jobs: Record<string, Job>;
 };
 const needsOf = (id: string) => [jobs[id]?.needs ?? []].flat();
 
 const REQUIRED = ["ci", "integration", "e2e"];
 const WORK = Object.keys(jobs).filter((id) => id !== "proof" && !REQUIRED.includes(id));
-const PULL_REQUEST_TO_MAIN_OR_NO_PULL_REQUEST =
-  "(github.event_name != 'pull_request' || github.base_ref == 'main')";
 
 function protectMain(...args: string[]) {
   const sandbox = mkdtempSync(join(tmpdir(), "protect-main-"));
@@ -51,13 +49,6 @@ esac
 }
 
 describe("Web CI", () => {
-  it("runs on every pull request to dev and main, also when its base changes", () => {
-    expect(on.pull_request).toEqual({
-      branches: ["dev", "main"],
-      types: ["opened", "synchronize", "reopened", "edited"],
-    });
-  });
-
   it("requires its three results on main, and gives them another name anywhere else", () => {
     const { ruleset } = protectMain();
     expect(ruleset).toMatchObject({
@@ -79,16 +70,10 @@ describe("Web CI", () => {
     expect(protectMain("dev").status).toBe(2);
   });
 
-  it("skips a job only for a pull request to dev or files that are already proven", () => {
-    const unlessProven = "!cancelled() && !needs.proof.outputs.run";
-    const { proof, ci, integration, e2e, "e2e-shards": shards, ...others } = jobs;
-    expect(proof?.if).toBe("github.event_name == 'pull_request' && github.base_ref == 'main'");
-    expect([ci?.if, integration?.if]).toEqual(["always()", "always()"]);
-    expect(e2e?.if).toBe(`\${{ always() && ${PULL_REQUEST_TO_MAIN_OR_NO_PULL_REQUEST} }}`);
-    expect(shards?.if).toBe(
-      `\${{ ${unlessProven} && ${PULL_REQUEST_TO_MAIN_OR_NO_PULL_REQUEST} }}`,
-    );
-    for (const job of Object.values(others)) expect(job.if).toBe(`\${{ ${unlessProven} }}`);
+  it("never skips a required result on main, because GitHub counts a skipped one as passed", () => {
+    for (const id of REQUIRED) {
+      expect(jobs[id]?.if).toBe("${{ always() && github.base_ref == 'main' }}");
+    }
   });
 
   it("counts every job in a required result, and forgives none", () => {
@@ -134,26 +119,56 @@ describe("Web CI", () => {
     expect(jobs[id]?.steps.find(({ name }) => name === step)?.run).toContain(argument);
   });
 
+  it("runs a step on a condition only in the first runner, with email confirmation or on failure", () => {
+    const conditions = Object.values(jobs)
+      .flatMap((job) => job.steps)
+      .flatMap((step) => step.if ?? []);
+    expect(new Set(conditions)).toEqual(
+      new Set([
+        "strategy.job-index == 0",
+        "matrix.shard == 'with email confirmation'",
+        "failure()",
+      ]),
+    );
+  });
+
   describe("a pull request to main", () => {
-    const green = { conclusion: "success", run_attempt: 1, tree: "same" };
-    const findProof = (
-      runs: { conclusion: string | null; run_attempt: number; tree: string }[],
-    ) => {
+    const green = {
+      conclusion: "success" as string | null,
+      run_attempt: 1,
+      tree: "same",
+      hoursAgo: 1,
+      branch: "dev",
+      event: "push",
+    };
+    const answerAsGitHub = (answerFile: string) => `#!${process.execPath}
+      const url = new URL(process.argv[3], "https://api.github.com");
+      const asked = (name) => url.searchParams.get(name);
+      if (url.pathname.includes("/git/commits/")) {
+        console.log("same");
+      } else {
+        const since = Date.parse((asked("created") ?? "").replace(/^>=/, "")) || 0;
+        const runs = JSON.parse(require("node:fs").readFileSync("${answerFile}", "utf8"));
+        const workflow_runs = runs.filter(
+          (run) =>
+            Date.parse(run.created_at) >= since &&
+            ["event", "branch"].every((name) => [null, run[name]].includes(asked(name))) &&
+            [null, run.conclusion].includes(asked("status")),
+        );
+        console.log(JSON.stringify({ workflow_runs }));
+      }
+    `;
+    const findProof = (runs: (typeof green)[]) => {
       const sandbox = mkdtempSync(join(tmpdir(), "find-proof-"));
-      const answer = {
-        workflow_runs: runs.map(({ tree, ...run }, at) => ({
-          ...run,
-          head_commit: { tree_id: tree },
-          html_url: `run-${at}`,
-        })),
-      };
+      const answer = runs.map(({ tree, hoursAgo, ...run }, at) => ({
+        ...run,
+        created_at: new Date(Date.now() - hoursAgo * 3_600_000).toISOString(),
+        head_commit: { tree_id: tree },
+        html_url: `run-${at}`,
+      }));
       const output = join(sandbox, "output");
       writeFileSync(join(sandbox, "answer"), JSON.stringify(answer));
-      writeFileSync(
-        join(sandbox, "gh"),
-        `#!/bin/bash\ncase "$2" in */git/commits/*) echo same ;; *) cat "${sandbox}/answer" ;; esac\n`,
-        { mode: 0o755 },
-      );
+      writeFileSync(join(sandbox, "gh"), answerAsGitHub(join(sandbox, "answer")), { mode: 0o755 });
       try {
         spawnSync("bash", ["-e", "-c", jobs.proof?.steps[0]?.run ?? ""], {
           env: {
@@ -171,6 +186,7 @@ describe("Web CI", () => {
 
     it("reuses the newest push to dev with the same files", () => {
       expect(findProof([{ ...green, tree: "other" }, green, green])).toBe("run=run-1");
+      expect(findProof([{ ...green, hoursAgo: 71 }])).toBe("run=run-0");
     });
 
     it.each([
@@ -179,51 +195,37 @@ describe("Web CI", () => {
       ["one of them failed", [{ ...green, conclusion: "failure" }, green]],
       ["one of them is still running", [{ ...green, conclusion: null }, green]],
       ["it passed only on a second attempt", [{ ...green, run_attempt: 2 }]],
+      ["it passed more than 72 hours ago", [{ ...green, hoursAgo: 73 }]],
+      ["it passed on another branch", [{ ...green, branch: "feat/x" }]],
+      ["it was started by hand", [{ ...green, event: "workflow_dispatch" }]],
     ])("runs everything when %s", (_case, runs) => {
       expect(findProof(runs)).toBe("run=");
     });
   });
 
-  describe("on push", () => {
-    it.each([
-      "apps/web/app/page.tsx",
-      "apps/second/app/page.tsx",
-      "packages/hooks/src/index.ts",
-      "packages/new-package/src/index.ts",
-      ".claude/hooks/ask-owner-for-exceptions.mjs",
-      ".claude/settings.json",
-      ".github/workflows/security.yml",
-      "scripts/oxlint/live-reads.mjs",
-      "oxlint.config.mts",
-    ])("runs for a change in %s", (file) => {
-      expect(on.push.paths.filter((glob) => matchesGlob(file, glob))).not.toEqual([]);
-    });
-  });
-
   it.each([
-    ["Lint", "pnpm lint"],
-    ["Import cycles and package boundaries", "pnpm depcruise:check"],
-    ["Unused files, exports and dependencies", "pnpm knip"],
-    ["Typecheck", "pnpm turbo typecheck"],
-    ["Unit tests of the app", "pnpm turbo test --filter=@repo/web -- --shard=${{ matrix.shard }}"],
-    ["Unit tests of the packages", "pnpm turbo test --filter=!@repo/web"],
-    ["Build", "pnpm turbo build"],
-  ])("runs %s on every app and package", (step, command) => {
-    const steps = Object.values(jobs).flatMap((job) => job.steps);
-    expect(steps.filter(({ name }) => name === step)).toEqual([
-      expect.objectContaining({ run: command }),
-    ]);
+    ["apps/second/app/page.tsx", true],
+    ["tsconfig.json", true],
+    [".husky/pre-commit", true],
+    ["a-config-nobody-has-written-yet.json", true],
+    ["CLAUDE.md", true],
+    ["docs/operations-sop/pre-fork-security-checklist.md", true],
+    ["docs/standards/database.md", false],
+    ["GLOSSARY.md", false],
+  ])("on a push that changes only %s, runs: %s", (file, runs) => {
+    expect(!on.push["paths-ignore"].some((glob) => matchesGlob(file, glob))).toBe(runs);
   });
 
-  it("checks the import boundaries of every app", () => {
-    const { scripts } = JSON.parse(read("package.json")) as { scripts: Record<string, string> };
-    expect(scripts["depcruise:check"]).toMatch(/ apps packages$/);
-  });
-
-  it("tests the protection hook again when it changes", () => {
-    const { tasks } = JSON.parse(read("turbo.json")) as {
-      tasks: Record<string, { inputs?: string[] }>;
-    };
-    expect(tasks["@repo/web#test"]?.inputs).toContain("$TURBO_ROOT$/.claude/hooks/**");
+  it("follows an import from a TypeScript file of the app into a package", () => {
+    const config = ["--config", ".dependency-cruiser.cjs", "--output-type", "json"];
+    const checked = "apps/web/components/providers/query-provider.tsx";
+    const { modules } = JSON.parse(
+      execFileSync(join(ROOT, "node_modules/.bin/depcruise"), [...config, checked], {
+        cwd: ROOT,
+        encoding: "utf8",
+      }),
+    ) as { modules: { source: string; dependencies: { resolved: string }[] }[] };
+    const imports = modules.find(({ source }) => source === checked)?.dependencies;
+    expect(imports?.map(({ resolved }) => resolved)).toContain("packages/hooks/src/index.ts");
   });
 });

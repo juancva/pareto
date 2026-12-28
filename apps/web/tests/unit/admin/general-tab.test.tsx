@@ -122,6 +122,16 @@ describe("GeneralTabContent", () => {
     expect(screen.queryByLabelText("Application name")).toBeNull();
   });
 
+  it("keeps the draft and warns when a refresh fails", async () => {
+    await renderTab();
+    fireEvent.change(input(), { target: { value: "My draft" } });
+    rpc.mockResolvedValue({ data: null, error: { code: "", message: "Failed to fetch" } });
+    await act(() => client.invalidateQueries());
+    expect(await screen.findByText(/^Could not refresh the application name/)).toBeVisible();
+    expect(input()).toHaveValue("My draft");
+    expect(save()).toBeEnabled();
+  });
+
   it.each([
     [
       "the server refuses it",

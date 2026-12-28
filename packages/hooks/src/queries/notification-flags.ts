@@ -1,5 +1,5 @@
 import { z } from "zod/v4";
-import type { ParetoClient } from "@repo/db/types";
+import type { DbClient } from "@repo/db/types";
 import { parseReply } from "@repo/db/parse-reply";
 import type { NotificationFlagKey } from "@repo/types";
 
@@ -14,7 +14,7 @@ export type NotificationFlags = z.infer<typeof notificationFlagsSchema>;
 
 export const NOTIFICATION_FLAGS_QUERY_KEY = ["app-settings", "notification-flags"] as const;
 
-export function notificationFlagsQueryOptions(client: ParetoClient) {
+export function notificationFlagsQueryOptions(client: DbClient) {
   return liveQueryOptions(client, {
     read: "get_notification_flags",
     queryKey: NOTIFICATION_FLAGS_QUERY_KEY,

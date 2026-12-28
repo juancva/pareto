@@ -17,8 +17,11 @@ import { SignUpForm } from "@/components/auth/sign-up-form";
 
 describe("the first press on what is under an untouched form", () => {
   it.each([
-    ["Sign up", <LoginForm key="login" shownVersions={null} />],
-    ["Forgot your password?", <LoginForm key="login" shownVersions={null} />],
+    ["Sign up", <LoginForm supportEmail="help@example.test" key="login" shownVersions={null} />],
+    [
+      "Forgot your password?",
+      <LoginForm supportEmail="help@example.test" key="login" shownVersions={null} />,
+    ],
     ["Login", <SignUpForm key="sign-up" shownVersions={null} />],
     ["Login", <ForgotPasswordForm key="forgot" />],
     ["password", <MagicLinkForm key="magic" onSwitchToPassword={vi.fn()} />],

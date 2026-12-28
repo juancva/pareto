@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { render as renderAlone, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import React from "react";
 
 vi.mock("@/components/rich-text-editor", () => ({
@@ -20,10 +20,6 @@ vi.mock("@/components/rich-text-editor", () => ({
     }),
 }));
 
-vi.mock("@/components/last-updated-caption", () => ({
-  LastUpdatedCaption: () => React.createElement("span", { "data-testid": "caption" }),
-}));
-
 const { toastSuccess, toastError } = vi.hoisted(() => ({
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
@@ -36,7 +32,11 @@ vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 
 import { AppError } from "@repo/db/errors";
 import { reportError } from "@/lib/observability";
+import { LegalDraftsProvider } from "@/components/admin/legal-drafts-provider";
 import { LegalPageEditor } from "@/components/admin/legal-page-editor";
+
+const render = (editor: React.ReactElement) =>
+  renderAlone(editor, { wrapper: LegalDraftsProvider });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -49,6 +49,23 @@ const baseProps = {
 };
 
 describe("LegalPageEditor", () => {
+  it("names the link after the published page it opens, which is not the draft", () => {
+    render(<LegalPageEditor {...baseProps} onSave={vi.fn()} />);
+    expect(screen.getByRole("link")).toHaveAccessibleName(
+      "View published page: Terms of service (opens in new tab)",
+    );
+    expect(screen.getByRole("link")).toHaveAttribute("href", "/legal/terms");
+  });
+
+  it("says when the page was last saved, or that it never was", () => {
+    const { rerender } = render(<LegalPageEditor {...baseProps} onSave={vi.fn()} />);
+    expect(
+      screen.getByText(/^Last updated on (Apr 30|May \d), 2026, \d+:\d\d/),
+    ).toBeInTheDocument();
+    rerender(<LegalPageEditor {...baseProps} updatedAt={null} onSave={vi.fn()} />);
+    expect(screen.getByText("Not yet saved.")).toBeInTheDocument();
+  });
+
   it("calls onSave exactly once on rapid double-click (savingRef guard)", async () => {
     let resolveSave: ((v: { updatedAt: string }) => void) | null = null;
     const onSave = vi.fn(

@@ -1,5 +1,5 @@
 import { expect, expectTypeOf, it } from "vitest";
-import type { ParetoClient } from "@repo/db/types";
+import type { DbClient } from "@repo/db/types";
 
 import * as entry from "../src/index";
 import * as connection from "../src/subscribe-to-broadcast";
@@ -12,7 +12,7 @@ const client = { rpc: () => Promise.resolve({ data: "reply", error: null }) } as
 const common = { queryKey: ["key"], staleTime: 0 };
 
 it("takes the name of a read and refuses a gate and a write, by type", () => {
-  const build = (typed: ParetoClient) => [
+  const build = (typed: DbClient) => [
     factory.liveQueryOptions(typed, {
       ...common,
       read: "get_app_settings",

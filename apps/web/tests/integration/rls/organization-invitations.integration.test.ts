@@ -4,7 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
-import { orgRoleOf, setMembership } from "@/tests/utils/memberships";
+import { orgRoleOf, ownOrganizationId, publicIdOf, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { commitOnceSomeoneWaits, isHoldingItsLocks, runSqlLocally } from "@/tests/utils/run-sql";
 import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
@@ -142,7 +142,10 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     const { data } = await service
       .from("audit_logs")
       .select("user_id, action")
-      .match({ entity_type: "organization", entity_id: organizationId })
+      .match({
+        entity_type: "organization",
+        entity_id: await publicIdOf(service, "organizations", organizationId),
+      })
       .order("created_at");
     return data;
   }
@@ -154,7 +157,9 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
       org_role: "admin",
       invited_by: owner.email,
     });
-    expect((await answer(guest, code)).data).toBe(organizationId);
+    expect((await answer(guest, code)).data).toBe(
+      await publicIdOf(service, "organizations", organizationId),
+    );
     expect(await roleOf(guest)).toBe("admin");
     expect((await pending(owner)).data).toEqual([]);
     expect(await auditActions()).toEqual([
@@ -165,7 +170,9 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
 
   it("creates no organization of their own for a person who only accepts", async () => {
     await answer(guest, await codeFrom(owner));
-    expect((await guest.client.rpc("open_my_organization")).data).toBe(organizationId);
+    expect((await guest.client.rpc("open_my_organization")).data).toBe(
+      await publicIdOf(service, "organizations", organizationId),
+    );
     expect((await guest.client.rpc("get_my_organizations")).data).toHaveLength(1);
   });
 
@@ -180,7 +187,7 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     });
     const own = await guest.client.rpc("open_my_organization");
     expect(own.data).not.toBeNull();
-    expect(own.data).not.toBe(organizationId);
+    expect(own.data).not.toBe(await publicIdOf(service, "organizations", organizationId));
   });
 
   it("works only for the confirmed address it was sent to", async () => {
@@ -259,14 +266,18 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     const { data } = await invite(owner, "owner");
     expect((await invite(admin, "member")).error?.code).toBe(DENIED);
     expect((await revoke(admin, data.id)).error?.code).toBe(DENIED);
-    expect((await answer(guest, data.code)).data).toBe(organizationId);
+    expect((await answer(guest, data.code)).data).toBe(
+      await publicIdOf(service, "organizations", organizationId),
+    );
     expect(await roleOf(guest)).toBe("owner");
   });
 
   it("keeps the role of a current member who accepts an older invitation", async () => {
     const code = await codeFrom(owner, "admin");
     await setMembership(service, organizationId, guest.id, "member");
-    expect((await answer(guest, code)).data).toBe(organizationId);
+    expect((await answer(guest, code)).data).toBe(
+      await publicIdOf(service, "organizations", organizationId),
+    );
     expect(await roleOf(guest)).toBe("member");
     expect((await auditActions())?.map(({ action }) => action)).toEqual([
       "organization.invitation_created",
@@ -301,13 +312,15 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     ]);
     expect((await answer(guest, first)).error?.code).toBe(CLOSED);
     expect((await pending(owner)).data).toMatchObject([{ email: guest.email, org_role: "admin" }]);
-    expect((await answer(guest, second)).data).toBe(organizationId);
+    expect((await answer(guest, second)).data).toBe(
+      await publicIdOf(service, "organizations", organizationId),
+    );
   });
 
   it("stops working when it is revoked, and cannot be revoked from another organization", async () => {
     const { data } = await invite(admin);
     const outsider = await createPerson("outsider");
-    const ownId = (await outsider.client.rpc("open_my_organization")).data;
+    const ownId = await ownOrganizationId(outsider.client);
     const foreign = await outsider.client.rpc("revoke_organization_invitation", {
       p_org_id: ownId,
       p_invitation_id: data.id,
@@ -378,7 +391,9 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     expect((await answer(guest, code)).error?.code).toBe(CLOSED);
     expect(await roleOf(guest)).toBeNull();
 
-    expect((await answer(guest, await codeFrom(owner))).data).toBe(organizationId);
+    expect((await answer(guest, await codeFrom(owner))).data).toBe(
+      await publicIdOf(service, "organizations", organizationId),
+    );
   });
 
   it("does not bring them back when the removal began before the invitation", async () => {
@@ -419,7 +434,9 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
       vi.waitUntil(isHoldingItsLocks, { timeout: 5_000 }).then(() => codeFrom(owner)),
       removal,
     ]);
-    expect((await answer(guest, code)).data).toBe(organizationId);
+    expect((await answer(guest, code)).data).toBe(
+      await publicIdOf(service, "organizations", organizationId),
+    );
   });
 
   it("tells a former member that an invitation is for another person", async () => {
@@ -449,7 +466,9 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
       p_accept: null,
     });
     expect(unclear.error?.code).toBe("22023");
-    expect((await answer(guest, code)).data).toBe(organizationId);
+    expect((await answer(guest, code)).data).toBe(
+      await publicIdOf(service, "organizations", organizationId),
+    );
   });
 
   it("refuses a person who is deactivated while they accept", async () => {

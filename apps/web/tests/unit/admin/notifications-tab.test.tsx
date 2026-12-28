@@ -14,6 +14,7 @@ vi.mock("@/lib/actions/notification-flags", () => ({
   updateNotificationFlagAction: setFlagAction,
 }));
 
+import { AppError, ERROR_TEXT } from "@repo/db/errors";
 import { NotificationsTabContent } from "@/components/admin/settings-tabs/notifications-tab";
 import { actionOk } from "@/lib/actions/types";
 
@@ -60,12 +61,26 @@ describe("NotificationsTabContent", () => {
   });
 
   it.each([
-    ["while it loads", { isLoading: true, isError: false }],
-    ["when it fails", { isLoading: false, isError: true }],
+    ["while it loads", { error: null, isLoading: true }],
+    ["when it fails", { error: new AppError("network"), isLoading: false }],
   ])("shows no switch %s", (_name, state) => {
     flags.mockReturnValue({ data: undefined, ...state });
     renderTab();
     expect(screen.queryByRole("switch")).toBeNull();
-    expect(screen.queryAllByRole("alert")).toHaveLength(state.isError ? 1 : 0);
+    expect(screen.queryAllByRole("alert")).toHaveLength(state.error ? 1 : 0);
+  });
+
+  it("keeps the switches when a refresh fails, and offers to retry", () => {
+    const refetch = vi.fn();
+    flags.mockReturnValue({
+      data: { email_welcome_enabled: true },
+      error: new AppError("network"),
+      refetch,
+    });
+    renderTab();
+    expect(welcome()).toBeEnabled();
+    expect(screen.getByRole("status")).toHaveTextContent(ERROR_TEXT.network);
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(refetch).toHaveBeenCalledOnce();
   });
 });

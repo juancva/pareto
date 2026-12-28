@@ -3,61 +3,23 @@
   "ui": "tui",
   "tasks": {
     "build": {
-      "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/supabase/config.toml"],
-      "env": ["VERCEL_ENV", "POSTHOG_API_KEY", "POSTHOG_PROJECT_ID"],
-      "passThroughEnv": ["SUPABASE_SERVICE_ROLE_KEY"],
-      "outputs": [".next/**", "!.next/cache/**", "dist/**"]
+      "cache": false,
+      "passThroughEnv": [
+        "VERCEL_ENV",
+        "POSTHOG_API_KEY",
+        "POSTHOG_PROJECT_ID",
+        "SUPABASE_SERVICE_ROLE_KEY"
+      ]
     },
     "dev": {
       "cache": false,
       "persistent": true
     },
     "typecheck": {
-      "dependsOn": ["^typecheck"],
-      "outputs": []
-    },
-    "@repo/web#typecheck": {
-      "dependsOn": ["^typecheck"],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/scripts/**",
-        "$TURBO_ROOT$/supabase/functions/_shared/**"
-      ],
-      "outputs": []
-    },
-    "@repo/storage#typecheck": {
-      "dependsOn": ["^typecheck"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/supabase/functions/_shared/storage-constants.ts"],
-      "outputs": []
-    },
-    "workspace-sources": {
-      "dependsOn": ["^workspace-sources"]
+      "cache": false
     },
     "test": {
-      "dependsOn": ["workspace-sources"],
-      "outputs": ["coverage/**"]
-    },
-    "@repo/web#test": {
-      "dependsOn": ["workspace-sources"],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/oxlint.config.mts",
-        "$TURBO_ROOT$/scripts/**",
-        "$TURBO_ROOT$/.claude/hooks/**",
-        "$TURBO_ROOT$/package.json",
-        "$TURBO_ROOT$/turbo.json",
-        "$TURBO_ROOT$/.github/workflows/web-ci.yml",
-        "$TURBO_ROOT$/supabase/config.toml",
-        "$TURBO_ROOT$/supabase/functions/**",
-        "$TURBO_ROOT$/supabase/migrations/**"
-      ],
-      "outputs": ["coverage/**"]
-    },
-    "@repo/storage#test": {
-      "dependsOn": ["workspace-sources"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/supabase/functions/_shared/storage-constants.ts"],
-      "outputs": ["coverage/**"]
+      "cache": false
     },
     "test:integration": {
       "cache": false,
@@ -85,8 +47,8 @@
       ]
     },
     "start": {
-      "dependsOn": ["^build"],
-      "outputs": []
+      "cache": false,
+      "persistent": true
     }
   }
 }

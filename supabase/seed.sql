@@ -205,21 +205,17 @@ WHERE u.email IN ('admin@example.test', 'owner@example.test', 'member@example.te
    OR u.email LIKE 'bulk-%@example.test'
 ON CONFLICT (issuer_key, subject) DO NOTHING;
 
-UPDATE public.profiles
-SET public_id = identity_private.issue_public_id('user')
-WHERE public_id IS NULL;
-
 SET session_replication_role = 'origin';
 
 INSERT INTO legal_pages (slug, title, content_html, is_published, published_at, created_by, updated_by)
 VALUES
   (
     'terms',
-    'Terms of Service',
+    'Terms of service',
     $terms$<p><strong>Important:</strong> This document is a template provided for convenience and does not constitute legal advice. Please consult a qualified attorney to ensure these terms meet your specific legal requirements.</p>
 
 <h2>1. Acceptance of Terms</h2>
-<p>By accessing or using [App Name] (the "Service"), you agree to be bound by these Terms of Service ("Terms"). If you do not agree to these Terms, you may not access or use the Service. We may update these Terms from time to time, and your continued use of the Service after any changes constitutes acceptance of the revised Terms.</p>
+<p>By accessing or using [App Name] (the "Service"), you agree to be bound by these Terms of service ("Terms"). If you do not agree to these Terms, you may not access or use the Service. We may update these Terms from time to time, and your continued use of the Service after any changes constitutes acceptance of the revised Terms.</p>
 
 <h2>2. Description of Service</h2>
 <p>[App Name] is a web-based application operated by [Company Name] ("we", "us", or "our"). The Service provides [brief description of what the app does]. We reserve the right to modify, suspend, or discontinue any part of the Service at any time, with or without notice.</p>
@@ -276,11 +272,11 @@ VALUES
   ),
   (
     'privacy',
-    'Privacy Policy',
+    'Privacy policy',
     $privacy$<p><strong>Important:</strong> This document is a template provided for convenience and does not constitute legal advice. Please consult a qualified attorney to ensure this policy meets your specific legal requirements, particularly regarding GDPR, CCPA, and other applicable data protection regulations.</p>
 
 <h2>1. Introduction</h2>
-<p>[Company Name] ("we", "us", or "our") operates [App Name] (the "Service"). This Privacy Policy explains how we collect, use, disclose, and safeguard your personal information when you use our Service. We are committed to protecting your privacy and handling your data responsibly. By using the Service, you consent to the practices described in this policy.</p>
+<p>[Company Name] ("we", "us", or "our") operates [App Name] (the "Service"). This Privacy policy explains how we collect, use, disclose, and safeguard your personal information when you use our Service. We are committed to protecting your privacy and handling your data responsibly. By using the Service, you consent to the practices described in this policy.</p>
 
 <h2>2. Information We Collect</h2>
 <p>We collect the following types of information:</p>
@@ -364,10 +360,10 @@ VALUES
 <p>Your information may be transferred to and processed in countries other than your country of residence. When we transfer data outside the EEA, UK, or Switzerland, we ensure appropriate safeguards are in place, such as Standard Contractual Clauses approved by the European Commission.</p>
 
 <h2>13. Changes to This Policy</h2>
-<p>We may update this Privacy Policy from time to time. When we make changes, we will update the "Last updated" date at the top of this page. For material changes, we will notify you through the Service or by email.</p>
+<p>We may update this Privacy policy from time to time. When we make changes, we will update the "Last updated" date at the top of this page. For material changes, we will notify you through the Service or by email.</p>
 
 <h2>14. Contact Us</h2>
-<p>If you have any questions about this Privacy Policy or wish to exercise your data rights, please contact us at:</p>
+<p>If you have any questions about this Privacy policy or wish to exercise your data rights, please contact us at:</p>
 <ul>
 <li><strong>Email:</strong> [Contact Email]</li>
 <li><strong>Website:</strong> [Website URL]</li>

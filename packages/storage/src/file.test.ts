@@ -17,7 +17,7 @@ vi.mock("browser-image-compression", () => ({
   default: vi.fn((file: File) => Promise.resolve(file)),
 }));
 
-import { makeJpegFile, makePngFile } from "./_internal/test-helpers";
+import { makeJpegFile, withArrayBuffer } from "./_internal/test-helpers";
 
 function httpError(context: Response): Error {
   const error = new Error("Edge Function returned a non-2xx status code");
@@ -35,13 +35,9 @@ function makeFile(name = "document.pdf", type = "application/pdf", sizeBytes = 1
 }
 
 import imageCompression from "browser-image-compression";
-import { uploadFile as uploadFileWith, deleteFile, type UploadFileOptions } from "./file";
+import { uploadFile, deleteFile } from "./file";
 
-const UUID = "abcdef12-3333-4333-8333-333333333333";
-const FILE_ID = `file_${UUID}`;
-const ENTITY = { type: "documents", id: "33333333-3333-4333-8333-333333333333" };
-const uploadFile = (file: File, options: Partial<UploadFileOptions> = {}) =>
-  uploadFileWith(file, { entity: ENTITY, ...options });
+const FILE_ID = "abcdef12-3333-4333-8333-333333333333";
 
 const confirmed = { data: { data: { confirmed: true }, error: null }, error: null };
 
@@ -53,7 +49,7 @@ describe("uploadFile", () => {
     mockStorageFrom.mockReturnValue({ uploadToSignedUrl: mockUploadToSignedUrl });
   });
 
-  it.each(["bad", `org_${UUID}`, `file_${UUID.toUpperCase()}`, `file_${UUID}\n`])(
+  it.each(["bad", `file_${FILE_ID}`, `${FILE_ID}\n`])(
     "rejects an invalid target %j before sending bytes",
     async (fileId) => {
       mockUploadToSignedUrl.mockResolvedValue({ error: null });
@@ -67,10 +63,10 @@ describe("uploadFile", () => {
     },
   );
 
-  it.each([UUID, UUID.toUpperCase(), FILE_ID])("preserves upload identifier %s", async (fileId) => {
+  it("stores the file where the function said, and answers with its ID", async () => {
     mockInvoke.mockResolvedValueOnce({
       data: {
-        data: { token: "tok123", path: "uid/general/abc.pdf", fileId },
+        data: { token: "tok123", path: "uid/general/abc.pdf", fileId: FILE_ID },
         error: null,
       },
       error: null,
@@ -80,13 +76,14 @@ describe("uploadFile", () => {
     const file = makeFile("test.pdf", "application/pdf", 2048);
     const result = await uploadFile(file);
 
-    expect(result).toEqual({ fileId, path: "uid/general/abc.pdf" });
+    expect(result).toEqual({ fileId: FILE_ID, path: "uid/general/abc.pdf" });
     expect(mockInvoke).toHaveBeenCalledWith(
       "storage-create-upload-url",
       expect.objectContaining({
-        body: expect.objectContaining({ bucket: "files", mimeType: "application/pdf" }),
+        body: expect.objectContaining({ mimeType: "application/pdf" }),
       }),
     );
+    expect(mockStorageFrom).toHaveBeenCalledWith("files");
     expect(mockUploadToSignedUrl).toHaveBeenCalledWith("uid/general/abc.pdf", "tok123", file, {
       contentType: "application/pdf",
     });
@@ -112,84 +109,11 @@ describe("uploadFile", () => {
     expect(mockInvoke).not.toHaveBeenCalled();
   });
 
-  it("accepts JPEG with valid magic bytes (real validateImageMagicBytes)", async () => {
-    mockInvoke.mockResolvedValueOnce({
-      data: {
-        data: { token: "tok", path: "uid/avatars/img.jpg", fileId: FILE_ID },
-        error: null,
-      },
-      error: null,
-    });
-    mockUploadToSignedUrl.mockResolvedValueOnce({ error: null });
-
-    const file = makeJpegFile();
-    const result = await uploadFile(file);
-
-    expect(result.fileId).toBe(FILE_ID);
-  });
-
-  it("accepts PNG with valid magic bytes (real validateImageMagicBytes)", async () => {
-    mockInvoke.mockResolvedValueOnce({
-      data: {
-        data: { token: "tok", path: "uid/avatars/img.png", fileId: FILE_ID },
-        error: null,
-      },
-      error: null,
-    });
-    mockUploadToSignedUrl.mockResolvedValueOnce({ error: null });
-
-    const file = makePngFile();
-    const result = await uploadFile(file);
-
-    expect(result.fileId).toBe(FILE_ID);
-  });
-
-  it("skips magic-byte check for non-image MIME types (PDF succeeds without magic bytes)", async () => {
-    mockInvoke.mockResolvedValueOnce({
-      data: {
-        data: { token: "tok", path: "uid/general/doc.pdf", fileId: FILE_ID },
-        error: null,
-      },
-      error: null,
-    });
-    mockUploadToSignedUrl.mockResolvedValueOnce({ error: null });
-
-    const file = makeFile("doc.pdf", "application/pdf", 512);
-    const result = await uploadFile(file);
-
-    expect(result.fileId).toBe(FILE_ID);
-  });
-
-  it("calls browser-image-compression for images when compressIfImage is true (default)", async () => {
-    mockInvoke.mockResolvedValueOnce({
-      data: {
-        data: { token: "tok", path: "uid/avatars/img.jpg", fileId: FILE_ID },
-        error: null,
-      },
-      error: null,
-    });
-    mockUploadToSignedUrl.mockResolvedValueOnce({ error: null });
-
-    const file = makeJpegFile("photo.jpg");
-    await uploadFile(file, { compressIfImage: true });
-
-    expect(imageCompression).toHaveBeenCalled();
-  });
-
-  it("does NOT call browser-image-compression when compressIfImage is false", async () => {
-    mockInvoke.mockResolvedValueOnce({
-      data: {
-        data: { token: "tok", path: "uid/avatars/img.jpg", fileId: FILE_ID },
-        error: null,
-      },
-      error: null,
-    });
-    mockUploadToSignedUrl.mockResolvedValueOnce({ error: null });
-
-    const file = makeJpegFile("photo.jpg");
-    await uploadFile(file, { compressIfImage: false });
-
-    expect(imageCompression).not.toHaveBeenCalled();
+  it("rejects a file that only says it is an image", async () => {
+    const text = new TextEncoder().encode("not an image");
+    const file = withArrayBuffer(new File([text], "photo.jpg", { type: "image/jpeg" }), text);
+    await expect(uploadFile(file)).rejects.toThrow("not a valid image");
+    expect(mockInvoke).not.toHaveBeenCalled();
   });
 
   it("does NOT call browser-image-compression for non-image files", async () => {
@@ -252,24 +176,7 @@ describe("uploadFile", () => {
     await expect(uploadFile(file)).rejects.toThrow(/too large/i);
   });
 
-  it("respects custom bucket option", async () => {
-    mockInvoke.mockResolvedValueOnce({
-      data: { data: { token: "tok", path: "uid/general/x.pdf", fileId: FILE_ID }, error: null },
-      error: null,
-    });
-    mockUploadToSignedUrl.mockResolvedValueOnce({ error: null });
-
-    const file = makeFile("x.pdf", "application/pdf", 512);
-    await uploadFile(file, { bucket: "temp" });
-
-    expect(mockInvoke).toHaveBeenCalledWith(
-      "storage-create-upload-url",
-      expect.objectContaining({ body: expect.objectContaining({ bucket: "temp" }) }),
-    );
-    expect(mockStorageFrom).toHaveBeenCalledWith("temp");
-  });
-
-  it("links the file to its record only after storage accepted it", async () => {
+  it("confirms the file only after storage accepted it", async () => {
     mockInvoke.mockResolvedValueOnce({
       data: { data: { token: "tok", path: "uid/documents/x.pdf", fileId: FILE_ID }, error: null },
       error: null,
@@ -283,24 +190,26 @@ describe("uploadFile", () => {
         "storage-create-upload-url",
         {
           body: {
-            bucket: "files",
             fileName: "Año 1.pdf",
             mimeType: "application/pdf",
             fileSize: 1024,
-            entityType: ENTITY.type,
           },
+          signal: expect.any(AbortSignal),
         },
       ],
       [
         "storage-confirm-file",
-        { body: { fileId: FILE_ID, entityType: ENTITY.type, entityId: ENTITY.id } },
+        {
+          body: { fileId: FILE_ID },
+          signal: expect.any(AbortSignal),
+        },
       ],
     ]);
     const [, confirmation = 0] = mockInvoke.mock.invocationCallOrder;
     expect(mockUploadToSignedUrl.mock.invocationCallOrder[0]).toBeLessThan(confirmation);
   });
 
-  it("does not link a file that storage refused", async () => {
+  it("does not confirm a file that storage refused", async () => {
     mockInvoke.mockResolvedValueOnce({
       data: { data: { token: "tok", path: "uid/documents/x.pdf", fileId: FILE_ID }, error: null },
       error: null,
@@ -323,7 +232,6 @@ describe("uploadFile", () => {
 
   it.each([
     ["upload_incomplete", "upload_incomplete"],
-    ["already_confirmed_different", "conflict"],
     ["not_found", "not_found"],
   ])("explains the %s that the last step answers", async (code, expected) => {
     mockInvoke
@@ -411,5 +319,22 @@ describe("deleteFile", () => {
     mockInvoke.mockResolvedValueOnce(refusal("not_found", 404));
 
     await expect(deleteFile("f-id")).rejects.toMatchObject({ code: "not_found" });
+  });
+
+  it("cancels the request when the time runs out", async () => {
+    vi.useFakeTimers();
+    try {
+      mockInvoke.mockReturnValueOnce(new Promise(() => {}));
+      const refused = expect(deleteFile("f-id")).rejects.toMatchObject({ code: "upload_timeout" });
+      const { signal } = mockInvoke.mock.calls[0]![1];
+      expect(signal).toMatchObject({ aborted: false });
+
+      await vi.runAllTimersAsync();
+
+      await refused;
+      expect(signal).toMatchObject({ aborted: true });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

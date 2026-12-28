@@ -11,8 +11,8 @@ const OLD = {
   sql: 'CREATE OR REPLACE FUNCTION "public"."greet"("p" "text") RETURNS text AS $$ $$;\nCREATE VIEW public.people AS SELECT 1;',
 };
 const NEWER = {
-  name: "20261222060000_exempt.sql",
-  sql: "create or replace function public.greet(p text) returns text as $$ $$;",
+  name: "20260601000000_greeting.sql",
+  sql: "-- replaces greet from 20260101000000_baseline.sql\ncreate or replace function public.greet(p text) returns text as $$ $$;",
 };
 const migration = (sql: string) => ({ name: "20270101000000_change.sql", sql });
 const redefineGreet = "CREATE OR REPLACE FUNCTION public.greet(p text) RETURNS text AS $$ $$;";
@@ -22,13 +22,13 @@ describe("findMissingMarkers", () => {
     expect(findMissingMarkers([OLD, NEWER, migration(redefineGreet)])).toEqual([
       {
         file: "20270101000000_change.sql",
-        marker: "-- replaces greet from 20261222060000_exempt.sql",
+        marker: "-- replaces greet from 20260601000000_greeting.sql",
       },
     ]);
   });
 
   it("accepts the marker that names the newest earlier definition", () => {
-    const sql = `-- replaces greet from 20261222060000_exempt.sql\n${redefineGreet}`;
+    const sql = `-- replaces greet from 20260601000000_greeting.sql\n${redefineGreet}`;
     expect(findMissingMarkers([OLD, NEWER, migration(sql)])).toEqual([]);
   });
 
@@ -51,7 +51,7 @@ describe("findMissingMarkers", () => {
     expect(findMissingMarkers([OLD, migration(sql)])).toHaveLength(1);
   });
 
-  it("ignores new objects and exempts migrations up to the cutoff", () => {
+  it("ignores new objects", () => {
     const fresh = migration("CREATE FUNCTION public.brand_new() RETURNS int AS $$ $$;");
     expect(findMissingMarkers([OLD, NEWER, fresh])).toEqual([]);
   });

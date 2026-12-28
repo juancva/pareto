@@ -20,7 +20,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { unwrapAction } from "@/lib/actions/types";
 import { generateRecoveryLinkAction } from "@/lib/admin/server-actions";
 import { reportFailure } from "@/lib/errors/report-failure";
-import { useResetUserPassword, type AdminUser } from "@/lib/hooks/use-admin-users";
+import type { AdminUser } from "@repo/hooks";
+import { useResetUserPassword } from "@/lib/hooks/use-admin-users";
 import { FormAlert } from "@/components/form-alert";
 import { RecoveryLinkView } from "@/components/admin/recovery-link-view";
 

@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import type { NextConfig } from "next";
 import { withPostHogConfig } from "@posthog/nextjs-config";
 import { readTurnstileSiteKey, TURNSTILE_ORIGIN } from "./lib/auth/turnstile";
+import { LEGAL_SLUGS, legalPath } from "./lib/legal/legal-pages";
 import { readPostHogConfig } from "./lib/observability/posthog-config";
-import { ADMIN_ROUTES } from "./lib/routes";
 
 if (process.env.VERCEL_ENV === "preview") {
   const config = readFileSync("../../supabase/config.toml", "utf8");
@@ -100,26 +100,11 @@ const nextConfig: NextConfig = {
   typescript: { ignoreBuildErrors: process.env.TYPES_CHECKED_IN_ANOTHER_JOB === "true" },
   async redirects() {
     return [
-      {
-        source: ADMIN_ROUTES.auditLogLegacy,
-        destination: ADMIN_ROUTES.auditLogs,
+      ...LEGAL_SLUGS.map((slug) => ({
+        source: `/${slug}`,
+        destination: legalPath(slug),
         permanent: true,
-      },
-      {
-        source: `${ADMIN_ROUTES.auditLogLegacy}/`,
-        destination: ADMIN_ROUTES.auditLogs,
-        permanent: true,
-      },
-      {
-        source: "/terms",
-        destination: "/legal/terms",
-        permanent: true,
-      },
-      {
-        source: "/privacy",
-        destination: "/legal/privacy",
-        permanent: true,
-      },
+      })),
     ];
   },
   async headers() {

@@ -1,4 +1,4 @@
-import type { ParetoClient } from "@repo/db/types";
+import type { DbClient } from "@repo/db/types";
 import type { Database } from "@repo/types/database";
 
 import { READS } from "./read-map.generated";
@@ -9,7 +9,7 @@ type Functions = Database["public"]["Functions"];
 type ServerRead = (typeof SERVER_READS)[number];
 
 export async function readForServerPage<Name extends ServerRead>(
-  client: ParetoClient,
+  client: DbClient,
   read: Name,
   args?: Functions[Name]["Args"],
 ) {

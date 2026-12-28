@@ -19,6 +19,8 @@ import {
   notificationFlagsQueryOptions,
 } from "@repo/hooks";
 
+const DESCRIPTION = "Manage the app name, sign-in methods, notifications and legal pages.";
+
 interface PageProps {
   params: Promise<{ tab?: string[] }>;
 }
@@ -28,8 +30,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const title = isAdminSettingsTab(tab)
     ? `Settings – ${ADMIN_SETTINGS_TAB_LABELS[tab]}`
     : "Settings";
-  const description = "Manage notifications and legal pages.";
-  return { title, description, openGraph: { title, description } };
+  return { title, description: DESCRIPTION, openGraph: { title, description: DESCRIPTION } };
 }
 
 export default async function AdminSettingsPage({ params }: PageProps) {
@@ -50,7 +51,7 @@ export default async function AdminSettingsPage({ params }: PageProps) {
   const [{ appName }] = await Promise.all([getPublicAppSettings(), prefetch[tab]()]);
 
   return (
-    <PageShell title="Settings" description="Manage notifications and legal pages.">
+    <PageShell title="Settings" description={DESCRIPTION}>
       <HydrationBoundary state={dehydrate(queryClient)}>
         <AdminSettingsTabs activeTab={tab} initialAppName={appName} />
       </HydrationBoundary>

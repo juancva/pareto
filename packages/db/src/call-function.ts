@@ -11,8 +11,12 @@ async function answeredFailure(error: unknown): Promise<unknown> {
   return refusal.success ? refusal.data.error : error;
 }
 
-export async function callFunction(name: string, body: Record<string, unknown>): Promise<unknown> {
-  const { data, error } = await createClient().functions.invoke<unknown>(name, { body });
+export async function callFunction(
+  name: string,
+  body: Record<string, unknown>,
+  signal?: AbortSignal,
+): Promise<unknown> {
+  const { data, error } = await createClient().functions.invoke<unknown>(name, { body, signal });
   if (error) throw toAppError(await answeredFailure(error));
   return data;
 }

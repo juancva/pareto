@@ -1,15 +1,13 @@
 import type { AuditLogEntry } from "@repo/hooks";
-import { formatPublicId, type PublicIdOutput } from "@repo/utils";
 
-export function describeAuditActor(
-  { userId, userPublicId, userFirstName, userLastName, userEmail }: AuditLogEntry,
-  output: PublicIdOutput,
-): { name: string; detail: string | null } {
+export function describeAuditActor({
+  userPublicId,
+  userFirstName,
+  userLastName,
+  userEmail,
+}: AuditLogEntry): { name: string; detail: string | null } {
   if (!userEmail) {
-    return {
-      name: "Deleted user",
-      detail: userId && formatPublicId("user", { id: userId, publicId: userPublicId }, output),
-    };
+    return { name: "Deleted user", detail: userPublicId };
   }
   const fullName = [userFirstName, userLastName].filter(Boolean).join(" ");
   return { name: fullName || "Unknown", detail: userEmail };

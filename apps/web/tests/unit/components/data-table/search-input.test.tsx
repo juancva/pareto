@@ -60,7 +60,20 @@ describe("SearchInput", () => {
     expect(input()).toHaveValue("");
     expect(onChange).toHaveBeenCalledExactlyOnceWith("");
     wait(1000);
-    expect(onChange).not.toHaveBeenCalledWith("ada");
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not repeat a search that was cleared from outside", () => {
+    const { rerender } = render(<SearchInput onChange={onChange} />);
+    type("ada");
+    wait(300);
+    rerender(<SearchInput onChange={onChange} defaultValue="ada" />);
+    rerender(<SearchInput onChange={onChange} defaultValue="" />);
+    wait(1000);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("ada");
+    type("ada");
+    wait(300);
+    expect(onChange).toHaveBeenCalledTimes(2);
   });
 
   it("follows a value changed from outside, except while the user types", () => {

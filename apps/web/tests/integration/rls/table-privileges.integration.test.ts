@@ -7,12 +7,10 @@ import { suiteAddress } from "../../utils/suite-address";
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const READABLE_SIGNED_OUT = ["app_settings", "legal_pages"];
 const READABLE_SIGNED_IN = [
-  "analytics_events",
   "app_settings",
   "audit_logs",
   "email_events",
   "email_logs",
-  "integration_logs",
   "legal_pages",
   "organization_members",
   "organizations",

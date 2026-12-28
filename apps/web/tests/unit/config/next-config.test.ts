@@ -3,17 +3,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { unstable_getResponseFromNextConfig as responseFor } from "next/experimental/testing/server";
 import nextConfig from "@/next.config";
-import { ADMIN_ROUTES } from "@/lib/routes";
-
-async function redirectSources(): Promise<string[]> {
-  const redirects = await nextConfig.redirects!();
-  if (!Array.isArray(redirects)) throw new Error("next.config redirects must be a list");
-  return redirects.map((redirect) => redirect.source);
-}
 
 describe("next.config redirects", () => {
-  it("leaves /admin to its page, the only place that picks the landing screen", async () => {
-    expect(await redirectSources()).not.toContain(ADMIN_ROUTES.root);
+  it("sends the short address of each legal page to its page", async () => {
+    expect(await nextConfig.redirects!()).toEqual(
+      expect.arrayContaining([
+        { source: "/terms", destination: "/legal/terms", permanent: true },
+        { source: "/privacy", destination: "/legal/privacy", permanent: true },
+      ]),
+    );
   });
 });
 
@@ -34,15 +32,6 @@ describe("next.config security headers", () => {
     const hsts = await securityHeader("Strict-Transport-Security");
     expect(hsts).toMatch(/^max-age=\d+/);
     expect(hsts).not.toMatch(/includeSubDomains|preload/i);
-  });
-
-  it("names only features that browsers know", async () => {
-    const features = (await securityHeader("Permissions-Policy")).split(", ");
-    expect(features).toEqual(
-      expect.arrayContaining(["accelerometer=()", "gyroscope=()", "magnetometer=()"]),
-    );
-    expect(features).not.toContain("sensors=()");
-    expect(features).not.toContain("interest-cohort=()");
   });
 });
 

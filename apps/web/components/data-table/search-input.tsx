@@ -24,7 +24,6 @@ function useDebouncedSearch({ onChange, defaultValue, minLength }: DebouncedSear
   const inputRef = useRef<HTMLInputElement>(null);
   const onChangeRef = useRef(onChange);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const isFirstRender = useRef(true);
   const lastFiredRef = useRef(defaultValue);
 
   useEffect(() => {
@@ -32,6 +31,7 @@ function useDebouncedSearch({ onChange, defaultValue, minLength }: DebouncedSear
   });
 
   useEffect(() => {
+    lastFiredRef.current = defaultValue;
     if (document.activeElement !== inputRef.current) {
       setValue(defaultValue);
     }
@@ -43,15 +43,13 @@ function useDebouncedSearch({ onChange, defaultValue, minLength }: DebouncedSear
   }, []);
 
   useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      return;
-    }
-
     const isTooShort = value.length > 0 && value.length < minLength;
     if (isTooShort && lastFiredRef.current.length < minLength) return;
 
-    timerRef.current = setTimeout(() => fire(isTooShort ? "" : value), 300);
+    const search = isTooShort ? "" : value;
+    if (search === lastFiredRef.current) return;
+
+    timerRef.current = setTimeout(() => fire(search), 300);
     return () => clearTimeout(timerRef.current);
   }, [value, minLength, fire]);
 

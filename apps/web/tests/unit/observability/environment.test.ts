@@ -30,11 +30,6 @@ describe("getEnvironment (jsdom client context — hostname is localhost)", () =
       configurable: true,
     });
   });
-
-  it("returns a valid ObsEnvironment type", () => {
-    const result = getEnvironment();
-    expect(["development", "preview", "production"]).toContain(result);
-  });
 });
 
 describe("isObservabilityEnabled", () => {

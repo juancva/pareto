@@ -11,7 +11,7 @@ import {
 import { createAdminClient } from "./auth/helpers/supabase-admin";
 import { provisionOAuthFixture, type FixtureHandle } from "./auth/fixtures/oauth-session";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
-import { createOrganization, setMembership } from "@/tests/utils/memberships";
+import { createOrganization, publicIdOf, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../utils/suite-address";
 
@@ -91,7 +91,8 @@ describe.skipIf(!RUN)("A name that a colleague changes (E2E)", () => {
     async () => {
       await open(`${APP_URL}/portal/account/profile`, editor);
       await waitForSelector("#first-name", 20_000, editor);
-      await open(`${APP_URL}/portal/o/${acme}/organization`, viewer);
+      const publicId = await publicIdOf(admin, "organizations", acme);
+      await open(`${APP_URL}/portal/o/${publicId}/organization`, viewer);
       const page = () => evalJs("document.querySelector('main')?.innerText ?? ''", viewer);
       await expect.poll(page, { timeout: 20_000, interval: 300 }).toContain("(you)");
       await waitUntilSettled();

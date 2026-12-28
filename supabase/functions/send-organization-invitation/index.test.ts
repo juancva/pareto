@@ -24,7 +24,7 @@ const INVITED = "guest@example.test";
 const ORGANIZATION_ID = crypto.randomUUID();
 const PUBLIC_ID = "org_7YWHMfk9JZe1LMQ5";
 const INVITATION_ID = crypto.randomUUID();
-const VALID = { organization_id: ORGANIZATION_ID, email: INVITED, org_role: "member" };
+const VALID = { organization_id: PUBLIC_ID, email: INVITED, org_role: "member" };
 
 async function call(body: unknown = VALID, routes: FetchRoutes = {}) {
   Deno.env.set("ENV", "production");
@@ -40,8 +40,7 @@ async function call(body: unknown = VALID, routes: FetchRoutes = {}) {
         email: "ada@example.test",
         email_confirmed_at: "2026-01-01T00:00:00Z",
       }),
-    "/rest/v1/rpc/find_my_organization": () =>
-      Response.json({ id: ORGANIZATION_ID, public_id: PUBLIC_ID }),
+    "/rest/v1/rpc/find_my_organization": () => Response.json({ id: ORGANIZATION_ID }),
     "/rest/v1/rpc/invite_to_organization": () =>
       Response.json({
         id: INVITATION_ID,
@@ -85,7 +84,7 @@ Deno.test("invites as the caller and sends the link only to the invited address"
   const { status, body, text, requests, authorization, emails, logged } = await call();
   assertEquals(status, 200);
   assertEquals(body, {
-    data: { id: `invite_${INVITATION_ID}`, organization_id: `org_${ORGANIZATION_ID}` },
+    data: { id: INVITATION_ID, organization_id: PUBLIC_ID },
     error: null,
   });
   const invite = requests.find(({ path }) => path.endsWith("/invite_to_organization"));
@@ -105,67 +104,22 @@ Deno.test("invites as the caller and sends the link only to the invited address"
   );
 });
 
-for (const [output, shown] of [
-  ["prefixed_uuid", `org_${ORGANIZATION_ID}`],
-  ["uuid", ORGANIZATION_ID],
-  ["compact", PUBLIC_ID],
-  ["anything else", `org_${ORGANIZATION_ID}`],
-]) {
-  Deno.test(
-    `the setting "${output}" decides how the organization is written, and nothing else`,
-    async () => {
-      for (const organization_id of [ORGANIZATION_ID, `org_${ORGANIZATION_ID}`, PUBLIC_ID]) {
-        const { body, requests } = await call(
-          { ...VALID, organization_id, public_id_output: "compact" },
-          {
-            "/rest/v1/rpc/get_public_app_settings": () =>
-              Response.json([{ key: "public_id_output", value: output }]),
-          },
-        );
-        assertEquals(body.data, { id: `invite_${INVITATION_ID}`, organization_id: shown });
-        const invite = requests.find(({ path }) => path.endsWith("/invite_to_organization"));
-        assertEquals(JSON.parse(invite?.body ?? "{}").p_org_id, ORGANIZATION_ID);
-      }
-    },
-  );
-}
-
 Deno.test(
-  "the compact output writes the UUID of an organization that has no short ID",
+  "looks the organization up as the caller, and invites nobody when it is not theirs",
   async () => {
-    const { body } = await call(VALID, {
-      "/rest/v1/rpc/find_my_organization": () =>
-        Response.json({ id: ORGANIZATION_ID, public_id: null }),
-      "/rest/v1/rpc/get_public_app_settings": () =>
-        Response.json([{ key: "public_id_output", value: "compact" }]),
+    const { status, body, requests, authorization } = await call(VALID, {
+      "/rest/v1/rpc/find_my_organization": () => Response.json(null),
     });
-    assertEquals(body.data.organization_id, ORGANIZATION_ID);
+    assertEquals([status, body.error.code], [403, "42501"]);
+    const found = requests.find(({ path }) => path.endsWith("/find_my_organization"));
+    assertEquals(found?.authorization, authorization);
+    assertEquals(JSON.parse(found?.body ?? "{}"), { p_public_id: PUBLIC_ID });
+    assertEquals(
+      requests.some(({ path }) => path.endsWith("/invite_to_organization")),
+      false,
+    );
   },
 );
-
-for (const [organization_id, lookup] of [
-  [PUBLIC_ID, { p_public_id: PUBLIC_ID }],
-  [`org_${ORGANIZATION_ID}`, { p_id: ORGANIZATION_ID }],
-  [ORGANIZATION_ID.toUpperCase(), { p_id: ORGANIZATION_ID }],
-] as const) {
-  Deno.test(
-    `looks ${organization_id} up as the caller, and invites nobody when it is not theirs`,
-    async () => {
-      const { status, body, requests, authorization } = await call(
-        { ...VALID, organization_id },
-        { "/rest/v1/rpc/find_my_organization": () => Response.json(null) },
-      );
-      assertEquals([status, body.error.code], [403, "42501"]);
-      const found = requests.find(({ path }) => path.endsWith("/find_my_organization"));
-      assertEquals(found?.authorization, authorization);
-      assertEquals(JSON.parse(found?.body ?? "{}"), lookup);
-      assertEquals(
-        requests.some(({ path }) => path.endsWith("/invite_to_organization")),
-        false,
-      );
-    },
-  );
-}
 
 Deno.test("an organization name cannot carry a link or enter the subject", async () => {
   const { emails } = await call();
@@ -209,11 +163,7 @@ Deno.test("an incomplete request or an unconfirmed caller invites nobody", async
     "/auth/v1/user": () => Response.json({ id: crypto.randomUUID(), email: "ada@example.test" }),
   };
   const attempts = [
-    await call({ ...VALID, organization_id: "acme" }),
-    await call({ ...VALID, organization_id: `user_${ORGANIZATION_ID}` }),
-    await call({ ...VALID, organization_id: PUBLIC_ID.replace("org_", "user_") }),
-    await call({ ...VALID, organization_id: PUBLIC_ID.slice(0, -1) }),
-    await call({ ...VALID, organization_id: `org_${ORGANIZATION_ID.toUpperCase()}` }),
+    await call({ ...VALID, organization_id: undefined }),
     await call({ ...VALID, email: undefined }),
     await call({ ...VALID, org_role: 1 }),
     await call(VALID, unconfirmed),

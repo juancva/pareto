@@ -11,7 +11,7 @@ import { reportHiddenFailure } from "@/lib/errors/report-failure";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { loginSchema, type LoginValues } from "@repo/validators";
 import { authPageHref } from "@/lib/auth/auth-page-href";
-import { resolveDestination, getAppRoleClaim } from "@/lib/auth/resolve-destination";
+import { resolveDestination } from "@/lib/auth/resolve-destination";
 import { useHumanCheck } from "@/lib/auth/use-human-check";
 import { useReturnUrl } from "@/lib/auth/use-return-url";
 import { Button } from "@/components/ui/button";
@@ -36,8 +36,27 @@ function reportIfBanned(error: AuthError): AuthError {
   return error;
 }
 
+function useLogin(initialEmail: string, returnUrl: string) {
+  const router = useRouter();
+  const { humanCheck, asHuman } = useHumanCheck();
+  const authForm = useAuthForm<LoginValues>({
+    source: "login",
+    schema: loginSchema,
+    defaultValues: { email: initialEmail, password: "" },
+    onSubmit: async ({ email, password }) => {
+      const supabase = createClient();
+      const { error } = await asHuman((captchaToken) =>
+        supabase.auth.signInWithPassword({ email, password, options: { captchaToken } }),
+      );
+      if (error) throw reportIfBanned(error);
+      router.push(await resolveDestination(supabase, returnUrl));
+    },
+  });
+  return { ...authForm, humanCheck };
+}
+
 interface LoginFormProps extends React.ComponentPropsWithoutRef<"div"> {
-  supportEmail?: string;
+  supportEmail: string;
   shownVersions: string | null;
   initialEmail?: string;
   onUseMagicLink?: (email: string) => void;
@@ -45,39 +64,19 @@ interface LoginFormProps extends React.ComponentPropsWithoutRef<"div"> {
 
 export function LoginForm({
   className,
-  supportEmail = "support@example.test",
+  supportEmail,
   shownVersions,
   initialEmail = "",
   onUseMagicLink,
   ...props
 }: LoginFormProps) {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const returnUrl = useReturnUrl();
 
   const reason = searchParams.get("reason") ?? "";
   const notice = REASON_MESSAGES.get(reason);
 
-  const { humanCheck, asHuman } = useHumanCheck();
-  const { form, isSubmitting, submit } = useAuthForm<LoginValues>({
-    source: "login",
-    schema: loginSchema,
-    defaultValues: {
-      email: initialEmail,
-      password: "",
-    },
-    onSubmit: async ({ email, password }) => {
-      const supabase = createClient();
-      const { error } = await asHuman((captchaToken) =>
-        supabase.auth.signInWithPassword({ email, password, options: { captchaToken } }),
-      );
-      if (error) throw reportIfBanned(error);
-
-      const role = await getAppRoleClaim(supabase);
-      const destination = await resolveDestination({ role, returnUrl, supabase });
-      router.push(destination);
-    },
-  });
+  const { form, isSubmitting, submit, humanCheck } = useLogin(initialEmail, returnUrl);
 
   if (notice && BLOCKING_REASONS.has(reason)) {
     return (

@@ -24,7 +24,7 @@
     "test:watch": "vitest"
   },
   "devDependencies": {
-    "@supabase/supabase-js": "^2.49.8",
+    "@supabase/supabase-js": "^2.105.3",
     "@supabase/ssr": "^0.12.7",
     "@types/node": "^22",
     "vitest": "^4.1.0"

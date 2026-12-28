@@ -1,13 +1,12 @@
-import type { ParetoClient } from "./types";
+import type { DbClient } from "./types";
 
 export const STORAGE_BUCKETS = {
   AVATARS: "avatars",
   FILES: "files",
-  TEMP: "temp",
 } as const;
 
 export function getPublicStorageUrl(
-  client: ParetoClient,
+  client: DbClient,
   bucket: string,
   path: string,
   version?: string | number | null,

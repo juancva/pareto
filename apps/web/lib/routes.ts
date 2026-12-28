@@ -1,11 +1,3 @@
-import {
-  formatPublicId,
-  parsePublicId,
-  type PublicIdOutput,
-  type PublicIdSelector,
-  type PublicResource,
-} from "@repo/utils";
-
 const ADMIN_BASE = "/admin";
 const PORTAL_BASE = "/portal";
 
@@ -27,22 +19,21 @@ export const PORTAL_ROUTES = {
   account: `${PORTAL_BASE}/account`,
 } as const;
 
-export const parseOrganizationId = (value: string) => parsePublicId("org", value);
+const ORGANIZATION_ID = /^org_[1-9A-HJ-NP-Za-km-z]{16}$/;
+export const isOrganizationId = (value: string) => ORGANIZATION_ID.test(value);
 
-export const organizationRoot = (organization: PublicResource, output: PublicIdOutput) =>
-  `${PORTAL_BASE}/o/${formatPublicId("org", organization, output)}`;
+export const organizationRoot = (publicId: string) => `${PORTAL_BASE}/o/${publicId}`;
 
 export const organizationPageOf = (root: string) => `${root}/organization`;
 
 interface OpenOrganization {
   root: string;
-  selector: PublicIdSelector;
+  publicId: string;
 }
 
 export function openOrganization(pathname: string): OpenOrganization | null {
-  const [root, segment = ""] = /^\/portal\/o\/([^/]+)(?=\/|$)/.exec(pathname) ?? [];
-  const selector = parseOrganizationId(segment);
-  return root && selector ? { root, selector } : null;
+  const [root, publicId = ""] = /^\/portal\/o\/([^/]+)(?=\/|$)/.exec(pathname) ?? [];
+  return root && isOrganizationId(publicId) ? { root, publicId } : null;
 }
 
 export const INVITATION_ROUTE = "/invitation";
@@ -56,7 +47,6 @@ export const ADMIN_ROUTES = {
   dashboard: `${ADMIN_BASE}/dashboard`,
   users: `${ADMIN_BASE}/users`,
   auditLogs: `${ADMIN_BASE}/audit-logs`,
-  auditLogLegacy: `${ADMIN_BASE}/audit-log`,
   settings: `${ADMIN_BASE}/settings`,
   account: `${ADMIN_BASE}/account`,
 } as const;

@@ -6,7 +6,6 @@ export const RAW_PROFILE: UserProfile = {
   first_name: "Carlos",
   last_name: "Mendez",
   avatar_url: null,
-  timezone: "America/Bogota",
   theme_preference: "system",
   app_role: "standard",
   is_active: true,

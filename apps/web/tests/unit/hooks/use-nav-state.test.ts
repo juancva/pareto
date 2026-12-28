@@ -62,7 +62,7 @@ describe("useNavState area resolution", () => {
   });
 
   it("keeps the Dashboard link inside the organization that is open", () => {
-    const open = "/portal/o/org_0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10";
+    const open = "/portal/o/org_7YWHMfk9JZe1LMQ5";
     expect(navState(open, "standard").dashboardUrl).toBe(open);
     expect(navState(`${open}/anything`, "standard").dashboardUrl).toBe(open);
     expect(navState("/portal/account/profile", "standard").dashboardUrl).toBe(PORTAL_ROUTES.home);

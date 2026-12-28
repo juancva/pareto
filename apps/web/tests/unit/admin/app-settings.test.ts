@@ -52,7 +52,6 @@ describe("upsertAppSettingAction — discriminated union (Wave 3A)", () => {
     const result = await upsertAppSettingAction({
       key: "app_name",
       value: "Pareto",
-      isPublic: true,
     });
     expect(result.error).toBeNull();
     expect(mockRpc).toHaveBeenCalledWith(
@@ -82,26 +81,6 @@ describe("upsertAppSettingAction — discriminated union (Wave 3A)", () => {
     expect(result.error?.code).toBe("conflict");
   });
 
-  it("accepts a valid support_email", async () => {
-    const result = await upsertAppSettingAction({
-      key: "support_email",
-      value: "ops@example.test",
-      isPublic: true,
-    });
-    expect(result.error).toBeNull();
-    expect(mockRpc).toHaveBeenCalled();
-  });
-
-  it("rejects support_email with a non-email value", async () => {
-    const result = await upsertAppSettingAction({
-      key: "support_email",
-      value: "not-an-email",
-    });
-    expect(result.data).toBeNull();
-    expect(result.error?.code).toBe("invalid_input");
-    expect(mockRpc).not.toHaveBeenCalled();
-  });
-
   it("rejects app_name with a non-string value (object shape)", async () => {
     const result = await upsertAppSettingAction({
       key: "app_name",
@@ -122,9 +101,9 @@ describe("upsertAppSettingAction — discriminated union (Wave 3A)", () => {
     expect(mockRpc).not.toHaveBeenCalled();
   });
 
-  it("rejects support_email with empty string", async () => {
+  it("rejects app_name with empty string", async () => {
     const result = await upsertAppSettingAction({
-      key: "support_email",
+      key: "app_name",
       value: "",
     });
     expect(result.data).toBeNull();
@@ -144,7 +123,7 @@ describe("upsertAppSettingAction — discriminated union (Wave 3A)", () => {
 });
 
 describe("upsertAppSettingAction — auth_magic_link_enabled variant", () => {
-  it("accepts a boolean value and pins is_public=true + value_type=boolean via defaults", async () => {
+  it("accepts a boolean value and stores it as a public boolean", async () => {
     const result = await upsertAppSettingAction({
       key: "auth_magic_link_enabled",
       value: false,
@@ -171,15 +150,17 @@ describe("upsertAppSettingAction — auth_magic_link_enabled variant", () => {
     expect(mockRpc).not.toHaveBeenCalled();
   });
 
-  it("rejects isPublic=false (the login page reads this flag as anon)", async () => {
+  it("stays public, because the login page reads this flag without a session", async () => {
     const result = await upsertAppSettingAction({
       key: "auth_magic_link_enabled",
       value: true,
       isPublic: false,
     });
-    expect(result.data).toBeNull();
-    expect(result.error?.code).toBe("invalid_input");
-    expect(mockRpc).not.toHaveBeenCalled();
+    expect(result.error).toBeNull();
+    expect(mockRpc).toHaveBeenCalledWith(
+      "upsert_app_setting",
+      expect.objectContaining({ p_is_public: true }),
+    );
   });
 
   it("invalidates the public settings cache tag after a successful update", async () => {

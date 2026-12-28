@@ -4,67 +4,32 @@ import { z } from "zod/v4";
 import { updateTag } from "next/cache";
 import { PUBLIC_APP_SETTINGS_TAG } from "@/lib/settings/get-public-app-settings";
 import { AUTH_MAGIC_LINK_KEY } from "@/lib/settings/flags";
-import type { Database } from "@repo/types";
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
 
-const stringValueShared = {
-  description: z.string().max(500).optional(),
-  isPublic: z.boolean().optional(),
-  expectedUpdatedAt: z.string().optional(),
-} as const;
-
-const appNameVariant = z.object({
-  key: z.literal("app_name"),
-  value: z.string().min(1).max(100),
-  valueType: z.literal("string").optional(),
-  ...stringValueShared,
-});
-
-const emailValueSchema = z.email().min(1).max(254);
-
-const supportEmailVariant = z.object({
-  key: z.literal("support_email"),
-  value: emailValueSchema,
-  valueType: z.literal("string").optional(),
-  ...stringValueShared,
-});
-
-const magicLinkEnabledVariant = z.object({
-  key: z.literal(AUTH_MAGIC_LINK_KEY),
-  value: z.boolean(),
-  valueType: z.literal("boolean").default("boolean"),
-  description: z.string().max(500).optional(),
-  isPublic: z.literal(true).default(true),
-  expectedUpdatedAt: z.string().optional(),
-});
+const editedVersion = { expectedUpdatedAt: z.string().optional() };
 
 const upsertAppSettingSchema = z.discriminatedUnion("key", [
-  appNameVariant,
-  supportEmailVariant,
-  magicLinkEnabledVariant,
+  z.object({ key: z.literal("app_name"), value: z.string().min(1).max(100), ...editedVersion }),
+  z.object({ key: z.literal(AUTH_MAGIC_LINK_KEY), value: z.boolean(), ...editedVersion }),
 ]);
 
 export async function upsertAppSettingAction(raw: unknown) {
   return withAction("app-settings.upsert", { guard: "admin" }, async ({ supabase }) => {
     const parsed = upsertAppSettingSchema.safeParse(raw);
     if (!parsed.success) return actionFail("invalid_input");
-    const input = parsed.data;
+    const { key, value, expectedUpdatedAt } = parsed.data;
 
     const { error } = await supabase.rpc("upsert_app_setting", {
-      p_key: input.key,
-      p_value: input.value as Database["public"]["Tables"]["app_settings"]["Row"]["value"],
-      p_description: input.description ?? undefined,
-      p_value_type: input.valueType ?? "string",
-      p_is_public: input.isPublic ?? false,
-      p_expected_updated_at: input.expectedUpdatedAt,
+      p_key: key,
+      p_value: value,
+      p_value_type: typeof value,
+      p_is_public: true,
+      p_expected_updated_at: expectedUpdatedAt,
     });
     if (error) throw error;
 
-    if (input.isPublic) {
-      updateTag(PUBLIC_APP_SETTINGS_TAG);
-    }
-
+    updateTag(PUBLIC_APP_SETTINGS_TAG);
     return null;
   });
 }

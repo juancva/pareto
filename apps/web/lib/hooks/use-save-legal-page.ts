@@ -4,9 +4,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { legalKeys } from "@repo/hooks";
 import { upsertLegalPageAction } from "@/lib/actions/admin/upsert-legal-page";
 import { unwrapAction } from "@/lib/actions/types";
+import type { LegalSlug } from "@/lib/legal/legal-pages";
 
 export interface LegalPageInput {
-  slug: "terms" | "privacy";
+  slug: LegalSlug;
   title: string;
   contentHtml: string;
   isPublished: boolean;

@@ -9,6 +9,7 @@
 
 - PostHog is off on localhost. `NEXT_PUBLIC_OBSERVABILITY_ENABLED=true` turns it on for a check. In the browser it also needs the person's consent.
 - The browser cannot write to the log tables: their functions run only for `service_role`, so nobody can flood them with a public key. A browser failure goes only to PostHog, and without PostHog it leaves no record.
+- `QueryProvider` reports a failed mutation whose hook has no `onError`. A hook with its own `onError` calls `reportFailure()` there, or nobody hears of the failure. The browser also reports what nobody caught.
 - Never import `posthog-js` or `posthog-node` outside `apps/web/lib/observability/`. In an Edge Function, use `trackError`.
 - There is no health endpoint and no correlation id. Do not write code that assumes them.
 
@@ -18,7 +19,6 @@
 | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `logError(source, message, context?, opts?)`  | Every server `catch` that handles an error. No check finds a missing one: look for it in review            |
 | `logAudit({ userId, action, entityType, … })` | Admin actions and changes that matter ([who writes the row](backend-layers.md#mutation-routing-and-audit)) |
-| `logIntegration({ service, direction, … })`   | Calls to an outside service                                                                                |
 
 - `{ alert: true }` in `opts` also sends the error to PostHog, for a failure that a person must know about. Do not call `reportError()` as well.
 - `void logError(...)` is safe: the module keeps the server alive until the row and the alert are out. Do not wrap it in `after()`. Outside that module, pass a PostHog promise to `keepServerAliveUntil()` (`apps/web/lib/logging/keep-server-alive.ts`), or the response can end first and lose the event.
@@ -34,7 +34,7 @@ Every function in `apps/web/lib/logging/index.ts` cleans its payload, so do not 
 
 - A key that contains one of the words in `keys.ts` (`token`, `phone`, `address`, `_key`) loses its value. An `email` key is masked as `jua***@example.test`, or removed with `LOG_STRICT_PII=true`.
 - The query of a URL is removed from a message, not from a string in the context: do not put a full URL there.
-- The database keeps UUIDs, short IDs and IP addresses. PostHog receives none of them from an error report.
+- The database keeps UUIDs, public IDs and IP addresses. PostHog receives none of them from an error report.
 - `logAudit` keeps a full email only with `unsafeAuditFullEmail`. Only the email change by an admin uses it, because a masked address cannot show whether someone took over the account.
 - Session replay hides every text and input, but a photo still shows: put `ph-no-capture` on an image that must not.
 - Automatic capture sends the tag and position of what was clicked, never its text. To count one button, send a named event.

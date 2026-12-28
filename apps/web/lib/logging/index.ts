@@ -6,9 +6,9 @@ import { reportError } from "@/lib/observability";
 import { keepServerAliveUntil } from "@/lib/logging/keep-server-alive";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { sanitize, scrubMessage } from "@/lib/logging/sanitizer";
-import type { AuditEventPayload, IntegrationLogPayload } from "@repo/types";
+import type { AuditEventPayload } from "@repo/types";
 
-type LoggingRpcName = "log_event" | "log_audit_event" | "log_integration_event";
+type LoggingRpcName = "log_event" | "log_audit_event";
 
 function callRpc(
   fnName: LoggingRpcName,
@@ -102,16 +102,5 @@ export function logAudit(payload: AuditEventPayload): Promise<void> {
     p_after_data:
       sanitize(payload.afterData, { exemptEmail: payload.unsafeAuditFullEmail }) ?? null,
     p_ip_address: payload.ipAddress ?? null,
-  }));
-}
-
-export function logIntegration(payload: IntegrationLogPayload): Promise<void> {
-  return callRpc("log_integration_event", () => ({
-    p_service: payload.service,
-    p_direction: payload.direction,
-    p_status_code: payload.statusCode ?? null,
-    p_request_summary: sanitize(payload.requestSummary) ?? null,
-    p_response_summary: sanitize(payload.responseSummary) ?? null,
-    p_duration_ms: payload.durationMs ?? null,
   }));
 }

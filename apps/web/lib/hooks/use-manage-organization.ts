@@ -1,15 +1,13 @@
 "use client";
 
-import { formatPublicId, type PublicResource } from "@repo/utils";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
 import { callFunction } from "@repo/db/call-function";
 import { toAppError } from "@repo/db/errors";
-import { organizationKeys } from "@repo/hooks";
+import { organizationKeys, type MyOrganization } from "@repo/hooks";
 import type { OrgRole } from "@repo/types/auth";
 import type { InvitePersonValues } from "@repo/validators";
 
-import { usePublicIdOutput } from "@/components/providers/public-id-output-provider";
 import { reportFailure } from "@/lib/errors/report-failure";
 
 async function succeed(request: PromiseLike<{ error: unknown }>): Promise<void> {
@@ -38,11 +36,20 @@ function useOrganizationChange<Input>(
   });
 }
 
-export const useRenameOrganization = (organizationId: string, onDone: OnDone<string>) =>
+interface Rename {
+  name: string;
+  expectedUpdatedAt: string;
+}
+
+export const useRenameOrganization = (organizationId: string, onDone: OnDone<Rename>) =>
   useOrganizationChange("rename", {
-    mutationFn: (name) =>
+    mutationFn: ({ name, expectedUpdatedAt }) =>
       succeed(
-        createClient().rpc("update_organization_name", { p_org_id: organizationId, p_name: name }),
+        createClient().rpc("update_organization_name", {
+          p_org_id: organizationId,
+          p_name: name,
+          p_expected_updated_at: expectedUpdatedAt,
+        }),
       ),
     onDone,
   });
@@ -50,16 +57,18 @@ export const useRenameOrganization = (organizationId: string, onDone: OnDone<str
 interface RoleChange {
   userId: string;
   orgRole: OrgRole;
+  expectedRole: OrgRole;
 }
 
 export const useChangeMemberRole = (organizationId: string, onDone: OnDone<RoleChange>) =>
   useOrganizationChange("change-role", {
-    mutationFn: ({ userId, orgRole }) =>
+    mutationFn: ({ userId, orgRole, expectedRole }) =>
       succeed(
         createClient().rpc("update_member_role", {
           p_org_id: organizationId,
           p_user_id: userId,
           p_new_role: orgRole,
+          p_expected_role: expectedRole,
         }),
       ),
     onDone,
@@ -77,21 +86,19 @@ export const useRemoveMember = (organizationId: string, onDone: OnDone<string>) 
     onDone,
   });
 
-export function useSendInvitation(
-  organization: PublicResource,
+export const useSendInvitation = (
+  { publicId }: MyOrganization,
   onDone: OnDone<InvitePersonValues>,
-) {
-  const output = usePublicIdOutput();
-  return useOrganizationChange("invite", {
+) =>
+  useOrganizationChange("invite", {
     mutationFn: ({ email, orgRole }) =>
       callFunction("send-organization-invitation", {
-        organization_id: formatPublicId("org", organization, output),
+        organization_id: publicId,
         email,
         org_role: orgRole,
       }),
     onDone,
   });
-}
 
 export const useWithdrawInvitation = (organizationId: string, onDone: OnDone<string>) =>
   useOrganizationChange("withdraw-invitation", {

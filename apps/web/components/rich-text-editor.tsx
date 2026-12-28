@@ -24,11 +24,12 @@ function RichTextEditorSkeleton() {
 }
 
 type RichTextEditorProps = {
+  label: string;
   content?: string;
   onChange?: (html: string) => void;
   placeholder?: string;
 };
 
-export function RichTextEditor({ content = "", onChange, placeholder }: RichTextEditorProps) {
-  return <RichTextSurface content={content} onChange={onChange} placeholder={placeholder} />;
+export function RichTextEditor({ content = "", ...props }: RichTextEditorProps) {
+  return <RichTextSurface content={content} {...props} />;
 }

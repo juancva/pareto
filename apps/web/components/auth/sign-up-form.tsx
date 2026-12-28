@@ -65,31 +65,22 @@ function useTermsAcceptance(shownVersions: string | null) {
   };
 }
 
-interface SignUpFormProps extends React.ComponentPropsWithoutRef<"div"> {
-  shownVersions: string | null;
-}
-
-export function SignUpForm({ shownVersions, className, ...props }: SignUpFormProps) {
+function useSignUp(shownVersions: string | null) {
   const router = useRouter();
   const returnUrl = useReturnUrl();
-
   const terms = useTermsAcceptance(shownVersions);
   const [awaitingCode, setAwaitingCode] = useState<SignUpValues | null>(null);
+  const { humanCheck, asHuman } = useHumanCheck();
 
   const recordNewAccount = () => {
     void sendSignupConsent(terms.acceptedVersions);
     void sendWelcomeEmail();
   };
 
-  const { humanCheck, asHuman } = useHumanCheck();
-  const { form, isSubmitting, submit } = useAuthForm<SignUpValues>({
+  const authForm = useAuthForm<SignUpValues>({
     source: "sign-up",
     schema: signUpSchema,
-    defaultValues: {
-      email: "",
-      password: "",
-      confirmPassword: "",
-    },
+    defaultValues: { email: "", password: "", confirmPassword: "" },
     onSubmit: async (values) => {
       if (!terms.isAccepted) {
         terms.demand();
@@ -108,16 +99,36 @@ export function SignUpForm({ shownVersions, className, ...props }: SignUpFormPro
     },
   });
 
-  if (awaitingCode) {
+  return {
+    ...authForm,
+    terms,
+    humanCheck,
+    returnUrl,
+    awaitingCode,
+    recordNewAccount,
+    changeEmail: () => setAwaitingCode(null),
+  };
+}
+
+interface SignUpFormProps extends React.ComponentPropsWithoutRef<"div"> {
+  shownVersions: string | null;
+}
+
+export function SignUpForm({ shownVersions, className, ...props }: SignUpFormProps) {
+  const router = useRouter();
+  const { form, isSubmitting, submit, terms, humanCheck, returnUrl, ...signUp } =
+    useSignUp(shownVersions);
+
+  if (signUp.awaitingCode) {
     return (
       <div className={cn("flex flex-col gap-5", className)} {...props}>
         <SignUpCodeStep
-          email={awaitingCode.email}
-          password={awaitingCode.password}
-          onEmailProved={recordNewAccount}
+          email={signUp.awaitingCode.email}
+          password={signUp.awaitingCode.password}
+          onEmailProved={signUp.recordNewAccount}
           onFinished={() => router.push(returnUrl)}
           onSessionLost={() => router.push("/forgot-password")}
-          onChangeEmail={() => setAwaitingCode(null)}
+          onChangeEmail={signUp.changeEmail}
         />
       </div>
     );

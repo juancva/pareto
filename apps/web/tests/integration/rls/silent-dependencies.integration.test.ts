@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { runSqlLocally } from "@/tests/utils/run-sql";
+
+const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
+
+const REQUIRED = [
+  {
+    what: "active scheduled jobs",
+    names: [
+      "cleanup-orphan-user-files",
+      "purge-email-events",
+      "purge-email-logs",
+      "purge-organization-invitations",
+      "purge-system-logs",
+    ],
+    present: "select jobname from cron.job where active",
+  },
+  {
+    what: "app settings",
+    names: ["app_name", "email_welcome_enabled"],
+    present: "select key from public.app_settings where deleted_at is null",
+  },
+  {
+    what: "enabled triggers on the tables of Supabase Auth",
+    names: [
+      "on_auth_session_created",
+      "on_auth_user_created",
+      "on_auth_user_created_confirmed",
+      "on_auth_user_email_change_requested",
+      "on_auth_user_email_changed",
+      "on_auth_user_email_confirmed",
+      "on_auth_user_email_proved",
+      "on_auth_user_first_confirmed",
+      "on_auth_user_password_changed",
+    ],
+    present: `select tgname from pg_trigger
+      where tgrelid in ('auth.users'::regclass, 'auth.sessions'::regclass) and tgenabled = 'O'`,
+  },
+];
+
+describe.skipIf(!RUN)("what fails in silence when it is missing (integration)", () => {
+  it.each(REQUIRED)("the $what exist", ({ names, present }) => {
+    expect(runSqlLocally(present).split("\n")).toEqual(expect.arrayContaining(names));
+  });
+
+  it("every function in public has an empty search_path", () => {
+    const withoutOne = runSqlLocally(`
+      select oid::regprocedure from pg_proc
+      where pronamespace = 'public'::regnamespace
+        and not coalesce(proconfig, '{}') @> array['search_path=""']
+    `);
+    expect(withoutOne).toBe("");
+  });
+});

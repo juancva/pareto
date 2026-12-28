@@ -1,28 +1,19 @@
 import { createClient } from "@repo/db";
 import { AppError, toAppError } from "@repo/db/errors";
-import type { ParetoClient } from "@repo/db/types";
+import type { DbClient } from "@repo/db/types";
 import { AVATARS_BUCKET, AVATAR_CACHE_CONTROL, UPLOAD_TIMEOUT_MIN_MS } from "./_internal/constants";
 import { validateImageMagicBytes } from "./_internal/validate-image";
 import { compressImage } from "./_internal/compress-image";
 import { sendUpload } from "./_internal/send-upload";
-import {
-  logStorageOperation,
-  extractStatusCode,
-  type ReportLogFailure,
-} from "./_internal/log-storage-operation";
 
 const AVATAR_MAX_DIMENSION = 400;
 const UNSAVED_AVATAR_GRACE_MS = 10 * 60_000;
 
-function client(): ParetoClient {
+function client(): DbClient {
   return createClient();
 }
 
-export async function uploadAvatar(
-  file: File,
-  userId: string,
-  reportLogFailure: ReportLogFailure,
-): Promise<string> {
+export async function uploadAvatar(file: File, userId: string): Promise<string> {
   const {
     data: { session },
   } = await client().auth.getSession();
@@ -40,19 +31,6 @@ export async function uploadAvatar(
 
   const path = `${userId}/${crypto.randomUUID()}.webp`;
 
-  const startedAt = Date.now();
-  const logOutcome = (error: unknown) =>
-    void logStorageOperation(
-      client(),
-      "avatar_upload",
-      {
-        success: !error,
-        statusCode: extractStatusCode(error),
-        durationMs: Date.now() - startedAt,
-      },
-      reportLogFailure,
-    );
-
   try {
     await sendUpload(
       () =>
@@ -64,10 +42,8 @@ export async function uploadAvatar(
       UPLOAD_TIMEOUT_MIN_MS,
     );
   } catch (error) {
-    logOutcome(error);
     throw toAppError(error);
   }
-  logOutcome(null);
 
   return path;
 }

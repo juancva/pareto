@@ -77,7 +77,6 @@ Deno.test({
       async (requests, backgroundWork) => {
         const res = await handler(
           signedInRequest({
-            bucket: "files",
             fileName: "a.png",
             mimeType: "image/png",
             fileSize: 10,
@@ -97,7 +96,7 @@ Deno.test({
 });
 
 const FILE_ID = "22222222-2222-4222-8222-222222222222";
-const PNG = { bucket: "files", fileName: "a.png", mimeType: "image/png", fileSize: 10 };
+const PNG = { fileName: "a.png", mimeType: "image/png", fileSize: 10 };
 
 async function createdRow(upload: Record<string, unknown>) {
   let row: Record<string, unknown> = {};
@@ -141,6 +140,6 @@ Deno.test({
     const { row } = await createdRow({ ...PNG, fileName });
 
     assertEquals(row.p_file_name, fileName);
-    assertMatch(String(row.p_storage_path), new RegExp(`^${USER_ID}/general/[0-9a-f-]{36}\\.png$`));
+    assertMatch(String(row.p_storage_path), new RegExp(`^${USER_ID}/[0-9a-f-]{36}\\.png$`));
   },
 });

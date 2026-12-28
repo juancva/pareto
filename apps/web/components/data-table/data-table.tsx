@@ -13,15 +13,9 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 
-import {
-  TableWithOverflowHint,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DataTablePagination } from "@/components/data-table/data-table-pagination";
+import { ResultsTable } from "@/components/data-table/results-table";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 
 const NOT_SORTED: SortingState = [];
@@ -51,7 +45,9 @@ function useExistingPageIndex(
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
   data: TData[];
+  getRowId: (row: TData) => string;
   isLoading: boolean;
+  isShowingPreviousRows: boolean;
   emptyMessage: { filtered: string; empty: string };
   hasActiveFilters: boolean;
   pageCount: number;
@@ -65,7 +61,9 @@ interface DataTableProps<TData, TValue> {
 export function DataTable<TData, TValue>({
   columns,
   data,
+  getRowId,
   isLoading,
+  isShowingPreviousRows,
   emptyMessage,
   hasActiveFilters,
   pageCount,
@@ -81,6 +79,7 @@ export function DataTable<TData, TValue>({
   const table = useReactTable({
     data,
     columns,
+    getRowId,
     state: { sorting },
     onSortingChange: (updater) => onSortingChange?.(functionalUpdate(updater, sorting)),
     getCoreRowModel: getCoreRowModel(),
@@ -95,33 +94,30 @@ export function DataTable<TData, TValue>({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <TableWithOverflowHint>
-        <SortableHeader table={table} />
-        <TableBody>
-          {rows.map((row) => (
-            <TableRow key={row.id}>
-              {row.getVisibleCells().map((cell) => (
-                <TableCell
-                  key={cell.id}
-                  className={responsiveHideClass(cell.column.columnDef.meta)}
-                >
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                </TableCell>
-              ))}
-            </TableRow>
-          ))}
-          {rows.length === 0 && (
-            <TableRow>
-              <TableCell
-                colSpan={table.getVisibleLeafColumns().length}
-                className="text-muted-foreground h-24 text-center"
-              >
-                {hasActiveFilters ? emptyMessage.filtered : emptyMessage.empty}
+      <ResultsTable
+        header={<SortableHeader table={table} />}
+        isShowingPreviousRows={isShowingPreviousRows}
+      >
+        {rows.map((row) => (
+          <TableRow key={row.id}>
+            {row.getVisibleCells().map((cell) => (
+              <TableCell key={cell.id} className={responsiveHideClass(cell.column.columnDef.meta)}>
+                {flexRender(cell.column.columnDef.cell, cell.getContext())}
               </TableCell>
-            </TableRow>
-          )}
-        </TableBody>
-      </TableWithOverflowHint>
+            ))}
+          </TableRow>
+        ))}
+        {rows.length === 0 && (
+          <TableRow>
+            <TableCell
+              colSpan={table.getVisibleLeafColumns().length}
+              className="text-muted-foreground h-24 text-center"
+            >
+              {hasActiveFilters ? emptyMessage.filtered : emptyMessage.empty}
+            </TableCell>
+          </TableRow>
+        )}
+      </ResultsTable>
 
       <DataTablePagination
         pagination={{ pageIndex, pageSize: pagination.pageSize }}

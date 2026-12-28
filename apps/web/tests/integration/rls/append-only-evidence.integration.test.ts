@@ -4,15 +4,15 @@ import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { runSqlLocally } from "@/tests/utils/run-sql";
 import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
 interface Evidence {
   table: string;
-  row: Record<string, string>;
+  row: Record<string, unknown>;
   change: Record<string, string | boolean>;
-  refusal: string;
 }
 
 describe.skipIf(!RUN)("evidence cannot be rewritten, even by service_role (integration)", () => {
@@ -27,16 +27,14 @@ describe.skipIf(!RUN)("evidence cannot be rewritten, even by service_role (integ
       table: "audit_logs",
       row: { action: `append-only.${randomUUID()}` },
       change: { action: "tampered" },
-      refusal: "permission denied for table audit_logs",
     },
     {
       table: "user_consents",
       row: { document_type: "terms_of_service", document_version: randomUUID() },
       change: { accepted: false },
-      refusal: "is append-only",
     },
-  ])("$table refuses UPDATE and DELETE", async ({ table, row, change, refusal }) => {
-    const refused = { code: "42501", message: expect.stringContaining(refusal) };
+  ])("$table refuses UPDATE and DELETE", async ({ table, row, change }) => {
+    const refused = { code: "42501", message: `permission denied for table ${table}` };
     const stored = await service.from(table).insert(row).select().single();
     expect(stored.error).toBeNull();
     const { id } = stored.data;
@@ -50,26 +48,52 @@ describe.skipIf(!RUN)("evidence cannot be rewritten, even by service_role (integ
     expect(after.data).toEqual(stored.data);
   });
 
-  it("an admin finds what a person did by the id that outlives the account", async () => {
-    const deletedUserId = randomUUID();
-    const action = `append-only.${randomUUID()}`;
-    const stored = await service.from("audit_logs").insert({ user_id: deletedUserId, action });
-    expect(stored.error).toBeNull();
+  it("no append-only table lets a role change, delete or empty its rows", () => {
+    const tables = runSqlLocally(`
+      select distinct tgrelid::regclass from pg_trigger
+      where tgfoid = 'public.enforce_append_only()'::regprocedure order by 1
+    `).split("\n");
+    expect(tables).toEqual(expect.arrayContaining(["audit_logs", "user_consents", "email_events"]));
 
-    const admin = createClient(
-      suiteAddress("SUPABASE_URL"),
-      process.env.SUPABASE_PUBLISHABLE_KEY || "unset",
-      { auth: { persistSession: false, autoRefreshToken: false } },
-    );
-    const signedIn = await admin.auth.signInWithPassword({
-      email: "admin@example.test",
-      password: "Password123!",
-    });
-    expect(signedIn.error).toBeNull();
+    const grants = runSqlLocally(`
+      select relname, grantee::regrole, privilege_type from pg_class, aclexplode(relacl)
+      where oid in (select tgrelid from pg_trigger
+          where tgfoid = 'public.enforce_append_only()'::regprocedure)
+        and grantee <> relowner and privilege_type not in ('SELECT', 'INSERT')
+    `);
+    expect(grants).toBe("");
+  });
 
-    const found = await admin.rpc("get_admin_audit_logs", { p_search: ` ${deletedUserId} ` });
-    expect(found.error).toBeNull();
-    expect(found.data).toMatchObject({ data: [{ action }], total_count: 1 });
+  it.each([
+    ["audit_logs", "insert into public.audit_logs (action) values ('probe')"],
+    [
+      "user_consents",
+      `insert into public.user_consents (document_type, document_version)
+        values ('terms_of_service', 'probe')`,
+    ],
+    [
+      "legal_page_versions",
+      `insert into public.legal_page_versions (slug, version, title, content_html)
+        values ('terms', 2147483647, 'probe', 'probe')`,
+    ],
+  ])("a retention purge cannot delete from %s", (table, insert) => {
+    const purge = `begin;
+      set local app.purge_context = 'true';
+      ${insert};
+      delete from public.${table};
+      rollback;`;
+    expect(() => runSqlLocally(purge)).toThrow(`Table ${table} is append-only`);
+  });
+
+  it("an email event is never rewritten, not even by a retention purge", () => {
+    const id = `append-only.${randomUUID()}`;
+    const rewrite = `begin;
+      set local app.purge_context = 'true';
+      insert into public.email_events (svix_id, email_id, event_type, occurred_at)
+        values ('${id}', '${id}', 'clicked', now());
+      update public.email_events set event_type = 'opened' where svix_id = '${id}';
+      rollback;`;
+    expect(() => runSqlLocally(rewrite)).toThrow("Table email_events is append-only");
   });
 
   it("the retention purge still deletes expired system logs", async () => {

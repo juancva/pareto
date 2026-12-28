@@ -1,11 +1,5 @@
 export * from "./query-config";
 
-export * from "./query-keys/admin";
-export * from "./query-keys/app-settings";
-export * from "./query-keys/legal";
-export * from "./query-keys/organizations";
-export * from "./query-keys/profile";
-
 export * from "./queries/legal";
 export * from "./queries/organizations";
 export * from "./queries/organization-people";
@@ -19,6 +13,7 @@ export * from "./use-admin-audit-logs";
 export * from "./use-admin-users";
 export * from "./use-answer-invitation";
 export * from "./use-app-settings";
+export * from "./use-edit-version";
 export * from "./use-legal-pages";
 export * from "./use-my-organizations";
 export * from "./use-notification-flags";

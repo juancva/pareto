@@ -11,33 +11,18 @@ Postgres accepts a session only when the `iss` of its token equals the address s
 
 ## Public IDs
 
-A User or an Organization can be written in three ways, and the app reads all of them:
+Links, screens, emails, the audit log and the invitation request name a User or an Organization by its `public_id`, such as `user_7YWHMfk9JZe1LMQ5`, and accept nothing else. The database generates it when the row is created and refuses a change. Foreign keys, Realtime topics and storage paths use the UUID.
 
-- the bare UUID, `0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10`
-- the type and the UUID, `user_0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10`
-- the short ID stored in `public_id`, `user_7YWHMfk9JZe1LMQ5`: 16 random Base58 characters
-
-An ID carries no permission: decode only the type you expect, and check access on every request. A short ID is case sensitive, never changes and is never issued again. Never drop `identity_private.issued_public_ids`, which guarantees it.
-
-| Type      | Where people and callers see it                                                         |
-| --------- | --------------------------------------------------------------------------------------- |
-| `user_`   | Admin user search, audit actor search, the audit detail of a deleted actor              |
-| `org_`    | `/portal/o/<id>` and its child routes, `organization_id` in the send-invitation request |
-| `file_`   | `fileId` in the storage functions. Confirm and delete also accept the bare UUID         |
-| `invite_` | The `id` that the send-invitation function returns. Accepting uses the code of the link |
-
-Foreign keys, Realtime topics, storage paths and audit rows use the bare UUID.
-
-- **What the app writes:** `prefixed_uuid`, unless the database operator runs `SELECT identity_private.set_public_id_output('compact');` or chooses `'uuid'`. An App Admin cannot change it, and links in the other formats keep working.
-- **A row without a short ID:** a sign-up never fails because of it. The row is saved without one and `system_logs` receives an error from `trigger.set_public_id`. Fix the cause, then run `SELECT identity_private.fill_profile_public_ids();` and `SELECT identity_private.fill_organization_public_ids();` until each returns 0.
-- **Search:** text that is a UUID or starts with `user_` or `org_` matches exactly as an ID and is never searched as text. An erased account keeps its UUID in the audit log and loses its short ID, so search it by UUID.
+- A public ID carries no permission: check access on every request.
+- It is case sensitive. A search for a person finds it only when it is complete; the audit log also finds the User or Organization acted on by a part of it.
+- The audit log keeps the public ID of who acted and of the User or Organization acted on, also after they are erased. An entry written after the erasure has only the UUID.
 
 ## What happens to an account
 
 - **A session** gives access only with the registered issuer, a live Supabase session of a real login that is not banned, a binding that is not retired and an active profile. Removing any of them ends access at once. The role in the token only chooses where to go; permissions come from the database.
 - **Deactivating** pauses access and ends the sessions. Reactivating also ends any session created in between.
 - **Deleting a Supabase login** retires it and keeps the profile, memberships, consents and files.
-- **Erasing the account** is a separate operation on the profile, followed by deleting its login. Files and activity go with it, the last owner of an organization cannot be erased, and the audit log keeps the UUID.
+- **Erasing the account** is a separate operation on the profile, followed by deleting its login. Files and activity go with it, the last owner of an organization cannot be erased, and the audit log keeps the UUID and the public ID.
 - **An invitation** needs its code and the confirmed address of the session. It gives only its role in that organization.
 - **Realtime** can keep the permission of an open connection for a while. Notices carry only a table name, and reading the data checks permission again.
 

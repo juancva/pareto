@@ -18,7 +18,6 @@ export interface UserProfile {
   first_name: string | null;
   last_name: string | null;
   avatar_url: string | null;
-  timezone: string | null;
   theme_preference: ThemePreference;
   app_role: AppRole;
   is_active: boolean;
@@ -29,8 +28,4 @@ export interface UserProfile {
 
 export interface AuthGuardResult {
   profile: UserProfile;
-}
-
-export interface RequireRoleOptions {
-  redirectTo?: string;
 }

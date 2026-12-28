@@ -7,7 +7,7 @@ import { cn } from "@repo/utils";
 import { createClient } from "@repo/db";
 import { AppError, errorText, toAppError } from "@repo/db/errors";
 import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
-import { getAppRoleClaim, resolveDestination } from "@/lib/auth/resolve-destination";
+import { resolveDestination } from "@/lib/auth/resolve-destination";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { useRecoverySession, type RecoverySession } from "@/lib/auth/use-recovery-session";
 import { updatePasswordSchema, type UpdatePasswordValues } from "@repo/validators";
@@ -31,9 +31,7 @@ async function saveNewPassword(password: string): Promise<void> {
 }
 
 async function homeOfSignedInUser(): Promise<string> {
-  const supabase = createClient();
-  const role = await getAppRoleClaim(supabase);
-  return resolveDestination({ role, returnUrl: DEFAULT_AUTHENTICATED_ROUTE, supabase });
+  return resolveDestination(createClient(), DEFAULT_AUTHENTICATED_ROUTE);
 }
 
 export function UpdatePasswordForm({

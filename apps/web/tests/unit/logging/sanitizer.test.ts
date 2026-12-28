@@ -418,12 +418,13 @@ describe("sanitize: defensive bounds", () => {
     });
   });
 
-  it("redacts past depth limit (16)", () => {
-    let deep: Record<string, unknown> = { id: "leaf", password: "x" };
+  it("hides everything below the depth limit", () => {
+    let deep: Record<string, unknown> = { id: "leaf" };
     for (let i = 0; i < 20; i++) {
       deep = { next: deep };
     }
     const result = JSON.stringify(sanitize(deep));
     expect(result).toContain(REDACTED);
+    expect(result).not.toContain("leaf");
   });
 });

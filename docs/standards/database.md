@@ -9,7 +9,7 @@ Tables, columns, functions, migrations and indexes. Policies, response shapes an
 - The primary key is always `id`. `{entity}_id` is only for foreign keys.
 - One table for each concept that changes on its own. Model business objects, not screens.
 
-**Public identifiers.** Users and Organizations expose `user_` and `org_` followed by 16 random Bitcoin Base58 characters. Store the complete value in a unique, case-sensitive `public_id` column and keep the native UUID as the primary key. Resolve public selectors at system boundaries under the caller's authorization. Accept legacy UUID and prefixed UUID selectors. All business operations continue to use UUIDs. Other resources keep their existing identifiers.
+**Public identifiers.** Users and Organizations have a `public_id`, `user_` or `org_` and 16 random characters, that `new_public_id()` writes as the column default. Everything a person or a caller outside sees or sends uses it. Resolve it to the UUID at the boundary, with the permissions of the caller; the code inside uses the UUID. The random part is long enough that no list of used IDs is needed, and the unique index is the last guard.
 
 **Who a row belongs to.** Reference `profiles.id`, not `auth.users`: the Profile is the permanent identity and a login can be replaced. For a record that must survive the deletion of a user, choose its owner and its deletion behavior explicitly.
 
@@ -71,13 +71,13 @@ Delete and insert at most 2,000 rows in each batch.
 
 **Two people editing the same row.** Detect the conflict with the `updated_at` that the form loaded:
 
-- The RPC takes `p_expected_updated_at timestamptz DEFAULT NULL`, reads the row `FOR UPDATE`, and raises `concurrent_modification` with `ERRCODE = '40001'` when the values differ. Copy `admin_update_user_profile`. When the form can also create the row, no value means "I saw no row": compare with `IS DISTINCT FROM` and take an advisory lock on the key first, because there is no row to lock yet. Copy `upsert_legal_page`.
-- The form keeps the `updated_at` from when the edit started, not the newest one that Realtime brings. After its own save it continues from the `updated_at` that the RPC returned. Copy `apps/web/lib/hooks/use-save-user.ts`.
+- The RPC takes `p_expected_updated_at timestamptz` with no default, so that no caller can skip the check, reads the row `FOR UPDATE`, and raises `concurrent_modification` with `ERRCODE = '40001'` when the values are different, compared with `IS DISTINCT FROM`. Copy `admin_update_user_profile`. When the form can also create the row, the argument has a default, and no value means "I saw no row": take an advisory lock on the key first, because there is no row to lock yet. Copy `upsert_legal_page`. A row without `updated_at` compares the value that the person saw, as `update_member_role` does with the role.
+- The form keeps the `updated_at` from when the edit started, not the newest one that Realtime brings. After its own save it continues from the `updated_at` that the RPC returned. Use `useEditVersion` (`packages/hooks/src/use-edit-version.ts`) and show `ConflictDialog`.
 - `toAppError` already turns `40001`, and the unique violation `23505`, into a message for the user.
 
 ## Function security
 
-Every function has `SET search_path = ''` and qualifies every name: a function that searches `pg_temp` can be tricked with a temporary object of the expected name. A name without its schema fails when the function runs, not when it is created, so test it. To fix an old function use `ALTER FUNCTION ... SET search_path = ''`, which leaves the body alone. `scripts/verify-post-squash-hardening.sql` checks only the `SECURITY DEFINER` ones.
+Every function has `SET search_path = ''` and qualifies every name: a function that searches `pg_temp` can be tricked with a temporary object of the expected name. A name without its schema fails when the function runs, not when it is created, so test it. To fix an old function use `ALTER FUNCTION ... SET search_path = ''`, which leaves the body alone. `silent-dependencies.integration.test.ts` fails when a function in `public` has another path.
 
 A function that clients can call, and each function it calls, has no dynamic SQL: the scan that finds which tables it reads would miss one, and `pnpm supabase:gen:types` fails and names it.
 
@@ -111,7 +111,6 @@ ALTER TABLE public.your_table FORCE ROW LEVEL SECURITY;
 GRANT SELECT ON TABLE public.your_table TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.your_table TO service_role;
 
-REVOKE EXECUTE ON FUNCTION public.your_fn(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.your_fn(uuid) TO authenticated;
 ```
 
@@ -119,9 +118,8 @@ GRANT EXECUTE ON FUNCTION public.your_fn(uuid) TO authenticated;
 - A table that clients read also needs a `SELECT` policy. Grant to `anon` only what a visitor needs, with a policy for `anon`.
 - Clients only read tables and write through functions. With direct writes each rule was repeated in the grants, the policies and the function, and the copy that somebody forgot was the way in. `table-privileges.integration.test.ts` fails on any other grant.
 - `anon` reads only `app_settings` and `legal_pages`. `SELECT` on those two is granted by column, without the ones that say who edited (`created_by`, `updated_by`, `deleted_by`), so grant each new column too. `editor-columns.integration.test.ts` fails when those three become readable.
-- Revoke from `PUBLIC` too. `REVOKE ... FROM authenticated` alone does nothing against a grant to `PUBLIC`, which `authenticated` inherits.
-- A function that clients may call gets a row in `callable-functions.integration.test.ts`.
-- A function that clients must not reach: `REVOKE EXECUTE ... FROM PUBLIC, anon, authenticated`, and its signature in the `d1_no_anon_no_auth` list of `scripts/verify-post-squash-hardening.sql`.
+- A function that clients may call gets a row in `callable-functions.integration.test.ts`, the only list of them. One that clients must not reach is granted to `service_role` only, or to nobody, and that test fails when `anon` or `authenticated` can execute it.
+- To take a grant away, revoke from `PUBLIC` too. `REVOKE ... FROM authenticated` alone does nothing against a grant to `PUBLIC`, which `authenticated` inherits.
 - A table that clients must not reach: grant only `service_role`. If its name does not explain why, use `COMMENT ON TABLE`.
 
 ### Triggers
@@ -134,12 +132,12 @@ Index every column that a policy uses, without measuring first: the policy runs 
 
 For any other index run `EXPLAIN ANALYZE` first, and add it when a sequential scan reads more than 10,000 rows. In a composite index put the columns compared with `=` first, then the range or the sort.
 
-**`user_activity` has no secondary index on purpose.** It is written on almost every request, so it is a separate table: updating `profiles` instead would rewrite its search indexes every time. It has `fillfactor = 80`, so updates stay in place. Do not index `last_active_at` to sort by it. Three times depend on each other: `touch_user_activity()` writes at most once a minute, the heartbeat calls it every 60 seconds, and the "active now" dot lasts 2 minutes. Keep the dot longer than the heartbeat, or it blinks.
+**`user_activity` has no secondary index on purpose.** It is written once a minute for each person with the app open, so it is a separate table: updating `profiles` instead would rewrite its search indexes every time. It has `fillfactor = 80`, so updates stay in place. Do not index `last_active_at` to sort by it. `ActivityHeartbeat` in the layout of the app is its only caller. Three times depend on each other: `touch_user_activity()` writes at most once a minute, the heartbeat calls it every 60 seconds, and the "active now" dot lasts 2 minutes. Keep the dot longer than the heartbeat, or it blinks.
 
 ## Query anti-patterns
 
-- `id::text ILIKE` inside an `OR`: no index serves the cast, and it makes the whole `OR` a sequential scan. Detect the UUID pattern and compare with `=`.
-- An `ILIKE` with `OR` across joined tables: the planner drops the search indexes of both. Write one branch for each table and put them together with `UNION`, as the count of `get_admin_audit_logs` does.
+- `id::text ILIKE` inside an `OR`: no index serves the cast, and it makes the whole `OR` a sequential scan. Compare the `public_id` with `=`.
+- An `ILIKE` with `OR` across joined tables: the planner drops the search indexes of both. Read the matching ids of the other table into an array first and compare with `= ANY (v_ids)`, as `get_admin_audit_logs` does: every branch of the `OR` can then use its own index.
 - `DISTINCT` to hide duplicates: fix the join.
 - One query for each item of a loop: use a join, or `.in()` with at most 100 items, because the list travels in the URL.
 - `COUNT(*)` to know if something exists: use `SELECT 1 ... LIMIT 1`.
@@ -152,11 +150,11 @@ A search over text that people write ignores accents, through `public.immutable_
 CREATE INDEX idx_customers_name_trgm ON public.customers
   USING gin (public.immutable_unaccent(name) extensions.gin_trgm_ops);
 
-v_search := public.immutable_unaccent(p_search);
-... WHERE public.immutable_unaccent(name) ILIKE '%' || v_search || '%'
+v_pattern := public.search_pattern(p_search);
+... WHERE v_pattern IS NULL OR public.immutable_unaccent(name) ILIKE v_pattern
 ```
 
-The index and the query must use the same expression. Compute the search term once, and escape `\`, `%` and `_` in it first. A trigram index needs at least 3 characters. Add it when the search takes more than 200 ms: a table under 10,000 rows works without it. Copy the search block of `get_admin_users`.
+The index and the query must use the same expression. `search_pattern()` escapes what the person typed and returns `NULL` when there is nothing to search. Compute it once. A trigram index needs at least 3 characters. Add it when the search takes more than 200 ms: a table under 10,000 rows works without it. Copy the search block of `get_admin_users`.
 
 ## Pages and counts
 
@@ -172,7 +170,7 @@ The extra row says if there are more. The cursor travels encoded in base64. Copy
 | Total of                      | How                                                                                              |
 | ----------------------------- | ------------------------------------------------------------------------------------------------ |
 | Offset pages                  | Count the matching rows, then clamp the page (`get_admin_users`)                                 |
-| First cursor page, filtered   | A separate `COUNT(*)`                                                                            |
+| First cursor page, filtered   | `COUNT(*)` over the same filtered set as the page                                                |
 | First cursor page, unfiltered | `pg_class.reltuples`, which is instant. Below 0 the table has no statistics: count, with a limit |
 | Later cursor pages            | Return `null`. The client keeps the first total until a filter changes                           |
 
@@ -182,14 +180,12 @@ The extra row says if there are more. The cursor travels encoded in base64. Copy
 | ---------------------------- | ---------------------------------------- | -------- |
 | `audit_logs`                 | Who changed what                         | Forever  |
 | `system_logs`                | Server errors and debug events           | 90 days  |
-| `integration_logs`           | Calls to external services               | 90 days  |
-| `analytics_events`           | Business events                          | 180 days |
 | `email_logs`, `email_events` | Emails sent, delivery events from Resend | 180 days |
 
 `organization_invitations` go 90 days after they were answered, withdrawn or expired, because they keep the address of someone who may have no account. `user_consents` and `audit_logs` are evidence and never expire.
 
 Write through the `log_*` RPCs, not with a direct `INSERT`. The exception is an RPC that writes its own audit row: [backend-layers.md](backend-layers.md), "Mutation routing and audit".
 
-The append-only trigger allows a delete only on the tables that expire, and only when the transaction sets `app.purge_context`, which only the purge functions do. This is safe because clients have no `DELETE` grant on those tables: never add one.
+The append-only trigger allows a delete only on the tables that expire, and only when the transaction sets `app.purge_context`, which only the purge functions do. Grant only `SELECT` and `INSERT` on an append-only table, to `service_role` too: the trigger does not see a `TRUNCATE`.
 
 `audit_logs` holds the ids of who acted, deleted users included, IP addresses, and both full email addresses after an admin changes one, because a masked address cannot show if someone took over the account. So an erasure request must also cover it and `user_consents`. How long to keep it is a decision of each fork with its lawyer. That is not built: a fork under GDPR adds it before it has real users.

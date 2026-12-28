@@ -1,11 +1,24 @@
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
 import type { OrgRole } from "@repo/types/auth";
 
 export async function ownOrganizationId(client: SupabaseClient): Promise<string> {
   const { data, error } = await client.rpc("open_my_organization");
   if (error || !data) throw new Error(`first visit failed: ${error?.message}`);
-  return data;
+  const found = await client.rpc("find_my_organization", { p_public_id: data });
+  if (found.error) throw new Error(`own organization not found: ${found.error.message}`);
+  return z.object({ id: z.string() }).parse(found.data).id;
+}
+
+export async function publicIdOf(
+  service: SupabaseClient,
+  table: "profiles" | "organizations",
+  id: string,
+): Promise<string> {
+  const { data, error } = await service.from(table).select("public_id").eq("id", id).single();
+  if (error) throw new Error(`public ID lookup failed: ${error.message}`);
+  return data.public_id;
 }
 
 export async function setMembership(

@@ -15,8 +15,6 @@ export interface EnvelopeFailure {
   error: EnvelopeError;
 }
 
-export type Envelope<T> = EnvelopeSuccess<T> | EnvelopeFailure;
-
 function jsonHeaders(origin?: string | null): HeadersInit {
   return {
     "Content-Type": "application/json",

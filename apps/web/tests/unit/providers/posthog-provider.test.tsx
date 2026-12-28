@@ -28,7 +28,7 @@ vi.mock("@/lib/observability/environment", () => ({
   getEnvironment: () => "production",
   isObservabilityEnabled: () => true,
 }));
-import { CONSENT_GRANTED_EVENT, setConsentStatus } from "@/lib/consent";
+import { setConsentStatus, type ConsentStatus } from "@/lib/consent";
 import { reportError } from "@/lib/observability";
 import { PostHogProvider } from "@/components/providers/posthog-provider";
 import {
@@ -36,6 +36,11 @@ import {
   scrubEvent,
   scrubRecordedUrl,
 } from "@/lib/observability/scrub-event";
+
+function answerInAnotherTab(status: ConsentStatus) {
+  localStorage.setItem("cookie-consent", status);
+  window.dispatchEvent(new StorageEvent("storage", { key: "cookie-consent", newValue: status }));
+}
 
 describe("PostHogProvider", () => {
   beforeEach(() => {
@@ -54,10 +59,7 @@ describe("PostHogProvider", () => {
     expect(mockInit).toHaveBeenCalledOnce();
     mockPathname.mockReturnValue("/portal");
     render(<PostHogProvider>page</PostHogProvider>);
-    setConsentStatus("denied");
-    window.dispatchEvent(
-      new StorageEvent("storage", { key: "cookie-consent", newValue: "denied" }),
-    );
+    answerInAnotherTab("denied");
     await vi.dynamicImportSettled();
     expect(mockOptOut).toHaveBeenCalledOnce();
   });
@@ -70,18 +72,11 @@ describe("PostHogProvider", () => {
     expect(mockInit).not.toHaveBeenCalled();
 
     setConsentStatus("granted");
-    window.dispatchEvent(new Event(CONSENT_GRANTED_EVENT));
     await waitFor(() => expect(mockInit).toHaveBeenCalledOnce());
-    setConsentStatus("denied");
-    window.dispatchEvent(
-      new StorageEvent("storage", { key: "cookie-consent", newValue: "denied" }),
-    );
+    answerInAnotherTab("denied");
     expect(mockOptOut).toHaveBeenCalledOnce();
 
-    setConsentStatus("granted");
-    window.dispatchEvent(
-      new StorageEvent("storage", { key: "cookie-consent", newValue: "granted" }),
-    );
+    answerInAnotherTab("granted");
     await waitFor(() => expect(mockOptIn).toHaveBeenCalledOnce());
   });
 
@@ -93,7 +88,6 @@ describe("PostHogProvider", () => {
     await vi.dynamicImportSettled();
     expect(mockOptIn).not.toHaveBeenCalled();
     setConsentStatus("granted");
-    window.dispatchEvent(new Event(CONSENT_GRANTED_EVENT));
     await waitFor(() => expect(mockOptIn).toHaveBeenCalledOnce());
   });
 
@@ -118,8 +112,7 @@ describe("PostHogProvider", () => {
     );
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "new@example.test" } });
 
-    setConsentStatus("granted");
-    act(() => void window.dispatchEvent(new Event(CONSENT_GRANTED_EVENT)));
+    act(() => void setConsentStatus("granted"));
     await waitFor(() => expect(mockInit).toHaveBeenCalledOnce());
     expect(screen.getByLabelText("Email")).toHaveValue("new@example.test");
   });

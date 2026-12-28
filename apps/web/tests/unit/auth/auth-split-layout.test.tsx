@@ -4,7 +4,7 @@ import { render, screen } from "@testing-library/react";
 vi.mock("@/lib/settings/get-public-app-settings", () => ({
   getPublicAppSettings: vi.fn(async () => ({ appName: "Pareto" })),
 }));
-vi.mock("@/components/pareto-logo", () => ({ ParetoLogo: () => <svg aria-hidden="true" /> }));
+vi.mock("@/components/app-logo", () => ({ AppLogo: () => <svg aria-hidden="true" /> }));
 
 import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 

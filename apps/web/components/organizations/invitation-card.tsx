@@ -40,8 +40,8 @@ export function InvitationCard({ code, email }: InvitationCardProps) {
     mutate(
       { code, accept },
       {
-        onSuccess: (joinedId) => {
-          if (joinedId) rememberLastOrganization(joinedId);
+        onSuccess: (publicId) => {
+          if (publicId) rememberLastOrganization(publicId);
           router.replace(PORTAL_ROUTES.home);
         },
       },

@@ -10,7 +10,7 @@ Server code that uses the service role may also read one row by key to decide ac
 
 **A function that writes for a signed-in user** starts with `require_active_user()`, which returns the user id and rejects a deactivated one. A function that needs a role asks `is_admin()`, or `my_memberships()` for an organization; both already refuse a deactivated user.
 
-**A function about an organization** receives its id. To write, it starts with `lock_organization_as_member()`, which locks the organization and then returns the caller's current role, so a person removed a moment before is refused. To read, it asks `is_org_admin()` or `my_memberships()`. One that also receives a record id filters by that id and by `organization_id`.
+**A function about an organization** receives its id. To write, it starts with `lock_organization_as_member()`, which locks the organization and then returns the caller's current role, so a person removed a moment before is refused. Only for those who manage the organization, it starts with `lock_organization_as_manager()`. Which roles a role may give, change, remove or invite is written once, in `org_roles_managed_by()`, and once for the screens, in `apps/web/lib/organizations/org-roles.ts`; `org-role-management.integration.test.ts` fails when they differ. To read, it asks `is_org_admin()` or `my_memberships()`. One that also receives a record id filters by that id and by `organization_id`.
 
 **An audit row** names the fields that changed, not their values, when the values are personal data such as a name or a photo, because audit rows are never deleted. It keeps the value of a role or a status. Copy `admin_update_user_profile`. Which functions write one: [backend-layers.md](backend-layers.md), "Mutation routing and audit".
 
@@ -20,7 +20,7 @@ Server code that uses the service role may also read one row by key to decide ac
 
 - **One policy for each operation**, never `FOR ALL`. Postgres joins two policies for the same operation with `OR`, so each one opens the table alone. Look at the existing ones first: `SELECT policyname, cmd, qual, with_check FROM pg_policies WHERE tablename = '<table>'`.
 - **Few and simple policies.** One that is too strict fails in silence: HTTP 200 and 0 rows. Test a user who may and one who may not: [testing-tooling.md](testing-tooling.md), "RLS and RPC tests".
-- **Wrap the actor in a `SELECT`:** `user_id = (SELECT public.get_my_actor_id())` runs once for each statement, and without the `SELECT` once for each row. Never use `auth.uid()`: it is the id of the login, not of the Profile, and `scripts/verify-post-squash-hardening.sql` rejects it.
+- **Wrap the actor in a `SELECT`:** `user_id = (SELECT public.get_my_actor_id())` runs once for each statement, and without the `SELECT` once for each row. Never use `auth.uid()`: it is the id of the login, not of the Profile, and `policy-rules.integration.test.ts` rejects it.
 - **Ask a helper function**, such as `is_admin()`, and never repeat its lookup in a policy.
 - **Filter soft-deleted rows in the `SELECT` policy**, so no caller can forget it.
 - **`NULL = anything` is `NULL`**, which denies, but it leaks through `OR` and negation. Make state and permission columns `NOT NULL`, or use `COALESCE(flag, false)`.
@@ -40,7 +40,7 @@ Server code that uses the service role may also read one row by key to decide ac
 
 - Nobody inserts into `profiles`: the signup trigger creates the row. A user reads only their own row. Other members come from `get_organization_members()`, which returns only the columns a colleague may see.
 - Roles change only through `update_member_role()` and `update_user_app_role()`.
-- Nothing is stored in the `files` bucket without a `user_files` row, or the daily cleanup job deletes it after a day. A trigger keeps that row in `files` or `temp`, inside the folder of its owner. It is not a `CHECK ... NOT VALID`, because that also runs on every later update of an old row and would block the deletion of its user.
+- Nothing is stored in the `files` bucket without a `user_files` row, or the daily cleanup job deletes it after a day. A trigger keeps that row inside the folder of its owner. It is not a `CHECK ... NOT VALID`, because that also runs on every later update of an old row and would block the deletion of its user.
 - A folder in `avatars` is the id of its user. The same job deletes, after a day, each photo in such a folder that is not the current one of that user.
 
 ### Accepted risks
@@ -100,7 +100,7 @@ Our database functions check the session, the ban and the deactivation by themse
 - Create one Supabase client for each request, never a global one.
 - No code goes between `createServerClient(...)` and `getClaims()`: it logs people out at random.
 - Return `supabaseResponse` as it is, or copy its cookies to the new response.
-- Never call `getUser()` or wait for the database there: it runs on every request. Its one call, `touch_user_activity`, is not awaited.
+- Never call `getUser()` or wait for the database there: it runs on every request.
 - The session cookie is `Secure` everywhere except on http localhost (`sessionCookieOptions` in `@repo/db`), and it cannot be `HttpOnly`, because the browser client reads the session from it ([Supabase docs](https://supabase.com/docs/guides/auth/server-side/advanced-guide)).
 
 ### Public paths
@@ -180,11 +180,12 @@ Next sends a static page with `stale-while-revalidate`, and Chrome then answers 
 When a screen starts reading a table, `viewers.integration.test.ts` and `change-notices.integration.test.ts` fail until it has:
 
 1. `who_hears_about_<table>(p_changed public.<table>[])`: everyone a screen shows those rows to, or whose access depends on them. It receives the rows before and after the change. Return only active people. Do not list columns: a new column must announce too.
-2. The triggers `announce_insert`, `announce_update` and `announce_delete`, for each statement, with the transition tables named `before_change` and `after_change`. When a backfill of one column must stay silent, name that column as the argument of `announce_change` in `announce_update`: a row where it changed is left out, so let a guard refuse any other change together with it.
-3. The revokes from `PUBLIC`, `anon` and `authenticated`, and its line in `scripts/verify-post-squash-hardening.sql`. A new topic also needs its policy in the `b_topic_policies` list there, in alphabetical order.
-4. Cases in `apps/web/tests/utils/viewers/cases.ts`: insert, update and delete, one that changes each read, and each change that ends or returns access.
+2. The triggers `announce_insert`, `announce_update` and `announce_delete`, for each statement, with the transition tables named `before_change` and `after_change`.
+3. Cases in `apps/web/tests/utils/viewers/cases.ts`: insert, update and delete, one that changes each read, and each change that ends or returns access.
 
-Copy the newest migration that creates a `who_hears_about_*` function. An error in that function never cancels the save: it goes to `system_logs`, with the source `trigger.announce_change`.
+A new topic also needs its policy on `realtime.messages`, and its name in `policy-rules.integration.test.ts`.
+
+Copy a `who_hears_about_*` function and its triggers from `supabase/migrations/20260101001000_realtime.sql`. An error in that function never cancels the save: it goes to `system_logs`, with the source `trigger.announce_change`.
 
 ### Known limits
 
@@ -206,4 +207,4 @@ After every migration run `pnpm supabase:gen:types` against the local database a
 - A function that writes is a write, even when it returns data.
 - A read that returns a boolean or an id, or that a policy uses, only decides access: it needs a gate entry in `packages/hooks/src/reads/exceptions.ts`. A screen reads rows or JSON.
 - A read that uses a table that sends no notice needs an input entry there, with the interval of its timed refetch.
-- Only the owner approves an entry in that file or in `authorization-callers.ts` beside it. A project hook asks before an agent edits either one.
+- Only the owner approves an entry in that file or in `authorization-callers.ts` beside it. A project hook asks before an agent edits either one, except when permission prompts are off: then the agent gets the owner's yes in the chat before it adds an entry.

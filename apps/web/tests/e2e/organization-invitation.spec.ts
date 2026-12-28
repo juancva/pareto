@@ -15,7 +15,7 @@ import {
 import { getEmailCode, getEmailLink } from "./auth/helpers/mailpit";
 import { createAdminClient } from "./auth/helpers/supabase-admin";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
-import { setMembership } from "@/tests/utils/memberships";
+import { publicIdOf, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../utils/suite-address";
 
@@ -27,6 +27,7 @@ const E2E_TEST_TIMEOUT_MS = 90_000;
 describe.skipIf(!RUN)("An invitation by email (E2E)", () => {
   const admin = createAdminClient();
   let organizationId: string;
+  let publicId: string;
   let owner: string;
   let guest: string;
   let link: string;
@@ -49,7 +50,7 @@ describe.skipIf(!RUN)("An invitation by email (E2E)", () => {
     );
     await caller.auth.signInWithPassword({ email: owner, password: PASSWORD });
     const { error } = await caller.functions.invoke("send-organization-invitation", {
-      body: { organization_id: organizationId, email: guest, org_role: "admin" },
+      body: { organization_id: publicId, email: guest, org_role: "admin" },
     });
     if (error) throw new Error(`the invitation was not sent: ${await error.context?.text?.()}`);
   }
@@ -62,6 +63,7 @@ describe.skipIf(!RUN)("An invitation by email (E2E)", () => {
       .from("organizations")
       .insert({ id: organizationId, name: "Acme" });
     if (error) throw new Error(`organization fixture failed: ${error.message}`);
+    publicId = await publicIdOf(admin, "organizations", organizationId);
     await setMembership(admin, organizationId, await createPerson(owner), "owner");
 
     const since = new Date();
@@ -122,9 +124,7 @@ describe.skipIf(!RUN)("An invitation by email (E2E)", () => {
       await waitForUrlContains("/invitation?token=", 20_000);
       await seesInvitation();
       await clickButton("Accept invitation");
-      expect(await waitForUrlContains("/portal/o/", 20_000)).toBe(
-        `/portal/o/org_${organizationId}`,
-      );
+      expect(await waitForUrlContains("/portal/o/", 20_000)).toBe(`/portal/o/${publicId}`);
       expect(await guestMemberships()).toEqual([[organizationId, "admin"]]);
     },
     E2E_TEST_TIMEOUT_MS,
@@ -142,8 +142,8 @@ describe.skipIf(!RUN)("An invitation by email (E2E)", () => {
       await waitForUrlContains("/invitation?token=", 20_000);
       await seesInvitation();
       await clickButton("Decline invitation");
-      expect(await waitForUrlContains("/portal/o/", 20_000)).not.toContain(organizationId);
-      expect((await guestMemberships())?.map(([id]) => id)).not.toContain(organizationId);
+      expect(await waitForUrlContains("/portal/o/", 20_000)).not.toContain(publicId);
+      expect((await guestMemberships())?.map(([id]) => id)).not.toContain(publicId);
     },
     E2E_TEST_TIMEOUT_MS,
   );

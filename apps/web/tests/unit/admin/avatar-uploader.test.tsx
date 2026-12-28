@@ -75,38 +75,15 @@ describe("AvatarUploader", () => {
     expect(revoked()).toEqual(["blob:one.png", "blob:two.png", "blob:three.png"]);
   });
 
-  it("goes back to the saved photo when the saved photo changes", () => {
+  it("keeps showing the chosen photo when the address of the saved one changes", () => {
     const { rerender } = render(uploader("https://example.com/old.png"));
+    choose(png("one.png"));
+    rerender(uploader("https://example.com/new.png"));
+    expect(revoked()).toEqual([]);
+
     fireEvent.click(removeButton()!);
+    rerender(uploader("https://example.com/newer.png"));
     expect(removeButton()).toBeNull();
-
-    rerender(uploader("https://example.com/new.png"));
-    expect(removeButton()).toBeInTheDocument();
-
-    choose(png("one.png"));
-    rerender(uploader(null));
-    expect(removeButton()).toBeNull();
-    expect(revoked()).toEqual(["blob:one.png"]);
-  });
-
-  it("forgets an unsaved photo for good, even when the first saved photo comes back", () => {
-    const { rerender } = render(uploader(null));
-    choose(png("one.png"));
-    expect(removeButton()).toBeInTheDocument();
-
-    rerender(uploader("https://example.com/new.png"));
-    rerender(uploader(null));
-    expect(removeButton()).toBeNull();
-    expect(revoked()).toEqual(["blob:one.png"]);
-  });
-
-  it("drops the error of a refused file when the saved photo changes", () => {
-    const { rerender } = render(uploader(null));
-    choose(new File(["x"], "a.txt", { type: "text/plain" }));
-    expect(screen.getByRole("alert")).toHaveTextContent(ERROR_TEXT.image_invalid);
-
-    rerender(uploader("https://example.com/new.png"));
-    expect(screen.getByRole("alert")).toBeEmptyDOMElement();
   });
 
   it("keeps the keyboard focus when the saved photo changes", () => {
