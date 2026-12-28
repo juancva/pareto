@@ -62,6 +62,7 @@ const auditRow = (action: string) => ({
   created_at: "2026-01-01T00:00:00Z",
 });
 
+let queryClient: QueryClient;
 let answerPending: Array<() => void> = [];
 
 function requests(): RpcArgs[] {
@@ -78,7 +79,7 @@ async function answerAll() {
 function renderTable(searchParams: string) {
   render(
     <NuqsTestingAdapter searchParams={searchParams} hasMemory>
-      <QueryClientProvider client={new QueryClient()}>
+      <QueryClientProvider client={queryClient}>
         <AdminAuditLogTable />
       </QueryClientProvider>
     </NuqsTestingAdapter>,
@@ -133,6 +134,7 @@ const currentPage = () =>
     ?.textContent;
 
 beforeEach(() => {
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   answerPending = [];
   mockRpc.mockReset().mockImplementation(
     (_name: string, args: RpcArgs) =>
@@ -154,6 +156,17 @@ beforeEach(() => {
 });
 
 describe("AdminAuditLogTable paging", () => {
+  it("locks the entries of the previous page until the next one arrives", async () => {
+    await renderFirstPage("?page-size=1");
+    const entries = (name: string) => screen.getByRole("row", { name }).closest("tbody");
+    fireEvent.click(next());
+    expect(entries("View audit log: page.one")).toHaveAttribute("inert");
+    expect(screen.getByText("Loading results…")).toHaveAttribute("role", "status");
+    await answerAll();
+    await screen.findByRole("row", { name: "View audit log: page.two" });
+    expect(entries("View audit log: page.two")).not.toHaveAttribute("inert");
+  });
+
   it("advances one page when Next is clicked twice before the page arrives", async () => {
     await renderFirstPage("?page-size=1");
     fireEvent.click(next());
@@ -172,8 +185,10 @@ describe("AdminAuditLogTable paging", () => {
   it("does not open the entry that lands under the second tap of a double tap", async () => {
     const clock = vi.spyOn(performance, "now").mockReturnValue(10_000);
     await renderFirstPage("?page-size=1");
-    const row = () => screen.getByRole("row", { name: "View audit log: page.one" });
+    const row = () => screen.getByRole("row", { name: "View audit log: page.two" });
     fireEvent.click(next());
+    await answerAll();
+    await screen.findByRole("row", { name: "View audit log: page.two" });
     clock.mockReturnValue(10_250);
     fireEvent.click(row());
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -227,6 +242,13 @@ describe("AdminAuditLogTable paging", () => {
 });
 
 describe("AdminAuditLogTable filters", () => {
+  it("ignores a damaged date in the address", async () => {
+    await renderFirstPage("?date-from=abc&date-to=2026-01-31T04:59:59.999Z");
+    expect(requests()).toEqual([
+      expect.objectContaining({ p_date_from: undefined, p_date_to: "2026-01-31T04:59:59.999Z" }),
+    ]);
+  });
+
   it.each([
     ["Filter by action", "App Role Changed", { p_action: "user.role_changed" }],
     ["Filter by action", "Org Role Changed", { p_action: "organization.member_role_changed" }],
@@ -252,6 +274,47 @@ describe("AdminAuditLogTable filters", () => {
 });
 
 describe("AdminAuditLogTable detail", () => {
+  const answerWith = (...rows: object[]) =>
+    mockRpc.mockResolvedValue({
+      data: { data: rows, has_more: false, next_cursor: null, total_count: rows.length },
+      error: null,
+    });
+  const readAgain = () => act(() => queryClient.invalidateQueries());
+
+  it("shows the current name of the person while it is open, and the last one if the entry leaves the page", async () => {
+    const by = (user_first_name: string) => ({
+      ...auditRow("page.one"),
+      user_id: "ana",
+      user_first_name,
+      user_email: "ana@example.com",
+    });
+    answerWith(by("Ana"));
+    await renderFirstPage();
+    fireEvent.click(screen.getByRole("row", { name: "View audit log: page.one" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Ana");
+
+    answerWith(auditRow("page.zero"), by("Anabel"));
+    await readAgain();
+    await vi.waitFor(() => expect(screen.getByRole("dialog")).toHaveTextContent("Anabel"));
+
+    answerWith(auditRow("page.zero"));
+    await readAgain();
+    await vi.waitFor(() => expect(screen.queryAllByRole("row", { hidden: true })).toHaveLength(2));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Anabel");
+  });
+
+  it("stays open over its table when a refresh fails", async () => {
+    await renderFirstPage();
+    fireEvent.click(screen.getByRole("row", { name: "View audit log: page.one" }));
+    mockRpc.mockResolvedValue({ data: null, error: { code: "", message: "Failed to fetch" } });
+    await readAgain();
+    expect(await screen.findByText(/^Could not refresh the audit log/)).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toHaveTextContent("page.one");
+    expect(
+      screen.getByRole("row", { name: "View audit log: page.one", hidden: true }),
+    ).toBeInTheDocument();
+  });
+
   it("names a deleted user by the ID the operator chose, in the table and in the detail", async () => {
     const id = "0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10";
     const deleted = { ...auditRow("page.one"), user_id: id };

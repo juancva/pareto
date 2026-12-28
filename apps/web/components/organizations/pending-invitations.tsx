@@ -8,7 +8,7 @@ import {
   type PendingInvitation,
 } from "@repo/hooks";
 
-import { ErrorState } from "@/components/error-state";
+import { LoadedContent } from "@/components/loaded-content";
 import { OrgRoleBadge } from "@/components/organizations/org-role-badge";
 import { WithdrawDialog } from "@/components/organizations/withdraw-dialog";
 import { RowMenu } from "@/components/row-menu";
@@ -27,23 +27,12 @@ import { useSendInvitation } from "@/lib/hooks/use-manage-organization";
 import { rolesManagedBy } from "@/lib/organizations/org-roles";
 
 export function PendingInvitations({ organization }: { organization: MyOrganization }) {
-  const { data: invitations, error, refetch } = useOrganizationInvitations(organization.id);
+  const query = useOrganizationInvitations(organization.id);
+  const invitations = query.data ?? [];
   const [withdrawing, setWithdrawing] = useState<PendingInvitation | null>(null);
 
-  if (!invitations) {
-    return (
-      error && (
-        <ErrorState
-          title="Could not load the invitations"
-          description={errorText(error)}
-          onRetry={() => refetch()}
-        />
-      )
-    );
-  }
-
   return (
-    <>
+    <LoadedContent name="the invitations" query={query}>
       {invitations.length > 0 && (
         <section className="flex min-w-0 flex-col gap-4">
           <h2 className="text-lg font-semibold">Pending invitations</h2>
@@ -77,7 +66,7 @@ export function PendingInvitations({ organization }: { organization: MyOrganizat
           onClose={() => setWithdrawing(null)}
         />
       )}
-    </>
+    </LoadedContent>
   );
 }
 

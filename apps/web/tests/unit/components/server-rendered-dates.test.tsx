@@ -27,11 +27,8 @@ function dateRangeFilter(): ReactElement {
     <AuditLogFilters
       filters={{
         search: null,
-        "user-id": null,
         action: null,
         "entity-type": null,
-        "date-from": ALREADY_NEXT_DAY_IN_UTC,
-        "date-to": null,
       }}
       hasActiveFilters={false}
       dateRange={{ from: new Date(ALREADY_NEXT_DAY_IN_UTC) }}

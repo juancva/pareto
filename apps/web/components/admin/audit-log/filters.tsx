@@ -21,11 +21,8 @@ import { cn, formatDate } from "@repo/utils";
 interface AuditLogFiltersProps {
   filters: {
     search: string | null;
-    "user-id": string | null;
     action: string | null;
     "entity-type": string | null;
-    "date-from": string | null;
-    "date-to": string | null;
   };
   hasActiveFilters: boolean;
   dateRange: DateRange | undefined;

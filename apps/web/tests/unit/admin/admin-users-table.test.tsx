@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 
@@ -23,13 +23,16 @@ vi.mock("@repo/db", () => ({
 }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/admin/server-actions", () => ({ sendPasswordResetEmailAction: vi.fn() }));
-vi.mock("@/components/admin/edit-user-dialog", () => ({ EditUserDialog: () => null }));
+vi.mock("@/components/admin/edit-user-dialog", () => ({
+  EditUserDialog: ({ user }: { user: { firstName: string } | null }) =>
+    user && <input aria-label={`Name of ${user.firstName}`} />,
+}));
 vi.mock("@/components/admin/reset-password-dialog", () => ({ ResetPasswordDialog: () => null }));
 vi.mock("@/components/admin/user-status-dialog", () => ({ UserStatusDialog: () => null }));
-vi.mock("@/components/admin/user-row-actions", () => ({ UserRowActions: () => null }));
 
 import { AdminUsersTable } from "@/components/admin/admin-users-table";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ERROR_TEXT } from "@repo/db/errors";
 import { RAW_ADMIN_USER, rawUsersPage } from "../../utils/raw-admin-user";
 
 vi.stubGlobal(
@@ -51,6 +54,7 @@ window.matchMedia = vi.fn().mockReturnValue({
 const user = (first_name: string) => ({
   ...RAW_ADMIN_USER,
   id: first_name,
+  email: `${first_name}@example.com`,
   first_name,
   last_name: "Test",
 });
@@ -58,10 +62,16 @@ const user = (first_name: string) => ({
 const answer = (names: string[], total: number) =>
   rpc.mockResolvedValue(rawUsersPage(names.map(user), total));
 
+const OFFLINE = { data: null, error: { code: "", message: "TypeError: Failed to fetch" } };
+
+let queryClient: QueryClient;
+
+const readAgain = () => act(() => queryClient.invalidateQueries());
+
 function open(searchParams = "") {
   render(
     <NuqsTestingAdapter searchParams={searchParams} hasMemory>
-      <QueryClientProvider client={new QueryClient()}>
+      <QueryClientProvider client={queryClient}>
         <TooltipProvider>
           <AdminUsersTable currentUserId="me" />
         </TooltipProvider>
@@ -76,7 +86,16 @@ const expectLastRequest = (args: object) =>
     expect(rpc).toHaveBeenLastCalledWith("get_admin_users", expect.objectContaining(args)),
   );
 
+const openMenuOf = async (name: string) =>
+  fireEvent.keyDown(
+    await screen.findByRole("button", { name: `Actions for ${name}@example.com` }),
+    {
+      key: "Enter",
+    },
+  );
+
 beforeEach(() => {
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   rpc.mockReset();
   answer(["Zoe", "Ada"], 42);
 });
@@ -152,5 +171,74 @@ describe("AdminUsersTable", () => {
     open(searchParams);
     expect(await screen.findByRole("cell", { name: text })).toHaveAttribute("colspan", "7");
     expect(screen.getByText("No results")).toBeInTheDocument();
+  });
+
+  it("keeps the rows and the text of an open dialog when a refresh fails, and offers to retry", async () => {
+    open();
+    await openMenuOf("Zoe");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Edit user" }));
+    fireEvent.change(await screen.findByLabelText("Name of Zoe"), { target: { value: "Zoey" } });
+
+    rpc.mockResolvedValue(OFFLINE);
+    await readAgain();
+    expect(await screen.findByText(/^Could not refresh/)).toHaveTextContent(ERROR_TEXT.network);
+    expect(screen.getByText("Zoe Test")).toBeInTheDocument();
+    expect(screen.getByLabelText("Name of Zoe")).toHaveValue("Zoey");
+
+    answer(["Zoe", "Eve"], 42);
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Eve Test")).toBeInTheDocument();
+    expect(screen.queryByText(/^Could not refresh/)).toBeNull();
+    expect(screen.getByLabelText("Name of Zoe")).toHaveValue("Zoey");
+  });
+
+  it("keeps the search in reach when the first load of a search fails", async () => {
+    rpc.mockResolvedValue(OFFLINE);
+    open("?search=zoe");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the users");
+    answer(["Zoe"], 1);
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(await screen.findByText("Zoe Test")).toBeInTheDocument();
+  });
+
+  it("locks the previous rows and says so until the rows of the new search arrive", async () => {
+    open();
+    await screen.findByText("Zoe Test");
+    const rowsOf = (name: string) => screen.getByText(`${name} Test`).closest("tbody");
+    expect(rowsOf("Zoe")).not.toHaveAttribute("inert");
+
+    const reply = Promise.withResolvers<unknown>();
+    rpc.mockReturnValue(reply.promise);
+    fireEvent.click(screen.getByRole("button", { name: "Go to next page" }));
+    expect(await screen.findByText("Loading results…")).toHaveAttribute("role", "status");
+    expect(rowsOf("Zoe")).toHaveAttribute("inert");
+
+    await act(async () => reply.resolve(rawUsersPage([user("Eve")], 42)));
+    expect(await screen.findByText("Eve Test")).toBeInTheDocument();
+    expect(rowsOf("Eve")).not.toHaveAttribute("inert");
+    expect(screen.queryByText("Loading results…")).toBeNull();
+  });
+
+  it("keeps an open menu on its person when someone else appears above", async () => {
+    open();
+    await openMenuOf("Zoe");
+    await screen.findByRole("menu");
+    answer(["Eve", "Zoe", "Ada"], 43);
+    await readAgain();
+    await screen.findByText("Eve Test");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit user" }));
+    expect(await screen.findByLabelText("Name of Zoe")).toBeInTheDocument();
+  });
+
+  it("keeps the page size in reach when every row fits, and hides it when no size changes anything", async () => {
+    const everyRowFits = rawUsersPage([user("Zoe")], 42);
+    rpc.mockResolvedValue({ ...everyRowFits, data: { ...everyRowFits.data, total_pages: 1 } });
+    open("?page-size=50");
+    expect(await screen.findByRole("combobox", { name: "Rows per page" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Go to next page" })).toBeNull();
+    answer(["Zoe"], 10);
+    await readAgain();
+    await screen.findByText("Showing 1 to 10 of 10 results");
+    expect(screen.queryByRole("combobox", { name: "Rows per page" })).toBeNull();
   });
 });

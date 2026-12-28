@@ -16,9 +16,9 @@ function endOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59, 999);
 }
 
-function toDateRange(from: string | null, to: string | null): DateRange | undefined {
+function toDateRange(from: Date | null, to: Date | null): DateRange | undefined {
   if (!from && !to) return undefined;
-  return { from: from ? new Date(from) : undefined, to: to ? new Date(to) : undefined };
+  return { from: from ?? undefined, to: to ?? undefined };
 }
 
 export function useAuditLogFilters() {
@@ -35,8 +35,8 @@ export function useAuditLogFilters() {
       void setFilters({ "entity-type": value === "all" ? null : value }),
     changeDateRange: (range: DateRange | undefined) =>
       void setFilters({
-        "date-from": range?.from ? range.from.toISOString() : null,
-        "date-to": range?.to ? endOfDay(range.to).toISOString() : null,
+        "date-from": range?.from ?? null,
+        "date-to": range?.to ? endOfDay(range.to) : null,
       }),
     changePageSize: (pageSize: number) => void setFilters({ "page-size": pageSize }),
     clearFilters: () => void setFilters(NO_FILTERS),

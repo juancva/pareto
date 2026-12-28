@@ -60,11 +60,11 @@ A component that reads the theme, the clock or browser state, or whose root diff
 
 Rich text uses `RichTextEditor` (`apps/web/components/rich-text-editor.tsx`), which loads the editor only where it is used. The editor and `sanitizeLegalPageHtml()` read one list of formats, `apps/web/lib/rich-text/formats.ts`, so nothing the person sees is lost on save. Save the HTML through that function and show it with `HtmlRenderer`.
 
-**Where an error goes**, first that fits: the field it is about; an Alert inside the form or dialog, which stays open; a toast, when the action has no form; `ErrorState` with Retry and the reference, when the content could not load. The text always comes from `errorText()` ([observability-logging.md](observability-logging.md), section 4).
+**Where an error goes**, first that fits: the field it is about; an Alert inside the form or dialog, which stays open; a toast, when the action has no form; `LoadedContent` around the content of a query. It shows `ErrorState` when the first load fails; when a refresh fails it keeps the content and adds a notice with Retry. Keep dialogs and filters outside it. The text always comes from `errorText()` ([observability-logging.md](observability-logging.md), section 4).
 
 ## 9. Tables
 
-- `DataTable` with `DataTablePagination` for pages, 10 rows by default. It never sorts, filters or pages by itself: the RPC does. `CursorPagination` for a table that only grows, such as a log. Sheets and dialogs live outside the table.
+- `DataTable` with `DataTablePagination` for pages, 10 rows by default. It never sorts, filters or pages by itself: the RPC does. Pass `isPlaceholderData` as `isShowingPreviousRows`: the rows of the previous search cannot be used while the new ones load. `CursorPagination` for a table that only grows, such as a log. Sheets and dialogs live outside the table.
 - Every table has search. A new search goes back to the first page. How to escape it and how to search by UUID: [database.md](database.md). Debounce and minimum length: [data-fetching.md](data-fetching.md).
 - One to three filters go inline. With more, move the rest to a sheet.
 - Admin tables use `TableWithOverflowHint`, which tells the person that there is more to the side. Hide a scrollbar (`no-scrollbar`) only in navigation, never on data.
