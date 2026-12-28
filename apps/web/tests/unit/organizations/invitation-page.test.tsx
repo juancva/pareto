@@ -9,6 +9,9 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 vi.mock("@repo/db", () => ({ createClient: () => ({ rpc: () => new Promise(() => {}) }) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ rpc }) }));
 vi.mock("@/lib/logging", () => ({ logError }));
+vi.mock("@/lib/settings/get-public-app-settings", () => ({
+  getPublicAppSettings: async () => ({ publicIdOutput: "prefixed_uuid" }),
+}));
 vi.mock("@/lib/auth/logout", () => ({ performLogout: vi.fn() }));
 vi.mock("@/lib/auth/guards", () => ({
   requireActiveUser: async () => ({ profile: { email: "guest@example.com" } }),

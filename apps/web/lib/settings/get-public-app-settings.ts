@@ -8,6 +8,7 @@ import { logError } from "@/lib/logging";
 import { AppError, toAppError } from "@repo/db/errors";
 import { readForServerPage } from "@repo/hooks";
 import type { Database } from "@repo/types";
+import { toPublicIdOutput, type PublicIdOutput } from "@repo/utils";
 
 export const PUBLIC_APP_SETTINGS_TAG = "public-app-settings";
 
@@ -18,6 +19,7 @@ export interface PublicAppSettings {
   appName: string;
   supportEmail: string;
   magicLinkEnabled: boolean;
+  publicIdOutput: PublicIdOutput;
   raw: PublicAppSetting[];
 }
 
@@ -79,5 +81,7 @@ export const getPublicAppSettings = cache(async (): Promise<PublicAppSettings> =
     raw.find((s) => s.key === AUTH_MAGIC_LINK_KEY)?.value,
   );
 
-  return { appName, supportEmail, magicLinkEnabled, raw };
+  const publicIdOutput = toPublicIdOutput(raw.find((s) => s.key === "public_id_output")?.value);
+
+  return { appName, supportEmail, magicLinkEnabled, publicIdOutput, raw };
 });

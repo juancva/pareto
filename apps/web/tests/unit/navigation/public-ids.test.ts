@@ -2,25 +2,42 @@
 
 import { describe, expect, it } from "vitest";
 
-import { formatPublicId, parsePublicId } from "@repo/utils";
+import { formatPublicId, parsePublicId, toPublicIdOutput } from "@repo/utils";
 import { toAdminAuditLogsParams } from "@/app/(app)/admin/audit-logs/search-params";
 import { toAdminUsersParams } from "@/app/(app)/admin/users/search-params";
-import { openOrganizationRoot, organizationPage, organizationRoot } from "@/lib/routes";
+import { openOrganization, organizationRoot } from "@/lib/routes";
 
 const id = "0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10";
 
 describe("public IDs", () => {
-  it("emits a canonical organization route and accepts old links", () => {
-    const root = `/portal/o/org_${id}`;
-    expect(organizationPage(id)).toBe(`${root}/organization`);
-    expect(openOrganizationRoot(`/portal/o/${id}/organization`)).toBe(root);
-    expect(openOrganizationRoot(`${root}/organization`)).toBe(root);
-    expect(openOrganizationRoot(`/portal/o/user_${id}/organization`)).toBeNull();
-    expect(organizationRoot(id)).toBe(root);
+  it("follows links written before and after the output changes, in both directions", () => {
+    const prefixed = organizationRoot({ id }, "prefixed_uuid");
+    const native = organizationRoot({ id }, "uuid");
+    expect([prefixed, native]).toEqual([`/portal/o/org_${id}`, `/portal/o/${id}`]);
+    for (const root of [prefixed, native]) {
+      expect(openOrganization(`${root}/organization`)).toEqual({ root, id });
+      expect(openOrganization(root)).toEqual({ root, id });
+    }
+    expect(openOrganization(`/portal/o/user_${id}/organization`)).toBeNull();
+    expect(openOrganization("/portal/account")).toBeNull();
   });
 
+  it("writes the ID the operator chose, and the native UUID when the alias is missing", () => {
+    const alias = "user_123456789ABCDEFG";
+    expect(formatPublicId("user", { id, publicId: alias }, "prefixed_uuid")).toBe(`user_${id}`);
+    expect(formatPublicId("user", { id, publicId: alias }, "uuid")).toBe(id);
+    expect(formatPublicId("user", { id, publicId: alias }, "compact")).toBe(alias);
+    expect(formatPublicId("user", { id, publicId: null }, "compact")).toBe(id);
+    expect(formatPublicId("user", { id }, "compact")).toBe(id);
+    expect(() => formatPublicId("user", { id: id.toUpperCase() }, "uuid")).toThrow();
+  });
+
+  it.each([undefined, null, "", "UUID", 1, "short"])(
+    "keeps the current output when the setting is %j",
+    (setting) => expect(toPublicIdOutput(setting)).toBe("prefixed_uuid"),
+  );
+
   it("decodes only the expected type or a canonical legacy UUID", () => {
-    expect(formatPublicId("user", id)).toBe(`user_${id}`);
     expect(parsePublicId("user", `user_${id}`)).toBe(id);
     expect(parsePublicId("user", id)).toBe(id);
     expect(parsePublicId("user", `org_${id}`)).toBeNull();

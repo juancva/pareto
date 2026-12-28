@@ -1,4 +1,4 @@
-import { formatPublicId, parsePublicId } from "../_shared/public-id.ts";
+import { formatPublicId, parsePublicId, toPublicIdOutput } from "../_shared/public-id.ts";
 import { render } from "npm:@react-email/components@1.0.10";
 import React from "npm:react@19.3.1";
 import "npm:react-dom@19.3.1";
@@ -6,6 +6,7 @@ import "npm:react-dom@19.3.1";
 import { buildFrom } from "../_shared/build-from.ts";
 import { getBrand } from "../_shared/get-brand.ts";
 import { isRecord } from "../_shared/is-record.ts";
+import { loadPublicSettings, type PublicSetting } from "../_shared/public-settings.ts";
 import { sendViaTransport } from "../_shared/send-email-transport.ts";
 import { userEndpoint, type UserCall } from "../_shared/user-endpoint.ts";
 
@@ -33,8 +34,12 @@ function isInvitation(data: unknown): data is Invitation {
   );
 }
 
-async function sendInvitation({ email, code, organization_name }: Invitation, invitedBy: string) {
-  const { dashboardUrl, ...brand } = await getBrand();
+async function sendInvitation(
+  { email, code, organization_name }: Invitation,
+  invitedBy: string,
+  settings: PublicSetting[],
+) {
+  const { dashboardUrl, ...brand } = await getBrand(settings);
   const acceptUrl = new URL("/invitation", dashboardUrl);
   acceptUrl.searchParams.set("token", code);
   const element = React.createElement(InvitationEmail, {
@@ -84,12 +89,17 @@ async function invite(call: UserCall): Promise<Response> {
 
   if (!isInvitation(data)) throw new Error("invite_to_organization answered without an invitation");
 
-  const sent = await sendInvitation(data, confirmedEmail);
+  const settings = await loadPublicSettings();
+  const sent = await sendInvitation(data, confirmedEmail, settings);
   if (sent.error) {
     trackError("the invitation email was not sent", { user_id: userId, code: sent.error.code });
     return fail("send_failed", sent.error.message, 502);
   }
-  return ok({ id: formatPublicId("invite", data.id) });
+  const output = toPublicIdOutput(settings.find(({ key }) => key === "public_id_output")?.value);
+  return ok({
+    id: formatPublicId("invite", data),
+    organization_id: formatPublicId("org", { id: organizationId }, output),
+  });
 }
 
 export const handler = userEndpoint(SOURCE, invite);

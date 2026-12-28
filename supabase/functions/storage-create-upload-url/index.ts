@@ -98,7 +98,11 @@ async function createUploadUrl(call: UserCall): Promise<Response> {
     });
     return call.fail("signed_url_failed", "Could not prepare the upload. Please try again.", 500);
   }
-  return call.ok({ token: data.token, path: storagePath, fileId: formatPublicId("file", fileId) });
+  return call.ok({
+    token: data.token,
+    path: storagePath,
+    fileId: formatPublicId("file", { id: fileId }),
+  });
 }
 
 export const handler = userEndpoint(SOURCE, createUploadUrl);

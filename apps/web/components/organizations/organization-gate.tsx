@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ERROR_TEXT, errorText } from "@repo/db/errors";
-import { organizationKeys, useMyOrganizations } from "@repo/hooks";
+import { organizationKeys, useMyOrganizations, type MyOrganization } from "@repo/hooks";
 
 import { ErrorState } from "@/components/error-state";
 import { OrganizationNotice } from "@/components/organizations/organization-notice";
@@ -53,7 +53,7 @@ function CouldNotRead({ error, onRetry }: { error: Error | null; onRetry: () => 
 interface RefusalProps {
   organizationId: string;
   lastName?: string;
-  next?: { id: string; name: string };
+  next?: MyOrganization;
 }
 
 function Refusal({ organizationId, lastName, next }: RefusalProps) {

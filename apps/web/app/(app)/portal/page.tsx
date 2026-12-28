@@ -10,6 +10,7 @@ import { failPage } from "@/lib/errors/fail-page";
 import { getQueryClient } from "@/lib/get-query-client";
 import { LAST_ORGANIZATION_COOKIE } from "@/lib/organizations/last-visited";
 import { organizationRoot, parseOrganizationId } from "@/lib/routes";
+import { getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -27,7 +28,10 @@ export default async function PortalPage() {
     p_last_visited: parseOrganizationId(lastVisited ?? "") ?? undefined,
   });
   if (error) throw failPage("portal/landing", error);
-  if (organizationId) redirect(organizationRoot(organizationId));
+  if (organizationId) {
+    const { publicIdOutput } = await getPublicAppSettings();
+    redirect(organizationRoot({ id: organizationId }, publicIdOutput));
+  }
 
   const queryClient = getQueryClient();
   await queryClient.prefetchQuery(myOrganizationsQueryOptions(supabase));

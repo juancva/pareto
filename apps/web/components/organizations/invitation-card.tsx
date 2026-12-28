@@ -8,6 +8,7 @@ import { useAnswerInvitation, useMyInvitation } from "@repo/hooks";
 import type { OrgRole } from "@repo/types/auth";
 
 import { FormAlert } from "@/components/form-alert";
+import { usePublicIdOutput } from "@/components/providers/public-id-output-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { authPageHref } from "@/lib/auth/auth-page-href";
@@ -27,6 +28,7 @@ const ROLE_OFFERED: Record<OrgRole, string> = {
 
 export function InvitationCard({ code, email }: InvitationCardProps) {
   const router = useRouter();
+  const output = usePublicIdOutput();
   const { mutate, isPending, isSuccess, error } = useAnswerInvitation();
   const [isSigningOut, setIsSigningOut] = useState(false);
   const isBusy = isPending || isSuccess;
@@ -40,7 +42,9 @@ export function InvitationCard({ code, email }: InvitationCardProps) {
       { code, accept },
       {
         onSuccess: (organizationId) =>
-          router.replace(organizationId ? organizationRoot(organizationId) : PORTAL_ROUTES.home),
+          router.replace(
+            organizationId ? organizationRoot({ id: organizationId }, output) : PORTAL_ROUTES.home,
+          ),
       },
     );
   };

@@ -4,14 +4,31 @@
 
 ## Public ID contract
 
-The canonical form is the lowercase type prefix, an underscore and the lowercase PostgreSQL UUID with hyphens. For example, `user_0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10`. The same UUID can appear in different types. Decode only the expected type and authorize the underlying resource on every request. The ID carries no permissions.
+The current form is the lowercase type prefix, an underscore and the lowercase PostgreSQL UUID with hyphens. For example, `user_0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10`. The same UUID can appear in different types. Decode only the expected type and authorize the underlying resource on every request. The ID carries no permissions.
 
-| Type      | Public surface                                                                                         | Compatibility                                                                                                           |
-| --------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| `user_`   | Admin user search, audit actor search and the audit detail for a deleted actor                         | Admin user search and the audit `user-id` selector still accept a UUID.                                                 |
-| `org_`    | `/portal/o/<id>` and its child routes. The `organization_id` field in the send-invitation Edge request | Existing UUID routes, last-visit cookies and Edge requests still resolve. Newly generated links carry the prefix.       |
-| `file_`   | `fileId` in the storage Edge upload response, confirm request and delete request                       | Confirm and delete also accept the previous UUID. SQL predicates and the object path use the UUID.                      |
-| `invite_` | The invitation record `id` returned by the send-invitation Edge endpoint                               | Acceptance continues through the original invitation URL and its bearer code. The app's SQL withdrawal RPC uses a UUID. |
+| Type      | Public surface                                                                                         | Compatibility                                                                                                            |
+| --------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `user_`   | Admin user search, audit actor search and the audit detail for a deleted actor                         | Admin user search and the audit `user-id` selector still accept a UUID.                                                  |
+| `org_`    | `/portal/o/<id>` and its child routes. The `organization_id` field in the send-invitation Edge request | Existing UUID routes, last-visit cookies and Edge requests still resolve. Newly generated links follow the output below. |
+| `file_`   | `fileId` in the storage Edge upload response, confirm request and delete request                       | Confirm and delete also accept the previous UUID. SQL predicates and the object path use the UUID.                       |
+| `invite_` | The invitation record `id` returned by the send-invitation Edge endpoint                               | Acceptance continues through the original invitation URL and its bearer code. The app's SQL withdrawal RPC uses a UUID.  |
+
+### Output
+
+One server setting, `public_id_output`, decides how the web app and the Edge Functions write a `user_` or `org_` ID. Every format stays readable whatever the output is, and the setting takes no part in authorization. `file_` and `invite_` IDs do not follow it.
+
+| Output          | What is written                                     |
+| --------------- | --------------------------------------------------- |
+| `prefixed_uuid` | `org_<uuid>`. The default when nobody chose another |
+| `uuid`          | The bare UUID                                       |
+
+Only the database operator changes it, and no migration does. `upsert_app_setting` refuses every key that starts with `public_id_`, so an App Admin cannot.
+
+```sql
+SELECT identity_private.set_public_id_output('uuid');
+```
+
+An Edge Function follows the change on its next request. The web app reads its public settings from a cache of five minutes. A tab that is already open keeps the output it loaded with until it is reloaded, and its links keep working.
 
 Supabase Data API functions, foreign keys, audit snapshots and Realtime topics keep their existing UUID contracts. The storage confirm request also keeps its polymorphic `entityId` UUID. Each fork owns the resource contract named by `entityType`. Legal pages use slugs. App settings use keys. Organization invitations carry a separate bearer code. Storage paths, upload tokens, cursor tokens, Auth subjects and provider IDs keep their own contracts. A provider value spelled `user_` still needs its provider and issuer context.
 

@@ -1,5 +1,5 @@
 import { logger } from "./logger.ts";
-import { createServiceClient } from "./supabase-client.ts";
+import { loadPublicSettings, type PublicSetting } from "./public-settings.ts";
 
 const EMAIL_LOGO_PATH = "app-assets/branding/email-logo.png";
 
@@ -25,21 +25,9 @@ export type Brand = {
 
 const DEFAULT_APP_NAME = "App";
 
-type PublicSetting = { key: string; value: unknown };
-
 function textSetting(settings: PublicSetting[], key: string): string {
   const value = settings.find((setting) => setting.key === key)?.value;
   return typeof value === "string" ? value.trim() : "";
-}
-
-async function loadPublicSettings(): Promise<PublicSetting[]> {
-  const { data, error } = await createServiceClient().rpc("get_public_app_settings");
-  if (error) {
-    logger.error("brand", "settings could not be read, using the default brand", {
-      error: error.message,
-    });
-  }
-  return data ?? [];
 }
 
 function warnWhenLogoIsLocalOnly(supabaseUrl: string): void {
@@ -53,8 +41,8 @@ function warnWhenLogoIsLocalOnly(supabaseUrl: string): void {
   );
 }
 
-export async function getBrand(): Promise<Brand> {
-  const settings = await loadPublicSettings();
+export async function getBrand(settings?: PublicSetting[]): Promise<Brand> {
+  settings ??= await loadPublicSettings();
   const appName = textSetting(settings, "app_name");
   if (!appName) {
     logger.error("brand", "app_name is missing or empty in Settings, using the default name", {

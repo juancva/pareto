@@ -81,7 +81,10 @@ async function call(body: unknown = VALID, routes: FetchRoutes = {}) {
 Deno.test("invites as the caller and sends the link only to the invited address", async () => {
   const { status, body, text, requests, authorization, emails, logged } = await call();
   assertEquals(status, 200);
-  assertEquals(body, { data: { id: `invite_${INVITATION_ID}` }, error: null });
+  assertEquals(body, {
+    data: { id: `invite_${INVITATION_ID}`, organization_id: `org_${ORGANIZATION_ID}` },
+    error: null,
+  });
   const invite = requests.find(({ path }) => path.endsWith("/invite_to_organization"));
   assertEquals(invite?.authorization, authorization);
   assertEquals(JSON.parse(invite?.body ?? "{}"), {
@@ -98,6 +101,31 @@ Deno.test("invites as the caller and sends the link only to the invited address"
     false,
   );
 });
+
+for (const [output, shown] of [
+  ["prefixed_uuid", `org_${ORGANIZATION_ID}`],
+  ["uuid", ORGANIZATION_ID],
+  ["compact", ORGANIZATION_ID],
+  ["anything else", `org_${ORGANIZATION_ID}`],
+]) {
+  Deno.test(
+    `the setting "${output}" decides how the organization is written, and nothing else`,
+    async () => {
+      for (const organization_id of [ORGANIZATION_ID, `org_${ORGANIZATION_ID}`]) {
+        const { body, requests } = await call(
+          { ...VALID, organization_id, public_id_output: "compact" },
+          {
+            "/rest/v1/rpc/get_public_app_settings": () =>
+              Response.json([{ key: "public_id_output", value: output }]),
+          },
+        );
+        assertEquals(body.data, { id: `invite_${INVITATION_ID}`, organization_id: shown });
+        const invite = requests.find(({ path }) => path.endsWith("/invite_to_organization"));
+        assertEquals(JSON.parse(invite?.body ?? "{}").p_org_id, ORGANIZATION_ID);
+      }
+    },
+  );
+}
 
 Deno.test("an organization name cannot carry a link or enter the subject", async () => {
   const { emails } = await call();

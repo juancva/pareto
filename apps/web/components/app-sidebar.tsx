@@ -19,13 +19,14 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { usePublicIdOutput } from "@/components/providers/public-id-output-provider";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NavItem, type NavLink } from "@/components/nav-item";
 import { NavUser } from "@/components/nav-user";
 import { OrganizationSwitcher } from "@/components/organizations/organization-switcher";
 import { useProfile } from "@repo/hooks";
 import { MARKETING_LOGO } from "@/lib/marketing/site-config";
-import { ADMIN_ROUTES, organizationPage } from "@/lib/routes";
+import { ADMIN_ROUTES, organizationPageOf, organizationRoot } from "@/lib/routes";
 import { useNavState } from "@/lib/hooks/use-nav-state";
 import { useOpenOrganization } from "@/lib/hooks/use-open-organization";
 
@@ -46,10 +47,22 @@ export function AppSidebar({ appName, ...props }: AppSidebarProps) {
   const showAdminSection = profile?.appRole === "admin" && isOnAdmin;
   const { setOpenMobile } = useSidebar();
   const { current } = useOpenOrganization();
-  const mainItems: NavLink[] = [{ title: "Dashboard", url: dashboardUrl, icon: HomeIcon }];
+  const output = usePublicIdOutput();
+  const mainItems = [
+    {
+      title: "Dashboard",
+      url: current ? organizationRoot(current, output) : dashboardUrl,
+      isActive: pathname === dashboardUrl,
+      icon: HomeIcon,
+    },
+  ];
   if (current) {
-    const url = organizationPage(current.id);
-    mainItems.push({ title: "Organization", url, icon: Building2Icon });
+    mainItems.push({
+      title: "Organization",
+      url: organizationPageOf(organizationRoot(current, output)),
+      isActive: pathname === organizationPageOf(dashboardUrl),
+      icon: Building2Icon,
+    });
   }
 
   const closeMobileSidebar = useCallback(() => {
@@ -71,12 +84,7 @@ export function AppSidebar({ appName, ...props }: AppSidebarProps) {
           <SidebarGroupContent>
             <SidebarMenu>
               {mainItems.map((item) => (
-                <NavItem
-                  key={item.title}
-                  {...item}
-                  isActive={pathname === item.url}
-                  onNavigate={closeMobileSidebar}
-                />
+                <NavItem key={item.title} {...item} onNavigate={closeMobileSidebar} />
               ))}
             </SidebarMenu>
           </SidebarGroupContent>

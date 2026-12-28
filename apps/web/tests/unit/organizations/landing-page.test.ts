@@ -2,8 +2,9 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { rpc, lastVisited } = vi.hoisted(() => ({
+const { rpc, lastVisited, settings } = vi.hoisted(() => ({
   rpc: vi.fn(),
+  settings: { publicIdOutput: "prefixed_uuid" },
   lastVisited: { value: undefined as string | undefined },
 }));
 
@@ -18,6 +19,9 @@ vi.mock("next/headers", () => ({
   }),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ rpc }) }));
+vi.mock("@/lib/settings/get-public-app-settings", () => ({
+  getPublicAppSettings: async () => settings,
+}));
 vi.mock("@/lib/auth/guards", () => ({ requireActiveUser: vi.fn() }));
 vi.mock("@/lib/errors/fail-page", () => ({ failPage: () => new Error("shown as a failure") }));
 
@@ -29,6 +33,7 @@ describe("landing on /portal", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     lastVisited.value = undefined;
+    settings.publicIdOutput = "prefixed_uuid";
     rpc.mockResolvedValue({ data: ID, error: null });
   });
 
@@ -36,6 +41,11 @@ describe("landing on /portal", () => {
     lastVisited.value = ID;
     await expect(PortalPage()).rejects.toThrow(`redirect to /portal/o/org_${ID}`);
     expect(rpc).toHaveBeenCalledExactlyOnceWith("open_my_organization", { p_last_visited: ID });
+  });
+
+  it("writes the address in the output the operator chose", async () => {
+    settings.publicIdOutput = "uuid";
+    await expect(PortalPage()).rejects.toThrow(`redirect to /portal/o/${ID}`);
   });
 
   it.each([undefined, "not-an-id", ""])(

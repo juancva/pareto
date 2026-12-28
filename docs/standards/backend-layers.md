@@ -163,6 +163,7 @@ Edge Functions run on Deno and cannot import from `apps/web`, so some utilities 
 
 - `apps/web/lib/security/rate-limit.ts` and `supabase/functions/_shared/rate-limit.ts`. The count lives in one instance and resets when it restarts: for a paid call or a guessable code, count in Postgres.
 - the storage constants, which a test in `packages/storage` compares
+- `packages/utils/src/public-id.ts` and `supabase/functions/_shared/public-id.ts`. The Deno one also takes an uppercase bare UUID, and it alone knows `file_` and `invite_`
 
 Do not create a second version of something only one runtime uses.
 

@@ -1,15 +1,26 @@
 import { isUuid } from "./is-uuid.ts";
 
+const PUBLIC_ID_OUTPUTS = ["prefixed_uuid", "uuid", "compact"] as const;
+export type PublicIdOutput = (typeof PUBLIC_ID_OUTPUTS)[number];
+
 type PublicIdType = "file" | "invite" | "org";
 
-export function formatPublicId<Type extends PublicIdType>(
-  type: Type,
-  uuid: string,
-): `${Type}_${string}` {
-  if (uuid.length !== 36 || uuid !== uuid.toLowerCase() || !isUuid(uuid)) {
-    throw new Error("Expected a canonical UUID");
-  }
-  return `${type}_${uuid}`;
+export type PublicResource = { id: string; publicId?: string | null };
+
+const isCanonicalUuid = (value: string) =>
+  value.length === 36 && value === value.toLowerCase() && isUuid(value);
+
+export const toPublicIdOutput = (setting: unknown): PublicIdOutput =>
+  PUBLIC_ID_OUTPUTS.find((output) => output === setting) ?? "prefixed_uuid";
+
+export function formatPublicId(
+  type: PublicIdType,
+  { id, publicId }: PublicResource,
+  output: PublicIdOutput = "prefixed_uuid",
+): string {
+  if (!isCanonicalUuid(id)) throw new Error("Expected a canonical UUID");
+  if (output === "prefixed_uuid") return `${type}_${id}`;
+  return output === "compact" && publicId ? publicId : id;
 }
 
 export function parsePublicId(type: PublicIdType, value: unknown): string | null {
