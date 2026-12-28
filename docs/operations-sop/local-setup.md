@@ -20,13 +20,15 @@ In a fork the ports are different. `create-project.sh` printed them; `pnpm supab
 
 ## Test users
 
-The seed creates them. The password of all three is `Ab12345678.`
+The seed creates them. The password of all three is `Password123!`.
 
-| Email              | App role | Org role      | Organization    |
-| ------------------ | -------- | ------------- | --------------- |
-| admin@example.com  | admin    | owner         | Northwind       |
-| owner@example.com  | standard | owner         | Acme            |
-| member@example.com | standard | member, admin | Northwind, Acme |
+| Email              | Name            | App role | Org role      | Organization    |
+| ------------------ | --------------- | -------- | ------------- | --------------- |
+| admin@example.com  | Rachel Peterson | admin    | owner         | Northwind       |
+| owner@example.com  | Andrew Philips  | standard | owner         | Acme            |
+| member@example.com | Maya Scott      | standard | member, admin | Northwind, Acme |
+
+There are also 10,000 people, `bulk-00001@example.com` to `bulk-10000@example.com`, with the same password, for lists and pagination. A database created before a change to the seed keeps its old accounts until `pnpm supabase:reset`, which deletes all local data.
 
 ## Email
 

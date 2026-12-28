@@ -61,7 +61,7 @@ describe.skipIf(!RUN)("Signup confirmation E2E (TC004)", () => {
     "opens the account with the emailed code, after a wrong one, and keeps the password typed",
     async () => {
       const email = `confirm-e2e-${RUN_ID}@example.com`;
-      const password = "Ab12345678.";
+      const password = "Password123!";
       const startedAt = new Date();
 
       await open(`${APP_URL}/sign-up`);
@@ -147,8 +147,8 @@ describe.skipIf(!RUN)("Signup confirmation E2E (TC004)", () => {
       await open(`${APP_URL}/sign-up`);
       await waitForSelector("input[name=password]", 20_000);
       await fill("input[name=email]", email);
-      await fill("input[name=password]", "Ab12345678.");
-      await fill("input[name=confirmPassword]", "Ab12345678.");
+      await fill("input[name=password]", "Password123!");
+      await fill("input[name=confirmPassword]", "Password123!");
       await check("#terms");
       await click("button[type=submit]");
 

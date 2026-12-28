@@ -10,7 +10,7 @@ import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "@/tests/utils/suite-address";
 
 const run = requireSuiteEnv("SUPABASE_INTEGRATION");
-const password = "Ab12345678.";
+const password = "Password123!";
 const supabaseUrl = suiteAddress("SUPABASE_URL");
 const publishable = process.env.SUPABASE_PUBLISHABLE_KEY ?? "unset";
 const issuer = "SELECT issuer FROM identity_private.issuers WHERE key = 'supabase'";

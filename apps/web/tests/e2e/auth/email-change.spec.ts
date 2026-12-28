@@ -20,7 +20,7 @@ const APP_URL = suiteAddress("APP_URL");
 const E2E_TEST_TIMEOUT_MS = 120_000;
 
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-const FIXTURE_PASSWORD = "Ab12345678.";
+const FIXTURE_PASSWORD = "Password123!";
 const BOTH_ADDRESSES_CONFIRM = process.env.E2E_CONFIRMATIONS === "1";
 
 async function assertAppReachable(): Promise<void> {

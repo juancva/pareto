@@ -319,7 +319,7 @@ describe.skipIf(!PRIOR_BUILD)("Turning the short IDs on and off under open tabs"
         since,
         linkPattern: /https?:\/\/[^"\s]+\/invitation\?token=[0-9a-f]+/,
       });
-      const password = "Ab12345678.";
+      const password = "Password123!";
       await service.auth.admin.createUser({ email: guest, password, email_confirm: true });
       await open(link, guestTab);
       await waitForSelector("input[name=password]", 20_000, guestTab);

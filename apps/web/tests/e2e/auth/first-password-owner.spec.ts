@@ -8,7 +8,7 @@ import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { runSqlLocally } from "@/tests/utils/run-sql";
 
 const RUN = requireSuiteEnv("E2E") && process.env.E2E_CONFIRMATIONS === "1";
-const FIRST_PASSWORD = "Ab12345678.";
+const FIRST_PASSWORD = "Password123!";
 const OWNER_PASSWORD = "Cd12345678.";
 
 const newVisitor = () =>

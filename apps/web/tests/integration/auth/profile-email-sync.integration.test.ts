@@ -8,7 +8,7 @@ import { suiteAddress } from "../../utils/suite-address";
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
 const SUPABASE_URL = suiteAddress("SUPABASE_URL");
-const PASSWORD = "Ab12345678.";
+const PASSWORD = "Password123!";
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 const newClient = (key: string | undefined) =>

@@ -13,7 +13,7 @@ const SERVICE_ROLE_KEY =
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU";
 
 const ADMIN_EMAIL = "admin@example.com";
-const ADMIN_PASSWORD = "Ab12345678.";
+const ADMIN_PASSWORD = "Password123!";
 const TARGET_ID = "00000000-0000-0000-0000-000000000011";
 
 describe.skipIf(!RUN)("admin_update_user_profile (integration)", () => {

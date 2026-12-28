@@ -7,7 +7,7 @@ import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const SUPABASE_URL = suiteAddress("SUPABASE_URL");
-const FIRST_PASSWORD = "Ab12345678.";
+const FIRST_PASSWORD = "Password123!";
 const SECOND_PASSWORD = "Cd12345678.";
 const THIRD_PASSWORD = "Ef12345678.";
 

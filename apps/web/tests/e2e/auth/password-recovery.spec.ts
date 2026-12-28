@@ -23,7 +23,7 @@ const E2E_TEST_TIMEOUT_MS = 90_000;
 
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-const FIXTURE_PASSWORD = "Ab12345678.";
+const FIXTURE_PASSWORD = "Password123!";
 const NEW_PASSWORD = "RecoveryNewPass!2026";
 
 async function assertAppReachable(): Promise<void> {

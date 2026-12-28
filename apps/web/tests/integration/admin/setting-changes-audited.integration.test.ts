@@ -26,7 +26,7 @@ describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
     const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
     const { data, error } = await client.auth.signInWithPassword({
       email,
-      password: "Ab12345678.",
+      password: "Password123!",
     });
     if (error) throw new Error(`sign in failed for ${email}: ${error.message}`);
     return { client, userId: data.user.id };

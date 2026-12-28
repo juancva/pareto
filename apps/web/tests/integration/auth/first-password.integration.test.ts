@@ -7,7 +7,7 @@ import { runSqlLocally } from "@/tests/utils/run-sql";
 import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
-const EARLIER_PASSWORD = "Ab12345678.";
+const EARLIER_PASSWORD = "Password123!";
 const OWNER_PASSWORD = "Cd12345678.";
 const NEXT_PASSWORD = "Ef12345678.";
 

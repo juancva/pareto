@@ -35,7 +35,7 @@ describe.skipIf(!RUN)("welcome email idempotency (integration)", () => {
     });
     const { data, error } = await admin.auth.admin.createUser({
       email,
-      password: "Ab12345678.",
+      password: "Password123!",
       email_confirm: true,
     });
     if (error || !data.user) {

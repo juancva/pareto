@@ -50,7 +50,7 @@ type Options = Parameters<NonNullable<Window["turnstile"]>["render"]>[1];
 
 const NOT_HUMAN =
   "We could not check that you are human. Try again. If it keeps failing, reload the page.";
-const PASSWORD = "Ab12345678.";
+const PASSWORD = "Password123!";
 const error = new AuthApiError("raw", 400, "captcha_failed");
 const REFUSED = { data: { user: null, session: null }, error };
 

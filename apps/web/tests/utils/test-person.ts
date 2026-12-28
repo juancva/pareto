@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { suiteAddress } from "./suite-address";
 
-const PASSWORD = "Ab12345678.";
-const LOW_COST_HASH_OF_PASSWORD = "$2a$06$Ze8YzATUovIE1hQw6jvH3ez9kBwg18NcMdFc67XgSmpfJBLr6HJfO";
+const PASSWORD = "Password123!";
+const LOW_COST_HASH_OF_PASSWORD = "$2a$06$RFNzE5ZFRuVXXIvUrNrhlu3/np9ypX/QD0GNjgNiMN/E1stnzRfda";
 
 export interface TestPerson {
   id: string;

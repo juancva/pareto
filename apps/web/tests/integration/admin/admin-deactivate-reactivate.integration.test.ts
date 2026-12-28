@@ -14,7 +14,7 @@ const SERVICE_ROLE_KEY =
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU";
 
 const ADMIN_A_EMAIL = "admin@example.com";
-const TEST_PASSWORD = "Ab12345678.";
+const TEST_PASSWORD = "Password123!";
 
 function makeAnonClient(): SupabaseClient {
   return createClient(SUPABASE_URL, PUBLISHABLE_KEY, {

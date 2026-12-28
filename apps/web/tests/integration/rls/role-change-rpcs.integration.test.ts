@@ -11,7 +11,7 @@ const SUPABASE_URL = suiteAddress("SUPABASE_URL");
 const PUBLISHABLE_KEY =
   process.env.SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH";
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
-const PASSWORD = "Ab12345678.";
+const PASSWORD = "Password123!";
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 interface TestUser {

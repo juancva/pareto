@@ -30,10 +30,10 @@ VALUES
     '00000000-0000-0000-0000-000000000010',
     '00000000-0000-0000-0000-000000000000',
     'admin@example.com',
-    extensions.crypt('Ab12345678.', extensions.gen_salt('bf')),
+    extensions.crypt('Password123!', extensions.gen_salt('bf')),
     now(),
     '{"provider": "email", "providers": ["email"]}'::jsonb,
-    '{"first_name": "App Admin", "last_name": "Test"}'::jsonb,
+    '{"first_name": "Rachel", "last_name": "Peterson"}'::jsonb,
     'authenticated', 'authenticated',
     now(), now(),
     '', '',
@@ -47,10 +47,10 @@ VALUES
     '00000000-0000-0000-0000-000000000011',
     '00000000-0000-0000-0000-000000000000',
     'owner@example.com',
-    extensions.crypt('Ab12345678.', extensions.gen_salt('bf')),
+    extensions.crypt('Password123!', extensions.gen_salt('bf')),
     now(),
     '{"provider": "email", "providers": ["email"]}'::jsonb,
-    '{"first_name": "Standard Org Owner", "last_name": "Test"}'::jsonb,
+    '{"first_name": "Andrew", "last_name": "Philips"}'::jsonb,
     'authenticated', 'authenticated',
     now(), now(),
     '', '',
@@ -64,10 +64,10 @@ VALUES
     '00000000-0000-0000-0000-000000000012',
     '00000000-0000-0000-0000-000000000000',
     'member@example.com',
-    extensions.crypt('Ab12345678.', extensions.gen_salt('bf')),
+    extensions.crypt('Password123!', extensions.gen_salt('bf')),
     now(),
     '{"provider": "email", "providers": ["email"]}'::jsonb,
-    '{"first_name": "Standard Org Member", "last_name": "Test"}'::jsonb,
+    '{"first_name": "Maya", "last_name": "Scott"}'::jsonb,
     'authenticated', 'authenticated',
     now(), now(),
     '', '',
@@ -113,15 +113,15 @@ INSERT INTO profiles (
 VALUES
   (
     '00000000-0000-0000-0000-000000000010',
-    'admin@example.com', 'App Admin', 'Test', 'admin'
+    'admin@example.com', 'Rachel', 'Peterson', 'admin'
   ),
   (
     '00000000-0000-0000-0000-000000000011',
-    'owner@example.com', 'Standard Org Owner', 'Test', 'standard'
+    'owner@example.com', 'Andrew', 'Philips', 'standard'
   ),
   (
     '00000000-0000-0000-0000-000000000012',
-    'member@example.com', 'Standard Org Member', 'Test', 'standard'
+    'member@example.com', 'Maya', 'Scott', 'standard'
   )
 ON CONFLICT (id) DO NOTHING;
 
@@ -149,11 +149,11 @@ SELECT
   gen_random_uuid(),
   '00000000-0000-0000-0000-000000000000'::uuid,
   'bulk-' || lpad(n::text, 5, '0') || '@example.com',
-  (SELECT extensions.crypt('Ab12345678.', extensions.gen_salt('bf'))),
+  (SELECT extensions.crypt('Password123!', extensions.gen_salt('bf'))),
   now(),
   '{"provider": "email", "providers": ["email"]}'::jsonb,
   jsonb_build_object(
-    'first_name', 'User' || lpad(n::text, 5, '0'),
+    'first_name', (ARRAY['Alex','Ashley','Ava','Benjamin','Brooke','Caleb','Chloe','Dylan','Emma','Ethan','Grace','Hannah','Isabella','Jackson','Liam','Lily','Mason','Natalie','Owen','Zoe'])[1 + (((n - 1) / 20) % 20)],
     'last_name',  (ARRAY['Smith','Johnson','Williams','Brown','Jones','García','Miller','Davis','Rodríguez','Martínez','Hernández','López','González','Pérez','Ramírez','Sánchez','Jiménez','Muñoz','Núñez','Torres'])[1 + ((n - 1) % 20)]
   ),
   'authenticated', 'authenticated',

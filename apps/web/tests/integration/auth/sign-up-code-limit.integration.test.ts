@@ -29,7 +29,7 @@ describe.skipIf(!RUN)("the tries and the number of sign-up codes (integration)",
     const { data, error } = await service.auth.admin.generateLink({
       type: "signup",
       email,
-      password: "Ab12345678.",
+      password: "Password123!",
     });
     if (error) throw new Error(`sign-up fixture failed: ${error.message}`);
     userId = data.user.id;

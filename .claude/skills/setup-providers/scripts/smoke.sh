@@ -235,7 +235,7 @@ smoke_email() {
 }
 
 SMOKE_CLAIM_EMAIL="${SMOKE_CLAIM_EMAIL:-bulk-00001@example.com}"
-SMOKE_CLAIM_PASSWORD="${SMOKE_CLAIM_PASSWORD:-Ab12345678.}"
+SMOKE_CLAIM_PASSWORD="${SMOKE_CLAIM_PASSWORD:-Password123!}"
 
 jwt_payload_json() {
   local seg pad

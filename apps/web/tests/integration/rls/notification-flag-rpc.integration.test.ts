@@ -14,7 +14,7 @@ async function signIn(email: string): Promise<SupabaseClient> {
   const client = createClient(SUPABASE_URL, PUBLISHABLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { error } = await client.auth.signInWithPassword({ email, password: "Ab12345678." });
+  const { error } = await client.auth.signInWithPassword({ email, password: "Password123!" });
   if (error) throw new Error(`sign in failed for ${email}: ${error.message}`);
   return client;
 }

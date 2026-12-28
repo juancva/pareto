@@ -110,13 +110,7 @@ expect(data).toHaveLength(1); // only their own row
 | Realistic, receives real mail | `{base}+{tag}@{working_domain}` | `.claude/test-identity.local.yml` (gitignored) |
 | Ephemeral                     | `<suite>-${RUN_ID}@example.com` | Test code only                                 |
 
-Seed personas, all with password `Ab12345678.` and a confirmed email:
-
-| Email                | App role | Org role      | Organization    |
-| -------------------- | -------- | ------------- | --------------- |
-| `admin@example.com`  | admin    | owner         | Northwind       |
-| `owner@example.com`  | standard | owner         | Acme            |
-| `member@example.com` | standard | member, admin | Northwind, Acme |
+Seed personas, their password and their roles: [local setup](../operations-sop/local-setup.md#test-users). Names are realistic, with no "Test" in them.
 
 Local mail: Mailpit at `http://127.0.0.1:54324` captures all auth and welcome mail while the email mode is `mailpit` (`pnpm email:status`). The E2E suite refuses to run in `resend` mode.
 
