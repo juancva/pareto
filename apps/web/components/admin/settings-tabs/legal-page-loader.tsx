@@ -4,25 +4,21 @@ import type { ReactNode } from "react";
 import { useLegalPages, type LegalPage } from "@repo/hooks";
 import { LoadedContent } from "@/components/loaded-content";
 import { Skeleton } from "@/components/ui/skeleton";
-
-const PAGE_NAMES = {
-  terms: "Terms of Service",
-  privacy: "Privacy Policy",
-} as const;
+import { LEGAL_PAGES, type LegalSlug } from "@/lib/legal/legal-pages";
 
 type SavedLegalPage = Pick<LegalPage, "contentHtml"> & { updatedAt: string | null };
 
 const NOT_WRITTEN_YET: SavedLegalPage = { contentHtml: "", updatedAt: null };
 
 interface LegalPageLoaderProps {
-  slug: keyof typeof PAGE_NAMES;
+  slug: LegalSlug;
   children: (page: SavedLegalPage) => ReactNode;
 }
 
 export function LegalPageLoader({ slug, children }: LegalPageLoaderProps) {
   const query = useLegalPages();
   const { data: pages, isPending } = query;
-  const name = PAGE_NAMES[slug];
+  const name = LEGAL_PAGES[slug].title;
 
   if (isPending) {
     return (

@@ -1,5 +1,3 @@
-import { revalidatePath } from "next/cache";
-
 import {
   requireAuthAction,
   requireActiveUserAction,
@@ -18,7 +16,6 @@ type GuardContext<L extends GuardLevel> = L extends "admin" | "active"
 
 interface WithActionOptions<L extends GuardLevel> {
   guard?: L;
-  revalidate?: string | string[];
 }
 
 async function checkGuard(level: GuardLevel, name: string) {
@@ -49,10 +46,7 @@ export async function withAction<T, L extends GuardLevel = "auth">(
 
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- checkGuard(level) returns the context of L, which TypeScript cannot follow through a conditional type
     const result = await fn(ctx as GuardContext<L>);
-    if (isActionError(result)) return result;
-
-    for (const path of [options.revalidate ?? []].flat()) revalidatePath(path);
-    return actionOk(result);
+    return isActionError(result) ? result : actionOk(result);
   } catch (err) {
     return failAction(`action.${name}`, err);
   }

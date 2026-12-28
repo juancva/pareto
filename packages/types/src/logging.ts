@@ -8,12 +8,3 @@ export type AuditEventPayload = {
   ipAddress?: string;
   unsafeAuditFullEmail?: boolean;
 };
-
-export type IntegrationLogPayload = {
-  service: string;
-  direction: "inbound" | "outbound";
-  statusCode?: number;
-  requestSummary?: string;
-  responseSummary?: string;
-  durationMs?: number;
-};

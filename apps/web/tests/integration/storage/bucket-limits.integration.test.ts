@@ -21,7 +21,6 @@ describe.skipIf(!RUN)("bucket limits set by the migrations (integration)", () =>
 
   it.each([
     ["files", PRIVATE_FILES],
-    ["temp", PRIVATE_FILES],
     [
       "avatars",
       {

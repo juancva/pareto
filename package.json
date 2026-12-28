@@ -9,7 +9,6 @@
     "lint": "oxlint --disable-nested-config",
     "test": "turbo run test",
     "test:functions": "deno test --config supabase/functions/deno.json --no-lock --allow-env --allow-net --allow-read --node-modules-dir=none supabase/functions/",
-    "restore": "pnpm install --frozen-lockfile",
     "email:status": "bash scripts/email-mode.sh status",
     "email:mailpit": "bash scripts/email-mode.sh mailpit",
     "email:resend": "bash scripts/email-mode.sh resend",

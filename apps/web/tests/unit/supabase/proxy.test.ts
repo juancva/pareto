@@ -4,23 +4,13 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
-const { mockGetClaims, mockRpc, mockAfter } = vi.hoisted(() => ({
-  mockGetClaims: vi.fn(),
-  mockRpc: vi.fn(),
-  mockAfter: vi.fn(),
-}));
-
-vi.mock("next/server", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  after: mockAfter,
-}));
+const { mockGetClaims } = vi.hoisted(() => ({ mockGetClaims: vi.fn() }));
 
 vi.mock("@supabase/ssr", () => ({
   createServerClient: vi.fn(() => ({
     auth: {
       getClaims: mockGetClaims,
     },
-    rpc: mockRpc,
   })),
 }));
 
@@ -31,7 +21,8 @@ vi.mock("@/lib/env", () => ({
   },
 }));
 
-import { isApiRoute, isPublicRoute, PUBLIC_FILES, updateSession } from "@/lib/supabase/proxy";
+import { isApiRoute, isPublicRoute, PUBLIC_FILES } from "@/lib/auth/routes";
+import { updateSession } from "@/lib/supabase/proxy";
 import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 
 function makeRequest(pathname: string, method = "GET"): NextRequest {
@@ -157,7 +148,6 @@ describe("isPublicRoute", () => {
 describe("updateSession", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockRpc.mockResolvedValue({ error: null });
   });
 
   describe("authenticated session", () => {
@@ -180,26 +170,6 @@ describe("updateSession", () => {
 
       expect(res.headers.get("location")).toBeNull();
     });
-  });
-
-  it("keeps the server alive until the activity of the person is saved, without waiting for it", async () => {
-    let finishWrite!: (result: { error: null }) => void;
-    mockRpc.mockReturnValue(
-      new Promise((resolve) => {
-        finishWrite = resolve;
-      }),
-    );
-    mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-123" } } });
-
-    await updateSession(makeRequest("/portal"));
-
-    expect(mockAfter).toHaveBeenCalledOnce();
-    const onSaved = vi.fn();
-    const keptAlive = (mockAfter.mock.calls[0]![0] as Promise<void>).then(onSaved);
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(onSaved).not.toHaveBeenCalled();
-    finishWrite({ error: null });
-    await keptAlive;
   });
 
   describe("unauthenticated session on protected route", () => {

@@ -29,7 +29,7 @@ import { reportError } from "@/lib/observability";
 
 function openLogin(search = "") {
   address.search = search;
-  render(<LoginForm shownVersions={null} />);
+  render(<LoginForm supportEmail="help@example.com" shownVersions={null} />);
 }
 
 function logIn() {

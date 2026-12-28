@@ -1,15 +1,24 @@
 import { z } from "zod/v4";
-import type { ParetoClient } from "@repo/db/types";
+import type { DbClient } from "@repo/db/types";
 import { parseReply } from "@repo/db/parse-reply";
 import { ORG_ROLES, type OrgRole } from "@repo/types/auth";
 
-import { organizationKeys } from "../query-keys/organizations";
 import { CACHE_TIERS } from "../query-config";
 import { liveQueryOptions } from "../reads/live-query";
 
+export const organizationKeys = {
+  all: ["organizations"] as const,
+  mine: () => [...organizationKeys.all, "mine"] as const,
+  myInvitation: (code: string) => [...organizationKeys.all, "my-invitation", code] as const,
+  one: (id: string) => [...organizationKeys.all, id] as const,
+  members: (id: string, filters: object) =>
+    [...organizationKeys.one(id), "members", filters] as const,
+  invitations: (id: string) => [...organizationKeys.one(id), "invitations"] as const,
+};
+
 export interface MyOrganization {
   id: string;
-  publicId: string | null;
+  publicId: string;
   name: string;
   updatedAt: string;
   orgRole: OrgRole;
@@ -17,14 +26,14 @@ export interface MyOrganization {
 
 const myOrganizationSchema = z.object({
   id: z.string(),
-  public_id: z.string().nullable(),
+  public_id: z.string(),
   name: z.string(),
   updated_at: z.string(),
   org_role: z.enum(ORG_ROLES),
 });
 
 export function myOrganizationsQueryOptions(
-  client: ParetoClient,
+  client: DbClient,
   { enabled }: { enabled?: boolean } = {},
 ) {
   return liveQueryOptions(client, {
@@ -61,7 +70,7 @@ export type InvitationReading =
   { invitation: MyInvitation } | { refusal: "invitation_closed" | "invitation_for_another" };
 
 export function myInvitationQueryOptions(
-  client: ParetoClient,
+  client: DbClient,
   code: string,
   { enabled }: { enabled?: boolean } = {},
 ) {

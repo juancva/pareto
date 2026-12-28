@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
+import { publicIdOf } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
 
@@ -61,7 +62,7 @@ describe.skipIf(!RUN)("two admins edit the same thing (integration)", () => {
   describe("user profile", () => {
     async function openEditForm(admin: TestUser) {
       const { data, error } = await admin.client.rpc("get_admin_users", {
-        p_search: target.userId,
+        p_search: await publicIdOf(service, "profiles", target.userId),
       });
       if (error) throw new Error(`user lookup failed: ${error.message}`);
       return (data as { data: { updated_at: string }[] }).data[0]?.updated_at;

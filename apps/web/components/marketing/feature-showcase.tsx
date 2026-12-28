@@ -1,8 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { Eye, FileText, Lock, Palette, Shield, UserCog } from "lucide-react";
 
-import { cn } from "@repo/utils";
-
 interface Feature {
   id: string;
   title: string;
@@ -10,7 +8,7 @@ interface Feature {
   icon: LucideIcon;
 }
 
-const DATA: Feature[] = [
+const FEATURES: Feature[] = [
   {
     id: "auth-sessions",
     title: "Auth & sessions",
@@ -48,18 +46,14 @@ const DATA: Feature[] = [
     id: "logging",
     title: "Logging",
     description:
-      "DB-first error and audit logging with logError(), logAudit(), and logIntegration() helpers.",
+      "Errors and audit entries are kept in the database, with the logError() and logAudit() helpers.",
     icon: FileText,
   },
 ];
 
-interface Feature190Props {
-  className?: string;
-}
-
-const Feature190 = ({ className }: Feature190Props) => {
+export function FeatureShowcase() {
   return (
-    <section className={cn("py-20 md:py-24", className)}>
+    <section className="py-20 md:py-24">
       <div className="container">
         <div className="flex flex-col items-center text-center">
           <h2 className="mb-4 text-4xl font-semibold tracking-tight sm:text-5xl">
@@ -72,7 +66,7 @@ const Feature190 = ({ className }: Feature190Props) => {
         </div>
 
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {DATA.map((feature) => (
+          {FEATURES.map((feature) => (
             <div
               key={feature.id}
               className="border-border bg-card flex flex-col gap-4 rounded-lg border p-6"
@@ -90,6 +84,4 @@ const Feature190 = ({ className }: Feature190Props) => {
       </div>
     </section>
   );
-};
-
-export { Feature190 };
+}

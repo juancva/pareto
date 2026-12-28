@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
-import { orgRoleOf, ownOrganizationId, setMembership } from "@/tests/utils/memberships";
+import { orgRoleOf, ownOrganizationId, publicIdOf, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { changeMemberRole, renameOrganization } from "@/tests/utils/versioned-edits";
 import { commitOnceSomeoneWaits, isHoldingItsLocks } from "@/tests/utils/run-sql";
@@ -166,11 +166,14 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
     const { data } = await service
       .from("audit_logs")
       .select("user_id, action, before_data")
-      .eq("entity_id", ana.id)
+      .eq("entity_id", await publicIdOf(service, "profiles", ana.id))
       .in("action", ["organization.member_removed", "organization.member_left"])
       .order("created_at", { ascending: false })
       .limit(2);
-    const before_data = { org_role: "member", org_id: benOrg };
+    const before_data = {
+      org_role: "member",
+      org_id: await publicIdOf(service, "organizations", benOrg),
+    };
     expect(data).toEqual([
       { user_id: ana.id, action: "organization.member_left", before_data },
       { user_id: ben.id, action: "organization.member_removed", before_data },

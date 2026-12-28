@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import { LocalDateTime, RelativeTime } from "@/components/viewer-time";
-import type { AdminUser } from "@/lib/hooks/use-admin-users";
+import type { AdminUser } from "@repo/hooks";
 import { useIsHydrated } from "@/lib/hooks/use-is-hydrated";
 import { getRoleBadgeVariant, getStatusBadgeVariant } from "@/lib/admin/utils";
 

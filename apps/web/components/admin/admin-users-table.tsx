@@ -7,7 +7,7 @@ import type { ColumnDef, SortingState } from "@tanstack/react-table";
 
 import { DataTable } from "@/components/data-table/data-table";
 import { columns as baseColumns } from "@/app/(app)/admin/users/columns";
-import { useAdminUsers, type AdminUser } from "@/lib/hooks/use-admin-users";
+import { useAdminUsers, type AdminUser } from "@repo/hooks";
 import { adminUsersSearchParams, toAdminUsersParams } from "@/app/(app)/admin/users/search-params";
 import { LoadedContent } from "@/components/loaded-content";
 import { EditUserDialog } from "@/components/admin/edit-user-dialog";

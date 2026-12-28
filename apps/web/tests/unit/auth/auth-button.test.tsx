@@ -101,6 +101,6 @@ it("falls back to the email and the standard role when the profile does not load
 it("offers to log in when there is no session", async () => {
   getClaims.mockResolvedValue({ data: null });
   await openPage();
-  expect(screen.getAllByRole("link", { name: "Log in" })[0]).toHaveAttribute("href", "/login");
+  expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/login");
   expect(NavUserMenu).not.toHaveBeenCalled();
 });

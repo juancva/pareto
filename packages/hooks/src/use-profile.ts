@@ -6,8 +6,7 @@ import { AppError, toAppError } from "@repo/db/errors";
 import { parseReply } from "@repo/db/parse-reply";
 import type { ThemePreference } from "@repo/types/auth";
 
-import { profileKeys } from "./query-keys/profile";
-import { profileQueryOptions, profileSchema, toProfile } from "./queries/profile";
+import { profileKeys, profileQueryOptions, profileSchema, toProfile } from "./queries/profile";
 
 function useProfile() {
   return useQuery(profileQueryOptions(createClient()));
@@ -18,7 +17,6 @@ interface UpdateProfileParams {
   firstName?: string;
   lastName?: string;
   avatarUrl?: string | null;
-  timezone?: string | null;
   themePreference?: ThemePreference;
 }
 
@@ -32,17 +30,15 @@ function useProfileChange<Input>(
     mutationKey: [...profileKeys.mine(), change],
     scope: { id: "profile" },
     mutationFn: async (input: Input) => {
-      const { avatarUrl, timezone, ...update } = await toUpdate(input);
+      const { avatarUrl, ...update } = await toUpdate(input);
       const supabase = createClient();
       const { data, error } = await supabase.rpc("update_my_profile", {
         p_expected_updated_at: update.expectedUpdatedAt,
         p_first_name: update.firstName,
         p_last_name: update.lastName,
         p_avatar_url: avatarUrl ?? undefined,
-        p_timezone: timezone ?? undefined,
         p_theme_preference: update.themePreference,
         p_clear_avatar_url: avatarUrl === null,
-        p_clear_timezone: timezone === null,
       });
       if (error) throw toAppError(error);
       return toProfile(parseReply(profileSchema, data, "update_my_profile"), supabase);

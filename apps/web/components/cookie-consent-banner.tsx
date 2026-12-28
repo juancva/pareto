@@ -11,6 +11,7 @@ import {
   subscribeToPreferencesOpened,
 } from "@/lib/consent";
 import { keepFocusOnPress } from "@/lib/keep-focus-on-press";
+import { LEGAL_PAGES, legalPath } from "@/lib/legal/legal-pages";
 
 type OpenChoice = { openedFrom: HTMLElement | null };
 
@@ -64,10 +65,10 @@ export function CookieConsentBanner() {
           <p className="text-card-foreground text-sm">
             We use cookies for analytics to improve your experience.{" "}
             <Link
-              href="/legal/privacy"
+              href={legalPath("privacy")}
               className="text-primary hover:text-primary/80 underline underline-offset-4"
             >
-              Privacy policy
+              {LEGAL_PAGES.privacy.title}
             </Link>
           </p>
           <div className="flex shrink-0 justify-end gap-2" onMouseDown={keepFocusOnPress}>

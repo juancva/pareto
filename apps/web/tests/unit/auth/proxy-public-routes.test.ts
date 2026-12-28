@@ -10,7 +10,7 @@ vi.mock("@/lib/env", () => ({
   },
 }));
 
-import { isPublicRoute } from "@/lib/supabase/proxy";
+import { isPublicRoute } from "@/lib/auth/routes";
 
 describe("isPublicRoute — auth route exact-match (C03 regression)", () => {
   it("exact auth route is public", () => {

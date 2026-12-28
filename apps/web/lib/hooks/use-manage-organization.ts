@@ -1,15 +1,13 @@
 "use client";
 
-import { formatPublicId, type PublicResource } from "@repo/utils";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
 import { callFunction } from "@repo/db/call-function";
 import { toAppError } from "@repo/db/errors";
-import { organizationKeys } from "@repo/hooks";
+import { organizationKeys, type MyOrganization } from "@repo/hooks";
 import type { OrgRole } from "@repo/types/auth";
 import type { InvitePersonValues } from "@repo/validators";
 
-import { usePublicIdOutput } from "@/components/providers/public-id-output-provider";
 import { reportFailure } from "@/lib/errors/report-failure";
 
 async function succeed(request: PromiseLike<{ error: unknown }>): Promise<void> {
@@ -88,21 +86,19 @@ export const useRemoveMember = (organizationId: string, onDone: OnDone<string>) 
     onDone,
   });
 
-export function useSendInvitation(
-  organization: PublicResource,
+export const useSendInvitation = (
+  { publicId }: MyOrganization,
   onDone: OnDone<InvitePersonValues>,
-) {
-  const output = usePublicIdOutput();
-  return useOrganizationChange("invite", {
+) =>
+  useOrganizationChange("invite", {
     mutationFn: ({ email, orgRole }) =>
       callFunction("send-organization-invitation", {
-        organization_id: formatPublicId("org", organization, output),
+        organization_id: publicId,
         email,
         org_role: orgRole,
       }),
     onDone,
   });
-}
 
 export const useWithdrawInvitation = (organizationId: string, onDone: OnDone<string>) =>
   useOrganizationChange("withdraw-invitation", {

@@ -3,7 +3,6 @@ import { useAdminAuditLogs, type AuditLogParams } from "@repo/hooks";
 
 import { AuditLogDetailSheet } from "@/components/admin/audit-log/detail-sheet";
 import { AuditLogRowsTable } from "@/components/admin/audit-log/rows-table";
-import { UnavailableUserId } from "@/components/admin/audit-log/unavailable-user-id";
 import type { useAuditLogFilters } from "@/components/admin/audit-log/use-audit-log-filters";
 import { useEntryDetail } from "@/components/admin/audit-log/use-entry-detail";
 import { CursorPagination } from "@/components/data-table/cursor-pagination";
@@ -37,13 +36,11 @@ export function AuditLogPagedRows({ params, filterState }: AuditLogPagedRowsProp
   const query = useAdminAuditLogs({ ...params, cursor: pages.cursor });
   const { data, isPlaceholderData } = query;
   const { openEntry, sheet } = useEntryDetail(data?.data);
-  const isUserIdUnavailable = data === null && !isPlaceholderData;
 
   return (
     <>
       <LoadedContent name="the audit log" query={query}>
-        {isUserIdUnavailable && <UnavailableUserId onClearFilters={clearFilters} />}
-        {!data && !isUserIdUnavailable && <DataTableSkeleton columnCount={4} />}
+        {!data && <DataTableSkeleton columnCount={4} />}
         {data && (
           <>
             <AuditLogRowsTable

@@ -4,7 +4,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { expect, it, vi } from "vitest";
 
-import { ownOrganizationId, setMembership } from "@/tests/utils/memberships";
+import { ownOrganizationId, publicIdOf, setMembership } from "@/tests/utils/memberships";
 import { commitOnceSomeoneWaits, isHoldingItsLocks, runSqlLocally } from "@/tests/utils/run-sql";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import {
@@ -169,9 +169,9 @@ it.skipIf(!run)(
     expect(colleagueSignup.error).toBeNull();
     const actorId = originalSignup.data.user!.id;
     const colleagueId = colleagueSignup.data.user!.id;
-    const shortId = () =>
+    const publicId = () =>
       runSqlLocally(`SELECT public_id FROM public.profiles WHERE id = '${actorId}'`);
-    const shortIdBefore = shortId();
+    const publicIdBefore = publicId();
     const nextSubject = randomUUID();
     const orgId = await ownOrganizationId(original);
     const path = `${actorId}/${randomUUID()}.webp`;
@@ -305,9 +305,6 @@ it.skipIf(!run)(
           })
         ).error?.code,
       ).toBe("22023");
-      expect((await service.rpc("close_user_sessions", { p_user_id: actorId })).error?.code).toBe(
-        "22023",
-      );
       expect((await replacement.auth.signInWithPassword({ email, password })).error).toBeNull();
       expect((await replacement.rpc("get_my_actor_id")).data).toBe(actorId);
       expect((await replacement.rpc("get_my_profile")).data).toMatchObject({
@@ -315,8 +312,8 @@ it.skipIf(!run)(
         avatar_url: path,
         email,
       });
-      expect(shortIdBefore).toMatch(/^user_/);
-      expect(shortId()).toBe(shortIdBefore);
+      expect(publicIdBefore).toMatch(/^user_/);
+      expect(publicId()).toBe(publicIdBefore);
       expect((await rename(replacement, "After handoff")).error).toBeNull();
       expect(
         (await replacement.storage.from("avatars").list(actorId)).data?.map(({ name }) => name),
@@ -364,7 +361,7 @@ it.skipIf(!run)(
         .from("audit_logs")
         .select("user_id")
         .eq("action", "organization.member_removed")
-        .eq("entity_id", colleagueId)
+        .eq("entity_id", await publicIdOf(service, "profiles", colleagueId))
         .single();
       expect(removal.data).toEqual({ user_id: actorId });
     } finally {

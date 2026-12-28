@@ -24,7 +24,7 @@ beforeEach(() => vi.clearAllMocks());
 
 const RAW_USER = {
   id: "user-111",
-  public_id: null,
+  public_id: "user_7YWHMfk9JZe1LMQ5",
   email: "elena.reyes@example.com",
   first_name: "Elena",
   last_name: null,

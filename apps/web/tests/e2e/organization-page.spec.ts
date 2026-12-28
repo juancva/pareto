@@ -16,7 +16,12 @@ import {
 import { createAdminClient } from "./auth/helpers/supabase-admin";
 import { provisionOAuthFixture, type FixtureHandle } from "./auth/fixtures/oauth-session";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
-import { createOrganization, orgRoleOf, setMembership } from "@/tests/utils/memberships";
+import {
+  createOrganization,
+  orgRoleOf,
+  publicIdOf,
+  setMembership,
+} from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../utils/suite-address";
 
@@ -30,12 +35,16 @@ describe.skipIf(!RUN)("The page of an organization (E2E)", () => {
   let colleague: FixtureHandle;
   let acme: string;
   let northwind: string;
+  let acmePublicId: string;
+  let northwindPublicId: string;
 
   beforeEach(async () => {
     person = await provisionOAuthFixture();
     colleague = await provisionOAuthFixture();
     acme = await createOrganization(admin, "Acme");
     northwind = await createOrganization(admin, "Northwind");
+    acmePublicId = await publicIdOf(admin, "organizations", acme);
+    northwindPublicId = await publicIdOf(admin, "organizations", northwind);
     await open(`${APP_URL}/`);
     for (const cookie of person.cookies) {
       await setCookie({ ...cookie, path: "/", sameSite: "Lax" });
@@ -51,8 +60,7 @@ describe.skipIf(!RUN)("The page of an organization (E2E)", () => {
   const join = (organizationId: string, { userId }: FixtureHandle, role: OrgRole) =>
     setMembership(admin, organizationId, userId, role);
 
-  const openPage = (organizationId: string) =>
-    open(`${APP_URL}/portal/o/${organizationId}/organization`);
+  const openAcme = () => open(`${APP_URL}/portal/o/${acmePublicId}/organization`);
 
   const shows = (selector: string) =>
     expect.poll(() => evalJs(`document.querySelector(${JSON.stringify(selector)})?.innerText`), {
@@ -67,19 +75,19 @@ describe.skipIf(!RUN)("The page of an organization (E2E)", () => {
     async () => {
       await join(acme, person, "owner");
       await join(northwind, person, "member");
-      await openPage(acme);
+      await openAcme();
       await shows(SWITCHER).toContain("Acme\nOwner");
 
-      await newTab(`${APP_URL}/portal/o/${acme}`);
+      await newTab(`${APP_URL}/portal/o/${acmePublicId}`);
       await waitForSelector(SWITCHER);
       await click(SWITCHER);
-      await waitForSelector(`[role=menuitem][href$="${northwind}"]`);
-      await click(`[role=menuitem][href$="${northwind}"]`);
-      await waitForUrlContains(northwind, 20_000);
+      await waitForSelector(`[role=menuitem][href$="${northwindPublicId}"]`);
+      await click(`[role=menuitem][href$="${northwindPublicId}"]`);
+      await waitForUrlContains(northwindPublicId, 20_000);
       await shows(SWITCHER).toContain("Northwind\nMember");
 
       await switchTab("t1");
-      expect(await evalJs("location.pathname")).toBe(`/portal/o/${acme}/organization`);
+      expect(await evalJs("location.pathname")).toBe(`/portal/o/${acmePublicId}/organization`);
       await shows(SWITCHER).toContain("Acme\nOwner");
     },
     E2E_TEST_TIMEOUT_MS,
@@ -90,7 +98,7 @@ describe.skipIf(!RUN)("The page of an organization (E2E)", () => {
     async () => {
       await join(acme, colleague, "owner");
       await join(acme, person, "member");
-      await openPage(acme);
+      await openAcme();
       await shows("main").toContain("(you)");
       await shows("main").not.toContain("Invite a person");
 
@@ -110,7 +118,7 @@ describe.skipIf(!RUN)("The page of an organization (E2E)", () => {
     async () => {
       await join(acme, person, "owner");
       const guest = `guest-${acme}@example.com`;
-      await openPage(acme);
+      await openAcme();
       await shows("main").toContain("Invite a person");
       await clickButton("Invite a person");
       await waitForSelector("[role=dialog] input[type=email]");
@@ -131,7 +139,7 @@ describe.skipIf(!RUN)("The page of an organization (E2E)", () => {
       await waitForUrlContains("/portal/", 20_000);
       await expect
         .poll(() => evalJs("location.pathname"), { timeout: 20_000, interval: 300 })
-        .not.toContain(acme);
+        .not.toContain(acmePublicId);
       expect(await orgRoleOf(admin, acme, person.userId)).toBeNull();
     },
     E2E_TEST_TIMEOUT_MS,

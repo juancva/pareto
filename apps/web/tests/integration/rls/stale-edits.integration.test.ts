@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
-import { orgRoleOf, ownOrganizationId, setMembership } from "@/tests/utils/memberships";
+import { orgRoleOf, ownOrganizationId, publicIdOf, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "@/tests/utils/suite-address";
 import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
@@ -52,7 +52,10 @@ describe.skipIf(!RUN)("a save based on an old version (integration)", () => {
       const { data } = await service
         .from("audit_logs")
         .select("user_id, entity_type, before_data, after_data")
-        .match({ action: "organization.renamed", entity_id: organizationId });
+        .match({
+          action: "organization.renamed",
+          entity_id: await publicIdOf(service, "organizations", organizationId),
+        });
       return data;
     };
 

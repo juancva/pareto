@@ -9,7 +9,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/sonner";
 import { errorText } from "@repo/db/errors";
-import { useAppSettings, useUpsertAppSetting } from "@/lib/hooks/use-app-settings";
+import { useAppSettings } from "@repo/hooks";
+import { useUpsertAppSetting } from "@/lib/hooks/use-app-settings";
 import { AUTH_MAGIC_LINK_KEY, parseBooleanSetting } from "@/lib/settings/flags";
 
 function useMagicLinkSetting() {
@@ -24,8 +25,6 @@ function useMagicLinkSetting() {
       {
         key: AUTH_MAGIC_LINK_KEY,
         value,
-        valueType: "boolean",
-        isPublic: true,
         expectedUpdatedAt: setting?.updatedAt,
       },
       {

@@ -1,5 +1,5 @@
 import { UPLOAD_MAX_RETRIES, UPLOAD_RETRY_DELAYS_MS } from "./constants";
-import { extractStatusCode } from "./log-storage-operation";
+import { extractStatusCode } from "./extract-status-code";
 import { withUploadTimeout } from "./timeout";
 import { defaultShouldRetryUpload, withRetry } from "./with-retry";
 

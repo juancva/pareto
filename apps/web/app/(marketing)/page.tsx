@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 
-import { CtaSection, FeatureShowcase, HeroMain } from "@/components/marketing";
+import { CtaSection } from "@/components/marketing/cta-section";
+import { FeatureShowcase } from "@/components/marketing/feature-showcase";
+import { Hero } from "@/components/marketing/hero";
 
 const TITLE = "Pareto: start secure, ship quality, move fast";
 const DESCRIPTION =
@@ -23,19 +25,9 @@ export const metadata: Metadata = {
 export default function Home() {
   return (
     <>
-      <HeroMain />
+      <Hero />
       <FeatureShowcase />
-      <CtaSection
-        heading="Fork Pareto and ship your idea"
-        description="A production-ready Next.js + Supabase base where best practices are baked in, not bolted on. Fork it, customize it, and ship without gluing auth and admin from scratch."
-        buttons={[
-          {
-            text: "View on GitHub",
-            href: "https://github.com/juancva/pareto",
-            variant: "default",
-          },
-        ]}
-      />
+      <CtaSection />
     </>
   );
 }

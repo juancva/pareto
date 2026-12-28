@@ -4,7 +4,11 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/supabase/config.toml"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/supabase/config.toml",
+        "$TURBO_ROOT$/supabase/functions/_shared/storage-constants.ts"
+      ],
       "env": ["VERCEL_ENV", "POSTHOG_API_KEY", "POSTHOG_PROJECT_ID"],
       "passThroughEnv": ["SUPABASE_SERVICE_ROLE_KEY"],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"]
@@ -36,7 +40,7 @@
     },
     "test": {
       "dependsOn": ["workspace-sources"],
-      "outputs": ["coverage/**"]
+      "outputs": []
     },
     "@repo/web#test": {
       "dependsOn": ["workspace-sources"],
@@ -52,12 +56,12 @@
         "$TURBO_ROOT$/supabase/functions/**",
         "$TURBO_ROOT$/supabase/migrations/**"
       ],
-      "outputs": ["coverage/**"]
+      "outputs": []
     },
     "@repo/storage#test": {
       "dependsOn": ["workspace-sources"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/supabase/functions/_shared/storage-constants.ts"],
-      "outputs": ["coverage/**"]
+      "outputs": []
     },
     "test:integration": {
       "cache": false,

@@ -1,17 +1,21 @@
 import { z } from "zod/v4";
-import type { ParetoClient } from "@repo/db/types";
+import type { DbClient } from "@repo/db/types";
 import { parseReply } from "@repo/db/parse-reply";
 import { getPublicStorageUrl, STORAGE_BUCKETS } from "@repo/db/storage";
 import { APP_ROLES, type AppRole } from "@repo/types/auth";
 
-import { adminUsersKeys } from "../query-keys/admin";
 import { CACHE_TIERS } from "../query-config";
 import { liveQueryOptions } from "../reads/live-query";
 import { offsetPageOf } from "./page-schemas";
 
+export const adminUsersKeys = {
+  all: ["admin", "users"] as const,
+  list: (filters: object) => [...adminUsersKeys.all, filters] as const,
+};
+
 const adminUserSchema = z.object({
   id: z.string(),
-  public_id: z.string().nullable(),
+  public_id: z.string(),
   email: z.string(),
   first_name: z.string().nullable(),
   last_name: z.string().nullable(),
@@ -36,7 +40,7 @@ export const userStatusChangeSchema = z.object({
 
 export interface AdminUser {
   id: string;
-  publicId: string | null;
+  publicId: string;
   email: string;
   firstName: string | null;
   lastName: string | null;
@@ -68,7 +72,7 @@ export interface AdminUsersParams {
   sortDir?: string | null;
 }
 
-function toAdminUser(raw: z.infer<typeof adminUserSchema>, client: ParetoClient): AdminUser {
+function toAdminUser(raw: z.infer<typeof adminUserSchema>, client: DbClient): AdminUser {
   return {
     id: raw.id,
     publicId: raw.public_id,
@@ -98,16 +102,18 @@ const toArgs = ({ page, pageSize, search, role, status, sortBy, sortDir }: Admin
   p_sort_dir: sortDir ?? "desc",
 });
 
-export function adminUsersQueryOptions(client: ParetoClient, params?: AdminUsersParams) {
-  const filters = {
-    page: params?.page ?? 1,
-    pageSize: params?.pageSize ?? 10,
-    search: params?.search ?? "",
-    role: params?.role ?? null,
-    status: params?.status ?? null,
-    sortBy: params?.sortBy ?? null,
-    sortDir: params?.sortDir ?? null,
-  };
+const FIRST_USERS = {
+  page: 1,
+  pageSize: 10,
+  search: "",
+  role: null,
+  status: null,
+  sortBy: null,
+  sortDir: null,
+};
+
+export function adminUsersQueryOptions(client: DbClient, params?: AdminUsersParams) {
+  const filters = { ...FIRST_USERS, ...params };
 
   return liveQueryOptions(client, {
     read: "get_admin_users",

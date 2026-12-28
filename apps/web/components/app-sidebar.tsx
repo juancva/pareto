@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, type ComponentProps } from "react";
+import { useCallback, type ComponentProps, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Building2Icon, HomeIcon, UsersIcon, ScrollTextIcon, SettingsIcon } from "lucide-react";
-import { ParetoLogo } from "@/components/pareto-logo";
+import { AppLogo } from "@/components/app-logo";
 
 import {
   Sidebar,
@@ -19,13 +19,11 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { usePublicIdOutput } from "@/components/providers/public-id-output-provider";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NavItem, type NavLink } from "@/components/nav-item";
 import { NavUser } from "@/components/nav-user";
 import { OrganizationSwitcher } from "@/components/organizations/organization-switcher";
 import { useProfile } from "@repo/hooks";
-import { MARKETING_LOGO } from "@/lib/marketing/site-config";
 import { ADMIN_ROUTES, organizationPageOf, organizationRoot } from "@/lib/routes";
 import { useNavState } from "@/lib/hooks/use-nav-state";
 import { useOpenOrganization } from "@/lib/hooks/use-open-organization";
@@ -47,11 +45,10 @@ export function AppSidebar({ appName, ...props }: AppSidebarProps) {
   const showAdminSection = profile?.appRole === "admin" && isOnAdmin;
   const { setOpenMobile } = useSidebar();
   const { current } = useOpenOrganization();
-  const output = usePublicIdOutput();
   const mainItems = [
     {
       title: "Dashboard",
-      url: current ? organizationRoot(current, output) : dashboardUrl,
+      url: current ? organizationRoot(current.publicId) : dashboardUrl,
       isActive: pathname === dashboardUrl,
       icon: HomeIcon,
     },
@@ -59,7 +56,7 @@ export function AppSidebar({ appName, ...props }: AppSidebarProps) {
   if (current) {
     mainItems.push({
       title: "Organization",
-      url: organizationPageOf(organizationRoot(current, output)),
+      url: organizationPageOf(organizationRoot(current.publicId)),
       isActive: pathname === organizationPageOf(dashboardUrl),
       icon: Building2Icon,
     });
@@ -79,38 +76,39 @@ export function AppSidebar({ appName, ...props }: AppSidebarProps) {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>Main</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {mainItems.map((item) => (
-                <NavItem key={item.title} {...item} onNavigate={closeMobileSidebar} />
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        <NavSection label="Main">
+          {mainItems.map((item) => (
+            <NavItem key={item.title} {...item} onNavigate={closeMobileSidebar} />
+          ))}
+        </NavSection>
         {showAdminSection && (
-          <SidebarGroup>
-            <SidebarGroupLabel>Admin</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {adminItems.map((item) => (
-                  <NavItem
-                    key={item.title}
-                    {...item}
-                    isActive={pathname.startsWith(item.url)}
-                    onNavigate={closeMobileSidebar}
-                  />
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
+          <NavSection label="Admin">
+            {adminItems.map((item) => (
+              <NavItem
+                key={item.title}
+                {...item}
+                isActive={pathname.startsWith(item.url)}
+                onNavigate={closeMobileSidebar}
+              />
+            ))}
+          </NavSection>
         )}
       </SidebarContent>
       <SidebarFooter>
         <NavUser />
       </SidebarFooter>
     </Sidebar>
+  );
+}
+
+function NavSection({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <SidebarGroup>
+      <SidebarGroupLabel>{label}</SidebarGroupLabel>
+      <SidebarGroupContent>
+        <SidebarMenu>{children}</SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
   );
 }
 
@@ -125,8 +123,8 @@ function SidebarTop({ appName, onNavigate }: { appName: string; onNavigate: () =
 
   return (
     <SidebarMenuButton asChild className="data-[slot=sidebar-menu-button]:p-1.5!">
-      <Link href={MARKETING_LOGO.url} onClick={onNavigate}>
-        <ParetoLogo className="size-5!" />
+      <Link href="/" onClick={onNavigate}>
+        <AppLogo className="size-5!" />
         <span className="text-base font-semibold">{appName}</span>
       </Link>
     </SidebarMenuButton>

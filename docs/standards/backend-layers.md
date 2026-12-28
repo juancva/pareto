@@ -50,8 +50,6 @@ A Server Action is a public endpoint. Its first step, before it reads the input,
 
 - Take CORS headers from `corsHeaders(origin)` in `supabase/functions/_shared/cors.ts`. It answers only an exact match with `ALLOWED_ORIGINS`, and the function does not start when that list is empty, unless `ENV` is `development`.
 - Create a client that carries the caller's session inside the request, never at module level, or sessions leak between users.
-- Edge Functions run on Deno and cannot import from `apps/web`, so three things exist twice. Change both in the same branch, and keep the signature and the security properties equal:
-  - `apps/web/lib/security/rate-limit.ts` and `supabase/functions/_shared/rate-limit.ts`. The count lives in one instance and resets when it restarts: for a paid call or a code that can be guessed, count in Postgres.
-  - The storage constants. A test in `packages/storage` compares them.
-  - `packages/utils/src/public-id.ts` and `supabase/functions/_shared/public-id.ts`. The Deno one also takes an uppercase bare UUID, and it alone knows `file_` and `invite_`.
+- Edge Functions run on Deno and cannot import from `apps/web`, so the rate limiter exists twice: `apps/web/lib/security/rate-limit.ts` and `supabase/functions/_shared/rate-limit.ts`. Change both in the same branch, and keep the signature and the security properties equal. The count lives in one instance and resets when it restarts: for a paid call or a code that can be guessed, count in Postgres.
+- A constant that both sides need lives in `supabase/functions/_shared/`, without imports, and the package reads it from there (`storage-constants.ts`).
 - The address of the caller is different on each side, because each host writes its own header and a caller can invent any other. `getClientIp()` trusts only `x-forwarded-for`, which Vercel overwrites. `rateLimitKeyFromRequest()` trusts only `cf-connecting-ip`, which Cloudflare writes in front of Supabase. On another host, change the header first. The local stack has no Cloudflare, so a local call to `resend-webhook` answers 400 unless you send that header.

@@ -1,5 +1,5 @@
 import { expect, expectTypeOf, it, vi } from "vitest";
-import type { ParetoClient } from "@repo/db/types";
+import type { DbClient } from "@repo/db/types";
 
 import { readForServerPage } from "../src/index";
 
@@ -15,7 +15,7 @@ it("reads a public setting or a legal page, and refuses any other function by ty
     ["get_public_app_settings"],
   ]);
 
-  const refused = (typed: ParetoClient) => [
+  const refused = (typed: DbClient) => [
     // @ts-expect-error a signed-in read belongs in a browser query
     readForServerPage(typed, "get_admin_users"),
     // @ts-expect-error a gate feeds no page

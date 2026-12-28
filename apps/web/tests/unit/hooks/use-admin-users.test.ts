@@ -40,12 +40,11 @@ vi.mock("@/lib/observability", () => ({
 vi.mock("@/lib/admin/server-actions", () => ({}));
 
 import {
-  useAdminUsers,
   useUpdateUserRole,
   useDeactivateUser,
   useReactivateUser,
 } from "@/lib/hooks/use-admin-users";
-import { adminUsersKeys } from "@repo/hooks";
+import { adminUsersKeys, useAdminUsers } from "@repo/hooks";
 
 function makeWrapper() {
   const queryClient = new QueryClient({
@@ -63,7 +62,7 @@ const ADMIN_PARAMS = { page: 1, pageSize: 10, search: "", role: null, status: nu
 
 const RAW_USER = {
   id: "user-111",
-  public_id: null,
+  public_id: "user_7YWHMfk9JZe1LMQ5",
   email: "elena.reyes@example.com",
   first_name: "Elena",
   last_name: "Reyes",

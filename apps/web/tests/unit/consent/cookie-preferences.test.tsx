@@ -23,7 +23,7 @@ vi.mock("@/lib/observability/environment", () => ({
 }));
 
 import { CookieConsentBanner } from "@/components/cookie-consent-banner";
-import { Footer } from "@/components/marketing";
+import { Footer } from "@/components/marketing/footer";
 import { PostHogProvider } from "@/components/providers/posthog-provider";
 import { getConsentStatus } from "@/lib/consent";
 
@@ -36,7 +36,7 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
   render(
     <PostHogProvider>
-      <Footer copyright="Acme" legalLinks={[]} />
+      <Footer appName="Acme" />
       <CookieConsentBanner />
     </PostHogProvider>,
   );

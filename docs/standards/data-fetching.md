@@ -20,8 +20,10 @@ Client code uses the hook. A Server Component that prefetches uses the factory. 
 Copy `packages/hooks/src/queries/admin-users.ts`. In short:
 
 ```ts
-export function adminUsersQueryOptions(client: ParetoClient, params?: AdminUsersParams) {
-  const filters = { page: params?.page ?? 1, pageSize: params?.pageSize ?? 10 };
+const FIRST_USERS = { page: 1, pageSize: 10 };
+
+export function adminUsersQueryOptions(client: DbClient, params?: AdminUsersParams) {
+  const filters = { ...FIRST_USERS, ...params };
   return liveQueryOptions(client, {
     read: "get_admin_users",
     args: { p_page: filters.page, p_page_size: filters.pageSize },
@@ -35,7 +37,7 @@ export function adminUsersQueryOptions(client: ParetoClient, params?: AdminUsers
 
 - `liveQueryOptions` accepts only the name of a read, and that name tells `LiveUpdates` which tables the query uses. That is all a query needs to stay live ([supabase-rpc-rls.md](supabase-rpc-rls.md) section 6).
 - Every param default lives inside the factory: page, page size, search, sort and filters. With a default in the page or the hook, the server and the browser build different keys, the prefetch is wasted and the user sees a skeleton flash.
-- The client comes in as a `ParetoClient` argument. A factory has no `"use client"`, no `next/headers` and no import of a client bound to cookies, or the server and the browser cannot share it.
+- The client comes in as a `DbClient` argument. A factory has no `"use client"`, no `next/headers` and no import of a client bound to cookies, or the server and the browser cannot share it.
 - An RPC that returns `Json` goes through `parseReply(schema, data, "rpc_name")`, never through `as`. The schema lives in the factory and the row type is its `z.infer`. A bad reply becomes an `unexpected` error that names the fields, not their values. An RPC that returns a table already has generated types: do not parse it.
 - The mapper turns snake_case into camelCase and a stored avatar path into its public URL with `getPublicStorageUrl()`, so no component builds a storage URL. A file in a private bucket stays a path, and its consumer asks for a signed URL when it needs one, because signed URLs expire inside the cache.
 - `enabled: false` pauses a query and its updates. It reads again when it resumes.
@@ -44,7 +46,7 @@ Lint rejects a query call that changes what the factory returns, also with `sele
 
 ## Query keys
 
-Keys live in `packages/hooks/src/query-keys/`, as an object of functions. Never write a key inline.
+Keys live beside their factory, in `packages/hooks/src/queries/<entity>.ts`, as one object. Never write a key inline.
 
 - The order is scope, resource and then the filters, as one object at the end.
 - The key of an organization's data starts with `organizationKeys.one(organizationId)`: that prefix is what gets cleared when the person loses access.
@@ -91,8 +93,8 @@ Never read `cookies()`, `headers()`, `draftMode()` or the client bound to cookie
 
 ## New entity
 
-1. Keys in `packages/hooks/src/query-keys/`, factory in `queries/`, hook in `use-<entity>.ts`.
-2. Export the three from `packages/hooks/src/index.ts`.
+1. Keys and factory in `packages/hooks/src/queries/<entity>.ts`, hook in `use-<entity>.ts`.
+2. Export both from `packages/hooks/src/index.ts`.
 3. For a hybrid page, `search-params.ts` and the prefetch with the same factory.
 
 ## Exceptions

@@ -4,7 +4,7 @@ import { act, render, screen } from "@testing-library/react";
 
 import { columns } from "@/app/(app)/admin/users/columns";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import type { AdminUser } from "@/lib/hooks/use-admin-users";
+import type { AdminUser } from "@repo/hooks";
 
 vi.stubGlobal(
   "ResizeObserver",

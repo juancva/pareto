@@ -20,10 +20,6 @@ vi.mock("@/components/rich-text-editor", () => ({
     }),
 }));
 
-vi.mock("@/components/last-updated-caption", () => ({
-  LastUpdatedCaption: () => React.createElement("span", { "data-testid": "caption" }),
-}));
-
 const { toastSuccess, toastError } = vi.hoisted(() => ({
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
@@ -56,9 +52,18 @@ describe("LegalPageEditor", () => {
   it("names the link after the published page it opens, which is not the draft", () => {
     render(<LegalPageEditor {...baseProps} onSave={vi.fn()} />);
     expect(screen.getByRole("link")).toHaveAccessibleName(
-      "View published page: Terms of Service (opens in new tab)",
+      "View published page: Terms of service (opens in new tab)",
     );
     expect(screen.getByRole("link")).toHaveAttribute("href", "/legal/terms");
+  });
+
+  it("says when the page was last saved, or that it never was", () => {
+    const { rerender } = render(<LegalPageEditor {...baseProps} onSave={vi.fn()} />);
+    expect(
+      screen.getByText(/^Last updated on (Apr 30|May \d), 2026, \d+:\d\d/),
+    ).toBeInTheDocument();
+    rerender(<LegalPageEditor {...baseProps} updatedAt={null} onSave={vi.fn()} />);
+    expect(screen.getByText("Not yet saved.")).toBeInTheDocument();
   });
 
   it("calls onSave exactly once on rapid double-click (savingRef guard)", async () => {

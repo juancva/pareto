@@ -2,14 +2,12 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { mockRequireAuth, mockRequireActive, mockRequireAdmin, mockLogError, mockRevalidatePath } =
-  vi.hoisted(() => ({
-    mockRequireAuth: vi.fn(),
-    mockRequireActive: vi.fn(),
-    mockRequireAdmin: vi.fn(),
-    mockLogError: vi.fn(),
-    mockRevalidatePath: vi.fn(),
-  }));
+const { mockRequireAuth, mockRequireActive, mockRequireAdmin, mockLogError } = vi.hoisted(() => ({
+  mockRequireAuth: vi.fn(),
+  mockRequireActive: vi.fn(),
+  mockRequireAdmin: vi.fn(),
+  mockLogError: vi.fn(),
+}));
 
 vi.mock("@/lib/auth/action-guards", () => ({
   requireAuthAction: mockRequireAuth,
@@ -19,10 +17,6 @@ vi.mock("@/lib/auth/action-guards", () => ({
 
 vi.mock("@/lib/logging", () => ({
   logError: mockLogError,
-}));
-
-vi.mock("next/cache", () => ({
-  revalidatePath: mockRevalidatePath,
 }));
 
 import { withAction } from "@/lib/actions/with-action";
@@ -70,17 +64,6 @@ describe("withAction - happy path", () => {
     expect(result.error).toBeNull();
     expect(result.data).toEqual({ x: 1 });
   });
-
-  it("calls revalidatePath when path provided", async () => {
-    await withAction("test", { revalidate: "/admin" }, async () => "ok");
-    expect(mockRevalidatePath).toHaveBeenCalledWith("/admin");
-    expect(mockRevalidatePath).toHaveBeenCalledTimes(1);
-  });
-
-  it("calls revalidatePath multiple times when array provided", async () => {
-    await withAction("test", { revalidate: ["/a", "/b", "/c"] }, async () => "ok");
-    expect(mockRevalidatePath).toHaveBeenCalledTimes(3);
-  });
 });
 
 describe("withAction - error mapping", () => {
@@ -116,23 +99,7 @@ describe("withAction - error mapping", () => {
     expect(result).toEqual({ data: null, error: { code: "invalid_input" } });
   });
 
-  it("does NOT call revalidatePath on error", async () => {
-    await withAction("test", { revalidate: "/x" }, async () => {
-      throw new Error("boom");
-    });
-    expect(mockRevalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("maps 40001 to conflict regardless of message content (confirm_user_file path)", async () => {
-    const result = await withAction("test", {}, async () => {
-      throw Object.assign(new Error("File already confirmed for a different entity"), {
-        code: "40001",
-      });
-    });
-    expect(result.error?.code).toBe("conflict");
-  });
-
-  it("maps 40001 to conflict even when message contains concurrent_modification (upsert_legal_page path)", async () => {
+  it("turns an edit of a stale version into a conflict", async () => {
     const result = await withAction("test", {}, async () => {
       throw Object.assign(new Error("concurrent_modification: row updated by another session"), {
         code: "40001",

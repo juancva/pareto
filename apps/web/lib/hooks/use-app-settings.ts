@@ -6,18 +6,13 @@ import { reportFailure } from "@/lib/errors/report-failure";
 import { appSettingsKeys } from "@repo/hooks";
 import { upsertAppSettingAction } from "@/lib/actions/app-settings";
 
-export { useAppSettings } from "@repo/hooks";
-
-export interface UpsertAppSettingParams {
+interface UpsertAppSettingParams {
   key: string;
   value: unknown;
-  description?: string;
-  valueType?: "string" | "integer" | "boolean" | "json";
-  isPublic?: boolean;
   expectedUpdatedAt?: string;
 }
 
-function useUpsertAppSetting() {
+export function useUpsertAppSetting() {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -35,5 +30,3 @@ function useUpsertAppSetting() {
     onError: (err) => reportFailure("app-settings.upsert", err),
   });
 }
-
-export { useUpsertAppSetting };

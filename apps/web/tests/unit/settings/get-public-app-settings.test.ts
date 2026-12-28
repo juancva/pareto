@@ -49,29 +49,19 @@ beforeEach(() => {
 import { FALLBACK_APP_NAME, getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
 
 const MOCK_SETTINGS = [
-  { key: "app_name", value: "Pareto", is_public: true },
+  { key: "app_name", value: "Acme", is_public: true },
   { key: "support_email", value: "hello@pareto.dev", is_public: true },
 ];
 
 describe("getPublicAppSettings", () => {
   describe("happy path", () => {
-    it("returns raw settings array and extracts supportEmail + appName", async () => {
+    it("reads the app name and the support email", async () => {
       mockRpc.mockResolvedValue({ data: MOCK_SETTINGS, error: null });
 
       const result = await getPublicAppSettings();
 
-      expect(result.raw).toEqual(MOCK_SETTINGS);
       expect(result.supportEmail).toBe("hello@pareto.dev");
-      expect(result.appName).toBe("Pareto");
-    });
-
-    it("returns the full raw array from the RPC", async () => {
-      mockRpc.mockResolvedValue({ data: MOCK_SETTINGS, error: null });
-
-      const result = await getPublicAppSettings();
-
-      expect(result.raw).toHaveLength(2);
-      expect(result.raw[0]).toEqual(expect.objectContaining({ key: "app_name" }));
+      expect(result.appName).toBe("Acme");
     });
   });
 
@@ -89,7 +79,7 @@ describe("getPublicAppSettings", () => {
 
     it("falls back to default support email when support_email row is absent", async () => {
       mockRpc.mockResolvedValue({
-        data: [{ key: "app_name", value: "Pareto", is_public: true }],
+        data: [{ key: "app_name", value: "Acme", is_public: true }],
         error: null,
       });
 
@@ -165,7 +155,6 @@ describe("getPublicAppSettings", () => {
 
       const result = await getPublicAppSettings();
 
-      expect(result.raw).toEqual([]);
       expect(result.supportEmail).toBe("support@example.com");
       expect(result.appName).toBe(FALLBACK_APP_NAME);
     });
@@ -182,12 +171,12 @@ describe("getPublicAppSettings", () => {
       );
     });
 
-    it("returns empty raw array when data is null without an error field", async () => {
+    it("uses the fallback name when data is null without an error field", async () => {
       mockRpc.mockResolvedValue({ data: null, error: null });
 
       const result = await getPublicAppSettings();
 
-      expect(result.raw).toEqual([]);
+      expect(result.appName).toBe(FALLBACK_APP_NAME);
     });
   });
 
@@ -196,9 +185,9 @@ describe("getPublicAppSettings", () => {
       mockRpc.mockResolvedValueOnce({ data: null, error: { message: "timeout", code: "57014" } });
       mockRpc.mockResolvedValue({ data: MOCK_SETTINGS, error: null });
 
-      expect((await getPublicAppSettings()).raw).toEqual([]);
+      expect((await getPublicAppSettings()).appName).toBe(FALLBACK_APP_NAME);
       letTimePass(TEN_SECONDS);
-      expect((await getPublicAppSettings()).raw).toEqual(MOCK_SETTINGS);
+      expect((await getPublicAppSettings()).appName).toBe("Acme");
       await getPublicAppSettings();
 
       expect(mockRpc).toHaveBeenCalledTimes(2);
@@ -209,7 +198,7 @@ describe("getPublicAppSettings", () => {
 
       await getPublicAppSettings();
       letTimePass(TEN_SECONDS - 1);
-      expect((await getPublicAppSettings()).raw).toEqual([]);
+      expect((await getPublicAppSettings()).appName).toBe(FALLBACK_APP_NAME);
 
       expect(mockRpc).toHaveBeenCalledOnce();
       expect(mockLogError).toHaveBeenCalledOnce();

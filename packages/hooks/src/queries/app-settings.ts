@@ -1,9 +1,12 @@
-import type { ParetoClient } from "@repo/db/types";
+import type { DbClient } from "@repo/db/types";
 import type { Json } from "@repo/types";
 
-import { appSettingsKeys } from "../query-keys/app-settings";
 import { CACHE_TIERS } from "../query-config";
 import { liveQueryOptions } from "../reads/live-query";
+
+export const appSettingsKeys = {
+  all: ["app-settings"] as const,
+};
 
 export interface AppSetting {
   key: string;
@@ -12,7 +15,7 @@ export interface AppSetting {
   updatedAt: string;
 }
 
-export function appSettingsQueryOptions(client: ParetoClient) {
+export function appSettingsQueryOptions(client: DbClient) {
   return liveQueryOptions(client, {
     read: "get_app_settings",
     queryKey: appSettingsKeys.all,

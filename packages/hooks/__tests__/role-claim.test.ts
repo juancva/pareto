@@ -95,7 +95,6 @@ describe("the App Role in the session, after a notice about profiles", () => {
     first_name: null,
     last_name: null,
     avatar_url: null,
-    timezone: null,
     theme_preference: "light",
     app_role: appRole,
     is_active: true,

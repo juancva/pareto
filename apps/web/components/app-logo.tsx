@@ -1,6 +1,6 @@
 import { cn } from "@repo/utils";
 
-export function ParetoLogo({ className }: { className?: string }) {
+export function AppLogo({ className }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 78 90"

@@ -6,14 +6,13 @@ import {
   organizationInvitationsQueryOptions,
   organizationMembersQueryOptions,
 } from "@repo/hooks";
-import { findNamed } from "@repo/utils";
 
 import { OrganizationPage } from "@/components/organizations/organization-page";
 import { requireActiveUser } from "@/lib/auth/guards";
 import { getQueryClient } from "@/lib/get-query-client";
 import { managesOrganization } from "@/lib/organizations/org-roles";
 import { notFound } from "next/navigation";
-import { parseOrganizationId } from "@/lib/routes";
+import { isOrganizationId } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/server";
 import { membersSearchParams, toMembersParams } from "./search-params";
 
@@ -35,15 +34,17 @@ interface PageProps {
 
 export default async function Page({ params, searchParams }: PageProps) {
   const { profile } = await requireActiveUser();
-  const selector = parseOrganizationId((await params).organizationId);
-  if (!selector) notFound();
+  const { organizationId } = await params;
+  if (!isOrganizationId(organizationId)) notFound();
   const members = toMembersParams(await loadSearchParams(searchParams));
 
   const supabase = await createClient();
   const queryClient = getQueryClient();
   const mine = myOrganizationsQueryOptions(supabase);
   await queryClient.prefetchQuery(mine);
-  const organization = findNamed(queryClient.getQueryData(mine.queryKey), selector);
+  const organization = queryClient
+    .getQueryData(mine.queryKey)
+    ?.find(({ publicId }) => publicId === organizationId);
   if (organization) {
     await Promise.all([
       queryClient.prefetchQuery(
@@ -56,7 +57,7 @@ export default async function Page({ params, searchParams }: PageProps) {
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <OrganizationPage selector={selector} viewerId={profile.id} />
+      <OrganizationPage publicId={organizationId} viewerId={profile.id} />
     </HydrationBoundary>
   );
 }

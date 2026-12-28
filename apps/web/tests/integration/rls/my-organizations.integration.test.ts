@@ -205,7 +205,6 @@ describe.skipIf(!RUN)("the organizations of a person (integration)", () => {
   it.each([
     ["a new name", { first_name: "Benedict" }],
     ["a new photo", { avatar_url: "ben/photo.webp" }],
-    ["a new time zone", { timezone: "America/Bogota" }],
   ])("tells the colleagues of a person, and nobody else, about %s", async (_change, values) => {
     const save = () => service.from("profiles").update(values).eq("id", idOf("ben"));
     expect(await toldBy(save)).toEqual(["ana", "ben"]);

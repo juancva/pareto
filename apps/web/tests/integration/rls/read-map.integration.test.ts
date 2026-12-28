@@ -204,6 +204,7 @@ describe.skipIf(!RUN)("the read map (integration)", () => {
       claims = Buffer.from(data.session!.access_token.split(".")[1]!, "base64url").toString();
       args = {
         check_user_consent: "'privacy_policy', '1'",
+        find_my_organization: "'org_1111111111111111'",
         get_legal_page: "'terms'",
         get_my_invitation: `'${invitation.data.code}'`,
         get_organization_invitations: organization,

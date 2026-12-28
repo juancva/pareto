@@ -2,17 +2,14 @@
 
 import { useState } from "react";
 import { useLegalDraft } from "@/components/admin/legal-drafts-provider";
-import type { LegalPageInput } from "@/lib/hooks/use-save-legal-page";
+import type { LegalSlug } from "@/lib/legal/legal-pages";
 
 interface LegalPageVersion {
   content: string;
   updatedAt: string | null;
 }
 
-export function useLegalPageDraft(
-  slug: LegalPageInput["slug"],
-  { content, updatedAt }: LegalPageVersion,
-) {
+export function useLegalPageDraft(slug: LegalSlug, { content, updatedAt }: LegalPageVersion) {
   const { draft, updateDraft } = useLegalDraft(slug);
   const [loaded, setLoaded] = useState({ content, updatedAt, revision: 0 });
   const [seenUpdatedAt, setSeenUpdatedAt] = useState(updatedAt);

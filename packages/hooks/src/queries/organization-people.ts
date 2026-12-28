@@ -1,12 +1,12 @@
 import { z } from "zod/v4";
-import type { ParetoClient } from "@repo/db/types";
+import type { DbClient } from "@repo/db/types";
 import { parseReply } from "@repo/db/parse-reply";
 import { getPublicStorageUrl, STORAGE_BUCKETS } from "@repo/db/storage";
 import { ORG_ROLES, type OrgRole } from "@repo/types/auth";
 
-import { organizationKeys } from "../query-keys/organizations";
 import { CACHE_TIERS } from "../query-config";
 import { liveQueryOptions } from "../reads/live-query";
+import { organizationKeys } from "./organizations";
 import { offsetPageOf } from "./page-schemas";
 
 const memberPageSchema = offsetPageOf(
@@ -36,7 +36,7 @@ export interface OrganizationMembersParams {
 }
 
 export function organizationMembersQueryOptions(
-  client: ParetoClient,
+  client: DbClient,
   organizationId: string,
   { page, pageSize, search }: OrganizationMembersParams,
 ) {
@@ -81,7 +81,7 @@ export interface PendingInvitation {
   isUsable: boolean;
 }
 
-export function organizationInvitationsQueryOptions(client: ParetoClient, organizationId: string) {
+export function organizationInvitationsQueryOptions(client: DbClient, organizationId: string) {
   return liveQueryOptions(client, {
     read: "get_organization_invitations",
     args: { p_org_id: organizationId },

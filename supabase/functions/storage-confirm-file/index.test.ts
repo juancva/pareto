@@ -61,8 +61,6 @@ Deno.test({
   },
 });
 
-const ENTITY = { entityType: "documents", entityId: USER_ID };
-
 Deno.test({
   name: "a malformed file id gets the same answer as an id that does not exist",
   sanitizeOps: false,
@@ -76,8 +74,8 @@ Deno.test({
           Response.json({ code: "P0002", message: "missing" }, { status: 404 }),
       },
       async () => {
-        const malformed = await handler(signedInRequest({ ...ENTITY, fileId: "not-a-uuid" }));
-        const missing = await handler(signedInRequest({ ...ENTITY, fileId: FILE_ID }));
+        const malformed = await handler(signedInRequest({ fileId: "not-a-uuid" }));
+        const missing = await handler(signedInRequest({ fileId: FILE_ID }));
 
         assertEquals(malformed.status, 404);
         assertEquals(missing.status, 404);
@@ -101,7 +99,7 @@ Deno.test({
         "/rest/v1/rpc/log_event": () => Response.json(null),
       },
       async (requests, backgroundWork) => {
-        const res = await handler(signedInRequest({ ...ENTITY, fileId: FILE_ID }));
+        const res = await handler(signedInRequest({ fileId: FILE_ID }));
         await backgroundWork();
 
         assertEquals(res.status, 200);
@@ -128,7 +126,7 @@ Deno.test({
           Response.json({ code: "55000", message: "missing" }, { status: 500 }),
       },
       async () => {
-        const res = await handler(signedInRequest({ ...ENTITY, fileId: FILE_ID }));
+        const res = await handler(signedInRequest({ fileId: FILE_ID }));
         assertEquals(res.status, 409);
         assertEquals((await res.json()).error.code, "upload_incomplete");
       },

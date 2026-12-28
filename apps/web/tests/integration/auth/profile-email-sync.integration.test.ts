@@ -27,6 +27,12 @@ describe.skipIf(!RUN)("profile email follows auth.users (integration)", () => {
     expect(error).toBeNull();
   };
 
+  const closeSessions = () =>
+    service.rpc("close_supabase_login_sessions", {
+      p_user_id: userId,
+      p_expected_subject: userId,
+    });
+
   const signIn = () =>
     newClient(process.env.SUPABASE_PUBLISHABLE_KEY).auth.signInWithPassword({
       email: newEmail,
@@ -79,7 +85,7 @@ describe.skipIf(!RUN)("profile email follows auth.users (integration)", () => {
     expect(signInError).toBeNull();
     expect((await client.auth.refreshSession()).error).toBeNull();
 
-    const { error } = await service.rpc("close_user_sessions", { p_user_id: userId });
+    const { error } = await closeSessions();
     expect(error).toBeNull();
     expect((await client.auth.refreshSession()).error).not.toBeNull();
   });
@@ -102,7 +108,7 @@ describe.skipIf(!RUN)("profile email follows auth.users (integration)", () => {
     expect((await open(await link())).error).toBeNull();
 
     const pending = await link();
-    const { error } = await service.rpc("close_user_sessions", { p_user_id: userId });
+    const { error } = await closeSessions();
     expect(error).toBeNull();
     expect((await open(pending)).data.session).toBeNull();
   });
@@ -120,7 +126,7 @@ describe.skipIf(!RUN)("profile email follows auth.users (integration)", () => {
     };
     expect(await providers()).toEqual(["apple", "email", "github", "google"]);
 
-    const { error } = await service.rpc("close_user_sessions", { p_user_id: userId });
+    const { error } = await closeSessions();
     expect(error).toBeNull();
     expect(await providers()).toEqual(["email"]);
 
@@ -142,7 +148,7 @@ describe.skipIf(!RUN)("profile email follows auth.users (integration)", () => {
     expect((await signIn()).error).toBeNull();
     const before = Number(recorded());
 
-    const { error } = await service.rpc("close_user_sessions", { p_user_id: userId });
+    const { error } = await closeSessions();
     expect(error).toBeNull();
     expect((await signIn()).error?.code).toBe("invalid_credentials");
     expect(Number(recorded())).toBe(before);
@@ -161,7 +167,7 @@ describe.skipIf(!RUN)("profile email follows auth.users (integration)", () => {
     });
     expect(linkError).toBeNull();
 
-    const { error } = await service.rpc("close_user_sessions", { p_user_id: userId });
+    const { error } = await closeSessions();
     expect(error).toBeNull();
 
     const typed = await newClient(process.env.SUPABASE_PUBLISHABLE_KEY).auth.verifyOtp({

@@ -1,12 +1,14 @@
 import { getConsentStatus } from "@/lib/consent";
 import { getEnvironment, isObservabilityEnabled } from "./environment";
-import { readPostHogConfig } from "./posthog-config";
+import { readPostHogConfig, type PostHogConfig } from "./posthog-config";
 import { PRIVATE_CAPTURE_OPTIONS } from "./scrub-event";
 import { scrubContext, scrubError } from "./scrub";
 
 const isServer = typeof window === "undefined";
 
-let activeClient: typeof import("posthog-js").default | null = null;
+type PostHogClient = typeof import("posthog-js").default;
+
+let activeClient: PostHogClient | null = null;
 
 export function revokePostHog() {
   if (!activeClient) return;
@@ -19,23 +21,23 @@ function canCapture() {
   return !isServer && window.location.pathname !== "/confirm" && getConsentStatus() === "granted";
 }
 
+function startCapture(client: PostHogClient, { key, host }: PostHogConfig) {
+  const resuming = client.__loaded && activeClient !== client;
+  if (!client.__loaded) {
+    client.init(key, { api_host: host, defaults: "2026-01-30", ...PRIVATE_CAPTURE_OPTIONS });
+  }
+  if (resuming || client.has_opted_out_capturing()) client.opt_in_capturing();
+  if (activeClient !== client) client.register({ environment: getEnvironment() });
+  activeClient = client;
+}
+
 export async function loadConsentedPostHog(signal?: AbortSignal) {
   const config = readPostHogConfig();
   if (!config || !isObservabilityEnabled() || !canCapture()) return null;
   try {
     const { default: client } = await import("posthog-js");
     if (signal?.aborted || !canCapture()) return null;
-    const resuming = client.__loaded && activeClient !== client;
-    if (!client.__loaded) {
-      client.init(config.key, {
-        api_host: config.host,
-        defaults: "2026-01-30",
-        ...PRIVATE_CAPTURE_OPTIONS,
-      });
-    }
-    if (resuming || client.has_opted_out_capturing()) client.opt_in_capturing();
-    if (activeClient !== client) client.register({ environment: getEnvironment() });
-    activeClient = client;
+    startCapture(client, config);
     return client;
   } catch (error) {
     if (process.env.NODE_ENV === "development") console.warn("[observability]", error);

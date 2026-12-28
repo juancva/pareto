@@ -5,7 +5,6 @@ import { adminAuditLogsSearchParams } from "@/app/(app)/admin/audit-logs/search-
 
 const NO_FILTERS = {
   search: null,
-  "user-id": null,
   action: null,
   "entity-type": null,
   "date-from": null,

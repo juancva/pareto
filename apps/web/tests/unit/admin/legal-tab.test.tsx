@@ -40,7 +40,7 @@ import { Tabs } from "@/components/ui/tabs";
 
 const page = (contentHtml: string, updatedAt: string) => ({
   slug: "terms",
-  title: "Terms of Service",
+  title: "Terms of service",
   content_html: contentHtml,
   is_published: true,
   published_at: null,
@@ -146,7 +146,7 @@ it("publishes the first text of a page that did not exist", async () => {
   await waitFor(() =>
     expect(upsert).toHaveBeenCalledExactlyOnceWith({
       slug: "terms",
-      title: "Terms of Service",
+      title: "Terms of service",
       contentHtml: "<p>first</p>",
       isPublished: true,
       expectedUpdatedAt: null,
@@ -172,11 +172,11 @@ it("keeps the unsaved text, and the version it started from, after a visit to th
   const { client } = renderTab();
   fireEvent.change(await screen.findByLabelText("Text"), { target: { value: "<p>mine</p>" } });
 
-  fireEvent.mouseDown(screen.getByRole("tab", { name: "Privacy Policy" }));
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Privacy policy" }));
   await waitFor(() => expect(screen.getByLabelText("Text")).toHaveValue(""));
   rpc.mockResolvedValue({ data: [page("<p>theirs</p>", "2026-05-03T02:00:00Z")], error: null });
   await act(() => client.invalidateQueries({ queryKey: legalKeys.all }));
-  fireEvent.mouseDown(screen.getByRole("tab", { name: "Terms of Service" }));
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Terms of service" }));
 
   await mineIsShown();
   fireEvent.click(screen.getByRole("button", { name: "Save" }));

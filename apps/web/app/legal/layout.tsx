@@ -1,46 +1,14 @@
-import { Suspense } from "react";
-
 import { LegalNav } from "./legal-nav";
 
-import { AuthButton, AuthButtonCompact } from "@/components/auth/auth-button";
-import { Footer, Navbar } from "@/components/marketing";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
-  MARKETING_COPYRIGHT_YEAR,
-  MARKETING_LEGAL_LINKS,
-  MARKETING_LOGO,
-} from "@/lib/marketing/site-config";
-import { getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
+import { SiteFrame } from "@/components/marketing/site-frame";
 
-export default async function LegalLayout({ children }: { children: React.ReactNode }) {
-  const { appName } = await getPublicAppSettings();
-
+export default function LegalLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-svh flex-col">
-      <Navbar
-        logo={{ ...MARKETING_LOGO, title: appName }}
-        menu={[]}
-        authActions={
-          <Suspense fallback={<Skeleton className="h-9 w-20" />}>
-            <AuthButton />
-          </Suspense>
-        }
-        mobileTopBarSlot={
-          <Suspense fallback={<Skeleton className="size-11 rounded-full" />}>
-            <AuthButtonCompact />
-          </Suspense>
-        }
-      />
-      <main id="main-content" className="mx-auto w-full max-w-2xl flex-1 px-6 pt-8 pb-16">
-        <LegalNav />
-        <article className="[&>p]:text-foreground space-y-4 [&>h1]:text-3xl [&>h1]:font-bold [&>h1]:tracking-tight [&>h2]:mt-8 [&>h2]:text-xl [&>h2]:font-semibold [&>p]:leading-relaxed">
-          {children}
-        </article>
-      </main>
-      <Footer
-        copyright={`© ${MARKETING_COPYRIGHT_YEAR} ${appName}. All rights reserved.`}
-        legalLinks={MARKETING_LEGAL_LINKS}
-      />
-    </div>
+    <SiteFrame className="mx-auto w-full max-w-2xl px-6 pt-8 pb-16">
+      <LegalNav />
+      <article className="[&>p]:text-foreground space-y-4 [&>h1]:text-3xl [&>h1]:font-bold [&>h1]:tracking-tight [&>h2]:mt-8 [&>h2]:text-xl [&>h2]:font-semibold [&>p]:leading-relaxed">
+        {children}
+      </article>
+    </SiteFrame>
   );
 }

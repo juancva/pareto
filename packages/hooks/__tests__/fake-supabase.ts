@@ -153,7 +153,6 @@ export class FakeSupabase {
         email: `${userId}@example.com`,
         last_name: null,
         avatar_url: null,
-        timezone: null,
         theme_preference: "light",
         is_active: true,
         deactivated_at: null,

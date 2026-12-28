@@ -6,8 +6,6 @@ DECLARE
     'public.log_audit_event(uuid, text, text, text, jsonb, jsonb, text)',
     'public.log_email(text, text, text, text, text, text, jsonb, uuid)',
     'public.log_event(text, text, text, jsonb)',
-    'public.log_integration_event(text, text, integer, text, text, integer)',
-    'public.log_analytics_event(uuid, text, jsonb, text)',
     'public.upsert_legal_page(text, text, text, boolean, timestamp with time zone, uuid)'
   ];
   d1_no_anon_no_auth text[] := ARRAY[
@@ -27,7 +25,8 @@ DECLARE
     'public.set_updated_at()',
     'public.assert_internal_role(boolean)',
     'public.is_last_active_admin(uuid)',
-    'public.is_valid_entity_type(text)',
+    'public.new_public_id(text)',
+    'public.set_audit_public_ids()',
     'public.has_welcome_email(uuid)',
     'public.get_client_callable_functions()',
     'public.get_tables_without_rls()',
@@ -35,18 +34,15 @@ DECLARE
     'public.cleanup_orphan_user_files()',
     'public.get_notification_flag(text)',
     'public.purge_system_logs()',
-    'public.purge_integration_logs()',
-    'public.purge_analytics_events()',
     'public.purge_email_logs()',
     'public.purge_email_events()',
     'public.purge_organization_invitations()',
     'public.get_supabase_login_subject(uuid)',
     'public.only_unlinks_deleted_users(jsonb, jsonb, text[])',
     'public.require_active_user()',
-    'public.close_user_sessions(uuid)',
     'public.close_supabase_login_sessions(uuid, uuid)',
     'public.get_client_table_privileges()',
-    'public.create_user_file(uuid, text, text, text, bigint, text, text)',
+    'public.create_user_file(uuid, text, text, bigint, text)',
     'public.get_leftover_uploads()',
     'public.keep_organization_owner()',
     'public.lock_organization_as_member(uuid)',
@@ -55,7 +51,9 @@ DECLARE
     'public.has_other_active_owner(uuid, uuid)',
     'public.keep_file_in_owner_folder()',
     'public.close_invitations_of_former_member()',
-    'public.lock_organization_to_invite(uuid)',
+    'public.lock_organization_as_manager(uuid)',
+    'public.org_roles_managed_by(text)',
+    'public.is_active_admin(uuid)',
     'public.can_be_used(public.organization_invitations)',
     'public.my_open_invitation(text)',
     'public.create_sign_up_code(text, text)',
@@ -75,7 +73,7 @@ DECLARE
     'public.is_active_user()',
     'public.is_org_admin(uuid)',
     'public.my_memberships()',
-    'public.open_my_organization(uuid)',
+    'public.open_my_organization(text)',
     'public.invite_to_organization(uuid, text, text)',
     'public.get_organization_invitations(uuid)',
     'public.revoke_organization_invitation(uuid, uuid)',
@@ -89,20 +87,19 @@ DECLARE
     'public.upsert_app_setting(text, jsonb, text, text, boolean, timestamp with time zone)',
     'public.update_notification_flag(text, boolean)',
     'public.get_admin_users(integer, integer, text, text, text, text, text)',
-    'public.get_admin_audit_logs(text, integer, text, uuid, text, text, timestamp with time zone, timestamp with time zone, text)',
+    'public.get_admin_audit_logs(text, integer, text, text, text, timestamp with time zone, timestamp with time zone)',
     'public.get_app_settings()',
     'public.get_organization_members(uuid, integer, integer, text)',
     'public.get_my_organizations()',
-    'public.find_my_organization(uuid, text)',
+    'public.find_my_organization(text)',
     'public.get_my_profile()',
-    'public.update_my_profile(timestamp with time zone, text, text, text, text, text, boolean, boolean)',
+    'public.update_my_profile(timestamp with time zone, text, text, text, text, boolean)',
     'public.update_organization_name(uuid, text, timestamp with time zone)',
     'public.remove_organization_member(uuid, uuid)',
     'public.touch_user_activity()',
-    'public.log_storage_integration(text, boolean, integer, integer)',
     'public.check_user_consent(text, text)',
     'public.get_notification_flags()',
-    'public.confirm_user_file(uuid, text, uuid)',
+    'public.confirm_user_file(uuid)',
     'public.soft_delete_user_file(uuid)'
   ];
   e_keep_anon text[] := ARRAY[
@@ -211,10 +208,10 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM pg_policies
     WHERE schemaname = 'storage' AND tablename = 'objects' AND cmd <> 'SELECT'
-      AND policyname ~ '^(files|temp)_'
+      AND policyname ~ '^files_'
   ) THEN
     RAISE EXCEPTION
-      'CLIENT WRITE POLICY REGRESSED (Class F): the files or temp bucket accepts an upload without a signed URL. Drop the files_ and temp_ write policies on storage.objects.';
+      'CLIENT WRITE POLICY REGRESSED (Class F): the files bucket accepts an upload without a signed URL. Drop the files_ write policies on storage.objects.';
   END IF;
 
   IF EXISTS (
@@ -306,15 +303,14 @@ BEGIN
     SELECT p.oid::regprocedure::text
     FROM pg_proc p
     WHERE p.pronamespace = 'public'::regnamespace
-      AND p.prosecdef
       AND NOT coalesce(p.proconfig, '{}') @> ARRAY['search_path=""']
   LOOP
     RAISE EXCEPTION
-      'POST-SQUASH HARDENING REGRESSED (Class H): % is SECURITY DEFINER without an empty search_path.', sig;
+      'POST-SQUASH HARDENING REGRESSED (Class H): % has no empty search_path.', sig;
   END LOOP;
 
   FOREACH sig IN ARRAY ARRAY[
-    'purge-system-logs', 'purge-integration-logs', 'purge-analytics-events',
+    'purge-system-logs',
     'purge-email-logs', 'purge-email-events', 'cleanup-orphan-user-files',
     'purge-organization-invitations'
   ] LOOP
@@ -355,7 +351,7 @@ BEGIN
       'POST-SQUASH HARDENING REGRESSED (Class K): trigger on_auth_session_created on auth.sessions is missing. Sign-ins leave no audit row.';
   END IF;
 
-  FOREACH sig IN ARRAY ARRAY['files', 'temp', 'avatars', 'app-assets'] LOOP
+  FOREACH sig IN ARRAY ARRAY['files', 'avatars', 'app-assets'] LOOP
     IF NOT EXISTS (
       SELECT 1 FROM storage.buckets
       WHERE id = sig AND file_size_limit IS NOT NULL AND allowed_mime_types IS NOT NULL

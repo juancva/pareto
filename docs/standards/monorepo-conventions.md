@@ -17,7 +17,7 @@ Dependencies point inward: the app uses the packages, never the reverse.
 | Package               | May depend on                                                      |
 | --------------------- | ------------------------------------------------------------------ |
 | `packages/config`     | Nothing                                                            |
-| `packages/types`      | The types of `@supabase/supabase-js`                               |
+| `packages/types`      | Nothing                                                            |
 | `packages/validators` | `zod` (import it from `zod/v4`), `@repo/types`                     |
 | `packages/utils`      | `clsx`, `tailwind-merge`                                           |
 | `packages/db`         | `zod`, `@repo/types`, `@supabase/supabase-js`, `@supabase/ssr`     |

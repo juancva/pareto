@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
+import { publicIdOf } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
 
@@ -131,7 +132,7 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
       .from("audit_logs")
       .select("user_id, action, entity_type, entity_id, before_data, after_data")
       .eq("action", "user.deactivated")
-      .eq("entity_id", adminBId)
+      .eq("entity_id", await publicIdOf(service, "profiles", adminBId))
       .order("created_at", { ascending: false })
       .limit(1);
     expect(audit?.length ?? 0).toBe(1);
@@ -161,7 +162,7 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
       .from("audit_logs")
       .select("user_id, action, entity_type, entity_id, after_data")
       .eq("action", "user.reactivated")
-      .eq("entity_id", adminBId)
+      .eq("entity_id", await publicIdOf(service, "profiles", adminBId))
       .order("created_at", { ascending: false })
       .limit(1);
     expect(audit?.length ?? 0).toBe(1);
@@ -232,41 +233,61 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
     expect(profile.data).toMatchObject({ is_active: false });
   });
 
-  it("refuses to deactivate the LAST active admin (lockout guard)", async () => {
-    const { data: others, error: listError } = await service
+  async function whileAdminAIsTheOnlyActiveOne(check: () => Promise<void>) {
+    const { data: others } = await service
       .from("profiles")
       .select("id")
       .eq("app_role", "admin")
       .eq("is_active", true)
       .is("deleted_at", null)
-      .neq("id", adminAId);
-    expect(listError).toBeNull();
-    const otherIds = (others ?? []).map((r) => r.id as string);
-    expect(otherIds.length).toBeGreaterThan(0);
+      .neq("id", adminAId)
+      .throwOnError();
+    const otherIds = others.map(({ id }) => id);
+    expect(otherIds).toContain(adminBId);
 
-    const { error: flipError } = await service
+    await service
       .from("profiles")
       .update({ is_active: false, deactivated_at: new Date().toISOString() })
-      .in("id", otherIds);
-    expect(flipError).toBeNull();
-
+      .in("id", otherIds)
+      .throwOnError();
     try {
-      const { error } = await adminA.rpc("deactivate_user", { p_user_id: adminAId });
-
-      expect(error).not.toBeNull();
-      expect(error?.message).toMatch(/last active admin/i);
-
-      const { data: a } = await service
-        .from("profiles")
-        .select("is_active")
-        .eq("id", adminAId)
-        .maybeSingle();
-      expect(a?.is_active).toBe(true);
+      await check();
     } finally {
       await service
         .from("profiles")
-        .update({ is_active: true, deactivated_at: null })
-        .in("id", otherIds);
+        .update({ app_role: "admin", is_active: true, deactivated_at: null })
+        .in("id", otherIds)
+        .throwOnError();
     }
+  }
+
+  async function profileOf(id: string) {
+    const { data } = await service
+      .from("profiles")
+      .select("app_role, is_active, updated_at")
+      .eq("id", id)
+      .single()
+      .throwOnError();
+    return data;
+  }
+
+  it("refuses to deactivate the last active admin", async () => {
+    await whileAdminAIsTheOnlyActiveOne(async () => {
+      const { error } = await adminA.rpc("deactivate_user", { p_user_id: adminAId });
+      expect(error?.message).toMatch(/last active admin/i);
+      expect(await profileOf(adminAId)).toMatchObject({ is_active: true });
+    });
+  });
+
+  it("lets the only active admin take the role from a deactivated one", async () => {
+    await whileAdminAIsTheOnlyActiveOne(async () => {
+      const { error } = await adminA.rpc("update_user_app_role", {
+        p_user_id: adminBId,
+        p_new_role: "standard",
+        p_expected_updated_at: (await profileOf(adminBId)).updated_at,
+      });
+      expect(error).toBeNull();
+      expect(await profileOf(adminBId)).toMatchObject({ app_role: "standard" });
+    });
   });
 });

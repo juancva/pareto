@@ -13,7 +13,6 @@ const PERSONAL_QUERY_PARAMETERS = [
   "email",
   "next",
   "return-url",
-  "returnUrl",
 ];
 
 function scrubAddresses(text: string): string {

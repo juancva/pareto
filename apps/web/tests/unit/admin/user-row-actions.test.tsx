@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
 import { UserRowActions } from "@/components/admin/user-row-actions";
-import type { AdminUser } from "@/lib/hooks/use-admin-users";
+import type { AdminUser } from "@repo/hooks";
 
 vi.stubGlobal(
   "ResizeObserver",

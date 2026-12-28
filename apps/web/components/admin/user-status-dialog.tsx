@@ -2,7 +2,8 @@
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { toast } from "@/components/ui/sonner";
-import { useDeactivateUser, useReactivateUser, type AdminUser } from "@/lib/hooks/use-admin-users";
+import type { AdminUser } from "@repo/hooks";
+import { useDeactivateUser, useReactivateUser } from "@/lib/hooks/use-admin-users";
 
 const DEACTIVATE = {
   verb: "Deactivate",

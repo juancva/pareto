@@ -15,6 +15,15 @@ describe("next.config redirects", () => {
   it("leaves /admin to its page, the only place that picks the landing screen", async () => {
     expect(await redirectSources()).not.toContain(ADMIN_ROUTES.root);
   });
+
+  it("sends the short address of each legal page to its page", async () => {
+    expect(await nextConfig.redirects!()).toEqual(
+      expect.arrayContaining([
+        { source: "/terms", destination: "/legal/terms", permanent: true },
+        { source: "/privacy", destination: "/legal/privacy", permanent: true },
+      ]),
+    );
+  });
 });
 
 async function securityHeader(name: string): Promise<string> {

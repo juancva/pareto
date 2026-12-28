@@ -48,7 +48,6 @@ const VALID_PROFILE_RAW = {
   first_name: "Maria",
   last_name: "Garcia",
   avatar_url: "user-abc/maria.webp",
-  timezone: "America/Bogota",
   theme_preference: "dark" as const,
   app_role: "standard" as const,
   is_active: true,
@@ -97,7 +96,6 @@ describe("useProfile", () => {
       if (result.current.data == null) throw new Error("still loading");
       const d = result.current.data;
       expect(d.avatarUrl).toBe("mock://avatars/user-abc/maria.webp");
-      expect(d.timezone).toBe("America/Bogota");
       expect(d.deactivatedAt).toBeNull();
       expect(d.createdAt).toBe("2025-01-15T10:00:00Z");
       expect(d.updatedAt).toBe("2025-03-01T12:00:00Z");
@@ -182,18 +180,17 @@ describe("useUpdateProfile", () => {
     );
   });
 
-  it("leaves unchanged-field params unset when only timezone is sent (keep-existing semantics)", async () => {
+  it("leaves unchanged-field params unset when only the theme is sent (keep-existing semantics)", async () => {
     mockRpc.mockResolvedValue({ data: VALID_PROFILE_RAW, error: null });
     const { Wrapper } = makeWrapper();
 
     const { result } = renderHook(() => useUpdateProfile(), { wrapper: Wrapper });
-    result.current.mutate({ expectedUpdatedAt: "version-1", timezone: "UTC" });
+    result.current.mutate({ expectedUpdatedAt: "version-1", themePreference: "dark" });
 
     await waitFor(() => expect(mockRpc).toHaveBeenCalled());
     const [, params] = mockRpc.mock.calls[0]!;
     expect(params).toMatchObject({
-      p_timezone: "UTC",
-      p_clear_timezone: false,
+      p_theme_preference: "dark",
       p_clear_avatar_url: false,
     });
     expect((params as Record<string, unknown>).p_first_name).toBeUndefined();

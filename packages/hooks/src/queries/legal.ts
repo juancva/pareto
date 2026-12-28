@@ -1,10 +1,13 @@
 import { z } from "zod/v4";
-import type { ParetoClient } from "@repo/db/types";
+import type { DbClient } from "@repo/db/types";
 import { parseReply } from "@repo/db/parse-reply";
 
-import { legalKeys } from "../query-keys/legal";
 import { CACHE_TIERS } from "../query-config";
 import { liveQueryOptions } from "../reads/live-query";
+
+export const legalKeys = {
+  all: ["legal"] as const,
+};
 
 export const legalPageSchema = z.object({
   slug: z.string(),
@@ -45,7 +48,7 @@ export function toLegalPage(raw: z.infer<typeof legalPageSchema>): LegalPage {
   };
 }
 
-export function legalPagesQueryOptions(client: ParetoClient) {
+export function legalPagesQueryOptions(client: DbClient) {
   return liveQueryOptions(client, {
     read: "get_all_legal_pages",
     queryKey: legalKeys.all,

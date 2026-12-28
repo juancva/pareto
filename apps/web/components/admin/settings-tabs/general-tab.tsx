@@ -11,7 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/sonner";
 import { errorText, toAppError } from "@repo/db/errors";
-import { useAppSettings, useUpsertAppSetting } from "@/lib/hooks/use-app-settings";
+import { useAppSettings } from "@repo/hooks";
+import { useUpsertAppSetting } from "@/lib/hooks/use-app-settings";
 
 const APP_NAME_KEY = "app_name";
 
@@ -28,40 +29,49 @@ function isConflict(error: unknown): boolean {
   return toAppError(error).code === "conflict";
 }
 
-function useAppNameForm(initialAppName: string) {
-  const router = useRouter();
-  const query = useAppSettings();
-  const settings = query.data;
-  const upsert = useUpsertAppSetting();
+function useAppNameDraft(savedName: string, savedAt: string | undefined) {
   const [draft, setDraft] = useState<AppNameDraft | null>(null);
-  const [conflictOpen, setConflictOpen] = useState(false);
-
-  const setting = settings?.find(({ key }) => key === APP_NAME_KEY);
-  const savedName = typeof setting?.value === "string" ? setting.value : initialAppName;
   const name = draft?.name ?? savedName;
   const trimmed = name.trim();
   const isValid = trimmed.length >= 1 && trimmed.length <= 100;
-  const canSave = isValid && draft !== null && trimmed !== savedName && !upsert.isPending;
 
-  const setName = (next: string) =>
-    setDraft((current) => ({
-      name: next,
-      expectedUpdatedAt: current ? current.expectedUpdatedAt : setting?.updatedAt,
-    }));
+  return {
+    name,
+    trimmed,
+    isValid,
+    isChanged: draft !== null && trimmed !== savedName,
+    expectedUpdatedAt: draft?.expectedUpdatedAt,
+    setName: (next: string) =>
+      setDraft((current) => ({
+        name: next,
+        expectedUpdatedAt: current ? current.expectedUpdatedAt : savedAt,
+      })),
+    discard: () => setDraft(null),
+  };
+}
+
+function useAppNameForm(initialAppName: string) {
+  const router = useRouter();
+  const query = useAppSettings();
+  const upsert = useUpsertAppSetting();
+  const [conflictOpen, setConflictOpen] = useState(false);
+
+  const setting = query.data?.find(({ key }) => key === APP_NAME_KEY);
+  const savedName = typeof setting?.value === "string" ? setting.value : initialAppName;
+  const draft = useAppNameDraft(savedName, setting?.updatedAt);
+  const canSave = draft.isValid && draft.isChanged && !upsert.isPending;
 
   const save = () => {
     if (!canSave) return;
     upsert.mutate(
       {
         key: APP_NAME_KEY,
-        value: trimmed,
-        valueType: "string",
-        isPublic: true,
+        value: draft.trimmed,
         expectedUpdatedAt: draft.expectedUpdatedAt,
       },
       {
         onSuccess: () => {
-          setDraft(null);
+          draft.discard();
           router.refresh();
           toast.success("App name updated.");
         },
@@ -72,18 +82,18 @@ function useAppNameForm(initialAppName: string) {
     );
   };
 
-  const isReady = settings !== undefined && !upsert.isPending;
+  const isReady = query.data !== undefined && !upsert.isPending;
   const conflict = {
     open: conflictOpen,
     onOpenChange: setConflictOpen,
-    onLoadLatest: () => setDraft(null),
+    onLoadLatest: draft.discard,
   };
   const saveError = upsert.error && !isConflict(upsert.error) ? errorText(upsert.error) : null;
   return {
-    name,
-    setName,
+    name: draft.name,
+    setName: draft.setName,
     save,
-    isValid,
+    isValid: draft.isValid,
     canSave,
     isReady,
     isSaving: upsert.isPending,

@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import Link from "next/link";
 import { ERROR_TEXT } from "@repo/db/errors";
 import { Checkbox } from "@/components/ui/checkbox";
+import { LEGAL_PAGES, LEGAL_SLUGS, legalPath } from "@/lib/legal/legal-pages";
 
 interface TermsConsentProps {
   checked: boolean;
@@ -25,12 +26,12 @@ function LegalLink({ href, children }: { href: string; children: string }) {
 }
 
 function LegalLinks() {
-  return (
-    <>
-      <LegalLink href="/legal/terms">Terms of service</LegalLink> and{" "}
-      <LegalLink href="/legal/privacy">Privacy policy</LegalLink>
-    </>
-  );
+  return LEGAL_SLUGS.map((slug, index) => (
+    <Fragment key={slug}>
+      {index > 0 && " and "}
+      <LegalLink href={legalPath(slug)}>{LEGAL_PAGES[slug].title}</LegalLink>
+    </Fragment>
+  ));
 }
 
 export function ContinuingAcceptsTerms({ shownVersions }: { shownVersions: string }) {

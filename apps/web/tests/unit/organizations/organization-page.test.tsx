@@ -29,6 +29,7 @@ import { toast } from "@/components/ui/sonner";
 import { OrganizationPage } from "@/components/organizations/organization-page";
 
 const ACME = "0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10";
+const ACME_PUBLIC_ID = "org_7YWHMfk9JZe1LMQ5";
 const STARTED_AT = "2026-01-01T00:00:00Z";
 const VIEWER = "viewer@example.com";
 
@@ -64,7 +65,7 @@ const refused = (code: string) => ({ data: null, error: { code, message: "raw sq
 function openPageAs(role: OrgRole, answers: Answers = {}) {
   const replies: Answers = {
     get_my_organizations: [
-      { id: ACME, public_id: null, name: "Acme", org_role: role, updated_at: STARTED_AT },
+      { id: ACME, public_id: ACME_PUBLIC_ID, name: "Acme", org_role: role, updated_at: STARTED_AT },
     ],
     get_organization_members: page([
       person("viewer", role),
@@ -83,7 +84,7 @@ function openPageAs(role: OrgRole, answers: Answers = {}) {
   render(
     <NuqsTestingAdapter>
       <QueryClientProvider client={queryClient}>
-        <OrganizationPage selector={{ id: ACME }} viewerId="viewer" />
+        <OrganizationPage publicId={ACME_PUBLIC_ID} viewerId="viewer" />
       </QueryClientProvider>
     </NuqsTestingAdapter>,
   );
@@ -289,7 +290,9 @@ describe("managing the people of an organization", () => {
     const answers: Answers = {};
     const setRole = async (org_role: OrgRole) => {
       answers.get_my_organizations = {
-        data: [{ id: ACME, public_id: null, name: "Acme", org_role, updated_at: STARTED_AT }],
+        data: [
+          { id: ACME, public_id: ACME_PUBLIC_ID, name: "Acme", org_role, updated_at: STARTED_AT },
+        ],
         error: null,
       };
       await readAgain();
@@ -331,7 +334,7 @@ describe("managing the people of an organization", () => {
     await openPageAs("admin", answers);
     const name = screen.getByLabelText("Name");
     fireEvent.change(name, { target: { value: "Acme Labs" } });
-    const newer = { id: ACME, public_id: null, name: "Acme Group", org_role: "admin" };
+    const newer = { id: ACME, public_id: ACME_PUBLIC_ID, name: "Acme Group", org_role: "admin" };
     answers.get_my_organizations = {
       data: [{ ...newer, updated_at: "2026-02-02T00:00:00Z" }],
       error: null,
@@ -437,7 +440,7 @@ describe("inviting to an organization", () => {
       expect(toast.success).toHaveBeenCalledWith("Invitation sent to new@example.com"),
     );
     expect(invoke).toHaveBeenCalledExactlyOnceWith("send-organization-invitation", {
-      body: { organization_id: `org_${ACME}`, email: "new@example.com", org_role: "member" },
+      body: { organization_id: ACME_PUBLIC_ID, email: "new@example.com", org_role: "member" },
     });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
@@ -463,7 +466,7 @@ describe("inviting to an organization", () => {
     chooseInMenu("Send again");
     await waitFor(() => expect(invoke).toHaveBeenCalledOnce());
     expect(invoke.mock.calls[0]?.[1]).toEqual({
-      body: { organization_id: `org_${ACME}`, email: "late@example.com", org_role: "member" },
+      body: { organization_id: ACME_PUBLIC_ID, email: "late@example.com", org_role: "member" },
     });
   });
 

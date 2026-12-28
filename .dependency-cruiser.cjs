@@ -46,6 +46,13 @@ module.exports = {
       to: { path: "^apps/" },
     },
     {
+      name: "packages-by-name",
+      severity: "error",
+      comment: "Import a package as @repo/<name>: a relative path skips its entry points.",
+      from: { path: "^((?:apps|packages)/[^/]+)/" },
+      to: { path: "^packages/", pathNot: "^$1/", dependencyTypesNot: ["aliased"] },
+    },
+    {
       name: "package-internals-from-app",
       severity: "error",
       comment: "Import a package through its entry points, never its internal folders.",

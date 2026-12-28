@@ -63,7 +63,7 @@ const MISTAKES: {
     mistake: "an ordinary Member hears about invitations",
     plant: rewrite(
       "who_hears_about_organization_invitations",
-      "m.org_role IN ('owner', 'admin')",
+      "public.org_roles_managed_by(m.org_role) <> '{}'",
       "true",
     ),
     during: "a person is invited",
@@ -223,9 +223,11 @@ describe.skipIf(!RUN)("who hears about each change (integration)", () => {
     const missing = inViewerTest(
       `select probe.roles_without_person();
        alter table public.profiles add constraint planted check (app_role <> 'auditor');
+       select probe.roles_without_person();
+       select probe.rewrite('org_roles_managed_by', 'ARRAY[''owner'',', 'ARRAY[''billing'', ''owner'',');
        select probe.roles_without_person()`,
       reads,
     );
-    expect(missing.split("\n")).toEqual(["{}", "{auditor}"]);
+    expect(missing.split("\n")).toEqual(["{}", "{auditor}", "", "{auditor,billing}"]);
   });
 });

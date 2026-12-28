@@ -161,7 +161,8 @@ export async function waitForUrlContains(
     if (last.includes(substring)) return last;
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
   }
+  const screen = await evalJs("document.body.innerText.slice(0, 500)", opts);
   throw new Error(
-    `waitForUrlContains: location never contained "${substring}" within ${timeoutMs}ms (last seen: "${last}")`,
+    `waitForUrlContains: location never contained "${substring}" within ${timeoutMs}ms (last seen: "${last}", with ${JSON.stringify(screen)})`,
   );
 }

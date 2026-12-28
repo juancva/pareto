@@ -2,32 +2,20 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ADMIN_ROUTES } from "@/lib/routes";
 import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
-import { resolveRedirectByRole } from "@/lib/auth/redirect-by-role";
 
-export async function getAppRoleClaim(supabase: SupabaseClient): Promise<string | null> {
+async function isAdminByClaim(supabase: SupabaseClient): Promise<boolean> {
   try {
     const { data } = await supabase.auth.getClaims();
-    const role: unknown = data?.claims.app_role;
-    return typeof role === "string" ? role : null;
+    return data?.claims.app_role === "admin";
   } catch {
-    return null;
+    return false;
   }
 }
 
-interface ResolveDestinationParams {
-  role: string | null | undefined;
-  returnUrl: string;
-  supabase: SupabaseClient;
-}
-
-export async function resolveDestination({
-  role,
-  returnUrl,
-  supabase,
-}: ResolveDestinationParams): Promise<string> {
+export async function resolveDestination(
+  supabase: SupabaseClient,
+  returnUrl: string,
+): Promise<string> {
   if (returnUrl !== DEFAULT_AUTHENTICATED_ROUTE) return returnUrl;
-
-  if (role === "admin") return ADMIN_ROUTES.dashboard;
-  if (role) return returnUrl;
-  return resolveRedirectByRole(supabase, returnUrl);
+  return (await isAdminByClaim(supabase)) ? ADMIN_ROUTES.dashboard : returnUrl;
 }

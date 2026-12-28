@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { logVisitorError } from "@/lib/logging/log-visitor-error";
 import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
-import { resolveDestination, getAppRoleClaim } from "@/lib/auth/resolve-destination";
+import { resolveDestination } from "@/lib/auth/resolve-destination";
 import { canBeAuthCode } from "@/lib/auth/confirm-link";
 import { reportFailedExchange } from "@/lib/auth/report-failed-exchange";
 import { recordOAuthConsent } from "@/lib/auth/record-oauth-consent";
@@ -50,8 +50,7 @@ export async function GET(request: NextRequest) {
   if (!error) {
     await welcomeProviderAccount(supabase, data.session);
     await recordOAuthConsent({ supabase, versionsFromCookie, requestHeaders: request.headers });
-    const role = await getAppRoleClaim(supabase);
-    redirect(await resolveDestination({ role, returnUrl: next, supabase }));
+    redirect(await resolveDestination(supabase, next));
   }
 
   const failure = reportFailedExchange(request.headers, "auth/callback", error, {

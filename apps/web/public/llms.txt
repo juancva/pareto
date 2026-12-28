@@ -12,8 +12,8 @@ This is a forkable boilerplate. Replace this file's content with your product's 
 
 ## Legal
 
-- [Terms of Service](/legal/terms): Usage terms for the service.
-- [Privacy Policy](/legal/privacy): How user data is collected and handled.
+- [Terms of service](/legal/terms): Usage terms for the service.
+- [Privacy policy](/legal/privacy): How user data is collected and handled.
 
 ## Notes
 

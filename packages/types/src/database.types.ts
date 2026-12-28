@@ -118,6 +118,7 @@ export type Database = {
           id: string;
           ip_address: string | null;
           user_id: string | null;
+          user_public_id: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -130,6 +131,7 @@ export type Database = {
           id?: string;
           ip_address?: string | null;
           user_id?: string | null;
+          user_public_id?: string | null;
         };
         Update: {
           action?: string;
@@ -141,6 +143,7 @@ export type Database = {
           id?: string;
           ip_address?: string | null;
           user_id?: string | null;
+          user_public_id?: string | null;
         };
         Relationships: [];
       };
@@ -490,8 +493,7 @@ export type Database = {
           deleted_by: string | null;
           id: string;
           name: string;
-          public_id: string | null;
-          timezone: string | null;
+          public_id: string;
           updated_at: string;
           updated_by: string | null;
         };
@@ -503,8 +505,7 @@ export type Database = {
           deleted_by?: string | null;
           id?: string;
           name: string;
-          public_id?: string | null;
-          timezone?: string | null;
+          public_id?: string;
           updated_at?: string;
           updated_by?: string | null;
         };
@@ -515,8 +516,7 @@ export type Database = {
           deleted_by?: string | null;
           id?: string;
           name?: string;
-          public_id?: string | null;
-          timezone?: string | null;
+          public_id?: string;
           updated_at?: string;
           updated_by?: string | null;
         };
@@ -559,9 +559,8 @@ export type Database = {
           id: string;
           is_active: boolean;
           last_name: string | null;
-          public_id: string | null;
+          public_id: string;
           theme_preference: string;
-          timezone: string | null;
           updated_at: string;
           updated_by: string | null;
           welcomed_at: string | null;
@@ -581,9 +580,8 @@ export type Database = {
           id: string;
           is_active?: boolean;
           last_name?: string | null;
-          public_id?: string | null;
+          public_id?: string;
           theme_preference?: string;
-          timezone?: string | null;
           updated_at?: string;
           updated_by?: string | null;
           welcomed_at?: string | null;
@@ -602,9 +600,8 @@ export type Database = {
           id?: string;
           is_active?: boolean;
           last_name?: string | null;
-          public_id?: string | null;
+          public_id?: string;
           theme_preference?: string;
-          timezone?: string | null;
           updated_at?: string;
           updated_by?: string | null;
           welcomed_at?: string | null;
@@ -777,8 +774,6 @@ export type Database = {
           created_by: string | null;
           deleted_at: string | null;
           deleted_by: string | null;
-          entity_id: string | null;
-          entity_type: string | null;
           file_name: string;
           file_size: number;
           id: string;
@@ -797,8 +792,6 @@ export type Database = {
           created_by?: string | null;
           deleted_at?: string | null;
           deleted_by?: string | null;
-          entity_id?: string | null;
-          entity_type?: string | null;
           file_name: string;
           file_size: number;
           id?: string;
@@ -816,8 +809,6 @@ export type Database = {
           created_by?: string | null;
           deleted_at?: string | null;
           deleted_by?: string | null;
-          entity_id?: string | null;
-          entity_type?: string | null;
           file_name?: string;
           file_size?: number;
           id?: string;
@@ -904,16 +895,10 @@ export type Database = {
         Args: { p_expected_subject: string; p_user_id: string };
         Returns: undefined;
       };
-      close_user_sessions: { Args: { p_user_id: string }; Returns: undefined };
-      confirm_user_file: {
-        Args: { p_entity_id: string; p_entity_type: string; p_file_id: string };
-        Returns: Json;
-      };
+      confirm_user_file: { Args: { p_file_id: string }; Returns: Json };
       create_sign_up_code: { Args: { p_email: string; p_token_hash: string }; Returns: string };
       create_user_file: {
         Args: {
-          p_bucket: string;
-          p_entity_type?: string;
           p_file_name: string;
           p_file_size: number;
           p_mime_type: string;
@@ -924,7 +909,7 @@ export type Database = {
       };
       custom_access_token_hook: { Args: { event: Json }; Returns: Json };
       deactivate_user: { Args: { p_user_id: string }; Returns: Json };
-      find_my_organization: { Args: { p_id?: string; p_public_id?: string }; Returns: Json };
+      find_my_organization: { Args: { p_public_id: string }; Returns: Json };
       get_admin_audit_logs: {
         Args: {
           p_action?: string;
@@ -934,8 +919,6 @@ export type Database = {
           p_entity_type?: string;
           p_page_size?: number;
           p_search?: string;
-          p_user_id?: string;
-          p_user_public_id?: string;
         };
         Returns: Json;
       };
@@ -1022,23 +1005,14 @@ export type Database = {
         Args: { p_email: string; p_org_id: string; p_org_role: string };
         Returns: Json;
       };
+      is_active_admin: { Args: { p_user_id: string }; Returns: boolean };
       is_active_user: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_last_active_admin: { Args: { p_user_id: string }; Returns: boolean };
       is_org_admin: { Args: { p_org_id: string }; Returns: boolean };
-      is_valid_entity_type: { Args: { p_value: string }; Returns: boolean };
+      lock_organization_as_manager: { Args: { p_org_id: string }; Returns: string };
       lock_organization_as_member: { Args: { p_org_id: string }; Returns: string };
-      lock_organization_to_invite: { Args: { p_org_id: string }; Returns: string };
       lock_organizations_of: { Args: { p_user_id: string }; Returns: undefined };
-      log_analytics_event: {
-        Args: {
-          p_event_name?: string;
-          p_properties?: Json;
-          p_session_id?: string;
-          p_user_id?: string;
-        };
-        Returns: undefined;
-      };
       log_audit_event: {
         Args: {
           p_action: string;
@@ -1066,26 +1040,6 @@ export type Database = {
       };
       log_event: {
         Args: { p_context?: Json; p_level: string; p_message: string; p_source: string };
-        Returns: undefined;
-      };
-      log_integration_event: {
-        Args: {
-          p_direction: string;
-          p_duration_ms?: number;
-          p_request_summary?: string;
-          p_response_summary?: string;
-          p_service: string;
-          p_status_code?: number;
-        };
-        Returns: undefined;
-      };
-      log_storage_integration: {
-        Args: {
-          p_duration_ms?: number;
-          p_operation: string;
-          p_status_code?: number;
-          p_success: boolean;
-        };
         Returns: undefined;
       };
       my_memberships: {
@@ -1116,15 +1070,15 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      new_public_id: { Args: { p_type: string }; Returns: string };
       only_unlinks_deleted_users: {
         Args: { p_columns: string[]; p_new: Json; p_old: Json };
         Returns: boolean;
       };
       open_my_organization: { Args: { p_last_visited?: string }; Returns: string };
-      purge_analytics_events: { Args: Record<PropertyKey, never>; Returns: number };
+      org_roles_managed_by: { Args: { p_org_role: string }; Returns: string[] };
       purge_email_events: { Args: Record<PropertyKey, never>; Returns: number };
       purge_email_logs: { Args: Record<PropertyKey, never>; Returns: number };
-      purge_integration_logs: { Args: Record<PropertyKey, never>; Returns: number };
       purge_organization_invitations: { Args: Record<PropertyKey, never>; Returns: number };
       purge_system_logs: { Args: Record<PropertyKey, never>; Returns: number };
       reactivate_user: { Args: { p_user_id: string }; Returns: Json };
@@ -1171,12 +1125,10 @@ export type Database = {
         Args: {
           p_avatar_url?: string;
           p_clear_avatar_url?: boolean;
-          p_clear_timezone?: boolean;
           p_expected_updated_at: string;
           p_first_name?: string;
           p_last_name?: string;
           p_theme_preference?: string;
-          p_timezone?: string;
         };
         Returns: Json;
       };

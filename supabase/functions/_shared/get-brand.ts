@@ -41,8 +41,8 @@ function warnWhenLogoIsLocalOnly(supabaseUrl: string): void {
   );
 }
 
-export async function getBrand(settings?: PublicSetting[]): Promise<Brand> {
-  settings ??= await loadPublicSettings();
+export async function getBrand(): Promise<Brand> {
+  const settings = await loadPublicSettings();
   const appName = textSetting(settings, "app_name");
   if (!appName) {
     logger.error("brand", "app_name is missing or empty in Settings, using the default name", {

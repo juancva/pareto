@@ -12,9 +12,10 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { logAudit } from "@/lib/logging";
 import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 import { LEGAL_PAGES_TAG } from "@/lib/legal/get-legal-page";
+import { LEGAL_SLUGS } from "@/lib/legal/legal-pages";
 
 const upsertLegalPageSchema = z.object({
-  slug: z.enum(["terms", "privacy"]),
+  slug: z.enum(LEGAL_SLUGS),
   title: z.string().min(1).max(200),
   contentHtml: z.string().max(200_000),
   isPublished: z.boolean(),

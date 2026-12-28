@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { publicIdOf } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
 
@@ -81,11 +82,12 @@ describe.skipIf(!RUN)("admin_update_user_profile (integration)", () => {
   });
 
   it("records which field changed, and no copy of the name", async () => {
+    const publicId = await publicIdOf(service, "profiles", TARGET_ID);
     const { data, error } = await service
       .from("audit_logs")
       .select("action, entity_type, entity_id, before_data, after_data")
       .eq("action", "user.profile_updated")
-      .eq("entity_id", TARGET_ID)
+      .eq("entity_id", publicId)
       .order("created_at", { ascending: false })
       .limit(1);
 
@@ -94,7 +96,7 @@ describe.skipIf(!RUN)("admin_update_user_profile (integration)", () => {
     expect(data?.[0]).toMatchObject({
       action: "user.profile_updated",
       entity_type: "user",
-      entity_id: TARGET_ID,
+      entity_id: publicId,
     });
     expect(data?.[0]?.before_data).toBeNull();
     expect(data?.[0]?.after_data).toEqual({ changed_fields: ["first_name"] });

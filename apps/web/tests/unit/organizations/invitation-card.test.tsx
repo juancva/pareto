@@ -21,7 +21,7 @@ vi.mock("@/lib/auth/logout", () => ({ performLogout }));
 import { organizationKeys, type InvitationReading } from "@repo/hooks";
 import { InvitationCard } from "@/components/organizations/invitation-card";
 
-const ID = "0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10";
+const PUBLIC_ID = "org_7YWHMfk9JZe1LMQ5";
 const openInvitation = (organization_name = "Acme") => ({
   data: { organization_name, org_role: "admin", invited_by: "ada@example.com" },
   error: null,
@@ -32,7 +32,7 @@ const FOR_ANOTHER = refusedWith("INV02");
 
 const server = {
   invitation: async (): Promise<unknown> => openInvitation(),
-  answer: async (): Promise<unknown> => ({ data: ID, error: null }),
+  answer: async (): Promise<unknown> => ({ data: PUBLIC_ID, error: null }),
 };
 const callsTo = (name: string) => rpc.mock.calls.filter(([called]) => called === name);
 const reads = () => callsTo("get_my_invitation").length;
@@ -73,7 +73,7 @@ describe("InvitationCard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     server.invitation = async () => openInvitation();
-    server.answer = async () => ({ data: ID, error: null });
+    server.answer = async () => ({ data: PUBLIC_ID, error: null });
     rpc.mockImplementation((name: string) =>
       name === "get_my_invitation" ? server.invitation() : server.answer(),
     );
@@ -87,7 +87,7 @@ describe("InvitationCard", () => {
     press("Accept invitation");
     await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith("/portal"));
     expect(cookieWritten).toHaveBeenCalledExactlyOnceWith(
-      expect.stringContaining(`last_organization=${ID};`),
+      expect.stringContaining(`last_organization=${PUBLIC_ID};`),
     );
     expect(callsTo("answer_my_invitation")).toEqual([
       ["answer_my_invitation", { p_code: "c0de", p_accept: true }],
@@ -126,7 +126,7 @@ describe("InvitationCard", () => {
     await hearChange();
     expect(reads()).toBe(readsBefore);
 
-    await answer.settle({ data: ID, error: null });
+    await answer.settle({ data: PUBLIC_ID, error: null });
     await hearChange();
     expect(replace).toHaveBeenCalledOnce();
     expect(reads()).toBe(readsBefore);
@@ -143,7 +143,7 @@ describe("InvitationCard", () => {
     await refreshPageWith({ refusal: "invitation_closed" });
     expect(screen.getByRole("heading", { name: "Join Acme" })).toBeInTheDocument();
 
-    await answer.settle({ data: ID, error: null });
+    await answer.settle({ data: PUBLIC_ID, error: null });
     await refreshPageWith({ refusal: "invitation_closed" });
     expect(replace).toHaveBeenCalledOnce();
     expect(screen.getByRole("heading", { name: "Join Acme" })).toBeInTheDocument();
@@ -160,7 +160,7 @@ describe("InvitationCard", () => {
     press("Accept invitation");
     await screen.findByRole("button", { name: "One moment..." });
     await reading.settle(CLOSED);
-    await answer.settle({ data: ID, error: null });
+    await answer.settle({ data: PUBLIC_ID, error: null });
 
     expect(replace).toHaveBeenCalledOnce();
     expect(screen.getByRole("heading", { name: "Join Acme" })).toBeInTheDocument();

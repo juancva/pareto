@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { uploadAvatar } from "@repo/storage";
-import { reportLostUploadLog } from "@/lib/storage/report-lost-upload-log";
 
 type StagedAvatar = { kind: "unchanged" } | { kind: "removed" } | { kind: "new"; file: File };
 
@@ -31,7 +30,7 @@ export function useStagedAvatar(userId: string) {
     if (staged.kind !== "new") return undefined;
     setIsUploading(true);
     try {
-      return await uploadAvatar(staged.file, userId, reportLostUploadLog);
+      return await uploadAvatar(staged.file, userId);
     } finally {
       setIsUploading(false);
     }

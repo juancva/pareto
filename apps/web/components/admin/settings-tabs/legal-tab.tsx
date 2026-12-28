@@ -5,16 +5,9 @@ import { LegalPageEditor } from "@/components/admin/legal-page-editor";
 import { LegalPageLoader } from "@/components/admin/settings-tabs/legal-page-loader";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useSaveLegalPage } from "@/lib/hooks/use-save-legal-page";
+import { findLegalSlug, LEGAL_PAGES, LEGAL_SLUGS, type LegalSlug } from "@/lib/legal/legal-pages";
 
-const LEGAL_SUBTABS = ["terms", "privacy"] as const;
-type LegalSubtab = (typeof LEGAL_SUBTABS)[number];
-
-const SUBTAB_LABELS: Record<LegalSubtab, string> = {
-  terms: "Terms of Service",
-  privacy: "Privacy Policy",
-};
-
-function LegalSubtabPanel({ slug }: { slug: LegalSubtab }) {
+function LegalSubtabPanel({ slug }: { slug: LegalSlug }) {
   const saveLegalPage = useSaveLegalPage();
   return (
     <LegalPageLoader slug={slug}>
@@ -33,14 +26,14 @@ function LegalSubtabPanel({ slug }: { slug: LegalSubtab }) {
 export function LegalTabContent() {
   const [subtab, setSubtab] = useQueryState(
     "subtab",
-    parseAsStringLiteral(LEGAL_SUBTABS).withDefault("terms").withOptions({ clearOnDefault: true }),
+    parseAsStringLiteral(LEGAL_SLUGS).withDefault("terms").withOptions({ clearOnDefault: true }),
   );
 
   return (
     <TabsContent value="legal" className="flex flex-col gap-6">
       <Tabs
         value={subtab}
-        onValueChange={(value) => setSubtab(LEGAL_SUBTABS.find((known) => known === value) ?? null)}
+        onValueChange={(value) => setSubtab(findLegalSlug(value) ?? null)}
         className="gap-6"
       >
         <TabsList
@@ -48,18 +41,18 @@ export function LegalTabContent() {
           aria-label="Legal pages"
           className="border-border-divider w-full justify-start border-b"
         >
-          {LEGAL_SUBTABS.map((slug) => (
+          {LEGAL_SLUGS.map((slug) => (
             <TabsTrigger
               key={slug}
               value={slug}
               className="flex-none data-active:border-transparent data-active:bg-transparent"
             >
-              {SUBTAB_LABELS[slug]}
+              {LEGAL_PAGES[slug].title}
             </TabsTrigger>
           ))}
         </TabsList>
 
-        {LEGAL_SUBTABS.map((slug) => (
+        {LEGAL_SLUGS.map((slug) => (
           <TabsContent key={slug} value={slug}>
             <LegalSubtabPanel slug={slug} />
           </TabsContent>

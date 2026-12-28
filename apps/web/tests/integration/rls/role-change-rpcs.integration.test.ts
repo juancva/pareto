@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
-import { orgRoleOf, ownOrganizationId, setMembership } from "@/tests/utils/memberships";
+import { orgRoleOf, ownOrganizationId, publicIdOf, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { changeAppRole, changeMemberRole, renameOrganization } from "@/tests/utils/versioned-edits";
 import { suiteAddress } from "../../utils/suite-address";
@@ -26,6 +26,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
   let member: TestUser;
   let otherOwner: TestUser;
   let orgId: string;
+  let memberPublicId: string;
 
   async function createTestUser(label: string): Promise<TestUser> {
     const client = createClient(SUPABASE_URL, PUBLISHABLE_KEY, {
@@ -53,7 +54,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
       .from("audit_logs")
       .select("user_id, entity_id, entity_type, before_data, after_data")
       .eq("action", action)
-      .eq("entity_id", member.userId)
+      .eq("entity_id", memberPublicId)
       .order("created_at", { ascending: false })
       .limit(1)
       .single();
@@ -65,7 +66,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     const { count, error } = await admin
       .from("audit_logs")
       .select("id", { count: "exact", head: true })
-      .eq("entity_id", member.userId);
+      .eq("entity_id", memberPublicId);
     if (error) throw new Error(`audit count failed: ${error.message}`);
     return count ?? 0;
   }
@@ -82,6 +83,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
 
     orgId = await ownOrganizationId(owner.client);
     await setMembership(admin, orgId, member.userId, "member");
+    memberPublicId = await publicIdOf(admin, "profiles", member.userId);
   });
 
   afterAll(() =>
@@ -104,8 +106,11 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     const row = await latestAudit("organization.member_role_changed");
     expect(row.user_id).toBe(owner.userId);
     expect(row.entity_type).toBe("user");
-    expect(row.entity_id).toBe(member.userId);
-    expect(row.before_data).toEqual({ org_role: "member", org_id: orgId });
+    expect(row.entity_id).toBe(memberPublicId);
+    expect(row.before_data).toEqual({
+      org_role: "member",
+      org_id: await publicIdOf(admin, "organizations", orgId),
+    });
   });
 
   it("records the caller, not the target, when an app role changes", async () => {
@@ -118,7 +123,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     expect(await auditCount()).toBe(before + 1);
     const row = await latestAudit("user.role_changed");
     expect(row.user_id).toBe(owner.userId);
-    expect(row.entity_id).toBe(member.userId);
+    expect(row.entity_id).toBe(memberPublicId);
     expect(row.before_data).toEqual({ app_role: "standard" });
     expect(row.after_data).toEqual({ app_role: "admin" });
   });

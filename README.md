@@ -8,7 +8,7 @@ A Next.js and Supabase template to fork. It covers the 20 to 30% of features tha
 - **Organizations and roles.** A user can belong to several, with one role in each; the first visit creates the first one. App roles (`admin`, `standard`) and organization roles (`owner`, `admin`, `member`). Row Level Security isolates each organization in the database.
 - **Admin area.** Users, audit logs, app settings and legal pages.
 - **Email.** Branded auth and welcome emails through Resend, captured locally with Mailpit.
-- **Logs.** System, audit, analytics and integration logs in the database. PostHog is optional.
+- **Logs.** System, audit and email logs in the database. PostHog is optional.
 - **File storage.** Uploads with private and public buckets.
 - **Marketing page**, dark mode, and a design system on shadcn/ui.
 - **Guardrails for people and AI agents.** Written standards, lint and import rules, unit, database and end-to-end tests, and a dependency audit in CI.

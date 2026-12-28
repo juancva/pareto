@@ -12,7 +12,6 @@ import {
   SheetTitle,
   SheetDescription,
 } from "@/components/ui/sheet";
-import { usePublicIdOutput } from "@/components/providers/public-id-output-provider";
 import { describeAuditActor } from "@/lib/admin/utils";
 import { formatExactDateTime } from "@repo/utils";
 import { useViewerTimeZone } from "@/lib/hooks/use-viewer-time-zone";
@@ -107,11 +106,10 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function EntryUser({ entry }: { entry: AuditLogEntry }) {
-  const output = usePublicIdOutput();
   if (!entry.userId) {
     return <span className="text-muted-foreground text-sm italic">System</span>;
   }
-  const { name, detail } = describeAuditActor(entry, output);
+  const { name, detail } = describeAuditActor(entry);
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1">

@@ -58,7 +58,7 @@ import { RAW_ADMIN_USER, rawUsersPage } from "../../utils/raw-admin-user";
 
 const user: AdminUser = {
   id: "00000000-0000-0000-0000-000000000001",
-  publicId: null,
+  publicId: "user_7YWHMfk9JZe1LMQ5",
   email: "user@example.com",
   firstName: "Test",
   lastName: "User",
@@ -382,7 +382,7 @@ describe("EditUserDialog", () => {
     expect(await readSavedUrl()).toMatch(/\/path\/to\/avatar\?v=/);
     expect(rpc).toHaveBeenLastCalledWith(
       "get_admin_users",
-      expect.objectContaining({ p_search: user.id }),
+      expect.objectContaining({ p_search: user.publicId }),
     );
     rpc.mockResolvedValue(rawUsersPage([]));
     await expect(readSavedUrl()).rejects.toMatchObject({ code: "not_found" });

@@ -118,18 +118,23 @@ END $$;
 
 CREATE FUNCTION probe.roles_without_person() RETURNS text[] LANGUAGE sql
 AS $$
-  SELECT coalesce(array_agg(role ORDER BY role), '{}')
-  FROM pg_constraint c
-  JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
-  CROSS JOIN LATERAL (SELECT found[1] AS role FROM regexp_matches(pg_get_constraintdef(c.oid), '''([a-z_]+)''', 'g') found) allowed
-  WHERE c.contype = 'c'
-    AND (c.conrelid, a.attname) IN (('public.profiles'::regclass, 'app_role'), ('public.organization_members'::regclass, 'org_role'))
-    AND role NOT IN (
-      SELECT CASE a.attname WHEN 'app_role' THEN p.app_role ELSE m.org_role END
-      FROM probe.person JOIN public.profiles p USING (id)
-      LEFT JOIN public.organization_members m ON m.user_id = p.id AND m.deleted_at IS NULL
-      WHERE CASE a.attname WHEN 'app_role' THEN p.app_role ELSE m.org_role END IS NOT NULL
-    );
+  WITH app_role AS (
+    SELECT found[1] AS role
+    FROM pg_constraint c
+    JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey) AND a.attname = 'app_role'
+    CROSS JOIN LATERAL regexp_matches(pg_get_constraintdef(c.oid), '''([a-z_]+)''', 'g') found
+    WHERE c.contype = 'c' AND c.conrelid = 'public.profiles'::regclass
+  ),
+  missing AS (
+    SELECT role FROM app_role
+    WHERE role NOT IN (SELECT p.app_role FROM probe.person JOIN public.profiles p USING (id))
+    UNION
+    SELECT role FROM unnest(public.org_roles_managed_by('owner')) role
+    WHERE role NOT IN (
+      SELECT m.org_role FROM probe.person JOIN public.organization_members m ON m.user_id = person.id AND m.deleted_at IS NULL
+    )
+  )
+  SELECT coalesce(array_agg(role ORDER BY role), '{}') FROM missing;
 $$;
 
 CREATE TABLE probe.change (table_name text, operation text);

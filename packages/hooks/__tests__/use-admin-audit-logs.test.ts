@@ -33,7 +33,7 @@ function makeWrapper() {
 const RAW_LOG_ENTRY = {
   id: "log-001",
   user_id: "user-abc",
-  user_public_id: null,
+  user_public_id: "user_7YWHMfk9JZe1LMQ5",
   user_first_name: "Carlos",
   user_last_name: "Mendez",
   user_email: "carlos.mendez@example.com",
@@ -70,7 +70,6 @@ describe("useAdminAuditLogs", () => {
       expect.objectContaining({
         p_cursor: undefined,
         p_page_size: 10,
-        p_user_id: undefined,
         p_action: undefined,
         p_entity_type: undefined,
         p_date_from: undefined,
@@ -88,7 +87,6 @@ describe("useAdminAuditLogs", () => {
         useAdminAuditLogs({
           cursor: "cursor-abc",
           pageSize: 50,
-          userId: "user-xyz",
           action: "role_changed",
           entityType: "user",
           dateFrom: "2025-01-01",
@@ -103,7 +101,6 @@ describe("useAdminAuditLogs", () => {
       expect.objectContaining({
         p_cursor: "cursor-abc",
         p_page_size: 50,
-        p_user_id: "user-xyz",
         p_action: "role_changed",
         p_entity_type: "user",
         p_date_from: "2025-01-01",
@@ -125,6 +122,7 @@ describe("useAdminAuditLogs", () => {
       if (!entry) throw new Error("no audit entry");
       expect(entry.id).toBe("log-001");
       expect(entry.userId).toBe("user-abc");
+      expect(entry.userPublicId).toBe("user_7YWHMfk9JZe1LMQ5");
       expect(entry.userFirstName).toBe("Carlos");
       expect(entry.userLastName).toBe("Mendez");
       expect(entry.userEmail).toBe("carlos.mendez@example.com");

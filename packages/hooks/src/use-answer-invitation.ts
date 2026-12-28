@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
 import { toAppError } from "@repo/db/errors";
 
-import { organizationKeys } from "./query-keys/organizations";
+import { organizationKeys } from "./queries/organizations";
 
 interface Answer {
   code: string;

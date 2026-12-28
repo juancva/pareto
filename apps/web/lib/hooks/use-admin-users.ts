@@ -10,8 +10,6 @@ import type { AppRole } from "@repo/types/auth";
 import { adminUsersKeys, savedUserSchema, userStatusChangeSchema } from "@repo/hooks";
 import { sendPasswordResetEmailAction } from "@/lib/admin/server-actions";
 
-export { useAdminUsers, type AdminUser } from "@repo/hooks";
-
 async function refusalOf(error: unknown, userId: string, onOwnAccount: AppErrorCode) {
   const failure = toAppError(error);
   if (failure.code !== "forbidden") return failure;

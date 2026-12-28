@@ -1,25 +1,11 @@
+import { MIME_EXTENSIONS } from "../../../../supabase/functions/_shared/storage-constants";
+
+export { FILE_UPLOAD_MAX_SIZE_BYTES } from "../../../../supabase/functions/_shared/storage-constants";
+
 export const AVATARS_BUCKET = "avatars";
 export const FILES_BUCKET = "files";
 
-export const ALLOWED_ENTITY_TYPES = new Set([
-  "general",
-  "documents",
-  "invoices",
-  "receipts",
-  "avatars",
-  "attachments",
-]);
-
-export const FILE_UPLOAD_MIME_TYPES = [
-  "application/pdf",
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-] as const;
-
-export const FILE_UPLOAD_MAX_SIZE_BYTES = 52_428_800;
+export const FILE_UPLOAD_MIME_TYPES = Object.keys(MIME_EXTENSIONS);
 
 export const AVATAR_CACHE_CONTROL = "60";
 

@@ -1,14 +1,14 @@
 "use client";
 
 import { createContext, useContext, useState, type Dispatch, type SetStateAction } from "react";
-import type { LegalPageInput } from "@/lib/hooks/use-save-legal-page";
+import type { LegalSlug } from "@/lib/legal/legal-pages";
 
 interface LegalDraft {
   content: string;
   expectedUpdatedAt: string | null;
 }
 
-type LegalDrafts = Partial<Record<LegalPageInput["slug"], LegalDraft>>;
+type LegalDrafts = Partial<Record<LegalSlug, LegalDraft>>;
 
 const LegalDraftsContext = createContext<
   [LegalDrafts, Dispatch<SetStateAction<LegalDrafts>>] | null
@@ -18,7 +18,7 @@ export function LegalDraftsProvider({ children }: { children: React.ReactNode })
   return <LegalDraftsContext value={useState<LegalDrafts>({})}>{children}</LegalDraftsContext>;
 }
 
-export function useLegalDraft(slug: LegalPageInput["slug"]) {
+export function useLegalDraft(slug: LegalSlug) {
   const context = useContext(LegalDraftsContext);
   if (!context) throw new Error("useLegalDraft needs a LegalDraftsProvider");
   const [drafts, setDrafts] = context;

@@ -37,8 +37,8 @@ vi.mock("@/lib/observability", () => ({
   reportError: vi.fn(),
 }));
 
-import { useAppSettings, useUpsertAppSetting } from "@/lib/hooks/use-app-settings";
-import { appSettingsKeys } from "@repo/hooks";
+import { useUpsertAppSetting } from "@/lib/hooks/use-app-settings";
+import { appSettingsKeys, useAppSettings } from "@repo/hooks";
 
 function makeWrapper() {
   const queryClient = new QueryClient({
@@ -159,33 +159,6 @@ describe("useUpsertAppSetting", () => {
     expect(mockUpsertAction).toHaveBeenCalledWith({
       key: "site_name",
       value: "NewName",
-    });
-  });
-
-  it("passes optional params when provided", async () => {
-    mockUpsertAction.mockResolvedValue({ success: true });
-    const { Wrapper } = makeWrapper();
-
-    const { result } = renderHook(() => useUpsertAppSetting(), { wrapper: Wrapper });
-
-    await act(async () => {
-      result.current.mutate({
-        key: "feature_flag",
-        value: true,
-        description: "Enable new feature",
-        valueType: "boolean",
-        isPublic: true,
-      });
-    });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-
-    expect(mockUpsertAction).toHaveBeenCalledWith({
-      key: "feature_flag",
-      value: true,
-      description: "Enable new feature",
-      valueType: "boolean",
-      isPublic: true,
     });
   });
 

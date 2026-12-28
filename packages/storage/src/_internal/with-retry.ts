@@ -1,4 +1,4 @@
-import { extractStatusCode } from "./log-storage-operation";
+import { extractStatusCode } from "./extract-status-code";
 
 export interface WithRetryOptions {
   maxAttempts: number;

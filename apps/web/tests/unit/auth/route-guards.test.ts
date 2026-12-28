@@ -136,7 +136,7 @@ describe("requireRole", () => {
     expect(mockRedirect).not.toHaveBeenCalled();
   });
 
-  it("calls redirect('/portal') when role does not match (default redirectTo)", async () => {
+  it("calls redirect('/portal') when role does not match", async () => {
     makeRedirectThrow();
     mockRpc.mockResolvedValueOnce({ data: RAW_PROFILE, error: null });
 
@@ -145,17 +145,6 @@ describe("requireRole", () => {
     } catch {}
 
     expect(mockRedirect).toHaveBeenCalledWith("/portal");
-  });
-
-  it("calls redirect to custom path when options.redirectTo is provided", async () => {
-    makeRedirectThrow();
-    mockRpc.mockResolvedValueOnce({ data: RAW_PROFILE, error: null });
-
-    try {
-      await requireRole("admin", { redirectTo: "/dashboard" });
-    } catch {}
-
-    expect(mockRedirect).toHaveBeenCalledWith("/dashboard");
   });
 
   it("calls redirect('/login?reason=deactivated') before role check when user is deactivated", async () => {

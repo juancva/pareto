@@ -41,7 +41,6 @@ export const ERROR_TEXT = {
   cannot_deactivate_self: "You can't deactivate your own account.",
   organization_needs_owner:
     "An organization needs an active owner. Make someone else an owner first, or reactivate the owner it has.",
-  user_id_unavailable: "This ID is not available.",
   invitation_closed: "This invitation no longer works. Ask for a new one.",
   invitation_for_another: "This invitation is for a different email address.",
   already_member: "This person is already a member.",
@@ -78,7 +77,6 @@ const PROVIDER_CODES: ReadonlyMap<unknown, AppErrorCode> = new Map([
   ["40001", "conflict"],
   ["P0002", "not_found"],
   ["ORG01", "organization_needs_owner"],
-  ["UID01", "user_id_unavailable"],
   ["INV01", "invitation_closed"],
   ["INV02", "invitation_for_another"],
   ["INV03", "already_member"],
@@ -128,7 +126,6 @@ const PROVIDER_CODES: ReadonlyMap<unknown, AppErrorCode> = new Map([
   ["signed_url_failed", "unavailable"],
   ["unavailable", "unavailable"],
   ["upload_incomplete", "upload_incomplete"],
-  ["already_confirmed_different", "conflict"],
 ]);
 
 const REFUSED_BY_THE_EMAIL_HOOK: ReadonlyMap<unknown, AppErrorCode> = new Map([
