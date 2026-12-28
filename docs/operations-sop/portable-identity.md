@@ -29,7 +29,7 @@ One server setting, `public_id_output`, decides how the web app and the Edge Fun
 | `uuid`          | The bare UUID                                                |
 | `compact`       | The short ID, or the bare UUID of a row that has none so far |
 
-An Edge Function follows a change on its next request. The web app reads its public settings from a cache of five minutes. A tab that is already open keeps the output it loaded with until it is reloaded, and its links keep working.
+An Edge Function follows a change on its next request. The web app reads its public settings from a cache of five minutes. An open tab takes the new output the next time it refreshes its server data, and the links it shows until then keep working.
 
 ### Operator controls
 
@@ -43,7 +43,7 @@ These functions run only as the database operator. No migration changes a settin
 | `SELECT identity_private.fill_profile_public_ids();`         | The same for Users                                                                                   |
 | `SELECT * FROM identity_private.count_missing_public_ids();` | How many rows have none                                                                              |
 
-A sign-up or a new Organization never fails because of its short ID. When the random generator is missing, or five IDs in a row were taken, the row is saved without one and `system_logs` receives an error from `trigger.assign_public_id`. Repair the cause and run the fill functions.
+A sign-up or a new Organization never fails because of its short ID. When the random generator is missing, or five IDs in a row were taken, the row is saved without one and `system_logs` receives an error from `trigger.set_public_id`. Repair the cause and run the fill functions.
 
 ### Activate and roll back the short IDs
 

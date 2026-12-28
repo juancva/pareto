@@ -3,7 +3,7 @@ ALTER TABLE identity_private.issued_public_ids ENABLE ROW LEVEL SECURITY;
 ALTER TABLE identity_private.issued_public_ids FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE identity_private.issued_public_ids FROM PUBLIC, anon, authenticated, service_role;
 COMMENT ON TABLE identity_private.issued_public_ids IS
-  'Every short ID ever given out. A row stays after its User or Organization is erased, so nobody receives the ID again, and it names neither of them.';
+  'Every short ID ever given out. A row stays after its User or Organization is erased, so nobody receives the ID again. It has no other column on purpose: it must not say whose the ID was, nor when or by whom it was made.';
 
 CREATE FUNCTION identity_private.new_public_id(p_type text)
 RETURNS text
@@ -60,7 +60,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION identity_private.assign_public_id()
+CREATE FUNCTION identity_private.set_public_id()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -85,18 +85,18 @@ BEGIN
     BEGIN
       INSERT INTO public.system_logs (level, source, message, context)
       VALUES (
-        'error', 'trigger.assign_public_id', 'A row was saved without its short ID and waits for repair',
+        'error', 'trigger.set_public_id', 'A row was saved without its short ID and waits for repair',
         jsonb_build_object('type', TG_ARGV[0], 'reason', v_problem)
       );
     EXCEPTION WHEN OTHERS THEN
-      RAISE WARNING 'assign_public_id could not log a failure: %', SQLSTATE;
+      RAISE WARNING 'set_public_id could not log a failure: %', SQLSTATE;
     END;
   END IF;
   RETURN NEW;
 END;
 $$;
 
-CREATE FUNCTION identity_private.guard_public_id()
+CREATE FUNCTION identity_private.enforce_public_id()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path TO ''
@@ -142,22 +142,16 @@ ALTER TABLE public.organizations ADD CONSTRAINT organizations_public_id_format C
 ALTER TABLE public.organizations VALIDATE CONSTRAINT organizations_public_id_format;
 CREATE UNIQUE INDEX organizations_public_id_key ON public.organizations (public_id);
 
-CREATE TRIGGER assign_public_id BEFORE INSERT ON public.organizations
-  FOR EACH ROW EXECUTE FUNCTION identity_private.assign_public_id('org');
-CREATE TRIGGER guard_public_id BEFORE UPDATE ON public.organizations
+CREATE TRIGGER set_public_id BEFORE INSERT ON public.organizations
+  FOR EACH ROW EXECUTE FUNCTION identity_private.set_public_id('org');
+CREATE TRIGGER enforce_public_id BEFORE UPDATE ON public.organizations
   FOR EACH ROW WHEN (NEW.public_id IS DISTINCT FROM OLD.public_id)
-  EXECUTE FUNCTION identity_private.guard_public_id();
+  EXECUTE FUNCTION identity_private.enforce_public_id();
 
 DROP TRIGGER set_updated_at ON public.organizations;
 CREATE TRIGGER set_updated_at BEFORE UPDATE ON public.organizations
   FOR EACH ROW WHEN (NEW.public_id IS NOT DISTINCT FROM OLD.public_id)
   EXECUTE FUNCTION public.set_updated_at();
-DROP TRIGGER set_audit_user ON public.organizations;
-CREATE TRIGGER set_audit_user BEFORE INSERT ON public.organizations
-  FOR EACH ROW EXECUTE FUNCTION public.set_audit_user();
-CREATE TRIGGER set_audit_user_on_update BEFORE UPDATE ON public.organizations
-  FOR EACH ROW WHEN (NEW.public_id IS NOT DISTINCT FROM OLD.public_id)
-  EXECUTE FUNCTION public.set_audit_user();
 
 -- replaces announce_change from 20261228032300_tell_the_right_people_about_each_change.sql
 CREATE OR REPLACE FUNCTION public.announce_change()
@@ -228,6 +222,8 @@ BEGIN
 END;
 $function$;
 
+COMMENT ON FUNCTION public.announce_change() IS 'The only sender of change notices. Asks who_hears_about_<table>() over the rows before and after a statement and sends each person, or the topic public, one notice with the table name. It has no list of columns, so a new one is announced too, except the one that the trigger names in its argument: a row that changed that column is not announced. A failure is written to system_logs and never cancels the save; it writes there directly because log_event() refuses a signed-in user, also from a trigger. realtime.send() hides its own errors, so the messages are counted: by the id of this announcement, and from the start of the transaction because a version of Realtime may stamp them with it. extension and private make the count use the index of realtime.messages. Topic ACL: "Profile topic owner only" and "Public topic everyone".';
+
 DROP TRIGGER announce_update ON public.organizations;
 CREATE TRIGGER announce_update AFTER UPDATE ON public.organizations
   REFERENCING OLD TABLE AS before_change NEW TABLE AS after_change
@@ -255,8 +251,8 @@ $$;
 REVOKE ALL ON FUNCTION
   identity_private.new_public_id(text),
   identity_private.issue_public_id(text),
-  identity_private.assign_public_id(),
-  identity_private.guard_public_id(),
+  identity_private.set_public_id(),
+  identity_private.enforce_public_id(),
   identity_private.set_public_id_generation(boolean),
   identity_private.fill_organization_public_ids(int)
 FROM PUBLIC, anon, authenticated, service_role;

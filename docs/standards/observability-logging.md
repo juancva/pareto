@@ -79,7 +79,7 @@ Do not call `sanitize()` before a logging call: every function in `apps/web/lib/
 - Every other event the browser sends to PostHog, autocapture included: the query and the fragment of each URL, and any email or JWT (`scrubEvent`, passed as `before_send`). Autocapture says which element was clicked by its tag and position only: its text and attributes are never sent, because they can name a person. To count one button, send a named event. Known gap: the feature flag request does not go through `before_send`, so it only masks the parameters listed in `PERSONAL_QUERY_PARAMETERS`
 - `logAudit` keeps the full email only with `unsafeAuditFullEmail` (ADR-0122)
 - Never redacted: `idempotency_key`, `request_id`, `trace_id`
-- One scrubber cleans both destinations with a policy each: the database keeps UUIDs and IP addresses (`ip`), PostHog does not
+- One scrubber cleans both destinations with a policy each: the database keeps UUIDs, short IDs and IP addresses (`ip`), PostHog does not
 - Objects and arrays are walked to depth 16, cycle-safe; JSON inside strings is parsed and scrubbed too
 - Edge Functions do not have this sanitizer. Their `logger` (`supabase/functions/_shared/logger.ts`) replaces email addresses with `[REDACTED]` and nothing else, and `trackError` stores the same scrubbed text, so never pass either a token or a link. With `NEXT_PUBLIC_POSTHOG_KEY` in the function secrets, `trackError` also alerts PostHog, with the message and without the context
 

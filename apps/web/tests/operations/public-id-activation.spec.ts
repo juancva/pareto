@@ -22,18 +22,21 @@ import { getEmailLink } from "../e2e/auth/helpers/mailpit";
 import { createAdminClient, SUPABASE_URL } from "../e2e/auth/helpers/supabase-admin";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { createOrganization, ownOrganizationId, setMembership } from "@/tests/utils/memberships";
+import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { runSqlLocally } from "@/tests/utils/run-sql";
 import { suiteAddress } from "../utils/suite-address";
 
-const { PRIOR_BUILD } = process.env;
+const RUN = requireSuiteEnv("E2E");
+const PRIOR_BUILD = RUN ? process.env.PRIOR_BUILD : undefined;
 const THIS_BUILD = resolve(__dirname, "../../../..");
 const APP_URL = suiteAddress("APP_URL");
 const TIMEOUT_MS = 90_000;
 const POLL = { timeout: 20_000, interval: 300 };
-const RETIRED = "user_1111111111111111";
+const NEVER_ISSUED = "user_1111111111111111";
 const SWITCHER = "[data-sidebar=header] button";
 
 const oldTab = { session: `activation-${process.pid}-old` };
+const staleTab = { session: `activation-${process.pid}-stale` };
 const newTab = { session: `activation-${process.pid}-new` };
 const guestTab = { session: `activation-${process.pid}-guest` };
 type Tab = typeof oldTab;
@@ -93,6 +96,7 @@ describe.skipIf(!PRIOR_BUILD)("Turning the short IDs on and off under open tabs"
   let foreign: string;
   let alias: Record<string, string>;
   let generator: string;
+  let retired: string;
   const guest = `guest-${randomUUID()}@example.com`;
 
   const text = (selector: string, tab: Tab) =>
@@ -157,6 +161,15 @@ describe.skipIf(!PRIOR_BUILD)("Turning the short IDs on and off under open tabs"
     );
     const named = { first_name: alias[ada.userId], last_name: ada.userId };
     await service.from("profiles").update(named).eq("id", decoy.userId);
+    const erased = await provisionOAuthFixture();
+    const { data } = await service
+      .from("profiles")
+      .select("public_id")
+      .eq("id", erased.userId)
+      .single();
+    retired = data?.public_id;
+    expect(retired).toMatch(/^user_/);
+    await erased.cleanup();
     generator = runSqlLocally(
       "select pg_get_functiondef('identity_private.new_public_id(text)'::regprocedure)",
     );
@@ -166,7 +179,7 @@ describe.skipIf(!PRIOR_BUILD)("Turning the short IDs on and off under open tabs"
     if (generator) runSqlLocally(generator);
     runSqlLocally("delete from public.app_settings where key like 'public\\_id\\_%'");
     fillEverything();
-    for (const tab of [oldTab, newTab, guestTab]) await close(tab);
+    for (const tab of [oldTab, staleTab, newTab, guestTab]) await close(tab);
     await stopServing();
     forgetSettings(THIS_BUILD);
     const { data } = await service.from("profiles").select("id").eq("email", guest);
@@ -186,6 +199,12 @@ describe.skipIf(!PRIOR_BUILD)("Turning the short IDs on and off under open tabs"
       await open(`${APP_URL}/portal/o/org_${acme}/organization`, oldTab);
       await shows(SWITCHER, oldTab).toContain("Acme");
       await evalJs("window.fromThePreviousBuild = true", oldTab);
+
+      await setMembership(service, acme, newcomer.userId, "admin");
+      await signIn(newcomer, staleTab);
+      await open(`${APP_URL}/portal/o/org_${acme}/organization`, staleTab);
+      await shows("main", staleTab).toContain("Invite a person");
+      await evalJs("window.fromThePreviousBuild = true", staleTab);
 
       await serve(THIS_BUILD);
       chooseOutput("compact");
@@ -275,9 +294,14 @@ describe.skipIf(!PRIOR_BUILD)("Turning the short IDs on and off under open tabs"
         await shows("tbody", newTab).toContain(sessionOf(ada).user.email ?? "");
         expect(await text("tbody", newTab)).not.toContain(sessionOf(decoy).user.email);
       }
-      for (const query of [`user-id=${RETIRED}`, `search=${RETIRED}`, "user-id=user_x"]) {
+      for (const query of [
+        `user-id=${retired}`,
+        `search=${retired}`,
+        `user-id=${NEVER_ISSUED}`,
+        "user-id=user_x",
+      ]) {
         await open(`${APP_URL}/admin/audit-logs?${query}`, newTab);
-        await shows("main", newTab).toContain("This user ID is not available");
+        await shows("main", newTab).toContain("This ID is not available");
       }
     },
     TIMEOUT_MS,
@@ -355,7 +379,15 @@ describe.skipIf(!PRIOR_BUILD)("Turning the short IDs on and off under open tabs"
   it(
     "stops the reads and the writes of a person who loses access, whichever ID they hold",
     async () => {
-      await setMembership(service, acme, newcomer.userId, "admin");
+      const stillOpen = () => evalJs("String(window.fromThePreviousBuild)", staleTab);
+      expect(await stillOpen()).toBe("true");
+      const invited = `z-${guest}`;
+      await clickButton("Invite a person", staleTab);
+      await waitForSelector("[role=dialog] input[type=email]", 20_000, staleTab);
+      await fill("[role=dialog] input[type=email]", invited, staleTab);
+      await clickButton("Send invitation", staleTab);
+      await shows("main", staleTab).toContain(invited);
+
       await signIn(newcomer, guestTab);
       await open(`${APP_URL}/portal/o/${alias[acme]}/organization`, guestTab);
       await shows("main", guestTab).toContain("Invite a person");
@@ -364,7 +396,11 @@ describe.skipIf(!PRIOR_BUILD)("Turning the short IDs on and off under open tabs"
         .update({ deleted_at: new Date().toISOString() })
         .match({ user_id: newcomer.userId, organization_id: acme });
       expect(error).toBeNull();
-      await shows("main", guestTab).toContain("You no longer have access to Acme Labs");
+      for (const tab of [guestTab, staleTab]) {
+        await shows("main", tab).toContain("You no longer have access to Acme Labs");
+        expect(await text("main", tab)).not.toContain(invited);
+      }
+      expect(await stillOpen()).toBe("true");
 
       const holder = asPerson(newcomer);
       for (const p of [{ p_id: acme }, { p_public_id: alias[acme] }]) {

@@ -101,7 +101,7 @@ async function createUploadUrl(call: UserCall): Promise<Response> {
   return call.ok({
     token: data.token,
     path: storagePath,
-    fileId: formatPublicId("file", { id: fileId }),
+    fileId: formatPublicId("file", { id: fileId }, "prefixed_uuid"),
   });
 }
 

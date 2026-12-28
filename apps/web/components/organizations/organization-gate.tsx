@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ERROR_TEXT, errorText } from "@repo/db/errors";
 import { organizationKeys, useMyOrganizations, type MyOrganization } from "@repo/hooks";
-import { isNamedBy, type PublicIdSelector } from "@repo/utils";
+import { findNamed, type PublicIdSelector } from "@repo/utils";
 
 import { ErrorState } from "@/components/error-state";
 import { OrganizationNotice } from "@/components/organizations/organization-notice";
@@ -17,7 +17,7 @@ interface OrganizationGateProps {
 
 export function OrganizationGate({ selector, children }: OrganizationGateProps) {
   const { data: organizations, error, isFetching, isPaused, refetch } = useMyOrganizations();
-  const current = organizations?.find((candidate) => isNamedBy(candidate, selector));
+  const current = findNamed(organizations, selector);
   const isMember = current !== undefined;
   const [lastSeen, setLastSeen] = useState<MyOrganization>();
   if (current && current !== lastSeen) setLastSeen(current);

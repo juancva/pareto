@@ -32,12 +32,17 @@ export function formatPublicId(
 export function parsePublicId(type: PublicIdType, value: string): PublicIdSelector | null {
   const prefix = `${type}_`;
   const prefixed = value.startsWith(prefix);
-  if (prefixed && value.length === prefix.length + 16 && ALIAS.test(value)) {
+  if (prefixed && ALIAS.test(value)) {
     return { publicId: value };
   }
   const id = prefixed ? value.slice(prefix.length) : value;
   return isCanonicalUuid(id) ? { id } : null;
 }
 
-export const isNamedBy = ({ id, publicId }: PublicResource, selector: PublicIdSelector) =>
+const isNamedBy = ({ id, publicId }: PublicResource, selector: PublicIdSelector) =>
   selector.id === undefined ? publicId === selector.publicId : id === selector.id;
+
+export const findNamed = <Resource extends PublicResource>(
+  resources: readonly Resource[] | undefined,
+  selector: PublicIdSelector,
+) => resources?.find((resource) => isNamedBy(resource, selector));

@@ -31,7 +31,7 @@ const OUTCOME = `select json_build_object(
   'created', (select count(*) from public.organizations where id = '${ID}'),
   'calls', (select last_value from identity_private.calls),
   'logged', (select coalesce(json_agg(json_build_object('level', level, 'message', message, 'context', context)), '[]')
-             from public.system_logs where source = 'trigger.assign_public_id' and created_at = now()))`;
+             from public.system_logs where source = 'trigger.set_public_id' and created_at = now()))`;
 
 const problem = (reason: string) => ({
   level: "error",

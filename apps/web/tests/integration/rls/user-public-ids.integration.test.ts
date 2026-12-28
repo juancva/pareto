@@ -29,7 +29,7 @@ const OUTCOME = `select json_build_object(
   'publicIds', (select json_agg(public_id) from public.profiles where email = '${EMAIL}'),
   'calls', (select last_value from identity_private.calls),
   'logged', (select coalesce(json_agg(json_build_object('message', message, 'context', context)), '[]')
-             from public.system_logs where source = 'trigger.assign_public_id' and created_at = now()))`;
+             from public.system_logs where source = 'trigger.set_public_id' and created_at = now()))`;
 
 const problem = (reason: string) => ({
   message: "A row was saved without its short ID and waits for repair",
@@ -88,6 +88,9 @@ describe.skipIf(!RUN)("how a person receives their short ID at sign-up (integrat
   it("fills the missing ones once, without touching the profile or telling anyone", () => {
     const answer = undone(`
       ${GENERATION_OFF}; ${SIGN_UP};
+      alter table public.profiles disable trigger user;
+      update public.profiles set updated_at = '2020-01-01', updated_by = id where email = '${EMAIL}';
+      alter table public.profiles enable trigger user;
       do $$ begin perform identity_private.set_public_id_generation(true); end $$;
       create temp table before_fill as select id, public_id, to_jsonb(p) - 'public_id' as kept from public.profiles p;
       create temp table notices as select count(*) from realtime.messages;
@@ -261,7 +264,7 @@ describe.skipIf(!RUN)("who finds a person by ID (integration)", () => {
 
   it("finds one by its index", () => {
     const plan = runSqlLocally(
-      `explain select id from public.profiles where public_id = '${FREE}'`,
+      `set enable_seqscan = off; explain select id from public.profiles where public_id = '${FREE}'`,
     );
     expect(plan).toContain("profiles_public_id_key");
   });

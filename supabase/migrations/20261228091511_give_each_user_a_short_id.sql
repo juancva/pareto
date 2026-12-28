@@ -5,22 +5,16 @@ ALTER TABLE public.profiles ADD CONSTRAINT profiles_public_id_format CHECK (
 ALTER TABLE public.profiles VALIDATE CONSTRAINT profiles_public_id_format;
 CREATE UNIQUE INDEX profiles_public_id_key ON public.profiles (public_id);
 
-CREATE TRIGGER assign_public_id BEFORE INSERT ON public.profiles
-  FOR EACH ROW EXECUTE FUNCTION identity_private.assign_public_id('user');
-CREATE TRIGGER guard_public_id BEFORE UPDATE ON public.profiles
+CREATE TRIGGER set_public_id BEFORE INSERT ON public.profiles
+  FOR EACH ROW EXECUTE FUNCTION identity_private.set_public_id('user');
+CREATE TRIGGER enforce_public_id BEFORE UPDATE ON public.profiles
   FOR EACH ROW WHEN (NEW.public_id IS DISTINCT FROM OLD.public_id)
-  EXECUTE FUNCTION identity_private.guard_public_id();
+  EXECUTE FUNCTION identity_private.enforce_public_id();
 
 DROP TRIGGER set_updated_at ON public.profiles;
 CREATE TRIGGER set_updated_at BEFORE UPDATE ON public.profiles
   FOR EACH ROW WHEN (NEW.public_id IS NOT DISTINCT FROM OLD.public_id)
   EXECUTE FUNCTION public.set_updated_at();
-DROP TRIGGER set_audit_user ON public.profiles;
-CREATE TRIGGER set_audit_user BEFORE INSERT ON public.profiles
-  FOR EACH ROW EXECUTE FUNCTION public.set_audit_user();
-CREATE TRIGGER set_audit_user_on_update BEFORE UPDATE ON public.profiles
-  FOR EACH ROW WHEN (NEW.public_id IS NOT DISTINCT FROM OLD.public_id)
-  EXECUTE FUNCTION public.set_audit_user();
 
 DROP TRIGGER announce_update ON public.profiles;
 CREATE TRIGGER announce_update AFTER UPDATE ON public.profiles
@@ -76,7 +70,8 @@ STABLE
 SET search_path TO ''
 AS $$
   SELECT CASE
-    WHEN trim(p_selector) ~ '^(user_)?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+    WHEN trim(p_selector) ~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+      OR trim(p_selector) ~ '^user_[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
       THEN right(trim(p_selector), 36)::uuid
     ELSE (SELECT id FROM public.profiles WHERE public_id = trim(p_selector))
   END;

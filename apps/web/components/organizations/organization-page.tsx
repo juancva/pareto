@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { UserPlusIcon } from "lucide-react";
 import { useMyOrganizations } from "@repo/hooks";
-import { isNamedBy, type PublicIdSelector } from "@repo/utils";
+import { findNamed, type PublicIdSelector } from "@repo/utils";
 
 import { InviteDialog } from "@/components/organizations/invite-dialog";
 import { LeaveOrganization } from "@/components/organizations/leave-organization";
@@ -22,7 +22,7 @@ interface OrganizationPageProps {
 export function OrganizationPage({ selector, viewerId }: OrganizationPageProps) {
   const { data: organizations } = useMyOrganizations();
   const [isInviting, setIsInviting] = useState(false);
-  const organization = organizations?.find((candidate) => isNamedBy(candidate, selector));
+  const organization = findNamed(organizations, selector);
   if (!organization) return null;
   const isManager = managesOrganization(organization.orgRole);
   if (isInviting && !isManager) setIsInviting(false);

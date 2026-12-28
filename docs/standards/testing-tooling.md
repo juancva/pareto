@@ -11,6 +11,7 @@ What this repo runs and where tests go. Philosophy (what to test, TDD for critic
 | **Vitest** + Testing Library               | Unit: functions, hooks, validators, components, Server Actions   | `apps/web/tests/unit/` (jsdom or Node), `packages/*/__tests__/`, `packages/storage/src/*.test.ts` |
 | **Vitest** against local Supabase          | Integration: RLS, RPCs, storage, email idempotency               | `apps/web/tests/integration/*.integration.test.ts`                                                |
 | **Vitest** driving the `agent-browser` CLI | E2E: auth flows, profile, member kept out of `/admin`, redirects | `apps/web/tests/e2e/*.spec.ts`                                                                    |
+| Node scripts and one Vitest suite          | Rehearsals of a cutover, run by hand and by no gate              | `apps/web/tests/operations/`; how to run them: `docs/operations-sop/portable-identity.md`         |
 | **Deno test**                              | Edge Functions                                                   | next to the source in `supabase/functions/`                                                       |
 
 There is no Playwright, no pgTAP, no MSW and no visual regression suite. Mock the network with `vi.fn()` / `vi.mock()`. Async Server Components cannot render in jsdom: cover them with an E2E spec.

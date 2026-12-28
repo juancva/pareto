@@ -8,6 +8,14 @@ A starting template for web apps: accounts, roles, organizations, administration
 A person represented by a permanent app UUID. Their sign-in can change independently.
 _Avoid_: Customer, client
 
+**Public ID**:
+The text that names a User or an Organization outside the database. It has three written forms: the UUID, the type prefix with the UUID, and the Short ID.
+_Avoid_: External ID
+
+**Short ID**:
+The Public ID of 16 random characters after `user_` or `org_`, stored in `public_id`. It never changes and is never given out again. The setting calls this form `compact`.
+_Avoid_: Alias, slug
+
 **Login**:
 A verified identity from one issuer, identified by the issuer and subject together. A login may be retired while the User and their Memberships remain.
 

@@ -95,7 +95,7 @@ it.each(["org_0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10", ""])(
   "rejects invalid actor %s before requesting rows",
   async (actor) => {
     renderTable("?user-id=" + actor);
-    expect(screen.getByRole("alert")).toHaveTextContent("This user ID is not available");
+    expect(screen.getByRole("alert")).toHaveTextContent("This ID is not available");
     expect(mockRpc).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     await vi.waitFor(() => expect(mockRpc).toHaveBeenCalled());
@@ -107,25 +107,21 @@ it.each(["org_0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10", ""])(
 it.each(["?search=user_1111111111111111", "?user-id=user_1111111111111111"])(
   "says that the ID of %s is not available instead of showing an empty history",
   async (searchParams) => {
-    mockRpc.mockImplementation(async (_name: string, args: Record<string, unknown>) =>
+    const whenAsked = mockRpc.getMockImplementation();
+    mockRpc.mockImplementation(async (name: string, args: Record<string, unknown>) =>
       args.p_search || args.p_user_public_id
         ? { data: null, error: { code: "UID01", message: "No user has this ID" } }
-        : {
-            data: {
-              data: [auditRow("page.one")],
-              has_more: false,
-              next_cursor: null,
-              total_count: 1,
-            },
-            error: null,
-          },
+        : whenAsked?.(name, args),
     );
     renderTable(searchParams);
     const notice = await screen.findByRole("alert");
-    expect(notice).toHaveTextContent("This user ID is not available");
+    expect(notice).toHaveTextContent("This ID is not available");
     expect(notice).toHaveTextContent("use the UUID that their audit entries keep");
     expect(screen.queryByText(/No audit logs/)).not.toBeInTheDocument();
     fireEvent.click(within(notice).getByRole("button", { name: "Clear filters" }));
+    await vi.waitFor(() => expect(answerPending).toHaveLength(1));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await answerAll();
     await screen.findByRole("row", { name: "View audit log: page.one" });
   },
 );

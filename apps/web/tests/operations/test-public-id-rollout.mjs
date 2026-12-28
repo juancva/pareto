@@ -203,11 +203,25 @@ async function repairInBatches({ ada, stranger, organizationId }) {
   assert.equal(own.status, "SUBSCRIBED");
   assert.equal(foreign.status, "CHANNEL_ERROR");
 
-  const before = snapshot();
-  const noticesBefore = notices();
+  const edit = async (moment) => {
+    await rename(ada, organizationId, `Renamed ${moment}`);
+    await hears(own, "organizations");
+    sql(`update public.profiles set first_name = 'Ada ${moment}' where id = '${ada.id}'`);
+    await hears(own, "profiles");
+    assert.deepEqual(foreign.heard, []);
+  };
+
+  let noticesBefore = notices();
   assert.equal(fill("profile", 400), 400);
   assert.equal(fill("organization", 200), 200);
   const firstBatch = aliases();
+  assert.equal(notices(), noticesBefore);
+  assert.deepEqual(own.heard, []);
+  await edit("between two batches");
+  prove("Between two batches, a rename and a profile edit reach their reader and no stranger.");
+
+  const before = snapshot();
+  noticesBefore = notices();
   assert.throws(() =>
     sql(`do $$ begin
       perform identity_private.fill_profile_public_ids(300);
@@ -231,12 +245,8 @@ async function repairInBatches({ ada, stranger, organizationId }) {
     `The repair resumed twice, gave ${Object.keys(everyone).length} different IDs, touched nothing else and sent 0 notices.`,
   );
 
-  await rename(ada, organizationId, "Renamed after the repair");
-  await hears(own, "organizations");
-  sql(`update public.profiles set first_name = 'Ada' where id = '${ada.id}'`);
-  await hears(own, "profiles");
-  assert.deepEqual(foreign.heard, []);
-  prove("A rename and a profile edit still reach their reader, and a stranger cannot listen.");
+  await edit("after the repair");
+  prove("They still do after the repair.");
 }
 
 const actAs = ({ client }) =>
@@ -246,41 +256,30 @@ const actAs = ({ client }) =>
     return `select set_config('request.jwt.claims', '${decoded}', true); set local role authenticated`;
   });
 
-const bypassInside = (statement) => `
-  select from identity_private.set_public_id_generation(false);
-  ${statement};
-  reset role;
-  select from identity_private.set_public_id_generation(true)`;
-
 async function lateCommits(address) {
   const late = await signUp(address, "late");
-  const email = `held-${randomUUID()}@example.com`;
-  const heldSignUp = holdOpen(
-    bypassInside(`insert into auth.users (id, email, aud, role, email_confirmed_at)
-      values (gen_random_uuid(), '${email}', 'authenticated', 'authenticated', now())`),
-  );
-  await heldSignUp.held();
+  sql("select from identity_private.set_public_id_generation(false)");
+  const heldSignUp = holdOpen(`insert into auth.users (id, email, aud, role, email_confirmed_at)
+    values (gen_random_uuid(), 'held-${randomUUID()}@example.com', 'authenticated', 'authenticated', now())`);
+  const heldVisit = holdOpen(`${await actAs(late)}; select public.open_my_organization()`);
+  await Promise.all([heldSignUp.held(), heldVisit.held()]);
+  sql("select from identity_private.set_public_id_generation(true)");
+
   const checkedAt = Date.now();
   assert.deepEqual(missing(), { organizations: 0, profiles: 0 });
   setOutput("compact");
-  assert.ok(Date.now() - checkedAt < 5_000);
-  prove("The gap check answers and allows the activation while a sign-up is still open.");
-  await heldSignUp.finish();
-  assert.equal(missing().profiles, 1);
-
-  const heldVisit = holdOpen(
-    bypassInside(`${await actAs(late)}; select public.open_my_organization()`),
-  );
-  await heldVisit.held();
   setOutput("uuid");
-  await heldVisit.finish();
-  assert.equal(missing().organizations, 1);
+  assert.ok(Date.now() - checkedAt < 5_000);
+  prove("The check, the activation and the rollback do not wait for an open sign-up and visit.");
+
+  await Promise.all([heldSignUp.finish(), heldVisit.finish()]);
+  assert.deepEqual(missing(), { organizations: 1, profiles: 1 });
   const lateOrganization = await firstVisit(late);
   const found = await late.client
     .rpc("find_my_organization", { p_id: lateOrganization })
     .throwOnError();
   assert.deepEqual(found.data, { id: lateOrganization, public_id: null });
-  prove("A sign-up and a first visit that commit late work by UUID, across the rollback too.");
+  prove("What they commit late works by UUID, with one row each and no short ID yet.");
 
   assert.throws(() => setOutput("compact"), /have no short ID yet/);
   const before = aliases();
@@ -291,25 +290,47 @@ async function lateCommits(address) {
   prove("A new gap refuses the activation until the repair fills it, without changing another ID.");
 }
 
-async function outageWithNativeOutput({ address, ada, stranger, organizationId }) {
-  setOutput("uuid");
+async function savedOnceWithout(address, reason) {
+  const startedAt = sql("select now()");
+  const newcomer = await signUp(address, "outage");
+  const organization = await firstVisit(newcomer);
+  assert.equal(await firstVisit(newcomer), organization);
+  const saved = json(`select json_build_object(
+    'profiles', (select count(*) from public.profiles where id = '${newcomer.id}' and public_id is null),
+    'organizations', (select count(*) from public.organization_members m
+                      join public.organizations o on o.id = m.organization_id and o.public_id is null
+                      where m.user_id = '${newcomer.id}'),
+    'reports', (select count(*) from public.system_logs
+                where source = 'trigger.set_public_id' and context->>'reason' = '${reason}'
+                  and created_at >= '${startedAt}'),
+    'personal', (select count(*) from public.system_logs
+                 where source = 'trigger.set_public_id' and (message || context::text) like '%@%'))`);
+  assert.deepEqual(saved, { profiles: 1, organizations: 1, reports: 2, personal: 0 });
+}
+
+async function outages({ address, ada, stranger, organizationId }) {
   const issued = aliases()[organizationId];
   const generator = sql(
     "select pg_get_functiondef('identity_private.new_public_id(text)'::regprocedure)",
   );
-  sql(generator.replace("extensions.gen_random_bytes", "extensions.missing_random_bytes"));
-
-  const newcomer = await signUp(address, "outage");
-  const organization = await firstVisit(newcomer);
-  assert.equal(await firstVisit(newcomer), organization);
-  const once = json(`select json_build_object(
-    'profiles', (select count(*) from public.profiles where id = '${newcomer.id}' and public_id is null),
-    'organizations', (select count(*) from public.organization_members where user_id = '${newcomer.id}'),
-    'reports', (select count(*) from public.system_logs where source = 'trigger.assign_public_id'),
-    'personal', (select count(*) from public.system_logs
-                 where source = 'trigger.assign_public_id' and (message || context::text) like '%@%'))`);
-  assert.deepEqual(once, { profiles: 1, organizations: 1, reports: 2, personal: 0 });
-  prove("Without the generator, a sign-up and a first visit are saved once and reported.");
+  const outage = generator.replace(
+    "extensions.gen_random_bytes",
+    "extensions.missing_random_bytes",
+  );
+  const collision = `create or replace function identity_private.new_public_id(p_type text)
+    returns text language sql set search_path = ''
+    as $$ select public_id from identity_private.issued_public_ids where public_id like p_type || '%' limit 1 $$`;
+  for (const output of ["compact", "uuid"]) {
+    setOutput(output);
+    sql(outage);
+    await savedOnceWithout(address, "generator_unavailable");
+    sql(collision);
+    await savedOnceWithout(address, "five_collisions");
+    sql(generator);
+    if (output === "compact") assert.equal(fillEverything(), 4);
+  }
+  sql(outage);
+  prove("In both outputs, an outage or five collisions save a sign-up and a visit once, reported.");
 
   const lookUp = async (person) => {
     const { data } = await person.client
@@ -323,7 +344,7 @@ async function outageWithNativeOutput({ address, ada, stranger, organizationId }
 
   assert.throws(() => setOutput("compact"), /have no short ID yet/);
   sql(generator);
-  assert.equal(fillEverything(), 2);
+  assert.equal(fillEverything(), 4);
   setOutput("compact");
   setOutput("prefixed_uuid");
   assert.equal(aliases()[organizationId], issued);
@@ -347,7 +368,7 @@ try {
   await expand(address, ada, organizationId);
   await repairInBatches({ ada, stranger, organizationId });
   await lateCommits(address);
-  await outageWithNativeOutput({ address, ada, stranger, organizationId });
+  await outages({ address, ada, stranger, organizationId });
   console.log(`${passed.length} facts proved on an isolated local database.`);
 } finally {
   cli("stop", "--no-backup", "--project-id", project);

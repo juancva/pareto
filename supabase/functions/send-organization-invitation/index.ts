@@ -119,7 +119,7 @@ async function invite(call: UserCall): Promise<Response> {
   }
   const output = toPublicIdOutput(settings.find(({ key }) => key === "public_id_output")?.value);
   return ok({
-    id: formatPublicId("invite", data),
+    id: formatPublicId("invite", data, "prefixed_uuid"),
     organization_id: formatPublicId("org", organization, output),
   });
 }

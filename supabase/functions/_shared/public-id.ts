@@ -16,7 +16,7 @@ export const toPublicIdOutput = (setting: unknown): PublicIdOutput =>
 export function formatPublicId(
   type: PublicIdType,
   { id, publicId }: PublicResource,
-  output: PublicIdOutput = "prefixed_uuid",
+  output: PublicIdOutput,
 ): string {
   if (!isCanonicalUuid(id)) throw new Error("Expected a canonical UUID");
   if (output === "prefixed_uuid") return `${type}_${id}`;
@@ -31,7 +31,7 @@ export function parsePublicId(type: PublicIdType, value: unknown): PublicIdSelec
   if (typeof value !== "string") return null;
   const prefix = `${type}_`;
   const prefixed = value.startsWith(prefix);
-  if (prefixed && value.length === prefix.length + 16 && ALIAS.test(value)) {
+  if (prefixed && ALIAS.test(value)) {
     return { publicId: value };
   }
   const uuid = prefixed ? value.slice(prefix.length) : value;

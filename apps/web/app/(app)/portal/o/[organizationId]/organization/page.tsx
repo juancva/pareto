@@ -6,7 +6,7 @@ import {
   organizationInvitationsQueryOptions,
   organizationMembersQueryOptions,
 } from "@repo/hooks";
-import { isNamedBy } from "@repo/utils";
+import { findNamed } from "@repo/utils";
 
 import { OrganizationPage } from "@/components/organizations/organization-page";
 import { requireActiveUser } from "@/lib/auth/guards";
@@ -43,9 +43,7 @@ export default async function Page({ params, searchParams }: PageProps) {
   const queryClient = getQueryClient();
   const mine = myOrganizationsQueryOptions(supabase);
   await queryClient.prefetchQuery(mine);
-  const organization = queryClient
-    .getQueryData(mine.queryKey)
-    ?.find((candidate) => isNamedBy(candidate, selector));
+  const organization = findNamed(queryClient.getQueryData(mine.queryKey), selector);
   if (organization) {
     await Promise.all([
       queryClient.prefetchQuery(

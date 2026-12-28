@@ -41,7 +41,7 @@ export const ERROR_TEXT = {
   cannot_deactivate_self: "You can't deactivate your own account.",
   organization_needs_owner:
     "An organization needs an active owner. Make someone else an owner first, or reactivate the owner it has.",
-  user_id_unavailable: "No user has this ID now.",
+  user_id_unavailable: "This ID is not available.",
   invitation_closed: "This invitation no longer works. Ask for a new one.",
   invitation_for_another: "This invitation is for a different email address.",
   already_member: "This person is already a member.",

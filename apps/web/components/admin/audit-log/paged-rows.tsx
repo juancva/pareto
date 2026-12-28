@@ -48,7 +48,8 @@ export function AuditLogPagedRows({ params, filterState, onRowOpen }: AuditLogPa
       />
     );
   }
-  if (data === null) return <UnavailableUserId onClearFilters={clearFilters} />;
+  if (data === null && !isPlaceholderData)
+    return <UnavailableUserId onClearFilters={clearFilters} />;
   if (!data) return <DataTableSkeleton columnCount={4} />;
 
   return (

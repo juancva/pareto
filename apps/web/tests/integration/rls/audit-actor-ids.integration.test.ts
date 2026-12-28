@@ -110,9 +110,11 @@ describe.skipIf(!RUN)("the audit history of one person, found by ID (integration
   });
 
   it("finds a bare UUID also as the subject or the ID of an entry, never inside a name", async () => {
-    const byUuid = await find({ p_search: people.actor.id });
-    expect(byUuid.ids).toEqual([entries.aboutActor, entries.byActor]);
-    expect(byUuid.page.total_count).toBe(2);
+    for (const uuid of [people.actor.id, people.actor.id.toUpperCase()]) {
+      const { ids, page } = await find({ p_search: uuid });
+      expect(ids).toEqual([entries.aboutActor, entries.byActor]);
+      expect(page.total_count).toBe(2);
+    }
     expect((await find({ p_search: entries.byActor })).ids).toEqual([entries.byActor]);
   });
 
