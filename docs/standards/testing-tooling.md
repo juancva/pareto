@@ -56,7 +56,7 @@ Rules:
 
 One config for the whole repo: `oxlint.config.mts` at the root covers `apps/`, `packages/`, `supabase/functions/` and `scripts/`. Every finding fails it. Limits: file 800 code lines, function 80, cyclomatic complexity 15, nesting 4, parameters 4. Test files skip the function limit; `components/ui/` (third-party) skips all of them. Reasoning and how to split: `standards` → `code-quality.md` § Size and complexity limits.
 
-**JS plugins are alpha in Oxlint** (ADR-0150). `no-restricted-syntax` comes from `oxlint-plugin-eslint`, and the rules of this repo live in `scripts/oxlint/`. The `oxlint*` packages have exact versions: upgrade them together, and `apps/web/tests/unit/lint/` must pass, because it plants the mistakes those rules catch.
+**JS plugins are alpha in Oxlint** (ADR-0150). `no-restricted-syntax` comes from `oxlint-plugin-eslint`, and the rules of this repo live in `scripts/oxlint/`. One of them, `no-relative-location`, stands in for `@next/next/no-location-assign-relative-destination`: delete it when Oxlint ships that rule. The `oxlint*` packages have exact versions: upgrade them together, and `apps/web/tests/unit/lint/` must pass, because it plants the mistakes those rules catch.
 
 **Types.** In `apps/` and `packages/` lint reads the types: no cast that narrows (`no-unsafe-type-assertion`), no `!`, and no `switch` over a union with a missing case, even when it has a `default`. Tests may cast and use `!`. Edge Functions import from `npm:`, which lint cannot resolve, so there every `as` except `as const` is an error. Instead of a cast: `parseReply` for an RPC that returns `Json` ([data-fetching.md](data-fetching.md)), `isRecord()` in an Edge Function, `.find()` for a value of a known list.
 

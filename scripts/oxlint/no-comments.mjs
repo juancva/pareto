@@ -1,4 +1,5 @@
-const ruleNames = String.raw`[@\w/-]+(\s*,\s*[@\w/-]+)*`;
+const ruleName = String.raw`[@\w]+([/-][@\w]+)*`;
+const ruleNames = String.raw`${ruleName}(\s*,\s*${ruleName})*`;
 const reason = String.raw`\s+--\s+\S[\s\S]*`;
 
 const toolDirectives = [
@@ -50,7 +51,7 @@ export const noComments = {
         "Only a vendor or platform fact may stay, as a new count in approvedComments (oxlint.config.mts) that the owner approves. " +
         "Tool directives need their full format: docs/standards/testing-tooling.md.",
       noSelfDisable:
-        "This directive also disables local/no-comments. Name only the rules you need, or ask the owner to approve a new count in approvedComments (oxlint.config.mts).",
+        "A disable names its rules, separated by commas, and ends in ' -- reason'. It cannot name local/no-comments: ask the owner to approve a new count in approvedComments (oxlint.config.mts).",
     },
   },
   create(context) {
@@ -65,7 +66,8 @@ export const noComments = {
       Program(program) {
         const narrating = [];
         for (const comment of context.sourceCode.getAllComments()) {
-          if (disablesThisRule(comment.value)) {
+          const isMalformedDisable = disableDirective.test(comment.value) && !isAllowed(comment);
+          if (isMalformedDisable || disablesThisRule(comment.value)) {
             context.report({ loc: beforeItsOwnReach(comment), messageId: "noSelfDisable" });
           } else if (!isAllowed(comment)) {
             narrating.push(comment);

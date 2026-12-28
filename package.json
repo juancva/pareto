@@ -6,7 +6,7 @@
     "dev:start": "./scripts/dev-start.sh",
     "build": "turbo run build",
     "start": "turbo run start --filter=@repo/web",
-    "lint": "oxlint",
+    "lint": "oxlint --disable-nested-config",
     "test": "turbo run test",
     "test:functions": "deno test --config supabase/functions/deno.json --no-lock --allow-env --allow-net --allow-read --node-modules-dir=none supabase/functions/",
     "restore": "pnpm install --frozen-lockfile",
@@ -59,7 +59,7 @@
   "packageManager": "pnpm@10.34.10",
   "lint-staged": {
     "*.{ts,tsx,mts,js,mjs}": [
-      "oxlint --fix --no-error-on-unmatched-pattern",
+      "oxlint --disable-nested-config --fix --no-error-on-unmatched-pattern",
       "prettier --write"
     ],
     "*.{json,md,css}": [

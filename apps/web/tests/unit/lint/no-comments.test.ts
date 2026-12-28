@@ -29,7 +29,6 @@ const rejected = [
   "// global state lives here\nrun();",
   "// exported for tests\nrun();",
   "// oxlint does not like this\nrun();",
-  "// oxlint-disable-next-line no-console\nconsole.log(1);",
   "// eslint-disable-next-line no-console -- the CLI prints its result\nconsole.log(1);",
   "// prettier-ignore because it looks nicer\nrun();",
   "// @ts-expect-errors are fun\nrun();",
@@ -71,6 +70,15 @@ describe("no-comments cannot be disabled inline", () => {
     "run(); // oxlint-disable-line -- everything",
     "/* oxlint-disable local/no-comments -- approved */\n// a narrating comment\nrun();",
     "run(); // oxlint-disable-line local/no-comments -- approved",
+    "/* oxlint-disable no-comments -- approved */\n// a narrating comment\nrun();",
+    "/* oxlint-disable --approved */\n// a narrating comment\nrun();",
+    "/* oxlint-disable --approved -- twice */\n// a narrating comment\nrun();",
+    "/* oxlint-disable all -- approved */\n// a narrating comment\nrun();",
+    "/* oxlint-disable no-var local/no-comments -- approved */\n// a narrating comment\nrun();",
+    "/* oxlint-disable local/no-comments-- approved */\n// a narrating comment\nrun();",
+    "/* oxlint-disable local/no-comments--x -- approved */\n// a narrating comment\nrun();",
+    "/* oxlint-disable local/no-comments --- approved */\n// a narrating comment\nrun();",
+    "// oxlint-disable-next-line no-console\nconsole.log(1);",
   ])("reports %j", (code) => {
     expect(brokenRules(code, "scripts/sample.ts")).toContain("local(no-comments)");
   });
