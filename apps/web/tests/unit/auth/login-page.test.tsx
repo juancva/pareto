@@ -7,7 +7,7 @@ const { mockGetShownVersions } = vi.hoisted(() => ({ mockGetShownVersions: vi.fn
 vi.mock("@/lib/legal/published-documents", () => ({ getShownVersions: mockGetShownVersions }));
 vi.mock("@/lib/settings/get-public-app-settings", () => ({
   getPublicAppSettings: async () => ({
-    supportEmail: "support@example.com",
+    supportEmail: "support@example.test",
     magicLinkEnabled: false,
   }),
 }));

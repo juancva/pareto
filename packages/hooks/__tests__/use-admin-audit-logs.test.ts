@@ -36,7 +36,7 @@ const RAW_LOG_ENTRY = {
   user_public_id: null,
   user_first_name: "Carlos",
   user_last_name: "Mendez",
-  user_email: "carlos.mendez@example.com",
+  user_email: "carlos.mendez@example.test",
   user_avatar_url: null,
   user_updated_at: null,
   action: "role_changed",
@@ -127,7 +127,7 @@ describe("useAdminAuditLogs", () => {
       expect(entry.userId).toBe("user-abc");
       expect(entry.userFirstName).toBe("Carlos");
       expect(entry.userLastName).toBe("Mendez");
-      expect(entry.userEmail).toBe("carlos.mendez@example.com");
+      expect(entry.userEmail).toBe("carlos.mendez@example.test");
       expect(entry.action).toBe("role_changed");
       expect(entry.entityType).toBe("user");
       expect(entry.entityId).toBe("user-def");

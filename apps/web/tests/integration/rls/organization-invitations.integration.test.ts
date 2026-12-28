@@ -127,7 +127,7 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
         .join(", ")}
     `);
   const strangers = (count: number) =>
-    Array.from({ length: count }, () => `${randomUUID()}@example.com`);
+    Array.from({ length: count }, () => `${randomUUID()}@example.test`);
   const guestTimes = (count: number) => Array.from({ length: count }, () => guest.email);
 
   async function anotherOrganization(): Promise<string> {
@@ -274,7 +274,7 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
   });
 
   it("answers the same for an address with an account and one without", async () => {
-    const nobody = `nobody-${randomUUID()}@example.com`;
+    const nobody = `nobody-${randomUUID()}@example.test`;
     const own = {
       id: expect.any(String),
       code: expect.any(String),
@@ -322,9 +322,9 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
   it.each([
     ["not an address", "member"],
     ["", "member"],
-    ["ok@example.com", "root"],
-    ["Prize<ok@example.com>", "member"],
-    ["ok@example.com,other@example.com", "member"],
+    ["ok@example.test", "root"],
+    ["Prize<ok@example.test>", "member"],
+    ["ok@example.test,other@example.test", "member"],
   ])("rejects %j as %s", async (email, orgRole) => {
     expect((await invite(owner, orgRole, email)).error?.code).toBe("22023");
   });
@@ -334,7 +334,7 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     pretendSent({ emails: strangers(19) });
     await codeFrom(owner);
     expect((await invite(owner)).error?.code).toBe("INV04");
-    expect((await invite(admin, "member", "other@example.com")).error?.code).toBe("INV04");
+    expect((await invite(admin, "member", "other@example.test")).error?.code).toBe("INV04");
   });
 
   it("sends at most ten a day to one address, whichever organization asks", async () => {

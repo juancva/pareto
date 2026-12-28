@@ -33,7 +33,7 @@ export default function EmailChangedEmail({ newEmail, ...brand }: EmailChangedEm
 
 EmailChangedEmail.PreviewProps = {
   appName: "Pareto",
-  newEmail: "newemail@example.com",
+  newEmail: "newemail@example.test",
   logoUrl: undefined,
-  supportEmail: "support@example.com",
+  supportEmail: "support@example.test",
 } satisfies EmailChangedEmailProps;

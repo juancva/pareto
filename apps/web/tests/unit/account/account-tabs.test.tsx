@@ -36,7 +36,7 @@ describe("AccountTabs — active tab from prop", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("marks the Profile tab as selected when activeTab='profile'", () => {
-    render(<AccountTabs email="user@example.com" activeTab="profile" basePath="/admin/account" />);
+    render(<AccountTabs email="user@example.test" activeTab="profile" basePath="/admin/account" />);
 
     const profileTab = screen.getByRole("tab", { name: /profile/i });
     expect(profileTab).toHaveAttribute("data-state", "active");
@@ -44,7 +44,7 @@ describe("AccountTabs — active tab from prop", () => {
 
   it("marks the Security tab as selected when activeTab='security'", () => {
     render(
-      <AccountTabs email="user@example.com" activeTab="security" basePath="/portal/account" />,
+      <AccountTabs email="user@example.test" activeTab="security" basePath="/portal/account" />,
     );
 
     const securityTab = screen.getByRole("tab", { name: /security/i });
@@ -53,7 +53,7 @@ describe("AccountTabs — active tab from prop", () => {
 
   it("marks the Appearance tab as selected when activeTab='appearance'", () => {
     render(
-      <AccountTabs email="user@example.com" activeTab="appearance" basePath="/admin/account" />,
+      <AccountTabs email="user@example.test" activeTab="appearance" basePath="/admin/account" />,
     );
 
     const appearanceTab = screen.getByRole("tab", { name: /appearance/i });
@@ -65,21 +65,27 @@ describe("AccountTabs — tab triggers render correct hrefs (asChild+Link)", () 
   beforeEach(() => vi.clearAllMocks());
 
   it("Profile trigger links to basePath/profile (admin area)", () => {
-    render(<AccountTabs email="user@example.com" activeTab="security" basePath="/admin/account" />);
+    render(
+      <AccountTabs email="user@example.test" activeTab="security" basePath="/admin/account" />,
+    );
 
     const profileTab = screen.getByRole("tab", { name: /profile/i });
     expect(profileTab).toHaveAttribute("href", "/admin/account/profile");
   });
 
   it("Security trigger links to basePath/security (portal area)", () => {
-    render(<AccountTabs email="user@example.com" activeTab="profile" basePath="/portal/account" />);
+    render(
+      <AccountTabs email="user@example.test" activeTab="profile" basePath="/portal/account" />,
+    );
 
     const securityTab = screen.getByRole("tab", { name: /security/i });
     expect(securityTab).toHaveAttribute("href", "/portal/account/security");
   });
 
   it("Appearance trigger links to basePath/appearance", () => {
-    render(<AccountTabs email="user@example.com" activeTab="profile" basePath="/portal/account" />);
+    render(
+      <AccountTabs email="user@example.test" activeTab="profile" basePath="/portal/account" />,
+    );
 
     const appearanceTab = screen.getByRole("tab", { name: /appearance/i });
     expect(appearanceTab).toHaveAttribute("href", "/portal/account/appearance");
@@ -88,7 +94,7 @@ describe("AccountTabs — tab triggers render correct hrefs (asChild+Link)", () 
 
 describe("AccountTabs — renders all three tab triggers", () => {
   it("always renders Profile, Security, and Appearance triggers", () => {
-    render(<AccountTabs email="user@example.com" activeTab="profile" basePath="/admin/account" />);
+    render(<AccountTabs email="user@example.test" activeTab="profile" basePath="/admin/account" />);
 
     expect(screen.getByRole("tab", { name: /profile/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /security/i })).toBeInTheDocument();
@@ -101,7 +107,9 @@ describe("AccountTabs — security", () => {
     ["change-password-trigger", "Change password"],
     ["change-email-trigger", "Change email"],
   ])("%s opens only its dialog, which can be closed", (trigger, dialog) => {
-    render(<AccountTabs email="user@example.com" activeTab="security" basePath="/admin/account" />);
+    render(
+      <AccountTabs email="user@example.test" activeTab="security" basePath="/admin/account" />,
+    );
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(screen.getByTestId(trigger));
     expect(screen.getByRole("dialog")).toHaveAccessibleName(dialog);

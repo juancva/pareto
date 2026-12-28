@@ -11,7 +11,7 @@ const EVERY_FORMAT = `
   <p>Text<br><strong>bold</strong> <em>italic</em> <u>under</u>
     <s>struck</s> <code>inline</code> <span style="color: red">red</span>
     <a href="https://example.com" target="_blank">site</a>
-    <a href="mailto:legal@example.com">mail</a> <a href="tel:5550100">phone</a></p>
+    <a href="mailto:legal@example.test">mail</a> <a href="tel:5550100">phone</a></p>
   <ul><li><p>bullet</p></li></ul>
   <ol start="4" type="a"><li><p>number</p></li></ol>
   <blockquote><p>quote</p></blockquote>
@@ -192,7 +192,7 @@ describe("RichTextEditor", () => {
     const url = screen.getByLabelText("URL") as HTMLInputElement;
     fireEvent.change(url, { target: { value: "ftp://example.com/a" } });
     expect(url.checkValidity()).toBe(false);
-    fireEvent.change(url, { target: { value: "mailto:legal@example.com" } });
+    fireEvent.change(url, { target: { value: "mailto:legal@example.test" } });
     expect(url.checkValidity()).toBe(true);
   });
 

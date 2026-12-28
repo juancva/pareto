@@ -20,7 +20,7 @@ const session = {
   expires_at: NOW + 3600,
   user: { id: "u1" },
 };
-const credentials = { email: "a@example.com", password: "irrelevant" };
+const credentials = { email: "a@example.test", password: "irrelevant" };
 
 beforeEach(() => {
   vi.resetModules();

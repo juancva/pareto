@@ -20,7 +20,7 @@ const newClient = (key: string | undefined) =>
 
 const TAKEN = "user_1111111111111111";
 const FREE = "user_2222222222222222";
-const EMAIL = `same-${randomUUID()}@example.com`;
+const EMAIL = `same-${randomUUID()}@example.test`;
 const TAKE = `insert into identity_private.issued_public_ids (public_id) values ('${TAKEN}')`;
 const SIGN_UP = `insert into auth.users (id, email, aud, role, email_confirmed_at)
   values (gen_random_uuid(), '${EMAIL}', 'authenticated', 'authenticated', now())`;
@@ -246,7 +246,7 @@ describe.skipIf(!RUN)("who finds a person by ID (integration)", () => {
         expect(error?.code).toBe("42501");
       }
     }
-    const chosen = { id: randomUUID(), email: `chosen-${id}@example.com`, public_id: FREE };
+    const chosen = { id: randomUUID(), email: `chosen-${id}@example.test`, public_id: FREE };
     expect((await service.from("profiles").insert(chosen)).error?.code).toBe("42501");
   });
 
@@ -254,7 +254,7 @@ describe.skipIf(!RUN)("who finds a person by ID (integration)", () => {
     const created = await Promise.all(
       Array.from({ length: 8 }, () =>
         service.auth.admin.createUser({
-          email: `crowd-${randomUUID()}@example.com`,
+          email: `crowd-${randomUUID()}@example.test`,
           email_confirm: true,
         }),
       ),

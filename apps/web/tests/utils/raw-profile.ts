@@ -2,7 +2,7 @@ import type { UserProfile } from "@repo/types/auth";
 
 export const RAW_PROFILE: UserProfile = {
   id: "user-123",
-  email: "carlos.mendez@example.com",
+  email: "carlos.mendez@example.test",
   first_name: "Carlos",
   last_name: "Mendez",
   avatar_url: null,

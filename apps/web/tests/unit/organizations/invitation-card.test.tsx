@@ -23,7 +23,7 @@ import { InvitationCard } from "@/components/organizations/invitation-card";
 
 const ID = "0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10";
 const openInvitation = (organization_name = "Acme") => ({
-  data: { organization_name, org_role: "admin", invited_by: "ada@example.com" },
+  data: { organization_name, org_role: "admin", invited_by: "ada@example.test" },
   error: null,
 });
 const refusedWith = (code: string) => ({ data: null, error: { code, message: "x" } });
@@ -48,7 +48,7 @@ async function openCard() {
   const page = (state?: DehydratedState) => (
     <QueryClientProvider client={client}>
       <HydrationBoundary state={state}>
-        <InvitationCard code="c0de" email="guest@example.com" />
+        <InvitationCard code="c0de" email="guest@example.test" />
       </HydrationBoundary>
     </QueryClientProvider>
   );
@@ -82,7 +82,7 @@ describe("InvitationCard", () => {
   it("says who invites, to what and with which role, and opens the organization on accept", async () => {
     await openCard();
     expect(screen.getByRole("heading", { name: "Join Acme" })).toBeInTheDocument();
-    expect(screen.getByText(/ada@example.com invited you to be an admin/)).toBeInTheDocument();
+    expect(screen.getByText(/ada@example.test invited you to be an admin/)).toBeInTheDocument();
 
     press("Accept invitation");
     await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith("/portal"));
@@ -206,7 +206,7 @@ describe("InvitationCard", () => {
     server.invitation = async () => FOR_ANOTHER;
     performLogout.mockReturnValue(new Promise(() => {}));
     const { client, hearChange } = await openCard();
-    expect(screen.getByText(/signed in as guest@example.com/)).toBeInTheDocument();
+    expect(screen.getByText(/signed in as guest@example.test/)).toBeInTheDocument();
     const readsBefore = reads();
 
     press("Use another account");

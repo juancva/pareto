@@ -23,7 +23,7 @@ export interface PublicAppSettings {
   raw: PublicAppSetting[];
 }
 
-const FALLBACK_SUPPORT_EMAIL = "support@example.com";
+const FALLBACK_SUPPORT_EMAIL = "support@example.test";
 export const FALLBACK_APP_NAME = "Pareto";
 
 const SECONDS_BETWEEN_FAILED_READS = 10;

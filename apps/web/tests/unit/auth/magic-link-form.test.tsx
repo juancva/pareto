@@ -32,10 +32,10 @@ describe("MagicLinkForm", () => {
     ["throws", () => mockSignInWithOtp.mockRejectedValueOnce(unknownUser())],
   ])("shows the same screen when Supabase %s an unknown-user error", async (_how, reject) => {
     mockSignInWithOtp.mockResolvedValueOnce({ error: null });
-    const accepted = await screenAfterRequesting("someone@example.com");
+    const accepted = await screenAfterRequesting("someone@example.test");
 
     reject();
-    const rejected = await screenAfterRequesting("someone@example.com");
+    const rejected = await screenAfterRequesting("someone@example.test");
 
     expect(rejected).toBe(accepted);
   });
@@ -48,7 +48,7 @@ describe("MagicLinkForm", () => {
     "logs %s, and keeps the neutral text because it depends on the account",
     async (code, status) => {
       mockSignInWithOtp.mockResolvedValueOnce({ error: new AuthApiError("raw", status, code) });
-      const text = await screenAfterRequesting("someone@example.com");
+      const text = await screenAfterRequesting("someone@example.test");
 
       expect(text).not.toContain("raw");
       expect(reportError).toHaveBeenCalledWith(
@@ -65,7 +65,7 @@ describe("MagicLinkForm", () => {
   ])("says %s, which is the same for every email", async (_what, error, text) => {
     mockSignInWithOtp.mockResolvedValueOnce({ error });
     render(<MagicLinkForm onSwitchToPassword={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "someone@example.com" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "someone@example.test" } });
     fireEvent.click(screen.getByRole("button", { name: "Send magic link" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(text);
@@ -78,7 +78,7 @@ describe("MagicLinkForm", () => {
       .mockResolvedValueOnce({ error: null })
       .mockResolvedValueOnce({ error: new AuthApiError("raw", 429, "over_email_send_rate_limit") });
     render(<MagicLinkForm onSwitchToPassword={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "a@example.com" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "a@example.test" } });
     fireEvent.click(screen.getByRole("button", { name: "Send magic link" }));
     await screen.findByRole("button", { name: /resend in/i });
     for (let second = 0; second < 60; second++) await act(() => vi.advanceTimersByTimeAsync(1000));

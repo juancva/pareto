@@ -28,7 +28,7 @@ describe.skipIf(!RUN)("versions of the legal pages (integration)", () => {
 
   async function createAdmin(client: SupabaseClient): Promise<string> {
     const { data, error } = await client.auth.signUp({
-      email: `legal-versions-${randomUUID()}@example.com`,
+      email: `legal-versions-${randomUUID()}@example.test`,
       password: PASSWORD,
     });
     if (error || !data.user) throw new Error(`signUp failed: ${error?.message}`);

@@ -5,10 +5,10 @@ import { sendEmail, type SendEmailResult } from "./email.ts";
 import { type CapturedRequest, type FetchRoutes, withStubbedFetch } from "./stub-fetch.ts";
 
 const message = {
-  to: "sarah@example.com",
+  to: "sarah@example.test",
   subject: "Reset your password",
   html: "<p>Hello</p>",
-  from: "App <noreply@example.com>",
+  from: "App <noreply@example.test>",
 };
 
 async function send(answer: FetchRoutes[string], overrides: Partial<typeof message> = {}) {

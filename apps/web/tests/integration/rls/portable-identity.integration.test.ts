@@ -50,7 +50,7 @@ it.skipIf(!run)(
     const first = client(publishable);
     const later = client(publishable);
     const remainingOwner = client(publishable);
-    const email = `portable-${randomUUID()}@example.com`;
+    const email = `portable-${randomUUID()}@example.test`;
     const { data, error } = await first.auth.signUp({ email, password });
     expect(error).toBeNull();
     const userId = data.user!.id;
@@ -60,7 +60,7 @@ it.skipIf(!run)(
     });
     const orgId = await ownOrganizationId(first);
     const peer = await remainingOwner.auth.signUp({
-      email: `remaining-owner-${randomUUID()}@example.com`,
+      email: `remaining-owner-${randomUUID()}@example.test`,
       password,
     });
     expect(peer.error).toBeNull();
@@ -158,11 +158,11 @@ it.skipIf(!run)(
     const colleague = client(publishable);
     const suffix = randomUUID();
     const originalSignup = await original.auth.signUp({
-      email: `old-${suffix}@example.com`,
+      email: `old-${suffix}@example.test`,
       password,
     });
     const colleagueSignup = await colleague.auth.signUp({
-      email: `peer-${suffix}@example.com`,
+      email: `peer-${suffix}@example.test`,
       password,
     });
     expect(originalSignup.error).toBeNull();
@@ -268,7 +268,7 @@ it.skipIf(!run)(
 
       const failedProvisioning = await service.auth.admin.createUser({
         id: nextSubject,
-        email: `peer-${suffix}@example.com`,
+        email: `peer-${suffix}@example.test`,
         email_confirm: true,
         password,
       });
@@ -276,7 +276,7 @@ it.skipIf(!run)(
       expect((await original.rpc("get_my_actor_id")).data).toBeNull();
       expect(runSqlLocally(approved)).toBe(actorId);
 
-      const email = `replacement-${suffix}@example.com`;
+      const email = `replacement-${suffix}@example.test`;
       const created = await service.auth.admin.createUser({
         id: nextSubject,
         email,
@@ -386,7 +386,7 @@ it.skipIf(!run)(
   async () => {
     const auth = client(publishable);
     const service = client(process.env.SUPABASE_SERVICE_ROLE_KEY ?? "unset");
-    const email = `token-context-${randomUUID()}@example.com`;
+    const email = `token-context-${randomUUID()}@example.test`;
     const { data, error } = await auth.auth.signUp({ email, password });
     expect(error).toBeNull();
     const userId = data.user!.id;

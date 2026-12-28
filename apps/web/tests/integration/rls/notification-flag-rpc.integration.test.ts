@@ -28,8 +28,8 @@ describe.skipIf(!RUN)("update_notification_flag (integration)", () => {
 
   beforeAll(async () => {
     [admin, member] = await Promise.all([
-      signIn("admin@example.com"),
-      signIn("member@example.com"),
+      signIn("admin@example.test"),
+      signIn("member@example.test"),
     ]);
   });
 

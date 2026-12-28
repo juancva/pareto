@@ -253,7 +253,7 @@ Deno.test("the link of a click and the addresses never reach the database", asyn
     type: "email.clicked",
     data: {
       email_id: "e1",
-      to: ["person@example.com"],
+      to: ["person@example.test"],
       subject: "Confirm your email",
       click: { link: "https://example.com/confirm?token_hash=secret", ipAddress: "10.1.1.1" },
     },

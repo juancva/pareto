@@ -33,7 +33,7 @@ describe.skipIf(!RUN)("two admins edit the same thing (integration)", () => {
   async function createTestUser(label: string, appRole: "admin" | "standard"): Promise<TestUser> {
     const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
     const { data, error } = await client.auth.signUp({
-      email: `concurrent-${label}-${RUN_ID}@example.com`,
+      email: `concurrent-${label}-${RUN_ID}@example.test`,
       password: PASSWORD,
     });
     if (error || !data.user) throw new Error(`signUp failed for ${label}: ${error?.message}`);

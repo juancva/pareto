@@ -22,13 +22,13 @@ const press = (name: RegExp | string) => fireEvent.click(screen.getByRole("butto
 
 function openMagicLink(search = "") {
   window.history.replaceState(null, "", `/login?${search}`);
-  render(<LoginToggle supportEmail="help@example.com" magicLinkEnabled shownVersions={null} />);
+  render(<LoginToggle supportEmail="help@example.test" magicLinkEnabled shownVersions={null} />);
 }
 
 async function linkTargetFor(search: string): Promise<URL> {
   openMagicLink(search);
   press("Sign in without password");
-  typeEmail("maria@example.com");
+  typeEmail("maria@example.test");
   press("Send magic link");
   await waitFor(() => expect(mockSignInWithOtp).toHaveBeenCalledOnce());
   return new URL(mockSignInWithOtp.mock.calls[0]![0].options.emailRedirectTo);
@@ -60,13 +60,13 @@ it.each(["https://evil.example", "//evil.example", "/\\evil.example"])(
 
 it("keeps the typed email when the person changes the way to sign in, both ways", () => {
   openMagicLink();
-  typeEmail("maria@example.com");
+  typeEmail("maria@example.test");
   press("Sign in without password");
-  expect(screen.getByLabelText("Email")).toHaveValue("maria@example.com");
+  expect(screen.getByLabelText("Email")).toHaveValue("maria@example.test");
 
-  typeEmail("ana@example.com");
+  typeEmail("ana@example.test");
   press("Use password instead");
-  expect(screen.getByLabelText("Email")).toHaveValue("ana@example.com");
+  expect(screen.getByLabelText("Email")).toHaveValue("ana@example.test");
 });
 
 it("keeps the page asked for in the link to sign up", () => {
@@ -77,7 +77,7 @@ it("keeps the page asked for in the link to sign up", () => {
 
 it("never puts the typed email in the address of another page", () => {
   openMagicLink();
-  typeEmail("maria@example.com");
+  typeEmail("maria@example.test");
   const addresses = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
   expect(addresses).toEqual(expect.arrayContaining(["/forgot-password", "/sign-up"]));
   expect(addresses.join()).not.toContain("maria");
@@ -86,5 +86,5 @@ it("never puts the typed email in the address of another page", () => {
 it("keeps the email after the link was sent", async () => {
   await linkTargetFor("");
   fireEvent.click(await screen.findByRole("button", { name: "Use password instead" }));
-  expect(screen.getByLabelText("Email")).toHaveValue("maria@example.com");
+  expect(screen.getByLabelText("Email")).toHaveValue("maria@example.test");
 });

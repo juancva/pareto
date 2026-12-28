@@ -23,7 +23,7 @@ describe("getInitials", () => {
   });
 
   it("should return first char of email when no names are provided", () => {
-    expect(getInitials(undefined, undefined, "laura.perez@example.com")).toBe("L");
+    expect(getInitials(undefined, undefined, "laura.perez@example.test")).toBe("L");
   });
 
   it("should return 'U' when all inputs are undefined", () => {
@@ -39,7 +39,7 @@ describe("getInitials", () => {
   });
 
   it("should treat whitespace-only last name as empty and fall through", () => {
-    expect(getInitials("   ", "   ", "test@example.com")).toBe("T");
+    expect(getInitials("   ", "   ", "test@example.test")).toBe("T");
   });
 
   it("should treat whitespace-only inputs as empty and return 'U'", () => {

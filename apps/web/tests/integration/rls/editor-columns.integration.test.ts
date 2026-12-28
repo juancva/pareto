@@ -25,7 +25,7 @@ describe.skipIf(!RUN)("who edited the settings and legal pages (integration)", (
   async function signUp() {
     const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
     const { data, error } = await client.auth.signUp({
-      email: `editor-columns-${randomUUID()}@example.com`,
+      email: `editor-columns-${randomUUID()}@example.test`,
       password: PASSWORD,
     });
     if (error || !data.user) throw new Error(`signUp failed: ${error?.message}`);

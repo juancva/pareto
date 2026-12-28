@@ -76,7 +76,7 @@ Assert through a signed-in user. `service_role` is only for setup and cleanup. E
 Seed accounts, their password and roles: [local setup](../operations-sop/local-setup.md#test-users).
 
 - Create new users in each test, with a `RUN_ID` in the email, and delete them in `afterEach` or `afterAll`. Never test against production data.
-- Use `<suite>-${RUN_ID}@example.com`, which is reserved and never bounces. Never `@test.com`: it is a real domain, and bounces damage the reputation of the sender. An address that receives real mail never goes in committed code.
+- Use `<suite>-${RUN_ID}@example.test`, which is reserved and never bounces. Never `@test.com`: it is a real domain, and bounces damage the reputation of the sender. An address that receives real mail never goes in committed code.
 - Names are realistic, with no "Test" in them.
 - When a test only needs a signed-in person, use `createSignedInPerson` (`apps/web/tests/utils/test-person.ts`): it costs a third of a real sign-up. Use `auth.signUp` when the sign-up or the password is what you test.
 - The integration suite runs `analyze` once at the start (`apps/web/tests/integration/global-setup.ts`). A database that just started has no statistics, and the slow plans make the viewer test miss its time limit.

@@ -66,7 +66,7 @@ function submitSignUp(shownVersions: string | null = null) {
 }
 
 function fillAccount() {
-  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "new@example.com" } });
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "new@example.test" } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "Str0ngPass!" } });
   fireEvent.change(screen.getByLabelText("Confirm password"), {
     target: { value: "Str0ngPass!" },
@@ -204,7 +204,7 @@ describe("SignUpForm", () => {
 
         rerender(<SignUpForm shownVersions={after} />);
         expect(screen.getByRole("checkbox")).not.toBeChecked();
-        expect(screen.getByLabelText("Email")).toHaveValue("new@example.com");
+        expect(screen.getByLabelText("Email")).toHaveValue("new@example.test");
         expect(screen.getByLabelText("Password")).toHaveValue("Str0ngPass!");
         expect(screen.getByLabelText("Confirm password")).toHaveValue("Str0ngPass!");
         fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
@@ -348,7 +348,7 @@ describe("SignUpForm", () => {
 
     it("asks for the code on the same screen and says where it went", async () => {
       await openCodeStep("3,2");
-      expect(screen.getAllByRole("status")[0]).toHaveTextContent("new@example.com");
+      expect(screen.getAllByRole("status")[0]).toHaveTextContent("new@example.test");
       expect(screen.getByLabelText("Code")).toHaveAttribute("autocomplete", "one-time-code");
       expect(screen.getByLabelText("Code")).toHaveFocus();
       expect(mockPush).not.toHaveBeenCalled();
@@ -363,7 +363,7 @@ describe("SignUpForm", () => {
 
       await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith("/portal/team"));
       expect(mockRedeem).toHaveBeenCalledExactlyOnceWith({
-        email: "new@example.com",
+        email: "new@example.test",
         code: "482913",
       });
       expect(mockVerifyOtp).toHaveBeenCalledExactlyOnceWith({
@@ -542,7 +542,7 @@ describe("SignUpForm", () => {
     it("goes back to another email and keeps what was typed", async () => {
       await openCodeStep("3,2");
       fireEvent.click(screen.getByRole("button", { name: "Use a different email" }));
-      expect(screen.getByLabelText("Email")).toHaveValue("new@example.com");
+      expect(screen.getByLabelText("Email")).toHaveValue("new@example.test");
       expect(screen.getByLabelText("Password")).toHaveValue("Str0ngPass!");
       expect(screen.getByRole("checkbox")).toBeChecked();
     });
@@ -564,7 +564,7 @@ describe("SignUpForm", () => {
       );
       expect(mockResend).toHaveBeenCalledExactlyOnceWith({
         type: "signup",
-        email: "new@example.com",
+        email: "new@example.test",
         options: { captchaToken: undefined },
       });
       expect(screen.getByLabelText("Code")).toHaveValue("");

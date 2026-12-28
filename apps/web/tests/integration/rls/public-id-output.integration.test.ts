@@ -28,7 +28,7 @@ describe.skipIf(!RUN)("who chooses how public IDs are written (integration)", ()
   beforeAll(async () => {
     admin = newClient();
     const { error } = await admin.auth.signInWithPassword({
-      email: "admin@example.com",
+      email: "admin@example.test",
       password: "Password123!",
     });
     if (error) throw new Error(`sign in failed: ${error.message}`);

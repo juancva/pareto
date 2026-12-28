@@ -65,9 +65,9 @@ Deno.test({
     await withStubbedFetch(
       { "/rest/v1/rpc/log_event": () => Response.json(null) },
       async (requests, backgroundWork) => {
-        makeTrackError("test", admin)("no mailbox for sarah@example.com", {
+        makeTrackError("test", admin)("no mailbox for sarah@example.test", {
           code: "E1",
-          detail: { to: ["sarah@example.com"] },
+          detail: { to: ["sarah@example.test"] },
         });
         await backgroundWork();
         const { p_message, p_context } = JSON.parse(requests[0]?.body ?? "{}");
@@ -112,7 +112,7 @@ Deno.test({
   async fn() {
     Deno.env.set("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
     try {
-      const [alert = "", ...more] = await alertsSentFor(1, "no mailbox for sarah@example.com");
+      const [alert = "", ...more] = await alertsSentFor(1, "no mailbox for sarah@example.test");
       const { properties } = JSON.parse(alert).batch[0];
       assertEquals(more, []);
       assertEquals(properties.$exception_list[0].value, "no mailbox for [REDACTED]");

@@ -21,8 +21,8 @@ describe("sanitizeLegalPageHtml: allowed content passes through", () => {
   });
 
   it("keeps a mailto anchor", () => {
-    const out = sanitizeLegalPageHtml('<a href="mailto:legal@example.com">mail</a>');
-    expect(out).toContain('href="mailto:legal@example.com"');
+    const out = sanitizeLegalPageHtml('<a href="mailto:legal@example.test">mail</a>');
+    expect(out).toContain('href="mailto:legal@example.test"');
   });
 });
 

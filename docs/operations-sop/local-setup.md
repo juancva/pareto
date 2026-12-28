@@ -22,13 +22,13 @@ A project made from the template has other ports: `pnpm supabase:status` shows t
 
 The seed creates them. The password of all three is `Password123!`.
 
-| Email              | Name            | App role | Org role      | Organization    |
-| ------------------ | --------------- | -------- | ------------- | --------------- |
-| admin@example.com  | Rachel Peterson | admin    | owner         | Northwind       |
-| owner@example.com  | Andrew Philips  | standard | owner         | Acme            |
-| member@example.com | Maya Scott      | standard | member, admin | Northwind, Acme |
+| Email               | Name            | App role | Org role      | Organization    |
+| ------------------- | --------------- | -------- | ------------- | --------------- |
+| admin@example.test  | Rachel Peterson | admin    | owner         | Northwind       |
+| owner@example.test  | Andrew Philips  | standard | owner         | Acme            |
+| member@example.test | Maya Scott      | standard | member, admin | Northwind, Acme |
 
-There are also 10,000 people, `bulk-00001@example.com` to `bulk-10000@example.com`, with the same password, for lists and pagination. A database created before a change to the seed keeps its old accounts until `pnpm supabase:reset`, which deletes all local data.
+There are also 10,000 people, `bulk-00001@example.test` to `bulk-10000@example.test`, with the same password, for lists and pagination. A database created before a change to the seed keeps its old accounts until `pnpm supabase:reset`, which deletes all local data.
 
 ## Email
 

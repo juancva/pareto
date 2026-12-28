@@ -34,7 +34,7 @@ describe.skipIf(!RUN)("a password change needs the current password (integration
   }
 
   beforeEach(async () => {
-    email = `current-password-${randomUUID()}@example.com`;
+    email = `current-password-${randomUUID()}@example.test`;
     const { data, error } = await service.auth.admin.createUser({
       email,
       password: OLD_PASSWORD,

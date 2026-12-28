@@ -10,7 +10,7 @@ import { ChangePasswordDialog } from "@/components/account/change-password-dialo
 describe("ChangePasswordDialog a11y (FE-S4)", () => {
   it("renders the form with noValidate so custom validation is the only surface", () => {
     const { baseElement } = render(
-      <ChangePasswordDialog email="user@example.com" open onOpenChange={vi.fn()} />,
+      <ChangePasswordDialog email="user@example.test" open onOpenChange={vi.fn()} />,
     );
 
     const form = baseElement.querySelector("form");

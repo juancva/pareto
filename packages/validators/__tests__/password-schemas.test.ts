@@ -11,7 +11,7 @@ import {
 } from "../src/index";
 
 const VALID_PASSWORD = "Secure1Pass";
-const VALID_EMAIL = "maria.garcia@example.com";
+const VALID_EMAIL = "maria.garcia@example.test";
 
 function firstPasswordMessage(input: string): string | undefined {
   const r = passwordSchema.safeParse(input);
@@ -322,7 +322,7 @@ describe("changeEmailWithCurrentSchema", () => {
   it("passes with valid current password and new email", () => {
     const result = changeEmailWithCurrentSchema.safeParse({
       currentPassword: "OldPass1",
-      email: "new@example.com",
+      email: "new@example.test",
     });
     expect(result.success).toBe(true);
   });
@@ -330,7 +330,7 @@ describe("changeEmailWithCurrentSchema", () => {
   it("fails when currentPassword is empty", () => {
     const result = changeEmailWithCurrentSchema.safeParse({
       currentPassword: "",
-      email: "new@example.com",
+      email: "new@example.test",
     });
     expect(result.success).toBe(false);
     if (!result.success) {
@@ -423,7 +423,7 @@ describe("a password of more than 72 characters", () => {
 
   it("explains the limit once, on the new password", () => {
     const result = signUpSchema.safeParse({
-      email: "ana@example.com",
+      email: "ana@example.test",
       password: long,
       confirmPassword: long,
     });
@@ -433,6 +433,6 @@ describe("a password of more than 72 characters", () => {
   });
 
   it("lets the server refuse it at the login", () => {
-    expect(loginSchema.safeParse({ email: "ana@example.com", password: long }).success).toBe(true);
+    expect(loginSchema.safeParse({ email: "ana@example.test", password: long }).success).toBe(true);
   });
 });

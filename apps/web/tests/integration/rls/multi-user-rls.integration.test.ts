@@ -22,7 +22,7 @@ interface TestUser {
 }
 
 async function createTestUser(label: string): Promise<TestUser> {
-  const email = `rls-${label}-${RUN_ID}@example.com`;
+  const email = `rls-${label}-${RUN_ID}@example.test`;
   const password = "Password123!";
   const client = createClient(SUPABASE_URL, PUBLISHABLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },

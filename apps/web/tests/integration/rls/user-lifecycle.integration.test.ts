@@ -94,7 +94,7 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
 
   it.each([
     ["analytics_events", { event_name: "lifecycle.test" }],
-    ["email_logs", { to_email: "leaving@example.com", subject: "Hi", template: "lifecycle" }],
+    ["email_logs", { to_email: "leaving@example.test", subject: "Hi", template: "lifecycle" }],
   ])("deleting a user keeps their %s row without their id", async (table, values) => {
     const leaving = await createUser(`with-${table.replace("_", "-")}`);
     const row = await service

@@ -29,11 +29,11 @@ import { toast } from "@/components/ui/sonner";
 import { OrganizationPage } from "@/components/organizations/organization-page";
 
 const ACME = "0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10";
-const VIEWER = "viewer@example.com";
+const VIEWER = "viewer@example.test";
 
 const person = (id: string, org_role: OrgRole) => ({
   id,
-  email: `${id}@example.com`,
+  email: `${id}@example.test`,
   first_name: null,
   last_name: null,
   avatar_url: null,
@@ -70,8 +70,8 @@ function openPageAs(role: OrgRole, answers: Answers = {}) {
       person("other-member", "member"),
     ]),
     get_organization_invitations: [
-      invitation("late@example.com", "member", false),
-      invitation("future-owner@example.com", "owner"),
+      invitation("late@example.test", "member", false),
+      invitation("future-owner@example.test", "owner"),
     ],
   };
   rpc.mockImplementation((name: string) =>
@@ -84,7 +84,7 @@ function openPageAs(role: OrgRole, answers: Answers = {}) {
       </QueryClientProvider>
     </NuqsTestingAdapter>,
   );
-  return screen.findByText("other-member@example.com");
+  return screen.findByText("other-member@example.test");
 }
 
 async function openMenuOf(email: string) {
@@ -126,17 +126,17 @@ describe("what each role sees of an organization", () => {
 
   it("keeps an admin away from owners, from invited owners and from their own role", async () => {
     await openPageAs("admin");
-    await screen.findByText("late@example.com");
+    await screen.findByText("late@example.test");
     expect(peopleWithMenu()).toEqual([
-      "other-admin@example.com",
-      "other-member@example.com",
-      "late@example.com",
+      "other-admin@example.test",
+      "other-member@example.test",
+      "late@example.test",
     ]);
   });
 
   it("lets an owner manage everyone, and change their own role but not remove themselves", async () => {
     await openPageAs("owner");
-    await screen.findByText("late@example.com");
+    await screen.findByText("late@example.test");
     expect(peopleWithMenu()).toHaveLength(6);
     expect(await openMenuOf(VIEWER)).toEqual(["Change role"]);
   });
@@ -146,7 +146,7 @@ describe("what each role sees of an organization", () => {
     ["owner", ["Owner", "Admin", "Member"]],
   ] as const)("offers an %s only the roles they may give", async (role, offered) => {
     await openPageAs(role);
-    await openMenuOf("other-member@example.com");
+    await openMenuOf("other-member@example.test");
     chooseInMenu("Change role");
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getAllByRole("radio")).toHaveLength(offered.length);
@@ -158,7 +158,7 @@ describe("what each role sees of an organization", () => {
 describe("managing the people of an organization", () => {
   it("changes a role and reads the people again", async () => {
     await openPageAs("owner");
-    await openMenuOf("other-member@example.com");
+    await openMenuOf("other-member@example.test");
     chooseInMenu("Change role");
     fireEvent.click(await screen.findByLabelText("Admin"));
     fireEvent.click(screen.getByRole("button", { name: "Save role" }));
@@ -171,10 +171,10 @@ describe("managing the people of an organization", () => {
 
   it("removes a person only after a confirmation that names them", async () => {
     await openPageAs("admin");
-    await openMenuOf("other-member@example.com");
+    await openMenuOf("other-member@example.test");
     chooseInMenu("Remove from organization");
     const dialog = await screen.findByRole("alertdialog");
-    expect(dialog).toHaveTextContent("Remove other-member@example.com from Acme?");
+    expect(dialog).toHaveTextContent("Remove other-member@example.test from Acme?");
     expect(calls("remove_organization_member")).toEqual([]);
     fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Member removed"));
@@ -192,7 +192,7 @@ describe("managing the people of an organization", () => {
       remove_organization_member: new Promise((resolve) => (finish = resolve)),
     };
     await openPageAs("admin", answers);
-    await openMenuOf("other-member@example.com");
+    await openMenuOf("other-member@example.test");
     chooseInMenu("Remove from organization");
     fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
 
@@ -205,14 +205,14 @@ describe("managing the people of an organization", () => {
 
     answers.get_organization_members = { data: withThem, error: null };
     await readAgain();
-    expect(await screen.findByText("other-member@example.com")).toBeVisible();
+    expect(await screen.findByText("other-member@example.test")).toBeVisible();
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
   it("says why it refused when the person changed meanwhile", async () => {
     const answers: Answers = { remove_organization_member: refused("42501") };
     await openPageAs("admin", answers);
-    await openMenuOf("other-member@example.com");
+    await openMenuOf("other-member@example.test");
     chooseInMenu("Remove from organization");
     answers.get_organization_members = {
       data: page([person("viewer", "admin"), person("other-member", "owner")]),
@@ -230,7 +230,7 @@ describe("managing the people of an organization", () => {
   it("does not offer to undo a role that someone else gave meanwhile", async () => {
     const answers: Answers = {};
     await openPageAs("admin", answers);
-    await openMenuOf("other-member@example.com");
+    await openMenuOf("other-member@example.test");
     chooseInMenu("Change role");
     await screen.findByRole("dialog");
     answers.get_organization_members = {
@@ -355,12 +355,12 @@ describe("inviting to an organization", () => {
 
   it("sends the address and the role, and closes", async () => {
     await openPageAs("admin");
-    await invite("new@example.com");
+    await invite("new@example.test");
     await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith("Invitation sent to new@example.com"),
+      expect(toast.success).toHaveBeenCalledWith("Invitation sent to new@example.test"),
     );
     expect(invoke).toHaveBeenCalledExactlyOnceWith("send-organization-invitation", {
-      body: { organization_id: `org_${ACME}`, email: "new@example.com", org_role: "member" },
+      body: { organization_id: `org_${ACME}`, email: "new@example.test", org_role: "member" },
     });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
@@ -372,28 +372,28 @@ describe("inviting to an organization", () => {
   ])("keeps the dialog open on %s, with the field marked: %s", async (code, isMarked) => {
     invoke.mockResolvedValue(refusal(code));
     await openPageAs("admin");
-    const field = await invite("new@example.com");
+    const field = await invite("new@example.test");
     const alert = await screen.findByRole("alert");
     expect(alert).not.toHaveTextContent("raw");
     expect(field).toHaveAttribute("aria-invalid", String(isMarked));
-    expect(field).toHaveValue("new@example.com");
+    expect(field).toHaveValue("new@example.test");
   });
 
   it("says which link no longer works, and sends it again with the same role", async () => {
     await openPageAs("admin");
     expect(await screen.findByText("No longer works. Send it again.")).toBeVisible();
-    await openMenuOf("late@example.com");
+    await openMenuOf("late@example.test");
     chooseInMenu("Send again");
     await waitFor(() => expect(invoke).toHaveBeenCalledOnce());
     expect(invoke.mock.calls[0]?.[1]).toEqual({
-      body: { organization_id: `org_${ACME}`, email: "late@example.com", org_role: "member" },
+      body: { organization_id: `org_${ACME}`, email: "late@example.test", org_role: "member" },
     });
   });
 
   it("withdraws an invitation after a confirmation", async () => {
     await openPageAs("admin");
-    await screen.findByText("late@example.com");
-    await openMenuOf("late@example.com");
+    await screen.findByText("late@example.test");
+    await openMenuOf("late@example.test");
     chooseInMenu("Withdraw invitation");
     fireEvent.click(
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Withdraw" }),
@@ -402,7 +402,7 @@ describe("inviting to an organization", () => {
     expect(calls("revoke_organization_invitation")).toEqual([
       [
         "revoke_organization_invitation",
-        { p_org_id: ACME, p_invitation_id: "id-late@example.com" },
+        { p_org_id: ACME, p_invitation_id: "id-late@example.test" },
       ],
     ]);
   });

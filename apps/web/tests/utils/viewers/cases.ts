@@ -127,12 +127,12 @@ const PROFILE_CASES: ViewerCase[] = [
     steps: [
       {
         as: "service",
-        do: setProfile("orgAdmin", "email = 'viewer-z@example.com'"),
+        do: setProfile("orgAdmin", "email = 'viewer-z@example.test'"),
         hears: { profiles: [...SOUTH, "invited", ...ADMINS] },
       },
       {
         as: "service",
-        do: setProfile("southOwner", "email = 'viewer-y@example.com'"),
+        do: setProfile("southOwner", "email = 'viewer-y@example.test'"),
         hears: { profiles: [...SOUTH, ...BOTH_INVITED, ...ADMINS] },
       },
     ],
@@ -419,7 +419,7 @@ const ORGANIZATION_CASES: ViewerCase[] = [
     steps: [
       {
         as: "orgAdmin",
-        do: `select public.invite_to_organization(${id("south")}, 'viewer-outsider@example.com', 'member')`,
+        do: `select public.invite_to_organization(${id("south")}, 'viewer-outsider@example.test', 'member')`,
         hears: { organization_invitations: [...SOUTH_MANAGERS, "outsider"], audit_logs: ADMINS },
       },
     ],

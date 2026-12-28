@@ -84,7 +84,7 @@ describe("deactivating a user from the table", () => {
     ["a server that is down", "u2", "PGRST000", "This service is unavailable"],
   ])("shows the reason inside the dialog for %s", async (_what, id, code, reason) => {
     deactivate = refuse(code);
-    openTableOf(user(id, "maria@example.com"));
+    openTableOf(user(id, "maria@example.test"));
     await askToDeactivate();
 
     const alert = await screen.findByRole("alert");
@@ -97,7 +97,7 @@ describe("deactivating a user from the table", () => {
   it("stays open while it works, and closes when it is done", async () => {
     let answer!: (value: Answer) => void;
     deactivate = () => new Promise((resolve) => (answer = resolve));
-    openTableOf(user("u2", "maria@example.com"));
+    openTableOf(user("u2", "maria@example.test"));
     await askToDeactivate();
 
     expect(await screen.findByRole("button", { name: "Processing..." })).toBeDisabled();

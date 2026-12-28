@@ -11,7 +11,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ rpc }) })
 vi.mock("@/lib/logging", () => ({ logError }));
 vi.mock("@/lib/auth/logout", () => ({ performLogout: vi.fn() }));
 vi.mock("@/lib/auth/guards", () => ({
-  requireActiveUser: async () => ({ profile: { email: "guest@example.com" } }),
+  requireActiveUser: async () => ({ profile: { email: "guest@example.test" } }),
 }));
 vi.mock("@/lib/get-query-client", () => ({
   getQueryClient: () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
@@ -29,7 +29,7 @@ const open = async () => {
 beforeEach(() => vi.clearAllMocks());
 
 it("shows the invitation before the browser has read anything", async () => {
-  const data = { organization_name: "Acme", org_role: "member", invited_by: "ada@example.com" };
+  const data = { organization_name: "Acme", org_role: "member", invited_by: "ada@example.test" };
   rpc.mockResolvedValue({ data, error: null });
   await open();
   expect(screen.getByRole("heading", { name: "Join Acme" })).toBeInTheDocument();

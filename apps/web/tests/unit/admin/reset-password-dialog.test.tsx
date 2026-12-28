@@ -17,7 +17,7 @@ vi.mock("@/lib/admin/server-actions", () => ({
 import { toast } from "@/components/ui/sonner";
 import { ResetPasswordDialog } from "@/components/admin/reset-password-dialog";
 
-const USER = { id: "u1", email: "maria@example.com", firstName: "Maria" } as AdminUser;
+const USER = { id: "u1", email: "maria@example.test", firstName: "Maria" } as AdminUser;
 
 const onClose = vi.fn();
 const button = (name: string) => screen.getByRole("button", { name });
@@ -42,10 +42,10 @@ describe("ResetPasswordDialog", () => {
     expect(await screen.findByRole("button", { name: /sending/i })).toBeDisabled();
     expect(onClose).not.toHaveBeenCalled();
 
-    await act(async () => answer(actionOk({ email: "maria.new@example.com" })));
+    await act(async () => answer(actionOk({ email: "maria.new@example.test" })));
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     expect(toast.success).toHaveBeenCalledExactlyOnceWith(
-      "Password reset email sent to maria.new@example.com",
+      "Password reset email sent to maria.new@example.test",
     );
   });
 

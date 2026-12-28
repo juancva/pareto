@@ -31,7 +31,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const { data, error } = await client.auth.signUp({
-      email: `role-${label}-${RUN_ID}@example.com`,
+      email: `role-${label}-${RUN_ID}@example.test`,
       password: PASSWORD,
     });
     if (error || !data.user || !data.session) {
@@ -127,7 +127,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
 
   it("cancels the links and codes sent to a user before they became an admin", async () => {
     await updateProfile(owner.userId, { app_role: "admin" });
-    const email = `role-other-owner-${RUN_ID}@example.com`;
+    const email = `role-other-owner-${RUN_ID}@example.test`;
     const newLink = async () => {
       const { data, error } = await admin.auth.admin.generateLink({ type: "recovery", email });
       if (error) throw new Error(`recovery link failed: ${error.message}`);

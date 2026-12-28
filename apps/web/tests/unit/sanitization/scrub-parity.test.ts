@@ -11,11 +11,11 @@ const dirtyPayload = () => ({
   password: "hunter2",
   access_token: "tok_secret",
   cvv: "123",
-  email: "juancamilo@example.com",
+  email: "juancamilo@example.test",
   idempotency_key: "idem_abc123",
   request_id: "req_42",
   trace_id: "trace_99",
-  message: `contact alice@example.com with ${JWT}`,
+  message: `contact alice@example.test with ${JWT}`,
   path: `/admin/users/${UUID}`,
   user_id: UUID,
   shared_link: "/portal/o/org_7YWHMfk9JZe1LMQ5/organization",
@@ -24,7 +24,7 @@ const dirtyPayload = () => ({
   returnTo: `/login?return-url=%2Finvitation%3Ftoken%3D${INVITATION_CODE}`,
   action: "user.login",
   duration_ms: 42,
-  nested: { note: `see bob@example.com`, entity_id: UUID },
+  nested: { note: `see bob@example.test`, entity_id: UUID },
 });
 
 type ScrubbedPayload = Record<string, unknown> & { nested: Record<string, unknown> };
@@ -52,18 +52,18 @@ describe("scrub parity: DB_POLICY vs POSTHOG_POLICY (same dirty payload)", () =>
   });
 
   it("email keys: DB partial-masks, PostHog fully redacts (policy-owned divergence)", () => {
-    expect(db.email).toBe("jua***@example.com");
+    expect(db.email).toBe("jua***@example.test");
     expect(ph.email).toBe("[redacted]");
   });
 
   it("pattern-redaction: emails and JWTs scrubbed from freeform strings in BOTH sinks", () => {
-    expect(db.message).not.toContain("alice@example.com");
+    expect(db.message).not.toContain("alice@example.test");
     expect(db.message).not.toContain(JWT);
-    expect(db.nested.note).not.toContain("bob@example.com");
+    expect(db.nested.note).not.toContain("bob@example.test");
 
-    expect(ph.message).not.toContain("alice@example.com");
+    expect(ph.message).not.toContain("alice@example.test");
     expect(ph.message).not.toContain(JWT);
-    expect(ph.nested.note).not.toContain("bob@example.com");
+    expect(ph.nested.note).not.toContain("bob@example.test");
   });
 
   it("pattern-redaction: the code of an invitation never leaves in the key of its query", () => {

@@ -16,7 +16,7 @@ export async function createSignedInPerson(
   label: string,
   userMetadata: Record<string, string> = {},
 ): Promise<TestPerson> {
-  const email = `${label}-${randomUUID()}@example.com`;
+  const email = `${label}-${randomUUID()}@example.test`;
   const created = await service.auth.admin.createUser({
     email,
     password_hash: LOW_COST_HASH_OF_PASSWORD,

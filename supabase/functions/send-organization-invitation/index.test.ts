@@ -5,7 +5,7 @@ Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
 Deno.env.set("SUPABASE_SECRET_KEYS", '{"default":"test-secret-key"}');
 Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
 Deno.env.set("RESEND_API_KEY", "test-resend-key");
-Deno.env.set("RESEND_FROM_EMAIL", "noreply@example.com");
+Deno.env.set("RESEND_FROM_EMAIL", "noreply@example.test");
 
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
@@ -20,7 +20,7 @@ import {
 const { handler } = await import("./index.ts");
 
 const CODE = "a1b2c3";
-const INVITED = "guest@example.net";
+const INVITED = "guest@example.test";
 const ORGANIZATION_ID = crypto.randomUUID();
 const PUBLIC_ID = "org_7YWHMfk9JZe1LMQ5";
 const INVITATION_ID = crypto.randomUUID();
@@ -37,7 +37,7 @@ async function call(body: unknown = VALID, routes: FetchRoutes = {}) {
     "/auth/v1/user": () =>
       Response.json({
         id: userId,
-        email: "ada@example.com",
+        email: "ada@example.test",
         email_confirmed_at: "2026-01-01T00:00:00Z",
       }),
     "/rest/v1/rpc/find_my_organization": () =>
@@ -98,7 +98,7 @@ Deno.test("invites as the caller and sends the link only to the invited address"
   assertEquals(emails.length, 1);
   assertEquals(emails[0].to, [INVITED]);
   assertStringIncludes(emails[0].html, `https://app.example.com/invitation?token=${CODE}`);
-  assertStringIncludes(emails[0].html, "ada@example.com");
+  assertStringIncludes(emails[0].html, "ada@example.test");
   assertEquals(
     [text, logged].some((shown) => shown.includes(CODE)),
     false,
@@ -206,7 +206,7 @@ Deno.test("another failure of the database is reported without its message", asy
 
 Deno.test("an incomplete request or an unconfirmed caller invites nobody", async () => {
   const unconfirmed: FetchRoutes = {
-    "/auth/v1/user": () => Response.json({ id: crypto.randomUUID(), email: "ada@example.com" }),
+    "/auth/v1/user": () => Response.json({ id: crypto.randomUUID(), email: "ada@example.test" }),
   };
   const attempts = [
     await call({ ...VALID, organization_id: "acme" }),

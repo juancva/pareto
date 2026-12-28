@@ -85,7 +85,7 @@ describe("upsertAppSettingAction — discriminated union (Wave 3A)", () => {
   it("accepts a valid support_email", async () => {
     const result = await upsertAppSettingAction({
       key: "support_email",
-      value: "ops@example.com",
+      value: "ops@example.test",
       isPublic: true,
     });
     expect(result.error).toBeNull();

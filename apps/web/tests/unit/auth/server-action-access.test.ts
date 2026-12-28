@@ -23,15 +23,15 @@ const ACCESS: Record<string, Access> = {
   "apps/web/lib/admin/server-actions.ts changeUserEmailAction": {
     validInput: {
       userId: "00000000-0000-4000-8000-000000000001",
-      newEmail: "new@example.com",
+      newEmail: "new@example.test",
       expectedUpdatedAt: "2026-01-01T00:00:00Z",
     },
   },
   "apps/web/lib/admin/server-actions.ts generateRecoveryLinkAction": {
-    validInput: { email: "member@example.com" },
+    validInput: { email: "member@example.test" },
   },
   "apps/web/lib/admin/server-actions.ts sendPasswordResetEmailAction": {
-    validInput: { email: "member@example.com" },
+    validInput: { email: "member@example.test" },
   },
   "apps/web/lib/auth/check-shown-terms.ts checkShownTerms": {
     publicBecause:

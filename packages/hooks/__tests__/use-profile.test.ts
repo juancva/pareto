@@ -44,7 +44,7 @@ function makeWrapper() {
 
 const VALID_PROFILE_RAW = {
   id: "user-abc",
-  email: "maria.garcia@example.com",
+  email: "maria.garcia@example.test",
   first_name: "Maria",
   last_name: "Garcia",
   avatar_url: "user-abc/maria.webp",
@@ -126,7 +126,7 @@ describe("useProfile", () => {
   });
 
   it("names only the fields of a malformed profile, never its personal data", async () => {
-    const malformed = { ...VALID_PROFILE_RAW, email: "maria@example.com", app_role: "unknown" };
+    const malformed = { ...VALID_PROFILE_RAW, email: "maria@example.test", app_role: "unknown" };
     mockRpc.mockResolvedValue({ data: malformed, error: null });
     const { Wrapper } = makeWrapper();
 
@@ -135,7 +135,7 @@ describe("useProfile", () => {
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.error?.message).toContain("Unexpected reply from get_my_profile");
     expect(result.current.error?.message).toContain("app_role invalid_value");
-    expect(result.current.error?.message).not.toContain("maria@example.com");
+    expect(result.current.error?.message).not.toContain("maria@example.test");
   });
 
   it("falls back to light for an unknown theme, which must not lock anyone out", async () => {

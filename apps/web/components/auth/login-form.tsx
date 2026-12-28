@@ -45,7 +45,7 @@ interface LoginFormProps extends React.ComponentPropsWithoutRef<"div"> {
 
 export function LoginForm({
   className,
-  supportEmail = "support@example.com",
+  supportEmail = "support@example.test",
   shownVersions,
   initialEmail = "",
   onUseMagicLink,

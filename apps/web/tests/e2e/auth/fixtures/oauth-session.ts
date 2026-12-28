@@ -49,7 +49,7 @@ export async function provisionOAuthFixture(opts: FixtureOptions = {}): Promise<
   });
 
   const runId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const email = `oauth-fixture-${runId}@example.com`;
+  const email = `oauth-fixture-${runId}@example.test`;
 
   const createRes = await admin.auth.admin.createUser({
     email,

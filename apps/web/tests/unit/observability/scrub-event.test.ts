@@ -19,9 +19,9 @@ describe("an event on its way to PostHog", () => {
   it("loses the query and the fragment of every address, and keeps the page", () => {
     const { properties } = send({
       properties: {
-        $current_url: "https://app.example.com/callback?code=secret-code&email=maria@example.com",
+        $current_url: "https://app.example.com/callback?code=secret-code&email=maria@example.test",
         $referrer: "https://app.example.com/update-password#access_token=secret-token",
-        $pathname: "/invite/maria@example.com",
+        $pathname: "/invite/maria@example.test",
         $elements: [{ attr__href: "https://app.example.com/confirm?token_hash=secret-hash" }],
         $elements_chain: 'a:attr__href="/confirm?token_hash=secret-hash"nth-child="1"',
       },
@@ -34,7 +34,7 @@ describe("an event on its way to PostHog", () => {
 
   it("cleans what it stores about the person", () => {
     const { $set, $set_once } = send({
-      $set: { $current_url: "https://app.example.com/login?email=maria@example.com" },
+      $set: { $current_url: "https://app.example.com/login?email=maria@example.test" },
       $set_once: { $initial_current_url: `https://app.example.com/?next=${JWT}` },
     });
     expect(JSON.stringify([$set, $set_once])).not.toMatch(/maria|eyJ/);
@@ -43,7 +43,7 @@ describe("an event on its way to PostHog", () => {
   it("cleans an address used as a key, as heatmaps do", () => {
     const { properties } = send({
       properties: {
-        $heatmap_data: { "https://app.example.com/login?email=maria@example.com": [] },
+        $heatmap_data: { "https://app.example.com/login?email=maria@example.test": [] },
       },
     });
     expect(JSON.stringify(properties)).not.toContain("maria");
@@ -69,7 +69,7 @@ describe("an event on its way to PostHog", () => {
 
 it("strips the addresses that a session recording captures", () => {
   const request = {
-    name: "https://api.example.com/users?email=maria@example.com",
+    name: "https://api.example.com/users?email=maria@example.test",
     entryType: "resource",
     startTime: 0,
     duration: 1,
@@ -81,8 +81,8 @@ it.each([
   ["aria-label", "Avatar for Maria"],
   ["alt", "Avatar for Maria"],
   ["title", "Maria"],
-  ["href", "mailto:maria@example.com"],
-  ["href", "/sign-up?email=maria%40example.com"],
+  ["href", "mailto:maria@example.test"],
+  ["href", "/sign-up?email=maria%40example.test"],
 ])("hides the person that a recorded %s names", (name, value) => {
   expect(hidePersonInAttribute(name, value)).not.toMatch(/maria/i);
 });

@@ -62,7 +62,7 @@ describe.skipIf(!RUN)("evidence cannot be rewritten, even by service_role (integ
       { auth: { persistSession: false, autoRefreshToken: false } },
     );
     const signedIn = await admin.auth.signInWithPassword({
-      email: "admin@example.com",
+      email: "admin@example.test",
       password: "Password123!",
     });
     expect(signedIn.error).toBeNull();

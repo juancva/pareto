@@ -5,7 +5,7 @@ Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
 Deno.env.set("SUPABASE_SECRET_KEYS", '{"default":"test-secret-key"}');
 Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
 Deno.env.set("RESEND_API_KEY", "test-resend-key");
-Deno.env.set("RESEND_FROM_EMAIL", "noreply@example.com");
+Deno.env.set("RESEND_FROM_EMAIL", "noreply@example.test");
 
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
@@ -19,7 +19,7 @@ import {
 
 const { handler } = await import("./index.ts");
 
-const EMAIL = "sarah@example.com";
+const EMAIL = "sarah@example.test";
 const CONFIRMED_AT = "2026-01-01T00:00:00Z";
 const USER_WRITTEN_NAME = "winner, claim your prize at evil.example";
 
@@ -89,7 +89,7 @@ Deno.test("sends to the signed-in user, whoever the body names", async () => {
   const userId = crypto.randomUUID();
   const { status, body, emails, requests, logged } = await call({
     userId,
-    body: { user_id: crypto.randomUUID(), email: "someone@example.net", to: "x@example.net" },
+    body: { user_id: crypto.randomUUID(), email: "someone@example.test", to: "x@example.test" },
   });
   assertEquals(status, 200);
   assertEquals(body, { data: { sent: true }, error: null });
@@ -100,7 +100,7 @@ Deno.test("sends to the signed-in user, whoever the body names", async () => {
   assertEquals(emails[0].subject, "Welcome to Acme");
   assertStringIncludes(emails[0].html, "Hi there,");
   assertEquals(JSON.stringify(emails).includes("evil.example"), false);
-  assertEquals(logged.includes("example.com"), false);
+  assertEquals(logged.includes("example.test"), false);
 
   const verified = requests.find(({ path }) => path === "/auth/v1/user");
   assertEquals(verified?.authorization, `Bearer ${fakeUserJwt(userId)}`);

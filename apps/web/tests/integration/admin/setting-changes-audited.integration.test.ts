@@ -55,8 +55,8 @@ describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
 
   beforeAll(async () => {
     const [signedAdmin, signedMember] = await Promise.all([
-      signIn("admin@example.com"),
-      signIn("member@example.com"),
+      signIn("admin@example.test"),
+      signIn("member@example.test"),
     ]);
     admin = signedAdmin.client;
     adminId = signedAdmin.userId;

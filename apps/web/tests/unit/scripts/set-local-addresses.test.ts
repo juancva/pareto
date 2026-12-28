@@ -25,7 +25,7 @@ beforeAll(() => {
   const config = readFileSync(join(clone, CONFIG), "utf8").replace(/^# WORKTREE_SLOT=.*\n/, "");
   writeFileSync(join(clone, CONFIG), config);
   const git = (...args: string[]) =>
-    execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], {
+    execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.test", ...args], {
       cwd: clone,
       stdio: "pipe",
     });

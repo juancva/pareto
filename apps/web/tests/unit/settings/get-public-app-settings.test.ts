@@ -78,13 +78,13 @@ describe("getPublicAppSettings", () => {
   describe("supportEmail extraction", () => {
     it("extracts support_email from the settings array", async () => {
       mockRpc.mockResolvedValue({
-        data: [{ key: "support_email", value: "ops@example.com", is_public: true }],
+        data: [{ key: "support_email", value: "ops@example.test", is_public: true }],
         error: null,
       });
 
       const result = await getPublicAppSettings();
 
-      expect(result.supportEmail).toBe("ops@example.com");
+      expect(result.supportEmail).toBe("ops@example.test");
     });
 
     it("falls back to default support email when support_email row is absent", async () => {
@@ -95,7 +95,7 @@ describe("getPublicAppSettings", () => {
 
       const result = await getPublicAppSettings();
 
-      expect(result.supportEmail).toBe("support@example.com");
+      expect(result.supportEmail).toBe("support@example.test");
     });
 
     it("falls back to default support email when raw array is empty", async () => {
@@ -103,7 +103,7 @@ describe("getPublicAppSettings", () => {
 
       const result = await getPublicAppSettings();
 
-      expect(result.supportEmail).toBe("support@example.com");
+      expect(result.supportEmail).toBe("support@example.test");
     });
   });
 
@@ -151,7 +151,7 @@ describe("getPublicAppSettings", () => {
     const result = await getPublicAppSettings();
 
     expect(result.appName).toBe(FALLBACK_APP_NAME);
-    expect(result.supportEmail).toBe("support@example.com");
+    expect(result.supportEmail).toBe("support@example.test");
   });
 
   describe("RPC error fallback", () => {
@@ -166,7 +166,7 @@ describe("getPublicAppSettings", () => {
       const result = await getPublicAppSettings();
 
       expect(result.raw).toEqual([]);
-      expect(result.supportEmail).toBe("support@example.com");
+      expect(result.supportEmail).toBe("support@example.test");
       expect(result.appName).toBe(FALLBACK_APP_NAME);
     });
 

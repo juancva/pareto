@@ -13,7 +13,7 @@ const SERVICE_ROLE_KEY =
   process.env.SUPABASE_SERVICE_ROLE_KEY ??
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU";
 
-const ADMIN_A_EMAIL = "admin@example.com";
+const ADMIN_A_EMAIL = "admin@example.test";
 const TEST_PASSWORD = "Password123!";
 
 function makeAnonClient(): SupabaseClient {
@@ -59,17 +59,17 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
     }
     adminAId = signIn.user.id;
 
-    adminBId = await createUser(`c6-admin-b-${runTag}@example.com`);
+    adminBId = await createUser(`c6-admin-b-${runTag}@example.test`);
     const { error: promoteError } = await service
       .from("profiles")
       .update({ app_role: "admin" })
       .eq("id", adminBId);
     if (promoteError) throw new Error(`admin promotion failed: ${promoteError.message}`);
 
-    standardCId = await createUser(`c6-standard-c-${runTag}@example.com`);
+    standardCId = await createUser(`c6-standard-c-${runTag}@example.test`);
     standardC = makeAnonClient();
     const { error: cSignInError } = await standardC.auth.signInWithPassword({
-      email: `c6-standard-c-${runTag}@example.com`,
+      email: `c6-standard-c-${runTag}@example.test`,
       password: TEST_PASSWORD,
     });
     if (cSignInError) throw new Error(`standard sign-in failed: ${cSignInError.message}`);
@@ -173,7 +173,7 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
   });
 
   it("ends the sessions, pending links and pending codes for good, even after a reactivation", async () => {
-    const email = `c6-standard-c-${runTag}@example.com`;
+    const email = `c6-standard-c-${runTag}@example.test`;
     const newRecovery = async () => {
       const { data, error } = await service.auth.admin.generateLink({ type: "recovery", email });
       if (error) throw error;
@@ -222,7 +222,7 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
 
     const client = makeAnonClient();
     const signIn = await client.auth.signInWithPassword({
-      email: `c6-standard-c-${runTag}@example.com`,
+      email: `c6-standard-c-${runTag}@example.test`,
       password: TEST_PASSWORD,
     });
     expect(signIn.error).toBeNull();

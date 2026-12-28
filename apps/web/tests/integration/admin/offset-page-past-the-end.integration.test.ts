@@ -11,11 +11,11 @@ const SUPABASE_URL = suiteAddress("SUPABASE_URL");
 const PASSWORD = "Password123!";
 const RUN_ID = `${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
 const LARGEST_INTEGER = 2_147_483_647;
-const ADMIN_EMAIL = `past-end-${RUN_ID}-a@example.com`;
+const ADMIN_EMAIL = `past-end-${RUN_ID}-a@example.test`;
 const EMAILS = [
   ADMIN_EMAIL,
-  `past-end-${RUN_ID}-b@example.com`,
-  `past-end-${RUN_ID}-c@example.com`,
+  `past-end-${RUN_ID}-b@example.test`,
+  `past-end-${RUN_ID}-c@example.test`,
 ];
 
 interface Page {

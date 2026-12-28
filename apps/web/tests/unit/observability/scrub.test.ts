@@ -5,7 +5,7 @@ import { scrubPII, scrubContext, scrubError } from "@/lib/observability/scrub";
 
 describe("scrubPII", () => {
   it("redacts emails inside strings", () => {
-    expect(scrubPII("contact alice@example.com please")).toBe("contact [redacted] please");
+    expect(scrubPII("contact alice@example.test please")).toBe("contact [redacted] please");
   });
 
   it("redacts JWTs inside strings", () => {
@@ -28,7 +28,7 @@ describe("scrubPII", () => {
 
   it("walks nested objects", () => {
     const out = scrubPII({
-      user: { email: "bob@example.com", id: "11111111-2222-4333-8444-555555555555" },
+      user: { email: "bob@example.test", id: "11111111-2222-4333-8444-555555555555" },
       ok: true,
     });
     expect(out).toEqual({
@@ -53,14 +53,14 @@ describe("scrubPII", () => {
   });
 
   it("redacts past the depth ceiling instead of passing values through", () => {
-    let deep: Record<string, unknown> = { email: "deep@example.com" };
+    let deep: Record<string, unknown> = { email: "deep@example.test" };
     for (let i = 0; i < 20; i++) {
       deep = { next: deep };
     }
     expect(JSON.stringify(scrubPII(deep))).toContain("[redacted]");
-    expect(JSON.stringify(scrubPII(deep))).not.toContain("deep@example.com");
+    expect(JSON.stringify(scrubPII(deep))).not.toContain("deep@example.test");
 
-    const shallow = { a: { b: { email: "shallow@example.com" } } };
+    const shallow = { a: { b: { email: "shallow@example.test" } } };
     expect((scrubPII(shallow) as typeof shallow).a.b.email).toBe("[redacted]");
   });
 
@@ -82,7 +82,7 @@ describe("key-name redaction (S3)", () => {
   });
 
   it("redacts email-keyed fields regardless of value", () => {
-    expect(scrubPII({ email: "alice@example.com" })).toEqual({ email: "[redacted]" });
+    expect(scrubPII({ email: "alice@example.test" })).toEqual({ email: "[redacted]" });
     expect(scrubPII({ user_email: "any-string-here" })).toEqual({ user_email: "[redacted]" });
   });
 
@@ -93,7 +93,7 @@ describe("key-name redaction (S3)", () => {
   });
 
   it("still scrubs PII values in non-sensitive keys via regex", () => {
-    expect(scrubPII({ message: "contact me@example.com" })).toEqual({
+    expect(scrubPII({ message: "contact me@example.test" })).toEqual({
       message: "contact [redacted]",
     });
   });
@@ -107,7 +107,7 @@ describe("scrubContext", () => {
   it("redacts known PII keys", () => {
     expect(
       scrubContext({
-        userEmail: "alice@example.com",
+        userEmail: "alice@example.test",
         path: "/u/00000000-0000-4000-8000-000000000000",
       }),
     ).toEqual({ userEmail: "[redacted]", path: "/u/[redacted]" });

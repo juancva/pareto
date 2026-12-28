@@ -25,7 +25,7 @@ const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
 function submitNewPassword() {
-  render(<ChangePasswordDialog email="maria@example.com" open onOpenChange={onOpenChange} />);
+  render(<ChangePasswordDialog email="maria@example.test" open onOpenChange={onOpenChange} />);
   type("Current password", "OldPassw0rd");
   type("New password", "NewPassw0rd");
   type("Confirm new password", "NewPassw0rd");
@@ -33,9 +33,9 @@ function submitNewPassword() {
 }
 
 function submitNewEmail() {
-  render(<ChangeEmailDialog currentEmail="maria@example.com" open onOpenChange={onOpenChange} />);
+  render(<ChangeEmailDialog currentEmail="maria@example.test" open onOpenChange={onOpenChange} />);
   type("Current password", "OldPassw0rd");
-  type("New email address", "new@example.com");
+  type("New email address", "new@example.test");
   fireEvent.click(screen.getByRole("button", { name: "Change email" }));
 }
 
@@ -141,7 +141,7 @@ describe("after the current password is confirmed", () => {
     submitNewEmail();
     expect(await screen.findByText("Confirmation sent")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent(
-      "We sent a link to new@example.com and another to maria@example.com.",
+      "We sent a link to new@example.test and another to maria@example.test.",
     );
   });
 });

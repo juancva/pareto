@@ -60,7 +60,7 @@ describe.skipIf(!RUN)("Signup confirmation E2E (TC004)", () => {
   it(
     "opens the account with the emailed code, after a wrong one, and keeps the password typed",
     async () => {
-      const email = `confirm-e2e-${RUN_ID}@example.com`;
+      const email = `confirm-e2e-${RUN_ID}@example.test`;
       const password = "Password123!";
       const startedAt = new Date();
 
@@ -135,7 +135,7 @@ describe.skipIf(!RUN)("Signup confirmation E2E (TC004)", () => {
   it(
     "says that an address got too many codes, with the reason that crosses Supabase Auth",
     async () => {
-      const email = `capped-e2e-${RUN_ID}@example.com`;
+      const email = `capped-e2e-${RUN_ID}@example.test`;
       for (const n of [1, 2, 3, 4, 5]) {
         const { error } = await adminClient.rpc("create_sign_up_code", {
           p_email: email,

@@ -57,8 +57,8 @@ describe.skipIf(!RUN)("Account email-change E2E (TC011)", () => {
   it(
     "changes the email once every address that must confirm it does",
     async () => {
-      const oldEmail = `change-old-${RUN_ID}@example.com`;
-      const newEmail = `change-new-${RUN_ID}@example.com`;
+      const oldEmail = `change-old-${RUN_ID}@example.test`;
+      const newEmail = `change-new-${RUN_ID}@example.test`;
       const createRes = await adminClient.auth.admin.createUser({
         email: oldEmail,
         password: FIXTURE_PASSWORD,

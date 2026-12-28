@@ -54,9 +54,9 @@ export default function InvitationEmail({
 InvitationEmail.PreviewProps = {
   appName: "Pareto",
   organizationName: "Acme",
-  invitedBy: "ada@example.com",
+  invitedBy: "ada@example.test",
   acceptUrl: "https://example.com/invitation?token=preview",
-  supportEmail: "support@example.com",
+  supportEmail: "support@example.test",
   logoUrl: undefined,
   postalAddress: "123 Main St, San Francisco, CA 94105",
 } satisfies InvitationEmailProps;

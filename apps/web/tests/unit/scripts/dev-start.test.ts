@@ -44,7 +44,7 @@ const write = (file: string, content: string) => {
 };
 
 const git = (...args: string[]) =>
-  execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], {
+  execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.test", ...args], {
     cwd: project,
     stdio: "pipe",
   });

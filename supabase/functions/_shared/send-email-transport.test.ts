@@ -10,10 +10,10 @@ Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
 const { sendViaTransport } = await import("./send-email-transport.ts");
 
 const message = {
-  to: "sarah@example.com",
+  to: "sarah@example.test",
   subject: "Reset your password",
   html: "<p>Hello</p>",
-  from: "App <noreply@example.com>",
+  from: "App <noreply@example.test>",
   template: "recovery",
 };
 
@@ -62,7 +62,7 @@ Deno.test("the logs never show who received the email", async () => {
     );
     assertStringIncludes(logged, message.subject);
     assertEquals(logged.includes("sarah"), false);
-    assertEquals(logged.includes("example.com"), false);
+    assertEquals(logged.includes("example.test"), false);
   }
 });
 
@@ -82,7 +82,7 @@ async function recipientsReached(env: Record<string, string>) {
 }
 
 Deno.test("production writes to the real recipient, even with a leftover redirect", async () => {
-  const env = { ENV: "production", EMAIL_REDIRECT_TO: "team@example.com" };
+  const env = { ENV: "production", EMAIL_REDIRECT_TO: "team@example.test" };
   const { reached, logged } = await recipientsReached(env);
   assertEquals(reached, [message.to]);
   assertEquals(logged.includes("redirected"), false);
@@ -92,9 +92,9 @@ for (const ENV of ["", "development", "staging"]) {
   Deno.test(`ENV="${ENV}" writes only to the redirect address`, async () => {
     const { reached, logged } = await recipientsReached({
       ENV,
-      EMAIL_REDIRECT_TO: "team@example.com",
+      EMAIL_REDIRECT_TO: "team@example.test",
     });
-    assertEquals(reached, ["team@example.com"]);
+    assertEquals(reached, ["team@example.test"]);
     const warning = logged.split("\n").find((line) => line.includes("redirected"));
     assertEquals(JSON.parse(warning ?? "{}").level, "warn");
     assertEquals(/example|REDACTED/.test(warning ?? ""), false);

@@ -16,7 +16,7 @@ const newClient = (key: string | undefined) =>
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-const newAddress = () => `credential-audit-${randomUUID()}@example.com`;
+const newAddress = () => `credential-audit-${randomUUID()}@example.test`;
 
 describe.skipIf(!RUN)("password and email changes recorded by the database (integration)", () => {
   let service: SupabaseClient;

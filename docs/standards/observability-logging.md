@@ -32,7 +32,7 @@ Send to PostHog the UUID of a person, never an email, a phone or a name.
 
 Every function in `apps/web/lib/logging/index.ts` cleans its payload, so do not call `sanitize()` before one. Call it yourself only when you save user data by another path. The rules are in `apps/web/lib/sanitization/`, and `apps/web/tests/unit/logging/sanitizer.test.ts` covers them. What you cannot guess:
 
-- A key that contains one of the words in `keys.ts` (`token`, `phone`, `address`, `_key`) loses its value. An `email` key is masked as `jua***@example.com`, or removed with `LOG_STRICT_PII=true`.
+- A key that contains one of the words in `keys.ts` (`token`, `phone`, `address`, `_key`) loses its value. An `email` key is masked as `jua***@example.test`, or removed with `LOG_STRICT_PII=true`.
 - The query of a URL is removed from a message, not from a string in the context: do not put a full URL there.
 - The database keeps UUIDs, short IDs and IP addresses. PostHog receives none of them from an error report.
 - `logAudit` keeps a full email only with `unsafeAuditFullEmail`. Only the email change by an admin uses it, because a masked address cannot show whether someone took over the account.

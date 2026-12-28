@@ -43,9 +43,9 @@ const MOVED_TEMPLATE = { api: 55321, inspector: 8083, app: 4000 };
 const gitEnv = {
   ...process.env,
   GIT_AUTHOR_NAME: "Test",
-  GIT_AUTHOR_EMAIL: "test@example.com",
+  GIT_AUTHOR_EMAIL: "test@example.test",
   GIT_COMMITTER_NAME: "Test",
-  GIT_COMMITTER_EMAIL: "test@example.com",
+  GIT_COMMITTER_EMAIL: "test@example.test",
 };
 
 describe("the ports of a new project", () => {

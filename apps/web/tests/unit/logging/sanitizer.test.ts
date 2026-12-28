@@ -159,20 +159,20 @@ describe("sanitize: SAFE_KEYS allowlist (correlation tokens)", () => {
 
 describe("sanitize: email partial mask", () => {
   it("masks email keeping first 3 chars + domain", () => {
-    expect(sanitize({ email: "juancamilo@example.com" })).toEqual({
-      email: "jua***@example.com",
+    expect(sanitize({ email: "juancamilo@example.test" })).toEqual({
+      email: "jua***@example.test",
     });
   });
 
   it("handles short local part (less than 3 chars)", () => {
-    expect(sanitize({ email: "ab@example.com" })).toEqual({
-      email: "ab***@example.com",
+    expect(sanitize({ email: "ab@example.test" })).toEqual({
+      email: "ab***@example.test",
     });
   });
 
   it("handles email_address key (substring match)", () => {
-    expect(sanitize({ email_address: "user@test.com" })).toEqual({
-      email_address: "use***@test.com",
+    expect(sanitize({ email_address: "user@example.test" })).toEqual({
+      email_address: "use***@example.test",
     });
   });
 
@@ -195,23 +195,23 @@ describe("sanitize: LOG_STRICT_PII strict mode + format variants", () => {
 
   it("fully redacts email when LOG_STRICT_PII=true", () => {
     process.env.LOG_STRICT_PII = "true";
-    expect(sanitize({ email: "user@example.com" })).toEqual({ email: REDACTED });
+    expect(sanitize({ email: "user@example.test" })).toEqual({ email: REDACTED });
   });
 
   it("accepts strict-mode value '1'", () => {
     process.env.LOG_STRICT_PII = "1";
-    expect(sanitize({ email: "user@example.com" })).toEqual({ email: REDACTED });
+    expect(sanitize({ email: "user@example.test" })).toEqual({ email: REDACTED });
   });
 
   it("accepts strict-mode value 'TRUE' (case-insensitive)", () => {
     process.env.LOG_STRICT_PII = "TRUE";
-    expect(sanitize({ email: "user@example.com" })).toEqual({ email: REDACTED });
+    expect(sanitize({ email: "user@example.test" })).toEqual({ email: REDACTED });
   });
 
   it("partial-masks email when LOG_STRICT_PII=false or unset", () => {
     process.env.LOG_STRICT_PII = "false";
-    expect(sanitize({ email: "user@example.com" })).toEqual({
-      email: "use***@example.com",
+    expect(sanitize({ email: "user@example.test" })).toEqual({
+      email: "use***@example.test",
     });
   });
 });
@@ -243,7 +243,7 @@ describe("sanitize: non-sensitive fields preserved", () => {
 
 describe("sanitize: freeform-string regex scrub (defense in depth)", () => {
   it("scrubs email inside a freeform string at the root", () => {
-    expect(sanitize("User juan@example.com signed in")).toBe(`User ${REDACTED} signed in`);
+    expect(sanitize("User juan@example.test signed in")).toBe(`User ${REDACTED} signed in`);
   });
 
   it("scrubs JWT inside a freeform string", () => {
@@ -255,7 +255,7 @@ describe("sanitize: freeform-string regex scrub (defense in depth)", () => {
     expect(
       sanitize({
         action: "audit",
-        note: "Reset for juan@example.com requested",
+        note: "Reset for juan@example.test requested",
       }),
     ).toEqual({
       action: "audit",
@@ -365,11 +365,11 @@ describe("sanitize: nesting and arrays", () => {
   it("redacts nested sensitive fields", () => {
     expect(
       sanitize({
-        user: { id: "abc", email: "user@example.com", password: "x" },
+        user: { id: "abc", email: "user@example.test", password: "x" },
         meta: { duration_ms: 10 },
       }),
     ).toEqual({
-      user: { id: "abc", email: "use***@example.com", password: REDACTED },
+      user: { id: "abc", email: "use***@example.test", password: REDACTED },
       meta: { duration_ms: 10 },
     });
   });

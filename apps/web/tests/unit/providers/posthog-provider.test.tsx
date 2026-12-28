@@ -116,12 +116,12 @@ describe("PostHogProvider", () => {
         <input aria-label="Email" />
       </PostHogProvider>,
     );
-    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "new@example.com" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "new@example.test" } });
 
     setConsentStatus("granted");
     act(() => void window.dispatchEvent(new Event(CONSENT_GRANTED_EVENT)));
     await waitFor(() => expect(mockInit).toHaveBeenCalledOnce());
-    expect(screen.getByLabelText("Email")).toHaveValue("new@example.com");
+    expect(screen.getByLabelText("Email")).toHaveValue("new@example.test");
   });
 
   it("cleans every address before PostHog receives it", async () => {

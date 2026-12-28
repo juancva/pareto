@@ -15,7 +15,7 @@ GRANT EXECUTE ON FUNCTION probe.id(text) TO authenticated, service_role;
 
 CREATE TABLE probe.person (name text PRIMARY KEY, id uuid, email text);
 INSERT INTO probe.person
-SELECT name, probe.id(name), 'viewer-' || lower(name) || '@example.com'
+SELECT name, probe.id(name), 'viewer-' || lower(name) || '@example.test'
 FROM unnest(ARRAY[
   'admin', 'otherAdmin', 'formerAdmin', 'owner', 'member', 'southOwner', 'orgAdmin', 'southMember',
   'invited', 'otherInvited', 'outsider', 'deactivated', 'former', 'newcomer'
