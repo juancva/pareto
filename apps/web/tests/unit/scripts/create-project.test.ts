@@ -32,6 +32,12 @@ const FILES_WITH_PORTS = [
   "apps/web/.env.example",
   ".github/workflows/web-ci.yml",
 ];
+const ONLY_IN_THE_TEMPLATE = [
+  ".claude/skills/start-here/SKILL.md",
+  ".templateignore",
+  "apps/web/tests/unit/scripts/create-project.test.ts",
+  "scripts/create-project.sh",
+];
 const MOVED_TEMPLATE = { api: 55321, inspector: 8083, app: 4000 };
 
 const gitEnv = {
@@ -86,6 +92,7 @@ done`;
         writeFileSync(join(template, file), content);
       };
       write("package.json", "{}\n");
+      write("CLAUDE.md", readCheckout("CLAUDE.md"));
       write(".templateignore", "");
       write(
         "supabase/config.toml",
@@ -175,10 +182,12 @@ describe("the issue with what to do before the first deploy", () => {
 case "$1 $2" in
   "api user") echo tester ;;
   "repo create")
-    [ -z "$REPO_EXISTS" ] || exit 1
+    [ -z "$CREATE_FAILS" ] || { echo "GraphQL: something went wrong" >&2; exit 1; }
     git remote add origin "${REPO_URL}.git"
     git push -q origin HEAD ;;
-  "repo view") echo "${REPO_URL}" ;;
+  "repo view")
+    [ -n "$REPO_EXISTS" ] || git remote get-url origin >/dev/null 2>&1 || exit 1
+    echo "${REPO_URL}" ;;
   "issue create")
     [ -z "$ISSUE_FAILS" ] || { echo "issues are disabled" >&2; exit 1; }
     printf '%s\\0' "$@" >> "$ISSUES" ;;
@@ -196,6 +205,7 @@ esac
     write(join(template, "package.json"), "{}\n");
     for (const file of [
       ".templateignore",
+      "CLAUDE.md",
       CHECKLIST,
       "supabase/config.toml",
       "supabase/functions/.env.example",
@@ -223,6 +233,7 @@ esac
       "bash",
       [join(sandbox, "template/scripts/create-project.sh"), "new-app", ...flags],
       {
+        cwd: sandbox,
         env: {
           ...gitEnv,
           HOME: join(sandbox, "home"),
@@ -273,8 +284,41 @@ esac
     expect(output).not.toContain(HOW_TO_OPEN_IT);
   });
 
+  const pushedBranches = () =>
+    execFileSync("git", ["branch", "--format=%(refname:short)"], {
+      cwd: join(sandbox, "remote.git"),
+      encoding: "utf8",
+    })
+      .split("\n")
+      .filter(Boolean);
+
+  it("pushes main and dev, and leaves the project on dev", () => {
+    create();
+    const project = join(sandbox, "home/code/new-app");
+    expect(pushedBranches()).toEqual(["dev", "main"]);
+    expect(readFileSync(join(project, ".git/HEAD"), "utf8")).toBe("ref: refs/heads/dev\n");
+  });
+
+  it("writes and pushes nothing when the account already has a repo with that name", () => {
+    expect(() => create({ REPO_EXISTS: "1" })).toThrow(/already have a GitHub repo.*new-app/);
+    expect(existsSync(join(sandbox, "home"))).toBe(false);
+    expect(pushedBranches()).toEqual([]);
+  });
+
+  it("stops with the error of GitHub, and pushes nothing, when it cannot create the repo", () => {
+    expect(() => create({ CREATE_FAILS: "1" })).toThrow(
+      /GraphQL: something went wrong[^]*has no GitHub repo/,
+    );
+    expect(pushedBranches()).toEqual([]);
+  });
+
+  it("writes nothing when git does not know who commits", () => {
+    const nobody = { GIT_AUTHOR_NAME: "", GIT_COMMITTER_NAME: "", GIT_CONFIG_GLOBAL: "/dev/null" };
+    expect(() => create(nobody)).toThrow(/git config --global user.name/);
+    expect(existsSync(join(sandbox, "home"))).toBe(false);
+  });
+
   it.each([
-    ["the repo already existed", { REPO_EXISTS: "1" }, []],
     ["GitHub refuses the issue", { ISSUE_FAILS: "1" }, []],
     ["the project has no GitHub repo", {}, ["--no-github"]],
   ])("stays closed, and the script finishes and says how to open it, when %s", (...given) => {
@@ -315,9 +359,8 @@ describe.each(CHECKOUT_CONFIGS)(
         write(join(template, "package.json"), '{"name":"template"}\n');
         write(join(template, "docs/kept.md"), "kept\n");
         write(join(template, "excluded/tracked.md"), "excluded\n");
-        write(join(template, ".templateignore"), `${readCheckout(".templateignore")}\nexcluded\n`);
-        write(join(template, "CLAUDE.md"), "rules of the template\n");
-        write(join(template, "CLAUDE.md.template"), "rules of the project\n");
+        write(join(template, "README.md"), "what the template is\n");
+        write(join(template, "CLAUDE.md"), readCheckout("CLAUDE.md"));
         symlinkSync("CLAUDE.md", join(template, "AGENTS.md"));
         write(join(template, ".gitignore"), ".env\n");
         write(join(template, "supabase/config.toml"), configWith(checkoutConfig, base));
@@ -326,13 +369,15 @@ describe.each(CHECKOUT_CONFIGS)(
         }
         for (const file of [
           ".github/workflows/web-ci.yml",
-          "scripts/create-project.sh",
           "scripts/dev-start.sh",
           "scripts/local-ports.sh",
+          ...ONLY_IN_THE_TEMPLATE,
         ]) {
           mkdirSync(dirname(join(template, file)), { recursive: true });
           copyFileSync(join(REPO_ROOT, file), join(template, file));
         }
+
+        write(join(template, ".templateignore"), `${readCheckout(".templateignore")}\nexcluded\n`);
 
         for (const command of ["docker", "supabase", "pnpm"]) {
           write(join(bin, command), "#!/bin/sh\nexit 0\n");
@@ -368,7 +413,11 @@ describe.each(CHECKOUT_CONFIGS)(
 
       it("copies the tracked files", () => {
         expect(existsSync(join(project, "docs/kept.md"))).toBe(true);
-        expect(existsSync(join(project, "scripts/create-project.sh"))).toBe(true);
+        expect(existsSync(join(project, "scripts/dev-start.sh"))).toBe(true);
+      });
+
+      it.each(ONLY_IN_THE_TEMPLATE)("does not copy %s, which only makes projects", (file) => {
+        expect(existsSync(join(project, file))).toBe(false);
       });
 
       it("does not copy a gitignored secret file", () => {
@@ -383,8 +432,18 @@ describe.each(CHECKOUT_CONFIGS)(
         expect(existsSync(join(project, "excluded/tracked.md"))).toBe(false);
       });
 
-      it.each(["CLAUDE.md", "AGENTS.md"])("gives agents that read %s the project rules", (file) => {
-        expect(readFileSync(join(project, file), "utf8")).toBe("rules of the project\n");
+      it.each(["CLAUDE.md", "AGENTS.md"])("asks in %s what the project is for", (file) => {
+        const rules = readFileSync(join(project, file), "utf8");
+        const [, purpose = "", ...rest] = rules.split(/^## /m);
+        const [, , ...restOfTheTemplate] = readCheckout("CLAUDE.md").split(/^## /m);
+        expect(purpose).toMatch(/^Purpose\n\n<FILL_IN: .*>\n\n$/);
+        expect(rest).toEqual(restOfTheTemplate);
+      });
+
+      it("gives the project its own README", () => {
+        const readme = readFileSync(join(project, "README.md"), "utf8");
+        expect(readme).toMatch(/^# new-app\n/);
+        expect(readme).not.toContain("template");
       });
 
       it("copies the committed config, not local edits hidden by skip-worktree", () => {

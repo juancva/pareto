@@ -2,39 +2,37 @@
 
 `AGENTS.md` is a symlink to this file.
 
-## Project Purpose
+## Purpose
 
-A Next.js (App Router) + Supabase template in a Turborepo monorepo, web only (ADR-0137), meant to be forked. A shortcut taken here is copied into every fork, so existing code that breaks a standard is debt to fix, never a pattern to copy.
-
-The template itself has no production users or data. Propose a deep refactor or a better tool when it leaves the template simpler, faster or more current, and replace the old way completely, with no compatibility layer. A project made from it loses this freedom with its first real user.
-
-Built for SaaS, marketplaces, internal tools, admin dashboards, portals, community, booking, CRM and e-commerce.
+A Next.js (App Router) and Supabase template in a Turborepo monorepo, web only, for SaaS, marketplaces, internal tools, portals, booking, CRM and e-commerce. `scripts/create-project.sh` copies it into each new project, so a shortcut taken here is copied too: existing code that breaks a standard is debt to fix, never a pattern to copy.
 
 ## Where things are
 
-| Need                                | Read                                                                                                                         |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| How to build in this stack          | [CODING_STANDARDS.md](CODING_STANDARDS.md), the index of `docs/standards/`                                                   |
-| Words of the domain                 | [GLOSSARY.md](GLOSSARY.md), before you name anything                                                                         |
-| Why it is this way                  | `docs/adr/`. Decisions are not debated again; a new one replaces an old one                                                  |
-| Tokens, look, rebranding            | [DESIGN.md](DESIGN.md)                                                                                                       |
-| Which module to imitate             | [docs/standards/canonical-modules.md](docs/standards/canonical-modules.md), before a list, feed, form, dialog or detail view |
-| Setup, release, secrets             | `docs/operations-sop/`                                                                                                       |
-| Making a project from this template | [docs/fork-guide.md](docs/fork-guide.md) or `/start-here`                                                                    |
+| Need                                    | Read                                                                                                                         |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| How to build in this stack              | [CODING_STANDARDS.md](CODING_STANDARDS.md), the index of `docs/standards/`                                                   |
+| Words of the domain                     | [GLOSSARY.md](GLOSSARY.md), before you name anything                                                                         |
+| Tokens, look, rebranding                | [DESIGN.md](DESIGN.md)                                                                                                       |
+| Which module to imitate                 | [docs/standards/canonical-modules.md](docs/standards/canonical-modules.md), before a list, feed, form, dialog or detail view |
+| Setup, release, secrets                 | `docs/operations-sop/`                                                                                                       |
+| From new project to first deploy        | [docs/fork-guide.md](docs/fork-guide.md)                                                                                     |
+| Supabase project refs, and which to use | [.claude/rules/supabase-project.md](.claude/rules/supabase-project.md)                                                       |
 
-Before you write a function, hook, component or RPC, search the code for one that does it: `packages/hooks/src/`, `packages/utils/src/`, `apps/web/components/`, `supabase/migrations/`. There is no inventory to consult or update.
+Before you write a function, hook, component or RPC, search the code for one that does it: `packages/hooks/src/`, `packages/utils/src/`, `apps/web/components/`, `supabase/migrations/`.
+
+Until the project has its first real user, prefer a deep refactor or a better tool over a patch when it leaves the code simpler, and replace the old way completely, with no compatibility layer.
 
 ## Backend layers
 
-**RPC > Edge Function > Route Handler > Server Action**: the simplest that fits (ADR-0062, `docs/standards/backend-layers.md`). Never:
+**RPC > Edge Function > Route Handler > Server Action**: the simplest that fits ([backend-layers.md](docs/standards/backend-layers.md)). Never:
 
-- a webhook in `apps/web/app/api/`; it goes in an Edge Function
+- a webhook in `apps/web/app/api/`; it goes in an Edge Function, so rolling back the web app does not stop it
 - logic that SQL can express in a Route Handler or Server Action
 - a Server Action, unless you are at least 95% sure only the web app will call it in the next 2 years
 
-Build in this order: migration, `pnpm supabase:gen:types`, validator, hook, UI. Validators, types and hooks live in `packages/`, with one hook per entity in `packages/hooks/src/` (`docs/standards/data-fetching.md`).
+Build in this order: migration, `pnpm supabase:gen:types`, validator, hook, UI. Validators, types and hooks live in `packages/`, with one hook per entity in `packages/hooks/src/`.
 
-**Responses:** an RPC returns flat snake_case, in the offset or cursor shape. An Edge Function returns `{data, error}` and an HTTP status. Exact keys: `docs/standards/supabase-rpc-rls.md` section 3.
+An RPC returns flat snake_case, in the offset or cursor shape. An Edge Function returns `{data, error}` and an HTTP status. Exact keys: [supabase-rpc-rls.md](docs/standards/supabase-rpc-rls.md).
 
 ## Commands
 
@@ -45,11 +43,11 @@ pnpm depcruise:check   # import cycles and package boundaries
 pnpm knip              # unused files, exports and dependencies
 ```
 
-Which suite gates what: `docs/standards/testing-tooling.md`. A test that passes only on retry is a failure.
+Which suite gates what: [testing-tooling.md](docs/standards/testing-tooling.md). A test that passes only on retry is a failure.
 
 ## Branches
 
-`feat/*` merges into `dev`; `dev` reaches `main` only through a pull request, squash-merged when Web CI is green on that commit; then merge `main` back into `dev`. Never commit to `main`. Migrations are never consolidated, and there is no staging branch (ADR-0147).
+`feat/*` merges into `dev`; `dev` reaches `main` only through a pull request, squash-merged when Web CI is green on that commit; then merge `main` back into `dev`. Never commit to `main`. There is no staging branch.
 
 A branch is ready for `dev` when typecheck, lint and tests pass and the review findings that matter are fixed. One commit per task of the plan.
 
@@ -57,11 +55,10 @@ A branch is ready for `dev` when typecheck, lint and tests pass and the review f
 
 - **Imports:** `@/` inside the app, `@repo/*` across packages, never into a package's `src/` folders.
 - **UI:** semantic tokens only. Named exports. `components/ui/` belongs to the shadcn CLI: do not edit it.
-- **Marketing:** the first `<Image>` above the fold has `priority`.
-- **Comments:** none, only complete tool directives, enforced by lint (`docs/standards/testing-tooling.md`). A reason goes in a name, a type or a test that fails without it.
+- **Comments:** none, only complete tool directives, enforced by lint. A reason goes in a name, a type or a test that fails without it.
 - **Realtime:** any screen that shows data that changes is live, through Supabase Realtime. Lint rejects a read by another path. Skipping it needs the owner's approval, recorded in `packages/hooks/src/reads/exceptions.ts`.
-- **Logging:** `logError()` from `apps/web/lib/logging/` in every server `catch` that handles an error. PostHog only through `apps/web/lib/observability/`; it is off on localhost (ADR-0022).
-- **Names:** `~/.agents/skills/standards/reference/naming-conventions.md` when available: kebab-case files, snake_case data.
+- **Logging:** `logError()` from `apps/web/lib/logging/` in every server `catch` that handles an error. A `catch` that rethrows keeps `cause` and does not log. PostHog only through `apps/web/lib/observability/`; it is off on localhost.
+- **Names:** kebab-case files, snake_case data.
 
 ## Security
 
@@ -72,31 +69,14 @@ A branch is ready for `dev` when typecheck, lint and tests pass and the review f
 - The login redirect skips `/api`, so a route handler answers 401 by itself. Mark each one protected or public in `apps/web/tests/unit/auth/route-handler-access.test.ts`.
 - Redirect targets go through `validateRedirectUrl()` (`apps/web/lib/auth/redirect.ts`). The parameter is `return-url`.
 - Webhooks verify the signature and reject replays.
-- The target of any Supabase command is local unless the user names another. State the project and wait for a yes before anything destructive or in production.
+- Secrets never reach git.
+
+## Issues
+
+Specs and tickets are GitHub Issues of the `origin` repo; a ticket is a sub-issue of its spec. Triage labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`.
 
 ## Keeping docs true
 
-Code explains itself: do not write docs that restate it. Write down only what the code cannot show.
-
-- A decision that is hard to undo: a new file in `docs/adr/`, with a title and one to three sentences: context, decision and reason.
-- A rule for building: the matching file in `docs/standards/`.
-- A domain term: `GLOSSARY.md`.
-- If your change makes a doc false, fix that line in the same commit.
-
-`CLAUDE.md` plus the rules without `paths:` load in every session. Keep them under 500 lines together.
+Code explains itself: do not write docs that restate it, history or index files. A rule for building goes in the matching file of `docs/standards/`, with its reason in the same line; a domain term goes in `GLOSSARY.md`. If your change makes a doc false, fix that line in the same commit.
 
 Sub-agents do not inherit this context: give them the standards they need by path.
-
-## Agent skills
-
-### Issue tracker
-
-Gestiona specs y tickets en GitHub Issues. Consulta [issue tracker](docs/agents/issue-tracker.md).
-
-### Triage labels
-
-Usa las cinco [etiquetas de triage](docs/agents/triage-labels.md) al clasificar tickets.
-
-### Domain docs
-
-Toda la plantilla comparte un contexto. Consulta [domain docs](docs/agents/domain.md).
