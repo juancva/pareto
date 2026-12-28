@@ -2,23 +2,7 @@ name: Web CI
 
 on:
   pull_request:
-    branches: [dev]
-    paths:
-      - "apps/**"
-      - "packages/**"
-      - "supabase/**"
-      - ".claude/**"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
-      - "package.json"
-      - ".npmrc"
-      - "turbo.json"
-      - ".nvmrc"
-      - "scripts/**"
-      - "oxlint.config.mts"
-      - "knip.json"
-      - ".dependency-cruiser.cjs"
-      - ".github/workflows/web-ci.yml"
+    branches: [dev, main]
   push:
     branches: [dev]
     paths:
@@ -56,7 +40,7 @@ env:
 jobs:
   ci:
     name: Lint, Typecheck, Test, Build
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
 
     env:
@@ -65,15 +49,15 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: ".nvmrc"
           cache: "pnpm"
@@ -120,7 +104,7 @@ jobs:
         run: pnpm turbo test
 
       - name: Setup Deno
-        uses: denoland/setup-deno@v2
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
         with:
           deno-version: ${{ env.DENO }}
 
@@ -139,12 +123,12 @@ jobs:
 
   integration:
     name: Integration tests (local Supabase)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -157,10 +141,10 @@ jobs:
           sudo sysctl -w "net.ipv4.ip_local_reserved_ports=${reserved:+$reserved,}$ports"
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: ".nvmrc"
           cache: "pnpm"
@@ -230,14 +214,14 @@ jobs:
           LEAKS
 
   e2e:
-    name: E2E tests (agent-browser, blocking on push-to-dev)
-    runs-on: ubuntu-latest
+    name: E2E tests (agent-browser)
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' || github.base_ref == 'main'
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -245,10 +229,10 @@ jobs:
         run: *reserve-ports
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: ".nvmrc"
           cache: "pnpm"
@@ -324,7 +308,7 @@ jobs:
 
       - name: Upload agent-browser artifacts on failure
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-artifacts
           path: |

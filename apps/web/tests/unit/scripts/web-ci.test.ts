@@ -9,10 +9,8 @@ const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
 const workflow = read(".github/workflows/web-ci.yml");
 const [, checks = ""] = /\n {2}ci:\n([\s\S]*?)\n {2}integration:\n/.exec(workflow) ?? [];
 
-function pathsOf(trigger: string): string[] {
-  const block = new RegExp(`\\n  ${trigger}:\\n[\\s\\S]*?paths:\\n((?: {6}- .*\\n)+)`).exec(
-    workflow,
-  );
+function pathsOf(): string[] {
+  const block = /\n {2}push:\n[\s\S]*?paths:\n((?: {6}- .*\n)+)/.exec(workflow);
   return [...(block?.[1] ?? "").matchAll(/- "(.+)"/g)].map(([, glob = ""]) => glob);
 }
 
@@ -20,7 +18,23 @@ const commandOf = (step: string) =>
   new RegExp(`- name: ${step}\\n(?: {8}.*\\n)*? {8}run: (.*)`).exec(checks)?.[1];
 
 describe("Web CI", () => {
-  describe.each(["pull_request", "push"])("on %s", (trigger) => {
+  it("runs on every pull request to dev and main, so a required check never stays pending", () => {
+    expect(workflow).toContain("  pull_request:\n    branches: [dev, main]\n  push:\n");
+  });
+
+  it("runs the browser tests on a pull request to main", () => {
+    expect(workflow).toContain(
+      "if: github.event_name != 'pull_request' || github.base_ref == 'main'",
+    );
+  });
+
+  it("names its jobs as the checks that main requires", () => {
+    const required = [...read("scripts/protect-main.sh").matchAll(/"context": "(.+?)"/g)];
+    const jobs = [...workflow.matchAll(/^ {4}name: (.+)$/gm)];
+    expect(required.map(([, name]) => name)).toEqual(jobs.map(([, name]) => name));
+  });
+
+  describe("on push", () => {
     it.each([
       "apps/web/app/page.tsx",
       "apps/second/app/page.tsx",
@@ -31,7 +45,7 @@ describe("Web CI", () => {
       "scripts/oxlint/live-reads.mjs",
       "oxlint.config.mts",
     ])("runs for a change in %s", (file) => {
-      expect(pathsOf(trigger).filter((glob) => matchesGlob(file, glob))).not.toEqual([]);
+      expect(pathsOf().filter((glob) => matchesGlob(file, glob))).not.toEqual([]);
     });
   });
 

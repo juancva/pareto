@@ -48,7 +48,7 @@ to the fork's own SECURITY.md or maintainer contact.
 The following are not vulnerabilities in Pareto itself:
 
 - **Third-party dependency CVEs.** Report upstream to the dependency maintainer. Pareto's
-  CI runs `pnpm audit` when `pnpm-lock.yaml` changes and once a week (`.github/workflows/security.yml`).
+  CI runs `pnpm audit` when `pnpm-lock.yaml` or `.github/` changes and once a week (`.github/workflows/security.yml`).
 - **Social engineering** attacks against template users or contributors.
 - **Issues requiring physical access** to a victim's machine.
 - **Self-XSS** in developer tools or local-only debug surfaces.
