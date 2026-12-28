@@ -136,7 +136,8 @@ describe("Web CI", () => {
   });
 
   it.each([
-    ["unit", ["Unit tests of the packages", "Setup Deno", "Edge Function tests"]],
+    ["static", []],
+    ["unit", []],
     [
       "integration-shards",
       [

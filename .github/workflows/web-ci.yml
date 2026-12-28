@@ -68,7 +68,7 @@ jobs:
           echo "${run:-No green push to dev has these files: every check runs.}" >> "$GITHUB_STEP_SUMMARY"
 
   static:
-    name: Lint, types and build
+    name: Lint, types, build and package tests
     needs: proof
     if: &unless-proven ${{ !cancelled() && !needs.proof.outputs.run }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -123,6 +123,17 @@ jobs:
       - name: Typecheck
         run: pnpm turbo typecheck
 
+      - name: Unit tests of the packages
+        run: pnpm turbo test --filter=!@repo/web
+
+      - name: Setup Deno
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: ${{ env.DENO }}
+
+      - name: Edge Function tests
+        run: pnpm test:functions
+
       - name: Read the local addresses from supabase/config.toml
         run: bash scripts/local-ports.sh >> "$GITHUB_ENV"
 
@@ -152,20 +163,6 @@ jobs:
 
       - name: Unit tests of the app
         run: pnpm turbo test --filter=@repo/web -- --shard=${{ matrix.shard }} --maxWorkers=100%
-
-      - name: Unit tests of the packages
-        if: strategy.job-index == 0
-        run: pnpm turbo test --filter=!@repo/web
-
-      - name: Setup Deno
-        if: strategy.job-index == 0
-        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
-        with:
-          deno-version: ${{ env.DENO }}
-
-      - name: Edge Function tests
-        if: strategy.job-index == 0
-        run: pnpm test:functions
 
   integration-shards:
     name: Integration tests (${{ matrix.shard }})
