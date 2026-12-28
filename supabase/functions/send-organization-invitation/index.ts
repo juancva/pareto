@@ -1,4 +1,10 @@
-import { formatPublicId, parsePublicId, toPublicIdOutput } from "../_shared/public-id.ts";
+import {
+  formatPublicId,
+  parsePublicId,
+  type PublicIdSelector,
+  type PublicResource,
+  toPublicIdOutput,
+} from "../_shared/public-id.ts";
 import { render } from "npm:@react-email/components@1.0.10";
 import React from "npm:react@19.3.1";
 import "npm:react-dom@19.3.1";
@@ -59,19 +65,35 @@ async function sendInvitation(
   });
 }
 
+async function findOrganization(
+  { supabase }: UserCall,
+  selector: PublicIdSelector,
+): Promise<PublicResource | null> {
+  const { data, error } = await supabase.rpc(
+    "find_my_organization",
+    "id" in selector ? { p_id: selector.id } : { p_public_id: selector.publicId },
+  );
+  if (error) throw new Error(`the organization could not be looked up: ${error.code}`);
+  if (!isRecord(data) || typeof data.id !== "string") return null;
+  return { id: data.id, publicId: typeof data.public_id === "string" ? data.public_id : null };
+}
+
 async function invite(call: UserCall): Promise<Response> {
   const { userId, confirmedEmail, body, supabase, trackError, ok, fail, failUnexpectedly } = call;
   const { email, org_role } = body;
-  const organizationId = parsePublicId("org", body.organization_id);
-  if (!organizationId || typeof email !== "string" || typeof org_role !== "string") {
+  const selector = parsePublicId("org", body.organization_id);
+  if (!selector || typeof email !== "string" || typeof org_role !== "string") {
     return fail("22023", "organization_id, email and org_role are required.", 400);
   }
   if (!confirmedEmail) {
     return fail("no_confirmed_email", "Confirm your email address before you invite.", 400);
   }
 
+  const organization = await findOrganization(call, selector);
+  if (!organization) return fail("42501", "Access denied", 403);
+
   const { data, error } = await supabase.rpc("invite_to_organization", {
-    p_org_id: organizationId,
+    p_org_id: organization.id,
     p_email: email,
     p_org_role: org_role,
   });
@@ -98,7 +120,7 @@ async function invite(call: UserCall): Promise<Response> {
   const output = toPublicIdOutput(settings.find(({ key }) => key === "public_id_output")?.value);
   return ok({
     id: formatPublicId("invite", data),
-    organization_id: formatPublicId("org", { id: organizationId }, output),
+    organization_id: formatPublicId("org", organization, output),
   });
 }
 

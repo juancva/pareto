@@ -81,6 +81,53 @@ describe.skipIf(!RUN)("The organization in the address (E2E)", () => {
   );
 
   it(
+    "keeps the opened organization across links written in every format, on Back and on reload",
+    async () => {
+      await setMembership(admin, shared, person.userId, "member");
+      await setMembership(admin, other, person.userId, "owner");
+      const { data } = await admin
+        .from("organizations")
+        .select("id, public_id")
+        .in("id", [shared, other]);
+      const shortId = (id: string) => data?.find((row) => row.id === id)?.public_id;
+      const showsOrganization = (name: string) =>
+        expect
+          .poll(() => evalJs("document.querySelector('[data-sidebar=header] button')?.innerText"), {
+            timeout: 20_000,
+            interval: 300,
+          })
+          .toContain(name);
+
+      for (const [written, id, name] of [
+        [shortId(shared), shared, "Shared"],
+        [other, other, "Other"],
+        [`org_${shared}`, shared, "Shared"],
+        [shortId(other), other, "Other"],
+      ]) {
+        await open(`${APP_URL}/portal/o/${written}/organization`);
+        await showsOrganization(name);
+        expect(
+          await evalJs(
+            "document.querySelector('nav[aria-label=breadcrumb] a')?.getAttribute('href')",
+          ),
+        ).toBe(`/portal/o/org_${id}`);
+      }
+      await evalJs("history.back()");
+      await showsOrganization("Shared");
+      await evalJs("location.reload()");
+      await showsOrganization("Shared");
+      await open(`${APP_URL}/portal`);
+      expect(await waitForUrlContains("/portal/o/", 20_000)).toBe(`/portal/o/org_${shared}`);
+
+      await open(`${APP_URL}/portal/o/org_1111111111111111`);
+      await seesTitle("This organization is not available to you");
+      await open(`${APP_URL}/portal/o/${shortId(shared).slice(0, -1)}`);
+      await seesTitle("Page not found");
+    },
+    E2E_TEST_TIMEOUT_MS,
+  );
+
+  it(
     "says nothing about an organization of others, not even that it exists",
     async () => {
       await open(`${APP_URL}/portal/o/${shared}`);

@@ -1,4 +1,4 @@
-import { parsePublicId } from "../_shared/public-id.ts";
+import { parseUuidOnly } from "../_shared/public-id.ts";
 import { isNotAuthorized } from "../_shared/is-not-authorized.ts";
 import { isRecord } from "../_shared/is-record.ts";
 import { isUuid } from "../_shared/is-uuid.ts";
@@ -33,7 +33,7 @@ function explainRefusal(call: UserCall, fileId: string, error: { code: string; m
 
 async function confirmFile(call: UserCall): Promise<Response> {
   const { entityType, entityId } = call.body;
-  const fileId = parsePublicId("file", call.body.fileId);
+  const fileId = parseUuidOnly("file", call.body.fileId);
 
   if (!fileId) return call.fail("not_found", "File not found.", 404);
   if (typeof entityType !== "string" || !ALLOWED_ENTITY_TYPES.has(entityType)) {
