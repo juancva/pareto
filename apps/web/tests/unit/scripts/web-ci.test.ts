@@ -122,6 +122,7 @@ describe("Web CI", () => {
   });
 
   it.each([
+    ["unit", "Unit tests of the app", "--shard=${{ matrix.shard }}"],
     ["integration-shards", "Integration tests", "--shard=${{ matrix.shard }}"],
     ["e2e-shards", "E2E tests", '--shard="$SHARD"'],
   ])("gives the %s job every part of its suite", (id, step, argument) => {
@@ -134,17 +135,21 @@ describe("Web CI", () => {
     expect(jobs[id]?.steps.find(({ name }) => name === step)?.run).toContain(argument);
   });
 
-  it("runs the database checks once, whatever the number of runners", () => {
-    const steps = jobs["integration-shards"]?.steps ?? [];
-    expect(
-      steps.filter((step) => step.if !== undefined).map(({ name, if: when }) => [name, when]),
-    ).toEqual(
+  it.each([
+    ["unit", ["Unit tests of the packages", "Setup Deno", "Edge Function tests"]],
+    [
+      "integration-shards",
       [
         "Generated types and the read map match the migrations",
         "Supabase security advisors find no error",
         "The permissions check passes on the migrations",
         "The same check fails on storage policies that leak files",
-      ].map((name) => [name, "strategy.job-index == 0"]),
+      ],
+    ],
+  ])("runs the other checks of the %s job once, whatever the number of runners", (id, names) => {
+    const conditional = jobs[id]?.steps.filter((step) => step.if !== undefined);
+    expect(conditional?.map(({ name, if: when }) => [name, when])).toEqual(
+      names.map((name) => [name, "strategy.job-index == 0"]),
     );
   });
 
@@ -240,9 +245,10 @@ describe("Web CI", () => {
     ["Import cycles and package boundaries", "pnpm depcruise:check"],
     ["Unused files, exports and dependencies", "pnpm knip"],
     ["Typecheck", "pnpm turbo typecheck"],
-    ["Unit tests of the app", "pnpm turbo test --filter=@repo/web"],
+    ["Unit tests of the app", "pnpm turbo test --filter=@repo/web -- --shard=${{ matrix.shard }}"],
     ["Unit tests of the packages", "pnpm turbo test --filter=!@repo/web"],
     ["Build", "pnpm turbo build"],
+    ["Edge Function tests", "pnpm test:functions"],
   ])("runs %s on every app and package", (step, command) => {
     const steps = Object.values(jobs).flatMap((job) => job.steps);
     expect(steps.filter(({ name }) => name === step)).toEqual([

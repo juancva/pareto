@@ -133,11 +133,15 @@ jobs:
         run: pnpm turbo build
 
   unit:
-    name: Unit tests
+    name: Unit tests (${{ matrix.shard }})
     needs: proof
     if: *unless-proven
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/2, 2/2]
 
     steps:
       - *checkout
@@ -146,17 +150,20 @@ jobs:
       - *install
 
       - name: Unit tests of the app
-        run: pnpm turbo test --filter=@repo/web
+        run: pnpm turbo test --filter=@repo/web -- --shard=${{ matrix.shard }}
 
       - name: Unit tests of the packages
+        if: strategy.job-index == 0
         run: pnpm turbo test --filter=!@repo/web
 
       - name: Setup Deno
+        if: strategy.job-index == 0
         uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
         with:
           deno-version: ${{ env.DENO }}
 
       - name: Edge Function tests
+        if: strategy.job-index == 0
         run: pnpm test:functions
 
   integration-shards:
