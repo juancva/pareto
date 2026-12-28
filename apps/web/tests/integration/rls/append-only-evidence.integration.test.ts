@@ -10,7 +10,7 @@ const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
 interface Evidence {
   table: string;
-  row: Record<string, string>;
+  row: Record<string, unknown>;
   change: Record<string, string | boolean>;
   refusal: string;
 }

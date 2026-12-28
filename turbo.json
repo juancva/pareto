@@ -47,6 +47,8 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/oxlint.config.mts",
+        "$TURBO_ROOT$/.dependency-cruiser.cjs",
+        "$TURBO_ROOT$/tsconfig.depcruise.json",
         "$TURBO_ROOT$/scripts/**",
         "$TURBO_ROOT$/.claude/hooks/**",
         "$TURBO_ROOT$/package.json",

@@ -1,6 +1,6 @@
 # Local setup
 
-Needs Node 22.18 or later, pnpm (`corepack enable`), Docker running and the Supabase CLI (version 3 to deploy).
+Needs Node 22.18, 24, 26 or later (dependency-cruiser refuses 23 and 25), pnpm (`corepack enable`), Docker running and the Supabase CLI (version 3 to deploy).
 
 ```bash
 pnpm install
