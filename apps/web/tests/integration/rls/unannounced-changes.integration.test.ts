@@ -110,6 +110,8 @@ describe.skipIf(!RUN)("time and sign-in changes, which send no notice (integrati
 
   it("closes an invitation at the next read after it expires, with nobody writing", async () => {
     const code = await invite();
+    expect(await refusalOf(code)).toBeUndefined();
+    expect(await canBeUsed()).toEqual([true]);
     const expiresAt = new Date(Date.now() + EXPIRES_IN_MS);
     const { error } = await service
       .from("organization_invitations")
@@ -117,9 +119,6 @@ describe.skipIf(!RUN)("time and sign-in changes, which send no notice (integrati
       .eq("organization_id", organizationId);
     expect(error).toBeNull();
     const start = databaseTime();
-    expect(await refusalOf(code)).toBeUndefined();
-    expect(await canBeUsed()).toEqual([true]);
-
     await expect.poll(() => refusalOf(code), { timeout: 5_000, interval: 50 }).toBe("INV01");
     expect(await canBeUsed()).toEqual([false]);
     expect(tablesAnnouncedSince(start)).toEqual([]);

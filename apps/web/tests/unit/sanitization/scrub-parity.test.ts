@@ -20,6 +20,7 @@ const dirtyPayload = () => ({
   user_id: UUID,
   queryKey: ["organizations", "invitation", INVITATION_CODE],
   queryHash: JSON.stringify(["organizations", "invitation", INVITATION_CODE]),
+  returnTo: `/login?return-url=%2Finvitation%3Ftoken%3D${INVITATION_CODE}`,
   action: "user.login",
   duration_ms: 42,
   nested: { note: `see bob@example.com`, entity_id: UUID },
