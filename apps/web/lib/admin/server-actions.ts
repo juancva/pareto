@@ -24,11 +24,16 @@ const ATTEMPTED = {
 
 type AttemptedAction = (typeof ATTEMPTED)[keyof typeof ATTEMPTED];
 
+const appUserId = z.guid().brand<"AppUserId">();
+const supabaseSubject = z.guid().brand<"SupabaseSubject">();
+type AppUserId = z.output<typeof appUserId>;
+type SupabaseSubject = z.output<typeof supabaseSubject>;
+
 async function assertCanModifyUser(
   attemptedAction: AttemptedAction,
   actorUserId: string,
-  targetUserId: string,
-): Promise<ActionResult<{ targetUserId: string; subject: string; email: string }>> {
+  targetUserId: AppUserId,
+): Promise<ActionResult<{ targetUserId: AppUserId; subject: SupabaseSubject; email: string }>> {
   const service = createServiceClient();
   const { data, error } = await service
     .from("profiles")
@@ -62,21 +67,24 @@ async function assertCanModifyUser(
     });
     return actionFail(reason);
   }
-  const { data: subject, error: loginError } = await service.rpc("get_supabase_login_subject", {
+  const { data: rawSubject, error: loginError } = await service.rpc("get_supabase_login_subject", {
     p_user_id: data.id,
   });
   if (loginError) return failAction("assertCanModifyUser", loginError);
-  if (!subject) return actionFail("not_found");
+  if (rawSubject === null) return actionFail("not_found");
+  const subject = supabaseSubject.safeParse(rawSubject).data;
+  if (!subject) return failAction("assertCanModifyUser", "invalid_login_subject");
 
   const { data: login, error: lookupError } = await service.auth.admin.getUserById(subject);
   if (lookupError || !login?.user?.email) {
     return failAction("assertCanModifyUser", lookupError ?? "user_not_found", ADMIN_AUTH_CODES);
   }
-  return actionOk({ targetUserId: data.id, subject, email: login.user.email });
+  if (login.user.id !== subject) return failAction("assertCanModifyUser", "login_subject_mismatch");
+  return actionOk({ targetUserId: appUserId.parse(data.id), subject, email: login.user.email });
 }
 
 const passwordResetInputSchema = z.object({
-  userId: z.guid(),
+  userId: appUserId,
 });
 
 export async function generateRecoveryLinkAction(
@@ -159,12 +167,12 @@ export async function sendPasswordResetEmailAction(
 }
 
 const changeEmailInputSchema = z.object({
-  userId: z.guid(),
+  userId: appUserId,
   newEmail: z.email(),
   expectedUpdatedAt: z.iso.datetime({ offset: true }),
 });
 
-async function hasProfileVersion(userId: string, updatedAt: string): Promise<boolean> {
+async function hasProfileVersion(userId: AppUserId, updatedAt: string): Promise<boolean> {
   const { data, error } = await createServiceClient()
     .from("profiles")
     .select("id")
@@ -175,7 +183,10 @@ async function hasProfileVersion(userId: string, updatedAt: string): Promise<boo
   return data !== null;
 }
 
-async function removeOldAccess(targetUserId: string, expectedSubject: string): Promise<boolean> {
+async function removeOldAccess(
+  targetUserId: AppUserId,
+  expectedSubject: SupabaseSubject,
+): Promise<boolean> {
   const service = createServiceClient();
   const args = {
     p_user_id: targetUserId,
@@ -195,8 +206,8 @@ async function removeOldAccess(targetUserId: string, expectedSubject: string): P
 }
 
 async function updateEmailOfVersion(
-  userId: string,
-  subject: string,
+  userId: AppUserId,
+  subject: SupabaseSubject,
   { newEmail, expectedUpdatedAt }: z.infer<typeof changeEmailInputSchema>,
 ): Promise<ActionError | null> {
   if (!(await hasProfileVersion(userId, expectedUpdatedAt))) return actionFail("conflict");

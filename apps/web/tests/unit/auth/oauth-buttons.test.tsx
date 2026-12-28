@@ -100,7 +100,9 @@ describe("the terms next to the buttons", () => {
 
 function providersOfferedInEnvExample(): string[] {
   const envExample = readFileSync(join(__dirname, "../../../.env.example"), "utf8");
-  const offered = envExample.match(/^# Supported values: ([a-z, ]+)/m)?.[1];
+  const offered = envExample.match(
+    /^# Optional: sign-in buttons, comma-separated \(([a-z, ]+)\)/m,
+  )?.[1];
   if (!offered) throw new Error(".env.example no longer lists the OAuth providers");
   return offered.split(",").map((provider) => provider.trim());
 }

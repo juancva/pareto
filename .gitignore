@@ -1,130 +1,25 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
-
-# dependencies
-**/node_modules
-/.pnp
-.pnp.*
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/versions
-
-# QA / testing ephemeral output
+node_modules
+.next/
+.turbo/
 /coverage
-/dogfood-output
-/visual-qa-pagination
-
-# /explain artifacts written to repo root (scratch, read-once; not for forks).
-/explain-*.html
-
-# next.js
-/.next/
-**/.next/
-/out/
-
-# production
-/build
-
-# misc
-.DS_Store
-*.pem
-
-# debug
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-.pnpm-debug.log*
-
-# env files (can opt-in for committing if needed)
-.env*.local
-.env
-.env.development
-.env.staging
-.env.production
-
-# Documentation template for per-worktree Supabase isolation (docs/operations-sop/local-setup.md).
-# Override the global .env.* ignore so the template ships in forks.
-!.env.worktree.template
-
-# skills.sh (agent skill installs)
-.agents/
-
-# vercel
-.vercel
-
-# typescript
 *.tsbuildinfo
 next-env.d.ts
+.DS_Store
+*.log
+.vercel
 
-# MCP config (contains API keys)
+.env
+.env.*
+!.env.example
 .mcp.json
-.mcp.*.json
-
-# Crypto keys
+*.pem
 *.key
-*.p12
-*.pfx
-id_rsa
-id_rsa.*
-id_ed25519
-id_ed25519.*
-id_ecdsa
-id_ecdsa.*
-
-# Cloud credentials
 credentials.json
 *service-account*.json
-*-firebase-adminsdk*.json
-google-services.json
-GoogleService-Info.plist
 
-# Terraform
-*.tfstate
-*.tfstate.backup
-*.tfvars
-*.auto.tfvars
-.terraform/
-
-# Docker local overrides
-docker-compose.override.yml
-
-# Hookify local rules (project-specific, not for sharing)
-.claude/hookify.*.local.md
-
-# Claude Code project overrides (permissions, local flags; not for forks)
-.claude/settings.local.json
-
-# Per-project test identity (personal, gitignored; see .claude/test-identity.local.yml.example)
-.claude/test-identity.local.yml
-
-# Supabase local dev
 supabase/.branches
 supabase/.temp
 
-.plan-lock
-
-trees/
+.claude/*.local.*
 .claude/worktrees/
-.claire/
-.turbo/
-
-# Plan status (local SSoT, PM tools are projections)
-plan-status.yml
-
-# Leftovers of tools this repo no longer uses. They may hold local credentials.
-docs/qa/
-testsprite_tests/
-.testsprite/
-
-# Written by a manual `deno` run; versions are pinned in the import specifiers
-deno.lock
-
-# Local-only docs (explain artifacts, scratch). Not for forks.
-docs-local/
-
-# Claude Code scheduled tasks runtime lock
-.claude/scheduled_tasks.lock
-
-# Local archive from ecosystem trim 2026-06-08 (pre-symlink AGENTS.md + old .cursor rules; recoverable from git history)
-_archived/
+.scratch/

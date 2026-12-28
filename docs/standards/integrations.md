@@ -1,161 +1,66 @@
-# Integrations (Stripe, AI, email)
+# Integrations
 
-Mechanisms for transactional email (Resend, built), Stripe payments and the AI stack (both **not built**: rules for the day a fork adds them).
+Email is built. Payments and AI are not: the template has no code for them.
 
-Siblings: `backend-layers.md` (where webhooks live).
-User-skill cross-ref: `fintech-principles.md` (money as integer, idempotency principle, append-only audit).
+## If you add payments or AI
 
----
+- **Webhook:** signature, replay and repeated deliveries follow [backend-layers.md](backend-layers.md#webhooks). With Stripe in an Edge Function use `constructEventAsync`: the sync version throws in Deno.
+- **Amount:** read the price from your database by product id. Never take an amount or a price id from the request.
+- **Money:** store whole cents.
+- **Retries:** send an idempotency key made from the order with every call that charges, or a retry charges again.
+- **Keys:** live keys only in production, restricted to what each service needs. An AI key is a server secret, never a row of `app_settings`, which browsers can read.
+- **AI spend:** one key for each environment, each with a spend cap and an alert at the provider. Limit the calls of each user in Postgres, because the in-memory limiter resets.
 
-## Stripe (not built)
+## Transactional email
 
-The repo has no Stripe code, tables or functions. The files named below do not exist yet.
+Setup, limits and failures: [email-resend.md](../operations-sop/email-resend.md).
 
-**Inviolable:** verify the webhook signature and prevent replay on every Stripe endpoint.
+| Email                                                                                                                        | Who starts it                               | Function in `supabase/functions/` |
+| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | --------------------------------- |
+| Auth: sign-up code, invitation, recovery, magic link, reauthentication, email change, notices of a changed email or password | Supabase Auth, through the Send Email Hook  | `send-email-hook`                 |
+| Welcome                                                                                                                      | The app, when a sign-up is complete         | `send-welcome-email`              |
+| Invitation to an organization                                                                                                | The app, when an Owner or Org Admin invites | `send-organization-invitation`    |
 
-### Webhook: signature + replay prevention
+Every email leaves through `supabase/functions/_shared/send-email-transport.ts`. The web app sends none, and no database trigger does.
 
-```ts
-// supabase/functions/stripe-webhook/index.ts
-const sig = req.headers.get("stripe-signature")!;
-const body = await req.text();
-// constructEventAsync required for Deno/Edge async runtime
-let event: Stripe.Event;
-try {
-  event = await stripe.webhooks.constructEventAsync(body, sig, WEBHOOK_SECRET);
-} catch {
-  return new Response("Bad signature", { status: 400 });
-}
-// Inserts into stripe_events (stripe_event_id unique, status 'pending') and returns the stored status
-const { data: status, error } = await supabase.rpc("start_stripe_event", { p_event_id: event.id });
-if (error) return new Response("Not stored", { status: 500 });
-if (status === "processed") return new Response("OK", { status: 200 });
+### Where an email goes
 
-try {
-  await processEvent(event);
-} catch (err) {
-  await markEvent(event.id, "failed");
-  trackError("stripe event failed", { event_id: event.id, error: String(err) });
-  return new Response("Failed", { status: 500 });
-}
-await markEvent(event.id, "processed");
-return new Response("OK", { status: 200 });
-```
+- `LOCAL_EMAIL_CAPTURE=true`: to Mailpit. Never set it in production, or users receive nothing.
+- `ENV=production` in the function secrets: to the real recipient, through Resend.
+- Anything else: only to `EMAIL_REDIRECT_TO`, with a warning in the log. Without that address nothing is sent and the error is `EMAIL_005`. Without `RESEND_API_KEY` it is `EMAIL_004`.
 
-Mark the event `processed` only after the work is done. A 500 makes Stripe send it again, and a `pending` or `failed` event is processed again; only a `processed` one is skipped. `markEvent` never changes a `processed` event, or a late failure would undo it. Two deliveries can overlap, so `processEvent` must be safe to run twice: do its writes in one RPC with unique keys.
+The transport writes a row in `email_logs` after each send, in the background: recipient, subject, template and provider id, never the body, a link or a token. If the row fails, the email still counts as sent. Auth emails have no `user_id` there, because Supabase Auth calls the hook before it commits the new user. Deliveries, bounces and complaints arrive at `resend-webhook` and stay in `email_events`; nothing acts on them yet.
 
-⚠️ `constructEvent` (sync) throws in Deno. Use `constructEventAsync` always.
+### Auth emails
 
-### Amount validation (server-side)
+- The webhook signature, with its time window, is the only authentication of the hook, so `verify_jwt` is off for it.
+- An action without a template sends nothing, logs `no_template_for_action` and answers 422. Supabase Auth completes the change even when the hook refuses a notification, so add the template before you turn on another one (phone, identity, MFA).
+- To refuse with a reason that the person reads, answer 200 with `{error: {http_code, message}}`. Supabase Auth relays only those two, and `toAppError()` finds the message.
+- The sign-up email carries six digits made by `create_sign_up_code`, and reauthentication the ten of Supabase Auth. Neither has a link, because a link can open in a tab that does not know the password. The six digits stop working at the third wrong try or after ten minutes.
+- An email change sends two emails, and Supabase Auth names the hashes backwards: `token_hash_new` goes to the current address and `token_hash` to the new one. If one fails the hook answers 502, and a retry within five minutes repeats only that one.
+- The link to the current address is what stops a stolen session from taking the account, because the current password is checked only in the browser. It needs `double_confirm_changes` and `enable_confirmations` both on. With confirmations off, as locally, both links arrive but the first one opened makes the change. A person who lost the old mailbox needs an admin to change the address.
+- After a confirmed email change, the `email_changed` notification writes to the old address. A change made by an admin does not trigger it.
+- The `password_changed` notification is skipped in the hour after the email is confirmed, because a sign-up saves its password then. A retry can send it twice: nothing tells a retry from a second change, and a missed notice is worse.
+- The hook remembers what it sent in memory, so a retry that lands on another instance can send twice. Accepted.
+- `invite` is only for invitations sent from the Supabase dashboard or `auth.admin.inviteUserByEmail`. No screen uses it.
 
-```ts
-// BAD, client-supplied priceId is forgeable
-// GOOD, load from DB, never accept amount from request body
-const product = await supabase
-  .from("products")
-  .select("stripe_price_id")
-  .eq("id", productId)
-  .single();
-await stripe.checkout.sessions.create({
-  line_items: [{ price: product.data.stripe_price_id, quantity: 1 }],
-  metadata: { user_id: userId }, // ONLY Stripe->DB link inside webhooks
-  automatic_tax: { enabled: true },
-  mode: "payment",
-  ui_mode: "embedded_page",
-});
-```
+### Welcome email
 
-Money amounts in cents (`$29.00 = 2900`). Integer rule: `fintech-principles.md`.
+The app asks for it when the sign-up form signs the person in, and when an OAuth session starts less than five minutes after its account was created. It waits at most three seconds, and a failure is logged without stopping the sign-up.
 
-### Idempotency keys + Connect charge model
+`send-welcome-email` takes no parameters and writes only to the confirmed address of the session. It prints no text the user wrote: anyone can sign up with the address of another person, so a name in the email would carry a stranger's message. It sends nothing when `has_welcome_email` finds an earlier one or the `email_welcome_enabled` flag is off. Two requests at the same moment both pass that check, so each send carries the `Idempotency-Key` `welcome-email/<user id>`, and Resend ignores the repeats for 24 hours.
 
-Always pass `{ idempotencyKey: \`pi_${orderId}_${userId}\` }` as the second arg to Stripe mutations. Retries are inevitable, and without a key each retry charges again.
+### Invitation email
 
-Connect: use pure destination charge, do NOT combine `on_behalf_of` + `transfer_data.destination` pointing to the same account (ambiguous dashboard, hard to audit).
+`send-organization-invitation` creates the invitation as the caller, through `invite_to_organization()`. It names the inviter by their confirmed address, not by the name they typed. The organization name is text that a stranger can choose: it stays out of the subject, and its dots, slashes and at signs are broken so that no mail app turns it into a link. The code goes only in the email, never in the answer or the logs.
 
-```ts
-// GOOD
-payment_intent_data: {
-  application_fee_amount: feeInCents,
-  transfer_data: { destination: sellerStripeAccountId },
-  // no on_behalf_of
-}
-```
+### Write a template
 
-### Rules
+Copy `supabase/functions/send-email-hook/templates/invite.tsx` next to the function that sends yours. Wrap it in `EmailLayout` (`supabase/functions/_shared/email-layout.tsx`) and take every style from `supabase/functions/_shared/email-styles.ts`: no raw `<table>`, no hex.
 
-- Checkout Sessions over Payment Intents; `ui_mode: "embedded_page"` for React/Next.js.
-- `sk_test_*` dev/staging only; `sk_live_*` production only.
-- Restricted keys (`rk_*`) per service; never full `sk_*` to MCP/AI agents.
-- Connect accounts: `controller` properties, not legacy `type: 'express'`.
-- Keys from env vars; never copy values here.
-- Cross-ref: `backend-layers.md` (Edge Function, not Route Handler, for webhooks).
-
----
-
-## AI provider (not built, binding decision)
-
-The repo has no AI code. When a fork adds it, use this stack.
-
-The parts work together; they are not alternatives:
-
-| Layer             | Choice                                     | Role                                                         |
-| ----------------- | ------------------------------------------ | ------------------------------------------------------------ |
-| **Library**       | Vercel AI SDK (`ai` package)               | Streaming, tool calls, `useChat`/`useCompletion` React hooks |
-| **Gateway**       | OpenRouter (`@openrouter/ai-sdk-provider`) | Default provider; routes to any model; no lock-in            |
-| **Default model** | Latest Claude                              | Set in `app_settings`; admin-changeable without deploy       |
-
-The model name comes from `app_settings`, never from a call site. The API key is a server secret, never a setting: browsers can read `app_settings`.
-
----
-
-## Transactional Email (Resend)
-
-### Architecture
-
-| Email                                                                                                                                | Path                                                   | Sender                                             |
-| ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ | -------------------------------------------------- |
-| Auth (signup confirmation, invitation, recovery, magic link, reauthentication, email change, notices of a changed email or password) | Supabase Auth calls the **Send Email Hook** (ADR-0126) | `supabase/functions/send-email-hook/`              |
-| Welcome                                                                                                                              | The app asks for it when a sign-up is complete         | `supabase/functions/send-welcome-email/`           |
-| Invitation to an organization                                                                                                        | The app asks for it when an Owner or Org Admin invites | `supabase/functions/send-organization-invitation/` |
-
-Every email leaves through `supabase/functions/_shared/send-email-transport.ts`. The web app sends none.
-
-`double_confirm_changes` is on in `supabase/config.toml`, because the current password of an email change is checked only in the browser: the link to the current address is what stops a stolen session from taking the account. An email change therefore sends two emails: Supabase Auth names the hashes backwards, so `token_hash_new` goes to the current address and `token_hash` to the new one. Supabase Auth asks for both links only while `enable_confirmations` is on too, as in production; with it off, as locally, both links arrive but the first one opened makes the change. With `double_confirm_changes` off, only the new address gets a link. A person who lost the old mailbox needs an admin to change the address. If one of the two fails the hook answers 502, and a retry within five minutes with the same hashes repeats only that one. Sign-up (ADR-0145) sends six digits that `create_sign_up_code` makes, reauthentication sends the ten of Supabase Auth, and neither has a link. To refuse an email with a reason that the person reads, the hook answers 200 with `{error: {http_code, message}}`: Supabase Auth relays only those two, and `toAppError()` finds the message.
-
-The hook has a template for every action it accepts. For any other, such as the phone, identity or MFA notifications, it sends nothing, logs `no_template_for_action` and answers 422. Those notifications are off in `supabase/config.toml`; Supabase Auth completes the change even when the hook refuses one, so add the template before you turn one on.
-
-`invite` has a template too: Supabase sends that one when you invite a user from its dashboard or `auth.admin.inviteUserByEmail`. There is no screen for it. After a user confirms an email change, Supabase Auth's own `email_changed` notification makes the hook write to the old address. An address changed by an admin does not trigger it. Its `password_changed` notification tells the person that their password was set or changed; the hook skips it in the hour after the email is confirmed, because a sign-up saves its password then. A retry can send that notice twice: nothing in it tells a retry from a second change, and a missed one is worse. There is no database trigger that sends email.
-
-The app asks for the welcome email when the sign-up form signs the person in, at once or after the code, and when a session from an OAuth provider starts less than five minutes after its account was created. Both times come from Supabase Auth. A later sign-in asks for nothing.
-
-`send-welcome-email` verifies the session like the storage functions do and writes only to that user, at the address Supabase Auth returns, once it is confirmed. It takes no parameters and prints no text the user wrote: anyone can sign up with another person's address, so a name in the email would carry a stranger's message. The app waits at most three seconds for it, and a failure is logged without stopping the signup. It sends nothing when `has_welcome_email` finds an earlier one or the `email_welcome_enabled` flag is off. Two requests at the same moment both pass that check, so each send carries the `Idempotency-Key` `welcome-email/<user id>`: for 24 hours Resend sends one email per key and ignores the rest.
-
-`send-organization-invitation` creates the invitation as the caller, through `invite_to_organization()`, and writes to the invited address. It names the inviter by their confirmed address, not by the name they typed. The name of the organization is text a stranger can choose: it stays out of the subject, and its dots, slashes and at signs are broken so that no mail app turns it into a link. The code of the link goes only in the email, never in the answer or the logs. Real environments need email confirmation on (ADR-0144).
-
-`email_logs` holds every email that was sent. The transport writes the row after the send, in the background, so Supabase Auth and the app do not wait for it: recipient, subject, template and provider id, never the body, a link or a token. A row that cannot be written is logged and changes nothing else. Auth emails carry no `user_id`, because Supabase Auth calls the hook before it commits the new user.
-
-The hook's only authentication is the webhook signature with its time window, so `verify_jwt` is off for it. It remembers sent emails in memory, so a retry that lands on another instance can send twice; that is accepted. `email_logs` is append-only: the delivery events are in `email_events`.
-
-**Logo.** `supabase/storage/app-assets/branding/email-logo.png`, served from a public bucket with a URL built from `SUPABASE_URL`. It is a file and not a setting, because the template has one brand per project. It must be a PNG: mail clients do not render SVG. Without a base URL the email shows the app name as text.
-
-With `LOCAL_EMAIL_CAPTURE=true` the transport delivers to Mailpit instead of Resend. Never set it in production: users would receive nothing. With neither that flag nor `RESEND_API_KEY`, it returns `EMAIL_004` and logs it, so the failure is visible.
-
-**Real recipients only in production.** The transport writes to the real recipient only when the function secret `ENV` is `production`. Anywhere else, an unset `ENV` included, it writes only to `EMAIL_REDIRECT_TO`, with a warning in the log each time, and without that address it returns `EMAIL_005` and logs it.
-
-### Email template quality (3-layer checklist)
-
-| Layer             | Critical invariants                                                                                                                         |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| L1 rendering      | Inline CSS only; no flex/grid; system font stack; VML buttons for Outlook                                                                   |
-| L2 content        | Subject <=60 chars; one CTA; anti-enumeration copy on auth emails (L2-07 critical)                                                          |
-| L3 deliverability | SPF/DKIM/DMARC day 1; plain-text part always; click-tracking OFF on auth emails (L3-03); one-time links reach the reader unmodified (L3-04) |
-
-⚠️ L3-03: Resend click-tracking rewrites hrefs, GoTrue one-time tokens break. Disable for all auth emails.
-How to compose a template (EmailLayout, tokens): `email-design` skill.
-
-### Deliverability rules
-
-- SPF/DKIM/DMARC on day 1; verified custom domain required.
-- Separate providers/domains for transactional vs marketing.
-- Include `html` + `text` on every send. Bounces and complaints arrive at `supabase/functions/resend-webhook/` and are stored in `email_events`; nothing acts on them yet. The row keeps the email id, the type and the time, never the rest of the event, which can carry links and addresses.
+- One button at most, a subject of 60 characters or fewer, and a `preview` that differs from the title.
+- Send `text` with `html`, made with `render(element, { plainText: true })`. An email with only HTML looks like spam.
+- Brand values come from `getBrand()`, which reads `app_settings`. The logo is a file in a public bucket, `supabase/storage/app-assets/branding/email-logo.png`, and must be a PNG, because mail clients do not render SVG. Only local loads that file by itself: upload it to each hosted project.
+- The text of an auth email never says whether another account exists.
+- Keep `actionUrl` as it arrives, and keep Resend click tracking off: it rewrites the link and breaks the one-time token.
+- Send marketing email from another domain, so that its complaints do not hurt these emails.

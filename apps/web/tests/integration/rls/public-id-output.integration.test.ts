@@ -29,7 +29,7 @@ describe.skipIf(!RUN)("who chooses how public IDs are written (integration)", ()
     admin = newClient();
     const { error } = await admin.auth.signInWithPassword({
       email: "admin@example.com",
-      password: "Ab12345678.",
+      password: "Password123!",
     });
     if (error) throw new Error(`sign in failed: ${error.message}`);
   });

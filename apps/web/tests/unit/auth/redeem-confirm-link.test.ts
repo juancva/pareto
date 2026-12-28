@@ -50,7 +50,7 @@ describe("redeemConfirmLink", () => {
     expect(mockVerifyOtp).toHaveBeenCalledExactlyOnceWith({ type, token_hash: "hash" });
   });
 
-  it("takes an admin to the dashboard (ADR-0129)", async () => {
+  it("takes an admin to the dashboard", async () => {
     mockGetClaims.mockResolvedValue({ data: { claims: { app_role: "admin" } } });
     expect(await redeem("magiclink")).toEqual({ destination: "/admin/dashboard" });
   });

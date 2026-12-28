@@ -399,7 +399,7 @@ describe("updateSession", () => {
     });
   });
 
-  describe("admin edge-gate (ADR-0129 — app_role claim)", () => {
+  describe("the app_role claim at /admin", () => {
     it("passes an admin claim through to /admin/*", async () => {
       mockGetClaims.mockResolvedValue({
         data: { claims: { sub: "admin-1", app_role: "admin" } },

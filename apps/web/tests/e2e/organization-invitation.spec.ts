@@ -21,7 +21,7 @@ import { suiteAddress } from "../utils/suite-address";
 
 const RUN = requireSuiteEnv("E2E");
 const SIGN_UP_ASKS_TO_CONFIRM = process.env.E2E_CONFIRMATIONS === "1";
-const PASSWORD = "Ab12345678.";
+const PASSWORD = "Password123!";
 const E2E_TEST_TIMEOUT_MS = 90_000;
 
 describe.skipIf(!RUN)("An invitation by email (E2E)", () => {

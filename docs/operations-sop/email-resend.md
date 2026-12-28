@@ -1,11 +1,11 @@
 # Email with Resend
 
-How to set email up and what the provider does not tell you. How the code is built: [../standards/integrations.md](../standards/integrations.md) and ADR-0126.
+How to set email up and what the provider does not tell you. How the code is built: [integrations.md](../standards/integrations.md).
 
 ## Two things that fail silently
 
 1. **An unverified domain.** Until you add a domain to Resend and verify it, mail reaches only the address that owns the Resend account. Sends to anyone else return success and never arrive.
-2. **The auth hook in production.** `supabase/config.toml` turns it on only for local Supabase. In a hosted project you turn it on by hand (below). Until then nobody can finish a sign-up, because the code comes only from our email (ADR-0145), and Supabase sends its own unbranded mail, capped at about 2 per hour, and the third user of the hour gets nothing.
+2. **The auth hook in production.** `supabase/config.toml` turns it on only for local Supabase. In a hosted project you turn it on by hand (below). Until then nobody can finish a sign-up, because the code comes only from our email, and Supabase sends its own unbranded mail, capped at about 2 per hour, and the third user of the hour gets nothing.
 
 ## Limits
 
@@ -28,20 +28,16 @@ A hosted project does not read these values from the file by itself. Check them 
 
 ## Set it up
 
-`/setup-resend` does steps 1 to 3.
-
-1. **Domain.** In Resend add a subdomain such as `mail.yourapp.com`, never the root domain, so a spam problem does not touch the reputation of the main one. Add the DNS records Resend shows and verify. It usually takes minutes, sometimes two hours. Then add DMARC, or mail lands in spam: a TXT record `_dmarc.mail` with `v=DMARC1; p=none; rua=mailto:<your address>`.
-2. **Key.** Create an API key with "Sending access" only.
-3. **Functions.** They send every email, and `redeem-sign-up-code` checks the code of a sign-up. In the hosted Supabase project:
+1. **Domain.** In Resend add a subdomain such as `mail.yourapp.com`, never the root domain, so a spam problem does not touch the reputation of the main one. Add the DNS records Resend shows and verify. Their names include the subdomain (`resend._domainkey.mail`, `send.mail`). In Cloudflare set them to DNS only; with DNS in Vercel, `vercel dns add` takes them. It usually takes minutes, sometimes two hours. Then add DMARC, or mail lands in spam: a TXT record `_dmarc.mail` with `v=DMARC1; p=none; rua=mailto:<your address>`.
+2. **Key.** Create an API key with "Sending access" only. It cannot create domains or webhooks: do that in the dashboard, or with a "Full access" key that you delete right after.
+3. **Functions.** They send every email, check the code of a sign-up and store files. In the hosted Supabase project:
 
    ```bash
-   supabase functions deploy send-email-hook --remote=<ref>
-   supabase functions deploy redeem-sign-up-code --remote=<ref>
-   supabase functions deploy send-welcome-email --remote=<ref>
-   supabase functions deploy send-organization-invitation --remote=<ref>
+   HOOK_SECRET="v1,whsec_$(openssl rand -base64 32)"
+   supabase functions deploy --remote=<ref>
    supabase secrets set --remote=<ref> \
      ENV=production \
-     SEND_EMAIL_HOOK_SECRET="v1,whsec_$(openssl rand -base64 32)" \
+     SEND_EMAIL_HOOK_SECRET="$HOOK_SECRET" \
      RESEND_API_KEY=<key> \
      RESEND_FROM_EMAIL=no-reply@mail.yourapp.com \
      NEXT_PUBLIC_SITE_URL=https://yourapp.com \
@@ -50,13 +46,13 @@ A hosted project does not read these values from the file by itself. Check them 
 
    `ENV=production` belongs in the production project only. In a preview or staging project leave it out and set `EMAIL_REDIRECT_TO=<your inbox>`: every email then goes to that address. With neither, nothing is sent and the function logs `EMAIL_REDIRECT_TO`.
 
-   `NEXT_PUBLIC_SITE_URL` is the address of the app: the links in the emails are built from it. Without `ALLOWED_ORIGINS` `redeem-sign-up-code`, `send-welcome-email` and `send-organization-invitation` do not start. No email value goes in Vercel.
+   `NEXT_PUBLIC_SITE_URL` is the address of the app: the links in the emails are built from it. `ALLOWED_ORIGINS` lists every origin whose browser calls the functions, separated by commas: scheme and host, no path, never `*`. The command replaces the whole list. Without it the functions that a browser calls do not start. No email value goes in Vercel.
 
-4. **Auth emails.** In the dashboard open Authentication, Hooks, Send Email, enter the URL of `send-email-hook` and the same `SEND_EMAIL_HOOK_SECRET`. Turn on the "Email address changed" and "Password changed" security notifications too, or nobody is told when an account changes email or password: `config.toml` turns them on only for local.
+4. **Auth emails.** In the dashboard open Authentication, Hooks, Send Email, enter the URL of `send-email-hook` and the same secret. In macOS `pbcopy <<< "$HOOK_SECRET"` copies it without printing it. Turn on the "Email address changed" and "Password changed" security notifications too, or nobody is told when an account changes email or password: `config.toml` turns them on only for local.
 
 5. **Check.** Reset the password of a real account. The mail arrives from your domain with your app name, and the link opens your app.
 
-**Delivery events (optional).** To store deliveries, bounces and complaints, deploy `resend-webhook`, create a webhook in Resend that points to it and save its signing secret as `RESEND_WEBHOOK_SECRET`. Nothing acts on a bounce yet.
+**Delivery events (optional).** To store deliveries, bounces and complaints, create a webhook in Resend that points to `resend-webhook` and save its signing secret as `RESEND_WEBHOOK_SECRET`. Nothing acts on a bounce yet.
 
 ## Local and tests
 

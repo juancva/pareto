@@ -21,7 +21,10 @@ const uploadTargetSchema = z.object({
   data: z.object({
     token: z.string().min(1),
     path: z.string().min(1),
-    fileId: z.string().min(1),
+    fileId: z.union([
+      z.guid(),
+      z.templateLiteral(["file_", z.guid()]).refine((value) => value === value.toLowerCase()),
+    ]),
   }),
 });
 

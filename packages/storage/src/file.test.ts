@@ -37,6 +37,8 @@ function makeFile(name = "document.pdf", type = "application/pdf", sizeBytes = 1
 import imageCompression from "browser-image-compression";
 import { uploadFile as uploadFileWith, deleteFile, type UploadFileOptions } from "./file";
 
+const UUID = "abcdef12-3333-4333-8333-333333333333";
+const FILE_ID = `file_${UUID}`;
 const ENTITY = { type: "documents", id: "33333333-3333-4333-8333-333333333333" };
 const uploadFile = (file: File, options: Partial<UploadFileOptions> = {}) =>
   uploadFileWith(file, { entity: ENTITY, ...options });
@@ -51,10 +53,24 @@ describe("uploadFile", () => {
     mockStorageFrom.mockReturnValue({ uploadToSignedUrl: mockUploadToSignedUrl });
   });
 
-  it("returns fileId and path on success (PDF)", async () => {
+  it.each(["bad", `org_${UUID}`, `file_${UUID.toUpperCase()}`, `file_${UUID}\n`])(
+    "rejects an invalid target %j before sending bytes",
+    async (fileId) => {
+      mockUploadToSignedUrl.mockResolvedValue({ error: null });
+      mockInvoke.mockResolvedValueOnce({
+        data: { data: { token: "tok", path: "uid/general/x.pdf", fileId }, error: null },
+        error: null,
+      });
+      await expect(uploadFile(makeFile())).rejects.toThrow();
+      expect(mockUploadToSignedUrl).not.toHaveBeenCalled();
+      expect(mockInvoke).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([UUID, UUID.toUpperCase(), FILE_ID])("preserves upload identifier %s", async (fileId) => {
     mockInvoke.mockResolvedValueOnce({
       data: {
-        data: { token: "tok123", path: "uid/general/abc.pdf", fileId: "file-uuid" },
+        data: { token: "tok123", path: "uid/general/abc.pdf", fileId },
         error: null,
       },
       error: null,
@@ -64,7 +80,7 @@ describe("uploadFile", () => {
     const file = makeFile("test.pdf", "application/pdf", 2048);
     const result = await uploadFile(file);
 
-    expect(result).toEqual({ fileId: "file-uuid", path: "uid/general/abc.pdf" });
+    expect(result).toEqual({ fileId, path: "uid/general/abc.pdf" });
     expect(mockInvoke).toHaveBeenCalledWith(
       "storage-create-upload-url",
       expect.objectContaining({
@@ -99,7 +115,7 @@ describe("uploadFile", () => {
   it("accepts JPEG with valid magic bytes (real validateImageMagicBytes)", async () => {
     mockInvoke.mockResolvedValueOnce({
       data: {
-        data: { token: "tok", path: "uid/avatars/img.jpg", fileId: "img-uuid" },
+        data: { token: "tok", path: "uid/avatars/img.jpg", fileId: FILE_ID },
         error: null,
       },
       error: null,
@@ -109,13 +125,13 @@ describe("uploadFile", () => {
     const file = makeJpegFile();
     const result = await uploadFile(file);
 
-    expect(result.fileId).toBe("img-uuid");
+    expect(result.fileId).toBe(FILE_ID);
   });
 
   it("accepts PNG with valid magic bytes (real validateImageMagicBytes)", async () => {
     mockInvoke.mockResolvedValueOnce({
       data: {
-        data: { token: "tok", path: "uid/avatars/img.png", fileId: "png-uuid" },
+        data: { token: "tok", path: "uid/avatars/img.png", fileId: FILE_ID },
         error: null,
       },
       error: null,
@@ -125,13 +141,13 @@ describe("uploadFile", () => {
     const file = makePngFile();
     const result = await uploadFile(file);
 
-    expect(result.fileId).toBe("png-uuid");
+    expect(result.fileId).toBe(FILE_ID);
   });
 
   it("skips magic-byte check for non-image MIME types (PDF succeeds without magic bytes)", async () => {
     mockInvoke.mockResolvedValueOnce({
       data: {
-        data: { token: "tok", path: "uid/general/doc.pdf", fileId: "pdf-uuid" },
+        data: { token: "tok", path: "uid/general/doc.pdf", fileId: FILE_ID },
         error: null,
       },
       error: null,
@@ -141,13 +157,13 @@ describe("uploadFile", () => {
     const file = makeFile("doc.pdf", "application/pdf", 512);
     const result = await uploadFile(file);
 
-    expect(result.fileId).toBe("pdf-uuid");
+    expect(result.fileId).toBe(FILE_ID);
   });
 
   it("calls browser-image-compression for images when compressIfImage is true (default)", async () => {
     mockInvoke.mockResolvedValueOnce({
       data: {
-        data: { token: "tok", path: "uid/avatars/img.jpg", fileId: "img-uuid" },
+        data: { token: "tok", path: "uid/avatars/img.jpg", fileId: FILE_ID },
         error: null,
       },
       error: null,
@@ -163,7 +179,7 @@ describe("uploadFile", () => {
   it("does NOT call browser-image-compression when compressIfImage is false", async () => {
     mockInvoke.mockResolvedValueOnce({
       data: {
-        data: { token: "tok", path: "uid/avatars/img.jpg", fileId: "img-uuid" },
+        data: { token: "tok", path: "uid/avatars/img.jpg", fileId: FILE_ID },
         error: null,
       },
       error: null,
@@ -178,7 +194,7 @@ describe("uploadFile", () => {
 
   it("does NOT call browser-image-compression for non-image files", async () => {
     mockInvoke.mockResolvedValueOnce({
-      data: { data: { token: "tok", path: "uid/general/doc.pdf", fileId: "f1" }, error: null },
+      data: { data: { token: "tok", path: "uid/general/doc.pdf", fileId: FILE_ID }, error: null },
       error: null,
     });
     mockUploadToSignedUrl.mockResolvedValueOnce({ error: null });
@@ -223,7 +239,7 @@ describe("uploadFile", () => {
   it("throws user-friendly message when uploadToSignedUrl fails", async () => {
     mockInvoke.mockResolvedValueOnce({
       data: {
-        data: { token: "tok", path: "uid/general/doc.pdf", fileId: "f-uuid" },
+        data: { token: "tok", path: "uid/general/doc.pdf", fileId: FILE_ID },
         error: null,
       },
       error: null,
@@ -238,7 +254,7 @@ describe("uploadFile", () => {
 
   it("respects custom bucket option", async () => {
     mockInvoke.mockResolvedValueOnce({
-      data: { data: { token: "tok", path: "uid/general/x.pdf", fileId: "f1" }, error: null },
+      data: { data: { token: "tok", path: "uid/general/x.pdf", fileId: FILE_ID }, error: null },
       error: null,
     });
     mockUploadToSignedUrl.mockResolvedValueOnce({ error: null });
@@ -255,7 +271,7 @@ describe("uploadFile", () => {
 
   it("links the file to its record only after storage accepted it", async () => {
     mockInvoke.mockResolvedValueOnce({
-      data: { data: { token: "tok", path: "uid/documents/x.pdf", fileId: "f2" }, error: null },
+      data: { data: { token: "tok", path: "uid/documents/x.pdf", fileId: FILE_ID }, error: null },
       error: null,
     });
     mockUploadToSignedUrl.mockResolvedValueOnce({ error: null });
@@ -277,7 +293,7 @@ describe("uploadFile", () => {
       ],
       [
         "storage-confirm-file",
-        { body: { fileId: "f2", entityType: ENTITY.type, entityId: ENTITY.id } },
+        { body: { fileId: FILE_ID, entityType: ENTITY.type, entityId: ENTITY.id } },
       ],
     ]);
     const [, confirmation = 0] = mockInvoke.mock.invocationCallOrder;
@@ -286,7 +302,7 @@ describe("uploadFile", () => {
 
   it("does not link a file that storage refused", async () => {
     mockInvoke.mockResolvedValueOnce({
-      data: { data: { token: "tok", path: "uid/documents/x.pdf", fileId: "f2" }, error: null },
+      data: { data: { token: "tok", path: "uid/documents/x.pdf", fileId: FILE_ID }, error: null },
       error: null,
     });
     mockUploadToSignedUrl.mockResolvedValueOnce({ error: { statusCode: "413" } });
@@ -312,7 +328,7 @@ describe("uploadFile", () => {
   ])("explains the %s that the last step answers", async (code, expected) => {
     mockInvoke
       .mockResolvedValueOnce({
-        data: { data: { token: "tok", path: "uid/documents/x.pdf", fileId: "f2" }, error: null },
+        data: { data: { token: "tok", path: "uid/documents/x.pdf", fileId: FILE_ID }, error: null },
         error: null,
       })
       .mockResolvedValueOnce(refusal(code, 409));
@@ -329,7 +345,7 @@ describe("uploadFile", () => {
     async function uploadThrough(...answers: unknown[]) {
       vi.useFakeTimers();
       mockInvoke.mockResolvedValueOnce({
-        data: { data: { token: "tok", path: "uid/general/a.pdf", fileId: "f-uuid" }, error: null },
+        data: { data: { token: "tok", path: "uid/general/a.pdf", fileId: FILE_ID }, error: null },
         error: null,
       });
       for (const each of answers) mockUploadToSignedUrl.mockResolvedValueOnce(each);
@@ -341,14 +357,14 @@ describe("uploadFile", () => {
 
     it("tries again when the storage service was down", async () => {
       expect(await uploadThrough(answer("503"), { error: null })).toMatchObject({
-        fileId: "f-uuid",
+        fileId: FILE_ID,
       });
       expect(mockUploadToSignedUrl).toHaveBeenCalledTimes(2);
     });
 
     it("accepts that an earlier attempt already stored the file", async () => {
       expect(await uploadThrough(answer("503"), answer("409"))).toMatchObject({
-        fileId: "f-uuid",
+        fileId: FILE_ID,
       });
     });
 
@@ -374,11 +390,11 @@ describe("deleteFile", () => {
       error: null,
     });
 
-    await expect(deleteFile("file-uuid")).resolves.toBeUndefined();
+    await expect(deleteFile(FILE_ID)).resolves.toBeUndefined();
 
     expect(mockInvoke).toHaveBeenCalledWith(
       "storage-delete-file",
-      expect.objectContaining({ body: { fileId: "file-uuid" } }),
+      expect.objectContaining({ body: { fileId: FILE_ID } }),
     );
   });
 

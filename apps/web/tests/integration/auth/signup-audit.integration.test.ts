@@ -8,7 +8,7 @@ import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const SUPABASE_URL = suiteAddress("SUPABASE_URL");
-const PASSWORD = "Ab12345678.";
+const PASSWORD = "Password123!";
 const ONE_SIGNUP = [{ action: "signup", entity_type: "auth" }];
 
 const newClient = (key: string | undefined) =>

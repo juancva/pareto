@@ -62,7 +62,7 @@ describe.skipIf(!RUN)("Signup direct-entry E2E (zero-friction default)", () => {
     "signs up, lands on dashboard immediately, fires the welcome email and records the consent",
     async () => {
       const email = `direct-e2e-${RUN_ID}@example.com`;
-      const password = "Ab12345678.";
+      const password = "Password123!";
 
       await open(`${APP_URL}/sign-up`);
       await waitForSelector("input[name=password]", 20_000);

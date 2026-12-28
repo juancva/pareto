@@ -6,7 +6,7 @@ import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
-const PASSWORD = "Ab12345678.";
+const PASSWORD = "Password123!";
 const DENIED = "42501";
 const EDITOR_COLUMNS = ["created_by", "updated_by", "deleted_by"];
 

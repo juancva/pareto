@@ -2,8 +2,6 @@
 
 A Next.js and Supabase template to fork. It covers the 20 to 30% of features that 70 to 80% of web apps share, so a new project starts from the part that is its own.
 
-<!-- TODO(fork): replace this file with a description of your app. -->
-
 ## What you get
 
 - **Sign in.** Email and password, magic link and OAuth; password reset, email change, and an account page with avatar and appearance.
@@ -13,13 +11,13 @@ A Next.js and Supabase template to fork. It covers the 20 to 30% of features tha
 - **Logs.** System, audit, analytics and integration logs in the database. PostHog is optional.
 - **File storage.** Uploads with private and public buckets.
 - **Marketing page**, dark mode, and a design system on shadcn/ui.
-- **Guardrails for people and AI agents.** Written standards, decision records, lint and import rules, unit, database and end-to-end tests, and a dependency audit in CI.
+- **Guardrails for people and AI agents.** Written standards, lint and import rules, unit, database and end-to-end tests, and a dependency audit in CI.
 
 Not included: payments, AI features, in-app notifications and mobile apps.
 
 ## Run it
 
-You need Node 22.18 or later, Docker running and the Supabase CLI.
+You need Node 22.18 or later, Docker running and the Supabase CLI (version 3 to deploy).
 
 ```bash
 corepack enable
@@ -31,16 +29,21 @@ Test users and troubleshooting: [docs/operations-sop/local-setup.md](docs/operat
 
 ## Start a project from it
 
-Run `/start-here` in Claude Code, or follow [docs/fork-guide.md](docs/fork-guide.md).
+Run `/start-here` in Claude Code, or:
 
-Before you send email to real people read [docs/integrations/email-resend.md](docs/integrations/email-resend.md): until a domain is verified, Resend reports success and delivers nothing.
+```bash
+./scripts/create-project.sh <project-name>    # --no-github skips the GitHub repo
+```
+
+It needs `jq` and, for the repo, an authenticated `gh`. It copies the last commit to `~/code/<project-name>` without the paths of `.templateignore`, which only serve to make projects; gives it a name and ports that no other project under `~/code` uses; and opens a GitHub issue with what is pending before the first deploy. Then follow [docs/fork-guide.md](docs/fork-guide.md) in the new project.
+
+Before you send email to real people read [docs/operations-sop/email-resend.md](docs/operations-sop/email-resend.md): until a domain is verified, Resend reports success and delivers nothing.
 
 ## Where things are
 
 | You want                      | Look at                                    |
 | ----------------------------- | ------------------------------------------ |
 | How we build here             | [CODING_STANDARDS.md](CODING_STANDARDS.md) |
-| Why it is built this way      | [docs/adr/](docs/adr/)                     |
 | What the words mean           | [GLOSSARY.md](GLOSSARY.md)                 |
 | Look, tokens and rebranding   | [DESIGN.md](DESIGN.md)                     |
 | Instructions for AI agents    | [CLAUDE.md](CLAUDE.md)                     |

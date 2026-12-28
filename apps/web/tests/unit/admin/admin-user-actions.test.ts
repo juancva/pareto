@@ -363,6 +363,40 @@ describe("sendPasswordResetEmailAction", () => {
 });
 
 describe("changeUserEmailAction", () => {
+  it.each([null, "not-a-subject"])("stops before Auth for an invalid binding %j", async (data) => {
+    mockRpc.mockResolvedValueOnce({ data, error: null });
+    const result = await changeUserEmailAction({
+      userId: STANDARD_TARGET,
+      newEmail: "new@example.com",
+      expectedUpdatedAt: LOADED_VERSION,
+    });
+    expect(result.error).toBeTruthy();
+    if (data === null) expect(result.error?.code).toBe("not_found");
+    else
+      expect(mockLogError).toHaveBeenCalledWith(
+        "assertCanModifyUser",
+        "invalid_login_subject",
+        expect.anything(),
+        expect.anything(),
+      );
+    expect(mockGetUserById).not.toHaveBeenCalled();
+    expect(mockUpdateUserById).not.toHaveBeenCalled();
+  });
+
+  it("refuses a login that does not match the resolved subject", async () => {
+    mockGetUserById.mockResolvedValueOnce({
+      data: { user: { id: STANDARD_TARGET, email: "other@example.com" } },
+      error: null,
+    });
+    const result = await changeUserEmailAction({
+      userId: STANDARD_TARGET,
+      newEmail: "new@example.com",
+      expectedUpdatedAt: LOADED_VERSION,
+    });
+    expect(result.error).toBeTruthy();
+    expect(mockUpdateUserById).not.toHaveBeenCalled();
+  });
+
   describe("admin guard", () => {
     it("returns forbidden when caller is not admin", async () => {
       mockRequireAdminAction.mockResolvedValue(FORBIDDEN_CTX);

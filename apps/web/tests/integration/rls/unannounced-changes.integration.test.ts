@@ -10,7 +10,7 @@ import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person
 import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
-const PASSWORD = "Ab12345678.";
+const PASSWORD = "Password123!";
 const EXPIRES_IN_MS = 300;
 
 const newClient = (key: string | undefined) =>
