@@ -8,7 +8,6 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
-vi.mock("@/components/auth/oauth-buttons", () => ({ OAuthButtons: () => null }));
 
 import { ForgotPasswordForm } from "@/components/auth/forgot-password-form";
 import { LoginForm } from "@/components/auth/login-form";
