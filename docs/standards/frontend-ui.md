@@ -22,16 +22,9 @@ Auth forms are custom. Do not install the Supabase UI auth components: they brin
 
 ## 2. Design tokens and dark mode
 
-Semantic tokens only. Never hardcode colors.
-
-```tsx
-// ✅  bg-background text-foreground border-border text-muted-foreground
-// ❌  bg-white text-black border-gray-200 bg-blue-500
-```
+Tokens, how to add one, typography and casing: [DESIGN.md](../../DESIGN.md).
 
 Dark mode: CSS variables + `next-themes` (`defaultTheme="system"`). Use `dark:` variants; never conditionally render different components by theme (narrow mounted-gate exception in §7).
-
-Tailwind v4 token add (3 files must be atomic): define in `:root`/`.dark`, register in `@theme inline {}`. OKLCH. Never `tailwind.config.ts`. One `--radius` drives the scale via `calc()`.
 
 ---
 
@@ -63,7 +56,7 @@ Template/boilerplate exception: extract at 2 occurrences for universally recurri
 
 ## 4. Layout and spacing
 
-**8px grid.** Page padding via `PageShell` (`px-4 py-6 lg:px-6 lg:py-8`; `maxWidth` 2xl forms / 5xl tables). `gap-*` over `space-y-*`. Sidebar layouts: use `lg:` for filter rows (viewport − sidebar ≈ 428px; `sm:` fires too early).
+**8px grid.** Page content goes inside `PageShell` (`apps/web/components/page-shell.tsx`), which owns width and padding. Form content is limited to `max-w-2xl` inside it, as `account-tabs.tsx` does. `gap-*` over `space-y-*`. Sidebar layouts: use `lg:` for filter rows (viewport − sidebar ≈ 428px; `sm:` fires too early).
 
 Sidebar containment: `h-svh overflow-hidden` on sidebar wrapper (not `min-h-svh`); only `main#main-content overflow-y-auto` scrolls. `scrollToTop` targets `#main-content`.
 
@@ -117,6 +110,8 @@ useEffect(() => () => setOpen(false), []);
 ## 8. Forms
 
 One Zod schema per form. When the server validates the same input, both use one schema from `packages/validators`: client = UX, server = security. RHF for 3+ fields; `useActionState` for 1-2 field actions. Validate with `mode: "onTouched"`: the first error appears when the user leaves the field, not while typing, and then updates live. A form with a link or a second button under a field has `onMouseDown={keepFocusOnPress}`: without it, the error that appears on the press moves the link, and the first click is lost. `aria-required` always: `globals.css` draws the asterisk from it. It also keeps every dialog inside the screen, with its own scroll.
+
+Rich text input is `RichTextEditor` (`apps/web/components/rich-text-editor.tsx`). It loads the editor only on the routes that use it. The editor and `sanitizeLegalPageHtml()` read one list of formats, `apps/web/lib/rich-text/formats.ts`, so nothing the user sees is lost on save. Save its HTML through that function and show it with `HtmlRenderer`.
 
 **Where an error goes**, first that fits: the field it is about; an Alert inside the form or dialog, which stays open; a toast, when the action has no form; the error screen (`ErrorState`) with Retry and the reference, when the content could not load. Text always from `errorText()` (`observability-logging.md` section 5).
 
@@ -213,7 +208,6 @@ First above-the-fold `<Image>` in every marketing route MUST set `priority` + `s
 
 - **Dates:** format with `formatDate*` from `@repo/utils` and the zone from `useViewerTimeZone()`. It gives UTC while the page hydrates and then the zone of the person, so server and browser print the same text. `components/viewer-time.tsx` has `LocalDateTime`, and `RelativeTime`, which shows the date until the page is hydrated.
 - **SVG + dark mode:** inline React SVG `fill="currentColor"` for theme-adaptive logos; `next/image` for photos. Decorative `aria-hidden`; meaningful `aria-label` on parent.
-- **Semantic HTML `@layer base`:** element defaults in `apps/web/app/globals.css`. Do NOT base-style `<p>`, Radix `TooltipContent` uses naked `<p>` (dark, `text-xs`); opt into prose via `.prose`.
 - **Transactional emails:** [integrations.md](integrations.md) § Transactional email.
 - **Toast (sonner):** one `<Toaster>` root, `top-right` always (bottom blocked by mobile nav). Toast = the result of an action without a form, not form validation or page-load errors. Destructive: soft delete + 6 s undo.
 - **`Button asChild` + `Link` in RSC** renders empty HTML (Slot.Root); add `"use client"`.
@@ -223,4 +217,3 @@ First above-the-fold `<Image>` in every marketing route MUST set `priority` + `s
 - **Truncated text in a flex row** needs `min-w-0` on its flex parent, or the column grows instead of cutting the text.
 - **A skeleton takes the same prop that chooses the real content** (the active tab, the step), as `account-page-skeleton.tsx` does. Otherwise every state flashes the shape of the first one.
 - **`<legend>` ignores `gap`** inside a flex or grid `<fieldset>`: use a `<div role="group">` with `aria-labelledby`.
-- **UI text capitalization:** sentence case default (nav/buttons/labels/toasts); proper nouns/acronyms keep caps; UGC never re-cased.
