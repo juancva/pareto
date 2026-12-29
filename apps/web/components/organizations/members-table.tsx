@@ -20,6 +20,7 @@ import { RowMenu } from "@/components/row-menu";
 import { PersonCell } from "@/components/person-cell";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { useSearchText } from "@/lib/hooks/use-search-text";
 import { managesOrganization, rolesManagedBy } from "@/lib/organizations/org-roles";
 
 interface MembersTableProps {
@@ -31,7 +32,7 @@ type DialogTarget = { action: "change-role" | "remove"; member: OrganizationMemb
 
 export function MembersTable({ organization, viewerId }: MembersTableProps) {
   const [filters, setFilters] = useQueryStates(membersSearchParams, { history: "replace" });
-  const [search, setSearch] = useState("");
+  const { search, searchBoxKey, changeSearch, clearSearch } = useSearchText();
   const [target, setTarget] = useState<DialogTarget | null>(null);
   const query = useOrganizationMembers(organization.id, toMembersParams(filters, search));
   const { data, isLoading, isPlaceholderData } = query;
@@ -44,8 +45,9 @@ export function MembersTable({ organization, viewerId }: MembersTableProps) {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <SearchInput
+        key={searchBoxKey}
         onChange={(text) => {
-          setSearch(text);
+          changeSearch(text);
           void setFilters({ page: null });
         }}
         placeholder="Search members"
@@ -60,6 +62,7 @@ export function MembersTable({ organization, viewerId }: MembersTableProps) {
           isShowingPreviousRows={isPlaceholderData}
           emptyMessage={{ filtered: "No members match your search.", empty: "No members yet." }}
           hasActiveFilters={search !== ""}
+          onClearFilters={clearSearch}
           pageCount={data?.totalPages ?? 0}
           totalCount={data?.total}
           pagination={{ pageIndex: filters.page - 1, pageSize: filters["page-size"] }}
@@ -130,17 +133,14 @@ function columnsFor(
       cell: ({ row: { original: member } }) =>
         canManage(viewerRole, viewerId, member) && (
           <RowMenu about={member.email}>
-            <DropdownMenuItem
-              className="min-h-11"
-              onSelect={() => onAction({ action: "change-role", member })}
-            >
+            <DropdownMenuItem onSelect={() => onAction({ action: "change-role", member })}>
               Change role
             </DropdownMenuItem>
             {member.id !== viewerId && (
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  className="text-destructive min-h-11"
+                  className="text-destructive"
                   onSelect={() => onAction({ action: "remove", member })}
                 >
                   Remove from organization

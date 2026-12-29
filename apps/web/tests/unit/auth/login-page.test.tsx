@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 
@@ -17,9 +16,6 @@ vi.mock("@/lib/settings/get-public-app-settings", () => ({
     supportEmail: "support@example.test",
     magicLinkEnabled: false,
   }),
-}));
-vi.mock("@/components/auth/auth-split-layout", () => ({
-  AuthSplitLayout: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock("@/components/auth/login-toggle", () => ({
   LoginToggle: ({ shownVersions }: { shownVersions: string | null }) => (

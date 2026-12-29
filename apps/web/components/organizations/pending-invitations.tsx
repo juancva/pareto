@@ -116,11 +116,11 @@ function InvitationRow({ organization, invitation, onWithdraw }: InvitationRowPr
       <TableCell>
         {canManage && (
           <RowMenu about={email}>
-            <DropdownMenuItem className="min-h-11" disabled={resend.isPending} onSelect={sendAgain}>
+            <DropdownMenuItem disabled={resend.isPending} onSelect={sendAgain}>
               Send again
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-destructive min-h-11" onSelect={onWithdraw}>
+            <DropdownMenuItem className="text-destructive" onSelect={onWithdraw}>
               Withdraw invitation
             </DropdownMenuItem>
           </RowMenu>

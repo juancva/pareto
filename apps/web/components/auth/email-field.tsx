@@ -5,6 +5,12 @@ import type { Control, FieldValues, Path } from "react-hook-form";
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 
+export const EMAIL_ERRORS = {
+  email_exists: "email",
+  invalid_email: "email",
+  invalid_input: "email",
+} as const;
+
 interface EmailFieldProps<T extends FieldValues> extends Pick<
   ComponentProps<typeof Input>,
   "autoFocus" | "autoComplete" | "readOnly" | "className"

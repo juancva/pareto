@@ -48,12 +48,9 @@ export function ConfirmDialog({
         </AlertDialogHeader>
         <FormAlert message={error && errorText(error)} />
         <AlertDialogFooter>
-          <AlertDialogCancel className="min-h-11" disabled={isPending}>
-            Cancel
-          </AlertDialogCancel>
+          <AlertDialogCancel disabled={isPending}>Cancel</AlertDialogCancel>
           <AlertDialogAction
             variant={variant}
-            className="min-h-11"
             disabled={isPending}
             onClick={(event) => {
               event.preventDefault();

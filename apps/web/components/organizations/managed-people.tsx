@@ -10,8 +10,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const PEOPLE_TABS = ["members", "pending"] as const;
 
-const TRIGGER_CLASS = "h-11 flex-none";
-
 interface ManagedPeopleProps {
   organization: MyOrganization;
   viewerId: string;
@@ -33,12 +31,12 @@ export function ManagedPeople({ organization, viewerId }: ManagedPeopleProps) {
       <TabsList
         variant="line"
         aria-label="People"
-        className="border-border-divider w-full justify-start border-b group-data-horizontal/tabs:h-auto"
+        className="border-border-divider w-full justify-start border-b"
       >
-        <TabsTrigger value="members" className={TRIGGER_CLASS}>
+        <TabsTrigger value="members" className="flex-none">
           Members
         </TabsTrigger>
-        <TabsTrigger value="pending" className={TRIGGER_CLASS}>
+        <TabsTrigger value="pending" className="flex-none">
           Pending invitations{" "}
           {invitations && invitations.length > 0 && (
             <Badge variant="secondary">{invitations.length}</Badge>

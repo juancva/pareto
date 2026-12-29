@@ -32,7 +32,7 @@ export function OrganizationNotice({ title, description, next }: OrganizationNot
         <EmptyDescription>{description}</EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
-        <Button asChild variant={next ? "default" : "outline"} className="min-h-11 max-w-full">
+        <Button asChild variant={next ? "default" : "outline"} className="max-w-full">
           {next ? (
             <Link href={organizationRoot(next.publicId)}>
               <span className="truncate">Go to {next.name}</span>

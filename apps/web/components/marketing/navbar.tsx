@@ -24,7 +24,7 @@ export function Navbar({ appName, authButton }: NavbarProps) {
     >
       <div className="container">
         <nav aria-label="Main navigation" className="flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2">
+          <Link href="/" className="flex items-center gap-2 pointer-coarse:min-h-11">
             <AppLogo className="size-8" />
             <span className="text-lg font-semibold tracking-tighter">{appName}</span>
           </Link>

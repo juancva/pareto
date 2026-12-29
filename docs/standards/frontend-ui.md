@@ -41,7 +41,7 @@ The theme comes from CSS variables and `next-themes`, and follows the system by 
 
 ## 6. Dialogs and sheets
 
-`AlertDialog` confirms something destructive, `Dialog` holds a focused form, `Sheet` shows a detail on the right. `Drawer`, for the bottom of a phone, is not installed. Copy `edit-user-dialog.tsx` and `audit-log/detail-sheet.tsx` in `apps/web/components/admin/`.
+`AlertDialog` confirms something destructive, `Dialog` holds a focused form, `Sheet` shows a detail on the right. `Drawer`, for the bottom of a phone, is not installed. A dialog that holds a form is a `FormDialog` (`apps/web/components/form-dialog.tsx`), which cannot close while it saves: copy `organizations/invite-dialog.tsx`. For a sheet, copy `admin/audit-log/detail-sheet.tsx`, both in `apps/web/components/`.
 
 - No dialog inside a dialog: show one step at a time.
 - Every `DialogContent` and `SheetContent` has a title and a description, `sr-only` when the screen already shows them. `globals.css` keeps every dialog inside the screen, with its own scroll.
@@ -63,7 +63,7 @@ A component that reads the theme, the clock or browser state, or whose root diff
 
 Rich text uses `RichTextEditor` (`apps/web/components/rich-text-editor.tsx`), which loads the editor only where it is used. The editor and `sanitizeLegalPageHtml()` read one list of formats, `apps/web/lib/rich-text/formats.ts`, so nothing the person sees is lost on save. Save the HTML through that function and show it with `HtmlRenderer`. It cleans without a DOM: a sanitizer that needs `jsdom` works locally and answers 500 on Vercel.
 
-**Where an error goes**, first that fits: the field it is about; an Alert inside the form or dialog, which stays open; a toast, when the action has no form; `LoadedContent` around the content of a query. It shows `ErrorState` when the first load fails; when a refresh fails it keeps the content and adds a notice with Retry. Keep dialogs and filters outside it. The text always comes from `errorText()` ([observability-logging.md](observability-logging.md), section 4).
+**Where an error goes**, first that fits: the field it is about; an Alert inside the form or dialog, which stays open; a toast, when the action has no form; `LoadedContent` around the content of a query. It shows `ErrorState` when the first load fails; when a refresh fails it keeps the content and adds a notice with "Try again". Keep dialogs and filters outside it. The text always comes from `errorText()` ([observability-logging.md](observability-logging.md), section 4).
 
 ## 9. Tables
 
@@ -95,7 +95,8 @@ WCAG 2.2 AA. What lint does not check:
 - Contrast of 4.5:1 for text, 3:1 for large text and controls.
 - Everything works with the keyboard, and the link to skip to the content is the first stop.
 - A status is never only a color: add text or an icon.
-- Every input has a label. Touch targets measure 44px (`size-11`).
+- Every input has a label.
+- Every target measures at least 24px, and 44px on a touch screen, except a link inside a sentence. `globals.css` sets the 44px once for the controls of `components/ui/`, by `pointer: coarse`: a call site never adds a size for touch, or the same control differs between screens. A target that is not one of those controls adds `pointer-coarse:min-h-11` itself.
 
 ## 13. Page metadata
 

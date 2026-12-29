@@ -3,9 +3,10 @@
 import { useState, type FormEvent } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, type UseFormReturn } from "react-hook-form";
-import { errorText, toAppError, type AppErrorCode } from "@repo/db/errors";
+import { errorText, toAppError } from "@repo/db/errors";
 import { isConflict, type AdminUser } from "@repo/hooks";
 import { adminEditUserSchema, type AdminEditUserInput } from "@repo/validators";
+import { EMAIL_ERRORS } from "@/components/auth/email-field";
 import { toast } from "@/components/ui/sonner";
 import { partsSummary, type PartsFailure } from "@/lib/errors/save-parts";
 import {
@@ -20,15 +21,10 @@ import { useStagedAvatar } from "@/lib/hooks/use-staged-avatar";
 const EMAIL_OF_AN_ADMIN =
   "The email of an admin cannot change. Save the new email with the Standard role.";
 
-const FIXED_IN_THE_EMAIL_FIELD: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
-  "email_exists",
-  "invalid_email",
-]);
-
 function showFailure(form: UseFormReturn<AdminEditUserInput>, failure: PartsFailure<UserPart>) {
   const { notSaved, error } = failure;
   const belongsToTheEmailField =
-    notSaved[0]?.key === "email" && FIXED_IN_THE_EMAIL_FIELD.has(toAppError(error).code);
+    notSaved[0]?.key === "email" && toAppError(error).code in EMAIL_ERRORS;
   if (belongsToTheEmailField) form.setError("email", { message: errorText(error) });
   form.setError("root", {
     message: partsSummary(failure, { withReason: !belongsToTheEmailField }),

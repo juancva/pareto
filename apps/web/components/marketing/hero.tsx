@@ -63,10 +63,10 @@ export function Hero() {
             </div>
 
             <div className="mt-6 flex items-center gap-4">
-              <Button asChild variant="outline" size="lg" className="min-h-11 min-w-36 px-6">
+              <Button asChild variant="outline" size="lg" className="min-w-36 px-6">
                 <Link href="/login">Log in</Link>
               </Button>
-              <Button asChild size="lg" className="min-h-11 min-w-36 px-6">
+              <Button asChild size="lg" className="min-w-36 px-6">
                 <Link href="/sign-up">Get started</Link>
               </Button>
             </div>

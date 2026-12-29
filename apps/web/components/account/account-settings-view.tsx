@@ -18,7 +18,7 @@ export async function AccountSettingsView({ activeTab, basePath }: AccountSettin
     <PageShell title="Account" description="Manage your profile, security, and account settings.">
       <AccountTabs activeTab={activeTab} basePath={basePath} />
       <CookiePreferencesButton
-        className={cn(buttonVariants({ variant: "link" }), "min-h-11 self-start px-0")}
+        className={cn(buttonVariants({ variant: "link" }), "self-start px-0")}
       />
     </PageShell>
   );

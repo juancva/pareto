@@ -33,7 +33,7 @@ export function OrganizationPage({ publicId, viewerId }: OrganizationPageProps) 
         <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">{isManager ? "People" : "Members"}</h2>
           {isManager && (
-            <Button variant="outline" className="min-h-11" onClick={() => setIsInviting(true)}>
+            <Button variant="outline" onClick={() => setIsInviting(true)}>
               <UserPlusIcon aria-hidden="true" />
               Invite a person
             </Button>

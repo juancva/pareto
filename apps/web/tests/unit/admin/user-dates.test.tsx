@@ -45,6 +45,7 @@ function showUser(dates: Partial<AdminUser>) {
         isShowingPreviousRows={false}
         emptyMessage={{ filtered: "", empty: "" }}
         hasActiveFilters={false}
+        onClearFilters={ignore}
         pageCount={1}
         totalCount={1}
         pagination={{ pageIndex: 0, pageSize: 10 }}

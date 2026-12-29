@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useQueryStates } from "nuqs";
 import { NuqsTestingAdapter, type OnUrlUpdateFunction } from "nuqs/adapters/testing";
@@ -233,13 +233,24 @@ describe("AdminUsersTable", () => {
     expect(await screen.findByRole("button", { name: "Go to next page" })).toBeDisabled();
   });
 
+  it("offers a way out of filters that match nobody, inside the empty table", async () => {
+    answer([], 0);
+    open("?role=admin");
+    const cell = await screen.findByRole("cell", { name: /No users match/ });
+    answer(["Zoe"], 1);
+    fireEvent.click(within(cell).getByRole("button", { name: "Clear filters" }));
+    expect(await screen.findByText("Zoe Test")).toBeInTheDocument();
+    expect(rpc.mock.lastCall?.[1]).toMatchObject({ p_role: undefined });
+  });
+
   it.each([
     ["", "No users yet."],
     ["?role=admin", "No users match your search or filters."],
   ])("with the filters '%s' an empty table says %s", async (searchParams, text) => {
     answer([], 0);
     open(searchParams);
-    expect(await screen.findByRole("cell", { name: text })).toHaveAttribute("colspan", "7");
+    expect(await screen.findByRole("cell")).toHaveAttribute("colspan", "7");
+    expect(screen.getByRole("cell")).toHaveTextContent(text);
     expect(screen.getByText(text, { selector: "[role=status]" })).toBeInTheDocument();
     expect(screen.getByText("No results")).toBeInTheDocument();
   });
@@ -257,7 +268,7 @@ describe("AdminUsersTable", () => {
     expect(screen.getByLabelText("Name of Zoe")).toHaveValue("Zoey");
 
     answer(["Zoe", "Eve"], 42);
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("Eve Test")).toBeInTheDocument();
     expect(screen.queryByText(/^Could not refresh/)).toBeNull();
     expect(screen.getByLabelText("Name of Zoe")).toHaveValue("Zoey");

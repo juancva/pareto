@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -15,9 +14,6 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ rpc }) })
 vi.mock("@/lib/logging", () => ({ logError }));
 vi.mock("@/lib/auth/logout", () => ({ performLogout: vi.fn() }));
 vi.mock("@/lib/auth/guards", () => ({ requireActiveUser }));
-vi.mock("@/components/auth/auth-split-layout", () => ({
-  AuthSplitLayout: ({ children }: { children: ReactNode }) => children,
-}));
 
 import { RAW_PROFILE } from "../../utils/raw-profile";
 import Page from "@/app/(auth)/invitation/page";

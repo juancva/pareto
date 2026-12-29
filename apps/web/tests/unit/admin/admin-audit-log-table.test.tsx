@@ -52,7 +52,6 @@ const auditRow = (action: string) => ({
   user_last_name: null,
   user_email: null,
   user_avatar_url: null,
-  user_updated_at: null,
   action,
   entity_type: null,
   entity_id: null,

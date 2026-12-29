@@ -18,6 +18,7 @@ import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/comp
 import { PasswordInput } from "@/components/auth/password-input";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AuthFormError } from "@/components/auth/auth-form-error";
+import { AuthStep } from "@/components/auth/auth-step";
 import { EmailField } from "@/components/auth/email-field";
 import { SubmitForm } from "@/components/submit-form";
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
@@ -73,21 +74,14 @@ export function LoginForm({
 
   if (notice && BLOCKING_REASONS.has(reason)) {
     return (
-      <div className="flex flex-col gap-6">
-        <h1 className="sr-only">Login</h1>
+      <AuthStep title="Login" isTitleHidden>
         <BlockedNotice message={notice} supportEmail={supportEmail} />
-      </div>
+      </AuthStep>
     );
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold">Login</h1>
-        <p className="text-muted-foreground text-sm">
-          Enter your email below to login to your account
-        </p>
-      </div>
+    <AuthStep title="Login" description="Enter your email below to login to your account">
       {notice && (
         <Alert>
           <AlertCircle className="size-4" aria-hidden="true" />
@@ -111,10 +105,18 @@ export function LoginForm({
         <SignUpLink href={authPageHref("/sign-up", returnUrl)} />
         <OAuthButtons shownVersions={shownVersions} returnUrl={returnUrl} className="mt-4" />
         {onUseMagicLink && (
-          <UseMagicLinkButton onClick={() => onUseMagicLink(form.getValues("email").trim())} />
+          <div className="mt-4 text-center">
+            <Button
+              type="button"
+              variant="link"
+              onClick={() => onUseMagicLink(form.getValues("email").trim())}
+            >
+              Sign in without password
+            </Button>
+          </div>
         )}
       </SubmitForm>
-    </div>
+    </AuthStep>
   );
 }
 
@@ -125,20 +127,6 @@ function SignUpLink({ href }: { href: string }) {
       <Link href={href} className="underline underline-offset-4">
         Sign up
       </Link>
-    </div>
-  );
-}
-
-function UseMagicLinkButton({ onClick }: { onClick: () => void }) {
-  return (
-    <div className="mt-4 text-center text-sm">
-      <button
-        type="button"
-        onClick={onClick}
-        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center rounded-sm px-2 underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
-      >
-        Sign in without password
-      </button>
     </div>
   );
 }

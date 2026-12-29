@@ -460,7 +460,7 @@ describe("EditUserDialog", () => {
     rpc.mockResolvedValue(
       rawUsersPage([{ ...RAW_ADMIN_USER, id: user.id, avatar_url: "path/to/avatar" }]),
     );
-    expect(await readSavedUrl()).toMatch(/\/path\/to\/avatar\?v=/);
+    expect(await readSavedUrl()).toMatch(/\/path\/to\/avatar$/);
     expect(rpc).toHaveBeenLastCalledWith(
       "get_admin_users",
       expect.objectContaining({ p_search: user.publicId }),

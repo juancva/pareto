@@ -7,20 +7,10 @@ import { changeEmailSchema, type ChangeEmailValues } from "@repo/validators";
 import { confirmCurrentPassword } from "@/lib/auth/confirm-current-password";
 import { useHumanCheck, type SendAsHuman } from "@/lib/auth/use-human-check";
 import { useSubmitForm } from "@/lib/forms/use-submit-form";
-import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { AuthFormError } from "@/components/auth/auth-form-error";
 import { CurrentPasswordField } from "@/components/auth/current-password-field";
-import { EmailField } from "@/components/auth/email-field";
-import { SubmitForm } from "@/components/submit-form";
+import { EMAIL_ERRORS, EmailField } from "@/components/auth/email-field";
+import { FormDialog } from "@/components/form-dialog";
 
 interface ChangeEmailDialogProps {
   currentEmail: string;
@@ -29,8 +19,7 @@ interface ChangeEmailDialogProps {
 
 const FIELD_OF_REFUSAL = {
   wrong_current_password: "currentPassword",
-  email_exists: "email",
-  invalid_email: "email",
+  ...EMAIL_ERRORS,
 } as const;
 
 async function requestEmailChange(
@@ -49,7 +38,7 @@ async function requestEmailChange(
 export function ChangeEmailDialog({ currentEmail, onClose }: ChangeEmailDialogProps) {
   const [pendingEmail, setPendingEmail] = useState<string | null>(null);
   const { humanCheck, asHuman } = useHumanCheck();
-  const { form, isSubmitting, submit } = useSubmitForm<ChangeEmailValues>({
+  const submission = useSubmitForm<ChangeEmailValues>({
     source: "change-email",
     schema: changeEmailSchema(currentEmail),
     defaultValues: { currentPassword: "", email: "" },
@@ -61,46 +50,24 @@ export function ChangeEmailDialog({ currentEmail, onClose }: ChangeEmailDialogPr
   });
 
   return (
-    <Dialog
-      open
-      onOpenChange={(next) => {
-        if (!next && !isSubmitting) onClose();
-      }}
-    >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{pendingEmail ? "Confirmation sent" : "Change email address"}</DialogTitle>
-          <DialogDescription role="status" className="wrap-anywhere">
-            {pendingEmail ? (
-              <SentLinks currentEmail={currentEmail} pendingEmail={pendingEmail} />
-            ) : (
-              "Enter your new email address below."
-            )}
-          </DialogDescription>
-        </DialogHeader>
-        {pendingEmail ? (
-          <DialogFooter>
-            <Button type="button" autoFocus onClick={onClose}>
-              Done
-            </Button>
-          </DialogFooter>
+    <FormDialog
+      {...submission}
+      title={pendingEmail ? "Confirmation sent" : "Change email address"}
+      description={
+        pendingEmail ? (
+          <SentLinks currentEmail={currentEmail} pendingEmail={pendingEmail} />
         ) : (
-          <SubmitForm form={form} submit={submit} className="flex flex-col gap-6">
-            <NewEmailFields control={form.control} currentEmail={currentEmail} />
-            {humanCheck}
-            <AuthFormError form={form} />
-            <DialogFooter>
-              <Button type="button" variant="outline" disabled={isSubmitting} onClick={onClose}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? "Sending..." : "Change email"}
-              </Button>
-            </DialogFooter>
-          </SubmitForm>
-        )}
-      </DialogContent>
-    </Dialog>
+          "Enter your new email address below."
+        )
+      }
+      submitLabel="Change email"
+      submittingLabel="Sending..."
+      isDone={pendingEmail !== null}
+      onClose={onClose}
+    >
+      <NewEmailFields control={submission.form.control} currentEmail={currentEmail} />
+      {humanCheck}
+    </FormDialog>
   );
 }
 

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AppError, errorText } from "@repo/db/errors";
+import { AuthStep } from "@/components/auth/auth-step";
 import { ErrorState } from "@/components/error-state";
 import { performLogout } from "@/lib/auth/logout";
 
@@ -24,8 +25,7 @@ export default function LogoutPage() {
   }, [router]);
 
   return (
-    <div className="flex min-h-svh items-center justify-center p-6">
-      <h1 className="sr-only">Sign out</h1>
+    <AuthStep title="Sign out" isTitleHidden>
       {problem ? (
         <ErrorState
           title="You may still be signed in"
@@ -37,6 +37,6 @@ export default function LogoutPage() {
           Signing out...
         </p>
       )}
-    </div>
+    </AuthStep>
   );
 }

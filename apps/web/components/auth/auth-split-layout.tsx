@@ -31,7 +31,7 @@ export async function AuthSplitLayout({ children }: { children: React.ReactNode 
           <span className="text-sm font-semibold tracking-tight">{appName}</span>
         </Link>
 
-        <div className="w-full max-w-sm">{children}</div>
+        <div className="flex w-full max-w-sm flex-col gap-6">{children}</div>
       </div>
     </div>
   );

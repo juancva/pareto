@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
+import { AuthStep } from "@/components/auth/auth-step";
 import { ConfirmLinkForm } from "@/components/auth/confirm-link-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ConfirmLinkType } from "@/lib/auth/confirm-link";
 import { requireConfirmLink } from "@/lib/auth/require-confirm-link";
 import { getShownVersions } from "@/lib/legal/published-documents";
@@ -48,33 +47,23 @@ export default async function Page({
   const shownVersions = link.type === "invite" ? await getShownVersions() : null;
 
   return (
-    <AuthSplitLayout>
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-2xl">
-            <h1>Confirm it&rsquo;s you</h1>
-          </CardTitle>
-          <CardDescription>{copy.description}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ConfirmLinkForm
-            buttonLabel={copy.button}
-            link={link}
-            shownVersions={shownVersions}
-            warning={
-              signedInUser && (
-                <Alert>
-                  <AlertDescription>
-                    You are signed in as {signedInUser.email ?? "another account"}. If this link
-                    belongs to a different account, continuing replaces that session. Continue only
-                    if you asked for this link.
-                  </AlertDescription>
-                </Alert>
-              )
-            }
-          />
-        </CardContent>
-      </Card>
-    </AuthSplitLayout>
+    <AuthStep title="Confirm it’s you" description={copy.description}>
+      <ConfirmLinkForm
+        buttonLabel={copy.button}
+        link={link}
+        shownVersions={shownVersions}
+        warning={
+          signedInUser && (
+            <Alert>
+              <AlertDescription>
+                You are signed in as {signedInUser.email ?? "another account"}. If this link belongs
+                to a different account, continuing replaces that session. Continue only if you asked
+                for this link.
+              </AlertDescription>
+            </Alert>
+          )
+        }
+      />
+    </AuthStep>
   );
 }

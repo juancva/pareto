@@ -66,7 +66,7 @@ export function RecoveryLinkView({ link, email, emailOnRow }: Props) {
           value={link}
           onFocus={(e) => e.currentTarget.select()}
           aria-label="Recovery link"
-          className="h-11 font-mono text-xs"
+          className="font-mono text-xs"
           autoComplete="off"
           spellCheck={false}
         />
@@ -76,7 +76,6 @@ export function RecoveryLinkView({ link, email, emailOnRow }: Props) {
           size="icon"
           onClick={handleCopy}
           aria-label={copied ? "Copied" : "Copy link"}
-          className="size-11 shrink-0"
         >
           {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
         </Button>
