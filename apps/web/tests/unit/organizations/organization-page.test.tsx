@@ -184,15 +184,19 @@ describe("what each role sees of an organization", () => {
     expect(screen.getByText("other-member@example.test")).not.toBeVisible();
   });
 
-  it("keeps the member search while the pending invitations are open", async () => {
-    await openPageAs("owner");
+  it("keeps the member search and the address while the pending invitations are open", async () => {
+    const onUrlUpdate = vi.fn();
+    const address = () => onUrlUpdate.mock.lastCall?.[0].queryString;
+    await openPageAs("owner", {}, { onUrlUpdate });
     const search = screen.getByRole("textbox", { name: /Search/ });
     fireEvent.change(search, { target: { value: "maria" } });
     openPendingInvitations();
     await screen.findByText("late@example.test");
     expect(search).not.toBeVisible();
+    await waitFor(() => expect(address()).toBe("?people=pending"));
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Members" }));
     expect(screen.getByRole("textbox", { name: /Search/ })).toHaveValue("maria");
+    await waitFor(() => expect(address()).toBe(""));
   });
 
   it.each([
