@@ -45,8 +45,7 @@ const invitationCode = (name: string) => `code of ${name}`;
 
 export const READ_CALLS: Record<string, readonly string[]> = {
   find_my_organization: ["north", "south"].map(
-    (name) =>
-      `find_my_organization((select public_id from public.organizations where id = ${id(name)}))`,
+    (name) => `find_my_organization(probe.public_id('${name}'))`,
   ),
   get_admin_audit_logs: ["get_admin_audit_logs(p_page_size => 100, p_date_from => now())"],
   get_admin_users: ["get_admin_users(p_page_size => 100, p_search => 'viewer-')"],

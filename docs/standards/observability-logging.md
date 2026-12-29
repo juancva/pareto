@@ -50,7 +50,7 @@ Every function in `apps/web/lib/logging/index.ts` cleans its payload, so do not 
 
 `reportFailure`, `failAction` and `failPage` live in `apps/web/lib/errors/`.
 
-- **New failure:** add the code to `ERROR_TEXT` and, if a provider sends it, one line to `PROVIDER_CODES`. A refusal that is expected, or that the person fixes alone, also goes in `FIXED_BY_THE_PERSON` (`report-failure.ts`), or PostHog counts it as an error. An Edge Function keeps its own envelope codes; map them there too.
+- **New failure:** add the code to `ERROR_TEXT` and, if a provider sends it, one line to `PROVIDER_CODES`. A refusal that is expected, or that the person fixes alone, also goes in `FIXED_BY_THE_PERSON` (`report-failure.ts`), or PostHog counts it as an error. `rate_limited` and `email_rate_limited` stay out of it: they can mean abuse, or an email limit that stops sign-up for everyone. An Edge Function keeps its own envelope codes; map them there too.
 - **Unknown failure:** the code is `unexpected`, the text is generic and it carries a short reference. On the server: `select * from system_logs where context->>'reference' = 'AB12CD34'`. In the browser, it is the `reference` property in PostHog.
 - **Uncaught on the server:** `onRequestError` in `apps/web/instrumentation.ts` logs it with the reference that the error screen shows, and alerts.
 - **One alert for each error:** the server alerts when the code is `unexpected` or `unavailable`, and the browser does not repeat it. Any other code is only logged on the server, and the browser reports it unless the person can fix it.

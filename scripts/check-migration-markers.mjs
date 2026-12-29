@@ -58,5 +58,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     );
   }
   if (missing.length + future.length > 0) process.exit(1);
-  console.log("Every migration has a real date and names the source of what it redefines.");
+  console.log(
+    "No migration is dated in the future, and each one names the source of what it redefines.",
+  );
 }

@@ -20,7 +20,7 @@ Dependencies point inward: the app uses the packages, never the reverse.
 
 ## Environment variables
 
-- `apps/web/lib/env.ts` validates every variable at build. Read them from there, never from `process.env`, which fails only when the code runs.
+- `apps/web/lib/env.ts` validates every variable at build. Read them from there, because a missing one in `process.env` fails only when the code runs. Only `next.config.ts` and the modules it imports, and the two package files named above, read `process.env` directly, besides what Next.js and Vercel set, such as `NODE_ENV`.
 - A new variable goes in `env.ts` and in `apps/web/.env.example` in the same change, with a safe example value. If the server reads it during the build, it also goes in `passThroughEnv` of `build` in `turbo.json`, because Turborepo hides the rest. No task keeps a cache: tests and builds read files outside their package, and a forgotten one would replay an old green result.
 - `NEXT_PUBLIC_` makes a value public. `SUPABASE_SERVICE_ROLE_KEY` skips row security: it never gets that prefix.
 - `supabase/config.toml` configures the local stack. The values of production go in its `[remotes.production]` block ([fork guide](../fork-guide.md#production)). `enable_confirmations = false` is on purpose, so that a local sign-up enters at once; production turns it on.

@@ -233,10 +233,9 @@ done`;
   });
 });
 
-describe("the issue with what to do before the first deploy", () => {
+describe("the GitHub repo of a new project", () => {
   const CHECKLIST = "docs/operations-sop/first-deploy-checklist.md";
   const REPO_URL = "https://github.com/tester/new-app";
-  const DOCS_URL = `${REPO_URL}/blob/main/docs`;
   const HOW_TO_OPEN_IT = "bash scripts/open-first-deploy-issue.sh";
   const FAKE_GH = `#!/bin/bash
 case "$1 $2" in
@@ -249,11 +248,9 @@ case "$1 $2" in
   "repo view")
     [ -n "$REPO_EXISTS" ] || git remote get-url origin >/dev/null 2>&1 || exit 1
     echo "${REPO_URL}" ;;
-  "label create") echo "$3" >> "$LABELS" ;;
-  "issue list") [ ! -f "$ISSUES" ] || echo "Before the first deploy" ;;
   "issue create")
     [ -z "$ISSUE_FAILS" ] || { echo "issues are disabled" >&2; exit 1; }
-    printf '%s\\0' "$@" >> "$ISSUES" ;;
+    touch "$ISSUES" ;;
 esac
 `;
   let sandbox: string;
@@ -293,7 +290,6 @@ esac
     HOME: join(sandbox, "home"),
     PATH: `${join(sandbox, "bin")}:${process.env.PATH}`,
     ISSUES: join(sandbox, "issues"),
-    LABELS: join(sandbox, "labels"),
     GIT_CONFIG_COUNT: "1",
     GIT_CONFIG_KEY_0: `url.${join(sandbox, "remote.git")}.insteadOf`,
     GIT_CONFIG_VALUE_0: `${REPO_URL}.git`,
@@ -305,72 +301,7 @@ esac
       [join(sandbox, "template/scripts/create-project.sh"), "new-app", ...flags],
       { cwd: sandbox, env: environment(env), stdio: "pipe", encoding: "utf8" },
     );
-  const openedIssue = () => {
-    const issues = join(sandbox, "issues");
-    return existsSync(issues) ? readFileSync(issues, "utf8").split("\0").slice(0, -1) : [];
-  };
-
-  const boxesOf = (body: string) => body.split("\n").filter((line) => line.startsWith("- "));
-
-  it("opens in the new repo, with one box for each row of the checklist and each guide", () => {
-    const template = join(sandbox, "template");
-    writeFileSync(
-      join(template, CHECKLIST),
-      `# Checklist
-
-| #   | Check               | How    | If you skip it |
-| --- | ------------------- | ------ | -------------- |
-| 1   | The domain is yours | Buy it | Nobody comes   |
-| 12  | \`main\` is closed  | Ask    | It breaks      |
-
-| Event | Alert |
-| ----- | ----- |
-| Error | Yes   |
-`,
-    );
-    execFileSync("git", ["commit", "-q", "-a", "-m", "checklist"], { cwd: template, env: gitEnv });
-    const output = create();
-    const issue = openedIssue();
-    const body = issue.pop() ?? "";
-    expect(issue).toEqual([
-      "issue",
-      "create",
-      "--repo",
-      REPO_URL,
-      "--title",
-      "Before the first deploy",
-      "--body",
-    ]);
-
-    expect(boxesOf(body)).toEqual([
-      `- [ ] Connect the providers ([how](${DOCS_URL}/fork-guide.md#connect-the-providers))`,
-      `- [ ] The domain is yours ([row 1](${DOCS_URL}/operations-sop/first-deploy-checklist.md))`,
-      `- [ ] \`main\` is closed ([row 12](${DOCS_URL}/operations-sop/first-deploy-checklist.md))`,
-      `- [ ] Go through the release checklist ([how](${DOCS_URL}/operations-sop/release-checklist.md))`,
-    ]);
-    expect(output).not.toContain(HOW_TO_OPEN_IT);
-  });
-
-  it("has the boxes of the real checklist", () => {
-    create();
-    const body = openedIssue().pop() ?? "";
-    expect(boxesOf(body).length).toBeGreaterThan(10);
-    expect(body).toMatch(/firewall[^]*decoy path[^]*AI model/);
-  });
-
-  it("creates the triage labels, and does nothing the second time", () => {
-    create();
-    const labels = () => readFileSync(join(sandbox, "labels"), "utf8").trim().split("\n");
-    const triage = ["needs-triage", "needs-info", "ready-for-agent", "ready-for-human"];
-    const opened = openedIssue();
-    expect(labels()).toEqual(triage);
-
-    execFileSync("bash", [join(sandbox, "home/code/new-app/scripts/open-first-deploy-issue.sh")], {
-      env: environment(),
-    });
-    expect(openedIssue()).toEqual(opened);
-    expect(labels()).toEqual(triage);
-  });
+  const hasOpenedIssue = () => existsSync(join(sandbox, "issues"));
 
   const pushedBranches = () =>
     execFileSync("git", ["branch", "--format=%(refname:short)"], {
@@ -380,8 +311,9 @@ esac
       .split("\n")
       .filter(Boolean);
 
-  it("pushes main and dev, and leaves the project on dev", () => {
-    create();
+  it("gets main, dev and the first issue, and the project stays on dev", () => {
+    expect(create()).not.toContain(HOW_TO_OPEN_IT);
+    expect(hasOpenedIssue()).toBe(true);
     const project = join(sandbox, "home/code/new-app");
     expect(pushedBranches()).toEqual(["dev", "main"]);
     expect(readFileSync(join(project, ".git/HEAD"), "utf8")).toBe("ref: refs/heads/dev\n");
@@ -402,7 +334,7 @@ esac
 
   it("says how to finish when GitHub creates the repo and refuses the push", () => {
     expect(() => create({ PUSH_FAILS: "1" })).toThrow(
-      /remote: refused[^]*repo exists but is empty[^]*git push -u origin main && git checkout -b dev && git push -u origin dev && bash scripts\/open-first-deploy-issue\.sh/,
+      /remote: refused[^]*repo exists but is empty[^]*git push -u origin main && git checkout -b dev && git push -u origin dev && bash scripts\/setup-security\.sh && bash scripts\/open-first-deploy-issue\.sh/,
     );
   });
 
@@ -412,15 +344,21 @@ esac
     expect(existsSync(join(sandbox, "home"))).toBe(false);
   });
 
-  it.each([
-    ["GitHub refuses the issue", { ISSUE_FAILS: "1" }, []],
-    ["the project has no GitHub repo", {}, ["--no-github"]],
-  ])("stays closed, and the script finishes and says how to open it, when %s", (...given) => {
-    const [, env, flags] = given;
-    const output = create(env, flags);
-    expect(openedIssue()).toEqual([]);
+  it("finishes and says how to open the issue when GitHub refuses it", () => {
+    const output = create({ ISSUE_FAILS: "1" });
+    expect(hasOpenedIssue()).toBe(false);
     expect(output).toContain("=== Done! ===");
     expect(output).toContain(HOW_TO_OPEN_IT);
+  });
+
+  it("without GitHub, touches no repo and says every step to publish it later", () => {
+    const output = create({}, ["--no-github"]);
+    expect(hasOpenedIssue()).toBe(false);
+    expect(pushedBranches()).toEqual([]);
+    expect(output).toContain("=== Done! ===");
+    expect(output).toMatch(
+      /gh repo create new-app --private --source=\. && git push -u origin main && git push -u origin dev && bash scripts\/setup-security\.sh && bash scripts\/open-first-deploy-issue\.sh/,
+    );
   });
 });
 
@@ -539,7 +477,7 @@ describe.each([
     const readme = readFileSync(join(project, "README.md"), "utf8");
     expect(readme).toMatch(/^# new-app\n/);
     expect(readme).not.toContain("template");
-    expect(readme).toContain("`jq`");
+    expect(readme).toContain("docs/operations-sop/local-setup.md");
   });
 
   it("copies the committed config, not local edits hidden by skip-worktree", () => {

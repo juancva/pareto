@@ -9,7 +9,6 @@ const HEARD_TOPICS = ["Profile topic owner only", "Public topic everyone"];
 const LEAKY_STORAGE_POLICIES = `
   select policyname from pg_policies
   where schemaname = 'storage' and tablename = 'objects'
-    and not (cmd = 'SELECT' and qual = '(bucket_id = ''app-assets''::text)')
     and (
       roles <> '{authenticated}'
       or exists (

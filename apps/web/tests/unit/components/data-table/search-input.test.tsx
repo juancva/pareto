@@ -47,12 +47,19 @@ describe("SearchInput", () => {
 
   it.each([
     ["the clear button", () => fireEvent.click(screen.getByRole("button"))],
-    ["Escape", () => fireEvent.keyDown(input(), { key: "Escape" })],
+    [
+      "Escape",
+      () => {
+        input().focus();
+        fireEvent.keyDown(input(), { key: "Escape" });
+      },
+    ],
   ])("%s clears at once and cancels the pending search", (_name, clear) => {
     render(<SearchInput onChange={onChange} placeholder="Search" aria-label="Search" />);
     type("ada");
     clear();
     expect(input()).toHaveValue("");
+    expect(input()).toHaveFocus();
     expect(onChange).toHaveBeenCalledExactlyOnceWith("");
     wait(1000);
     expect(onChange).toHaveBeenCalledTimes(1);

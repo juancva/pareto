@@ -9,7 +9,5 @@ export const RAW_PROFILE: UserProfile = {
   theme_preference: "system",
   app_role: "standard",
   is_active: true,
-  deactivated_at: null,
-  created_at: "2025-03-01T08:00:00Z",
   updated_at: "2025-03-01T08:00:00Z",
 };

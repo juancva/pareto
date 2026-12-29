@@ -8,7 +8,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: baseUrl, changeFrequency: "monthly", priority: 1 },
     ...LEGAL_SLUGS.map((slug) => ({
-      url: `${baseUrl}${legalPath(slug)}`,
+      url: new URL(legalPath(slug), baseUrl).href,
       changeFrequency: "yearly" as const,
       priority: 0.3,
     })),

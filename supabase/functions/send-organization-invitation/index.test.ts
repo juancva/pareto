@@ -26,9 +26,13 @@ const PUBLIC_ID = "org_7YWHMfk9JZe1LMQ5";
 const INVITATION_ID = crypto.randomUUID();
 const VALID = { organization_id: PUBLIC_ID, email: INVITED, org_role: "member" };
 
-async function call(body: unknown = VALID, routes: FetchRoutes = {}) {
+async function call(
+  body: unknown = VALID,
+  routes: FetchRoutes = {},
+  siteUrl = "https://app.example.com",
+) {
   Deno.env.set("ENV", "production");
-  Deno.env.set("NEXT_PUBLIC_SITE_URL", "https://app.example.com");
+  Deno.env.set("NEXT_PUBLIC_SITE_URL", siteUrl);
   Deno.env.delete("LOCAL_EMAIL_CAPTURE");
   const userId = crypto.randomUUID();
   const authorization = `Bearer ${fakeUserJwt(userId)}`;
@@ -183,4 +187,13 @@ Deno.test("reports an email that did not go out", async () => {
   });
   assertEquals([status, body.error.code], [502, "send_failed"]);
   assertStringIncludes(logged, "the invitation email was not sent");
+});
+
+Deno.test("invites nobody when the email cannot be prepared", async () => {
+  const { status, requests } = await call(VALID, {}, "not an address");
+  assertEquals(status, 500);
+  assertEquals(
+    requests.some(({ path }) => path.endsWith("/invite_to_organization")),
+    false,
+  );
 });

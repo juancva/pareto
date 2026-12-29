@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   click,
   close,
+  evalJs,
   fill,
   open,
   setCookie,
@@ -17,7 +18,7 @@ const RUN = requireSuiteEnv("E2E");
 const APP_URL = suiteAddress("APP_URL");
 const E2E_TEST_TIMEOUT_MS = 90_000;
 const PROFILE_PATH = "/portal/account/profile";
-const DECLINE_COOKIES = '[aria-label="Cookie consent"] button:first-of-type';
+const DECLINE_COOKIES = 'localStorage.setItem("cookie-consent", "denied")';
 
 describe.skipIf(!RUN)("Session of a member (E2E)", () => {
   let member: FixtureHandle | null = null;
@@ -25,8 +26,7 @@ describe.skipIf(!RUN)("Session of a member (E2E)", () => {
   beforeEach(async () => {
     member = await provisionOAuthFixture();
     await open(`${APP_URL}/`);
-    await waitForSelector(DECLINE_COOKIES);
-    await click(DECLINE_COOKIES);
+    await evalJs(DECLINE_COOKIES);
     for (const cookie of member.cookies) {
       await setCookie({ ...cookie, path: "/", sameSite: "Lax" });
     }
@@ -61,6 +61,26 @@ describe.skipIf(!RUN)("Session of a member (E2E)", () => {
           { timeout: 15_000, interval: 500 },
         )
         .toEqual({ first_name: "Grace", last_name: "Hopper" });
+    },
+    E2E_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "keeps the sidebar as the member left it after a reload",
+    async () => {
+      const sidebar = (state: string) =>
+        `[data-slot=sidebar-wrapper]:has([data-slot=sidebar][data-state=${state}])`;
+      await open(`${APP_URL}${PROFILE_PATH}`);
+      for (const [before, after] of [
+        ["expanded", "collapsed"],
+        ["collapsed", "expanded"],
+      ] as const) {
+        await waitForSelector(sidebar(before));
+        await click("[data-slot=sidebar-trigger]");
+        await waitForSelector(sidebar(after));
+        await open(`${APP_URL}${PROFILE_PATH}`);
+        await waitForSelector(sidebar(after));
+      }
     },
     E2E_TEST_TIMEOUT_MS,
   );

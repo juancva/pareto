@@ -2,7 +2,7 @@
 
 Tokens, dark mode colors, typography and casing: [DESIGN.md](../../DESIGN.md).
 
-The modules that a section says to copy are examples: if none fits, say so instead of forcing it. No dashboard with metrics exists yet, and `dashboard-home.tsx` is a placeholder: ask before you invent a pattern.
+The modules that a section says to copy are examples: if none fits, say so instead of forcing it.
 
 ## 1. Where a component comes from
 
@@ -69,7 +69,7 @@ Rich text uses `RichTextEditor` (`apps/web/components/rich-text-editor.tsx`), wh
 
 - `DataTable` with `DataTablePagination` for pages, 10 rows by default. It never sorts, filters or pages by itself: the RPC does. Pass `isPlaceholderData` as `isShowingPreviousRows`: the rows of the previous search cannot be used while the new ones load. `CursorPagination` for a table that only grows, such as a log. Sheets and dialogs live outside the table.
 - Copy `admin-users-table.tsx` for pages and `audit-log/paged-rows.tsx` for a cursor, both in `apps/web/components/admin/`. For a list inside an organization, copy `apps/web/app/(app)/portal/o/[organizationId]/organization/page.tsx`.
-- Every table has search. A new search goes back to the first page. How to escape it: [database.md](database.md). Debounce and minimum length: [data-fetching.md](data-fetching.md).
+- Every table with pages has search. A new search goes back to the first page. How to escape it: [database.md](database.md). Debounce and minimum length: [data-fetching.md](data-fetching.md).
 - One to three filters go inline. With more, move the rest to a sheet.
 - Admin tables use `TableWithOverflowHint`, which tells the person that there is more to the side. Hide a scrollbar (`no-scrollbar`) only in navigation, never on data.
 
@@ -99,9 +99,9 @@ WCAG 2.2 AA. What lint does not check:
 
 ## 13. Page metadata
 
-- Every page exports `title`; the tab adds the app name by itself. The home page takes both texts from the root layout. A public page that search engines index also exports `description` and an `openGraph` object, without repeating the texts: Next.js copies them into it, but only when the object exists. No check catches a missing one.
+- Every page exports `title`; the tab adds the app name by itself. The home page takes both texts from the root layout. A public page that search engines index also exports `description`. Do not export `openGraph`: it replaces the inherited one, and the page loses its share image.
 - Keep the title under 60 characters and the description under 160, or search results cut them. The title says the same as the `<h1>`.
-- Auth pages inherit `robots: { index: false }` from their layout and need no `openGraph`. A page that only redirects sets its own `robots`.
+- Auth pages inherit `robots: { index: false }` from their layout. A page that only redirects sets its own `robots`.
 
 ## 14. Marketing images
 
@@ -114,5 +114,5 @@ Give `preload` and `sizes` only to the image that is the largest element of the 
 - **Toasts** appear at the top right, because the bottom belongs to phone navigation. Give `toast.error()` a fixed `id` when it can fire many times in a row.
 - **`browser-image-compression` hangs on SVG**, and its web worker hangs inside a Radix dialog. `packages/storage` avoids both.
 - **Truncated text in a flex row** needs `min-w-0` on its flex parent, or the column grows instead of cutting the text.
-- **A skeleton takes the prop that chooses the real content** (the active tab, the step), as `account-page-skeleton.tsx` does. Otherwise every state flashes the shape of the first one.
+- **A skeleton takes the prop that chooses the real content** (the active tab, the step). Otherwise every state flashes the shape of the first one.
 - **`<legend>` ignores `gap`** inside a flex or grid `<fieldset>`: use a `<div role="group">` with `aria-labelledby`.

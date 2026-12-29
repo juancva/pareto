@@ -7,6 +7,7 @@ import { InvitationCard } from "@/components/organizations/invitation-card";
 import { requireActiveUser } from "@/lib/auth/guards";
 import { failPage } from "@/lib/errors/fail-page";
 import { defaultQueryOptions } from "@/lib/query-defaults";
+import { INVITATION_ROUTE } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Invitation" };
@@ -16,9 +17,11 @@ export default async function Page({
 }: {
   searchParams: Promise<{ token?: string | string[] }>;
 }) {
-  const { profile } = await requireActiveUser();
   const { token } = await searchParams;
   const code = typeof token === "string" ? token : "";
+  const { profile } = await requireActiveUser(
+    `${INVITATION_ROUTE}?token=${encodeURIComponent(code)}`,
+  );
 
   const supabase = await createClient();
   const queryClientThatLogsNothing = new QueryClient({ defaultOptions: defaultQueryOptions });

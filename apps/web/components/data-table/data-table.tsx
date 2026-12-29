@@ -135,7 +135,7 @@ export function DataTable<TData, TValue>({
   );
 }
 
-function SortableHeader<TData>({ table }: { table: Table<TData> }) {
+export function SortableHeader<TData>({ table }: { table: Table<TData> }) {
   return (
     <TableHeader>
       {table.getHeaderGroups().map((headerGroup) => (

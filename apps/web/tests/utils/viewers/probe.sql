@@ -13,6 +13,10 @@ CREATE FUNCTION probe.id(p_name text) RETURNS uuid LANGUAGE sql IMMUTABLE
 AS $$ SELECT md5('viewer test: ' || p_name)::uuid $$;
 GRANT EXECUTE ON FUNCTION probe.id(text) TO authenticated, service_role;
 
+CREATE FUNCTION probe.public_id(p_organization text) RETURNS text LANGUAGE sql STABLE SECURITY DEFINER
+AS $$ SELECT public_id FROM public.organizations WHERE id = probe.id(p_organization) $$;
+GRANT EXECUTE ON FUNCTION probe.public_id(text) TO authenticated;
+
 CREATE TABLE probe.person (name text PRIMARY KEY, id uuid, email text);
 INSERT INTO probe.person
 SELECT name, probe.id(name), 'viewer-' || lower(name) || '@example.test'
@@ -118,15 +122,8 @@ END $$;
 
 CREATE FUNCTION probe.roles_without_person() RETURNS text[] LANGUAGE sql
 AS $$
-  WITH app_role AS (
-    SELECT found[1] AS role
-    FROM pg_constraint c
-    JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey) AND a.attname = 'app_role'
-    CROSS JOIN LATERAL regexp_matches(pg_get_constraintdef(c.oid), '''([a-z_]+)''', 'g') found
-    WHERE c.contype = 'c' AND c.conrelid = 'public.profiles'::regclass
-  ),
-  missing AS (
-    SELECT role FROM app_role
+  WITH missing AS (
+    SELECT role FROM unnest(public.app_roles()) role
     WHERE role NOT IN (SELECT p.app_role FROM probe.person JOIN public.profiles p USING (id))
     UNION
     SELECT role FROM unnest(public.org_roles_managed_by('owner')) role

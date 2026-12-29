@@ -2,10 +2,10 @@ import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-tabl
 import type { AuditLogEntry } from "@repo/hooks";
 
 import { columns } from "@/app/(app)/admin/audit-logs/columns";
+import { SortableHeader } from "@/components/data-table/data-table";
 import { ResultsTable } from "@/components/data-table/results-table";
 import { Button } from "@/components/ui/button";
-import { TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { auditActionLabel } from "@/lib/audit/types";
+import { TableCell, TableRow } from "@/components/ui/table";
 
 type OnRowOpen = (entry: AuditLogEntry, row: HTMLTableRowElement) => void;
 
@@ -59,28 +59,13 @@ export function AuditLogRowsTable({
     <>
       <ResultsTable
         isShowingPreviousRows={isShowingPreviousRows}
-        header={
-          <TableHeader>
-            {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id} suppressHover>
-                {headerGroup.headers.map((header) => (
-                  <TableHead key={header.id}>
-                    {header.isPlaceholder
-                      ? null
-                      : flexRender(header.column.columnDef.header, header.getContext())}
-                  </TableHead>
-                ))}
-              </TableRow>
-            ))}
-          </TableHeader>
-        }
+        header={<SortableHeader table={table} />}
       >
         {rows.map((row) => (
           <TableRow
             key={row.id}
             className="hover:bg-accent/50 cursor-pointer transition-colors"
             tabIndex={0}
-            aria-label={`View audit log: ${auditActionLabel(row.original.action)}`}
             onClick={(e) => onRowOpen(row.original, e.currentTarget)}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {

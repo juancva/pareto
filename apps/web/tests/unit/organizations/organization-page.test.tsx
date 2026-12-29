@@ -205,6 +205,11 @@ it("searches people from the first page, and keeps the text out of the address b
 });
 
 describe("managing the people of an organization", () => {
+  const renamed = (name: string) => ({
+    data: { id: ACME, name, updated_at: "2026-02-02T00:00:00Z" },
+    error: null,
+  });
+
   const readAgain = () =>
     act(() => queryClient.invalidateQueries({ queryKey: organizationKeys.all }));
 
@@ -355,7 +360,7 @@ describe("managing the people of an organization", () => {
   });
 
   it("renames the organization with the spaces trimmed, and refuses a short name on the field", async () => {
-    await openPageAs("admin");
+    await openPageAs("admin", { update_organization_name: renamed("Acme Labs") });
     const name = screen.getByLabelText("Name");
     const save = screen.getByRole("button", { name: "Save" });
     expect(save).toBeDisabled();
@@ -377,7 +382,7 @@ describe("managing the people of an organization", () => {
   });
 
   it("says that the organization was renamed once the new name was read back", async () => {
-    const answers: Answers = {};
+    const answers: Answers = { update_organization_name: renamed("Acme Labs") };
     await openPageAs("admin", answers);
     const name = screen.getByLabelText("Name");
     const cached = () =>
@@ -388,9 +393,9 @@ describe("managing the people of an organization", () => {
         return "";
       });
     });
-    const renamed = { id: ACME, public_id: ACME_PUBLIC_ID, name: "Acme Labs", org_role: "admin" };
+    const readBack = { id: ACME, public_id: ACME_PUBLIC_ID, name: "Acme Labs", org_role: "admin" };
     answers.get_my_organizations = {
-      data: [{ ...renamed, updated_at: "2026-02-02T00:00:00Z" }],
+      data: [{ ...readBack, updated_at: "2026-02-02T00:00:00Z" }],
       error: null,
     };
     fireEvent.change(name, { target: { value: "Acme Labs" } });
@@ -421,6 +426,49 @@ describe("managing the people of an organization", () => {
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Load latest" }));
     await waitFor(() => expect(name).toHaveValue("Acme Group"));
+  });
+
+  it("keeps the saved name and its version when the organization cannot be read again", async () => {
+    const answers: Answers = { update_organization_name: renamed("Acme Labs") };
+    await openPageAs("admin", answers);
+    const name = screen.getByLabelText("Name");
+    answers.get_my_organizations = refused("PGRST000");
+    fireEvent.change(name, { target: { value: "Acme Labs" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Organization renamed"));
+    expect(name).toHaveValue("Acme Labs");
+
+    fireEvent.change(name, { target: { value: "Acme Group" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls("update_organization_name")).toHaveLength(2));
+    expect(calls("update_organization_name")[1]?.[1]).toMatchObject({
+      p_expected_updated_at: "2026-02-02T00:00:00Z",
+    });
+  });
+
+  it("keeps a new name and offers no latest one when that one cannot be read", async () => {
+    const answers: Answers = { update_organization_name: refused("40001") };
+    await openPageAs("admin", answers);
+    const name = screen.getByLabelText("Name");
+    answers.get_my_organizations = refused("42501");
+    fireEvent.change(name, { target: { value: "Acme Labs" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("You don't have permission");
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(name).toHaveValue("Acme Labs");
+  });
+
+  it("keeps a chosen role and offers no latest one when the people cannot be read", async () => {
+    const answers: Answers = { update_member_role: refused("40001") };
+    await openPageAs("owner", answers);
+    await openMenuOf("other-member@example.test");
+    chooseInMenu("Change role");
+    fireEvent.click(await screen.findByLabelText("Admin"));
+    answers.get_organization_members = refused("42501");
+    fireEvent.click(screen.getByRole("button", { name: "Save role" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("You don't have permission");
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Admin")).toBeChecked();
   });
 
   it("keeps the people and an open dialog when a refresh fails", async () => {
@@ -513,6 +561,14 @@ describe("inviting to an organization", () => {
       body: { organization_id: ACME_PUBLIC_ID, email: "new@example.test", org_role: "member" },
     });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("does not let the address change while its invitation is sent", async () => {
+    invoke.mockReturnValue(new Promise(() => {}));
+    await openPageAs("admin");
+    const field = await invite("new@example.test");
+    await screen.findByRole("button", { name: "Sending..." });
+    expect(field).toHaveAttribute("readonly");
   });
 
   it.each([

@@ -18,7 +18,6 @@ export async function generateMetadata({
     title,
     description: publicDescription,
     alternates: { canonical: legalPath(slug) },
-    openGraph: { type: "website", url: legalPath(slug) },
   };
 }
 

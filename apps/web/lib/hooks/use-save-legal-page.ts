@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { legalKeys } from "@repo/hooks";
+import { legalKeys, readLatestOnConflict } from "@repo/hooks";
 import { upsertLegalPageAction } from "@/lib/legal/server-actions";
 import { unwrapAction } from "@/lib/actions/types";
 import { reportFailure } from "@/lib/errors/report-failure";
@@ -17,13 +17,10 @@ export function useSaveLegalPage() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (input: LegalPageInput) => {
-      const result = await upsertLegalPageAction(input);
-      if (result.error?.code === "conflict") {
-        await queryClient.invalidateQueries({ queryKey: legalKeys.all }, { throwOnError: true });
-      }
-      return unwrapAction(result);
-    },
+    mutationFn: (input: LegalPageInput) =>
+      readLatestOnConflict(queryClient, legalKeys.all, async () =>
+        unwrapAction(await upsertLegalPageAction(input)),
+      ),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: legalKeys.all }),
     onError: (error, { slug }) => reportFailure("legal-page.save", error, { slug }),
   });

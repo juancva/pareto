@@ -17,7 +17,7 @@ export function CtaSection() {
             </p>
           </div>
           <Button asChild size="lg" className="min-h-11 min-w-36 shrink-0 px-6">
-            <Link href="https://github.com/juancva/pareto">View on GitHub</Link>
+            <Link href="/sign-up">Get started</Link>
           </Button>
         </div>
       </div>

@@ -37,11 +37,7 @@ const ADMIN_PROFILE = {
   app_role: "admin" as const,
 };
 
-const DEACTIVATED_PROFILE = {
-  ...RAW_PROFILE,
-  is_active: false,
-  deactivated_at: "2025-06-01T00:00:00Z",
-};
+const DEACTIVATED_PROFILE = { ...RAW_PROFILE, is_active: false };
 
 describe("requireActiveUser", () => {
   beforeEach(() => {
@@ -73,6 +69,15 @@ describe("requireActiveUser", () => {
     mockRpc.mockResolvedValueOnce({ data: null, error });
 
     await expect(requireActiveUser()).rejects.toThrow("/login?reason=session-ended");
+  });
+
+  it("brings the person back to the page they asked for after that login", async () => {
+    makeRedirectThrow();
+    mockRpc.mockResolvedValueOnce({ data: null, error: { code: "28000", message: "x" } });
+
+    await expect(requireActiveUser("/invitation?token=c0de")).rejects.toThrow(
+      "/login?reason=session-ended&return-url=%2Finvitation%3Ftoken%3Dc0de",
+    );
   });
 
   it.each([

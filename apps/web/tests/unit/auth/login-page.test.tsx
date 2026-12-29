@@ -4,6 +4,13 @@ import { render, screen } from "@testing-library/react";
 
 const { mockGetShownVersions } = vi.hoisted(() => ({ mockGetShownVersions: vi.fn() }));
 
+vi.mock("@/lib/env", () => ({
+  env: {
+    get NEXT_PUBLIC_AUTH_PROVIDERS() {
+      return process.env.NEXT_PUBLIC_AUTH_PROVIDERS;
+    },
+  },
+}));
 vi.mock("@/lib/legal/published-documents", () => ({ getShownVersions: mockGetShownVersions }));
 vi.mock("@/lib/settings/get-public-app-settings", () => ({
   getPublicAppSettings: async () => ({

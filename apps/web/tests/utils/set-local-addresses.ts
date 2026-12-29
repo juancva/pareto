@@ -24,18 +24,22 @@ function assertOwnAddress(name: string, inherited: string, own: string): void {
 }
 
 function setLocalKeys(env: Env, checkout: string): void {
-  if (Object.keys(KEYS).every((name) => env[name])) return;
+  if (env.CI === "true" && Object.keys(KEYS).every((name) => env[name])) return;
   const status = spawnSync("supabase", ["status", "-o", "env"], {
     cwd: checkout,
     encoding: "utf8",
   });
   for (const [name, nameInSupabase] of Object.entries(KEYS)) {
-    env[name] ||= new RegExp(`^${nameInSupabase}="?([^"\\n]+)`, "m").exec(status.stdout ?? "")?.[1];
-    if (!env[name]) {
+    const own = new RegExp(`^${nameInSupabase}="?([^"\\n]+)`, "m").exec(status.stdout ?? "")?.[1];
+    if (!own) {
       throw new Error(
         "The local Supabase of this checkout gave no keys. Run pnpm dev:start first.",
       );
     }
+    if (env[name] && env[name] !== own) {
+      throw new Error(`${name} in this shell is not the one of this checkout: unset ${name}.`);
+    }
+    env[name] = own;
   }
 }
 

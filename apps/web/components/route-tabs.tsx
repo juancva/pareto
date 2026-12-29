@@ -21,7 +21,7 @@ export function RouteTabs<Tab extends string>({
   children,
 }: RouteTabsProps<Tab>) {
   const tabsListRef = useRef<HTMLDivElement>(null);
-  const hasOverflow = useHorizontalOverflow(tabsListRef, true);
+  const hasOverflow = useHorizontalOverflow(tabsListRef);
 
   return (
     <Tabs value={activeTab} activationMode="manual" className="w-full min-w-0 gap-6">

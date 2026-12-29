@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const { init, optOut } = vi.hoisted(() => ({ init: vi.fn(), optOut: vi.fn() }));
 
@@ -66,4 +66,17 @@ it("lets a person who declined accept later", async () => {
   press("Cookie preferences");
   press("Accept");
   await waitFor(() => expect(init).toHaveBeenCalledOnce());
+});
+
+it("asks nothing and offers no preferences in a project without PostHog", () => {
+  cleanup();
+  vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "");
+  render(
+    <>
+      <Footer appName="Acme" />
+      <CookieConsentBanner />
+    </>,
+  );
+  expect(choice()).toBeNull();
+  expect(screen.queryByRole("button", { name: "Cookie preferences" })).toBeNull();
 });

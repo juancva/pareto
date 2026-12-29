@@ -24,7 +24,7 @@ export function Footer({ appName }: { appName: string }) {
                 </Link>
               </li>
             ))}
-            <li>
+            <li className="empty:hidden">
               <CookiePreferencesButton className={LINK_CLASS} />
             </li>
           </ul>

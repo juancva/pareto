@@ -173,11 +173,7 @@ BEGIN
    FOR UPDATE;
 
   IF v_current_updated_at IS DISTINCT FROM p_expected_updated_at THEN
-    RAISE EXCEPTION 'concurrent_modification'
-      USING ERRCODE = '40001',
-            DETAIL = json_build_object(
-              'current_updated_at', v_current_updated_at
-            )::text;
+    RAISE EXCEPTION 'concurrent_modification' USING ERRCODE = '40001';
   END IF;
 
   INSERT INTO public.legal_pages (slug, title, content_html, is_published, created_by, updated_by)
@@ -219,9 +215,6 @@ CREATE TRIGGER append_only_user_consents BEFORE DELETE OR UPDATE ON public.user_
 
 ALTER TABLE public.user_consents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_consents FORCE ROW LEVEL SECURITY;
-CREATE POLICY users_read_own_consents ON public.user_consents FOR SELECT TO authenticated
-  USING ((SELECT public.get_my_actor_id()) = user_id);
-GRANT SELECT ON public.user_consents TO authenticated;
 GRANT SELECT, INSERT ON public.user_consents TO service_role;
 
 CREATE FUNCTION public.record_consent(

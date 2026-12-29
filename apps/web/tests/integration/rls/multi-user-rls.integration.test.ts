@@ -33,29 +33,6 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
     }
   });
 
-  describe("profiles SELECT", () => {
-    it("User A can see their own profile row", async () => {
-      const { data, error } = await userA.client
-        .from("profiles")
-        .select("id, email")
-        .eq("id", userA.id);
-
-      expect(error).toBeNull();
-      expect(data).toHaveLength(1);
-      expect(data?.[0]?.id).toBe(userA.id);
-    });
-
-    it("User B cannot see User A's profile row (RLS filters silently)", async () => {
-      const { data, error } = await userB.client
-        .from("profiles")
-        .select("id, email")
-        .eq("id", userA.id);
-
-      expect(error).toBeNull();
-      expect(data).toEqual([]);
-    });
-  });
-
   it("hides the same privacy page after it becomes a draft", async () => {
     const visitor = visitorClient();
     const checkVisible = async (expected: string[]) => {

@@ -21,7 +21,7 @@ export function useNavMenuItems(role: AppRole): NavMenuItem[][] {
   if (showAdminLink) {
     navigation.push({
       key: "admin-portal",
-      label: "Admin Portal",
+      label: "Admin portal",
       href: ADMIN_ROUTES.users,
       icon: ShieldIcon,
     });

@@ -62,6 +62,15 @@ async function smallestVersionOf(image: File): Promise<File> {
 const callStorageFunction = (name: string, body: Record<string, unknown>, timeoutMs: number) =>
   withUploadTimeout((signal) => callFunction(name, body, signal), timeoutMs);
 
+async function confirmUpload(fileId: string): Promise<void> {
+  const { error } = await withUploadTimeout(
+    async (signal) =>
+      createClient().rpc("confirm_user_file", { p_file_id: fileId }).abortSignal(signal),
+    UPLOAD_TIMEOUT_MIN_MS,
+  );
+  if (error) throw toAppError(error);
+}
+
 export async function uploadFile(file: File): Promise<FileUploadResult> {
   await assertUploadable(file);
 
@@ -91,11 +100,7 @@ export async function uploadFile(file: File): Promise<FileUploadResult> {
     throw toAppError(error);
   });
 
-  await callStorageFunction(
-    "storage-confirm-file",
-    { fileId: target.fileId },
-    UPLOAD_TIMEOUT_MIN_MS,
-  );
+  await confirmUpload(target.fileId);
   return { fileId: target.fileId, path: target.path };
 }
 

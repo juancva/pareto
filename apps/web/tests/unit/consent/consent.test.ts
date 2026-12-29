@@ -37,16 +37,9 @@ describe("getConsentStatus", () => {
 describe("setConsentStatus", () => {
   beforeEach(() => localStorage.clear());
 
-  it("persists 'granted' to localStorage and returns true", () => {
-    const result = setConsentStatus("granted");
-    expect(result).toBe(true);
-    expect(localStorage.getItem("cookie-consent")).toBe("granted");
-  });
-
-  it("persists 'denied' to localStorage and returns true", () => {
-    const result = setConsentStatus("denied");
-    expect(result).toBe(true);
-    expect(localStorage.getItem("cookie-consent")).toBe("denied");
+  it.each(["granted", "denied"] as const)("persists '%s' to localStorage", (status) => {
+    setConsentStatus(status);
+    expect(localStorage.getItem("cookie-consent")).toBe(status);
   });
 
   it("overwrites a previous consent decision", () => {
@@ -55,13 +48,23 @@ describe("setConsentStatus", () => {
     expect(localStorage.getItem("cookie-consent")).toBe("denied");
   });
 
-  it("returns false when localStorage throws (full storage / restricted)", () => {
+  it("keeps a refusal that could not be saved until the person accepts in any tab", () => {
+    setConsentStatus("granted");
     const spy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("QuotaExceededError");
     });
-    const result = setConsentStatus("granted");
-    expect(result).toBe(false);
+    setConsentStatus("denied");
+    expect(getConsentStatus()).toBe("denied");
+    setConsentStatus("granted");
+    expect(getConsentStatus()).toBe("denied");
     spy.mockRestore();
+
+    const stopHearing = subscribeToConsentChanges(() => {});
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: "cookie-consent", newValue: "granted" }),
+    );
+    expect(getConsentStatus()).toBe("granted");
+    stopHearing();
   });
 });
 

@@ -1,10 +1,13 @@
-// @vitest-environment node
-
 import { createHmac, randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, it, vi } from "vitest";
 
-import { ownOrganizationId, publicIdOf, setMembership } from "@/tests/utils/memberships";
+import {
+  organizationIdsOf,
+  ownOrganizationId,
+  publicIdOf,
+  setMembership,
+} from "@/tests/utils/memberships";
 import { commitOnceSomeoneWaits, isHoldingItsLocks, runSqlLocally } from "@/tests/utils/run-sql";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import {
@@ -84,7 +87,7 @@ it.skipIf(!run)(
 
       expect((await service.auth.admin.deleteUser(userId)).error).toBeNull();
       expect((await retired.rpc("get_my_actor_id")).data).toBeNull();
-      expect((await retired.from("organizations").select("id").eq("id", orgId)).data).toEqual([]);
+      expect(await organizationIdsOf(retired)).not.toContain(orgId);
       expect((await service.from("profiles").select("id").eq("id", userId).single()).data).toEqual({
         id: userId,
       });
@@ -105,7 +108,7 @@ it.skipIf(!run)(
       expect(laterId).toBeTruthy();
       expect(laterId).not.toBe(userId);
       expect((await later.rpc("get_my_actor_id")).data).toBe(laterId);
-      expect((await later.from("organizations").select("id").eq("id", orgId)).data).toEqual([]);
+      expect(await organizationIdsOf(later)).not.toContain(orgId);
       expect(
         (await renameOrganization(service, later, orgId, "Other account")).error,
       ).not.toBeNull();
@@ -115,7 +118,7 @@ it.skipIf(!run)(
         p_org_role: "member",
       });
       expect(invitation.error).toBeNull();
-      expect((await later.from("organizations").select("id").eq("id", orgId)).data).toEqual([]);
+      expect(await organizationIdsOf(later)).not.toContain(orgId);
       expect(
         (
           await remainingOwner.rpc("remove_organization_member", {
@@ -128,9 +131,7 @@ it.skipIf(!run)(
         (await later.rpc("answer_my_invitation", { p_code: invitation.data.code, p_accept: true }))
           .error,
       ).toBeNull();
-      expect((await later.from("organizations").select("id").eq("id", orgId)).data).toEqual([
-        { id: orgId },
-      ]);
+      expect(await organizationIdsOf(later)).toContain(orgId);
     } finally {
       await service.storage.from("avatars").remove([path]);
       const ids = laterId ? [userId, laterId, peerId] : [userId, peerId];
@@ -215,9 +216,7 @@ it.skipIf(!run)(
       });
       const otherIssuer = withToken(signedForeign);
       expect((await otherIssuer.rpc("get_my_actor_id")).data).toBeNull();
-      expect((await otherIssuer.from("organizations").select("id").eq("id", orgId)).data).toEqual(
-        [],
-      );
+      expect(await organizationIdsOf(otherIssuer)).not.toContain(orgId);
       expect((await rename(otherIssuer, "Wrong issuer")).error).not.toBeNull();
 
       const disputedSubject = randomUUID();
@@ -351,7 +350,7 @@ it.skipIf(!run)(
           })
         ).error,
       ).toBeNull();
-      expect((await colleague.from("organizations").select("id").eq("id", orgId)).data).toEqual([]);
+      expect(await organizationIdsOf(colleague)).not.toContain(orgId);
       const removal = await service
         .from("audit_logs")
         .select("user_id")

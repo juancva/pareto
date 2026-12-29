@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const mockInvoke = vi.fn();
+const mockConfirm = vi.fn();
+const mockRpc = vi.fn();
 const mockUploadToSignedUrl = vi.fn();
 const mockStorageFrom = vi.fn().mockReturnValue({
   uploadToSignedUrl: mockUploadToSignedUrl,
@@ -9,6 +11,7 @@ const mockStorageFrom = vi.fn().mockReturnValue({
 vi.mock("@repo/db", () => ({
   createClient: () => ({
     functions: { invoke: mockInvoke },
+    rpc: mockRpc,
     storage: { from: mockStorageFrom },
   }),
 }));
@@ -39,13 +42,12 @@ import { uploadFile, deleteFile } from "./file";
 
 const FILE_ID = "abcdef12-3333-4333-8333-333333333333";
 
-const confirmed = { data: { data: { confirmed: true }, error: null }, error: null };
-
 describe("uploadFile", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(imageCompression).mockImplementation((file: File) => Promise.resolve(file));
-    mockInvoke.mockResolvedValue(confirmed);
+    mockConfirm.mockResolvedValue({ data: { confirmed: true }, error: null });
+    mockRpc.mockReturnValue({ abortSignal: mockConfirm });
     mockStorageFrom.mockReturnValue({ uploadToSignedUrl: mockUploadToSignedUrl });
   });
 
@@ -195,15 +197,9 @@ describe("uploadFile", () => {
           signal: expect.any(AbortSignal),
         },
       ],
-      [
-        "storage-confirm-file",
-        {
-          body: { fileId: FILE_ID },
-          signal: expect.any(AbortSignal),
-        },
-      ],
     ]);
-    const [, confirmation = 0] = mockInvoke.mock.invocationCallOrder;
+    expect(mockRpc.mock.calls).toEqual([["confirm_user_file", { p_file_id: FILE_ID }]]);
+    const [confirmation = 0] = mockRpc.mock.invocationCallOrder;
     expect(mockUploadToSignedUrl.mock.invocationCallOrder[0]).toBeLessThan(confirmation);
   });
 
@@ -215,7 +211,7 @@ describe("uploadFile", () => {
     mockUploadToSignedUrl.mockResolvedValueOnce({ error: { statusCode: "413" } });
 
     await expect(uploadFile(makeFile())).rejects.toMatchObject({ code: "file_too_large" });
-    expect(mockInvoke).toHaveBeenCalledOnce();
+    expect(mockRpc).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -244,15 +240,14 @@ describe("uploadFile", () => {
   });
 
   it.each([
-    ["upload_incomplete", "upload_incomplete"],
-    ["not_found", "not_found"],
+    ["55000", "upload_incomplete"],
+    ["P0002", "not_found"],
   ])("explains the %s that the last step answers", async (code, expected) => {
-    mockInvoke
-      .mockResolvedValueOnce({
-        data: { data: { token: "tok", path: "uid/documents/x.pdf", fileId: FILE_ID }, error: null },
-        error: null,
-      })
-      .mockResolvedValueOnce(refusal(code, 409));
+    mockInvoke.mockResolvedValueOnce({
+      data: { data: { token: "tok", path: "uid/documents/x.pdf", fileId: FILE_ID }, error: null },
+      error: null,
+    });
+    mockConfirm.mockResolvedValueOnce({ data: null, error: { code, message: "raw" } });
     mockUploadToSignedUrl.mockResolvedValueOnce({ error: null });
 
     await expect(uploadFile(makeFile())).rejects.toMatchObject({ code: expected });
@@ -291,7 +286,7 @@ describe("uploadFile", () => {
 
     it("does not take an occupied path for its own file on the first attempt", async () => {
       expect(await uploadThrough(answer("409"))).toMatchObject({ code: "unexpected" });
-      expect(mockInvoke).toHaveBeenCalledOnce();
+      expect(mockRpc).not.toHaveBeenCalled();
     });
 
     it("starts no second transfer while one that ran out of time goes on", async () => {

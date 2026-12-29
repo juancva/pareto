@@ -91,7 +91,7 @@ function renderTable(searchParams: string) {
 async function renderFirstPage(searchParams = "") {
   renderTable(searchParams);
   await answerAll();
-  await screen.findByRole("row", { name: "View audit log: page.one" });
+  await screen.findByRole("row", { name: /page\.one/ });
 }
 
 it("shows an empty history for a filter that nothing matches, and a way out of it", async () => {
@@ -106,7 +106,7 @@ it("shows an empty history for a filter that nothing matches, and a way out of i
   fireEvent.click(screen.getAllByRole("button", { name: "Clear filters" })[0]!);
   await vi.waitFor(() => expect(answerPending).toHaveLength(1));
   await answerAll();
-  await screen.findByRole("row", { name: "View audit log: page.one" });
+  await screen.findByRole("row", { name: /page\.one/ });
 });
 
 const next = () => screen.getByRole("button", { name: /next page/i });
@@ -141,13 +141,13 @@ beforeEach(() => {
 describe("AdminAuditLogTable paging", () => {
   it("locks the entries of the previous page until the next one arrives", async () => {
     await renderFirstPage();
-    const entries = (name: string) => screen.getByRole("row", { name }).closest("tbody");
+    const entries = (name: RegExp) => screen.getByRole("row", { name }).closest("tbody");
     fireEvent.click(next());
-    expect(entries("View audit log: page.one")).toHaveAttribute("inert");
+    expect(entries(/page\.one/)).toHaveAttribute("inert");
     expect(screen.getByText("Loading results…")).toHaveAttribute("role", "status");
     await answerAll();
-    await screen.findByRole("row", { name: "View audit log: page.two" });
-    expect(entries("View audit log: page.two")).not.toHaveAttribute("inert");
+    await screen.findByRole("row", { name: /page\.two/ });
+    expect(entries(/page\.two/)).not.toHaveAttribute("inert");
   });
 
   it("advances one page when Next is clicked twice before the page arrives", async () => {
@@ -156,10 +156,10 @@ describe("AdminAuditLogTable paging", () => {
     fireEvent.click(next());
     await answerAll();
 
-    expect(await screen.findByRole("row", { name: "View audit log: page.two" })).toBeVisible();
+    expect(await screen.findByRole("row", { name: /page\.two/ })).toBeVisible();
 
     fireEvent.click(previous());
-    expect(screen.getByRole("row", { name: "View audit log: page.one" })).toBeVisible();
+    expect(screen.getByRole("row", { name: /page\.one/ })).toBeVisible();
     expect(previous()).toBeDisabled();
     expect(first()).toBeDisabled();
   });
@@ -167,10 +167,10 @@ describe("AdminAuditLogTable paging", () => {
   it("does not open the entry that lands under the second tap of a double tap", async () => {
     const clock = vi.spyOn(performance, "now").mockReturnValue(10_000);
     await renderFirstPage();
-    const row = () => screen.getByRole("row", { name: "View audit log: page.two" });
+    const row = () => screen.getByRole("row", { name: /page\.two/ });
     fireEvent.click(next());
     await answerAll();
-    await screen.findByRole("row", { name: "View audit log: page.two" });
+    await screen.findByRole("row", { name: /page\.two/ });
     clock.mockReturnValue(10_250);
     fireEvent.click(row());
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -185,10 +185,10 @@ describe("AdminAuditLogTable paging", () => {
     await renderFirstPage();
     fireEvent.click(next());
     await answerAll();
-    await screen.findByRole("row", { name: "View audit log: page.two" });
+    await screen.findByRole("row", { name: /page\.two/ });
     fireEvent.click(next());
     await answerAll();
-    expect(await screen.findByRole("row", { name: "View audit log: page.three" })).toBeVisible();
+    expect(await screen.findByRole("row", { name: /page\.three/ })).toBeVisible();
     expect(next()).toBeDisabled();
   });
 
@@ -199,11 +199,40 @@ describe("AdminAuditLogTable paging", () => {
     for (const row of ["page.two", "page.three"]) {
       fireEvent.click(next());
       await answerAll();
-      await screen.findByRole("row", { name: `View audit log: ${row}` });
+      await screen.findByRole("row", { name: new RegExp(row) });
     }
     fireEvent.click(first());
-    expect(screen.getByRole("row", { name: "View audit log: page.one" })).toBeVisible();
+    expect(screen.getByRole("row", { name: /page\.one/ })).toBeVisible();
     expect(previous()).toBeDisabled();
+  });
+
+  it("claims a total only on the page that was counted", async () => {
+    await renderFirstPage("?action=user.role_changed");
+    expect(screen.getByText("Showing 1 of 30 results")).toBeInTheDocument();
+    fireEvent.click(next());
+    await answerAll();
+    await screen.findByRole("row", { name: /page\.two/ });
+    expect(screen.getByText("Showing 1 result")).toBeInTheDocument();
+  });
+
+  it("names each entry by its person, not only by its action", async () => {
+    mockRpc.mockResolvedValue({
+      data: {
+        data: ["ana", "leo"].map((name) => ({
+          ...auditRow("login"),
+          id: name,
+          user_id: name,
+          user_email: `${name}@example.test`,
+        })),
+        has_more: false,
+        next_cursor: null,
+        total_count: 2,
+      },
+      error: null,
+    });
+    renderTable("");
+    expect(await screen.findByRole("row", { name: /ana@example\.test.*Login/ })).toBeVisible();
+    expect(screen.getByRole("row", { name: /leo@example\.test.*Login/ })).toBeVisible();
   });
 
   it("starts a changed filter at its first page, never at the old cursor", async () => {
@@ -352,7 +381,7 @@ describe("AdminAuditLogTable detail", () => {
   it("calls the entity by its name, in the table and in the detail", async () => {
     answerWith({ ...auditRow("page.one"), entity_type: "legal_page" });
     await renderFirstPage();
-    const row = screen.getByRole("row", { name: "View audit log: page.one" });
+    const row = screen.getByRole("row", { name: /page\.one/ });
     expect(row).toHaveTextContent("Legal page");
     fireEvent.click(row);
     expect(await screen.findByRole("dialog")).toHaveTextContent("Legal page");
@@ -375,7 +404,7 @@ describe("AdminAuditLogTable detail", () => {
     });
     answerWith(by("Ana"));
     await renderFirstPage();
-    fireEvent.click(screen.getByRole("row", { name: "View audit log: page.one" }));
+    fireEvent.click(screen.getByRole("row", { name: /page\.one/ }));
     expect(await screen.findByRole("dialog")).toHaveTextContent("Ana");
 
     answerWith(auditRow("page.zero"), by("Anabel"));
@@ -392,14 +421,12 @@ describe("AdminAuditLogTable detail", () => {
 
   it("stays open over its table when a refresh fails", async () => {
     await renderFirstPage();
-    fireEvent.click(screen.getByRole("row", { name: "View audit log: page.one" }));
+    fireEvent.click(screen.getByRole("row", { name: /page\.one/ }));
     mockRpc.mockResolvedValue({ data: null, error: { code: "", message: "Failed to fetch" } });
     await readAgain();
     expect(await screen.findByText(/^Could not refresh the audit log/)).toBeInTheDocument();
     expect(screen.getByRole("dialog")).toHaveTextContent("page.one");
-    expect(
-      screen.getByRole("row", { name: "View audit log: page.one", hidden: true }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /page\.one/, hidden: true })).toBeInTheDocument();
   });
 
   it("names a deleted user by their public ID, in the table and in the detail", async () => {
@@ -410,7 +437,7 @@ describe("AdminAuditLogTable detail", () => {
       error: null,
     });
     await renderFirstPage();
-    const row = screen.getByRole("row", { name: "View audit log: page.one" });
+    const row = screen.getByRole("row", { name: /page\.one/ });
     expect(row).toHaveTextContent("Deleted user");
     expect(row).toHaveTextContent(publicId);
 
@@ -422,7 +449,7 @@ describe("AdminAuditLogTable detail", () => {
 
   it("labels both snapshots and lets the keyboard scroll them", async () => {
     await renderFirstPage();
-    fireEvent.click(screen.getByRole("row", { name: "View audit log: page.one" }));
+    fireEvent.click(screen.getByRole("row", { name: /page\.one/ }));
     for (const [label, role] of [
       ["Before", "standard"],
       ["After", "admin"],

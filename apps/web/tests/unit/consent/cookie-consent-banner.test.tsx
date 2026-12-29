@@ -1,4 +1,4 @@
-import { beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -32,6 +32,7 @@ async function pressWithTheMouse(button: HTMLElement) {
 
 beforeEach(() => {
   localStorage.clear();
+  vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
   render(
     <>
       <UntouchedForm />
@@ -39,6 +40,7 @@ beforeEach(() => {
     </>,
   );
 });
+afterEach(() => vi.unstubAllEnvs());
 
 it.each(["Accept", "Decline"])("%s leaves an untouched form as it was", async (answer) => {
   expect(screen.getByLabelText("Email")).toHaveFocus();

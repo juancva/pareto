@@ -1,5 +1,3 @@
-// @vitest-environment node
-
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
@@ -116,8 +114,6 @@ describe.skipIf(!RUN)("who can use the public ID of an organization (integration
       const { client } = people[name];
       expect(await find(client, publicId)).toBeNull();
       expect(await find(client, "org_1111111111111111")).toBeNull();
-      const direct = await client.from("organizations").select("id").eq("public_id", publicId);
-      expect(direct.data).toEqual([]);
       const renamed = await renameOrganization(service, client, organizationId, "Taken over");
       expect(renamed.error?.code).toBe("42501");
     },

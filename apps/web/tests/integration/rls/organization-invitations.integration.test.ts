@@ -1,5 +1,3 @@
-// @vitest-environment node
-
 import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createClient } from "@supabase/supabase-js";
@@ -278,6 +276,17 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
       await publicIdOf(service, "organizations", organizationId),
     );
     expect(await roleOf(guest)).toBe("owner");
+  });
+
+  it("lets an admin invite an address whose invitation as owner expired", async () => {
+    await codeFrom(owner, "owner");
+    const expired = await service
+      .from("organization_invitations")
+      .update({ expires_at: new Date().toISOString() })
+      .eq("organization_id", organizationId);
+    expect(expired.error).toBeNull();
+    await answer(guest, await codeFrom(admin, "member"));
+    expect(await roleOf(guest)).toBe("member");
   });
 
   it("keeps the role of a current member who accepts an older invitation", async () => {

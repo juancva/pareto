@@ -1,24 +1,34 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient, type MutationFunction } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
 import { callFunction } from "@repo/db/call-function";
 import { toAppError } from "@repo/db/errors";
-import { organizationKeys, type MyOrganization } from "@repo/hooks";
+import { parseReply } from "@repo/db/parse-reply";
+import {
+  myOrganizationsQueryOptions,
+  organizationKeys,
+  readLatestOnConflict,
+  renamedOrganizationSchema,
+  type MyOrganization,
+} from "@repo/hooks";
 import type { OrgRole } from "@repo/types/auth";
 import type { InvitePersonValues } from "@repo/validators";
 
 import { reportFailure } from "@/lib/errors/report-failure";
 
-async function succeed(request: PromiseLike<{ error: unknown }>): Promise<void> {
-  const { error } = await request;
+async function succeed<Reply>(
+  request: PromiseLike<{ data: Reply; error: unknown }>,
+): Promise<Reply> {
+  const { data, error } = await request;
   if (error) throw toAppError(error);
+  return data;
 }
 
 type OnDone<Input> = (input: Input) => void;
 
 interface OrganizationChange<Input> {
-  mutationFn: (input: Input) => Promise<unknown>;
+  mutationFn: MutationFunction<unknown, Input>;
   onDone?: OnDone<Input>;
 }
 
@@ -43,14 +53,26 @@ interface Rename {
 
 export const useRenameOrganization = (organizationId: string) =>
   useOrganizationChange("rename", {
-    mutationFn: ({ name, expectedUpdatedAt }: Rename) =>
-      succeed(
-        createClient().rpc("update_organization_name", {
-          p_org_id: organizationId,
-          p_name: name,
-          p_expected_updated_at: expectedUpdatedAt,
-        }),
-      ),
+    mutationFn: async ({ name, expectedUpdatedAt }: Rename, { client }) => {
+      const supabase = createClient();
+      const reply = await readLatestOnConflict(client, organizationKeys.mine(), () =>
+        succeed(
+          supabase.rpc("update_organization_name", {
+            p_org_id: organizationId,
+            p_name: name,
+            p_expected_updated_at: expectedUpdatedAt,
+          }),
+        ),
+      );
+      const saved = parseReply(renamedOrganizationSchema, reply, "update_organization_name");
+      client.setQueryData(myOrganizationsQueryOptions(supabase).queryKey, (mine) =>
+        mine?.map((organization) =>
+          organization.id === organizationId && organization.updatedAt === expectedUpdatedAt
+            ? { ...organization, name: saved.name, updatedAt: saved.updated_at }
+            : organization,
+        ),
+      );
+    },
   });
 
 interface RoleChange {
@@ -61,14 +83,16 @@ interface RoleChange {
 
 export const useChangeMemberRole = (organizationId: string, onDone: OnDone<RoleChange>) =>
   useOrganizationChange("change-role", {
-    mutationFn: ({ userId, orgRole, expectedRole }) =>
-      succeed(
-        createClient().rpc("update_member_role", {
-          p_org_id: organizationId,
-          p_user_id: userId,
-          p_new_role: orgRole,
-          p_expected_role: expectedRole,
-        }),
+    mutationFn: ({ userId, orgRole, expectedRole }, { client }) =>
+      readLatestOnConflict(client, organizationKeys.members(organizationId, {}), () =>
+        succeed(
+          createClient().rpc("update_member_role", {
+            p_org_id: organizationId,
+            p_user_id: userId,
+            p_new_role: orgRole,
+            p_expected_role: expectedRole,
+          }),
+        ),
       ),
     onDone,
   });

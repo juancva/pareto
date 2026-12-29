@@ -1,5 +1,3 @@
-// @vitest-environment node
-
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -67,7 +65,7 @@ describe.skipIf(!RUN)("the organization a person lands on (integration)", () => 
     expect(await membershipCount()).toBe(0);
     const own = await ownOrganizationId(client);
     expect(await orgRoleOf(service, own, userId)).toBe("owner");
-    const { data } = await client.from("organizations").select("name").eq("id", own).single();
+    const { data } = await service.from("organizations").select("name").eq("id", own).single();
     expect(data?.name).toBe("Ada's organization");
     expect(await land()).toBe(await publicId(own));
   });
@@ -155,7 +153,7 @@ describe.skipIf(!RUN)("the organization a person lands on (integration)", () => 
     const own = await ownOrganizationId(client);
     const { error } = await updateMyProfile(client, { p_first_name: "Grace" });
     expect(error).toBeNull();
-    const { data } = await client.from("organizations").select("name").eq("id", own).single();
+    const { data } = await service.from("organizations").select("name").eq("id", own).single();
     expect(data?.name).toBe("Ada's organization");
   });
 

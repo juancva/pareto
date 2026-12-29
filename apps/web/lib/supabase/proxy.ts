@@ -6,8 +6,7 @@ import type { Database } from "@repo/types";
 import { env } from "@/lib/env";
 
 import { isPublicRoute, isApiRoute } from "@/lib/auth/routes";
-import { isUnderAdmin } from "@/lib/routes";
-import { DEFAULT_AUTHENTICATED_ROUTE, validateRedirectUrl } from "@/lib/auth/redirect";
+import { validateRedirectUrl } from "@/lib/auth/redirect";
 import { homeOfRole } from "@/lib/auth/resolve-destination";
 
 function redirectWithSession(
@@ -75,19 +74,9 @@ function loginThenBack({ nextUrl }: NextRequest): URL {
   return url;
 }
 
-function homeOutsideAdmin({ nextUrl }: NextRequest): URL {
-  const url = nextUrl.clone();
-  url.pathname = DEFAULT_AUTHENTICATED_ROUTE;
-  url.search = "";
-  return url;
-}
-
 function redirectFor(request: NextRequest, user: JwtPayload | undefined): URL | null {
   if (!user) return needsSession(request) ? loginThenBack(request) : null;
-  const role: unknown = user.app_role;
-  if (opensLogin(request)) return destinationAfterLogin(request, role);
-  const isRefusedByAdmin = isUnderAdmin(request.nextUrl.pathname) && role && role !== "admin";
-  return isRefusedByAdmin ? homeOutsideAdmin(request) : null;
+  return opensLogin(request) ? destinationAfterLogin(request, user.app_role) : null;
 }
 
 export async function updateSession(request: NextRequest) {

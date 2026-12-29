@@ -108,15 +108,13 @@ New objects in `public` give client roles and `service_role` nothing, so a missi
 ```sql
 ALTER TABLE public.your_table ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.your_table FORCE ROW LEVEL SECURITY;
-GRANT SELECT ON TABLE public.your_table TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.your_table TO service_role;
 
 GRANT EXECUTE ON FUNCTION public.your_fn(uuid) TO authenticated;
 ```
 
 - `FORCE` makes the owner of the table pass the policies too. Superusers and roles with `BYPASSRLS`, such as `service_role`, still skip them.
-- A table that clients read also needs a `SELECT` policy. Grant to `anon` only what a visitor needs, with a policy for `anon`.
-- Clients only read tables and write through functions. With direct writes each rule was repeated in the grants, the policies and the function, and the copy that somebody forgot was the way in. `table-privileges.integration.test.ts` fails on any other grant.
+- Clients read and write through functions. Grant them `SELECT` on a table only when a policy or a `SECURITY INVOKER` function reads it for them: by column, so that a column added later stays private, and with a `SELECT` policy. Grant to `anon` only what a visitor needs. `table-privileges.integration.test.ts` fails on any other grant.
 - `anon` reads only `app_settings` and `legal_pages`. `SELECT` on those two is granted by column, without the ones that say who edited (`created_by`, `updated_by`, `deleted_by`), so grant each new column too. `editor-columns.integration.test.ts` fails when those three become readable.
 - A function that clients may call gets a row in `callable-functions.integration.test.ts`, the only list of them. One that clients must not reach is granted to `service_role` only, or to nobody, and that test fails when `anon` or `authenticated` can execute it.
 - To take a grant away, revoke from `PUBLIC` too. `REVOKE ... FROM authenticated` alone does nothing against a grant to `PUBLIC`, which `authenticated` inherits.

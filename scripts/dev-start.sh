@@ -60,8 +60,6 @@ lock_slot_choice() {
   exit 1
 }
 
-is_valid_slot() { [[ "$1" =~ ^[0-9]$ ]]; }
-
 slot_in_use_by_other() {
   local slot="$1"
   local slot_database volumes
@@ -98,20 +96,27 @@ sibling_worktree_with_slot() {
 }
 
 assert_forced_slot_is_valid() {
-  if [ -z "${SUPABASE_WORKTREE_SLOT:-}" ]; then
+  local slot="${SUPABASE_WORKTREE_SLOT:-}"
+  if [ -z "$slot" ]; then
     return
   fi
-  if ! is_valid_slot "$SUPABASE_WORKTREE_SLOT"; then
-    echo -e "${RED}SUPABASE_WORKTREE_SLOT=${SUPABASE_WORKTREE_SLOT} is invalid: must be a single digit, 1-9 in a worktree (0 is the main checkout).${NC}" >&2
-    exit 1
-  fi
-  if [ "$SUPABASE_WORKTREE_SLOT" = "0" ] && is_linked_worktree; then
-    echo -e "${RED}Slot 0 belongs to the main checkout. In a worktree use a slot 1-9, or leave SUPABASE_WORKTREE_SLOT out to get a free one.${NC}" >&2
+  if is_linked_worktree; then
+    if ! [[ "$slot" =~ ^[1-9]$ ]]; then
+      echo -e "${RED}Slot ${slot} is not for a worktree. Slot 0 belongs to the main checkout. In a worktree use a slot 1-9, or leave SUPABASE_WORKTREE_SLOT out to get a free one.${NC}" >&2
+      exit 1
+    fi
+  elif [ "$slot" != "0" ]; then
+    echo -e "${RED}Slot ${slot} needs a linked worktree. In the main checkout it would hide your edits of $CONFIG from git. Leave SUPABASE_WORKTREE_SLOT out.${NC}" >&2
     exit 1
   fi
 }
 
 detect_worktree_slot() {
+  if ! is_linked_worktree; then
+    echo "0"
+    return
+  fi
+
   if [ -n "${SUPABASE_WORKTREE_SLOT:-}" ]; then
     echo "$SUPABASE_WORKTREE_SLOT"
     return
@@ -124,11 +129,6 @@ detect_worktree_slot() {
       echo "$existing"
       return
     fi
-  fi
-
-  if ! is_linked_worktree; then
-    echo "0"
-    return
   fi
 
   local path_hash i s
@@ -246,9 +246,7 @@ apply_slot_offset_to_config() {
 if [ "$WORKTREE_SLOT" = "0" ] && [ -f supabase/config.toml ] && \
    head -1 supabase/config.toml 2>/dev/null | grep -q '^# WORKTREE_SLOT='; then
   echo -e "${RED}Slot 0 (main) but supabase/config.toml carries a worktree slot marker.${NC}" >&2
-  echo -e "${YELLOW}Restore with:${NC}" >&2
-  echo -e "${YELLOW}  git update-index --no-skip-worktree supabase/config.toml${NC}" >&2
-  echo -e "${YELLOW}  git checkout supabase/config.toml${NC}" >&2
+  print_config_restore_steps "$CONFIG"
   exit 1
 fi
 
@@ -323,6 +321,14 @@ set -a
 source "$FUNCTIONS_ENV" || true
 set +a
 
+print_port_conflict_steps() {
+  echo -e "    ${YELLOW}Stop what uses it, then run pnpm dev:start again.${NC}" >&2
+  if [ "$WORKTREE_SLOT" != "0" ]; then
+    echo -e "    ${YELLOW}Or move this worktree to another slot, N from 1 to 9.${NC}" >&2
+    print_config_restore_steps "$CONFIG" N
+  fi
+}
+
 echo -n "  Supabase local ......... "
 RUNNING_CONTAINERS=$(docker ps --format '{{.Names}}') || RUNNING_CONTAINERS=""
 if grep -qxF "supabase_db_${PROJECT_NAME}" <<< "$RUNNING_CONTAINERS"; then
@@ -333,7 +339,7 @@ else
   sleep 2
   if lsof -ti:"${API_PORT}" -sTCP:LISTEN >/dev/null 2>&1; then
     echo -e "    ${RED}FAIL - port ${API_PORT} (Supabase API) is already in use by another process or project.${NC}" >&2
-    echo -e "    ${YELLOW}Stop it yourself, or use a free slot (1-9): SUPABASE_WORKTREE_SLOT=N pnpm dev:start${NC}" >&2
+    print_port_conflict_steps
     exit 1
   fi
   if ! pnpm supabase:start; then
@@ -365,15 +371,17 @@ set_local_address_port NEXT_PUBLIC_SITE_URL "$DEV_PORT" "$APP_ENV"
 
 SUPABASE_ENV=$(pnpm supabase status -o env 2>/dev/null || true)
 supabase_value() { sed -n "s/^$1=//p" <<< "$SUPABASE_ENV" | tr -d '"'; }
-PUBLISHABLE_KEY=$(supabase_value PUBLISHABLE_KEY)
-SECRET_KEY=$(supabase_value SECRET_KEY)
-if [ -z "$PUBLISHABLE_KEY" ] || [ -z "$SECRET_KEY" ]; then
+export NEXT_PUBLIC_SUPABASE_URL="http://127.0.0.1:${API_PORT}"
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$(supabase_value PUBLISHABLE_KEY)
+SUPABASE_SERVICE_ROLE_KEY=$(supabase_value SECRET_KEY)
+export NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY SUPABASE_SERVICE_ROLE_KEY
+if [ -z "$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
   echo -e "${RED}FAIL - Supabase did not give its keys. See pnpm supabase:status.${NC}" >&2
   exit 1
 fi
-set_env NEXT_PUBLIC_SUPABASE_URL "http://127.0.0.1:${API_PORT}" "$APP_ENV"
-set_env NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY "$PUBLISHABLE_KEY" "$APP_ENV"
-set_env SUPABASE_SERVICE_ROLE_KEY "$SECRET_KEY" "$APP_ENV"
+for name in NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY SUPABASE_SERVICE_ROLE_KEY; do
+  set_env "$name" "${!name}" "$APP_ENV"
+done
 echo -e "${GREEN}OK${NC}"
 
 echo -n "  Port ${DEV_PORT} .............. "
@@ -385,7 +393,7 @@ for pid in $PORT_PIDS; do
     "$(pwd -P)"/*) ;;
     *)
       echo -e "${RED}FAIL - in use by another project (${PID_CWD:-pid $pid}).${NC}" >&2
-      echo -e "    ${YELLOW}Stop it yourself, or use a free slot (1-9): SUPABASE_WORKTREE_SLOT=N pnpm dev:start${NC}" >&2
+      print_port_conflict_steps
       exit 1
       ;;
   esac

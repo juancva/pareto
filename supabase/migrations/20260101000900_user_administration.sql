@@ -18,7 +18,7 @@ DECLARE
 BEGIN
   PERFORM public.require_admin();
 
-  IF p_role IS NOT NULL AND p_role NOT IN ('admin', 'standard') THEN
+  IF p_role IS NOT NULL AND p_role <> ALL (public.app_roles()) THEN
     RAISE EXCEPTION 'Invalid role filter: %. Allowed: admin, standard', p_role
       USING ERRCODE = '22023';
   END IF;
@@ -46,9 +46,7 @@ BEGIN
       AND (
         v_pattern IS NULL
         OR p.public_id = TRIM(p_search)
-        OR public.immutable_unaccent(p.first_name) ILIKE v_pattern
-        OR public.immutable_unaccent(p.last_name) ILIKE v_pattern
-        OR public.immutable_unaccent(p.email) ILIKE v_pattern
+        OR public.person_search_text(p.first_name, p.last_name, p.email) ILIKE v_pattern
       )
       AND (p_role IS NULL OR p.app_role = p_role)
       AND (
@@ -151,15 +149,11 @@ RETURNS json
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_actor_id       uuid;
+  v_actor_id       uuid := public.require_admin();
   v_before         public.profiles;
   v_after          public.profiles;
   v_changed_fields text[];
 BEGIN
-  PERFORM public.require_admin();
-
-  v_actor_id := public.get_my_actor_id();
-
   p_first_name := TRIM(p_first_name);
   p_last_name  := TRIM(p_last_name);
   PERFORM public.assert_profile_fields(p_user_id, p_first_name, p_last_name, p_avatar_url);
@@ -169,13 +163,13 @@ BEGIN
   WHERE id = p_user_id AND deleted_at IS NULL
   FOR UPDATE;
 
-  IF NOT FOUND THEN
+  PERFORM public.require_admin();
+
+  IF v_before.id IS NULL THEN
     RAISE EXCEPTION 'user_not_found' USING ERRCODE = 'P0002';
   END IF;
   IF v_before.updated_at IS DISTINCT FROM p_expected_updated_at THEN
-    RAISE EXCEPTION 'concurrent_modification'
-      USING ERRCODE = '40001',
-            DETAIL = json_build_object('current_updated_at', v_before.updated_at)::text;
+    RAISE EXCEPTION 'concurrent_modification' USING ERRCODE = '40001';
   END IF;
 
   UPDATE public.profiles
@@ -271,7 +265,7 @@ DECLARE
 BEGIN
   PERFORM public.require_admin();
 
-  IF p_new_role IS NULL OR p_new_role NOT IN ('admin', 'standard') THEN
+  IF p_new_role IS NULL OR p_new_role <> ALL (public.app_roles()) THEN
     RAISE EXCEPTION 'Invalid role: %. Allowed: admin, standard', p_new_role
       USING ERRCODE = '22023';
   END IF;
@@ -296,9 +290,7 @@ BEGIN
   END IF;
 
   IF v_updated_at IS DISTINCT FROM p_expected_updated_at THEN
-    RAISE EXCEPTION 'concurrent_modification'
-      USING ERRCODE = '40001',
-            DETAIL = json_build_object('current_updated_at', v_updated_at)::text;
+    RAISE EXCEPTION 'concurrent_modification' USING ERRCODE = '40001';
   END IF;
 
   IF v_target_current_role = p_new_role THEN

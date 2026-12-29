@@ -6,7 +6,7 @@ import { toast } from "@/components/ui/sonner";
 import { errorText } from "@repo/db/errors";
 import { useUpdateTheme } from "@repo/hooks";
 import type { ThemePreference } from "@repo/types/auth";
-import { ThemeOptionsSkeleton } from "@/components/account/account-page-skeleton";
+import { ThemeOptionsSkeleton } from "@/components/account/account-skeletons";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";

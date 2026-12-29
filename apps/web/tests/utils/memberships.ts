@@ -11,6 +11,15 @@ export async function ownOrganizationId(client: SupabaseClient): Promise<string>
   return z.object({ id: z.string() }).parse(found.data).id;
 }
 
+export async function organizationIdsOf(client: SupabaseClient): Promise<string[]> {
+  const { data, error } = await client.rpc("get_my_organizations");
+  if (error) throw new Error(`own organizations not found: ${error.message}`);
+  return z
+    .array(z.object({ id: z.string() }))
+    .parse(data)
+    .map(({ id }) => id);
+}
+
 export async function publicIdOf(
   service: SupabaseClient,
   table: "profiles" | "organizations",

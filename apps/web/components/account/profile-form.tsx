@@ -19,7 +19,7 @@ import { firstErrorByField } from "@/lib/errors/field-errors";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { useStagedAvatar } from "@/lib/hooks/use-staged-avatar";
 import { makeNextReadFresh, saveWithAvatar } from "@/lib/storage/save-with-avatar";
-import { ProfileFormSkeleton } from "@/components/account/account-page-skeleton";
+import { ProfileFormSkeleton } from "@/components/account/account-skeletons";
 import { LoadedProfile } from "@/components/account/loaded-profile";
 import { AvatarUploader } from "@/components/avatar-uploader";
 import { ConflictDialog } from "@/components/conflict-dialog";
@@ -40,8 +40,8 @@ export function ProfileForm() {
 }
 
 function useProfileDraft(profile: Profile) {
-  const firstName = useServerSyncedField(profile.firstName ?? undefined, "");
-  const lastName = useServerSyncedField(profile.lastName ?? undefined, "");
+  const firstName = useServerSyncedField(profile.firstName);
+  const lastName = useServerSyncedField(profile.lastName);
   const avatar = useStagedAvatar();
   const isDirty = firstName.isDirty || lastName.isDirty || avatar.staged.kind !== "unchanged";
   const { version, continueFrom } = useEditVersion(profile.updatedAt, isDirty);

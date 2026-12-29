@@ -60,6 +60,13 @@ describe("NotificationsTabContent", () => {
     expect(screen.queryAllByRole("alert")).toHaveLength(state.error ? 1 : 0);
   });
 
+  it("explains a setting without a row, and shows no switch", () => {
+    settings.mockReturnValue({ data: [], error: null });
+    renderTab();
+    expect(screen.getByRole("alert")).toHaveTextContent("email_welcome_enabled");
+    expect(screen.queryByRole("switch")).toBeNull();
+  });
+
   it("keeps the switches when a refresh fails, and offers to retry", () => {
     const refetch = vi.fn();
     settings.mockReturnValue({

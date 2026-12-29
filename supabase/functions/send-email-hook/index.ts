@@ -319,7 +319,6 @@ async function sendPlanned(plan: EmailPlan, action: string, brand: Brand): Promi
     });
     return false;
   }
-  // Record only after a confirmed send, or a failed send blocks GoTrue's retry.
   recordSent(dedupStore, plan.dedupKey, Date.now());
   logger.info(SOURCE, "email sent", { action });
   return true;

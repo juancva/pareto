@@ -1,3 +1,11 @@
+CREATE FUNCTION public.app_roles()
+RETURNS text[]
+LANGUAGE sql IMMUTABLE SET search_path = ''
+AS $$
+  SELECT ARRAY['admin', 'standard']
+$$;
+GRANT EXECUTE ON FUNCTION public.app_roles() TO service_role;
+
 CREATE TABLE public.profiles (
   id               uuid        CONSTRAINT profiles_pkey PRIMARY KEY,
   public_id        text        NOT NULL DEFAULT public.new_public_id('user')
@@ -7,7 +15,7 @@ CREATE TABLE public.profiles (
   last_name        text        CONSTRAINT profiles_last_name_max_length CHECK (last_name IS NULL OR char_length(last_name) <= 100),
   avatar_url       text        CONSTRAINT profiles_avatar_url_max_length CHECK (avatar_url IS NULL OR char_length(avatar_url) <= 2048),
   theme_preference text        NOT NULL DEFAULT 'light' CHECK (theme_preference IN ('light', 'dark', 'system')),
-  app_role         text        NOT NULL DEFAULT 'standard' CONSTRAINT profiles_app_role_check CHECK (app_role IN ('admin', 'standard')),
+  app_role         text        NOT NULL DEFAULT 'standard' CONSTRAINT profiles_app_role_check CHECK (app_role = ANY (public.app_roles())),
   is_active        boolean     NOT NULL DEFAULT true,
   deactivated_at   timestamptz,
   deactivated_by   uuid        CONSTRAINT profiles_deactivated_by_fkey REFERENCES public.profiles(id) ON DELETE SET NULL,
@@ -23,12 +31,19 @@ CREATE TABLE public.profiles (
 COMMENT ON TABLE public.profiles IS 'Only auto_create_profile() inserts here. To close an account use deactivate_user(): a fork that must erase one adds its own function.';
 COMMENT ON COLUMN public.profiles.welcomed_at IS 'When the welcome email was first sent. Kept here because email_logs is purged after 180 days. Setting it does not move updated_at, which is the version that an open form holds.';
 
+CREATE FUNCTION public.person_search_text(p_first_name text, p_last_name text, p_email text)
+RETURNS text
+LANGUAGE sql IMMUTABLE SET search_path = ''
+AS $$
+  SELECT public.immutable_unaccent(coalesce(p_first_name || ' ', '') || coalesce(p_last_name || ' ', '') || p_email)
+$$;
+GRANT EXECUTE ON FUNCTION public.person_search_text(text, text, text) TO service_role;
+
 CREATE UNIQUE INDEX profiles_public_id_key ON public.profiles (public_id);
 CREATE INDEX idx_profiles_email ON public.profiles (email);
 CREATE INDEX idx_profiles_active_admins ON public.profiles (id) WHERE app_role = 'admin' AND is_active AND deleted_at IS NULL;
-CREATE INDEX idx_profiles_email_trgm ON public.profiles USING gin (public.immutable_unaccent(email) extensions.gin_trgm_ops);
-CREATE INDEX idx_profiles_first_name_trgm ON public.profiles USING gin (public.immutable_unaccent(first_name) extensions.gin_trgm_ops);
-CREATE INDEX idx_profiles_last_name_trgm ON public.profiles USING gin (public.immutable_unaccent(last_name) extensions.gin_trgm_ops);
+CREATE INDEX idx_profiles_search_trgm ON public.profiles
+  USING gin (public.person_search_text(first_name, last_name, email) extensions.gin_trgm_ops);
 
 CREATE TABLE identity_private.issuers (
   key    text PRIMARY KEY,
@@ -260,9 +275,6 @@ CREATE TRIGGER set_updated_at BEFORE UPDATE ON public.profiles
 
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.profiles FORCE ROW LEVEL SECURITY;
-CREATE POLICY profiles_select ON public.profiles FOR SELECT TO authenticated
-  USING (id = (SELECT public.get_my_actor_id()) AND deleted_at IS NULL);
-GRANT SELECT ON public.profiles TO authenticated;
 GRANT ALL ON public.profiles TO service_role;
 
 CREATE FUNCTION public.auto_create_profile()
@@ -485,8 +497,6 @@ BEGIN
     'theme_preference',        p.theme_preference,
     'app_role',                p.app_role,
     'is_active',               p.is_active,
-    'deactivated_at',          p.deactivated_at,
-    'created_at',              p.created_at,
     'updated_at',              p.updated_at
   ) INTO v_result
   FROM public.profiles p
@@ -563,9 +573,7 @@ BEGIN
       USING ERRCODE = 'P0002';
   END IF;
   IF v_updated_at IS DISTINCT FROM p_expected_updated_at THEN
-    RAISE EXCEPTION 'concurrent_modification'
-      USING ERRCODE = '40001',
-            DETAIL = json_build_object('current_updated_at', v_updated_at)::text;
+    RAISE EXCEPTION 'concurrent_modification' USING ERRCODE = '40001';
   END IF;
 
   UPDATE public.profiles

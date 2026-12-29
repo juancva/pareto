@@ -8,9 +8,10 @@ import { READS, type ReadName } from "./read-map.generated";
 type Functions = Database["public"]["Functions"];
 type LiveTable = (typeof READS)[ReadName]["tables"][number];
 
+type ReadArgs<Args> = Record<never, never> extends Args ? { args?: Args } : { args: Args };
+
 interface LiveQuery<Name extends ReadName, Data, Key extends QueryKey> {
   read: Name;
-  args?: Functions[Name]["Args"];
   queryKey: Key;
   staleTime: number;
   toData: (reply: Functions[Name]["Returns"] | null) => Data;
@@ -21,7 +22,7 @@ interface LiveQuery<Name extends ReadName, Data, Key extends QueryKey> {
 
 export function liveQueryOptions<Name extends ReadName, Data, Key extends QueryKey>(
   client: DbClient,
-  live: LiveQuery<Name, Data, Key>,
+  live: LiveQuery<Name, Data, Key> & ReadArgs<Functions[Name]["Args"]>,
 ) {
   const { read, args, queryKey, staleTime, toData, toDataWhenRefused } = live;
 

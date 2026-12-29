@@ -12,7 +12,7 @@
     "email:status": "bash scripts/email-mode.sh status",
     "email:mailpit": "bash scripts/email-mode.sh mailpit",
     "email:resend": "bash scripts/email-mode.sh resend",
-    "supabase:start": "supabase start",
+    "supabase:start": "bash scripts/local-ports.sh --own-database > /dev/null && supabase start",
     "supabase:stop": "bash scripts/local-ports.sh --own-database > /dev/null && supabase stop",
     "supabase:status": "supabase status",
     "supabase:reset": "bash scripts/local-ports.sh --own-database > /dev/null && supabase db reset",

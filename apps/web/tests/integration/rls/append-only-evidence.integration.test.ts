@@ -1,5 +1,3 @@
-// @vitest-environment node
-
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";

@@ -5,7 +5,6 @@ import { AdminSettingsTabs } from "@/components/admin/admin-settings-tabs";
 import { PageShell } from "@/components/page-shell";
 import { requireRole } from "@/lib/auth/guards";
 import { createClient } from "@/lib/supabase/server";
-import { getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
 import { getQueryClient } from "@/lib/get-query-client";
 import {
   ADMIN_ROUTES,
@@ -44,12 +43,12 @@ export default async function AdminSettingsPage({ params }: PageProps) {
     legal: () => queryClient.prefetchQuery(legalPagesQueryOptions(supabase)),
     notifications: () => queryClient.prefetchQuery(appSettingsQueryOptions(supabase)),
   };
-  const [{ appName }] = await Promise.all([getPublicAppSettings(), prefetch[tab]()]);
+  await prefetch[tab]();
 
   return (
     <PageShell title="Settings" description={DESCRIPTION}>
       <HydrationBoundary state={dehydrate(queryClient)}>
-        <AdminSettingsTabs activeTab={tab} initialAppName={appName} />
+        <AdminSettingsTabs activeTab={tab} />
       </HydrationBoundary>
     </PageShell>
   );

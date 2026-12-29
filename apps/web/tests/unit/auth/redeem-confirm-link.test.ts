@@ -1,24 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
 
-const { mockVerifyOtp, mockGetClaims, mockCloseOtherSessions, mockRecordConsent } = vi.hoisted(
-  () => ({
-    mockVerifyOtp: vi.fn(),
-    mockGetClaims: vi.fn(),
-    mockCloseOtherSessions: vi.fn(),
-    mockRecordConsent: vi.fn(),
-  }),
-);
+const { mockVerifyOtp, mockGetClaims, mockSignOut, mockRecordConsent } = vi.hoisted(() => ({
+  mockVerifyOtp: vi.fn(),
+  mockGetClaims: vi.fn(),
+  mockSignOut: vi.fn(),
+  mockRecordConsent: vi.fn(),
+}));
 
 vi.mock("@repo/db", () => ({
   createClient: () => ({
-    auth: { verifyOtp: mockVerifyOtp, getClaims: mockGetClaims },
+    auth: { verifyOtp: mockVerifyOtp, getClaims: mockGetClaims, signOut: mockSignOut },
   }),
 }));
-vi.mock("@/lib/auth/server-actions", () => ({
-  recordConsent: mockRecordConsent,
-  closeOtherSessions: mockCloseOtherSessions,
-}));
+vi.mock("@/lib/auth/server-actions", () => ({ recordConsent: mockRecordConsent }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 
 import type { ConfirmLinkType } from "@/lib/auth/confirm-link";
@@ -42,7 +37,7 @@ describe("redeemConfirmLink", () => {
       error: null,
     });
     mockGetClaims.mockResolvedValue({ data: { claims: { app_role: "standard" } } });
-    mockCloseOtherSessions.mockResolvedValue({ data: null, error: null });
+    mockSignOut.mockResolvedValue({ error: null });
     mockRecordConsent.mockResolvedValue({ data: null, error: null });
   });
 
@@ -68,12 +63,23 @@ describe("redeemConfirmLink", () => {
     expect(reportedSources()).toEqual(["confirm-link.destination"]);
   });
 
+  it("explains a link that is spent or expired without a report, and changes nothing", async () => {
+    mockVerifyOtp.mockResolvedValue({
+      data: { session: null },
+      error: new AuthApiError("raw", 403, "otp_expired"),
+    });
+    expect(await redeem("invite", "/portal", "3,2")).toEqual({
+      destination: "/error?reason=otp-failed",
+    });
+    expect(mockRecordConsent).not.toHaveBeenCalled();
+    expect(reportedSources()).toEqual([]);
+  });
+
   it.each([
-    ["is spent or expired", new AuthApiError("raw", 403, "otp_expired"), "otp-failed"],
     ["cannot be checked offline", new AuthRetryableFetchError("raw", 0), "unavailable"],
     ["cannot be checked during an outage", new AuthRetryableFetchError("raw", 503), "unavailable"],
     ["is one of too many", new AuthApiError("raw", 429, "over_request_rate_limit"), "rate-limited"],
-  ])("explains a link that %s and changes nothing", async (_case, error, reason) => {
+  ])("explains and reports a link that %s, and changes nothing", async (_case, error, reason) => {
     mockVerifyOtp.mockResolvedValue({ data: { session: null }, error });
     expect(await redeem("invite", "/portal", "3,2")).toEqual({
       destination: `/error?reason=${reason}`,
@@ -103,26 +109,26 @@ describe("redeemConfirmLink", () => {
 
   it("closes the other sessions once an email change is complete", async () => {
     expect(await redeem("email_change")).toEqual({ destination: "/portal" });
-    expect(mockCloseOtherSessions).toHaveBeenCalledOnce();
+    expect(mockSignOut).toHaveBeenCalledExactlyOnceWith({ scope: "others" });
   });
 
   it("waits for the other address after the first link of a secure change", async () => {
     mockVerifyOtp.mockResolvedValue({ data: { user: null, session: null }, error: null });
     expect(await redeem("email_change")).toEqual({ otherAddressPending: true });
-    expect(mockCloseOtherSessions).not.toHaveBeenCalled();
+    expect(mockSignOut).not.toHaveBeenCalled();
   });
 
   it.each([
-    ["is refused", async () => ({ data: null, error: { code: "auth_required" } })],
-    ["never arrives", () => Promise.reject(new TypeError("Failed to fetch"))],
-  ])("reports and lets the person in when closing the sessions %s", async (_case, answer) => {
-    mockCloseOtherSessions.mockImplementation(answer);
+    ["is refused", new AuthApiError("raw", 429, "over_request_rate_limit")],
+    ["never arrives", new AuthRetryableFetchError("raw", 0)],
+  ])("reports and lets the person in when closing the sessions %s", async (_case, error) => {
+    mockSignOut.mockResolvedValue({ error });
     expect(await redeem("email_change")).toEqual({ destination: "/portal" });
     expect(reportedSources()).toEqual(["confirm-link.other-sessions"]);
   });
 
   it("leaves other sessions open for a sign-in link", async () => {
     await redeem("magiclink");
-    expect(mockCloseOtherSessions).not.toHaveBeenCalled();
+    expect(mockSignOut).not.toHaveBeenCalled();
   });
 });

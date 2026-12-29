@@ -2,15 +2,7 @@
 
 ## First run
 
-Install first what [local-setup.md](operations-sop/local-setup.md) lists. It also has the test users.
-
-```bash
-pnpm install
-pnpm typecheck && pnpm lint && pnpm test
-pnpm dev:start    # keeps running: open another terminal for more commands
-```
-
-Use `pnpm dev:start`, not `pnpm dev`. The first one starts Supabase, writes `apps/web/.env.local` and uses the port assigned to the project. With plain `pnpm dev` the port does not match the auth redirect URLs, and login breaks. There is no root `tsconfig`, so `npx tsc --noEmit` at the root checks nothing.
+Set the project up with [local-setup.md](operations-sop/local-setup.md), then check that it is healthy: `pnpm typecheck && pnpm lint && pnpm test && pnpm test:functions`. There is no root `tsconfig`, so `npx tsc --noEmit` at the root checks nothing.
 
 ## Decide before you build
 
@@ -36,7 +28,7 @@ Use `pnpm dev:start`, not `pnpm dev`. The first one starts Supabase, writes `app
 
 1. Fill the `<FILL_IN>` in `CLAUDE.md` and in `.github/SECURITY.md`.
 2. Apply your brand with the table in [DESIGN.md](../DESIGN.md#rebrand).
-3. Replace the marketing copy in `apps/web/app/(marketing)/page.tsx` and `apps/web/components/marketing/`. If the product starts at login, follow [Start at login](#start-at-login) instead.
+3. Replace the landing page: the copy, images and links in `apps/web/app/(marketing)/page.tsx` and `apps/web/components/marketing/`. If the product starts at login, follow [Start at login](#start-at-login) instead.
 4. Rewrite the first paragraph of [GLOSSARY.md](../GLOSSARY.md), and add your terms.
 5. Add your tables in new migrations. Never edit, join or delete one that already ran in a hosted project.
 
@@ -75,9 +67,10 @@ In this order, because each step needs values of the one before. Do it twice: a 
 ### Supabase
 
 1. Create the project, and fill its row in `.claude/rules/supabase-project.md`: ref, URL and publishable key.
-2. Check that `supabase migration list --remote=<ref>` shows nothing applied, then `supabase db push --remote=<ref>`.
-3. In the dashboard open Authentication, Hooks, "Customize Access Token (JWT) Claims" and enable `public.custom_access_token_hook`. The first login registers the project in the database through it: until it is on, people log in and every request they make is refused. `config.toml` enables hooks only for local.
-4. In Settings, API Keys, create a publishable key and a secret key named `default` if there are none. Do not use the legacy `anon` and `service_role` keys.
+2. Decide the final address of Supabase Auth: `https://<ref>.supabase.co`, or a custom domain, which is a paid add-on. Turn the custom domain on now: the first login [registers the address](operations-sop/portable-identity.md#the-issuer-of-a-new-project), and after a later change every login is refused.
+3. Check that `supabase migration list --remote=<ref>` shows nothing applied, then `supabase db push --remote=<ref>`.
+4. In the dashboard open Authentication, Hooks, "Customize Access Token (JWT) Claims" and enable `public.custom_access_token_hook`. Until it is on, people log in and every request they make is refused. `config.toml` enables hooks only for local.
+5. In Settings, API Keys, create a publishable key and a secret key named `default` if there are none. Do not use the legacy `anon` and `service_role` keys.
 
 Keys of a hosted project never go in `apps/web/.env.local`: `pnpm dev:start` writes the local ones over them on every run.
 
@@ -85,12 +78,14 @@ Keys of a hosted project never go in `apps/web/.env.local`: `pnpm dev:start` wri
 
 Import the repo, set the root directory to `apps/web` and the install command to `cd ../.. && pnpm install --frozen-lockfile`, and keep the default build command. From then on Vercel deploys `main` to production on every merge, so the database goes first: [release-checklist.md](operations-sop/release-checklist.md#deploy). Add these variables on the import screen, because the import builds `main` at once and fails without them. If the address of the app changes later, correct it and redeploy. Each environment has the values of its own Supabase project, so check in the settings that those of Production are not also set for Preview:
 
-| Variable                               | Value                                      |
-| -------------------------------------- | ------------------------------------------ |
-| `NEXT_PUBLIC_SUPABASE_URL`             | `https://<ref>.supabase.co`                |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The publishable key, `sb_publishable_...`  |
-| `SUPABASE_SERVICE_ROLE_KEY`            | The secret key, `sb_secret_...`            |
-| `NEXT_PUBLIC_SITE_URL`                 | The address of the app in that environment |
+| Variable                               | Value                                             |
+| -------------------------------------- | ------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | `https://<ref>.supabase.co`, or the custom domain |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The publishable key, `sb_publishable_...`         |
+| `SUPABASE_SERVICE_ROLE_KEY`            | The secret key, `sb_secret_...`                   |
+| `NEXT_PUBLIC_SITE_URL`                 | The address of the app in that environment        |
+
+**Keep it private until the end.** A new Vercel project protects its previews and leaves the production address public. Right after the import open Settings, Deployment Protection, and choose Vercel Authentication for All Deployments, which [every plan has](https://vercel.com/docs/deployment-protection#all-deployments). Only people with access to the Vercel project can open the app until you [open it](#open-it-to-people).
 
 The optional ones are in `apps/web/.env.example`. Until the Preview project exists leave its variables empty: the preview build fails, which is better than a preview that writes to production data. Once `[remotes.production]` below has the project ref, a preview build whose Supabase URL contains it stops with an error; a custom Supabase domain is not recognized.
 
@@ -137,7 +132,7 @@ inactivity_timeout = "30m"
 
 ### What is not in the migrations
 
-Once you are the [first admin](operations-sop/first-deploy-checklist.md#first-admin), write in `/admin/settings` of the hosted project the app name, which starts as "Pareto", and both legal pages, which start empty. In the Supabase dashboard upload your logo to the `app-assets` bucket as `branding/email-logo.png`: without it the emails show a broken image.
+Once you are the [first admin](operations-sop/first-deploy-checklist.md#first-admin), write both legal pages in `/admin/settings` of the hosted project. They start empty, and until they are published sign-up asks nobody to accept the terms. In the Supabase dashboard upload your logo to the `app-assets` bucket as `branding/email-logo.png`: without it the emails show a broken image.
 
 The support email and the postal address have no screen. Write them in the SQL editor of the hosted project. Until you do, the login page tells a blocked person to write to `support@example.test`, and the emails name no contact or address.
 
@@ -149,4 +144,8 @@ values
 on conflict (key) do update set value = excluded.value, is_public = true;
 ```
 
-Then go through [first-deploy-checklist.md](operations-sop/first-deploy-checklist.md) and [release-checklist.md](operations-sop/release-checklist.md). `bash scripts/open-first-deploy-issue.sh` opens a GitHub issue with one checkbox for each row, if the project does not have it yet.
+### Open it to people
+
+1. Go through [first-deploy-checklist.md](operations-sop/first-deploy-checklist.md), all but the alerts. `bash scripts/open-first-deploy-issue.sh` opens a GitHub issue with one checkbox for each row, if the project does not have it yet.
+2. In Vercel set Deployment Protection back to Standard Protection. From here anyone can open the production address.
+3. Test the [alerts](operations-sop/first-deploy-checklist.md#alerts), which send requests with no Vercel session, and run the [smoke test](operations-sop/release-checklist.md#smoke-test). Then share the address.

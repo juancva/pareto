@@ -125,7 +125,7 @@ const PROVIDER_CODES: ReadonlyMap<unknown, AppErrorCode> = new Map([
   ["rate_limit_exceeded", "rate_limited"],
   ["signed_url_failed", "unavailable"],
   ["unavailable", "unavailable"],
-  ["upload_incomplete", "upload_incomplete"],
+  ["55000", "upload_incomplete"],
 ]);
 
 const REFUSED_BY_THE_EMAIL_HOOK: ReadonlyMap<unknown, AppErrorCode> = new Map([

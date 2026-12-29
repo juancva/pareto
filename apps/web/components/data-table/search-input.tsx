@@ -57,6 +57,7 @@ export function SearchInput({
   className,
 }: SearchInputProps) {
   const { value, setValue, clear } = useDebouncedSearch(onChange);
+  const inputRef = useRef<HTMLInputElement>(null);
   const hintId = useId();
   const showHint = value.length > 0 && value.length < MIN_LENGTH;
 
@@ -65,6 +66,7 @@ export function SearchInput({
       <div className="relative">
         <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
         <Input
+          ref={inputRef}
           placeholder={placeholder}
           value={value}
           onChange={(e) => setValue(e.target.value)}
@@ -78,7 +80,10 @@ export function SearchInput({
         {value.length > 0 && (
           <button
             type="button"
-            onClick={clear}
+            onClick={() => {
+              clear();
+              inputRef.current?.focus();
+            }}
             className="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute top-1/2 right-0 flex size-11 -translate-y-1/2 items-center justify-center rounded-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
             aria-label="Clear search"
           >

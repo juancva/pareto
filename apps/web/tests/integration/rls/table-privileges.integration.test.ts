@@ -4,15 +4,7 @@ import { runSqlLocally } from "@/tests/utils/run-sql";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const READABLE_SIGNED_OUT = ["app_settings", "legal_pages"];
-const READABLE_SIGNED_IN = [
-  "app_settings",
-  "legal_pages",
-  "organization_members",
-  "organizations",
-  "profiles",
-  "user_consents",
-  "user_files",
-];
+const READABLE_SIGNED_IN = ["app_settings", "legal_pages", "user_files"];
 
 const CLIENT_PRIVILEGES = `
   select distinct c.relname as table_name,

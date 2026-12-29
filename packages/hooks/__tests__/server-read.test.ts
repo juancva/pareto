@@ -18,6 +18,8 @@ it("reads a public setting or a legal page, and refuses any other function by ty
   const refused = (typed: DbClient) => [
     // @ts-expect-error a signed-in read belongs in a browser query
     readForServerPage(typed, "get_admin_users"),
+    // @ts-expect-error a legal page needs its slug
+    readForServerPage(typed, "get_legal_page"),
     // @ts-expect-error a gate feeds no page
     readForServerPage(typed, "is_admin"),
     // @ts-expect-error a write feeds no page

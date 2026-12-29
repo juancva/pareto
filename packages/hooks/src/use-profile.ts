@@ -7,6 +7,7 @@ import { parseReply } from "@repo/db/parse-reply";
 import type { ThemePreference } from "@repo/types/auth";
 
 import { profileKeys, profileQueryOptions, profileSchema, toProfile } from "./queries/profile";
+import { readLatestOnConflict } from "./use-edit-version";
 
 interface UpdateProfileParams {
   expectedUpdatedAt: string;
@@ -25,24 +26,25 @@ function useProfileChange<Input>(
   return useMutation({
     mutationKey: profileKeys.change(change),
     scope: { id: "profile" },
-    mutationFn: async (input: Input) => {
-      const { avatarUrl, ...update } = await toUpdate(input);
-      const supabase = createClient();
-      const { data, error } = await supabase.rpc("update_my_profile", {
-        p_expected_updated_at: update.expectedUpdatedAt,
-        p_first_name: update.firstName,
-        p_last_name: update.lastName,
-        p_avatar_url: avatarUrl ?? undefined,
-        p_theme_preference: update.themePreference,
-        p_clear_avatar_url: avatarUrl === null,
-      });
-      if (error) throw toAppError(error);
-      const saved = toProfile(parseReply(profileSchema, data, "update_my_profile"), supabase);
-      queryClient.setQueryData(profileQueryOptions(supabase).queryKey, (cached) =>
-        cached?.updatedAt === update.expectedUpdatedAt ? saved : cached,
-      );
-      return saved;
-    },
+    mutationFn: (input: Input) =>
+      readLatestOnConflict(queryClient, profileKeys.mine(), async () => {
+        const { avatarUrl, ...update } = await toUpdate(input);
+        const supabase = createClient();
+        const { data, error } = await supabase.rpc("update_my_profile", {
+          p_expected_updated_at: update.expectedUpdatedAt,
+          p_first_name: update.firstName,
+          p_last_name: update.lastName,
+          p_avatar_url: avatarUrl ?? undefined,
+          p_theme_preference: update.themePreference,
+          p_clear_avatar_url: avatarUrl === null,
+        });
+        if (error) throw toAppError(error);
+        const saved = toProfile(parseReply(profileSchema, data, "update_my_profile"), supabase);
+        queryClient.setQueryData(profileQueryOptions(supabase).queryKey, (cached) =>
+          cached?.updatedAt === update.expectedUpdatedAt ? saved : cached,
+        );
+        return saved;
+      }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: profileKeys.mine() }),
   });
 }

@@ -145,7 +145,8 @@ BEGIN
   FROM public.organization_invitations
   WHERE organization_id = p_org_id AND email = v_email AND accepted_at IS NULL AND revoked_at IS NULL;
 
-  IF p_org_role <> ALL (v_may_give) OR v_pending.org_role <> ALL (v_may_give) THEN
+  IF p_org_role <> ALL (v_may_give) 
+     OR (public.is_open(v_pending) AND v_pending.org_role <> ALL (v_may_give)) THEN
     RAISE EXCEPTION 'Your role cannot give or replace this role' USING ERRCODE = '42501';
   END IF;
 

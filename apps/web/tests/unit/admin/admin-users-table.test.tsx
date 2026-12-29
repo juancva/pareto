@@ -128,6 +128,13 @@ describe("AdminUsersTable", () => {
     expect(header("Last login")).toHaveClass("hidden", "lg:table-cell");
   });
 
+  it("says beside the name, for a phone, that a user is deactivated", async () => {
+    rpc.mockResolvedValue(rawUsersPage([{ ...user("Ana"), is_active: false }, user("Leo")], 2));
+    open();
+    expect(await screen.findByRole("cell", { name: /Ana.*Deactivated/ })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: /Leo Test/ })).not.toHaveTextContent("Deactivated");
+  });
+
   it("asks the server for the sort of the clicked header, from the first page", async () => {
     open("?page=2");
     fireEvent.click(await screen.findByRole("button", { name: "User" }));

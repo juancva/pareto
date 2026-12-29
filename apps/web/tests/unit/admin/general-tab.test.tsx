@@ -39,12 +39,11 @@ function renderWithClient() {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  return render(<GeneralTabContent initialAppName="Acme" />, { wrapper });
+  return render(<GeneralTabContent />, { wrapper });
 }
 
 async function renderTab() {
   const tab = renderWithClient();
-  await waitFor(() => expect(rpc).toHaveBeenCalled());
   await waitFor(() => expect(input()).toBeEnabled());
   return tab;
 }
@@ -87,32 +86,12 @@ describe("GeneralTabContent", () => {
     );
   });
 
-  it("keeps the unsaved name and its version when the page refreshes with another name", async () => {
-    const { rerender } = await renderTab();
-    fireEvent.change(input(), { target: { value: "My draft" } });
-    await anotherAdminSaves("Globex", "version-2");
-    rerender(<GeneralTabContent initialAppName="Globex" />);
-    expect(input().value).toBe("My draft");
-    fireEvent.click(save());
-    await waitFor(() =>
-      expect(upsert).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ value: "My draft", expectedUpdatedAt: "version-1" }),
-      ),
-    );
-  });
-
-  it("sends no version when it saw no setting, also after another admin creates it", async () => {
-    rpc.mockResolvedValueOnce({ data: [], error: null });
-    await renderTab();
-    fireEvent.change(input(), { target: { value: "My draft" } });
-    await anotherAdminSaves("Globex", "version-1");
-    fireEvent.change(input(), { target: { value: "My draft 2" } });
-    fireEvent.click(save());
-    await waitFor(() => expect(upsert).toHaveBeenCalledOnce());
-    expect(upsert.mock.lastCall?.[0]).toMatchObject({
-      value: "My draft 2",
-      expectedUpdatedAt: undefined,
-    });
+  it("explains a setting without a row, and offers no save", async () => {
+    rpc.mockResolvedValue({ data: [], error: null });
+    renderWithClient();
+    expect(await screen.findByRole("alert")).toHaveTextContent("app_name");
+    expect(screen.queryByLabelText("Application name")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("says so when the settings cannot be loaded, instead of a field that never opens", async () => {

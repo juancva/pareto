@@ -1,5 +1,3 @@
-// @vitest-environment node
-
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { createOrganization, setMembership } from "@/tests/utils/memberships";

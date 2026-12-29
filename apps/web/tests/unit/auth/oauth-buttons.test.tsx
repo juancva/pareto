@@ -11,7 +11,13 @@ const { mockSignInWithOAuth } = vi.hoisted(() => {
 vi.mock("@repo/db", () => ({
   createClient: () => ({ auth: { signInWithOAuth: mockSignInWithOAuth } }),
 }));
-vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
+vi.mock("@/lib/env", () => ({
+  env: {
+    get NEXT_PUBLIC_AUTH_PROVIDERS() {
+      return process.env.NEXT_PUBLIC_AUTH_PROVIDERS;
+    },
+  },
+}));
 
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
 import { rememberShownTerms } from "@/lib/auth/shown-terms-cookie";

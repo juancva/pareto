@@ -14,7 +14,7 @@ import { toast } from "@/components/ui/sonner";
 import { useRenameOrganization } from "@/lib/hooks/use-manage-organization";
 
 export function OrganizationNameForm({ organization }: { organization: MyOrganization }) {
-  const name = useServerSyncedField(organization.name, "");
+  const name = useServerSyncedField(organization.name);
   const rename = useRenameOrganization(organization.id);
   const { version } = useEditVersion(organization.updatedAt, name.isDirty);
   const [refusal, setRefusal] = useState<string>();

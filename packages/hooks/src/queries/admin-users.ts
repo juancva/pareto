@@ -90,8 +90,6 @@ export function adminUsersQueryOptions(client: DbClient, params: AdminUsersParam
       return {
         users: page.data.map((row) => toAdminUser(row, client)),
         total: page.total,
-        page: page.page,
-        pageSize: page.page_size,
         totalPages: page.total_pages,
       };
     },

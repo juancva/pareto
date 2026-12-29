@@ -182,29 +182,32 @@ describe("local-ports.sh --own-database", () => {
   });
 });
 
-describe.each(["supabase:reset", "supabase:migration:up", "supabase:stop", "supabase:gen:types"])(
-  "pnpm %s",
-  (name) => {
-    const command = JSON.parse(readCheckout("package.json")).scripts[name];
-    const runIn = (checkout: string) =>
-      execFileSync("sh", ["-c", command], {
-        cwd: checkout,
-        env: { ...process.env, PATH: `${join(sandbox, "bin")}:${process.env.PATH}` },
-        stdio: "pipe",
-      });
-
-    it("reaches Supabase only from a checkout with its own database", () => {
-      expect(() => runIn(worktree)).toThrow(/database of the main checkout/);
-      expect(existsSync(calls)).toBe(false);
-
-      giveSlot(worktree);
-      expect(() => runIn(worktree)).toThrow();
-      expect(readFileSync(calls, "utf8")).toMatch(/^(supabase|npx) /);
+describe.each([
+  "supabase:start",
+  "supabase:reset",
+  "supabase:migration:up",
+  "supabase:stop",
+  "supabase:gen:types",
+])("pnpm %s", (name) => {
+  const command = JSON.parse(readCheckout("package.json")).scripts[name];
+  const runIn = (checkout: string) =>
+    execFileSync("sh", ["-c", command], {
+      cwd: checkout,
+      env: { ...process.env, PATH: `${join(sandbox, "bin")}:${process.env.PATH}` },
+      stdio: "pipe",
     });
 
-    it("reaches Supabase from the main checkout", () => {
-      expect(() => runIn(clone)).toThrow();
-      expect(readFileSync(calls, "utf8")).toMatch(/^(supabase|npx) /);
-    });
-  },
-);
+  it("reaches Supabase only from a checkout with its own database", () => {
+    expect(() => runIn(worktree)).toThrow(/database of the main checkout/);
+    expect(existsSync(calls)).toBe(false);
+
+    giveSlot(worktree);
+    expect(() => runIn(worktree)).toThrow();
+    expect(readFileSync(calls, "utf8")).toMatch(/^(supabase|npx) /);
+  });
+
+  it("reaches Supabase from the main checkout", () => {
+    expect(() => runIn(clone)).toThrow();
+    expect(readFileSync(calls, "utf8")).toMatch(/^(supabase|npx) /);
+  });
+});

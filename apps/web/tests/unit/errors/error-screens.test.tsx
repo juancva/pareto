@@ -46,6 +46,7 @@ it("says that the service is unavailable when a guard refused the page for that"
   const redacted = Object.assign(new Error(RAW), { digest: "unavailable" });
   render(<AppErrorScreen error={redacted} retry={vi.fn()} />);
 
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Error");
   expect(screen.getByRole("alert")).toHaveTextContent("This service is unavailable");
   expect(screen.getByRole("alert")).not.toHaveTextContent("Reference");
   expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();

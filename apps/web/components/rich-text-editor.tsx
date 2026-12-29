@@ -1,7 +1,7 @@
 import dynamic from "next/dynamic";
 import { Skeleton } from "@/components/ui/skeleton";
 
-const RichTextSurface = dynamic(
+export const RichTextEditor = dynamic(
   () => import("@/components/rich-text/rich-text-surface").then((mod) => mod.RichTextSurface),
   {
     ssr: false,
@@ -21,15 +21,4 @@ function RichTextEditorSkeleton() {
       <Skeleton className="h-72 rounded-none rounded-b-md" />
     </div>
   );
-}
-
-type RichTextEditorProps = {
-  label: string;
-  content?: string;
-  onChange?: (html: string) => void;
-  placeholder?: string;
-};
-
-export function RichTextEditor({ content = "", ...props }: RichTextEditorProps) {
-  return <RichTextSurface content={content} {...props} />;
 }

@@ -10,10 +10,9 @@ import { ADMIN_ROUTES, ADMIN_SETTINGS_TAB_LABELS, type AdminSettingsTab } from "
 
 interface AdminSettingsTabsProps {
   activeTab: AdminSettingsTab;
-  initialAppName: string;
 }
 
-export function AdminSettingsTabs({ activeTab, initialAppName }: AdminSettingsTabsProps) {
+export function AdminSettingsTabs({ activeTab }: AdminSettingsTabsProps) {
   return (
     <RouteTabs
       aria-label="Admin settings"
@@ -22,7 +21,7 @@ export function AdminSettingsTabs({ activeTab, initialAppName }: AdminSettingsTa
       basePath={ADMIN_ROUTES.settings}
     >
       <TabsContent value="general" className="flex max-w-2xl flex-col gap-6">
-        <GeneralTabContent initialAppName={initialAppName} />
+        <GeneralTabContent />
         <SignInMethodsCard />
       </TabsContent>
 

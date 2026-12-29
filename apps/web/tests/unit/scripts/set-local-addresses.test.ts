@@ -96,14 +96,25 @@ describe.each(["E2E", "SUPABASE_INTEGRATION"])("with %s on", (flag) => {
     }
   });
 
-  it("takes the keys of its own running Supabase, and keeps the ones already set", () => {
-    const keys = { SUPABASE_PUBLISHABLE_KEY: "public", SUPABASE_SERVICE_ROLE_KEY: "secret" };
+  const keys = { SUPABASE_PUBLISHABLE_KEY: "public", SUPABASE_SERVICE_ROLE_KEY: "secret" };
+
+  it("takes the keys of its own running Supabase, and accepts the same ones", () => {
     const env = { [flag]: "1" };
     setLocalAddresses(env, clone);
     expect(env).toMatchObject(keys);
-
-    answerOfSupabase("exit 1");
     expect(() => setLocalAddresses(env, clone)).not.toThrow();
+  });
+
+  it.each(Object.keys(keys))("refuses the %s of another project, and shows no key", (name) => {
+    const start = () => setLocalAddresses({ [flag]: "1", ...keys, [name]: "hosted" }, clone);
+    expect(start).toThrow(`unset ${name}`);
+    expect(start).not.toThrow(/hosted|public|secret/);
+  });
+
+  it("asks Supabase even when the shell has both keys, except in CI", () => {
+    answerOfSupabase("exit 1");
+    expect(() => setLocalAddresses({ [flag]: "1", ...keys }, clone)).toThrow(/pnpm dev:start/);
+    expect(() => setLocalAddresses({ [flag]: "1", ...keys, CI: "true" }, clone)).not.toThrow();
   });
 
   it.each(["exit 1", "echo 'SECRET_KEY=\"secret\"'"])(

@@ -4,6 +4,7 @@ import { SERVER_READS } from "../../packages/hooks/src/reads/server-read-names.t
 import { ancestorsOf, isFunction, keyOf } from "./trace-values.mjs";
 
 const ROUTE_HANDLER = /^apps\/[^/]+\/(?:src\/)?app\/(?:.*\/)?route\.[jt]sx?$/;
+const FILE_WRITES = "packages/storage/src/file.ts";
 const REST_ADDRESS = /\brest\/v1\b/;
 
 const isUseServer = ({ directive }) => directive === "use server";
@@ -24,7 +25,8 @@ function problemWith(name, node, file) {
   if (SERVER_READS.includes(name)) return "serverRead";
   if (Object.hasOwn(READS, name)) return "read";
   if (GATES.includes(name)) return "gate";
-  return ROUTE_HANDLER.test(file) || isInsideWrite(node) ? undefined : "write";
+  const isWriteFile = ROUTE_HANDLER.test(file) || file === FILE_WRITES;
+  return isWriteFile || isInsideWrite(node) ? undefined : "write";
 }
 
 export function databaseCalls({ report, file, tracer }) {

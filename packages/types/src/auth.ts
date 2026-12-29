@@ -15,7 +15,5 @@ export interface UserProfile {
   theme_preference: ThemePreference;
   app_role: AppRole;
   is_active: boolean;
-  deactivated_at: string | null;
-  created_at: string;
   updated_at: string;
 }

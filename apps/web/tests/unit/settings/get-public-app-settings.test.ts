@@ -47,9 +47,9 @@ beforeEach(() => {
 import { FALLBACK_APP_NAME, getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
 
 const SAVED = [
-  { key: "app_name", value: "Acme", is_public: true },
-  { key: "support_email", value: "hello@pareto.dev", is_public: true },
-  { key: "auth_magic_link_enabled", value: false, is_public: true },
+  { key: "app_name", value: "Acme" },
+  { key: "support_email", value: "hello@pareto.dev" },
+  { key: "auth_magic_link_enabled", value: false },
 ];
 const DEFAULTS = {
   appName: FALLBACK_APP_NAME,
@@ -74,9 +74,9 @@ it.each([
   [
     "the saved values have the wrong type",
     [
-      { key: "app_name", value: { en: "Acme" }, is_public: true },
-      { key: "support_email", value: 42, is_public: true },
-      { key: "auth_magic_link_enabled", value: "off", is_public: true },
+      { key: "app_name", value: { en: "Acme" } },
+      { key: "support_email", value: 42 },
+      { key: "auth_magic_link_enabled", value: "off" },
     ],
   ],
 ])("shows the defaults when %s", async (_when, data) => {

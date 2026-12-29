@@ -25,18 +25,18 @@ Server code that uses the service role may also read one row by key to decide ac
 - **Filter soft-deleted rows in the `SELECT` policy**, so no caller can forget it.
 - **`NULL = anything` is `NULL`**, which denies, but it leaks through `OR` and negation. Make state and permission columns `NOT NULL`, or use `COALESCE(flag, false)`.
 - **Clients have no write policies here.** If you add one, each condition on `UPDATE` is also on `INSERT`, and the reverse. Without that parity, a user who lost access inserts the values that `UPDATE` refuses.
-- **Two policies that differ on purpose** say why in the database, with `COMMENT ON POLICY`, and a test proves the difference.
+- **Two policies that differ on purpose** say how in their names, or in a `COMMENT ON POLICY` when a name cannot, and a test proves the difference.
 
 ### Organizations
 
-- A table that belongs to an organization has an `organization_id` column, and its read policy is `organization_id IN (SELECT organization_id FROM public.my_memberships())`. In this form it runs once for each query. `organization-tables.integration.test.ts` fails when a policy does not use it.
+- A table that belongs to an organization has an `organization_id` column. If it needs a read policy, it is `organization_id IN (SELECT organization_id FROM public.my_memberships())`, which runs once for each query. `organization-tables.integration.test.ts` fails when a policy does not use it, or without forced row security.
 - `my_memberships()` is the only place that decides access, and it asks the database every time. Never decide with an organization in the token: two tabs would share it, and a removed role would last until the token renews. Do not write a second function, because it would miss what this one checks, such as a deactivated person.
 - Whatever changes an owner locks the organization before the profile, or two calls can deadlock. `update_member_role()` and `remove_organization_member()` lock it before they look for another active owner, so two owners who go at once cannot leave it without one. They refuse with `ORG01`, even when the owner is alone. To close an organization, delete its members first.
 - Retiring a Supabase login keeps the profile and the memberships, but an owner without an active login does not count as the other active owner. If a retirement leaves an organization without a usable owner, recover the login of the authorized owner before you change its memberships.
 
 ### Profiles and files
 
-- Nobody inserts into `profiles`: the signup trigger creates the row. A user reads only their own row. Other members come from `get_organization_members()`, which returns only the columns a colleague may see.
+- Nobody inserts into `profiles`: the signup trigger creates the row. Clients read it only through functions. Other members come from `get_organization_members()`, which returns only the columns a colleague may see.
 - Roles change only through `update_member_role()` and `update_user_app_role()`.
 - Nothing is stored in the `files` bucket without a `user_files` row, or the daily cleanup job deletes it after a day. A `CHECK` keeps that row inside the folder of its owner.
 - A folder in `avatars` is the id of its user. The same job deletes, after a day, each photo in such a folder that is not the current one of that user.
@@ -80,11 +80,11 @@ Keep published error codes stable, and give a new business outcome a `snake_case
 
 `getClaims()` trusts the token, so for up to an hour it does not see that the person was banned, deactivated or signed out. `getUser()` asks Supabase Auth.
 
-| Where                        | Use                                                                                                                              |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `proxy.ts`, and what to show | `getClaims()`                                                                                                                    |
-| Protected page               | `requireActiveUser()` or `requireRole()`, which read the profile from the database                                               |
-| Server Action                | `withAction` with a guard of `lib/auth/action-guards.ts`, which calls `getUser()` and reads the profile when the action needs it |
+| Where                        | Use                                                                                                                                                                                            |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `proxy.ts`, and what to show | `getClaims()`                                                                                                                                                                                  |
+| Protected page               | `requireActiveUser()` or `requireRole()`, which read the profile from the database                                                                                                             |
+| Server Action                | `withAction` with a guard of `lib/auth/action-guards.ts`, which calls `getUser()` and reads the profile when the action needs it. A [public action](backend-layers.md#server-actions) has none |
 
 Our database functions check the session, the ban and the deactivation by themselves. A call with the service role skips all of that, so the guard before it is the only check.
 

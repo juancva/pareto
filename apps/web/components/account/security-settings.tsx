@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { SecurityTabSkeleton } from "@/components/account/account-page-skeleton";
+import { SecurityTabSkeleton } from "@/components/account/account-skeletons";
 import { ChangeEmailDialog } from "@/components/account/change-email-dialog";
 import { ChangePasswordDialog } from "@/components/account/change-password-dialog";
 import { LoadedProfile } from "@/components/account/loaded-profile";

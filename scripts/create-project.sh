@@ -100,15 +100,7 @@ git -C "$PARETO_DIR" show HEAD:CLAUDE.md | awk '
 cat > "$TARGET_DIR/README.md" <<README
 # $PROJECT_NAME
 
-You need the Node version of \`.nvmrc\`, Docker running, \`jq\` for the tests, and the Supabase CLI (version 3 to deploy).
-
-\`\`\`bash
-corepack enable
-pnpm install
-pnpm dev:start
-\`\`\`
-
-- Test users and troubleshooting: [docs/operations-sop/local-setup.md](docs/operations-sop/local-setup.md)
+- Prerequisites, commands and test users: [docs/operations-sop/local-setup.md](docs/operations-sop/local-setup.md)
 - From new project to first deploy: [docs/fork-guide.md](docs/fork-guide.md)
 README
 
@@ -188,11 +180,10 @@ $MISSED"
 fi
 git commit -q -m "chore: initial setup from pareto"
 
-ISSUE_OPENED=false
 if $CREATE_GITHUB; then
   if ! gh repo create "$REPO" --private --source=. --push; then
     gh repo view "$REPO" >/dev/null 2>&1 &&
-      fail "The GitHub repo exists but is empty. Fix the error above, then in $TARGET_DIR run: git push -u origin main && git checkout -b dev && git push -u origin dev && bash scripts/open-first-deploy-issue.sh"
+      fail "The GitHub repo exists but is empty. Fix the error above, then in $TARGET_DIR run: git push -u origin main && git checkout -b dev && git push -u origin dev && bash scripts/setup-security.sh && bash scripts/open-first-deploy-issue.sh"
     fail "$TARGET_DIR has no GitHub repo. Fix the error above, delete that folder and run this script again."
   fi
   git checkout -q -b dev
@@ -202,14 +193,14 @@ if $CREATE_GITHUB; then
   else
     echo "Security setup pending. Run bash scripts/setup-security.sh with the project owner."
   fi
-  if bash scripts/open-first-deploy-issue.sh; then ISSUE_OPENED=true; fi
+  if ! bash scripts/open-first-deploy-issue.sh; then
+    echo "The issue \"Before the first deploy\" is not open. To open it:"
+    echo "  cd $TARGET_DIR && bash scripts/open-first-deploy-issue.sh"
+  fi
 else
   git checkout -q -b dev
-fi
-
-if ! $ISSUE_OPENED; then
-  echo "The issue \"Before the first deploy\" is not open. Once the project has its GitHub repo:"
-  echo "  cd $TARGET_DIR && bash scripts/open-first-deploy-issue.sh"
+  echo "The project has no GitHub repo. To publish it, protect it and open the issue \"Before the first deploy\":"
+  echo "  cd $TARGET_DIR && gh repo create $PROJECT_NAME --private --source=. && git push -u origin main && git push -u origin dev && bash scripts/setup-security.sh && bash scripts/open-first-deploy-issue.sh"
 fi
 
 echo ""

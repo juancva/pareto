@@ -69,8 +69,6 @@ const RAW_PROFILE = {
   theme_preference: "dark",
   app_role: "standard",
   is_active: true,
-  deactivated_at: null,
-  created_at: "2025-01-15T10:00:00Z",
   updated_at: "2025-03-01",
 };
 
@@ -140,8 +138,6 @@ describe("what a screen gets from a reply of the database", () => {
         },
       ],
       total: 42,
-      page: 2,
-      pageSize: 10,
       totalPages: 5,
     });
     expect(rpc).toHaveBeenCalledExactlyOnceWith("get_admin_users", {

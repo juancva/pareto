@@ -205,9 +205,7 @@ BEGIN
     v_people := ARRAY(
       SELECT p.id
       FROM public.profiles p
-      WHERE public.immutable_unaccent(p.first_name) ILIKE v_pattern
-         OR public.immutable_unaccent(p.last_name) ILIKE v_pattern
-         OR public.immutable_unaccent(p.email) ILIKE v_pattern
+      WHERE public.person_search_text(p.first_name, p.last_name, p.email) ILIKE v_pattern
     );
   ELSIF num_nonnulls(p_cursor, p_action, p_entity_type, p_date_from, p_date_to) = 0 THEN
     SELECT NULLIF(reltuples, -1)::int INTO v_total_count

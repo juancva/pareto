@@ -25,6 +25,7 @@ export default function LogoutPage() {
 
   return (
     <div className="flex min-h-svh items-center justify-center p-6">
+      <h1 className="sr-only">Sign out</h1>
       {problem ? (
         <ErrorState
           title="You may still be signed in"

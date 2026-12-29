@@ -25,31 +25,26 @@ A hosted project does not read these values from the file by itself. Check them 
 3. **Functions.** They send every email, check the code of a sign-up and store files. In each hosted Supabase project, with its own values:
 
    ```bash
-   HOOK_SECRET="v1,whsec_$(openssl rand -base64 32)"
+   SECRETS=$(mktemp) && cat > "$SECRETS" <<EOF
+   SEND_EMAIL_HOOK_SECRET="v1,whsec_$(openssl rand -base64 32)"
+   RESEND_API_KEY=
+   RESEND_FROM_EMAIL=no-reply@mail.yourapp.com
+   NEXT_PUBLIC_SITE_URL=
+   ALLOWED_ORIGINS=
+   EOF
+   "${EDITOR:-vi}" "$SECRETS"
+   ```
+
+   Fill the file in the editor, so that no secret stays in the history of the shell. The links in the emails are built from `NEXT_PUBLIC_SITE_URL`, the address of the app. `ALLOWED_ORIGINS` lists every origin whose browser calls the functions, separated by commas: scheme and host, no path, never `*`. Without it the functions that a browser calls do not start. No email value goes in Vercel.
+
+   Nothing is sent until you add a line that says who receives it. In Preview, `EMAIL_REDIRECT_TO=<your inbox>` sends every email there. In Production only, `ENV=production` sends each one to its real recipient. Then, in the same terminal:
+
+   ```bash
    supabase functions deploy --remote=<ref>
-   supabase secrets set --remote=<ref> \
-     SEND_EMAIL_HOOK_SECRET="$HOOK_SECRET" \
-     RESEND_API_KEY=<key> \
-     RESEND_FROM_EMAIL=no-reply@mail.yourapp.com \
-     NEXT_PUBLIC_SITE_URL=https://<address of the app> \
-     ALLOWED_ORIGINS=https://<address of the app>
+   supabase secrets set --env-file "$SECRETS" --remote=<ref>
    ```
 
-   The links in the emails are built from `NEXT_PUBLIC_SITE_URL`. `ALLOWED_ORIGINS` lists every origin whose browser calls the functions, separated by commas: scheme and host, no path, never `*`. The command replaces the whole list. Without it the functions that a browser calls do not start. No email value goes in Vercel.
-
-   Nothing is sent until you say who receives it. In Preview, every email goes to your inbox:
-
-   ```bash
-   supabase secrets set --remote=<preview-ref> EMAIL_REDIRECT_TO=<your inbox>
-   ```
-
-   In Production only, every email goes to its real recipient:
-
-   ```bash
-   supabase secrets set --remote=<production-ref> ENV=production
-   ```
-
-4. **Auth emails.** In the dashboard open Authentication, Hooks, Send Email, enter the URL of `send-email-hook` and the same secret. In macOS `pbcopy <<< "$HOOK_SECRET"` copies it without printing it. Turn on the "Email address changed" and "Password changed" security notifications too, or nobody is told when an account changes email or password: `config.toml` turns them on only for local.
+4. **Auth emails.** In the dashboard open Authentication, Hooks, Send Email, enter the URL of `send-email-hook` and the `SEND_EMAIL_HOOK_SECRET` of the file. Then delete the file: `rm "$SECRETS"`. Turn on the "Email address changed" and "Password changed" security notifications too, or nobody is told when an account changes email or password: `config.toml` turns them on only for local.
 
 5. **Check.** Reset the password of a real account. The mail arrives from your domain with your app name, and the link opens your app.
 

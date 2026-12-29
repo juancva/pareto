@@ -152,9 +152,11 @@ describe.skipIf(!RUN)("the read map (integration)", () => {
       ...READ_EXCEPTIONS,
       gates: READ_EXCEPTIONS.gates.filter((entry) => entry.function !== "my_memberships"),
     };
-    expect(() => buildReadMap(scanClientFunctions(), withoutMemberships)).toThrow(
-      "my_memberships: ",
-    );
+    const usedByPolicy = scanClientFunctions(`
+      create table public.projects (organization_id uuid);
+      create policy members on public.projects for select to authenticated
+        using (organization_id in (select organization_id from public.my_memberships()))`);
+    expect(() => buildReadMap(usedByPolicy, withoutMemberships)).toThrow("my_memberships: ");
   });
 
   it("fails when the function that resolves the session changes its signature", () => {

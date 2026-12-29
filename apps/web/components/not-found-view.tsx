@@ -9,7 +9,7 @@ type NotFoundViewProps = {
 
 export function NotFoundView({ backHref, backLabel }: NotFoundViewProps) {
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6">
+    <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4 p-6">
       <SearchX className="text-muted-foreground size-12" aria-hidden="true" />
       <div className="flex flex-col items-center gap-1 text-center">
         <h1 className="text-xl font-semibold">Page not found</h1>

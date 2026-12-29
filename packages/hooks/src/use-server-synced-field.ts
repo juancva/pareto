@@ -2,19 +2,16 @@
 
 import { useState } from "react";
 
-export function useServerSyncedField<T extends string | number | boolean | null>(
-  serverValue: T | undefined,
-  fallback: T,
-) {
-  const [draft, setDraft] = useState<{ value: T } | null>(null);
+export function useServerSyncedField(serverValue: string | null) {
+  const [draft, setDraft] = useState<{ value: string } | null>(null);
 
-  const current = serverValue ?? fallback;
+  const current = serverValue ?? "";
 
   return {
     value: draft ? draft.value : current,
     isDirty: draft !== null,
-    setValue: (value: T) => setDraft(value === current ? null : { value }),
-    markSaved: (saved: T) =>
+    setValue: (value: string) => setDraft(value === current ? null : { value }),
+    markSaved: (saved: string) =>
       setDraft((latest) => {
         const typed = latest ? latest.value : current;
         return typed === saved ? null : { value: typed };

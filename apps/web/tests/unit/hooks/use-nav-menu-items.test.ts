@@ -23,7 +23,7 @@ describe("useNavMenuItems section structure", () => {
     expect(sections[1]?.[0]?.danger).toBe(true);
   });
 
-  it("admin in portal: section[0] has [Admin Portal, Account] — no Portal (already there)", () => {
+  it("admin in portal: section[0] has [Admin portal, Account] — no Portal (already there)", () => {
     const sections = menuItems("/portal", "admin");
     const keys = sections[0]?.map((i) => i.key);
     expect(keys).toEqual(["admin-portal", "account"]);

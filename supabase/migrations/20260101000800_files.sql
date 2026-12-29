@@ -11,9 +11,6 @@ ON CONFLICT (id) DO UPDATE
   SET file_size_limit = EXCLUDED.file_size_limit,
       allowed_mime_types = EXCLUDED.allowed_mime_types;
 
-CREATE POLICY "Anyone can view app assets" ON storage.objects FOR SELECT
-  USING (bucket_id = 'app-assets');
-
 CREATE POLICY "User or admin can list avatars" ON storage.objects FOR SELECT TO authenticated
   USING (
     bucket_id = 'avatars'
@@ -294,5 +291,5 @@ BEGIN
   RETURN QUERY SELECT v_count;
 END;
 $$;
-COMMENT ON FUNCTION public.cleanup_orphan_user_files() IS 'Daily job: deletes the row of an upload that nobody confirmed in 24 hours, then asks the storage-remove-leftovers function to remove what get_leftover_uploads finds, because SQL cannot remove objects from storage.';
+COMMENT ON FUNCTION public.cleanup_orphan_user_files() IS 'Daily job: marks as deleted the row of an upload that nobody confirmed in 24 hours, which keeps its metadata, then asks the storage-remove-leftovers function to remove what get_leftover_uploads finds, because SQL cannot remove objects from storage.';
 GRANT EXECUTE ON FUNCTION public.cleanup_orphan_user_files() TO service_role;

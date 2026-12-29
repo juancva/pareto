@@ -43,12 +43,25 @@ function TimestampCell({ iso, activeNow }: { iso: string | null; activeNow?: boo
   );
 }
 
+function StatusBadge({ isActive }: { isActive: boolean }) {
+  return (
+    <Badge variant={getStatusBadgeVariant(isActive)} className="pointer-events-none">
+      {isActive ? "Active" : "Deactivated"}
+    </Badge>
+  );
+}
+
 const DATA_COLUMNS: ColumnDef<AdminUser>[] = [
   {
     id: "user",
     header: ({ column }) => <DataTableColumnHeader column={column} title="User" />,
     accessorFn: (row) => `${row.firstName} ${row.lastName}`,
-    cell: ({ row }) => <PersonCell person={row.original} />,
+    cell: ({ row: { original } }) => (
+      <PersonCell
+        person={original}
+        badgeBelowSm={!original.isActive && <StatusBadge isActive={false} />}
+      />
+    ),
   },
   {
     id: "role",
@@ -71,14 +84,7 @@ const DATA_COLUMNS: ColumnDef<AdminUser>[] = [
     header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
     accessorKey: "isActive",
     meta: { hideBelowSm: true },
-    cell: ({ row }) => {
-      const active = row.original.isActive;
-      return (
-        <Badge variant={getStatusBadgeVariant(active)} className="pointer-events-none">
-          {active ? "Active" : "Deactivated"}
-        </Badge>
-      );
-    },
+    cell: ({ row }) => <StatusBadge isActive={row.original.isActive} />,
   },
   {
     id: "last_active",

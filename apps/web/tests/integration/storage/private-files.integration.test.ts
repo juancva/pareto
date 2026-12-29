@@ -1,5 +1,3 @@
-// @vitest-environment node
-
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -38,6 +36,11 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     return { status: response.status, code: (await response.json()).error?.code };
   }
 
+  async function confirm(fileId: string, caller = owner) {
+    const { data, error } = await caller.rpc("confirm_user_file", { p_file_id: fileId });
+    return error ? error.code : data.confirmed && "confirmed";
+  }
+
   async function signUp(client: SupabaseClient) {
     const { data, error } = await client.auth.signUp({
       email: `private-files-${randomUUID()}@example.test`,
@@ -72,15 +75,11 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     await putObject(created.data, CONTENT);
 
     const unknownId = randomUUID();
-    const missing = await call("storage-confirm-file", { fileId: unknownId }, stranger);
-    expect(missing).toEqual({ status: 404, code: "not_found" });
-    expect(await call("storage-confirm-file", { fileId }, stranger)).toEqual(missing);
-    const confirmDirectly = (id: string) => stranger.rpc("confirm_user_file", { p_file_id: id });
-    const absent = await confirmDirectly(unknownId);
-    expect(absent.error?.code).toBe("P0002");
-    expect(await confirmDirectly(fileId)).toEqual(absent);
-    expect(await call("storage-confirm-file", { fileId })).toMatchObject({ status: 200 });
-    expect(await call("storage-confirm-file", { fileId })).toMatchObject({ status: 200 });
+    const missing = await confirm(unknownId, stranger);
+    expect(missing).toBe("P0002");
+    expect(await confirm(fileId, stranger)).toBe(missing);
+    expect(await confirm(fileId)).toBe("confirmed");
+    expect(await confirm(fileId)).toBe("confirmed");
 
     const row = await owner.from("user_files").select().eq("id", fileId).single();
     expect(row.data).toMatchObject({
@@ -99,14 +98,14 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
   });
 
   it("neither confirms nor hands over a file until storage holds what was announced", async () => {
-    const incomplete = { status: 409, code: "upload_incomplete" };
+    const INCOMPLETE = "55000";
     const missing = await call("storage-create-upload-url", UPLOAD);
-    expect(await call("storage-confirm-file", { fileId: missing.data.fileId })).toEqual(incomplete);
+    expect(await confirm(missing.data.fileId)).toBe(INCOMPLETE);
 
     const other = await call("storage-create-upload-url", UPLOAD);
     pathsToRemove.push(other.data.path);
     await putObject(other.data, `${CONTENT} and more`);
-    expect(await call("storage-confirm-file", { fileId: other.data.fileId })).toEqual(incomplete);
+    expect(await confirm(other.data.fileId)).toBe(INCOMPLETE);
     const read = await owner.storage.from("files").download(other.data.path);
     expect(read.error).not.toBeNull();
   });
@@ -116,11 +115,10 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     const { fileId, path } = created.data;
     pathsToRemove.push(path);
     await putObject(created.data, CONTENT);
-    const confirm = () => owner.rpc("confirm_user_file", { p_file_id: fileId });
 
-    const answers = await Promise.all([confirm(), confirm()]);
+    const answers = await Promise.all([confirm(fileId), confirm(fileId)]);
 
-    expect(answers.map(({ error }) => error)).toEqual([null, null]);
+    expect(answers).toEqual(["confirmed", "confirmed"]);
     const { data: row } = await owner.from("user_files").select().eq("id", fileId).single();
     expect(row).toMatchObject({ confirmed_at: expect.any(String), storage_path: path });
   });
@@ -204,9 +202,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
       await putObject(deleted.data, CONTENT);
 
       await putObject(kept.data, CONTENT);
-      expect(await call("storage-confirm-file", { fileId: kept.data.fileId })).toMatchObject({
-        status: 200,
-      });
+      expect(await confirm(kept.data.fileId)).toBe("confirmed");
       makeADayOld(ownerId);
 
       expect(await call("storage-remove-leftovers", {})).toEqual({
@@ -264,9 +260,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
       const document = created.data.path as string;
       await putObject(created.data, CONTENT);
       const { fileId } = created.data;
-      expect(await call("storage-confirm-file", { fileId }, leaving)).toMatchObject({
-        status: 200,
-      });
+      expect(await confirm(fileId, leaving)).toBe("confirmed");
 
       await deleteTestUser(service, leavingId);
       userIds.splice(userIds.indexOf(leavingId), 1);
@@ -326,7 +320,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     const { fileId, path } = created.data;
     pathsToRemove.push(path);
     await putObject(created.data, CONTENT);
-    expect(await call("storage-confirm-file", { fileId })).toMatchObject({ status: 200 });
+    expect(await confirm(fileId)).toBe("confirmed");
     const download = () => owner.storage.from("files").download(path);
     expect((await download()).error).toBeNull();
 
@@ -344,7 +338,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     const { fileId, path } = created.data;
     pathsToRemove.push(path);
     await putObject(created.data, CONTENT);
-    expect(await call("storage-confirm-file", { fileId })).toMatchObject({ status: 200 });
+    expect(await confirm(fileId)).toBe("confirmed");
     const readable = async () => ({
       rows: (await owner.from("user_files").select("id").eq("id", fileId)).data?.length,
       object: (await owner.storage.from("files").download(path)).data !== null,
@@ -359,7 +353,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
 
     const refused = { status: 403, code: "forbidden" };
     expect(await call("storage-create-upload-url", UPLOAD)).toEqual(refused);
-    expect(await call("storage-confirm-file", { fileId })).toEqual(refused);
+    expect(await confirm(fileId)).toBe("28000");
     expect(await call("storage-delete-file", { fileId })).toEqual(refused);
     expect(await readable()).toEqual({ rows: 0, object: false });
   });

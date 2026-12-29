@@ -27,15 +27,9 @@ describe("useHorizontalOverflow", () => {
     vi.restoreAllMocks();
   });
 
-  it("returns false when disabled", () => {
+  it("returns false when ref is null", () => {
     const ref = React.createRef<HTMLDivElement>();
-    const { result } = renderHook(() => useHorizontalOverflow(ref, false));
-    expect(result.current).toBe(false);
-  });
-
-  it("returns false when enabled but ref is null", () => {
-    const ref = React.createRef<HTMLDivElement>();
-    const { result } = renderHook(() => useHorizontalOverflow(ref, true));
+    const { result } = renderHook(() => useHorizontalOverflow(ref));
     expect(result.current).toBe(false);
   });
 
@@ -47,7 +41,7 @@ describe("useHorizontalOverflow", () => {
     Object.defineProperty(el, "scrollWidth", { value: 200, configurable: true });
 
     const ref = { current: el };
-    const { result } = renderHook(() => useHorizontalOverflow(ref, true));
+    const { result } = renderHook(() => useHorizontalOverflow(ref));
 
     expect(result.current).toBe(true);
 
@@ -66,7 +60,7 @@ describe("useHorizontalOverflow", () => {
     Object.defineProperty(el, "scrollWidth", { value: 105, configurable: true });
 
     const ref = { current: el };
-    const { result } = renderHook(() => useHorizontalOverflow(ref, true));
+    const { result } = renderHook(() => useHorizontalOverflow(ref));
 
     expect(result.current).toBe(false);
   });

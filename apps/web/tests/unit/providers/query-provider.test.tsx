@@ -9,7 +9,7 @@ const { auth, nav, mockRefresh, mockChannel, rpc, reportError } = vi.hoisted(() 
   const listeners = new Set<AuthListener>();
   const emit: AuthListener = (event, session) => listeners.forEach((hear) => hear(event, session));
   return {
-    auth: { listeners, emit, storedSession: null as Session },
+    auth: { listeners, emit, storedSession: null as Session, readError: null as Error | null },
     nav: { pathname: "/portal" },
     mockRefresh: vi.fn(),
     rpc: vi.fn(async (): Promise<object> => ({ data: null, error: null })),
@@ -29,7 +29,8 @@ vi.mock("@repo/db", async (importOriginal) => ({
     removeChannel: vi.fn(),
     rpc,
     auth: {
-      getSession: () => Promise.resolve({ data: { session: auth.storedSession }, error: null }),
+      getSession: () =>
+        Promise.resolve({ data: { session: auth.storedSession }, error: auth.readError }),
       onAuthStateChange: (listener: AuthListener) => {
         auth.listeners.add(listener);
         const unsubscribe = () => auth.listeners.delete(listener);
@@ -158,6 +159,7 @@ describe("QueryProvider when the account changes", () => {
     vi.clearAllMocks();
     auth.listeners.clear();
     auth.storedSession = null;
+    auth.readError = null;
     nav.pathname = "/portal";
   });
 
@@ -185,6 +187,15 @@ describe("QueryProvider when the account changes", () => {
 
     act(() => auth.emit("SIGNED_IN", session("carlos")));
     expect(mockReload).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["reports a session that could not be read", new Error("lock"), 1],
+    ["reports nothing for a visitor without a session", null, 0],
+  ])("%s", async (_what, readError, reports) => {
+    auth.readError = readError;
+    await act(async () => render(<QueryProvider>screen</QueryProvider>));
+    expect(reportError).toHaveBeenCalledTimes(reports);
   });
 
   it("does not reload on the first sign-in of the tab", () => {

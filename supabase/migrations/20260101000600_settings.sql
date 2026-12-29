@@ -12,7 +12,11 @@ CREATE TABLE public.app_settings (
   deleted_at  timestamptz,
   deleted_by  uuid        REFERENCES public.profiles(id) ON DELETE SET NULL,
   CONSTRAINT app_settings_value_matches_type CHECK (
-    value_type = 'json' OR jsonb_typeof(value) = CASE value_type WHEN 'integer' THEN 'number' ELSE value_type END
+    CASE value_type
+      WHEN 'json' THEN true
+      WHEN 'integer' THEN value::text ~ '^-?[0-9]+$'
+      ELSE jsonb_typeof(value) = value_type
+    END
   ),
   CONSTRAINT app_settings_app_name_length CHECK (key <> 'app_name' OR length(btrim(value #>> '{}')) BETWEEN 1 AND 100)
 );
@@ -40,10 +44,10 @@ VALUES
   ('email_welcome_enabled', 'true', 'Whether new users receive the welcome email.', 'boolean', false);
 
 CREATE FUNCTION public.get_public_app_settings()
-RETURNS TABLE(key text, value jsonb, description text, value_type text, is_public boolean)
+RETURNS TABLE(key text, value jsonb)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
-  SELECT a.key, a.value, a.description, a.value_type, a.is_public
+  SELECT a.key, a.value
   FROM public.app_settings a
   WHERE a.is_public = true
     AND a.deleted_at IS NULL
@@ -56,13 +60,11 @@ RETURNS TABLE(
   key text,
   value jsonb,
   description text,
-  value_type text,
-  is_public boolean,
   updated_at timestamptz
 )
 LANGUAGE sql STABLE SET search_path = ''
 AS $$
-  SELECT a.key, a.value, a.description, a.value_type, a.is_public, a.updated_at
+  SELECT a.key, a.value, a.description, a.updated_at
   FROM public.app_settings a
   WHERE a.deleted_at IS NULL
   ORDER BY a.key;
@@ -87,9 +89,7 @@ BEGIN
     RAISE EXCEPTION 'Setting not found' USING ERRCODE = 'P0002';
   END IF;
   IF v_before.updated_at IS DISTINCT FROM p_expected_updated_at THEN
-    RAISE EXCEPTION 'concurrent_modification'
-      USING ERRCODE = '40001',
-            DETAIL = json_build_object('current_updated_at', v_before.updated_at)::text;
+    RAISE EXCEPTION 'concurrent_modification' USING ERRCODE = '40001';
   END IF;
 
   UPDATE public.app_settings SET value = p_value WHERE id = v_before.id;

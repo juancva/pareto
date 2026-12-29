@@ -52,10 +52,10 @@ export function AuditLogPagedRows({ filterState }: { filterState: AuditLogFilter
               isFirstPage={pages.depth === 0}
               hasNext={data.hasMore && !isPlaceholderData}
               onPrevious={beforeChange(pages.goToPrevious)}
-              onNext={beforeChange(() => pages.goToNext(data))}
+              onNext={beforeChange(() => pages.goToNext(data.nextCursor))}
               onGoToFirst={beforeChange(pages.goToFirst)}
               currentCount={data.data.length}
-              totalCount={data.totalCount ?? pages.totalCount}
+              totalCount={data.totalCount}
               isTotalEstimated={!hasActiveFilters}
               pageSize={filters["page-size"]}
               onPageSizeChange={changePageSize}

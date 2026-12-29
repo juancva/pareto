@@ -81,6 +81,7 @@ export function LoginForm({
   if (notice && BLOCKING_REASONS.has(reason)) {
     return (
       <div className="flex flex-col gap-6">
+        <h1 className="sr-only">Login</h1>
         <BlockedNotice message={notice} supportEmail={supportEmail} />
       </div>
     );

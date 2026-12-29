@@ -18,20 +18,15 @@ const EDITABLE_ATTRIBUTES = {
 interface RichTextSurfaceProps {
   label: string;
   content: string;
-  onChange?: (html: string) => void;
-  placeholder?: string;
+  onChange: (html: string) => void;
+  placeholder: string;
 }
 
 function stopBrowserFromOpeningFile(event: DragEvent) {
   if (event.dataTransfer.files.length > 0) event.preventDefault();
 }
 
-export function RichTextSurface({
-  label,
-  content,
-  onChange,
-  placeholder = "",
-}: RichTextSurfaceProps) {
+export function RichTextSurface({ label, content, onChange, placeholder }: RichTextSurfaceProps) {
   const [extensions] = useState(() => createRichTextExtensions(placeholder));
   const [initialContent] = useState(content);
   const editorProps = useMemo(
@@ -43,7 +38,7 @@ export function RichTextSurface({
     content: initialContent,
     extensions,
     editorProps,
-    onUpdate: ({ editor }) => onChange?.(editor.isEmpty ? "" : editor.getHTML()),
+    onUpdate: ({ editor }) => onChange(editor.isEmpty ? "" : editor.getHTML()),
   });
   useEditorState({ editor, selector: ({ transactionNumber }) => transactionNumber });
 

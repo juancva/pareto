@@ -1,5 +1,3 @@
-// @vitest-environment node
-
 import { beforeAll, describe, expect, it } from "vitest";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { scanClientFunctions } from "@/tests/utils/scan-client-functions";
@@ -222,12 +220,12 @@ describe.skipIf(!RUN)("who hears about each change (integration)", () => {
   it("has a person for every App Role and Org Role of the database", () => {
     const missing = inViewerTest(
       `select probe.roles_without_person();
-       alter table public.profiles add constraint planted check (app_role <> 'auditor');
+       select probe.rewrite('app_roles', 'ARRAY[''admin'',', 'ARRAY[''auditor'', ''admin'',');
        select probe.roles_without_person();
        select probe.rewrite('org_roles_managed_by', 'ARRAY[''owner'',', 'ARRAY[''billing'', ''owner'',');
        select probe.roles_without_person()`,
       reads,
     );
-    expect(missing.split("\n")).toEqual(["{}", "{auditor}", "", "{auditor,billing}"]);
+    expect(missing.split("\n")).toEqual(["{}", "", "{auditor}", "", "{auditor,billing}"]);
   });
 });

@@ -36,42 +36,61 @@ if $alerts; then
   fi
 fi
 
-scans=()
 current=$(gh variable list --repo "$repo" --json name,value --jq '.[] | select(.name == "SECURITY_SCANS") | .value')
 case "$current" in
   "") ;;
   semgrep|gitleaks|"semgrep gitleaks") echo "Already selected: $current" ;;
   *) echo "Review existing SECURITY_SCANS before setup." >&2; exit 1 ;;
 esac
+
+selected=""
+choose_scanner() {
+  local scan="$1" github_alternative="$2" question="$3"
+  if [[ "$current" == *"$scan"* ]]; then
+    if [[ "$github_alternative" == active ]] &&
+      confirm "Remove $scan from Web CI? GitHub already does this check."; then return; fi
+  elif [[ "$github_alternative" != none ]] || ! confirm "$question"; then
+    return
+  fi
+  selected+="${selected:+ }$scan"
+}
+
+codeql=none
 if jq -e '.visibility == "public" or .security_and_analysis.advanced_security.status == "enabled" or .security_and_analysis.code_security.status == "enabled"' <<< "$info" >/dev/null; then
+  codeql=available
   if state=$(gh api "$api/code-scanning/default-setup" --jq .state); then
     echo "CodeQL default setup: $state"
-    if [[ "$state" == not-configured ]] &&
+    if [[ "$state" == configured ]]; then
+      codeql=active
+    elif [[ "$state" == not-configured ]] &&
       confirm "Enable default CodeQL? Only proceed if there is no custom CodeQL workflow."; then
       gh api -X PATCH "$api/code-scanning/default-setup" -f state=configured --silent
       echo "CodeQL requested. Verify the first analysis in GitHub."
     fi
   fi
-elif [[ "$current" == *semgrep* ]] || confirm "Use Semgrep CE in Web CI? Downloads registry rules, scans locally on the runner. Review findings before requiring CI."; then
-  scans+=(semgrep)
 fi
+choose_scanner semgrep "$codeql" "Use Semgrep CE in Web CI? Downloads registry rules, scans locally on the runner. Review findings before requiring CI."
 
+push_protection=none
 if jq -e '.security_and_analysis.secret_scanning_push_protection.status == "enabled"' <<< "$info" >/dev/null; then
+  push_protection=active
   echo "GitHub push protection enabled."
 elif jq -e '.visibility == "public" or .security_and_analysis.secret_scanning.status == "enabled"' <<< "$info" >/dev/null; then
+  push_protection=available
   if confirm "Enable GitHub secret scanning and push protection?"; then
     gh api -X PATCH "$api" --input - --jq '.security_and_analysis.secret_scanning_push_protection.status' <<'JSON'
 {"security_and_analysis":{"secret_scanning":{"status":"enabled"},"secret_scanning_push_protection":{"status":"enabled"}}}
 JSON
   fi
-elif [[ "$current" == *gitleaks* ]] || confirm "Use Gitleaks CLI in Web CI? It detects secrets after push. Run it locally before committing too."; then
-  scans+=(gitleaks)
 fi
+choose_scanner gitleaks "$push_protection" "Use Gitleaks CLI in Web CI? It detects secrets after push. Run it locally before committing too."
 
-if (( ${#scans[@]} )) && [[ "${scans[*]}" != "$current" ]]; then
-  if confirm "Set Web CI scanners on $repo to ${scans[*]}?"; then
-    gh variable set SECURITY_SCANS --repo "$repo" --body "${scans[*]}"
-    [[ $(gh variable get SECURITY_SCANS --repo "$repo") == "${scans[*]}" ]] ||
+if [[ "$selected" != "$current" ]] && confirm "Set Web CI scanners on $repo to ${selected:-none}?"; then
+  if [[ -z "$selected" ]]; then
+    gh variable delete SECURITY_SCANS --repo "$repo"
+  else
+    gh variable set SECURITY_SCANS --repo "$repo" --body "$selected"
+    [[ $(gh variable get SECURITY_SCANS --repo "$repo") == "$selected" ]] ||
       { echo "Could not verify selected scanners." >&2; exit 1; }
   fi
 fi

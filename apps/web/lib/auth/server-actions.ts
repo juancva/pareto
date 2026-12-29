@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail, actionOk, type ActionResult } from "@/lib/actions/types";
-import { requireActiveUserAction, requireAuthAction } from "@/lib/auth/action-guards";
+import { requireActiveUserAction } from "@/lib/auth/action-guards";
 import { recordShownConsent } from "@/lib/auth/record-consent";
 import { failAction } from "@/lib/errors/fail-action";
 import { readCurrentDocuments, versionsOf } from "@/lib/legal/published-documents";
@@ -32,14 +32,4 @@ export async function recordConsent(shownVersions: unknown) {
       return failure && actionFail(failure);
     },
   );
-}
-
-export async function closeOtherSessions() {
-  return withAction("auth.close_other_sessions", requireAuthAction, async ({ supabase }) => {
-    const { error } = await supabase.auth.signOut({ scope: "others" });
-    if (error) {
-      throw new Error(`Other sessions stayed open after an email change: ${error.message}`);
-    }
-    return null;
-  });
 }

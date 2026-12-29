@@ -5,7 +5,7 @@ A Next.js and Supabase template to fork. It covers the features that most web ap
 ## What you get
 
 - **Sign in.** Email and password, magic link and OAuth; password reset, email change, and an account page with avatar and appearance.
-- **Organizations and roles.** A user can belong to several, with one role in each; whoever has never been in one gets their own on the first visit. App roles (`admin`, `standard`) and organization roles (`owner`, `admin`, `member`). Row Level Security isolates each organization in the database.
+- **Organizations and roles.** A user can belong to several, with one role in each; whoever has never been in one gets their own on the first visit. App roles (`admin`, `standard`) and organization roles (`owner`, `admin`, `member`). The database isolates each organization.
 - **Admin area.** Users, audit logs, app settings and legal pages.
 - **Email.** Branded auth and welcome emails through Resend, captured locally with Mailpit.
 - **Logs.** System, audit and email logs in the database. PostHog is optional.
@@ -17,15 +17,7 @@ Not included: payments, AI features, in-app notifications and mobile apps.
 
 ## Run it
 
-You need the Node version of `.nvmrc`, Docker running, `jq` and the Supabase CLI (version 3 to deploy).
-
-```bash
-corepack enable
-pnpm install
-pnpm dev:start    # Supabase and Next.js; it prints the address
-```
-
-Test users and troubleshooting: [docs/operations-sop/local-setup.md](docs/operations-sop/local-setup.md).
+Prerequisites, commands and test users: [docs/operations-sop/local-setup.md](docs/operations-sop/local-setup.md).
 
 ## Start a project from it
 

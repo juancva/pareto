@@ -2,28 +2,20 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const {
-  mockRpc,
-  mockUserRpc,
-  mockGetUser,
-  mockSignOut,
-  mockHeaders,
-  mockLogError,
-  mockReadLegalPage,
-} = vi.hoisted(() => ({
-  mockSignOut: vi.fn(),
-  mockRpc: vi.fn(),
-  mockUserRpc: vi.fn(),
-  mockGetUser: vi.fn(),
-  mockHeaders: vi.fn(),
-  mockLogError: vi.fn(),
-  mockReadLegalPage: vi.fn(),
-}));
+const { mockRpc, mockUserRpc, mockGetUser, mockHeaders, mockLogError, mockReadLegalPage } =
+  vi.hoisted(() => ({
+    mockRpc: vi.fn(),
+    mockUserRpc: vi.fn(),
+    mockGetUser: vi.fn(),
+    mockHeaders: vi.fn(),
+    mockLogError: vi.fn(),
+    mockReadLegalPage: vi.fn(),
+  }));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
     rpc: mockUserRpc,
-    auth: { getUser: mockGetUser, signOut: mockSignOut },
+    auth: { getUser: mockGetUser },
   }),
 }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceClient: () => ({ rpc: mockRpc }) }));
@@ -40,8 +32,7 @@ vi.mock("@/lib/logging", () => ({
   logError: mockLogError,
 }));
 
-import { closeOtherSessions, recordConsent } from "@/lib/auth/server-actions";
-import { AuthApiError } from "@supabase/supabase-js";
+import { recordConsent } from "@/lib/auth/server-actions";
 import { RAW_PROFILE } from "../../utils/raw-profile";
 
 function makeHeaders(overrides: Record<string, string> = {}) {
@@ -178,34 +169,6 @@ describe("recordConsent", () => {
     expect(mockRpc).toHaveBeenCalledWith(
       "record_consent",
       expect.objectContaining({ p_user_agent: "A".repeat(512) }),
-    );
-  });
-});
-
-describe("closeOtherSessions", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockGetUser.mockResolvedValue({ data: { user: { id: "user-123" } }, error: null });
-  });
-
-  it("closes every session but this one", async () => {
-    mockSignOut.mockResolvedValue({ error: null });
-    expect(await closeOtherSessions()).toEqual({ data: null, error: null });
-    expect(mockSignOut).toHaveBeenCalledExactlyOnceWith({ scope: "others" });
-    expect(mockLogError).not.toHaveBeenCalled();
-  });
-
-  it("alerts when Supabase refuses to close them", async () => {
-    mockSignOut.mockResolvedValue({
-      error: new AuthApiError("raw", 429, "over_request_rate_limit"),
-    });
-    const { error } = await closeOtherSessions();
-    expect(error).toEqual({ code: "unexpected", reference: expect.any(String) });
-    expect(mockLogError).toHaveBeenCalledExactlyOnceWith(
-      "action.auth.close_other_sessions",
-      "Other sessions stayed open after an email change: raw",
-      expect.objectContaining({ reference: error?.reference }),
-      { alert: true },
     );
   });
 });

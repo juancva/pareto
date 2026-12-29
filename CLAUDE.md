@@ -33,7 +33,7 @@ An RPC returns flat snake_case, in the offset or cursor shape. An Edge Function 
 
 ```bash
 pnpm dev:start         # Supabase + Next.js, with the right ports and env
-pnpm typecheck && pnpm lint && pnpm test
+pnpm typecheck && pnpm lint && pnpm test && pnpm test:functions
 pnpm depcruise:check   # import cycles and package boundaries
 pnpm knip              # unused files, exports and dependencies
 ```
@@ -44,7 +44,7 @@ Which suite gates what: [testing-tooling.md](docs/standards/testing-tooling.md).
 
 `feat/*` merges into `dev`; `dev` reaches `main` only through a pull request, squash-merged when Web CI is green on that commit; then merge `main` back into `dev`. Never commit to `main`. There is no staging branch.
 
-A branch is ready for `dev` when typecheck, lint and tests pass and the review findings that matter are fixed. One commit per task of the plan.
+A branch is ready for `dev` when typecheck, lint and both test commands pass and the review findings that matter are fixed. One commit per task of the plan.
 
 ## Conventions
 

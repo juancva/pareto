@@ -24,6 +24,8 @@ const updateAppSettingSchema = z.discriminatedUnion("key", [
   }),
 ]);
 
+export type AppSettingUpdate = z.input<typeof updateAppSettingSchema>;
+
 export async function updateAppSettingAction(raw: unknown) {
   return withAction("app-settings.update", requireAdminAction, async ({ supabase }) => {
     const parsed = updateAppSettingSchema.safeParse(raw);

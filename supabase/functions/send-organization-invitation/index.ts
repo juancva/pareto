@@ -32,9 +32,23 @@ function isInvitation(data: unknown): data is Invitation {
   );
 }
 
-async function sendInvitation({ email, code, organization_name }: Invitation, invitedBy: string) {
+async function prepareEmail() {
   const { dashboardUrl, ...brand } = await getBrand();
-  const acceptUrl = new URL("/invitation", dashboardUrl);
+  return {
+    brand,
+    invitationUrl: new URL("/invitation", dashboardUrl),
+    from: buildFrom(brand.appName, Deno.env.get("RESEND_FROM_EMAIL") ?? ""),
+  };
+}
+
+type PreparedEmail = Awaited<ReturnType<typeof prepareEmail>>;
+
+async function sendInvitation(
+  { brand, invitationUrl, from }: PreparedEmail,
+  { email, code, organization_name }: Invitation,
+  invitedBy: string,
+) {
+  const acceptUrl = new URL(invitationUrl);
   acceptUrl.searchParams.set("token", code);
   const element = React.createElement(InvitationEmail, {
     ...brand,
@@ -48,7 +62,7 @@ async function sendInvitation({ email, code, organization_name }: Invitation, in
     subject: invitationSubject(brand.appName),
     html: await render(element),
     text: await render(element, { plainText: true }),
-    from: buildFrom(brand.appName, Deno.env.get("RESEND_FROM_EMAIL") ?? ""),
+    from,
     template: "organization_invitation",
   });
 }
@@ -76,6 +90,7 @@ async function invite(call: UserCall): Promise<Response> {
   const organizationId = await findOrganization(call, organization_id);
   if (!organizationId) return fail("42501", "Access denied", 403);
 
+  const prepared = await prepareEmail();
   const { data, error } = await supabase.rpc("invite_to_organization", {
     p_org_id: organizationId,
     p_email: email,
@@ -95,7 +110,7 @@ async function invite(call: UserCall): Promise<Response> {
 
   if (!isInvitation(data)) throw new Error("invite_to_organization answered without an invitation");
 
-  const sent = await sendInvitation(data, confirmedEmail);
+  const sent = await sendInvitation(prepared, data, confirmedEmail);
   if (sent.error) {
     trackError("the invitation email was not sent", { user_id: userId, code: sent.error.code });
     return fail("send_failed", sent.error.message, 502);

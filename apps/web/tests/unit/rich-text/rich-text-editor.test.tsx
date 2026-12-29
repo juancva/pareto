@@ -49,7 +49,12 @@ async function renderEditor(content: string) {
   const onChange = vi.fn<(html: string) => void>();
   render(
     <TooltipProvider>
-      <RichTextEditor label="Terms of Service" content={content} onChange={onChange} />
+      <RichTextEditor
+        label="Terms of Service"
+        content={content}
+        onChange={onChange}
+        placeholder=""
+      />
     </TooltipProvider>,
   );
   const textbox = await screen.findByRole(
@@ -211,7 +216,12 @@ describe("RichTextEditor", () => {
     const onChange = vi.fn();
     render(
       <TooltipProvider>
-        <RichTextEditor label="Terms of Service" content="<p>Saved text</p>" onChange={onChange} />
+        <RichTextEditor
+          label="Terms of Service"
+          content="<p>Saved text</p>"
+          onChange={onChange}
+          placeholder=""
+        />
       </TooltipProvider>,
     );
     const textbox = await screen.findByRole("textbox", {}, { timeout: 10_000 });

@@ -11,7 +11,6 @@ const approvedComments = {
   "apps/web/lib/supabase/proxy.ts": 1,
   "apps/web/lib/supabase/server.ts": 1,
   "apps/web/next.config.ts": 1,
-  "supabase/functions/send-email-hook/index.ts": 1,
 };
 
 const tailwindPalette =

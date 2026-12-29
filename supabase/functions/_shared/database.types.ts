@@ -769,6 +769,7 @@ export type Database = {
         Returns: Json;
       };
       answer_my_invitation: { Args: { p_accept: boolean; p_code: string }; Returns: string };
+      app_roles: { Args: Record<PropertyKey, never>; Returns: string[] };
       assert_internal_role: { Args: { p_allow_direct?: boolean }; Returns: undefined };
       assert_profile_fields: {
         Args: {
@@ -843,11 +844,9 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: {
           description: string;
-          is_public: boolean;
           key: string;
           updated_at: string;
           value: Json;
-          value_type: string;
         }[];
       };
       get_leftover_uploads: {
@@ -871,11 +870,8 @@ export type Database = {
       get_public_app_settings: {
         Args: Record<PropertyKey, never>;
         Returns: {
-          description: string;
-          is_public: boolean;
           key: string;
           value: Json;
-          value_type: string;
         }[];
       };
       get_supabase_login_subject: { Args: { p_user_id: string }; Returns: string };
@@ -965,6 +961,10 @@ export type Database = {
       };
       open_my_organization: { Args: { p_last_visited?: string }; Returns: string };
       org_roles_managed_by: { Args: { p_org_role: string }; Returns: string[] };
+      person_search_text: {
+        Args: { p_email: string; p_first_name: string; p_last_name: string };
+        Returns: string;
+      };
       purge_email_events: { Args: Record<PropertyKey, never>; Returns: number };
       purge_email_logs: { Args: Record<PropertyKey, never>; Returns: number };
       purge_organization_invitations: { Args: Record<PropertyKey, never>; Returns: number };

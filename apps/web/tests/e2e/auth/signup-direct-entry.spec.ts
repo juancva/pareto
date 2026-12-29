@@ -16,7 +16,7 @@ import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
 import { serviceClient } from "@/tests/utils/suite-clients";
 
-const RUN = requireSuiteEnv("E2E");
+const RUN = requireSuiteEnv("E2E") && process.env.E2E_CONFIRMATIONS !== "1";
 const APP_URL = suiteAddress("APP_URL");
 
 const E2E_TEST_TIMEOUT_MS = 90_000;

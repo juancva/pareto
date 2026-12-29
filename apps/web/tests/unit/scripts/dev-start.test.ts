@@ -50,10 +50,11 @@ const git = (...args: string[]) =>
     stdio: "pipe",
   });
 
-function setup(config: string) {
-  write(`project/${CONFIG}`, config);
+function setup(config: string, folder = "project") {
+  project = join(sandbox, folder);
+  write(`${folder}/${CONFIG}`, config);
   for (const file of ["supabase/functions/.env.example", "apps/web/.env.example"]) {
-    write(`project/${file}`, envExampleWith(readCheckout(file), TEMPLATE_PORTS));
+    write(`${folder}/${file}`, envExampleWith(readCheckout(file), TEMPLATE_PORTS));
   }
   for (const file of ["scripts/dev-start.sh", "scripts/local-ports.sh"]) {
     mkdirSync(dirname(join(project, file)), { recursive: true });
@@ -62,6 +63,11 @@ function setup(config: string) {
   git("init", "-q");
   git("add", ".");
   git("commit", "-q", "-m", "config");
+}
+
+function setupWorktree(config: string) {
+  setup(config, "main");
+  project = addWorktree("project");
 }
 
 function devStartOptions(slot?: number, cwd = project) {
@@ -103,7 +109,6 @@ const slotOf = (checkout: string) =>
 
 beforeEach(() => {
   sandbox = mkdtempSync(join(tmpdir(), "dev-start-"));
-  project = join(sandbox, "project");
   const stubs = {
     curl: "echo 401",
     docker:
@@ -114,7 +119,10 @@ beforeEach(() => {
   for (const [command, body] of Object.entries(stubs)) stub(command, body);
 });
 
-afterEach(() => rmSync(sandbox, { recursive: true, force: true }));
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(sandbox, { recursive: true, force: true });
+});
 
 describe("dev-start.sh", () => {
   describe.each([
@@ -122,7 +130,7 @@ describe("dev-start.sh", () => {
     ["a fork", FORK],
   ])("in %s", (_name, base) => {
     it("moves every port of a worktree, the email hook and the app address included", () => {
-      setup(configWith(checkoutConfig, base) + REMOTES);
+      setupWorktree(configWith(checkoutConfig, base) + REMOTES);
       const output = devStart(2);
 
       const shifted = { api: base.api + 20, inspector: base.inspector + 20, app: base.app + 2 };
@@ -141,7 +149,7 @@ describe("dev-start.sh", () => {
     });
 
     it.each([0, 2])("gives the env files the app address in slot %i", (slot) => {
-      setup(configWith(checkoutConfig, base));
+      (slot === 0 ? setup : setupWorktree)(configWith(checkoutConfig, base));
       devStart(slot);
       const address = `http://localhost:${base.app + slot}`;
       expect(read(FUNCTIONS_ENV)).toContain(`\nNEXT_PUBLIC_SITE_URL=${address}\n`);
@@ -165,16 +173,34 @@ describe("dev-start.sh", () => {
       expect(() => devStart(0)).toThrow(/Supabase did not give its keys/);
     });
 
+    it("starts Next with the local Supabase, whatever the shell exports", () => {
+      setup(configWith(checkoutConfig, FORK));
+      const names = [
+        "NEXT_PUBLIC_SUPABASE_URL",
+        "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+        "SUPABASE_SERVICE_ROLE_KEY",
+      ];
+      for (const name of names) vi.stubEnv(name, "hosted");
+      stub(
+        "pnpm",
+        `if [ "$1" = --filter ]; then echo "next: ${names.map((name) => `$${name}`).join(" ")}"
+else printf "PUBLISHABLE_KEY=a\\nSECRET_KEY=b\\n"; fi`,
+      );
+      expect(devStart()).toContain(`next: http://127.0.0.1:${FORK.api} a b\n`);
+    });
+
     it("gives the slot to a project_id with a comment after it", () => {
       const commented = (id: string) => `project_id = "${id}" # a "name" of ours`;
-      setup(configWith(checkoutConfig, FORK).replace('project_id = "pareto"', commented("pareto")));
+      setupWorktree(
+        configWith(checkoutConfig, FORK).replace('project_id = "pareto"', commented("pareto")),
+      );
       stub("supabase", "");
       devStart(2);
       expect(read(CONFIG)).toContain(`\n${commented("pareto-2")}\n`);
     });
 
     it("does not move the config twice", () => {
-      setup(configWith(checkoutConfig, FORK));
+      setupWorktree(configWith(checkoutConfig, FORK));
       devStart(2);
       const once = read(CONFIG);
       devStart(2);
@@ -182,7 +208,7 @@ describe("dev-start.sh", () => {
     });
 
     it("keeps the addresses a developer chose", () => {
-      setup(configWith(checkoutConfig, FORK));
+      setupWorktree(configWith(checkoutConfig, FORK));
       const chosen =
         "NEXT_PUBLIC_SITE_URL=https://demo.example.com\n" +
         "ALLOWED_ORIGINS=http://localhost:9000,https://demo.example.com\n";
@@ -192,7 +218,7 @@ describe("dev-start.sh", () => {
     });
 
     it("sets the function env API address, and keeps the one a developer chose", () => {
-      setup(configWith(checkoutConfig, FORK));
+      setupWorktree(configWith(checkoutConfig, FORK));
       const phone = "LOCAL_API_URL=http://192.168.1.20:54321\n";
       write(`project/${FUNCTIONS_ENV}`, phone);
       devStart(2);
@@ -207,7 +233,7 @@ describe("dev-start.sh", () => {
       const smtp = '\n[auth.email.smtp]\nhost = "smtp.example.com"\nport = 587\n';
       const extra = (offset: number) =>
         `\n[new_service]\npop3_port = ${FORK.api + 5 + offset}\nport = ${FORK.api + 7 + offset}\n`;
-      setup(configWith(checkoutConfig, FORK) + smtp + extra(0));
+      setupWorktree(configWith(checkoutConfig, FORK) + smtp + extra(0));
       devStart(2);
       expect(read(CONFIG)).toContain(smtp + extra(20));
     });
@@ -221,7 +247,7 @@ describe("dev-start.sh", () => {
         'project_id = "pareto-2"',
       ],
     ])("stops on a worktree config where the old script %s", (_what, ports, before, after) => {
-      setup(configWith(checkoutConfig, ports));
+      setupWorktree(configWith(checkoutConfig, ports));
       const marked = `${MARKER}\n${read(CONFIG)}`.replace(before, after);
       write(`project/${CONFIG}`, marked);
       expect(() => devStart(2)).toThrow(/git checkout supabase\/config\.toml/);
@@ -316,6 +342,15 @@ describe("dev-start.sh when several checkouts start", () => {
     expect(readFileSync(join(worktree, CONFIG), "utf8")).toBe(config);
     expect(existsSync(join(sandbox, "docker-was-called"))).toBe(false);
     expect(existsSync(join(project, LOCK))).toBe(false);
+  });
+
+  it("refuses any other slot in the main checkout, where it would hide the config from git", () => {
+    setup(config);
+    expect(() => devStart(2)).toThrow(/slot 2.*linked worktree/i);
+    expect(read(CONFIG)).toBe(config);
+
+    write(`project/${CONFIG}`, `${MARKER}\n${config}`);
+    expect(() => devStart()).toThrow(/git checkout supabase\/config\.toml/);
   });
 
   it("skips a slot that kept the data of a removed worktree, and takes it only when forced", () => {
@@ -432,16 +467,20 @@ case "$*" in "volume ls "*) echo supabase_db_pareto-${slot} ;; esac`,
     expect(() => devStart(5, worktree)).toThrow(/SUPABASE_WORKTREE_SLOT=5 pnpm dev:start/);
   });
 
-  it("offers only slots 1-9 when a port is busy", () => {
+  it("says how to move a worktree, and never the main checkout, when a port is busy", () => {
     setup(config);
     const worktree = addWorktree("busy");
+    const anotherSlot =
+      /SUPABASE_WORKTREE_SLOT=N pnpm dev:start[^]*git checkout supabase\/config\.toml/;
     const portIsBusy = (port: number) =>
       stub("lsof", `case "$*" in *-ti:${port}*) echo 1; exit 0 ;; *cwd*) exit 0 ;; esac; exit 1`);
     portIsBusy(FORK.app + 2);
-    expect(() => devStart(2, worktree)).toThrow(/use a free slot \(1-9\)/);
+    expect(() => devStart(2, worktree)).toThrow(anotherSlot);
+    portIsBusy(FORK.app);
+    expect(() => devStart()).toThrow(/in use by another project(?![^]*SUPABASE_WORKTREE_SLOT)/);
     stub("docker", "");
     portIsBusy(FORK.api + 20);
-    expect(() => devStart(2, worktree)).toThrow(/use a free slot \(1-9\)/);
+    expect(() => devStart(2, worktree)).toThrow(anotherSlot);
   });
 
   it("stops only its own server, never the one that took the port next", () => {

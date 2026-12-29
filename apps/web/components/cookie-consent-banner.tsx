@@ -12,6 +12,7 @@ import {
 } from "@/lib/consent";
 import { keepFocusOnPress } from "@/lib/keep-focus-on-press";
 import { LEGAL_PAGES, legalPath } from "@/lib/legal/legal-pages";
+import { readPostHogConfig } from "@/lib/observability/posthog-config";
 
 type OpenChoice = { openedFrom: HTMLElement | null };
 
@@ -50,7 +51,7 @@ function useConsentChoice() {
 
 export function CookieConsentBanner() {
   const { isOpen, regionRef } = useConsentChoice();
-  if (!isOpen) return null;
+  if (!isOpen || !readPostHogConfig()) return null;
 
   return (
     <div

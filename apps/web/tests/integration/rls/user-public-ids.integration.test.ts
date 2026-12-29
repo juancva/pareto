@@ -1,5 +1,3 @@
-// @vitest-environment node
-
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -91,14 +89,12 @@ describe.skipIf(!RUN)("who finds a person by ID (integration)", () => {
     expect(await found(email.slice(0, 30))).toEqual([id]);
   });
 
-  it("refuses everyone else, who learn nothing from the table either", async () => {
+  it("refuses everyone else", async () => {
     const visitor = visitorClient();
     const others = { visitor, ...people } as Record<string, unknown>;
     for (const name of ["visitor", "standard", "formerAdmin", "inactiveAdmin"]) {
       const client = name === "visitor" ? visitor : (others[name] as TestPerson).client;
       expect((await search(client, targetPublicId)).error?.code).toBe("42501");
-      const { data } = await client.from("profiles").select("id").eq("public_id", targetPublicId);
-      expect(data ?? []).toEqual([]);
     }
   });
 

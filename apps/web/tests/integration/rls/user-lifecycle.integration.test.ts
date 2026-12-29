@@ -1,5 +1,3 @@
-// @vitest-environment node
-
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient } from "@supabase/supabase-js";
@@ -185,12 +183,6 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
     expect(error?.message).toMatch(/profiles_active_state_agrees/);
   });
 
-  it("hides a colleague's profile row but keeps your own", async () => {
-    const { data, error } = await first.client.from("profiles").select("id");
-    expect(error).toBeNull();
-    expect(data).toEqual([{ id: first.id }]);
-  });
-
   it("keeps an owner when two owners demote each other at the same time", async () => {
     const demote = (caller: TestPerson, target: TestPerson) =>
       caller.client.rpc("update_member_role", {
@@ -242,16 +234,15 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
       expect(await isActive(owner)).toBe(true);
     });
 
-    it("refuses to delete its only owner", async () => {
-      expect((await service.from("profiles").delete().eq("id", owner.id)).error).not.toBeNull();
-      expect(await isActive(owner)).toBe(true);
-    });
-
     it("refuses to delete its only owner while a deactivated member could come back", async () => {
       expect((await deactivate(member)).error).toBeNull();
-      expect((await service.from("profiles").delete().eq("id", owner.id)).error).not.toBeNull();
+      expect((await service.from("profiles").delete().eq("id", owner.id)).error).toMatchObject(
+        refusal,
+      );
       expect((await deactivate(owner)).error).toBeNull();
-      expect((await service.from("profiles").delete().eq("id", owner.id)).error).not.toBeNull();
+      expect((await service.from("profiles").delete().eq("id", owner.id)).error).toMatchObject(
+        refusal,
+      );
       await setProfile(owner, { is_active: true, deactivated_at: null });
       await setProfile(member, { is_active: true, deactivated_at: null });
     });

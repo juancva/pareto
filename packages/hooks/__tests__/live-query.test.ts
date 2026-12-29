@@ -27,6 +27,12 @@ it("takes the name of a read and refuses a gate and a write, by type", () => {
       read: "get_app_settings",
       toData: (reply) => expectTypeOf(reply).not.toBeAny(),
     }),
+    // @ts-expect-error an invitation needs its code
+    factory.liveQueryOptions(typed, {
+      ...common,
+      read: "get_my_invitation",
+      toData: () => null,
+    }),
     factory.liveQueryOptions(typed, {
       ...common,
       // @ts-expect-error a gate is not a read

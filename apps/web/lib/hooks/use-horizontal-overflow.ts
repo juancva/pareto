@@ -4,17 +4,10 @@ import { type RefObject, useLayoutEffect, useState } from "react";
 
 const OVERFLOW_THRESHOLD_PX = 8;
 
-export function useHorizontalOverflow(
-  ref: RefObject<HTMLElement | null>,
-  enabled: boolean,
-): boolean {
+export function useHorizontalOverflow(ref: RefObject<HTMLElement | null>): boolean {
   const [overflow, setOverflow] = useState(false);
 
   useLayoutEffect(() => {
-    if (!enabled) {
-      return;
-    }
-
     const el = ref.current;
     if (!el) {
       return;
@@ -36,12 +29,7 @@ export function useHorizontalOverflow(
     return () => {
       ro.disconnect();
     };
-    // oxlint-disable-next-line react/exhaustive-deps -- ref identity is stable
-  }, [enabled]);
-
-  if (!enabled) {
-    return false;
-  }
+  }, [ref]);
 
   return overflow;
 }

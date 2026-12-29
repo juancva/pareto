@@ -110,6 +110,10 @@ ${CLIENT}export const useSave = () => useMutation({ mutationFn: async () => ${WR
     path: "apps/web/app/api/save/route.ts",
     code: `${CLIENT}export const POST = () => ${WRITE};`,
   },
+  {
+    path: "packages/storage/src/file.ts",
+    code: `${CLIENT}export const uploadFile = () => ${WRITE};`,
+  },
 ];
 
 const callers = {

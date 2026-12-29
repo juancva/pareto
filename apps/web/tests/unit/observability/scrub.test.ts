@@ -1,9 +1,12 @@
 // @vitest-environment node
 
 import { describe, it, expect } from "vitest";
-import { scrubPII, scrubContext, scrubError } from "@/lib/observability/scrub";
+import { scrubError } from "@/lib/observability/scrub";
+import { POSTHOG_POLICY, scrub } from "@/lib/sanitization/scrub";
 
-describe("scrubPII", () => {
+const scrubPII = <T>(value: T) => scrub(value, POSTHOG_POLICY);
+
+describe("what PostHog may not see", () => {
   it("redacts emails inside strings", () => {
     expect(scrubPII("contact alice@example.test please")).toBe("contact [redacted] please");
   });
@@ -96,21 +99,6 @@ describe("key-name redaction (S3)", () => {
     expect(scrubPII({ message: "contact me@example.test" })).toEqual({
       message: "contact [redacted]",
     });
-  });
-});
-
-describe("scrubContext", () => {
-  it("returns undefined when context is undefined (no-op)", () => {
-    expect(scrubContext(undefined)).toBeUndefined();
-  });
-
-  it("redacts known PII keys", () => {
-    expect(
-      scrubContext({
-        userEmail: "alice@example.test",
-        path: "/u/00000000-0000-4000-8000-000000000000",
-      }),
-    ).toEqual({ userEmail: "[redacted]", path: "/u/[redacted]" });
   });
 });
 

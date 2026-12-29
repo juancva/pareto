@@ -4,7 +4,10 @@ const PREFERENCES_OPENED_EVENT = "cookie-preferences-opened";
 
 export type ConsentStatus = "granted" | "denied";
 
+let hasUnsavedRefusal = false;
+
 export function getConsentStatus(): ConsentStatus | null {
+  if (hasUnsavedRefusal) return "denied";
   try {
     if (typeof window === "undefined") return null;
     const value = localStorage.getItem(CONSENT_KEY);
@@ -15,15 +18,14 @@ export function getConsentStatus(): ConsentStatus | null {
   }
 }
 
-export function setConsentStatus(status: ConsentStatus): boolean {
+export function setConsentStatus(status: ConsentStatus): void {
   try {
-    if (typeof window === "undefined") return false;
     localStorage.setItem(CONSENT_KEY, status);
-    window.dispatchEvent(new Event(CONSENT_CHANGED_EVENT));
-    return true;
+    hasUnsavedRefusal = false;
   } catch {
-    return false;
+    if (status === "denied") hasUnsavedRefusal = true;
   }
+  window.dispatchEvent(new Event(CONSENT_CHANGED_EVENT));
 }
 
 export function subscribeToConsentChanges(
@@ -35,6 +37,7 @@ export function subscribeToConsentChanges(
   function hearOtherTabs(e: StorageEvent) {
     if (e.key !== null && e.key !== CONSENT_KEY) return;
     if (e.newValue === "granted" || e.newValue === "denied") {
+      hasUnsavedRefusal = false;
       callback(e.newValue);
     } else {
       callback(null);

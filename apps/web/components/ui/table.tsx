@@ -18,7 +18,7 @@ function Table({
 }) {
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const hintId = React.useId();
-  const showHint = useHorizontalOverflow(scrollRef, horizontalOverflowHint);
+  const showHint = useHorizontalOverflow(scrollRef);
 
   const table = (
     <table

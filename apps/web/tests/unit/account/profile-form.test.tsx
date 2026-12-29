@@ -294,6 +294,18 @@ it("refuses to overwrite a newer profile, and loads it when the person asks", as
   expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
 });
 
+it("keeps the draft and offers no latest version when that version cannot be read", async () => {
+  openForm();
+  fireEvent.change(await screen.findByLabelText("First name"), { target: { value: "Ana" } });
+  answers.get_my_profile = () => ({ data: null, error: { code: "42501", message: "raw" } });
+  answers.update_my_profile = () => ({ data: null, error: { code: "40001", message: "raw" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+  expect(await screen.findByText(/^You don't have permission/)).toBeVisible();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(screen.getByLabelText("First name")).toHaveValue("Ana");
+});
+
 describe("ProfileForm save", () => {
   async function rename(name: string) {
     openForm();

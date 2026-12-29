@@ -20,7 +20,7 @@ const APP_URL = suiteAddress("APP_URL");
 const TIMEOUT_BEFORE_THE_FIRST_TIMED_REFETCH_MS = 120_000;
 const SHOWN_WITHIN_MS = 5_000;
 const QUIET_LONGER_THAN_THE_CONNECTION_CHECK_MS = 7_000;
-const DECLINE_COOKIES = '[aria-label="Cookie consent"] button:first-of-type';
+const DECLINE_COOKIES = 'localStorage.setItem("cookie-consent", "denied")';
 
 const viewer = { session: `e2e-${process.pid}-viewer` };
 const editor = { session: `e2e-${process.pid}-editor` };
@@ -33,8 +33,7 @@ describe.skipIf(!RUN)("A name that a colleague changes (E2E)", () => {
 
   const signIn = async (person: FixtureHandle, browser: typeof viewer) => {
     await open(`${APP_URL}/`, browser);
-    await waitForSelector(DECLINE_COOKIES, 20_000, browser);
-    await click(DECLINE_COOKIES, browser);
+    await evalJs(DECLINE_COOKIES, browser);
     for (const cookie of person.cookies) {
       await setCookie({ ...cookie, path: "/", sameSite: "Lax" }, browser);
     }

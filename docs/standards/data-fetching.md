@@ -22,7 +22,7 @@ Client code uses the hook. A Server Component that prefetches uses the factory. 
 Copy `packages/hooks/src/queries/admin-users.ts`.
 
 - `liveQueryOptions` accepts only the name of a read, and that name tells `LiveUpdates` which tables the query uses. That is all a query needs to stay live ([supabase-rpc-rls.md](supabase-rpc-rls.md) section 6).
-- The factory has no param defaults: every param is required. The defaults live once, in the URL parsers of `search-params.ts`, which the page and the client share. A second copy lets the server and the browser build different keys, so the prefetch is wasted and the user sees a skeleton flash.
+- A factory param that changes the result or the query key has no default: it is required. The defaults live once, in the URL parsers of `search-params.ts`, which the page and the client share. A second copy lets the server and the browser build different keys, so the prefetch is wasted and the user sees a skeleton flash.
 - The client comes in as a `DbClient` argument. A factory has no `"use client"`, no `next/headers` and no import of a client bound to cookies, or the server and the browser cannot share it.
 - An RPC that returns `Json` goes through `parseReply(schema, data, "rpc_name")`, never through `as`. The schema lives in the factory and the type a screen gets is the `ReturnType` of the mapper, never a second list of the fields. A bad reply becomes an `unexpected` error that names the fields, not their values. An RPC that returns a table already has generated types: do not parse it.
 - The mapper turns snake_case into camelCase and a stored avatar path into its public URL with `getPublicStorageUrl()`, so no component builds a storage URL. A file in a private bucket stays a path, and its consumer asks for a signed URL when it needs one, because signed URLs expire inside the cache.
@@ -48,11 +48,11 @@ Copy `apps/web/app/(app)/admin/users/page.tsx`: it prefetches with the factory a
 
 Take `staleTime` from `CACHE_TIERS` (`packages/hooks/src/query-config.ts`), never a number.
 
-| Data                             | Tier       |
-| -------------------------------- | ---------- |
-| Organizations, admin lists       | `FRESH`    |
-| Search results, user data        | `STANDARD` |
-| Settings, feature flags, lookups | `STABLE`   |
+| Data                                       | Tier       |
+| ------------------------------------------ | ---------- |
+| Organizations, admin lists, their searches | `FRESH`    |
+| The legal pages in the admin area          | `STANDARD` |
+| Settings, the person's own profile         | `STABLE`   |
 
 ## Search hook
 

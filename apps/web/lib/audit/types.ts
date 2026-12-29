@@ -70,13 +70,18 @@ export function auditActionLabel(action: string): string {
   return AUDIT_ACTION_OPTIONS.find(({ value }) => value === action)?.label ?? action;
 }
 
-export const ENTITY_TYPE_OPTIONS = [
-  { value: ENTITY_TYPES.USER, label: "User" },
-  { value: ENTITY_TYPES.SETTING, label: "Setting" },
-  { value: ENTITY_TYPES.LEGAL_PAGE, label: "Legal page" },
-  { value: ENTITY_TYPES.ORGANIZATION, label: "Organization" },
-  { value: ENTITY_TYPES.AUTH, label: "Auth" },
-] as const;
+const ENTITY_TYPE_LABELS: Record<(typeof ENTITY_TYPES)[keyof typeof ENTITY_TYPES], string> = {
+  [ENTITY_TYPES.USER]: "User",
+  [ENTITY_TYPES.SETTING]: "Setting",
+  [ENTITY_TYPES.LEGAL_PAGE]: "Legal page",
+  [ENTITY_TYPES.ORGANIZATION]: "Organization",
+  [ENTITY_TYPES.AUTH]: "Auth",
+};
+
+export const ENTITY_TYPE_OPTIONS = Object.entries(ENTITY_TYPE_LABELS).map(([value, label]) => ({
+  value,
+  label,
+}));
 
 export function entityTypeLabel(entityType: string): string {
   return ENTITY_TYPE_OPTIONS.find(({ value }) => value === entityType)?.label ?? entityType;

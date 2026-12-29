@@ -21,8 +21,6 @@ export const profileSchema: z.ZodType<UserProfile> = z.object({
   theme_preference: z.enum(["light", "dark", "system"]).catch("light"),
   app_role: z.enum(APP_ROLES),
   is_active: z.boolean(),
-  deactivated_at: z.string().nullable(),
-  created_at: z.string(),
   updated_at: z.string(),
 });
 

@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
@@ -107,6 +106,20 @@ describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
     });
     expect(added).toEqual([]);
     expect(await versionOf(SETTING_KEY)).toBe(before);
+  });
+
+  it("takes no fraction or text for a whole number", async () => {
+    const key = `${SETTING_KEY}_limit`;
+    const limit = { key, value: 5, value_type: "integer" };
+    expect((await service.from("app_settings").insert(limit)).error).toBeNull();
+    try {
+      const save = async (p_value: unknown) =>
+        saveSetting(admin, { p_key: key, p_value, p_expected_updated_at: await versionOf(key) });
+      for (const value of [1.5, "5", true]) expect((await save(value)).error?.code).toBe("22023");
+      expect((await save(-6)).error).toBeNull();
+    } finally {
+      await service.from("app_settings").delete().eq("key", key);
+    }
   });
 
   it("creates no setting that a migration did not create", async () => {

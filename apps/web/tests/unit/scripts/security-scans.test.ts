@@ -37,7 +37,7 @@ beforeEach(() => {
   mkdirSync(join(sandbox, "bin"));
   writeFileSync(
     join(sandbox, "bin/docker"),
-    `#!/bin/sh\nprintf '%s\\n' "$@" > "${sandbox}/calls"\nprintf '%s' "$ANSWER"\n`,
+    `#!/bin/sh\nprintf '%s\\n' "$@" >> "${sandbox}/calls"\nprintf '%s' "$ANSWER"\n`,
     { mode: 0o755 },
   );
   cpSync(join(REPO_ROOT, "scripts/security-scans.sh"), join(clone, "scripts/security-scans.sh"));
@@ -101,6 +101,12 @@ it.each([
   const { scanned, ...rest } = answer;
   const ANSWER = JSON.stringify({ paths: { scanned }, ...rest });
   expect(scan(["semgrep"], { ANSWER }).status === 0).toBe(passes);
+});
+
+it("runs the next scanner after one fails, and then fails", () => {
+  const { status, docker } = scan(["semgrep", "gitleaks"], { ANSWER: "not json" });
+  expect(docker).toEqual(expect.arrayContaining(["semgrep", "--redact"]));
+  expect(status).toBe(1);
 });
 
 it("Semgrep shows where each finding is", () => {

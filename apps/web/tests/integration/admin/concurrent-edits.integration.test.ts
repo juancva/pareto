@@ -1,7 +1,8 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { publicIdOf } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { commitOnceSomeoneWaits, isHoldingItsLocks } from "@/tests/utils/run-sql";
 import { serviceClient } from "@/tests/utils/suite-clients";
 import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
 
@@ -116,6 +117,25 @@ describe.skipIf(!RUN)("two admins edit the same thing (integration)", () => {
         .eq("id", target.id)
         .single();
       expect(data).toEqual({ app_role: "standard" });
+    });
+
+    it("refuses an admin who lost access while the save waited", async () => {
+      const leaving = await createTestUser("leaving", "admin");
+      const seen = await openEditForm(leaving);
+      const before = await savedNames();
+      const demotion = commitOnceSomeoneWaits(`
+        select 1 from public.profiles where id = '${target.id}' for no key update;
+        set local app.bypass_columns = 'app_role';
+        update public.profiles set app_role = 'standard' where id = '${leaving.id}'
+      `);
+      const [late] = await Promise.all([
+        vi
+          .waitUntil(isHoldingItsLocks, { timeout: 5_000 })
+          .then(() => save(leaving, seen, { p_first_name: "Too late" })),
+        demotion,
+      ]);
+      expect(late.error?.code).toBe("42501");
+      expect(await savedNames()).toEqual(before);
     });
 
     it("lets only one of two simultaneous saves through", async () => {

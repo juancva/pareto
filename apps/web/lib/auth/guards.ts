@@ -11,18 +11,21 @@ interface AuthGuardResult {
   profile: UserProfile;
 }
 
-function refuseWithoutProfile(cause: unknown): never {
+function refuseWithoutProfile(cause: unknown, returnUrl?: string): never {
   const failure = failPage("auth/guards", cause);
-  if (SESSION_ENDED.has(failure.code)) redirect("/login?reason=session-ended");
+  if (SESSION_ENDED.has(failure.code)) {
+    const back = returnUrl && `&return-url=${encodeURIComponent(returnUrl)}`;
+    redirect(`/login?reason=session-ended${back ?? ""}`);
+  }
   throw failure;
 }
 
-export const requireActiveUser = cache(async (): Promise<AuthGuardResult> => {
+export const requireActiveUser = cache(async (returnUrl?: string): Promise<AuthGuardResult> => {
   const supabase = await createClient();
 
   const result = await loadMyProfile(supabase);
 
-  if (!result.ok) refuseWithoutProfile(result.detail ?? result.reason);
+  if (!result.ok) refuseWithoutProfile(result.detail ?? result.reason, returnUrl);
 
   if (!result.profile.is_active) {
     redirect("/login?reason=deactivated");

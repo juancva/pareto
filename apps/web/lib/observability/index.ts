@@ -2,7 +2,8 @@ import { getConsentStatus } from "@/lib/consent";
 import { getEnvironment, isObservabilityEnabled } from "./environment";
 import { readPostHogConfig, type PostHogConfig } from "./posthog-config";
 import { PRIVATE_CAPTURE_OPTIONS } from "./scrub-event";
-import { scrubContext, scrubError } from "./scrub";
+import { POSTHOG_POLICY, scrub } from "@/lib/sanitization/scrub";
+import { scrubError } from "./scrub";
 
 const isServer = typeof window === "undefined";
 
@@ -47,7 +48,7 @@ export async function loadConsentedPostHog(signal?: AbortSignal) {
 
 function cleanReport(error: unknown, context?: Record<string, unknown>) {
   try {
-    return { safeError: scrubError(error), safeContext: scrubContext(context) };
+    return { safeError: scrubError(error), safeContext: context && scrub(context, POSTHOG_POLICY) };
   } catch {
     const safeError = new Error("An error could not be cleaned, so its details were discarded");
     return { safeError, safeContext: undefined };

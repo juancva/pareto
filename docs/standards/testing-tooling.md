@@ -43,8 +43,8 @@ With optional Web CI scanners enabled, every PR to `main` runs the checks becaus
 
 - GitHub bills every job of a private repo rounded up to a minute, so measure the wait and the billed minutes of a change together. Put a new check in the job that ends first; add a job or a shard only when the longest job is the one it shortens.
 - Migrations and seed always run from zero: do not cache a database.
-- To try another runner, such as Blacksmith, set the repository variable `CI_RUNNER`. Runners of your own must be new for each job, with no access to a private network, because a pull request runs its code there.
-- The version after a pinned action (`# v7.0.1`) is not a comment to clean: zizmor compares it with the commit. Dependabot opens one PR to `dev` each month that moves both, and another one with the npm packages, without major versions. It reads its settings only from `main`.
+- To try another runner, set the repository variable `CI_RUNNER`. Runners of your own must be new for each job, with no access to a private network, because a pull request runs its code there.
+- The version after a pinned action (`# v7.0.1`) is not a comment to clean: zizmor compares it with the commit. Dependabot opens one PR to `dev` each month that moves both, and another one with the npm packages, without major versions. It reads its settings only from `main`. It does not see the Edge Functions, whose versions are in their `npm:` imports: once a month run `deno audit` in `supabase/functions`, raise those by hand with `deno.lock`, and run `pnpm test:functions`.
 - A test that passes only on retry is a failure. Find the cause; do not add `retry`. A flaky test you cannot fix gets `test.skip` and an issue.
 - A gated suite uses `requireSuiteEnv()` with `describe.skipIf`. It throws in CI when the flag is missing, so a badly configured job fails instead of passing with nothing run.
 - The `e2e` job runs `next start`, which means `NODE_ENV=production`. Set server variables on the step that starts the server. Email settings go in the `supabase/functions/.env` that the job writes, because the functions send every email.

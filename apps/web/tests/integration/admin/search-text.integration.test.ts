@@ -18,7 +18,7 @@ describe.skipIf(!RUN)("the text of a search (integration)", () => {
     orgId = await ownOrganizationId(admin.client);
     const { error } = await service
       .from("profiles")
-      .update({ app_role: "admin" })
+      .update({ app_role: "admin", first_name: "Zoë", last_name: `Peterson ${admin.id}` })
       .eq("id", admin.id);
     if (error) throw new Error(`role fixture failed: ${error.message}`);
   });
@@ -41,6 +41,12 @@ describe.skipIf(!RUN)("the text of a search (integration)", () => {
       const { data, error } = await find(text);
       expect(error).toBeNull();
       expect(data.data).toEqual([]);
+    });
+
+    it("finds a person by first and last name together", async () => {
+      const { data, error } = await find(`zoe peterson ${admin.id}`);
+      expect(error).toBeNull();
+      expect(data.data).not.toEqual([]);
     });
 
     it.each([null, "", "  "])("returns every row for %j", async (text) => {

@@ -14,7 +14,7 @@ CREATE TABLE public.organizations (
   id         uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
   public_id  text        NOT NULL DEFAULT public.new_public_id('org')
                          CONSTRAINT organizations_public_id_format CHECK (public_id ~ '^org_[123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz]{16}$'),
-  name       text        NOT NULL,
+  name       text        NOT NULL CHECK (length(name) BETWEEN 2 AND 100),
   created_at timestamptz NOT NULL DEFAULT now(),
   created_by uuid        REFERENCES public.profiles(id) ON DELETE SET NULL,
   updated_at timestamptz NOT NULL DEFAULT now(),
@@ -149,21 +149,10 @@ CREATE TRIGGER set_updated_at BEFORE UPDATE ON public.organizations
 
 ALTER TABLE public.organizations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.organizations FORCE ROW LEVEL SECURITY;
-CREATE POLICY organizations_select ON public.organizations FOR SELECT TO authenticated
-  USING (deleted_at IS NULL AND id IN (SELECT organization_id FROM public.my_memberships()));
-GRANT SELECT ON public.organizations TO authenticated;
 GRANT ALL ON public.organizations TO service_role;
 
 ALTER TABLE public.organization_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.organization_members FORCE ROW LEVEL SECURITY;
-CREATE POLICY organization_members_select ON public.organization_members FOR SELECT TO authenticated
-  USING (
-    deleted_at IS NULL
-    AND user_id = (SELECT public.get_my_actor_id())
-    AND organization_id IN (SELECT organization_id FROM public.my_memberships())
-  );
-COMMENT ON POLICY organization_members_select ON public.organization_members IS 'Only the caller''s own rows. get_organization_members() decides which colleagues a person sees.';
-GRANT SELECT ON public.organization_members TO authenticated;
 GRANT ALL ON public.organization_members TO service_role;
 
 CREATE FUNCTION public.keep_organization_owner()
@@ -328,9 +317,7 @@ BEGIN
   WHERE id = p_org_id;
 
   IF v_updated_at IS DISTINCT FROM p_expected_updated_at THEN
-    RAISE EXCEPTION 'concurrent_modification'
-      USING ERRCODE = '40001',
-            DETAIL = json_build_object('current_updated_at', v_updated_at)::text;
+    RAISE EXCEPTION 'concurrent_modification' USING ERRCODE = '40001';
   END IF;
 
   IF v_old_name <> p_name THEN
@@ -390,9 +377,7 @@ BEGIN
       AND (pr.is_active OR v_manages)
       AND (
         v_pattern IS NULL
-        OR public.immutable_unaccent(pr.first_name) ILIKE v_pattern
-        OR public.immutable_unaccent(pr.last_name) ILIKE v_pattern
-        OR public.immutable_unaccent(pr.email) ILIKE v_pattern
+        OR public.person_search_text(pr.first_name, pr.last_name, pr.email) ILIKE v_pattern
       )
   ),
   counted AS (
@@ -475,9 +460,7 @@ BEGIN
   END IF;
 
   IF v_target_role IS DISTINCT FROM p_expected_role THEN
-    RAISE EXCEPTION 'concurrent_modification'
-      USING ERRCODE = '40001',
-            DETAIL = json_build_object('current_role', v_target_role)::text;
+    RAISE EXCEPTION 'concurrent_modification' USING ERRCODE = '40001';
   END IF;
 
   IF v_target_role <> p_new_role THEN

@@ -18,7 +18,6 @@ const {
   mockRedeem,
   mockVerifyOtp,
 } = vi.hoisted(() => {
-  process.env.NEXT_PUBLIC_AUTH_PROVIDERS = "github";
   const refresh = vi.fn();
   return {
     published: { version: null as number | null },
@@ -72,7 +71,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
   redirect: vi.fn(),
 }));
-vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
+vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_AUTH_PROVIDERS: "github" } }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/logging", () => ({ logError: vi.fn() }));
 vi.mock("@/lib/auth/redeem-confirm-link", () => ({ redeemConfirmLink: mockRedeem }));

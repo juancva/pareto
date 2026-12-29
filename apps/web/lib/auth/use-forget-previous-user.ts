@@ -38,7 +38,8 @@ export function useForgetPreviousUser(queryClient: QueryClient): void {
   useEffect(() => {
     createClient()
       .auth.getSession()
-      .then(({ data: { session } }) => {
+      .then(({ data: { session }, error }) => {
+        if (error) throw error;
         if (!session) return;
         const previousUserId = knownUserId.current;
         knownUserId.current = session.user.id;

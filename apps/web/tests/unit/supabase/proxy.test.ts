@@ -23,7 +23,6 @@ vi.mock("@/lib/env", () => ({
 
 import { isApiRoute, isPublicRoute } from "@/lib/auth/routes";
 import { updateSession } from "@/lib/supabase/proxy";
-import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 
 function makeRequest(pathname: string, method = "GET"): NextRequest {
   const url = new URL(`http://localhost:3000${pathname}`);
@@ -210,7 +209,7 @@ describe("updateSession", () => {
 
     it.each([
       ["a redirect to /login", "/portal", null],
-      ["a redirect off /admin", "/admin/users", { sub: "user-1", app_role: "standard" }],
+      ["a redirect off /login", "/login", { sub: "user-1", app_role: "standard" }],
       ["a normal page", "/portal", { sub: "user-1" }],
     ])("tells a CDN not to store %s that sets the session cookie", async (_case, path, claims) => {
       writeSessionCookie("refreshed", claims);
@@ -238,10 +237,10 @@ describe("updateSession", () => {
       expect(res.headers.get("cache-control")).toBe("private, no-store");
     });
 
-    it("keeps the refreshed session when it redirects a non-admin away from /admin", async () => {
+    it("keeps the refreshed session when it redirects a signed-in person off /login", async () => {
       writeSessionCookie("refreshed", { sub: "user-1", app_role: "standard" });
 
-      const res = await updateSession(makeRequest("/admin/users"));
+      const res = await updateSession(makeRequest("/login"));
 
       expect(res.status).toBe(307);
       expect(res.cookies.get("sb-auth-token")).toMatchObject({
@@ -274,50 +273,14 @@ describe("updateSession", () => {
     });
   });
 
-  describe("the app_role claim at /admin", () => {
-    it("passes an admin claim through to /admin/*", async () => {
-      mockGetClaims.mockResolvedValue({
-        data: { claims: { sub: "admin-1", app_role: "admin" } },
-      });
-      const req = makeRequest("/admin/users");
-
-      const res = await updateSession(req);
-
-      expect(res.headers.get("location")).toBeNull();
-      expect(res.status).not.toBe(307);
-    });
-
-    it("redirects a non-admin claim away from /admin/* to the default route", async () => {
-      mockGetClaims.mockResolvedValue({
-        data: { claims: { sub: "user-1", app_role: "standard" } },
-      });
-      const req = makeRequest("/admin/users");
-
-      const res = await updateSession(req);
-
-      expect(res.status).toBe(307);
-      expect(new URL(res.headers.get("location")!).pathname).toBe(DEFAULT_AUTHENTICATED_ROUTE);
-    });
-
-    it("lets an ABSENT app_role claim through, so the server guard reads the real role", async () => {
-      mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-2" } } });
+  it.each(["admin", "standard", undefined])(
+    "lets a %s claim reach /admin, because it can be old and the page guard reads the real role",
+    async (app_role) => {
+      mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-1", app_role } } });
 
       const res = await updateSession(makeRequest("/admin/users"));
 
       expect(res.headers.get("location")).toBeNull();
-    });
-
-    it("drops any leftover query string when bouncing a non-admin off /admin/*", async () => {
-      mockGetClaims.mockResolvedValue({
-        data: { claims: { sub: "user-3", app_role: "standard" } },
-      });
-      const req = makeRequest("/admin/users?tab=invites");
-
-      const res = await updateSession(req);
-
-      const location = new URL(res.headers.get("location")!);
-      expect(location.pathname).toBe(DEFAULT_AUTHENTICATED_ROUTE);
-      expect(location.search).toBe("");
-    });
-  });
+    },
+  );
 });

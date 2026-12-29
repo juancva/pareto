@@ -34,6 +34,7 @@ it("offers to try again when the session could not be ended", async () => {
   performLogout.mockRejectedValue(new AppError("unavailable"));
   render(<LogoutPage />);
   await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Sign out");
   expect(screen.getByRole("alert")).toHaveTextContent(ERROR_TEXT.unavailable);
   expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   expect(push).not.toHaveBeenCalled();

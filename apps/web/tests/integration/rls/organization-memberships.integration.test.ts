@@ -1,9 +1,13 @@
-// @vitest-environment node
-
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
-import { orgRoleOf, ownOrganizationId, publicIdOf, setMembership } from "@/tests/utils/memberships";
+import {
+  orgRoleOf,
+  organizationIdsOf,
+  ownOrganizationId,
+  publicIdOf,
+  setMembership,
+} from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { changeMemberRole, renameOrganization } from "@/tests/utils/versioned-edits";
 import { commitOnceSomeoneWaits, isHoldingItsLocks } from "@/tests/utils/run-sql";
@@ -52,19 +56,16 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
       .update({ is_active: false, deactivated_at: new Date().toISOString() })
       .eq("id", user.id);
 
-  async function visibleOrganizations(user: TestPerson) {
-    const { data, error } = await user.client.from("organizations").select("id");
-    if (error) throw new Error(`organizations read failed: ${error.message}`);
-    return data.map(({ id }) => id).sort();
-  }
+  const visibleOrganizations = async ({ client }: TestPerson) =>
+    (await organizationIdsOf(client)).sort();
 
-  async function visibleMembers(user: TestPerson, organizationId: string) {
-    const { data, error } = await user.client
-      .from("organization_members")
-      .select("user_id")
-      .eq("organization_id", organizationId);
-    if (error) throw new Error(`memberships read failed: ${error.message}`);
-    return data.map(({ user_id }) => user_id).sort();
+  async function visibleMembers({ client }: TestPerson, organizationId: string) {
+    const { data, error } = await client.rpc("get_organization_members", {
+      p_org_id: organizationId,
+    });
+    if (error?.code === DENIED) return [];
+    if (error) throw new Error(`members read failed: ${error.message}`);
+    return data.data.map(({ id }: { id: string }) => id).sort();
   }
 
   beforeAll(async () => {
@@ -109,7 +110,7 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
     await setMembership(service, benOrg, ana.id, "member");
 
     expect(await visibleOrganizations(ana)).toEqual([anaOrg, benOrg].sort());
-    expect(await visibleMembers(ana, benOrg)).toEqual([ana.id]);
+    expect(await visibleMembers(ana, benOrg)).toEqual([ana.id, ben.id].sort());
     const rename = (organizationId: string) =>
       renameOrganization(service, ana.client, organizationId, "Renamed");
     expect((await rename(anaOrg)).error).toBeNull();
@@ -261,7 +262,9 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
     try {
       for (const organizationId of [shared.id, benOrg]) {
         expect((await pause(ben)).error?.code).toBe(NEEDS_OWNER);
-        expect((await service.from("profiles").delete().eq("id", ben.id)).error).not.toBeNull();
+        expect((await service.from("profiles").delete().eq("id", ben.id)).error?.code).toBe(
+          NEEDS_OWNER,
+        );
         await setMembership(service, benOrg, ana.id, "member");
         if (organizationId === shared.id) {
           await setMembership(service, shared.id, ana.id, "owner");
@@ -343,7 +346,9 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
     await setMembership(service, benOrg, ana.id, "member");
     for (const owner of [ana, ben]) expect((await pause(owner)).error).toBeNull();
 
-    expect((await service.from("profiles").delete().eq("id", carla.id)).error).not.toBeNull();
+    expect((await service.from("profiles").delete().eq("id", carla.id)).error?.code).toBe(
+      NEEDS_OWNER,
+    );
   });
 
   it("deactivates two people who share two organizations at once without a deadlock", async () => {
