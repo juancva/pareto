@@ -32,12 +32,6 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
     <>
       <UsersFilters table={table} />
 
-      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-        {data?.users.length === 0 && !isPlaceholderData && hasActiveFilters
-          ? "No users match your search."
-          : ""}
-      </div>
-
       <div className="flex min-w-0 flex-col gap-4">
         <LoadedContent name="the users" query={query}>
           <DataTable

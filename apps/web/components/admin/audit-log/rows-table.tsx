@@ -17,28 +17,6 @@ interface AuditLogRowsTableProps {
   onRowOpen: OnRowOpen;
 }
 
-function EmptyRow({
-  hasActiveFilters,
-  onClearFilters,
-}: Pick<AuditLogRowsTableProps, "hasActiveFilters" | "onClearFilters">) {
-  return (
-    <TableRow>
-      <TableCell colSpan={columns.length} className="text-muted-foreground h-24 text-center">
-        {hasActiveFilters ? (
-          <div className="flex flex-col items-center gap-2">
-            <span>No audit logs match your filters.</span>
-            <Button variant="ghost" size="sm" onClick={onClearFilters}>
-              Clear filters
-            </Button>
-          </div>
-        ) : (
-          "No audit logs yet."
-        )}
-      </TableCell>
-    </TableRow>
-  );
-}
-
 export function AuditLogRowsTable({
   entries,
   isShowingPreviousRows,
@@ -54,43 +32,50 @@ export function AuditLogRowsTable({
     getCoreRowModel: getCoreRowModel(),
   });
   const { rows } = table.getRowModel();
+  const noResults =
+    rows.length === 0 &&
+    (hasActiveFilters ? "No audit logs match your filters." : "No audit logs yet.");
 
   return (
-    <>
-      <ResultsTable
-        isShowingPreviousRows={isShowingPreviousRows}
-        header={<SortableHeader table={table} />}
-      >
-        {rows.map((row) => (
-          <TableRow
-            key={row.id}
-            className="hover:bg-accent/50 cursor-pointer transition-colors"
-            tabIndex={0}
-            onClick={(e) => onRowOpen(row.original, e.currentTarget)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                onRowOpen(row.original, e.currentTarget);
-              }
-            }}
-          >
-            {row.getVisibleCells().map((cell) => (
-              <TableCell key={cell.id}>
-                {flexRender(cell.column.columnDef.cell, cell.getContext())}
-              </TableCell>
-            ))}
-          </TableRow>
-        ))}
-        {rows.length === 0 && (
-          <EmptyRow hasActiveFilters={hasActiveFilters} onClearFilters={onClearFilters} />
-        )}
-      </ResultsTable>
-
-      {hasActiveFilters && !isShowingPreviousRows && rows.length === 0 && (
-        <div role="status" className="sr-only">
-          No audit logs match your current filters.
-        </div>
+    <ResultsTable
+      isShowingPreviousRows={isShowingPreviousRows}
+      header={<SortableHeader table={table} />}
+      noResults={noResults}
+    >
+      {rows.map((row) => (
+        <TableRow
+          key={row.id}
+          className="hover:bg-accent/50 cursor-pointer transition-colors"
+          tabIndex={0}
+          onClick={(e) => onRowOpen(row.original, e.currentTarget)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              onRowOpen(row.original, e.currentTarget);
+            }
+          }}
+        >
+          {row.getVisibleCells().map((cell) => (
+            <TableCell key={cell.id}>
+              {flexRender(cell.column.columnDef.cell, cell.getContext())}
+            </TableCell>
+          ))}
+        </TableRow>
+      ))}
+      {noResults && (
+        <TableRow>
+          <TableCell colSpan={columns.length} className="text-muted-foreground h-24 text-center">
+            <div className="flex flex-col items-center gap-2">
+              <span>{noResults}</span>
+              {hasActiveFilters && (
+                <Button variant="ghost" size="sm" onClick={onClearFilters}>
+                  Clear filters
+                </Button>
+              )}
+            </div>
+          </TableCell>
+        </TableRow>
       )}
-    </>
+    </ResultsTable>
   );
 }

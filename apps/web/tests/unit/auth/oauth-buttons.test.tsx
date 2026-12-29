@@ -34,6 +34,7 @@ it("asks the provider to return to the host the person is on, where the PKCE ver
       options: { redirectTo: `${window.location.origin}/callback?next=%2Fportal%2Fteam` },
     }),
   );
+  expect(screen.getByRole("button", { name: "Redirecting to GitHub" })).toBeDisabled();
 });
 
 describe("the terms next to the buttons", () => {

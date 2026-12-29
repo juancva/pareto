@@ -10,6 +10,7 @@ import {
   open,
   setCookie,
   switchTab,
+  waitForHydration,
   waitForSelector,
   waitForUrlContains,
 } from "./auth/helpers/agent-browser";
@@ -79,7 +80,7 @@ describe.skipIf(!RUN)("The page of an organization (E2E)", () => {
       await shows(SWITCHER).toContain("Acme\nOwner");
 
       await newTab(`${APP_URL}/portal/o/${acmePublicId}`);
-      await waitForSelector(SWITCHER);
+      await waitForHydration(SWITCHER);
       await click(SWITCHER);
       await waitForSelector(`[role=menuitem][href$="${northwindPublicId}"]`);
       await click(`[role=menuitem][href$="${northwindPublicId}"]`);
@@ -89,6 +90,25 @@ describe.skipIf(!RUN)("The page of an organization (E2E)", () => {
       await switchTab("t1");
       expect(await evalJs("location.pathname")).toBe(`/portal/o/${acmePublicId}/organization`);
       await shows(SWITCHER).toContain("Acme\nOwner");
+    },
+    E2E_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "arrives from the server already drawn, with the organization in the sidebar",
+    async () => {
+      await join(acme, person, "owner");
+      await openAcme();
+      await shows("main").toContain("Invite a person");
+      const drawnByServer = await evalJs(`fetch(location.href)
+        .then((reply) => reply.text())
+        .then((html) => new DOMParser().parseFromString(html, "text/html"))
+        .then((page) => {
+          page.querySelectorAll("script").forEach((script) => script.remove());
+          return page.body.textContent;
+        })`);
+      expect(drawnByServer).toContain("Invite a person");
+      expect(drawnByServer).toContain("AcmeOwner");
     },
     E2E_TEST_TIMEOUT_MS,
   );
@@ -120,6 +140,7 @@ describe.skipIf(!RUN)("The page of an organization (E2E)", () => {
       const guest = `guest-${acme}@example.test`;
       await openAcme();
       await shows("main").toContain("Invite a person");
+      await waitForHydration("main button");
       await clickButton("Invite a person");
       await waitForSelector("[role=dialog] input[type=email]");
       await fill("[role=dialog] input[type=email]", guest);

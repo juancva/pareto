@@ -101,6 +101,9 @@ describe("MagicLinkForm", () => {
 
     await screen.findByRole("button", { name: /resend in/i });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Requested again. If more than one link arrives, only the latest one works.",
+    );
     expect(reportError).toHaveBeenCalledOnce();
     vi.useRealTimers();
   });

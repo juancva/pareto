@@ -13,7 +13,7 @@ import {
   type Profile,
   type UpdateProfileParams,
 } from "@repo/hooks";
-import { personNamesSchema } from "@repo/validators";
+import { changedNames, editedNamesSchema } from "@repo/validators";
 import { uploadAvatar } from "@repo/storage";
 import { firstErrorByField } from "@/lib/errors/field-errors";
 import { reportFailure } from "@/lib/errors/report-failure";
@@ -122,10 +122,8 @@ function useProfileEditor(profile: Profile) {
     if (isBusy) return;
     setSubmitError(null);
 
-    const isNameChanged =
-      firstName.value !== (profile.firstName ?? "") || lastName.value !== (profile.lastName ?? "");
     const names = { firstName: firstName.value, lastName: lastName.value };
-    const parsed = personNamesSchema.partial().safeParse(isNameChanged ? names : {});
+    const parsed = editedNamesSchema(profile).safeParse(names);
     const errors = firstErrorByField<FieldKey>(parsed.error?.issues ?? []);
     setFieldErrors(errors);
     if (!parsed.success) {
@@ -134,7 +132,7 @@ function useProfileEditor(profile: Profile) {
     }
 
     try {
-      await save(parsed.data);
+      await save(changedNames(profile, names));
       toast.success("Profile updated.");
     } catch (err: unknown) {
       if (isConflict(err)) setConflictOpen(true);
@@ -174,6 +172,7 @@ function ProfileEditor({ profile }: { profile: Profile }) {
         value={firstName.value}
         onChange={(event) => firstName.setValue(event.target.value)}
         autoComplete="given-name"
+        aria-required={Boolean(profile.firstName)}
         error={fieldErrors.firstName}
       />
       <TextField
@@ -182,6 +181,7 @@ function ProfileEditor({ profile }: { profile: Profile }) {
         value={lastName.value}
         onChange={(event) => lastName.setValue(event.target.value)}
         autoComplete="family-name"
+        aria-required={Boolean(profile.lastName)}
         error={fieldErrors.lastName}
       />
       <FormAlert message={status.submitError} />

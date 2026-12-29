@@ -91,6 +91,16 @@ describe("an accepted login", () => {
     });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
+
+  it("can be sent again, because the server may answer with this same page", async () => {
+    mockSignIn.mockResolvedValue({ error: null });
+    openLogin();
+    logIn();
+    await waitFor(() => expect(mockPush).toHaveBeenCalledOnce());
+    fireEvent.click(await screen.findByRole("button", { name: "Login" }));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(2));
+    expect(mockSignIn).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("a refused login", () => {

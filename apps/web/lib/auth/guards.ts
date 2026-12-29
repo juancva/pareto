@@ -1,10 +1,14 @@
 import { cache } from "react";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SESSION_ENDED } from "@repo/db/errors";
 import { failPage } from "@/lib/errors/fail-page";
+import { authPageHref } from "@/lib/auth/auth-page-href";
+import { isOutage } from "../../../../supabase/functions/_shared/is-outage.ts";
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
-import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
+import { DEFAULT_AUTHENTICATED_ROUTE, validateRedirectUrl } from "@/lib/auth/redirect";
+import { REQUESTED_PAGE_HEADER } from "@/lib/auth/routes";
 import type { AppRole, UserProfile } from "@repo/types/auth";
 
 interface AuthGuardResult {
@@ -13,32 +17,36 @@ interface AuthGuardResult {
 
 const REFUSED_BY_DATABASE = "42501";
 
-async function requireSession(supabase: Awaited<ReturnType<typeof createClient>>): Promise<void> {
-  const { data } = await supabase.auth.getClaims();
-  if (!data) redirect("/login");
+async function requestedPage(): Promise<string | null> {
+  return validateRedirectUrl((await headers()).get(REQUESTED_PAGE_HEADER));
 }
 
-function refuseWithoutProfile(cause: unknown, returnUrl?: string): never {
+async function requireSession(supabase: Awaited<ReturnType<typeof createClient>>): Promise<void> {
+  const { data, error } = await supabase.auth.getClaims();
+  if (error && isOutage(error)) throw failPage("auth/guards", error);
+  if (!data) redirect(authPageHref("/login", await requestedPage()));
+}
+
+async function refuseWithoutProfile(cause: unknown): Promise<never> {
   const failure = failPage("auth/guards", cause);
   if (SESSION_ENDED.has(failure.code)) {
-    const back = returnUrl && `&return-url=${encodeURIComponent(returnUrl)}`;
-    redirect(`/login?reason=session-ended${back ?? ""}`);
+    redirect(authPageHref("/login", await requestedPage(), "session-ended"));
   }
   throw failure;
 }
 
-export const requireActiveUser = cache(async (returnUrl?: string): Promise<AuthGuardResult> => {
+export const requireActiveUser = cache(async (): Promise<AuthGuardResult> => {
   const supabase = await createClient();
 
   const result = await loadMyProfile(supabase);
 
   if (!result.ok) {
     if (result.detail?.code === REFUSED_BY_DATABASE) await requireSession(supabase);
-    refuseWithoutProfile(result.detail ?? result.reason, returnUrl);
+    return refuseWithoutProfile(result.detail ?? result.reason);
   }
 
   if (!result.profile.is_active) {
-    redirect("/login?reason=deactivated");
+    redirect(authPageHref("/login", null, "deactivated"));
   }
 
   return { profile: result.profile };

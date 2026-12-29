@@ -527,6 +527,38 @@ describe("changeUserEmailAction", () => {
     });
   });
 
+  describe("the address that already signs the user in", () => {
+    const changeTo = (newEmail: string, expectedUpdatedAt = LOADED_VERSION) =>
+      changeUserEmailAction({ userId: STANDARD_TARGET, newEmail, expectedUpdatedAt });
+
+    it.each(["old@example.test", "Old@Example.test"])(
+      "is refused as %s, and the user keeps their password and sessions",
+      async (newEmail) => {
+        expect(await changeTo(newEmail)).toEqual({ data: null, error: { code: "email_exists" } });
+        expect(mockUpdateUserById).not.toHaveBeenCalled();
+        expect(mockRpc).not.toHaveBeenCalledWith(
+          "close_supabase_login_sessions",
+          expect.anything(),
+        );
+        expect(mockLogAudit).not.toHaveBeenCalled();
+      },
+    );
+
+    it("is a conflict for a retry whose first answer was lost, so the new version is offered", async () => {
+      const res = await changeTo("old@example.test", "2026-12-22T09:00:00+00:00");
+      expect(res).toEqual({ data: null, error: { code: "conflict" } });
+    });
+  });
+
+  it("refuses an address that is longer than an email can be", async () => {
+    const res = await changeUserEmailAction({
+      userId: STANDARD_TARGET,
+      newEmail: `a@${"b".repeat(60)}.${"c".repeat(60)}.${"d".repeat(60)}.${"e".repeat(60)}.${"f".repeat(20)}.test`,
+      expectedUpdatedAt: LOADED_VERSION,
+    });
+    expect(res).toEqual({ data: null, error: { code: "invalid_input" } });
+  });
+
   describe("error mapping", () => {
     it("maps email_exists to a stable client code", async () => {
       mockUpdateUserById.mockResolvedValue({

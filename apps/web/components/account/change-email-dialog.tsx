@@ -1,50 +1,41 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import { useForm, type UseFormReturn } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { useState } from "react";
+import type { Control } from "react-hook-form";
 import { createClient } from "@repo/db";
-import { errorText, toAppError, type AppErrorCode } from "@repo/db/errors";
-import { changeEmailWithCurrentSchema, type ChangeEmailWithCurrentValues } from "@repo/validators";
+import { changeEmailSchema, type ChangeEmailValues } from "@repo/validators";
 import { confirmCurrentPassword } from "@/lib/auth/confirm-current-password";
 import { useHumanCheck, type SendAsHuman } from "@/lib/auth/use-human-check";
-import { reportFailure } from "@/lib/errors/report-failure";
-import { keepFocusOnPress } from "@/lib/keep-focus-on-press";
+import { useSubmitForm } from "@/lib/forms/use-submit-form";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Form } from "@/components/ui/form";
 import { AuthFormError } from "@/components/auth/auth-form-error";
 import { CurrentPasswordField } from "@/components/auth/current-password-field";
 import { EmailField } from "@/components/auth/email-field";
+import { SubmitForm } from "@/components/submit-form";
 
 interface ChangeEmailDialogProps {
   currentEmail: string;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  onClose: () => void;
 }
 
-const FIELD_BY_CODE: Partial<Record<AppErrorCode, keyof ChangeEmailWithCurrentValues>> = {
+const FIELD_OF_REFUSAL = {
   wrong_current_password: "currentPassword",
   email_exists: "email",
   invalid_email: "email",
-};
-
-function isSameEmail(a: string, b: string): boolean {
-  return a.normalize("NFC").toLowerCase() === b.normalize("NFC").toLowerCase();
-}
+} as const;
 
 async function requestEmailChange(
   currentEmail: string,
-  { currentPassword, email }: ChangeEmailWithCurrentValues,
+  { currentPassword, email }: ChangeEmailValues,
   asHuman: SendAsHuman,
 ): Promise<void> {
   await asHuman((captchaToken) =>
@@ -52,57 +43,30 @@ async function requestEmailChange(
   );
 
   const { error } = await createClient().auth.updateUser({ email });
-  if (error) throw toAppError(error);
+  if (error) throw error;
 }
 
-export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEmailDialogProps) {
+export function ChangeEmailDialog({ currentEmail, onClose }: ChangeEmailDialogProps) {
   const [pendingEmail, setPendingEmail] = useState<string | null>(null);
-
   const { humanCheck, asHuman } = useHumanCheck();
-  const form = useForm<ChangeEmailWithCurrentValues>({
-    resolver: zodResolver(changeEmailWithCurrentSchema),
-    mode: "onTouched",
+  const { form, isSubmitting, submit } = useSubmitForm<ChangeEmailValues>({
+    source: "change-email",
+    schema: changeEmailSchema(currentEmail),
     defaultValues: { currentPassword: "", email: "" },
-  });
-
-  useEffect(() => {
-    if (!open && !form.formState.isSubmitting) {
-      form.reset();
-      // oxlint-disable-next-line react/set-state-in-effect -- reset form state on dialog close
-      setPendingEmail(null);
-    }
-  }, [open, form]);
-
-  const handleOpenChange = (next: boolean) => {
-    if (!next && form.formState.isSubmitting) return;
-    onOpenChange(next);
-  };
-
-  const onSubmit = async (values: ChangeEmailWithCurrentValues) => {
-    if (isSameEmail(values.email, currentEmail)) {
-      form.setError(
-        "email",
-        { message: "New email must be different from your current address" },
-        { shouldFocus: true },
-      );
-      return;
-    }
-
-    try {
+    fieldOf: FIELD_OF_REFUSAL,
+    onSubmit: async (values) => {
       await requestEmailChange(currentEmail, values, asHuman);
       setPendingEmail(values.email);
-    } catch (err: unknown) {
-      const failure = reportFailure("change-email", err);
-      form.setError(
-        FIELD_BY_CODE[failure.code] ?? "root",
-        { message: errorText(failure) },
-        { shouldFocus: true },
-      );
-    }
-  };
+    },
+  });
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog
+      open
+      onOpenChange={(next) => {
+        if (!next && !isSubmitting) onClose();
+      }}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{pendingEmail ? "Confirmation sent" : "Change email address"}</DialogTitle>
@@ -116,17 +80,24 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
         </DialogHeader>
         {pendingEmail ? (
           <DialogFooter>
-            <Button type="button" autoFocus onClick={() => onOpenChange(false)}>
+            <Button type="button" autoFocus onClick={onClose}>
               Done
             </Button>
           </DialogFooter>
         ) : (
-          <NewEmailForm
-            form={form}
-            currentEmail={currentEmail}
-            humanCheck={humanCheck}
-            onSubmit={onSubmit}
-          />
+          <SubmitForm form={form} submit={submit} className="flex flex-col gap-6">
+            <NewEmailFields control={form.control} currentEmail={currentEmail} />
+            {humanCheck}
+            <AuthFormError form={form} />
+            <DialogFooter>
+              <Button type="button" variant="outline" disabled={isSubmitting} onClick={onClose}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? "Sending..." : "Change email"}
+              </Button>
+            </DialogFooter>
+          </SubmitForm>
         )}
       </DialogContent>
     </Dialog>
@@ -143,53 +114,26 @@ function SentLinks({ currentEmail, pendingEmail }: { currentEmail: string; pendi
   );
 }
 
-function NewEmailForm({
-  form,
-  currentEmail,
-  humanCheck,
-  onSubmit,
-}: {
-  form: UseFormReturn<ChangeEmailWithCurrentValues>;
+interface NewEmailFieldsProps {
+  control: Control<ChangeEmailValues>;
   currentEmail: string;
-  humanCheck: ReactNode;
-  onSubmit: (values: ChangeEmailWithCurrentValues) => Promise<void>;
-}) {
+}
+
+function NewEmailFields({ control, currentEmail }: NewEmailFieldsProps) {
   return (
-    <Form {...form}>
-      <form
-        onSubmit={form.handleSubmit(onSubmit)}
-        onMouseDown={keepFocusOnPress}
-        className="flex flex-col gap-6"
-        noValidate
-      >
-        <AuthFormError form={form} />
-        <div className="flex flex-col gap-4">
-          <p className="text-muted-foreground text-sm">
-            Current address: <span className="text-foreground font-medium">{currentEmail}</span>
-          </p>
-          <EmailField control={form.control} name="email" label="New email address" autoFocus />
-        </div>
-
-        <Separator />
-
-        <CurrentPasswordField
-          control={form.control}
-          name="currentPassword"
-          description="Just confirming it’s you before we update your email."
-        />
-
-        {humanCheck}
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button type="button" variant="outline">
-              Cancel
-            </Button>
-          </DialogClose>
-          <Button type="submit" disabled={form.formState.isSubmitting}>
-            {form.formState.isSubmitting ? "Sending..." : "Change email"}
-          </Button>
-        </DialogFooter>
-      </form>
-    </Form>
+    <>
+      <div className="flex flex-col gap-4">
+        <p className="text-muted-foreground text-sm">
+          Current address: <span className="text-foreground font-medium">{currentEmail}</span>
+        </p>
+        <EmailField control={control} name="email" label="New email address" autoFocus />
+      </div>
+      <Separator />
+      <CurrentPasswordField
+        control={control}
+        name="currentPassword"
+        description="Just confirming it’s you before we update your email."
+      />
+    </>
   );
 }

@@ -3,7 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { legalKeys, readLatestOnConflict } from "@repo/hooks";
 import { upsertLegalPageAction } from "@/lib/legal/server-actions";
-import { unwrapAction } from "@/lib/actions/types";
+import { callAction } from "@/lib/actions/call-action";
 import { reportFailure } from "@/lib/errors/report-failure";
 import type { LegalSlug } from "@/lib/legal/legal-pages";
 
@@ -18,8 +18,8 @@ export function useSaveLegalPage() {
 
   return useMutation({
     mutationFn: (input: LegalPageInput) =>
-      readLatestOnConflict(queryClient, legalKeys.all, async () =>
-        unwrapAction(await upsertLegalPageAction(input)),
+      readLatestOnConflict(queryClient, legalKeys.all, () =>
+        callAction(() => upsertLegalPageAction(input)),
       ),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: legalKeys.all }),
     onError: (error, { slug }) => reportFailure("legal-page.save", error, { slug }),

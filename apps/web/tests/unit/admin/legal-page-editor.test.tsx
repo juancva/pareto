@@ -88,6 +88,7 @@ describe("LegalPageEditor", () => {
     const saveButton = screen.getByRole("button", { name: /save/i });
     fireEvent.click(saveButton);
     await waitFor(() => expect(saveButton).toBeDisabled());
+    expect(saveButton).toHaveAccessibleName("Saving...");
     fireEvent.click(saveButton);
     await act(async () => finishSave(savedAt("2026-05-02T02:00:00Z")));
 
@@ -123,6 +124,16 @@ describe("LegalPageEditor", () => {
       expect(screen.getByText(/another admin edited this page/i)).toBeInTheDocument(),
     );
     expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it("shows the reference that was reported when the request never arrives", async () => {
+    upsert.mockRejectedValue(new Error("Failed to fetch"));
+    render(<LegalPageEditor {...baseProps} />);
+    fireEvent.click(screen.getByRole("button", { name: /save/i }));
+
+    const alert = await screen.findByRole("alert");
+    const { reference } = vi.mocked(reportError).mock.lastCall?.[1] as { reference: string };
+    expect(alert).toHaveTextContent(`Reference: ${reference}`);
   });
 
   it.each([
@@ -221,6 +232,20 @@ describe("LegalPageEditor", () => {
         }),
       ),
     );
+  });
+
+  it("counts a save as done when the admin leaves the editor before it ends", async () => {
+    let finishSave: (saved: ReturnType<typeof savedAt>) => void = () => {};
+    upsert.mockReturnValue(new Promise((resolve) => (finishSave = resolve)));
+    const { rerender } = render(<LegalPageEditor {...baseProps} />);
+    fireEvent.change(screen.getByTestId("rich-text"), { target: { value: "<p>mine</p>" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(upsert).toHaveBeenCalled());
+    rerender(<p>Another tab</p>);
+    await act(async () => finishSave(savedAt("2026-05-02T02:00:00Z")));
+
+    rerender(<LegalPageEditor {...baseProps} initialContent="<p>theirs</p>" />);
+    expect(screen.getByTestId("rich-text")).toHaveValue("<p>theirs</p>");
   });
 
   describe("when another admin saves right after, before this save has answered", () => {

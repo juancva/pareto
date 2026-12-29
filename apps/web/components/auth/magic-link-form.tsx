@@ -1,32 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { z } from "zod/v4";
 import { Mail } from "lucide-react";
 import { createClient } from "@repo/db";
-import { errorText } from "@repo/db/errors";
-import { emailSchema } from "@repo/validators";
+import { emailOnlySchema, type EmailOnlyValues } from "@repo/validators";
 import { env } from "@/lib/env";
 import { requestAccountEmail } from "@/lib/auth/request-account-email";
-import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { useHumanCheck } from "@/lib/auth/use-human-check";
+import { useResend } from "@/lib/auth/use-resend";
 import { useReturnUrl } from "@/lib/auth/use-return-url";
-import { reportFailure } from "@/lib/errors/report-failure";
-import { useCooldown } from "@/lib/hooks/use-cooldown";
+import { useSubmitForm } from "@/lib/forms/use-submit-form";
 import { AuthFormError } from "@/components/auth/auth-form-error";
 import { EmailField } from "@/components/auth/email-field";
 import { FormAlert } from "@/components/form-alert";
+import { SubmitForm } from "@/components/submit-form";
 import { Button } from "@/components/ui/button";
-import { Form } from "@/components/ui/form";
-import { keepFocusOnPress } from "@/lib/keep-focus-on-press";
-
-const RESEND_COOLDOWN_SECONDS = 60;
-
-const magicLinkSchema = z.object({
-  email: emailSchema,
-});
-
-type MagicLinkValues = z.infer<typeof magicLinkSchema>;
 
 interface MagicLinkFormProps {
   initialEmail?: string;
@@ -97,9 +85,9 @@ function RequestMagicLink({
 }) {
   const returnUrl = useReturnUrl();
   const { humanCheck, asHuman } = useHumanCheck();
-  const { form, isSubmitting, submit } = useAuthForm<MagicLinkValues>({
+  const { form, isSubmitting, submit } = useSubmitForm<EmailOnlyValues>({
     source: "magic-link",
-    schema: magicLinkSchema,
+    schema: emailOnlySchema,
     defaultValues: { email: initialEmail },
     onSubmit: async ({ email }) => {
       await asHuman((captchaToken) => sendMagicLink(email, returnUrl, captchaToken));
@@ -116,28 +104,23 @@ function RequestMagicLink({
         </p>
       </div>
 
-      <Form {...form}>
-        <form
-          method="post"
-          onSubmit={submit}
+      <SubmitForm form={form} submit={submit}>
+        <div
+          className="flex flex-col gap-6"
           onChange={() => onEmailChange(form.getValues("email"))}
-          onMouseDown={keepFocusOnPress}
-          noValidate
         >
-          <div className="flex flex-col gap-6">
-            <EmailField control={form.control} name="email" autoFocus />
-            {humanCheck}
-            <AuthFormError form={form} />
-            <Button type="submit" className="w-full" disabled={isSubmitting}>
-              {isSubmitting ? "Sending..." : "Send magic link"}
-            </Button>
-          </div>
+          <EmailField control={form.control} name="email" autoFocus />
+          {humanCheck}
+          <AuthFormError form={form} />
+          <Button type="submit" className="w-full" disabled={isSubmitting}>
+            {isSubmitting ? "Sending..." : "Send magic link"}
+          </Button>
+        </div>
 
-          <div className="mt-4 text-center text-sm">
-            <UsePasswordButton onClick={onSwitchToPassword} />
-          </div>
-        </form>
-      </Form>
+        <div className="mt-4 text-center text-sm">
+          <UsePasswordButton onClick={onSwitchToPassword} />
+        </div>
+      </SubmitForm>
     </>
   );
 }
@@ -150,36 +133,29 @@ function MagicLinkSent({
   onSwitchToPassword: () => void;
 }) {
   const returnUrl = useReturnUrl();
-  const { humanCheck, asHuman } = useHumanCheck();
-  const cooldown = useCooldown(RESEND_COOLDOWN_SECONDS);
-  const [isResending, setIsResending] = useState(false);
-  const [resendError, setResendError] = useState<string | null>(null);
-
-  const handleResend = async () => {
-    if (cooldown.remaining > 0 || isResending) return;
-    setResendError(null);
-    setIsResending(true);
-    try {
-      await asHuman((captchaToken) => sendMagicLink(email, returnUrl, captchaToken));
-      cooldown.start();
-    } catch (err) {
-      setResendError(errorText(reportFailure("magic-link", err)));
-    } finally {
-      setIsResending(false);
-    }
-  };
+  const { resend, isSending, wasSent, secondsLeft, problem, humanCheck } = useResend({
+    source: "magic-link",
+    send: (captchaToken) => sendMagicLink(email, returnUrl, captchaToken),
+  });
 
   return (
     <>
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold">Check your inbox</h1>
-        <p role="status" className="text-muted-foreground text-sm">
-          {"If "}
-          <span className="text-foreground font-medium">{email}</span>
-          {
-            " is associated with an account, you'll receive a magic link to sign in. Click the link in the email to continue."
-          }
-        </p>
+        <div role="status" className="text-muted-foreground flex flex-col gap-2 text-sm">
+          <p>
+            {"If "}
+            <span className="text-foreground font-medium">{email}</span>
+            {
+              " is associated with an account, you'll receive a magic link to sign in. Click the link in the email to continue."
+            }
+          </p>
+          {wasSent && (
+            <p className="text-foreground">
+              Requested again. If more than one link arrives, only the latest one works.
+            </p>
+          )}
+        </div>
       </div>
 
       <div className="bg-muted flex items-start gap-3 rounded-lg p-4">
@@ -190,20 +166,20 @@ function MagicLinkSent({
       </div>
 
       {humanCheck}
-      <FormAlert message={resendError} />
+      <FormAlert message={problem} />
 
       <div className="flex flex-col gap-3">
         <Button
           type="button"
           variant="outline"
           className="w-full"
-          disabled={cooldown.remaining > 0 || isResending}
-          onClick={handleResend}
+          disabled={secondsLeft > 0 || isSending}
+          onClick={resend}
         >
-          {isResending
+          {isSending
             ? "Sending..."
-            : cooldown.remaining > 0
-              ? `Resend in ${cooldown.remaining}s`
+            : secondsLeft > 0
+              ? `Resend in ${secondsLeft}s`
               : "Resend magic link"}
         </Button>
 

@@ -17,8 +17,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { PendingLabel } from "@/components/admin/pending-label";
-import { unwrapAction } from "@/lib/actions/types";
+import { callAction } from "@/lib/actions/call-action";
 import { generateRecoveryLinkAction } from "@/lib/admin/server-actions";
 import { reportFailure } from "@/lib/errors/report-failure";
 import type { AdminUser } from "@repo/hooks";
@@ -33,7 +32,7 @@ type Props = {
 
 function useRecoveryLink(user: AdminUser) {
   return useMutation({
-    mutationFn: async () => unwrapAction(await generateRecoveryLinkAction({ userId: user.id })),
+    mutationFn: () => callAction(() => generateRecoveryLinkAction({ userId: user.id })),
     onError: (err) => reportFailure("admin.recovery-link", err, { userId: user.id }),
   });
 }
@@ -88,10 +87,10 @@ export function ResetPasswordDialog({ user, onClose }: Props) {
                 disabled={isBusy}
                 className="min-w-[8rem]"
               >
-                {recoveryLink.isPending ? <PendingLabel label="Generating..." /> : "Get reset link"}
+                {recoveryLink.isPending ? "Generating..." : "Get reset link"}
               </Button>
               <AlertDialogAction onClick={handleReset} disabled={isBusy} className="min-w-[9rem]">
-                {resetPwd.isPending ? <PendingLabel label="Sending..." /> : "Send reset email"}
+                {resetPwd.isPending ? "Sending..." : "Send reset email"}
               </AlertDialogAction>
             </AlertDialogFooter>
           </>

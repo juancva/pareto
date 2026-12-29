@@ -178,15 +178,25 @@ describe("what each role sees of an organization", () => {
     expect(screen.getByRole("tab", { name: "Pending invitations" })).toBeVisible();
   });
 
-  it("keeps the member search while the pending invitations are open", async () => {
-    await openPageAs("owner");
+  it("opens the pending invitations from a shared link", async () => {
+    await openPageAs("owner", {}, { searchParams: "?people=pending" });
+    expect(await screen.findByText("late@example.test")).toBeVisible();
+    expect(screen.getByText("other-member@example.test")).not.toBeVisible();
+  });
+
+  it("keeps the member search and the address while the pending invitations are open", async () => {
+    const onUrlUpdate = vi.fn();
+    const address = () => onUrlUpdate.mock.lastCall?.[0].queryString;
+    await openPageAs("owner", {}, { onUrlUpdate });
     const search = screen.getByRole("textbox", { name: /Search/ });
     fireEvent.change(search, { target: { value: "maria" } });
     openPendingInvitations();
     await screen.findByText("late@example.test");
     expect(search).not.toBeVisible();
+    await waitFor(() => expect(address()).toBe("?people=pending"));
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Members" }));
     expect(screen.getByRole("textbox", { name: /Search/ })).toHaveValue("maria");
+    await waitFor(() => expect(address()).toBe(""));
   });
 
   it.each([
@@ -226,6 +236,18 @@ it("searches people from the first page, and keeps the text out of the address b
   );
   await waitFor(() => expect(onUrlUpdate).toHaveBeenCalled());
   expect(onUrlUpdate.mock.lastCall?.[0].queryString).toBe("");
+});
+
+it("announces that a search found nobody", async () => {
+  const answers: Answers = {};
+  await openPageAs("member", answers);
+  answers.get_organization_members = { data: page([]), error: null };
+  fireEvent.change(screen.getByRole("textbox", { name: /Search/ }), {
+    target: { value: "nobody" },
+  });
+  expect(
+    await screen.findByText("No members match your search.", { selector: "[role=status]" }),
+  ).toBeInTheDocument();
 });
 
 describe("managing the people of an organization", () => {
@@ -403,6 +425,16 @@ describe("managing the people of an organization", () => {
         { p_org_id: ACME, p_name: "Acme Labs", p_expected_updated_at: STARTED_AT },
       ],
     ]);
+  });
+
+  it("writes nothing when only spaces were added around the saved name", async () => {
+    await openPageAs("admin");
+    const name = screen.getByLabelText("Name");
+    fireEvent.change(name, { target: { value: " Acme " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(name).toHaveValue("Acme"));
+    expect(calls("update_organization_name")).toEqual([]);
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("says that the organization was renamed once the new name was read back", async () => {
@@ -628,6 +660,24 @@ describe("inviting to an organization", () => {
     expect(invoke.mock.calls[0]?.[1]).toEqual({
       body: { organization_id: ACME_PUBLIC_ID, email: "late@example.test", org_role: "member" },
     });
+  });
+
+  it("says that it could not send again, even after leaving the tab", async () => {
+    let refuse = () => {};
+    invoke.mockReturnValue(
+      new Promise((resolve) => {
+        refuse = () => resolve(refusal("rate_limited"));
+      }),
+    );
+    await openPageAs("admin");
+    openPendingInvitations();
+    await screen.findByText("late@example.test");
+    await openMenuOf("late@example.test");
+    chooseInMenu("Send again");
+    await waitFor(() => expect(invoke).toHaveBeenCalledOnce());
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Members" }));
+    refuse();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
   });
 
   it("withdraws an invitation after a confirmation", async () => {

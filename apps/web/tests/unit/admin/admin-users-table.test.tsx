@@ -240,6 +240,7 @@ describe("AdminUsersTable", () => {
     answer([], 0);
     open(searchParams);
     expect(await screen.findByRole("cell", { name: text })).toHaveAttribute("colspan", "7");
+    expect(screen.getByText(text, { selector: "[role=status]" })).toBeInTheDocument();
     expect(screen.getByText("No results")).toBeInTheDocument();
   });
 

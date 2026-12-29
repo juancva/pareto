@@ -15,10 +15,10 @@ const TEXT_SIZE_CLASSES = {
 } as const;
 
 interface UserAvatarProps {
-  src?: string | null;
-  firstName?: string;
-  lastName?: string;
-  email?: string;
+  src: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  email: string;
   size: "sm" | "lg";
   className?: string;
 }

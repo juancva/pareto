@@ -1,6 +1,6 @@
 import { useController, useFormContext } from "react-hook-form";
 import type { AdminUser } from "@repo/hooks";
-import type { AdminEditUserInput } from "@repo/validators";
+import { isSameEmail, type AdminEditUserInput } from "@repo/validators";
 import { AvatarUploader } from "@/components/avatar-uploader";
 import { TextField } from "@/components/text-field";
 import {
@@ -27,6 +27,7 @@ interface UserTextFieldProps {
   type?: "email";
   hint?: string;
   readOnly?: boolean;
+  "aria-required"?: boolean;
 }
 
 function UserTextField({ name, ...input }: UserTextFieldProps) {
@@ -84,7 +85,7 @@ interface EditUserFieldsProps {
 
 export function EditUserFields({ user, isSelf, avatar }: EditUserFieldsProps) {
   const { firstName, lastName, email, appRole } = useFormContext<AdminEditUserInput>().watch();
-  const isEmailLocked = isSelf || (appRole === "admin" && email === user.email);
+  const isEmailLocked = isSelf || (appRole === "admin" && isSameEmail(email, user.email));
   return (
     <>
       <AvatarUploader
@@ -94,8 +95,8 @@ export function EditUserFields({ user, isSelf, avatar }: EditUserFieldsProps) {
         lastName={lastName || (user.lastName ?? "")}
         email={user.email}
       />
-      <UserTextField name="firstName" label="First name" />
-      <UserTextField name="lastName" label="Last name" />
+      <UserTextField name="firstName" label="First name" aria-required={Boolean(user.firstName)} />
+      <UserTextField name="lastName" label="Last name" aria-required={Boolean(user.lastName)} />
       <UserTextField
         name="email"
         label="Email"

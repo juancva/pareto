@@ -313,12 +313,26 @@ describe("ProfileForm save", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
   }
 
-  it("saves the names", async () => {
+  it("writes only the name that changed", async () => {
     await rename("Ana");
     await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
     expect(mockRpc).toHaveBeenCalledWith(
       "update_my_profile",
-      expect.objectContaining({ p_first_name: "Ana", p_last_name: "Garcia" }),
+      expect.objectContaining({ p_first_name: "Ana", p_last_name: undefined }),
+    );
+  });
+
+  it("lets a person without a saved name write only one", async () => {
+    answers.get_my_profile = () => ({
+      data: { ...PROFILE, first_name: null, last_name: null },
+      error: null,
+    });
+    await rename("Ana");
+    expect(screen.getByLabelText("Last name")).not.toBeRequired();
+    await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
+    expect(mockRpc).toHaveBeenCalledWith(
+      "update_my_profile",
+      expect.objectContaining({ p_first_name: "Ana", p_last_name: undefined }),
     );
   });
 

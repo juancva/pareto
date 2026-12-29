@@ -54,8 +54,8 @@ A component that reads the theme, the clock or browser state, or whose root diff
 ## 8. Forms
 
 - One Zod schema for each form. When the server validates the same input, both use one schema from `packages/validators`.
-- React Hook Form for three fields or more, with `mode: "onTouched"`: the first error appears when the person leaves the field, and then it updates live. `apps/web/components/account/profile-form.tsx` does without it, to keep what the person types while the server value changes: copy it for a form where people edit their own data.
-- A form with a link or a second button under a field has `onMouseDown={keepFocusOnPress}`. Without it, the error that appears on the press moves the link, and the first click is lost.
+- React Hook Form with `mode: "onTouched"`: the first error appears when the person leaves the field, and then it updates live. The exception is a form whose saved value can change while the person types: `useServerSyncedField` keeps what they typed. Copy `apps/web/components/account/profile-form.tsx`, or use `NameForm` (`apps/web/components/name-form.tsx`) for a single name.
+- A form that checks a schema and sends once uses `useSubmitForm` (`apps/web/lib/forms/use-submit-form.ts`) with `SubmitForm` (`apps/web/components/submit-form.tsx`): one submit at a time, and `fieldOf` puts an error of the server on its field. `SubmitForm` keeps the focus on a press; without it, the error that appears on the press moves the link below, and the first click is lost. A new password always uses `NewPasswordFields`.
 - `aria-required` on every required field: `globals.css` draws the asterisk from it.
 - In a form with a Save button nothing is saved before Save, files included, and if the upload fails the other fields are not saved either. A single toggle without a Save button may save on change.
 - Each upload is a new file, and the old one is removed only after the row points at the new one, so a failed save changes nothing. Copy `apps/web/components/avatar-uploader.tsx`. No screen uploads a private file yet: use `uploadFile` and `deleteFile` of `packages/storage/src/file.ts`.

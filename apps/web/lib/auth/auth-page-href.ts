@@ -1,4 +1,13 @@
-export function authPageHref(path: "/login" | "/sign-up", returnUrl: string | null): string {
-  if (!returnUrl) return path;
-  return `${path}?${new URLSearchParams({ "return-url": returnUrl })}`;
+type AuthPage = "/login" | "/sign-up" | "/forgot-password";
+
+export function authPageHref(
+  path: AuthPage,
+  returnUrl: string | null | undefined,
+  reason?: "deactivated" | "session-ended",
+): string {
+  const query = new URLSearchParams({
+    ...(reason && { reason }),
+    ...(returnUrl && { "return-url": returnUrl }),
+  });
+  return query.size > 0 ? `${path}?${query}` : path;
 }

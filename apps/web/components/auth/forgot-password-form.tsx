@@ -1,19 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState, type ComponentProps } from "react";
 import Link from "next/link";
 import { createClient } from "@repo/db";
-import { forgotPasswordSchema, type ForgotPasswordValues } from "@repo/validators";
+import { emailOnlySchema, type EmailOnlyValues } from "@repo/validators";
+import { authPageHref } from "@/lib/auth/auth-page-href";
 import { requestAccountEmail } from "@/lib/auth/request-account-email";
-import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { useHumanCheck } from "@/lib/auth/use-human-check";
+import { useReturnUrl } from "@/lib/auth/use-return-url";
+import { useSubmitForm } from "@/lib/forms/use-submit-form";
 import { AuthFormError } from "@/components/auth/auth-form-error";
 import { EmailField } from "@/components/auth/email-field";
+import { SubmitForm } from "@/components/submit-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Form } from "@/components/ui/form";
-import { Spinner } from "@/components/ui/spinner";
-import { keepFocusOnPress } from "@/lib/keep-focus-on-press";
 
 export function ForgotPasswordForm() {
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
@@ -26,6 +26,20 @@ export function ForgotPasswordForm() {
         <CheckYourEmailCard email={submittedEmail} />
       )}
     </div>
+  );
+}
+
+type LoginLinkProps = Omit<ComponentProps<typeof Link>, "href">;
+
+function LinkBackToLogin(props: LoginLinkProps) {
+  return <Link href={authPageHref("/login", useReturnUrl())} {...props} />;
+}
+
+function LoginLink(props: LoginLinkProps) {
+  return (
+    <Suspense fallback={<Link href="/login" {...props} />}>
+      <LinkBackToLogin {...props} />
+    </Suspense>
   );
 }
 
@@ -45,12 +59,9 @@ function CheckYourEmailCard({ email }: { email: string }) {
             " is associated with an account, you'll receive a password reset link. Follow the link in the email to set a new password. Check your spam folder if it doesn't arrive."
           }
         </p>
-        <Link
-          href="/login"
-          className="text-foreground mt-4 inline-block text-sm underline underline-offset-4"
-        >
+        <LoginLink className="text-foreground mt-4 inline-block text-sm underline underline-offset-4">
           Back to login
-        </Link>
+        </LoginLink>
       </CardContent>
     </Card>
   );
@@ -58,9 +69,9 @@ function CheckYourEmailCard({ email }: { email: string }) {
 
 function RequestResetCard({ onRequested }: { onRequested: (email: string) => void }) {
   const { humanCheck, asHuman } = useHumanCheck();
-  const { form, isSubmitting, submit } = useAuthForm<ForgotPasswordValues>({
+  const { form, isSubmitting, submit } = useSubmitForm<EmailOnlyValues>({
     source: "forgot-password",
-    schema: forgotPasswordSchema,
+    schema: emailOnlySchema,
     defaultValues: { email: "" },
     onSubmit: async ({ email }) => {
       await asHuman((captchaToken) =>
@@ -83,31 +94,20 @@ function RequestResetCard({ onRequested }: { onRequested: (email: string) => voi
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <Form {...form}>
-          <form method="post" onSubmit={submit} onMouseDown={keepFocusOnPress} noValidate>
-            <div className="flex flex-col gap-6">
-              <EmailField control={form.control} name="email" autoFocus />
-              {humanCheck}
-              <AuthFormError form={form} />
-              <Button type="submit" className="w-full" disabled={isSubmitting}>
-                {isSubmitting ? (
-                  <>
-                    <Spinner className="mr-2" />
-                    Sending...
-                  </>
-                ) : (
-                  "Send reset email"
-                )}
-              </Button>
-            </div>
-            <div className="mt-4 text-center text-sm">
-              Already have an account?{" "}
-              <Link href="/login" className="underline underline-offset-4">
-                Login
-              </Link>
-            </div>
-          </form>
-        </Form>
+        <SubmitForm form={form} submit={submit}>
+          <div className="flex flex-col gap-6">
+            <EmailField control={form.control} name="email" autoFocus />
+            {humanCheck}
+            <AuthFormError form={form} />
+            <Button type="submit" className="w-full" disabled={isSubmitting}>
+              {isSubmitting ? "Sending..." : "Send reset email"}
+            </Button>
+          </div>
+          <div className="mt-4 text-center text-sm">
+            Already have an account?{" "}
+            <LoginLink className="underline underline-offset-4">Login</LoginLink>
+          </div>
+        </SubmitForm>
       </CardContent>
     </Card>
   );

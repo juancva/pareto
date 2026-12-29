@@ -106,6 +106,7 @@ describe("SignUpForm", () => {
     submitSignUp();
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/portal/team"));
+    expect(screen.getByRole("button", { name: "Creating an account..." })).toBeDisabled();
     expect(mockInvoke).toHaveBeenCalledExactlyOnceWith("send-welcome-email", { timeout: 3_000 });
     await waitFor(() =>
       expect(reportError).toHaveBeenCalledExactlyOnceWith(
@@ -279,6 +280,16 @@ describe("SignUpForm", () => {
 
     expect(await screen.findByText(ERROR_TEXT.sign_up_refused)).toBeInTheDocument();
     expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it("marks the address that Supabase refuses", async () => {
+    mockSignUp.mockResolvedValue({
+      data: { user: null, session: null },
+      error: new AuthApiError("raw", 400, "email_address_invalid"),
+    });
+    submitSignUp();
+    await waitFor(() => expect(screen.getByLabelText("Email")).toHaveFocus());
+    expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
   });
 
   it("says when the address already got too many codes", async () => {
@@ -536,7 +547,11 @@ describe("SignUpForm", () => {
       mockGetSession.mockResolvedValue({ data: { session }, error: null });
       fireEvent.click(tryAgain);
 
-      await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith("/forgot-password"));
+      await waitFor(() =>
+        expect(mockPush).toHaveBeenCalledExactlyOnceWith(
+          "/forgot-password?return-url=%2Fportal%2Fteam",
+        ),
+      );
       expect(mockUpdateUser).toHaveBeenCalledOnce();
     });
 
@@ -571,6 +586,17 @@ describe("SignUpForm", () => {
       expect(screen.getByLabelText("Code")).toHaveValue("");
       expect(screen.getByLabelText("Code")).toHaveFocus();
       expect(screen.getByText(/Send a new code in \d+s/)).toBeInTheDocument();
+    });
+
+    it("shows one problem at a time when a new code and then the code itself fail", async () => {
+      mockResend.mockResolvedValue({ error: OFFLINE });
+      mockRedeem.mockResolvedValue(answerOf("wrong_code"));
+      fireEvent.click(await waitForNewCode());
+      expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TEXT.network);
+      typeCode("000000");
+      confirm();
+      expect(await screen.findByText(ERROR_TEXT.wrong_code)).toBeInTheDocument();
+      expect(screen.getAllByRole("alert")).toHaveLength(1);
     });
 
     it("says why a new code did not go out, and lets the person ask again", async () => {

@@ -39,8 +39,8 @@ export function NavUserMenu({ user, role, compact = false }: NavUserMenuProps) {
         >
           <UserAvatar
             src={user.avatarUrl}
-            firstName={user.firstName ?? undefined}
-            lastName={user.lastName ?? undefined}
+            firstName={user.firstName}
+            lastName={user.lastName}
             email={user.email}
             size="sm"
           />

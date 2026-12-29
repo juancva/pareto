@@ -2,37 +2,24 @@
 
 import { useState } from "react";
 import { flushSync } from "react-dom";
-import type { Control, UseFormReturn } from "react-hook-form";
+import type { Control } from "react-hook-form";
 import { createClient } from "@repo/db";
-import { errorText, toAppError, type AppErrorCode } from "@repo/db/errors";
+import { toAppError, type AppErrorCode } from "@repo/db/errors";
 import { isSignedInAs } from "@/lib/auth/is-signed-in-as";
 import { signUpCodeSchema, type SignUpCodeValues } from "@repo/validators";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { redeemSignUpCode } from "@/lib/auth/redeem-sign-up-code";
-import { useAuthForm } from "@/lib/auth/use-auth-form";
-import { useHumanCheck } from "@/lib/auth/use-human-check";
-import { useCooldown } from "@/lib/hooks/use-cooldown";
-import { keepFocusOnPress } from "@/lib/keep-focus-on-press";
-import { AuthFormError } from "@/components/auth/auth-form-error";
+import { useResend } from "@/lib/auth/use-resend";
+import { useSubmitForm } from "@/lib/forms/use-submit-form";
 import { FormAlert } from "@/components/form-alert";
+import { SubmitForm } from "@/components/submit-form";
 import { Button } from "@/components/ui/button";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 
 const CODE_LENGTH = 6;
-const RESEND_COOLDOWN_SECONDS = 60;
 
-const ABOUT_THE_CODE: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
-  "wrong_code",
-  "code_used_up",
-]);
+const ABOUT_THE_CODE = { wrong_code: "code", code_used_up: "code" } as const;
 
 const SAVED_BY_AN_EARLIER_TRY: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
   "wrong_current_password",
@@ -55,19 +42,17 @@ export function SignUpCodeStep({
   ...codeStep
 }: SignUpCodeStepProps) {
   const [userWithoutPassword, setUserWithoutPassword] = useState<string | null>(null);
-  const [isLeaving, setIsLeaving] = useState(false);
 
-  const savePassword = async (userId: string) => {
+  const savePassword = async (userId: string): Promise<"leaving" | void> => {
     try {
       if (!(await isSignedInAs(userId))) {
-        setIsLeaving(true);
         onSessionLost();
-        return;
+        return "leaving";
       }
       const { error } = await createClient().auth.updateUser({ password });
       if (error && !SAVED_BY_AN_EARLIER_TRY.has(toAppError(error).code)) throw error;
-      setIsLeaving(true);
       onFinished();
+      return "leaving";
     } catch (error) {
       reportFailure("sign-up.password", error);
       setUserWithoutPassword(userId);
@@ -78,115 +63,90 @@ export function SignUpCodeStep({
     <PasswordNotSaved
       email={codeStep.email}
       savePassword={() => savePassword(userWithoutPassword)}
-      isLeaving={isLeaving}
     />
   ) : (
-    <EnterCode {...codeStep} savePassword={savePassword} isLeaving={isLeaving} />
+    <EnterCode {...codeStep} savePassword={savePassword} />
   );
-}
-
-function useNewCode(email: string, form: UseFormReturn<SignUpCodeValues>) {
-  const { humanCheck, asHuman } = useHumanCheck();
-  const cooldown = useCooldown(RESEND_COOLDOWN_SECONDS);
-  const [isSending, setIsSending] = useState(false);
-  const [wasSent, setWasSent] = useState(false);
-
-  const send = async () => {
-    setIsSending(true);
-    setWasSent(false);
-    form.clearErrors("root");
-    try {
-      const { error } = await asHuman((captchaToken) =>
-        createClient().auth.resend({ type: "signup", email, options: { captchaToken } }),
-      );
-      if (error) throw error;
-      flushSync(() => form.reset());
-      form.setFocus("code");
-      setWasSent(true);
-      cooldown.start();
-    } catch (error) {
-      form.setError("root", { message: errorText(reportFailure("sign-up.resend", error)) });
-    } finally {
-      setIsSending(false);
-    }
-  };
-
-  return { send, isSending, wasSent, humanCheck, secondsLeft: cooldown.remaining };
 }
 
 interface EnterCodeProps {
   email: string;
   onEmailProved: () => void;
   onChangeEmail: () => void;
-  savePassword: (userId: string) => Promise<void>;
-  isLeaving: boolean;
+  savePassword: (userId: string) => Promise<"leaving" | void>;
 }
 
-function EnterCode({
-  email,
-  onEmailProved,
-  onChangeEmail,
-  savePassword,
-  isLeaving,
-}: EnterCodeProps) {
-  const { form, isSubmitting, submit } = useAuthForm<SignUpCodeValues>({
+function EnterCode({ email, onEmailProved, onChangeEmail, savePassword }: EnterCodeProps) {
+  const { form, isSubmitting, submit } = useSubmitForm<SignUpCodeValues>({
     source: "sign-up.code",
     schema: signUpCodeSchema,
     defaultValues: { code: "" },
+    fieldOf: ABOUT_THE_CODE,
     onSubmit: async ({ code }) => {
-      const userId = await redeemSignUpCode(email, code).catch((error: unknown) => {
-        const failure = toAppError(error);
-        if (!ABOUT_THE_CODE.has(failure.code)) throw error;
-        const refusal = { type: failure.code, message: failure.message };
-        form.setError("code", refusal, { shouldFocus: true });
-      });
-      if (!userId) return;
+      const userId = await redeemSignUpCode(email, code);
       onEmailProved();
-      await savePassword(userId);
+      return savePassword(userId);
     },
   });
 
-  const newCode = useNewCode(email, form);
-  const isConfirming = isSubmitting || isLeaving;
+  const newCode = useResend({
+    source: "sign-up.resend",
+    send: async (captchaToken) => {
+      const { error } = await createClient().auth.resend({
+        type: "signup",
+        email,
+        options: { captchaToken },
+      });
+      if (error) throw error;
+    },
+    onSent: () => {
+      flushSync(() => form.reset());
+      form.setFocus("code");
+    },
+  });
   const isIncomplete = form.watch("code").length < CODE_LENGTH;
-  const isCodeUsedUp = form.formState.errors.code?.type === "code_used_up";
+  const { errors } = form.formState;
+  const isCodeUsedUp = errors.code?.type === "code_used_up";
 
   return (
     <>
       <CodeSentTo email={email} />
-      <Form {...form}>
-        <form
-          onSubmit={submit}
-          onMouseDown={keepFocusOnPress}
-          noValidate
-          className="flex flex-col gap-5"
+      <SubmitForm
+        form={form}
+        submit={(event) => {
+          newCode.forgetProblem();
+          void submit(event);
+        }}
+        className="flex flex-col gap-5"
+      >
+        <CodeField control={form.control} isDisabled={isCodeUsedUp} />
+        <p role="status" className="text-muted-foreground text-sm empty:hidden">
+          {newCode.wasSent && !isCodeUsedUp && "We sent a new code. Only the latest one works."}
+        </p>
+        <FormAlert message={errors.root?.message ?? newCode.problem} />
+        <Button
+          type="submit"
+          className="h-11 w-full"
+          disabled={isIncomplete || isSubmitting || newCode.isSending || isCodeUsedUp}
         >
-          <CodeField control={form.control} isDisabled={isCodeUsedUp} />
-          <p role="status" className="text-muted-foreground text-sm empty:hidden">
-            {newCode.wasSent && !isCodeUsedUp && "We sent a new code. Only the latest one works."}
-          </p>
-          <AuthFormError form={form} />
-          <Button
-            type="submit"
-            className="h-11 w-full"
-            disabled={isIncomplete || isConfirming || newCode.isSending || isCodeUsedUp}
-          >
-            {isConfirming ? "Confirming..." : "Confirm email"}
-          </Button>
-          {newCode.humanCheck}
-          <div className="flex flex-col items-center text-sm">
-            <SendAgain
-              secondsLeft={newCode.secondsLeft}
-              isSending={newCode.isSending}
-              isDisabled={isConfirming}
-              onClick={newCode.send}
-            />
-            <TextButton onClick={onChangeEmail} disabled={isConfirming}>
-              Use a different email
-            </TextButton>
-          </div>
-        </form>
-      </Form>
+          {isSubmitting ? "Confirming..." : "Confirm email"}
+        </Button>
+        {newCode.humanCheck}
+        <div className="flex flex-col items-center text-sm">
+          <SendAgain
+            secondsLeft={newCode.secondsLeft}
+            isSending={newCode.isSending}
+            isDisabled={isSubmitting}
+            onClick={() => {
+              form.clearErrors("root");
+              void newCode.resend();
+            }}
+          />
+          <TextButton onClick={onChangeEmail} disabled={isSubmitting}>
+            Use a different email
+          </TextButton>
+        </div>
+      </SubmitForm>
     </>
   );
 }
@@ -268,18 +228,15 @@ function TextButton(props: React.ComponentProps<"button">) {
 
 interface PasswordNotSavedProps {
   email: string;
-  savePassword: () => Promise<void>;
-  isLeaving: boolean;
+  savePassword: () => Promise<"leaving" | void>;
 }
 
-function PasswordNotSaved({ email, savePassword, isLeaving }: PasswordNotSavedProps) {
-  const [isTrying, setIsTrying] = useState(false);
-  const isSaving = isTrying || isLeaving;
+function PasswordNotSaved({ email, savePassword }: PasswordNotSavedProps) {
+  const [isSaving, setIsSaving] = useState(false);
 
   const tryAgain = async () => {
-    setIsTrying(true);
-    await savePassword();
-    setIsTrying(false);
+    setIsSaving(true);
+    if ((await savePassword()) !== "leaving") setIsSaving(false);
   };
 
   return (

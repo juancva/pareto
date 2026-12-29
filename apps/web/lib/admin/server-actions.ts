@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod/v4";
+import { emailSchema, isSameEmail } from "@repo/validators";
 
 import { env } from "@/lib/env";
 import { type ActionError, actionFail, actionOk, type ActionResult } from "@/lib/actions/types";
@@ -165,7 +166,7 @@ export async function sendPasswordResetEmailAction(
 
 const changeEmailInputSchema = z.object({
   userId: appUserId,
-  newEmail: z.email(),
+  newEmail: emailSchema,
   expectedUpdatedAt: z.iso.datetime({ offset: true }),
 });
 
@@ -203,11 +204,11 @@ async function removeOldAccess(
 }
 
 async function updateEmailOfVersion(
-  userId: AppUserId,
-  subject: SupabaseSubject,
+  { id, subject, email }: ModifiableUser,
   { newEmail, expectedUpdatedAt }: z.infer<typeof changeEmailInputSchema>,
 ): Promise<ActionError | null> {
-  if (!(await hasProfileVersion(userId, expectedUpdatedAt))) return actionFail("conflict");
+  if (!(await hasProfileVersion(id, expectedUpdatedAt))) return actionFail("conflict");
+  if (isSameEmail(newEmail, email)) return actionFail("email_exists");
 
   const { error } = await createServiceClient().auth.admin.updateUserById(subject, {
     email: newEmail,
@@ -225,10 +226,11 @@ export async function changeUserEmailAction(
     schema: changeEmailInputSchema,
     rawInput,
   };
-  return changeUserAsAdmin(attempt, async ({ id, subject, email }, input, adminId) => {
-    const refusal = await updateEmailOfVersion(id, subject, input);
+  return changeUserAsAdmin(attempt, async (user, input, adminId) => {
+    const refusal = await updateEmailOfVersion(user, input);
     if (refusal) return refusal;
 
+    const { id, subject, email } = user;
     const oldAccessRemoved = await removeOldAccess(id, subject);
 
     await logAudit({

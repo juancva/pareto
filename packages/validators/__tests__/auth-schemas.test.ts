@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { ZodType } from "zod/v4";
 import {
-  changeEmailWithCurrentSchema,
+  changeEmailSchema,
   changePasswordWithCurrentSchema,
+  emailOnlySchema,
   emailSchema,
-  forgotPasswordSchema,
   loginSchema,
   passwordSchema,
   signUpSchema,
@@ -14,6 +14,8 @@ import {
 const PASSWORD = "Secure1Pass";
 const EMAIL = "maria.garcia@example.test";
 const PASSWORD_OF_72 = `Aa1${"x".repeat(69)}`;
+const TOO_LONG =
+  "Password is too long. Use 72 characters or fewer; accents and emojis count as more than one.";
 const UNMET = "Password does not meet all requirements";
 
 function refusals(schema: ZodType, input: unknown): string[] {
@@ -50,11 +52,8 @@ describe("passwordSchema", () => {
     ["no lowercase letter", "SECURE1PASS", UNMET],
     ["no number", "SecurePass", UNMET],
     ["only spaces", "        ", UNMET],
-    [
-      "73 characters, which bcrypt would cut",
-      `${PASSWORD_OF_72}x`,
-      "Password must be 72 characters or fewer",
-    ],
+    ["73 characters, which bcrypt would cut", `${PASSWORD_OF_72}x`, TOO_LONG],
+    ["39 characters that take 75 bytes", `Aa1${"ñ".repeat(36)}`, TOO_LONG],
   ])("refuses a password with %s", (_what, password, message) => {
     expect(refusals(passwordSchema, password)[0]).toBe(message);
   });
@@ -76,10 +75,10 @@ describe("the forms", () => {
       { ...credentials, password: `${PASSWORD_OF_72}x` },
     ],
     ["sign-up", signUpSchema, signUp],
-    ["forgotten password", forgotPasswordSchema, { email: EMAIL }],
+    ["email on its own", emailOnlySchema, { email: EMAIL }],
     ["new password", updatePasswordSchema, newPassword],
     ["password change", changePasswordWithCurrentSchema, changePassword],
-    ["email change", changeEmailWithCurrentSchema, changeEmail],
+    ["email change", changeEmailSchema("old@example.test"), changeEmail],
   ])("accept a valid %s", (_form, schema, input) => {
     expect(refusals(schema, input)).toEqual([]);
   });
@@ -87,8 +86,8 @@ describe("the forms", () => {
   it.each([
     ["login", loginSchema, credentials],
     ["sign-up", signUpSchema, signUp],
-    ["forgotten password", forgotPasswordSchema, { email: EMAIL }],
-    ["email change", changeEmailWithCurrentSchema, changeEmail],
+    ["email on its own", emailOnlySchema, { email: EMAIL }],
+    ["email change", changeEmailSchema("old@example.test"), changeEmail],
   ])("refuse an invalid email at the %s", (_form, schema, input) => {
     expect(refusals(schema, { ...input, email: "not-an-email" })).toEqual([
       "email: Please enter a valid email",
@@ -119,9 +118,20 @@ describe("the forms", () => {
       "currentPassword",
       "Current password is required",
     ],
-    [changeEmailWithCurrentSchema, changeEmail, "currentPassword", "Current password is required"],
+    [
+      changeEmailSchema("old@example.test"),
+      changeEmail,
+      "currentPassword",
+      "Current password is required",
+    ],
   ])("ask for the password: %#", (schema, input, field, message) => {
     expect(refusals(schema, { ...input, [field]: "" })).toEqual([`${field}: ${message}`]);
+  });
+
+  it("refuse the current email as the new one, whatever its capital letters", () => {
+    expect(refusals(changeEmailSchema("Maria.Garcia@example.test"), changeEmail)).toEqual([
+      "email: New email must be different from your current address",
+    ]);
   });
 
   it("refuse the current password as the new one", () => {

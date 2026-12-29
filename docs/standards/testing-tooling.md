@@ -20,7 +20,7 @@ SUPABASE_INTEGRATION=1 pnpm turbo test:integration --filter=@repo/web
 E2E=1 pnpm turbo test:e2e --filter=@repo/web
 ```
 
-Both suites take their addresses and keys from the local Supabase of this checkout, and stop when it is not running or when the shell names another project.
+Both suites take their addresses and keys from the local Supabase of this checkout, and stop when it is not running or when the shell names another project. In GitHub Actions the workflow gives the keys.
 
 E2E also needs `agent-browser` on the PATH, in the version that `AGENT_BROWSER` names in `web-ci.yml`, and the email mode `mailpit` (`pnpm email:status`).
 

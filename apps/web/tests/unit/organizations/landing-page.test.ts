@@ -23,6 +23,7 @@ vi.mock("@/lib/auth/guards", () => ({ requireActiveUser: vi.fn() }));
 vi.mock("@/lib/errors/fail-page", () => ({ failPage: () => new Error("shown as a failure") }));
 
 import PortalPage from "@/app/(app)/portal/page";
+import { NoOrganization } from "@/components/organizations/no-organization";
 
 const PUBLIC_ID = "org_7YWHMfk9JZe1LMQ5";
 
@@ -45,12 +46,8 @@ describe("landing on /portal", () => {
   );
 
   it("stays on the page for a person who belongs to none", async () => {
-    rpc.mockImplementation(async (name: string) => ({
-      data: name === "get_my_organizations" ? [] : null,
-      error: null,
-    }));
-    const page = await PortalPage();
-    expect(page.props.state.queries[0]?.state.data).toEqual([]);
+    rpc.mockResolvedValue({ data: null, error: null });
+    expect((await PortalPage()).type).toBe(NoOrganization);
   });
 
   it("shows a failure instead of the page for people who belong to none", async () => {

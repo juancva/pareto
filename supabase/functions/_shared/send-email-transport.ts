@@ -21,7 +21,7 @@ function resolveMailpitHost(): string {
 
 const SET_MAILPIT_PORT =
   "Check `smtp_port` under `[local_smtp]` in supabase/config.toml, then run " +
-  "`supabase stop && pnpm dev:start`: it copies that port to MAILPIT_PORT.";
+  "`pnpm supabase:stop && pnpm dev:start`: it copies that port to MAILPIT_PORT.";
 
 function captureFailed(message: string): TransportResult {
   return { data: null, error: { code: "EMAIL_TRANSPORT_LOCAL", message } };

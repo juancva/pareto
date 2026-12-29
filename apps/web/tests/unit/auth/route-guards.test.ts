@@ -1,15 +1,21 @@
 // @vitest-environment node
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { AuthRetryableFetchError } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
 
-const { mockRpc, mockGetClaims } = vi.hoisted(() => ({
+const { mockRpc, mockGetClaims, request } = vi.hoisted(() => ({
+  request: { page: "" },
   mockGetClaims: vi.fn().mockResolvedValue({ data: { claims: {} }, error: null }),
   mockRpc: vi.fn().mockResolvedValue({ data: null, error: null }),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ rpc: mockRpc, auth: { getClaims: mockGetClaims } }),
+}));
+
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ "x-requested-page": request.page }),
 }));
 
 vi.mock("@/lib/logging", () => ({
@@ -43,6 +49,7 @@ const DEACTIVATED_PROFILE = { ...RAW_PROFILE, is_active: false };
 describe("requireActiveUser", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    request.page = "";
   });
 
   it("returns profile when user is active", async () => {
@@ -85,6 +92,30 @@ describe("requireActiveUser", () => {
     expect(logError).not.toHaveBeenCalled();
   });
 
+  it("brings that visitor back to the page they asked for", async () => {
+    request.page = "/invitation?token=c0de";
+    makeRedirectThrow();
+    mockRpc.mockResolvedValueOnce(REFUSED);
+    mockGetClaims.mockResolvedValueOnce({ data: null, error: null });
+
+    await expect(requireActiveUser()).rejects.toThrow(
+      "/login?return-url=%2Finvitation%3Ftoken%3Dc0de",
+    );
+  });
+
+  it("refuses the page as unavailable when nobody can tell whether there is a session", async () => {
+    makeRedirectThrow();
+    mockRpc.mockResolvedValueOnce(REFUSED);
+    mockGetClaims.mockResolvedValueOnce({
+      data: null,
+      error: new AuthRetryableFetchError("", 503),
+    });
+
+    await expect(requireActiveUser()).rejects.toMatchObject({ code: "unavailable" });
+    expect(logError).toHaveBeenCalledOnce();
+    expect(mockRedirect).not.toHaveBeenCalled();
+  });
+
   it("refuses the page, not as a login, when the database refuses a session that exists", async () => {
     makeRedirectThrow();
     mockRpc.mockResolvedValueOnce(REFUSED);
@@ -94,12 +125,26 @@ describe("requireActiveUser", () => {
   });
 
   it("brings the person back to the page they asked for after that login", async () => {
+    request.page = "/invitation?token=c0de";
     makeRedirectThrow();
     mockRpc.mockResolvedValueOnce({ data: null, error: { code: "28000", message: "x" } });
 
-    await expect(requireActiveUser("/invitation?token=c0de")).rejects.toThrow(
+    await expect(requireActiveUser()).rejects.toThrow(
       "/login?reason=session-ended&return-url=%2Finvitation%3Ftoken%3Dc0de",
     );
+  });
+
+  it("brings an admin back to the admin page, and nobody to another site", async () => {
+    makeRedirectThrow();
+    const ended = { data: null, error: { code: "28000", message: "x" } };
+    mockRpc.mockResolvedValueOnce(ended).mockResolvedValueOnce(ended);
+
+    request.page = "/admin/users?page=3";
+    await expect(requireRole("admin")).rejects.toThrow(
+      "/login?reason=session-ended&return-url=%2Fadmin%2Fusers%3Fpage%3D3",
+    );
+    request.page = "//evil.example";
+    await expect(requireRole("admin")).rejects.toThrow(/^\/login\?reason=session-ended$/);
   });
 
   it.each([

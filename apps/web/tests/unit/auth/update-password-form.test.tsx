@@ -169,7 +169,9 @@ describe("UpdatePasswordForm: who may change the password", () => {
 
     await waitFor(() => expect(mockRouterReplace).toHaveBeenCalledExactlyOnceWith(destination));
     expect(mockRouterPush).not.toHaveBeenCalled();
-    expect(toast.success).toHaveBeenCalledWith("Password updated");
+    expect(toast.success).toHaveBeenCalledWith(
+      "Password updated. Your other sessions were signed out.",
+    );
     expect(screen.getByRole("button", { name: "Saving..." })).toBeDisabled();
   });
 

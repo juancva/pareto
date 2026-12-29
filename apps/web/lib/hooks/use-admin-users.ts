@@ -7,7 +7,7 @@ import { parseReply } from "@repo/db/parse-reply";
 import { adminUsersKeys, savedUserSchema, userStatusChangeSchema } from "@repo/hooks";
 import type { AppRole } from "@repo/types/auth";
 import { toast } from "@/components/ui/sonner";
-import { unwrapAction } from "@/lib/actions/types";
+import { callAction } from "@/lib/actions/call-action";
 import { changeUserEmailAction, sendPasswordResetEmailAction } from "@/lib/admin/server-actions";
 import { reportFailure } from "@/lib/errors/report-failure";
 
@@ -72,8 +72,8 @@ const oldAccessStillWorks = (newEmail: string) =>
 
 export const useUpdateUserEmail = () =>
   useUserChange("update-email", {
-    mutationFn: async (input: VersionedChange & { newEmail: string }) =>
-      unwrapAction(await changeUserEmailAction(input)),
+    mutationFn: (input: VersionedChange & { newEmail: string }) =>
+      callAction(() => changeUserEmailAction(input)),
     onDone: ({ oldAccessRemoved }, { newEmail }) => {
       if (!oldAccessRemoved) toast.warning(oldAccessStillWorks(newEmail), { duration: Infinity });
     },
@@ -112,7 +112,6 @@ export const useReactivateUser = () =>
 
 export const useResetUserPassword = () =>
   useMutation({
-    mutationFn: async (userId: string) =>
-      unwrapAction(await sendPasswordResetEmailAction({ userId })),
+    mutationFn: (userId: string) => callAction(() => sendPasswordResetEmailAction({ userId })),
     onError: (error) => reportFailure("admin.reset-password", error),
   });
