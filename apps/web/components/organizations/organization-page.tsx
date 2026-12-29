@@ -6,9 +6,9 @@ import { useMyOrganizations } from "@repo/hooks";
 
 import { InviteDialog } from "@/components/organizations/invite-dialog";
 import { LeaveOrganization } from "@/components/organizations/leave-organization";
+import { ManagedPeople } from "@/components/organizations/managed-people";
 import { MembersTable } from "@/components/organizations/members-table";
 import { OrganizationNameForm } from "@/components/organizations/organization-name-form";
-import { PendingInvitations } from "@/components/organizations/pending-invitations";
 import { PageShell } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
 import { managesOrganization } from "@/lib/organizations/org-roles";
@@ -31,7 +31,7 @@ export function OrganizationPage({ publicId, viewerId }: OrganizationPageProps) 
       {isManager && <OrganizationNameForm organization={organization} />}
       <section className="flex min-w-0 flex-col gap-4">
         <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">Members</h2>
+          <h2 className="text-lg font-semibold">{isManager ? "People" : "Members"}</h2>
           {isManager && (
             <Button variant="outline" className="min-h-11" onClick={() => setIsInviting(true)}>
               <UserPlusIcon aria-hidden="true" />
@@ -39,9 +39,12 @@ export function OrganizationPage({ publicId, viewerId }: OrganizationPageProps) 
             </Button>
           )}
         </div>
-        <MembersTable organization={organization} viewerId={viewerId} />
+        {isManager ? (
+          <ManagedPeople organization={organization} viewerId={viewerId} />
+        ) : (
+          <MembersTable organization={organization} viewerId={viewerId} />
+        )}
       </section>
-      {isManager && <PendingInvitations organization={organization} />}
       <LeaveOrganization organization={organization} viewerId={viewerId} />
       {isInviting && (
         <InviteDialog organization={organization} onClose={() => setIsInviting(false)} />

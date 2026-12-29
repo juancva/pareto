@@ -124,9 +124,14 @@ describe.skipIf(!RUN)("The page of an organization (E2E)", () => {
       await waitForSelector("[role=dialog] input[type=email]");
       await fill("[role=dialog] input[type=email]", guest);
       await clickButton("Send invitation");
+      await expect
+        .poll(() => evalJs("document.querySelector('[role=dialog]') === null"), {
+          timeout: 20_000,
+          interval: 300,
+        })
+        .toBe("true");
+      await click("[role=tab][id$=pending]");
       await shows("main").toContain(guest);
-      await shows("main").toContain("Pending invitations");
-      await shows("body").not.toContain("Sending...");
 
       await clickButton("Leave organization");
       await waitForSelector("[role=alertdialog]");

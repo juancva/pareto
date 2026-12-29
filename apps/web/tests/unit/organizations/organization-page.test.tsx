@@ -107,6 +107,9 @@ const peopleWithMenu = () =>
     .queryAllByRole("button", { name: /^Actions for / })
     .map((button) => button.getAttribute("aria-label")?.replace("Actions for ", ""));
 
+const openPendingInvitations = () =>
+  fireEvent.mouseDown(screen.getByRole("tab", { name: /^Pending invitations/ }));
+
 const chooseInMenu = (name: string) => fireEvent.click(screen.getByRole("menuitem", { name }));
 
 const calls = (name: string) => rpc.mock.calls.filter(([called]) => called === name);
@@ -136,12 +139,10 @@ describe("what each role sees of an organization", () => {
 
   it("keeps an admin away from owners, from invited owners and from their own role", async () => {
     await openPageAs("admin");
+    expect(peopleWithMenu()).toEqual(["other-admin@example.test", "other-member@example.test"]);
+    openPendingInvitations();
     await screen.findByText("late@example.test");
-    expect(peopleWithMenu()).toEqual([
-      "other-admin@example.test",
-      "other-member@example.test",
-      "late@example.test",
-    ]);
+    expect(peopleWithMenu()).toEqual(["late@example.test"]);
   });
 
   it.each([
@@ -154,15 +155,38 @@ describe("what each role sees of an organization", () => {
         error: null,
       },
     });
+    openPendingInvitations();
     expect(await screen.findByText(`No longer works. ${who}`)).toBeVisible();
     expect(peopleWithMenu().includes("late-owner@example.test")).toBe(role === "owner");
   });
 
   it("lets an owner manage everyone, and change their own role but not remove themselves", async () => {
     await openPageAs("owner");
-    await screen.findByText("late@example.test");
-    expect(peopleWithMenu()).toHaveLength(6);
+    expect(peopleWithMenu()).toHaveLength(4);
     expect(await openMenuOf(VIEWER)).toEqual(["Change role"]);
+  });
+
+  it("counts the pending invitations on their tab, and says when there are none", async () => {
+    await openPageAs("owner");
+    expect(await screen.findByRole("tab", { name: "Pending invitations 2" })).toBeVisible();
+    rpc.mockResolvedValue({ data: [], error: null });
+    await act(() =>
+      queryClient.invalidateQueries({ queryKey: organizationKeys.invitations(ACME) }),
+    );
+    openPendingInvitations();
+    expect(await screen.findByText("No pending invitations.")).toBeVisible();
+    expect(screen.getByRole("tab", { name: "Pending invitations" })).toBeVisible();
+  });
+
+  it("keeps the member search while the pending invitations are open", async () => {
+    await openPageAs("owner");
+    const search = screen.getByRole("textbox", { name: /Search/ });
+    fireEvent.change(search, { target: { value: "maria" } });
+    openPendingInvitations();
+    await screen.findByText("late@example.test");
+    expect(search).not.toBeVisible();
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Members" }));
+    expect(screen.getByRole("textbox", { name: /Search/ })).toHaveValue("maria");
   });
 
   it.each([
@@ -306,7 +330,7 @@ describe("managing the people of an organization", () => {
     };
     fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
     await waitFor(() =>
-      expect(screen.getAllByRole("cell", { name: "Owner", hidden: true })).toHaveLength(2),
+      expect(screen.queryByText("other-owner@example.test")).not.toBeInTheDocument(),
     );
     await act(() => new Promise((resolve) => setTimeout(resolve)));
     expect(await screen.findByRole("alert")).toHaveTextContent("You don't have permission");
@@ -474,7 +498,7 @@ describe("managing the people of an organization", () => {
   it("keeps the people and an open dialog when a refresh fails", async () => {
     const answers: Answers = {};
     await openPageAs("admin", answers);
-    await screen.findByText("late@example.test");
+    await screen.findByRole("tab", { name: "Pending invitations 2" });
     await openMenuOf("other-member@example.test");
     chooseInMenu("Change role");
     await screen.findByRole("dialog");
@@ -482,10 +506,19 @@ describe("managing the people of an organization", () => {
     answers.get_organization_invitations = refused("PGRST000");
     await readAgain();
     expect(await screen.findByText(/^Could not refresh the members/)).toBeInTheDocument();
-    expect(await screen.findByText(/^Could not refresh the invitations/)).toBeInTheDocument();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByText("other-admin@example.test")).toBeInTheDocument();
-    expect(screen.getByText("late@example.test")).toBeInTheDocument();
+  });
+
+  it("keeps the pending invitations when a refresh fails", async () => {
+    const answers: Answers = {};
+    await openPageAs("admin", answers);
+    openPendingInvitations();
+    await screen.findByText("late@example.test");
+    answers.get_organization_invitations = refused("PGRST000");
+    await readAgain();
+    expect(await screen.findByText(/^Could not refresh the invitations/)).toBeVisible();
+    expect(screen.getByText("late@example.test")).toBeVisible();
   });
 
   it("says when the people cannot be read, and tries again", async () => {
@@ -587,6 +620,7 @@ describe("inviting to an organization", () => {
 
   it("says which link no longer works, and sends it again with the same role", async () => {
     await openPageAs("admin");
+    openPendingInvitations();
     expect(await screen.findByText("No longer works. Send it again.")).toBeVisible();
     await openMenuOf("late@example.test");
     chooseInMenu("Send again");
@@ -598,6 +632,7 @@ describe("inviting to an organization", () => {
 
   it("withdraws an invitation after a confirmation", async () => {
     await openPageAs("admin");
+    openPendingInvitations();
     await screen.findByText("late@example.test");
     await openMenuOf("late@example.test");
     chooseInMenu("Withdraw invitation");
