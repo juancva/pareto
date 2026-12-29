@@ -44,7 +44,7 @@ Each git worktree gets its own Supabase, data and ports. Memory allows about thr
 
 It moves `inspector_port` and the ports from one below to eight above the `[api]` port of `supabase/config.toml`, so keep the rest in that block. It also rewrites the `localhost` addresses of both env files and leaves any other address, except `NEXT_PUBLIC_SUPABASE_URL` in `apps/web/.env.local`, which always becomes the local one.
 
-**Run `pnpm dev:start` before any Supabase command in a new worktree.** Until then its `supabase/config.toml` has the `project_id` of the main checkout, so a bare `supabase db reset` or `supabase stop` acts on that database. `pnpm supabase:start`, `supabase:reset`, `supabase:stop`, `supabase:migration:up` and `supabase:gen:types` refuse to run. After it, the first line of the file is `# WORKTREE_SLOT=N`.
+**Run `pnpm dev:start` before any Supabase command in a new worktree.** Until then its `supabase/config.toml` has the `project_id` of the main checkout, so a bare `supabase db reset` or `supabase stop` acts on that database. The `pnpm` commands of Supabase refuse to run. After it, the first line of the file is `# WORKTREE_SLOT=N`.
 
 The script hides its change to `supabase/config.toml` from git. Edit and commit that file only from the main checkout. When a real change to it arrives from `dev`, note your slot, undo the local change, pull and start again on that slot. A plain `pnpm dev:start` would pick another one, because yours still has a database.
 
