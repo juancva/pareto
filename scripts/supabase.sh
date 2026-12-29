@@ -7,15 +7,15 @@ CLI_VERSION="$(sed -n "s/^  SUPABASE_CLI: [\"']\(.*\)[\"']$/\1/p" "$ROOT/.github
 
 names_its_target() {
   case " $* " in
-    *" --remote"* | *" --linked "* | *" --project-id"* | *" --project-ref"* | *" --workdir"* | *" --db-url"*) return 0 ;;
+    *" --remote"* | *" --project-id"*) return 0 ;;
     *) return 1 ;;
   esac
 }
 
 uses_local_database() {
   case " $* " in
-    *" migration new "*) return 1 ;;
-    *" start "* | *" stop "* | *" db "* | *" migration "* | *" seed "* | *" functions serve "*) return 0 ;;
+    *" migration new "* | *" migrations new "*) return 1 ;;
+    *" start "* | *" stop "* | *" db "* | *" migration "* | *" migrations "* | *" seed "* | *" storage "* | *" functions serve "*) return 0 ;;
     *) return 1 ;;
   esac
 }

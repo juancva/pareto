@@ -198,7 +198,9 @@ describe.each([
   ["supabase:migration:up", "", "migration up"],
   ["supabase:stop", "", "stop"],
   ["supabase:gen:types", "", "gen types typescript --local"],
-  ["supabase", "db reset", "db reset"],
+  ["supabase:reset", "--workdir .", "db reset --workdir ."],
+  ["supabase", "migrations up", "migrations up"],
+  ["supabase", "storage rm -r ss:///x", "storage rm -r ss:///x"],
   ["supabase", "db push", "db push"],
   ["supabase", "--debug stop", "--debug stop"],
 ])("pnpm %s %s", (name, args, reached) => {
@@ -222,7 +224,6 @@ describe.each([
 it.each([
   "db push --remote=abcdefghijklmnopqrst",
   "stop --no-backup --project-id pareto-3",
-  "config diff --workdir /tmp/other",
   "status",
   "migration new add_table",
 ])("runs supabase %s from a worktree without a database, which it does not touch", (args) => {
