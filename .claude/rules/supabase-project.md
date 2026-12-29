@@ -24,12 +24,12 @@ The token of the Supabase MCP server reaches every project of the account: only 
 Name the project with `--remote=<ref>`: a bare `--remote` means the linked project, and without it `db`, `migration` and `gen types` run on the local database. Only `supabase link` takes `--project-ref <ref>`.
 
 ```bash
-supabase db push --remote=<ref>
-supabase functions deploy --remote=<ref>
-supabase secrets list --remote=<ref>
+pnpm -w run supabase db push --remote=<ref>
+pnpm -w run supabase functions deploy --remote=<ref>
+pnpm -w run supabase secrets list --remote=<ref>
 ```
 
-They need CLI 3, the version pinned as `SUPABASE_CLI` in `.github/workflows/web-ci.yml`. Check `supabase --version` first: on CLI 2 `--remote` does not exist and a bare `db push` writes to the linked project.
+Run them as written, from any folder of the repo: `pnpm -w run supabase` uses the CLI version pinned as `SUPABASE_CLI` in `.github/workflows/web-ci.yml`. A bare `supabase`, or `pnpm supabase` inside a package, runs the CLI on the PATH: CLI 2 has no `--remote`, and its bare `db push` writes to the linked project.
 
 ## Deploys and secrets
 

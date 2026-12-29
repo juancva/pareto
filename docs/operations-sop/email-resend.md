@@ -40,8 +40,8 @@ A hosted project does not read these values from the file by itself. Check them 
    Nothing is sent until you add a line that says who receives it. In Preview, `EMAIL_REDIRECT_TO=<your inbox>` sends every email there. In Production only, `ENV=production` sends each one to its real recipient. Then, in the same terminal:
 
    ```bash
-   supabase functions deploy --remote=<ref>
-   supabase secrets set --env-file "$SECRETS" --remote=<ref>
+   pnpm -w run supabase functions deploy --remote=<ref>
+   pnpm -w run supabase secrets set --env-file "$SECRETS" --remote=<ref>
    ```
 
 4. **Auth emails.** In the dashboard open Authentication, Hooks, Send Email, enter the URL of `send-email-hook` and the `SEND_EMAIL_HOOK_SECRET` of the file. Then delete the file: `rm "$SECRETS"`. Turn on the "Email address changed" and "Password changed" security notifications too, or nobody is told when an account changes email or password: `config.toml` turns them on only for local.

@@ -1,6 +1,6 @@
 # Local setup
 
-Needs the Node version of `.nvmrc` (22.18 and 26 work too), pnpm (`corepack enable`; from Node 25 run `npm install -g corepack` first), Docker running, the Supabase CLI 3 (only to deploy), `jq` for `pnpm test`, and Deno for `pnpm test:functions`, in the version that `DENO` names in `web-ci.yml`.
+Needs the Node version of `.nvmrc` (22.18 and 26 work too), pnpm (`corepack enable`; from Node 25 run `npm install -g corepack` first), Docker running, `jq` for `pnpm test`, and Deno for `pnpm test:functions`, in the version that `DENO` names in `web-ci.yml`.
 
 ```bash
 pnpm install
@@ -36,7 +36,7 @@ pnpm supabase:reset             # erases local data, runs everything and the see
 
 How to write one: [../standards/database.md](../standards/database.md).
 
-`pnpm supabase <command>` and every script above run the CLI version that `SUPABASE_CLI` names in `web-ci.yml`, whatever version the machine has: an older one ignores settings of `supabase/config.toml` without a warning.
+`pnpm -w run supabase <command>` and every script above run the CLI version that `SUPABASE_CLI` names in `web-ci.yml`, whatever version the machine has: an older one ignores settings of `supabase/config.toml` without a warning.
 
 ## Several worktrees at once
 
