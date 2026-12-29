@@ -144,6 +144,10 @@
     @apply max-h-[calc(90dvh-1rem)] overflow-y-auto;
   }
 
+  [data-slot="breadcrumb-link"] {
+    min-height: 1.5rem;
+    align-content: center;
+  }
   @media (pointer: coarse) {
     .group\/button,
     .group\/toggle,
@@ -157,9 +161,8 @@
     [data-slot="breadcrumb-link"] {
       min-height: 2.75rem;
     }
-    [data-slot="breadcrumb-link"] {
-      display: inline-flex;
-      align-items: center;
+    [data-slot="calendar"] {
+      padding-inline: 0.25rem !important;
     }
     .group\/button[data-size^="icon"],
     [data-slot="calendar"] .group\/button,

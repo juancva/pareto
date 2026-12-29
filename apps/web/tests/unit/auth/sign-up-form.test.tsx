@@ -587,9 +587,9 @@ describe("SignUpForm", () => {
     });
 
     it.each([
-      ["the refused password", "Str0ngPass!", FORGOT_PASSWORD],
-      ["the password whose answer was lost", "An0therPass!", "/portal/team"],
-    ])("after a refusal and a lost answer, %s leads to %s, %s", async (_which, last, page) => {
+      ["the refused password", FORGOT_PASSWORD, "Str0ngPass!"],
+      ["the password whose answer was lost", "/portal/team", "An0therPass!"],
+    ])("after a refusal and a lost answer, %s leads to %s", async (_which, page, last) => {
       mockUpdateUser
         .mockResolvedValueOnce({ data: {}, error: WEAK })
         .mockResolvedValueOnce({ data: {}, error: OFFLINE })
