@@ -101,7 +101,7 @@ Follow [email-resend.md](operations-sop/email-resend.md). It deploys the Edge Fu
 
 ## Production
 
-Add this to `supabase/config.toml`. It changes nothing in the hosted project by itself: after `pnpm -w run supabase config diff --remote=<ref>`, which only reads, in the dashboard, settle the differences in `[remotes.production]` and keep the send-email hook of the hosted project. Never run `config push` with this file: it replaces that hook with the local one, and no auth email goes out.
+Add this to `supabase/config.toml`. It changes nothing in the hosted project by itself. Run `pnpm -w run supabase config diff --remote=<ref>`, which only reads. Then, in the dashboard, make the hosted project match `[remotes.production]`, and leave its send-email hook as it is. Never run `config push` with this file: it replaces that hook with the local one, and no auth email goes out.
 
 ```toml
 [remotes.production]
