@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { SecurityTabSkeleton } from "@/components/account/account-skeletons";
 import { ChangeEmailDialog } from "@/components/account/change-email-dialog";
 import { ChangePasswordDialog } from "@/components/account/change-password-dialog";
@@ -18,6 +18,7 @@ export function SecuritySettings() {
 
 function Credentials({ email }: { email: string }) {
   const [openDialog, setOpenDialog] = useState<"password" | "email" | null>(null);
+  const close = () => setOpenDialog(null);
 
   return (
     <>
@@ -27,13 +28,7 @@ function Credentials({ email }: { email: string }) {
           description="Update your password. We recommend a strong, unique password."
           onChange={() => setOpenDialog("password")}
           triggerTestId="change-password-trigger"
-        >
-          <ChangePasswordDialog
-            email={email}
-            open={openDialog === "password"}
-            onOpenChange={(next) => setOpenDialog(next ? "password" : null)}
-          />
-        </CredentialHeader>
+        />
       </Card>
 
       <Card>
@@ -42,19 +37,16 @@ function Credentials({ email }: { email: string }) {
           description="Change the email associated with your account."
           onChange={() => setOpenDialog("email")}
           triggerTestId="change-email-trigger"
-        >
-          <ChangeEmailDialog
-            currentEmail={email}
-            open={openDialog === "email"}
-            onOpenChange={(next) => setOpenDialog(next ? "email" : null)}
-          />
-        </CredentialHeader>
+        />
         <CardContent>
           <p className="text-muted-foreground text-sm">
             Current address: <span className="text-foreground font-medium">{email}</span>
           </p>
         </CardContent>
       </Card>
+
+      {openDialog === "password" && <ChangePasswordDialog email={email} onClose={close} />}
+      {openDialog === "email" && <ChangeEmailDialog currentEmail={email} onClose={close} />}
     </>
   );
 }
@@ -64,16 +56,9 @@ interface CredentialHeaderProps {
   description: string;
   onChange: () => void;
   triggerTestId: string;
-  children: ReactNode;
 }
 
-function CredentialHeader({
-  title,
-  description,
-  onChange,
-  triggerTestId,
-  children,
-}: CredentialHeaderProps) {
+function CredentialHeader({ title, description, onChange, triggerTestId }: CredentialHeaderProps) {
   return (
     <CardHeader>
       <div className="flex items-start justify-between gap-4">
@@ -91,7 +76,6 @@ function CredentialHeader({
         >
           Change
         </Button>
-        {children}
       </div>
     </CardHeader>
   );

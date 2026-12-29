@@ -1,21 +1,25 @@
 "use client";
 
+import type { ComponentProps } from "react";
 import type { Control, FieldValues, Path } from "react-hook-form";
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 
-interface EmailFieldProps<T extends FieldValues> {
+interface EmailFieldProps<T extends FieldValues> extends Pick<
+  ComponentProps<typeof Input>,
+  "autoFocus" | "autoComplete" | "readOnly" | "className"
+> {
   control: Control<T>;
   name: Path<T>;
   label?: string;
-  autoFocus?: boolean;
 }
 
 export function EmailField<T extends FieldValues>({
   control,
   name,
   label = "Email",
-  autoFocus,
+  autoComplete = "email",
+  ...input
 }: EmailFieldProps<T>) {
   return (
     <FormField
@@ -27,9 +31,9 @@ export function EmailField<T extends FieldValues>({
           <FormControl>
             <Input
               type="email"
-              autoFocus={autoFocus}
-              autoComplete="email"
+              autoComplete={autoComplete}
               aria-required="true"
+              {...input}
               {...field}
             />
           </FormControl>

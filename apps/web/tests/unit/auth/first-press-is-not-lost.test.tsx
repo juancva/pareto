@@ -52,11 +52,11 @@ describe("the first press on what is under an untouched form", () => {
   it.each([
     [
       "New email address",
-      <ChangeEmailDialog key="email" currentEmail="ada@example.test" open onOpenChange={vi.fn()} />,
+      <ChangeEmailDialog key="email" currentEmail="ada@example.test" onClose={vi.fn()} />,
     ],
     [
       "Current password",
-      <ChangePasswordDialog key="password" email="ada@example.test" open onOpenChange={vi.fn()} />,
+      <ChangePasswordDialog key="password" email="ada@example.test" onClose={vi.fn()} />,
     ],
     [
       "First name",

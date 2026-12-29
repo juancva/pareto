@@ -1,25 +1,27 @@
 "use client";
 
-import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@repo/db";
 import { AppError, errorText, toAppError } from "@repo/db/errors";
 import { resolveDestination } from "@/lib/auth/resolve-destination";
 import { reportHiddenFailure } from "@/lib/errors/report-failure";
-import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { isSignedInAs } from "@/lib/auth/is-signed-in-as";
 import { useRecoverySession, type RecoverySession } from "@/lib/auth/use-recovery-session";
+import { useSubmitForm } from "@/lib/forms/use-submit-form";
 import { updatePasswordSchema, type UpdatePasswordValues } from "@repo/validators";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "@/components/ui/sonner";
-import { Form } from "@/components/ui/form";
 import { ErrorState } from "@/components/error-state";
 import { AuthCardSkeleton } from "@/components/auth/auth-form-skeleton";
 import { AuthFormError } from "@/components/auth/auth-form-error";
-import { ConfirmPasswordField } from "@/components/auth/confirm-password-field";
-import { PasswordFieldGroup } from "@/components/auth/password-field-group";
+import {
+  NEW_PASSWORD_ERRORS,
+  NewPasswordFields,
+  PASSWORD_UPDATED,
+} from "@/components/auth/new-password-fields";
+import { SubmitForm } from "@/components/submit-form";
 
 async function saveNewPassword(userId: string, password: string): Promise<void> {
   if (!(await isSignedInAs(userId))) throw new AppError("link_expired");
@@ -88,16 +90,16 @@ function LinkExpiredCard() {
 
 function NewPasswordCard({ userId }: { userId: string }) {
   const router = useRouter();
-  const [isSaved, setIsSaved] = useState(false);
-  const { form, isSubmitting, submit } = useAuthForm<UpdatePasswordValues>({
+  const { form, isSubmitting, submit } = useSubmitForm<UpdatePasswordValues>({
     source: "update-password",
     schema: updatePasswordSchema,
     defaultValues: { password: "", confirmPassword: "" },
+    fieldOf: NEW_PASSWORD_ERRORS,
     onSubmit: async ({ password }) => {
       await saveNewPassword(userId, password);
-      setIsSaved(true);
-      toast.success("Password updated");
+      toast.success(PASSWORD_UPDATED);
       router.replace(await homeOfSignedInUser());
+      return "leaving";
     },
   });
 
@@ -110,22 +112,13 @@ function NewPasswordCard({ userId }: { userId: string }) {
         <CardDescription>Please enter your new password below.</CardDescription>
       </CardHeader>
       <CardContent>
-        <Form {...form}>
-          <form onSubmit={submit}>
-            <div className="flex flex-col gap-6">
-              <PasswordFieldGroup control={form.control} name="password" required autoFocus />
-              <ConfirmPasswordField
-                control={form.control}
-                name="confirmPassword"
-                label="Confirm new password"
-              />
-              <AuthFormError form={form} />
-              <Button type="submit" className="w-full" disabled={isSubmitting || isSaved}>
-                {isSubmitting || isSaved ? "Saving..." : "Save new password"}
-              </Button>
-            </div>
-          </form>
-        </Form>
+        <SubmitForm form={form} submit={submit} className="flex flex-col gap-6">
+          <NewPasswordFields autoFocus />
+          <AuthFormError form={form} />
+          <Button type="submit" className="w-full" disabled={isSubmitting}>
+            {isSubmitting ? "Saving..." : "Save new password"}
+          </Button>
+        </SubmitForm>
       </CardContent>
     </Card>
   );

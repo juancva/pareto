@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SESSION_ENDED } from "@repo/db/errors";
 import { failPage } from "@/lib/errors/fail-page";
+import { authPageHref } from "@/lib/auth/auth-page-href";
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import type { AppRole, UserProfile } from "@repo/types/auth";
@@ -13,16 +14,18 @@ interface AuthGuardResult {
 
 const REFUSED_BY_DATABASE = "42501";
 
-async function requireSession(supabase: Awaited<ReturnType<typeof createClient>>): Promise<void> {
+async function requireSession(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  returnUrl?: string,
+): Promise<void> {
   const { data } = await supabase.auth.getClaims();
-  if (!data) redirect("/login");
+  if (!data) redirect(authPageHref("/login", returnUrl));
 }
 
 function refuseWithoutProfile(cause: unknown, returnUrl?: string): never {
   const failure = failPage("auth/guards", cause);
   if (SESSION_ENDED.has(failure.code)) {
-    const back = returnUrl && `&return-url=${encodeURIComponent(returnUrl)}`;
-    redirect(`/login?reason=session-ended${back ?? ""}`);
+    redirect(authPageHref("/login", returnUrl, "session-ended"));
   }
   throw failure;
 }
@@ -33,12 +36,12 @@ export const requireActiveUser = cache(async (returnUrl?: string): Promise<AuthG
   const result = await loadMyProfile(supabase);
 
   if (!result.ok) {
-    if (result.detail?.code === REFUSED_BY_DATABASE) await requireSession(supabase);
+    if (result.detail?.code === REFUSED_BY_DATABASE) await requireSession(supabase, returnUrl);
     refuseWithoutProfile(result.detail ?? result.reason, returnUrl);
   }
 
   if (!result.profile.is_active) {
-    redirect("/login?reason=deactivated");
+    redirect(authPageHref("/login", null, "deactivated"));
   }
 
   return { profile: result.profile };

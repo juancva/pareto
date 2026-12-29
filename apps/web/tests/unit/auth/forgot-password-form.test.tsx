@@ -2,10 +2,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
 
-const { mockResetPasswordForEmail } = vi.hoisted(() => ({ mockResetPasswordForEmail: vi.fn() }));
+const { mockResetPasswordForEmail, address } = vi.hoisted(() => ({
+  mockResetPasswordForEmail: vi.fn(),
+  address: { search: "" },
+}));
 
 vi.mock("@repo/db", () => ({
   createClient: () => ({ auth: { resetPasswordForEmail: mockResetPasswordForEmail } }),
+}));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(address.search),
 }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
@@ -24,7 +30,10 @@ async function screenAfterRequesting(email: string) {
 }
 
 describe("ForgotPasswordForm", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    address.search = "";
+  });
 
   it("shows the same screen whether or not Supabase rejects the email", async () => {
     mockResetPasswordForEmail.mockResolvedValueOnce({ error: null });
@@ -51,6 +60,21 @@ describe("ForgotPasswordForm", () => {
     expect(mockResetPasswordForEmail).toHaveBeenCalledExactlyOnceWith("someone@example.test", {
       captchaToken: undefined,
     });
+  });
+
+  it("keeps the page asked for on the way back to the login, before and after the email", async () => {
+    address.search = "return-url=/portal/team";
+    mockResetPasswordForEmail.mockResolvedValueOnce({ error: null });
+    render(<ForgotPasswordForm />);
+    const back = "/login?return-url=%2Fportal%2Fteam";
+    expect(screen.getByRole("link", { name: "Login" })).toHaveAttribute("href", back);
+
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "maria@example.test" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send reset email" }));
+    expect(await screen.findByRole("link", { name: "Back to login" })).toHaveAttribute(
+      "href",
+      back,
+    );
   });
 
   it("never puts the typed email in the address of the login page", () => {

@@ -1,15 +1,15 @@
 "use client";
 
 import { useId } from "react";
-import { useForm, type Control } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { errorText, toAppError, type AppErrorCode } from "@repo/db/errors";
+import type { Control } from "react-hook-form";
 import type { MyOrganization } from "@repo/hooks";
 import type { OrgRole } from "@repo/types/auth";
 import { invitePersonSchema, type InvitePersonValues } from "@repo/validators";
 
-import { FormAlert } from "@/components/form-alert";
+import { AuthFormError } from "@/components/auth/auth-form-error";
+import { EmailField } from "@/components/auth/email-field";
 import { RolePicker } from "@/components/organizations/role-picker";
+import { SubmitForm } from "@/components/submit-form";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -19,25 +19,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
+import { FormField } from "@/components/ui/form";
 import { toast } from "@/components/ui/sonner";
+import { useSubmitForm } from "@/lib/forms/use-submit-form";
 import { useSendInvitation } from "@/lib/hooks/use-manage-organization";
-import { keepFocusOnPress } from "@/lib/keep-focus-on-press";
 import { rolesManagedBy } from "@/lib/organizations/org-roles";
 
-const ABOUT_THE_ADDRESS: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
-  "invalid_input",
-  "already_member",
-  "too_many_to_address",
-]);
+const ABOUT_THE_ADDRESS = {
+  invalid_input: "email",
+  already_member: "email",
+  too_many_to_address: "email",
+} as const;
 
 interface InviteDialogProps {
   organization: MyOrganization;
@@ -49,21 +41,14 @@ export function InviteDialog({ organization, onClose }: InviteDialogProps) {
     toast.success(`Invitation sent to ${email}`);
     onClose();
   });
-  const form = useForm<InvitePersonValues>({
-    resolver: zodResolver(invitePersonSchema),
-    mode: "onTouched",
+  const { form, isSubmitting, submit } = useSubmitForm<InvitePersonValues>({
+    schema: invitePersonSchema,
     defaultValues: { email: "", orgRole: "member" },
-  });
-  const { isSubmitting, errors } = form.formState;
-
-  const send = async (values: InvitePersonValues) => {
-    try {
+    fieldOf: ABOUT_THE_ADDRESS,
+    onSubmit: async (values) => {
       await invitation.mutateAsync(values);
-    } catch (error: unknown) {
-      const field = ABOUT_THE_ADDRESS.has(toAppError(error).code) ? "email" : "root";
-      form.setError(field, { message: errorText(error) }, { shouldFocus: true });
-    }
-  };
+    },
+  });
 
   return (
     <Dialog
@@ -79,68 +64,37 @@ export function InviteDialog({ organization, onClose }: InviteDialogProps) {
             They get an email with a link to join {organization.name}. It expires in 7 days.
           </DialogDescription>
         </DialogHeader>
-        <Form {...form}>
-          <form
-            onSubmit={form.handleSubmit(send)}
-            onMouseDown={keepFocusOnPress}
-            className="flex flex-col gap-4"
-            noValidate
-          >
-            <EmailField control={form.control} readOnly={isSubmitting} />
-            <RoleField
-              control={form.control}
-              roles={rolesManagedBy(organization.orgRole)}
+        <SubmitForm form={form} submit={submit} className="flex flex-col gap-4">
+          <EmailField
+            control={form.control}
+            name="email"
+            autoComplete="off"
+            readOnly={isSubmitting}
+            className="min-h-11"
+          />
+          <RoleField
+            control={form.control}
+            roles={rolesManagedBy(organization.orgRole)}
+            disabled={isSubmitting}
+          />
+          <AuthFormError form={form} />
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
               disabled={isSubmitting}
-            />
-            <FormAlert message={errors.root?.message} />
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11"
-                disabled={isSubmitting}
-                onClick={onClose}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" className="min-h-11" disabled={isSubmitting}>
-                {isSubmitting ? "Sending..." : "Send invitation"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </Form>
+              onClick={onClose}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" className="min-h-11" disabled={isSubmitting}>
+              {isSubmitting ? "Sending..." : "Send invitation"}
+            </Button>
+          </DialogFooter>
+        </SubmitForm>
       </DialogContent>
     </Dialog>
-  );
-}
-
-interface EmailFieldProps {
-  control: Control<InvitePersonValues>;
-  readOnly: boolean;
-}
-
-function EmailField({ control, readOnly }: EmailFieldProps) {
-  return (
-    <FormField
-      control={control}
-      name="email"
-      render={({ field }) => (
-        <FormItem>
-          <FormLabel>Email</FormLabel>
-          <FormControl>
-            <Input
-              type="email"
-              autoComplete="off"
-              aria-required="true"
-              readOnly={readOnly}
-              className="min-h-11"
-              {...field}
-            />
-          </FormControl>
-          <FormMessage role="alert" />
-        </FormItem>
-      )}
-    />
   );
 }
 

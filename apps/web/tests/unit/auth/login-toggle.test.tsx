@@ -96,10 +96,15 @@ it.each(["before", "after"])(
   },
 );
 
-it("keeps the page asked for in the link to sign up", () => {
+it.each([
+  ["Sign up", "/sign-up"],
+  ["Forgot your password?", "/forgot-password"],
+])("keeps the page asked for in the link %s", (name, page) => {
   openMagicLink(new URLSearchParams({ "return-url": "/portal/team?a=1" }).toString());
-  const address = screen.getByRole("link", { name: "Sign up" }).getAttribute("href");
-  expect(address).toBe("/sign-up?return-url=%2Fportal%2Fteam%3Fa%3D1");
+  expect(screen.getByRole("link", { name })).toHaveAttribute(
+    "href",
+    `${page}?return-url=%2Fportal%2Fteam%3Fa%3D1`,
+  );
 });
 
 it("never puts the typed email in the address of another page", () => {

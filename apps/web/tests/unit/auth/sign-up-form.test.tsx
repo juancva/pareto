@@ -106,6 +106,7 @@ describe("SignUpForm", () => {
     submitSignUp();
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/portal/team"));
+    expect(screen.getByRole("button", { name: "Creating an account..." })).toBeDisabled();
     expect(mockInvoke).toHaveBeenCalledExactlyOnceWith("send-welcome-email", { timeout: 3_000 });
     await waitFor(() =>
       expect(reportError).toHaveBeenCalledExactlyOnceWith(
@@ -571,6 +572,17 @@ describe("SignUpForm", () => {
       expect(screen.getByLabelText("Code")).toHaveValue("");
       expect(screen.getByLabelText("Code")).toHaveFocus();
       expect(screen.getByText(/Send a new code in \d+s/)).toBeInTheDocument();
+    });
+
+    it("shows one problem at a time when a new code and then the code itself fail", async () => {
+      mockResend.mockResolvedValue({ error: OFFLINE });
+      mockRedeem.mockResolvedValue(answerOf("wrong_code"));
+      fireEvent.click(await waitForNewCode());
+      expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TEXT.network);
+      typeCode("000000");
+      confirm();
+      expect(await screen.findByText(ERROR_TEXT.wrong_code)).toBeInTheDocument();
+      expect(screen.getAllByRole("alert")).toHaveLength(1);
     });
 
     it("says why a new code did not go out, and lets the person ask again", async () => {

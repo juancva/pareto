@@ -11,7 +11,6 @@ const { auth, script, reportError } = vi.hoisted(() => ({
     resetPasswordForEmail: vi.fn(),
     signInWithOtp: vi.fn(),
     updateUser: vi.fn(),
-    signOut: vi.fn(),
   },
   script: { answers: "onLoad" },
 }));
@@ -89,7 +88,7 @@ function askForMagicLink() {
 }
 
 function changePassword() {
-  render(<ChangePasswordDialog email="maria@example.test" open onOpenChange={vi.fn()} />);
+  render(<ChangePasswordDialog email="maria@example.test" onClose={vi.fn()} />);
   type("Current password", "OldPassw0rd");
   type("New password", PASSWORD);
   type("Confirm new password", PASSWORD);
@@ -97,7 +96,7 @@ function changePassword() {
 }
 
 function changeEmail() {
-  render(<ChangeEmailDialog currentEmail="maria@example.test" open onOpenChange={vi.fn()} />);
+  render(<ChangeEmailDialog currentEmail="maria@example.test" onClose={vi.fn()} />);
   type("Current password", "OldPassw0rd");
   type("New email address", "new@example.test");
   press("Change email");
@@ -204,13 +203,11 @@ describe("with a Turnstile site key", () => {
   });
 
   it("never sends a proof from before the dialog was closed", async () => {
-    const dialog = (open: boolean) => (
-      <ChangeEmailDialog currentEmail="maria@example.test" open={open} onOpenChange={vi.fn()} />
-    );
-    const { rerender } = render(dialog(true));
+    const dialog = <ChangeEmailDialog currentEmail="maria@example.test" onClose={vi.fn()} />;
+    const { unmount } = render(dialog);
     act(() => widget().callback("old"));
-    rerender(dialog(false));
-    rerender(dialog(true));
+    unmount();
+    render(dialog);
     type("Current password", "OldPassw0rd");
     type("New email address", "new@example.test");
     await act(async () => press("Change email"));

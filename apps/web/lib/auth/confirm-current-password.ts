@@ -10,10 +10,9 @@ export async function confirmCurrentPassword(
     options: { captchaToken },
   });
   if (!error) return;
-
-  if (error.code === "invalid_credentials") {
-    throw new AppError("wrong_current_password", { cause: error });
-  }
   if (error.code === "user_banned") throw new AppError("deactivated", { cause: error });
-  throw toAppError(error);
+
+  const failure = toAppError(error);
+  if (failure.code !== "invalid_credentials") throw failure;
+  throw new AppError("wrong_current_password", { cause: error });
 }

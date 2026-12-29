@@ -85,6 +85,16 @@ describe("requireActiveUser", () => {
     expect(logError).not.toHaveBeenCalled();
   });
 
+  it("brings that visitor back to the page they asked for", async () => {
+    makeRedirectThrow();
+    mockRpc.mockResolvedValueOnce(REFUSED);
+    mockGetClaims.mockResolvedValueOnce({ data: null, error: null });
+
+    await expect(requireActiveUser("/invitation?token=c0de")).rejects.toThrow(
+      "/login?return-url=%2Finvitation%3Ftoken%3Dc0de",
+    );
+  });
+
   it("refuses the page, not as a login, when the database refuses a session that exists", async () => {
     makeRedirectThrow();
     mockRpc.mockResolvedValueOnce(REFUSED);

@@ -1,26 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
-type DialogProps = { open: boolean; onOpenChange: (open: boolean) => void };
+type DialogProps = { onClose: () => void };
 
 vi.mock("@/components/account/profile-form", () => ({
   ProfileForm: () => <div data-testid="profile-form" />,
 }));
 vi.mock("@/components/account/change-password-dialog", () => ({
-  ChangePasswordDialog: ({ open, onOpenChange }: DialogProps) =>
-    open ? (
-      <div role="dialog" aria-label="Change password">
-        <button onClick={() => onOpenChange(false)}>Close</button>
-      </div>
-    ) : null,
+  ChangePasswordDialog: ({ onClose }: DialogProps) => (
+    <div role="dialog" aria-label="Change password">
+      <button onClick={onClose}>Close</button>
+    </div>
+  ),
 }));
 vi.mock("@/components/account/change-email-dialog", () => ({
-  ChangeEmailDialog: ({ open, onOpenChange }: DialogProps) =>
-    open ? (
-      <div role="dialog" aria-label="Change email">
-        <button onClick={() => onOpenChange(false)}>Close</button>
-      </div>
-    ) : null,
+  ChangeEmailDialog: ({ onClose }: DialogProps) => (
+    <div role="dialog" aria-label="Change email">
+      <button onClick={onClose}>Close</button>
+    </div>
+  ),
 }));
 vi.mock("@/components/account/appearance-settings", () => ({
   AppearanceSettings: () => <div data-testid="appearance-settings" />,

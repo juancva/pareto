@@ -7,28 +7,21 @@ import type { Control } from "react-hook-form";
 import type { AuthError } from "@supabase/supabase-js";
 import { createClient } from "@repo/db";
 import { reportHiddenFailure } from "@/lib/errors/report-failure";
-import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { loginSchema, type LoginValues } from "@repo/validators";
 import { authPageHref } from "@/lib/auth/auth-page-href";
 import { resolveDestination } from "@/lib/auth/resolve-destination";
 import { useHumanCheck } from "@/lib/auth/use-human-check";
 import { useReturnUrl } from "@/lib/auth/use-return-url";
+import { useSubmitForm } from "@/lib/forms/use-submit-form";
 import { Button } from "@/components/ui/button";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { PasswordInput } from "@/components/auth/password-input";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AuthFormError } from "@/components/auth/auth-form-error";
 import { EmailField } from "@/components/auth/email-field";
+import { SubmitForm } from "@/components/submit-form";
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
 import { BLOCKING_REASONS, REASON_MESSAGES } from "@/lib/auth/login-reasons";
-import { keepFocusOnPress } from "@/lib/keep-focus-on-press";
 
 function reportIfBanned(error: AuthError): AuthError {
   if (error.code === "user_banned") reportHiddenFailure("login", error);
@@ -38,7 +31,7 @@ function reportIfBanned(error: AuthError): AuthError {
 function useLogin(initialEmail: string, returnUrl: string | null) {
   const router = useRouter();
   const { humanCheck, asHuman } = useHumanCheck();
-  const authForm = useAuthForm<LoginValues>({
+  const authForm = useSubmitForm<LoginValues>({
     source: "login",
     schema: loginSchema,
     defaultValues: { email: initialEmail, password: "" },
@@ -102,24 +95,25 @@ export function LoginForm({
           <AlertDescription>{notice.description}</AlertDescription>
         </Alert>
       )}
-      <Form {...form}>
-        <form method="post" onSubmit={submit} onMouseDown={keepFocusOnPress} noValidate>
-          <div className="flex flex-col gap-6">
-            <EmailField control={form.control} name="email" autoFocus />
-            <LoginPasswordField control={form.control} />
-            {humanCheck}
-            <AuthFormError form={form} />
-            <Button type="submit" className="w-full" disabled={isSubmitting}>
-              {isSubmitting ? "Logging in..." : "Login"}
-            </Button>
-          </div>
-          <SignUpLink href={authPageHref("/sign-up", returnUrl)} />
-          <OAuthButtons shownVersions={shownVersions} returnUrl={returnUrl} className="mt-4" />
-          {onUseMagicLink && (
-            <UseMagicLinkButton onClick={() => onUseMagicLink(form.getValues("email").trim())} />
-          )}
-        </form>
-      </Form>
+      <SubmitForm form={form} submit={submit}>
+        <div className="flex flex-col gap-6">
+          <EmailField control={form.control} name="email" autoFocus />
+          <LoginPasswordField
+            control={form.control}
+            forgotPasswordHref={authPageHref("/forgot-password", returnUrl)}
+          />
+          {humanCheck}
+          <AuthFormError form={form} />
+          <Button type="submit" className="w-full" disabled={isSubmitting}>
+            {isSubmitting ? "Logging in..." : "Login"}
+          </Button>
+        </div>
+        <SignUpLink href={authPageHref("/sign-up", returnUrl)} />
+        <OAuthButtons shownVersions={shownVersions} returnUrl={returnUrl} className="mt-4" />
+        {onUseMagicLink && (
+          <UseMagicLinkButton onClick={() => onUseMagicLink(form.getValues("email").trim())} />
+        )}
+      </SubmitForm>
     </div>
   );
 }
@@ -176,9 +170,10 @@ function BlockedNotice({ message, supportEmail }: BlockedNoticeProps) {
 
 interface LoginPasswordFieldProps {
   control: Control<LoginValues>;
+  forgotPasswordHref: string;
 }
 
-function LoginPasswordField({ control }: LoginPasswordFieldProps) {
+function LoginPasswordField({ control, forgotPasswordHref }: LoginPasswordFieldProps) {
   return (
     <FormField
       control={control}
@@ -188,7 +183,7 @@ function LoginPasswordField({ control }: LoginPasswordFieldProps) {
           <div className="flex items-center">
             <FormLabel>Password</FormLabel>
             <Link
-              href="/forgot-password"
+              href={forgotPasswordHref}
               className="text-foreground ml-auto inline-block text-sm underline-offset-4 hover:underline"
             >
               Forgot your password?

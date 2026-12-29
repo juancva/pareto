@@ -21,7 +21,7 @@ import { DeactivationGuard } from "@/components/deactivation-guard";
 
 const locationReplace = vi.fn();
 Object.defineProperty(window, "location", {
-  value: { replace: locationReplace },
+  value: { replace: locationReplace, pathname: "/portal/team", search: "?page=2" },
   writable: true,
 });
 
@@ -60,7 +60,9 @@ describe("DeactivationGuard", () => {
     expect(queryByText("Private")).toBeNull();
     expect(signOut).toHaveBeenCalledExactlyOnceWith({ scope: "local" });
     await vi.waitFor(() =>
-      expect(locationReplace).toHaveBeenCalledWith("/login?reason=session-ended"),
+      expect(locationReplace).toHaveBeenCalledWith(
+        "/login?reason=session-ended&return-url=%2Fportal%2Fteam%3Fpage%3D2",
+      ),
     );
     expect(toastError).not.toHaveBeenCalled();
   });
