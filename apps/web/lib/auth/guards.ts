@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SESSION_ENDED } from "@repo/db/errors";
 import { failPage } from "@/lib/errors/fail-page";
+import { isOutage } from "../../../../supabase/functions/_shared/is-outage.ts";
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import type { AppRole, UserProfile } from "@repo/types/auth";
@@ -14,7 +15,8 @@ interface AuthGuardResult {
 const REFUSED_BY_DATABASE = "42501";
 
 async function requireSession(supabase: Awaited<ReturnType<typeof createClient>>): Promise<void> {
-  const { data } = await supabase.auth.getClaims();
+  const { data, error } = await supabase.auth.getClaims();
+  if (error && isOutage(error)) throw failPage("auth/guards", error);
   if (!data) redirect("/login");
 }
 

@@ -1,6 +1,7 @@
 // @vitest-environment node
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { AuthRetryableFetchError } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
 
 const { mockRpc, mockGetClaims } = vi.hoisted(() => ({
@@ -83,6 +84,19 @@ describe("requireActiveUser", () => {
 
     expect((refusal as Error).message).toBe("/login");
     expect(logError).not.toHaveBeenCalled();
+  });
+
+  it("refuses the page as unavailable when nobody can tell whether there is a session", async () => {
+    makeRedirectThrow();
+    mockRpc.mockResolvedValueOnce(REFUSED);
+    mockGetClaims.mockResolvedValueOnce({
+      data: null,
+      error: new AuthRetryableFetchError("", 503),
+    });
+
+    await expect(requireActiveUser()).rejects.toMatchObject({ code: "unavailable" });
+    expect(logError).toHaveBeenCalledOnce();
+    expect(mockRedirect).not.toHaveBeenCalled();
   });
 
   it("refuses the page, not as a login, when the database refuses a session that exists", async () => {
