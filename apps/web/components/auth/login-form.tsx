@@ -5,13 +5,12 @@ import Link from "next/link";
 import { AlertCircle } from "lucide-react";
 import type { Control } from "react-hook-form";
 import type { AuthError } from "@supabase/supabase-js";
-import { cn } from "@repo/utils";
 import { createClient } from "@repo/db";
 import { reportHiddenFailure } from "@/lib/errors/report-failure";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { loginSchema, type LoginValues } from "@repo/validators";
 import { authPageHref } from "@/lib/auth/auth-page-href";
-import { resolveDestination, getAppRoleClaim } from "@/lib/auth/resolve-destination";
+import { resolveDestination } from "@/lib/auth/resolve-destination";
 import { useHumanCheck } from "@/lib/auth/use-human-check";
 import { useReturnUrl } from "@/lib/auth/use-return-url";
 import { Button } from "@/components/ui/button";
@@ -36,59 +35,60 @@ function reportIfBanned(error: AuthError): AuthError {
   return error;
 }
 
-interface LoginFormProps extends React.ComponentPropsWithoutRef<"div"> {
-  supportEmail?: string;
-  shownVersions: string | null;
-  initialEmail?: string;
-  onUseMagicLink?: (email: string) => void;
-}
-
-export function LoginForm({
-  className,
-  supportEmail = "support@example.com",
-  shownVersions,
-  initialEmail = "",
-  onUseMagicLink,
-  ...props
-}: LoginFormProps) {
+function useLogin(initialEmail: string, returnUrl: string | null) {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const returnUrl = useReturnUrl();
-
-  const reason = searchParams.get("reason") ?? "";
-  const notice = REASON_MESSAGES.get(reason);
-
   const { humanCheck, asHuman } = useHumanCheck();
-  const { form, isSubmitting, submit } = useAuthForm<LoginValues>({
+  const authForm = useAuthForm<LoginValues>({
     source: "login",
     schema: loginSchema,
-    defaultValues: {
-      email: initialEmail,
-      password: "",
-    },
+    defaultValues: { email: initialEmail, password: "" },
     onSubmit: async ({ email, password }) => {
       const supabase = createClient();
       const { error } = await asHuman((captchaToken) =>
         supabase.auth.signInWithPassword({ email, password, options: { captchaToken } }),
       );
       if (error) throw reportIfBanned(error);
-
-      const role = await getAppRoleClaim(supabase);
-      const destination = await resolveDestination({ role, returnUrl, supabase });
+      const destination = await resolveDestination(supabase, returnUrl, (unread) =>
+        reportHiddenFailure("login.destination", unread),
+      );
       router.push(destination);
     },
   });
+  return { ...authForm, humanCheck };
+}
+
+interface LoginFormProps {
+  supportEmail: string;
+  shownVersions: string | null;
+  initialEmail?: string;
+  onUseMagicLink?: (email: string) => void;
+}
+
+export function LoginForm({
+  supportEmail,
+  shownVersions,
+  initialEmail = "",
+  onUseMagicLink,
+}: LoginFormProps) {
+  const searchParams = useSearchParams();
+  const returnUrl = useReturnUrl();
+
+  const reason = searchParams.get("reason") ?? "";
+  const notice = REASON_MESSAGES.get(reason);
+
+  const { form, isSubmitting, submit, humanCheck } = useLogin(initialEmail, returnUrl);
 
   if (notice && BLOCKING_REASONS.has(reason)) {
     return (
-      <div className={cn("flex flex-col gap-6", className)} {...props}>
+      <div className="flex flex-col gap-6">
+        <h1 className="sr-only">Login</h1>
         <BlockedNotice message={notice} supportEmail={supportEmail} />
       </div>
     );
   }
 
   return (
-    <div className={cn("flex flex-col gap-6", className)} {...props}>
+    <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold">Login</h1>
         <p className="text-muted-foreground text-sm">
@@ -103,7 +103,7 @@ export function LoginForm({
         </Alert>
       )}
       <Form {...form}>
-        <form onSubmit={submit} onMouseDown={keepFocusOnPress} noValidate>
+        <form method="post" onSubmit={submit} onMouseDown={keepFocusOnPress} noValidate>
           <div className="flex flex-col gap-6">
             <EmailField control={form.control} name="email" autoFocus />
             <LoginPasswordField control={form.control} />
@@ -197,7 +197,7 @@ function LoginPasswordField({ control }: LoginPasswordFieldProps) {
           <FormControl>
             <PasswordInput autoComplete="current-password" aria-required="true" {...field} />
           </FormControl>
-          <FormMessage />
+          <FormMessage role="alert" />
         </FormItem>
       )}
     />

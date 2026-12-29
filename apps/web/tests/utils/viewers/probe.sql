@@ -13,9 +13,13 @@ CREATE FUNCTION probe.id(p_name text) RETURNS uuid LANGUAGE sql IMMUTABLE
 AS $$ SELECT md5('viewer test: ' || p_name)::uuid $$;
 GRANT EXECUTE ON FUNCTION probe.id(text) TO authenticated, service_role;
 
+CREATE FUNCTION probe.public_id(p_organization text) RETURNS text LANGUAGE sql STABLE SECURITY DEFINER
+AS $$ SELECT public_id FROM public.organizations WHERE id = probe.id(p_organization) $$;
+GRANT EXECUTE ON FUNCTION probe.public_id(text) TO authenticated;
+
 CREATE TABLE probe.person (name text PRIMARY KEY, id uuid, email text);
 INSERT INTO probe.person
-SELECT name, probe.id(name), 'viewer-' || lower(name) || '@example.com'
+SELECT name, probe.id(name), 'viewer-' || lower(name) || '@example.test'
 FROM unnest(ARRAY[
   'admin', 'otherAdmin', 'formerAdmin', 'owner', 'member', 'southOwner', 'orgAdmin', 'southMember',
   'invited', 'otherInvited', 'outsider', 'deactivated', 'former', 'newcomer'
@@ -72,8 +76,8 @@ VALUES (probe.id('member'), 'viewer.test'), (probe.id('outsider'), 'viewer.test'
 DELETE FROM public.legal_pages;
 INSERT INTO public.legal_pages (slug, title, content_html, is_published, updated_by)
 VALUES ('terms', 'Terms', '<p>Terms</p>', true, probe.id('member')), ('privacy', 'Privacy', '<p>Privacy</p>', false, NULL);
-INSERT INTO public.app_settings (key, value, is_public)
-VALUES ('viewer_public', '"a"', true), ('viewer_private', '"a"', false), ('email_viewer', 'true', false);
+INSERT INTO public.app_settings (key, value, value_type, is_public)
+VALUES ('viewer_public', '"a"', 'string', true), ('viewer_private', '"a"', 'string', false), ('email_viewer', 'true', 'boolean', false);
 
 CREATE FUNCTION probe.plan_once(p_function regprocedure) RETURNS void LANGUAGE plpgsql
 AS $$
@@ -96,7 +100,7 @@ END $$;
 SELECT probe.plan_once(slow) FROM unnest(ARRAY[
   'identity_private.session_actor(boolean)', 'identity_private.usable_supabase_subject(uuid)',
   'identity_private.supabase_subject(uuid)', 'public.has_other_active_owner(uuid, uuid)',
-  'public.can_be_used(public.organization_invitations)', 'public.is_active_user()', 'public.is_admin()',
+  'public.can_be_used(public.organization_invitations)', 'public.is_admin()',
   'public.get_my_actor_id()', 'public.is_org_admin(uuid)', 'public.my_memberships()',
   'public.get_my_organizations()'
 ]::regprocedure[]) slow;
@@ -118,18 +122,16 @@ END $$;
 
 CREATE FUNCTION probe.roles_without_person() RETURNS text[] LANGUAGE sql
 AS $$
-  SELECT coalesce(array_agg(role ORDER BY role), '{}')
-  FROM pg_constraint c
-  JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
-  CROSS JOIN LATERAL (SELECT found[1] AS role FROM regexp_matches(pg_get_constraintdef(c.oid), '''([a-z_]+)''', 'g') found) allowed
-  WHERE c.contype = 'c'
-    AND (c.conrelid, a.attname) IN (('public.profiles'::regclass, 'app_role'), ('public.organization_members'::regclass, 'org_role'))
-    AND role NOT IN (
-      SELECT CASE a.attname WHEN 'app_role' THEN p.app_role ELSE m.org_role END
-      FROM probe.person JOIN public.profiles p USING (id)
-      LEFT JOIN public.organization_members m ON m.user_id = p.id AND m.deleted_at IS NULL
-      WHERE CASE a.attname WHEN 'app_role' THEN p.app_role ELSE m.org_role END IS NOT NULL
-    );
+  WITH missing AS (
+    SELECT role FROM unnest(public.app_roles()) role
+    WHERE role NOT IN (SELECT p.app_role FROM probe.person JOIN public.profiles p USING (id))
+    UNION
+    SELECT role FROM unnest(public.org_roles_managed_by('owner')) role
+    WHERE role NOT IN (
+      SELECT m.org_role FROM probe.person JOIN public.organization_members m ON m.user_id = person.id AND m.deleted_at IS NULL
+    )
+  )
+  SELECT coalesce(array_agg(role ORDER BY role), '{}') FROM missing;
 $$;
 
 CREATE TABLE probe.change (table_name text, operation text);
@@ -317,7 +319,7 @@ DECLARE
 BEGIN
   EXECUTE p_plant;
   PERFORM probe.become('member');
-  PERFORM public.update_my_profile(p_first_name => 'Zed');
+  PERFORM public.update_my_profile(now(), p_first_name => 'Zed');
   PERFORM set_config('role', 'none', true), set_config('request.jwt.claims', '{}', true);
   v_saved := jsonb_build_object(
     'name', (SELECT first_name FROM public.profiles WHERE id = probe.id('member')),

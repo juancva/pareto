@@ -3,10 +3,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { recordRefusal, type RefusalReason } from "@/lib/audit/record-refusal";
 import { failAction } from "@/lib/errors/fail-action";
-import { isOutage } from "@/lib/auth/is-outage";
+import { isOutage } from "../../../../supabase/functions/_shared/is-outage.ts";
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { actionFail, type ActionError } from "@/lib/actions/types";
-import type { AppRole, UserProfile } from "@repo/types/auth";
+import type { UserProfile } from "@repo/types/auth";
 import type { Database } from "@repo/types";
 
 type SupabaseServerClient = SupabaseClient<Database>;
@@ -58,18 +58,13 @@ export async function requireActiveUserAction(
   return { ...auth, profile };
 }
 
-export async function requireRoleAction(
-  role: AppRole,
+export async function requireAdminAction(
   attemptedAction: string,
 ): Promise<ActiveUserContext | ActionError> {
   const ctx = await requireActiveUserAction(attemptedAction);
   if ("error" in ctx) return ctx;
-  if (ctx.profile.app_role !== role) {
+  if (ctx.profile.app_role !== "admin") {
     return refuse(ctx.profile.id, attemptedAction, "forbidden");
   }
   return ctx;
 }
-
-export const requireAdminAction = (
-  attemptedAction: string,
-): Promise<ActiveUserContext | ActionError> => requireRoleAction("admin", attemptedAction);

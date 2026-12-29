@@ -1,0 +1,65 @@
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+
+export function ThemeOptionsSkeleton() {
+  return (
+    <div className="grid max-w-md grid-cols-1 gap-4 sm:grid-cols-3">
+      <Skeleton className="h-[104px] rounded-md" />
+      <Skeleton className="h-[104px] rounded-md" />
+      <Skeleton className="h-[104px] rounded-md" />
+    </div>
+  );
+}
+
+export function ProfileFormSkeleton() {
+  return (
+    <div className="flex flex-col gap-6" aria-busy="true">
+      <span className="sr-only">Loading profile</span>
+      <div className="flex items-center gap-4">
+        <Skeleton className="size-16 rounded-full" />
+        <Skeleton className="h-9 w-28" />
+      </div>
+      <div className="grid gap-2">
+        <Skeleton className="h-4 w-20" />
+        <Skeleton className="h-9 w-full" />
+      </div>
+      <div className="grid gap-2">
+        <Skeleton className="h-4 w-20" />
+        <Skeleton className="h-9 w-full" />
+      </div>
+      <div className="flex justify-end">
+        <Skeleton className="h-9 w-28" />
+      </div>
+    </div>
+  );
+}
+
+function SecurityCardHeaderSkeleton() {
+  return (
+    <CardHeader>
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex w-full flex-col gap-1.5">
+          <Skeleton className="h-5 w-32" />
+          <Skeleton className="h-4 w-full max-w-sm" />
+        </div>
+        <Skeleton className="h-8 w-18" />
+      </div>
+    </CardHeader>
+  );
+}
+
+export function SecurityTabSkeleton() {
+  return (
+    <div className="flex max-w-2xl flex-col gap-6">
+      <Card>
+        <SecurityCardHeaderSkeleton />
+      </Card>
+      <Card>
+        <SecurityCardHeaderSkeleton />
+        <CardContent>
+          <Skeleton className="h-5 w-64" />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

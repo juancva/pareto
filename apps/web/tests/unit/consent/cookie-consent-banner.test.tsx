@@ -1,15 +1,8 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod/v4";
-
-vi.mock("@/lib/consent", () => ({
-  CONSENT_GRANTED_EVENT: "consent-granted",
-  getConsentStatus: () => null,
-  setConsentStatus: () => true,
-  subscribeToConsentChanges: () => () => undefined,
-}));
 
 import { CookieConsentBanner } from "@/components/cookie-consent-banner";
 import { EmailField } from "@/components/auth/email-field";
@@ -38,6 +31,8 @@ async function pressWithTheMouse(button: HTMLElement) {
 }
 
 beforeEach(() => {
+  localStorage.clear();
+  vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
   render(
     <>
       <UntouchedForm />
@@ -45,6 +40,7 @@ beforeEach(() => {
     </>,
   );
 });
+afterEach(() => vi.unstubAllEnvs());
 
 it.each(["Accept", "Decline"])("%s leaves an untouched form as it was", async (answer) => {
   expect(screen.getByLabelText("Email")).toHaveFocus();

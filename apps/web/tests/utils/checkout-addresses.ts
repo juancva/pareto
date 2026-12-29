@@ -35,6 +35,12 @@ export function configWith(config: string, to: Ports, projectId = "pareto"): str
     .replaceAll(`:${from.app}`, `:${to.app}`);
 }
 
+export function configOfSlot(config: string, slot: number, projectId = "pareto"): string {
+  const { api, inspector, app } = portsOf(config);
+  const ports = { api: api + slot * 10, inspector: inspector + slot * 10, app: app + slot };
+  return `# WORKTREE_SLOT=${slot} (managed)\n${configWith(config, ports, `${projectId}-${slot}`)}`;
+}
+
 export function envExampleWith(env: string, to: Ports): string {
   return env
     .replace(/^(NEXT_PUBLIC_SITE_URL|ALLOWED_ORIGINS)=(\S+):\d+/gm, `$1=$2:${to.app}`)
@@ -51,12 +57,11 @@ export function exampleLinesThatDisagree(config: string, env: string): string[] 
 
 export const readCheckout = (file: string) => readFileSync(resolve(REPO_ROOT, file), "utf8");
 
-const ownConfig = readCheckout("supabase/config.toml");
+export const REMOTES = `
+[remotes.production]
+project_id = "abcdefghijklmnopqrst"
 
-export const CHECKOUT_CONFIGS: [name: string, config: string][] = [
-  ["this checkout", ownConfig],
-  [
-    "a project already renamed and shifted",
-    configWith(ownConfig, { api: 54371, inspector: 8133, app: 3005 }, "new-app"),
-  ],
-];
+[remotes.production.auth]
+site_url = "https://app.example.com"
+additional_redirect_urls = ["https://app.example.com/**"]
+`;

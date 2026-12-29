@@ -13,11 +13,18 @@ const FIXED_BY_THE_PERSON: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
   "wrong_code",
   "code_used_up",
   "too_many_codes",
+  "link_expired",
   "invalid_email",
   "weak_password",
   "same_password",
+  "cannot_modify_admin",
+  "cannot_modify_self",
+  "cannot_change_own_role",
+  "cannot_deactivate_self",
   "legal_page_empty",
   "organization_needs_owner",
+  "invitation_closed",
+  "invitation_for_another",
   "already_member",
   "too_many_invitations",
   "too_many_to_address",
@@ -27,6 +34,7 @@ const FIXED_BY_THE_PERSON: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
   "file_over_limit",
   "file_too_large",
   "image_invalid",
+  "conflict",
 ]);
 
 function digestOfServer(error: unknown): string | undefined {

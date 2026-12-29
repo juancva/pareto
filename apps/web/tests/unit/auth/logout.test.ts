@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { mockSignOut, mockReportError } = vi.hoisted(() => ({
   mockSignOut: vi.fn(),
@@ -38,17 +38,6 @@ describe("performLogout", () => {
     );
   });
 
-  it("resolves without throwing when fetch succeeds", async () => {
-    fetchMock.mockResolvedValue({ ok: true });
-    await expect(performLogout()).resolves.toBeUndefined();
-  });
-
-  it("resolves without throwing when fetch rejects (best-effort logout)", async () => {
-    fetchMock.mockRejectedValue(new Error("Network error during logout"));
-
-    await expect(performLogout()).resolves.toBeUndefined();
-  });
-
   it("resolves without throwing when fetch throws synchronously", async () => {
     fetchMock.mockImplementation(() => {
       throw new Error("Synchronous client error");
@@ -70,17 +59,21 @@ describe("performLogout", () => {
     expect(mockSignOut).toHaveBeenCalledOnce();
   });
 
-  it("resolves without throwing when the browser client fails", async () => {
-    mockSignOut.mockRejectedValue(new Error("storage blocked"));
-    await expect(performLogout()).resolves.toBeUndefined();
-  });
-
-  it("reports a sign out that left the session in this browser", async () => {
-    const failure = new Error("sign out refused");
-    mockSignOut.mockResolvedValue({ error: failure });
-    await performLogout();
-    expect(mockReportError).toHaveBeenCalledExactlyOnceWith(failure, { source: "logout" });
-  });
+  it.each([
+    ["throws", (failure: Error) => mockSignOut.mockRejectedValue(failure)],
+    ["answers", (failure: Error) => mockSignOut.mockResolvedValue({ error: failure })],
+  ])(
+    "fails and reports when the browser client %s that the session is open",
+    async (_how, fail) => {
+      const failure = new Error("sign out refused");
+      fail(failure);
+      await expect(performLogout()).rejects.toMatchObject({ code: "unexpected", cause: failure });
+      expect(mockReportError).toHaveBeenCalledExactlyOnceWith(
+        failure,
+        expect.objectContaining({ source: "logout" }),
+      );
+    },
+  );
 
   it("reports a server that answers but does not close the session", async () => {
     fetchMock.mockResolvedValue({ ok: false, status: 500 });
@@ -106,7 +99,8 @@ describe("performLogout", () => {
   });
 
   it("allows a fresh POST after the previous logout settles", async () => {
-    await performLogout();
+    mockSignOut.mockRejectedValueOnce(new Error("storage blocked"));
+    await expect(performLogout()).rejects.toThrow();
     await performLogout();
 
     expect(fetchMock).toHaveBeenCalledTimes(2);

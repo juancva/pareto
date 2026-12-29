@@ -2,110 +2,64 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ConflictDialog } from "@/components/admin/conflict-dialog";
-import { ErrorState } from "@/components/error-state";
+import { ConflictDialog } from "@/components/conflict-dialog";
 import { FormAlert } from "@/components/form-alert";
+import { LoadedSetting } from "@/components/admin/settings-tabs/loaded-setting";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/sonner";
-import { errorText, toAppError } from "@repo/db/errors";
-import { useAppSettings, useUpsertAppSetting } from "@/lib/hooks/use-app-settings";
+import { errorText } from "@repo/db/errors";
+import { isConflict, useEditVersion, useServerSyncedField, type AppSetting } from "@repo/hooks";
+import { APP_NAME_MAX_LENGTH, appNameSchema } from "@repo/validators";
+import { useUpdateAppSetting } from "@/lib/hooks/use-app-settings";
+import { APP_NAME_KEY } from "@/lib/settings/flags";
 
-const APP_NAME_KEY = "app_name";
-
-interface GeneralTabContentProps {
-  initialAppName: string;
-}
-
-interface AppNameDraft {
-  name: string;
-  expectedUpdatedAt: string | undefined;
-}
-
-function isConflict(error: unknown): boolean {
-  return toAppError(error).code === "conflict";
-}
-
-function useAppNameForm(initialAppName: string) {
+function useAppNameForm(setting: AppSetting) {
   const router = useRouter();
-  const { data: settings, error: loadError, refetch } = useAppSettings();
-  const upsert = useUpsertAppSetting();
-  const [draft, setDraft] = useState<AppNameDraft | null>(null);
+  const update = useUpdateAppSetting();
   const [conflictOpen, setConflictOpen] = useState(false);
 
-  const setting = settings?.find(({ key }) => key === APP_NAME_KEY);
-  const savedName = typeof setting?.value === "string" ? setting.value : initialAppName;
-  const name = draft?.name ?? savedName;
-  const trimmed = name.trim();
-  const isValid = trimmed.length >= 1 && trimmed.length <= 100;
-  const canSave = isValid && draft !== null && trimmed !== savedName && !upsert.isPending;
-
-  const setName = (next: string) =>
-    setDraft((current) => ({
-      name: next,
-      expectedUpdatedAt: current ? current.expectedUpdatedAt : setting?.updatedAt,
-    }));
+  const savedName = typeof setting.value === "string" ? setting.value : "";
+  const name = useServerSyncedField(savedName);
+  const { version } = useEditVersion(setting.updatedAt, name.isDirty);
+  const parsed = appNameSchema.safeParse(name.value);
+  const canSave = parsed.success && name.isDirty && parsed.data !== savedName && !update.isPending;
 
   const save = () => {
     if (!canSave) return;
-    upsert.mutate(
-      {
-        key: APP_NAME_KEY,
-        value: trimmed,
-        valueType: "string",
-        isPublic: true,
-        expectedUpdatedAt: draft.expectedUpdatedAt,
-      },
+    update.mutate(
+      { key: APP_NAME_KEY, value: parsed.data, expectedUpdatedAt: version },
       {
         onSuccess: () => {
-          setDraft(null);
+          name.loadLatest();
           router.refresh();
           toast.success("App name updated.");
         },
-        onError: (error) => {
-          if (isConflict(error)) setConflictOpen(true);
-        },
+        onError: (error) => setConflictOpen(isConflict(error)),
       },
     );
   };
 
-  const isReady = settings !== undefined && !upsert.isPending;
-  const conflict = {
-    open: conflictOpen,
-    onOpenChange: setConflictOpen,
-    onLoadLatest: () => setDraft(null),
-  };
-  const saveError = upsert.error && !isConflict(upsert.error) ? errorText(upsert.error) : null;
   return {
-    name,
-    setName,
+    name: name.value,
+    setName: name.setValue,
     save,
-    isValid,
+    isValid: parsed.success,
     canSave,
-    isReady,
-    isSaving: upsert.isPending,
-    saveError,
-    loadError: settings === undefined ? loadError : null,
-    retryLoad: () => refetch(),
-    conflict,
+    isSaving: update.isPending,
+    saveError: update.error && !isConflict(update.error) ? errorText(update.error) : null,
+    conflict: {
+      open: conflictOpen,
+      onOpenChange: setConflictOpen,
+      onLoadLatest: name.loadLatest,
+    },
   };
 }
 
-function AppNameForm({ initialAppName }: GeneralTabContentProps) {
-  const { name, setName, save, isValid, canSave, isReady, isSaving, ...status } =
-    useAppNameForm(initialAppName);
-
-  if (status.loadError) {
-    return (
-      <ErrorState
-        title="Could not load the application name"
-        description={errorText(status.loadError)}
-        onRetry={status.retryLoad}
-      />
-    );
-  }
+function AppNameForm({ setting }: { setting: AppSetting }) {
+  const { name, setName, save, isValid, canSave, isSaving, ...status } = useAppNameForm(setting);
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -121,15 +75,15 @@ function AppNameForm({ initialAppName }: GeneralTabContentProps) {
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder="My Application"
-          maxLength={100}
+          maxLength={APP_NAME_MAX_LENGTH}
           required
           aria-required="true"
-          disabled={!isReady}
+          disabled={isSaving}
           aria-invalid={!isValid}
           aria-describedby="app-name-hint"
         />
         <p id="app-name-hint" className="text-muted-foreground text-xs">
-          Between 1 and 100 characters.
+          Between 1 and {APP_NAME_MAX_LENGTH} characters.
         </p>
       </div>
       <FormAlert message={status.saveError} />
@@ -143,7 +97,7 @@ function AppNameForm({ initialAppName }: GeneralTabContentProps) {
   );
 }
 
-export function GeneralTabContent({ initialAppName }: GeneralTabContentProps) {
+export function GeneralTabContent() {
   return (
     <Card>
       <CardHeader>
@@ -152,8 +106,10 @@ export function GeneralTabContent({ initialAppName }: GeneralTabContentProps) {
           Displayed in the browser tab, sidebar, marketing footer, and outgoing emails.
         </CardDescription>
       </CardHeader>
-      <CardContent>
-        <AppNameForm initialAppName={initialAppName} />
+      <CardContent className="flex flex-col gap-6">
+        <LoadedSetting name="the application name" settingKey={APP_NAME_KEY}>
+          {(setting) => <AppNameForm setting={setting} />}
+        </LoadedSetting>
       </CardContent>
     </Card>
   );

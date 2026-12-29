@@ -10,9 +10,9 @@ const HOOK = join(ROOT, ".claude/hooks/ask-owner-for-exceptions.mjs");
 const EXCEPTIONS = "packages/hooks/src/reads/exceptions.ts";
 const CALLERS = "packages/hooks/src/reads/authorization-callers.ts";
 
-function answerTo(tool: string, input: Record<string, string>) {
+function answerTo(tool: string, input: Record<string, string>, mode = "default") {
   const output = execFileSync("node", [HOOK], {
-    input: JSON.stringify({ tool_name: tool, tool_input: input }),
+    input: JSON.stringify({ tool_name: tool, tool_input: input, permission_mode: mode }),
     encoding: "utf8",
   });
   if (!output) return { decision: "free", reason: "" };
@@ -83,11 +83,19 @@ describe("the owner answers for the lists that take a read out of coverage", () 
     expect(answerTo(tool, input).decision).toBe("free");
   });
 
-  it("runs before every tool that can write, and asks in bypass mode too", () => {
+  it.each([
+    ["Edit", { file_path: join(ROOT, CALLERS) }],
+    ["Bash", { command: `sed -i '' 's/a/b/' ${EXCEPTIONS}` }],
+  ])("stops %s %o only while permission prompts are on", (tool, input) => {
+    expect(answerTo(tool, input, "acceptEdits").decision).not.toBe("free");
+    expect(answerTo(tool, input, "bypassPermissions").decision).toBe("free");
+  });
+
+  it("runs before every tool that can write, with no rule that asks in every mode", () => {
     const { permissions, hooks } = JSON.parse(
       readFileSync(join(ROOT, ".claude/settings.json"), "utf8"),
     ) as {
-      permissions: { ask: string[] };
+      permissions?: { ask?: string[] };
       hooks: { PreToolUse: { matcher: string; hooks: unknown[] }[] };
     };
     expect(hooks.PreToolUse).toEqual([
@@ -102,7 +110,7 @@ describe("the owner answers for the lists that take a read out of coverage", () 
         ],
       },
     ]);
-    expect(permissions.ask).toEqual([`Edit(/${EXCEPTIONS})`, `Edit(/${CALLERS})`]);
+    expect(permissions?.ask).toBeUndefined();
     for (const file of [EXCEPTIONS, CALLERS]) expect(existsSync(join(ROOT, file))).toBe(true);
   });
 });

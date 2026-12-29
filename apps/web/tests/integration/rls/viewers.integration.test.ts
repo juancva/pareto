@@ -1,5 +1,3 @@
-// @vitest-environment node
-
 import { beforeAll, describe, expect, it } from "vitest";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { scanClientFunctions } from "@/tests/utils/scan-client-functions";
@@ -63,7 +61,7 @@ const MISTAKES: {
     mistake: "an ordinary Member hears about invitations",
     plant: rewrite(
       "who_hears_about_organization_invitations",
-      "m.org_role IN ('owner', 'admin')",
+      "public.org_roles_managed_by(m.org_role) <> '{}'",
       "true",
     ),
     during: "a person is invited",
@@ -122,7 +120,7 @@ const MISTAKES: {
   },
   {
     mistake: "a former App Admin and an outsider hear about the Audit Log",
-    plant: rewrite("who_hears_about_audit_logs", "app_role = 'admin' AND", ""),
+    plant: rewrite("active_admin_ids", "app_role = 'admin' AND", ""),
     during: "the Audit Log only grows",
     stopAfter: 1,
     objection: "formerAdmin heard about INSERT on audit_logs and must not",
@@ -222,10 +220,12 @@ describe.skipIf(!RUN)("who hears about each change (integration)", () => {
   it("has a person for every App Role and Org Role of the database", () => {
     const missing = inViewerTest(
       `select probe.roles_without_person();
-       alter table public.profiles add constraint planted check (app_role <> 'auditor');
+       select probe.rewrite('app_roles', 'ARRAY[''admin'',', 'ARRAY[''auditor'', ''admin'',');
+       select probe.roles_without_person();
+       select probe.rewrite('org_roles_managed_by', 'ARRAY[''owner'',', 'ARRAY[''billing'', ''owner'',');
        select probe.roles_without_person()`,
       reads,
     );
-    expect(missing.split("\n")).toEqual(["{}", "{auditor}"]);
+    expect(missing.split("\n")).toEqual(["{}", "", "{auditor}", "", "{auditor,billing}"]);
   });
 });

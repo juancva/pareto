@@ -1,13 +1,14 @@
 import { useRef } from "react";
-import { errorText } from "@repo/db/errors";
-import { useAdminAuditLogs, type AuditLogParams, type AuditLogEntry } from "@repo/hooks";
+import { useAdminAuditLogs } from "@repo/hooks";
 
+import { columns } from "@/app/(app)/admin/audit-logs/columns";
+import { AuditLogDetailSheet } from "@/components/admin/audit-log/detail-sheet";
 import { AuditLogRowsTable } from "@/components/admin/audit-log/rows-table";
-import { UnavailableUserId } from "@/components/admin/audit-log/unavailable-user-id";
-import type { useAuditLogFilters } from "@/components/admin/audit-log/use-audit-log-filters";
+import type { AuditLogFilterState } from "@/components/admin/audit-log/use-audit-log-filters";
+import { useEntryDetail } from "@/components/admin/audit-log/use-entry-detail";
 import { CursorPagination } from "@/components/data-table/cursor-pagination";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
-import { ErrorState } from "@/components/error-state";
+import { LoadedContent } from "@/components/loaded-content";
 import { useCursorPages } from "@/lib/data-table/use-cursor-pages";
 
 const DOUBLE_TAP_MS = 500;
@@ -24,55 +25,45 @@ function useSecondTapOfAPageChange() {
   };
 }
 
-interface AuditLogPagedRowsProps {
-  params: AuditLogParams;
-  filterState: ReturnType<typeof useAuditLogFilters>;
-  onRowOpen: (entry: AuditLogEntry, row: HTMLTableRowElement) => void;
-}
-
-export function AuditLogPagedRows({ params, filterState, onRowOpen }: AuditLogPagedRowsProps) {
-  const { filters, hasActiveFilters, clearFilters, changePageSize } = filterState;
+export function AuditLogPagedRows({ filterState }: { filterState: AuditLogFilterState }) {
+  const { params, filters, hasActiveFilters, clearFilters, changePageSize } = filterState;
   const pages = useCursorPages(JSON.stringify(params));
   const { beforeChange, isSecondTap } = useSecondTapOfAPageChange();
-  const { data, isError, error, isPlaceholderData, refetch } = useAdminAuditLogs({
-    ...params,
-    cursor: pages.cursor,
-  });
-
-  if (isError) {
-    return (
-      <ErrorState
-        title="Could not load the audit log"
-        description={errorText(error)}
-        onRetry={() => refetch()}
-      />
-    );
-  }
-  if (data === null && !isPlaceholderData)
-    return <UnavailableUserId onClearFilters={clearFilters} />;
-  if (!data) return <DataTableSkeleton columnCount={4} />;
+  const query = useAdminAuditLogs({ ...params, cursor: pages.cursor });
+  const { data, isPlaceholderData } = query;
+  const { openEntry, sheet } = useEntryDetail(data?.data);
 
   return (
     <>
-      <AuditLogRowsTable
-        entries={data.data}
-        hasActiveFilters={hasActiveFilters}
-        onClearFilters={clearFilters}
-        onRowOpen={(entry, row) => {
-          if (!isSecondTap()) onRowOpen(entry, row);
-        }}
-      />
-      <CursorPagination
-        pageIndex={pages.depth}
-        hasNext={data.hasMore && !isPlaceholderData}
-        onPrevious={beforeChange(pages.goToPrevious)}
-        onNext={beforeChange(() => pages.goToNext(data))}
-        onGoToFirst={beforeChange(pages.goToFirst)}
-        currentCount={data.data.length}
-        totalCount={data.totalCount ?? pages.totalCount}
-        pageSize={filters["page-size"]}
-        onPageSizeChange={changePageSize}
-      />
+      <LoadedContent name="the audit log" query={query}>
+        {!data && <DataTableSkeleton columnCount={columns.length} />}
+        {data && (
+          <>
+            <AuditLogRowsTable
+              entries={data.data}
+              isShowingPreviousRows={isPlaceholderData}
+              hasActiveFilters={hasActiveFilters}
+              onClearFilters={clearFilters}
+              onRowOpen={(entry, row) => {
+                if (!isSecondTap()) openEntry(entry, row);
+              }}
+            />
+            <CursorPagination
+              isFirstPage={pages.depth === 0}
+              hasNext={data.hasMore && !isPlaceholderData}
+              onPrevious={beforeChange(pages.goToPrevious)}
+              onNext={beforeChange(() => pages.goToNext(data.nextCursor))}
+              onGoToFirst={beforeChange(pages.goToFirst)}
+              currentCount={data.data.length}
+              totalCount={data.totalCount}
+              isTotalEstimated={!hasActiveFilters}
+              pageSize={filters["page-size"]}
+              onPageSizeChange={changePageSize}
+            />
+          </>
+        )}
+      </LoadedContent>
+      <AuditLogDetailSheet {...sheet} />
     </>
   );
 }

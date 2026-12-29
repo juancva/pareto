@@ -32,6 +32,11 @@ describe("reportFailure", () => {
     });
   });
 
+  it("does not report an edit that lost against a newer version", () => {
+    expect(reportFailure("profile-form", { code: "40001" }).code).toBe("conflict");
+    expect(mockReportError).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["a page", () => Object.assign(new Error("redacted"), { digest: "SERVER01" })],
     ["an action", () => thrownBy(() => unwrapAction(actionFail("unexpected", "SERVER01")))],
@@ -75,14 +80,25 @@ describe("reportFailure", () => {
 
   it.each([
     ["ORG01", "organization_needs_owner"],
+    ["INV01", "invitation_closed"],
+    ["INV02", "invitation_for_another"],
     ["INV03", "already_member"],
     ["INV04", "too_many_invitations"],
     ["INV05", "too_many_to_address"],
     ["no_confirmed_email", "confirm_email_first"],
-  ])("stays quiet about %s, which the organization page explains", (providerCode, code) => {
-    expect(reportFailure("organization", { code: providerCode, message: "x" }).code).toBe(code);
+    ["otp_expired", "link_expired"],
+  ])("stays quiet about %s, which the screen explains", (providerCode, code) => {
+    expect(reportFailure("screen", { code: providerCode, message: "x" }).code).toBe(code);
     expect(mockReportError).not.toHaveBeenCalled();
   });
+
+  it.each(["over_request_rate_limit", "over_email_send_rate_limit"])(
+    "reports %s, which can be abuse or a limit of the whole project",
+    (code) => {
+      reportFailure("login", { code, message: "x" });
+      expect(mockReportError).toHaveBeenCalledOnce();
+    },
+  );
 
   it("names the reason of the provider when the person is not told about it", () => {
     reportHiddenFailure("magic-link", { code: "user_banned", message: "User is banned" });

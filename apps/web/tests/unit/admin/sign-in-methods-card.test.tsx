@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const { upsert, rpc, toastError } = vi.hoisted(() => ({
@@ -18,7 +18,7 @@ vi.mock("@repo/db", () => ({
     return { rpc, auth, channel: () => channel, removeChannel: vi.fn() };
   },
 }));
-vi.mock("@/lib/actions/app-settings", () => ({ upsertAppSettingAction: upsert }));
+vi.mock("@/lib/settings/server-actions", () => ({ updateAppSettingAction: upsert }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: toastError } }));
 
@@ -30,12 +30,14 @@ beforeEach(() => {
   upsert.mockResolvedValue({ data: null, error: null });
 });
 
+let client: QueryClient;
+
 async function renderCard(value: boolean) {
   rpc.mockResolvedValue({
     data: [{ key: "auth_magic_link_enabled", value, description: null, updated_at: "version-1" }],
     error: null,
   });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
@@ -54,7 +56,7 @@ it("enables the method on the version that is on screen", async () => {
 it("asks first and then disables the method on the version that is on screen", async () => {
   fireEvent.click(await renderCard(true));
   expect(upsert).not.toHaveBeenCalled();
-  fireEvent.click(await screen.findByRole("button", { name: "Disable" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Hide" }));
   await waitFor(() => expect(upsert).toHaveBeenCalled());
   expect(upsert).toHaveBeenCalledWith(
     expect.objectContaining({ value: false, expectedUpdatedAt: "version-1" }),
@@ -65,7 +67,7 @@ it("says that another admin changed it when the version is old", async () => {
   upsert.mockResolvedValue({ data: null, error: { code: "conflict" } });
   fireEvent.click(await renderCard(false));
   await waitFor(() =>
-    expect(toastError).toHaveBeenCalledExactlyOnceWith("Could not update magic-link sign-in", {
+    expect(toastError).toHaveBeenCalledExactlyOnceWith("Could not update the magic-link option", {
       description: ERROR_TEXT.conflict,
     }),
   );
@@ -82,7 +84,7 @@ it.each([
   let finish = (_: object) => {};
   upsert.mockReturnValue(new Promise((resolve) => (finish = resolve)));
   fireEvent.click(await renderCard(true));
-  fireEvent.click(await screen.findByRole("button", { name: "Disable" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Hide" }));
   await waitFor(() => expect(screen.getByRole("button", { name: "Processing..." })).toBeDisabled());
   fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" });
   expect(screen.getByRole("alertdialog")).toBeInTheDocument();
@@ -93,10 +95,20 @@ it.each([
   expect(toastError).not.toHaveBeenCalled();
   if (!staysOpen) return;
   expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TEXT.conflict);
-  expect(screen.getByRole("button", { name: "Disable" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Hide" })).toBeEnabled();
 
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   fireEvent.click(screen.getByRole("switch"));
   await screen.findByRole("alertdialog");
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("keeps the switch and the open question when a refresh fails", async () => {
+  fireEvent.click(await renderCard(true));
+  await screen.findByRole("alertdialog");
+  rpc.mockResolvedValue({ data: null, error: { code: "", message: "Failed to fetch" } });
+  await act(() => client.invalidateQueries());
+  expect(await screen.findByText(/^Could not refresh the sign-in methods/)).toBeInTheDocument();
+  expect(screen.getByRole("switch", { hidden: true })).toBeChecked();
+  expect(screen.getByRole("alertdialog")).toBeInTheDocument();
 });

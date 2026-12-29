@@ -1,40 +1,34 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
-const SUPABASE_URL = suiteAddress("SUPABASE_URL");
 const OLD_PASSWORD = "Password123!";
 const NEW_PASSWORD = "Cd12345678.";
 
-const newClient = (key: string | undefined) =>
-  createClient(SUPABASE_URL, key ?? "", {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
 describe.skipIf(!RUN)("a password change needs the current password (integration)", () => {
-  const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY || "unset");
+  const service = serviceClient();
   let userId: string;
   let email: string;
 
   const passwordOpensTheAccount = async (password: string) => {
-    const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+    const client = visitorClient();
     const { error } = await client.auth.signInWithPassword({ email, password });
     return error === null;
   };
 
   async function sessionWithPassword(): Promise<SupabaseClient> {
-    const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+    const client = visitorClient();
     const { error } = await client.auth.signInWithPassword({ email, password: OLD_PASSWORD });
     if (error) throw new Error(`sign in failed: ${error.message}`);
     return client;
   }
 
   beforeEach(async () => {
-    email = `current-password-${randomUUID()}@example.com`;
+    email = `current-password-${randomUUID()}@example.test`;
     const { data, error } = await service.auth.admin.createUser({
       email,
       password: OLD_PASSWORD,
@@ -74,7 +68,7 @@ describe.skipIf(!RUN)("a password change needs the current password (integration
   it("does not ask for it in the session of a recovery link", async () => {
     const link = await service.auth.admin.generateLink({ type: "recovery", email });
     if (link.error) throw new Error(`generateLink failed: ${link.error.message}`);
-    const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+    const client = visitorClient();
     const opened = await client.auth.verifyOtp({
       type: "recovery",
       token_hash: link.data.properties.hashed_token,

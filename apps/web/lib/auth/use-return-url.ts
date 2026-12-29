@@ -3,7 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { validateRedirectUrl } from "@/lib/auth/redirect";
 
-export function useReturnUrl(): string {
+export function useReturnUrl(): string | null {
   const searchParams = useSearchParams();
-  return validateRedirectUrl(searchParams.get("return-url") ?? searchParams.get("returnUrl"));
+  return validateRedirectUrl(searchParams.get("return-url"));
 }

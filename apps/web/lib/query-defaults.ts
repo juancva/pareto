@@ -4,8 +4,7 @@ import { CACHE_TIERS } from "@repo/hooks";
 export const defaultQueryOptions: DefaultOptions = {
   queries: {
     staleTime: CACHE_TIERS.STANDARD,
-    gcTime: CACHE_TIERS.GC,
+    gcTime: typeof window === "undefined" ? undefined : CACHE_TIERS.GC,
     retry: 1,
-    refetchOnWindowFocus: false,
   },
 };

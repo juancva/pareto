@@ -1,0 +1,4 @@
+/.claude/skills/start-here export-ignore
+/.gitattributes export-ignore
+/apps/web/tests/unit/scripts/create-project.test.ts export-ignore
+/scripts/create-project.sh export-ignore

@@ -1,41 +1,34 @@
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export function AuthFormSkeleton({
-  variant = "default",
-  noCard = false,
-}: {
-  variant?: "default" | "signup";
-  noCard?: boolean;
-}) {
-  const fieldCount = variant === "signup" ? 5 : 3;
+const FIELD_COUNT = { default: 3, signup: 5 };
 
-  const heading = (
-    <>
-      <Skeleton className="h-7 w-48" />
-      <Skeleton className="mt-1 h-4 w-64" />
-    </>
-  );
-
-  const fields = Array.from({ length: fieldCount }, (_, i) => (
-    <Skeleton key={`field-${i}`} className="h-10 w-full" />
-  ));
-
-  if (noCard) {
-    return (
-      <div className="flex flex-col gap-6" aria-busy="true" aria-label="Loading form">
-        <div className="flex flex-col gap-2">{heading}</div>
-        <div className="flex flex-col gap-6">{fields}</div>
-      </div>
-    );
-  }
-
+export function AuthFormSkeleton({ variant = "default" }: { variant?: keyof typeof FIELD_COUNT }) {
   return (
     <div className="flex flex-col gap-6" aria-busy="true" aria-label="Loading form">
-      <Card>
-        <CardHeader>{heading}</CardHeader>
-        <CardContent className="flex flex-col gap-6">{fields}</CardContent>
-      </Card>
+      <div className="flex flex-col gap-2">
+        <Skeleton className="h-7 w-48" />
+        <Skeleton className="mt-1 h-4 w-64" />
+      </div>
+      <div className="flex flex-col gap-6">
+        {Array.from({ length: FIELD_COUNT[variant] }, (_, i) => (
+          <Skeleton key={`field-${i}`} className="h-10 w-full" />
+        ))}
+      </div>
     </div>
+  );
+}
+
+export function AuthCardSkeleton() {
+  return (
+    <Card>
+      <CardHeader>
+        <Skeleton className="h-7 w-40" />
+        <Skeleton className="h-4 w-64" />
+      </CardHeader>
+      <CardContent>
+        <Skeleton className="h-9 w-full" />
+      </CardContent>
+    </Card>
   );
 }

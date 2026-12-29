@@ -13,7 +13,6 @@ vi.mock("@repo/hooks", async (original) => ({
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 
 import { organizationKeys } from "@repo/hooks";
-import type { PublicIdSelector } from "@repo/utils";
 import { NoOrganization } from "@/components/organizations/no-organization";
 import { OrganizationGate } from "@/components/organizations/organization-gate";
 
@@ -30,8 +29,6 @@ const NORTHWIND = {
   orgRole: "owner",
 };
 
-type MyOrganizationRow = Omit<typeof ACME, "publicId"> & { publicId: string | null };
-
 const refetch = vi.fn();
 const reads = (state: object) =>
   useMyOrganizations.mockReturnValue({
@@ -42,7 +39,7 @@ const reads = (state: object) =>
     refetch,
     ...state,
   });
-const belongsTo = (data: MyOrganizationRow[], isFetching = false) => reads({ data, isFetching });
+const belongsTo = (data: (typeof ACME)[], isFetching = false) => reads({ data, isFetching });
 const FAILED_READS = [
   ["failed", { error: new Error("down") }],
   ["is waiting for a connection", { isPaused: true }],
@@ -56,8 +53,8 @@ const render = (screen: React.ReactElement) =>
     ),
   });
 
-const Screen = ({ selector = { id: ACME.id } }: { selector?: PublicIdSelector }) => (
-  <OrganizationGate selector={selector}>
+const Screen = () => (
+  <OrganizationGate publicId={ACME.publicId}>
     <p>Inside</p>
   </OrganizationGate>
 );
@@ -65,7 +62,7 @@ const Screen = ({ selector = { id: ACME.id } }: { selector?: PublicIdSelector })
 describe("OrganizationGate", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    window.history.replaceState(null, "", `/portal/o/org_${ACME.id}`);
+    window.history.replaceState(null, "", `/portal/o/${ACME.publicId}`);
     document.cookie = "last_organization=; path=/portal; max-age=0";
   });
 
@@ -73,30 +70,7 @@ describe("OrganizationGate", () => {
     belongsTo([ACME], true);
     render(<Screen />);
     expect(screen.getByText("Inside")).toBeInTheDocument();
-    expect(document.cookie).toContain(`last_organization=${ACME.id}`);
-  });
-
-  it("opens the one its short ID names, and closes it like any other", () => {
-    belongsTo([NORTHWIND, ACME]);
-    const { rerender } = render(<Screen selector={{ publicId: ACME.publicId }} />);
-    expect(screen.getByText("Inside")).toBeInTheDocument();
-    expect(document.cookie).toContain(`last_organization=${ACME.id}`);
-    queryClient.setQueryData(organizationKeys.invitations(ACME.id), []);
-    belongsTo([NORTHWIND]);
-    rerender(<Screen selector={{ publicId: ACME.publicId }} />);
-    expect(
-      screen.getByRole("heading", { name: "You no longer have access to Acme" }),
-    ).toBeVisible();
-    expect(queryClient.getQueryData(organizationKeys.invitations(ACME.id))).toBeUndefined();
-  });
-
-  it("opens none when no organization of the person has the short ID", () => {
-    belongsTo([NORTHWIND, { ...ACME, publicId: null }]);
-    render(<Screen selector={{ publicId: ACME.publicId }} />);
-    expect(screen.queryByText("Inside")).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: "This organization is not available to you" }),
-    ).toBeVisible();
+    expect(document.cookie).toContain(`last_organization=${ACME.publicId}`);
   });
 
   it("closes at once when the person is removed, and offers another organization", () => {
@@ -110,7 +84,7 @@ describe("OrganizationGate", () => {
     ).toBeVisible();
     expect(screen.getByRole("link", { name: "Go to Northwind" })).toHaveAttribute(
       "href",
-      `/portal/o/org_${NORTHWIND.id}`,
+      `/portal/o/${NORTHWIND.publicId}`,
     );
   });
 
@@ -146,7 +120,7 @@ describe("OrganizationGate", () => {
     expect(
       screen.getByRole("heading", { name: "This organization is not available to you" }),
     ).toBeVisible();
-    expect(document.cookie).not.toContain(ACME.id);
+    expect(document.cookie).not.toContain(ACME.publicId);
   });
 
   it("opens when the person is added while they look at the refusal", () => {
@@ -188,7 +162,7 @@ describe("NoOrganization", () => {
   it("leaves for the organization the person was added to", () => {
     belongsTo([ACME]);
     render(<NoOrganization />);
-    expect(replace).toHaveBeenCalledExactlyOnceWith(`/portal/o/org_${ACME.id}`);
+    expect(replace).toHaveBeenCalledExactlyOnceWith(`/portal/o/${ACME.publicId}`);
   });
 
   it("does not trust a list read before, which may name one already lost", () => {

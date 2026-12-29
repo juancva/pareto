@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { z } from "zod/v4";
 import { Mail } from "lucide-react";
-import { cn } from "@repo/utils";
 import { createClient } from "@repo/db";
 import { errorText } from "@repo/db/errors";
 import { emailSchema } from "@repo/validators";
@@ -29,17 +28,20 @@ const magicLinkSchema = z.object({
 
 type MagicLinkValues = z.infer<typeof magicLinkSchema>;
 
-interface MagicLinkFormProps extends React.ComponentPropsWithoutRef<"div"> {
+interface MagicLinkFormProps {
   initialEmail?: string;
-  onSwitchToPassword: (email: string) => void;
+  onEmailChange: (email: string) => void;
+  onSwitchToPassword: () => void;
 }
 
-function sendMagicLink(email: string, returnUrl: string, captchaToken?: string) {
+function sendMagicLink(email: string, returnUrl: string | null, captchaToken?: string) {
+  const confirmPage = new URL("/confirm", env.NEXT_PUBLIC_SITE_URL);
+  if (returnUrl) confirmPage.searchParams.set("next", returnUrl);
   return requestAccountEmail("magic-link", () =>
     createClient().auth.signInWithOtp({
       email,
       options: {
-        emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL}/confirm?next=${encodeURIComponent(returnUrl)}`,
+        emailRedirectTo: confirmPage.href,
         shouldCreateUser: false,
         captchaToken,
       },
@@ -48,26 +50,23 @@ function sendMagicLink(email: string, returnUrl: string, captchaToken?: string) 
 }
 
 export function MagicLinkForm({
-  className,
   initialEmail = "",
+  onEmailChange,
   onSwitchToPassword,
-  ...props
 }: MagicLinkFormProps) {
   const [sentToEmail, setSentToEmail] = useState<string | null>(null);
 
   return (
-    <div className={cn("flex flex-col gap-6", className)} {...props}>
+    <div className="flex flex-col gap-6">
       {sentToEmail === null ? (
         <RequestMagicLink
           initialEmail={initialEmail}
+          onEmailChange={onEmailChange}
           onSent={setSentToEmail}
           onSwitchToPassword={onSwitchToPassword}
         />
       ) : (
-        <MagicLinkSent
-          email={sentToEmail}
-          onSwitchToPassword={() => onSwitchToPassword(sentToEmail)}
-        />
+        <MagicLinkSent email={sentToEmail} onSwitchToPassword={onSwitchToPassword} />
       )}
     </div>
   );
@@ -87,12 +86,14 @@ function UsePasswordButton({ onClick }: { onClick: () => void }) {
 
 function RequestMagicLink({
   initialEmail,
+  onEmailChange,
   onSent,
   onSwitchToPassword,
 }: {
   initialEmail: string;
+  onEmailChange: (email: string) => void;
   onSent: (email: string) => void;
-  onSwitchToPassword: (email: string) => void;
+  onSwitchToPassword: () => void;
 }) {
   const returnUrl = useReturnUrl();
   const { humanCheck, asHuman } = useHumanCheck();
@@ -116,7 +117,13 @@ function RequestMagicLink({
       </div>
 
       <Form {...form}>
-        <form onSubmit={submit} onMouseDown={keepFocusOnPress} noValidate>
+        <form
+          method="post"
+          onSubmit={submit}
+          onChange={() => onEmailChange(form.getValues("email"))}
+          onMouseDown={keepFocusOnPress}
+          noValidate
+        >
           <div className="flex flex-col gap-6">
             <EmailField control={form.control} name="email" autoFocus />
             {humanCheck}
@@ -127,7 +134,7 @@ function RequestMagicLink({
           </div>
 
           <div className="mt-4 text-center text-sm">
-            <UsePasswordButton onClick={() => onSwitchToPassword(form.getValues("email"))} />
+            <UsePasswordButton onClick={onSwitchToPassword} />
           </div>
         </form>
       </Form>
@@ -144,7 +151,7 @@ function MagicLinkSent({
 }) {
   const returnUrl = useReturnUrl();
   const { humanCheck, asHuman } = useHumanCheck();
-  const cooldown = useCooldown(RESEND_COOLDOWN_SECONDS, RESEND_COOLDOWN_SECONDS);
+  const cooldown = useCooldown(RESEND_COOLDOWN_SECONDS);
   const [isResending, setIsResending] = useState(false);
   const [resendError, setResendError] = useState<string | null>(null);
 
@@ -164,12 +171,9 @@ function MagicLinkSent({
 
   return (
     <>
-      <div role="status" aria-live="polite" className="sr-only">
-        Magic link sent. Check your inbox.
-      </div>
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold">Check your inbox</h1>
-        <p className="text-muted-foreground text-sm">
+        <p role="status" className="text-muted-foreground text-sm">
           {"If "}
           <span className="text-foreground font-medium">{email}</span>
           {
@@ -180,7 +184,7 @@ function MagicLinkSent({
 
       <div className="bg-muted flex items-start gap-3 rounded-lg p-4">
         <Mail className="text-muted-foreground mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-        <p className="text-muted-foreground text-sm">
+        <p className="text-foreground text-sm">
           The link expires in 60 minutes. Check your spam folder if you don&apos;t see it.
         </p>
       </div>

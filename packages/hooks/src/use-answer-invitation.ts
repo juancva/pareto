@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
 import { toAppError } from "@repo/db/errors";
 
-import { organizationKeys } from "./query-keys/organizations";
+import { organizationKeys } from "./queries/organizations";
 
 interface Answer {
   code: string;
@@ -15,6 +15,7 @@ export function useAnswerInvitation() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    mutationKey: [...organizationKeys.all, "answer-invitation"],
     onMutate: ({ code }) =>
       queryClient.cancelQueries({ queryKey: organizationKeys.myInvitation(code) }),
     mutationFn: async ({ code, accept }: Answer): Promise<string | null> => {
@@ -26,5 +27,9 @@ export function useAnswerInvitation() {
       return data;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: organizationKeys.all }),
+    onSettled: (_publicId, error, { code }) => {
+      if (error)
+        void queryClient.invalidateQueries({ queryKey: organizationKeys.myInvitation(code) });
+    },
   });
 }

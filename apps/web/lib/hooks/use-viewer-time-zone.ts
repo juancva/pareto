@@ -1,12 +1,9 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { neverChanges } from "@/lib/hooks/use-is-hydrated";
 
 const HYDRATION_TIME_ZONE = "UTC";
-
-function neverChanges() {
-  return () => undefined;
-}
 
 function browserTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;

@@ -18,7 +18,7 @@ vi.mock("@repo/db", () => ({
     return { rpc, auth, channel: () => channel, removeChannel: vi.fn() };
   },
 }));
-vi.mock("@/lib/actions/admin/upsert-legal-page", () => ({ upsertLegalPageAction: upsert }));
+vi.mock("@/lib/legal/server-actions", () => ({ upsertLegalPageAction: upsert }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/rich-text-editor", () => ({
@@ -34,18 +34,15 @@ vi.mock("@/components/rich-text-editor", () => ({
 import { legalKeys } from "@repo/hooks";
 import { ERROR_TEXT } from "@repo/db/errors";
 import { reportError } from "@/lib/observability";
+import { LegalDraftsProvider } from "@/components/admin/legal-drafts-provider";
 import { LegalTabContent } from "@/components/admin/settings-tabs/legal-tab";
 import { Tabs } from "@/components/ui/tabs";
 
 const page = (contentHtml: string, updatedAt: string) => ({
   slug: "terms",
-  title: "Terms of Service",
+  title: "Terms of service",
   content_html: contentHtml,
-  is_published: true,
-  published_at: null,
   updated_at: updatedAt,
-  updated_by: null,
-  updated_by_name: null,
 });
 
 beforeEach(() => vi.clearAllMocks());
@@ -55,12 +52,14 @@ function renderTab() {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <NuqsTestingAdapter>
       <QueryClientProvider client={client}>
-        <Tabs value="legal">{children}</Tabs>
+        <LegalDraftsProvider>
+          <Tabs value="legal">{children}</Tabs>
+        </LegalDraftsProvider>
       </QueryClientProvider>
     </NuqsTestingAdapter>
   );
-  render(<LegalTabContent />, { wrapper });
-  return client;
+  const { rerender } = render(<LegalTabContent />, { wrapper });
+  return { client, rerender };
 }
 
 async function saveAndConflict(
@@ -89,7 +88,7 @@ it("offers the other admin's text after a conflict, without waiting for Realtime
 it("keeps the unsaved text and the version it started from when a live update brings another text", async () => {
   rpc.mockResolvedValue({ data: [page("<p>v1</p>", "2026-05-02T01:00:00Z")], error: null });
   upsert.mockResolvedValue({ data: { updatedAt: "2026-05-02T03:00:00Z" }, error: null });
-  const client = renderTab();
+  const { client } = renderTab();
   fireEvent.change(await screen.findByLabelText("Text"), { target: { value: "<p>mine</p>" } });
   const caption = () => screen.getByText(/^Last updated/).textContent;
   const captionBefore = caption();
@@ -143,9 +142,7 @@ it("publishes the first text of a page that did not exist", async () => {
   await waitFor(() =>
     expect(upsert).toHaveBeenCalledExactlyOnceWith({
       slug: "terms",
-      title: "Terms of Service",
       contentHtml: "<p>first</p>",
-      isPublished: true,
       expectedUpdatedAt: null,
     }),
   );
@@ -158,4 +155,42 @@ it("says what to do when the page is published without text, and reports nothing
   fireEvent.click(await screen.findByRole("button", { name: "Save" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TEXT.legal_page_empty);
   expect(reportError).not.toHaveBeenCalled();
+});
+
+const mineIsShown = () =>
+  waitFor(() => expect(screen.getByLabelText("Text")).toHaveValue("<p>mine</p>"));
+
+it("keeps the unsaved text, and the version it started from, after a visit to the other page", async () => {
+  rpc.mockResolvedValue({ data: [page("<p>v1</p>", "2026-05-02T01:00:00Z")], error: null });
+  upsert.mockResolvedValue({ data: { updatedAt: "2026-05-02T03:00:00Z" }, error: null });
+  const { client } = renderTab();
+  fireEvent.change(await screen.findByLabelText("Text"), { target: { value: "<p>mine</p>" } });
+
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Privacy policy" }));
+  await waitFor(() => expect(screen.getByLabelText("Text")).toHaveValue(""));
+  rpc.mockResolvedValue({ data: [page("<p>theirs</p>", "2026-05-03T02:00:00Z")], error: null });
+  await act(() => client.invalidateQueries({ queryKey: legalKeys.all }));
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Terms of service" }));
+
+  await mineIsShown();
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(upsert).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        contentHtml: "<p>mine</p>",
+        expectedUpdatedAt: "2026-05-02T01:00:00Z",
+      }),
+    ),
+  );
+});
+
+it("keeps the unsaved text after a visit to another tab of the settings", async () => {
+  rpc.mockResolvedValue({ data: [page("<p>v1</p>", "2026-05-02T01:00:00Z")], error: null });
+  const { rerender } = renderTab();
+  fireEvent.change(await screen.findByLabelText("Text"), { target: { value: "<p>mine</p>" } });
+
+  rerender(<p>The general settings</p>);
+  expect(screen.queryByLabelText("Text")).toBeNull();
+  rerender(<LegalTabContent />);
+  await mineIsShown();
 });

@@ -1,25 +1,17 @@
-// @vitest-environment node
-
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { createOrganization, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { runSqlLocally } from "@/tests/utils/run-sql";
 import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const PASSWORD = "Password123!";
 const EXPIRES_IN_MS = 300;
 
-const newClient = (key: string | undefined) =>
-  createClient(suiteAddress("SUPABASE_URL"), key || "unset", {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
 describe.skipIf(!RUN)("time and sign-in changes, which send no notice (integration)", () => {
-  const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const service = serviceClient();
   const userIds: string[] = [];
   let organizationId: string;
   let appAdmin: TestPerson;
@@ -27,7 +19,7 @@ describe.skipIf(!RUN)("time and sign-in changes, which send no notice (integrati
   let invited: TestPerson;
 
   async function signIn(email: string) {
-    const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+    const client = visitorClient();
     const { error } = await client.auth.signInWithPassword({ email, password: PASSWORD });
     if (error) throw error;
     return client;

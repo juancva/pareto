@@ -1,15 +1,13 @@
+import type { JwtPayload } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
 import { sessionCookieOptions } from "@repo/db";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@repo/types";
 import { env } from "@/lib/env";
-import { logError } from "@/lib/logging";
-import { keepServerAliveUntil } from "@/lib/logging/keep-server-alive";
 
-export { PUBLIC_FILES, isPublicRoute, isApiRoute } from "@/lib/auth/routes";
 import { isPublicRoute, isApiRoute } from "@/lib/auth/routes";
-import { ADMIN_ROUTES, isUnderAdmin } from "@/lib/routes";
-import { DEFAULT_AUTHENTICATED_ROUTE, validateRedirectUrl } from "@/lib/auth/redirect";
+import { validateRedirectUrl } from "@/lib/auth/redirect";
+import { homeOfRole } from "@/lib/auth/resolve-destination";
 
 function redirectWithSession(
   url: URL,
@@ -21,21 +19,23 @@ function redirectWithSession(
   return response;
 }
 
+function needsSession({ nextUrl }: NextRequest): boolean {
+  return !isPublicRoute(nextUrl.pathname) && !isApiRoute(nextUrl.pathname);
+}
+
 function opensLogin({ method, nextUrl }: NextRequest): boolean {
   const refusedByAGuard = nextUrl.searchParams.has("reason");
   return method === "GET" && nextUrl.pathname === "/login" && !refusedByAGuard;
 }
 
 function destinationAfterLogin({ nextUrl }: NextRequest, role: unknown): URL {
-  const home = role === "admin" ? ADMIN_ROUTES.dashboard : DEFAULT_AUTHENTICATED_ROUTE;
-  return new URL(validateRedirectUrl(nextUrl.searchParams.get("return-url"), home), nextUrl);
+  const pageAskedFor = validateRedirectUrl(nextUrl.searchParams.get("return-url"));
+  return new URL(pageAskedFor ?? homeOfRole(role), nextUrl);
 }
 
-export async function updateSession(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({
-    request,
-  });
+function openSession(request: NextRequest) {
   const noStoreHeaders: Record<string, string> = {};
+  const session = { response: NextResponse.next({ request }), noStoreHeaders };
 
   const supabase = createServerClient<Database>(
     env.NEXT_PUBLIC_SUPABASE_URL,
@@ -48,61 +48,46 @@ export async function updateSession(request: NextRequest) {
         },
         setAll(cookiesToSet, headers) {
           Object.assign(noStoreHeaders, headers);
-          const alreadyWritten = supabaseResponse.cookies.getAll();
+          const alreadyWritten = session.response.cookies.getAll();
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-          supabaseResponse = NextResponse.next({
-            request,
-          });
-          alreadyWritten.forEach((cookie) => supabaseResponse.cookies.set(cookie));
+          const response = NextResponse.next({ request });
+          alreadyWritten.forEach((cookie) => response.cookies.set(cookie));
           cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options),
+            response.cookies.set(name, value, options),
           );
           Object.entries(noStoreHeaders).forEach(([name, value]) =>
-            supabaseResponse.headers.set(name, value),
+            response.headers.set(name, value),
           );
+          session.response = response;
         },
       },
     },
   );
+  return { supabase, session };
+}
 
+function loginThenBack({ nextUrl }: NextRequest): URL {
+  const url = nextUrl.clone();
+  url.pathname = "/login";
+  url.search = "";
+  url.searchParams.set("return-url", nextUrl.pathname + nextUrl.search);
+  return url;
+}
+
+function redirectFor(request: NextRequest, user: JwtPayload | undefined): URL | null {
+  if (!user) return needsSession(request) ? loginThenBack(request) : null;
+  return opensLogin(request) ? destinationAfterLogin(request, user.app_role) : null;
+}
+
+export async function updateSession(request: NextRequest) {
+  const { supabase, session } = openSession(request);
   // Code between createServerClient and getClaims can log users out at random.
   const { data } = await supabase.auth.getClaims();
-  const user = data?.claims;
 
-  if (!user && !isPublicRoute(request.nextUrl.pathname) && !isApiRoute(request.nextUrl.pathname)) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    const returnPath = request.nextUrl.pathname + request.nextUrl.search;
-    url.search = "";
-    url.searchParams.set("return-url", returnPath);
-    return redirectWithSession(url, supabaseResponse, noStoreHeaders);
+  const destination = redirectFor(request, data?.claims);
+  if (destination) {
+    return redirectWithSession(destination, session.response, session.noStoreHeaders);
   }
 
-  const roleClaim: unknown = user?.app_role;
-  if (user && opensLogin(request)) {
-    const url = destinationAfterLogin(request, roleClaim);
-    return redirectWithSession(url, supabaseResponse, noStoreHeaders);
-  }
-
-  if (isUnderAdmin(request.nextUrl.pathname) && roleClaim && roleClaim !== "admin") {
-    const url = request.nextUrl.clone();
-    url.pathname = DEFAULT_AUTHENTICATED_ROUTE;
-    url.search = "";
-    return redirectWithSession(url, supabaseResponse, noStoreHeaders);
-  }
-
-  if (user && !isApiRoute(request.nextUrl.pathname) && !isPublicRoute(request.nextUrl.pathname)) {
-    const saveActivity = async () => {
-      const { error } = await supabase.rpc("touch_user_activity");
-      if (error) {
-        void logError("touch_user_activity", error.message, {
-          path: request.nextUrl.pathname,
-          code: error.code,
-        });
-      }
-    };
-    keepServerAliveUntil(saveActivity());
-  }
-
-  return supabaseResponse;
+  return session.response;
 }

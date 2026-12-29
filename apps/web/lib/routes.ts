@@ -1,11 +1,3 @@
-import {
-  formatPublicId,
-  parsePublicId,
-  type PublicIdOutput,
-  type PublicIdSelector,
-  type PublicResource,
-} from "@repo/utils";
-
 const ADMIN_BASE = "/admin";
 const PORTAL_BASE = "/portal";
 
@@ -17,32 +9,26 @@ export function isUnderPortal(pathname: string): boolean {
   return pathname === PORTAL_BASE || pathname.startsWith(`${PORTAL_BASE}/`);
 }
 
-function lastPathSegment(pathname: string): string {
-  const parts = pathname.split("/").filter(Boolean);
-  return parts[parts.length - 1] ?? "";
-}
-
 export const PORTAL_ROUTES = {
   home: PORTAL_BASE,
   account: `${PORTAL_BASE}/account`,
 } as const;
 
-export const parseOrganizationId = (value: string) => parsePublicId("org", value);
+const ORGANIZATION_ID = /^org_[1-9A-HJ-NP-Za-km-z]{16}$/;
+export const isOrganizationId = (value: string) => ORGANIZATION_ID.test(value);
 
-export const organizationRoot = (organization: PublicResource, output: PublicIdOutput) =>
-  `${PORTAL_BASE}/o/${formatPublicId("org", organization, output)}`;
+export const organizationRoot = (publicId: string) => `${PORTAL_BASE}/o/${publicId}`;
 
 export const organizationPageOf = (root: string) => `${root}/organization`;
 
 interface OpenOrganization {
   root: string;
-  selector: PublicIdSelector;
+  publicId: string;
 }
 
 export function openOrganization(pathname: string): OpenOrganization | null {
-  const [root, segment = ""] = /^\/portal\/o\/([^/]+)(?=\/|$)/.exec(pathname) ?? [];
-  const selector = parseOrganizationId(segment);
-  return root && selector ? { root, selector } : null;
+  const [root, publicId = ""] = /^\/portal\/o\/([^/]+)(?=\/|$)/.exec(pathname) ?? [];
+  return root && isOrganizationId(publicId) ? { root, publicId } : null;
 }
 
 export const INVITATION_ROUTE = "/invitation";
@@ -56,7 +42,6 @@ export const ADMIN_ROUTES = {
   dashboard: `${ADMIN_BASE}/dashboard`,
   users: `${ADMIN_BASE}/users`,
   auditLogs: `${ADMIN_BASE}/audit-logs`,
-  auditLogLegacy: `${ADMIN_BASE}/audit-log`,
   settings: `${ADMIN_BASE}/settings`,
   account: `${ADMIN_BASE}/account`,
 } as const;
@@ -64,13 +49,6 @@ export const ADMIN_ROUTES = {
 export const ACCOUNT_TABS = ["profile", "security", "appearance"] as const;
 export type AccountTab = (typeof ACCOUNT_TABS)[number];
 export const DEFAULT_ACCOUNT_TAB = "profile" satisfies AccountTab;
-
-export const ADMIN_BREADCRUMB_SEGMENTS = {
-  dashboard: lastPathSegment(ADMIN_ROUTES.dashboard),
-  users: lastPathSegment(ADMIN_ROUTES.users),
-  auditLogs: lastPathSegment(ADMIN_ROUTES.auditLogs),
-  settings: lastPathSegment(ADMIN_ROUTES.settings),
-} as const;
 
 export const ACCOUNT_TAB_LABELS: Record<AccountTab, string> = {
   profile: "Profile",

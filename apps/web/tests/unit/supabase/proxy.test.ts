@@ -1,26 +1,16 @@
 // @vitest-environment node
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
-const { mockGetClaims, mockRpc, mockAfter } = vi.hoisted(() => ({
-  mockGetClaims: vi.fn(),
-  mockRpc: vi.fn(),
-  mockAfter: vi.fn(),
-}));
-
-vi.mock("next/server", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  after: mockAfter,
-}));
+const { mockGetClaims } = vi.hoisted(() => ({ mockGetClaims: vi.fn() }));
 
 vi.mock("@supabase/ssr", () => ({
   createServerClient: vi.fn(() => ({
     auth: {
       getClaims: mockGetClaims,
     },
-    rpc: mockRpc,
   })),
 }));
 
@@ -31,8 +21,8 @@ vi.mock("@/lib/env", () => ({
   },
 }));
 
-import { isApiRoute, isPublicRoute, PUBLIC_FILES, updateSession } from "@/lib/supabase/proxy";
-import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
+import { isApiRoute, isPublicRoute } from "@/lib/auth/routes";
+import { updateSession } from "@/lib/supabase/proxy";
 
 function makeRequest(pathname: string, method = "GET"): NextRequest {
   const url = new URL(`http://localhost:3000${pathname}`);
@@ -40,195 +30,87 @@ function makeRequest(pathname: string, method = "GET"): NextRequest {
 }
 
 describe("isPublicRoute", () => {
-  describe("PUBLIC_ROUTES exact and prefix matches", () => {
-    it("returns true for '/'", () => {
-      expect(isPublicRoute("/")).toBe(true);
-    });
-
-    it("returns false for a path that starts with '/' but is not just '/'", () => {
-      expect(isPublicRoute("/anything")).toBe(false);
-    });
-
-    it.each([
-      "/login",
-      "/sign-up",
-      "/forgot-password",
-      "/update-password",
-      "/error",
-      "/confirm",
-      "/callback",
-      "/logout",
-      "/legal",
-    ])("returns true for exact PUBLIC_ROUTES entry: %s", (route) => {
-      expect(isPublicRoute(route)).toBe(true);
-    });
-
-    it.each(["/legal/terms", "/legal/privacy"])(
-      "returns true for paths under a PUBLIC_ROUTES prefix: %s",
-      (path) => {
-        expect(isPublicRoute(path)).toBe(true);
-      },
-    );
-
-    it.each(["/login/sso", "/error/details", "/callback/oauth", "/logout/confirm"])(
-      "returns false for descendants of PUBLIC_AUTH_ROUTES (exact-match only): %s",
-      (path) => {
-        expect(isPublicRoute(path)).toBe(false);
-      },
-    );
+  it.each([
+    "/",
+    "/login",
+    "/sign-up",
+    "/forgot-password",
+    "/update-password",
+    "/error",
+    "/confirm",
+    "/callback",
+    "/logout",
+    "/legal",
+    "/legal/terms",
+    "/robots.txt",
+    "/sitemap.xml",
+  ])("opens %s to a visitor without a session", (path) => {
+    expect(isPublicRoute(path)).toBe(true);
   });
 
-  describe("protected routes", () => {
-    it("returns false for /portal", () => {
-      expect(isPublicRoute("/portal")).toBe(false);
-    });
-
-    it("returns false for /admin/users", () => {
-      expect(isPublicRoute("/admin/users")).toBe(false);
-    });
-
-    it("returns false for /settings", () => {
-      expect(isPublicRoute("/settings")).toBe(false);
-    });
+  it.each([
+    "/anything",
+    "/portal",
+    "/portal/",
+    "/admin/users",
+    "/login/",
+    "/login/sso",
+    "/sign-up/verify",
+    "/callback/oauth",
+    "/logout/confirm",
+    "/error/details",
+    "/legality",
+    "/robots.txt.bak",
+    "/favicon.png",
+  ])("asks for a session at %s", (path) => {
+    expect(isPublicRoute(path)).toBe(false);
   });
+});
 
-  describe("PUBLIC_FILES exact matches", () => {
-    it.each(["/robots.txt", "/sitemap.xml", "/manifest.json"])(
-      "returns true for exact PUBLIC_FILES entry: %s",
-      (file) => {
-        expect(isPublicRoute(file)).toBe(true);
-      },
-    );
-
-    it("returns false for a similar but non-exact path like /robots.txt.bak", () => {
-      expect(isPublicRoute("/robots.txt.bak")).toBe(false);
-    });
-
-    it("returns false for /favicon.png (not in PUBLIC_FILES)", () => {
-      expect(isPublicRoute("/favicon.png")).toBe(false);
-    });
-  });
-
-  describe("isApiRoute", () => {
-    it("returns true for /api exact", () => {
-      expect(isApiRoute("/api")).toBe(true);
-    });
-
-    it.each(["/api/example", "/api/health", "/api/v1/users"])(
-      "returns true for nested API path: %s",
-      (path) => {
-        expect(isApiRoute(path)).toBe(true);
-      },
-    );
-
-    it("returns false for /apitest (does not match /api/ prefix)", () => {
-      expect(isApiRoute("/apitest")).toBe(false);
-    });
-
-    it("returns false for /portal/api (substring, not prefix)", () => {
-      expect(isApiRoute("/portal/api")).toBe(false);
-    });
-
-    it("returns false for /portal", () => {
-      expect(isApiRoute("/portal")).toBe(false);
-    });
-  });
-
-  describe("trailing slash edge cases", () => {
-    it("treats /login/ as a descendant of /login (auth required)", () => {
-      expect(isPublicRoute("/login/")).toBe(false);
-    });
-
-    it("treats /portal/ as protected", () => {
-      expect(isPublicRoute("/portal/")).toBe(false);
-    });
-  });
-
-  describe("PUBLIC_FILES constant shape", () => {
-    it("is a non-empty array containing only absolute paths", () => {
-      expect(PUBLIC_FILES.length).toBeGreaterThan(0);
-      for (const f of PUBLIC_FILES) {
-        expect(f.startsWith("/")).toBe(true);
-      }
-    });
+describe("isApiRoute", () => {
+  it.each([
+    ["/api", true],
+    ["/api/v1/users", true],
+    ["/apitest", false],
+    ["/portal/api", false],
+  ])("for %s is %s", (path, isApi) => {
+    expect(isApiRoute(path)).toBe(isApi);
   });
 });
 
 describe("updateSession", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockRpc.mockResolvedValue({ error: null });
   });
 
   describe("authenticated session", () => {
-    it("returns a NextResponse (passes through) when the user has claims", async () => {
-      mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-123" } } });
-      const req = makeRequest("/portal");
-
-      const res = await updateSession(req);
-
-      expect(res).toBeInstanceOf(NextResponse);
-      expect(res.status).not.toBe(307);
-      expect(res.headers.get("location")).toBeNull();
-    });
-
     it("does not redirect an authenticated request to a protected route", async () => {
-      mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-abc" } } });
+      mockGetClaims.mockResolvedValue({
+        data: { claims: { sub: "user-abc", app_role: "standard" } },
+      });
       const req = makeRequest("/portal");
 
       const res = await updateSession(req);
 
       expect(res.headers.get("location")).toBeNull();
     });
-  });
-
-  it("keeps the server alive until the activity of the person is saved, without waiting for it", async () => {
-    let finishWrite!: (result: { error: null }) => void;
-    mockRpc.mockReturnValue(
-      new Promise((resolve) => {
-        finishWrite = resolve;
-      }),
-    );
-    mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-123" } } });
-
-    await updateSession(makeRequest("/portal"));
-
-    expect(mockAfter).toHaveBeenCalledOnce();
-    const onSaved = vi.fn();
-    const keptAlive = (mockAfter.mock.calls[0]![0] as Promise<void>).then(onSaved);
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(onSaved).not.toHaveBeenCalled();
-    finishWrite({ error: null });
-    await keptAlive;
   });
 
   describe("unauthenticated session on protected route", () => {
-    it("redirects to /login when getClaims returns no claims", async () => {
+    it("redirects to /login and remembers the requested page", async () => {
       mockGetClaims.mockResolvedValue({ data: { claims: null } });
       const req = makeRequest("/portal");
 
       const res = await updateSession(req);
 
       expect(res.status).toBe(307);
-      const location = res.headers.get("location");
-      expect(location).not.toBeNull();
-      expect(new URL(location!).pathname).toBe("/login");
+      expect(res.headers.get("location")).toBe("http://localhost:3000/login?return-url=%2Fportal");
     });
 
     it("keeps the query of the requested page inside return-url only", async () => {
       const response = await updateSession(makeRequest("/invitation?token=abc"));
       const location = new URL(response.headers.get("location")!);
       expect(location.search).toBe("?return-url=%2Finvitation%3Ftoken%3Dabc");
-    });
-
-    it("includes return-url param pointing to the originally requested path", async () => {
-      mockGetClaims.mockResolvedValue({ data: { claims: null } });
-      const req = makeRequest("/portal");
-
-      const res = await updateSession(req);
-
-      const location = new URL(res.headers.get("location")!);
-      expect(location.searchParams.get("return-url")).toBe("/portal");
     });
 
     it("redirects to /login for /admin/users without a session", async () => {
@@ -251,15 +133,6 @@ describe("updateSession", () => {
 
       expect(res.headers.get("location")).toBeNull();
       expect(res.status).not.toBe(307);
-    });
-
-    it("does not redirect any /api/* path when no session", async () => {
-      mockGetClaims.mockResolvedValue({ data: { claims: null } });
-      const req = makeRequest("/api/v1/anything");
-
-      const res = await updateSession(req);
-
-      expect(res.headers.get("location")).toBeNull();
     });
   });
 
@@ -295,6 +168,7 @@ describe("updateSession", () => {
       ["/login", "admin", "/admin/dashboard"],
       ["/login", undefined, "/portal"],
       ["/login?return-url=%2Fportal%2Faccount%3Ftab%3D1", "admin", "/portal/account?tab=1"],
+      ["/login?return-url=%2Fportal", "admin", "/portal"],
       ["/login?return-url=https%3A%2F%2Fevil.com", "standard", "/portal"],
       ["/login?return-url=%2Flogin", "standard", "/portal"],
       ["/login?return-url=/.//evil.com", "standard", "/portal"],
@@ -335,7 +209,7 @@ describe("updateSession", () => {
 
     it.each([
       ["a redirect to /login", "/portal", null],
-      ["a redirect off /admin", "/admin/users", { sub: "user-1", app_role: "standard" }],
+      ["a redirect off /login", "/login", { sub: "user-1", app_role: "standard" }],
       ["a normal page", "/portal", { sub: "user-1" }],
     ])("tells a CDN not to store %s that sets the session cookie", async (_case, path, claims) => {
       writeSessionCookie("refreshed", claims);
@@ -363,10 +237,10 @@ describe("updateSession", () => {
       expect(res.headers.get("cache-control")).toBe("private, no-store");
     });
 
-    it("keeps the refreshed session when it redirects a non-admin away from /admin", async () => {
+    it("keeps the refreshed session when it redirects a signed-in person off /login", async () => {
       writeSessionCookie("refreshed", { sub: "user-1", app_role: "standard" });
 
-      const res = await updateSession(makeRequest("/admin/users"));
+      const res = await updateSession(makeRequest("/login"));
 
       expect(res.status).toBe(307);
       expect(res.cookies.get("sb-auth-token")).toMatchObject({
@@ -399,61 +273,14 @@ describe("updateSession", () => {
     });
   });
 
-  describe("the app_role claim at /admin", () => {
-    it("passes an admin claim through to /admin/*", async () => {
-      mockGetClaims.mockResolvedValue({
-        data: { claims: { sub: "admin-1", app_role: "admin" } },
-      });
-      const req = makeRequest("/admin/users");
-
-      const res = await updateSession(req);
-
-      expect(res.headers.get("location")).toBeNull();
-      expect(res.status).not.toBe(307);
-    });
-
-    it("redirects a non-admin claim away from /admin/* to the default route", async () => {
-      mockGetClaims.mockResolvedValue({
-        data: { claims: { sub: "user-1", app_role: "standard" } },
-      });
-      const req = makeRequest("/admin/users");
-
-      const res = await updateSession(req);
-
-      expect(res.status).toBe(307);
-      expect(new URL(res.headers.get("location")!).pathname).toBe(DEFAULT_AUTHENTICATED_ROUTE);
-    });
-
-    it("lets an ABSENT app_role claim through, so the server guard reads the real role", async () => {
-      mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-2" } } });
+  it.each(["admin", "standard", undefined])(
+    "lets a %s claim reach /admin, because it can be old and the page guard reads the real role",
+    async (app_role) => {
+      mockGetClaims.mockResolvedValue({ data: { claims: { sub: "user-1", app_role } } });
 
       const res = await updateSession(makeRequest("/admin/users"));
 
       expect(res.headers.get("location")).toBeNull();
-    });
-
-    it("drops any leftover query string when bouncing a non-admin off /admin/*", async () => {
-      mockGetClaims.mockResolvedValue({
-        data: { claims: { sub: "user-3", app_role: "standard" } },
-      });
-      const req = makeRequest("/admin/users?tab=invites");
-
-      const res = await updateSession(req);
-
-      const location = new URL(res.headers.get("location")!);
-      expect(location.pathname).toBe(DEFAULT_AUTHENTICATED_ROUTE);
-      expect(location.search).toBe("");
-    });
-
-    it("does not gate a non-admin claim on a non-admin route", async () => {
-      mockGetClaims.mockResolvedValue({
-        data: { claims: { sub: "user-4", app_role: "standard" } },
-      });
-      const req = makeRequest("/portal");
-
-      const res = await updateSession(req);
-
-      expect(res.headers.get("location")).toBeNull();
-    });
-  });
+    },
+  );
 });

@@ -1,14 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { ownOrganizationId, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { runSqlLocally } from "@/tests/utils/run-sql";
 import { createSignedInPerson } from "@/tests/utils/test-person";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient, visitorClient } from "../../utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
-const SUPABASE_URL = suiteAddress("SUPABASE_URL");
 const UNKNOWN_ID = "00000000-0000-4000-8000-000000000000";
 
 const PERSONAS = [
@@ -28,6 +28,8 @@ const SIGNED_IN: Persona[] = [...ACTIVE, "deactivated"];
 const ORG_OWNER: Persona[] = ["orgOwner"];
 const ADMIN: Persona[] = ["admin"];
 
+const LONG_AGO = "2001-01-01T00:00:00Z";
+
 interface Fixture {
   orgId: string;
   ids: Record<Signed, string>;
@@ -39,17 +41,20 @@ interface Row {
 }
 
 const FUNCTIONS: Record<string, Row> = {
-  admin_update_user_profile: { allowed: ADMIN, args: () => ({ p_user_id: UNKNOWN_ID }) },
+  admin_update_user_profile: {
+    allowed: ADMIN,
+    args: () => ({ p_user_id: UNKNOWN_ID, p_expected_updated_at: LONG_AGO }),
+  },
   check_user_consent: {
     allowed: ACTIVE,
-    args: () => ({ p_document_type: "privacy_policy", p_document_version: "1" }),
+    args: () => ({ p_slug: "privacy", p_version: 1 }),
   },
   confirm_user_file: {
     allowed: ACTIVE,
-    args: () => ({ p_file_id: UNKNOWN_ID, p_entity_type: "avatar", p_entity_id: UNKNOWN_ID }),
+    args: () => ({ p_file_id: UNKNOWN_ID }),
   },
   deactivate_user: { allowed: ADMIN, args: ({ ids }) => ({ p_user_id: ids.deactivated }) },
-  find_my_organization: { allowed: SIGNED_IN, args: ({ orgId }) => ({ p_id: orgId }) },
+  find_my_organization: { allowed: SIGNED_IN, args: () => ({ p_public_id: "unknown" }) },
   get_admin_audit_logs: { allowed: ADMIN },
   get_admin_users: { allowed: ADMIN },
   get_all_legal_pages: { allowed: ADMIN },
@@ -58,13 +63,11 @@ const FUNCTIONS: Record<string, Row> = {
   get_my_actor_id: { allowed: SIGNED_IN },
   get_my_organizations: { allowed: SIGNED_IN },
   get_my_profile: { allowed: SIGNED_IN },
-  get_notification_flags: { allowed: ADMIN },
   get_organization_members: {
     allowed: ["member", "orgOwner"],
     args: ({ orgId }) => ({ p_org_id: orgId }),
   },
   get_public_app_settings: { allowed: EVERYONE },
-  immutable_unaccent: { allowed: EVERYONE },
   invite_to_organization: {
     allowed: ORG_OWNER,
     args: ({ orgId }) => ({ p_org_id: orgId, p_email: "x", p_org_role: "member" }),
@@ -76,15 +79,10 @@ const FUNCTIONS: Record<string, Row> = {
   },
   get_my_invitation: { allowed: ACTIVE, args: () => ({ p_code: "unknown" }) },
   answer_my_invitation: { allowed: ACTIVE, args: () => ({ p_code: "unknown", p_accept: true }) },
-  is_active_user: { allowed: SIGNED_IN },
   is_admin: { allowed: SIGNED_IN },
   is_org_admin: { allowed: SIGNED_IN, args: ({ orgId }) => ({ p_org_id: orgId }) },
   my_memberships: { allowed: SIGNED_IN },
   open_my_organization: { allowed: ACTIVE },
-  log_storage_integration: {
-    allowed: ACTIVE,
-    args: () => ({ p_operation: "unknown", p_success: true }),
-  },
   reactivate_user: { allowed: ADMIN, args: ({ ids }) => ({ p_user_id: ids.member }) },
   remove_organization_member: {
     allowed: ORG_OWNER,
@@ -98,33 +96,32 @@ const FUNCTIONS: Record<string, Row> = {
       p_user_id: ids.member,
       p_new_role: "member",
       p_org_id: orgId,
+      p_expected_role: "member",
     }),
   },
-  update_my_profile: { allowed: ACTIVE, args: () => ({ p_first_name: "Matrix" }) },
+  update_my_profile: { allowed: ACTIVE, args: () => ({ p_expected_updated_at: LONG_AGO }) },
   update_organization_name: {
     allowed: ORG_OWNER,
-    args: ({ orgId }) => ({ p_org_id: orgId, p_name: "x" }),
-  },
-  update_notification_flag: {
-    allowed: ADMIN,
-    args: () => ({ p_key: "unknown", p_value: true }),
+    args: ({ orgId }) => ({ p_org_id: orgId, p_name: "x", p_expected_updated_at: LONG_AGO }),
   },
   update_user_app_role: {
     allowed: ADMIN,
-    args: ({ ids }) => ({ p_user_id: ids.member, p_new_role: "unknown" }),
+    args: ({ ids }) => ({
+      p_user_id: ids.member,
+      p_new_role: "unknown",
+      p_expected_updated_at: LONG_AGO,
+    }),
   },
-  upsert_app_setting: { allowed: ADMIN, args: () => ({ p_key: "INVALID", p_value: "x" }) },
+  update_app_setting: {
+    allowed: ADMIN,
+    args: () => ({ p_key: "unknown", p_value: "x", p_expected_updated_at: LONG_AGO }),
+  },
 };
 
 const DENIED_CODES = ["42501", "28000"];
 
-const newClient = (key: string | undefined) =>
-  createClient(SUPABASE_URL, key ?? "", {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
 describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)", () => {
-  const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY || "unset");
+  const service = serviceClient();
   const clients = {} as Record<Persona, SupabaseClient>;
   const fixture: Fixture = { orgId: "", ids: {} as Fixture["ids"] };
 
@@ -140,7 +137,7 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
   }
 
   beforeAll(async () => {
-    clients.signedOut = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+    clients.signedOut = visitorClient();
     for (const persona of PERSONAS.filter((name) => name !== "signedOut")) {
       await createPersona(persona);
     }
@@ -162,8 +159,7 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
 
   async function isDenied(name: string, persona: Persona) {
     const callerId = persona === "signedOut" ? UNKNOWN_ID : fixture.ids[persona];
-    const args =
-      name === "immutable_unaccent" ? { "": "é" } : FUNCTIONS[name]?.args?.(fixture, callerId);
+    const args = FUNCTIONS[name]?.args?.(fixture, callerId);
     const { error } = await clients[persona].rpc(name, args);
     if (error?.code.startsWith("PGRST")) {
       throw new Error(`${name} was not called: ${error.code} ${error.message}`);
@@ -171,22 +167,22 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
     return DENIED_CODES.includes(error?.code ?? "");
   }
 
-  it("has a row for every callable function, granted to the roles its row needs", async () => {
-    const { data, error } = await service.rpc("get_client_callable_functions");
-    expect(error).toBeNull();
-    const callableBy = (grantee: string) =>
-      (data as { function_name: string; grantee: string }[])
-        .filter((row) => row.grantee === grantee)
-        .map((row) => row.function_name)
+  it("has a row for every callable function, granted to the roles its row needs", () => {
+    const callableBy = (role: string) =>
+      runSqlLocally(`
+        select proname from pg_proc
+        where pronamespace = 'public'::regnamespace and has_function_privilege('${role}', oid, 'EXECUTE')
+      `)
+        .split("\n")
         .sort();
 
     const names = Object.keys(FUNCTIONS).sort();
     expect(callableBy("authenticated")).toEqual(names);
     expect(callableBy("anon")).toEqual(
-      names.filter(
-        (name) => FUNCTIONS[name]?.allowed.includes("signedOut") || name === "get_all_legal_pages",
-      ),
+      names.filter((name) => FUNCTIONS[name]?.allowed.includes("signedOut")),
     );
+    const alsoForTheServer = callableBy("service_role").filter((name) => names.includes(name));
+    expect(alsoForTheServer).toEqual(["get_my_actor_id", "get_public_app_settings"]);
   });
 
   for (const [name, { allowed }] of Object.entries(FUNCTIONS)) {
@@ -201,7 +197,7 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
 
   it("answers false or empty to a deactivated admin and owner", async () => {
     const { deactivated } = clients;
-    expect((await deactivated.rpc("is_active_user")).data).toBe(false);
+    expect((await deactivated.rpc("get_my_actor_id")).data).toBeNull();
     expect((await deactivated.rpc("is_admin")).data).toBe(false);
     expect((await deactivated.rpc("is_org_admin", { p_org_id: fixture.orgId })).data).toBe(false);
     expect((await deactivated.rpc("my_memberships")).data).toEqual([]);

@@ -18,7 +18,6 @@ const {
   mockRedeem,
   mockVerifyOtp,
 } = vi.hoisted(() => {
-  process.env.NEXT_PUBLIC_AUTH_PROVIDERS = "github";
   const refresh = vi.fn();
   return {
     published: { version: null as number | null },
@@ -72,11 +71,12 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
   redirect: vi.fn(),
 }));
-vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
+vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_AUTH_PROVIDERS: "github" } }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/logging", () => ({ logError: vi.fn() }));
 vi.mock("@/lib/auth/redeem-confirm-link", () => ({ redeemConfirmLink: mockRedeem }));
-vi.mock("@/lib/auth/server-actions", () => ({
+vi.mock("@/lib/auth/server-actions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   recordConsent: mockRecordConsent,
 }));
 vi.mock("@/lib/supabase/server", () => ({
@@ -85,7 +85,7 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 vi.mock("@/lib/settings/get-public-app-settings", () => ({
-  getPublicAppSettings: async () => ({ supportEmail: "a@example.com", magicLinkEnabled: false }),
+  getPublicAppSettings: async () => ({ supportEmail: "a@example.test", magicLinkEnabled: false }),
 }));
 vi.mock("@/lib/legal/get-legal-page", () => {
   const readPage = async () => (published.version === null ? null : { version: published.version });
@@ -185,7 +185,7 @@ it.each(Object.keys(pagesWithTerms))(
 it("keeps what was typed on /sign-up, asks for each new version and records the last one", async () => {
   await open("/sign-up");
   const typed = {
-    Email: "new@example.com",
+    Email: "new@example.test",
     Password: "Str0ngPass!",
     "Confirm password": "Str0ngPass!",
   };
@@ -210,7 +210,7 @@ it("creates no account on terms that changed unheard, shows the new ones and the
   published.version = 1;
   await open("/sign-up");
   for (const [label, value] of [
-    ["Email", "new@example.com"],
+    ["Email", "new@example.test"],
     ["Password", "Str0ngPass!"],
     ["Confirm password", "Str0ngPass!"],
   ] as const) {
@@ -292,21 +292,19 @@ it("still hears a publication on a page where the session ended, and ends it onc
 
 it("keeps the email typed on /forgot-password", async () => {
   await openPage(() => <ForgotPasswordPage />);
-  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "me@example.com" } });
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "me@example.test" } });
 
   await publish(1);
 
   expect(refresh).toHaveBeenCalledOnce();
-  expect(screen.getByLabelText("Email")).toHaveValue("me@example.com");
+  expect(screen.getByLabelText("Email")).toHaveValue("me@example.test");
 });
 
-it("keeps /update-password unlocked when the browser already removed the code from the address", async () => {
-  const addressParams: { code?: string } = { code: "one-time" };
-  await openPage(() => UpdatePasswordPage({ searchParams: Promise.resolve({ ...addressParams }) }));
-  await emitAuthEvent("SIGNED_IN", { access_token: "recovery", user: { id: "ada" } });
+it("keeps /update-password unlocked, with what was typed", async () => {
+  await openPage(() => UpdatePasswordPage({ searchParams: Promise.resolve({}) }));
+  await emitAuthEvent("PASSWORD_RECOVERY", { access_token: "recovery", user: { id: "ada" } });
   const typed = { target: { value: "Str0ngPass!" } };
   fireEvent.change(await screen.findByLabelText("New password"), typed);
-  delete addressParams.code;
 
   await publish(1);
 

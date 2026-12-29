@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { sanitizeHtml, sanitizeLegalPageHtml } from "@/lib/sanitize-html";
+import { sanitizeLegalPageHtml } from "@/lib/sanitize-html";
 
 describe("sanitizeLegalPageHtml: allowed content passes through", () => {
   it("keeps whitelisted block + inline tags", () => {
@@ -21,8 +21,8 @@ describe("sanitizeLegalPageHtml: allowed content passes through", () => {
   });
 
   it("keeps a mailto anchor", () => {
-    const out = sanitizeLegalPageHtml('<a href="mailto:legal@example.com">mail</a>');
-    expect(out).toContain('href="mailto:legal@example.com"');
+    const out = sanitizeLegalPageHtml('<a href="mailto:legal@example.test">mail</a>');
+    expect(out).toContain('href="mailto:legal@example.test"');
   });
 });
 
@@ -87,20 +87,5 @@ describe("sanitizeLegalPageHtml: dangerous content is stripped", () => {
     expect(out).not.toContain("<div");
     expect(out).not.toContain("<span");
     expect(out).toContain("text");
-  });
-});
-
-describe("sanitizeHtml: permissive render-time pass", () => {
-  it("strips <script> while keeping safe markup", () => {
-    const out = sanitizeHtml('<p>safe</p><script>alert("xss")</script>');
-    expect(out).not.toContain("<script");
-    expect(out).not.toContain("alert");
-    expect(out).toContain("<p>safe</p>");
-  });
-
-  it("strips on* event handlers", () => {
-    const out = sanitizeHtml('<img src="x" onerror="steal()">');
-    expect(out).not.toContain("onerror");
-    expect(out).not.toContain("steal");
   });
 });

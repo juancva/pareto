@@ -2,33 +2,20 @@
 
 import { useState } from "react";
 
-interface UseServerSyncedFieldResult<T> {
-  value: T;
-  setValue: (next: T) => void;
-  isDirty: boolean;
-  resetDirty: () => void;
-}
+export function useServerSyncedField(serverValue: string | null) {
+  const [draft, setDraft] = useState<{ value: string } | null>(null);
 
-export function useServerSyncedField<T extends string | number | boolean | null>(
-  serverValue: T | undefined,
-  fallback: T,
-): UseServerSyncedFieldResult<T> {
-  const [value, setLocalValue] = useState<T>(fallback);
-  const [isDirty, setIsDirty] = useState(false);
-  const [lastSynced, setLastSynced] = useState<T | undefined>(undefined);
-
-  if (serverValue !== undefined && serverValue !== lastSynced) {
-    setLastSynced(serverValue);
-    if (!isDirty) setLocalValue(serverValue);
-  }
+  const current = serverValue ?? "";
 
   return {
-    value,
-    setValue: (next: T) => {
-      setLocalValue(next);
-      if (!isDirty) setIsDirty(true);
-    },
-    isDirty,
-    resetDirty: () => setIsDirty(false),
+    value: draft ? draft.value : current,
+    isDirty: draft !== null,
+    setValue: (value: string) => setDraft(value === current ? null : { value }),
+    markSaved: (saved: string) =>
+      setDraft((latest) => {
+        const typed = latest ? latest.value : current;
+        return typed === saved ? null : { value: typed };
+      }),
+    loadLatest: () => setDraft(null),
   };
 }

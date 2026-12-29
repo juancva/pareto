@@ -1,27 +1,16 @@
+import type { ComponentProps } from "react";
+
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-interface TextFieldProps {
+interface TextFieldProps extends ComponentProps<typeof Input> {
   id: string;
   label: string;
-  value: string;
-  onChange: (value: string) => void;
   error: string | undefined;
   hint?: string;
-  type?: "text" | "email";
-  autoComplete?: string;
 }
 
-export function TextField({
-  id,
-  label,
-  value,
-  onChange,
-  error,
-  hint,
-  type = "text",
-  autoComplete = "off",
-}: TextFieldProps) {
+export function TextField({ id, label, error, hint, ...input }: TextFieldProps) {
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
 
@@ -30,13 +19,11 @@ export function TextField({
       <Label htmlFor={id}>{label}</Label>
       <Input
         id={id}
-        type={type}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        autoComplete={autoComplete}
+        autoComplete="off"
         aria-required="true"
         aria-invalid={Boolean(error)}
         aria-describedby={hint ? `${hintId} ${errorId}` : errorId}
+        {...input}
       />
       {hint && (
         <p id={hintId} className="text-muted-foreground text-xs leading-none">

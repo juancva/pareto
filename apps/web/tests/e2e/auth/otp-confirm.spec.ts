@@ -1,40 +1,22 @@
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import {
-  click,
-  close,
-  navigateAndReadLocation,
-  open,
-  waitForSelector,
-  waitForUrlContains,
-} from "./helpers/agent-browser";
-import { createAdminClient } from "./helpers/supabase-admin";
+import { afterEach, describe, expect, it } from "vitest";
+import { click, close, open, waitForSelector, waitForUrlContains } from "./helpers/agent-browser";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("E2E");
 const APP_URL = suiteAddress("APP_URL");
 const E2E_TEST_TIMEOUT_MS = 60_000;
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-async function assertAppReachable(): Promise<void> {
-  const res = await fetch(APP_URL, { method: "HEAD" });
-  if (!res.ok && res.status !== 405) {
-    throw new Error(`Dev server not reachable at ${APP_URL}. Run pnpm dev.`);
-  }
-}
-
 describe.skipIf(!RUN)("OTP confirm route E2E (/confirm)", () => {
   let createdUserId: string | null = null;
-
-  beforeAll(async () => {
-    await assertAppReachable();
-  });
 
   afterEach(async () => {
     await close().catch(() => undefined);
     if (createdUserId) {
-      await deleteTestUser(createAdminClient(), createdUserId);
+      await deleteTestUser(serviceClient(), createdUserId);
       createdUserId = null;
     }
   });
@@ -42,7 +24,8 @@ describe.skipIf(!RUN)("OTP confirm route E2E (/confirm)", () => {
   it(
     "missing params redirects to /error?reason=invalid-params",
     async () => {
-      const location = await navigateAndReadLocation(`${APP_URL}/confirm`);
+      await open(`${APP_URL}/confirm`);
+      const location = await waitForUrlContains("/error?");
       expect(location).toBe("/error?reason=invalid-params");
     },
     E2E_TEST_TIMEOUT_MS,
@@ -62,8 +45,8 @@ describe.skipIf(!RUN)("OTP confirm route E2E (/confirm)", () => {
   it(
     "a link already opened by a mail scanner still works when the person confirms",
     async () => {
-      const admin = createAdminClient();
-      const email = `otp-confirm-${RUN_ID}@example.com`;
+      const admin = serviceClient();
+      const email = `otp-confirm-${RUN_ID}@example.test`;
       const { data, error } = await admin.auth.admin.generateLink({ type: "invite", email });
       if (error || !data.user) {
         throw new Error(`generateLink failed: ${error?.message ?? "no user"}`);

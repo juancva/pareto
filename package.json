@@ -8,27 +8,25 @@
     "start": "turbo run start --filter=@repo/web",
     "lint": "oxlint --disable-nested-config",
     "test": "turbo run test",
-    "test:functions": "deno test --config supabase/functions/deno.json --no-lock --allow-env --allow-net --allow-read --node-modules-dir=none supabase/functions/",
-    "restore": "pnpm install --frozen-lockfile",
+    "test:functions": "deno test --config supabase/functions/deno.json --frozen --allow-env --allow-net --allow-read --node-modules-dir=none supabase/functions/",
     "email:status": "bash scripts/email-mode.sh status",
     "email:mailpit": "bash scripts/email-mode.sh mailpit",
     "email:resend": "bash scripts/email-mode.sh resend",
-    "supabase:start": "supabase start",
-    "supabase:stop": "supabase stop",
+    "supabase:start": "bash scripts/local-ports.sh --own-database > /dev/null && supabase start",
+    "supabase:stop": "bash scripts/local-ports.sh --own-database > /dev/null && supabase stop",
     "supabase:status": "supabase status",
-    "supabase:reset": "supabase db reset",
+    "supabase:reset": "bash scripts/local-ports.sh --own-database > /dev/null && supabase db reset",
     "supabase:migration:new": "supabase migration new",
-    "supabase:migration:up": "supabase migration up",
+    "supabase:migration:up": "bash scripts/local-ports.sh --own-database > /dev/null && supabase migration up",
     "supabase:gen:types": "bash scripts/gen-types.sh",
     "typecheck": "turbo run typecheck",
-    "depcruise": "depcruise --config .dependency-cruiser.cjs",
     "depcruise:check": "depcruise --config .dependency-cruiser.cjs --output-type err apps packages",
     "prepare": "husky",
     "knip": "knip"
   },
   "devDependencies": {
     "@next/eslint-plugin-next": "16.5.3",
-    "dependency-cruiser": "^17.4.3",
+    "dependency-cruiser": "^18.9.1",
     "husky": "^9.1.7",
     "knip": "^6.57.0",
     "lint-staged": "^16.4.0",
@@ -38,14 +36,14 @@
     "prettier": "^3.8.1",
     "prettier-plugin-tailwindcss": "^0.8.0",
     "turbo": "2.11.17",
-    "typescript": "^5",
+    "typescript": "^7.1.2",
     "vite": "^8.1.7"
   },
   "pnpm": {
     "overrides": {
-      "picomatch": ">=4.0.4",
-      "esbuild": ">=0.28.1",
-      "shell-quote": "^1.11.0",
+      "picomatch@2": "^2.3.2",
+      "picomatch@4": "^4.0.4",
+      "esbuild": "^0.28.1",
       "cross-spawn": "^7.1.0",
       "baseline-browser-mapping": "^2.11.0",
       "@babel/core": "^7.29.6",
@@ -64,7 +62,7 @@
     }
   },
   "engines": {
-    "node": ">=22.18"
+    "node": "^22.18 || ^24 || >=26"
   },
   "packageManager": "pnpm@10.34.10",
   "lint-staged": {

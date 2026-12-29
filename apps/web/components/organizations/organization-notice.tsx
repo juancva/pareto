@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { Building2Icon } from "lucide-react";
-import type { PublicResource } from "@repo/utils";
+import type { MyOrganization } from "@repo/hooks";
 
-import { usePublicIdOutput } from "@/components/providers/public-id-output-provider";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -17,11 +16,10 @@ import { PORTAL_ROUTES, organizationRoot } from "@/lib/routes";
 interface OrganizationNoticeProps {
   title: string;
   description: string;
-  next?: PublicResource & { name: string };
+  next?: Pick<MyOrganization, "publicId" | "name">;
 }
 
 export function OrganizationNotice({ title, description, next }: OrganizationNoticeProps) {
-  const output = usePublicIdOutput();
   return (
     <Empty className="min-h-full">
       <EmptyHeader>
@@ -36,7 +34,7 @@ export function OrganizationNotice({ title, description, next }: OrganizationNot
       <EmptyContent>
         <Button asChild variant={next ? "default" : "outline"} className="min-h-11 max-w-full">
           {next ? (
-            <Link href={organizationRoot(next, output)}>
+            <Link href={organizationRoot(next.publicId)}>
               <span className="truncate">Go to {next.name}</span>
             </Link>
           ) : (

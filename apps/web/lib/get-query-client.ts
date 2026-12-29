@@ -1,30 +1,25 @@
+import "server-only";
+
 import { cache } from "react";
-import { QueryClient, defaultShouldDehydrateQuery, isServer } from "@tanstack/react-query";
+import { QueryCache, QueryClient } from "@tanstack/react-query";
+import { errorDetail, toAppError } from "@repo/db/errors";
+import { logError } from "@/lib/logging";
 import { defaultQueryOptions } from "./query-defaults";
 
 function makeQueryClient(): QueryClient {
   return new QueryClient({
-    defaultOptions: {
-      ...defaultQueryOptions,
-      dehydrate: {
-        shouldDehydrateQuery: (query) =>
-          defaultShouldDehydrateQuery(query) || query.state.status === "pending",
+    queryCache: new QueryCache({
+      onError: (error, { meta }) => {
+        const { message, providerCode } = errorDetail(error);
+        void logError("server.prefetch", message, {
+          read: meta?.read,
+          code: toAppError(error).code,
+          providerCode,
+        });
       },
-    },
+    }),
+    defaultOptions: defaultQueryOptions,
   });
 }
 
-const getServerQueryClient = cache(makeQueryClient);
-
-let browserQueryClient: QueryClient | undefined;
-
-function getBrowserQueryClient(): QueryClient {
-  if (!browserQueryClient) {
-    browserQueryClient = makeQueryClient();
-  }
-  return browserQueryClient;
-}
-
-export function getQueryClient(): QueryClient {
-  return isServer ? getServerQueryClient() : getBrowserQueryClient();
-}
+export const getQueryClient = cache(makeQueryClient);

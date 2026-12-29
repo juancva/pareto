@@ -6,26 +6,34 @@ const DEFAULT_TIMEOUT_MS = Number(process.env.AGENT_BROWSER_TIMEOUT_MS ?? "15000
 const TRANSIENT_DAEMON_RE =
   /Connection refused|Failed to connect: No such file|daemon may be busy|daemon.*unresponsive/i;
 
+const LOCATION = "location.pathname + location.search";
+const OPERATIONS_WITHOUT_SECRETS = new Set(["check", "click", "close", "find", "tab", "wait"]);
+
+const withoutQueries = (text: string) => text.replace(/[?#][^\s"'<>]+/g, "");
+
 interface RunOptions {
   session?: string;
-  stateFile?: string;
   timeoutMs?: number;
 }
 
 interface RunResult {
-  exitCode: number;
+  outcome: string;
   stdout: string;
   stderr: string;
 }
 
 function runCommand(args: string[], timeoutMs: number): Promise<RunResult> {
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve) => {
     const proc = spawn(BIN, args, { stdio: ["ignore", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
+    const finish = (outcome: string) => {
+      clearTimeout(timer);
+      resolve({ outcome, stdout, stderr });
+    };
     const timer = setTimeout(() => {
       proc.kill("SIGKILL");
-      reject(new Error(`agent-browser timed out after ${timeoutMs}ms: ${BIN} ${args.join(" ")}`));
+      finish("timed out");
     }, timeoutMs);
     proc.stdout.on("data", (chunk) => {
       stdout += chunk.toString();
@@ -33,36 +41,29 @@ function runCommand(args: string[], timeoutMs: number): Promise<RunResult> {
     proc.stderr.on("data", (chunk) => {
       stderr += chunk.toString();
     });
-    proc.on("error", (err) => {
-      clearTimeout(timer);
-      reject(err);
-    });
-    proc.on("close", (code) => {
-      clearTimeout(timer);
-      resolve({ exitCode: code ?? -1, stdout, stderr });
-    });
+    proc.on("error", (error: NodeJS.ErrnoException) => finish(`did not start (${error.code})`));
+    proc.on("close", (code) => finish(`exited ${code}`));
   });
 }
 
 async function run(args: string[], opts: RunOptions = {}): Promise<string> {
-  const fullArgs = [...args];
-  if (opts.session) fullArgs.unshift("--session", opts.session);
-  if (opts.stateFile) fullArgs.unshift("--state", opts.stateFile);
-  const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const [operation = ""] = args;
+  const fullArgs = opts.session ? ["--session", opts.session, ...args] : args;
+  const startedAt = Date.now();
+  const attempt = () => runCommand(fullArgs, opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
 
-  const backoffs = [500, 1000];
-  let lastResult: RunResult | undefined;
-  for (let attempt = 0; attempt <= backoffs.length; attempt++) {
-    lastResult = await runCommand(fullArgs, timeoutMs);
-    if (lastResult.exitCode === 0) return lastResult.stdout.trim();
-    const isTransient = TRANSIENT_DAEMON_RE.test(lastResult.stderr);
-    if (!isTransient || attempt === backoffs.length) break;
-    await new Promise((r) => setTimeout(r, backoffs[attempt]));
+  let result = await attempt();
+  for (const backoff of [500, 1000]) {
+    if (result.outcome === "exited 0" || !TRANSIENT_DAEMON_RE.test(result.stderr)) break;
+    await new Promise((resolve) => setTimeout(resolve, backoff));
+    result = await attempt();
   }
-  const result = lastResult!;
+  if (result.outcome === "exited 0") return result.stdout.trim();
+  const said = OPERATIONS_WITHOUT_SECRETS.has(operation)
+    ? withoutQueries(`: ${result.stderr.trim()} ${result.stdout.trim()}`)
+    : "";
   throw new Error(
-    `agent-browser ${args.join(" ")} exited ${result.exitCode}\n` +
-      `stderr: ${result.stderr.trim()}\nstdout: ${result.stdout.trim()}`,
+    `agent-browser ${operation} ${result.outcome} after ${Date.now() - startedAt}ms${said}`,
   );
 }
 
@@ -85,19 +86,13 @@ export interface CookieSpec {
   domain: string;
   path?: string;
   sameSite?: "Strict" | "Lax" | "None";
-  expires?: number;
 }
 
 export async function setCookie(cookie: CookieSpec, opts?: RunOptions): Promise<void> {
   const args = ["cookies", "set", cookie.name, cookie.value, "--domain", cookie.domain];
   if (cookie.path) args.push("--path", cookie.path);
   if (cookie.sameSite) args.push("--sameSite", cookie.sameSite);
-  if (typeof cookie.expires === "number") args.push("--expires", String(cookie.expires));
   await run(args, opts);
-}
-
-export async function waitNetworkIdle(opts?: RunOptions): Promise<void> {
-  await run(["wait", "500"], opts);
 }
 
 export async function evalJs(expression: string, opts?: RunOptions): Promise<string> {
@@ -112,12 +107,6 @@ export async function evalJs(expression: string, opts?: RunOptions): Promise<str
 
 export async function close(opts?: RunOptions): Promise<void> {
   await run(["close"], opts).catch(() => undefined);
-}
-
-export async function navigateAndReadLocation(url: string, opts?: RunOptions): Promise<string> {
-  await open(url, opts);
-  await waitNetworkIdle(opts);
-  return evalJs("location.pathname + location.search", opts);
 }
 
 export async function readDocumentCookie(opts?: RunOptions): Promise<string> {
@@ -148,20 +137,25 @@ export async function waitForSelector(
   await run(["wait", selector], { ...opts, timeoutMs });
 }
 
-export async function waitForUrlContains(
+async function waitUntilContains(
+  expression: string,
   substring: string,
-  timeoutMs = 15_000,
-  intervalMs = 400,
-  opts?: RunOptions,
+  timeoutMs: number,
 ): Promise<string> {
   const deadline = Date.now() + timeoutMs;
-  let last = "";
   while (Date.now() < deadline) {
-    last = await evalJs("location.pathname + location.search", opts);
-    if (last.includes(substring)) return last;
-    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+    const value = await evalJs(expression);
+    if (value.includes(substring)) return value;
+    await new Promise((resolve) => setTimeout(resolve, 400));
   }
+  const page = await evalJs(`${LOCATION} + "\\n" + document.body.innerText.slice(0, 500)`);
   throw new Error(
-    `waitForUrlContains: location never contained "${substring}" within ${timeoutMs}ms (last seen: "${last}")`,
+    `The page never had "${substring}" in ${timeoutMs}ms. It shows: ${withoutQueries(page)}`,
   );
 }
+
+export const waitForUrlContains = (substring: string, timeoutMs = 15_000) =>
+  waitUntilContains(LOCATION, substring, timeoutMs);
+
+export const waitForText = (text: string, timeoutMs = 20_000) =>
+  waitUntilContains("document.body.innerText", text, timeoutMs);

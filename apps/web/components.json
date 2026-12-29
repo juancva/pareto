@@ -16,18 +16,9 @@
   "menuAccent": "subtle",
   "aliases": {
     "components": "@/components",
-    "utils": "@/lib/utils",
+    "utils": "@repo/utils",
     "ui": "@/components/ui",
     "lib": "@/lib",
-    "hooks": "@/hooks"
-  },
-  "registries": {
-    "@shadcnblocks": {
-      "url": "https://www.shadcnblocks.com/r/{style}/{name}",
-      "headers": {
-        "Authorization": "Bearer ${SHADCNBLOCKS_API_KEY}"
-      }
-    },
-    "@diceui": "https://diceui.com/r/{name}.json"
+    "hooks": "@/lib/hooks"
   }
 }

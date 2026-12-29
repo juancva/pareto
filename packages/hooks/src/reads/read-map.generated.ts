@@ -17,7 +17,6 @@ export const READS = {
     refetchMs: 300000,
   },
   get_my_profile: { tables: ["profiles"], refetchMs: 300000 },
-  get_notification_flags: { tables: ["app_settings", "profiles"], refetchMs: 300000 },
   get_organization_invitations: {
     tables: ["organization_invitations", "organization_members", "organizations", "profiles"],
     refetchMs: 300000,
@@ -32,7 +31,6 @@ export type ReadName = keyof typeof READS;
 export const GATES = [
   "check_user_consent",
   "get_my_actor_id",
-  "is_active_user",
   "is_admin",
   "is_org_admin",
   "my_memberships",
@@ -44,20 +42,18 @@ export const WRITES = [
   "confirm_user_file",
   "deactivate_user",
   "invite_to_organization",
-  "log_storage_integration",
   "open_my_organization",
   "reactivate_user",
   "remove_organization_member",
   "revoke_organization_invitation",
   "soft_delete_user_file",
   "touch_user_activity",
+  "update_app_setting",
   "update_member_role",
   "update_my_profile",
-  "update_notification_flag",
   "update_organization_name",
   "update_user_app_role",
-  "upsert_app_setting",
 ] as const;
 export type WriteName = (typeof WRITES)[number];
-export const NAMES_WITHOUT_TABLES = ["immutable_unaccent"] as const;
+export const NAMES_WITHOUT_TABLES = [] as const;
 export type NameWithoutTables = (typeof NAMES_WITHOUT_TABLES)[number];

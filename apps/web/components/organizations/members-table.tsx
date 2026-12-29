@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useQueryStates } from "nuqs";
-import { errorText } from "@repo/db/errors";
 import { useOrganizationMembers, type MyOrganization, type OrganizationMember } from "@repo/hooks";
 
 import {
@@ -13,12 +12,13 @@ import {
 import type { OrgRole } from "@repo/types/auth";
 import { DataTable } from "@/components/data-table/data-table";
 import { SearchInput } from "@/components/data-table/search-input";
-import { ErrorState } from "@/components/error-state";
+import { LoadedContent } from "@/components/loaded-content";
 import { ChangeRoleDialog } from "@/components/organizations/change-role-dialog";
 import { OrgRoleBadge } from "@/components/organizations/org-role-badge";
 import { RemoveMemberDialog } from "@/components/organizations/remove-member-dialog";
 import { RowMenu } from "@/components/row-menu";
 import { PersonCell } from "@/components/person-cell";
+import { Badge } from "@/components/ui/badge";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { managesOrganization, rolesManagedBy } from "@/lib/organizations/org-roles";
 
@@ -31,56 +31,60 @@ type DialogTarget = { action: "change-role" | "remove"; member: OrganizationMemb
 
 export function MembersTable({ organization, viewerId }: MembersTableProps) {
   const [filters, setFilters] = useQueryStates(membersSearchParams, { history: "replace" });
+  const [search, setSearch] = useState("");
   const [target, setTarget] = useState<DialogTarget | null>(null);
-  const { data, isLoading, error, refetch } = useOrganizationMembers(
-    organization.id,
-    toMembersParams(filters),
-  );
+  const query = useOrganizationMembers(organization.id, toMembersParams(filters, search));
+  const { data, isLoading, isPlaceholderData } = query;
   const columns = useMemo(
     () => columnsFor(organization.orgRole, viewerId, setTarget),
     [organization.orgRole, viewerId],
   );
   const Dialog = target?.action === "remove" ? RemoveMemberDialog : ChangeRoleDialog;
 
-  if (error && !data) {
-    return (
-      <ErrorState
-        title="Could not load the members"
-        description={errorText(error)}
-        onRetry={() => refetch()}
-      />
-    );
-  }
-
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <SearchInput
-        defaultValue={filters.search}
-        onChange={(search) => void setFilters({ search: search || null, page: null })}
+        onChange={(text) => {
+          setSearch(text);
+          void setFilters({ page: null });
+        }}
         placeholder="Search members"
         aria-label="Search members"
       />
-      <DataTable
-        columns={columns}
-        data={data?.members ?? []}
-        isLoading={isLoading}
-        emptyMessage={{ filtered: "No members match your search.", empty: "No members yet." }}
-        hasActiveFilters={filters.search !== ""}
-        pageCount={data?.totalPages ?? 0}
-        totalCount={data?.total}
-        pagination={{ pageIndex: filters.page - 1, pageSize: filters["page-size"] }}
-        onPaginationChange={({ pageIndex, pageSize }) =>
-          void setFilters({ page: pageIndex + 1, "page-size": pageSize })
-        }
-      />
+      <LoadedContent name="the members" query={query}>
+        <DataTable
+          columns={columns}
+          data={data?.members ?? []}
+          getRowId={({ id }) => id}
+          isLoading={isLoading}
+          isShowingPreviousRows={isPlaceholderData}
+          emptyMessage={{ filtered: "No members match your search.", empty: "No members yet." }}
+          hasActiveFilters={search !== ""}
+          pageCount={data?.totalPages ?? 0}
+          totalCount={data?.total}
+          pagination={{ pageIndex: filters.page - 1, pageSize: filters["page-size"] }}
+          onPaginationChange={({ pageIndex, pageSize }) =>
+            void setFilters({ page: pageIndex + 1, "page-size": pageSize })
+          }
+        />
+      </LoadedContent>
       {target && (
         <Dialog
           organization={organization}
-          member={target.member}
+          member={data?.members.find(({ id }) => id === target.member.id) ?? target.member}
           onClose={() => setTarget(null)}
         />
       )}
     </div>
+  );
+}
+
+function MemberBadges({ member }: { member: OrganizationMember }) {
+  return (
+    <span className="inline-flex flex-wrap gap-1.5">
+      <OrgRoleBadge orgRole={member.orgRole} />
+      {!member.isActive && <Badge variant="destructive">Deactivated</Badge>}
+    </span>
   );
 }
 
@@ -103,7 +107,7 @@ function columnsFor(
         <PersonCell
           person={original}
           isViewer={original.id === viewerId}
-          badgeBelowSm={<OrgRoleBadge orgRole={original.orgRole} />}
+          badgeBelowSm={<MemberBadges member={original} />}
         />
       ),
     },
@@ -112,7 +116,7 @@ function columnsFor(
       header: "Role",
       meta: { hideBelowSm: true },
       enableSorting: false,
-      cell: ({ row: { original } }) => <OrgRoleBadge orgRole={original.orgRole} />,
+      cell: ({ row: { original } }) => <MemberBadges member={original} />,
     },
   ];
   if (!managesOrganization(viewerRole)) return columns;

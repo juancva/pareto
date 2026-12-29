@@ -1,12 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-const {
-  mockIsObservabilityEnabled,
-  mockCaptureException,
-  mockPosthogClient,
-  mockGetPostHogServer,
-  mockCaptureExceptionServer,
-} = vi.hoisted(() => {
+const { mockIsObservabilityEnabled, mockCaptureException, mockPosthogClient } = vi.hoisted(() => {
   const mockCaptureException = vi.fn();
   const mockPosthogClient = {
     init: vi.fn(),
@@ -14,27 +8,10 @@ const {
     register: vi.fn(),
     captureException: mockCaptureException,
   };
-
-  const mockCaptureExceptionServer = vi.fn();
-  const mockGetPostHogServer = vi.fn(() => ({
-    captureExceptionImmediate: mockCaptureExceptionServer,
-  }));
-
-  return {
-    mockIsObservabilityEnabled: vi.fn(),
-    mockCaptureException,
-    mockPosthogClient,
-    mockGetPostHogServer,
-    mockCaptureExceptionServer,
-  };
+  return { mockIsObservabilityEnabled: vi.fn(), mockCaptureException, mockPosthogClient };
 });
 
 import { setConsentStatus } from "@/lib/consent";
-
-vi.mock("./environment", () => ({
-  getEnvironment: () => "production",
-  isObservabilityEnabled: mockIsObservabilityEnabled,
-}));
 
 vi.mock("@/lib/observability/environment", () => ({
   getEnvironment: () => "production",
@@ -43,10 +20,6 @@ vi.mock("@/lib/observability/environment", () => ({
 
 vi.mock("posthog-js", () => ({
   default: mockPosthogClient,
-}));
-
-vi.mock("@/lib/observability/posthog-server", () => ({
-  getPostHogServer: mockGetPostHogServer,
 }));
 
 import { reportError } from "@/lib/observability";
@@ -60,13 +33,13 @@ describe("when observability is disabled", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockIsObservabilityEnabled.mockReturnValue(false);
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
+    setConsentStatus("granted");
   });
 
-  it("reportError does not call any PostHog method", async () => {
-    reportError(new Error("silent error"));
-    await new Promise((r) => setTimeout(r, 0));
+  it("reportError sends nothing, even with a key and consent", async () => {
+    await reportError(new Error("silent error"));
     expect(mockCaptureException).not.toHaveBeenCalled();
-    expect(mockCaptureExceptionServer).not.toHaveBeenCalled();
   });
 });
 
@@ -108,10 +81,10 @@ describe("client-side when observability is enabled", () => {
   it("reportError scrubs the error message, stack and cause chain (PostHog serializes all three)", async () => {
     const cause = {
       code: "22P02",
-      message: "invalid input: jane@example.com",
-      details: "row jane@example.com",
+      message: "invalid input: jane@example.test",
+      details: "row jane@example.test",
     };
-    const err = new Error("failed for jane@example.com", { cause });
+    const err = new Error("failed for jane@example.test", { cause });
     err.name = "AppError";
     await reportError(err);
 
@@ -120,13 +93,13 @@ describe("client-side when observability is enabled", () => {
     expect(sent.name).toBe("AppError");
     expect(sent.message).toBe("failed for [redacted]");
     expect(sent.stack).toContain("observability.test");
-    expect(sent.stack).not.toContain("jane@example.com");
+    expect(sent.stack).not.toContain("jane@example.test");
     expect(sent.cause).toEqual({
       code: "22P02",
       message: "invalid input: [redacted]",
       details: "row [redacted]",
     });
-    expect(err.message).toBe("failed for jane@example.com");
+    expect(err.message).toBe("failed for jane@example.test");
   });
 
   it("reportError survives a self-referencing cause", async () => {

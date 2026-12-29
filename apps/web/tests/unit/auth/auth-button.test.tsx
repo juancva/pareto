@@ -32,7 +32,7 @@ const PROFILE = {
   ...RAW_PROFILE,
   first_name: "Ada",
   last_name: "Lovelace",
-  email: "old@example.com",
+  email: "new@example.test",
   avatar_url: "ada.png",
   updated_at: "2026-01-01",
   app_role: "admin",
@@ -41,7 +41,7 @@ const PROFILE = {
 beforeEach(() => {
   vi.clearAllMocks();
   browserRpc.mockResolvedValue({ data: null, error: { message: "down", code: "XX000" } });
-  getClaims.mockResolvedValue({ data: { claims: { sub: "user-1", email: "ada@example.com" } } });
+  getClaims.mockResolvedValue({ data: { claims: { sub: "user-1", email: "ada@example.test" } } });
 });
 
 const menuProps = () => NavUserMenu.mock.lastCall?.[0];
@@ -55,28 +55,29 @@ async function openPage() {
   return client;
 }
 
-it("shows the name and photo of the profile, with the email of the session", async () => {
+it("shows the name and photo of the profile, with its email, which can be newer than the session", async () => {
   rpc.mockResolvedValue({ data: PROFILE, error: null });
   await openPage();
   expect(menuProps()).toMatchObject({
     user: {
       firstName: "Ada",
       lastName: "Lovelace",
-      email: "ada@example.com",
+      email: "new@example.test",
       avatarUrl: "https://cdn/avatars/ada.png?v=2026-01-01",
     },
     role: "admin",
   });
 });
 
-it("shows a new name without a reload", async () => {
+it("shows a new name and email without a reload", async () => {
   rpc.mockResolvedValue({ data: PROFILE, error: null });
   const client = await openPage();
-  browserRpc.mockResolvedValue({ data: { ...PROFILE, first_name: "Augusta" }, error: null });
+  const changed = { ...PROFILE, first_name: "Augusta", email: "newer@example.test" };
+  browserRpc.mockResolvedValue({ data: changed, error: null });
   await act(() => client.invalidateQueries({ queryKey: profileKeys.mine() }));
   await vi.waitFor(() =>
     expect(menuProps()).toMatchObject({
-      user: { firstName: "Augusta", email: "ada@example.com" },
+      user: { firstName: "Augusta", email: "newer@example.test" },
       role: "admin",
     }),
   );
@@ -92,15 +93,23 @@ it("falls back to the email and the standard role when the profile does not load
   rpc.mockResolvedValue({ data: null, error: { message: "down", code: "XX000" } });
   await openPage();
   expect(menuProps()).toMatchObject({
-    user: { firstName: null, lastName: null, email: "ada@example.com", avatarUrl: null },
+    user: { firstName: null, lastName: null, email: "ada@example.test", avatarUrl: null },
     role: "standard",
   });
   expect(logError).toHaveBeenCalledOnce();
 });
 
+it("offers to log in when the session ended elsewhere, without an error report", async () => {
+  rpc.mockResolvedValue({ data: null, error: { message: "session ended", code: "28000" } });
+  await openPage();
+  expect(screen.getByRole("link", { name: "Log in" })).toBeInTheDocument();
+  expect(NavUserMenu).not.toHaveBeenCalled();
+  expect(logError).not.toHaveBeenCalled();
+});
+
 it("offers to log in when there is no session", async () => {
   getClaims.mockResolvedValue({ data: null });
   await openPage();
-  expect(screen.getAllByRole("link", { name: "Log in" })[0]).toHaveAttribute("href", "/login");
+  expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/login");
   expect(NavUserMenu).not.toHaveBeenCalled();
 });

@@ -5,30 +5,22 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { AppError } from "@repo/db/errors";
 
-const { settings, flags, updateProfile, auditLogs, setFlagAction, upsertAction } = vi.hoisted(
-  () => ({
-    settings: vi.fn(),
-    flags: vi.fn(),
-    updateProfile: vi.fn(),
-    auditLogs: vi.fn(),
-    setFlagAction: vi.fn(),
-    upsertAction: vi.fn(),
-  }),
-);
+const { settings, updateTheme, auditLogs, upsertAction } = vi.hoisted(() => ({
+  settings: vi.fn(),
+  updateTheme: vi.fn(),
+  auditLogs: vi.fn(),
+  upsertAction: vi.fn(),
+}));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useAppSettings: settings,
-  useNotificationFlags: flags,
-  useUpdateProfile: () => ({ mutate: updateProfile }),
+  useUpdateTheme: () => ({ mutate: updateTheme }),
   useAdminAuditLogs: auditLogs,
 }));
 vi.mock("@repo/db", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
-vi.mock("@/lib/actions/notification-flags", () => ({
-  updateNotificationFlagAction: setFlagAction,
-}));
-vi.mock("@/lib/actions/app-settings", () => ({ upsertAppSettingAction: upsertAction }));
+vi.mock("@/lib/settings/server-actions", () => ({ updateAppSettingAction: upsertAction }));
 vi.mock("next-themes", () => ({ useTheme: () => ({ theme: "light", setTheme: vi.fn() }) }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -70,15 +62,18 @@ beforeEach(() => vi.clearAllMocks());
 
 describe("a settings screen that fails says why", () => {
   it("when the theme is not saved", async () => {
-    updateProfile.mockImplementation((_input, { onError }) => onError(new AppError("forbidden")));
+    updateTheme.mockImplementation((_input, { onError }) => onError(new AppError("forbidden")));
     open(<AppearanceSettings />);
     fireEvent.click(await screen.findByLabelText("Dark"));
     await expectToastWith(FORBIDDEN);
   });
 
   it("when a notification is not switched", async () => {
-    flags.mockReturnValue({ data: { email_welcome_enabled: true }, isLoading: false });
-    setFlagAction.mockResolvedValue(actionFail("forbidden"));
+    settings.mockReturnValue({
+      data: [{ key: "email_welcome_enabled", value: true }],
+      isLoading: false,
+    });
+    upsertAction.mockResolvedValue(actionFail("forbidden"));
     open(<NotificationsTabContent />);
     fireEvent.click(screen.getByLabelText("Welcome email"));
     await expectToastWith(FORBIDDEN);
@@ -97,7 +92,7 @@ describe("a settings screen that fails says why", () => {
 
   it("when the audit log does not load", () => {
     const error = new AppError("forbidden");
-    auditLogs.mockReturnValue({ isError: true, error, isLoading: false, refetch: vi.fn() });
+    auditLogs.mockReturnValue({ error, isLoading: false, refetch: vi.fn() });
     open(<AdminAuditLogTable />);
     expect(screen.getByRole("alert")).toHaveTextContent(FORBIDDEN);
   });

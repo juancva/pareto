@@ -16,7 +16,7 @@ afterEach(() => vi.useRealTimers());
 
 describe("SearchInput", () => {
   it("searches once, 300 ms after the last key", () => {
-    render(<SearchInput onChange={onChange} />);
+    render(<SearchInput onChange={onChange} placeholder="Search" aria-label="Search" />);
     type("ada");
     wait(299);
     type("adal");
@@ -26,14 +26,8 @@ describe("SearchInput", () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith("adal");
   });
 
-  it("does not search on mount", () => {
-    render(<SearchInput onChange={onChange} defaultValue="ada" />);
-    wait(1000);
-    expect(onChange).not.toHaveBeenCalled();
-  });
-
   it("explains a text that is too short and does not search it", () => {
-    render(<SearchInput onChange={onChange} />);
+    render(<SearchInput onChange={onChange} placeholder="Search" aria-label="Search" />);
     type("ad");
     wait(1000);
     expect(onChange).not.toHaveBeenCalled();
@@ -41,36 +35,33 @@ describe("SearchInput", () => {
   });
 
   it("drops the search once when the text becomes too short", () => {
-    render(<SearchInput onChange={onChange} defaultValue="ada" />);
+    render(<SearchInput onChange={onChange} placeholder="Search" aria-label="Search" />);
+    type("ada");
+    wait(300);
     type("ad");
     wait(300);
-    expect(onChange).toHaveBeenCalledExactlyOnceWith("");
     type("a");
     wait(300);
-    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls).toEqual([["ada"], [""]]);
   });
 
   it.each([
     ["the clear button", () => fireEvent.click(screen.getByRole("button"))],
-    ["Escape", () => fireEvent.keyDown(input(), { key: "Escape" })],
+    [
+      "Escape",
+      () => {
+        input().focus();
+        fireEvent.keyDown(input(), { key: "Escape" });
+      },
+    ],
   ])("%s clears at once and cancels the pending search", (_name, clear) => {
-    render(<SearchInput onChange={onChange} />);
+    render(<SearchInput onChange={onChange} placeholder="Search" aria-label="Search" />);
     type("ada");
     clear();
     expect(input()).toHaveValue("");
+    expect(input()).toHaveFocus();
     expect(onChange).toHaveBeenCalledExactlyOnceWith("");
     wait(1000);
-    expect(onChange).not.toHaveBeenCalledWith("ada");
-  });
-
-  it("follows a value changed from outside, except while the user types", () => {
-    const { rerender } = render(<SearchInput onChange={onChange} defaultValue="ada" />);
-    rerender(<SearchInput onChange={onChange} defaultValue="" />);
-    expect(input()).toHaveValue("");
-
-    act(() => input().focus());
-    type("grace");
-    rerender(<SearchInput onChange={onChange} defaultValue="gra" />);
-    expect(input()).toHaveValue("grace");
+    expect(onChange).toHaveBeenCalledTimes(1);
   });
 });

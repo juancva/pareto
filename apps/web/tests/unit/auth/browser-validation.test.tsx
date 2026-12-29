@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 
 vi.mock("@repo/db", () => ({
   createClient: () => ({
@@ -23,10 +24,18 @@ import { MagicLinkForm } from "@/components/auth/magic-link-form";
 import { SignUpForm } from "@/components/auth/sign-up-form";
 
 const FORMS: [name: string, form: ReactElement, submit: string][] = [
-  ["login", <LoginForm key="login" shownVersions={null} />, "Login"],
+  [
+    "login",
+    <LoginForm supportEmail="help@example.test" key="login" shownVersions={null} />,
+    "Login",
+  ],
   ["sign up", <SignUpForm key="sign-up" shownVersions={null} />, "Sign up"],
   ["forgot password", <ForgotPasswordForm key="forgot" />, "Send reset email"],
-  ["magic link", <MagicLinkForm key="magic" onSwitchToPassword={vi.fn()} />, "Send magic link"],
+  [
+    "magic link",
+    <MagicLinkForm key="magic" onEmailChange={vi.fn()} onSwitchToPassword={vi.fn()} />,
+    "Send magic link",
+  ],
 ];
 
 describe("an email without a domain", () => {
@@ -38,5 +47,11 @@ describe("an email without a domain", () => {
 
     expect(await screen.findByText("Please enter a valid email")).toBeInTheDocument();
     expect(email).toHaveAttribute("aria-invalid", "true");
+  });
+});
+
+describe("a form sent before its script loads", () => {
+  it.each(FORMS)("keeps what was typed in %s out of the address", (_name, form) => {
+    expect(renderToString(form)).toMatch(/<form[^>]* method="post"/);
   });
 });

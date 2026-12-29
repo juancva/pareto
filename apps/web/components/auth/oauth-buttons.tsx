@@ -7,7 +7,6 @@ import { ERROR_TEXT } from "@repo/db/errors";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { ContinuingAcceptsTerms } from "@/components/auth/terms-consent";
 import { CONFIGURED_PROVIDERS, type OAuthProvider } from "@/lib/auth/oauth-providers";
-import { validateRedirectUrl } from "@/lib/auth/redirect";
 import { rememberShownTerms } from "@/lib/auth/shown-terms-cookie";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -52,7 +51,7 @@ const PROVIDER_ICONS: Record<OAuthProvider, React.ReactNode> = {
 
 interface OAuthButtonsProps {
   shownVersions: string | null;
-  returnUrl?: string;
+  returnUrl?: string | null;
   className?: string;
 }
 
@@ -70,7 +69,7 @@ export function OAuthButtons({ shownVersions, returnUrl, className }: OAuthButto
 
     const supabase = createClient();
     const callbackUrl = new URL("/callback", window.location.origin);
-    if (returnUrl) callbackUrl.searchParams.set("next", validateRedirectUrl(returnUrl));
+    if (returnUrl) callbackUrl.searchParams.set("next", returnUrl);
 
     const { error: oauthError } = await supabase.auth.signInWithOAuth({
       provider,

@@ -3,14 +3,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
 import { AppError, toAppError, type AppErrorCode } from "@repo/db/errors";
-import { unwrapAction } from "@/lib/actions/types";
-import { reportFailure } from "@/lib/errors/report-failure";
 import { parseReply } from "@repo/db/parse-reply";
-import type { AppRole } from "@repo/types/auth";
 import { adminUsersKeys, savedUserSchema, userStatusChangeSchema } from "@repo/hooks";
-import { sendPasswordResetEmailAction } from "@/lib/admin/server-actions";
-
-export { useAdminUsers, type AdminUser } from "@repo/hooks";
+import type { AppRole } from "@repo/types/auth";
+import { toast } from "@/components/ui/sonner";
+import { unwrapAction } from "@/lib/actions/types";
+import { changeUserEmailAction, sendPasswordResetEmailAction } from "@/lib/admin/server-actions";
+import { reportFailure } from "@/lib/errors/report-failure";
 
 async function refusalOf(error: unknown, userId: string, onOwnAccount: AppErrorCode) {
   const failure = toAppError(error);
@@ -19,77 +18,101 @@ async function refusalOf(error: unknown, userId: string, onOwnAccount: AppErrorC
   return data === userId ? new AppError(onOwnAccount, { cause: error }) : failure;
 }
 
-interface UpdateRoleInput {
-  userId: string;
-  newRole: AppRole;
-  expectedUpdatedAt: string;
+interface UserChange<Input, Reply> {
+  mutationFn: (input: Input) => Promise<Reply>;
+  onDone?: (reply: Reply, input: Input) => void;
 }
 
-function useUpdateUserRole() {
+function useUserChange<Input, Reply>(
+  source: string,
+  { mutationFn, onDone }: UserChange<Input, Reply>,
+) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ userId, newRole, expectedUpdatedAt }: UpdateRoleInput) => {
-      const supabase = createClient();
-      const { data, error } = await supabase.rpc("update_user_app_role", {
-        p_user_id: userId,
-        p_new_role: newRole,
-        p_expected_updated_at: expectedUpdatedAt,
-      });
-      if (error) throw await refusalOf(error, userId, "cannot_change_own_role");
-      return parseReply(savedUserSchema, data, "update_user_app_role");
-    },
+    mutationFn,
+    onSuccess: (reply, input) => onDone?.(reply, input),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
     },
-    onError: (err) => reportFailure("admin.update-role", err),
+    onError: (error) => reportFailure(`admin.${source}`, error),
   });
 }
 
-function useDeactivateUser() {
-  const queryClient = useQueryClient();
+interface VersionedChange {
+  userId: string;
+  expectedUpdatedAt: string;
+}
 
-  return useMutation({
-    mutationFn: async (userId: string) => {
-      const supabase = createClient();
-      const { data, error } = await supabase.rpc("deactivate_user", {
-        p_user_id: userId,
+interface ProfileUpdate extends VersionedChange {
+  firstName?: string;
+  lastName?: string;
+  avatarUrl?: string;
+  clearAvatar?: boolean;
+}
+
+export const useUpdateUserProfile = () =>
+  useUserChange("update-profile", {
+    mutationFn: async (input: ProfileUpdate) => {
+      const { data, error } = await createClient().rpc("admin_update_user_profile", {
+        p_user_id: input.userId,
+        p_first_name: input.firstName,
+        p_last_name: input.lastName,
+        p_avatar_url: input.avatarUrl,
+        p_clear_avatar: input.clearAvatar ?? false,
+        p_expected_updated_at: input.expectedUpdatedAt,
       });
+      if (error) throw toAppError(error);
+      return parseReply(savedUserSchema, data, "admin_update_user_profile");
+    },
+  });
+
+const oldAccessStillWorks = (newEmail: string) =>
+  `The email changed to ${newEmail}, but the old password and open sessions may still work. Deactivate this user to keep them out of the app until this is fixed.`;
+
+export const useUpdateUserEmail = () =>
+  useUserChange("update-email", {
+    mutationFn: async (input: VersionedChange & { newEmail: string }) =>
+      unwrapAction(await changeUserEmailAction(input)),
+    onDone: ({ oldAccessRemoved }, { newEmail }) => {
+      if (!oldAccessRemoved) toast.warning(oldAccessStillWorks(newEmail), { duration: Infinity });
+    },
+  });
+
+export const useUpdateUserRole = () =>
+  useUserChange("update-role", {
+    mutationFn: async (input: VersionedChange & { newRole: AppRole }) => {
+      const { data, error } = await createClient().rpc("update_user_app_role", {
+        p_user_id: input.userId,
+        p_new_role: input.newRole,
+        p_expected_updated_at: input.expectedUpdatedAt,
+      });
+      if (error) throw await refusalOf(error, input.userId, "cannot_change_own_role");
+      return parseReply(savedUserSchema, data, "update_user_app_role");
+    },
+  });
+
+export const useDeactivateUser = () =>
+  useUserChange("deactivate-user", {
+    mutationFn: async (userId: string) => {
+      const { data, error } = await createClient().rpc("deactivate_user", { p_user_id: userId });
       if (error) throw await refusalOf(error, userId, "cannot_deactivate_self");
       return parseReply(userStatusChangeSchema, data, "deactivate_user");
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
-    },
-    onError: (err) => reportFailure("admin.deactivate-user", err),
   });
-}
 
-function useReactivateUser() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
+export const useReactivateUser = () =>
+  useUserChange("reactivate-user", {
     mutationFn: async (userId: string) => {
-      const supabase = createClient();
-      const { data, error } = await supabase.rpc("reactivate_user", {
-        p_user_id: userId,
-      });
+      const { data, error } = await createClient().rpc("reactivate_user", { p_user_id: userId });
       if (error) throw toAppError(error);
       return parseReply(userStatusChangeSchema, data, "reactivate_user");
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: adminUsersKeys.all });
-    },
-    onError: (err) => reportFailure("admin.reactivate-user", err),
   });
-}
 
-function useResetUserPassword() {
-  return useMutation({
+export const useResetUserPassword = () =>
+  useMutation({
     mutationFn: async (userId: string) =>
       unwrapAction(await sendPasswordResetEmailAction({ userId })),
-    onError: (err) => reportFailure("admin.reset-password", err),
+    onError: (error) => reportFailure("admin.reset-password", error),
   });
-}
-
-export { useUpdateUserRole, useDeactivateUser, useReactivateUser, useResetUserPassword };

@@ -1,6 +1,4 @@
-"use client";
-
-import { sanitizeHtml } from "@/lib/sanitize-html";
+import { sanitizeLegalPageHtml } from "@/lib/sanitize-html";
 import { cn } from "@repo/utils";
 
 type HtmlRendererProps = {
@@ -12,7 +10,7 @@ export function HtmlRenderer({ html, className }: HtmlRendererProps) {
   return (
     <div
       className={cn("prose prose-sm dark:prose-invert max-w-none", className)}
-      dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }}
+      dangerouslySetInnerHTML={{ __html: sanitizeLegalPageHtml(html) }}
     />
   );
 }

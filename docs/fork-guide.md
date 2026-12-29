@@ -2,15 +2,7 @@
 
 ## First run
 
-```bash
-pnpm install
-pnpm dev:start
-pnpm typecheck && pnpm lint && pnpm test
-```
-
-Use `pnpm dev:start`, not `pnpm dev`. The first one starts Supabase, writes `apps/web/.env.local` and uses the port assigned to the project. With plain `pnpm dev` the port does not match the auth redirect URLs, and login breaks. There is no root `tsconfig`, so `npx tsc --noEmit` at the root checks nothing.
-
-Test users and local services: [local-setup.md](operations-sop/local-setup.md).
+Set the project up with [local-setup.md](operations-sop/local-setup.md), then check that it is healthy: `pnpm typecheck && pnpm lint && pnpm test && pnpm test:functions`. There is no root `tsconfig`, so `npx tsc --noEmit` at the root checks nothing.
 
 ## Decide before you build
 
@@ -24,23 +16,47 @@ Test users and local services: [local-setup.md](operations-sop/local-setup.md).
 
 **Account deactivation.** Admins use `deactivate_user` and `reactivate_user`. Before you add a self-service version, decide:
 
-- Whether other members still see a deactivated profile. Today they do not: `get_organization_members` lists active members.
+- Whether other members still see a deactivated profile. Today only the owners and admins of the organization do, and they can remove it.
 - What happens to the content they created. Today nothing changes.
-- Whether you also need deletion. Deactivation keeps the personal data, so it does not cover a legal request to be forgotten, and no delete flow exists.
+- Whether you also need deletion. Deactivation keeps the personal data, so it does not cover a legal request to be forgotten. No screen deletes an account: [what erasing one leaves](operations-sop/portable-identity.md#what-happens-to-an-account).
 
-**Personal organization.** Each person gets one on their first visit. If your customers must not create organizations, restrict `open_my_organization` in the database, not only in the navigation.
+**Personal organization.** Whoever has never been a member of an organization gets one on their first visit; an invited person who accepted does not. If your customers must not create organizations, restrict `open_my_organization` in the database, not only in the navigation.
 
 **Another login provider.** User ids do not depend on Supabase Auth: [portable-identity.md](operations-sop/portable-identity.md).
 
 ## Make it yours
 
-1. Fill the `<FILL_IN>` in `CLAUDE.md`.
+1. Fill the `<FILL_IN>` in `CLAUDE.md` and in `.github/SECURITY.md`.
 2. Apply your brand with the table in [DESIGN.md](../DESIGN.md#rebrand).
-3. Replace the marketing copy in `apps/web/app/(marketing)/page.tsx` and `apps/web/components/marketing/`, or remove the `(marketing)` route group if the product starts at login.
+3. Replace the landing page: the copy, images and links in `apps/web/app/(marketing)/page.tsx` and `apps/web/components/marketing/`. If the product starts at login, follow [Start at login](#start-at-login) instead.
 4. Rewrite the first paragraph of [GLOSSARY.md](../GLOSSARY.md), and add your terms.
 5. Add your tables in new migrations. Never edit, join or delete one that already ran in a hosted project.
 
 Keep the `@repo/*` package names: they carry no brand.
+
+### Start at login
+
+Keep the `(marketing)` folder and its layout: the legal pages use the same frame, and the logo links to `/`.
+
+1. Replace `apps/web/app/(marketing)/page.tsx` with:
+
+   ```tsx
+   import { redirect } from "next/navigation";
+
+   export default function Home() {
+     redirect("/login");
+   }
+   ```
+
+2. Delete `hero.tsx`, `feature-showcase.tsx` and `cta-section.tsx` in `apps/web/components/marketing/`, and the folder `apps/web/public/marketing/`.
+3. Delete the entry of the home page, the one with `url: baseUrl`, in `apps/web/app/sitemap.ts`, and its `"/"` in the sitemap test of `apps/web/tests/unit/legal/legal-pages.test.tsx`.
+
+## Security setup
+
+Once the project is on GitHub, the owner runs `bash scripts/setup-security.sh`. It asks before each change and is safe to repeat, for example after a change of plan or owner. Before you require checks on `main`, see Web CI run once: a billing problem would block every merge.
+
+- **Scan locally**, with Docker running: `bash scripts/security-scans.sh gitleaks` reads the staged files, and `semgrep` in its place reads the whole folder. `git config --local security.gitleaks false` turns off the check before each commit.
+- **If you chose Gitleaks for Web CI**, run Web CI once by hand: only that run reads the full history. It finds a secret after the push, so rotate what it finds.
 
 ## Connect the providers
 
@@ -50,33 +66,42 @@ In this order, because each step needs values of the one before. Do it twice: a 
 
 ### Supabase
 
-1. Create the project, and write its ref in `.claude/rules/supabase-project.md`.
-2. Check that `supabase migration list --remote=<ref>` shows nothing applied, then `supabase db push --remote=<ref>`.
-3. In the dashboard open Authentication, Hooks, "Customize Access Token (JWT) Claims" and enable `public.custom_access_token_hook`. The first login registers the project in the database through it: until it is on, people log in and every request they make is refused. `config.toml` enables hooks only for local.
-4. In Settings, API Keys, create a publishable key and a secret key named `default` if there are none. Do not use the legacy `anon` and `service_role` keys.
+1. Create the project, and fill its row in `.claude/rules/supabase-project.md`: ref, URL and publishable key.
+2. Decide the final address of Supabase Auth: `https://<ref>.supabase.co`, or a custom domain, which is a paid add-on. Turn the custom domain on now: the first login [registers the address](operations-sop/portable-identity.md#the-issuer-of-a-new-project), and after a later change every login is refused.
+3. Check that `supabase migration list --remote=<ref>` shows nothing applied, then `supabase db push --remote=<ref>`.
+4. In the dashboard open Authentication, Hooks, "Customize Access Token (JWT) Claims" and enable `public.custom_access_token_hook`. Until it is on, people log in and every request they make is refused. `config.toml` enables hooks only for local.
+5. In Settings, API Keys, create a publishable key and a secret key named `default` if there are none. Do not use the legacy `anon` and `service_role` keys.
 
 Keys of a hosted project never go in `apps/web/.env.local`: `pnpm dev:start` writes the local ones over them on every run.
 
 ### Vercel
 
-Import the repo, set the root directory to `apps/web` and the install command to `cd ../.. && pnpm install --frozen-lockfile`, and keep the default build command. Then add these variables, each environment with the values of its own Supabase project:
+**Keep it private until the end.** A new Vercel project protects its previews and leaves the production address public, and the import publishes `main` at once. So before the import open the settings of the team, Deployment Protection, and make Vercel Authentication for All Deployments the [default of new projects](https://vercel.com/docs/deployment-protection#how-team-default-settings-apply-to-new-projects). Only people with access to the Vercel project can open the app until you [open it](#open-it-to-people). After the import check it in the settings of the project, and give the team its old default back if other projects need it.
 
-| Variable                               | Value                                      |
-| -------------------------------------- | ------------------------------------------ |
-| `NEXT_PUBLIC_SUPABASE_URL`             | `https://<ref>.supabase.co`                |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The publishable key, `sb_publishable_...`  |
-| `SUPABASE_SERVICE_ROLE_KEY`            | The secret key, `sb_secret_...`            |
-| `NEXT_PUBLIC_SITE_URL`                 | The address of the app in that environment |
+Import the repo, set the root directory to `apps/web` and the install command to `cd ../.. && pnpm install --frozen-lockfile`, and keep the default build command. From then on Vercel deploys `main` to production on every merge, so the database goes first: [release-checklist.md](operations-sop/release-checklist.md#deploy). Add these variables on the import screen, because the import fails without them. If the address of the app changes later, correct it and redeploy. Each environment has the values of its own Supabase project, so check in the settings that those of Production are not also set for Preview:
+
+| Variable                               | Value                                             |
+| -------------------------------------- | ------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | `https://<ref>.supabase.co`, or the custom domain |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The publishable key, `sb_publishable_...`         |
+| `SUPABASE_SERVICE_ROLE_KEY`            | The secret key, `sb_secret_...`                   |
+| `NEXT_PUBLIC_SITE_URL`                 | The address of the app in that environment        |
 
 The optional ones are in `apps/web/.env.example`. Until the Preview project exists leave its variables empty: the preview build fails, which is better than a preview that writes to production data. Once `[remotes.production]` below has the project ref, a preview build whose Supabase URL contains it stops with an error; a custom Supabase domain is not recognized.
 
+**Addresses.** In the Supabase dashboard of each project open Authentication, URL Configuration. Set the Site URL to the `NEXT_PUBLIC_SITE_URL` of that environment and add `<that address>/**` to the redirect URLs, or a sign-in link or button cannot return to the page it started from.
+
+The supported Preview address is the one of the `dev` branch, which does not change: open that one, not the address of a single deploy. To support another, add it to the redirect URLs and to `ALLOWED_ORIGINS` of the Preview project.
+
+**Sign-in with Apple or GitHub.** Register an app at the provider with the callback address `https://<ref>.supabase.co/auth/v1/callback`. In the dashboard, Authentication, Sign In / Providers, turn the provider on with the client id and the secret. GitHub gives you the secret. For Apple you generate it from a signing key, the `.p8` file, with the tool in the [Supabase guide](https://supabase.com/docs/guides/auth/social-login/auth-apple). Generate a new one [every 6 months](operations-sop/secret-rotation.md), or sign-in with Apple stops. Then add its name to `NEXT_PUBLIC_AUTH_PROVIDERS`. Each environment has its own.
+
 ### Email and Edge Functions
 
-Follow [email-resend.md](operations-sop/email-resend.md). It deploys the Edge Functions and sets their secrets, among them `ALLOWED_ORIGINS`: the address of the app in Vercel, without which sign-up, uploads and invitations fail. For Preview use the address of the `dev` branch, which does not change with each deploy. Until you verify a domain, Resend delivers only to the account owner and reports success for the rest.
+Follow [email-resend.md](operations-sop/email-resend.md). It deploys the Edge Functions and sets their secrets, among them `ALLOWED_ORIGINS`: the address of the app in Vercel, without which sign-up, uploads and invitations fail. Until you verify a domain, Resend delivers only to the account owner and reports success for the rest.
 
 ## Production
 
-Add this to `supabase/config.toml`. It replaces the relaxed local values.
+Add this to `supabase/config.toml`. It changes nothing in the hosted project by itself: after `supabase config diff --remote=<ref>`, which only reads, settle each difference in the dashboard.
 
 ```toml
 [remotes.production]
@@ -105,6 +130,22 @@ inactivity_timeout = "30m"
 - Session limits: `8h` and `30m` for financial or health data, `12h` and `1h` for internal tools, `24h` and `8h` for consumer products.
 - Closed sign-up: set `enable_signup = false` only in `[remotes.production.auth]`. In `[remotes.production.auth.email]` it also turns off password login for everyone. With sign-up closed, an invited person without an account cannot accept: create each account, the first admin included, in the Supabase dashboard. With it open, a stranger can register but sees no organization except their own.
 
-**What is not in the migrations.** Once you are the first admin ([release-checklist.md](operations-sop/release-checklist.md)), write in `/admin/settings` of the hosted project the app name, which starts as "Pareto", and both legal pages, which start empty. In the Supabase dashboard upload your logo to the `app-assets` bucket as `branding/email-logo.png`: without it the emails show a broken image.
+### What is not in the migrations
 
-Then go through [pre-fork-security-checklist.md](operations-sop/pre-fork-security-checklist.md) and [release-checklist.md](operations-sop/release-checklist.md). `bash scripts/open-first-deploy-issue.sh` opens a GitHub issue with one checkbox for each item, if the project does not have it yet.
+Once you are the [first admin](operations-sop/first-deploy-checklist.md#first-admin), write both legal pages in `/admin/settings` of the hosted project. They start empty, and until they are published sign-up asks nobody to accept the terms. In the Supabase dashboard upload your logo to the `app-assets` bucket as `branding/email-logo.png`: without it the emails show a broken image.
+
+The support email and the postal address have no screen. Write them in the SQL editor of the hosted project. Until you do, the login page tells a blocked person to write to `support@example.test`, and the emails name no contact or address.
+
+```sql
+insert into public.app_settings (key, value, is_public)
+values
+  ('support_email', '"help@your-domain.com"', true),
+  ('postal_address', '"123 Main St, City, Country"', true)
+on conflict (key) do update set value = excluded.value, is_public = true;
+```
+
+### Open it to people
+
+1. Go through [first-deploy-checklist.md](operations-sop/first-deploy-checklist.md), all but the alerts. `bash scripts/open-first-deploy-issue.sh` opens a GitHub issue with one checkbox for each row, if the project does not have it yet.
+2. In Vercel set Deployment Protection back to Standard Protection. From here anyone can open the production address.
+3. Test the [alerts](operations-sop/first-deploy-checklist.md#alerts), which send requests with no Vercel session, and run the [smoke test](operations-sop/release-checklist.md#smoke-test). Then share the address.

@@ -37,7 +37,7 @@ export function PasswordRequirementsChecklist({
               <span
                 className={cn(
                   "text-xs",
-                  met ? "text-success font-medium" : "text-muted-foreground",
+                  met ? "text-foreground font-medium" : "text-muted-foreground",
                 )}
               >
                 {rule.label}

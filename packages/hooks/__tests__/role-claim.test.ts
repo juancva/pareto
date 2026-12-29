@@ -91,16 +91,13 @@ function makeWrapper(onError?: (error: Error) => void) {
 describe("the App Role in the session, after a notice about profiles", () => {
   const rawProfile = (appRole: "admin" | "standard") => ({
     id: "user-123",
-    email: "user@example.com",
+    email: "user@example.test",
     first_name: null,
     last_name: null,
     avatar_url: null,
-    timezone: null,
     theme_preference: "light",
     app_role: appRole,
     is_active: true,
-    deactivated_at: null,
-    created_at: "2026-01-01T00:00:00Z",
     updated_at: "2026-01-01T00:00:00Z",
   });
 

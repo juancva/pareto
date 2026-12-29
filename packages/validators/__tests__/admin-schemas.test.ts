@@ -9,7 +9,7 @@ function problemsWith(typed: string, saved: string) {
   const result = schema.safeParse({
     firstName: typed,
     lastName: "Lovelace",
-    email: "ada@example.com",
+    email: "ada@example.test",
     appRole: "standard",
   });
   return result.error?.issues.map(({ message }) => message) ?? [];

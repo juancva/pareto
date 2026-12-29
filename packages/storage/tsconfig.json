@@ -1,7 +1,4 @@
 {
   "extends": "../config/typescript/react.json",
-  "compilerOptions": {
-    "outDir": "./dist"
-  },
   "include": ["**/*.ts", "**/*.tsx"]
 }

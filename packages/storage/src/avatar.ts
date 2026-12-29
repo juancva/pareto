@@ -1,28 +1,21 @@
 import { createClient } from "@repo/db";
 import { AppError, toAppError } from "@repo/db/errors";
-import type { ParetoClient } from "@repo/db/types";
-import { AVATARS_BUCKET, AVATAR_CACHE_CONTROL, UPLOAD_TIMEOUT_MIN_MS } from "./_internal/constants";
+import { getPublicStorageUrl, STORAGE_BUCKETS } from "@repo/db/storage";
+import type { DbClient } from "@repo/db/types";
+import { UPLOAD_TIMEOUT_MIN_MS } from "./_internal/constants";
 import { validateImageMagicBytes } from "./_internal/validate-image";
 import { compressImage } from "./_internal/compress-image";
 import { sendUpload } from "./_internal/send-upload";
-import {
-  logStorageOperation,
-  extractStatusCode,
-  type ReportLogFailure,
-} from "./_internal/log-storage-operation";
 
 const AVATAR_MAX_DIMENSION = 400;
+const AVATAR_CACHE_SECONDS = "60";
 const UNSAVED_AVATAR_GRACE_MS = 10 * 60_000;
 
-function client(): ParetoClient {
+function client(): DbClient {
   return createClient();
 }
 
-export async function uploadAvatar(
-  file: File,
-  userId: string,
-  reportLogFailure: ReportLogFailure,
-): Promise<string> {
+export async function uploadAvatar(file: File, userId: string): Promise<string> {
   const {
     data: { session },
   } = await client().auth.getSession();
@@ -32,42 +25,23 @@ export async function uploadAvatar(
 
   await validateImageMagicBytes(file);
 
-  const compressed = await compressImage(file, {
-    maxSizeMB: 1,
-    maxWidthOrHeight: AVATAR_MAX_DIMENSION,
-    fileType: "image/webp",
-  });
-
-  const path = `${userId}/${crypto.randomUUID()}.webp`;
-
-  const startedAt = Date.now();
-  const logOutcome = (error: unknown) =>
-    void logStorageOperation(
-      client(),
-      "avatar_upload",
-      {
-        success: !error,
-        statusCode: extractStatusCode(error),
-        durationMs: Date.now() - startedAt,
-      },
-      reportLogFailure,
-    );
+  const photo = await compressImage(file, AVATAR_MAX_DIMENSION);
+  const extension = photo.type.replace("image/", "");
+  const path = `${userId}/${crypto.randomUUID()}.${extension}`;
 
   try {
     await sendUpload(
       () =>
-        client().storage.from(AVATARS_BUCKET).upload(path, compressed, {
+        client().storage.from(STORAGE_BUCKETS.AVATARS).upload(path, photo, {
           upsert: false,
-          contentType: "image/webp",
-          cacheControl: AVATAR_CACHE_CONTROL,
+          contentType: photo.type,
+          cacheControl: AVATAR_CACHE_SECONDS,
         }),
       UPLOAD_TIMEOUT_MIN_MS,
     );
   } catch (error) {
-    logOutcome(error);
     throw toAppError(error);
   }
-  logOutcome(null);
 
   return path;
 }
@@ -85,7 +59,7 @@ export async function removeUnusedAvatars({
   replacedUrl,
   readSavedUrl,
 }: UnusedAvatars): Promise<void> {
-  const { data: files, error } = await client().storage.from(AVATARS_BUCKET).list(userId);
+  const { data: files, error } = await client().storage.from(STORAGE_BUCKETS.AVATARS).list(userId);
   if (error) throw toAppError(error);
 
   const unsavedSince = Date.now() - UNSAVED_AVATAR_GRACE_MS;
@@ -110,14 +84,10 @@ export async function removeUnsavedAvatar(
 
 function isUrlOf(path: string | null, url: string | null): boolean {
   if (path === null || url === null) return path === url;
-  return url.split("?")[0] === getPublicAvatarUrl(path);
+  return url.split("?")[0] === getPublicStorageUrl(client(), STORAGE_BUCKETS.AVATARS, path);
 }
 
 async function removeAvatars(paths: string[]): Promise<void> {
-  const { error } = await client().storage.from(AVATARS_BUCKET).remove(paths);
+  const { error } = await client().storage.from(STORAGE_BUCKETS.AVATARS).remove(paths);
   if (error) throw toAppError(error);
-}
-
-export function getPublicAvatarUrl(path: string): string {
-  return client().storage.from(AVATARS_BUCKET).getPublicUrl(path).data.publicUrl;
 }

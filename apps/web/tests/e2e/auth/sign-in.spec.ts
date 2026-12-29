@@ -10,10 +10,10 @@ import {
   waitForUrlContains,
 } from "./helpers/agent-browser";
 import { getEmailLink } from "./helpers/mailpit";
-import { createAdminClient } from "./helpers/supabase-admin";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("E2E");
 const APP_URL = suiteAddress("APP_URL");
@@ -23,12 +23,12 @@ const REQUESTED_PAGE = "/portal/account/security";
 const ONLY_ON_THE_REQUESTED_PAGE = '[data-testid="change-email-trigger"]';
 
 describe.skipIf(!RUN)("sign-in from a page that needs a session", () => {
-  const admin = createAdminClient();
+  const admin = serviceClient();
   let email: string;
   let userId: string | undefined;
 
   beforeEach(async () => {
-    email = `sign-in-${crypto.randomUUID()}@example.com`;
+    email = `sign-in-${crypto.randomUUID()}@example.test`;
     const { data, error } = await admin.auth.admin.createUser({
       email,
       password: PASSWORD,

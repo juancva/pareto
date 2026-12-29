@@ -52,7 +52,7 @@ Deno.test({
         [LEFTOVERS]: () =>
           Response.json([
             { bucket: "files", storage_path: "u/a.pdf" },
-            { bucket: "temp", storage_path: "u/b.pdf" },
+            { bucket: "avatars", storage_path: "u/b.pdf" },
             { bucket: "files", storage_path: "u/c.pdf" },
           ]),
         "/storage/v1/object/": () => Response.json([]),
@@ -69,7 +69,7 @@ Deno.test({
               "Bearer test-secret-key",
               '{"prefixes":["u/a.pdf","u/c.pdf"]}',
             ],
-            ["/storage/v1/object/temp", "Bearer test-secret-key", '{"prefixes":["u/b.pdf"]}'],
+            ["/storage/v1/object/avatars", "Bearer test-secret-key", '{"prefixes":["u/b.pdf"]}'],
             [LEFTOVERS, "Bearer test-secret-key", "{}"],
           ],
         );
@@ -88,10 +88,10 @@ Deno.test({
         [LEFTOVERS]: () =>
           Response.json([
             { bucket: "files", storage_path: "u/a.pdf" },
-            { bucket: "temp", storage_path: "u/b.pdf" },
+            { bucket: "avatars", storage_path: "u/b.pdf" },
           ]),
         "/storage/v1/object/files": () => Response.json({ message: "down" }, { status: 500 }),
-        "/storage/v1/object/temp": () => Response.json([]),
+        "/storage/v1/object/avatars": () => Response.json([]),
         "/rest/v1/rpc/log_event": () => Response.json(null),
       },
       async (requests, backgroundWork) => {
@@ -99,7 +99,7 @@ Deno.test({
         assertEquals((await res.json()).data, { failed_buckets: ["files"] });
         await backgroundWork();
         const paths = requests.map(({ path }) => path);
-        assertEquals(paths.includes("/storage/v1/object/temp"), true);
+        assertEquals(paths.includes("/storage/v1/object/avatars"), true);
         assertEquals(paths.includes("/rest/v1/rpc/log_event"), true);
       },
     );

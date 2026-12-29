@@ -1,21 +1,13 @@
-import type { AuditLogEntry } from "@repo/hooks";
-import { formatPublicId, type PublicIdOutput } from "@repo/utils";
+import { APP_ROLES, type AppRole } from "@repo/types/auth";
 
-export function describeAuditActor(
-  { userId, userPublicId, userFirstName, userLastName, userEmail }: AuditLogEntry,
-  output: PublicIdOutput,
-): { name: string; detail: string | null } {
-  if (!userEmail) {
-    return {
-      name: "Deleted user",
-      detail: userId && formatPublicId("user", { id: userId, publicId: userPublicId }, output),
-    };
-  }
-  const fullName = [userFirstName, userLastName].filter(Boolean).join(" ");
-  return { name: fullName || "Unknown", detail: userEmail };
-}
+export const APP_ROLE_LABEL: Record<AppRole, string> = {
+  admin: "Admin",
+  standard: "Standard",
+};
 
-export function getRoleBadgeVariant(role: string): "default" | "secondary" {
+export const APP_ROLE_OPTIONS = APP_ROLES.map((value) => ({ value, label: APP_ROLE_LABEL[value] }));
+
+export function getRoleBadgeVariant(role: AppRole): "default" | "secondary" {
   return role === "admin" ? "default" : "secondary";
 }
 

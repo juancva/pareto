@@ -2,20 +2,16 @@ import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-tabl
 import type { AuditLogEntry } from "@repo/hooks";
 
 import { columns } from "@/app/(app)/admin/audit-logs/columns";
+import { SortableHeader } from "@/components/data-table/data-table";
+import { ResultsTable } from "@/components/data-table/results-table";
 import { Button } from "@/components/ui/button";
-import {
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  TableWithOverflowHint,
-} from "@/components/ui/table";
+import { TableCell, TableRow } from "@/components/ui/table";
 
 type OnRowOpen = (entry: AuditLogEntry, row: HTMLTableRowElement) => void;
 
 interface AuditLogRowsTableProps {
   entries: AuditLogEntry[];
+  isShowingPreviousRows: boolean;
   hasActiveFilters: boolean;
   onClearFilters: () => void;
   onRowOpen: OnRowOpen;
@@ -45,59 +41,52 @@ function EmptyRow({
 
 export function AuditLogRowsTable({
   entries,
+  isShowingPreviousRows,
   hasActiveFilters,
   onClearFilters,
   onRowOpen,
 }: AuditLogRowsTableProps) {
   // oxlint-disable-next-line react/incompatible-library -- TanStack Table is not React Compiler-compatible; this is the canonical usage.
-  const table = useReactTable({ data: entries, columns, getCoreRowModel: getCoreRowModel() });
+  const table = useReactTable({
+    data: entries,
+    columns,
+    getRowId: ({ id }) => id,
+    getCoreRowModel: getCoreRowModel(),
+  });
   const { rows } = table.getRowModel();
 
   return (
     <>
-      <TableWithOverflowHint>
-        <TableHeader>
-          {table.getHeaderGroups().map((headerGroup) => (
-            <TableRow key={headerGroup.id} suppressHover>
-              {headerGroup.headers.map((header) => (
-                <TableHead key={header.id}>
-                  {header.isPlaceholder
-                    ? null
-                    : flexRender(header.column.columnDef.header, header.getContext())}
-                </TableHead>
-              ))}
-            </TableRow>
-          ))}
-        </TableHeader>
-        <TableBody>
-          {rows.map((row) => (
-            <TableRow
-              key={row.id}
-              className="hover:bg-accent/50 cursor-pointer transition-colors"
-              tabIndex={0}
-              aria-label={`View audit log: ${row.original.action}`}
-              onClick={(e) => onRowOpen(row.original, e.currentTarget)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  onRowOpen(row.original, e.currentTarget);
-                }
-              }}
-            >
-              {row.getVisibleCells().map((cell) => (
-                <TableCell key={cell.id}>
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                </TableCell>
-              ))}
-            </TableRow>
-          ))}
-          {rows.length === 0 && (
-            <EmptyRow hasActiveFilters={hasActiveFilters} onClearFilters={onClearFilters} />
-          )}
-        </TableBody>
-      </TableWithOverflowHint>
+      <ResultsTable
+        isShowingPreviousRows={isShowingPreviousRows}
+        header={<SortableHeader table={table} />}
+      >
+        {rows.map((row) => (
+          <TableRow
+            key={row.id}
+            className="hover:bg-accent/50 cursor-pointer transition-colors"
+            tabIndex={0}
+            onClick={(e) => onRowOpen(row.original, e.currentTarget)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onRowOpen(row.original, e.currentTarget);
+              }
+            }}
+          >
+            {row.getVisibleCells().map((cell) => (
+              <TableCell key={cell.id}>
+                {flexRender(cell.column.columnDef.cell, cell.getContext())}
+              </TableCell>
+            ))}
+          </TableRow>
+        ))}
+        {rows.length === 0 && (
+          <EmptyRow hasActiveFilters={hasActiveFilters} onClearFilters={onClearFilters} />
+        )}
+      </ResultsTable>
 
-      {hasActiveFilters && rows.length === 0 && (
+      {hasActiveFilters && !isShowingPreviousRows && rows.length === 0 && (
         <div role="status" className="sr-only">
           No audit logs match your current filters.
         </div>

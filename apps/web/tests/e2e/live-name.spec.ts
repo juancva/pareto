@@ -8,33 +8,32 @@ import {
   setCookie,
   waitForSelector,
 } from "./auth/helpers/agent-browser";
-import { createAdminClient } from "./auth/helpers/supabase-admin";
 import { provisionOAuthFixture, type FixtureHandle } from "./auth/fixtures/oauth-session";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
-import { createOrganization, setMembership } from "@/tests/utils/memberships";
+import { createOrganization, publicIdOf, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../utils/suite-address";
+import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("E2E");
 const APP_URL = suiteAddress("APP_URL");
 const TIMEOUT_BEFORE_THE_FIRST_TIMED_REFETCH_MS = 120_000;
 const SHOWN_WITHIN_MS = 5_000;
 const QUIET_LONGER_THAN_THE_CONNECTION_CHECK_MS = 7_000;
-const DECLINE_COOKIES = '[aria-label="Cookie consent"] button:first-of-type';
+const DECLINE_COOKIES = 'localStorage.setItem("cookie-consent", "denied")';
 
 const viewer = { session: `e2e-${process.pid}-viewer` };
 const editor = { session: `e2e-${process.pid}-editor` };
 
 describe.skipIf(!RUN)("A name that a colleague changes (E2E)", () => {
-  const admin = createAdminClient();
+  const admin = serviceClient();
   let ada: FixtureHandle;
   let grace: FixtureHandle;
   let acme: string;
 
   const signIn = async (person: FixtureHandle, browser: typeof viewer) => {
     await open(`${APP_URL}/`, browser);
-    await waitForSelector(DECLINE_COOKIES, 20_000, browser);
-    await click(DECLINE_COOKIES, browser);
+    await evalJs(DECLINE_COOKIES, browser);
     for (const cookie of person.cookies) {
       await setCookie({ ...cookie, path: "/", sameSite: "Lax" }, browser);
     }
@@ -91,7 +90,8 @@ describe.skipIf(!RUN)("A name that a colleague changes (E2E)", () => {
     async () => {
       await open(`${APP_URL}/portal/account/profile`, editor);
       await waitForSelector("#first-name", 20_000, editor);
-      await open(`${APP_URL}/portal/o/${acme}/organization`, viewer);
+      const publicId = await publicIdOf(admin, "organizations", acme);
+      await open(`${APP_URL}/portal/o/${publicId}/organization`, viewer);
       const page = () => evalJs("document.querySelector('main')?.innerText ?? ''", viewer);
       await expect.poll(page, { timeout: 20_000, interval: 300 }).toContain("(you)");
       await waitUntilSettled();

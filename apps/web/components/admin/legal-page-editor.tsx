@@ -1,94 +1,84 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Eye, Loader2 } from "lucide-react";
-import { errorText, toAppError } from "@repo/db/errors";
-import { ConflictDialog } from "@/components/admin/conflict-dialog";
-import { LastUpdatedCaption } from "@/components/last-updated-caption";
+import { useState } from "react";
+import { Eye, History, Loader2 } from "lucide-react";
+import { errorText } from "@repo/db/errors";
+import { isConflict } from "@repo/hooks";
+import { ConflictDialog } from "@/components/conflict-dialog";
 import { FormAlert } from "@/components/form-alert";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "@/components/ui/sonner";
-import { reportFailure } from "@/lib/errors/report-failure";
+import { LocalDateTime } from "@/components/viewer-time";
+import { failureOf } from "@/lib/errors/report-failure";
 import { useLegalPageDraft } from "@/lib/hooks/use-legal-page-draft";
-import type { LegalPageInput } from "@/lib/hooks/use-save-legal-page";
-
-type LegalSlug = LegalPageInput["slug"];
+import { useSaveLegalPage } from "@/lib/hooks/use-save-legal-page";
+import { LEGAL_PAGES, legalPath, type LegalSlug } from "@/lib/legal/legal-pages";
 
 interface LegalPageEditorProps {
   slug: LegalSlug;
   initialContent: string;
   updatedAt: string | null;
-  onSave: (data: LegalPageInput) => Promise<{ updatedAt: string }>;
 }
 
-const SLUG_LABELS: Record<LegalSlug, { title: string; description: string }> = {
-  terms: {
-    title: "Terms of Service",
-    description: "Define the terms and conditions for using your application.",
-  },
-  privacy: {
-    title: "Privacy Policy",
-    description: "Describe how your application collects, uses, and protects user data.",
-  },
-};
-
-function PreviewLink({ slug }: { slug: LegalSlug }) {
+function PublishedPageLink({ slug }: { slug: LegalSlug }) {
   return (
     <Button variant="outline" size="sm" asChild>
       <a
-        href={`/legal/${slug}`}
+        href={legalPath(slug)}
         target="_blank"
         rel="noopener noreferrer"
-        aria-label={`Preview ${SLUG_LABELS[slug].title} (opens in new tab)`}
+        aria-label={`View published page: ${LEGAL_PAGES[slug].title} (opens in new tab)`}
       >
         <Eye className="mr-1.5 size-4" aria-hidden />
-        Preview
+        View published page
       </a>
     </Button>
   );
 }
 
-function useLegalPageForm({ slug, initialContent, updatedAt, onSave }: LegalPageEditorProps) {
-  const { title } = SLUG_LABELS[slug];
-  const savingRef = useRef(false);
-  const [isSaving, setIsSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+function LastSave({ updatedAt }: { updatedAt: string | null }) {
+  return (
+    <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
+      <History className="size-3.5 shrink-0 opacity-80" aria-hidden />
+      <span>
+        {updatedAt ? (
+          <>
+            Last updated on <LocalDateTime iso={updatedAt} />
+          </>
+        ) : (
+          "Not yet saved."
+        )}
+      </span>
+    </p>
+  );
+}
+
+function useLegalPageForm({ slug, initialContent, updatedAt }: LegalPageEditorProps) {
+  const { title } = LEGAL_PAGES[slug];
+  const { mutateAsync, isPending, error } = useSaveLegalPage();
   const [conflictOpen, setConflictOpen] = useState(false);
-  const draft = useLegalPageDraft({ content: initialContent, updatedAt });
+  const draft = useLegalPageDraft(slug, { content: initialContent, updatedAt });
 
   async function save() {
-    if (savingRef.current) return;
-    savingRef.current = true;
-    setIsSaving(true);
-    setSaveError(null);
     const { content, expectedUpdatedAt } = draft;
     try {
-      const saved = await onSave({
-        slug,
-        title,
-        contentHtml: content,
-        isPublished: true,
-        expectedUpdatedAt,
-      });
+      const saved = await mutateAsync({ slug, contentHtml: content, expectedUpdatedAt });
       draft.markSaved({ content, updatedAt: saved.updatedAt });
       toast.success(`${title} saved.`);
-    } catch (error) {
-      if (toAppError(error).code === "conflict") setConflictOpen(true);
-      else setSaveError(errorText(reportFailure("legal-page.save", error, { slug })));
-    } finally {
-      savingRef.current = false;
-      setIsSaving(false);
+    } catch (failure) {
+      setConflictOpen(isConflict(failure));
     }
   }
 
-  return { draft, save, isSaving, saveError, conflictOpen, setConflictOpen };
+  const saveError = error && !isConflict(error) ? errorText(failureOf(error)) : null;
+  return { draft, save, isSaving: isPending, saveError, conflictOpen, setConflictOpen };
 }
 
 export function LegalPageEditor(props: LegalPageEditorProps) {
   const { slug, updatedAt } = props;
-  const { title, description } = SLUG_LABELS[slug];
+  const { title, editorDescription } = LEGAL_PAGES[slug];
   const { draft, save, isSaving, saveError, conflictOpen, setConflictOpen } =
     useLegalPageForm(props);
 
@@ -97,10 +87,11 @@ export function LegalPageEditor(props: LegalPageEditorProps) {
       <Card>
         <CardHeader>
           <CardTitle>{title}</CardTitle>
-          <CardDescription>{description}</CardDescription>
+          <CardDescription>{editorDescription}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <RichTextEditor
+            label={title}
             key={draft.revision}
             content={draft.content}
             onChange={draft.setDraft}
@@ -109,14 +100,9 @@ export function LegalPageEditor(props: LegalPageEditorProps) {
 
           <FormAlert message={saveError} />
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <LastUpdatedCaption
-              updatedAt={updatedAt}
-              showBy={false}
-              mode="auto"
-              absolutePreset="datetime"
-            />
+            <LastSave updatedAt={updatedAt} />
             <div className="flex gap-2">
-              <PreviewLink slug={slug} />
+              <PublishedPageLink slug={slug} />
               <Button size="sm" onClick={save} disabled={isSaving || conflictOpen}>
                 {isSaving && <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden />}
                 Save

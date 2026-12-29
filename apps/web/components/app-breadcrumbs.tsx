@@ -11,7 +11,6 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { Separator } from "@/components/ui/separator";
-import { usePublicIdOutput } from "@/components/providers/public-id-output-provider";
 import { useOpenOrganization } from "@/lib/hooks/use-open-organization";
 import { buildCrumbs } from "@/lib/navigation/breadcrumbs";
 import { organizationRoot } from "@/lib/routes";
@@ -22,8 +21,7 @@ interface AppBreadcrumbsProps {
 
 export function AppBreadcrumbs({ pathname }: AppBreadcrumbsProps) {
   const { current } = useOpenOrganization();
-  const output = usePublicIdOutput();
-  const href = current && organizationRoot(current, output);
+  const href = current && organizationRoot(current.publicId);
   const pages = buildCrumbs(pathname, href);
   const crumbs = current && href ? [{ label: current.name, href }, ...pages] : pages;
 

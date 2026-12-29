@@ -5,7 +5,6 @@ import { AdminSettingsTabs } from "@/components/admin/admin-settings-tabs";
 import { PageShell } from "@/components/page-shell";
 import { requireRole } from "@/lib/auth/guards";
 import { createClient } from "@/lib/supabase/server";
-import { getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
 import { getQueryClient } from "@/lib/get-query-client";
 import {
   ADMIN_ROUTES,
@@ -13,11 +12,9 @@ import {
   DEFAULT_ADMIN_SETTINGS_TAB,
   isAdminSettingsTab,
 } from "@/lib/routes";
-import {
-  appSettingsQueryOptions,
-  legalPagesQueryOptions,
-  notificationFlagsQueryOptions,
-} from "@repo/hooks";
+import { appSettingsQueryOptions, legalPagesQueryOptions } from "@repo/hooks";
+
+const DESCRIPTION = "Manage the app name, sign-in methods, notifications and legal pages.";
 
 interface PageProps {
   params: Promise<{ tab?: string[] }>;
@@ -28,16 +25,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const title = isAdminSettingsTab(tab)
     ? `Settings – ${ADMIN_SETTINGS_TAB_LABELS[tab]}`
     : "Settings";
-  const description = "Manage notifications and legal pages.";
-  return { title, description, openGraph: { title, description } };
+  return { title, description: DESCRIPTION };
 }
 
 export default async function AdminSettingsPage({ params }: PageProps) {
   await requireRole("admin");
 
-  const tab = (await params).tab?.[0];
+  const [tab, ...rest] = (await params).tab ?? [];
   if (!tab) redirect(`${ADMIN_ROUTES.settings}/${DEFAULT_ADMIN_SETTINGS_TAB}`);
-  if (!isAdminSettingsTab(tab)) notFound();
+  if (!isAdminSettingsTab(tab) || rest.length > 0) notFound();
 
   const queryClient = getQueryClient();
   const supabase = await createClient();
@@ -45,14 +41,14 @@ export default async function AdminSettingsPage({ params }: PageProps) {
   const prefetch = {
     general: () => queryClient.prefetchQuery(appSettingsQueryOptions(supabase)),
     legal: () => queryClient.prefetchQuery(legalPagesQueryOptions(supabase)),
-    notifications: () => queryClient.prefetchQuery(notificationFlagsQueryOptions(supabase)),
+    notifications: () => queryClient.prefetchQuery(appSettingsQueryOptions(supabase)),
   };
-  const [{ appName }] = await Promise.all([getPublicAppSettings(), prefetch[tab]()]);
+  await prefetch[tab]();
 
   return (
-    <PageShell title="Settings" description="Manage notifications and legal pages.">
+    <PageShell title="Settings" description={DESCRIPTION}>
       <HydrationBoundary state={dehydrate(queryClient)}>
-        <AdminSettingsTabs activeTab={tab} initialAppName={appName} />
+        <AdminSettingsTabs activeTab={tab} />
       </HydrationBoundary>
     </PageShell>
   );

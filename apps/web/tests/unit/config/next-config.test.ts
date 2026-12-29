@@ -3,17 +3,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { unstable_getResponseFromNextConfig as responseFor } from "next/experimental/testing/server";
 import nextConfig from "@/next.config";
-import { ADMIN_ROUTES } from "@/lib/routes";
-
-async function redirectSources(): Promise<string[]> {
-  const redirects = await nextConfig.redirects!();
-  if (!Array.isArray(redirects)) throw new Error("next.config redirects must be a list");
-  return redirects.map((redirect) => redirect.source);
-}
 
 describe("next.config redirects", () => {
-  it("leaves /admin to its page, the only place that picks the landing screen", async () => {
-    expect(await redirectSources()).not.toContain(ADMIN_ROUTES.root);
+  it("sends the short address of each legal page to its page", async () => {
+    expect(await nextConfig.redirects!()).toEqual(
+      expect.arrayContaining([
+        { source: "/terms", destination: "/legal/terms", permanent: true },
+        { source: "/privacy", destination: "/legal/privacy", permanent: true },
+      ]),
+    );
   });
 });
 
@@ -34,15 +32,6 @@ describe("next.config security headers", () => {
     const hsts = await securityHeader("Strict-Transport-Security");
     expect(hsts).toMatch(/^max-age=\d+/);
     expect(hsts).not.toMatch(/includeSubDomains|preload/i);
-  });
-
-  it("names only features that browsers know", async () => {
-    const features = (await securityHeader("Permissions-Policy")).split(", ");
-    expect(features).toEqual(
-      expect.arrayContaining(["accelerometer=()", "gyroscope=()", "magnetometer=()"]),
-    );
-    expect(features).not.toContain("sensors=()");
-    expect(features).not.toContain("interest-cohort=()");
   });
 });
 
@@ -78,6 +67,28 @@ describe("next.config page caching", () => {
 
   it("keeps the response of /callback, which carries the session, out of every cache", async () => {
     expect(await cacheControl("/callback")).toBe("private, no-store");
+  });
+});
+
+describe("the Supabase permission in the Content-Security-Policy", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it.each([
+    ["https://projectref.supabase.co", "wss://projectref.supabase.co"],
+    ["http://127.0.0.1:54321", "ws://127.0.0.1:54321"],
+  ])("names only the project %s", async (url, socket) => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", url);
+    vi.resetModules();
+    const { default: config } = await import("@/next.config");
+    const [everyRoute] = await config.headers!();
+    const policy = everyRoute!.headers.find(({ key }) => key === "Content-Security-Policy")!.value;
+    const rules = policy.split("; ");
+    expect(rules.find((rule) => rule.startsWith("connect-src"))).toContain(`${url} ${socket}`);
+    expect(rules.find((rule) => rule.startsWith("img-src"))).toContain(url);
+    expect(policy).not.toContain("*.supabase.co");
   });
 });
 
@@ -140,11 +151,12 @@ describe("the database of a preview build", () => {
     vi.resetModules();
   });
 
-  async function build(environment: string, supabaseUrl: string) {
+  const PRODUCTION = '[remotes.production]\nproject_id = "prodref"\n';
+
+  async function build(environment: string, supabaseUrl: string, remotes = PRODUCTION) {
     vi.stubEnv("VERCEL_ENV", environment);
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", supabaseUrl);
-    const readFileSync = () =>
-      'project_id = "app"\n\n[remotes.production]\nproject_id = "prodref"\n';
+    const readFileSync = () => `project_id = "app"\n\n${remotes}`;
     vi.doMock("node:fs", () => ({ readFileSync, default: { readFileSync } }));
     vi.resetModules();
     return import("@/next.config");
@@ -154,6 +166,47 @@ describe("the database of a preview build", () => {
     await expect(build("preview", "https://prodref.supabase.co")).rejects.toThrow("prodref");
   });
 
+  it.each([
+    ["no spaces", '[remotes.production]\nproject_id="prodref"'],
+    ["many spaces", '  [ remotes . production ]  \n\tproject_id   =   "prodref"  '],
+    ["Windows line ends", '[remotes.production]\r\nproject_id = "prodref"\r\n'],
+    ["single quotes", "[remotes.production]\nproject_id = 'prodref'"],
+    ["quoted keys", '[remotes."production"]\n"project_id" = "prodref"'],
+    ["comments", '[remotes.production] # live\n# [x]\nproject_id = "prodref" # "other"'],
+    ["a list before the ref", '[remotes.production]\na = ["b"]\nproject_id = "prodref"'],
+    ["dotted keys", '[remotes]\nproduction.project_id = "prodref"'],
+    ["another block after it", `${PRODUCTION}[remotes.preview]\nproject_id = "testref"`],
+    ["its settings before it", `[remotes.production.auth]\nsite_url = "x"\n${PRODUCTION}`],
+    ["capitals", '[remotes.production]\nproject_id = "PRODREF"'],
+  ])("cannot be the production one when the config has %s", async (_what, remotes) => {
+    await expect(build("preview", "https://prodref.supabase.co", remotes)).rejects.toThrow(
+      "This preview uses the production database",
+    );
+  });
+
+  it.each([
+    ["no ref", "[remotes.production]\n"],
+    ["an empty ref", '[remotes.production]\nproject_id = ""'],
+    ["only its settings", '[remotes.production.auth]\nsite_url = "x"'],
+    ["a ref from a variable", '[remotes.production]\nproject_id = "env(PRODUCTION_REF)"'],
+    ["a ref over several lines", '[remotes.production]\nproject_id = """\nprodref"""'],
+    ["an inline table", '[remotes]\nproduction = { project_id = "prodref" }'],
+    ["an inline table of remotes", 'remotes = { production = { project_id = "prodref" } }'],
+  ])("is refused when it cannot be compared, because production has %s", async (_what, remotes) => {
+    await expect(build("preview", "https://testref.supabase.co", remotes)).rejects.toThrow(
+      "cannot read the project_id",
+    );
+  });
+
+  it.each([
+    ["no production", ""],
+    ["production in a comment", '# [remotes.production]\n# project_id = "prodref"'],
+    ["only a preview", '[remotes.preview]\nproject_id = "prodref"'],
+    ["the placeholder", '[remotes.production]\nproject_id = "<FILL_IN_PROD_REF>"'],
+  ])("is not compared when the config has %s", async (_what, remotes) => {
+    await expect(build("preview", "https://prodref.supabase.co", remotes)).resolves.toBeDefined();
+  });
+
   it("can be another one, and production uses its own", async () => {
     await expect(build("preview", "https://testref.supabase.co")).resolves.toBeDefined();
     await expect(build("production", "https://prodref.supabase.co")).resolves.toBeDefined();
@@ -161,6 +214,15 @@ describe("the database of a preview build", () => {
 });
 
 describe("next.config build", () => {
+  it("writes the Vercel environment in the browser code, which cannot read it otherwise", async () => {
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.resetModules();
+    const { default: config } = await import("@/next.config");
+    expect(config.env?.VERCEL_ENV).toBe("production");
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
   it("tells an open page which build the server runs, with the value written in its own code", async () => {
     const build = nextConfig.env?.NEXT_PUBLIC_BUILD_ID;
     const response = await responseFor({ url: "https://app.example.com/favicon.ico", nextConfig });

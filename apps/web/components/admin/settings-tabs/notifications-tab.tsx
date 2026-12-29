@@ -1,63 +1,15 @@
 "use client";
 
-import { AlertCircle, Lock } from "lucide-react";
+import { LoadedSetting } from "@/components/admin/settings-tabs/loaded-setting";
+import { SettingSwitch } from "@/components/admin/settings-tabs/setting-switch";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
-import { Switch } from "@/components/ui/switch";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import {
-  Popover,
-  PopoverContent,
-  PopoverDescription,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import { toast } from "@/components/ui/sonner";
 import { errorText } from "@repo/db/errors";
-import { useNotificationFlags } from "@repo/hooks";
-import type { NotificationFlagKey } from "@repo/types";
-import { useToggleNotificationFlag } from "@/lib/hooks/use-notification-flags";
-
-interface NotificationToggleItem {
-  key: NotificationFlagKey;
-  label: string;
-  description: string;
-}
-
-const NOTIFICATION_TOGGLES: ReadonlyArray<NotificationToggleItem> = [
-  {
-    key: "email_welcome_enabled",
-    label: "Welcome email",
-    description: "Send a welcome email to new users after sign-up.",
-  },
-];
-
-interface NotificationInfoItem {
-  id: string;
-  label: string;
-  description: string;
-  explainer: string;
-}
-
-const NOTIFICATION_INFO: ReadonlyArray<NotificationInfoItem> = [
-  {
-    id: "email_password_reset",
-    label: "Password reset",
-    description: "Sent when a user requests to reset their password.",
-    explainer: "Always on. Disabling this would lock users out of account recovery.",
-  },
-  {
-    id: "email_magic_link",
-    label: "Magic link sign-in",
-    description: "Sent when a user requests a passwordless sign-in link.",
-    explainer: "Always on. This email is only sent when a user explicitly asks for it.",
-  },
-];
+import type { AppSetting } from "@repo/hooks";
+import { useUpdateAppSetting } from "@/lib/hooks/use-app-settings";
+import { parseBooleanSetting, WELCOME_EMAIL_KEY } from "@/lib/settings/flags";
 
 export function NotificationsTabContent() {
-  const { data, isLoading, isError } = useNotificationFlags();
-
   return (
     <Card>
       <CardHeader>
@@ -68,109 +20,35 @@ export function NotificationsTabContent() {
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
-        {isLoading ? (
-          <NotificationsLoading />
-        ) : isError ? (
-          <Alert variant="destructive">
-            <AlertCircle className="h-4 w-4" aria-hidden="true" />
-            <AlertDescription>
-              Could not load notification settings. Try refreshing the page.
-            </AlertDescription>
-          </Alert>
-        ) : (
-          <>
-            {NOTIFICATION_TOGGLES.map((item) => (
-              <NotificationToggle key={item.key} item={item} checked={data?.[item.key] ?? true} />
-            ))}
-            <Separator />
-            {NOTIFICATION_INFO.map((item) => (
-              <AlwaysOnNotification key={item.id} item={item} />
-            ))}
-          </>
-        )}
+        <LoadedSetting name="the notification settings" settingKey={WELCOME_EMAIL_KEY}>
+          {(setting) => <WelcomeEmailToggle setting={setting} />}
+        </LoadedSetting>
       </CardContent>
     </Card>
   );
 }
 
-interface NotificationToggleProps {
-  item: NotificationToggleItem;
-  checked: boolean;
-}
-
-function NotificationToggle({ item, checked }: NotificationToggleProps) {
-  const toggle = useToggleNotificationFlag();
+function WelcomeEmailToggle({ setting }: { setting: AppSetting }) {
+  const update = useUpdateAppSetting();
 
   const save = (value: boolean) =>
-    toggle.mutate(
-      { key: item.key, value },
+    update.mutate(
+      { key: WELCOME_EMAIL_KEY, value, expectedUpdatedAt: setting.updatedAt },
       {
         onError: (error) => {
-          toast.error(`Could not update ${item.label.toLowerCase()}`, {
-            description: errorText(error),
-          });
+          toast.error("Could not update welcome email", { description: errorText(error) });
         },
       },
     );
 
   return (
-    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-      <div className="min-w-0">
-        <Label htmlFor={item.key}>{item.label}</Label>
-        <p className="text-muted-foreground text-sm">{item.description}</p>
-      </div>
-      <Switch
-        className="shrink-0"
-        id={item.key}
-        checked={checked}
-        disabled={toggle.isPending}
-        onCheckedChange={save}
-      />
-    </div>
-  );
-}
-
-function AlwaysOnNotification({ item }: { item: NotificationInfoItem }) {
-  return (
-    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-      <div className="min-w-0">
-        <div className="flex items-center gap-1.5">
-          <Label htmlFor={item.id}>{item.label}</Label>
-          <Popover>
-            <PopoverTrigger
-              type="button"
-              aria-label={`Why ${item.label} can't be turned off`}
-              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring rounded-sm focus-visible:ring-2 focus-visible:outline-none"
-            >
-              <Lock className="size-3.5" aria-hidden="true" />
-            </PopoverTrigger>
-            <PopoverContent align="start" className="w-64">
-              <PopoverDescription>{item.explainer}</PopoverDescription>
-            </PopoverContent>
-          </Popover>
-        </div>
-        <p className="text-muted-foreground text-sm">{item.description}</p>
-      </div>
-      <Switch className="shrink-0" id={item.id} checked disabled aria-readonly="true" />
-    </div>
-  );
-}
-
-function NotificationsLoading() {
-  return (
-    <div className="flex flex-col gap-4">
-      {NOTIFICATION_TOGGLES.map((item) => (
-        <div
-          key={item.key}
-          className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"
-        >
-          <div className="flex min-w-0 flex-col gap-2">
-            <Skeleton className="h-4 w-full max-w-40" />
-            <Skeleton className="h-3 w-full max-w-72" />
-          </div>
-          <Skeleton className="h-5 w-9 shrink-0 rounded-full" />
-        </div>
-      ))}
-    </div>
+    <SettingSwitch
+      id={WELCOME_EMAIL_KEY}
+      label="Welcome email"
+      description="Send a welcome email to new users after sign-up."
+      checked={parseBooleanSetting(setting.value)}
+      disabled={update.isPending}
+      onCheckedChange={save}
+    />
   );
 }

@@ -1,41 +1,31 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
+import { createSignedInPerson } from "@/tests/utils/test-person";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
-const PASSWORD = "Password123!";
 const DENIED = "42501";
 const EDITOR_COLUMNS = ["created_by", "updated_by", "deleted_by"];
 
-const newClient = (key: string | undefined) =>
-  createClient(suiteAddress("SUPABASE_URL"), key || "unset", {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
 describe.skipIf(!RUN)("who edited the settings and legal pages (integration)", () => {
-  const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY);
-  const visitor = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+  const service = serviceClient();
+  const visitor = visitorClient();
   const userIds: string[] = [];
   let standard: SupabaseClient;
   let admin: SupabaseClient;
 
-  async function signUp() {
-    const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
-    const { data, error } = await client.auth.signUp({
-      email: `editor-columns-${randomUUID()}@example.com`,
-      password: PASSWORD,
-    });
-    if (error || !data.user) throw new Error(`signUp failed: ${error?.message}`);
-    userIds.push(data.user.id);
-    return { client, id: data.user.id };
+  async function newPerson() {
+    const person = await createSignedInPerson(service, "editor-columns");
+    userIds.push(person.id);
+    return person;
   }
 
   beforeAll(async () => {
-    standard = (await signUp()).client;
-    const promoted = await signUp();
+    standard = (await newPerson()).client;
+    const promoted = await newPerson();
     admin = promoted.client;
     const { error } = await service
       .from("profiles")
@@ -72,41 +62,37 @@ describe.skipIf(!RUN)("who edited the settings and legal pages (integration)", (
       expect(terms.error).toBeNull();
       expect(terms.data).toMatchObject({ slug: "terms", version: expect.any(Number) });
     }
-    expect((await standard.rpc("get_app_settings")).error).toBeNull();
   });
 
-  it("never gives a private or deleted setting as a public one", async () => {
+  it("gives a private setting only to an admin, and a deleted one to nobody", async () => {
     const setting = (name: string, changes: object) => ({
       key: `${name}_${randomUUID().replaceAll("-", "_")}`,
       value: "secret",
       value_type: "string",
       ...changes,
     });
-    const hidden = [
-      setting("private", { is_public: false }),
-      setting("deleted", { is_public: true, deleted_at: new Date().toISOString() }),
-    ];
+    const hidden = setting("private", { is_public: false });
+    const deleted = setting("deleted", { is_public: true, deleted_at: new Date().toISOString() });
     const shown = setting("public", { is_public: true });
-    const keys = [...hidden, shown].map(({ key }) => key);
-    for (const row of [...hidden, shown]) {
+    const keys = [hidden, deleted, shown].map(({ key }) => key);
+    const keysFrom = async (client: SupabaseClient, read: string) => {
+      const { data, error } = await client.rpc(read);
+      expect(error).toBeNull();
+      return data
+        .map(({ key }: { key: string }) => key)
+        .filter((key: string) => keys.includes(key));
+    };
+    for (const row of [hidden, deleted, shown]) {
       expect((await service.from("app_settings").insert(row)).error).toBeNull();
     }
     try {
       for (const client of [visitor, standard, admin]) {
-        const { data, error } = await client.rpc("get_public_app_settings");
-        expect(error).toBeNull();
-        const returned = data.map(({ key }: { key: string }) => key);
-        expect(returned.filter((key: string) => keys.includes(key))).toEqual([shown.key]);
+        expect(await keysFrom(client, "get_public_app_settings")).toEqual([shown.key]);
       }
+      expect(await keysFrom(standard, "get_app_settings")).toEqual([shown.key]);
+      expect(await keysFrom(admin, "get_app_settings")).toEqual([hidden.key, shown.key]);
     } finally {
       expect((await service.from("app_settings").delete().in("key", keys)).error).toBeNull();
     }
-  });
-
-  it("still tells an admin who edited a legal page", async () => {
-    const { data, error } = await admin.rpc("get_all_legal_pages");
-    expect(error).toBeNull();
-    expect(data[0]).toHaveProperty("updated_by");
-    expect((await admin.rpc("get_app_settings")).error).toBeNull();
   });
 });

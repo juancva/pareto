@@ -60,8 +60,6 @@ lock_slot_choice() {
   exit 1
 }
 
-is_valid_slot() { [[ "$1" =~ ^[0-9]$ ]]; }
-
 slot_in_use_by_other() {
   local slot="$1"
   local slot_database volumes
@@ -98,20 +96,27 @@ sibling_worktree_with_slot() {
 }
 
 assert_forced_slot_is_valid() {
-  if [ -z "${SUPABASE_WORKTREE_SLOT:-}" ]; then
+  local slot="${SUPABASE_WORKTREE_SLOT:-}"
+  if [ -z "$slot" ]; then
     return
   fi
-  if ! is_valid_slot "$SUPABASE_WORKTREE_SLOT"; then
-    echo -e "${RED}SUPABASE_WORKTREE_SLOT=${SUPABASE_WORKTREE_SLOT} is invalid: must be a single digit, 1-9 in a worktree (0 is the main checkout).${NC}" >&2
-    exit 1
-  fi
-  if [ "$SUPABASE_WORKTREE_SLOT" = "0" ] && is_linked_worktree; then
-    echo -e "${RED}Slot 0 belongs to the main checkout. In a worktree use a slot 1-9, or leave SUPABASE_WORKTREE_SLOT out to get a free one.${NC}" >&2
+  if is_linked_worktree; then
+    if ! [[ "$slot" =~ ^[1-9]$ ]]; then
+      echo -e "${RED}Slot ${slot} is not for a worktree. Slot 0 belongs to the main checkout. In a worktree use a slot 1-9, or leave SUPABASE_WORKTREE_SLOT out to get a free one.${NC}" >&2
+      exit 1
+    fi
+  elif [ "$slot" != "0" ]; then
+    echo -e "${RED}Slot ${slot} needs a linked worktree. In the main checkout it would hide your edits of $CONFIG from git. Leave SUPABASE_WORKTREE_SLOT out.${NC}" >&2
     exit 1
   fi
 }
 
 detect_worktree_slot() {
+  if ! is_linked_worktree; then
+    echo "0"
+    return
+  fi
+
   if [ -n "${SUPABASE_WORKTREE_SLOT:-}" ]; then
     echo "$SUPABASE_WORKTREE_SLOT"
     return
@@ -119,16 +124,11 @@ detect_worktree_slot() {
 
   if [ -f supabase/config.toml ]; then
     local existing
-    existing=$(head -1 supabase/config.toml 2>/dev/null | grep -oE 'WORKTREE_SLOT=[0-9]+' | grep -oE '[0-9]+' || true)
+    existing=$(config_slot "$CONFIG")
     if [ -n "$existing" ]; then
       echo "$existing"
       return
     fi
-  fi
-
-  if ! is_linked_worktree; then
-    echo "0"
-    return
   fi
 
   local path_hash i s
@@ -150,7 +150,7 @@ detect_worktree_slot() {
 assert_config_project_id_is_kept_by_supabase() {
   local project_id slot
   project_id=$(config_project_id "$CONFIG")
-  slot=$(sed -nE '1s/^# WORKTREE_SLOT=([0-9]+) .*/\1/p' "$CONFIG")
+  slot=$(config_slot "$CONFIG")
   assert_project_id_is_kept_by_supabase "project_id in $CONFIG" "${project_id%"${slot:+-$slot}"}"
 }
 
@@ -191,13 +191,6 @@ lock_slot_choice
 WORKTREE_SLOT=$(detect_worktree_slot)
 export SUPABASE_WORKTREE_SLOT="$WORKTREE_SLOT"
 
-print_config_restore_steps() {
-  local start="${1:+SUPABASE_WORKTREE_SLOT=$1 }pnpm dev:start"
-  echo -e "    ${YELLOW}Save any edit of yours in it, restore it, then run ${start}:${NC}" >&2
-  echo -e "    ${YELLOW}  git update-index --no-skip-worktree $CONFIG${NC}" >&2
-  echo -e "    ${YELLOW}  git checkout $CONFIG${NC}" >&2
-}
-
 assert_slot_is_ours() {
   local slot="$1" sibling
   sibling=$(sibling_worktree_with_slot "$slot")
@@ -206,31 +199,11 @@ assert_slot_is_ours() {
   fi
   echo -e "    ${RED}Slot ${slot} belongs to ${sibling}. Two checkouts cannot share a database.${NC}" >&2
   if head -1 "$CONFIG" | grep -q "^# WORKTREE_SLOT="; then
-    print_config_restore_steps
+    print_config_restore_steps "$CONFIG"
   else
     echo -e "    ${YELLOW}Run pnpm dev:start without SUPABASE_WORKTREE_SLOT to get a free slot.${NC}" >&2
   fi
   exit 1
-}
-
-assert_shifted_from_committed_config() {
-  local slot="$1" expected actual_ports expected_ports
-  expected=$(mktemp)
-  if ! git show "HEAD:$CONFIG" > "$expected" 2>/dev/null; then
-    rm -f "$expected"
-    return
-  fi
-  shift_config_ports "$expected" "$slot"
-  actual_ports=$(config_main_ports "$CONFIG")
-  expected_ports=$(config_main_ports "$expected")
-  rm -f "$expected"
-  if [ "$actual_ports" != "$expected_ports" ]; then
-    echo -e "    ${RED}$CONFIG does not have the ports of slot ${slot}.${NC}" >&2
-    echo "    It has:   $actual_ports" >&2
-    echo "    Expected: $expected_ports" >&2
-    print_config_restore_steps "$slot"
-    exit 1
-  fi
 }
 
 apply_slot_offset_to_config() {
@@ -243,13 +216,13 @@ apply_slot_offset_to_config() {
   fi
 
   if head -1 "$config" 2>/dev/null | grep -qF "WORKTREE_SLOT=${slot} "; then
-    assert_shifted_from_committed_config "$slot"
+    assert_config_of_slot "$config" "$slot"
     return
   fi
 
   if head -1 "$config" 2>/dev/null | grep -q "^# WORKTREE_SLOT="; then
     echo -e "    ${RED}$config carries a different slot marker.${NC}" >&2
-    print_config_restore_steps "$slot"
+    print_config_restore_steps "$config" "$slot"
     exit 1
   fi
 
@@ -257,8 +230,7 @@ apply_slot_offset_to_config() {
 
   printf '%s\n' "$marker" > "$CONFIG_TMP"
   cat "$config" >> "$CONFIG_TMP"
-  shift_config_ports "$CONFIG_TMP" "$slot"
-  sedi -E "s/^project_id = \"([^\"]+)\"$/project_id = \"\1-${slot}\"/" "$CONFIG_TMP"
+  move_config_to_slot "$CONFIG_TMP" "$slot"
 
   mv "$CONFIG_TMP" "$config"
   CONFIG_TMP=""
@@ -274,9 +246,7 @@ apply_slot_offset_to_config() {
 if [ "$WORKTREE_SLOT" = "0" ] && [ -f supabase/config.toml ] && \
    head -1 supabase/config.toml 2>/dev/null | grep -q '^# WORKTREE_SLOT='; then
   echo -e "${RED}Slot 0 (main) but supabase/config.toml carries a worktree slot marker.${NC}" >&2
-  echo -e "${YELLOW}Restore with:${NC}" >&2
-  echo -e "${YELLOW}  git update-index --no-skip-worktree supabase/config.toml${NC}" >&2
-  echo -e "${YELLOW}  git checkout supabase/config.toml${NC}" >&2
+  print_config_restore_steps "$CONFIG"
   exit 1
 fi
 
@@ -351,6 +321,14 @@ set -a
 source "$FUNCTIONS_ENV" || true
 set +a
 
+print_port_conflict_steps() {
+  echo -e "    ${YELLOW}Stop what uses it, then run pnpm dev:start again.${NC}" >&2
+  if [ "$WORKTREE_SLOT" != "0" ]; then
+    echo -e "    ${YELLOW}Or move this worktree to another slot, N from 1 to 9.${NC}" >&2
+    print_config_restore_steps "$CONFIG" N
+  fi
+}
+
 echo -n "  Supabase local ......... "
 RUNNING_CONTAINERS=$(docker ps --format '{{.Names}}') || RUNNING_CONTAINERS=""
 if grep -qxF "supabase_db_${PROJECT_NAME}" <<< "$RUNNING_CONTAINERS"; then
@@ -361,7 +339,7 @@ else
   sleep 2
   if lsof -ti:"${API_PORT}" -sTCP:LISTEN >/dev/null 2>&1; then
     echo -e "    ${RED}FAIL - port ${API_PORT} (Supabase API) is already in use by another process or project.${NC}" >&2
-    echo -e "    ${YELLOW}Stop it yourself, or use a free slot (1-9): SUPABASE_WORKTREE_SLOT=N pnpm dev:start${NC}" >&2
+    print_port_conflict_steps
     exit 1
   fi
   if ! pnpm supabase:start; then
@@ -393,15 +371,17 @@ set_local_address_port NEXT_PUBLIC_SITE_URL "$DEV_PORT" "$APP_ENV"
 
 SUPABASE_ENV=$(pnpm supabase status -o env 2>/dev/null || true)
 supabase_value() { sed -n "s/^$1=//p" <<< "$SUPABASE_ENV" | tr -d '"'; }
-PUBLISHABLE_KEY=$(supabase_value PUBLISHABLE_KEY)
-SECRET_KEY=$(supabase_value SECRET_KEY)
-if [ -z "$PUBLISHABLE_KEY" ] || [ -z "$SECRET_KEY" ]; then
+export NEXT_PUBLIC_SUPABASE_URL="http://127.0.0.1:${API_PORT}"
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$(supabase_value PUBLISHABLE_KEY)
+SUPABASE_SERVICE_ROLE_KEY=$(supabase_value SECRET_KEY)
+export NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY SUPABASE_SERVICE_ROLE_KEY
+if [ -z "$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
   echo -e "${RED}FAIL - Supabase did not give its keys. See pnpm supabase:status.${NC}" >&2
   exit 1
 fi
-set_env NEXT_PUBLIC_SUPABASE_URL "http://127.0.0.1:${API_PORT}" "$APP_ENV"
-set_env NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY "$PUBLISHABLE_KEY" "$APP_ENV"
-set_env SUPABASE_SERVICE_ROLE_KEY "$SECRET_KEY" "$APP_ENV"
+for name in NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY SUPABASE_SERVICE_ROLE_KEY; do
+  set_env "$name" "${!name}" "$APP_ENV"
+done
 echo -e "${GREEN}OK${NC}"
 
 echo -n "  Port ${DEV_PORT} .............. "
@@ -413,7 +393,7 @@ for pid in $PORT_PIDS; do
     "$(pwd -P)"/*) ;;
     *)
       echo -e "${RED}FAIL - in use by another project (${PID_CWD:-pid $pid}).${NC}" >&2
-      echo -e "    ${YELLOW}Stop it yourself, or use a free slot (1-9): SUPABASE_WORKTREE_SLOT=N pnpm dev:start${NC}" >&2
+      print_port_conflict_steps
       exit 1
       ;;
   esac
@@ -422,11 +402,13 @@ if [ -n "$PORT_PIDS" ]; then
   PID_COUNT=$(echo "$PORT_PIDS" | wc -l | tr -d ' ')
   echo -e "${YELLOW}occupied (${PID_COUNT} process(es))${NC}"
   echo "$PORT_PIDS" | xargs kill 2>/dev/null || true
-  sleep 1
-  REMAINING=$(lsof -ti:"${DEV_PORT}" -sTCP:LISTEN 2>/dev/null || true)
-  if [ -n "$REMAINING" ]; then
-    echo "$REMAINING" | xargs kill -9 2>/dev/null || true
+  for _ in $(seq 1 10); do
+    lsof -ti:"${DEV_PORT}" -sTCP:LISTEN >/dev/null 2>&1 || break
     sleep 1
+  done
+  if lsof -ti:"${DEV_PORT}" -sTCP:LISTEN >/dev/null 2>&1; then
+    echo -e "    ${RED}FAIL - port ${DEV_PORT} is still in use. Stop what uses it, then run pnpm dev:start again.${NC}" >&2
+    exit 1
   fi
   echo -e "    ${GREEN}OK - freed${NC}"
 else

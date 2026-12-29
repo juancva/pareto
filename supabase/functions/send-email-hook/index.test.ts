@@ -4,8 +4,9 @@ Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
 Deno.env.set("SUPABASE_SECRET_KEYS", '{"default":"test-secret-key"}');
 Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
 Deno.env.set("RESEND_API_KEY", "test-resend-key");
-Deno.env.set("RESEND_FROM_EMAIL", "noreply@example.com");
+Deno.env.set("RESEND_FROM_EMAIL", "noreply@example.test");
 Deno.env.set("LOCAL_EMAIL_CAPTURE", "false");
+Deno.env.set("NEXT_PUBLIC_SITE_URL", "http://x");
 
 const SECRET = "v1,whsec_" + btoa("test-signing-key-32-bytes-padding!");
 Deno.env.set("SEND_EMAIL_HOOK_SECRET", SECRET);
@@ -88,7 +89,7 @@ Deno.test("missing signature headers returns 401", async () => {
 Deno.test("tampered body returns 401 (signature over raw body)", async () => {
   const body = JSON.stringify({
     user: { email: "a@b.com" },
-    email_data: { token: "384206", email_action_type: "signup", site_url: "http://x" },
+    email_data: { token: "384206", email_action_type: "signup" },
   });
   const req = await signedRequest(body);
   const tampered = new Request("http://localhost/send-email-hook", {
@@ -110,7 +111,7 @@ Deno.test("valid signature but invalid JSON returns 400", async () => {
 Deno.test("a link email without token_hash returns 400", async () => {
   const body = JSON.stringify({
     user: { email: "a@b.com" },
-    email_data: { email_action_type: "recovery", site_url: "http://x" },
+    email_data: { email_action_type: "recovery" },
   });
   const req = await signedRequest(body);
   const res = await answerTo(req);
@@ -134,7 +135,6 @@ Deno.test("email_change without new_email returns 400 (fail-closed)", async () =
       token_hash: "th-old",
       token_hash_new: "th-new",
       email_action_type: "email_change",
-      site_url: "http://x",
     },
   });
   const req = await signedRequest(body);
@@ -142,7 +142,7 @@ Deno.test("email_change without new_email returns 400 (fail-closed)", async () =
   assertEquals(res.status, 400);
 });
 
-async function deliver(payload: unknown, routes: FetchRoutes = {}) {
+async function deliver(payload: unknown, routes: FetchRoutes = {}, id?: string) {
   let status = 0;
   let requests: CapturedRequest[] = [];
   const healthyRoutes: FetchRoutes = {
@@ -151,11 +151,12 @@ async function deliver(payload: unknown, routes: FetchRoutes = {}) {
     "/rest/v1/rpc/log_email": () => new Response(null, { status: 204 }),
     "/rest/v1/rpc/log_event": () => Response.json(null),
     "/rest/v1/rpc/create_sign_up_code": () => Response.json("384206"),
+    "/rest/v1/rpc/is_awaiting_first_password": () => Response.json(false),
     "/emails": () => Response.json({ id: "email_1" }),
   };
   let answer: unknown;
   await withStubbedFetch({ ...healthyRoutes, ...routes }, async (captured) => {
-    const response = await handler(await signedRequest(JSON.stringify(payload)));
+    const response = await handler(await signedRequest(JSON.stringify(payload), id));
     status = response.status;
     answer = await response.json();
     requests = captured;
@@ -179,7 +180,6 @@ for (const action of ["invite", "recovery", "magiclink", "email_change"]) {
       email_data: {
         token_hash: `th-${action}`,
         email_action_type: action,
-        site_url: "http://x",
       },
     });
     assertEquals(status, 200);
@@ -195,8 +195,8 @@ for (const action of ["invite", "recovery", "magiclink", "email_change"]) {
 
 Deno.test("the hook logs name the action, never the recipient", async () => {
   const body = JSON.stringify({
-    user: { email: "sarah@example.com" },
-    email_data: { token_hash: "th-logs", email_action_type: "recovery", site_url: "http://x" },
+    user: { email: "sarah@example.test" },
+    email_data: { token_hash: "th-logs", email_action_type: "recovery" },
   });
   const logged = await captureConsole(() =>
     withStubbedFetch(
@@ -213,16 +213,15 @@ Deno.test("the hook logs name the action, never the recipient", async () => {
     ),
   );
   assertStringIncludes(logged, "duplicate suppressed");
-  assertEquals(logged.includes("example.com"), false);
+  assertEquals(logged.includes("example.test"), false);
 });
 
 const emailChangedPayload = (oldEmail?: string) =>
   JSON.stringify({
-    user: { email: "new@example.com" },
+    user: { email: "new@example.test" },
     email_data: {
       token_hash: "",
       email_action_type: "email_changed_notification",
-      site_url: "http://x",
       old_email: oldEmail,
     },
   });
@@ -236,16 +235,16 @@ Deno.test("after an email change the old address gets the notice, without a link
       "/emails": () => Response.json({ id: "email_1" }),
     },
     async (requests) => {
-      const res = await handler(await signedRequest(emailChangedPayload("old@example.com")));
+      const res = await handler(await signedRequest(emailChangedPayload("old@example.test")));
       assertEquals(res.status, 200);
       const emails = requests
         .filter(({ path }) => path === "/emails")
         .map(({ body }) => JSON.parse(body));
       assertEquals(
         emails.map(({ to }) => to),
-        [["old@example.com"]],
+        [["old@example.test"]],
       );
-      assertStringIncludes(emails[0].html, "new@example.com");
+      assertStringIncludes(emails[0].html, "new@example.test");
       assertEquals(emails[0].html.includes("token_hash"), false);
     },
   );
@@ -256,8 +255,8 @@ Deno.test("an email change notice without the old address returns 400", async ()
 });
 
 const emailChange = (hashes: Record<string, string>) => ({
-  user: { email: "current@example.com", new_email: "new@example.com" },
-  email_data: { email_action_type: "email_change", site_url: "http://x", ...hashes },
+  user: { email: "current@example.test", new_email: "new@example.test" },
+  email_data: { email_action_type: "email_change", ...hashes },
 });
 
 const linkByRecipient = (emails: { to: string[]; html: string }[]) =>
@@ -275,8 +274,8 @@ Deno.test("a secure email change writes to both addresses, each with its own lin
   assertEquals(status, 200);
   assertEquals(emails.length, 2);
   assertEquals(linkByRecipient(emails), {
-    "current@example.com": "hash-for-current",
-    "new@example.com": "hash-for-new",
+    "current@example.test": "hash-for-current",
+    "new@example.test": "hash-for-new",
   });
   for (const { subject, html } of emails) {
     assertEquals(subject, "Approve your email change");
@@ -284,7 +283,7 @@ Deno.test("a secure email change writes to both addresses, each with its own lin
     assertStringIncludes(html, "Someone asked to change the email");
     assertStringIncludes(html, "Approve it only if you asked for this change");
     assertEquals(html.includes("You requested"), false);
-    assertStringIncludes(html, "new@example.com");
+    assertStringIncludes(html, "new@example.test");
   }
 });
 
@@ -294,7 +293,7 @@ Deno.test("without secure email change only the new address gets a link", async 
   );
   assertEquals(status, 200);
   assertEquals(emails.length, 1);
-  assertEquals(linkByRecipient(emails), { "new@example.com": "hash-single" });
+  assertEquals(linkByRecipient(emails), { "new@example.test": "hash-single" });
 });
 
 Deno.test("a secure change that fails for one address repeats only that one", async () => {
@@ -303,7 +302,7 @@ Deno.test("a secure change that fails for one address repeats only that one", as
   const secondFails = () =>
     ++attempts === 2
       ? Response.json(
-          { name: "application_error", message: "cannot reach new@example.com" },
+          { name: "application_error", message: "cannot reach new@example.test" },
           { status: 500 },
         )
       : Response.json({ id: "email_1" });
@@ -329,10 +328,9 @@ Deno.test("a secure change that fails for one address repeats only that one", as
 });
 
 const codeEmail = (action: string, token: string, tokenHash = `hash-${crypto.randomUUID()}`) => ({
-  user: { email: "sarah@example.com" },
+  user: { email: "sarah@example.test" },
   email_data: {
     email_action_type: action,
-    site_url: "http://x",
     token,
     token_hash: tokenHash,
   },
@@ -371,7 +369,7 @@ Deno.test("a sign-up without a token to protect returns 400", async () => {
 
 Deno.test("a sign-up email carries our code, and never the digits of Supabase Auth", async () => {
   const { emails, codeRequests } = await deliver(codeEmail("signup", "9517304286", "own-code"));
-  assertEquals(codeRequests, [{ p_email: "sarah@example.com", p_token_hash: "own-code" }]);
+  assertEquals(codeRequests, [{ p_email: "sarah@example.test", p_token_hash: "own-code" }]);
   assertStringIncludes(emails[0].text, "384206");
   assertEquals(JSON.stringify(emails).includes("9517304286"), false);
 });
@@ -399,38 +397,61 @@ Deno.test("a code that could not be stored sends nothing and is recorded", async
   assertEquals(errors.length, 1);
 });
 
-const passwordChanged = (email: string, confirmedMinutesAgo: number) => ({
-  user: {
-    email,
-    email_confirmed_at: new Date(Date.now() - confirmedMinutesAgo * 60_000).toISOString(),
-  },
+const passwordChanged = (email: string) => ({
+  user: { id: crypto.randomUUID(), email },
   email_data: {
     token_hash: "",
     email_action_type: "password_changed_notification",
-    site_url: "http://x",
   },
 });
 
 Deno.test("after a password change the person gets the notice, without a link", async () => {
-  const { status, emails } = await deliver(passwordChanged("changed@example.com", 61));
+  const { status, emails } = await deliver(passwordChanged("changed@example.test"));
   assertEquals(status, 200);
   assertEquals(
     emails.map(({ to, subject }) => [to, subject]),
-    [[["changed@example.com"], "Your password was changed"]],
+    [[["changed@example.test"], "Your password was changed"]],
   );
   assertEquals(emails[0].html.includes("token_hash"), false);
 });
 
-Deno.test("a second password change right after the first is told too", async () => {
-  const change = passwordChanged("twice@example.com", 61);
-  assertEquals((await deliver(change)).emails.length, 1);
-  assertEquals((await deliver(change)).emails.length, 1);
+const repeatedChanges = {
+  password: passwordChanged("twice@example.test"),
+  email: JSON.parse(emailChangedPayload("twice@example.test")),
+};
+for (const [what, change] of Object.entries(repeatedChanges)) {
+  Deno.test(`a second ${what} change right after the first is told too`, async () => {
+    assertEquals((await deliver(change)).emails.length, 1);
+    assertEquals((await deliver(change)).emails.length, 1);
+  });
+
+  Deno.test(`the same ${what} change delivered twice is told once`, async () => {
+    const id = `msg_same_${what}`;
+    assertEquals((await deliver(change, {}, id)).emails.length, 1);
+    assertEquals((await deliver(change, {}, id)).emails.length, 0);
+  });
+}
+
+const whenLoginAnswers = (answer: () => Response) => ({
+  "/rest/v1/rpc/is_awaiting_first_password": answer,
 });
 
 Deno.test("the password chosen while signing up sends no notice", async () => {
-  const { status, emails } = await deliver(passwordChanged("new@example.com", 1));
+  const { status, emails } = await deliver(
+    passwordChanged("new@example.test"),
+    whenLoginAnswers(() => Response.json(true)),
+  );
   assertEquals(status, 200);
   assertEquals(emails, []);
+});
+
+Deno.test("a password change is told even when the login cannot be read", async () => {
+  const { emails, errors } = await deliver(
+    passwordChanged("unknown@example.test"),
+    whenLoginAnswers(() => Response.json({ message: "down" }, { status: 400 })),
+  );
+  assertEquals(emails.length, 1);
+  assertEquals(errors.length, 1);
 });
 
 for (const action of ["phone_changed_notification", "mfa_factor_enrolled_notification"]) {
@@ -438,8 +459,8 @@ for (const action of ["phone_changed_notification", "mfa_factor_enrolled_notific
     let answer: Awaited<ReturnType<typeof deliver>> | undefined;
     const logged = await captureConsole(async () => {
       answer = await deliver({
-        user: { email: "sarah@example.com" },
-        email_data: { email_action_type: action, token_hash: "", site_url: "http://x" },
+        user: { email: "sarah@example.test" },
+        email_data: { email_action_type: action, token_hash: "" },
       });
     });
     assertEquals(answer?.status, 422);
@@ -448,18 +469,28 @@ for (const action of ["phone_changed_notification", "mfa_factor_enrolled_notific
   });
 }
 
-Deno.test("a crash while sending is recorded, without the address", async () => {
-  const { status, errors } = await deliver(
-    {
-      user: { email: "sarah@example.com" },
-      email_data: { token_hash: "th-crash", email_action_type: "recovery", site_url: "not a url" },
-    },
-    { "/rest/v1/rpc/get_public_app_settings": () => Response.json([]) },
-  );
-  assertEquals(status, 500);
-  assertEquals(errors.length, 1);
-  assertEquals(errors[0].p_context.action, "recovery");
-  assertEquals(JSON.stringify(errors).includes("example.com"), false);
+Deno.test("a missing site address is recorded, without the address of the person", async () => {
+  Deno.env.delete("NEXT_PUBLIC_SITE_URL");
+  try {
+    const { status, errors, emails } = await deliver(
+      {
+        user: { email: "sarah@example.test" },
+        email_data: {
+          token_hash: "th-crash",
+          email_action_type: "recovery",
+          site_url: "http://auth-api.test",
+        },
+      },
+      { "/rest/v1/rpc/get_public_app_settings": () => Response.json([]) },
+    );
+    assertEquals(status, 500);
+    assertEquals(emails, []);
+    assertEquals(errors.length, 1);
+    assertEquals(errors[0].p_context.action, "recovery");
+    assertEquals(JSON.stringify(errors).includes("example.test"), false);
+  } finally {
+    Deno.env.set("NEXT_PUBLIC_SITE_URL", "http://x");
+  }
 });
 
 const refusedPayloads = {

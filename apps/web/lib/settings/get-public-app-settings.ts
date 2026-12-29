@@ -3,27 +3,24 @@ import "server-only";
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { createAnonServerClient } from "@/lib/supabase/anon";
-import { AUTH_MAGIC_LINK_KEY, parseBooleanSetting } from "@/lib/settings/flags";
+import { APP_NAME_KEY, AUTH_MAGIC_LINK_KEY, parseBooleanSetting } from "@/lib/settings/flags";
 import { logError } from "@/lib/logging";
 import { AppError, toAppError } from "@repo/db/errors";
 import { readForServerPage } from "@repo/hooks";
 import type { Database } from "@repo/types";
-import { toPublicIdOutput, type PublicIdOutput } from "@repo/utils";
 
 export const PUBLIC_APP_SETTINGS_TAG = "public-app-settings";
 
-export type PublicAppSetting =
+type PublicAppSetting =
   Database["public"]["Functions"]["get_public_app_settings"]["Returns"][number];
 
 export interface PublicAppSettings {
   appName: string;
   supportEmail: string;
   magicLinkEnabled: boolean;
-  publicIdOutput: PublicIdOutput;
-  raw: PublicAppSetting[];
 }
 
-const FALLBACK_SUPPORT_EMAIL = "support@example.com";
+const FALLBACK_SUPPORT_EMAIL = "support@example.test";
 export const FALLBACK_APP_NAME = "Pareto";
 
 const SECONDS_BETWEEN_FAILED_READS = 10;
@@ -74,14 +71,12 @@ function textSetting(settings: PublicAppSetting[], key: string): string | undefi
 }
 
 export const getPublicAppSettings = cache(async (): Promise<PublicAppSettings> => {
-  const raw = await fetchPublicAppSettings().catch(renderDefaultsUntilTheNextRead);
-  const appName = textSetting(raw, "app_name") ?? FALLBACK_APP_NAME;
-  const supportEmail = textSetting(raw, "support_email") ?? FALLBACK_SUPPORT_EMAIL;
+  const settings = await fetchPublicAppSettings().catch(renderDefaultsUntilTheNextRead);
+  const appName = textSetting(settings, APP_NAME_KEY) ?? FALLBACK_APP_NAME;
+  const supportEmail = textSetting(settings, "support_email") ?? FALLBACK_SUPPORT_EMAIL;
   const magicLinkEnabled = parseBooleanSetting(
-    raw.find((s) => s.key === AUTH_MAGIC_LINK_KEY)?.value,
+    settings.find((s) => s.key === AUTH_MAGIC_LINK_KEY)?.value,
   );
 
-  const publicIdOutput = toPublicIdOutput(raw.find((s) => s.key === "public_id_output")?.value);
-
-  return { appName, supportEmail, magicLinkEnabled, publicIdOutput, raw };
+  return { appName, supportEmail, magicLinkEnabled };
 });

@@ -1,27 +1,16 @@
 import { z } from "zod/v4";
-import type { ParetoClient } from "@repo/db/types";
+import type { DbClient } from "@repo/db/types";
 import { parseReply } from "@repo/db/parse-reply";
 import { getPublicStorageUrl, STORAGE_BUCKETS } from "@repo/db/storage";
-import { APP_ROLES, type AppRole, type ThemePreference, type UserProfile } from "@repo/types/auth";
+import { APP_ROLES, type UserProfile } from "@repo/types/auth";
 
-import { profileKeys } from "../query-keys/profile";
 import { CACHE_TIERS } from "../query-config";
 import { liveQueryOptions } from "../reads/live-query";
 
-interface Profile {
-  id: string;
-  email: string;
-  firstName: string | null;
-  lastName: string | null;
-  avatarUrl: string | null;
-  timezone: string | null;
-  themePreference: ThemePreference;
-  appRole: AppRole;
-  isActive: boolean;
-  deactivatedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
+export const profileKeys = {
+  mine: () => ["profile", "mine"] as const,
+  change: (change: "update" | "theme") => [...profileKeys.mine(), change] as const,
+};
 
 export const profileSchema: z.ZodType<UserProfile> = z.object({
   id: z.string(),
@@ -29,16 +18,13 @@ export const profileSchema: z.ZodType<UserProfile> = z.object({
   first_name: z.string().nullable(),
   last_name: z.string().nullable(),
   avatar_url: z.string().nullable(),
-  timezone: z.string().nullable(),
   theme_preference: z.enum(["light", "dark", "system"]).catch("light"),
   app_role: z.enum(APP_ROLES),
   is_active: z.boolean(),
-  deactivated_at: z.string().nullable(),
-  created_at: z.string(),
   updated_at: z.string(),
 });
 
-export function toProfile(raw: UserProfile, supabase: ParetoClient): Profile {
+export function toProfile(raw: UserProfile, supabase: DbClient) {
   return {
     id: raw.id,
     email: raw.email,
@@ -47,17 +33,16 @@ export function toProfile(raw: UserProfile, supabase: ParetoClient): Profile {
     avatarUrl: raw.avatar_url
       ? getPublicStorageUrl(supabase, STORAGE_BUCKETS.AVATARS, raw.avatar_url, raw.updated_at)
       : null,
-    timezone: raw.timezone,
     themePreference: raw.theme_preference,
     appRole: raw.app_role,
     isActive: raw.is_active,
-    deactivatedAt: raw.deactivated_at,
-    createdAt: raw.created_at,
     updatedAt: raw.updated_at,
   };
 }
 
-export function profileQueryOptions(client: ParetoClient) {
+export type Profile = ReturnType<typeof toProfile>;
+
+export function profileQueryOptions(client: DbClient) {
   return liveQueryOptions(client, {
     read: "get_my_profile",
     queryKey: profileKeys.mine(),
@@ -66,5 +51,3 @@ export function profileQueryOptions(client: ParetoClient) {
       reply ? toProfile(parseReply(profileSchema, reply, "get_my_profile"), client) : null,
   });
 }
-
-export type { Profile };

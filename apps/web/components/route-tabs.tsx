@@ -3,7 +3,7 @@
 import { useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useHorizontalOverflow } from "@/hooks/use-horizontal-overflow";
+import { useHorizontalOverflow } from "@/lib/hooks/use-horizontal-overflow";
 
 interface RouteTabsProps<Tab extends string> {
   "aria-label": string;
@@ -21,7 +21,7 @@ export function RouteTabs<Tab extends string>({
   children,
 }: RouteTabsProps<Tab>) {
   const tabsListRef = useRef<HTMLDivElement>(null);
-  const hasOverflow = useHorizontalOverflow(tabsListRef, true);
+  const hasOverflow = useHorizontalOverflow(tabsListRef);
 
   return (
     <Tabs value={activeTab} activationMode="manual" className="w-full min-w-0 gap-6">

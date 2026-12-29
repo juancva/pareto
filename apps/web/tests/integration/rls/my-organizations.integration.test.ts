@@ -1,25 +1,16 @@
-// @vitest-environment node
-
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { runSqlLocally } from "@/tests/utils/run-sql";
 import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
-const SUPABASE_URL = suiteAddress("SUPABASE_URL");
-
-const newClient = (key: string | undefined) =>
-  createClient(SUPABASE_URL, key || "unset", {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
 
 describe.skipIf(!RUN)("the organizations of a person (integration)", () => {
-  const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const service = serviceClient();
   const people: Record<string, TestPerson> = {};
   const organizationIds: string[] = [];
   let shared: string;
@@ -92,6 +83,7 @@ describe.skipIf(!RUN)("the organizations of a person (integration)", () => {
       id: first,
       public_id: expect.stringMatching(/^org_/),
       name: `A first one ${first}`,
+      updated_at: expect.any(String),
       org_role: "admin",
     });
     expect(list).toContainEqual(
@@ -204,7 +196,6 @@ describe.skipIf(!RUN)("the organizations of a person (integration)", () => {
   it.each([
     ["a new name", { first_name: "Benedict" }],
     ["a new photo", { avatar_url: "ben/photo.webp" }],
-    ["a new time zone", { timezone: "America/Bogota" }],
   ])("tells the colleagues of a person, and nobody else, about %s", async (_change, values) => {
     const save = () => service.from("profiles").update(values).eq("id", idOf("ben"));
     expect(await toldBy(save)).toEqual(["ana", "ben"]);

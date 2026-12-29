@@ -5,18 +5,9 @@
   "scripts": {
     "typecheck": "tsc --noEmit"
   },
-  "peerDependencies": {
-    "@supabase/supabase-js": ">=2.0.0"
-  },
-  "peerDependenciesMeta": {
-    "@supabase/supabase-js": {
-      "optional": false
-    }
-  },
   "exports": {
     ".": "./src/index.ts",
     "./database": "./src/database.types.ts",
-    "./auth": "./src/auth.ts",
-    "./logging": "./src/logging.ts"
+    "./auth": "./src/auth.ts"
   }
 }

@@ -76,7 +76,7 @@ export function InviteDialog({ organization, onClose }: InviteDialogProps) {
         <DialogHeader>
           <DialogTitle>Invite a person</DialogTitle>
           <DialogDescription className="wrap-anywhere">
-            They get an email with a link to join {organization.name}. It works for 7 days.
+            They get an email with a link to join {organization.name}. It expires in 7 days.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -86,7 +86,7 @@ export function InviteDialog({ organization, onClose }: InviteDialogProps) {
             className="flex flex-col gap-4"
             noValidate
           >
-            <EmailField control={form.control} />
+            <EmailField control={form.control} readOnly={isSubmitting} />
             <RoleField
               control={form.control}
               roles={rolesManagedBy(organization.orgRole)}
@@ -114,7 +114,12 @@ export function InviteDialog({ organization, onClose }: InviteDialogProps) {
   );
 }
 
-function EmailField({ control }: { control: Control<InvitePersonValues> }) {
+interface EmailFieldProps {
+  control: Control<InvitePersonValues>;
+  readOnly: boolean;
+}
+
+function EmailField({ control, readOnly }: EmailFieldProps) {
   return (
     <FormField
       control={control}
@@ -127,6 +132,7 @@ function EmailField({ control }: { control: Control<InvitePersonValues> }) {
               type="email"
               autoComplete="off"
               aria-required="true"
+              readOnly={readOnly}
               className="min-h-11"
               {...field}
             />

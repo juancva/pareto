@@ -1,12 +1,22 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { SecurityTabSkeleton } from "@/components/account/account-skeletons";
 import { ChangeEmailDialog } from "@/components/account/change-email-dialog";
 import { ChangePasswordDialog } from "@/components/account/change-password-dialog";
+import { LoadedProfile } from "@/components/account/loaded-profile";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-export function SecuritySettings({ email }: { email: string }) {
+export function SecuritySettings() {
+  return (
+    <LoadedProfile skeleton={<SecurityTabSkeleton />}>
+      {({ email }) => <Credentials email={email} />}
+    </LoadedProfile>
+  );
+}
+
+function Credentials({ email }: { email: string }) {
   const [openDialog, setOpenDialog] = useState<"password" | "email" | null>(null);
 
   return (
@@ -76,6 +86,7 @@ function CredentialHeader({
           size="sm"
           onClick={onChange}
           aria-haspopup="dialog"
+          aria-label={`Change ${title.toLowerCase()}`}
           data-testid={triggerTestId}
         >
           Change

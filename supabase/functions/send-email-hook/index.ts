@@ -37,16 +37,15 @@ const dedupStore = new Map<string, number>();
 
 type SendEmailHookPayload = {
   user: {
+    id: string | undefined;
     email: string;
     new_email: string | undefined;
-    email_confirmed_at: string | undefined;
   };
   email_data: {
     token: string | undefined;
     token_hash: string;
     redirect_to: string | undefined;
     email_action_type: EmailAction;
-    site_url: string | undefined;
     token_hash_new: string | undefined;
     old_email: string | undefined;
   };
@@ -66,7 +65,6 @@ type EmailPlan = {
 
 const EMAIL_CHANGED_NOTICE = "email_changed_notification";
 const PASSWORD_CHANGED_NOTICE = "password_changed_notification";
-const SIGN_UP_WINDOW_MS = 60 * 60 * 1000;
 const CODE_ACTIONS = ["signup", "reauthentication"] as const;
 
 type CodeAction = (typeof CODE_ACTIONS)[number];
@@ -126,16 +124,15 @@ function validatePayload(
     ok: true,
     payload: {
       user: {
+        id: textOrNothing(user.id),
         email: user.email,
         new_email: textOrNothing(user.new_email),
-        email_confirmed_at: textOrNothing(user.email_confirmed_at),
       },
       email_data: {
         token: textOrNothing(emailData.token),
         token_hash: textOrNothing(emailData.token_hash) ?? "",
         redirect_to: textOrNothing(emailData.redirect_to),
         email_action_type: action,
-        site_url: textOrNothing(emailData.site_url),
         token_hash_new: textOrNothing(emailData.token_hash_new),
         old_email: textOrNothing(emailData.old_email),
       },
@@ -172,11 +169,14 @@ function selectTemplate(
   }
 }
 
-function planEmailChangedNotice({ user, email_data }: SendEmailHookPayload): EmailPlan {
+function planEmailChangedNotice(
+  { user, email_data }: SendEmailHookPayload,
+  deliveryId: string,
+): EmailPlan {
   const oldEmail = email_data.old_email ?? "";
   return {
     recipient: oldEmail,
-    dedupKey: `${oldEmail}:${user.email}:${EMAIL_CHANGED_NOTICE}`,
+    dedupKey: deliveryId,
     compose: ({ appName, logoUrl, supportEmail }) => ({
       subject: "Your email address was changed",
       element: React.createElement(EmailChangedEmail, {
@@ -189,15 +189,19 @@ function planEmailChangedNotice({ user, email_data }: SendEmailHookPayload): Ema
   };
 }
 
-function isFinishingSignUp({ user, email_data }: SendEmailHookPayload): boolean {
+async function isFirstPassword({ user, email_data }: SendEmailHookPayload): Promise<boolean> {
   if (email_data.email_action_type !== PASSWORD_CHANGED_NOTICE) return false;
-  return Date.now() - Date.parse(user.email_confirmed_at ?? "") < SIGN_UP_WINDOW_MS;
+  const { data: isFirst, error } = await admin.rpc("is_awaiting_first_password", {
+    p_subject: user.id ?? "",
+  });
+  if (error) trackError("could not tell a first password from a change", { error: error.message });
+  return isFirst === true;
 }
 
-function planPasswordChangedNotice({ user }: SendEmailHookPayload): EmailPlan {
+function planPasswordChangedNotice({ user }: SendEmailHookPayload, deliveryId: string): EmailPlan {
   return {
     recipient: user.email,
-    dedupKey: crypto.randomUUID(),
+    dedupKey: deliveryId,
     compose: ({ appName, logoUrl, supportEmail }) => ({
       subject: "Your password was changed",
       element: React.createElement(PasswordChangedEmail, {
@@ -252,8 +256,7 @@ function planLinkEmail(
     recipient,
     dedupKey: `${tokenHash}:${actionType}`,
     compose: ({ appName, logoUrl, supportEmail }) => {
-      // GoTrue's site_url points at its own API, not at the web app that serves /confirm.
-      const siteUrl = Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? email_data.site_url ?? "";
+      const siteUrl = Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? "";
       const actionUrl = buildActionUrl(actionType, tokenHash, siteUrl, email_data.redirect_to);
       return selectTemplate(
         actionType,
@@ -279,14 +282,14 @@ function planEmailChange(payload: SendEmailHookPayload): EmailPlan[] {
     : [toNewAddress];
 }
 
-function planEmails(payload: SendEmailHookPayload): EmailPlan[] {
+function planEmails(payload: SendEmailHookPayload, deliveryId: string): EmailPlan[] {
   const { user, email_data } = payload;
   const action = email_data.email_action_type;
   switch (action) {
     case EMAIL_CHANGED_NOTICE:
-      return [planEmailChangedNotice(payload)];
+      return [planEmailChangedNotice(payload, deliveryId)];
     case PASSWORD_CHANGED_NOTICE:
-      return [planPasswordChangedNotice(payload)];
+      return [planPasswordChangedNotice(payload, deliveryId)];
     case "signup":
       return [planSignUpEmail(payload)];
     case "reauthentication":
@@ -316,7 +319,6 @@ async function sendPlanned(plan: EmailPlan, action: string, brand: Brand): Promi
     });
     return false;
   }
-  // Record only after a confirmed send, or a failed send blocks GoTrue's retry.
   recordSent(dedupStore, plan.dedupKey, Date.now());
   logger.info(SOURCE, "email sent", { action });
   return true;
@@ -338,10 +340,11 @@ export async function handler(req: Request): Promise<Response> {
   const rawBody = capped.raw;
 
   const secret = Deno.env.get("SEND_EMAIL_HOOK_SECRET") ?? "";
+  const deliveryId = req.headers.get("webhook-id");
   const verification = await verifyStandardWebhook(
     rawBody,
     {
-      id: req.headers.get("webhook-id"),
+      id: deliveryId,
       timestamp: req.headers.get("webhook-timestamp"),
       signature: req.headers.get("webhook-signature"),
     },
@@ -367,14 +370,14 @@ export async function handler(req: Request): Promise<Response> {
   }
   const action = validated.payload.email_data.email_action_type;
 
-  if (isFinishingSignUp(validated.payload)) {
+  if (await isFirstPassword(validated.payload)) {
     logger.info(SOURCE, "no notice for the password of a new account", { action });
     return jsonResponse(200, {});
   }
 
   const now = Date.now();
   if (dedupStore.size > 256) pruneExpired(dedupStore, now, DEDUP_TTL_MS);
-  const pending = planEmails(validated.payload).filter(
+  const pending = planEmails(validated.payload, deliveryId ?? "").filter(
     ({ dedupKey }) => !shouldSuppress(dedupStore, dedupKey, now, DEDUP_TTL_MS),
   );
   if (pending.length === 0) {

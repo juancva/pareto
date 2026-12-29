@@ -2,60 +2,35 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { FileText } from "lucide-react";
 import { HtmlRenderer } from "@/components/html-renderer";
-import { LastUpdatedCaption } from "@/components/last-updated-caption";
+import { LocalDate } from "@/components/viewer-time";
 import { getLegalPage } from "@/lib/legal/get-legal-page";
-
-const VALID_SLUGS = ["terms", "privacy"] as const;
-type LegalSlug = (typeof VALID_SLUGS)[number];
-
-const SLUG_META: Record<LegalSlug, { title: string; description: string }> = {
-  terms: {
-    title: "Terms of Service",
-    description: "Terms of service for using this application.",
-  },
-  privacy: {
-    title: "Privacy Policy",
-    description: "Learn how we collect, use, and protect your personal data.",
-  },
-};
-
-function isValidSlug(slug: string): slug is LegalSlug {
-  return (VALID_SLUGS as readonly string[]).includes(slug);
-}
-
-export async function generateStaticParams() {
-  return VALID_SLUGS.map((slug) => ({ slug }));
-}
+import { findLegalSlug, LEGAL_PAGES, legalPath } from "@/lib/legal/legal-pages";
 
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
-  const { slug } = await params;
-  if (!isValidSlug(slug)) return {};
-  const meta = SLUG_META[slug];
+  const slug = findLegalSlug((await params).slug);
+  if (!slug) return {};
+  const { title, publicDescription } = LEGAL_PAGES[slug];
   return {
-    title: meta.title,
-    description: meta.description,
-    alternates: { canonical: `/legal/${slug}` },
-    openGraph: {
-      title: meta.title,
-      description: meta.description,
-    },
+    title,
+    description: publicDescription,
+    alternates: { canonical: legalPath(slug) },
   };
 }
 
 export default async function LegalPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
-  if (!isValidSlug(slug)) notFound();
+  const slug = findLegalSlug((await params).slug);
+  if (!slug) notFound();
 
   const page = await getLegalPage(slug);
 
   if (!page) {
     return (
       <>
-        <h1>{SLUG_META[slug].title}</h1>
+        <h1>{LEGAL_PAGES[slug].title}</h1>
         <div className="border-border bg-muted/30 mt-6 flex flex-col items-center gap-3 rounded-lg border border-dashed px-6 py-16 text-center">
           <div className="bg-muted text-muted-foreground flex size-12 items-center justify-center rounded-full">
             <FileText className="size-6" aria-hidden="true" />
@@ -72,15 +47,9 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
   return (
     <>
       <h1>{page.title}</h1>
-      <LastUpdatedCaption
-        updatedAt={page.updatedAt}
-        showBy={false}
-        layout="public"
-        mode="absolute"
-        absolutePreset="dateLong"
-        showIcon={false}
-        className="text-sm"
-      />
+      <p className="text-muted-foreground text-sm">
+        Last updated: <LocalDate iso={page.updatedAt} />
+      </p>
       <HtmlRenderer html={page.contentHtml} className="mt-6" />
     </>
   );

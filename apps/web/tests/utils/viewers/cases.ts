@@ -44,7 +44,9 @@ const id = (name: string) => `probe.id('${name}')`;
 const invitationCode = (name: string) => `code of ${name}`;
 
 export const READ_CALLS: Record<string, readonly string[]> = {
-  find_my_organization: ["north", "south"].map((name) => `find_my_organization(${id(name)})`),
+  find_my_organization: ["north", "south"].map(
+    (name) => `find_my_organization(probe.public_id('${name}'))`,
+  ),
   get_admin_audit_logs: ["get_admin_audit_logs(p_page_size => 100, p_date_from => now())"],
   get_admin_users: ["get_admin_users(p_page_size => 100, p_search => 'viewer-')"],
   get_all_legal_pages: ["get_all_legal_pages()"],
@@ -55,7 +57,6 @@ export const READ_CALLS: Record<string, readonly string[]> = {
   ),
   get_my_organizations: ["get_my_organizations()"],
   get_my_profile: ["get_my_profile()"],
-  get_notification_flags: ["get_notification_flags()"],
   get_organization_invitations: ["north", "south"].map(
     (name) => `get_organization_invitations(${id(name)})`,
   ),
@@ -83,7 +84,7 @@ const PROFILE_CASES: ViewerCase[] = [
     steps: [
       {
         as: "member",
-        do: "select public.update_my_profile(p_first_name => 'Zed')",
+        do: "select public.update_my_profile(now(), p_first_name => 'Zed')",
         hears: { profiles: ["owner", ...SOUTH, ...ADMINS] },
       },
     ],
@@ -127,12 +128,12 @@ const PROFILE_CASES: ViewerCase[] = [
     steps: [
       {
         as: "service",
-        do: setProfile("orgAdmin", "email = 'viewer-z@example.com'"),
+        do: setProfile("orgAdmin", "email = 'viewer-z@example.test'"),
         hears: { profiles: [...SOUTH, "invited", ...ADMINS] },
       },
       {
         as: "service",
-        do: setProfile("southOwner", "email = 'viewer-y@example.com'"),
+        do: setProfile("southOwner", "email = 'viewer-y@example.test'"),
         hears: { profiles: [...SOUTH, ...BOTH_INVITED, ...ADMINS] },
       },
     ],
@@ -288,7 +289,7 @@ const MEMBERSHIP_CASES: ViewerCase[] = [
     steps: [
       {
         as: "southOwner",
-        do: `select public.update_member_role(${id("southMember")}, 'admin', ${id("south")})`,
+        do: `select public.update_member_role(${id("southMember")}, 'admin', ${id("south")}, 'member')`,
         hears: { organization_members: SOUTH, audit_logs: ADMINS },
       },
     ],
@@ -366,8 +367,8 @@ const ORGANIZATION_CASES: ViewerCase[] = [
     steps: [
       {
         as: "southOwner",
-        do: `select public.update_organization_name(${id("south")}, 'Zed')`,
-        hears: { organizations: [...SOUTH, ...BOTH_INVITED] },
+        do: `select public.update_organization_name(${id("south")}, 'Zed', now())`,
+        hears: { organizations: [...SOUTH, ...BOTH_INVITED], audit_logs: ADMINS },
       },
     ],
   },
@@ -419,7 +420,7 @@ const ORGANIZATION_CASES: ViewerCase[] = [
     steps: [
       {
         as: "orgAdmin",
-        do: `select public.invite_to_organization(${id("south")}, 'viewer-outsider@example.com', 'member')`,
+        do: `select public.invite_to_organization(${id("south")}, 'viewer-outsider@example.test', 'member')`,
         hears: { organization_invitations: [...SOUTH_MANAGERS, "outsider"], audit_logs: ADMINS },
       },
     ],
@@ -466,7 +467,7 @@ const APP_CASES: ViewerCase[] = [
     steps: [
       {
         as: "admin",
-        do: `select public.upsert_app_setting('viewer_private', '"b"', p_expected_updated_at => now())`,
+        do: `select public.update_app_setting('viewer_private', '"b"', now())`,
         hears: { app_settings: ADMINS, audit_logs: ADMINS },
       },
       {
@@ -491,7 +492,7 @@ const APP_CASES: ViewerCase[] = [
     steps: [
       {
         as: "service",
-        do: `insert into public.app_settings (key, value) values ('email_viewer_new', 'true')`,
+        do: `insert into public.app_settings (key, value, value_type) values ('email_viewer_new', 'true', 'boolean')`,
         hears: { app_settings: ADMINS },
       },
       {

@@ -4,20 +4,19 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ERROR_TEXT, errorText } from "@repo/db/errors";
 import { organizationKeys, useMyOrganizations, type MyOrganization } from "@repo/hooks";
-import { findNamed, type PublicIdSelector } from "@repo/utils";
 
 import { ErrorState } from "@/components/error-state";
 import { OrganizationNotice } from "@/components/organizations/organization-notice";
 import { rememberLastOrganization } from "@/lib/organizations/last-visited";
 
 interface OrganizationGateProps {
-  selector: PublicIdSelector;
+  publicId: string;
   children: React.ReactNode;
 }
 
-export function OrganizationGate({ selector, children }: OrganizationGateProps) {
+export function OrganizationGate({ publicId, children }: OrganizationGateProps) {
   const { data: organizations, error, isFetching, isPaused, refetch } = useMyOrganizations();
-  const current = findNamed(organizations, selector);
+  const current = organizations?.find((mine) => mine.publicId === publicId);
   const isMember = current !== undefined;
   const [lastSeen, setLastSeen] = useState<MyOrganization>();
   if (current && current !== lastSeen) setLastSeen(current);
@@ -28,19 +27,16 @@ export function OrganizationGate({ selector, children }: OrganizationGateProps) 
   if (!isRefused && !isMember && !isFetching && !readFailed) setIsRefused(true);
 
   if (isMember) return children;
-  if (!isRefused && isFetching) return null;
-  if (!isRefused && readFailed) {
-    return <CouldNotRead error={error} onRetry={() => refetch()} />;
-  }
-
-  return <Refusal lastSeen={lastSeen} next={organizations?.[0]} />;
+  if (isRefused) return <Refusal lastSeen={lastSeen} next={organizations?.[0]} />;
+  if (isFetching) return null;
+  return <CouldNotRead error={error} onRetry={() => refetch()} />;
 }
 
 function useRememberVisit(organization: MyOrganization | undefined) {
-  const id = organization?.id;
+  const publicId = organization?.publicId;
   useEffect(() => {
-    if (id) rememberLastOrganization(id);
-  }, [id]);
+    if (publicId) rememberLastOrganization(publicId);
+  }, [publicId]);
 }
 
 function CouldNotRead({ error, onRetry }: { error: Error | null; onRetry: () => void }) {

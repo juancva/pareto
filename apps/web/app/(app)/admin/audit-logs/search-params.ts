@@ -1,32 +1,29 @@
-import { parseAsString, parseAsInteger, type inferParserType } from "nuqs/server";
-import { ADMIN_AUDIT_LOGS_DEFAULT_PAGE_SIZE, type AuditLogParams } from "@repo/hooks";
-
-import { parsePublicId } from "@repo/utils";
+import { parseAsIsoDateTime, parseAsStringLiteral, type inferParserType } from "nuqs/server";
+import type { AuditLogParams } from "@repo/hooks";
+import { AUDIT_ACTION_OPTIONS, ENTITY_TYPE_OPTIONS } from "@/lib/audit/types";
+import { parseAsPageSize } from "@/lib/data-table/page-size";
 
 export const adminAuditLogsSearchParams = {
-  search: parseAsString,
-  "user-id": parseAsString,
-  action: parseAsString,
-  "entity-type": parseAsString,
-  "date-from": parseAsString,
-  "date-to": parseAsString,
-  "page-size": parseAsInteger.withDefault(ADMIN_AUDIT_LOGS_DEFAULT_PAGE_SIZE),
+  action: parseAsStringLiteral(AUDIT_ACTION_OPTIONS.map(({ value }) => value)),
+  "entity-type": parseAsStringLiteral(ENTITY_TYPE_OPTIONS.map(({ value }) => value)),
+  "date-from": parseAsIsoDateTime,
+  "date-to": parseAsIsoDateTime,
+  "page-size": parseAsPageSize,
 };
 
 type AdminAuditLogsUrlState = inferParserType<typeof adminAuditLogsSearchParams>;
 
-export function toAdminAuditLogsParams(state: AdminAuditLogsUrlState): AuditLogParams | null {
-  const user = parsePublicId("user", state["user-id"] ?? "");
-  if (state["user-id"] !== null && !user) return null;
+export function toAdminAuditLogsParams(
+  state: AdminAuditLogsUrlState,
+  search: string | null,
+): AuditLogParams {
   return {
     cursor: null,
     pageSize: state["page-size"],
-    search: state.search,
-    userId: user?.id ?? null,
-    userPublicId: user?.publicId ?? null,
+    search,
     action: state.action,
     entityType: state["entity-type"],
-    dateFrom: state["date-from"],
-    dateTo: state["date-to"],
+    dateFrom: state["date-from"]?.toISOString() ?? null,
+    dateTo: state["date-to"]?.toISOString() ?? null,
   };
 }

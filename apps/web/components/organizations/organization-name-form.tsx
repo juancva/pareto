@@ -2,9 +2,10 @@
 
 import { useState, type SyntheticEvent } from "react";
 import { errorText } from "@repo/db/errors";
-import { useServerSyncedField, type MyOrganization } from "@repo/hooks";
+import { isConflict, useEditVersion, useServerSyncedField, type MyOrganization } from "@repo/hooks";
 import { organizationNameSchema } from "@repo/validators";
 
+import { ConflictDialog } from "@/components/conflict-dialog";
 import { FormAlert } from "@/components/form-alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,13 +14,11 @@ import { toast } from "@/components/ui/sonner";
 import { useRenameOrganization } from "@/lib/hooks/use-manage-organization";
 
 export function OrganizationNameForm({ organization }: { organization: MyOrganization }) {
-  const name = useServerSyncedField(organization.name, "");
-  const rename = useRenameOrganization(organization.id, (saved) => {
-    name.setValue(saved);
-    name.resetDirty();
-    toast.success("Organization renamed");
-  });
+  const name = useServerSyncedField(organization.name);
+  const rename = useRenameOrganization(organization.id);
+  const { version } = useEditVersion(organization.updatedAt, name.isDirty);
   const [refusal, setRefusal] = useState<string>();
+  const [conflictOpen, setConflictOpen] = useState(false);
 
   const save = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -29,7 +28,16 @@ export function OrganizationNameForm({ organization }: { organization: MyOrganiz
       document.getElementById("organization-name")?.focus();
       return;
     }
-    rename.mutate(parsed.data);
+    rename.mutate(
+      { name: parsed.data, expectedUpdatedAt: version },
+      {
+        onSuccess: () => {
+          name.loadLatest();
+          toast.success("Organization renamed");
+        },
+        onError: (error) => setConflictOpen(isConflict(error)),
+      },
+    );
   };
 
   return (
@@ -58,7 +66,15 @@ export function OrganizationNameForm({ organization }: { organization: MyOrganiz
       >
         {refusal}
       </p>
-      <FormAlert message={rename.error && errorText(rename.error)} />
+      <FormAlert
+        message={rename.error && !isConflict(rename.error) ? errorText(rename.error) : null}
+      />
+      <ConflictDialog
+        title="Someone else renamed the organization"
+        open={conflictOpen}
+        onOpenChange={setConflictOpen}
+        onLoadLatest={name.loadLatest}
+      />
     </form>
   );
 }

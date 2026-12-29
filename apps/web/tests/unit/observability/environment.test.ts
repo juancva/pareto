@@ -1,55 +1,47 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { mockEnv } = vi.hoisted(() => ({
-  mockEnv: { NEXT_PUBLIC_OBSERVABILITY_ENABLED: undefined as boolean | undefined },
+vi.mock("@/lib/env", () => ({
+  env: {
+    get NEXT_PUBLIC_SITE_URL() {
+      return process.env.NEXT_PUBLIC_SITE_URL;
+    },
+    get NEXT_PUBLIC_OBSERVABILITY_ENABLED() {
+      return process.env.NEXT_PUBLIC_OBSERVABILITY_ENABLED === "true";
+    },
+  },
 }));
 
-vi.mock("@/lib/env", () => ({ env: mockEnv }));
+afterEach(() => vi.unstubAllGlobals());
+afterEach(() => vi.unstubAllEnvs());
 
-import { getEnvironment, isObservabilityEnabled } from "@/lib/observability/environment";
+const LOCAL = ["http://localhost:3000", "http://127.0.0.1:3000"];
+const HOSTED = "https://app.example.com";
 
-afterEach(() => {
-  mockEnv.NEXT_PUBLIC_OBSERVABILITY_ENABLED = undefined;
-});
+async function open(where: "browser" | "server", address: string, vercelEnv = "") {
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("VERCEL_ENV", vercelEnv);
+  vi.stubEnv("NEXT_PUBLIC_SITE_URL", where === "server" ? address : HOSTED);
+  vi.stubGlobal("window", where === "browser" ? { location: new URL(address) } : undefined);
+  vi.resetModules();
+  return import("@/lib/observability/environment");
+}
 
-describe("getEnvironment (jsdom client context — hostname is localhost)", () => {
-  it("returns 'development' when hostname is localhost", () => {
-    expect(getEnvironment()).toBe("development");
-  });
-
-  it("returns 'development' when hostname is 127.0.0.1", () => {
-    Object.defineProperty(window, "location", {
-      value: { hostname: "127.0.0.1" },
-      writable: true,
-      configurable: true,
-    });
-    expect(getEnvironment()).toBe("development");
-    Object.defineProperty(window, "location", {
-      value: { hostname: "localhost" },
-      writable: true,
-      configurable: true,
-    });
-  });
-
-  it("returns a valid ObsEnvironment type", () => {
-    const result = getEnvironment();
-    expect(["development", "preview", "production"]).toContain(result);
-  });
-});
-
-describe("isObservabilityEnabled", () => {
-  it("returns false in development when opt-in env var is undefined", () => {
-    mockEnv.NEXT_PUBLIC_OBSERVABILITY_ENABLED = undefined;
-    expect(isObservabilityEnabled()).toBe(false);
-  });
-
-  it("returns true in development when opt-in env var is explicitly true", () => {
-    mockEnv.NEXT_PUBLIC_OBSERVABILITY_ENABLED = true;
+describe.each(["browser", "server"] as const)("the environment that the %s reports", (where) => {
+  it.each([
+    ["preview", "preview"],
+    ["production", "production"],
+    ["", "production"],
+  ])("of a hosted build with VERCEL_ENV=%j is %s", async (vercelEnv, expected) => {
+    const { getEnvironment, isObservabilityEnabled } = await open(where, HOSTED, vercelEnv);
+    expect(getEnvironment()).toBe(expected);
     expect(isObservabilityEnabled()).toBe(true);
   });
 
-  it("returns false in development when opt-in env var is false", () => {
-    mockEnv.NEXT_PUBLIC_OBSERVABILITY_ENABLED = false;
+  it.each(LOCAL)("is development for a production build on %s, silent until asked", async (url) => {
+    const { getEnvironment, isObservabilityEnabled } = await open(where, url);
+    expect(getEnvironment()).toBe("development");
     expect(isObservabilityEnabled()).toBe(false);
+    vi.stubEnv("NEXT_PUBLIC_OBSERVABILITY_ENABLED", "true");
+    expect(isObservabilityEnabled()).toBe(true);
   });
 });

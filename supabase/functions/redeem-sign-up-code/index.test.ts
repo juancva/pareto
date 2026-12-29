@@ -11,7 +11,7 @@ import { answerWithStubbedLogs, withStubbedFetch } from "../_shared/stub-fetch.t
 const { handler } = await import("./index.ts");
 
 const REDEEM = "/rest/v1/rpc/redeem_sign_up_code";
-const ATTEMPT = { email: "ana@example.com", code: "384206" };
+const ATTEMPT = { email: "ana@example.test", code: "384206" };
 const post = (body: string, query = "", headers: HeadersInit = {}) =>
   new Request(`http://localhost/redeem-sign-up-code${query}`, { method: "POST", headers, body });
 

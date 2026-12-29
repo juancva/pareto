@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { User } from "@supabase/supabase-js";
 import {
   open,
@@ -11,40 +11,22 @@ import {
 } from "./helpers/agent-browser";
 import { consentsOf, publishedVersions } from "./helpers/legal-consent";
 import { countRecordedSignups } from "./helpers/recorded-signups";
-import { createAdminClient } from "./helpers/supabase-admin";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient } from "@/tests/utils/suite-clients";
 
-const RUN = requireSuiteEnv("E2E");
+const RUN = requireSuiteEnv("E2E") && process.env.E2E_CONFIRMATIONS !== "1";
 const APP_URL = suiteAddress("APP_URL");
 
 const E2E_TEST_TIMEOUT_MS = 90_000;
 
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-async function assertAppReachable(): Promise<void> {
-  try {
-    const res = await fetch(APP_URL, { method: "HEAD" });
-    if (!res.ok && res.status !== 405) {
-      throw new Error(`HEAD ${APP_URL} returned ${res.status}`);
-    }
-  } catch (err) {
-    throw new Error(
-      `Dev server not reachable at ${APP_URL}. Run \`pnpm dev\` and retry.\n` +
-        `Underlying error: ${(err as Error).message}`,
-    );
-  }
-}
-
 describe.skipIf(!RUN)("Signup direct-entry E2E (zero-friction default)", () => {
   let createdUserId: string | null = null;
 
-  const adminClient = createAdminClient();
-
-  beforeAll(async () => {
-    await assertAppReachable();
-  });
+  const adminClient = serviceClient();
 
   beforeEach(() => {
     createdUserId = null;
@@ -61,7 +43,7 @@ describe.skipIf(!RUN)("Signup direct-entry E2E (zero-friction default)", () => {
   it(
     "signs up, lands on dashboard immediately, fires the welcome email and records the consent",
     async () => {
-      const email = `direct-e2e-${RUN_ID}@example.com`;
+      const email = `direct-e2e-${RUN_ID}@example.test`;
       const password = "Password123!";
 
       await open(`${APP_URL}/sign-up`);

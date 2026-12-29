@@ -1,127 +1,40 @@
 // @vitest-environment node
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { ADMIN_ROUTES, PORTAL_ROUTES } from "@/lib/routes";
-import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
+import { describe, expect, it, vi } from "vitest";
+import { resolveDestination } from "@/lib/auth/resolve-destination";
 
-const { mockResolveRedirectByRole } = vi.hoisted(() => ({
-  mockResolveRedirectByRole: vi.fn(),
-}));
-
-vi.mock("@/lib/auth/redirect-by-role", () => ({
-  resolveRedirectByRole: mockResolveRedirectByRole,
-}));
-
-import { resolveDestination, getAppRoleClaim } from "@/lib/auth/resolve-destination";
-
-const DEFAULT = DEFAULT_AUTHENTICATED_ROUTE;
-
-function makeSupabase(claim?: string | null, rpcResult?: unknown) {
-  return {
-    auth: {
-      getClaims: vi
-        .fn()
-        .mockResolvedValue(
-          claim === undefined
-            ? { data: { claims: {} } }
-            : { data: { claims: { app_role: claim } } },
-        ),
-    },
-    rpc: vi.fn().mockResolvedValue(rpcResult),
-  } as never;
-}
-
-beforeEach(() => {
-  vi.clearAllMocks();
-});
+const withClaims = (getClaims: () => Promise<unknown>) => ({ auth: { getClaims } }) as never;
+const withRole = (app_role?: string) =>
+  withClaims(async () => ({ data: { claims: { app_role } }, error: null }));
 
 describe("resolveDestination", () => {
-  describe("claim present (zero round-trip)", () => {
-    it("routes an admin claim to the admin dashboard", async () => {
-      const result = await resolveDestination({
-        role: "admin",
-        returnUrl: DEFAULT,
-        supabase: makeSupabase(),
-      });
-      expect(result).toBe(ADMIN_ROUTES.dashboard);
-      expect(mockResolveRedirectByRole).not.toHaveBeenCalled();
-    });
-
-    it("routes a standard claim to the default route", async () => {
-      const result = await resolveDestination({
-        role: "standard",
-        returnUrl: DEFAULT,
-        supabase: makeSupabase(),
-      });
-      expect(result).toBe(DEFAULT);
-      expect(mockResolveRedirectByRole).not.toHaveBeenCalled();
-    });
+  it.each([
+    ["an admin", withRole("admin"), "/admin/dashboard"],
+    ["a standard user", withRole("standard"), "/portal"],
+    ["a token without a role", withRole(), "/portal"],
+    ["no session", withClaims(async () => ({ data: null, error: null })), "/portal"],
+  ])("sends %s to their home and reports nothing", async (_who, supabase, home) => {
+    const report = vi.fn();
+    expect(await resolveDestination(supabase, null, report)).toBe(home);
+    expect(report).not.toHaveBeenCalled();
   });
 
-  describe("claim absent → DB fallback (optimization, not dependency)", () => {
-    it("falls back to resolveRedirectByRole and resolves admin from the DB", async () => {
-      mockResolveRedirectByRole.mockResolvedValue(ADMIN_ROUTES.dashboard);
-      const supabase = makeSupabase();
-
-      const result = await resolveDestination({ role: null, returnUrl: DEFAULT, supabase });
-
-      expect(result).toBe(ADMIN_ROUTES.dashboard);
-      expect(mockResolveRedirectByRole).toHaveBeenCalledWith(supabase, DEFAULT);
-    });
-
-    it("falls back and resolves the default route for a non-admin DB profile", async () => {
-      mockResolveRedirectByRole.mockResolvedValue(DEFAULT);
-
-      const result = await resolveDestination({
-        role: undefined,
-        returnUrl: DEFAULT,
-        supabase: makeSupabase(),
-      });
-
-      expect(result).toBe(DEFAULT);
-      expect(mockResolveRedirectByRole).toHaveBeenCalledOnce();
-    });
+  const outage = new Error("network");
+  it.each([
+    ["is refused", async () => ({ data: null, error: outage })],
+    ["throws", () => Promise.reject(outage)],
+  ])("falls back to the portal and reports once when the read %s", async (_how, getClaims) => {
+    const report = vi.fn();
+    expect(await resolveDestination(withClaims(getClaims), null, report)).toBe("/portal");
+    expect(report).toHaveBeenCalledExactlyOnceWith(outage);
   });
 
-  describe("explicit non-default return-url wins over role", () => {
-    it("respects an explicit return-url even for an admin claim", async () => {
-      const result = await resolveDestination({
-        role: "admin",
-        returnUrl: PORTAL_ROUTES.account,
-        supabase: makeSupabase(),
-      });
-      expect(result).toBe(PORTAL_ROUTES.account);
-      expect(mockResolveRedirectByRole).not.toHaveBeenCalled();
-    });
-
-    it("respects an explicit return-url without a DB round-trip when the claim is absent", async () => {
-      const result = await resolveDestination({
-        role: null,
-        returnUrl: "/account",
-        supabase: makeSupabase(),
-      });
-      expect(result).toBe("/account");
-      expect(mockResolveRedirectByRole).not.toHaveBeenCalled();
-    });
-  });
-});
-
-describe("getAppRoleClaim", () => {
-  it("returns the app_role claim when present", async () => {
-    const role = await getAppRoleClaim(makeSupabase("admin"));
-    expect(role).toBe("admin");
-  });
-
-  it("returns null when the claim is absent", async () => {
-    const role = await getAppRoleClaim(makeSupabase());
-    expect(role).toBeNull();
-  });
-
-  it("returns null when getClaims throws", async () => {
-    const supabase = {
-      auth: { getClaims: vi.fn().mockRejectedValue(new Error("network")) },
-    } as never;
-    const role = await getAppRoleClaim(supabase);
-    expect(role).toBeNull();
-  });
+  it.each(["/portal", "/portal/account"])(
+    "respects %s when it was asked for, without reading the token",
+    async (page) => {
+      const getClaims = vi.fn();
+      expect(await resolveDestination(withClaims(getClaims), page, vi.fn())).toBe(page);
+      expect(getClaims).not.toHaveBeenCalled();
+    },
+  );
 });

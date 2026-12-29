@@ -2,7 +2,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const LAST_EXEMPT_MIGRATION = "20261222060000";
 const MIGRATIONS_DIR = fileURLToPath(new URL("../supabase/migrations", import.meta.url));
 
 const DEFINITION =
@@ -23,11 +22,10 @@ export function findMissingMarkers(migrations) {
 
   for (const { name: file, sql } of migrations.toSorted((a, b) => (a.name < b.name ? -1 : 1))) {
     const lines = new Set(sql.split("\n").map((line) => line.trim()));
-    const isExempt = file.slice(0, LAST_EXEMPT_MIGRATION.length) <= LAST_EXEMPT_MIGRATION;
 
     for (const [key, name] of definedNames(sql)) {
       const marker = `-- replaces ${name} from ${newestDefinition.get(key)}`;
-      if (!isExempt && newestDefinition.has(key) && !lines.has(marker)) {
+      if (newestDefinition.has(key) && !lines.has(marker)) {
         missing.push({ file, marker });
       }
       newestDefinition.set(key, file);
@@ -60,5 +58,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     );
   }
   if (missing.length + future.length > 0) process.exit(1);
-  console.log("Every migration has a real date and names the source of what it redefines.");
+  console.log(
+    "No migration is dated in the future, and each one names the source of what it redefines.",
+  );
 }

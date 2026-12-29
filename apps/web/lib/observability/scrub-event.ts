@@ -13,24 +13,28 @@ const PERSONAL_QUERY_PARAMETERS = [
   "email",
   "next",
   "return-url",
-  "returnUrl",
 ];
 
-function scrubAddresses(text: string): string {
-  return scrubText(scrubUrls(text, EVENT_POLICY), EVENT_POLICY);
+const KEY_OF_A_SOURCE_MAP = "chunk_id";
+
+function scrubAddresses(text: string, policy = EVENT_POLICY): string {
+  return scrubText(scrubUrls(text, policy), policy);
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return Object.prototype.toString.call(value) === "[object Object]";
 }
 
-function scrubDeep<T>(value: T): T;
-function scrubDeep(value: unknown): unknown {
-  if (typeof value === "string") return scrubAddresses(value);
-  if (Array.isArray(value)) return value.map((item) => scrubDeep(item));
+function scrubDeep<T>(value: T, policy?: ScrubPolicy): T;
+function scrubDeep(value: unknown, policy?: ScrubPolicy): unknown {
+  if (typeof value === "string") return scrubAddresses(value, policy);
+  if (Array.isArray(value)) return value.map((item) => scrubDeep(item, policy));
   if (!isPlainObject(value)) return value;
   return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [scrubAddresses(key), scrubDeep(item)]),
+    Object.entries(value).map(([key, item]) => [
+      scrubAddresses(key, policy),
+      key === KEY_OF_A_SOURCE_MAP ? item : scrubDeep(item, policy),
+    ]),
   );
 }
 
@@ -38,9 +42,15 @@ export function scrubEvent(event: CaptureResult): CaptureResult {
   const isCompressedRecording = event.event === "$snapshot";
   if (isCompressedRecording) return event;
 
+  const properties = scrubDeep(event.properties);
   return {
     ...event,
-    properties: scrubDeep(event.properties),
+    properties: {
+      ...properties,
+      ...("$exception_list" in properties && {
+        $exception_list: scrubDeep(properties.$exception_list, POSTHOG_POLICY),
+      }),
+    },
     ...(event.$set && { $set: scrubDeep(event.$set) }),
     ...(event.$set_once && { $set_once: scrubDeep(event.$set_once) }),
   };
@@ -59,6 +69,7 @@ export function hidePersonInAttribute(name: string, value: string): string {
 
 export const PRIVATE_CAPTURE_OPTIONS = {
   before_send: scrubEvent,
+  capture_exceptions: true,
   mask_all_text: true,
   mask_all_element_attributes: true,
   session_recording: {

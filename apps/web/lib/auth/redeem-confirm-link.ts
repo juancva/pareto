@@ -1,9 +1,7 @@
 import { createClient } from "@repo/db";
 import type { AppErrorCode } from "@repo/db/errors";
 import type { ConfirmLink } from "@/lib/auth/confirm-link";
-import { getAppRoleClaim, resolveDestination } from "@/lib/auth/resolve-destination";
-import { unwrapAction } from "@/lib/actions/types";
-import { closeOtherSessions } from "@/lib/auth/server-actions";
+import { resolveDestination } from "@/lib/auth/resolve-destination";
 import { sendSignupConsent } from "@/lib/auth/send-signup-consent";
 import { reportFailure, reportHiddenFailure } from "@/lib/errors/report-failure";
 
@@ -27,19 +25,19 @@ export async function redeemConfirmLink(
   }
 
   if (type === "recovery") {
-    const sep = next.includes("?") ? "&" : "?";
-    return { destination: `${next}${sep}recovery=1` };
+    const page = next ?? "/update-password";
+    const sep = page.includes("?") ? "&" : "?";
+    return { destination: `${page}${sep}recovery=${data.user?.id ?? ""}` };
   }
   if (type === "email_change") {
     if (!data.session) return { otherAddressPending: true };
-    await closeOtherSessions()
-      .then(unwrapAction)
-      .catch((stayedOpen: unknown) =>
-        reportHiddenFailure("confirm-link.other-sessions", stayedOpen),
-      );
+    const { error: stayedOpen } = await supabase.auth.signOut({ scope: "others" });
+    if (stayedOpen) reportHiddenFailure("confirm-link.other-sessions", stayedOpen);
   }
   if (type === "invite") await sendSignupConsent(shownVersions);
 
-  const role = await getAppRoleClaim(supabase);
-  return { destination: await resolveDestination({ role, returnUrl: next, supabase }) };
+  const destination = await resolveDestination(supabase, next, (error) =>
+    reportHiddenFailure("confirm-link.destination", error),
+  );
+  return { destination };
 }

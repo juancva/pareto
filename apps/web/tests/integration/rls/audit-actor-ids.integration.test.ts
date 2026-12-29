@@ -1,24 +1,16 @@
-// @vitest-environment node
-
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
+import { publicIdOf } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
-const NAMES = ["admin", "standard", "revoked", "inactive", "actor", "decoy", "erased"] as const;
-const REFUSED = { code: "UID01", ids: undefined };
-
-const newClient = (key: string | undefined) =>
-  createClient(suiteAddress("SUPABASE_URL"), key || "unset", {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+const NAMES = ["admin", "standard", "revoked", "inactive", "actor", "other", "erased"] as const;
 
 describe.skipIf(!RUN)("the audit history of one person, found by ID (integration)", () => {
-  const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const service = serviceClient();
   const action = `actor-ids.${randomUUID()}`;
   const people = {} as Record<(typeof NAMES)[number], TestPerson>;
   const publicIds = {} as Record<(typeof NAMES)[number], string>;
@@ -43,15 +35,8 @@ describe.skipIf(!RUN)("the audit history of one person, found by ID (integration
 
   beforeAll(async () => {
     for (const name of NAMES) people[name] = await createSignedInPerson(service, `audit-${name}`);
-    const { data } = await service
-      .from("profiles")
-      .select("id, public_id")
-      .in(
-        "id",
-        NAMES.map((name) => people[name].id),
-      );
     for (const name of NAMES) {
-      publicIds[name] = data?.find(({ id }) => id === people[name].id)?.public_id;
+      publicIds[name] = await publicIdOf(service, "profiles", people[name].id);
     }
     for (const name of ["admin", "revoked", "inactive"] as const) {
       await updateProfile(name, { app_role: "admin" });
@@ -61,10 +46,9 @@ describe.skipIf(!RUN)("the audit history of one person, found by ID (integration
       is_active: false,
       deactivated_at: new Date().toISOString(),
     });
-    await updateProfile("decoy", { first_name: people.actor.id, last_name: publicIds.actor });
 
     entries.byActor = await record(people.actor.id, "one");
-    entries.aboutActor = await record(people.decoy.id, people.actor.id);
+    entries.aboutActor = await record(people.other.id, people.actor.id);
     entries.byErased = await record(people.erased.id, "three");
 
     await deleteTestColleagues(service, [people.erased.id]);
@@ -91,67 +75,45 @@ describe.skipIf(!RUN)("the audit history of one person, found by ID (integration
     return { code: error?.code, ids: data?.data.map(({ id }: { id: string }) => id), page: data };
   }
 
-  it("gives the history of that person alone, for each way to write the ID", async () => {
-    const { id } = people.actor;
-    for (const args of [
-      { p_user_public_id: publicIds.actor },
-      { p_user_id: id },
-      { p_search: publicIds.actor },
-      { p_search: `user_${id}` },
-      { p_search: ` ${publicIds.actor} ` },
-    ]) {
-      const { ids, page } = await find(args);
-      expect(ids).toEqual([entries.byActor]);
-      expect(page).toMatchObject({
-        total_count: 1,
-        data: [{ user_id: id, user_public_id: publicIds.actor }],
+  it("gives what that person did and what was done to them", async () => {
+    for (const p_search of [publicIds.actor, ` ${publicIds.actor} `]) {
+      const both = await find({ p_search });
+      expect(both.ids).toEqual([entries.aboutActor, entries.byActor]);
+      expect(both.page).toMatchObject({
+        total_count: 2,
+        data: [
+          { entity_type: "user", entity_id: publicIds.actor },
+          { user_id: people.actor.id, user_public_id: publicIds.actor },
+        ],
       });
     }
   });
 
-  it("finds a bare UUID also as the subject or the ID of an entry, never inside a name", async () => {
-    for (const uuid of [people.actor.id, people.actor.id.toUpperCase()]) {
-      const { ids, page } = await find({ p_search: uuid });
-      expect(ids).toEqual([entries.aboutActor, entries.byActor]);
-      expect(page.total_count).toBe(2);
-    }
-    expect((await find({ p_search: entries.byActor })).ids).toEqual([entries.byActor]);
-  });
-
-  it("answers the same for every ID that names nobody, and never with other entries", async () => {
-    const { actor, erased } = publicIds;
-    const unavailable = [
-      erased,
+  it("answers an empty list for every ID that names nobody, the UUID too", async () => {
+    const { actor } = publicIds;
+    const unknown = [
       "user_1111111111111111",
-      actor.slice(0, -1),
-      actor.toLowerCase(),
+      `${actor}1`,
       actor.replace("user_", "org_"),
-      `org_${people.actor.id}`,
-      `user_${people.actor.id.toUpperCase()}`,
+      people.actor.id,
     ];
-    for (const id of unavailable) {
-      expect(await find({ p_search: id })).toMatchObject(REFUSED);
-      expect(await find({ p_user_public_id: id })).toMatchObject(REFUSED);
+    for (const id of unknown) {
+      expect(await find({ p_search: id })).toMatchObject({ code: undefined, ids: [] });
     }
-    expect(await find({ p_user_public_id: people.actor.id })).toMatchObject(REFUSED);
-    expect(await find({ p_user_public_id: actor, p_user_id: people.actor.id })).toMatchObject({
-      code: "22023",
-    });
   });
 
-  it("keeps the history of an erased person under their UUID, and gives none to a new account of the same address", async () => {
-    const { id } = people.erased;
-    for (const args of [{ p_search: id }, { p_search: `user_${id}` }, { p_user_id: id }]) {
-      const { ids, page } = await find(args);
-      expect(ids).toEqual([entries.byErased]);
-      expect(page.data[0]).toMatchObject({
-        user_id: id,
-        user_public_id: null,
-        user_first_name: null,
-        user_email: null,
-      });
-    }
-    expect((await find({ p_user_id: returned.id })).ids).toEqual([]);
+  it("keeps the history of an erased person under their ID, and gives none to a new account of the same address", async () => {
+    const { ids, page } = await find({ p_search: publicIds.erased });
+    expect(ids).toEqual([entries.byErased]);
+    expect(page.data[0]).toMatchObject({
+      user_id: people.erased.id,
+      user_public_id: publicIds.erased,
+      user_first_name: null,
+      user_email: null,
+    });
+    const again = await publicIdOf(service, "profiles", returned.id);
+    expect(again).not.toBe(publicIds.erased);
+    expect((await find({ p_search: again })).ids).toEqual([]);
     expect((await find({ p_search: people.erased.email })).ids).toEqual([]);
   });
 
@@ -161,15 +123,12 @@ describe.skipIf(!RUN)("the audit history of one person, found by ID (integration
   });
 
   it("refuses everyone who is not an active App Admin before it looks at the ID", async () => {
-    const visitor = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+    const visitor = visitorClient();
     const { standard, revoked, inactive } = people;
     for (const client of [visitor, standard.client, revoked.client, inactive.client]) {
       for (const id of [publicIds.actor, publicIds.erased, "user_x"]) {
         expect((await find({ p_search: id }, client)).code).toBe("42501");
-        expect((await find({ p_user_public_id: id }, client)).code).toBe("42501");
       }
-      const { data } = await client.from("audit_logs").select("id").eq("action", action);
-      expect(data ?? []).toEqual([]);
     }
   });
 });

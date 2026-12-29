@@ -1,29 +1,21 @@
-// @vitest-environment node
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
-const SUPABASE_URL = suiteAddress("SUPABASE_URL");
 const SETTING_KEY = `audited_${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
-const FLAG_KEY = "email_welcome_enabled";
 const LONG_AGO = "2001-01-01T00:00:00Z";
 
-const newClient = (key: string | undefined) =>
-  createClient(SUPABASE_URL, key || "unset", {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
 describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
-  const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const service = serviceClient();
   let admin: SupabaseClient;
   let member: SupabaseClient;
   let adminId: string;
 
   async function signIn(email: string) {
-    const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+    const client = visitorClient();
     const { data, error } = await client.auth.signInWithPassword({
       email,
       password: "Password123!",
@@ -48,28 +40,45 @@ describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
     return (await auditRows(entityId)).filter(({ id }) => !before.has(id));
   }
 
-  const saveSetting = (client: SupabaseClient, args: Record<string, unknown> = {}) =>
-    client.rpc("upsert_app_setting", { p_key: SETTING_KEY, p_value: "Acme", ...args });
-  const saveFlag = (client: SupabaseClient, key = FLAG_KEY) =>
-    client.rpc("update_notification_flag", { p_key: key, p_value: true });
+  async function versionOf(key: string) {
+    const { data, error } = await service
+      .from("app_settings")
+      .select("updated_at")
+      .eq("key", key)
+      .single();
+    if (error) throw new Error(`setting lookup failed: ${error.message}`);
+    return data.updated_at;
+  }
+
+  const saveSetting = async (client: SupabaseClient, args: Record<string, unknown> = {}) =>
+    client.rpc("update_app_setting", {
+      p_key: SETTING_KEY,
+      p_value: "Acme",
+      p_expected_updated_at: await versionOf(SETTING_KEY),
+      ...args,
+    });
 
   beforeAll(async () => {
     const [signedAdmin, signedMember] = await Promise.all([
-      signIn("admin@example.com"),
-      signIn("member@example.com"),
+      signIn("admin@example.test"),
+      signIn("member@example.test"),
     ]);
     admin = signedAdmin.client;
     adminId = signedAdmin.userId;
     member = signedMember.client;
+    const { error } = await service
+      .from("app_settings")
+      .insert({ key: SETTING_KEY, value: "Original", is_public: true });
+    if (error) throw new Error(`setting fixture failed: ${error.message}`);
   });
 
   afterAll(async () => {
     await service.from("app_settings").delete().eq("key", SETTING_KEY);
   });
 
-  it("leaves one row when an admin saves a setting without the Server Action", async () => {
+  it("leaves one row, with both values, when an admin saves without the Server Action", async () => {
     const added = await rowsAddedBy(SETTING_KEY, async () => {
-      expect((await saveSetting(admin, { p_is_public: true })).error).toBeNull();
+      expect((await saveSetting(admin)).error).toBeNull();
     });
     expect(added).toEqual([
       {
@@ -78,40 +87,61 @@ describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
         action: "setting.updated",
         entity_type: "setting",
         entity_id: SETTING_KEY,
-        before_data: null,
-        after_data: { value: "Acme", isPublic: true },
+        before_data: { value: "Original" },
+        after_data: { value: "Acme" },
       },
     ]);
   });
 
-  it("leaves no row when the save of a setting is refused", async () => {
-    const { data: saved } = await service
-      .from("app_settings")
-      .select("updated_at")
-      .eq("key", SETTING_KEY)
-      .single();
+  it("changes nothing and leaves no row when the save is refused", async () => {
+    const before = await versionOf(SETTING_KEY);
     const added = await rowsAddedBy(SETTING_KEY, async () => {
-      const seen = { p_expected_updated_at: saved?.updated_at };
-      expect((await saveSetting(admin, seen)).error).toBeNull();
-    });
-    expect(added).toHaveLength(1);
-
-    const addedByRefusals = await rowsAddedBy(SETTING_KEY, async () => {
       expect((await saveSetting(member)).error?.code).toBe("42501");
-      expect((await saveSetting(admin, { p_value: 1 })).error?.code).toBe("22023");
+      for (const value of [1, true, null, { text: "Acme" }]) {
+        expect((await saveSetting(admin, { p_value: value })).error?.code).toBe("22023");
+      }
       expect((await saveSetting(admin, { p_expected_updated_at: LONG_AGO })).error?.code).toBe(
         "40001",
       );
-      expect((await saveSetting(admin)).error?.code).toBe("40001");
     });
-    expect(addedByRefusals).toEqual([]);
+    expect(added).toEqual([]);
+    expect(await versionOf(SETTING_KEY)).toBe(before);
+  });
+
+  it("takes no fraction or text for a whole number", async () => {
+    const key = `${SETTING_KEY}_limit`;
+    const limit = { key, value: 5, value_type: "integer" };
+    expect((await service.from("app_settings").insert(limit)).error).toBeNull();
+    try {
+      const save = async (p_value: unknown) =>
+        saveSetting(admin, { p_key: key, p_value, p_expected_updated_at: await versionOf(key) });
+      for (const value of [1.5, "5", true]) expect((await save(value)).error?.code).toBe("22023");
+      expect((await save(-6)).error).toBeNull();
+    } finally {
+      await service.from("app_settings").delete().eq("key", key);
+    }
+  });
+
+  it("creates no setting that a migration did not create", async () => {
+    const { error } = await saveSetting(admin, { p_key: `new_${SETTING_KEY}` });
+    expect(error?.code).toBe("P0002");
+  });
+
+  it.each(["", "   ", "x".repeat(101)])("refuses %j as the name of the app", async (name) => {
+    const seen = await versionOf("app_name");
+    const { error } = await saveSetting(admin, {
+      p_key: "app_name",
+      p_value: name,
+      p_expected_updated_at: seen,
+    });
+    expect(error?.code).toBe("22023");
+    expect(await versionOf("app_name")).toBe(seen);
   });
 
   it(
-    "tells open pages that a public setting was created, without naming it",
+    "tells open pages that a public setting changed, without naming it",
     { timeout: 30_000 },
     async () => {
-      const key = `announced_${SETTING_KEY}`;
       const listening: string[] = [];
       const received: unknown[] = [];
       const channel = admin
@@ -122,45 +152,14 @@ describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
 
       try {
         await vi.waitFor(() => expect(listening).toContain("ok"), { timeout: 15_000 });
-        expect((await saveSetting(admin, { p_key: key, p_is_public: true })).error).toBeNull();
+        expect((await saveSetting(admin)).error).toBeNull();
         await vi.waitFor(
           () => expect(received).toEqual([{ table: "app_settings", id: expect.any(String) }]),
           { timeout: 10_000 },
         );
       } finally {
         await admin.removeChannel(channel);
-        await service.from("app_settings").delete().eq("key", key);
       }
     },
   );
-
-  it("leaves one row when an admin switches a notification flag", async () => {
-    const added = await rowsAddedBy(FLAG_KEY, async () => {
-      expect((await saveFlag(admin)).error).toBeNull();
-    });
-    expect(added).toEqual([
-      {
-        id: expect.any(String),
-        user_id: adminId,
-        action: "setting.updated",
-        entity_type: "setting",
-        entity_id: FLAG_KEY,
-        before_data: null,
-        after_data: { value: true },
-      },
-    ]);
-  });
-
-  it("leaves no row when the switch of a flag is refused", async () => {
-    const added = await rowsAddedBy(FLAG_KEY, async () => {
-      expect((await saveFlag(member)).error?.code).toBe("42501");
-    });
-    expect(added).toEqual([]);
-
-    const unknownFlag = `unknown_${SETTING_KEY}`;
-    const addedForUnknown = await rowsAddedBy(unknownFlag, async () => {
-      expect((await saveFlag(admin, unknownFlag)).error?.code).toBe("22023");
-    });
-    expect(addedForUnknown).toEqual([]);
-  });
 });

@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
-function neverChanges() {
+export function neverChanges() {
   return () => undefined;
 }
 

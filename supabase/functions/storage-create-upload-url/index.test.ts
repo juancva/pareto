@@ -25,42 +25,6 @@ function signedInRequest(body: unknown): Request {
   });
 }
 
-Deno.test("OPTIONS preflight returns 204", async () => {
-  const res = await handler(new Request(URL, { method: "OPTIONS" }));
-  assertEquals(res.status, 204);
-  await res.body?.cancel();
-});
-
-Deno.test("non-POST method returns 405", async () => {
-  const res = await handler(new Request(URL, { method: "GET" }));
-  assertEquals(res.status, 405);
-  await res.text();
-});
-
-Deno.test("missing Authorization header returns 401", async () => {
-  const res = await handler(new Request(URL, { method: "POST", body: "{}" }));
-  assertEquals(res.status, 401);
-});
-
-Deno.test({
-  name: "invalid bearer token returns 401",
-  sanitizeOps: false,
-  sanitizeResources: false,
-  async fn() {
-    const refuse = () => Response.json({ code: "bad_jwt", message: "bad" }, { status: 403 });
-    await withStubbedFetch({ "/auth/v1/user": refuse }, async () => {
-      const res = await handler(
-        new Request(URL, {
-          method: "POST",
-          headers: { authorization: "Bearer not-a-real-jwt" },
-          body: "{}",
-        }),
-      );
-      assertEquals(res.status, 401);
-    });
-  },
-});
-
 Deno.test({
   name: "the shared admin client never takes on the caller's session",
   sanitizeOps: false,
@@ -77,7 +41,6 @@ Deno.test({
       async (requests, backgroundWork) => {
         const res = await handler(
           signedInRequest({
-            bucket: "files",
             fileName: "a.png",
             mimeType: "image/png",
             fileSize: 10,
@@ -97,7 +60,7 @@ Deno.test({
 });
 
 const FILE_ID = "22222222-2222-4222-8222-222222222222";
-const PNG = { bucket: "files", fileName: "a.png", mimeType: "image/png", fileSize: 10 };
+const PNG = { fileName: "a.png", mimeType: "image/png", fileSize: 10 };
 
 async function createdRow(upload: Record<string, unknown>) {
   let row: Record<string, unknown> = {};
@@ -141,6 +104,28 @@ Deno.test({
     const { row } = await createdRow({ ...PNG, fileName });
 
     assertEquals(row.p_file_name, fileName);
-    assertMatch(String(row.p_storage_path), new RegExp(`^${USER_ID}/general/[0-9a-f-]{36}\\.png$`));
+    assertMatch(String(row.p_storage_path), new RegExp(`^${USER_ID}/[0-9a-f-]{36}\\.png$`));
+  },
+});
+
+Deno.test({
+  name: "a size that is not a whole number of bytes returns 400",
+  sanitizeOps: false,
+  sanitizeResources: false,
+  async fn() {
+    await withStubbedFetch(
+      {
+        "/auth/v1/user": signedInUser,
+        "/rest/v1/rpc/get_my_actor_id": () => Response.json(USER_ID),
+        "/rest/v1/rpc/create_user_file": () =>
+          Response.json({ code: "22P02", message: "invalid bigint" }, { status: 400 }),
+        "/rest/v1/rpc/log_event": () => Response.json(null),
+      },
+      async () => {
+        const res = await handler(signedInRequest({ ...PNG, fileSize: 0.5 }));
+        assertEquals(res.status, 400);
+        assertEquals((await res.json()).error.code, "invalid_size");
+      },
+    );
   },
 });

@@ -2,17 +2,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AuthApiError } from "@supabase/supabase-js";
 
-const { mockSignIn, mockPush, address } = vi.hoisted(() => ({
+const { mockSignIn, mockPush, address, session } = vi.hoisted(() => ({
   mockSignIn: vi.fn(),
   mockPush: vi.fn(),
   address: { search: "" },
+  session: { role: "standard" },
 }));
 
 vi.mock("@repo/db", () => ({
   createClient: () => ({
     auth: {
       signInWithPassword: mockSignIn,
-      getClaims: async () => ({ data: { claims: { app_role: "user" } } }),
+      getClaims: async () => ({ data: { claims: { app_role: session.role } } }),
     },
   }),
 }));
@@ -29,11 +30,11 @@ import { reportError } from "@/lib/observability";
 
 function openLogin(search = "") {
   address.search = search;
-  render(<LoginForm shownVersions={null} />);
+  render(<LoginForm supportEmail="help@example.test" shownVersions={null} />);
 }
 
 function logIn() {
-  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "maria@example.com" } });
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "maria@example.test" } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "Str0ngPass!" } });
   fireEvent.click(screen.getByRole("button", { name: "Login" }));
 }
@@ -50,6 +51,7 @@ beforeEach(() => vi.clearAllMocks());
 describe("the reason in the address", () => {
   it("closes the session of a deactivated account before it asks for a different one", () => {
     openLogin("reason=deactivated");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Login");
     expect(screen.getByRole("link", { name: "Sign in with a different account" })).toHaveAttribute(
       "href",
       "/logout",
@@ -70,16 +72,20 @@ describe("the reason in the address", () => {
 
 describe("an accepted login", () => {
   it.each([
-    ["return-url=/portal/team", "/portal/team"],
-    ["return-url=https://evil.example", "/portal"],
-  ])("with %s opens %s", async (search, destination) => {
+    ["return-url=/portal/team", "standard", "/portal/team"],
+    ["return-url=https://evil.example", "standard", "/portal"],
+    ["return-url=https://evil.example", "admin", "/admin/dashboard"],
+    ["", "admin", "/admin/dashboard"],
+    ["return-url=/portal", "admin", "/portal"],
+  ])("with %j as %s opens %s", async (search, role, destination) => {
+    session.role = role;
     mockSignIn.mockResolvedValue({ error: null });
     openLogin(search);
     logIn();
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith(destination));
     expect(mockSignIn).toHaveBeenCalledExactlyOnceWith({
-      email: "maria@example.com",
+      email: "maria@example.test",
       password: "Str0ngPass!",
       options: { captchaToken: undefined },
     });
@@ -88,6 +94,13 @@ describe("an accepted login", () => {
 });
 
 describe("a refused login", () => {
+  it("announces the empty password", async () => {
+    openLogin();
+    fireEvent.click(screen.getByRole("button", { name: "Login" }));
+    const refusals = await screen.findAllByRole("alert");
+    expect(refusals.map(({ textContent }) => textContent)).toContain("Password is required");
+  });
+
   it("reports a banned account and still answers like a wrong password", async () => {
     const banned = new AuthApiError("User is banned", 400, "user_banned");
     expect(await logInRefusedWith(banned)).toHaveTextContent(ERROR_TEXT.invalid_credentials);

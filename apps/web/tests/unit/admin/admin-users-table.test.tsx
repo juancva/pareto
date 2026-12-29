@@ -1,7 +1,9 @@
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { NuqsTestingAdapter } from "nuqs/adapters/testing";
+import { useQueryStates } from "nuqs";
+import { NuqsTestingAdapter, type OnUrlUpdateFunction } from "nuqs/adapters/testing";
 
 const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
 
@@ -23,13 +25,17 @@ vi.mock("@repo/db", () => ({
 }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/admin/server-actions", () => ({ sendPasswordResetEmailAction: vi.fn() }));
-vi.mock("@/components/admin/edit-user-dialog", () => ({ EditUserDialog: () => null }));
+vi.mock("@/components/admin/edit-user-dialog", () => ({
+  EditUserDialog: ({ user }: { user: { firstName: string } | null }) =>
+    user && <input aria-label={`Name of ${user.firstName}`} />,
+}));
 vi.mock("@/components/admin/reset-password-dialog", () => ({ ResetPasswordDialog: () => null }));
 vi.mock("@/components/admin/user-status-dialog", () => ({ UserStatusDialog: () => null }));
-vi.mock("@/components/admin/user-row-actions", () => ({ UserRowActions: () => null }));
 
+import { adminUsersSearchParams } from "@/app/(app)/admin/users/search-params";
 import { AdminUsersTable } from "@/components/admin/admin-users-table";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ERROR_TEXT } from "@repo/db/errors";
 import { RAW_ADMIN_USER, rawUsersPage } from "../../utils/raw-admin-user";
 
 vi.stubGlobal(
@@ -51,6 +57,7 @@ window.matchMedia = vi.fn().mockReturnValue({
 const user = (first_name: string) => ({
   ...RAW_ADMIN_USER,
   id: first_name,
+  email: `${first_name}@example.test`,
   first_name,
   last_name: "Test",
 });
@@ -58,16 +65,29 @@ const user = (first_name: string) => ({
 const answer = (names: string[], total: number) =>
   rpc.mockResolvedValue(rawUsersPage(names.map(user), total));
 
-function open(searchParams = "") {
+const OFFLINE = { data: null, error: { code: "", message: "TypeError: Failed to fetch" } };
+
+let queryClient: QueryClient;
+const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();
+
+const readAgain = () => act(() => queryClient.invalidateQueries());
+
+function open(searchParams = "", beside: ReactNode = null) {
   render(
-    <NuqsTestingAdapter searchParams={searchParams} hasMemory>
-      <QueryClientProvider client={new QueryClient()}>
+    <NuqsTestingAdapter searchParams={searchParams} onUrlUpdate={onUrlUpdate} hasMemory>
+      <QueryClientProvider client={queryClient}>
         <TooltipProvider>
           <AdminUsersTable currentUserId="me" />
+          {beside}
         </TooltipProvider>
       </QueryClientProvider>
     </NuqsTestingAdapter>,
   );
+}
+
+function BackToPageFour() {
+  const [, setFilters] = useQueryStates(adminUsersSearchParams);
+  return <button onClick={() => void setFilters({ role: null, page: 4 })}>Back to page 4</button>;
 }
 
 const header = (name: string) => screen.getByRole("columnheader", { name });
@@ -76,8 +96,21 @@ const expectLastRequest = (args: object) =>
     expect(rpc).toHaveBeenLastCalledWith("get_admin_users", expect.objectContaining(args)),
   );
 
+const searchBox = () => screen.getByRole("textbox", { name: "Search users" });
+const searchFor = (value: string) => fireEvent.change(searchBox(), { target: { value } });
+
+const openMenuOf = async (name: string) =>
+  fireEvent.keyDown(
+    await screen.findByRole("button", { name: `Actions for ${name}@example.test` }),
+    {
+      key: "Enter",
+    },
+  );
+
 beforeEach(() => {
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   rpc.mockReset();
+  onUrlUpdate.mockReset();
   answer(["Zoe", "Ada"], 42);
 });
 
@@ -93,6 +126,13 @@ describe("AdminUsersTable", () => {
     expect(header("Role")).toHaveAttribute("aria-sort", "none");
     expect(header("Last login")).not.toHaveAttribute("aria-sort");
     expect(header("Last login")).toHaveClass("hidden", "lg:table-cell");
+  });
+
+  it("says beside the name, for a phone, that a user is deactivated", async () => {
+    rpc.mockResolvedValue(rawUsersPage([{ ...user("Ana"), is_active: false }, user("Leo")], 2));
+    open();
+    expect(await screen.findByRole("cell", { name: /Ana.*Deactivated/ })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: /Leo Test/ })).not.toHaveTextContent("Deactivated");
   });
 
   it("asks the server for the sort of the clicked header, from the first page", async () => {
@@ -113,15 +153,41 @@ describe("AdminUsersTable", () => {
     await expectLastRequest({ p_page, p_page_size: 10 });
   });
 
-  it("shows the search of the address in the box", async () => {
-    open("?search=zoe");
+  it("reads a damaged sort as the default one, in the request and in the header", async () => {
+    open("?sort-by=email&sort-dir=bad");
+    await expectLastRequest({ p_sort_by: "created_at", p_sort_dir: "desc" });
     await screen.findByText("Zoe Test");
-    expect(screen.getByRole("textbox", { name: "Search users" })).toHaveValue("zoe");
-    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
-    await waitFor(() =>
-      expect(screen.getByRole("textbox", { name: "Search users" })).toHaveValue(""),
-    );
+    expect(header("Joined")).toHaveAttribute("aria-sort", "descending");
   });
+
+  it("searches from the first page, and never writes the text in the address", async () => {
+    open("?page=2");
+    await screen.findByText("Zoe Test");
+    searchFor("zoe@example.test");
+    await expectLastRequest({ p_search: "zoe@example.test", p_page: 1 });
+    const searches = rpc.mock.calls.filter(([, args]) => args.p_search !== "");
+    expect(searches).toHaveLength(1);
+    expect(onUrlUpdate.mock.calls.map(([{ queryString }]) => queryString).join()).not.toContain(
+      "zoe",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(searchBox()).toHaveValue("");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull());
+  });
+
+  it.each(["zo", "zoe"])(
+    "forgets the text %s, not searched yet, with the filters",
+    async (text) => {
+      open("?role=admin");
+      await screen.findByText("Zoe Test");
+      searchFor(text);
+      fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+      expect(searchBox()).toHaveValue("");
+      await act(() => new Promise((resolve) => setTimeout(resolve, 350)));
+      expect(rpc.mock.calls.every(([, args]) => args.p_search === "")).toBe(true);
+    },
+  );
 
   it.each(["?role=owner", "?status=banned"])("ignores the unknown filter %s", async (address) => {
     open(address);
@@ -138,6 +204,29 @@ describe("AdminUsersTable", () => {
     await expectLastRequest({ p_page: 1, p_page_size: 20 });
   });
 
+  it.each(["0", "-3", "2147483648", "many"])(
+    "reads the impossible page %s as the first one",
+    async (page) => {
+      open(`?page=${page}`);
+      await expectLastRequest({ p_page: 1 });
+      expect(await screen.findByText("Showing 1 to 10 of 42 results")).toBeInTheDocument();
+    },
+  );
+
+  it("keeps the requested page while the rows of the previous filter show", async () => {
+    answer(["Zoe"], 1);
+    open("?role=admin", <BackToPageFour />);
+    await screen.findByText("Zoe Test");
+
+    const reply = Promise.withResolvers<unknown>();
+    rpc.mockReturnValue(reply.promise);
+    fireEvent.click(screen.getByRole("button", { name: "Back to page 4" }));
+    await screen.findByText("Loading results…");
+    await act(async () => reply.resolve(rawUsersPage([user("Eve")], 42)));
+    expect(await screen.findByText("Showing 31 to 40 of 42 results")).toBeInTheDocument();
+    expect(rpc.mock.lastCall?.[1]).toMatchObject({ p_page: 4 });
+  });
+
   it("goes to the last page when the URL asks for one that does not exist", async () => {
     open("?page=9");
     await expectLastRequest({ p_page: 5 });
@@ -152,5 +241,74 @@ describe("AdminUsersTable", () => {
     open(searchParams);
     expect(await screen.findByRole("cell", { name: text })).toHaveAttribute("colspan", "7");
     expect(screen.getByText("No results")).toBeInTheDocument();
+  });
+
+  it("keeps the rows and the text of an open dialog when a refresh fails, and offers to retry", async () => {
+    open();
+    await openMenuOf("Zoe");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Edit user" }));
+    fireEvent.change(await screen.findByLabelText("Name of Zoe"), { target: { value: "Zoey" } });
+
+    rpc.mockResolvedValue(OFFLINE);
+    await readAgain();
+    expect(await screen.findByText(/^Could not refresh/)).toHaveTextContent(ERROR_TEXT.network);
+    expect(screen.getByText("Zoe Test")).toBeInTheDocument();
+    expect(screen.getByLabelText("Name of Zoe")).toHaveValue("Zoey");
+
+    answer(["Zoe", "Eve"], 42);
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Eve Test")).toBeInTheDocument();
+    expect(screen.queryByText(/^Could not refresh/)).toBeNull();
+    expect(screen.getByLabelText("Name of Zoe")).toHaveValue("Zoey");
+  });
+
+  it("keeps the search in reach when the first load of a search fails", async () => {
+    rpc.mockResolvedValue(OFFLINE);
+    open("?role=admin");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the users");
+    answer(["Zoe"], 1);
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(await screen.findByText("Zoe Test")).toBeInTheDocument();
+  });
+
+  it("locks the previous rows and says so until the rows of the new search arrive", async () => {
+    open();
+    await screen.findByText("Zoe Test");
+    const rowsOf = (name: string) => screen.getByText(`${name} Test`).closest("tbody");
+    expect(rowsOf("Zoe")).not.toHaveAttribute("inert");
+
+    const reply = Promise.withResolvers<unknown>();
+    rpc.mockReturnValue(reply.promise);
+    fireEvent.click(screen.getByRole("button", { name: "Go to next page" }));
+    expect(await screen.findByText("Loading results…")).toHaveAttribute("role", "status");
+    expect(rowsOf("Zoe")).toHaveAttribute("inert");
+
+    await act(async () => reply.resolve(rawUsersPage([user("Eve")], 42)));
+    expect(await screen.findByText("Eve Test")).toBeInTheDocument();
+    expect(rowsOf("Eve")).not.toHaveAttribute("inert");
+    expect(screen.queryByText("Loading results…")).toBeNull();
+  });
+
+  it("keeps an open menu on its person when someone else appears above", async () => {
+    open();
+    await openMenuOf("Zoe");
+    await screen.findByRole("menu");
+    answer(["Eve", "Zoe", "Ada"], 43);
+    await readAgain();
+    await screen.findByText("Eve Test");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit user" }));
+    expect(await screen.findByLabelText("Name of Zoe")).toBeInTheDocument();
+  });
+
+  it("keeps the page size in reach when every row fits, and hides it when no size changes anything", async () => {
+    const everyRowFits = rawUsersPage([user("Zoe")], 42);
+    rpc.mockResolvedValue({ ...everyRowFits, data: { ...everyRowFits.data, total_pages: 1 } });
+    open("?page-size=50");
+    expect(await screen.findByRole("combobox", { name: "Rows per page" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Go to next page" })).toBeNull();
+    answer(["Zoe"], 10);
+    await readAgain();
+    await screen.findByText("Showing 1 to 10 of 10 results");
+    expect(screen.queryByRole("combobox", { name: "Rows per page" })).toBeNull();
   });
 });

@@ -2,9 +2,9 @@ import { createClient } from "@repo/db";
 import { callFunction } from "@repo/db/call-function";
 import { AppError, toAppError } from "@repo/db/errors";
 import { parseReply } from "@repo/db/parse-reply";
+import { STORAGE_BUCKETS } from "@repo/db/storage";
 import { z } from "zod/v4";
 import {
-  FILES_BUCKET,
   FILE_UPLOAD_MAX_SIZE_BYTES,
   FILE_UPLOAD_MIME_TYPES,
   UPLOAD_TIMEOUT_MIN_MS,
@@ -16,15 +16,13 @@ import { sendUpload } from "./_internal/send-upload";
 import { withUploadTimeout } from "./_internal/timeout";
 
 const BYTES_PER_MB = 1_048_576;
+const IMAGE_MAX_DIMENSION = 1920;
 
 const uploadTargetSchema = z.object({
   data: z.object({
     token: z.string().min(1),
     path: z.string().min(1),
-    fileId: z.union([
-      z.guid(),
-      z.templateLiteral(["file_", z.guid()]).refine((value) => value === value.toLowerCase()),
-    ]),
+    fileId: z.guid(),
   }),
 });
 
@@ -37,63 +35,54 @@ export interface FileUploadResult {
   path: string;
 }
 
-export interface UploadFileOptions {
-  entity: { type: string; id: string };
-  bucket?: "files" | "temp";
-  mime?: readonly string[];
-  maxSize?: number;
-  compressIfImage?: boolean;
-}
-
 function isImage(file: File): boolean {
   return file.type.startsWith("image/");
 }
 
-function assertAllowedType(file: File, allowedMime: readonly string[]): void {
-  if (!allowedMime.includes(file.type)) throw new AppError("file_type_unsupported");
+function assertAllowedType(file: File): void {
+  if (!FILE_UPLOAD_MIME_TYPES.includes(file.type)) throw new AppError("file_type_unsupported");
 }
 
-async function assertUploadable(
-  file: File,
-  allowedMime: readonly string[],
-  maxSize: number,
-): Promise<void> {
-  assertAllowedType(file, allowedMime);
+async function assertUploadable(file: File): Promise<void> {
+  assertAllowedType(file);
   if (file.size <= 0) throw new AppError("file_empty");
-  if (file.size > maxSize) {
+  if (file.size > FILE_UPLOAD_MAX_SIZE_BYTES) {
     throw new AppError("file_over_limit", {
-      values: { maxMb: Math.round(maxSize / BYTES_PER_MB) },
+      values: { maxMb: Math.round(FILE_UPLOAD_MAX_SIZE_BYTES / BYTES_PER_MB) },
     });
   }
   if (isImage(file)) await validateImageMagicBytes(file);
 }
 
+async function smallestVersionOf(image: File): Promise<File> {
+  const compressed = await compressImage(image, IMAGE_MAX_DIMENSION);
+  return compressed.size > image.size ? image : compressed;
+}
+
 const callStorageFunction = (name: string, body: Record<string, unknown>, timeoutMs: number) =>
-  withUploadTimeout(() => callFunction(name, body), timeoutMs);
+  withUploadTimeout((signal) => callFunction(name, body, signal), timeoutMs);
 
-export async function uploadFile(
-  file: File,
-  {
-    entity,
-    bucket = FILES_BUCKET,
-    mime = FILE_UPLOAD_MIME_TYPES,
-    maxSize = FILE_UPLOAD_MAX_SIZE_BYTES,
-    compressIfImage = true,
-  }: UploadFileOptions,
-): Promise<FileUploadResult> {
-  await assertUploadable(file, mime, maxSize);
+async function confirmUpload(fileId: string): Promise<void> {
+  const { error } = await withUploadTimeout(
+    async (signal) =>
+      createClient().rpc("confirm_user_file", { p_file_id: fileId }).abortSignal(signal),
+    UPLOAD_TIMEOUT_MIN_MS,
+  );
+  if (error) throw toAppError(error);
+}
 
-  const fileToUpload = compressIfImage && isImage(file) ? await compressImage(file) : file;
-  assertAllowedType(fileToUpload, mime);
+export async function uploadFile(file: File): Promise<FileUploadResult> {
+  await assertUploadable(file);
+
+  const fileToUpload = isImage(file) ? await smallestVersionOf(file) : file;
+  assertAllowedType(fileToUpload);
 
   const answer = await callStorageFunction(
     "storage-create-upload-url",
     {
-      bucket,
       fileName: file.name,
       mimeType: fileToUpload.type,
       fileSize: fileToUpload.size,
-      entityType: entity.type,
     },
     uploadTimeoutMs(fileToUpload.size),
   );
@@ -102,7 +91,7 @@ export async function uploadFile(
   await sendUpload(
     () =>
       createClient()
-        .storage.from(bucket)
+        .storage.from(STORAGE_BUCKETS.FILES)
         .uploadToSignedUrl(target.path, target.token, fileToUpload, {
           contentType: fileToUpload.type,
         }),
@@ -111,11 +100,7 @@ export async function uploadFile(
     throw toAppError(error);
   });
 
-  await callStorageFunction(
-    "storage-confirm-file",
-    { fileId: target.fileId, entityType: entity.type, entityId: entity.id },
-    UPLOAD_TIMEOUT_MIN_MS,
-  );
+  await confirmUpload(target.fileId);
   return { fileId: target.fileId, path: target.path };
 }
 

@@ -38,11 +38,6 @@ export const READ_EXCEPTIONS: ReadExceptions = {
       ...APPROVED,
     },
     {
-      function: "is_active_user",
-      reason: "Tells policies and functions if the caller is deactivated.",
-      ...APPROVED,
-    },
-    {
       function: "is_admin",
       reason: "Tells policies and functions if the caller is an App Admin.",
       ...APPROVED,

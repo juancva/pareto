@@ -1,20 +1,22 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useIsMutating } from "@tanstack/react-query";
 import { useTheme } from "next-themes";
-import { useProfile } from "@repo/hooks";
+import { profileKeys, useProfile } from "@repo/hooks";
+import type { ThemePreference } from "@repo/types/auth";
 
 export function ThemeSync() {
   const { setTheme } = useTheme();
-  const { data: profile } = useProfile();
-  const synced = useRef(false);
+  const saved = useProfile().data?.themePreference;
+  const isSavingAChoice = useIsMutating({ mutationKey: profileKeys.change("theme") }) > 0;
+  const seen = useRef<ThemePreference>(undefined);
 
   useEffect(() => {
-    if (synced.current) return;
-    if (!profile?.themePreference) return;
-    setTheme(profile.themePreference);
-    synced.current = true;
-  }, [profile?.themePreference, setTheme]);
+    if (!saved || saved === seen.current) return;
+    seen.current = saved;
+    if (!isSavingAChoice) setTheme(saved);
+  }, [saved, isSavingAChoice, setTheme]);
 
   return null;
 }

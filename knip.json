@@ -1,7 +1,11 @@
 {
   "workspaces": {
     ".": {
-      "entry": ["scripts/*.mts", "supabase/functions/*/index.ts", "supabase/functions/**/*test.ts"],
+      "entry": [
+        "scripts/*.mts",
+        "supabase/functions/*/index.ts",
+        "supabase/functions/**/*.test.ts"
+      ],
       "project": [
         "scripts/*.mts",
         "supabase/functions/**/*.{ts,tsx}",
@@ -22,7 +26,7 @@
         "tests/integration/global-setup.ts"
       ],
       "project": ["**/*.{ts,tsx}!"],
-      "ignore": ["components/ui/*", "**/*.d.ts"],
+      "ignore": ["components/ui/*"],
       "ignoreDependencies": ["tailwindcss", "tw-animate-css", "@tailwindcss/typography", "shadcn"]
     },
     "packages/*": {

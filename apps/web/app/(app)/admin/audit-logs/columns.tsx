@@ -2,48 +2,17 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import { ChevronRight } from "lucide-react";
-import { usePublicIdOutput } from "@/components/providers/public-id-output-provider";
-import { UserAvatar } from "@/components/user-avatar";
+import { AuditActor } from "@/components/admin/audit-log/audit-actor";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import type { AuditLogEntry } from "@repo/hooks";
-import { describeAuditActor } from "@/lib/admin/utils";
+import { auditActionLabel, entityTypeLabel } from "@/lib/audit/types";
 import { LocalDateTime } from "@/components/viewer-time";
-
-function getActionLabel(action: string): string {
-  return action.split(".").at(-1) ?? action;
-}
-
-function ActorCell({ entry }: { entry: AuditLogEntry }) {
-  const output = usePublicIdOutput();
-  if (!entry.userId) {
-    return <span className="text-muted-foreground text-sm italic">System</span>;
-  }
-  const { name, detail } = describeAuditActor(entry, output);
-  return (
-    <div className="flex min-w-0 items-center gap-3">
-      <UserAvatar
-        src={entry.userAvatarUrl}
-        firstName={entry.userFirstName ?? undefined}
-        lastName={entry.userLastName ?? undefined}
-        email={entry.userEmail ?? undefined}
-        size="sm"
-        className="shrink-0"
-      />
-      <div className="flex min-w-0 flex-col">
-        <span className="truncate text-sm font-medium">{name}</span>
-        <span className="text-muted-foreground truncate text-xs">{detail}</span>
-      </div>
-    </div>
-  );
-}
 
 export const columns: ColumnDef<AuditLogEntry>[] = [
   {
     id: "timestamp",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Timestamp" />,
-    accessorKey: "createdAt",
+    header: "Timestamp",
     cell: ({ row }) => (
       <span className="text-muted-foreground text-sm whitespace-nowrap">
         <LocalDateTime iso={row.original.createdAt} />
@@ -52,22 +21,21 @@ export const columns: ColumnDef<AuditLogEntry>[] = [
   },
   {
     id: "user",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="User" />,
-    cell: ({ row }) => <ActorCell entry={row.original} />,
+    header: "User",
+    cell: ({ row }) => <AuditActor entry={row.original} />,
   },
   {
     id: "action",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Action" />,
-    accessorKey: "action",
+    header: "Action",
     cell: ({ row }) => (
       <Badge variant="secondary" className="pointer-events-none">
-        {getActionLabel(row.original.action)}
+        {auditActionLabel(row.original.action)}
       </Badge>
     ),
   },
   {
     id: "entity",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Entity" />,
+    header: "Entity",
     cell: ({ row }) => {
       const { entityType, entityId } = row.original;
       if (!entityType) return <span className="text-muted-foreground text-sm">N/A</span>;
@@ -75,8 +43,8 @@ export const columns: ColumnDef<AuditLogEntry>[] = [
       const displayId = needsTruncate ? entityId.slice(0, 12) + "..." : entityId;
       const content = (
         <div className="flex min-w-0 flex-col gap-0.5">
-          <Badge variant="secondary" className="pointer-events-none w-fit capitalize">
-            {entityType}
+          <Badge variant="secondary" className="pointer-events-none w-fit">
+            {entityTypeLabel(entityType)}
           </Badge>
           {entityId && <span className="text-muted-foreground font-mono text-xs">{displayId}</span>}
         </div>

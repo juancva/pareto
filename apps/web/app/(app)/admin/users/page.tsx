@@ -1,24 +1,17 @@
 import type { Metadata } from "next";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
-import { createLoader } from "nuqs/server";
 import { AdminUsersTable } from "@/components/admin/admin-users-table";
 import { PageShell } from "@/components/page-shell";
 import { requireRole } from "@/lib/auth/guards";
 import { createClient } from "@/lib/supabase/server";
 import { getQueryClient } from "@/lib/get-query-client";
 import { adminUsersQueryOptions } from "@repo/hooks";
-import { adminUsersSearchParams, toAdminUsersParams } from "./search-params";
+import { loadAdminUsersSearchParams, toAdminUsersParams } from "./search-params";
 
 export const metadata: Metadata = {
   title: "Users",
   description: "Manage user accounts, app roles, and access permissions.",
-  openGraph: {
-    title: "Users",
-    description: "Manage user accounts, app roles, and access permissions.",
-  },
 };
-
-const loadSearchParams = createLoader(adminUsersSearchParams);
 
 export default async function AdminUsersPage({
   searchParams,
@@ -30,7 +23,7 @@ export default async function AdminUsersPage({
   const queryClient = getQueryClient();
   const supabase = await createClient();
 
-  const params = toAdminUsersParams(await loadSearchParams(searchParams));
+  const params = toAdminUsersParams(await loadAdminUsersSearchParams(searchParams), "");
   await queryClient.prefetchQuery(adminUsersQueryOptions(supabase, params));
 
   return (

@@ -1,40 +1,44 @@
 "use client";
 
-import { useState, type DragEvent } from "react";
+import { useMemo, useState, type DragEvent } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 
 import { createRichTextExtensions } from "@/components/rich-text/rich-text-extensions";
 import { RichTextToolbar } from "@/components/rich-text/rich-text-toolbar";
 import "@/components/ui/minimal-tiptap/styles/index.css";
 
-const EDITOR_PROPS = {
-  attributes: {
-    autocomplete: "off",
-    autocorrect: "off",
-    autocapitalize: "off",
-    class: "focus:outline-hidden",
-  },
+const EDITABLE_ATTRIBUTES = {
+  "aria-multiline": "true",
+  autocomplete: "off",
+  autocorrect: "off",
+  autocapitalize: "off",
+  class: "focus:outline-hidden",
 };
 
 interface RichTextSurfaceProps {
+  label: string;
   content: string;
-  onChange?: (html: string) => void;
-  placeholder?: string;
+  onChange: (html: string) => void;
+  placeholder: string;
 }
 
 function stopBrowserFromOpeningFile(event: DragEvent) {
   if (event.dataTransfer.files.length > 0) event.preventDefault();
 }
 
-export function RichTextSurface({ content, onChange, placeholder = "" }: RichTextSurfaceProps) {
+export function RichTextSurface({ label, content, onChange, placeholder }: RichTextSurfaceProps) {
   const [extensions] = useState(() => createRichTextExtensions(placeholder));
   const [initialContent] = useState(content);
+  const editorProps = useMemo(
+    () => ({ attributes: { ...EDITABLE_ATTRIBUTES, "aria-label": label } }),
+    [label],
+  );
   const editor = useEditor({
     immediatelyRender: false,
     content: initialContent,
     extensions,
-    editorProps: EDITOR_PROPS,
-    onUpdate: ({ editor }) => onChange?.(editor.isEmpty ? "" : editor.getHTML()),
+    editorProps,
+    onUpdate: ({ editor }) => onChange(editor.isEmpty ? "" : editor.getHTML()),
   });
   useEditorState({ editor, selector: ({ transactionNumber }) => transactionNumber });
 

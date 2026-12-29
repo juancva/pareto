@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import { sanitize, scrubMessage, REDACTED } from "@/lib/logging/sanitizer";
 
 describe("sanitize: sensitive key matching (full mask)", () => {
@@ -157,62 +157,17 @@ describe("sanitize: SAFE_KEYS allowlist (correlation tokens)", () => {
   });
 });
 
-describe("sanitize: email partial mask", () => {
-  it("masks email keeping first 3 chars + domain", () => {
-    expect(sanitize({ email: "juancamilo@example.com" })).toEqual({
-      email: "jua***@example.com",
+describe("sanitize: email", () => {
+  it.each(["juancamilo@example.test", 12345, null])("removes %j under an email key", (value) => {
+    expect(sanitize({ email: value, email_address: value })).toEqual({
+      email: REDACTED,
+      email_address: REDACTED,
     });
   });
 
-  it("handles short local part (less than 3 chars)", () => {
-    expect(sanitize({ email: "ab@example.com" })).toEqual({
-      email: "ab***@example.com",
-    });
-  });
-
-  it("handles email_address key (substring match)", () => {
-    expect(sanitize({ email_address: "user@test.com" })).toEqual({
-      email_address: "use***@test.com",
-    });
-  });
-
-  it("falls back to [REDACTED] when email value is malformed", () => {
-    expect(sanitize({ email: 12345 })).toEqual({ email: REDACTED });
-    expect(sanitize({ email: null })).toEqual({ email: REDACTED });
-  });
-});
-
-describe("sanitize: LOG_STRICT_PII strict mode + format variants", () => {
-  const originalEnv = process.env.LOG_STRICT_PII;
-
-  afterEach(() => {
-    if (originalEnv === undefined) {
-      delete process.env.LOG_STRICT_PII;
-    } else {
-      process.env.LOG_STRICT_PII = originalEnv;
-    }
-  });
-
-  it("fully redacts email when LOG_STRICT_PII=true", () => {
-    process.env.LOG_STRICT_PII = "true";
-    expect(sanitize({ email: "user@example.com" })).toEqual({ email: REDACTED });
-  });
-
-  it("accepts strict-mode value '1'", () => {
-    process.env.LOG_STRICT_PII = "1";
-    expect(sanitize({ email: "user@example.com" })).toEqual({ email: REDACTED });
-  });
-
-  it("accepts strict-mode value 'TRUE' (case-insensitive)", () => {
-    process.env.LOG_STRICT_PII = "TRUE";
-    expect(sanitize({ email: "user@example.com" })).toEqual({ email: REDACTED });
-  });
-
-  it("partial-masks email when LOG_STRICT_PII=false or unset", () => {
-    process.env.LOG_STRICT_PII = "false";
-    expect(sanitize({ email: "user@example.com" })).toEqual({
-      email: "use***@example.com",
-    });
+  it("keeps it only when the caller asks for the whole email", () => {
+    const input = { email: "maria@example.test" };
+    expect(sanitize(input, { exemptEmail: true })).toEqual(input);
   });
 });
 
@@ -243,11 +198,15 @@ describe("sanitize: non-sensitive fields preserved", () => {
 
 describe("sanitize: freeform-string regex scrub (defense in depth)", () => {
   it("scrubs email inside a freeform string at the root", () => {
-    expect(sanitize("User juan@example.com signed in")).toBe(`User ${REDACTED} signed in`);
+    expect(sanitize("User juan@example.test signed in")).toBe(`User ${REDACTED} signed in`);
   });
 
   it("scrubs JWT inside a freeform string", () => {
-    const jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NSJ9.SflKxwRJSMeKKF2QT4fwpMeJf36";
+    const jwt = [
+      "eyJhbGciOiJIUzI1NiJ9",
+      "eyJzdWIiOiIxMjM0NSJ9",
+      "SflKxwRJSMeKKF2QT4fwpMeJf36",
+    ].join(".");
     expect(sanitize(`Auth failed for ${jwt} now`)).toBe(`Auth failed for ${REDACTED} now`);
   });
 
@@ -255,7 +214,7 @@ describe("sanitize: freeform-string regex scrub (defense in depth)", () => {
     expect(
       sanitize({
         action: "audit",
-        note: "Reset for juan@example.com requested",
+        note: "Reset for juan@example.test requested",
       }),
     ).toEqual({
       action: "audit",
@@ -365,11 +324,11 @@ describe("sanitize: nesting and arrays", () => {
   it("redacts nested sensitive fields", () => {
     expect(
       sanitize({
-        user: { id: "abc", email: "user@example.com", password: "x" },
+        user: { id: "abc", email: "user@example.test", password: "x" },
         meta: { duration_ms: 10 },
       }),
     ).toEqual({
-      user: { id: "abc", email: "use***@example.com", password: REDACTED },
+      user: { id: "abc", email: REDACTED, password: REDACTED },
       meta: { duration_ms: 10 },
     });
   });
@@ -418,12 +377,13 @@ describe("sanitize: defensive bounds", () => {
     });
   });
 
-  it("redacts past depth limit (16)", () => {
-    let deep: Record<string, unknown> = { id: "leaf", password: "x" };
+  it("hides everything below the depth limit", () => {
+    let deep: Record<string, unknown> = { id: "leaf" };
     for (let i = 0; i < 20; i++) {
       deep = { next: deep };
     }
     const result = JSON.stringify(sanitize(deep));
     expect(result).toContain(REDACTED);
+    expect(result).not.toContain("leaf");
   });
 });

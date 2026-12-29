@@ -1,6 +1,6 @@
 import { z } from "zod/v4";
 import { ORG_ROLES } from "@repo/types/auth";
-import { emailSchema } from "./password-schemas";
+import { emailSchema } from "./auth-schemas";
 
 export const organizationNameSchema = z
   .string()

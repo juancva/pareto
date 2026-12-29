@@ -12,7 +12,6 @@ export function PasswordFieldGroup<T extends FieldValues>({
   control,
   name,
   label = "New password",
-  autoComplete = "new-password",
   autoFocus,
   required,
   onChange,
@@ -20,7 +19,6 @@ export function PasswordFieldGroup<T extends FieldValues>({
   control: Control<T>;
   name: Path<T>;
   label?: string;
-  autoComplete?: string;
   autoFocus?: boolean;
   required?: boolean;
   onChange?: (
@@ -42,7 +40,7 @@ export function PasswordFieldGroup<T extends FieldValues>({
           </div>
           <FormControl>
             <PasswordInput
-              autoComplete={autoComplete}
+              autoComplete="new-password"
               {...field}
               autoFocus={autoFocus}
               aria-required={required ? "true" : undefined}

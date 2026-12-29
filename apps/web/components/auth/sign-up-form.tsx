@@ -1,18 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { UseFormReturn } from "react-hook-form";
-import { cn } from "@repo/utils";
 import { createClient } from "@repo/db";
 import { AppError, toAppError } from "@repo/db/errors";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { unwrapAction } from "@/lib/actions/types";
-import { checkShownTerms } from "@/lib/auth/check-shown-terms";
+import { checkShownTerms } from "@/lib/auth/server-actions";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { signUpSchema, type SignUpValues } from "@repo/validators";
 import { authPageHref } from "@/lib/auth/auth-page-href";
+import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import { requestWelcomeEmail } from "@/lib/auth/request-welcome-email";
 import { sendSignupConsent } from "@/lib/auth/send-signup-consent";
 import { useHumanCheck } from "@/lib/auth/use-human-check";
@@ -50,13 +50,18 @@ async function sendWelcomeEmail(): Promise<void> {
 function useTermsAcceptance(shownVersions: string | null) {
   const [acceptedVersions, setAcceptedVersions] = useState<string | null>(null);
   const [isMissing, setIsMissing] = useState(false);
+  const checkboxRef = useRef<HTMLButtonElement>(null);
   const isAccepted = shownVersions === null || acceptedVersions === shownVersions;
 
   return {
     acceptedVersions,
     isAccepted,
     isMissing,
-    demand: () => setIsMissing(true),
+    checkboxRef,
+    demand: () => {
+      setIsMissing(true);
+      checkboxRef.current?.focus();
+    },
     forget: () => setAcceptedVersions(null),
     change: (checked: boolean) => {
       setAcceptedVersions(checked ? shownVersions : null);
@@ -65,31 +70,23 @@ function useTermsAcceptance(shownVersions: string | null) {
   };
 }
 
-interface SignUpFormProps extends React.ComponentPropsWithoutRef<"div"> {
-  shownVersions: string | null;
-}
-
-export function SignUpForm({ shownVersions, className, ...props }: SignUpFormProps) {
+function useSignUp(shownVersions: string | null) {
   const router = useRouter();
   const returnUrl = useReturnUrl();
-
+  const destination = returnUrl ?? DEFAULT_AUTHENTICATED_ROUTE;
   const terms = useTermsAcceptance(shownVersions);
   const [awaitingCode, setAwaitingCode] = useState<SignUpValues | null>(null);
+  const { humanCheck, asHuman } = useHumanCheck();
 
   const recordNewAccount = () => {
     void sendSignupConsent(terms.acceptedVersions);
     void sendWelcomeEmail();
   };
 
-  const { humanCheck, asHuman } = useHumanCheck();
-  const { form, isSubmitting, submit } = useAuthForm<SignUpValues>({
+  const authForm = useAuthForm<SignUpValues>({
     source: "sign-up",
     schema: signUpSchema,
-    defaultValues: {
-      email: "",
-      password: "",
-      confirmPassword: "",
-    },
+    defaultValues: { email: "", password: "", confirmPassword: "" },
     onSubmit: async (values) => {
       if (!terms.isAccepted) {
         terms.demand();
@@ -104,37 +101,55 @@ export function SignUpForm({ shownVersions, className, ...props }: SignUpFormPro
       const { session } = await asHuman((token) => createAccount(values, token));
       if (!session) return setAwaitingCode(values);
       recordNewAccount();
-      router.push(returnUrl);
+      router.push(destination);
     },
   });
 
-  if (awaitingCode) {
+  return {
+    ...authForm,
+    terms,
+    humanCheck,
+    returnUrl,
+    destination,
+    awaitingCode,
+    recordNewAccount,
+    changeEmail: () => setAwaitingCode(null),
+  };
+}
+
+export function SignUpForm({ shownVersions }: { shownVersions: string | null }) {
+  const router = useRouter();
+  const { form, isSubmitting, submit, terms, humanCheck, returnUrl, destination, ...signUp } =
+    useSignUp(shownVersions);
+
+  if (signUp.awaitingCode) {
     return (
-      <div className={cn("flex flex-col gap-5", className)} {...props}>
+      <div className="flex flex-col gap-5">
         <SignUpCodeStep
-          email={awaitingCode.email}
-          password={awaitingCode.password}
-          onEmailProved={recordNewAccount}
-          onFinished={() => router.push(returnUrl)}
+          email={signUp.awaitingCode.email}
+          password={signUp.awaitingCode.password}
+          onEmailProved={signUp.recordNewAccount}
+          onFinished={() => router.push(destination)}
           onSessionLost={() => router.push("/forgot-password")}
-          onChangeEmail={() => setAwaitingCode(null)}
+          onChangeEmail={signUp.changeEmail}
         />
       </div>
     );
   }
 
   return (
-    <div className={cn("flex flex-col gap-6", className)} {...props}>
+    <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold">Sign up</h1>
         <p className="text-muted-foreground text-sm">Create a new account</p>
       </div>
       <Form {...form}>
-        <form onSubmit={submit} onMouseDown={keepFocusOnPress} noValidate>
+        <form method="post" onSubmit={submit} onMouseDown={keepFocusOnPress} noValidate>
           <div className="flex flex-col gap-6">
             <SignUpFields form={form} />
             {shownVersions !== null && (
               <TermsConsent
+                checkboxRef={terms.checkboxRef}
                 checked={terms.isAccepted}
                 onCheckedChange={terms.change}
                 isMissing={terms.isMissing}

@@ -20,7 +20,7 @@ vi.mock("@repo/db", () => ({
   },
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
-vi.mock("@/lib/actions/app-settings", () => ({ upsertAppSettingAction: upsert }));
+vi.mock("@/lib/settings/server-actions", () => ({ updateAppSettingAction: upsert }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: toastError } }));
 
@@ -39,12 +39,11 @@ function renderWithClient() {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  return render(<GeneralTabContent initialAppName="Acme" />, { wrapper });
+  return render(<GeneralTabContent />, { wrapper });
 }
 
 async function renderTab() {
   const tab = renderWithClient();
-  await waitFor(() => expect(rpc).toHaveBeenCalled());
   await waitFor(() => expect(input()).toBeEnabled());
   return tab;
 }
@@ -87,32 +86,12 @@ describe("GeneralTabContent", () => {
     );
   });
 
-  it("keeps the unsaved name and its version when the page refreshes with another name", async () => {
-    const { rerender } = await renderTab();
-    fireEvent.change(input(), { target: { value: "My draft" } });
-    await anotherAdminSaves("Globex", "version-2");
-    rerender(<GeneralTabContent initialAppName="Globex" />);
-    expect(input().value).toBe("My draft");
-    fireEvent.click(save());
-    await waitFor(() =>
-      expect(upsert).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ value: "My draft", expectedUpdatedAt: "version-1" }),
-      ),
-    );
-  });
-
-  it("sends no version when it saw no setting, also after another admin creates it", async () => {
-    rpc.mockResolvedValueOnce({ data: [], error: null });
-    await renderTab();
-    fireEvent.change(input(), { target: { value: "My draft" } });
-    await anotherAdminSaves("Globex", "version-1");
-    fireEvent.change(input(), { target: { value: "My draft 2" } });
-    fireEvent.click(save());
-    await waitFor(() => expect(upsert).toHaveBeenCalledOnce());
-    expect(upsert.mock.lastCall?.[0]).toMatchObject({
-      value: "My draft 2",
-      expectedUpdatedAt: undefined,
-    });
+  it("explains a setting without a row, and offers no save", async () => {
+    rpc.mockResolvedValue({ data: [], error: null });
+    renderWithClient();
+    expect(await screen.findByRole("alert")).toHaveTextContent("app_name");
+    expect(screen.queryByLabelText("Application name")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("says so when the settings cannot be loaded, instead of a field that never opens", async () => {
@@ -120,6 +99,16 @@ describe("GeneralTabContent", () => {
     renderWithClient();
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not load");
     expect(screen.queryByLabelText("Application name")).toBeNull();
+  });
+
+  it("keeps the draft and warns when a refresh fails", async () => {
+    await renderTab();
+    fireEvent.change(input(), { target: { value: "My draft" } });
+    rpc.mockResolvedValue({ data: null, error: { code: "", message: "Failed to fetch" } });
+    await act(() => client.invalidateQueries());
+    expect(await screen.findByText(/^Could not refresh the application name/)).toBeVisible();
+    expect(input()).toHaveValue("My draft");
+    expect(save()).toBeEnabled();
   });
 
   it.each([

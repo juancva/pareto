@@ -1,4 +1,4 @@
-interface PostHogConfig {
+export interface PostHogConfig {
   key: string;
   host: string;
 }

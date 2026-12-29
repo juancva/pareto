@@ -1,28 +1,26 @@
-import type { ParetoClient } from "@repo/db/types";
-import type { Json } from "@repo/types";
+import type { DbClient } from "@repo/db/types";
+import type { Database } from "@repo/types/database";
 
-import { appSettingsKeys } from "../query-keys/app-settings";
 import { CACHE_TIERS } from "../query-config";
 import { liveQueryOptions } from "../reads/live-query";
 
-export interface AppSetting {
-  key: string;
-  value: Json;
-  description: string | null;
-  updatedAt: string;
+export const appSettingsKeys = {
+  all: ["app-settings"] as const,
+};
+
+type RawAppSetting = Database["public"]["Functions"]["get_app_settings"]["Returns"][number];
+
+function toAppSetting({ key, value, description, updated_at }: RawAppSetting) {
+  return { key, value, description, updatedAt: updated_at };
 }
 
-export function appSettingsQueryOptions(client: ParetoClient) {
+export type AppSetting = ReturnType<typeof toAppSetting>;
+
+export function appSettingsQueryOptions(client: DbClient) {
   return liveQueryOptions(client, {
     read: "get_app_settings",
     queryKey: appSettingsKeys.all,
     staleTime: CACHE_TIERS.STABLE,
-    toData: (reply): AppSetting[] =>
-      (reply ?? []).map(({ key, value, description, updated_at }) => ({
-        key,
-        value,
-        description,
-        updatedAt: updated_at,
-      })),
+    toData: (reply) => (reply ?? []).map(toAppSetting),
   });
 }

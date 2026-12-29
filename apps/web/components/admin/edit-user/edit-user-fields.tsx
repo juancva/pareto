@@ -1,7 +1,8 @@
-import { useFormContext } from "react-hook-form";
+import { useController, useFormContext } from "react-hook-form";
 import type { AdminUser } from "@repo/hooks";
 import type { AdminEditUserInput } from "@repo/validators";
-import { AvatarUploader } from "@/components/admin/avatar-uploader";
+import { AvatarUploader } from "@/components/avatar-uploader";
+import { TextField } from "@/components/text-field";
 import {
   FormControl,
   FormDescription,
@@ -10,7 +11,6 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -18,43 +18,24 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { AvatarChange } from "@/lib/hooks/use-save-user";
+import { APP_ROLE_OPTIONS } from "@/lib/admin/utils";
+import type { useStagedAvatar } from "@/lib/hooks/use-staged-avatar";
 
-interface TextFieldProps {
+interface UserTextFieldProps {
   name: "firstName" | "lastName" | "email";
   label: string;
-  type?: "text" | "email";
+  type?: "email";
   hint?: string;
   readOnly?: boolean;
 }
 
-function TextField({ name, label, type = "text", hint, readOnly }: TextFieldProps) {
+function UserTextField({ name, ...input }: UserTextFieldProps) {
   const { control } = useFormContext<AdminEditUserInput>();
-  return (
-    <FormField
-      control={control}
-      name={name}
-      render={({ field }) => (
-        <FormItem>
-          <FormLabel>{label}</FormLabel>
-          <FormControl>
-            <Input
-              type={type}
-              autoComplete="off"
-              aria-required="true"
-              readOnly={readOnly}
-              {...field}
-            />
-          </FormControl>
-          {hint && <FormDescription className="text-xs leading-none">{hint}</FormDescription>}
-          <FormMessage role="alert" />
-        </FormItem>
-      )}
-    />
-  );
+  const { field, fieldState } = useController({ control, name });
+  return <TextField id={`user-${name}`} error={fieldState.error?.message} {...input} {...field} />;
 }
 
-function RoleField() {
+function RoleField({ isSelf }: { isSelf: boolean }) {
   const { control } = useFormContext<AdminEditUserInput>();
   return (
     <FormField
@@ -63,17 +44,25 @@ function RoleField() {
       render={({ field: { value, onChange, onBlur } }) => (
         <FormItem>
           <FormLabel>Role</FormLabel>
-          <Select value={value} onValueChange={onChange}>
+          <Select value={value} onValueChange={onChange} disabled={isSelf}>
             <FormControl>
               <SelectTrigger aria-required="true" className="w-full" onBlur={onBlur}>
                 <SelectValue />
               </SelectTrigger>
             </FormControl>
             <SelectContent>
-              <SelectItem value="admin">Admin</SelectItem>
-              <SelectItem value="standard">Standard</SelectItem>
+              {APP_ROLE_OPTIONS.map((role) => (
+                <SelectItem key={role.value} value={role.value}>
+                  {role.label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
+          {isSelf && (
+            <FormDescription className="text-xs leading-none">
+              You cannot change your own role.
+            </FormDescription>
+          )}
           <FormMessage role="alert" />
         </FormItem>
       )}
@@ -81,41 +70,40 @@ function RoleField() {
   );
 }
 
+function emailHint(isSelf: boolean, isLocked: boolean): string {
+  if (isSelf) return "Change your email from your account page.";
+  if (isLocked) return "Only the email of a standard user can change.";
+  return "Sign-in email updates instantly. User isn't notified.";
+}
+
 interface EditUserFieldsProps {
   user: AdminUser;
   isSelf: boolean;
-  onAvatarChange: (change: AvatarChange) => void;
+  avatar: ReturnType<typeof useStagedAvatar>;
 }
 
-export function EditUserFields({ user, isSelf, onAvatarChange }: EditUserFieldsProps) {
-  const [firstName, lastName] = useFormContext<AdminEditUserInput>().watch([
-    "firstName",
-    "lastName",
-  ]);
+export function EditUserFields({ user, isSelf, avatar }: EditUserFieldsProps) {
+  const { firstName, lastName, email, appRole } = useFormContext<AdminEditUserInput>().watch();
+  const isEmailLocked = isSelf || (appRole === "admin" && email === user.email);
   return (
     <>
       <AvatarUploader
-        currentAvatarUrl={user.avatarUrl}
+        avatar={avatar}
+        savedUrl={user.avatarUrl}
         firstName={firstName || (user.firstName ?? "")}
         lastName={lastName || (user.lastName ?? "")}
         email={user.email}
-        onFileStaged={(file) => onAvatarChange({ kind: "upload", file })}
-        onAvatarRemoved={() => onAvatarChange({ kind: "remove" })}
       />
-      <TextField name="firstName" label="First name" />
-      <TextField name="lastName" label="Last name" />
-      <TextField
+      <UserTextField name="firstName" label="First name" />
+      <UserTextField name="lastName" label="Last name" />
+      <UserTextField
         name="email"
         label="Email"
         type="email"
-        readOnly={isSelf}
-        hint={
-          isSelf
-            ? "Change your email from your account page."
-            : "Sign-in email updates instantly. User isn't notified."
-        }
+        readOnly={isEmailLocked}
+        hint={emailHint(isSelf, isEmailLocked)}
       />
-      <RoleField />
+      <RoleField isSelf={isSelf} />
     </>
   );
 }

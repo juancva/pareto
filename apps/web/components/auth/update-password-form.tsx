@@ -3,25 +3,26 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { cn } from "@repo/utils";
 import { createClient } from "@repo/db";
 import { AppError, errorText, toAppError } from "@repo/db/errors";
-import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
-import { getAppRoleClaim, resolveDestination } from "@/lib/auth/resolve-destination";
+import { resolveDestination } from "@/lib/auth/resolve-destination";
+import { reportHiddenFailure } from "@/lib/errors/report-failure";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
+import { isSignedInAs } from "@/lib/auth/is-signed-in-as";
 import { useRecoverySession, type RecoverySession } from "@/lib/auth/use-recovery-session";
 import { updatePasswordSchema, type UpdatePasswordValues } from "@repo/validators";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "@/components/ui/sonner";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Form } from "@/components/ui/form";
 import { ErrorState } from "@/components/error-state";
+import { AuthCardSkeleton } from "@/components/auth/auth-form-skeleton";
 import { AuthFormError } from "@/components/auth/auth-form-error";
 import { ConfirmPasswordField } from "@/components/auth/confirm-password-field";
 import { PasswordFieldGroup } from "@/components/auth/password-field-group";
 
-async function saveNewPassword(password: string): Promise<void> {
+async function saveNewPassword(userId: string, password: string): Promise<void> {
+  if (!(await isSignedInAs(userId))) throw new AppError("link_expired");
   const { error } = await createClient().auth.updateUser({ password });
   if (!error) return;
   const failure = toAppError(error);
@@ -31,29 +32,25 @@ async function saveNewPassword(password: string): Promise<void> {
 }
 
 async function homeOfSignedInUser(): Promise<string> {
-  const supabase = createClient();
-  const role = await getAppRoleClaim(supabase);
-  return resolveDestination({ role, returnUrl: DEFAULT_AUTHENTICATED_ROUTE, supabase });
+  return resolveDestination(createClient(), null, (error) =>
+    reportHiddenFailure("update-password.destination", error),
+  );
 }
 
-export function UpdatePasswordForm({
-  cameViaRecovery = false,
-  className,
-  ...props
-}: React.ComponentPropsWithoutRef<"div"> & { cameViaRecovery?: boolean }) {
-  const { hasSession, failure } = useRecoverySession(cameViaRecovery);
+export function UpdatePasswordForm({ recoveredUserId }: { recoveredUserId?: string }) {
+  const { userId, failure } = useRecoverySession(recoveredUserId);
 
   return (
-    <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <RecoveryStep hasSession={hasSession} failure={failure} />
+    <div className="flex flex-col gap-6">
+      <RecoveryStep userId={userId} failure={failure} />
     </div>
   );
 }
 
-function RecoveryStep({ hasSession, failure }: RecoverySession) {
-  if (hasSession) return <NewPasswordCard />;
+function RecoveryStep({ userId, failure }: RecoverySession) {
+  if (userId) return <NewPasswordCard userId={userId} />;
   if (failure) return <LinkNotCheckedCard failure={failure} />;
-  return hasSession === null ? <LoadingCard /> : <LinkExpiredCard />;
+  return userId === undefined ? <AuthCardSkeleton /> : <LinkExpiredCard />;
 }
 
 function LinkNotCheckedCard({ failure }: { failure: AppError }) {
@@ -66,20 +63,6 @@ function LinkNotCheckedCard({ failure }: { failure: AppError }) {
           description={errorText(failure)}
           onRetry={() => window.location.reload()}
         />
-      </CardContent>
-    </Card>
-  );
-}
-
-function LoadingCard() {
-  return (
-    <Card>
-      <CardHeader>
-        <Skeleton className="h-7 w-48" />
-        <Skeleton className="mt-1 h-4 w-64" />
-      </CardHeader>
-      <CardContent>
-        <Skeleton className="h-10 w-full" />
       </CardContent>
     </Card>
   );
@@ -103,7 +86,7 @@ function LinkExpiredCard() {
   );
 }
 
-function NewPasswordCard() {
+function NewPasswordCard({ userId }: { userId: string }) {
   const router = useRouter();
   const [isSaved, setIsSaved] = useState(false);
   const { form, isSubmitting, submit } = useAuthForm<UpdatePasswordValues>({
@@ -111,7 +94,7 @@ function NewPasswordCard() {
     schema: updatePasswordSchema,
     defaultValues: { password: "", confirmPassword: "" },
     onSubmit: async ({ password }) => {
-      await saveNewPassword(password);
+      await saveNewPassword(userId, password);
       setIsSaved(true);
       toast.success("Password updated");
       router.replace(await homeOfSignedInUser());

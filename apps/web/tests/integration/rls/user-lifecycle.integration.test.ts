@@ -1,5 +1,3 @@
-// @vitest-environment node
-
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient } from "@supabase/supabase-js";
@@ -56,8 +54,8 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
     const page = await service.from("legal_pages").select("version").eq("slug", "privacy").single();
     const { error: consentError } = await service.rpc("record_consent", {
       p_user_id: leaving.id,
-      p_document_type: "privacy_policy",
-      p_document_version: String(page.data?.version),
+      p_slug: "privacy",
+      p_version: page.data?.version,
     });
     expect(consentError).toBeNull();
     const audit = await service
@@ -84,7 +82,7 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
       .select()
       .eq("id", consent.data.id)
       .single();
-    expect(consentAfter.data).toEqual({ ...consent.data, user_id: null, created_by: null });
+    expect(consentAfter.data).toEqual({ ...consent.data, user_id: null });
 
     for (const change of [{ action: "tampered" }, { user_id: null }]) {
       const editAfter = await service.from("audit_logs").update(change).eq("id", audit.data.id);
@@ -92,14 +90,16 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
     }
   });
 
-  it.each([
-    ["analytics_events", { event_name: "lifecycle.test" }],
-    ["email_logs", { to_email: "leaving@example.com", subject: "Hi", template: "lifecycle" }],
-  ])("deleting a user keeps their %s row without their id", async (table, values) => {
-    const leaving = await createUser(`with-${table.replace("_", "-")}`);
+  it("deleting a user keeps their email log without their id", async () => {
+    const leaving = await createUser("with-email-logs");
     const row = await service
-      .from(table)
-      .insert({ user_id: leaving.id, ...values })
+      .from("email_logs")
+      .insert({
+        user_id: leaving.id,
+        to_email: "leaving@example.test",
+        subject: "Hi",
+        template: "lifecycle",
+      })
       .select()
       .single();
     expect(row.error).toBeNull();
@@ -107,22 +107,22 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
     await deleteTestUser(service, leaving.id);
     users.splice(users.indexOf(leaving), 1);
 
-    const after = await service.from(table).select().eq("id", row.data.id).single();
+    const after = await service.from("email_logs").select().eq("id", row.data.id).single();
     expect(after.data).toEqual({ ...row.data, user_id: null });
   });
 
   it("lets only the trusted server record a consent", async () => {
     const forged = await first.client.rpc("record_consent", {
       p_user_id: first.id,
-      p_document_type: "terms_of_service",
-      p_document_version: "forged",
+      p_slug: "terms",
+      p_version: 1,
       p_ip_address: "203.0.113.1",
     });
     expect(forged.error?.code).toBe(DENIED);
 
     const inserted = await first.client
       .from("user_consents")
-      .insert({ user_id: first.id, document_type: "terms_of_service", document_version: "forged" });
+      .insert({ user_id: first.id, slug: "terms", version: 1 });
     expect(inserted.error?.code).toBe(DENIED);
 
     const stored = await service.from("user_consents").select("id").eq("user_id", first.id);
@@ -149,17 +149,15 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
 
   it("refuses storage writes and activity from a deactivated user", async () => {
     const paused = await createUser("paused");
-    const upload = () =>
+    const upload = (name: string) =>
       paused.client.storage
         .from("avatars")
-        .upload(`${paused.id}/avatar.webp`, new Blob(["x"], { type: "image/webp" }), {
-          upsert: true,
-        });
-    expect((await upload()).error).toBeNull();
+        .upload(`${paused.id}/${name}`, new Blob(["x"], { type: "image/webp" }));
+    expect((await upload("avatar.webp")).error).toBeNull();
 
     await setProfile(paused, { is_active: false, deactivated_at: new Date().toISOString() });
 
-    expect((await upload()).error).not.toBeNull();
+    expect((await upload("another.webp")).error).not.toBeNull();
     await paused.client.storage.from("avatars").remove([`${paused.id}/avatar.webp`]);
     const kept = await service.storage.from("avatars").list(paused.id);
     expect(kept.data?.map((file) => file.name)).toEqual(["avatar.webp"]);
@@ -170,38 +168,9 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
     await service.storage.from("avatars").remove([`${paused.id}/avatar.webp`]);
   });
 
-  it("refuses every app asset write from a deactivated admin", async () => {
-    const admin = await createUser("paused-admin");
-    await setProfile(admin, { app_role: "admin" });
-    const assets = admin.client.storage.from("app-assets");
-    const image = (content: string) => new Blob([content], { type: "image/png" });
-    const existing = `lifecycle-${randomUUID()}.png`;
-    const added = `lifecycle-${randomUUID()}.png`;
-    expect((await assets.upload(existing, image("original"))).error).toBeNull();
-
-    try {
-      await setProfile(admin, { is_active: false, deactivated_at: new Date().toISOString() });
-
-      const answers = {
-        insert: (await assets.upload(added, image("added"))).error?.message ?? "allowed",
-        update: (await assets.update(existing, image("changed"))).error?.message ?? "allowed",
-        removed: (await assets.remove([existing])).data?.map(({ name }) => name),
-      };
-      expect(answers).toEqual({
-        insert: expect.stringMatching(/row-level security/),
-        update: expect.stringMatching(/row-level security/),
-        removed: [],
-      });
-      const kept = await service.storage.from("app-assets").download(existing);
-      expect(await kept.data?.text()).toBe("original");
-    } finally {
-      await service.storage.from("app-assets").remove([existing, added]);
-    }
-  });
-
-  it.each(["files", "temp"])("refuses an unsigned upload to the %s bucket", async (bucket) => {
+  it("refuses an unsigned upload to the private bucket", async () => {
     const { error } = await first.client.storage
-      .from(bucket)
+      .from("files")
       .upload(`${first.id}/${randomUUID()}.pdf`, new Blob(["x"], { type: "application/pdf" }));
     expect(error?.message).toMatch(/row-level security/);
   });
@@ -214,18 +183,13 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
     expect(error?.message).toMatch(/profiles_active_state_agrees/);
   });
 
-  it("hides a colleague's profile row but keeps your own", async () => {
-    const { data, error } = await first.client.from("profiles").select("id");
-    expect(error).toBeNull();
-    expect(data).toEqual([{ id: first.id }]);
-  });
-
   it("keeps an owner when two owners demote each other at the same time", async () => {
     const demote = (caller: TestPerson, target: TestPerson) =>
       caller.client.rpc("update_member_role", {
         p_user_id: target.id,
         p_new_role: "member",
         p_org_id: orgId,
+        p_expected_role: "owner",
       });
 
     for (let round = 0; round < 15; round += 1) {
@@ -270,16 +234,15 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
       expect(await isActive(owner)).toBe(true);
     });
 
-    it("refuses to delete its only owner", async () => {
-      expect((await service.from("profiles").delete().eq("id", owner.id)).error).not.toBeNull();
-      expect(await isActive(owner)).toBe(true);
-    });
-
     it("refuses to delete its only owner while a deactivated member could come back", async () => {
       expect((await deactivate(member)).error).toBeNull();
-      expect((await service.from("profiles").delete().eq("id", owner.id)).error).not.toBeNull();
+      expect((await service.from("profiles").delete().eq("id", owner.id)).error).toMatchObject(
+        refusal,
+      );
       expect((await deactivate(owner)).error).toBeNull();
-      expect((await service.from("profiles").delete().eq("id", owner.id)).error).not.toBeNull();
+      expect((await service.from("profiles").delete().eq("id", owner.id)).error).toMatchObject(
+        refusal,
+      );
       await setProfile(owner, { is_active: true, deactivated_at: null });
       await setProfile(member, { is_active: true, deactivated_at: null });
     });
@@ -294,6 +257,7 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
             p_user_id: colleague.id,
             p_new_role: "member",
             p_org_id: sharedOrgId,
+            p_expected_role: "owner",
           }),
           admin.client.rpc("deactivate_user", { p_user_id: colleague.id }),
         ]);

@@ -4,41 +4,34 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import "../../utils/request-without-session";
-import { NOTIFICATION_FLAG_KEYS } from "@repo/types";
 
 const REPO_ROOT = join(__dirname, "../../../../..");
 
 type Access = { validInput: unknown } | { publicBecause: string };
 
 const ACCESS: Record<string, Access> = {
-  "apps/web/lib/actions/admin/upsert-legal-page.ts upsertLegalPageAction": {
-    validInput: { slug: "terms", title: "Terms", contentHtml: "<p>Text</p>", isPublished: true },
+  "apps/web/lib/legal/server-actions.ts upsertLegalPageAction": {
+    validInput: { slug: "terms", contentHtml: "<p>Text</p>" },
   },
-  "apps/web/lib/actions/app-settings.ts upsertAppSettingAction": {
+  "apps/web/lib/settings/server-actions.ts updateAppSettingAction": {
     validInput: { key: "app_name", value: "Acme" },
-  },
-  "apps/web/lib/actions/notification-flags.ts updateNotificationFlagAction": {
-    validInput: { key: NOTIFICATION_FLAG_KEYS[0], value: true },
   },
   "apps/web/lib/admin/server-actions.ts changeUserEmailAction": {
     validInput: {
       userId: "00000000-0000-4000-8000-000000000001",
-      newEmail: "new@example.com",
+      newEmail: "new@example.test",
       expectedUpdatedAt: "2026-01-01T00:00:00Z",
     },
   },
   "apps/web/lib/admin/server-actions.ts generateRecoveryLinkAction": {
-    validInput: { email: "member@example.com" },
+    validInput: { userId: "00000000-0000-4000-8000-000000000001" },
   },
   "apps/web/lib/admin/server-actions.ts sendPasswordResetEmailAction": {
-    validInput: { email: "member@example.com" },
+    validInput: { userId: "00000000-0000-4000-8000-000000000001" },
   },
-  "apps/web/lib/auth/check-shown-terms.ts checkShownTerms": {
+  "apps/web/lib/auth/server-actions.ts checkShownTerms": {
     publicBecause:
       "sign-up asks before a session exists, and it only says whether the terms shown are current",
-  },
-  "apps/web/lib/auth/server-actions.ts closeOtherSessions": {
-    validInput: undefined,
   },
   "apps/web/lib/auth/server-actions.ts recordConsent": {
     validInput: undefined,

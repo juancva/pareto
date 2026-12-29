@@ -1,26 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { runSqlLocally } from "@/tests/utils/run-sql";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
-const newClient = (key: string | undefined) =>
-  createClient(suiteAddress("SUPABASE_URL"), key || "unset", {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
 describe.skipIf(!RUN)("the tries and the number of sign-up codes (integration)", () => {
-  const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY);
-  const visitor = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+  const service = serviceClient();
+  const visitor = visitorClient();
   let email: string;
   let userId: string | undefined;
 
   beforeEach(() => {
-    email = `sign-up-code-${randomUUID()}@example.com`;
+    email = `sign-up-code-${randomUUID()}@example.test`;
     userId = undefined;
   });
   afterEach(() => deleteTestUser(service, userId));
@@ -69,7 +63,7 @@ describe.skipIf(!RUN)("the tries and the number of sign-up codes (integration)",
     expect(await tryCode(wrong(code))).toEqual(refused("wrong_code"));
 
     expect(await tryCode(code, email.toUpperCase())).toEqual({ status: "ok", token_hash: token });
-    const owner = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+    const owner = visitorClient();
     const proved = await owner.auth.verifyOtp({ type: "signup", token_hash: token });
     expect(proved.data.user?.id).toBe(userId);
     expect(await tryCode(code)).toEqual(refused("wrong_code"));

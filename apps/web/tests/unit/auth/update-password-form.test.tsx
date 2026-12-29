@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const {
   mockOnAuthStateChange,
@@ -85,12 +85,15 @@ describe("UpdatePasswordForm: who may change the password", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockGetSession.mockResolvedValue({ data: { session: { user: {} } }, error: null });
+    mockGetSession.mockResolvedValue({
+      data: { session: { user: { id: "user-1" } } },
+      error: null,
+    });
     setWindowHash("");
   });
 
   it("stays locked for an ordinary open session", async () => {
-    emitAuthEvent("INITIAL_SESSION", { user: {} });
+    emitAuthEvent("INITIAL_SESSION", { user: { id: "user-1" } });
 
     render(<UpdatePasswordForm />);
 
@@ -99,18 +102,52 @@ describe("UpdatePasswordForm: who may change the password", () => {
   });
 
   it.each([
-    ["the emailed link, once /confirm opened the session", "INITIAL_SESSION", true],
-    ["a link of Supabase itself, with the email hook off", "PASSWORD_RECOVERY", false],
-  ])("unlocks after %s", async (_link, event, cameViaRecovery) => {
-    emitAuthEvent(event, { user: {} });
+    [
+      "the emailed link, once /confirm opened the session",
+      "INITIAL_SESSION",
+      { recoveredUserId: "user-1" },
+    ],
+    ["a link of Supabase itself, with the email hook off", "PASSWORD_RECOVERY", {}],
+  ])("unlocks after %s", async (_link, event, arrival) => {
+    emitAuthEvent(event, { user: { id: "user-1" } });
 
-    render(<UpdatePasswordForm cameViaRecovery={cameViaRecovery} />);
+    render(<UpdatePasswordForm {...arrival} />);
 
     expect(await screen.findByRole("button", { name: /save new password/i })).toBeInTheDocument();
   });
 
+  it("stays locked when the open session is not of the account that used the link", async () => {
+    emitAuthEvent("INITIAL_SESSION", { user: { id: "user-2" } });
+
+    render(<UpdatePasswordForm recoveredUserId="user-1" />);
+
+    expect(await screen.findByRole("heading", { name: /link expired/i })).toBeInTheDocument();
+  });
+
+  it("locks when another account replaces the session", async () => {
+    emitAuthEvent("INITIAL_SESSION", { user: { id: "user-1" } });
+    render(<UpdatePasswordForm recoveredUserId="user-1" />);
+    await screen.findByLabelText("New password");
+
+    const [listener] = mockOnAuthStateChange.mock.calls[0] as [(e: string, s: unknown) => void];
+    act(() => listener("SIGNED_IN", { user: { id: "user-2" } }));
+
+    expect(screen.getByRole("heading", { name: /link expired/i })).toBeInTheDocument();
+  });
+
+  it("never saves the password on another account that signed in meanwhile", async () => {
+    mockGetSession
+      .mockResolvedValueOnce({ data: { session: { user: { id: "user-1" } } }, error: null })
+      .mockResolvedValue({ data: { session: { user: { id: "user-2" } } }, error: null });
+
+    await saveNewPassword();
+
+    expect(await screen.findByText(/request a new one/i)).toBeInTheDocument();
+    expect(mockUpdateUser).not.toHaveBeenCalled();
+  });
+
   async function saveNewPassword() {
-    emitAuthEvent("PASSWORD_RECOVERY", { user: {} });
+    emitAuthEvent("PASSWORD_RECOVERY", { user: { id: "user-1" } });
     render(<UpdatePasswordForm />);
     fireEvent.change(await screen.findByLabelText("New password"), {
       target: { value: "Abcdefg1" },
@@ -152,7 +189,10 @@ describe("UpdatePasswordForm: opening the page", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockGetSession.mockResolvedValue({ data: { session: null }, error: null });
-    mockSetSession.mockResolvedValue({ data: { session: { user: {} } }, error: null });
+    mockSetSession.mockResolvedValue({
+      data: { session: { user: { id: "user-1" } } },
+      error: null,
+    });
     setWindowHash("");
   });
 

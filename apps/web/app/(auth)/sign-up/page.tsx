@@ -12,7 +12,7 @@ export default async function Page() {
 
   return (
     <AuthSplitLayout>
-      <Suspense fallback={<AuthFormSkeleton variant="signup" noCard />}>
+      <Suspense fallback={<AuthFormSkeleton variant="signup" />}>
         <SignUpForm shownVersions={shownVersions} />
       </Suspense>
     </AuthSplitLayout>

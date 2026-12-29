@@ -17,7 +17,7 @@ vi.mock("@/lib/admin/server-actions", () => ({
 import { toast } from "@/components/ui/sonner";
 import { ResetPasswordDialog } from "@/components/admin/reset-password-dialog";
 
-const USER = { id: "u1", email: "maria@example.com", firstName: "Maria" } as AdminUser;
+const USER = { id: "u1", email: "maria@example.test", firstName: "Maria" } as AdminUser;
 
 const onClose = vi.fn();
 const button = (name: string) => screen.getByRole("button", { name });
@@ -42,10 +42,10 @@ describe("ResetPasswordDialog", () => {
     expect(await screen.findByRole("button", { name: /sending/i })).toBeDisabled();
     expect(onClose).not.toHaveBeenCalled();
 
-    await act(async () => answer(actionOk({ email: "maria.new@example.com" })));
+    await act(async () => answer(actionOk({ email: "maria.new@example.test" })));
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     expect(toast.success).toHaveBeenCalledExactlyOnceWith(
-      "Password reset email sent to maria.new@example.com",
+      "Password reset email sent to maria.new@example.test",
     );
   });
 
@@ -72,5 +72,20 @@ describe("ResetPasswordDialog", () => {
     expect(button(name)).toBeEnabled();
     expect(onClose).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the address on the row", USER.email, false],
+    ["another address, after the email changed", "maria.new@example.test", true],
+  ])("says whose link it is when it belongs to %s", async (_case, email, isWarned) => {
+    mockLink.mockResolvedValue(actionOk({ actionLink: "https://example.test/confirm", email }));
+    openDialog();
+    fireEvent.click(button("Get reset link"));
+
+    await screen.findByLabelText("Recovery link");
+    expect(screen.getByRole("alertdialog")).toHaveAccessibleDescription(new RegExp(email));
+    const warning = screen.queryByRole("alert");
+    expect(warning !== null).toBe(isWarned);
+    if (warning) expect(warning).toHaveTextContent(`from ${USER.email} to ${email}`);
   });
 });

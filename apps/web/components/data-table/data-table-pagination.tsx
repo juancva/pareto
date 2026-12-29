@@ -8,6 +8,7 @@ import {
   TablePaginationShell,
   TablePaginationSummaryText,
 } from "@/components/data-table/table-pagination-shared";
+import { PAGE_SIZE_OPTIONS } from "@/lib/data-table/page-size";
 import { getOffsetPaginationItems } from "@/lib/data-table/pagination-pages";
 import { formatNumber } from "@repo/utils";
 
@@ -38,6 +39,7 @@ export function DataTablePagination({
   const { pageIndex, pageSize } = pagination;
   const goToPage = (target: number) => onPaginationChange({ pageIndex: target, pageSize });
 
+  const canChangePageSize = pageCount > 1 || (totalCount ?? 0) > PAGE_SIZE_OPTIONS[0];
   const siblingCount = pageCount >= 100 ? 0 : 1;
   const pageItems = getOffsetPaginationItems(pageIndex, pageCount, siblingCount);
 
@@ -51,14 +53,16 @@ export function DataTablePagination({
         ) : null
       }
       controls={
-        pageCount > 1 ? (
-          <>
+        <>
+          {canChangePageSize && (
             <RowsPerPageSelect
               value={pageSize}
               onValueChange={(value) =>
                 onPaginationChange({ pageIndex: 0, pageSize: Number(value) })
               }
             />
+          )}
+          {pageCount > 1 && (
             <TablePaginationNumberedRail
               pageItems={pageItems}
               pageIndex={pageIndex}
@@ -68,8 +72,8 @@ export function DataTablePagination({
               onPrevious={() => goToPage(pageIndex - 1)}
               onNext={() => goToPage(pageIndex + 1)}
             />
-          </>
-        ) : null
+          )}
+        </>
       }
     />
   );

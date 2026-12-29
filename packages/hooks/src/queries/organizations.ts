@@ -1,51 +1,57 @@
 import { z } from "zod/v4";
-import type { ParetoClient } from "@repo/db/types";
+import type { DbClient } from "@repo/db/types";
 import { parseReply } from "@repo/db/parse-reply";
-import { ORG_ROLES, type OrgRole } from "@repo/types/auth";
+import { ORG_ROLES } from "@repo/types/auth";
 
-import { organizationKeys } from "../query-keys/organizations";
 import { CACHE_TIERS } from "../query-config";
 import { liveQueryOptions } from "../reads/live-query";
 
-export interface MyOrganization {
-  id: string;
-  publicId: string | null;
-  name: string;
-  orgRole: OrgRole;
-}
+export const organizationKeys = {
+  all: ["organizations"] as const,
+  mine: () => [...organizationKeys.all, "mine"] as const,
+  myInvitation: (code: string) => [...organizationKeys.all, "my-invitation", code] as const,
+  one: (id: string) => [...organizationKeys.all, id] as const,
+  members: (id: string, filters: object) =>
+    [...organizationKeys.one(id), "members", filters] as const,
+  invitations: (id: string) => [...organizationKeys.one(id), "invitations"] as const,
+};
 
 const myOrganizationSchema = z.object({
   id: z.string(),
-  public_id: z.string().nullable(),
+  public_id: z.string(),
   name: z.string(),
+  updated_at: z.string(),
   org_role: z.enum(ORG_ROLES),
 });
 
+function toMyOrganization(raw: z.infer<typeof myOrganizationSchema>) {
+  return {
+    id: raw.id,
+    publicId: raw.public_id,
+    name: raw.name,
+    updatedAt: raw.updated_at,
+    orgRole: raw.org_role,
+  };
+}
+
+export type MyOrganization = ReturnType<typeof toMyOrganization>;
+
+export const renamedOrganizationSchema = z.object({ name: z.string(), updated_at: z.string() });
+
 export function myOrganizationsQueryOptions(
-  client: ParetoClient,
+  client: DbClient,
   { enabled }: { enabled?: boolean } = {},
 ) {
   return liveQueryOptions(client, {
     read: "get_my_organizations",
     enabled,
     queryKey: organizationKeys.mine(),
-    staleTime: CACHE_TIERS.REALTIME,
-    toData: (reply): MyOrganization[] =>
+    staleTime: CACHE_TIERS.FRESH,
+    toData: (reply) =>
       parseReply(z.array(myOrganizationSchema), reply, "get_my_organizations").map(
-        ({ id, public_id, name, org_role }) => ({
-          id,
-          publicId: public_id,
-          name,
-          orgRole: org_role,
-        }),
+        toMyOrganization,
       ),
   });
-}
-
-interface MyInvitation {
-  organizationName: string;
-  orgRole: OrgRole;
-  invitedBy: string;
 }
 
 const myInvitationSchema = z.object({
@@ -54,11 +60,20 @@ const myInvitationSchema = z.object({
   invited_by: z.string(),
 });
 
+function toMyInvitation(raw: z.infer<typeof myInvitationSchema>) {
+  return {
+    organizationName: raw.organization_name,
+    orgRole: raw.org_role,
+    invitedBy: raw.invited_by,
+  };
+}
+
 export type InvitationReading =
-  { invitation: MyInvitation } | { refusal: "invitation_closed" | "invitation_for_another" };
+  | { invitation: ReturnType<typeof toMyInvitation> }
+  | { refusal: "invitation_closed" | "invitation_for_another" };
 
 export function myInvitationQueryOptions(
-  client: ParetoClient,
+  client: DbClient,
   code: string,
   { enabled }: { enabled?: boolean } = {},
 ) {
@@ -67,17 +82,10 @@ export function myInvitationQueryOptions(
     args: { p_code: code },
     enabled,
     queryKey: organizationKeys.myInvitation(code),
-    staleTime: CACHE_TIERS.REALTIME,
-    toData: (reply): InvitationReading => {
-      const invitation = parseReply(myInvitationSchema, reply, "get_my_invitation");
-      return {
-        invitation: {
-          organizationName: invitation.organization_name,
-          orgRole: invitation.org_role,
-          invitedBy: invitation.invited_by,
-        },
-      };
-    },
+    staleTime: CACHE_TIERS.FRESH,
+    toData: (reply): InvitationReading => ({
+      invitation: toMyInvitation(parseReply(myInvitationSchema, reply, "get_my_invitation")),
+    }),
     toDataWhenRefused: ({ code: refusal }) =>
       refusal === "invitation_closed" || refusal === "invitation_for_another"
         ? { refusal }

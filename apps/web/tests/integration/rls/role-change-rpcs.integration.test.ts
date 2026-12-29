@@ -1,44 +1,23 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
-import { orgRoleOf, ownOrganizationId, setMembership } from "@/tests/utils/memberships";
+import { orgRoleOf, ownOrganizationId, publicIdOf, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { suiteAddress } from "../../utils/suite-address";
+import { commitOnceSomeoneWaits, isHoldingItsLocks, runSqlLocally } from "@/tests/utils/run-sql";
+import { changeAppRole, changeMemberRole, renameOrganization } from "@/tests/utils/versioned-edits";
+import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
+import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
-const SUPABASE_URL = suiteAddress("SUPABASE_URL");
-const PUBLISHABLE_KEY =
-  process.env.SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH";
-const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
-const PASSWORD = "Password123!";
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-interface TestUser {
-  client: SupabaseClient;
-  userId: string;
-}
-
 describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
-  let admin: SupabaseClient;
-  let owner: TestUser;
-  let member: TestUser;
-  let otherOwner: TestUser;
+  const admin = serviceClient();
+  let owner: TestPerson;
+  let member: TestPerson;
+  let otherOwner: TestPerson;
   let orgId: string;
-
-  async function createTestUser(label: string): Promise<TestUser> {
-    const client = createClient(SUPABASE_URL, PUBLISHABLE_KEY, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    const { data, error } = await client.auth.signUp({
-      email: `role-${label}-${RUN_ID}@example.com`,
-      password: PASSWORD,
-    });
-    if (error || !data.user || !data.session) {
-      throw new Error(`signUp failed for ${label}: ${error?.message ?? "no session returned"}`);
-    }
-    return { client, userId: data.user.id };
-  }
+  let memberPublicId: string;
 
   async function updateProfile(userId: string, values: Record<string, unknown>) {
     const { error } = await admin.from("profiles").update(values).eq("id", userId);
@@ -52,7 +31,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
       .from("audit_logs")
       .select("user_id, entity_id, entity_type, before_data, after_data")
       .eq("action", action)
-      .eq("entity_id", member.userId)
+      .eq("entity_id", memberPublicId)
       .order("created_at", { ascending: false })
       .limit(1)
       .single();
@@ -64,85 +43,110 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     const { count, error } = await admin
       .from("audit_logs")
       .select("id", { count: "exact", head: true })
-      .eq("entity_id", member.userId);
+      .eq("entity_id", memberPublicId);
     if (error) throw new Error(`audit count failed: ${error.message}`);
     return count ?? 0;
   }
 
   beforeAll(async () => {
-    admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
     [owner, member, otherOwner] = await Promise.all([
-      createTestUser("owner"),
-      createTestUser("member"),
-      createTestUser("other-owner"),
+      createSignedInPerson(admin, "role-owner"),
+      createSignedInPerson(admin, "role-member"),
+      createSignedInPerson(admin, "role-other-owner"),
     ]);
 
     orgId = await ownOrganizationId(owner.client);
-    await setMembership(admin, orgId, member.userId, "member");
+    memberPublicId = await publicIdOf(admin, "profiles", member.id);
   });
 
   afterAll(() =>
     deleteTestColleagues(
       admin,
-      [owner, member, otherOwner].map((user) => user?.userId),
+      [owner, member, otherOwner].map((user) => user?.id),
     ),
   );
 
+  beforeEach(async () => {
+    await updateProfile(owner.id, { app_role: "admin", is_active: true, deactivated_at: null });
+    await updateProfile(member.id, { app_role: "standard" });
+    await updateProfile(otherOwner.id, { app_role: "standard" });
+    await setMembership(admin, orgId, owner.id, "owner");
+    await setMembership(admin, orgId, member.id, "member");
+    await setMembership(admin, orgId, otherOwner.id, "owner");
+  });
+
   it("records the caller, not the target, when an org role changes", async () => {
     const before = await auditCount();
-    const { error } = await owner.client.rpc("update_member_role", {
-      p_user_id: member.userId,
-      p_new_role: "admin",
-      p_org_id: orgId,
+    const { error } = await changeMemberRole(admin, owner.client, {
+      organizationId: orgId,
+      userId: member.id,
+      newRole: "admin",
     });
     expect(error).toBeNull();
 
     expect(await auditCount()).toBe(before + 1);
     const row = await latestAudit("organization.member_role_changed");
-    expect(row.user_id).toBe(owner.userId);
+    expect(row.user_id).toBe(owner.id);
     expect(row.entity_type).toBe("user");
-    expect(row.entity_id).toBe(member.userId);
-    expect(row.before_data).toEqual({ org_role: "member", org_id: orgId });
+    expect(row.entity_id).toBe(memberPublicId);
+    expect(row.before_data).toEqual({
+      org_role: "member",
+      org_id: await publicIdOf(admin, "organizations", orgId),
+    });
   });
 
   it("records the caller, not the target, when an app role changes", async () => {
-    await updateProfile(owner.userId, { app_role: "admin" });
-
     const before = await auditCount();
-    const { error } = await owner.client.rpc("update_user_app_role", {
-      p_user_id: member.userId,
-      p_new_role: "admin",
-    });
+    const { error } = await changeAppRole(admin, owner.client, member.id, "admin");
     expect(error).toBeNull();
 
     expect(await auditCount()).toBe(before + 1);
     const row = await latestAudit("user.role_changed");
-    expect(row.user_id).toBe(owner.userId);
-    expect(row.entity_id).toBe(member.userId);
+    expect(row.user_id).toBe(owner.id);
+    expect(row.entity_id).toBe(memberPublicId);
     expect(row.before_data).toEqual({ app_role: "standard" });
     expect(row.after_data).toEqual({ app_role: "admin" });
   });
 
+  it("changes nothing when the user already has the role", async () => {
+    await updateProfile(member.id, { app_role: "admin" });
+    const before = await auditCount();
+    const profile = () => admin.from("profiles").select("updated_at").eq("id", member.id);
+    const { data } = await profile();
+    const { error } = await changeAppRole(admin, owner.client, member.id, "admin");
+    expect(error).toBeNull();
+    expect((await profile()).data).toEqual(data);
+    expect(await auditCount()).toBe(before);
+  });
+
+  it("refuses the change of an admin who lost the role while waiting", async () => {
+    const demotion = commitOnceSomeoneWaits(`
+      select 1 from public.profiles where id = '${otherOwner.id}' for update;
+      set local app.bypass_columns = 'app_role';
+      update public.profiles set app_role = 'standard' where id = '${owner.id}'
+    `);
+    const [change] = await Promise.all([
+      vi
+        .waitUntil(isHoldingItsLocks, { timeout: 5_000 })
+        .then(() => changeAppRole(admin, owner.client, otherOwner.id, "admin")),
+      demotion,
+    ]);
+    expect(change.error?.code).toBe("42501");
+    const target = await admin.from("profiles").select("app_role").eq("id", otherOwner.id);
+    expect(target.data).toEqual([{ app_role: "standard" }]);
+  });
+
   it("cancels the links and codes sent to a user before they became an admin", async () => {
-    await updateProfile(owner.userId, { app_role: "admin" });
-    const email = `role-other-owner-${RUN_ID}@example.com`;
+    const { email } = otherOwner;
     const newLink = async () => {
       const { data, error } = await admin.auth.admin.generateLink({ type: "recovery", email });
       if (error) throw new Error(`recovery link failed: ${error.message}`);
       return data.properties;
     };
-    const visitor = () =>
-      createClient(SUPABASE_URL, PUBLISHABLE_KEY, {
-        auth: { persistSession: false, autoRefreshToken: false },
-      }).auth;
+    const visitor = () => visitorClient().auth;
     const before = await newLink();
 
-    const { error } = await owner.client.rpc("update_user_app_role", {
-      p_user_id: otherOwner.userId,
-      p_new_role: "admin",
-    });
+    const { error } = await changeAppRole(admin, owner.client, otherOwner.id, "admin");
     expect(error).toBeNull();
 
     const byLink = await visitor().verifyOtp({ type: "recovery", token_hash: before.hashed_token });
@@ -153,57 +157,111 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     const after = await newLink();
     const fresh = await visitor().verifyOtp({ type: "recovery", token_hash: after.hashed_token });
     expect(fresh.error).toBeNull();
-    await updateProfile(otherOwner.userId, { app_role: "standard" });
   });
 
   it("rejects an org admin demoting an owner, even when another owner exists", async () => {
-    await setMembership(admin, orgId, otherOwner.userId, "owner");
-    await setMembership(admin, orgId, member.userId, "admin");
+    await setMembership(admin, orgId, member.id, "admin");
 
-    const { error } = await member.client.rpc("update_member_role", {
-      p_user_id: otherOwner.userId,
-      p_new_role: "member",
-      p_org_id: orgId,
+    const { error } = await changeMemberRole(admin, member.client, {
+      organizationId: orgId,
+      userId: otherOwner.id,
+      newRole: "member",
     });
     expect(error?.code).toBe("42501");
-    expect(await orgRole(otherOwner.userId)).toBe("owner");
+    expect(await orgRole(otherOwner.id)).toBe("owner");
   });
 
   it("lets an owner demote another owner while one remains", async () => {
-    const { error } = await owner.client.rpc("update_member_role", {
-      p_user_id: otherOwner.userId,
-      p_new_role: "member",
-      p_org_id: orgId,
+    const { error } = await changeMemberRole(admin, owner.client, {
+      organizationId: orgId,
+      userId: otherOwner.id,
+      newRole: "member",
     });
     expect(error).toBeNull();
-    expect(await orgRole(otherOwner.userId)).toBe("member");
+    expect(await orgRole(otherOwner.id)).toBe("member");
   });
 
   it("rejects a plain member renaming the organization and allows an org admin", async () => {
-    const rename = (user: TestUser, name: string) =>
-      user.client.rpc("update_organization_name", { p_org_id: orgId, p_name: name });
+    const rename = (user: TestPerson, name: string) =>
+      renameOrganization(admin, user.client, orgId, name);
 
-    expect((await rename(otherOwner, "Renamed by member")).error?.code).toBe("42501");
+    expect((await rename(member, "Renamed by member")).error?.code).toBe("42501");
 
+    await setMembership(admin, orgId, member.id, "admin");
     const allowed = await rename(member, "Renamed by admin");
     expect(allowed.error).toBeNull();
     expect(allowed.data).toMatchObject({ id: orgId, name: "Renamed by admin" });
   });
 
   it("rejects a deactivated org owner whose session is still valid", async () => {
-    await setMembership(admin, orgId, otherOwner.userId, "owner");
-    await updateProfile(owner.userId, {
+    await updateProfile(owner.id, {
       is_active: false,
       deactivated_at: new Date().toISOString(),
     });
 
-    const { error } = await owner.client.rpc("update_member_role", {
-      p_user_id: member.userId,
-      p_new_role: "member",
-      p_org_id: orgId,
+    const { error } = await changeMemberRole(admin, owner.client, {
+      organizationId: orgId,
+      userId: member.id,
+      newRole: "admin",
     });
     expect(error?.code).toBe("28000");
 
-    expect(await orgRole(member.userId)).toBe("admin");
+    expect(await orgRole(member.id)).toBe("member");
+  });
+
+  describe("the first admin, made by who runs the database", () => {
+    const promote = (email: string) =>
+      runSqlLocally(`select identity_private.promote_to_admin('${email}')`);
+    const appRole = async (userId: string) => {
+      const { data } = await admin.from("profiles").select("app_role").eq("id", userId).single();
+      return data?.app_role;
+    };
+
+    it("promotes one confirmed login, cancels its pending link and leaves an audit row", async () => {
+      const { email } = member;
+      const link = await admin.auth.admin.generateLink({ type: "recovery", email });
+      if (link.error) throw link.error;
+      const before = await auditCount();
+
+      expect(promote(` ${email.toUpperCase()} `)).toBe(member.id);
+
+      expect(await appRole(member.id)).toBe("admin");
+      expect(await auditCount()).toBe(before + 1);
+      expect(await latestAudit("user.role_changed")).toMatchObject({
+        user_id: null,
+        before_data: { app_role: "standard" },
+        after_data: { app_role: "admin" },
+      });
+      const opened = await visitorClient().auth.verifyOtp({
+        type: "recovery",
+        token_hash: link.data.properties.hashed_token,
+      });
+      expect(opened.error?.code).toBe("otp_expired");
+      expect(() => promote(email)).toThrow("query returned no rows");
+    });
+
+    it("never promotes an account left behind by a login that shares its address", async () => {
+      const { email } = otherOwner;
+      await updateProfile(member.id, { email });
+      expect(promote(email)).toBe(otherOwner.id);
+      expect(await appRole(member.id)).toBe("standard");
+      await updateProfile(member.id, { email: member.email });
+    });
+
+    it("refuses an address that nobody confirmed", async () => {
+      const email = `role-unconfirmed-${RUN_ID}@example.test`;
+      const { data, error } = await admin.auth.admin.createUser({ email });
+      if (error) throw error;
+      expect(() => promote(email)).toThrow("query returned no rows");
+      await deleteTestColleagues(admin, [data.user.id]);
+    });
+
+    it("cannot be called by the server or by a browser", () => {
+      const callers = runSqlLocally(`
+        select role from unnest(array['anon', 'authenticated', 'service_role']) role
+        where has_function_privilege(role, 'identity_private.promote_to_admin(text)', 'execute')
+      `);
+      expect(callers).toBe("");
+    });
   });
 });

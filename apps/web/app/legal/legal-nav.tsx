@@ -3,19 +3,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { LEGAL_PAGES, LEGAL_SLUGS, legalPath } from "@/lib/legal/legal-pages";
 import { cn } from "@repo/utils";
-
-const LEGAL_LINKS = [
-  { href: "/legal/terms", label: "Terms of Service" },
-  { href: "/legal/privacy", label: "Privacy Policy" },
-];
 
 export function LegalNav() {
   const pathname = usePathname();
+  const links = LEGAL_SLUGS.map((slug) => ({
+    href: legalPath(slug),
+    label: LEGAL_PAGES[slug].title,
+  }));
 
   return (
     <nav className="border-border mb-6 flex border-b" aria-label="Legal pages">
-      {LEGAL_LINKS.map(({ href, label }) => (
+      {links.map(({ href, label }) => (
         <Link
           key={href}
           href={href}

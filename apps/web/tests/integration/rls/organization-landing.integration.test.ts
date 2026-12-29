@@ -1,32 +1,32 @@
-// @vitest-environment node
-
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
-import { orgRoleOf, setMembership } from "@/tests/utils/memberships";
+import {
+  createOrganization,
+  orgRoleOf,
+  ownOrganizationId,
+  publicIdOf,
+  setMembership,
+} from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { updateMyProfile } from "@/tests/utils/versioned-edits";
 import { commitOnceSomeoneWaits, isHoldingItsLocks } from "@/tests/utils/run-sql";
 import { createSignedInPerson } from "@/tests/utils/test-person";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
-const SUPABASE_URL = suiteAddress("SUPABASE_URL");
-
-const newClient = (key: string | undefined) =>
-  createClient(SUPABASE_URL, key || "unset", {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
 
 describe.skipIf(!RUN)("the organization a person lands on (integration)", () => {
-  const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const service = serviceClient();
   const organizationIds: string[] = [];
   const userIds: string[] = [];
   let client: SupabaseClient;
   let userId: string;
 
   beforeEach(async () => {
-    const person = await createSignedInPerson(service, "landing", { first_name: "Ada" });
+    const person = await createSignedInPerson(service, "landing");
+    await service.from("profiles").update({ first_name: "Ada" }).eq("id", person.id);
     client = person.client;
     userId = person.id;
     userIds.push(userId);
@@ -38,13 +38,12 @@ describe.skipIf(!RUN)("the organization a person lands on (integration)", () => 
     await service.from("organizations").delete().in("created_by", userIds);
   });
 
-  async function createOrganization() {
-    const id = randomUUID();
-    const { error } = await service.from("organizations").insert({ id, name: "Shared" });
-    if (error) throw new Error(`organization fixture failed: ${error.message}`);
+  async function createShared() {
+    const id = await createOrganization(service, "Shared");
     organizationIds.push(id);
     return id;
   }
+  const publicId = (id: string) => publicIdOf(service, "organizations", id);
 
   async function land(lastVisited?: string) {
     const { data, error } = await client.rpc("open_my_organization", {
@@ -64,11 +63,11 @@ describe.skipIf(!RUN)("the organization a person lands on (integration)", () => 
 
   it("creates an own organization on the first visit, not at sign-up", async () => {
     expect(await membershipCount()).toBe(0);
-    const own = await land();
-    expect(await orgRoleOf(service, own ?? "", userId)).toBe("owner");
-    const { data } = await client.from("organizations").select("name").eq("id", own).single();
+    const own = await ownOrganizationId(client);
+    expect(await orgRoleOf(service, own, userId)).toBe("owner");
+    const { data } = await service.from("organizations").select("name").eq("id", own).single();
     expect(data?.name).toBe("Ada's organization");
-    expect(await land()).toBe(own);
+    expect(await land()).toBe(await publicId(own));
   });
 
   it("creates only one when two first visits happen at once", async () => {
@@ -84,12 +83,12 @@ describe.skipIf(!RUN)("the organization a person lands on (integration)", () => 
       vi.waitUntil(isHoldingItsLocks, { timeout: 5_000 }).then(() => land()),
       otherVisit,
     ]);
-    expect(landing).toBe(id);
+    expect(landing).toBe(await publicId(id));
     expect(await membershipCount()).toBe(1);
   });
 
   it("waits for an invitation that is being accepted, and creates nothing", async () => {
-    const shared = await createOrganization();
+    const shared = await createShared();
     const accepting = commitOnceSomeoneWaits(`
       insert into public.organization_members (organization_id, user_id, org_role)
       values ('${shared}', '${userId}', 'member')
@@ -98,7 +97,7 @@ describe.skipIf(!RUN)("the organization a person lands on (integration)", () => 
       vi.waitUntil(isHoldingItsLocks, { timeout: 5_000 }).then(() => land()),
       accepting,
     ]);
-    expect(landing).toBe(shared);
+    expect(landing).toBe(await publicId(shared));
     expect(await membershipCount()).toBe(1);
   });
 
@@ -119,28 +118,29 @@ describe.skipIf(!RUN)("the organization a person lands on (integration)", () => 
 
   it("opens the last one visited while the person still belongs to it", async () => {
     const own = await land();
-    const shared = await createOrganization();
+    const shared = await createShared();
     await setMembership(service, shared, userId, "member");
-    expect(await land(shared)).toBe(shared);
+    const sharedPublicId = await publicId(shared);
+    expect(await land(sharedPublicId)).toBe(sharedPublicId);
 
     await service
       .from("organizations")
       .update({ deleted_at: new Date().toISOString() })
       .eq("id", shared);
+    expect(await land(sharedPublicId)).toBe(own);
+    expect(await land(await publicId(await createShared()))).toBe(own);
     expect(await land(shared)).toBe(own);
-    expect(await land(await createOrganization())).toBe(own);
-    expect(await land(randomUUID())).toBe(own);
   });
 
   it("creates nothing for a person who joined another organization first", async () => {
-    const shared = await createOrganization();
+    const shared = await createShared();
     await setMembership(service, shared, userId, "member");
-    expect(await land()).toBe(shared);
+    expect(await land()).toBe(await publicId(shared));
     expect(await membershipCount()).toBe(1);
   });
 
   it("answers nothing, and creates nothing, for a person who left them all", async () => {
-    await setMembership(service, await createOrganization(), userId, "member");
+    await setMembership(service, await createShared(), userId, "member");
     await service
       .from("organization_members")
       .update({ deleted_at: new Date().toISOString() })
@@ -150,15 +150,15 @@ describe.skipIf(!RUN)("the organization a person lands on (integration)", () => 
   });
 
   it("keeps the organization name when the person changes their own", async () => {
-    const own = await land();
-    const { error } = await client.rpc("update_my_profile", { p_first_name: "Grace" });
+    const own = await ownOrganizationId(client);
+    const { error } = await updateMyProfile(client, { p_first_name: "Grace" });
     expect(error).toBeNull();
-    const { data } = await client.from("organizations").select("name").eq("id", own).single();
+    const { data } = await service.from("organizations").select("name").eq("id", own).single();
     expect(data?.name).toBe("Ada's organization");
   });
 
   it("lets a member see the people, and nobody from outside", async () => {
-    const shared = await createOrganization();
+    const shared = await createShared();
     const people = () => client.rpc("get_organization_members", { p_org_id: shared });
     expect((await people()).error?.code).toBe("42501");
     await setMembership(service, shared, userId, "member");

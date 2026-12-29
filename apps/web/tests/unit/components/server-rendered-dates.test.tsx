@@ -2,14 +2,14 @@ import type { ReactElement } from "react";
 import { renderToString } from "react-dom/server";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { AuditLogEntry } from "@repo/hooks";
+import type { AuditLogEntry, AuditLogParams } from "@repo/hooks";
 import { columns } from "@/app/(app)/admin/audit-logs/columns";
-import { columns as userColumns } from "@/app/(app)/admin/users/columns";
+import { columnsFor } from "@/app/(app)/admin/users/columns";
 import { AuditLogDetailSheet } from "@/components/admin/audit-log/detail-sheet";
 import { AuditLogFilters } from "@/components/admin/audit-log/filters";
-import { LastUpdatedCaption } from "@/components/last-updated-caption";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import type { AdminUser } from "@/lib/hooks/use-admin-users";
+import { LocalDate } from "@/components/viewer-time";
+import type { AdminUser } from "@repo/hooks";
 
 const ALREADY_NEXT_DAY_IN_UTC = "2026-01-06T02:30:00.000Z";
 const VIEWER_TIME_ZONE = "America/Bogota";
@@ -25,38 +25,31 @@ function dateRangeFilter(): ReactElement {
   const ignore = () => undefined;
   return (
     <AuditLogFilters
-      filters={{
-        search: null,
-        "user-id": null,
-        action: null,
-        "entity-type": null,
-        "date-from": ALREADY_NEXT_DAY_IN_UTC,
-        "date-to": null,
+      filterState={{
+        filters: {
+          action: null,
+          "entity-type": null,
+          "date-from": null,
+          "date-to": null,
+          "page-size": 10,
+        },
+        params: {} as AuditLogParams,
+        hasActiveFilters: false,
+        dateRange: { from: new Date(ALREADY_NEXT_DAY_IN_UTC) },
+        searchBoxKey: 0,
+        changeSearch: ignore,
+        changeAction: ignore,
+        changeEntityType: ignore,
+        changeDateRange: ignore,
+        changePageSize: ignore,
+        clearFilters: ignore,
       }}
-      hasActiveFilters={false}
-      dateRange={{ from: new Date(ALREADY_NEXT_DAY_IN_UTC) }}
-      onSearchChange={ignore}
-      onActionChange={ignore}
-      onEntityTypeChange={ignore}
-      onDateRangeChange={ignore}
-      onClearFilters={ignore}
-    />
-  );
-}
-
-function legalPageCaption(): ReactElement {
-  return (
-    <LastUpdatedCaption
-      updatedAt={ALREADY_NEXT_DAY_IN_UTC}
-      layout="public"
-      mode="absolute"
-      absolutePreset="dateLong"
     />
   );
 }
 
 function userCell(columnId: "last_active" | "last_login" | "joined"): ReactElement {
-  const cell = userColumns.find(({ id }) => id === columnId)?.cell;
+  const cell = columnsFor("me", () => undefined).find(({ id }) => id === columnId)?.cell;
   if (typeof cell !== "function") throw new Error(`the ${columnId} column has no cell`);
   const user = {
     lastActiveAt: ALREADY_NEXT_DAY_IN_UTC,
@@ -65,10 +58,6 @@ function userCell(columnId: "last_active" | "last_login" | "joined"): ReactEleme
   } as AdminUser;
   const content = cell({ row: { original: user } } as Parameters<typeof cell>[0]);
   return <TooltipProvider>{content as ReactElement}</TooltipProvider>;
-}
-
-function editorCaption(): ReactElement {
-  return <LastUpdatedCaption updatedAt={ALREADY_NEXT_DAY_IN_UTC} updatedByName="Ada" />;
 }
 
 function secondsAfterTheDate(seconds: number): number {
@@ -108,7 +97,12 @@ afterEach(() => {
 it.each([
   ["an audit log row", auditTimestamp, /Jan 6, 2026, 2:30.AM/, /Jan 5, 2026, 9:30.PM/],
   ["the audit date filter", dateRangeFilter, /Jan 6, 2026/, /Jan 5, 2026/],
-  ["the caption of a legal page", legalPageCaption, /January 6, 2026/, /January 5, 2026/],
+  [
+    "the date of a legal page",
+    () => <LocalDate iso={ALREADY_NEXT_DAY_IN_UTC} />,
+    /January 6, 2026/,
+    /January 5, 2026/,
+  ],
 ])(
   "%s hydrates from UTC and then shows the day of the viewer",
   async (_name, element, inUtc, inViewerZone) => {
@@ -126,7 +120,6 @@ it.each([
   ["the last activity of a user", () => userCell("last_active")],
   ["the last login of a user", () => userCell("last_login")],
   ["the join date of a user", () => userCell("joined")],
-  ["the caption of the legal editor", editorCaption],
 ])("%s hydrates when a minute passes after the server render", async (_name, element) => {
   vi.useFakeTimers({ toFake: ["Date"], now: secondsAfterTheDate(119) });
   const serverHtml = renderToString(element());
@@ -149,6 +142,6 @@ it.each([
 
 it("shows the audit details in the zone of the viewer", () => {
   const entry = { action: "user.updated", createdAt: ALREADY_NEXT_DAY_IN_UTC } as AuditLogEntry;
-  render(<AuditLogDetailSheet open onOpenChange={() => undefined} entry={entry} />);
+  render(<AuditLogDetailSheet open onOpenChange={() => undefined} entry={entry} isOnPage />);
   expect(screen.getByText(/Mon, Jan 5, 2026, 9:30:00.PM/)).toBeTruthy();
 });

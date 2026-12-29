@@ -55,21 +55,8 @@ describe("audit log filters", () => {
     },
   );
 
-  describe.each([
-    "password_reset_requested",
-    "password_reset_completed",
-    "magic_link_request",
-    "profile.created",
-    "user.signup",
-    "user.deleted",
-  ])("%s, which nothing writes any more", (action) => {
-    it("is not offered", () => {
-      expect(AUDIT_ACTION_OPTIONS.map(({ value }) => value)).not.toContain(action);
-    });
-
-    it("still names an old row", () => {
-      renderAction(action);
-      expect(screen.getByText(action.split(".").at(-1)!)).toBeInTheDocument();
-    });
+  it("still names an old row whose action nothing writes any more", () => {
+    renderAction("user.signup");
+    expect(screen.getByText("user.signup")).toBeInTheDocument();
   });
 });

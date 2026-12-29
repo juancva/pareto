@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import React from "react";
 
-import { useHorizontalOverflow } from "@/hooks/use-horizontal-overflow";
+import { useHorizontalOverflow } from "@/lib/hooks/use-horizontal-overflow";
 
 describe("useHorizontalOverflow", () => {
   const roCallbacks: Array<() => void> = [];
@@ -27,15 +27,9 @@ describe("useHorizontalOverflow", () => {
     vi.restoreAllMocks();
   });
 
-  it("returns false when disabled", () => {
+  it("returns false when ref is null", () => {
     const ref = React.createRef<HTMLDivElement>();
-    const { result } = renderHook(() => useHorizontalOverflow(ref, false));
-    expect(result.current).toBe(false);
-  });
-
-  it("returns false when enabled but ref is null", () => {
-    const ref = React.createRef<HTMLDivElement>();
-    const { result } = renderHook(() => useHorizontalOverflow(ref, true));
+    const { result } = renderHook(() => useHorizontalOverflow(ref));
     expect(result.current).toBe(false);
   });
 
@@ -47,7 +41,7 @@ describe("useHorizontalOverflow", () => {
     Object.defineProperty(el, "scrollWidth", { value: 200, configurable: true });
 
     const ref = { current: el };
-    const { result } = renderHook(() => useHorizontalOverflow(ref, true));
+    const { result } = renderHook(() => useHorizontalOverflow(ref));
 
     expect(result.current).toBe(true);
 
@@ -66,7 +60,7 @@ describe("useHorizontalOverflow", () => {
     Object.defineProperty(el, "scrollWidth", { value: 105, configurable: true });
 
     const ref = { current: el };
-    const { result } = renderHook(() => useHorizontalOverflow(ref, true));
+    const { result } = renderHook(() => useHorizontalOverflow(ref));
 
     expect(result.current).toBe(false);
   });

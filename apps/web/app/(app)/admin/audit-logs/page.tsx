@@ -9,14 +9,9 @@ import { getQueryClient } from "@/lib/get-query-client";
 import { adminAuditLogsQueryOptions } from "@repo/hooks";
 import { adminAuditLogsSearchParams, toAdminAuditLogsParams } from "./search-params";
 
-export const metadata: Metadata = {
-  title: "Audit logs",
-  description: "Track all user and system actions across the platform.",
-  openGraph: {
-    title: "Audit logs",
-    description: "Track all user and system actions across the platform.",
-  },
-};
+const DESCRIPTION = "Review recorded account, organization and administration changes.";
+
+export const metadata: Metadata = { title: "Audit logs", description: DESCRIPTION };
 
 const loadSearchParams = createLoader(adminAuditLogsSearchParams);
 
@@ -30,11 +25,11 @@ export default async function AdminAuditLogPage({
   const queryClient = getQueryClient();
   const supabase = await createClient();
 
-  const params = toAdminAuditLogsParams(await loadSearchParams(searchParams));
-  if (params) await queryClient.prefetchQuery(adminAuditLogsQueryOptions(supabase, params));
+  const params = toAdminAuditLogsParams(await loadSearchParams(searchParams), null);
+  await queryClient.prefetchQuery(adminAuditLogsQueryOptions(supabase, params));
 
   return (
-    <PageShell title="Audit logs" description="Track all user and system actions.">
+    <PageShell title="Audit logs" description={DESCRIPTION}>
       <HydrationBoundary state={dehydrate(queryClient)}>
         <AdminAuditLogTable />
       </HydrationBoundary>

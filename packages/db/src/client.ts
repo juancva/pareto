@@ -13,7 +13,7 @@ function readSupabaseEnv() {
 
   if (!url || !key) {
     throw new Error(
-      "[pareto/db] Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+      "[@repo/db] Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
     );
   }
 

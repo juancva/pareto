@@ -1,48 +1,32 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
+import { publicIdOf } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { suiteAddress } from "../../utils/suite-address";
+import { commitOnceSomeoneWaits, isHoldingItsLocks } from "@/tests/utils/run-sql";
+import { serviceClient } from "@/tests/utils/suite-clients";
+import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
-const SUPABASE_URL = suiteAddress("SUPABASE_URL");
-const PASSWORD = "Password123!";
 const RUN_ID = `${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
 const SETTING_KEY = `concurrent_${RUN_ID}`;
 const CONFLICT = "40001";
 const LONG_AGO = "2001-01-01T00:00:00Z";
 
-interface TestUser {
-  client: SupabaseClient;
-  userId: string;
-}
-
-const newClient = (key: string | undefined) =>
-  createClient(SUPABASE_URL, key || "unset", {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
 describe.skipIf(!RUN)("two admins edit the same thing (integration)", () => {
-  const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY);
-  const created: TestUser[] = [];
-  let first: TestUser;
-  let second: TestUser;
-  let target: TestUser;
+  const service = serviceClient();
+  const created: TestPerson[] = [];
+  let first: TestPerson;
+  let second: TestPerson;
+  let target: TestPerson;
 
-  async function createTestUser(label: string, appRole: "admin" | "standard"): Promise<TestUser> {
-    const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
-    const { data, error } = await client.auth.signUp({
-      email: `concurrent-${label}-${RUN_ID}@example.com`,
-      password: PASSWORD,
-    });
-    if (error || !data.user) throw new Error(`signUp failed for ${label}: ${error?.message}`);
-    const user = { client, userId: data.user.id };
+  async function createTestUser(label: string, appRole: "admin" | "standard"): Promise<TestPerson> {
+    const user = await createSignedInPerson(service, `concurrent-${label}`);
     created.push(user);
     const { error: roleError } = await service
       .from("profiles")
       .update({ app_role: appRole })
-      .eq("id", user.userId);
+      .eq("id", user.id);
     if (roleError) throw new Error(`role fixture failed: ${roleError.message}`);
     return user;
   }
@@ -55,21 +39,25 @@ describe.skipIf(!RUN)("two admins edit the same thing (integration)", () => {
 
   afterAll(async () => {
     await service.from("app_settings").delete().eq("key", SETTING_KEY);
-    for (const user of created) await deleteTestUser(service, user.userId);
+    for (const user of created) await deleteTestUser(service, user.id);
   });
 
   describe("user profile", () => {
-    async function openEditForm(admin: TestUser) {
+    async function openEditForm(admin: TestPerson) {
       const { data, error } = await admin.client.rpc("get_admin_users", {
-        p_search: target.userId,
+        p_search: await publicIdOf(service, "profiles", target.id),
       });
       if (error) throw new Error(`user lookup failed: ${error.message}`);
       return (data as { data: { updated_at: string }[] }).data[0]?.updated_at;
     }
 
-    const save = (admin: TestUser, expected: string | undefined, fields: Record<string, unknown>) =>
+    const save = (
+      admin: TestPerson,
+      expected: string | undefined,
+      fields: Record<string, unknown>,
+    ) =>
       admin.client.rpc("admin_update_user_profile", {
-        p_user_id: target.userId,
+        p_user_id: target.id,
         p_expected_updated_at: expected,
         ...fields,
       });
@@ -78,7 +66,7 @@ describe.skipIf(!RUN)("two admins edit the same thing (integration)", () => {
       const { data } = await service
         .from("profiles")
         .select("first_name, last_name")
-        .eq("id", target.userId)
+        .eq("id", target.id)
         .single();
       return data;
     }
@@ -99,14 +87,18 @@ describe.skipIf(!RUN)("two admins edit the same thing (integration)", () => {
       const profile = await save(first, await openEditForm(first), { p_last_name: "King" });
       expect(profile.data.updated_at).toBe(await openEditForm(first));
 
-      const role = await first.client.rpc("update_user_app_role", {
-        p_user_id: target.userId,
-        p_new_role: "standard",
-      });
-      expect(role.data.updated_at).not.toBe(profile.data.updated_at);
+      const changeRole = (p_new_role: string, p_expected_updated_at: string) =>
+        first.client.rpc("update_user_app_role", {
+          p_user_id: target.id,
+          p_new_role,
+          p_expected_updated_at,
+        });
+      const promoted = await changeRole("admin", profile.data.updated_at);
+      expect(promoted.data.updated_at).not.toBe(profile.data.updated_at);
+      const demoted = await changeRole("standard", promoted.data.updated_at);
 
       expect((await save(first, profile.data.updated_at, {})).error?.code).toBe(CONFLICT);
-      expect((await save(first, role.data.updated_at, {})).error).toBeNull();
+      expect((await save(first, demoted.data.updated_at, {})).error).toBeNull();
     });
 
     it("refuses a role change based on an old version", async () => {
@@ -114,7 +106,7 @@ describe.skipIf(!RUN)("two admins edit the same thing (integration)", () => {
       expect((await save(first, seen, { p_last_name: "Noether" })).error).toBeNull();
 
       const { error } = await second.client.rpc("update_user_app_role", {
-        p_user_id: target.userId,
+        p_user_id: target.id,
         p_new_role: "admin",
         p_expected_updated_at: seen,
       });
@@ -122,9 +114,28 @@ describe.skipIf(!RUN)("two admins edit the same thing (integration)", () => {
       const { data } = await service
         .from("profiles")
         .select("app_role")
-        .eq("id", target.userId)
+        .eq("id", target.id)
         .single();
       expect(data).toEqual({ app_role: "standard" });
+    });
+
+    it("refuses an admin who lost access while the save waited", async () => {
+      const leaving = await createTestUser("leaving", "admin");
+      const seen = await openEditForm(leaving);
+      const before = await savedNames();
+      const demotion = commitOnceSomeoneWaits(`
+        select 1 from public.profiles where id = '${target.id}' for no key update;
+        set local app.bypass_columns = 'app_role';
+        update public.profiles set app_role = 'standard' where id = '${leaving.id}'
+      `);
+      const [late] = await Promise.all([
+        vi
+          .waitUntil(isHoldingItsLocks, { timeout: 5_000 })
+          .then(() => save(leaving, seen, { p_first_name: "Too late" })),
+        demotion,
+      ]);
+      expect(late.error?.code).toBe("42501");
+      expect(await savedNames()).toEqual(before);
     });
 
     it("lets only one of two simultaneous saves through", async () => {
@@ -141,14 +152,14 @@ describe.skipIf(!RUN)("two admins edit the same thing (integration)", () => {
   });
 
   describe("app setting", () => {
-    const save = (admin: TestUser, value: string, expected?: string) =>
-      admin.client.rpc("upsert_app_setting", {
-        p_key: SETTING_KEY,
-        p_value: value,
-        p_expected_updated_at: expected,
-      });
+    beforeAll(async () => {
+      const { error } = await service
+        .from("app_settings")
+        .insert({ key: SETTING_KEY, value: "original" });
+      if (error) throw new Error(`setting fixture failed: ${error.message}`);
+    });
 
-    async function read(admin: TestUser) {
+    async function read(admin: TestPerson) {
       const { data, error } = await admin.client.rpc("get_app_settings");
       if (error) throw new Error(`settings lookup failed: ${error.message}`);
       return (data as { key: string; value: string; updated_at: string }[]).find(
@@ -156,47 +167,27 @@ describe.skipIf(!RUN)("two admins edit the same thing (integration)", () => {
       );
     }
 
-    it("refuses the second save and keeps the first", async () => {
-      expect((await save(first, "original")).error).toBeNull();
-      const seen = (await read(second))?.updated_at;
-      expect(seen).toEqual(expect.any(String));
+    const save = (admin: TestPerson, value: string, expected?: string) =>
+      admin.client.rpc("update_app_setting", {
+        p_key: SETTING_KEY,
+        p_value: value,
+        p_expected_updated_at: expected,
+      });
 
+    it("refuses the second save and keeps the first", async () => {
+      const seen = (await read(second))?.updated_at;
       expect((await save(first, "from first", seen)).error).toBeNull();
       expect((await save(second, "from second", seen)).error?.code).toBe(CONFLICT);
       expect((await read(second))?.value).toBe("from first");
     });
 
-    async function removeSetting() {
-      const { error } = await service.from("app_settings").delete().eq("key", SETTING_KEY);
-      expect(error).toBeNull();
-    }
-
-    it("refuses the second first save and keeps the first", async () => {
-      await removeSetting();
-      expect((await save(first, "from first")).error).toBeNull();
-      expect((await save(second, "from second")).error?.code).toBe(CONFLICT);
-      expect((await read(second))?.value).toBe("from first");
-    });
-
-    it("lets only one of two simultaneous first saves through", async () => {
-      await removeSetting();
-      const results = await Promise.all([save(first, "from first"), save(second, "from second")]);
+    it("lets only one of two simultaneous saves through", async () => {
+      const seen = (await read(second))?.updated_at;
+      const results = await Promise.all([save(first, "one", seen), save(second, "two", seen)]);
       expect(results.map(({ error }) => error?.code ?? "saved").sort()).toEqual([
         CONFLICT,
         "saved",
       ]);
-    });
-
-    it("lets a deleted setting be written again from the form that shows no row", async () => {
-      const seen = (await read(second))?.updated_at;
-      const { error } = await service
-        .from("app_settings")
-        .update({ deleted_at: new Date().toISOString() })
-        .eq("key", SETTING_KEY);
-      expect(error).toBeNull();
-      expect((await save(second, "old form", seen)).error?.code).toBe(CONFLICT);
-      expect((await save(first, "again")).error).toBeNull();
-      expect((await read(first))?.value).toBe("again");
     });
   });
 
@@ -219,14 +210,14 @@ describe.skipIf(!RUN)("two admins edit the same thing (integration)", () => {
       return data;
     }
 
-    const save = (admin: TestUser, text: string, expected?: string, title = "Terms of Service") =>
+    const save = (admin: TestPerson, text: string, expected?: string, title = "Terms of Service") =>
       service.rpc("upsert_legal_page", {
         p_slug: "terms",
         p_title: title,
         p_content_html: text,
         p_is_published: true,
         p_expected_updated_at: expected,
-        p_actor_id: admin.userId,
+        p_actor_id: admin.id,
       });
 
     async function removePage() {

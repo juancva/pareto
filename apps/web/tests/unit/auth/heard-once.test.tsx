@@ -6,7 +6,7 @@ vi.mock("@repo/db", () => ({
   createClient: () => ({
     auth: {
       onAuthStateChange: (listener: (event: string, session: unknown) => void) => {
-        listener("PASSWORD_RECOVERY", { user: {} });
+        listener("PASSWORD_RECOVERY", { user: { id: "user-1" } });
         return { data: { subscription: { unsubscribe: vi.fn() } } };
       },
       getSession: () => Promise.resolve({ data: { session: {} } }),
@@ -37,7 +37,7 @@ const confirmPage = () =>
 
 const codeStep = async () => (
   <SignUpCodeStep
-    email="maria@example.com"
+    email="maria@example.test"
     password="Str0ngPass!"
     onEmailProved={vi.fn()}
     onFinished={vi.fn()}
@@ -61,9 +61,9 @@ it("reads the email of a user without a name once", () => {
   render(
     <button type="button">
       <NavUserProfile
-        user={{ firstName: null, lastName: null, email: "maria@example.com", avatarUrl: null }}
+        user={{ firstName: null, lastName: null, email: "maria@example.test", avatarUrl: null }}
       />
     </button>,
   );
-  expect(screen.getByRole("button", { name: "maria@example.com" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "maria@example.test" })).toBeInTheDocument();
 });

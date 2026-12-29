@@ -1,27 +1,25 @@
-// @vitest-environment node
-
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
-import { orgRoleOf, ownOrganizationId, setMembership } from "@/tests/utils/memberships";
+import {
+  orgRoleOf,
+  organizationIdsOf,
+  ownOrganizationId,
+  publicIdOf,
+  setMembership,
+} from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { changeMemberRole, renameOrganization } from "@/tests/utils/versioned-edits";
 import { commitOnceSomeoneWaits, isHoldingItsLocks } from "@/tests/utils/run-sql";
 import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
-const SUPABASE_URL = suiteAddress("SUPABASE_URL");
 const DENIED = "42501";
 const NEEDS_OWNER = "ORG01";
 
-const newClient = (key: string | undefined) =>
-  createClient(SUPABASE_URL, key || "unset", {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
 describe.skipIf(!RUN)("one person in several organizations (integration)", () => {
-  const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const service = serviceClient();
   const users: TestPerson[] = [];
   let ana: TestPerson;
   let ben: TestPerson;
@@ -46,10 +44,10 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
     target: TestPerson,
     orgRole: string,
   ) =>
-    caller.client.rpc("update_member_role", {
-      p_org_id: organizationId,
-      p_user_id: target.id,
-      p_new_role: orgRole,
+    changeMemberRole(service, caller.client, {
+      organizationId,
+      userId: target.id,
+      newRole: orgRole,
     });
 
   const pause = (user: TestPerson) =>
@@ -58,19 +56,16 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
       .update({ is_active: false, deactivated_at: new Date().toISOString() })
       .eq("id", user.id);
 
-  async function visibleOrganizations(user: TestPerson) {
-    const { data, error } = await user.client.from("organizations").select("id");
-    if (error) throw new Error(`organizations read failed: ${error.message}`);
-    return data.map(({ id }) => id).sort();
-  }
+  const visibleOrganizations = async ({ client }: TestPerson) =>
+    (await organizationIdsOf(client)).sort();
 
-  async function visibleMembers(user: TestPerson, organizationId: string) {
-    const { data, error } = await user.client
-      .from("organization_members")
-      .select("user_id")
-      .eq("organization_id", organizationId);
-    if (error) throw new Error(`memberships read failed: ${error.message}`);
-    return data.map(({ user_id }) => user_id).sort();
+  async function visibleMembers({ client }: TestPerson, organizationId: string) {
+    const { data, error } = await client.rpc("get_organization_members", {
+      p_org_id: organizationId,
+    });
+    if (error?.code === DENIED) return [];
+    if (error) throw new Error(`members read failed: ${error.message}`);
+    return data.data.map(({ id }: { id: string }) => id).sort();
   }
 
   beforeAll(async () => {
@@ -117,7 +112,7 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
     expect(await visibleOrganizations(ana)).toEqual([anaOrg, benOrg].sort());
     expect(await visibleMembers(ana, benOrg)).toEqual([ana.id, ben.id].sort());
     const rename = (organizationId: string) =>
-      ana.client.rpc("update_organization_name", { p_org_id: organizationId, p_name: "Renamed" });
+      renameOrganization(service, ana.client, organizationId, "Renamed");
     expect((await rename(anaOrg)).error).toBeNull();
     expect((await rename(benOrg)).error?.code).toBe(DENIED);
     expect((await changeRole(ana, benOrg, ben, "member")).error?.code).toBe(DENIED);
@@ -132,10 +127,7 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
     expect(await visibleMembers(ana, benOrg)).toEqual([]);
     const members = await ana.client.rpc("get_organization_members", { p_org_id: benOrg });
     expect(members.error?.code).toBe(DENIED);
-    const renamed = await ana.client.rpc("update_organization_name", {
-      p_org_id: benOrg,
-      p_name: "Taken",
-    });
+    const renamed = await renameOrganization(service, ana.client, benOrg, "Taken");
     expect(renamed.error?.code).toBe(DENIED);
   });
 
@@ -168,11 +160,14 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
     const { data } = await service
       .from("audit_logs")
       .select("user_id, action, before_data")
-      .eq("entity_id", ana.id)
+      .eq("entity_id", await publicIdOf(service, "profiles", ana.id))
       .in("action", ["organization.member_removed", "organization.member_left"])
       .order("created_at", { ascending: false })
       .limit(2);
-    const before_data = { org_role: "member", org_id: benOrg };
+    const before_data = {
+      org_role: "member",
+      org_id: await publicIdOf(service, "organizations", benOrg),
+    };
     expect(data).toEqual([
       { user_id: ana.id, action: "organization.member_left", before_data },
       { user_id: ben.id, action: "organization.member_removed", before_data },
@@ -191,6 +186,34 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
 
     await setMembership(service, benOrg, third.id, "member");
     expect((await remove(ana, benOrg, third)).error).toBeNull();
+  });
+
+  it("lets who manages it end the membership of a deactivated person before they return", async () => {
+    const [paused, member] = [await createUser("paused"), await createUser("member")];
+    await setMembership(service, benOrg, paused.id, "admin");
+    await setMembership(service, benOrg, member.id, "member");
+    expect((await pause(paused)).error).toBeNull();
+
+    const seenBy = async (viewer: TestPerson) => {
+      const { data } = await viewer.client.rpc("get_organization_members", { p_org_id: benOrg });
+      return data.data.find(({ id }: { id: string }) => id === paused.id);
+    };
+    expect(await seenBy(member)).toBeUndefined();
+    expect(await seenBy(ben)).toMatchObject({ org_role: "admin", is_active: false });
+    const invited = await ben.client.rpc("invite_to_organization", {
+      p_org_id: benOrg,
+      p_email: paused.email,
+      p_org_role: "member",
+    });
+    expect(invited.error?.code).toBe("INV03");
+
+    expect((await remove(ben, benOrg, paused)).error).toBeNull();
+    const back = await service
+      .from("profiles")
+      .update({ is_active: true, deactivated_at: null })
+      .eq("id", paused.id);
+    expect(back.error).toBeNull();
+    expect(await visibleOrganizations(paused)).toEqual([]);
   });
 
   it("refuses every way for the last active owner to go, even alone", async () => {
@@ -239,7 +262,9 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
     try {
       for (const organizationId of [shared.id, benOrg]) {
         expect((await pause(ben)).error?.code).toBe(NEEDS_OWNER);
-        expect((await service.from("profiles").delete().eq("id", ben.id)).error).not.toBeNull();
+        expect((await service.from("profiles").delete().eq("id", ben.id)).error?.code).toBe(
+          NEEDS_OWNER,
+        );
         await setMembership(service, benOrg, ana.id, "member");
         if (organizationId === shared.id) {
           await setMembership(service, shared.id, ana.id, "owner");
@@ -276,9 +301,7 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
     const [rename] = await Promise.all([
       vi
         .waitUntil(isHoldingItsLocks, { timeout: 5_000 })
-        .then(() =>
-          ana.client.rpc("update_organization_name", { p_org_id: benOrg, p_name: "Too late" }),
-        ),
+        .then(() => renameOrganization(service, ana.client, benOrg, "Too late")),
       removal,
     ]);
     expect(rename.error?.code).toBe(DENIED);
@@ -309,6 +332,7 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
   it("does not let anyone reactivate themselves", async () => {
     const admin = await createUser("own-return");
     await service.from("profiles").update({ app_role: "admin" }).eq("id", admin.id);
+    expect((await pause(admin)).error).toBeNull();
     const own = await admin.client.rpc("reactivate_user", { p_user_id: admin.id });
     expect(own.error?.code).toBe(DENIED);
   });
@@ -322,7 +346,9 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
     await setMembership(service, benOrg, ana.id, "member");
     for (const owner of [ana, ben]) expect((await pause(owner)).error).toBeNull();
 
-    expect((await service.from("profiles").delete().eq("id", carla.id)).error).not.toBeNull();
+    expect((await service.from("profiles").delete().eq("id", carla.id)).error?.code).toBe(
+      NEEDS_OWNER,
+    );
   });
 
   it("deactivates two people who share two organizations at once without a deadlock", async () => {

@@ -2,7 +2,7 @@ import "server-only";
 
 import type { AuthError } from "@supabase/supabase-js";
 import { toAppError } from "@repo/db/errors";
-import { isOutage } from "@/lib/auth/is-outage";
+import { isOutage } from "../../../../supabase/functions/_shared/is-outage.ts";
 import { logVisitorError } from "@/lib/logging/log-visitor-error";
 
 export function reportFailedExchange(

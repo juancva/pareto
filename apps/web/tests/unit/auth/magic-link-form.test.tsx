@@ -15,7 +15,9 @@ import { reportError } from "@/lib/observability";
 import { MagicLinkForm } from "@/components/auth/magic-link-form";
 
 async function screenAfterRequesting(email: string) {
-  const { container, unmount } = render(<MagicLinkForm onSwitchToPassword={vi.fn()} />);
+  const { container, unmount } = render(
+    <MagicLinkForm onEmailChange={vi.fn()} onSwitchToPassword={vi.fn()} />,
+  );
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
   fireEvent.click(screen.getByRole("button", { name: "Send magic link" }));
   await screen.findByText(/is associated with an account/);
@@ -32,12 +34,24 @@ describe("MagicLinkForm", () => {
     ["throws", () => mockSignInWithOtp.mockRejectedValueOnce(unknownUser())],
   ])("shows the same screen when Supabase %s an unknown-user error", async (_how, reject) => {
     mockSignInWithOtp.mockResolvedValueOnce({ error: null });
-    const accepted = await screenAfterRequesting("someone@example.com");
+    const accepted = await screenAfterRequesting("someone@example.test");
 
     reject();
-    const rejected = await screenAfterRequesting("someone@example.com");
+    const rejected = await screenAfterRequesting("someone@example.test");
 
     expect(rejected).toBe(accepted);
+  });
+
+  it("announces the same conditional text that it shows, and promises nothing else", async () => {
+    mockSignInWithOtp.mockResolvedValueOnce({ error: null });
+    render(<MagicLinkForm onEmailChange={vi.fn()} onSwitchToPassword={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "someone@example.test" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send magic link" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      /^If someone@example.test is associated with an account/,
+    );
+    expect(screen.queryByText(/Magic link sent/)).not.toBeInTheDocument();
   });
 
   it.each([
@@ -48,7 +62,7 @@ describe("MagicLinkForm", () => {
     "logs %s, and keeps the neutral text because it depends on the account",
     async (code, status) => {
       mockSignInWithOtp.mockResolvedValueOnce({ error: new AuthApiError("raw", status, code) });
-      const text = await screenAfterRequesting("someone@example.com");
+      const text = await screenAfterRequesting("someone@example.test");
 
       expect(text).not.toContain("raw");
       expect(reportError).toHaveBeenCalledWith(
@@ -64,8 +78,8 @@ describe("MagicLinkForm", () => {
     ["a lost connection", new AuthRetryableFetchError("raw", 0), /network error/i],
   ])("says %s, which is the same for every email", async (_what, error, text) => {
     mockSignInWithOtp.mockResolvedValueOnce({ error });
-    render(<MagicLinkForm onSwitchToPassword={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "someone@example.com" } });
+    render(<MagicLinkForm onEmailChange={vi.fn()} onSwitchToPassword={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "someone@example.test" } });
     fireEvent.click(screen.getByRole("button", { name: "Send magic link" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(text);
@@ -77,8 +91,8 @@ describe("MagicLinkForm", () => {
     mockSignInWithOtp
       .mockResolvedValueOnce({ error: null })
       .mockResolvedValueOnce({ error: new AuthApiError("raw", 429, "over_email_send_rate_limit") });
-    render(<MagicLinkForm onSwitchToPassword={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "a@example.com" } });
+    render(<MagicLinkForm onEmailChange={vi.fn()} onSwitchToPassword={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "a@example.test" } });
     fireEvent.click(screen.getByRole("button", { name: "Send magic link" }));
     await screen.findByRole("button", { name: /resend in/i });
     for (let second = 0; second < 60; second++) await act(() => vi.advanceTimersByTimeAsync(1000));

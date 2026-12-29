@@ -18,12 +18,14 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 vi.mock("@repo/db", () => ({ createClient: () => ({ rpc }) }));
 vi.mock("@/lib/auth/logout", () => ({ performLogout }));
 
-import { organizationKeys, type InvitationReading } from "@repo/hooks";
+import { organizationKeys, profileKeys, type InvitationReading } from "@repo/hooks";
+import { AppError, ERROR_TEXT } from "@repo/db/errors";
 import { InvitationCard } from "@/components/organizations/invitation-card";
+import { RAW_PROFILE } from "../../utils/raw-profile";
 
-const ID = "0b9f4f0e-7f0e-4c39-9a53-1f0a8c1f6a10";
+const PUBLIC_ID = "org_7YWHMfk9JZe1LMQ5";
 const openInvitation = (organization_name = "Acme") => ({
-  data: { organization_name, org_role: "admin", invited_by: "ada@example.com" },
+  data: { organization_name, org_role: "admin", invited_by: "ada@example.test" },
   error: null,
 });
 const refusedWith = (code: string) => ({ data: null, error: { code, message: "x" } });
@@ -31,8 +33,9 @@ const CLOSED = refusedWith("INV01");
 const FOR_ANOTHER = refusedWith("INV02");
 
 const server = {
+  email: "guest@example.test",
   invitation: async (): Promise<unknown> => openInvitation(),
-  answer: async (): Promise<unknown> => ({ data: ID, error: null }),
+  answer: async (): Promise<unknown> => ({ data: PUBLIC_ID, error: null }),
 };
 const callsTo = (name: string) => rpc.mock.calls.filter(([called]) => called === name);
 const reads = () => callsTo("get_my_invitation").length;
@@ -48,7 +51,7 @@ async function openCard() {
   const page = (state?: DehydratedState) => (
     <QueryClientProvider client={client}>
       <HydrationBoundary state={state}>
-        <InvitationCard code="c0de" email="guest@example.com" />
+        <InvitationCard code="c0de" />
       </HydrationBoundary>
     </QueryClientProvider>
   );
@@ -72,22 +75,26 @@ const cookieWritten = vi.spyOn(document, "cookie", "set");
 describe("InvitationCard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    server.email = "guest@example.test";
     server.invitation = async () => openInvitation();
-    server.answer = async () => ({ data: ID, error: null });
-    rpc.mockImplementation((name: string) =>
-      name === "get_my_invitation" ? server.invitation() : server.answer(),
-    );
+    server.answer = async () => ({ data: PUBLIC_ID, error: null });
+    rpc.mockImplementation(async (name: string) => {
+      if (name === "get_my_profile") {
+        return { data: { ...RAW_PROFILE, email: server.email }, error: null };
+      }
+      return name === "get_my_invitation" ? server.invitation() : server.answer();
+    });
   });
 
   it("says who invites, to what and with which role, and opens the organization on accept", async () => {
     await openCard();
     expect(screen.getByRole("heading", { name: "Join Acme" })).toBeInTheDocument();
-    expect(screen.getByText(/ada@example.com invited you to be an admin/)).toBeInTheDocument();
+    expect(screen.getByText(/ada@example.test invited you to be an admin/)).toBeInTheDocument();
 
     press("Accept invitation");
     await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith("/portal"));
     expect(cookieWritten).toHaveBeenCalledExactlyOnceWith(
-      expect.stringContaining(`last_organization=${ID};`),
+      expect.stringContaining(`last_organization=${PUBLIC_ID};`),
     );
     expect(callsTo("answer_my_invitation")).toEqual([
       ["answer_my_invitation", { p_code: "c0de", p_accept: true }],
@@ -126,7 +133,7 @@ describe("InvitationCard", () => {
     await hearChange();
     expect(reads()).toBe(readsBefore);
 
-    await answer.settle({ data: ID, error: null });
+    await answer.settle({ data: PUBLIC_ID, error: null });
     await hearChange();
     expect(replace).toHaveBeenCalledOnce();
     expect(reads()).toBe(readsBefore);
@@ -143,7 +150,7 @@ describe("InvitationCard", () => {
     await refreshPageWith({ refusal: "invitation_closed" });
     expect(screen.getByRole("heading", { name: "Join Acme" })).toBeInTheDocument();
 
-    await answer.settle({ data: ID, error: null });
+    await answer.settle({ data: PUBLIC_ID, error: null });
     await refreshPageWith({ refusal: "invitation_closed" });
     expect(replace).toHaveBeenCalledOnce();
     expect(screen.getByRole("heading", { name: "Join Acme" })).toBeInTheDocument();
@@ -160,7 +167,7 @@ describe("InvitationCard", () => {
     press("Accept invitation");
     await screen.findByRole("button", { name: "One moment..." });
     await reading.settle(CLOSED);
-    await answer.settle({ data: ID, error: null });
+    await answer.settle({ data: PUBLIC_ID, error: null });
 
     expect(replace).toHaveBeenCalledOnce();
     expect(screen.getByRole("heading", { name: "Join Acme" })).toBeInTheDocument();
@@ -202,11 +209,32 @@ describe("InvitationCard", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
+  it("shows the new email of the person together with the decision about it", async () => {
+    const { client, hearChange } = await openCard();
+    server.email = "new@example.test";
+    server.invitation = async () => FOR_ANOTHER;
+    await act(async () => void client.invalidateQueries({ queryKey: profileKeys.mine() }));
+    await hearChange();
+    expect(await screen.findByText(/signed in as new@example.test/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "This invitation is for another address" }),
+    ).toBeInTheDocument();
+  });
+
+  it("stays on the card and says so when the sign out fails", async () => {
+    server.invitation = async () => FOR_ANOTHER;
+    performLogout.mockRejectedValue(new AppError("unavailable"));
+    await openCard();
+    press("Use another account");
+    expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TEXT.unavailable);
+    expect(screen.getByRole("button", { name: "Use another account" })).toBeEnabled();
+  });
+
   it("signs out before another account is used, without reading as nobody", async () => {
     server.invitation = async () => FOR_ANOTHER;
     performLogout.mockReturnValue(new Promise(() => {}));
     const { client, hearChange } = await openCard();
-    expect(screen.getByText(/signed in as guest@example.com/)).toBeInTheDocument();
+    expect(screen.getByText(/signed in as guest@example.test/)).toBeInTheDocument();
     const readsBefore = reads();
 
     press("Use another account");

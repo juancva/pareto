@@ -62,20 +62,6 @@ export const AUTHORIZATION_CALLERS: readonly AuthorizationCaller[] = [
     ...APPROVED,
   },
   {
-    file: "apps/web/lib/supabase/proxy.ts",
-    functions: ["touch_user_activity"],
-    tables: [],
-    reason: "Records that the person is active on a page load.",
-    ...APPROVED,
-  },
-  {
-    file: "packages/storage/src/_internal/log-storage-operation.ts",
-    functions: ["log_storage_integration"],
-    tables: [],
-    reason: "Logs the result of an upload.",
-    ...APPROVED,
-  },
-  {
     file: "apps/web/lib/auth/record-consent.ts",
     functions: ["record_consent"],
     tables: [],
@@ -84,7 +70,7 @@ export const AUTHORIZATION_CALLERS: readonly AuthorizationCaller[] = [
   },
   {
     file: "apps/web/lib/logging/index.ts",
-    functions: ["log_event", "log_audit_event", "log_integration_event"],
+    functions: ["log_event", "log_audit_event"],
     tables: [],
     reason: "The server logger. It passes the function name in a variable.",
     ...APPROVED,

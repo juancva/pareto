@@ -1,4 +1,4 @@
-import { expect, expectTypeOf, it } from "vitest";
+import { expectTypeOf, it } from "vitest";
 import type { Database } from "@repo/types/database";
 import {
   READS,
@@ -12,11 +12,6 @@ type CallableName = GateName | NameWithoutTables | ReadName | WriteName;
 type DatabaseFunction = keyof Database["public"]["Functions"];
 
 const dependenciesOf = <Name extends ReadName>(name: Name) => READS[name];
-
-it("gives the tables and the interval of a read from its name", () => {
-  expect(dependenciesOf("get_legal_page")).toEqual({ tables: ["legal_pages"], refetchMs: 300_000 });
-  expectTypeOf(dependenciesOf("get_legal_page").tables).toEqualTypeOf<readonly ["legal_pages"]>();
-});
 
 it("refuses a gate, a write and a function without tables as a read, by type", () => {
   expectTypeOf<

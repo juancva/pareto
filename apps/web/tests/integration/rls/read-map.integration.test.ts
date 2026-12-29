@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createClient } from "@supabase/supabase-js";
 import { READ_EXCEPTIONS } from "../../../../../packages/hooks/src/reads/exceptions";
 import { READS } from "../../../../../packages/hooks/src/reads/read-map.generated";
 import { buildReadMap, type ClientFunctionScan } from "../../../../../scripts/read-map.mts";
@@ -9,7 +8,7 @@ import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { runSqlLocally } from "@/tests/utils/run-sql";
 import { scanClientFunctions } from "@/tests/utils/scan-client-functions";
 import { createSignedInPerson } from "@/tests/utils/test-person";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
@@ -153,9 +152,11 @@ describe.skipIf(!RUN)("the read map (integration)", () => {
       ...READ_EXCEPTIONS,
       gates: READ_EXCEPTIONS.gates.filter((entry) => entry.function !== "my_memberships"),
     };
-    expect(() => buildReadMap(scanClientFunctions(), withoutMemberships)).toThrow(
-      "my_memberships: ",
-    );
+    const usedByPolicy = scanClientFunctions(`
+      create table public.projects (organization_id uuid);
+      create policy members on public.projects for select to authenticated
+        using (organization_id in (select organization_id from public.my_memberships()))`);
+    expect(() => buildReadMap(usedByPolicy, withoutMemberships)).toThrow("my_memberships: ");
   });
 
   it("fails when the function that resolves the session changes its signature", () => {
@@ -167,11 +168,7 @@ describe.skipIf(!RUN)("the read map (integration)", () => {
   });
 
   describe("compared with the tables that Postgres locks", () => {
-    const newClient = (key: string | undefined) =>
-      createClient(suiteAddress("SUPABASE_URL"), key || "unset", {
-        auth: { persistSession: false, autoRefreshToken: false },
-      });
-    const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY);
+    const service = serviceClient();
     const userIds: string[] = [];
     const scan = RUN ? scanClientFunctions() : { sessionTables: [], functions: [] };
     const reads = scan.functions.filter((fn) => fn.readsTables && !fn.writes);
@@ -203,7 +200,8 @@ describe.skipIf(!RUN)("the read map (integration)", () => {
       const { data } = await admin.client.auth.getSession();
       claims = Buffer.from(data.session!.access_token.split(".")[1]!, "base64url").toString();
       args = {
-        check_user_consent: "'privacy_policy', '1'",
+        check_user_consent: "'privacy', 1",
+        find_my_organization: "'org_1111111111111111'",
         get_legal_page: "'terms'",
         get_my_invitation: `'${invitation.data.code}'`,
         get_organization_invitations: organization,

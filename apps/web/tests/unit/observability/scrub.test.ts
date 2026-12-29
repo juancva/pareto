@@ -1,11 +1,14 @@
 // @vitest-environment node
 
 import { describe, it, expect } from "vitest";
-import { scrubPII, scrubContext, scrubError } from "@/lib/observability/scrub";
+import { scrubError } from "@/lib/observability/scrub";
+import { POSTHOG_POLICY, scrub } from "@/lib/sanitization/scrub";
 
-describe("scrubPII", () => {
+const scrubPII = <T>(value: T) => scrub(value, POSTHOG_POLICY);
+
+describe("what PostHog may not see", () => {
   it("redacts emails inside strings", () => {
-    expect(scrubPII("contact alice@example.com please")).toBe("contact [redacted] please");
+    expect(scrubPII("contact alice@example.test please")).toBe("contact [redacted] please");
   });
 
   it("redacts JWTs inside strings", () => {
@@ -28,7 +31,7 @@ describe("scrubPII", () => {
 
   it("walks nested objects", () => {
     const out = scrubPII({
-      user: { email: "bob@example.com", id: "11111111-2222-4333-8444-555555555555" },
+      user: { email: "bob@example.test", id: "11111111-2222-4333-8444-555555555555" },
       ok: true,
     });
     expect(out).toEqual({
@@ -53,14 +56,14 @@ describe("scrubPII", () => {
   });
 
   it("redacts past the depth ceiling instead of passing values through", () => {
-    let deep: Record<string, unknown> = { email: "deep@example.com" };
+    let deep: Record<string, unknown> = { email: "deep@example.test" };
     for (let i = 0; i < 20; i++) {
       deep = { next: deep };
     }
     expect(JSON.stringify(scrubPII(deep))).toContain("[redacted]");
-    expect(JSON.stringify(scrubPII(deep))).not.toContain("deep@example.com");
+    expect(JSON.stringify(scrubPII(deep))).not.toContain("deep@example.test");
 
-    const shallow = { a: { b: { email: "shallow@example.com" } } };
+    const shallow = { a: { b: { email: "shallow@example.test" } } };
     expect((scrubPII(shallow) as typeof shallow).a.b.email).toBe("[redacted]");
   });
 
@@ -82,7 +85,7 @@ describe("key-name redaction (S3)", () => {
   });
 
   it("redacts email-keyed fields regardless of value", () => {
-    expect(scrubPII({ email: "alice@example.com" })).toEqual({ email: "[redacted]" });
+    expect(scrubPII({ email: "alice@example.test" })).toEqual({ email: "[redacted]" });
     expect(scrubPII({ user_email: "any-string-here" })).toEqual({ user_email: "[redacted]" });
   });
 
@@ -93,24 +96,33 @@ describe("key-name redaction (S3)", () => {
   });
 
   it("still scrubs PII values in non-sensitive keys via regex", () => {
-    expect(scrubPII({ message: "contact me@example.com" })).toEqual({
+    expect(scrubPII({ message: "contact me@example.test" })).toEqual({
       message: "contact [redacted]",
     });
   });
 });
 
-describe("scrubContext", () => {
-  it("returns undefined when context is undefined (no-op)", () => {
-    expect(scrubContext(undefined)).toBeUndefined();
-  });
+describe("addresses in free text", () => {
+  it.each(["203.0.113.5", "2001:db8::1", "2001:db8:0:0:0:0:0:1", "::1"])(
+    "redacts %s in a message, a cause and a stack",
+    (address) => {
+      const error = new Error(`refused ${address}`, { cause: new Error(`from [${address}]:443`) });
+      error.stack = `Error: refused ${address}\n    at connect (net.js:12:34)`;
+      const safe = scrubError(error) as Error;
+      expect(safe.message).toBe("refused [redacted]");
+      expect(safe.stack).toBe("Error: refused [redacted]\n    at connect (net.js:12:34)");
+      expect((safe.cause as Error).message).toBe("from [[redacted]]:443");
+    },
+  );
 
-  it("redacts known PII keys", () => {
-    expect(
-      scrubContext({
-        userEmail: "alice@example.com",
-        path: "/u/00000000-0000-4000-8000-000000000000",
-      }),
-    ).toEqual({ userEmail: "[redacted]", path: "/u/[redacted]" });
+  it.each([
+    "Chrome/120.0.0.0 Safari/537.36",
+    "next 16.5.3",
+    "at 10:00:00",
+    "'x'::date and std::vector",
+    "css ::after",
+  ])("leaves %j alone", (text) => {
+    expect(scrubPII(text)).toBe(text);
   });
 });
 

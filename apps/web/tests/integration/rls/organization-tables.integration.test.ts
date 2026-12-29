@@ -1,5 +1,3 @@
-// @vitest-environment node
-
 import { describe, expect, it } from "vitest";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { runSqlLocally } from "@/tests/utils/run-sql";
@@ -27,8 +25,8 @@ const OPEN_WITHOUT_A_MEMBERSHIP = `
         where p.polrelid = c.oid
           and p.polpermissive
           and (
-            coalesce(pg_get_expr(p.polqual, p.polrelid), 'my_memberships()') !~ 'my_memberships\\(\\)'
-            or coalesce(pg_get_expr(p.polwithcheck, p.polrelid), 'my_memberships()') !~ 'my_memberships\\(\\)'
+            select bool_or(rule !~ 'my_memberships\\(\\)' or rule ~ ' OR ')
+            from unnest(array[pg_get_expr(p.polqual, p.polrelid), pg_get_expr(p.polwithcheck, p.polrelid)]) rule
           )
       )
     )
@@ -49,7 +47,7 @@ const policyUsing = (rule: string) =>
   `${ENABLE} create policy p on public.forgotten for select using (${rule});`;
 
 describe.skipIf(!RUN)("tables that belong to an organization (integration)", () => {
-  it("force RLS and reference my_memberships in permissive policy expressions", () => {
+  it("force RLS, and each policy asks for a membership with no other way in", () => {
     expect(runSqlLocally(OPEN_WITHOUT_A_MEMBERSHIP)).toBe("");
   });
 
@@ -57,6 +55,12 @@ describe.skipIf(!RUN)("tables that belong to an organization (integration)", () 
     ["without row level security", ""],
     ["open to any session", policyUsing("auth.uid() is not null")],
     ["open to platform admins", policyUsing("public.is_admin()")],
+    [
+      "open to members and to platform admins",
+      policyUsing(
+        "public.is_admin() or organization_id in (select organization_id from public.my_memberships())",
+      ),
+    ],
   ])("would be reported when one is %s", (_mistake, policy) => {
     expect(withTable(policy)).toContain("forgotten");
   });

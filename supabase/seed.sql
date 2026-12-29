@@ -1,16 +1,10 @@
 INSERT INTO organizations (id, name)
 VALUES
   ('00000000-0000-0000-0000-000000000001', 'Northwind'),
-  ('00000000-0000-0000-0000-000000000002', 'Acme')
-ON CONFLICT (id) DO NOTHING;
+  ('00000000-0000-0000-0000-000000000002', 'Acme');
 
 INSERT INTO app_settings (key, value, description, value_type, is_public)
-VALUES
-  ('app_name',      '"Pareto"'::jsonb,          'Application display name',  'string', true),
-  ('support_email', '"support@example.com"'::jsonb, 'Support contact email',    'string', true),
-  ('postal_address', '""'::jsonb, 'Physical mailing address for email footers (CAN-SPAM compliance). Empty = omit footer address.',               'string', true),
-  ('auth_magic_link_enabled', 'true'::jsonb, 'Whether the login page offers magic-link (passwordless) sign-in.', 'boolean', true)
-ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, description = EXCLUDED.description;
+VALUES ('support_email', '"support@example.test"'::jsonb, 'Support contact email', 'string', true);
 
 SET session_replication_role = 'replica';
 
@@ -29,7 +23,7 @@ VALUES
   (
     '00000000-0000-0000-0000-000000000010',
     '00000000-0000-0000-0000-000000000000',
-    'admin@example.com',
+    'admin@example.test',
     extensions.crypt('Password123!', extensions.gen_salt('bf')),
     now(),
     '{"provider": "email", "providers": ["email"]}'::jsonb,
@@ -46,7 +40,7 @@ VALUES
   (
     '00000000-0000-0000-0000-000000000011',
     '00000000-0000-0000-0000-000000000000',
-    'owner@example.com',
+    'owner@example.test',
     extensions.crypt('Password123!', extensions.gen_salt('bf')),
     now(),
     '{"provider": "email", "providers": ["email"]}'::jsonb,
@@ -63,7 +57,7 @@ VALUES
   (
     '00000000-0000-0000-0000-000000000012',
     '00000000-0000-0000-0000-000000000000',
-    'member@example.com',
+    'member@example.test',
     extensions.crypt('Password123!', extensions.gen_salt('bf')),
     now(),
     '{"provider": "email", "providers": ["email"]}'::jsonb,
@@ -76,8 +70,7 @@ VALUES
     NULL, '', '',
     '',
     false, false
-  )
-ON CONFLICT (id) DO NOTHING;
+  );
 
 INSERT INTO auth.identities (
   id, user_id, identity_data, provider, provider_id,
@@ -87,25 +80,24 @@ VALUES
   (
     '00000000-0000-0000-0000-000000000010',
     '00000000-0000-0000-0000-000000000010',
-    '{"sub": "00000000-0000-0000-0000-000000000010", "email": "admin@example.com"}'::jsonb,
+    '{"sub": "00000000-0000-0000-0000-000000000010", "email": "admin@example.test"}'::jsonb,
     'email', '00000000-0000-0000-0000-000000000010',
     now(), now(), now()
   ),
   (
     '00000000-0000-0000-0000-000000000011',
     '00000000-0000-0000-0000-000000000011',
-    '{"sub": "00000000-0000-0000-0000-000000000011", "email": "owner@example.com"}'::jsonb,
+    '{"sub": "00000000-0000-0000-0000-000000000011", "email": "owner@example.test"}'::jsonb,
     'email', '00000000-0000-0000-0000-000000000011',
     now(), now(), now()
   ),
   (
     '00000000-0000-0000-0000-000000000012',
     '00000000-0000-0000-0000-000000000012',
-    '{"sub": "00000000-0000-0000-0000-000000000012", "email": "member@example.com"}'::jsonb,
+    '{"sub": "00000000-0000-0000-0000-000000000012", "email": "member@example.test"}'::jsonb,
     'email', '00000000-0000-0000-0000-000000000012',
     now(), now(), now()
-  )
-ON CONFLICT (id) DO NOTHING;
+  );
 
 INSERT INTO profiles (
   id, email, first_name, last_name, app_role
@@ -113,26 +105,16 @@ INSERT INTO profiles (
 VALUES
   (
     '00000000-0000-0000-0000-000000000010',
-    'admin@example.com', 'Rachel', 'Peterson', 'admin'
+    'admin@example.test', 'Rachel', 'Peterson', 'admin'
   ),
   (
     '00000000-0000-0000-0000-000000000011',
-    'owner@example.com', 'Andrew', 'Philips', 'standard'
+    'owner@example.test', 'Andrew', 'Philips', 'standard'
   ),
   (
     '00000000-0000-0000-0000-000000000012',
-    'member@example.com', 'Maya', 'Scott', 'standard'
-  )
-ON CONFLICT (id) DO NOTHING;
-
-UPDATE identity_private.logins
-SET user_id = NULL, retired_at = COALESCE(retired_at, now())
-WHERE user_id IN (SELECT id FROM public.profiles WHERE email LIKE 'bulk-%@example.com');
-
-DELETE FROM public.organization_members WHERE user_id IN (SELECT id FROM public.profiles WHERE email LIKE 'bulk-%@example.com');
-DELETE FROM public.profiles WHERE email LIKE 'bulk-%@example.com';
-DELETE FROM auth.identities WHERE identity_data->>'email' LIKE 'bulk-%@example.com';
-DELETE FROM auth.users WHERE email LIKE 'bulk-%@example.com';
+    'member@example.test', 'Maya', 'Scott', 'standard'
+  );
 
 INSERT INTO auth.users (
   id, instance_id, email, encrypted_password, email_confirmed_at,
@@ -148,7 +130,7 @@ INSERT INTO auth.users (
 SELECT
   gen_random_uuid(),
   '00000000-0000-0000-0000-000000000000'::uuid,
-  'bulk-' || lpad(n::text, 5, '0') || '@example.com',
+  'bulk-' || lpad(n::text, 5, '0') || '@example.test',
   (SELECT extensions.crypt('Password123!', extensions.gen_salt('bf'))),
   now(),
   '{"provider": "email", "providers": ["email"]}'::jsonb,
@@ -176,16 +158,14 @@ SELECT
   u.raw_user_meta_data->>'last_name',
   CASE WHEN ROW_NUMBER() OVER (ORDER BY u.created_at, u.id) <= 100 THEN 'admin' ELSE 'standard' END
 FROM auth.users u
-WHERE u.email LIKE 'bulk-%@example.com'
-ON CONFLICT (id) DO NOTHING;
+WHERE u.email LIKE 'bulk-%@example.test';
 
 INSERT INTO organization_members (organization_id, user_id, org_role)
 VALUES
   ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000010', 'owner'),
   ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000011', 'owner'),
   ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000012', 'member'),
-  ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000012', 'admin')
-ON CONFLICT DO NOTHING;
+  ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000012', 'admin');
 
 INSERT INTO organization_members (organization_id, user_id, org_role)
 SELECT
@@ -196,30 +176,25 @@ SELECT
   p.id,
   'member'
 FROM profiles p
-WHERE p.email LIKE 'bulk-%@example.com';
+WHERE p.email LIKE 'bulk-%@example.test';
 
 INSERT INTO identity_private.logins (issuer_key, subject, user_id)
 SELECT 'supabase', u.id::text, p.id
 FROM auth.users u JOIN public.profiles p ON p.id = u.id
-WHERE u.email IN ('admin@example.com', 'owner@example.com', 'member@example.com')
-   OR u.email LIKE 'bulk-%@example.com'
-ON CONFLICT (issuer_key, subject) DO NOTHING;
-
-UPDATE public.profiles
-SET public_id = identity_private.issue_public_id('user')
-WHERE public_id IS NULL;
+WHERE u.email IN ('admin@example.test', 'owner@example.test', 'member@example.test')
+   OR u.email LIKE 'bulk-%@example.test';
 
 SET session_replication_role = 'origin';
 
-INSERT INTO legal_pages (slug, title, content_html, is_published, published_at, created_by, updated_by)
+INSERT INTO legal_pages (slug, title, content_html, is_published, created_by, updated_by)
 VALUES
   (
     'terms',
-    'Terms of Service',
+    'Terms of service',
     $terms$<p><strong>Important:</strong> This document is a template provided for convenience and does not constitute legal advice. Please consult a qualified attorney to ensure these terms meet your specific legal requirements.</p>
 
 <h2>1. Acceptance of Terms</h2>
-<p>By accessing or using [App Name] (the "Service"), you agree to be bound by these Terms of Service ("Terms"). If you do not agree to these Terms, you may not access or use the Service. We may update these Terms from time to time, and your continued use of the Service after any changes constitutes acceptance of the revised Terms.</p>
+<p>By accessing or using [App Name] (the "Service"), you agree to be bound by these Terms of service ("Terms"). If you do not agree to these Terms, you may not access or use the Service. We may update these Terms from time to time, and your continued use of the Service after any changes constitutes acceptance of the revised Terms.</p>
 
 <h2>2. Description of Service</h2>
 <p>[App Name] is a web-based application operated by [Company Name] ("we", "us", or "our"). The Service provides [brief description of what the app does]. We reserve the right to modify, suspend, or discontinue any part of the Service at any time, with or without notice.</p>
@@ -270,17 +245,16 @@ VALUES
 <li><strong>Company:</strong> [Company Name]</li>
 </ul>$terms$,
     true,
-    now(),
     '00000000-0000-0000-0000-000000000010',
     '00000000-0000-0000-0000-000000000010'
   ),
   (
     'privacy',
-    'Privacy Policy',
+    'Privacy policy',
     $privacy$<p><strong>Important:</strong> This document is a template provided for convenience and does not constitute legal advice. Please consult a qualified attorney to ensure this policy meets your specific legal requirements, particularly regarding GDPR, CCPA, and other applicable data protection regulations.</p>
 
 <h2>1. Introduction</h2>
-<p>[Company Name] ("we", "us", or "our") operates [App Name] (the "Service"). This Privacy Policy explains how we collect, use, disclose, and safeguard your personal information when you use our Service. We are committed to protecting your privacy and handling your data responsibly. By using the Service, you consent to the practices described in this policy.</p>
+<p>[Company Name] ("we", "us", or "our") operates [App Name] (the "Service"). This Privacy policy explains how we collect, use, disclose, and safeguard your personal information when you use our Service. We are committed to protecting your privacy and handling your data responsibly. By using the Service, you consent to the practices described in this policy.</p>
 
 <h2>2. Information We Collect</h2>
 <p>We collect the following types of information:</p>
@@ -364,20 +338,16 @@ VALUES
 <p>Your information may be transferred to and processed in countries other than your country of residence. When we transfer data outside the EEA, UK, or Switzerland, we ensure appropriate safeguards are in place, such as Standard Contractual Clauses approved by the European Commission.</p>
 
 <h2>13. Changes to This Policy</h2>
-<p>We may update this Privacy Policy from time to time. When we make changes, we will update the "Last updated" date at the top of this page. For material changes, we will notify you through the Service or by email.</p>
+<p>We may update this Privacy policy from time to time. When we make changes, we will update the "Last updated" date at the top of this page. For material changes, we will notify you through the Service or by email.</p>
 
 <h2>14. Contact Us</h2>
-<p>If you have any questions about this Privacy Policy or wish to exercise your data rights, please contact us at:</p>
+<p>If you have any questions about this Privacy policy or wish to exercise your data rights, please contact us at:</p>
 <ul>
 <li><strong>Email:</strong> [Contact Email]</li>
 <li><strong>Website:</strong> [Website URL]</li>
 <li><strong>Company:</strong> [Company Name]</li>
 </ul>$privacy$,
     true,
-    now(),
     '00000000-0000-0000-0000-000000000010',
     '00000000-0000-0000-0000-000000000010'
-  )
-ON CONFLICT (slug) DO UPDATE SET
-  is_published  = EXCLUDED.is_published,
-  published_at  = COALESCE(legal_pages.published_at, EXCLUDED.published_at);
+  );

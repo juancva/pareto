@@ -14,6 +14,7 @@ next-env.d.ts
 .mcp.json
 *.pem
 *.key
+*.p8
 credentials.json
 *service-account*.json
 

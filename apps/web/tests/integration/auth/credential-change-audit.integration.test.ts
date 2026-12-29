@@ -1,30 +1,23 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
-const SUPABASE_URL = suiteAddress("SUPABASE_URL");
 const FIRST_PASSWORD = "Password123!";
 const SECOND_PASSWORD = "Cd12345678.";
 const THIRD_PASSWORD = "Ef12345678.";
 
-const newClient = (key: string | undefined) =>
-  createClient(SUPABASE_URL, key ?? "", {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
-const newAddress = () => `credential-audit-${randomUUID()}@example.com`;
+const newAddress = () => `credential-audit-${randomUUID()}@example.test`;
 
 describe.skipIf(!RUN)("password and email changes recorded by the database (integration)", () => {
-  let service: SupabaseClient;
+  const service = serviceClient();
   let userId: string;
   let email = newAddress();
 
   const signIn = async (password: string) => {
-    const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+    const client = visitorClient();
     const { error } = await client.auth.signInWithPassword({ email, password });
     expect(error).toBeNull();
     return client;
@@ -48,7 +41,6 @@ describe.skipIf(!RUN)("password and email changes recorded by the database (inte
   };
 
   beforeAll(async () => {
-    service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY);
     const { data, error } = await service.auth.admin.createUser({
       email,
       password: FIRST_PASSWORD,
@@ -90,7 +82,7 @@ describe.skipIf(!RUN)("password and email changes recorded by the database (inte
     expect(await recorded("email_change_requested")).toEqual([ROW_WITHOUT_VALUES]);
     expect(await recorded("email_changed")).toEqual([]);
 
-    const confirmed = await newClient(process.env.SUPABASE_PUBLISHABLE_KEY).auth.verifyOtp({
+    const confirmed = await visitorClient().auth.verifyOtp({
       type: "email_change",
       email: newEmail,
       token: data.properties!.email_otp,
@@ -127,7 +119,7 @@ describe.skipIf(!RUN)("password and email changes recorded by the database (inte
     });
 
     it("leaves no row for the first password of an accepted invite, and one for the next", async () => {
-      const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+      const client = visitorClient();
       const accepted = await client.auth.verifyOtp({ type: "invite", token_hash: inviteTokenHash });
       expect(accepted.error).toBeNull();
       expect(await recorded("password_changed", invitedId)).toEqual([]);

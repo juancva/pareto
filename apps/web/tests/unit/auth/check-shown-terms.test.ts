@@ -2,26 +2,37 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockReadLegalPage, mockLogError } = vi.hoisted(() => ({
-  mockReadLegalPage: vi.fn(),
+const { mockRpc, mockLogError } = vi.hoisted(() => ({
+  mockRpc: vi.fn(),
   mockLogError: vi.fn(),
 }));
 
-vi.mock("@/lib/legal/get-legal-page", () => ({
-  getLegalPage: () => {
+vi.mock("next/cache", () => ({
+  unstable_cache: () => () => {
     throw new Error("The cached page can be old");
   },
-  readLegalPage: mockReadLegalPage,
 }));
+vi.mock("@/lib/supabase/anon", () => ({ createAnonServerClient: () => ({ rpc: mockRpc }) }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
+vi.mock("@/lib/supabase/service", () => ({ createServiceClient: vi.fn() }));
 vi.mock("@/lib/logging", () => ({ logError: mockLogError }));
 
-import { checkShownTerms } from "@/lib/auth/check-shown-terms";
+import { checkShownTerms } from "@/lib/auth/server-actions";
 
-const publish = (versions: { terms?: number; privacy?: number }) =>
-  mockReadLegalPage.mockImplementation(async (slug: "terms" | "privacy") => {
-    const version = versions[slug];
-    return version === undefined ? null : { version };
-  });
+type Slug = "terms" | "privacy";
+
+const reply = (slug: Slug, version: number | undefined) => ({
+  data:
+    version === undefined
+      ? null
+      : { slug, title: slug, content_html: "<p>Text</p>", updated_at: "2026-05-01", version },
+  error: null,
+});
+
+const publish = (versions: { [slug in Slug]?: number }) =>
+  mockRpc.mockImplementation(async (_name: string, { p_slug }: { p_slug: Slug }) =>
+    reply(p_slug, versions[p_slug]),
+  );
 
 describe("checkShownTerms", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -47,12 +58,19 @@ describe("checkShownTerms", () => {
     expect(mockLogError).not.toHaveBeenCalled();
   });
 
-  it("refuses and reports when the published versions cannot be read", async () => {
-    mockReadLegalPage.mockRejectedValue(new Error("database is down"));
-    expect(await checkShownTerms("3,2")).toEqual({
-      data: null,
-      error: expect.objectContaining({ code: "unexpected" }),
-    });
-    expect(mockLogError).toHaveBeenCalledOnce();
+  it("refuses and reports once, with one reference, when one page cannot be read", async () => {
+    mockRpc.mockImplementation(async (_name: string, { p_slug }: { p_slug: Slug }) =>
+      p_slug === "terms"
+        ? { data: null, error: { code: "XX000", message: "raw text" } }
+        : reply(p_slug, 2),
+    );
+    const { error } = await checkShownTerms("3,2");
+    expect(error).toEqual({ code: "unexpected", reference: expect.any(String) });
+    expect(mockLogError).toHaveBeenCalledExactlyOnceWith(
+      "action.auth.check_shown_terms",
+      "raw text",
+      expect.objectContaining({ reference: error?.reference }),
+      { alert: true },
+    );
   });
 });

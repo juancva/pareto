@@ -1,37 +1,50 @@
 "use client";
 
 import { useState } from "react";
+import { useLegalDraft } from "@/components/admin/legal-drafts-provider";
+import type { LegalSlug } from "@/lib/legal/legal-pages";
 
 interface LegalPageVersion {
   content: string;
   updatedAt: string | null;
 }
 
-export function useLegalPageDraft({ content, updatedAt }: LegalPageVersion) {
+const timeOf = (updatedAt: string | null) => (updatedAt ? Date.parse(updatedAt) : 0);
+
+export function useLegalPageDraft(slug: LegalSlug, { content, updatedAt }: LegalPageVersion) {
+  const { draft, updateDraft } = useLegalDraft(slug);
   const [loaded, setLoaded] = useState({ content, updatedAt, revision: 0 });
-  const [seenUpdatedAt, setSeenUpdatedAt] = useState(updatedAt);
-  const [draft, setDraft] = useState<string | null>(null);
+
+  const showLatest = () =>
+    setLoaded(({ revision }) => ({ content, updatedAt, revision: revision + 1 }));
+
+  if (!draft && timeOf(updatedAt) > timeOf(loaded.updatedAt)) showLatest();
+
+  const expectedUpdatedAt = draft ? draft.expectedUpdatedAt : loaded.updatedAt;
 
   function loadLatest() {
-    setLoaded(({ revision }) => ({ content, updatedAt, revision: revision + 1 }));
-    setDraft(null);
-  }
-
-  if (updatedAt !== seenUpdatedAt) {
-    setSeenUpdatedAt(updatedAt);
-    if (draft === null && updatedAt !== loaded.updatedAt) loadLatest();
+    showLatest();
+    updateDraft(() => undefined);
   }
 
   function markSaved(saved: LegalPageVersion) {
     setLoaded(({ revision }) => ({ ...saved, revision }));
-    setDraft((current) => (current === saved.content ? null : current));
+    updateDraft((current) =>
+      current && current.content !== saved.content
+        ? { ...current, expectedUpdatedAt: saved.updatedAt }
+        : undefined,
+    );
   }
 
   return {
-    content: draft ?? loaded.content,
-    expectedUpdatedAt: loaded.updatedAt,
+    content: draft?.content ?? loaded.content,
+    expectedUpdatedAt,
     revision: loaded.revision,
-    setDraft,
+    setDraft: (next: string) =>
+      updateDraft((current) => ({
+        content: next,
+        expectedUpdatedAt: current ? current.expectedUpdatedAt : loaded.updatedAt,
+      })),
     loadLatest,
     markSaved,
   };

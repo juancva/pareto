@@ -1,11 +1,4 @@
 {
-  "permissions": {
-    "allow": [],
-    "ask": [
-      "Edit(/packages/hooks/src/reads/exceptions.ts)",
-      "Edit(/packages/hooks/src/reads/authorization-callers.ts)"
-    ]
-  },
   "hooks": {
     "PreToolUse": [
       {

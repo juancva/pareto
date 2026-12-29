@@ -5,14 +5,12 @@ const codeLines = { skipBlankLines: true, skipComments: true };
 const vendoredUi = ["apps/*/components/ui/**"];
 const appCode = ["apps/**/*.{ts,tsx}", "packages/**/*.{ts,tsx}"];
 const appScripts = ["apps/**/*.{ts,tsx,mts,js,jsx,mjs}", "packages/**/*.{ts,tsx,mts,js,jsx,mjs}"];
-const tests = ["apps/*/tests/**", "**/__tests__/**", "**/*.test.{ts,tsx}", "**/test.ts"];
-const testSuites = ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}", "**/test.ts"];
+const tests = ["apps/*/tests/**", "**/__tests__/**", "**/*.test.{ts,tsx}"];
+const testSuites = ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}"];
 const approvedComments = {
-  "apps/web/app/(auth)/update-password/page.tsx": 1,
   "apps/web/lib/supabase/proxy.ts": 1,
   "apps/web/lib/supabase/server.ts": 1,
   "apps/web/next.config.ts": 1,
-  "supabase/functions/send-email-hook/index.ts": 2,
 };
 
 const tailwindPalette =

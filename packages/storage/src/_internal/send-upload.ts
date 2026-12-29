@@ -1,23 +1,33 @@
-import { UPLOAD_MAX_RETRIES, UPLOAD_RETRY_DELAYS_MS } from "./constants";
-import { extractStatusCode } from "./log-storage-operation";
+import { extractStatusCode } from "./extract-status-code";
 import { withUploadTimeout } from "./timeout";
-import { defaultShouldRetryUpload, withRetry } from "./with-retry";
 
-const STORED_BY_AN_EARLIER_ATTEMPT = 409;
+const RETRY_DELAYS_MS = [1000, 3000];
+const PATH_TAKEN = 409;
+const REQUEST_TIMEOUT = 408;
+const TOO_MANY_REQUESTS = 429;
+
+type UploadToNewPath = () => Promise<{ error: unknown }>;
 
 export async function sendUpload(
-  toNewPath: () => Promise<{ error: unknown }>,
+  toNewPath: UploadToNewPath,
   timeoutMs: number,
+  failedAttempts = 0,
 ): Promise<void> {
-  await withRetry(
-    async () => {
-      const { error } = await withUploadTimeout(toNewPath, timeoutMs);
-      if (error && extractStatusCode(error) !== STORED_BY_AN_EARLIER_ATTEMPT) throw error;
-    },
-    {
-      maxAttempts: UPLOAD_MAX_RETRIES + 1,
-      delaysMs: UPLOAD_RETRY_DELAYS_MS,
-      shouldRetry: defaultShouldRetryUpload,
-    },
+  const { error } = await withUploadTimeout(toNewPath, timeoutMs);
+  if (!error) return;
+
+  const status = extractStatusCode(error);
+  const storedByAnEarlierAttempt = failedAttempts > 0 && status === PATH_TAKEN;
+  if (storedByAnEarlierAttempt) return;
+
+  const delayMs = RETRY_DELAYS_MS[failedAttempts];
+  if (delayMs === undefined || !canPassNextTime(status)) throw error;
+  await new Promise((resolve) => setTimeout(resolve, delayMs));
+  await sendUpload(toNewPath, timeoutMs, failedAttempts + 1);
+}
+
+function canPassNextTime(status: number | null): boolean {
+  return (
+    status === null || status >= 500 || status === REQUEST_TIMEOUT || status === TOO_MANY_REQUESTS
   );
 }

@@ -5,20 +5,27 @@ import { SESSION_ENDED } from "@repo/db/errors";
 import { failPage } from "@/lib/errors/fail-page";
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
-import type { AppRole, AuthGuardResult, RequireRoleOptions } from "@repo/types/auth";
+import type { AppRole, UserProfile } from "@repo/types/auth";
 
-function refuseWithoutProfile(cause: unknown): never {
+interface AuthGuardResult {
+  profile: UserProfile;
+}
+
+function refuseWithoutProfile(cause: unknown, returnUrl?: string): never {
   const failure = failPage("auth/guards", cause);
-  if (SESSION_ENDED.has(failure.code)) redirect("/login?reason=session-ended");
+  if (SESSION_ENDED.has(failure.code)) {
+    const back = returnUrl && `&return-url=${encodeURIComponent(returnUrl)}`;
+    redirect(`/login?reason=session-ended${back ?? ""}`);
+  }
   throw failure;
 }
 
-export const requireActiveUser = cache(async (): Promise<AuthGuardResult> => {
+export const requireActiveUser = cache(async (returnUrl?: string): Promise<AuthGuardResult> => {
   const supabase = await createClient();
 
   const result = await loadMyProfile(supabase);
 
-  if (!result.ok) refuseWithoutProfile(result.detail ?? result.reason);
+  if (!result.ok) refuseWithoutProfile(result.detail ?? result.reason, returnUrl);
 
   if (!result.profile.is_active) {
     redirect("/login?reason=deactivated");
@@ -27,14 +34,11 @@ export const requireActiveUser = cache(async (): Promise<AuthGuardResult> => {
   return { profile: result.profile };
 });
 
-export async function requireRole(
-  role: AppRole,
-  options: RequireRoleOptions = {},
-): Promise<AuthGuardResult> {
+export async function requireRole(role: AppRole): Promise<AuthGuardResult> {
   const result = await requireActiveUser();
 
   if (result.profile.app_role !== role) {
-    redirect(options.redirectTo ?? DEFAULT_AUTHENTICATED_ROUTE);
+    redirect(DEFAULT_AUTHENTICATED_ROUTE);
   }
 
   return result;

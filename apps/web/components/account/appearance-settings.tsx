@@ -1,46 +1,25 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import { useTheme } from "next-themes";
-import { LaptopIcon, MoonIcon, SunIcon } from "lucide-react";
+import { LaptopIcon, MoonIcon, SunIcon, type LucideIcon } from "lucide-react";
 import { toast } from "@/components/ui/sonner";
 import { errorText } from "@repo/db/errors";
-import { useUpdateProfile } from "@repo/hooks";
-import { isThemePreference } from "@repo/types/auth";
-import { ThemeOptionsSkeleton } from "@/components/account/account-page-skeleton";
+import { useUpdateTheme } from "@repo/hooks";
+import type { ThemePreference } from "@repo/types/auth";
+import { ThemeOptionsSkeleton } from "@/components/account/account-skeletons";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { reportFailure } from "@/lib/errors/report-failure";
+import { useIsHydrated } from "@/lib/hooks/use-is-hydrated";
+
+const THEMES: { value: ThemePreference; label: string; icon: LucideIcon }[] = [
+  { value: "light", label: "Light", icon: SunIcon },
+  { value: "dark", label: "Dark", icon: MoonIcon },
+  { value: "system", label: "System", icon: LaptopIcon },
+];
 
 export function AppearanceSettings() {
-  const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-  const updateProfile = useUpdateProfile();
-
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- mounted flag for next-themes SSR hydration
-    setMounted(true);
-  }, []);
-
-  const handleChange = (value: string) => {
-    if (!isThemePreference(value)) return;
-    setTheme(value);
-    updateProfile.mutate(
-      { themePreference: value },
-      {
-        onSuccess: () => {
-          toast.success("Theme updated");
-        },
-        onError: (error) => {
-          const failure = reportFailure("appearance-settings.persist-theme", error, {
-            themePreference: value,
-          });
-          toast.error("Theme applied on this device only", { description: errorText(failure) });
-        },
-      },
-    );
-  };
+  const isHydrated = useIsHydrated();
 
   return (
     <Card>
@@ -51,42 +30,49 @@ export function AppearanceSettings() {
           themes when your system does.
         </CardDescription>
       </CardHeader>
-      <CardContent>
-        {!mounted ? (
-          <ThemeOptionsSkeleton />
-        ) : (
-          <RadioGroup
-            value={theme}
-            onValueChange={handleChange}
-            className="grid max-w-md grid-cols-1 gap-4 sm:grid-cols-3"
-          >
-            <Label
-              htmlFor="theme-light"
-              className="border-muted bg-popover hover:bg-accent hover:text-accent-foreground [&:has([data-state=checked])]:border-primary flex cursor-pointer flex-col items-center justify-between rounded-md border-2 p-4"
-            >
-              <RadioGroupItem value="light" id="theme-light" className="sr-only" />
-              <SunIcon className="mb-3 h-6 w-6" />
-              Light
-            </Label>
-            <Label
-              htmlFor="theme-dark"
-              className="border-muted bg-popover hover:bg-accent hover:text-accent-foreground [&:has([data-state=checked])]:border-primary flex cursor-pointer flex-col items-center justify-between rounded-md border-2 p-4"
-            >
-              <RadioGroupItem value="dark" id="theme-dark" className="sr-only" />
-              <MoonIcon className="mb-3 h-6 w-6" />
-              Dark
-            </Label>
-            <Label
-              htmlFor="theme-system"
-              className="border-muted bg-popover hover:bg-accent hover:text-accent-foreground [&:has([data-state=checked])]:border-primary flex cursor-pointer flex-col items-center justify-between rounded-md border-2 p-4"
-            >
-              <RadioGroupItem value="system" id="theme-system" className="sr-only" />
-              <LaptopIcon className="mb-3 h-6 w-6" />
-              System
-            </Label>
-          </RadioGroup>
-        )}
-      </CardContent>
+      <CardContent>{!isHydrated ? <ThemeOptionsSkeleton /> : <ThemeOptions />}</CardContent>
     </Card>
+  );
+}
+
+function ThemeOptions() {
+  const { theme, setTheme } = useTheme();
+  const updateTheme = useUpdateTheme();
+
+  const handleChange = (value: string) => {
+    const chosen = THEMES.find((option) => option.value === value)?.value;
+    if (!chosen) return;
+    setTheme(chosen);
+    updateTheme.mutate(chosen, {
+      onSuccess: () => {
+        toast.success("Theme updated");
+      },
+      onError: (error) => {
+        toast.error("Theme applied on this device only", { description: errorText(error) });
+      },
+    });
+  };
+
+  return (
+    <RadioGroup
+      aria-label="Theme"
+      value={theme}
+      onValueChange={handleChange}
+      className="grid max-w-md grid-cols-1 gap-4 sm:grid-cols-3"
+    >
+      {THEMES.map(({ value, label, icon: Icon }) => (
+        <Label
+          key={value}
+          htmlFor={`theme-${value}`}
+          className="border-muted bg-popover hover:bg-accent hover:text-accent-foreground has-data-[state=checked]:border-primary flex cursor-pointer flex-col items-center justify-between rounded-md border-2 p-4"
+        >
+          <Icon className="mb-3 size-6" aria-hidden="true" />
+          <span className="flex items-center gap-2">
+            <RadioGroupItem value={value} id={`theme-${value}`} />
+            {label}
+          </span>
+        </Label>
+      ))}
+    </RadioGroup>
   );
 }

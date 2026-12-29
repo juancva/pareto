@@ -1,44 +1,57 @@
 import type { DateRange } from "react-day-picker";
 import { useQueryStates } from "nuqs";
 
-import { adminAuditLogsSearchParams } from "@/app/(app)/admin/audit-logs/search-params";
+import {
+  adminAuditLogsSearchParams,
+  toAdminAuditLogsParams,
+} from "@/app/(app)/admin/audit-logs/search-params";
+import { useSearchText } from "@/lib/hooks/use-search-text";
 
 const NO_FILTERS = {
-  search: null,
-  "user-id": null,
   action: null,
   "entity-type": null,
   "date-from": null,
   "date-to": null,
 };
 
-function endOfDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59, 999);
+function midnightAfter(day: Date): Date {
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1);
 }
 
-function toDateRange(from: string | null, to: string | null): DateRange | undefined {
-  if (!from && !to) return undefined;
-  return { from: from ? new Date(from) : undefined, to: to ? new Date(to) : undefined };
+function toDateRange(from: Date | null, endsBefore: Date | null): DateRange | undefined {
+  if (!from && !endsBefore) return undefined;
+  return {
+    from: from ?? undefined,
+    to: endsBefore ? new Date(endsBefore.getTime() - 1) : undefined,
+  };
 }
 
 export function useAuditLogFilters() {
   const [filters, setFilters] = useQueryStates(adminAuditLogsSearchParams, { history: "replace" });
+  const { search, searchBoxKey, changeSearch, clearSearch } = useSearchText();
   const { "page-size": _pageSize, ...narrowingFilters } = filters;
 
   return {
     filters,
+    params: toAdminAuditLogsParams(filters, search || null),
+    searchBoxKey,
     dateRange: toDateRange(filters["date-from"], filters["date-to"]),
-    hasActiveFilters: Object.values(narrowingFilters).some(Boolean),
-    changeSearch: (value: string) => void setFilters({ search: value || null }),
-    changeAction: (value: string) => void setFilters({ action: value === "all" ? null : value }),
-    changeEntityType: (value: string) =>
-      void setFilters({ "entity-type": value === "all" ? null : value }),
+    hasActiveFilters: search !== "" || Object.values(narrowingFilters).some(Boolean),
+    changeSearch,
+    changeAction: (action: typeof filters.action) => void setFilters({ action }),
+    changeEntityType: (entityType: (typeof filters)["entity-type"]) =>
+      void setFilters({ "entity-type": entityType }),
     changeDateRange: (range: DateRange | undefined) =>
       void setFilters({
-        "date-from": range?.from ? range.from.toISOString() : null,
-        "date-to": range?.to ? endOfDay(range.to).toISOString() : null,
+        "date-from": range?.from ?? null,
+        "date-to": range?.to ? midnightAfter(range.to) : null,
       }),
     changePageSize: (pageSize: number) => void setFilters({ "page-size": pageSize }),
-    clearFilters: () => void setFilters(NO_FILTERS),
+    clearFilters: () => {
+      clearSearch();
+      void setFilters(NO_FILTERS);
+    },
   };
 }
+
+export type AuditLogFilterState = ReturnType<typeof useAuditLogFilters>;

@@ -1,6 +1,5 @@
 export * from "./cn";
 export * from "./initials";
 export * from "./format-date";
-export * from "./format-updated-at";
+export * from "./format-relative-time";
 export * from "./format-number";
-export * from "./public-id";

@@ -3,13 +3,13 @@ import { readFileSync } from "node:fs";
 import type { NextConfig } from "next";
 import { withPostHogConfig } from "@posthog/nextjs-config";
 import { readTurnstileSiteKey, TURNSTILE_ORIGIN } from "./lib/auth/turnstile";
+import { LEGAL_SLUGS, legalPath } from "./lib/legal/legal-pages";
 import { readPostHogConfig } from "./lib/observability/posthog-config";
-import { ADMIN_ROUTES } from "./lib/routes";
+import { readProductionRef } from "./lib/supabase/production-ref";
 
 if (process.env.VERCEL_ENV === "preview") {
-  const config = readFileSync("../../supabase/config.toml", "utf8");
-  const production = /^\[remotes\.production\]\n[^[]*?^project_id = "(.+)"/m.exec(config)?.[1];
-  if (production && process.env.NEXT_PUBLIC_SUPABASE_URL?.includes(production)) {
+  const production = readProductionRef(readFileSync("../../supabase/config.toml", "utf8"));
+  if (production && process.env.NEXT_PUBLIC_SUPABASE_URL?.toLowerCase().includes(production)) {
     throw new Error(
       `This preview uses the production database (${production}). In Vercel, give NEXT_PUBLIC_SUPABASE_URL and the keys of another Supabase project to Preview.`,
     );
@@ -37,19 +37,13 @@ const securityHeaders = [
     key: "Content-Security-Policy",
     value: (() => {
       const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-      const connectSrc = ["'self'", "https://*.supabase.co", "wss://*.supabase.co"];
+      const connectSrc = ["'self'", supabaseUrl, supabaseUrl.replace(/^http/, "ws")];
       const scriptSrc = [
         "'self'",
         "'unsafe-inline'",
         ...(process.env.NODE_ENV === "development" ? ["'unsafe-eval'"] : []),
       ];
-      const imgSrc = ["'self'", "data:", "blob:", "https://*.supabase.co"];
-
-      if (supabaseUrl && !supabaseUrl.includes(".supabase.co")) {
-        connectSrc.push(supabaseUrl);
-        connectSrc.push(supabaseUrl.replace(/^http/, "ws"));
-        imgSrc.push(supabaseUrl);
-      }
+      const imgSrc = ["'self'", "data:", "blob:", supabaseUrl];
 
       const posthog = readPostHogConfig();
       if (posthog) {
@@ -92,33 +86,20 @@ const askTheServerEachTime = {
 const buildId = process.env.NEXT_PUBLIC_BUILD_ID ?? randomUUID();
 
 const nextConfig: NextConfig = {
-  env: { NEXT_PUBLIC_BUILD_ID: buildId },
+  agentRules: false,
+  env: { NEXT_PUBLIC_BUILD_ID: buildId, VERCEL_ENV: process.env.VERCEL_ENV },
+  allowedDevOrigins: ["127.0.0.1"],
   turbopack: {
     root: "../..",
   },
   typescript: { ignoreBuildErrors: process.env.TYPES_CHECKED_IN_ANOTHER_JOB === "true" },
   async redirects() {
     return [
-      {
-        source: ADMIN_ROUTES.auditLogLegacy,
-        destination: ADMIN_ROUTES.auditLogs,
+      ...LEGAL_SLUGS.map((slug) => ({
+        source: `/${slug}`,
+        destination: legalPath(slug),
         permanent: true,
-      },
-      {
-        source: `${ADMIN_ROUTES.auditLogLegacy}/`,
-        destination: ADMIN_ROUTES.auditLogs,
-        permanent: true,
-      },
-      {
-        source: "/terms",
-        destination: "/legal/terms",
-        permanent: true,
-      },
-      {
-        source: "/privacy",
-        destination: "/legal/privacy",
-        permanent: true,
-      },
+      })),
     ];
   },
   async headers() {

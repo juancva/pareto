@@ -3,6 +3,7 @@
 import type { MouseEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { errorText } from "@repo/db/errors";
+import { personName } from "@repo/utils";
 
 import { toast } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
@@ -16,11 +17,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Spinner } from "@/components/ui/spinner";
+import { PendingLabel } from "@/components/admin/pending-label";
 import { unwrapAction } from "@/lib/actions/types";
 import { generateRecoveryLinkAction } from "@/lib/admin/server-actions";
 import { reportFailure } from "@/lib/errors/report-failure";
-import { useResetUserPassword, type AdminUser } from "@/lib/hooks/use-admin-users";
+import type { AdminUser } from "@repo/hooks";
+import { useResetUserPassword } from "@/lib/hooks/use-admin-users";
 import { FormAlert } from "@/components/form-alert";
 import { RecoveryLinkView } from "@/components/admin/recovery-link-view";
 
@@ -28,11 +30,6 @@ type Props = {
   user: AdminUser;
   onClose: () => void;
 };
-
-function userDisplayName(user: AdminUser): string {
-  const name = [user.firstName, user.lastName].filter(Boolean).join(" ").trim();
-  return name || user.email;
-}
 
 function useRecoveryLink(user: AdminUser) {
   return useMutation({
@@ -72,9 +69,9 @@ export function ResetPasswordDialog({ user, onClose }: Props) {
       <AlertDialogContent>
         {recoveryLink.data ? (
           <RecoveryLinkView
-            title="Reset password link"
-            description="Copy this link and share it with the user securely. It expires in 60 minutes."
             link={recoveryLink.data.actionLink}
+            email={recoveryLink.data.email}
+            emailOnRow={user.email}
           />
         ) : (
           <>
@@ -91,10 +88,10 @@ export function ResetPasswordDialog({ user, onClose }: Props) {
                 disabled={isBusy}
                 className="min-w-[8rem]"
               >
-                {recoveryLink.isPending ? <Pending label="Generating..." /> : "Get reset link"}
+                {recoveryLink.isPending ? <PendingLabel label="Generating..." /> : "Get reset link"}
               </Button>
               <AlertDialogAction onClick={handleReset} disabled={isBusy} className="min-w-[9rem]">
-                {resetPwd.isPending ? <Pending label="Sending..." /> : "Send reset email"}
+                {resetPwd.isPending ? <PendingLabel label="Sending..." /> : "Send reset email"}
               </AlertDialogAction>
             </AlertDialogFooter>
           </>
@@ -113,21 +110,11 @@ function ResetPasswordHeader({ user }: { user: AdminUser }) {
     <AlertDialogHeader>
       <AlertDialogTitle>Reset password</AlertDialogTitle>
       <AlertDialogDescription>
-        Reset password for{" "}
-        <span className="text-foreground font-medium">{userDisplayName(user)}</span>
+        Reset password for <span className="text-foreground font-medium">{personName(user)}</span>
         {" ("}
         <span className="text-foreground font-medium">{user.email}</span>
         {"). Either send them a reset email or copy a one-time link to share manually."}
       </AlertDialogDescription>
     </AlertDialogHeader>
-  );
-}
-
-function Pending({ label }: { label: string }) {
-  return (
-    <>
-      <Spinner className="mr-2" aria-hidden="true" />
-      {label}
-    </>
   );
 }

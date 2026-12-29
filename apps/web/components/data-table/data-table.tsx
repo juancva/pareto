@@ -13,15 +13,9 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 
-import {
-  TableWithOverflowHint,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DataTablePagination } from "@/components/data-table/data-table-pagination";
+import { ResultsTable } from "@/components/data-table/results-table";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 
 const NOT_SORTED: SortingState = [];
@@ -29,7 +23,6 @@ const ARIA_SORT = { asc: "ascending", desc: "descending" } as const;
 
 function responsiveHideClass<TData, TValue>(meta?: ColumnMeta<TData, TValue>) {
   if (meta?.hideBelowLg) return "hidden lg:table-cell";
-  if (meta?.hideBelowMd) return "hidden md:table-cell";
   if (meta?.hideBelowSm) return "hidden sm:table-cell";
   return undefined;
 }
@@ -37,9 +30,11 @@ function responsiveHideClass<TData, TValue>(meta?: ColumnMeta<TData, TValue>) {
 function useExistingPageIndex(
   { pageIndex, pageSize }: PaginationState,
   pageCount: number,
+  isShowingPreviousRows: boolean,
   onPaginationChange: (pagination: PaginationState) => void,
 ) {
-  const existing = pageCount > 0 ? Math.min(Math.max(0, pageIndex), pageCount - 1) : pageIndex;
+  const isCountKnown = pageCount > 0 && !isShowingPreviousRows;
+  const existing = isCountKnown ? Math.min(Math.max(0, pageIndex), pageCount - 1) : pageIndex;
 
   useEffect(() => {
     if (existing !== pageIndex) onPaginationChange({ pageIndex: existing, pageSize });
@@ -51,7 +46,9 @@ function useExistingPageIndex(
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
   data: TData[];
+  getRowId: (row: TData) => string;
   isLoading: boolean;
+  isShowingPreviousRows: boolean;
   emptyMessage: { filtered: string; empty: string };
   hasActiveFilters: boolean;
   pageCount: number;
@@ -65,7 +62,9 @@ interface DataTableProps<TData, TValue> {
 export function DataTable<TData, TValue>({
   columns,
   data,
+  getRowId,
   isLoading,
+  isShowingPreviousRows,
   emptyMessage,
   hasActiveFilters,
   pageCount,
@@ -75,12 +74,18 @@ export function DataTable<TData, TValue>({
   sorting = NOT_SORTED,
   onSortingChange,
 }: DataTableProps<TData, TValue>) {
-  const pageIndex = useExistingPageIndex(pagination, pageCount, onPaginationChange);
+  const pageIndex = useExistingPageIndex(
+    pagination,
+    pageCount,
+    isShowingPreviousRows,
+    onPaginationChange,
+  );
 
   // oxlint-disable-next-line react/incompatible-library -- TanStack Table is not React Compiler-compatible; this is the canonical usage.
   const table = useReactTable({
     data,
     columns,
+    getRowId,
     state: { sorting },
     onSortingChange: (updater) => onSortingChange?.(functionalUpdate(updater, sorting)),
     getCoreRowModel: getCoreRowModel(),
@@ -95,33 +100,30 @@ export function DataTable<TData, TValue>({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <TableWithOverflowHint>
-        <SortableHeader table={table} />
-        <TableBody>
-          {rows.map((row) => (
-            <TableRow key={row.id}>
-              {row.getVisibleCells().map((cell) => (
-                <TableCell
-                  key={cell.id}
-                  className={responsiveHideClass(cell.column.columnDef.meta)}
-                >
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                </TableCell>
-              ))}
-            </TableRow>
-          ))}
-          {rows.length === 0 && (
-            <TableRow>
-              <TableCell
-                colSpan={table.getVisibleLeafColumns().length}
-                className="text-muted-foreground h-24 text-center"
-              >
-                {hasActiveFilters ? emptyMessage.filtered : emptyMessage.empty}
+      <ResultsTable
+        header={<SortableHeader table={table} />}
+        isShowingPreviousRows={isShowingPreviousRows}
+      >
+        {rows.map((row) => (
+          <TableRow key={row.id}>
+            {row.getVisibleCells().map((cell) => (
+              <TableCell key={cell.id} className={responsiveHideClass(cell.column.columnDef.meta)}>
+                {flexRender(cell.column.columnDef.cell, cell.getContext())}
               </TableCell>
-            </TableRow>
-          )}
-        </TableBody>
-      </TableWithOverflowHint>
+            ))}
+          </TableRow>
+        ))}
+        {rows.length === 0 && (
+          <TableRow>
+            <TableCell
+              colSpan={table.getVisibleLeafColumns().length}
+              className="text-muted-foreground h-24 text-center"
+            >
+              {hasActiveFilters ? emptyMessage.filtered : emptyMessage.empty}
+            </TableCell>
+          </TableRow>
+        )}
+      </ResultsTable>
 
       <DataTablePagination
         pagination={{ pageIndex, pageSize: pagination.pageSize }}
@@ -133,7 +135,7 @@ export function DataTable<TData, TValue>({
   );
 }
 
-function SortableHeader<TData>({ table }: { table: Table<TData> }) {
+export function SortableHeader<TData>({ table }: { table: Table<TData> }) {
   return (
     <TableHeader>
       {table.getHeaderGroups().map((headerGroup) => (
