@@ -157,5 +157,12 @@ async function waitUntilContains(
 export const waitForUrlContains = (substring: string, timeoutMs = 15_000) =>
   waitUntilContains(LOCATION, substring, timeoutMs);
 
+export const waitForHydration = (selector: string, timeoutMs = 20_000) =>
+  waitUntilContains(
+    `Object.keys(document.querySelector(${JSON.stringify(selector)}) ?? {}).join()`,
+    "__reactProps",
+    timeoutMs,
+  );
+
 export const waitForText = (text: string, timeoutMs = 20_000) =>
   waitUntilContains("document.body.innerText", text, timeoutMs);
