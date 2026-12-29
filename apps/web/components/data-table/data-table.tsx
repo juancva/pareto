@@ -43,10 +43,9 @@ function useExistingPageIndex(
   return existing;
 }
 
-interface DataTableProps<TData, TValue> {
+interface DataTableProps<TData extends { id: string }, TValue> {
   columns: ColumnDef<TData, TValue>[];
   data: TData[];
-  getRowId: (row: TData) => string;
   isLoading: boolean;
   isShowingPreviousRows: boolean;
   emptyMessage: { filtered: string; empty: string };
@@ -60,10 +59,9 @@ interface DataTableProps<TData, TValue> {
   onSortingChange?: (sorting: SortingState) => void;
 }
 
-export function DataTable<TData, TValue>({
+export function DataTable<TData extends { id: string }, TValue>({
   columns,
   data,
-  getRowId,
   isLoading,
   isShowingPreviousRows,
   emptyMessage,
@@ -87,7 +85,7 @@ export function DataTable<TData, TValue>({
   const table = useReactTable({
     data,
     columns,
-    getRowId,
+    getRowId: ({ id }) => id,
     state: { sorting },
     onSortingChange: (updater) => onSortingChange?.(functionalUpdate(updater, sorting)),
     getCoreRowModel: getCoreRowModel(),

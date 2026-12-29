@@ -40,7 +40,6 @@ function showUser(dates: Partial<AdminUser>) {
       <DataTable
         columns={columnsFor("me", ignore)}
         data={[{ ...NEVER_SEEN, ...dates }]}
-        getRowId={({ id }) => id}
         isLoading={false}
         isShowingPreviousRows={false}
         emptyMessage={{ filtered: "", empty: "" }}

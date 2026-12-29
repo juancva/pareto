@@ -2,7 +2,6 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { type NextRequest } from "next/server";
-import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 
 const { mockActor, mockSignOut, mockLogAudit, mockLogError, mockGetClientIp } = vi.hoisted(() => ({
   mockActor: vi.fn(),
@@ -103,8 +102,8 @@ describe("POST /api/auth/logout — audit attribution", () => {
     await POST(makeRequest({ origin: "https://example.test" }));
     expect(mockLogAudit).toHaveBeenCalledWith({
       userId: "user-123",
-      action: AUDIT_ACTIONS.LOGOUT,
-      entityType: ENTITY_TYPES.AUTH,
+      action: "logout",
+      entityType: "auth",
       ipAddress: "1.2.3.4",
     });
   });

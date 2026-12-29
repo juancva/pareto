@@ -2,16 +2,6 @@
 
 import type { ReactNode } from "react";
 
-import { cn } from "@repo/utils";
-import { formatNumber } from "@repo/utils";
-import {
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationItem,
-  PaginationLinkButton,
-  PaginationNextButton,
-  PaginationPreviousButton,
-} from "@/components/ui/pagination";
 import {
   Select,
   SelectContent,
@@ -22,114 +12,15 @@ import {
 } from "@/components/ui/select";
 import { PAGE_SIZE_OPTIONS } from "@/lib/data-table/page-size";
 
-const TABLE_PAGINATION_PREV_NEXT_CLASS =
-  "min-w-28 shrink-0 justify-center lg:w-auto lg:min-w-0 lg:justify-start [&_span]:block";
-
-export function TablePaginationSummaryText({ children }: { children: ReactNode }) {
-  return (
-    <span className="text-muted-foreground block min-w-0 truncate text-xs font-normal sm:text-sm">
-      {children}
-    </span>
-  );
-}
-
-function formatPageNumber(page: number): string {
-  return page >= 1000 ? formatNumber(page) : String(page);
-}
-
-function TablePaginationOffsetPageItems({
-  pageItems,
-  pageIndex,
-  onGoToPage,
-}: {
-  pageItems: Array<number | "ellipsis">;
-  pageIndex: number;
-  onGoToPage: (index: number) => void;
-}) {
-  return pageItems.map((item, i) => (
-    <PaginationItem
-      key={item === "ellipsis" ? `e-${i}` : item}
-      className={cn("list-none", item === pageIndex ? "flex" : "hidden lg:flex")}
-    >
-      {item === "ellipsis" ? (
-        <PaginationEllipsis />
-      ) : (
-        <PaginationLinkButton
-          isActive={item === pageIndex}
-          size={item + 1 < 1000 ? "icon" : "default"}
-          className={cn(item === 0 && item !== pageIndex && "text-muted-foreground")}
-          aria-label={`Go to page ${item + 1}`}
-          onClick={() => {
-            if (item !== pageIndex) onGoToPage(item);
-          }}
-        >
-          {formatPageNumber(item + 1)}
-        </PaginationLinkButton>
-      )}
-    </PaginationItem>
-  ));
-}
-
 export function scrollToTop() {
   (document.getElementById("main-content") ?? window).scrollTo({ top: 0 });
-}
-
-export function TablePaginationNumberedRail({
-  pageItems,
-  pageIndex,
-  onGoToPage,
-  canPrevious,
-  canNext,
-  onPrevious,
-  onNext,
-}: {
-  pageItems: Array<number | "ellipsis">;
-  pageIndex: number;
-  onGoToPage: (index: number) => void;
-  canPrevious: boolean;
-  canNext: boolean;
-  onPrevious: () => void;
-  onNext: () => void;
-}) {
-  return (
-    <PaginationContent className="w-full max-w-none flex-nowrap justify-between gap-1 lg:w-auto lg:justify-end">
-      <PaginationItem className="list-none">
-        <PaginationPreviousButton
-          className={TABLE_PAGINATION_PREV_NEXT_CLASS}
-          disabled={!canPrevious}
-          onClick={() => {
-            onPrevious();
-            scrollToTop();
-          }}
-        />
-      </PaginationItem>
-      <TablePaginationOffsetPageItems
-        pageItems={pageItems}
-        pageIndex={pageIndex}
-        onGoToPage={(idx) => {
-          onGoToPage(idx);
-          scrollToTop();
-        }}
-      />
-      <PaginationItem className="list-none">
-        <PaginationNextButton
-          className={TABLE_PAGINATION_PREV_NEXT_CLASS}
-          disabled={!canNext}
-          onClick={() => {
-            onNext();
-            scrollToTop();
-          }}
-        />
-      </PaginationItem>
-    </PaginationContent>
-  );
 }
 
 export function TablePaginationShell({
   summary,
   controls,
 }: {
-  summary: ReactNode;
+  summary: string | null;
   controls: ReactNode;
 }) {
   return (
@@ -137,7 +28,13 @@ export function TablePaginationShell({
       aria-label="Pagination"
       className="flex max-w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-2 px-2 sm:gap-x-4"
     >
-      <div className="min-w-0 basis-full pr-1 lg:flex-1 lg:basis-0">{summary}</div>
+      <div className="min-w-0 basis-full pr-1 lg:flex-1 lg:basis-0">
+        {summary !== null && (
+          <span className="text-muted-foreground block min-w-0 truncate text-xs font-normal sm:text-sm">
+            {summary}
+          </span>
+        )}
+      </div>
       <div className="flex max-w-full basis-full flex-nowrap items-center justify-between gap-2 sm:gap-4 md:gap-6 lg:shrink-0 lg:basis-auto lg:justify-end lg:gap-8">
         {controls}
       </div>
@@ -150,7 +47,7 @@ export function RowsPerPageSelect({
   onValueChange,
 }: {
   value: number;
-  onValueChange: (value: string) => void;
+  onValueChange: (value: number) => void;
 }) {
   return (
     <div className="hidden items-center gap-2 lg:flex">
@@ -158,7 +55,7 @@ export function RowsPerPageSelect({
       <Select
         value={`${value}`}
         onValueChange={(v) => {
-          onValueChange(v);
+          onValueChange(Number(v));
           scrollToTop();
         }}
       >

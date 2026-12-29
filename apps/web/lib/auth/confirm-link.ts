@@ -1,8 +1,8 @@
 import { validateRedirectUrl } from "@/lib/auth/redirect";
-
-const CONFIRM_LINK_TYPES = ["recovery", "invite", "magiclink", "email_change"] as const;
-
-export type ConfirmLinkType = (typeof CONFIRM_LINK_TYPES)[number];
+import {
+  isConfirmLinkType,
+  type ConfirmLinkType,
+} from "../../../../supabase/functions/_shared/confirm-link.ts";
 
 const PRINTABLE = /^[\x21-\x7e]+$/;
 
@@ -17,8 +17,8 @@ export interface ConfirmLink {
 
 export function parseConfirmLink(params: URLSearchParams): ConfirmLink | null {
   const tokenHash = params.get("token_hash");
-  const type = CONFIRM_LINK_TYPES.find((known) => known === params.get("type"));
-  if (!canBeAuthCode(tokenHash) || !type) return null;
+  const type = params.get("type");
+  if (!canBeAuthCode(tokenHash) || !type || !isConfirmLinkType(type)) return null;
 
   return { tokenHash, type, next: validateRedirectUrl(params.get("next")) };
 }

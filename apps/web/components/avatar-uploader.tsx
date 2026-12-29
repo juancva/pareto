@@ -43,13 +43,7 @@ export function AvatarUploader({
           onClick={openFilePicker}
           aria-label={hasAvatar ? "Change profile photo" : "Upload profile photo"}
         >
-          <UserAvatar
-            src={shownUrl}
-            firstName={firstName}
-            lastName={lastName}
-            email={email}
-            size="lg"
-          />
+          <UserAvatar person={{ firstName, lastName, email, avatarUrl: shownUrl }} size="lg" />
           <span
             aria-hidden="true"
             className="bg-foreground/60 absolute inset-0 flex items-center justify-center rounded-full opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"

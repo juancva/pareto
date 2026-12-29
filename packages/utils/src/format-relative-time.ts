@@ -7,19 +7,15 @@ function toInstant(value: Date | string | number): number {
 
 const RECENT_MS = 7 * 86_400_000;
 
-export function isRecent(value: Date | string | number, now = new Date()): boolean {
+export function isRecent(value: Date | string | number, now: Date): boolean {
   return now.getTime() - toInstant(value) < RECENT_MS;
 }
 
-export function formatRelativeTime(
-  value: Date | string | number,
-  options?: { now?: Date },
-): string {
+export function formatRelativeTime(value: Date | string | number, now: Date): string {
   const thenMs = toInstant(value);
   if (Number.isNaN(thenMs)) return "";
 
-  const nowMs = (options?.now ?? new Date()).getTime();
-  const seconds = Math.trunc((thenMs - nowMs) / 1000);
+  const seconds = Math.trunc((thenMs - now.getTime()) / 1000);
   if (seconds === 0) return "now";
   if (Math.abs(seconds) < 60) return relativeFormatter.format(seconds, "second");
 

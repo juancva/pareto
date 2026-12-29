@@ -4,7 +4,6 @@ import {
   RowsPerPageSelect,
   scrollToTop,
   TablePaginationShell,
-  TablePaginationSummaryText,
 } from "@/components/data-table/table-pagination-shared";
 import {
   PaginationContent,
@@ -55,14 +54,10 @@ export function CursorPagination({
 
   return (
     <TablePaginationShell
-      summary={
-        <TablePaginationSummaryText>
-          {summaryText(currentCount, totalCount, isTotalEstimated)}
-        </TablePaginationSummaryText>
-      }
+      summary={summaryText(currentCount, totalCount, isTotalEstimated)}
       controls={
         <>
-          <RowsPerPageSelect value={pageSize} onValueChange={(v) => onPageSizeChange(Number(v))} />
+          <RowsPerPageSelect value={pageSize} onValueChange={onPageSizeChange} />
           <PaginationContent className="w-full justify-between lg:w-auto">
             {steps.map(({ text, label, isOff, go }) => (
               <PaginationItem key={text} className="list-none">

@@ -10,7 +10,6 @@ const { mockRequireAdmin, mockRpc, mockLogAudit, mockUpdateTag } = vi.hoisted(()
 }));
 
 vi.mock("@/lib/auth/action-guards", () => ({
-  requireAuthAction: vi.fn(),
   requireActiveUserAction: vi.fn(),
   requireAdminAction: mockRequireAdmin,
 }));

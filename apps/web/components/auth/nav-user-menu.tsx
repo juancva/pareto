@@ -11,13 +11,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { UserAvatar } from "@/components/user-avatar";
-import { NavUserBase, NavUserProfile } from "@/components/auth/nav-user-profile";
+import { UserAvatar, type PersonWithAvatar } from "@/components/user-avatar";
+import { NavUserProfile } from "@/components/auth/nav-user-profile";
 import { useNavMenuItems } from "@/lib/hooks/use-nav-menu-items";
 import { NavUserDropdownItems } from "@/components/auth/nav-user-dropdown-items";
 
 interface NavUserMenuProps {
-  user: NavUserBase;
+  user: PersonWithAvatar;
   role: AppRole;
   compact?: boolean;
 }
@@ -37,13 +37,7 @@ export function NavUserMenu({ user, role, compact = false }: NavUserMenuProps) {
           )}
           aria-label={`Open user menu for ${displayName}`}
         >
-          <UserAvatar
-            src={user.avatarUrl}
-            firstName={user.firstName}
-            lastName={user.lastName}
-            email={user.email}
-            size="sm"
-          />
+          <UserAvatar person={user} size="sm" />
           {!compact && (
             <div className="hidden min-w-0 flex-1 text-left leading-tight lg:grid">
               <span className="truncate font-medium">{displayName}</span>

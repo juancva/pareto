@@ -5,7 +5,6 @@ import { logAudit, logError } from "@/lib/logging";
 import { logVisitorError } from "@/lib/logging/log-visitor-error";
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { getClientIp } from "@/lib/security/client-ip";
-import { AUDIT_ACTIONS, ENTITY_TYPES } from "@/lib/audit/types";
 
 function originOf(address: string | null): string | null {
   if (!address) return null;
@@ -15,8 +14,8 @@ function originOf(address: string | null): string | null {
 async function endSession(requestHeaders: Headers): Promise<void> {
   const supabase = await createClient();
   const result = await loadMyProfile(supabase);
-  if (!result.ok && result.detail && !["42501", "28000"].includes(result.detail.code ?? "")) {
-    void logError("auth.logout", result.detail.message, { code: result.detail.code });
+  if (!result.ok && !["42501", "28000"].includes(result.error.code ?? "")) {
+    void logError("auth.logout", result.error.message, { code: result.error.code });
   }
 
   const { error } = await supabase.auth.signOut({ scope: "local" });
@@ -25,8 +24,8 @@ async function endSession(requestHeaders: Headers): Promise<void> {
   } else if (result.ok) {
     void logAudit({
       userId: result.profile.id,
-      action: AUDIT_ACTIONS.LOGOUT,
-      entityType: ENTITY_TYPES.AUTH,
+      action: "logout",
+      entityType: "auth",
       ipAddress: getClientIp(requestHeaders) ?? undefined,
     });
   }

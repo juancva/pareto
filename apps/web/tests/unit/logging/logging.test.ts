@@ -181,8 +181,8 @@ describe("logAudit", () => {
   it("calls log_audit_event RPC with correct mapped params", async () => {
     await logAudit({
       userId: "user-789",
-      action: "profile.update",
-      entityType: "profile",
+      action: "user.profile_updated",
+      entityType: "user",
       entityId: "user-789",
       beforeData: { first_name: "Old" },
       afterData: { first_name: "New" },
@@ -191,8 +191,8 @@ describe("logAudit", () => {
 
     expect(mockRpc).toHaveBeenCalledWith("log_audit_event", {
       p_user_id: "user-789",
-      p_action: "profile.update",
-      p_entity_type: "profile",
+      p_action: "user.profile_updated",
+      p_entity_type: "user",
       p_entity_id: "user-789",
       p_before_data: { first_name: "Old" },
       p_after_data: { first_name: "New" },
@@ -201,7 +201,7 @@ describe("logAudit", () => {
   });
 
   it("maps optional fields to null when omitted", async () => {
-    await logAudit({ userId: "user-789", action: "session.start" });
+    await logAudit({ userId: "user-789", action: "login" });
 
     expect(mockRpc).toHaveBeenCalledWith(
       "log_audit_event",
@@ -218,7 +218,7 @@ describe("logAudit", () => {
   it("does NOT throw when RPC fails (silent swallow)", async () => {
     mockRpc.mockRejectedValueOnce(new Error("Network error"));
 
-    await expect(logAudit({ userId: "user-789", action: "data.delete" })).resolves.toBeUndefined();
+    await expect(logAudit({ userId: "user-789", action: "logout" })).resolves.toBeUndefined();
     expect(mockReportError).toHaveBeenCalledOnce();
   });
 });
@@ -231,7 +231,7 @@ describe("logAudit — email fidelity (S4)", () => {
   it("removes the email by default", async () => {
     await logAudit({
       userId: "admin-1",
-      action: "user.email_changed",
+      action: "email_changed",
       beforeData: { email: "juancamilo@example.test" },
       afterData: { email: "new@example.test" },
     });
@@ -244,7 +244,7 @@ describe("logAudit — email fidelity (S4)", () => {
   it("preserves full email when unsafeAuditFullEmail=true", async () => {
     await logAudit({
       userId: "admin-1",
-      action: "user.email_changed",
+      action: "email_changed",
       beforeData: { email: "juancamilo@example.test" },
       afterData: { email: "new@example.test" },
       unsafeAuditFullEmail: true,
@@ -258,7 +258,7 @@ describe("logAudit — email fidelity (S4)", () => {
   it("still redacts token alongside email when unsafeAuditFullEmail=true", async () => {
     await logAudit({
       userId: "admin-1",
-      action: "user.email_changed",
+      action: "email_changed",
       beforeData: { email: "juancamilo@example.test", access_token: "secret-value" },
       afterData: { email: "new@example.test" },
       unsafeAuditFullEmail: true,
@@ -298,7 +298,7 @@ describe("swallow boundary — throwing-getter payload (C2 regression guard)", (
     });
 
     await expect(
-      logAudit({ userId: "user-1", action: "test.action", beforeData: badData }),
+      logAudit({ userId: "user-1", action: "logout", beforeData: badData }),
     ).resolves.toBeUndefined();
     expect(mockReportError).toHaveBeenCalledOnce();
   });
