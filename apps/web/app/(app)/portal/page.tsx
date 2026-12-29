@@ -1,13 +1,10 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
-import { myOrganizationsQueryOptions } from "@repo/hooks";
 
 import { NoOrganization } from "@/components/organizations/no-organization";
 import { requireActiveUser } from "@/lib/auth/guards";
 import { failPage } from "@/lib/errors/fail-page";
-import { getQueryClient } from "@/lib/get-query-client";
 import { LAST_ORGANIZATION_COOKIE } from "@/lib/organizations/last-visited";
 import { organizationRoot } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/server";
@@ -28,12 +25,5 @@ export default async function PortalPage() {
   if (error) throw failPage("portal/landing", error);
   if (publicId) redirect(organizationRoot(publicId));
 
-  const queryClient = getQueryClient();
-  await queryClient.prefetchQuery(myOrganizationsQueryOptions(supabase));
-
-  return (
-    <HydrationBoundary state={dehydrate(queryClient)}>
-      <NoOrganization />
-    </HydrationBoundary>
-  );
+  return <NoOrganization />;
 }

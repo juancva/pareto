@@ -62,19 +62,9 @@ describe("sanitizeLegalPageHtml: dangerous content is stripped", () => {
     expect(out).toContain("hi");
   });
 
-  it("strips a javascript: URI from href (drops the href, keeps the anchor text)", () => {
-    const out = sanitizeLegalPageHtml('<a href="javascript:alert(1)">x</a>');
-    expect(out).not.toContain("javascript:");
-    expect(out).toContain("x");
-  });
-
-  it("strips a data: URI from href", () => {
-    const out = sanitizeLegalPageHtml('<a href="data:text/html,<script>alert(1)</script>">x</a>');
-    expect(out).not.toContain("data:");
-    expect(out).not.toContain("alert");
-  });
-
   it.each([
+    "javascript:alert(1)",
+    "data:text/html,<script>alert(1)</script>",
     "java\nscript:alert(1)",
     " javascript:alert(1)",
     "&#106;avascript:alert(1)",

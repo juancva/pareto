@@ -70,10 +70,10 @@ beforeEach(() => {
     "scripts/gen-types.sh",
     "scripts/local-ports.sh",
     "scripts/supabase.sh",
-    ".github/workflows/web-ci.yml",
   ]) {
     cpSync(join(REPO_ROOT, file), join(clone, file));
   }
+  write(join(clone, ".github/workflows/web-ci.yml"), 'env:\n  SUPABASE_CLI: "9.8.7"\n');
   git(clone, "init", "-q", "-b", "main");
   git(clone, "add", ".");
   git(clone, "commit", "-q", "-m", "template");
@@ -183,32 +183,50 @@ describe("local-ports.sh --own-database", () => {
   });
 });
 
+const PINNED_CLI = "npx --yes --loglevel=error supabase@9.8.7";
+const packageScript = (name: string) => JSON.parse(readCheckout("package.json")).scripts[name];
+const runIn = (checkout: string, command: string) =>
+  execFileSync("sh", ["-c", command], {
+    cwd: checkout,
+    env: { ...process.env, PATH: `${join(sandbox, "bin")}:${process.env.PATH}` },
+    stdio: "pipe",
+  });
+
 describe.each([
-  "supabase:start",
-  "supabase:reset",
-  "supabase:migration:up",
-  "supabase:stop",
-  "supabase:gen:types",
-])("pnpm %s", (name) => {
-  const command = JSON.parse(readCheckout("package.json")).scripts[name];
-  const runIn = (checkout: string) =>
-    execFileSync("sh", ["-c", command], {
-      cwd: checkout,
-      env: { ...process.env, PATH: `${join(sandbox, "bin")}:${process.env.PATH}` },
-      stdio: "pipe",
-    });
+  ["supabase:start", "", "start"],
+  ["supabase:reset", "", "db reset"],
+  ["supabase:migration:up", "", "migration up"],
+  ["supabase:stop", "", "stop"],
+  ["supabase:gen:types", "", "gen types typescript --local"],
+  ["supabase:reset", "--workdir .", "db reset --workdir ."],
+  ["supabase", "migrations up", "migrations up"],
+  ["supabase", "storage rm -r ss:///x", "storage rm -r ss:///x"],
+  ["supabase", "db push", "db push"],
+  ["supabase", "--debug stop", "--debug stop"],
+])("pnpm %s %s", (name, args, reached) => {
+  const command = `${packageScript(name)} ${args}`;
 
   it("reaches Supabase only from a checkout with its own database", () => {
-    expect(() => runIn(worktree)).toThrow(/database of the main checkout/);
+    expect(() => runIn(worktree, command)).toThrow(/database of the main checkout/);
     expect(existsSync(calls)).toBe(false);
 
     giveSlot(worktree);
-    expect(() => runIn(worktree)).toThrow();
-    expect(readFileSync(calls, "utf8")).toMatch(/^npx .*supabase@\d+\.\d+\.\d+ /);
+    expect(() => runIn(worktree, command)).toThrow();
+    expect(readFileSync(calls, "utf8")).toBe(`${PINNED_CLI} ${reached}\n`);
   });
 
   it("reaches Supabase from the main checkout", () => {
-    expect(() => runIn(clone)).toThrow();
-    expect(readFileSync(calls, "utf8")).toMatch(/^npx .*supabase@\d+\.\d+\.\d+ /);
+    expect(() => runIn(clone, command)).toThrow();
+    expect(readFileSync(calls, "utf8")).toBe(`${PINNED_CLI} ${reached}\n`);
   });
+});
+
+it.each([
+  "db push --remote=abcdefghijklmnopqrst",
+  "stop --no-backup --project-id pareto-3",
+  "status",
+  "migration new add_table",
+])("runs supabase %s from a worktree without a database, which it does not touch", (args) => {
+  expect(() => runIn(worktree, `${packageScript("supabase")} ${args}`)).toThrow();
+  expect(readFileSync(calls, "utf8")).toBe(`${PINNED_CLI} ${args}\n`);
 });

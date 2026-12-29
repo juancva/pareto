@@ -10,6 +10,7 @@ import {
   open,
   setCookie,
   switchTab,
+  waitForHydration,
   waitForSelector,
   waitForUrlContains,
 } from "./auth/helpers/agent-browser";
@@ -79,7 +80,7 @@ describe.skipIf(!RUN)("The page of an organization (E2E)", () => {
       await shows(SWITCHER).toContain("Acme\nOwner");
 
       await newTab(`${APP_URL}/portal/o/${acmePublicId}`);
-      await waitForSelector(SWITCHER);
+      await waitForHydration(SWITCHER);
       await click(SWITCHER);
       await waitForSelector(`[role=menuitem][href$="${northwindPublicId}"]`);
       await click(`[role=menuitem][href$="${northwindPublicId}"]`);
@@ -139,6 +140,7 @@ describe.skipIf(!RUN)("The page of an organization (E2E)", () => {
       const guest = `guest-${acme}@example.test`;
       await openAcme();
       await shows("main").toContain("Invite a person");
+      await waitForHydration("main button");
       await clickButton("Invite a person");
       await waitForSelector("[role=dialog] input[type=email]");
       await fill("[role=dialog] input[type=email]", guest);

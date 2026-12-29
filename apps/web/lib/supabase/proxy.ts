@@ -4,6 +4,7 @@ import { sessionCookieOptions } from "@repo/db";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@repo/types";
 import { env } from "@/lib/env";
+import { isOutage } from "../../../../supabase/functions/_shared/is-outage.ts";
 
 import { isPublicRoute, isApiRoute, REQUESTED_PAGE_HEADER } from "@/lib/auth/routes";
 import { validateRedirectUrl } from "@/lib/auth/redirect";
@@ -87,7 +88,8 @@ export async function updateSession(request: NextRequest) {
   request.headers.set(REQUESTED_PAGE_HEADER, pageOf(request));
   const { supabase, session } = openSession(request);
   // Code between createServerClient and getClaims can log users out at random.
-  const { data } = await supabase.auth.getClaims();
+  const { data, error } = await supabase.auth.getClaims();
+  if (error && isOutage(error)) return session.response;
 
   const destination = redirectFor(request, data?.claims);
   if (destination) {

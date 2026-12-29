@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { HydrationBoundary } from "@tanstack/react-query";
+import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
 import { myOrganizationsQueryOptions } from "@repo/hooks";
 
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -12,7 +12,7 @@ import { DeactivationGuard } from "@/components/deactivation-guard";
 import { requireActiveUser } from "@/lib/auth/guards";
 import { getQueryClient } from "@/lib/get-query-client";
 import { getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
-import { dehydratedProfileState } from "@/lib/auth/profile-cache";
+import { seedMyProfile } from "@/lib/auth/profile-cache";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -21,10 +21,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     getPublicAppSettings(),
     cookies(),
   ]);
-  await getQueryClient().prefetchQuery(myOrganizationsQueryOptions(await createClient()));
+  const queryClient = getQueryClient();
+  await seedMyProfile(queryClient, profile);
+  await queryClient.prefetchQuery(myOrganizationsQueryOptions(await createClient()));
 
   return (
-    <HydrationBoundary state={await dehydratedProfileState(profile)}>
+    <HydrationBoundary state={dehydrate(queryClient)}>
       <TooltipProvider>
         <DeactivationGuard>
           <ThemeSync />

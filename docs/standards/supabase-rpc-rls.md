@@ -111,7 +111,7 @@ API routes skip the redirect: each one answers 401 by itself, or is marked publi
 
 ### Redirects and logout
 
-- A signed-in person who opens `/login` goes to their destination. The proxy decides it with the token alone, so a guard that refuses a live session must send it to `/login` with a `reason`; without one the two redirects loop. When the profile cannot be read, the guard refuses the page with an error and Retry, not with a login.
+- A signed-in person who opens `/login` goes to their destination. The proxy decides it with the token alone, so a guard that refuses a live session must send it to `/login` with a `reason`; without one the two redirects loop. When Auth or the profile cannot be read, the proxy lets the page through and the guard refuses it with an error and Retry, not with a login.
 - An expired session keeps `return-url`; a deliberate logout does not, because on a shared device the path can reveal what the previous person was doing.
 - Logging out ends only the session of that browser: pass `{ scope: "local" }` to `signOut()`, whose default ends the sessions of the person on every device.
 - Recognize Supabase auth errors with `isAuthError()`, never with `"status" in err`, which matches any HTTP error.

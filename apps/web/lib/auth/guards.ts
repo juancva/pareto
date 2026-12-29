@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { SESSION_ENDED } from "@repo/db/errors";
 import { failPage } from "@/lib/errors/fail-page";
 import { authPageHref } from "@/lib/auth/auth-page-href";
+import { isOutage } from "../../../../supabase/functions/_shared/is-outage.ts";
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { DEFAULT_AUTHENTICATED_ROUTE, validateRedirectUrl } from "@/lib/auth/redirect";
 import { REQUESTED_PAGE_HEADER } from "@/lib/auth/routes";
@@ -21,7 +22,8 @@ async function requestedPage(): Promise<string | null> {
 }
 
 async function requireSession(supabase: Awaited<ReturnType<typeof createClient>>): Promise<void> {
-  const { data } = await supabase.auth.getClaims();
+  const { data, error } = await supabase.auth.getClaims();
+  if (error && isOutage(error)) throw failPage("auth/guards", error);
   if (!data) redirect(authPageHref("/login", await requestedPage()));
 }
 
