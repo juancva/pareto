@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { ownOrganizationId } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
+import { createSignedInPerson, setProfile, type TestPerson } from "@/tests/utils/test-person";
 import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -16,11 +16,11 @@ describe.skipIf(!RUN)("the text of a search (integration)", () => {
   beforeAll(async () => {
     admin = await createSignedInPerson(service, "search-text");
     orgId = await ownOrganizationId(admin.client);
-    const { error } = await service
-      .from("profiles")
-      .update({ app_role: "admin", first_name: "Zoë", last_name: `Peterson ${admin.id}` })
-      .eq("id", admin.id);
-    if (error) throw new Error(`role fixture failed: ${error.message}`);
+    await setProfile(service, admin.id, {
+      app_role: "admin",
+      first_name: "Zoë",
+      last_name: `Peterson ${admin.id}`,
+    });
   });
 
   afterAll(async () => {

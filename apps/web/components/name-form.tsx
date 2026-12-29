@@ -79,9 +79,8 @@ export function NameForm({
         }}
         readOnly={isPending}
         error={refusal}
-        className="min-h-11"
         action={
-          <Button type="submit" className="min-h-11" disabled={!name.isDirty || isPending}>
+          <Button type="submit" disabled={!name.isDirty || isPending}>
             {isPending ? "Saving..." : "Save"}
           </Button>
         }

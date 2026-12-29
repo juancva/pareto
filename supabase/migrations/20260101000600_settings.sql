@@ -73,7 +73,7 @@ COMMENT ON FUNCTION public.get_app_settings() IS 'updated_at is the version to s
 GRANT EXECUTE ON FUNCTION public.get_app_settings() TO authenticated;
 
 CREATE FUNCTION public.update_app_setting(p_key text, p_value jsonb, p_expected_updated_at timestamptz)
-RETURNS void
+RETURNS TABLE(key text, value jsonb, description text, updated_at timestamptz)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
@@ -81,8 +81,8 @@ DECLARE
   v_before   public.app_settings;
 BEGIN
   SELECT * INTO v_before
-  FROM public.app_settings
-  WHERE key = p_key AND deleted_at IS NULL
+  FROM public.app_settings a
+  WHERE a.key = p_key AND a.deleted_at IS NULL
   FOR UPDATE;
 
   IF v_before.id IS NULL THEN
@@ -92,7 +92,9 @@ BEGIN
     RAISE EXCEPTION 'concurrent_modification' USING ERRCODE = '40001';
   END IF;
 
-  UPDATE public.app_settings SET value = p_value WHERE id = v_before.id;
+  RETURN QUERY
+  UPDATE public.app_settings a SET value = p_value WHERE a.id = v_before.id
+  RETURNING a.key, a.value, a.description, a.updated_at;
 
   INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data, after_data)
   VALUES (
@@ -103,7 +105,7 @@ EXCEPTION WHEN check_violation OR not_null_violation THEN
   RAISE EXCEPTION 'Invalid value for the setting %', p_key USING ERRCODE = '22023';
 END;
 $$;
-COMMENT ON FUNCTION public.update_app_setting(text, jsonb, timestamptz) IS 'Changes the value of a setting that a migration created, and writes the audit row itself, because an admin can call it from the browser. Its type and who can read it never change here. App admin only. It raises 40001 when the setting changed after the admin loaded it.';
+COMMENT ON FUNCTION public.update_app_setting(text, jsonb, timestamptz) IS 'Changes the value of a setting that a migration created, and writes the audit row itself, because an admin can call it from the browser. Its type and who can read it never change here. App admin only. It returns the saved setting, and raises 40001 when the setting changed after the admin loaded it.';
 GRANT EXECUTE ON FUNCTION public.update_app_setting(text, jsonb, timestamptz) TO authenticated;
 
 CREATE FUNCTION public.get_notification_flag(p_key text)

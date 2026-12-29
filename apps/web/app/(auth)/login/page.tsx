@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 import { LoginToggle } from "@/components/auth/login-toggle";
 import { CONFIGURED_PROVIDERS } from "@/lib/auth/oauth-providers";
 import { getShownVersions } from "@/lib/legal/published-documents";
@@ -14,12 +13,10 @@ export default async function Page() {
   const shownVersions = CONFIGURED_PROVIDERS.length > 0 ? await getShownVersions() : null;
 
   return (
-    <AuthSplitLayout>
-      <LoginToggle
-        supportEmail={supportEmail}
-        magicLinkEnabled={magicLinkEnabled}
-        shownVersions={shownVersions}
-      />
-    </AuthSplitLayout>
+    <LoginToggle
+      supportEmail={supportEmail}
+      magicLinkEnabled={magicLinkEnabled}
+      shownVersions={shownVersions}
+    />
   );
 }

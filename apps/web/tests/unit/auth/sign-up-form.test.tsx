@@ -59,10 +59,11 @@ import { reportError } from "@/lib/observability";
 import { SignUpForm } from "@/components/auth/sign-up-form";
 
 function submitSignUp(shownVersions: string | null = null) {
-  render(<SignUpForm shownVersions={shownVersions} />);
+  const page = render(<SignUpForm shownVersions={shownVersions} />);
   if (shownVersions) fireEvent.click(screen.getByRole("checkbox"));
   fillAccount();
   fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
+  return page;
 }
 
 function fillAccount() {
@@ -258,19 +259,23 @@ describe("SignUpForm", () => {
     expect(mockRecordConsent).not.toHaveBeenCalled();
   });
 
-  it("shows an error instead of the success page when the email is already registered", async () => {
-    mockSignUp.mockResolvedValue({
-      data: { user: { id: "decoy", identities: [] }, session: null },
-      error: null,
-    });
+  it("shows the same screen for a new email and for one that has an account", async () => {
+    const screenAfterSignUp = async (identities: { id: string }[]) => {
+      mockSignUp.mockResolvedValue({
+        data: { user: { id: "user", identities }, session: null },
+        error: null,
+      });
+      const { container, unmount } = submitSignUp();
+      await screen.findByLabelText("Code");
+      const html = container.innerHTML.replaceAll(/_r_\w+_/g, "id");
+      unmount();
+      return html;
+    };
 
-    submitSignUp();
-
-    expect(await screen.findByText(/Unable to create account/)).toBeInTheDocument();
-    expect(mockPush).not.toHaveBeenCalled();
+    expect(await screenAfterSignUp([])).toBe(await screenAfterSignUp([{ id: "identity" }]));
   });
 
-  it("answers a registered email with the same text when Supabase names it", async () => {
+  it("marks a registered email when Supabase names it, as it does without confirmation", async () => {
     mockSignUp.mockResolvedValue({
       data: { user: null, session: null },
       error: new AuthApiError("User already registered", 422, "user_already_exists"),
@@ -278,19 +283,23 @@ describe("SignUpForm", () => {
 
     submitSignUp();
 
-    expect(await screen.findByText(ERROR_TEXT.sign_up_refused)).toBeInTheDocument();
+    expect(await screen.findByText(ERROR_TEXT.email_exists)).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
     expect(mockPush).not.toHaveBeenCalled();
   });
 
-  it("marks the address that Supabase refuses", async () => {
-    mockSignUp.mockResolvedValue({
-      data: { user: null, session: null },
-      error: new AuthApiError("raw", 400, "email_address_invalid"),
-    });
-    submitSignUp();
-    await waitFor(() => expect(screen.getByLabelText("Email")).toHaveFocus());
-    expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
-  });
+  it.each(["email_address_invalid", "validation_failed"])(
+    "marks the address that Supabase refuses with %s",
+    async (code) => {
+      mockSignUp.mockResolvedValue({
+        data: { user: null, session: null },
+        error: new AuthApiError("raw", 400, code),
+      });
+      submitSignUp();
+      await waitFor(() => expect(screen.getByLabelText("Email")).toHaveFocus());
+      expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
+    },
+  );
 
   it("says when the address already got too many codes", async () => {
     mockSignUp.mockResolvedValue({
@@ -326,6 +335,9 @@ describe("SignUpForm", () => {
       error: null,
     });
     const OFFLINE = new AuthRetryableFetchError("Failed to fetch", 0);
+    const WEAK = new AuthApiError("raw", 422, "weak_password");
+    const HAS_A_PASSWORD = new AuthApiError("raw", 400, "current_password_required");
+    const FORGOT_PASSWORD = "/forgot-password?return-url=%2Fportal%2Fteam";
 
     beforeEach(() => {
       mockInvoke.mockResolvedValue({ data: null, error: null });
@@ -349,6 +361,20 @@ describe("SignUpForm", () => {
       await screen.findByLabelText("Code");
     }
 
+    async function openPasswordStep(shownVersions: string | null = null) {
+      await openCodeStep(shownVersions);
+      typeCode("482913");
+      confirm();
+      await screen.findByRole("heading", { name: "One more step" });
+    }
+    const savePassword = () =>
+      fireEvent.click(screen.getByRole("button", { name: "Save password" }));
+    const typePassword = (value: string) => {
+      for (const label of ["Password", "Confirm password"]) {
+        fireEvent.change(screen.getByLabelText(label), { target: { value } });
+      }
+    };
+
     async function waitForNewCode() {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       await openCodeStep();
@@ -360,13 +386,27 @@ describe("SignUpForm", () => {
 
     it("asks for the code on the same screen and says where it went", async () => {
       await openCodeStep("3,2");
-      expect(screen.getAllByRole("status")[0]).toHaveTextContent("new@example.test");
+      expect(screen.getAllByRole("status")[0]).toHaveTextContent("If new@example.test is new here");
       expect(screen.getByLabelText("Code")).toHaveAttribute("autocomplete", "one-time-code");
       expect(screen.getByLabelText("Code")).toHaveFocus();
       expect(mockPush).not.toHaveBeenCalled();
       expect(mockRecordConsent).not.toHaveBeenCalled();
       expect(mockInvoke).not.toHaveBeenCalled();
     });
+
+    it.each([
+      ["log in", "/login"],
+      ["reset your password", "/forgot-password"],
+    ])(
+      "lets the owner of an account %s and still reach the page they came for",
+      async (name, path) => {
+        await openCodeStep();
+        expect(screen.getByRole("link", { name })).toHaveAttribute(
+          "href",
+          `${path}?return-url=%2Fportal%2Fteam`,
+        );
+      },
+    );
 
     it("proves the email, then saves the password, the consent and the welcome email", async () => {
       await openCodeStep("3,2");
@@ -502,15 +542,17 @@ describe("SignUpForm", () => {
       confirm();
 
       expect(await screen.findByRole("heading", { name: "One more step" })).toBeInTheDocument();
-      expect(screen.getByRole("alert")).toHaveTextContent("We could not save your password");
-      expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
+      expect(screen.getByRole("alert")).toHaveTextContent(ERROR_TEXT.network);
+      expect(screen.getByLabelText("Password")).toHaveFocus();
+      expect(screen.getByLabelText("Password")).toHaveValue("Str0ngPass!");
+      expect(screen.getByLabelText("Confirm password")).toHaveValue("Str0ngPass!");
       expect(mockPush).not.toHaveBeenCalled();
       expect(reportError).toHaveBeenCalledExactlyOnceWith(
         OFFLINE,
         expect.objectContaining({ source: "sign-up.password" }),
       );
 
-      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      savePassword();
       await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith("/portal/team"));
       expect(await screen.findByRole("button", { name: "Saving..." })).toBeDisabled();
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -530,10 +572,64 @@ describe("SignUpForm", () => {
         await openCodeStep();
         typeCode("482913");
         confirm();
-        fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+        await screen.findByRole("heading", { name: "One more step" });
+        savePassword();
         await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith("/portal/team"));
       },
     );
+
+    it("marks a refused first password and saves another one in its place", async () => {
+      mockUpdateUser.mockResolvedValueOnce({ data: {}, error: WEAK });
+      await openPasswordStep("3,2");
+
+      expect(screen.getByRole("alert")).toHaveTextContent(ERROR_TEXT.weak_password);
+      expect(screen.getByLabelText("Password")).toHaveAttribute("aria-invalid", "true");
+      expect(screen.getByLabelText("Password")).toHaveFocus();
+      expect(reportError).not.toHaveBeenCalled();
+
+      typePassword("An0therPass!");
+      savePassword();
+      await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith("/portal/team"));
+      expect(mockUpdateUser).toHaveBeenLastCalledWith({ password: "An0therPass!" });
+      expect(mockVerifyOtp).toHaveBeenCalledOnce();
+      expect(mockRecordConsent).toHaveBeenCalledOnce();
+      expect(mockInvoke).toHaveBeenCalledOnce();
+    });
+
+    it("never says that a password is saved when the account has a different one", async () => {
+      mockUpdateUser
+        .mockResolvedValueOnce({ data: {}, error: OFFLINE })
+        .mockResolvedValueOnce({ data: {}, error: HAS_A_PASSWORD });
+      await openPasswordStep();
+      typePassword("An0therPass!");
+      savePassword();
+      await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith(FORGOT_PASSWORD));
+    });
+
+    it.each([
+      ["the refused password", FORGOT_PASSWORD, "Str0ngPass!"],
+      ["the password whose answer was lost", "/portal/team", "An0therPass!"],
+    ])("after a refusal and a lost answer, %s leads to %s", async (_which, page, last) => {
+      mockUpdateUser
+        .mockResolvedValueOnce({ data: {}, error: WEAK })
+        .mockResolvedValueOnce({ data: {}, error: OFFLINE })
+        .mockResolvedValueOnce({ data: {}, error: HAS_A_PASSWORD });
+      await openPasswordStep();
+      typePassword("An0therPass!");
+      savePassword();
+      expect(await screen.findByText(ERROR_TEXT.network)).toBeInTheDocument();
+      typePassword(last);
+      savePassword();
+      await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith(page));
+    });
+
+    it("sends the person to a new password when the account already had one", async () => {
+      mockUpdateUser.mockResolvedValueOnce({ data: {}, error: HAS_A_PASSWORD });
+      await openCodeStep();
+      typeCode("482913");
+      confirm();
+      await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith(FORGOT_PASSWORD));
+    });
 
     it.each([
       ["another account was opened", { user: { id: "someone-else" } }],
@@ -543,15 +639,11 @@ describe("SignUpForm", () => {
       await openCodeStep();
       typeCode("482913");
       confirm();
-      const tryAgain = await screen.findByRole("button", { name: "Try again" });
+      await screen.findByRole("heading", { name: "One more step" });
       mockGetSession.mockResolvedValue({ data: { session }, error: null });
-      fireEvent.click(tryAgain);
+      savePassword();
 
-      await waitFor(() =>
-        expect(mockPush).toHaveBeenCalledExactlyOnceWith(
-          "/forgot-password?return-url=%2Fportal%2Fteam",
-        ),
-      );
+      await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith(FORGOT_PASSWORD));
       expect(mockUpdateUser).toHaveBeenCalledOnce();
     });
 
@@ -574,7 +666,7 @@ describe("SignUpForm", () => {
       typeCode("111111");
       fireEvent.click(sendAgain);
 
-      expect(await screen.findByText(/Only the latest one works/)).toHaveAttribute(
+      expect(await screen.findByText(/^If this address is new here/)).toHaveAttribute(
         "role",
         "status",
       );
@@ -605,7 +697,7 @@ describe("SignUpForm", () => {
       });
       fireEvent.click(await waitForNewCode());
       expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TEXT.email_rate_limited);
-      expect(screen.queryByText(/We sent a new code/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/we sent a new code/)).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Send a new code" })).toBeEnabled();
     });
   });

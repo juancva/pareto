@@ -5,6 +5,7 @@ import { cn } from "@repo/utils";
 import { createClient } from "@repo/db";
 import { ERROR_TEXT } from "@repo/db/errors";
 import { reportFailure } from "@/lib/errors/report-failure";
+import { FormAlert } from "@/components/form-alert";
 import { ContinuingAcceptsTerms } from "@/components/auth/terms-consent";
 import { CONFIGURED_PROVIDERS, type OAuthProvider } from "@/lib/auth/oauth-providers";
 import { rememberShownTerms } from "@/lib/auth/shown-terms-cookie";
@@ -112,9 +113,7 @@ export function OAuthButtons({ shownVersions, returnUrl, className }: OAuthButto
 
       {shownVersions && <ContinuingAcceptsTerms shownVersions={shownVersions} />}
 
-      <p role="alert" aria-live="assertive" className="text-destructive text-center text-sm">
-        {error ?? ""}
-      </p>
+      <FormAlert message={error} />
     </div>
   );
 }

@@ -35,7 +35,7 @@ export function LeaveOrganization({ organization, viewerId }: LeaveOrganizationP
       </div>
       <Button
         variant="outline"
-        className="text-destructive min-h-11"
+        className="text-destructive"
         onClick={() => {
           departure.reset();
           setIsAsking(true);

@@ -16,11 +16,11 @@ export const NEW_PASSWORD_ERRORS = {
 
 export const PASSWORD_UPDATED = "Password updated. Your other sessions were signed out.";
 
-type NewPasswordForm = Pick<ChangePasswordWithCurrentValues, "password" | "confirmPassword"> &
+type NewPasswordValues = Pick<ChangePasswordWithCurrentValues, "password" | "confirmPassword"> &
   Partial<ChangePasswordWithCurrentValues>;
 
 function useRecheckOfDependentPasswords() {
-  const { watch, getValues, getFieldState, trigger } = useFormContext<NewPasswordForm>();
+  const { watch, getValues, getFieldState, trigger } = useFormContext<NewPasswordValues>();
 
   useEffect(() => {
     const edits = watch((_values, { name }) => {
@@ -38,7 +38,7 @@ interface NewPasswordFieldsProps {
 }
 
 export function NewPasswordFields({ label = "New password", autoFocus }: NewPasswordFieldsProps) {
-  const { control } = useFormContext<NewPasswordForm>();
+  const { control } = useFormContext<NewPasswordValues>();
   const [isPasswordFocused, setIsPasswordFocused] = useState(false);
   useRecheckOfDependentPasswords();
 

@@ -84,7 +84,7 @@ export async function removeUnsavedAvatar(
 
 function isUrlOf(path: string | null, url: string | null): boolean {
   if (path === null || url === null) return path === url;
-  return url.split("?")[0] === getPublicStorageUrl(client(), STORAGE_BUCKETS.AVATARS, path);
+  return url === getPublicStorageUrl(client(), STORAGE_BUCKETS.AVATARS, path);
 }
 
 async function removeAvatars(paths: string[]): Promise<void> {

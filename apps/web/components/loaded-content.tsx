@@ -42,7 +42,7 @@ export function LoadedContent({ name, query, children }: LoadedContentProps) {
         </p>
         {error && (
           <Button variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()}>
-            Retry
+            Try again
           </Button>
         )}
       </div>

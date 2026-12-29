@@ -47,7 +47,7 @@ export function OrganizationSwitcher({
           Organizations
         </DropdownMenuLabel>
         {organizations.map((organization) => (
-          <DropdownMenuItem key={organization.id} asChild className="min-h-11 gap-3">
+          <DropdownMenuItem key={organization.id} asChild className="gap-3">
             <Link
               href={organizationRoot(organization.publicId)}
               aria-current={organization === current ? "true" : undefined}

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { Card, CardContent } from "@/components/ui/card";
+import { AuthStep } from "@/components/auth/auth-step";
 import { Button } from "@/components/ui/button";
 import { ERROR_TEXT, type AppErrorCode } from "@repo/db/errors";
 import { ErrorState } from "@/components/error-state";
@@ -37,20 +37,13 @@ export default function Page({
   searchParams: Promise<{ error?: string; reason?: string; error_code?: string }>;
 }) {
   return (
-    <div className="flex min-h-svh items-center justify-center p-6 md:p-10">
-      <div className="w-full max-w-sm">
-        <Card>
-          <CardContent className="flex flex-col gap-4">
-            <h1 className="sr-only">Error</h1>
-            <Suspense>
-              <ErrorContent searchParams={searchParams} />
-            </Suspense>
-            <Button asChild variant="outline" className="w-full">
-              <Link href="/login">Back to login</Link>
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+    <AuthStep title="Error" isTitleHidden>
+      <Suspense>
+        <ErrorContent searchParams={searchParams} />
+      </Suspense>
+      <Button asChild variant="outline" className="w-full">
+        <Link href="/login">Back to login</Link>
+      </Button>
+    </AuthStep>
   );
 }

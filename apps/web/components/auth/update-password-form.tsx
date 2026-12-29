@@ -7,21 +7,14 @@ import { AppError, errorText, toAppError } from "@repo/db/errors";
 import { resolveDestination } from "@/lib/auth/resolve-destination";
 import { reportHiddenFailure } from "@/lib/errors/report-failure";
 import { isSignedInAs } from "@/lib/auth/is-signed-in-as";
-import { useRecoverySession, type RecoverySession } from "@/lib/auth/use-recovery-session";
-import { useSubmitForm } from "@/lib/forms/use-submit-form";
-import { updatePasswordSchema, type UpdatePasswordValues } from "@repo/validators";
+import { useRecoverySession } from "@/lib/auth/use-recovery-session";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "@/components/ui/sonner";
 import { ErrorState } from "@/components/error-state";
-import { AuthCardSkeleton } from "@/components/auth/auth-form-skeleton";
-import { AuthFormError } from "@/components/auth/auth-form-error";
-import {
-  NEW_PASSWORD_ERRORS,
-  NewPasswordFields,
-  PASSWORD_UPDATED,
-} from "@/components/auth/new-password-fields";
-import { SubmitForm } from "@/components/submit-form";
+import { AuthFormSkeleton } from "@/components/auth/auth-form-skeleton";
+import { AuthStep } from "@/components/auth/auth-step";
+import { PASSWORD_UPDATED } from "@/components/auth/new-password-fields";
+import { NewPasswordForm } from "@/components/auth/new-password-form";
 
 async function saveNewPassword(userId: string, password: string): Promise<void> {
   if (!(await isSignedInAs(userId))) throw new AppError("link_expired");
@@ -42,84 +35,50 @@ async function homeOfSignedInUser(): Promise<string> {
 export function UpdatePasswordForm({ recoveredUserId }: { recoveredUserId?: string }) {
   const { userId, failure } = useRecoverySession(recoveredUserId);
 
+  if (userId) return <ChooseNewPassword userId={userId} />;
+  if (failure) return <LinkNotChecked failure={failure} />;
+  return userId === undefined ? <AuthFormSkeleton /> : <LinkExpired />;
+}
+
+function LinkNotChecked({ failure }: { failure: AppError }) {
   return (
-    <div className="flex flex-col gap-6">
-      <RecoveryStep userId={userId} failure={failure} />
-    </div>
+    <AuthStep title="Reset your password" isTitleHidden>
+      <ErrorState
+        title="We could not check your link"
+        description={errorText(failure)}
+        onRetry={() => window.location.reload()}
+      />
+    </AuthStep>
   );
 }
 
-function RecoveryStep({ userId, failure }: RecoverySession) {
-  if (userId) return <NewPasswordCard userId={userId} />;
-  if (failure) return <LinkNotCheckedCard failure={failure} />;
-  return userId === undefined ? <AuthCardSkeleton /> : <LinkExpiredCard />;
-}
-
-function LinkNotCheckedCard({ failure }: { failure: AppError }) {
+function LinkExpired() {
   return (
-    <Card>
-      <CardContent className="pt-6">
-        <h1 className="sr-only">Reset your password</h1>
-        <ErrorState
-          title="We could not check your link"
-          description={errorText(failure)}
-          onRetry={() => window.location.reload()}
-        />
-      </CardContent>
-    </Card>
+    <AuthStep
+      title="Link expired"
+      description="Your password reset link has expired or is invalid."
+    >
+      <Button asChild className="w-full">
+        <Link href="/forgot-password">Request a new reset link</Link>
+      </Button>
+    </AuthStep>
   );
 }
 
-function LinkExpiredCard() {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-2xl">
-          <h1>Link expired</h1>
-        </CardTitle>
-        <CardDescription>Your password reset link has expired or is invalid.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Button asChild className="w-full">
-          <Link href="/forgot-password">Request a new reset link</Link>
-        </Button>
-      </CardContent>
-    </Card>
-  );
-}
-
-function NewPasswordCard({ userId }: { userId: string }) {
+function ChooseNewPassword({ userId }: { userId: string }) {
   const router = useRouter();
-  const { form, isSubmitting, submit } = useSubmitForm<UpdatePasswordValues>({
-    source: "update-password",
-    schema: updatePasswordSchema,
-    defaultValues: { password: "", confirmPassword: "" },
-    fieldOf: NEW_PASSWORD_ERRORS,
-    onSubmit: async ({ password }) => {
-      await saveNewPassword(userId, password);
-      toast.success(PASSWORD_UPDATED);
-      router.replace(await homeOfSignedInUser());
-      return "leaving";
-    },
-  });
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-2xl">
-          <h1>Reset your password</h1>
-        </CardTitle>
-        <CardDescription>Please enter your new password below.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <SubmitForm form={form} submit={submit} className="flex flex-col gap-6">
-          <NewPasswordFields autoFocus />
-          <AuthFormError form={form} />
-          <Button type="submit" className="w-full" disabled={isSubmitting}>
-            {isSubmitting ? "Saving..." : "Save new password"}
-          </Button>
-        </SubmitForm>
-      </CardContent>
-    </Card>
+    <AuthStep title="Reset your password" description="Please enter your new password below.">
+      <NewPasswordForm
+        source="update-password"
+        onSave={async (password) => {
+          await saveNewPassword(userId, password);
+          toast.success(PASSWORD_UPDATED);
+          router.replace(await homeOfSignedInUser());
+          return "leaving";
+        }}
+      />
+    </AuthStep>
   );
 }

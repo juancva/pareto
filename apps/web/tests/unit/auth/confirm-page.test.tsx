@@ -24,9 +24,6 @@ vi.mock("@/lib/legal/get-legal-page", () => ({
 vi.mock("@/lib/logging", () => ({ logError: mockLogError }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/auth/redeem-confirm-link", () => ({ redeemConfirmLink: mockRedeem }));
-vi.mock("@/components/auth/auth-split-layout", () => ({
-  AuthSplitLayout: ({ children }: { children: React.ReactNode }) => children,
-}));
 
 import Page from "@/app/(auth)/confirm/page";
 

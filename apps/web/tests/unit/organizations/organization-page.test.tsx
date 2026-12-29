@@ -238,7 +238,7 @@ it("searches people from the first page, and keeps the text out of the address b
   expect(onUrlUpdate.mock.lastCall?.[0].queryString).toBe("");
 });
 
-it("announces that a search found nobody", async () => {
+it("announces that a search found nobody, and offers a way out of it", async () => {
   const answers: Answers = {};
   await openPageAs("member", answers);
   answers.get_organization_members = { data: page([]), error: null };
@@ -248,6 +248,11 @@ it("announces that a search found nobody", async () => {
   expect(
     await screen.findByText("No members match your search.", { selector: "[role=status]" }),
   ).toBeInTheDocument();
+
+  delete answers.get_organization_members;
+  fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+  expect(await screen.findByText("other-member@example.test")).toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: /Search/ })).toHaveValue("");
 });
 
 describe("managing the people of an organization", () => {
@@ -632,7 +637,10 @@ describe("inviting to an organization", () => {
     invoke.mockReturnValue(new Promise(() => {}));
     await openPageAs("admin");
     const field = await invite("new@example.test");
-    await screen.findByRole("button", { name: "Sending..." });
+    expect(await screen.findByRole("button", { name: "Sending..." })).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
     expect(field).toHaveAttribute("readonly");
   });
 

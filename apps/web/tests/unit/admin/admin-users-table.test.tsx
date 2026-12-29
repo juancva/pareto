@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useQueryStates } from "nuqs";
 import { NuqsTestingAdapter, type OnUrlUpdateFunction } from "nuqs/adapters/testing";
@@ -59,7 +59,7 @@ const user = (first_name: string) => ({
   id: first_name,
   email: `${first_name}@example.test`,
   first_name,
-  last_name: "Test",
+  last_name: "Nolan",
 });
 
 const answer = (names: string[], total: number) =>
@@ -118,10 +118,10 @@ describe("AdminUsersTable", () => {
   it("shows a skeleton and then the rows in the order of the server", async () => {
     open("?sort-by=first_name&sort-dir=asc");
     expect(screen.getAllByRole("columnheader")).toHaveLength(7);
-    await screen.findByText("Zoe Test");
+    await screen.findByText("Zoe Nolan");
     const [, first, second] = screen.getAllByRole("row");
-    expect(first).toHaveTextContent("Zoe Test");
-    expect(second).toHaveTextContent("Ada Test");
+    expect(first).toHaveTextContent("Zoe Nolan");
+    expect(second).toHaveTextContent("Ada Nolan");
     expect(header("User")).toHaveAttribute("aria-sort", "ascending");
     expect(header("Role")).toHaveAttribute("aria-sort", "none");
     expect(header("Last login")).not.toHaveAttribute("aria-sort");
@@ -132,7 +132,7 @@ describe("AdminUsersTable", () => {
     rpc.mockResolvedValue(rawUsersPage([{ ...user("Ana"), is_active: false }, user("Leo")], 2));
     open();
     expect(await screen.findByRole("cell", { name: /Ana.*Deactivated/ })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: /Leo Test/ })).not.toHaveTextContent("Deactivated");
+    expect(screen.getByRole("cell", { name: /Leo Nolan/ })).not.toHaveTextContent("Deactivated");
   });
 
   it("asks the server for the sort of the clicked header, from the first page", async () => {
@@ -156,13 +156,13 @@ describe("AdminUsersTable", () => {
   it("reads a damaged sort as the default one, in the request and in the header", async () => {
     open("?sort-by=email&sort-dir=bad");
     await expectLastRequest({ p_sort_by: "created_at", p_sort_dir: "desc" });
-    await screen.findByText("Zoe Test");
+    await screen.findByText("Zoe Nolan");
     expect(header("Joined")).toHaveAttribute("aria-sort", "descending");
   });
 
   it("searches from the first page, and never writes the text in the address", async () => {
     open("?page=2");
-    await screen.findByText("Zoe Test");
+    await screen.findByText("Zoe Nolan");
     searchFor("zoe@example.test");
     await expectLastRequest({ p_search: "zoe@example.test", p_page: 1 });
     const searches = rpc.mock.calls.filter(([, args]) => args.p_search !== "");
@@ -180,7 +180,7 @@ describe("AdminUsersTable", () => {
     "forgets the text %s, not searched yet, with the filters",
     async (text) => {
       open("?role=admin");
-      await screen.findByText("Zoe Test");
+      await screen.findByText("Zoe Nolan");
       searchFor(text);
       fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
       expect(searchBox()).toHaveValue("");
@@ -216,7 +216,7 @@ describe("AdminUsersTable", () => {
   it("keeps the requested page while the rows of the previous filter show", async () => {
     answer(["Zoe"], 1);
     open("?role=admin", <BackToPageFour />);
-    await screen.findByText("Zoe Test");
+    await screen.findByText("Zoe Nolan");
 
     const reply = Promise.withResolvers<unknown>();
     rpc.mockReturnValue(reply.promise);
@@ -233,13 +233,24 @@ describe("AdminUsersTable", () => {
     expect(await screen.findByRole("button", { name: "Go to next page" })).toBeDisabled();
   });
 
+  it("offers a way out of filters that match nobody, inside the empty table", async () => {
+    answer([], 0);
+    open("?role=admin");
+    const cell = await screen.findByRole("cell", { name: /No users match/ });
+    answer(["Zoe"], 1);
+    fireEvent.click(within(cell).getByRole("button", { name: "Clear filters" }));
+    expect(await screen.findByText("Zoe Nolan")).toBeInTheDocument();
+    expect(rpc.mock.lastCall?.[1]).toMatchObject({ p_role: undefined });
+  });
+
   it.each([
     ["", "No users yet."],
     ["?role=admin", "No users match your search or filters."],
   ])("with the filters '%s' an empty table says %s", async (searchParams, text) => {
     answer([], 0);
     open(searchParams);
-    expect(await screen.findByRole("cell", { name: text })).toHaveAttribute("colspan", "7");
+    expect(await screen.findByRole("cell")).toHaveAttribute("colspan", "7");
+    expect(screen.getByRole("cell")).toHaveTextContent(text);
     expect(screen.getByText(text, { selector: "[role=status]" })).toBeInTheDocument();
     expect(screen.getByText("No results")).toBeInTheDocument();
   });
@@ -253,12 +264,12 @@ describe("AdminUsersTable", () => {
     rpc.mockResolvedValue(OFFLINE);
     await readAgain();
     expect(await screen.findByText(/^Could not refresh/)).toHaveTextContent(ERROR_TEXT.network);
-    expect(screen.getByText("Zoe Test")).toBeInTheDocument();
+    expect(screen.getByText("Zoe Nolan")).toBeInTheDocument();
     expect(screen.getByLabelText("Name of Zoe")).toHaveValue("Zoey");
 
     answer(["Zoe", "Eve"], 42);
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByText("Eve Test")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Eve Nolan")).toBeInTheDocument();
     expect(screen.queryByText(/^Could not refresh/)).toBeNull();
     expect(screen.getByLabelText("Name of Zoe")).toHaveValue("Zoey");
   });
@@ -269,13 +280,13 @@ describe("AdminUsersTable", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the users");
     answer(["Zoe"], 1);
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
-    expect(await screen.findByText("Zoe Test")).toBeInTheDocument();
+    expect(await screen.findByText("Zoe Nolan")).toBeInTheDocument();
   });
 
   it("locks the previous rows and says so until the rows of the new search arrive", async () => {
     open();
-    await screen.findByText("Zoe Test");
-    const rowsOf = (name: string) => screen.getByText(`${name} Test`).closest("tbody");
+    await screen.findByText("Zoe Nolan");
+    const rowsOf = (name: string) => screen.getByText(`${name} Nolan`).closest("tbody");
     expect(rowsOf("Zoe")).not.toHaveAttribute("inert");
 
     const reply = Promise.withResolvers<unknown>();
@@ -285,7 +296,7 @@ describe("AdminUsersTable", () => {
     expect(rowsOf("Zoe")).toHaveAttribute("inert");
 
     await act(async () => reply.resolve(rawUsersPage([user("Eve")], 42)));
-    expect(await screen.findByText("Eve Test")).toBeInTheDocument();
+    expect(await screen.findByText("Eve Nolan")).toBeInTheDocument();
     expect(rowsOf("Eve")).not.toHaveAttribute("inert");
     expect(screen.queryByText("Loading results…")).toBeNull();
   });
@@ -296,7 +307,7 @@ describe("AdminUsersTable", () => {
     await screen.findByRole("menu");
     answer(["Eve", "Zoe", "Ada"], 43);
     await readAgain();
-    await screen.findByText("Eve Test");
+    await screen.findByText("Eve Nolan");
     fireEvent.click(screen.getByRole("menuitem", { name: "Edit user" }));
     expect(await screen.findByLabelText("Name of Zoe")).toBeInTheDocument();
   });

@@ -6,7 +6,7 @@ import { rolesManagedBy } from "@/lib/organizations/org-roles";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { createOrganization, orgRoleOf, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { createSignedInPerson } from "@/tests/utils/test-person";
+import { createSignedInPerson, setProfile } from "@/tests/utils/test-person";
 import { changeMemberRole, renameOrganization } from "@/tests/utils/versioned-edits";
 import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 
@@ -102,15 +102,11 @@ describe.skipIf(!RUN)("who may manage which Org Role (integration)", () => {
     for (const [caller, orgRole] of MEMBERSHIPS) {
       await setMembership(service, organizationId, idOf(caller), orgRole);
     }
-    const promoted = await service
-      .from("profiles")
-      .update({ app_role: "admin" })
-      .eq("id", idOf("appAdmin"));
-    const paused = await service
-      .from("profiles")
-      .update({ is_active: false, deactivated_at: new Date().toISOString() })
-      .eq("id", idOf("deactivatedOwner"));
-    expect([promoted.error, paused.error]).toEqual([null, null]);
+    await setProfile(service, idOf("appAdmin"), { app_role: "admin" });
+    await setProfile(service, idOf("deactivatedOwner"), {
+      is_active: false,
+      deactivated_at: new Date().toISOString(),
+    });
   });
 
   beforeEach(forgetInvitations);

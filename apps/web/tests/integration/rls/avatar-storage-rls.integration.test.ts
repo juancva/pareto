@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
+import { createSignedInPerson, setProfile, type TestPerson } from "@/tests/utils/test-person";
 import { serviceClient } from "../../utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -18,11 +18,7 @@ describe.skipIf(!RUN)("who writes avatars (integration)", () => {
     [person, stranger, admin] = (await Promise.all(
       ["person", "stranger", "admin"].map((label) => createSignedInPerson(service, label)),
     )) as [TestPerson, TestPerson, TestPerson];
-    const promoted = await service
-      .from("profiles")
-      .update({ app_role: "admin" })
-      .eq("id", admin.id);
-    expect(promoted.error).toBeNull();
+    await setProfile(service, admin.id, { app_role: "admin" });
   });
 
   afterAll(async () => {

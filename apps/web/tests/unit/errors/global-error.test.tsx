@@ -7,7 +7,7 @@ vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 import GlobalError from "@/app/global-error";
 import { reportError } from "@/lib/observability";
 
-it("shows the reference of a crash of the root layout, which the server reported, and offers Retry", async () => {
+it("shows the reference of a crash of the root layout, which the server reported, and offers Try again", async () => {
   const crash = Object.assign(new Error("raw detail"), { digest: "3141592653" });
   const retry = vi.fn();
   await act(async () => createRoot(document).render(<GlobalError error={crash} retry={retry} />));

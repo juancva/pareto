@@ -200,6 +200,55 @@ describe("InvitationCard", () => {
     expect(screen.getByRole("button", { name: "Decline invitation" })).toBeEnabled();
   });
 
+  it.each(["get_my_invitation", "get_my_profile"])(
+    "says that %s could not be refreshed, keeps the invitation and recovers on retry",
+    async (failing) => {
+      const { client } = await openCard();
+      const answers = rpc.getMockImplementation()!;
+      rpc.mockImplementation(async (name: string) =>
+        name === failing ? refusedWith("XX000") : answers(name),
+      );
+      await act(async () => void client.invalidateQueries());
+      expect(await screen.findByText(/Could not refresh this invitation/)).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Join Acme" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Accept invitation" })).toBeEnabled();
+
+      rpc.mockImplementation(answers);
+      server.invitation = async () => openInvitation("Acme Two");
+      press("Try again");
+      expect(await screen.findByRole("heading", { name: "Join Acme Two" })).toBeInTheDocument();
+      expect(screen.queryByText(/Could not refresh/)).not.toBeInTheDocument();
+    },
+  );
+
+  it("offers no retry of the reading while the answer is sent", async () => {
+    const { hearChange } = await openCard();
+    server.invitation = async () => refusedWith("XX000");
+    await hearChange();
+    await screen.findByRole("button", { name: "Try again" });
+
+    server.answer = later().reply;
+    press("Accept invitation");
+    await screen.findByRole("button", { name: "One moment..." });
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Join Acme" })).toBeInTheDocument();
+  });
+
+  it("says why nothing could be read, instead of a blank page", async () => {
+    server.invitation = async () => refusedWith("XX000");
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <InvitationCard code="c0de" />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("Could not load this invitation")).toBeInTheDocument();
+    server.invitation = async () => openInvitation();
+    press("Try again");
+    expect(await screen.findByRole("heading", { name: "Join Acme" })).toBeInTheDocument();
+  });
+
   it("offers no answer for an invitation that is closed", async () => {
     server.invitation = async () => CLOSED;
     await openCard();

@@ -77,18 +77,21 @@ describe("ProfileForm when the profile does not load", () => {
   it.each([
     ["the request fails", { data: null, error: { code: "XX000", message: "raw" } }],
     ["there is no profile", { data: null, error: null }],
-  ])("shows an error with Retry when %s, and the form after it works", async (_when, answer) => {
-    answers.get_my_profile = () => answer;
-    openForm();
+  ])(
+    "shows an error with Try again when %s, and the form after it works",
+    async (_when, answer) => {
+      answers.get_my_profile = () => answer;
+      openForm();
 
-    const alert = await screen.findByRole("alert");
-    expect(alert).not.toHaveTextContent("raw");
-    expect(screen.queryByText("Loading profile")).not.toBeInTheDocument();
+      const alert = await screen.findByRole("alert");
+      expect(alert).not.toHaveTextContent("raw");
+      expect(screen.queryByText("Loading profile")).not.toBeInTheDocument();
 
-    answers.get_my_profile = () => ({ data: PROFILE, error: null });
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByLabelText("First name")).toHaveValue("Maria");
-  });
+      answers.get_my_profile = () => ({ data: PROFILE, error: null });
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      expect(await screen.findByLabelText("First name")).toHaveValue("Maria");
+    },
+  );
 });
 
 it("keeps unsaved text when the profile changes elsewhere, and updates the untouched field", async () => {
@@ -125,7 +128,7 @@ it("keeps the draft when a refresh fails, says so and offers to retry", async ()
   expect(screen.getByLabelText("First name")).toHaveValue("Ana");
 
   answers.get_my_profile = () => ({ data: { ...PROFILE, last_name: "Lopez" }, error: null });
-  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   await waitFor(() => expect(screen.getByLabelText("Last name")).toHaveValue("Lopez"));
   expect(screen.queryByText(/^Could not refresh/)).toBeNull();
   expect(screen.getByLabelText("First name")).toHaveValue("Ana");
@@ -343,6 +346,29 @@ describe("ProfileForm save", () => {
     expect(mockRpc).not.toHaveBeenCalledWith("update_my_profile", expect.anything());
   });
 
+  it("stops refusing only the name that the person is fixing", async () => {
+    openForm();
+    const firstName = await screen.findByLabelText("First name");
+    const lastName = screen.getByLabelText("Last name");
+    fireEvent.change(firstName, { target: { value: "A" } });
+    fireEvent.change(lastName, { target: { value: "B" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(firstName).toBeInvalid();
+    expect(lastName).toBeInvalid();
+
+    fireEvent.change(firstName, { target: { value: "An" } });
+    expect(firstName).toBeValid();
+    expect(lastName).toBeInvalid();
+  });
+
+  it("writes nothing when only spaces were added around the saved name", async () => {
+    await rename(" Maria ");
+    await waitFor(() => expect(screen.getByLabelText("First name")).toHaveValue("Maria"));
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    expect(mockRpc).not.toHaveBeenCalledWith("update_my_profile", expect.anything());
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
   it("shows why the save failed and keeps what the person wrote", async () => {
     answers.update_my_profile = () => ({ data: null, error: { code: "22023", message: "raw" } });
     await rename("Ana");
@@ -421,7 +447,7 @@ describe("ProfileForm save", () => {
         data: { ...PROFILE, avatar_url: "u1/new.webp" },
         error: null,
       });
-      expect(await readSavedUrl()).toMatch(/\/u1\/new\.webp\?v=/);
+      expect(await readSavedUrl()).toMatch(/\/u1\/new\.webp$/);
       answers.get_my_profile = () => ({ data: null, error: { code: "XX000", message: "raw" } });
       await expect(readSavedUrl()).rejects.toMatchObject({ code: "unexpected" });
       answers.get_my_profile = () => ({ data: null, error: null });

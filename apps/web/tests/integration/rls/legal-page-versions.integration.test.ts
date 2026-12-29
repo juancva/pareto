@@ -5,7 +5,7 @@ import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { runSqlLocally } from "@/tests/utils/run-sql";
 import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
-import { createSignedInPerson } from "@/tests/utils/test-person";
+import { createSignedInPerson, setProfile } from "@/tests/utils/test-person";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const DENIED = "42501";
@@ -22,11 +22,7 @@ describe.skipIf(!RUN)("versions of the legal pages (integration)", () => {
 
   async function createAdmin() {
     const person = await createSignedInPerson(service, "legal-versions");
-    const { error: roleError } = await service
-      .from("profiles")
-      .update({ app_role: "admin" })
-      .eq("id", person.id);
-    if (roleError) throw new Error(`role fixture failed: ${roleError.message}`);
+    await setProfile(service, person.id, { app_role: "admin" });
     return person;
   }
 

@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 
@@ -21,9 +20,6 @@ vi.mock("@/lib/legal/published-documents", () => ({ getShownVersions: async () =
 vi.mock("@/lib/supabase/server", () => ({
   createClient: () =>
     Promise.resolve({ auth: { getUser: () => Promise.resolve({ data: { user: null } }) } }),
-}));
-vi.mock("@/components/auth/auth-split-layout", () => ({
-  AuthSplitLayout: ({ children }: { children: ReactNode }) => children,
 }));
 
 import ConfirmPage from "@/app/(auth)/confirm/page";

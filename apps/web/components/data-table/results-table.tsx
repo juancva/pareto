@@ -1,18 +1,25 @@
 import type { ReactNode } from "react";
 
-import { TableBody, TableWithOverflowHint } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { TableBody, TableCell, TableRow, TableWithOverflowHint } from "@/components/ui/table";
 
 interface ResultsTableProps {
   header: ReactNode;
+  columnCount: number;
   isShowingPreviousRows: boolean;
   noResults: string | false;
+  hasActiveFilters: boolean;
+  onClearFilters: () => void;
   children: ReactNode;
 }
 
 export function ResultsTable({
   header,
+  columnCount,
   isShowingPreviousRows,
   noResults,
+  hasActiveFilters,
+  onClearFilters,
   children,
 }: ResultsTableProps) {
   return (
@@ -34,6 +41,20 @@ export function ResultsTable({
           className={isShowingPreviousRows ? "opacity-50" : undefined}
         >
           {children}
+          {noResults && (
+            <TableRow>
+              <TableCell colSpan={columnCount} className="text-muted-foreground h-24 text-center">
+                <div className="flex flex-col items-center gap-2">
+                  <span>{noResults}</span>
+                  {hasActiveFilters && (
+                    <Button variant="ghost" size="sm" onClick={onClearFilters}>
+                      Clear filters
+                    </Button>
+                  )}
+                </div>
+              </TableCell>
+            </TableRow>
+          )}
         </TableBody>
       </TableWithOverflowHint>
     </div>

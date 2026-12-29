@@ -14,14 +14,11 @@ import {
 import React from "npm:react@19.3.1";
 
 import { styles } from "./email-styles.ts";
+import type { EmailBrand } from "./get-brand.ts";
 
-export type EmailLayoutProps = {
-  appName: string;
+export type EmailLayoutProps = EmailBrand & {
   title: string;
   preview: string;
-  logoUrl?: string;
-  supportEmail?: string;
-  postalAddress?: string;
   footer?: React.ReactNode;
   children?: React.ReactNode;
 };

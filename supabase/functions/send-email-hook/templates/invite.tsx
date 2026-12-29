@@ -3,13 +3,11 @@ import React from "npm:react@19.3.1";
 
 import { EmailLayout } from "../../_shared/email-layout.tsx";
 import { styles } from "../../_shared/email-styles.ts";
+import type { EmailBrand } from "../../_shared/get-brand.ts";
 import { LinkFooter } from "./link-footer.tsx";
 
-export type InviteEmailProps = {
-  appName: string;
+export type InviteEmailProps = EmailBrand & {
   actionUrl: string;
-  logoUrl?: string;
-  supportEmail?: string;
 };
 
 export default function InviteEmail({ actionUrl, ...brand }: InviteEmailProps) {
@@ -37,6 +35,5 @@ export default function InviteEmail({ actionUrl, ...brand }: InviteEmailProps) {
 InviteEmail.PreviewProps = {
   appName: "Pareto",
   actionUrl: "https://example.com/confirm?token_hash=abc123&type=invite",
-  logoUrl: undefined,
   supportEmail: "support@example.test",
 } satisfies InviteEmailProps;

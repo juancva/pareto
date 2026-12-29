@@ -5,6 +5,7 @@ import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { updateMyProfile } from "@/tests/utils/versioned-edits";
 import { runSqlLocally } from "@/tests/utils/run-sql";
+import { setProfile } from "@/tests/utils/test-person";
 import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -345,11 +346,10 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     });
     expect(await readable()).toEqual({ rows: 1, object: true });
 
-    const { error } = await service
-      .from("profiles")
-      .update({ is_active: false, deactivated_at: new Date().toISOString() })
-      .eq("id", ownerId);
-    expect(error).toBeNull();
+    await setProfile(service, ownerId, {
+      is_active: false,
+      deactivated_at: new Date().toISOString(),
+    });
 
     const refused = { status: 403, code: "forbidden" };
     expect(await call("storage-create-upload-url", UPLOAD)).toEqual(refused);

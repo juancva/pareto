@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { publicIdOf } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
+import { setProfile } from "@/tests/utils/test-person";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
@@ -40,14 +41,7 @@ describe.skipIf(!RUN)("admin_update_user_profile (integration)", () => {
   });
 
   afterAll(async () => {
-    await service
-      .from("profiles")
-      .update({ first_name: originalFirstName })
-      .eq("id", TARGET_ID)
-      .then(
-        () => undefined,
-        () => undefined,
-      );
+    await setProfile(service, TARGET_ID, { first_name: originalFirstName });
   });
 
   it("lets an authenticated admin edit a user and returns the updated row", async () => {

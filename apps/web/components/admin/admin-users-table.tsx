@@ -45,6 +45,7 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
               empty: "No users yet.",
             }}
             hasActiveFilters={hasActiveFilters}
+            onClearFilters={table.clearFilters}
             pageCount={data?.totalPages ?? 0}
             totalCount={data?.total}
             onPaginationChange={table.handlePaginationChange}

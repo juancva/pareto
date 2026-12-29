@@ -1,41 +1,28 @@
 import { z } from "zod/v4";
 import type { DbClient } from "@repo/db/types";
 import { parseReply } from "@repo/db/parse-reply";
-import { getPublicStorageUrl, STORAGE_BUCKETS } from "@repo/db/storage";
 import { APP_ROLES, type UserProfile } from "@repo/types/auth";
 
 import { CACHE_TIERS } from "../query-config";
 import { liveQueryOptions } from "../reads/live-query";
+import { personSchema, toPerson } from "./person";
 
 export const profileKeys = {
   mine: () => ["profile", "mine"] as const,
   change: (change: "update" | "theme") => [...profileKeys.mine(), change] as const,
 };
 
-export const profileSchema: z.ZodType<UserProfile> = z.object({
-  id: z.string(),
-  email: z.string(),
-  first_name: z.string().nullable(),
-  last_name: z.string().nullable(),
-  avatar_url: z.string().nullable(),
+export const profileSchema: z.ZodType<UserProfile> = personSchema.extend({
   theme_preference: z.enum(["light", "dark", "system"]).catch("light"),
   app_role: z.enum(APP_ROLES),
-  is_active: z.boolean(),
   updated_at: z.string(),
 });
 
 export function toProfile(raw: UserProfile, supabase: DbClient) {
   return {
-    id: raw.id,
-    email: raw.email,
-    firstName: raw.first_name,
-    lastName: raw.last_name,
-    avatarUrl: raw.avatar_url
-      ? getPublicStorageUrl(supabase, STORAGE_BUCKETS.AVATARS, raw.avatar_url, raw.updated_at)
-      : null,
+    ...toPerson(raw, supabase),
     themePreference: raw.theme_preference,
     appRole: raw.app_role,
-    isActive: raw.is_active,
     updatedAt: raw.updated_at,
   };
 }

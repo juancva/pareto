@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
+import { createSignedInPerson, setProfile, type TestPerson } from "@/tests/utils/test-person";
 import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -14,11 +14,6 @@ describe.skipIf(!RUN)("who is an App Admin and who is active (integration)", () 
   let standard: TestPerson;
   let deactivatedAdmin: TestPerson;
   let closedAdmin: TestPerson;
-
-  async function setProfile({ id }: TestPerson, values: Record<string, unknown>) {
-    const { error } = await service.from("profiles").update(values).eq("id", id);
-    if (error) throw new Error(`profile fixture failed: ${error.message}`);
-  }
 
   const staleLegalPage = (actorId: string | null) => ({
     p_slug: "terms",
@@ -37,13 +32,13 @@ describe.skipIf(!RUN)("who is an App Admin and who is active (integration)", () 
       createSignedInPerson(service, "access-closed"),
     ]);
     const now = new Date().toISOString();
-    await setProfile(admin, { app_role: "admin" });
-    await setProfile(deactivatedAdmin, {
+    await setProfile(service, admin.id, { app_role: "admin" });
+    await setProfile(service, deactivatedAdmin.id, {
       app_role: "admin",
       is_active: false,
       deactivated_at: now,
     });
-    await setProfile(closedAdmin, { app_role: "admin", deleted_at: now });
+    await setProfile(service, closedAdmin.id, { app_role: "admin", deleted_at: now });
   });
 
   afterAll(async () => {

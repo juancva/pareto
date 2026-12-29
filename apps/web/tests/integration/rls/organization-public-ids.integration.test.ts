@@ -10,7 +10,7 @@ import {
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { renameOrganization } from "@/tests/utils/versioned-edits";
 import { runSqlLocally } from "@/tests/utils/run-sql";
-import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
+import { createSignedInPerson, setProfile, type TestPerson } from "@/tests/utils/test-person";
 import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -64,10 +64,10 @@ describe.skipIf(!RUN)("who can use the public ID of an organization (integration
       .from("organization_members")
       .update({ deleted_at: new Date().toISOString() })
       .eq("user_id", people.former.id);
-    await service
-      .from("profiles")
-      .update({ is_active: false, deactivated_at: new Date().toISOString() })
-      .eq("id", people.deactivated.id);
+    await setProfile(service, people.deactivated.id, {
+      is_active: false,
+      deactivated_at: new Date().toISOString(),
+    });
     publicId = await publicIdOf(service, "organizations", organizationId);
   });
 

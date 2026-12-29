@@ -140,8 +140,11 @@ describe("after the current password is confirmed", () => {
     );
   });
 
-  it("marks the new email when another account has it", async () => {
-    mockUpdateUser.mockResolvedValue({ error: new AuthApiError("raw", 422, "email_exists") });
+  it.each([
+    ["another account has it", "email_exists"],
+    ["the server cannot read it", "validation_failed"],
+  ])("marks the new email when %s", async (_why, code) => {
+    mockUpdateUser.mockResolvedValue({ error: new AuthApiError("raw", 422, code) });
     submitNewEmail();
     await waitFor(() => expect(fieldIsWrong("New email address")).toBe(true));
     expect(screen.getByLabelText("New email address")).toHaveFocus();

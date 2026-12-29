@@ -1,11 +1,11 @@
 import { z } from "zod/v4";
 import type { DbClient } from "@repo/db/types";
 import { parseReply } from "@repo/db/parse-reply";
-import { getPublicStorageUrl, STORAGE_BUCKETS } from "@repo/db/storage";
 
 import { CACHE_TIERS } from "../query-config";
 import { liveQueryOptions } from "../reads/live-query";
 import { cursorPageOf } from "./page-schemas";
+import { avatarUrlOf } from "./person";
 
 const adminAuditLogsKeys = {
   list: (filters: object) => ["admin", "audit-logs", filters] as const,
@@ -21,7 +21,6 @@ const auditLogEntrySchema = z.object({
   user_last_name: z.string().nullable(),
   user_email: z.string().nullable(),
   user_avatar_url: z.string().nullable(),
-  user_updated_at: z.string().nullable(),
   action: z.string(),
   entity_type: z.string().nullable(),
   entity_id: z.string().nullable(),
@@ -53,14 +52,7 @@ function toAuditLogEntry(raw: z.infer<typeof auditLogEntrySchema>, client: DbCli
     userFirstName: raw.user_first_name,
     userLastName: raw.user_last_name,
     userEmail: raw.user_email,
-    userAvatarUrl: raw.user_avatar_url
-      ? getPublicStorageUrl(
-          client,
-          STORAGE_BUCKETS.AVATARS,
-          raw.user_avatar_url,
-          raw.user_updated_at,
-        )
-      : null,
+    userAvatarUrl: avatarUrlOf(raw.user_avatar_url, client),
     action: raw.action,
     entityType: raw.entity_type,
     entityId: raw.entity_id,

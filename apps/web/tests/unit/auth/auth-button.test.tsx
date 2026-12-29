@@ -63,7 +63,7 @@ it("shows the name and photo of the profile, with its email, which can be newer 
       firstName: "Ada",
       lastName: "Lovelace",
       email: "new@example.test",
-      avatarUrl: "https://cdn/avatars/ada.png?v=2026-01-01",
+      avatarUrl: "https://cdn/avatars/ada.png",
     },
     role: "admin",
   });

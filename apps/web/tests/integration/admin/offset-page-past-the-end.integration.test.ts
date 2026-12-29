@@ -1,21 +1,16 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { ownOrganizationId, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
+import { serviceClient } from "@/tests/utils/suite-clients";
+import { createSignedInPerson, setProfile, type TestPerson } from "@/tests/utils/test-person";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
-const PASSWORD = "Password123!";
-const RUN_ID = `${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
+const RUN_ID = randomUUID().slice(0, 8);
 const LARGEST_INTEGER = 2_147_483_647;
-const ADMIN_EMAIL = `past-end-${RUN_ID}-a@example.test`;
-const EMAILS = [
-  ADMIN_EMAIL,
-  `past-end-${RUN_ID}-b@example.test`,
-  `past-end-${RUN_ID}-c@example.test`,
-];
 
 interface Page {
   data: { email: string }[];
@@ -27,38 +22,25 @@ interface Page {
 
 describe.skipIf(!RUN)("offset pages past the end (integration)", () => {
   const service = serviceClient();
-  const caller: SupabaseClient = visitorClient();
-  const userIds: string[] = [];
+  const people: TestPerson[] = [];
+  let emails: string[];
+  let caller: SupabaseClient;
   let orgId: string;
 
   beforeAll(async () => {
-    for (const email of EMAILS) {
-      const { data, error } = await service.auth.admin.createUser({
-        email,
-        password: PASSWORD,
-        email_confirm: true,
-      });
-      if (error || !data.user) throw new Error(`createUser failed: ${error?.message}`);
-      userIds.push(data.user.id);
+    for (const letter of ["a", "b", "c"]) {
+      people.push(await createSignedInPerson(service, `${letter}-past-end-${RUN_ID}`));
     }
-    const { error: adminError } = await service
-      .from("profiles")
-      .update({ app_role: "admin" })
-      .eq("id", userIds[0]);
-    if (adminError) throw new Error(`admin fixture failed: ${adminError.message}`);
-
-    const { error: signInError } = await caller.auth.signInWithPassword({
-      email: ADMIN_EMAIL,
-      password: PASSWORD,
-    });
-    if (signInError) throw new Error(`sign-in failed: ${signInError.message}`);
-
+    emails = people.map(({ email }) => email);
+    const admin = people[0]!;
+    caller = admin.client;
+    await setProfile(service, admin.id, { app_role: "admin" });
     orgId = await ownOrganizationId(caller);
-    for (const userId of userIds) await setMembership(service, orgId, userId, "owner");
+    for (const { id } of people) await setMembership(service, orgId, id, "owner");
   });
 
   afterAll(async () => {
-    for (const id of userIds) await deleteTestUser(service, id);
+    for (const { id } of people) await deleteTestUser(service, id);
   });
 
   const lists = {
@@ -95,7 +77,7 @@ describe.skipIf(!RUN)("offset pages past the end (integration)", () => {
 
     it("returns the pages that exist", async () => {
       expect(await load(1)).toEqual({
-        emails: EMAILS.slice(0, 2),
+        emails: emails.slice(0, 2),
         total: 3,
         page: 1,
         page_size: 2,
@@ -105,7 +87,7 @@ describe.skipIf(!RUN)("offset pages past the end (integration)", () => {
 
     it.each([3, LARGEST_INTEGER])("returns the last page for page %i", async (page) => {
       expect(await load(page)).toEqual({
-        emails: EMAILS.slice(2),
+        emails: emails.slice(2),
         total: 3,
         page: 2,
         page_size: 2,
@@ -114,13 +96,10 @@ describe.skipIf(!RUN)("offset pages past the end (integration)", () => {
     });
 
     it("finds a name with accents when the search has none, and the opposite", async () => {
-      const { error } = await service
-        .from("profiles")
-        .update({ first_name: `Zoé${RUN_ID}`, last_name: `Pena${RUN_ID}` })
-        .eq("id", userIds[1]);
-      expect(error).toBeNull();
+      const names = { first_name: `Zoé${RUN_ID}`, last_name: `Pena${RUN_ID}` };
+      await setProfile(service, people[1]!.id, names);
       for (const search of [`zoe${RUN_ID}`, `PEÑA${RUN_ID}`]) {
-        expect((await load(1, search)).emails).toEqual([EMAILS[1]]);
+        expect((await load(1, search)).emails).toEqual([emails[1]]);
       }
     });
 

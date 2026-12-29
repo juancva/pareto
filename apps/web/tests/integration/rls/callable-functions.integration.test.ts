@@ -4,7 +4,7 @@ import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { ownOrganizationId, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { runSqlLocally } from "@/tests/utils/run-sql";
-import { createSignedInPerson } from "@/tests/utils/test-person";
+import { createSignedInPerson, setProfile } from "@/tests/utils/test-person";
 import { serviceClient, visitorClient } from "../../utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -131,11 +131,6 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
     clients[persona] = person.client;
   }
 
-  async function setProfile(persona: Signed, values: Record<string, unknown>) {
-    const { error } = await service.from("profiles").update(values).eq("id", fixture.ids[persona]);
-    if (error) throw new Error(`profile fixture failed: ${error.message}`);
-  }
-
   beforeAll(async () => {
     clients.signedOut = visitorClient();
     for (const persona of PERSONAS.filter((name) => name !== "signedOut")) {
@@ -147,8 +142,8 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
 
     await setMembership(service, fixture.orgId, fixture.ids.member, "member");
     await setMembership(service, fixture.orgId, fixture.ids.deactivated, "owner");
-    await setProfile("admin", { app_role: "admin" });
-    await setProfile("deactivated", {
+    await setProfile(service, fixture.ids.admin, { app_role: "admin" });
+    await setProfile(service, fixture.ids.deactivated, {
       app_role: "admin",
       is_active: false,
       deactivated_at: new Date().toISOString(),

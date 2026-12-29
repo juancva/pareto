@@ -16,7 +16,7 @@ export function CtaSection() {
               bolted on. Fork it, customize it, and ship without gluing auth and admin from scratch.
             </p>
           </div>
-          <Button asChild size="lg" className="min-h-11 min-w-36 shrink-0 px-6">
+          <Button asChild size="lg" className="min-w-36 shrink-0 px-6">
             <Link href="/sign-up">Get started</Link>
           </Button>
         </div>

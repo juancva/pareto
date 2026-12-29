@@ -104,10 +104,6 @@
   h1 {
     @apply text-foreground text-4xl font-bold tracking-tight;
   }
-  [data-slot="card-title"] h1 {
-    font-size: inherit;
-    line-height: inherit;
-  }
   h2 {
     @apply text-foreground text-3xl font-semibold tracking-tight;
   }
@@ -146,6 +142,47 @@
   [data-slot="dialog-content"],
   [data-slot="alert-dialog-content"] {
     @apply max-h-[calc(90dvh-1rem)] overflow-y-auto;
+  }
+
+  [data-slot="breadcrumb-link"] {
+    min-height: 1.5rem;
+    align-content: center;
+  }
+  @media (pointer: coarse) {
+    .group\/button,
+    .group\/toggle,
+    input[data-slot],
+    button[role="combobox"],
+    [data-slot="select-item"],
+    [data-slot^="dropdown-menu"][role^="menuitem"],
+    [data-slot="tabs-trigger"],
+    [data-sidebar="menu-button"],
+    [data-sidebar="menu-sub-button"],
+    [data-slot="breadcrumb-link"] {
+      min-height: 2.75rem;
+    }
+    [data-slot="calendar"] {
+      padding-inline: 0.25rem !important;
+    }
+    .group\/button[data-size^="icon"],
+    [data-slot="calendar"] .group\/button,
+    .group\/toggle {
+      min-width: 2.75rem !important;
+    }
+    [data-slot="tabs-list"][data-orientation="horizontal"] {
+      min-height: 3.25rem;
+    }
+    [role="checkbox"][data-slot]::before,
+    [role="radio"][data-slot]::before,
+    [role="switch"][data-slot]::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 2.75rem;
+      height: 2.75rem;
+      translate: -50% -50%;
+    }
   }
 
   [data-slot="form-item"]:has([aria-required="true"]) [data-slot="form-label"]::after,

@@ -8,7 +8,8 @@ VALUES
   ('avatars', 'avatars', true, 5242880, ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/gif']),
   ('app-assets', 'app-assets', true, 5242880, ARRAY['image/png', 'image/jpeg', 'image/webp'])
 ON CONFLICT (id) DO UPDATE
-  SET file_size_limit = EXCLUDED.file_size_limit,
+  SET public = EXCLUDED.public,
+      file_size_limit = EXCLUDED.file_size_limit,
       allowed_mime_types = EXCLUDED.allowed_mime_types;
 
 CREATE POLICY "User or admin can list avatars" ON storage.objects FOR SELECT TO authenticated

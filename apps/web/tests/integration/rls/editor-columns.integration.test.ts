@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
-import { createSignedInPerson } from "@/tests/utils/test-person";
+import { createSignedInPerson, setProfile } from "@/tests/utils/test-person";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const DENIED = "42501";
@@ -27,11 +27,7 @@ describe.skipIf(!RUN)("who edited the settings and legal pages (integration)", (
     standard = (await newPerson()).client;
     const promoted = await newPerson();
     admin = promoted.client;
-    const { error } = await service
-      .from("profiles")
-      .update({ app_role: "admin" })
-      .eq("id", promoted.id);
-    if (error) throw new Error(`admin fixture failed: ${error.message}`);
+    await setProfile(service, promoted.id, { app_role: "admin" });
   });
 
   afterAll(async () => {

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { orgRoleOf, ownOrganizationId, publicIdOf, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
+import { createSignedInPerson, setProfile, type TestPerson } from "@/tests/utils/test-person";
 import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -154,11 +154,7 @@ describe.skipIf(!RUN)("a save based on an old version (integration)", () => {
     }
 
     beforeAll(async () => {
-      const { error } = await service
-        .from("profiles")
-        .update({ app_role: "admin" })
-        .eq("id", grace.id);
-      expect(error).toBeNull();
+      await setProfile(service, grace.id, { app_role: "admin" });
     });
 
     it.each(refused)("refuses %j from the person and from an admin", async (fields) => {

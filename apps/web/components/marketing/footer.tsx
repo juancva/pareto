@@ -6,7 +6,7 @@ import { LEGAL_PAGES, LEGAL_SLUGS, legalPath } from "@/lib/legal/legal-pages";
 const currentYear = () => new Date().getFullYear();
 
 const LINK_CLASS =
-  "hover:text-primary focus-visible:ring-ring rounded-sm transition-colors focus-visible:ring-2 focus-visible:outline-none";
+  "hover:text-primary inline-flex min-h-6 items-center pointer-coarse:min-h-11 focus-visible:ring-ring rounded-sm transition-colors focus-visible:ring-2 focus-visible:outline-none";
 
 export function Footer({ appName }: { appName: string }) {
   return (

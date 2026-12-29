@@ -47,9 +47,11 @@ Known, and left as they are on purpose. Look at them again when the condition ch
 
 - **Avatars are public.** The `avatars` bucket serves each photo to anyone who has the URL, so pages need no signed URLs. Never store identity documents, medical images or anything sensitive in it.
 - **Image content is checked only in the browser**, by its first bytes. The bucket checks the declared type and the size. Repeat the check on the server if other people download the files.
+- **No limit on how much one person stores.** `storage-create-upload-url` limits the size of each file and slows down repeated requests, not the total. Before strangers can sign up and upload, keep the spend cap of Supabase on and add a total to `create_user_file()`.
+- **A script can still learn whether an email has an account.** Supabase Auth itself answers a new address with a filled `identities` and with `over_email_send_rate_limit` on a quick repeat, and our code check says `code_used_up` only for a real sign-up. If that matters, as in finance or health, put sign-up behind a server endpoint that answers the same for both.
 - **A secret key sits in the Vault**, and in the `pg_net` queue until the daily storage cleanup is sent, so that job can call an Edge Function. Only roles that connect straight to the database read either one.
 - **The CSP allows `'unsafe-inline'` scripts.** Next.js needs it to hydrate until the app uses nonces. Until then `sanitizeLegalPageHtml()` is what protects raw HTML: never render user HTML without it.
-- **The captcha is off until you give it keys**, and the rate limits in `[auth.rate_limit]` are the only brake. Turn on Turnstile when you handle payments, pass 10,000 monthly users or see password guessing in the logs. From then on Supabase Auth refuses a password sign-in, a magic link, a sign-up, a resend and a password reset without a token, so a new caller of those in the browser goes through `useHumanCheck()`. OAuth, the redemption of a code or link, and a call with the secret key need none.
+- **The captcha is off until you give it keys**, and the rate limits in `[auth.rate_limit]` are the only brake. They count by IP address, so someone with many addresses gets past them. Turn on Turnstile in production before the public can sign up. From then on Supabase Auth refuses a password sign-in, a magic link, a sign-up, a resend and a password reset without a token, so a new caller of those in the browser goes through `useHumanCheck()`. OAuth, the redemption of a code or link, and a call with the secret key need none.
 
 ## 3. Response shapes
 
@@ -68,7 +70,7 @@ Keep published error codes stable, and give a new business outcome a `snake_case
 { "data": [], "total": 142, "page": 2, "page_size": 20, "total_pages": 8 }
 ```
 
-`total` counts every row that matches the filters. `total_pages` is 1 when `total` is 0. A page past the end returns the last one, and `page` says which: count first, then clamp the offset, because a count taken from the returned rows is 0 there. Copy `get_admin_users`.
+`total` counts every row that matches the filters. `total_pages` is 1 when `total` is 0. A page past the end returns the last one, and `page` says which. Count the matching rows first and give the count to `public.offset_page()`, which returns the limit, the offset and this reply without `data`: a count taken from the returned rows is 0 past the end. Copy `get_admin_users`.
 
 **Cursor pages** (feeds): add `total_count` only if you accept the cost of counting.
 
@@ -111,7 +113,7 @@ API routes skip the redirect: each one answers 401 by itself, or is marked publi
 
 ### Redirects and logout
 
-- A signed-in person who opens `/login` goes to their destination. The proxy decides it with the token alone, so a guard that refuses a live session must send it to `/login` with a `reason`; without one the two redirects loop. When Auth or the profile cannot be read, the proxy lets the page through and the guard refuses it with an error and Retry, not with a login.
+- A signed-in person who opens `/login` goes to their destination. The proxy decides it with the token alone, so a guard that refuses a live session must send it to `/login` with a `reason`; without one the two redirects loop. When Auth or the profile cannot be read, the proxy lets the page through and the guard refuses it with an error and "Try again", not with a login.
 - An expired session keeps `return-url`; a deliberate logout does not, because on a shared device the path can reveal what the previous person was doing.
 - Logging out ends only the session of that browser: pass `{ scope: "local" }` to `signOut()`, whose default ends the sessions of the person on every device.
 - Recognize Supabase auth errors with `isAuthError()`, never with `"status" in err`, which matches any HTTP error.
@@ -125,6 +127,7 @@ The token carries `app_role`, only to choose the destination without waiting for
 - Only `/callback` and `/confirm` create the session from an email link, so `emailRedirectTo` points to one of them, never to the final page.
 - Opening `/confirm` never spends the one-time code, because mail scanners open links. The page shows a button, and the browser calls `verifyOtp`, so Supabase Auth counts attempts by the address of each visitor and nobody can use up the limit of everyone. The browser then goes to the validated destination with a full page load, so its Supabase client and realtime socket start with the new session. PostHog stays off on that page, because the address holds the unused code.
 - A sign-up has no link, because a link can open in a tab that does not know the password. The email carries six digits, typed in the tab that holds it, and `/confirm` refuses sign-up links. The code is ours, because Supabase Auth limits wrong tries by visitor and not by code, so someone with many addresses could guess it. The browser redeems it through the Edge Function `redeem-sign-up-code`.
+- With email and SMS confirmation on, Supabase Auth answers a sign-up with a taken email as if it were new, with an empty `identities`. The form does not read that field and always opens the code step, so the page does not say who has an account.
 - Consent records the versions that the page showed, never the ones published later. They never travel in the address, because anybody can write one.
 
 ## 6. Realtime

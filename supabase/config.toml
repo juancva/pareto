@@ -121,7 +121,7 @@ secrets = "env(SEND_EMAIL_HOOK_SECRET)"
 
 [auth.sms]
 enable_signup = false
-enable_confirmations = false
+enable_confirmations = true
 template = "Your code is {{ .Code }}"
 max_frequency = "5s"
 

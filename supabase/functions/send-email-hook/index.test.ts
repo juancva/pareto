@@ -415,6 +415,22 @@ Deno.test("after a password change the person gets the notice, without a link", 
   assertEquals(emails[0].html.includes("token_hash"), false);
 });
 
+const emailsWithTheDefaultFooter = {
+  signup: codeEmail("signup", "9517304286"),
+  reauthentication: codeEmail("reauthentication", "571920"),
+  "password change": passwordChanged("footer@example.test"),
+  "email change": JSON.parse(emailChangedPayload("footer@example.test")),
+};
+for (const [what, payload] of Object.entries(emailsWithTheDefaultFooter)) {
+  Deno.test(`the ${what} email shows the postal address of the sender`, async () => {
+    const { emails } = await deliver(payload, {
+      "/rest/v1/rpc/get_public_app_settings": () =>
+        Response.json([{ key: "postal_address", value: "123 Main St, San Francisco" }]),
+    });
+    assertStringIncludes(emails[0].text, "123 Main St, San Francisco");
+  });
+}
+
 const repeatedChanges = {
   password: passwordChanged("twice@example.test"),
   email: JSON.parse(emailChangedPayload("twice@example.test")),

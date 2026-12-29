@@ -7,9 +7,10 @@ import { errorText } from "@repo/db/errors";
 import { useAnswerInvitation, useMyInvitation, useProfile } from "@repo/hooks";
 import type { OrgRole } from "@repo/types/auth";
 
+import { AuthStep } from "@/components/auth/auth-step";
 import { FormAlert } from "@/components/form-alert";
+import { LoadedContent } from "@/components/loaded-content";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { authPageHref } from "@/lib/auth/auth-page-href";
 import { performLogout } from "@/lib/auth/logout";
 import { rememberLastOrganization } from "@/lib/organizations/last-visited";
@@ -42,18 +43,31 @@ function useSwitchAccount(code: string) {
   return { isSigningOut, problem, switchAccount };
 }
 
+function useInvitation(code: string, { isPaused }: { isPaused: boolean }) {
+  const invitation = useMyInvitation(code, { enabled: !isPaused });
+  const profile = useProfile();
+  const reading = invitation.data;
+  const email = profile.data?.email;
+
+  return {
+    data: reading && email ? { reading, email } : undefined,
+    error: isPaused ? null : (invitation.error ?? profile.error),
+    isFetching: invitation.isFetching || profile.isFetching,
+    refetch: () => Promise.all([invitation.refetch(), profile.refetch()]),
+  };
+}
+
 export function InvitationCard({ code }: { code: string }) {
   const router = useRouter();
   const { mutate, isPending, isSuccess, error } = useAnswerInvitation();
   const { isSigningOut, problem, switchAccount } = useSwitchAccount(code);
-  const { data: profile } = useProfile();
   const isBusy = isPending || isSuccess;
-  const { data: latest } = useMyInvitation(code, { enabled: !isBusy && !isSigningOut });
-  const [answered, setAnswered] = useState(latest);
-  const reading = isBusy ? answered : latest;
+  const query = useInvitation(code, { isPaused: isBusy || isSigningOut });
+  const [answered, setAnswered] = useState(query.data);
+  const shown = isBusy ? answered : query.data;
 
   const answer = (accept: boolean) => {
-    setAnswered(latest);
+    setAnswered(query.data);
     mutate(
       { code, accept },
       {
@@ -65,53 +79,34 @@ export function InvitationCard({ code }: { code: string }) {
     );
   };
 
-  if (!reading || !profile) return null;
   return (
-    <Card>
-      {"invitation" in reading ? (
-        <>
-          <InvitationHeader title={`Join ${reading.invitation.organizationName}`}>
-            {reading.invitation.invitedBy} invited you to be{" "}
-            {ROLE_OFFERED[reading.invitation.orgRole]}. You are signed in as {profile.email}.
-          </InvitationHeader>
-          <CardContent className="flex flex-col gap-4">
-            <FormAlert message={error && errorText(error)} />
-            <div className="flex flex-col gap-2">
-              <Button className="min-h-11" disabled={isBusy} onClick={() => answer(true)}>
-                {isBusy ? "One moment..." : "Accept invitation"}
-              </Button>
-              <Button
-                variant="outline"
-                className="min-h-11"
-                disabled={isBusy}
-                onClick={() => answer(false)}
-              >
-                Decline invitation
-              </Button>
-            </div>
-          </CardContent>
-        </>
-      ) : (
+    <LoadedContent name="this invitation" query={query}>
+      {shown && "invitation" in shown.reading && (
+        <AuthStep
+          title={`Join ${shown.reading.invitation.organizationName}`}
+          description={`${shown.reading.invitation.invitedBy} invited you to be ${ROLE_OFFERED[shown.reading.invitation.orgRole]}. You are signed in as ${shown.email}.`}
+        >
+          <FormAlert message={error && errorText(error)} />
+          <div className="flex flex-col gap-2">
+            <Button disabled={isBusy} onClick={() => answer(true)}>
+              {isBusy ? "One moment..." : "Accept invitation"}
+            </Button>
+            <Button variant="outline" disabled={isBusy} onClick={() => answer(false)}>
+              Decline invitation
+            </Button>
+          </div>
+        </AuthStep>
+      )}
+      {shown && "refusal" in shown.reading && (
         <Refusal
-          refusal={reading.refusal}
-          email={profile.email}
+          refusal={shown.reading.refusal}
+          email={shown.email}
           isSigningOut={isSigningOut}
           problem={problem}
           onSwitchAccount={switchAccount}
         />
       )}
-    </Card>
-  );
-}
-
-function InvitationHeader({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <CardHeader>
-      <CardTitle className="text-2xl">
-        <h1 className="break-words">{title}</h1>
-      </CardTitle>
-      <CardDescription className="break-words">{children}</CardDescription>
-    </CardHeader>
+    </LoadedContent>
   );
 }
 
@@ -126,30 +121,26 @@ interface RefusalProps {
 function Refusal({ refusal, email, isSigningOut, problem, onSwitchAccount }: RefusalProps) {
   if (refusal === "invitation_closed") {
     return (
-      <>
-        <InvitationHeader title="This invitation no longer works">
-          It expired, was used or was withdrawn. Ask the person who invited you for a new one.
-        </InvitationHeader>
-        <CardContent>
-          <Button asChild variant="outline" className="min-h-11 w-full">
-            <Link href={PORTAL_ROUTES.home}>Go to my organization</Link>
-          </Button>
-        </CardContent>
-      </>
+      <AuthStep
+        title="This invitation no longer works"
+        description="It expired, was used or was withdrawn. Ask the person who invited you for a new one."
+      >
+        <Button asChild variant="outline" className="w-full">
+          <Link href={PORTAL_ROUTES.home}>Go to my organization</Link>
+        </Button>
+      </AuthStep>
     );
   }
 
   return (
-    <>
-      <InvitationHeader title="This invitation is for another address">
-        You are signed in as {email}. Sign in with the address that received the email.
-      </InvitationHeader>
-      <CardContent className="flex flex-col gap-4">
-        <FormAlert message={problem} />
-        <Button className="min-h-11 w-full" disabled={isSigningOut} onClick={onSwitchAccount}>
-          {isSigningOut ? "Signing out..." : "Use another account"}
-        </Button>
-      </CardContent>
-    </>
+    <AuthStep
+      title="This invitation is for another address"
+      description={`You are signed in as ${email}. Sign in with the address that received the email.`}
+    >
+      <FormAlert message={problem} />
+      <Button className="w-full" disabled={isSigningOut} onClick={onSwitchAccount}>
+        {isSigningOut ? "Signing out..." : "Use another account"}
+      </Button>
+    </AuthStep>
   );
 }

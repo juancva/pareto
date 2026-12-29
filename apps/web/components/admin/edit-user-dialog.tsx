@@ -6,17 +6,7 @@ import { EditUserFields } from "@/components/admin/edit-user/edit-user-fields";
 import { useEditUserForm } from "@/components/admin/edit-user/use-edit-user-form";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ConflictDialog } from "@/components/conflict-dialog";
-import { FormAlert } from "@/components/form-alert";
-import { SubmitForm } from "@/components/submit-form";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { FormDialog } from "@/components/form-dialog";
 
 interface EditUserDialogProps {
   user: AdminUser;
@@ -52,34 +42,23 @@ function EditUserForm({ user, isSelf, onClose, onLoadLatest }: EditUserFormProps
 
   return (
     <>
-      <Dialog
+      <FormDialog
         open={!isAnotherDialogOpen}
-        onOpenChange={(open) => {
-          if (!open && !isSaving && !isAnotherDialogOpen) onClose();
-        }}
+        title="Edit user"
+        description={user.email}
+        form={form}
+        submit={submit}
+        isSubmitting={isSaving}
+        submitLabel="Save changes"
+        submittingLabel="Saving..."
+        onClose={onClose}
+        className="sm:max-w-lg"
+        onOpenAutoFocus={focusRefusedEmail}
       >
-        <DialogContent className="sm:max-w-lg" onOpenAutoFocus={focusRefusedEmail}>
-          <DialogHeader>
-            <DialogTitle>Edit user</DialogTitle>
-            <DialogDescription>{user.email}</DialogDescription>
-          </DialogHeader>
-
-          <SubmitForm form={form} submit={submit} className="flex flex-col gap-4">
-            <fieldset disabled={isSaving} className="flex min-w-0 flex-col gap-4">
-              <EditUserFields user={user} isSelf={isSelf} avatar={avatar} />
-            </fieldset>
-            <FormAlert message={form.formState.errors.root?.message} />
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={isSaving} aria-busy={isSaving}>
-                {isSaving ? "Saving..." : "Save changes"}
-              </Button>
-            </DialogFooter>
-          </SubmitForm>
-        </DialogContent>
-      </Dialog>
+        <fieldset disabled={isSaving} className="flex min-w-0 flex-col gap-4">
+          <EditUserFields user={user} isSelf={isSelf} avatar={avatar} />
+        </fieldset>
+      </FormDialog>
 
       {email.awaitingEmailConfirm && (
         <ConfirmDialog

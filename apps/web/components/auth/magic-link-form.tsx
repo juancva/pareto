@@ -7,10 +7,12 @@ import { emailOnlySchema, type EmailOnlyValues } from "@repo/validators";
 import { env } from "@/lib/env";
 import { requestAccountEmail } from "@/lib/auth/request-account-email";
 import { useHumanCheck } from "@/lib/auth/use-human-check";
+import { SendAgain } from "@/components/auth/send-again";
 import { useResend } from "@/lib/auth/use-resend";
 import { useReturnUrl } from "@/lib/auth/use-return-url";
 import { useSubmitForm } from "@/lib/forms/use-submit-form";
 import { AuthFormError } from "@/components/auth/auth-form-error";
+import { AuthStep } from "@/components/auth/auth-step";
 import { EmailField } from "@/components/auth/email-field";
 import { FormAlert } from "@/components/form-alert";
 import { SubmitForm } from "@/components/submit-form";
@@ -44,31 +46,15 @@ export function MagicLinkForm({
 }: MagicLinkFormProps) {
   const [sentToEmail, setSentToEmail] = useState<string | null>(null);
 
-  return (
-    <div className="flex flex-col gap-6">
-      {sentToEmail === null ? (
-        <RequestMagicLink
-          initialEmail={initialEmail}
-          onEmailChange={onEmailChange}
-          onSent={setSentToEmail}
-          onSwitchToPassword={onSwitchToPassword}
-        />
-      ) : (
-        <MagicLinkSent email={sentToEmail} onSwitchToPassword={onSwitchToPassword} />
-      )}
-    </div>
-  );
-}
-
-function UsePasswordButton({ onClick }: { onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center rounded-sm px-2 text-sm underline underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
-    >
-      Use password instead
-    </button>
+  return sentToEmail === null ? (
+    <RequestMagicLink
+      initialEmail={initialEmail}
+      onEmailChange={onEmailChange}
+      onSent={setSentToEmail}
+      onSwitchToPassword={onSwitchToPassword}
+    />
+  ) : (
+    <MagicLinkSent email={sentToEmail} onSwitchToPassword={onSwitchToPassword} />
   );
 }
 
@@ -96,14 +82,10 @@ function RequestMagicLink({
   });
 
   return (
-    <>
-      <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold">Sign in without password</h1>
-        <p className="text-muted-foreground text-sm">
-          Enter your email and we&apos;ll send you a magic link to sign in instantly.
-        </p>
-      </div>
-
+    <AuthStep
+      title="Sign in without password"
+      description="Enter your email and we'll send you a magic link to sign in instantly."
+    >
       <SubmitForm form={form} submit={submit}>
         <div
           className="flex flex-col gap-6"
@@ -117,11 +99,13 @@ function RequestMagicLink({
           </Button>
         </div>
 
-        <div className="mt-4 text-center text-sm">
-          <UsePasswordButton onClick={onSwitchToPassword} />
+        <div className="mt-4 text-center">
+          <Button type="button" variant="link" onClick={onSwitchToPassword}>
+            Use password instead
+          </Button>
         </div>
       </SubmitForm>
-    </>
+    </AuthStep>
   );
 }
 
@@ -133,16 +117,17 @@ function MagicLinkSent({
   onSwitchToPassword: () => void;
 }) {
   const returnUrl = useReturnUrl();
-  const { resend, isSending, wasSent, secondsLeft, problem, humanCheck } = useResend({
+  const newLink = useResend({
     source: "magic-link",
     send: (captchaToken) => sendMagicLink(email, returnUrl, captchaToken),
   });
 
   return (
-    <>
-      <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold">Check your inbox</h1>
-        <div role="status" className="text-muted-foreground flex flex-col gap-2 text-sm">
+    <AuthStep
+      title="Check your inbox"
+      announcesDescription
+      description={
+        <>
           <p>
             {"If "}
             <span className="text-foreground font-medium">{email}</span>
@@ -150,14 +135,14 @@ function MagicLinkSent({
               " is associated with an account, you'll receive a magic link to sign in. Click the link in the email to continue."
             }
           </p>
-          {wasSent && (
-            <p className="text-foreground">
+          {newLink.wasSent && (
+            <p className="text-foreground mt-2">
               Requested again. If more than one link arrives, only the latest one works.
             </p>
           )}
-        </div>
-      </div>
-
+        </>
+      }
+    >
       <div className="bg-muted flex items-start gap-3 rounded-lg p-4">
         <Mail className="text-muted-foreground mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
         <p className="text-foreground text-sm">
@@ -165,26 +150,15 @@ function MagicLinkSent({
         </p>
       </div>
 
-      {humanCheck}
-      <FormAlert message={problem} />
+      {newLink.humanCheck}
+      <FormAlert message={newLink.problem} />
 
-      <div className="flex flex-col gap-3">
-        <Button
-          type="button"
-          variant="outline"
-          className="w-full"
-          disabled={secondsLeft > 0 || isSending}
-          onClick={resend}
-        >
-          {isSending
-            ? "Sending..."
-            : secondsLeft > 0
-              ? `Resend in ${secondsLeft}s`
-              : "Resend magic link"}
+      <div className="flex flex-col items-center">
+        <SendAgain what="link" resend={newLink} onClick={() => void newLink.resend()} />
+        <Button type="button" variant="link" onClick={onSwitchToPassword}>
+          Use password instead
         </Button>
-
-        <UsePasswordButton onClick={onSwitchToPassword} />
       </div>
-    </>
+    </AuthStep>
   );
 }

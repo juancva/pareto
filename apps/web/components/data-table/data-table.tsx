@@ -51,6 +51,7 @@ interface DataTableProps<TData, TValue> {
   isShowingPreviousRows: boolean;
   emptyMessage: { filtered: string; empty: string };
   hasActiveFilters: boolean;
+  onClearFilters: () => void;
   pageCount: number;
   totalCount: number | undefined;
   pagination: PaginationState;
@@ -67,6 +68,7 @@ export function DataTable<TData, TValue>({
   isShowingPreviousRows,
   emptyMessage,
   hasActiveFilters,
+  onClearFilters,
   pageCount,
   totalCount,
   pagination,
@@ -105,7 +107,10 @@ export function DataTable<TData, TValue>({
       <ResultsTable
         header={<SortableHeader table={table} />}
         isShowingPreviousRows={isShowingPreviousRows}
+        columnCount={table.getVisibleLeafColumns().length}
         noResults={noResults}
+        hasActiveFilters={hasActiveFilters}
+        onClearFilters={onClearFilters}
       >
         {rows.map((row) => (
           <TableRow key={row.id}>
@@ -116,16 +121,6 @@ export function DataTable<TData, TValue>({
             ))}
           </TableRow>
         ))}
-        {noResults && (
-          <TableRow>
-            <TableCell
-              colSpan={table.getVisibleLeafColumns().length}
-              className="text-muted-foreground h-24 text-center"
-            >
-              {noResults}
-            </TableCell>
-          </TableRow>
-        )}
       </ResultsTable>
 
       <DataTablePagination

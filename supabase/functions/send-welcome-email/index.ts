@@ -28,10 +28,7 @@ async function isUnwanted({ userId, admin, trackError }: UserCall): Promise<bool
 
 async function sendWelcome(userId: string, to: string) {
   const brand = await getBrand();
-  const element = React.createElement(WelcomeEmail, {
-    ...brand,
-    supportEmail: brand.supportEmail || undefined,
-  });
+  const element = React.createElement(WelcomeEmail, brand);
   return await sendViaTransport({
     to,
     subject: welcomeSubject(brand.appName),

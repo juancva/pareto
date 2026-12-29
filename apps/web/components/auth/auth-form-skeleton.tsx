@@ -1,4 +1,3 @@
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const FIELD_COUNT = { default: 3, signup: 5 };
@@ -16,19 +15,5 @@ export function AuthFormSkeleton({ variant = "default" }: { variant?: keyof type
         ))}
       </div>
     </div>
-  );
-}
-
-export function AuthCardSkeleton() {
-  return (
-    <Card>
-      <CardHeader>
-        <Skeleton className="h-7 w-40" />
-        <Skeleton className="h-4 w-64" />
-      </CardHeader>
-      <CardContent>
-        <Skeleton className="h-9 w-full" />
-      </CardContent>
-    </Card>
   );
 }

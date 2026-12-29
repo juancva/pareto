@@ -7,7 +7,7 @@ import { ownOrganizationId } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { runSqlLocally } from "@/tests/utils/run-sql";
 import { scanClientFunctions } from "@/tests/utils/scan-client-functions";
-import { createSignedInPerson } from "@/tests/utils/test-person";
+import { createSignedInPerson, setProfile } from "@/tests/utils/test-person";
 import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -184,11 +184,7 @@ describe.skipIf(!RUN)("the read map (integration)", () => {
     beforeAll(async () => {
       const admin = await createPerson("admin");
       const inviter = await createPerson("inviter");
-      const promoted = await service
-        .from("profiles")
-        .update({ app_role: "admin" })
-        .eq("id", admin.id);
-      if (promoted.error) throw promoted.error;
+      await setProfile(service, admin.id, { app_role: "admin" });
       const invitation = await inviter.client.rpc("invite_to_organization", {
         p_org_id: await ownOrganizationId(inviter.client),
         p_email: admin.email,

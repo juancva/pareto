@@ -15,13 +15,14 @@ export function buildEmailLogoUrl(supabaseUrl: string | null | undefined): strin
   return `${base}/storage/v1/object/public/${EMAIL_LOGO_PATH}`;
 }
 
-export type Brand = {
+export type EmailBrand = {
   appName: string;
-  supportEmail: string;
-  dashboardUrl: string;
+  supportEmail?: string;
   logoUrl?: string;
   postalAddress?: string;
 };
+
+export type Brand = EmailBrand & { dashboardUrl: string };
 
 const DEFAULT_APP_NAME = "App";
 
@@ -55,7 +56,7 @@ export async function getBrand(): Promise<Brand> {
 
   return {
     appName: appName || DEFAULT_APP_NAME,
-    supportEmail: textSetting(settings, "support_email"),
+    supportEmail: textSetting(settings, "support_email") || undefined,
     dashboardUrl: Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? "",
     logoUrl: buildEmailLogoUrl(supabaseUrl),
     postalAddress: textSetting(settings, "postal_address") || undefined,

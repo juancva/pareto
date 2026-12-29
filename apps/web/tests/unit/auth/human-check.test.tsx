@@ -127,7 +127,7 @@ async function resendMagicLink() {
   for (let second = 0; second <= 60; second++) act(() => vi.advanceTimersByTime(1000));
   vi.useRealTimers();
   auth.signInWithOtp.mockClear();
-  press("Resend magic link");
+  press("Send a new link");
 }
 
 const tokenIn = (value: unknown) => (value as { captchaToken?: string }).captchaToken;

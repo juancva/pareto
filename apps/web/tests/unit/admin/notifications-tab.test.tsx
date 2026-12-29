@@ -90,7 +90,7 @@ describe("NotificationsTabContent", () => {
     renderTab();
     expect(welcome()).toBeEnabled();
     expect(screen.getByRole("status")).toHaveTextContent(ERROR_TEXT.network);
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(refetch).toHaveBeenCalledOnce();
   });
 });

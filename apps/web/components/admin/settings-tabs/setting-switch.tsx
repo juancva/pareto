@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { errorText } from "@repo/db/errors";
-import type { AppSetting } from "@repo/hooks";
+import { isConflict, type AppSetting } from "@repo/hooks";
 import { LoadedSetting } from "@/components/admin/settings-tabs/loaded-setting";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Label } from "@/components/ui/label";
@@ -41,7 +41,9 @@ export function SettingSwitch({
           setAsked(null);
         },
         onError: (error) => {
-          if (!asked) toast.error(texts.failed, { description: errorText(error) });
+          if (asked && !isConflict(error)) return;
+          toast.error(texts.failed, { description: errorText(error) });
+          setAsked(null);
         },
       },
     );

@@ -10,7 +10,7 @@ export const appSettingsKeys = {
 
 type RawAppSetting = Database["public"]["Functions"]["get_app_settings"]["Returns"][number];
 
-function toAppSetting({ key, value, description, updated_at }: RawAppSetting) {
+export function toAppSetting({ key, value, description, updated_at }: RawAppSetting) {
   return { key, value, description, updatedAt: updated_at };
 }
 

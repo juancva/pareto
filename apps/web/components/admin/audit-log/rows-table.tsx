@@ -4,7 +4,6 @@ import type { AuditLogEntry } from "@repo/hooks";
 import { columns } from "@/app/(app)/admin/audit-logs/columns";
 import { SortableHeader } from "@/components/data-table/data-table";
 import { ResultsTable } from "@/components/data-table/results-table";
-import { Button } from "@/components/ui/button";
 import { TableCell, TableRow } from "@/components/ui/table";
 
 type OnRowOpen = (entry: AuditLogEntry, row: HTMLTableRowElement) => void;
@@ -40,7 +39,10 @@ export function AuditLogRowsTable({
     <ResultsTable
       isShowingPreviousRows={isShowingPreviousRows}
       header={<SortableHeader table={table} />}
+      columnCount={columns.length}
       noResults={noResults}
+      hasActiveFilters={hasActiveFilters}
+      onClearFilters={onClearFilters}
     >
       {rows.map((row) => (
         <TableRow
@@ -62,20 +64,6 @@ export function AuditLogRowsTable({
           ))}
         </TableRow>
       ))}
-      {noResults && (
-        <TableRow>
-          <TableCell colSpan={columns.length} className="text-muted-foreground h-24 text-center">
-            <div className="flex flex-col items-center gap-2">
-              <span>{noResults}</span>
-              {hasActiveFilters && (
-                <Button variant="ghost" size="sm" onClick={onClearFilters}>
-                  Clear filters
-                </Button>
-              )}
-            </div>
-          </TableCell>
-        </TableRow>
-      )}
     </ResultsTable>
   );
 }

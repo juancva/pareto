@@ -77,80 +77,6 @@ describe("useSubmitForm", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it("ignores re-entrant submit() calls while already submitting", async () => {
-    let resolveFn: (() => void) | undefined;
-    const onSubmit = vi.fn(
-      () =>
-        new Promise<void>((resolve) => {
-          resolveFn = resolve;
-        }),
-    );
-
-    const { result } = renderHook(() =>
-      useSubmitForm({
-        source: "test-form",
-        schema,
-        defaultValues: { email: "u@test.dev", password: "abcdefgh" },
-        onSubmit,
-      }),
-    );
-
-    let p1: Promise<void> | undefined;
-    let p2: Promise<void> | undefined;
-
-    act(() => {
-      p1 = result.current.submit();
-      p2 = result.current.submit();
-    });
-
-    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
-
-    resolveFn?.();
-    await act(async () => {
-      await p1;
-      await p2;
-    });
-
-    expect(onSubmit).toHaveBeenCalledTimes(1);
-  });
-
-  it("toggles isSubmitting during async onSubmit", async () => {
-    let resolveFn: (() => void) | undefined;
-    const onSubmit = vi.fn(
-      () =>
-        new Promise<void>((resolve) => {
-          resolveFn = resolve;
-        }),
-    );
-
-    const { result } = renderHook(() =>
-      useSubmitForm({
-        source: "test-form",
-        schema,
-        defaultValues: { email: "u@test.dev", password: "abcdefgh" },
-        onSubmit,
-      }),
-    );
-
-    expect(result.current.isSubmitting).toBe(false);
-
-    let submitPromise: Promise<void> | undefined;
-    act(() => {
-      submitPromise = result.current.submit();
-    });
-
-    await waitFor(() => {
-      expect(result.current.isSubmitting).toBe(true);
-    });
-
-    resolveFn?.();
-    await act(async () => {
-      await submitPromise;
-    });
-
-    expect(result.current.isSubmitting).toBe(false);
-  });
-
   const openForm = (
     onSubmit: () => Promise<"leaving" | void>,
     options: { source?: string; fieldOf?: { weak_password: "password" } } = {},
@@ -165,6 +91,27 @@ describe("useSubmitForm", () => {
       void hook.form.formState.errors;
       return hook;
     }).result;
+
+  it("sends once and stays busy until the answer arrives", async () => {
+    const answer = Promise.withResolvers<void>();
+    const onSubmit = vi.fn(() => answer.promise);
+    const opened = openForm(onSubmit);
+    expect(opened.current.isSubmitting).toBe(false);
+
+    let submits: Promise<void[]> | undefined;
+    act(() => {
+      submits = Promise.all([opened.current.submit(), opened.current.submit()]);
+    });
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(opened.current.isSubmitting).toBe(true);
+
+    answer.resolve();
+    await act(async () => {
+      await submits;
+    });
+    expect(onSubmit).toHaveBeenCalledOnce();
+    expect(opened.current.isSubmitting).toBe(false);
+  });
 
   it("puts a refusal on the field it is about, under its code", async () => {
     const refusal = new AuthApiError("raw", 422, "weak_password");

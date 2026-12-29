@@ -2,6 +2,7 @@
 
 import { z } from "zod/v4";
 import { updateTag } from "next/cache";
+import { toAppSetting } from "@repo/hooks";
 import { appNameSchema } from "@repo/validators";
 import { PUBLIC_APP_SETTINGS_TAG } from "@/lib/settings/get-public-app-settings";
 import { APP_NAME_KEY, AUTH_MAGIC_LINK_KEY, WELCOME_EMAIL_KEY } from "@/lib/settings/flags";
@@ -32,14 +33,16 @@ export async function updateAppSettingAction(raw: unknown) {
     if (!parsed.success) return actionFail("invalid_input");
     const { key, value, expectedUpdatedAt } = parsed.data;
 
-    const { error } = await supabase.rpc("update_app_setting", {
-      p_key: key,
-      p_value: value,
-      p_expected_updated_at: expectedUpdatedAt,
-    });
+    const { data, error } = await supabase
+      .rpc("update_app_setting", {
+        p_key: key,
+        p_value: value,
+        p_expected_updated_at: expectedUpdatedAt,
+      })
+      .single();
     if (error) throw error;
 
     updateTag(PUBLIC_APP_SETTINGS_TAG);
-    return null;
+    return toAppSetting(data);
   });
 }

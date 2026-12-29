@@ -33,7 +33,10 @@ export function RichTextToolbar({ editor }: { editor: Editor }) {
   const focusOnText = useFocusOnTextAfterMenuChoice(editor);
 
   return (
-    <div className="border-border flex h-12 shrink-0 overflow-x-auto border-b p-2" {...focusOnText}>
+    <div
+      className="border-border flex min-h-12 shrink-0 overflow-x-auto border-b px-2 py-1"
+      {...focusOnText}
+    >
       <div className="flex w-max items-center gap-px">
         <SectionOne editor={editor} />
         <ToolbarDivider />

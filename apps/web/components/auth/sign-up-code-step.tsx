@@ -1,16 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import Link from "next/link";
 import { flushSync } from "react-dom";
 import type { Control } from "react-hook-form";
 import { createClient } from "@repo/db";
 import { toAppError, type AppErrorCode } from "@repo/db/errors";
+import { authPageHref } from "@/lib/auth/auth-page-href";
 import { isSignedInAs } from "@/lib/auth/is-signed-in-as";
 import { signUpCodeSchema, type SignUpCodeValues } from "@repo/validators";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { redeemSignUpCode } from "@/lib/auth/redeem-sign-up-code";
+import { SendAgain } from "@/components/auth/send-again";
 import { useResend } from "@/lib/auth/use-resend";
+import { useReturnUrl } from "@/lib/auth/use-return-url";
 import { useSubmitForm } from "@/lib/forms/use-submit-form";
+import { AuthStep } from "@/components/auth/auth-step";
+import { NewPasswordForm, type FailedPassword } from "@/components/auth/new-password-form";
 import { FormAlert } from "@/components/form-alert";
 import { SubmitForm } from "@/components/submit-form";
 import { Button } from "@/components/ui/button";
@@ -21,7 +27,9 @@ const CODE_LENGTH = 6;
 
 const ABOUT_THE_CODE = { wrong_code: "code", code_used_up: "code" } as const;
 
-const SAVED_BY_AN_EARLIER_TRY: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
+const PASSWORD_SOURCE = "sign-up.password";
+
+const ACCOUNT_HAS_A_PASSWORD: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
   "wrong_current_password",
   "same_password",
 ]);
@@ -36,36 +44,62 @@ interface SignUpCodeStepProps {
 }
 
 export function SignUpCodeStep({
-  password,
+  password: firstPassword,
   onFinished,
   onSessionLost,
   ...codeStep
 }: SignUpCodeStepProps) {
-  const [userWithoutPassword, setUserWithoutPassword] = useState<string | null>(null);
+  const [unsaved, setUnsaved] = useState<(FailedPassword & { userId: string }) | null>(null);
+  const passwordsThatMayBeSaved = useRef(new Set<string>());
 
-  const savePassword = async (userId: string): Promise<"leaving" | void> => {
+  const savePassword = async (userId: string, password: string): Promise<"leaving"> => {
+    const leaveBy = (exit: () => void) => {
+      exit();
+      return "leaving" as const;
+    };
+    if (!(await isSignedInAs(userId))) return leaveBy(onSessionLost);
+
+    const maybeSaved = passwordsThatMayBeSaved.current;
+    const isTheOnlyOneSent = maybeSaved.size === 1 && maybeSaved.has(password);
+    maybeSaved.add(password);
+    const { error } = await createClient().auth.updateUser({ password });
+    if (!error) return leaveBy(onFinished);
+
+    const { code } = toAppError(error);
+    if (ACCOUNT_HAS_A_PASSWORD.has(code)) {
+      return leaveBy(isTheOnlyOneSent ? onFinished : onSessionLost);
+    }
+    if (code === "weak_password") maybeSaved.delete(password);
+    throw error;
+  };
+
+  const saveFirstPassword = async (userId: string): Promise<"leaving" | void> => {
     try {
-      if (!(await isSignedInAs(userId))) {
-        onSessionLost();
-        return "leaving";
-      }
-      const { error } = await createClient().auth.updateUser({ password });
-      if (error && !SAVED_BY_AN_EARLIER_TRY.has(toAppError(error).code)) throw error;
-      onFinished();
-      return "leaving";
+      return await savePassword(userId, firstPassword);
     } catch (error) {
-      reportFailure("sign-up.password", error);
-      setUserWithoutPassword(userId);
+      const failure = reportFailure(PASSWORD_SOURCE, error);
+      setUnsaved({ userId, password: firstPassword, failure });
     }
   };
 
-  return userWithoutPassword ? (
-    <PasswordNotSaved
-      email={codeStep.email}
-      savePassword={() => savePassword(userWithoutPassword)}
-    />
-  ) : (
-    <EnterCode {...codeStep} savePassword={savePassword} />
+  if (!unsaved) return <EnterCode {...codeStep} savePassword={saveFirstPassword} />;
+  return (
+    <AuthStep
+      title="One more step"
+      description={
+        <>
+          Your email <span className="text-foreground font-medium">{codeStep.email}</span> is
+          confirmed.
+        </>
+      }
+    >
+      <NewPasswordForm
+        source={PASSWORD_SOURCE}
+        label="Password"
+        failed={unsaved}
+        onSave={(password) => savePassword(unsaved.userId, password)}
+      />
+    </AuthStep>
   );
 }
 
@@ -109,24 +143,29 @@ function EnterCode({ email, onEmailProved, onChangeEmail, savePassword }: EnterC
   const isCodeUsedUp = errors.code?.type === "code_used_up";
 
   return (
-    <>
-      <CodeSentTo email={email} />
+    <AuthStep
+      title="Check your email"
+      announcesDescription
+      description={<WhereTheCodeWent email={email} />}
+    >
       <SubmitForm
         form={form}
         submit={(event) => {
           newCode.forgetProblem();
           void submit(event);
         }}
-        className="flex flex-col gap-5"
+        className="flex flex-col gap-6"
       >
         <CodeField control={form.control} isDisabled={isCodeUsedUp} />
         <p role="status" className="text-muted-foreground text-sm empty:hidden">
-          {newCode.wasSent && !isCodeUsedUp && "We sent a new code. Only the latest one works."}
+          {newCode.wasSent &&
+            !isCodeUsedUp &&
+            "If this address is new here, we sent a new code. Only the latest one works."}
         </p>
         <FormAlert message={errors.root?.message ?? newCode.problem} />
         <Button
           type="submit"
-          className="h-11 w-full"
+          className="w-full"
           disabled={isIncomplete || isSubmitting || newCode.isSending || isCodeUsedUp}
         >
           {isSubmitting ? "Confirming..." : "Confirm email"}
@@ -134,51 +173,41 @@ function EnterCode({ email, onEmailProved, onChangeEmail, savePassword }: EnterC
         {newCode.humanCheck}
         <div className="flex flex-col items-center text-sm">
           <SendAgain
-            secondsLeft={newCode.secondsLeft}
-            isSending={newCode.isSending}
+            what="code"
+            resend={newCode}
             isDisabled={isSubmitting}
             onClick={() => {
               form.clearErrors("root");
               void newCode.resend();
             }}
           />
-          <TextButton onClick={onChangeEmail} disabled={isSubmitting}>
+          <Button type="button" variant="link" onClick={onChangeEmail} disabled={isSubmitting}>
             Use a different email
-          </TextButton>
+          </Button>
         </div>
       </SubmitForm>
-    </>
+    </AuthStep>
   );
 }
 
-interface SendAgainProps {
-  secondsLeft: number;
-  isSending: boolean;
-  isDisabled: boolean;
-  onClick: () => void;
-}
-
-function SendAgain({ secondsLeft, isSending, isDisabled, onClick }: SendAgainProps) {
-  return secondsLeft > 0 ? (
-    <p className="text-muted-foreground flex min-h-11 items-center tabular-nums">
-      Send a new code in {secondsLeft}s
-    </p>
-  ) : (
-    <TextButton onClick={onClick} disabled={isSending || isDisabled}>
-      {isSending ? "Sending..." : "Send a new code"}
-    </TextButton>
-  );
-}
-
-function CodeSentTo({ email }: { email: string }) {
+function WhereTheCodeWent({ email }: { email: string }) {
+  const returnUrl = useReturnUrl();
   return (
-    <div className="flex flex-col gap-2">
-      <h1 className="text-2xl font-bold">Check your email</h1>
-      <p role="status" className="text-muted-foreground text-sm">
-        Enter the 6-digit code we sent to{" "}
-        <span className="text-foreground font-medium wrap-anywhere">{email}</span>
-      </p>
-    </div>
+    <>
+      If <span className="text-foreground font-medium">{email}</span> is new here, we sent it a
+      6-digit code. If you already have an account,{" "}
+      <Link href={authPageHref("/login", returnUrl)} className="underline underline-offset-4">
+        log in
+      </Link>{" "}
+      or{" "}
+      <Link
+        href={authPageHref("/forgot-password", returnUrl)}
+        className="underline underline-offset-4"
+      >
+        reset your password
+      </Link>
+      .
+    </>
   );
 }
 
@@ -201,7 +230,7 @@ function CodeField({ control, isDisabled }: CodeFieldProps) {
               autoComplete="one-time-code"
               autoFocus
               aria-required="true"
-              className="h-11 text-xl tracking-[0.35em] tabular-nums md:text-xl"
+              className="text-xl tracking-[0.35em] tabular-nums md:text-xl"
               {...field}
               disabled={isDisabled}
               onChange={({ target }) =>
@@ -213,53 +242,5 @@ function CodeField({ control, isDisabled }: CodeFieldProps) {
         </FormItem>
       )}
     />
-  );
-}
-
-function TextButton(props: React.ComponentProps<"button">) {
-  return (
-    <button
-      type="button"
-      className="text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center rounded-sm px-2 underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
-      {...props}
-    />
-  );
-}
-
-interface PasswordNotSavedProps {
-  email: string;
-  savePassword: () => Promise<"leaving" | void>;
-}
-
-function PasswordNotSaved({ email, savePassword }: PasswordNotSavedProps) {
-  const [isSaving, setIsSaving] = useState(false);
-
-  const tryAgain = async () => {
-    setIsSaving(true);
-    if ((await savePassword()) !== "leaving") setIsSaving(false);
-  };
-
-  return (
-    <>
-      <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold">One more step</h1>
-        <p className="text-muted-foreground text-sm">
-          Your email <span className="text-foreground font-medium wrap-anywhere">{email}</span> is
-          confirmed.
-        </p>
-      </div>
-      {!isSaving && (
-        <FormAlert message="We could not save your password. Check your connection and try again." />
-      )}
-      <Button
-        type="button"
-        autoFocus
-        className="h-11 w-full"
-        disabled={isSaving}
-        onClick={tryAgain}
-      >
-        {isSaving ? "Saving..." : "Try again"}
-      </Button>
-    </>
   );
 }

@@ -66,14 +66,10 @@ export function ChangeRoleDialog({ organization, member, onClose }: ChangeRoleDi
           />
           <FormAlert message={message} />
           <DialogFooter>
-            <Button variant="outline" className="min-h-11" disabled={isPending} onClick={onClose}>
+            <Button variant="outline" disabled={isPending} onClick={onClose}>
               Cancel
             </Button>
-            <Button
-              className="min-h-11"
-              disabled={isPending || orgRole === member.orgRole}
-              onClick={save}
-            >
+            <Button disabled={isPending || orgRole === member.orgRole} onClick={save}>
               {isPending ? "Saving..." : "Save role"}
             </Button>
           </DialogFooter>

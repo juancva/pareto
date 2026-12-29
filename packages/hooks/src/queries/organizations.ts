@@ -36,7 +36,9 @@ function toMyOrganization(raw: z.infer<typeof myOrganizationSchema>) {
 
 export type MyOrganization = ReturnType<typeof toMyOrganization>;
 
-export const renamedOrganizationSchema = z.object({ name: z.string(), updated_at: z.string() });
+export const renamedOrganizationSchema = z
+  .object({ id: z.string(), name: z.string(), updated_at: z.string() })
+  .transform(({ id, name, updated_at }) => ({ id, name, updatedAt: updated_at }));
 
 export function myOrganizationsQueryOptions(
   client: DbClient,

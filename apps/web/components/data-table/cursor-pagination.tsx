@@ -68,7 +68,6 @@ export function CursorPagination({
               <PaginationItem key={text} className="list-none">
                 <PaginationLinkButton
                   size="default"
-                  className="min-h-11 lg:h-9 lg:min-h-9"
                   aria-label={label}
                   disabled={isOff}
                   onClick={() => {

@@ -22,8 +22,8 @@ import {
 } from "@/components/ui/select";
 import { PAGE_SIZE_OPTIONS } from "@/lib/data-table/page-size";
 
-const TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS =
-  "box-border min-h-11 min-w-28 shrink-0 justify-center lg:h-9 lg:min-h-9 lg:w-auto lg:min-w-0 lg:justify-start [&_span]:block";
+const TABLE_PAGINATION_PREV_NEXT_CLASS =
+  "min-w-28 shrink-0 justify-center lg:w-auto lg:min-w-0 lg:justify-start [&_span]:block";
 
 export function TablePaginationSummaryText({ children }: { children: ReactNode }) {
   return (
@@ -56,11 +56,8 @@ function TablePaginationOffsetPageItems({
       ) : (
         <PaginationLinkButton
           isActive={item === pageIndex}
-          size="default"
-          className={cn(
-            "h-9 min-w-9 px-2",
-            item === 0 && item !== pageIndex && "text-muted-foreground",
-          )}
+          size={item + 1 < 1000 ? "icon" : "default"}
+          className={cn(item === 0 && item !== pageIndex && "text-muted-foreground")}
           aria-label={`Go to page ${item + 1}`}
           onClick={() => {
             if (item !== pageIndex) onGoToPage(item);
@@ -98,7 +95,7 @@ export function TablePaginationNumberedRail({
     <PaginationContent className="w-full max-w-none flex-nowrap justify-between gap-1 lg:w-auto lg:justify-end">
       <PaginationItem className="list-none">
         <PaginationPreviousButton
-          className={TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS}
+          className={TABLE_PAGINATION_PREV_NEXT_CLASS}
           disabled={!canPrevious}
           onClick={() => {
             onPrevious();
@@ -116,7 +113,7 @@ export function TablePaginationNumberedRail({
       />
       <PaginationItem className="list-none">
         <PaginationNextButton
-          className={TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS}
+          className={TABLE_PAGINATION_PREV_NEXT_CLASS}
           disabled={!canNext}
           onClick={() => {
             onNext();

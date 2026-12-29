@@ -142,7 +142,7 @@ function validatePayload(
 
 function selectTemplate(
   actionType: LinkAction,
-  props: { appName: string; actionUrl: string; logoUrl?: string; supportEmail?: string },
+  props: Brand & { actionUrl: string },
   newEmail: string,
 ): TemplateChoice {
   switch (actionType) {
@@ -177,12 +177,10 @@ function planEmailChangedNotice(
   return {
     recipient: oldEmail,
     dedupKey: deliveryId,
-    compose: ({ appName, logoUrl, supportEmail }) => ({
+    compose: (brand) => ({
       subject: "Your email address was changed",
       element: React.createElement(EmailChangedEmail, {
-        appName,
-        logoUrl,
-        supportEmail: supportEmail || undefined,
+        ...brand,
         newEmail: user.email,
       }),
     }),
@@ -202,13 +200,9 @@ function planPasswordChangedNotice({ user }: SendEmailHookPayload, deliveryId: s
   return {
     recipient: user.email,
     dedupKey: deliveryId,
-    compose: ({ appName, logoUrl, supportEmail }) => ({
+    compose: (brand) => ({
       subject: "Your password was changed",
-      element: React.createElement(PasswordChangedEmail, {
-        appName,
-        logoUrl,
-        supportEmail: supportEmail || undefined,
-      }),
+      element: React.createElement(PasswordChangedEmail, brand),
     }),
   };
 }
@@ -217,12 +211,10 @@ function planSignUpEmail({ user, email_data }: SendEmailHookPayload): EmailPlan 
   return {
     recipient: user.email,
     dedupKey: `${email_data.token_hash}:signup`,
-    compose: async ({ appName, logoUrl, supportEmail }) => ({
+    compose: async (brand) => ({
       subject: "Confirm your email",
       element: React.createElement(ConfirmationEmail, {
-        appName,
-        logoUrl,
-        supportEmail: supportEmail || undefined,
+        ...brand,
         code: await createSignUpCode(admin, user.email, email_data.token_hash),
       }),
     }),
@@ -234,12 +226,10 @@ function planReauthenticationEmail({ user, email_data }: SendEmailHookPayload): 
   return {
     recipient: user.email,
     dedupKey: `${user.email}:${code}:reauthentication`,
-    compose: ({ appName, logoUrl, supportEmail }) => ({
+    compose: (brand) => ({
       subject: "Your verification code",
       element: React.createElement(ReauthenticationEmail, {
-        appName,
-        logoUrl,
-        supportEmail: supportEmail || undefined,
+        ...brand,
         code,
       }),
     }),
@@ -255,14 +245,10 @@ function planLinkEmail(
   return {
     recipient,
     dedupKey: `${tokenHash}:${actionType}`,
-    compose: ({ appName, logoUrl, supportEmail }) => {
+    compose: (brand) => {
       const siteUrl = Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? "";
       const actionUrl = buildActionUrl(actionType, tokenHash, siteUrl, email_data.redirect_to);
-      return selectTemplate(
-        actionType,
-        { appName, actionUrl, logoUrl, supportEmail: supportEmail || undefined },
-        user.new_email ?? user.email,
-      );
+      return selectTemplate(actionType, { ...brand, actionUrl }, user.new_email ?? user.email);
     },
   };
 }

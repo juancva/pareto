@@ -3,13 +3,11 @@ import React from "npm:react@19.3.1";
 
 import { EmailLayout } from "../../_shared/email-layout.tsx";
 import { styles } from "../../_shared/email-styles.ts";
+import type { EmailBrand } from "../../_shared/get-brand.ts";
 import { LinkFooter } from "./link-footer.tsx";
 
-export type PasswordResetEmailProps = {
-  appName: string;
+export type PasswordResetEmailProps = EmailBrand & {
   actionUrl: string;
-  logoUrl?: string;
-  supportEmail?: string;
 };
 
 export default function PasswordResetEmail({ actionUrl, ...brand }: PasswordResetEmailProps) {
@@ -38,6 +36,5 @@ export default function PasswordResetEmail({ actionUrl, ...brand }: PasswordRese
 PasswordResetEmail.PreviewProps = {
   appName: "Pareto",
   actionUrl: "https://example.com/confirm?token_hash=abc123&type=recovery",
-  logoUrl: undefined,
   supportEmail: "support@example.test",
 } satisfies PasswordResetEmailProps;

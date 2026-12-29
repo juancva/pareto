@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { dehydrate, HydrationBoundary, QueryClient } from "@tanstack/react-query";
 import { myInvitationQueryOptions, profileKeys, toProfile } from "@repo/hooks";
 
-import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 import { InvitationCard } from "@/components/organizations/invitation-card";
 import { requireActiveUser } from "@/lib/auth/guards";
 import { failPage } from "@/lib/errors/fail-page";
@@ -30,10 +29,8 @@ export default async function Page({
   }
 
   return (
-    <AuthSplitLayout>
-      <HydrationBoundary state={dehydrate(queryClientThatLogsNothing)}>
-        <InvitationCard code={code} />
-      </HydrationBoundary>
-    </AuthSplitLayout>
+    <HydrationBoundary state={dehydrate(queryClientThatLogsNothing)}>
+      <InvitationCard code={code} />
+    </HydrationBoundary>
   );
 }

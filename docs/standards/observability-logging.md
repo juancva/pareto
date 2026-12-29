@@ -54,7 +54,7 @@ Every function in `apps/web/lib/logging/index.ts` cleans its payload, so do not 
 - **Unknown failure:** the code is `unexpected`, the text is generic and it carries a short reference. On the server: `select * from system_logs where context->>'reference' = 'AB12CD34'`. In the browser, it is the `reference` property in PostHog.
 - **Uncaught on the server:** `onRequestError` in `apps/web/instrumentation.ts` logs it with the reference that the error screen shows, and alerts.
 - **One alert for each error:** the server alerts when the code is `unexpected` or `unavailable`, and the browser does not repeat it. Any other code is only logged on the server, and the browser reports it unless the person can fix it.
-- **Error screens:** `apps/web/app/error.tsx` covers every route and `global-error.tsx` a crash of the root layout. An `error.tsx` you add uses `useReportBoundaryError()`, Retry and the reference.
+- **Error screens:** `apps/web/app/error.tsx` covers every route and `global-error.tsx` a crash of the root layout. An `error.tsx` you add uses `useReportBoundaryError()`, "Try again" and the reference.
 
 What never reaches the person: SQL errors, names of tables or columns, stack traces, which half of a login is wrong, and that an email has no account. Say exactly what happened only when the person can fix it.
 

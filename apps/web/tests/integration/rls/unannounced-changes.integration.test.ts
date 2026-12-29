@@ -3,7 +3,7 @@ import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { createOrganization, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { runSqlLocally } from "@/tests/utils/run-sql";
-import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
+import { createSignedInPerson, setProfile, type TestPerson } from "@/tests/utils/test-person";
 import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -38,11 +38,7 @@ describe.skipIf(!RUN)("time and sign-in changes, which send no notice (integrati
       createPerson("inviter"),
       createPerson("invited"),
     ]);
-    const { error } = await service
-      .from("profiles")
-      .update({ app_role: "admin" })
-      .eq("id", appAdmin.id);
-    if (error) throw error;
+    await setProfile(service, appAdmin.id, { app_role: "admin" });
     await setMembership(service, organizationId, appAdmin.id, "owner");
     await setMembership(service, organizationId, inviter.id, "admin");
   });

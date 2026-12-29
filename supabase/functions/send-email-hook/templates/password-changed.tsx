@@ -3,14 +3,9 @@ import React from "npm:react@19.3.1";
 
 import { EmailLayout } from "../../_shared/email-layout.tsx";
 import { styles } from "../../_shared/email-styles.ts";
+import type { EmailBrand } from "../../_shared/get-brand.ts";
 
-export type PasswordChangedEmailProps = {
-  appName: string;
-  logoUrl?: string;
-  supportEmail?: string;
-};
-
-export default function PasswordChangedEmail(brand: PasswordChangedEmailProps) {
+export default function PasswordChangedEmail(brand: EmailBrand) {
   return (
     <EmailLayout
       {...brand}
@@ -30,6 +25,5 @@ export default function PasswordChangedEmail(brand: PasswordChangedEmailProps) {
 
 PasswordChangedEmail.PreviewProps = {
   appName: "Pareto",
-  logoUrl: undefined,
   supportEmail: "support@example.test",
-} satisfies PasswordChangedEmailProps;
+} satisfies EmailBrand;
