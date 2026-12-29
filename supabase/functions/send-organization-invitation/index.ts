@@ -52,7 +52,6 @@ async function sendInvitation(
   acceptUrl.searchParams.set("token", code);
   const element = React.createElement(InvitationEmail, {
     ...brand,
-    supportEmail: brand.supportEmail || undefined,
     organizationName: organization_name,
     invitedBy,
     acceptUrl: acceptUrl.href,

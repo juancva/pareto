@@ -3,13 +3,10 @@ import React from "npm:react@19.3.1";
 
 import { EmailLayout } from "../_shared/email-layout.tsx";
 import { styles } from "../_shared/email-styles.ts";
+import type { EmailBrand } from "../_shared/get-brand.ts";
 
-export type WelcomeEmailProps = {
-  appName: string;
+export type WelcomeEmailProps = EmailBrand & {
   dashboardUrl: string;
-  logoUrl?: string;
-  supportEmail?: string;
-  postalAddress?: string;
 };
 
 export function welcomeSubject(appName: string): string {
@@ -42,6 +39,5 @@ WelcomeEmail.PreviewProps = {
   appName: "Pareto",
   dashboardUrl: "https://example.com",
   supportEmail: "support@example.test",
-  logoUrl: undefined,
   postalAddress: "123 Main St, San Francisco, CA 94105",
 } satisfies WelcomeEmailProps;

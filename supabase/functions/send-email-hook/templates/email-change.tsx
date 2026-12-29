@@ -3,14 +3,12 @@ import React from "npm:react@19.3.1";
 
 import { EmailLayout } from "../../_shared/email-layout.tsx";
 import { styles } from "../../_shared/email-styles.ts";
+import type { EmailBrand } from "../../_shared/get-brand.ts";
 import { LinkFooter } from "./link-footer.tsx";
 
-export type EmailChangeEmailProps = {
-  appName: string;
+export type EmailChangeEmailProps = EmailBrand & {
   actionUrl: string;
   newEmail: string;
-  logoUrl?: string;
-  supportEmail?: string;
 };
 
 export default function EmailChangeEmail({ actionUrl, newEmail, ...brand }: EmailChangeEmailProps) {
@@ -40,6 +38,5 @@ EmailChangeEmail.PreviewProps = {
   appName: "Pareto",
   actionUrl: "https://example.com/confirm?token_hash=abc123&type=email_change",
   newEmail: "newemail@example.test",
-  logoUrl: undefined,
   supportEmail: "support@example.test",
 } satisfies EmailChangeEmailProps;

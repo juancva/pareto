@@ -3,15 +3,12 @@ import React from "npm:react@19.3.1";
 
 import { EmailLayout } from "../_shared/email-layout.tsx";
 import { styles } from "../_shared/email-styles.ts";
+import type { EmailBrand } from "../_shared/get-brand.ts";
 
-export type InvitationEmailProps = {
-  appName: string;
+export type InvitationEmailProps = EmailBrand & {
   organizationName: string;
   invitedBy: string;
   acceptUrl: string;
-  logoUrl?: string;
-  supportEmail?: string;
-  postalAddress?: string;
 };
 
 export function invitationSubject(appName: string): string {
@@ -57,6 +54,5 @@ InvitationEmail.PreviewProps = {
   invitedBy: "ada@example.test",
   acceptUrl: "https://example.com/invitation?token=preview",
   supportEmail: "support@example.test",
-  logoUrl: undefined,
   postalAddress: "123 Main St, San Francisco, CA 94105",
 } satisfies InvitationEmailProps;
