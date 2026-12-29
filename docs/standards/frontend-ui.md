@@ -61,7 +61,7 @@ A component that reads the theme, the clock or browser state, or whose root diff
 - Each upload is a new file, and the old one is removed only after the row points at the new one, so a failed save changes nothing. Copy `apps/web/components/avatar-uploader.tsx`. No screen uploads a private file yet: use `uploadFile` and `deleteFile` of `packages/storage/src/file.ts`.
 - A value that arrives from the server never replaces what the person is typing.
 
-Rich text uses `RichTextEditor` (`apps/web/components/rich-text-editor.tsx`), which loads the editor only where it is used. The editor and `sanitizeLegalPageHtml()` read one list of formats, `apps/web/lib/rich-text/formats.ts`, so nothing the person sees is lost on save. Save the HTML through that function and show it with `HtmlRenderer`.
+Rich text uses `RichTextEditor` (`apps/web/components/rich-text-editor.tsx`), which loads the editor only where it is used. The editor and `sanitizeLegalPageHtml()` read one list of formats, `apps/web/lib/rich-text/formats.ts`, so nothing the person sees is lost on save. Save the HTML through that function and show it with `HtmlRenderer`. It cleans without a DOM: a sanitizer that needs `jsdom` works locally and answers 500 on Vercel.
 
 **Where an error goes**, first that fits: the field it is about; an Alert inside the form or dialog, which stays open; a toast, when the action has no form; `LoadedContent` around the content of a query. It shows `ErrorState` when the first load fails; when a refresh fails it keeps the content and adds a notice with Retry. Keep dialogs and filters outside it. The text always comes from `errorText()` ([observability-logging.md](observability-logging.md), section 4).
 

@@ -41,7 +41,7 @@ esac
     const { status } = spawnSync("bash", [join(ROOT, "scripts/protect-main.sh"), ...args], {
       env: { ...process.env, PATH: `${sandbox}:${process.env.PATH}` },
     });
-    const sent = (file: string) => execFileSync("cat", [join(sandbox, file)], { encoding: "utf8" });
+    const sent = (file: string) => readFileSync(join(sandbox, file), "utf8");
     return { status, ruleset: status === 0 ? JSON.parse(sent("ruleset")) : null };
   } finally {
     rmSync(sandbox, { recursive: true, force: true });

@@ -1,13 +1,18 @@
-import DOMPurify, { type Config } from "isomorphic-dompurify";
+import sanitizeHtml from "sanitize-html";
 
 import { RICH_TEXT_LINK_REGEXP, RICH_TEXT_TAGS } from "@/lib/rich-text/formats";
 
-const LEGAL_PAGE_HTML_CONFIG = {
-  ALLOWED_TAGS: RICH_TEXT_TAGS,
-  ALLOWED_ATTR: ["href"],
-  ALLOWED_URI_REGEXP: RICH_TEXT_LINK_REGEXP,
-} satisfies Config;
+const keepSafeLink = ({ href = "" }: sanitizeHtml.Attributes): sanitizeHtml.Attributes =>
+  RICH_TEXT_LINK_REGEXP.test(href) ? { href } : {};
+
+const LEGAL_PAGE_HTML_OPTIONS: sanitizeHtml.IOptions = {
+  allowedTags: RICH_TEXT_TAGS,
+  allowedAttributes: { a: ["href"] },
+  transformTags: {
+    a: (tagName, attribs) => ({ tagName, attribs: keepSafeLink(attribs) }),
+  },
+};
 
 export function sanitizeLegalPageHtml(html: string): string {
-  return DOMPurify.sanitize(html, LEGAL_PAGE_HTML_CONFIG);
+  return sanitizeHtml(html, LEGAL_PAGE_HTML_OPTIONS);
 }

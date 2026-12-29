@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import type { NextConfig } from "next";
 import { withPostHogConfig } from "@posthog/nextjs-config";
 import { readTurnstileSiteKey, TURNSTILE_ORIGIN } from "./lib/auth/turnstile";
@@ -87,10 +88,11 @@ const buildId = process.env.NEXT_PUBLIC_BUILD_ID ?? randomUUID();
 
 const nextConfig: NextConfig = {
   agentRules: false,
+  experimental: { agentUpgrade: false },
   env: { NEXT_PUBLIC_BUILD_ID: buildId, VERCEL_ENV: process.env.VERCEL_ENV },
   allowedDevOrigins: ["127.0.0.1"],
   turbopack: {
-    root: "../..",
+    root: resolve("../.."),
   },
   typescript: { ignoreBuildErrors: process.env.TYPES_CHECKED_IN_ANOTHER_JOB === "true" },
   async redirects() {
