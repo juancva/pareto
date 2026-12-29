@@ -34,6 +34,5 @@
       "project": ["src/**/*.{ts,tsx}!"]
     }
   },
-  "ignoreExportsUsedInFile": true,
-  "ignoreBinaries": ["supabase"]
+  "ignoreExportsUsedInFile": true
 }

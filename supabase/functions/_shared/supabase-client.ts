@@ -8,7 +8,7 @@ function requireEnv(name: string): string {
   if (!value) {
     throw new Error(
       `Missing required environment variable: ${name}. ` +
-        "Ensure it is set in supabase/functions/.env (local) or via `supabase secrets set` (remote).",
+        "Supabase sets it: restart the local functions, or check Settings > API Keys of the hosted project.",
     );
   }
   return value;

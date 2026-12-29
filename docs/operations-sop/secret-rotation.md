@@ -31,7 +31,7 @@ A secret that reached git is compromised even after you clean the history.
 1. Create the new secret. Keep the old one active.
 2. Put it everywhere it is used:
    - Vercel: `vercel env add NAME production`, then redeploy. `preview` and `development` have their own secrets: never give them the production one.
-   - Edge Functions: write `NAME=<new>` in a temporary file with an editor, never in a command, run `supabase secrets set --env-file <file> --remote=<ref>` and delete the file.
+   - Edge Functions: write `NAME=<new>` in a temporary file outside the repo with an editor, never in a command, run `pnpm -w run supabase secrets set --env-file "<absolute path>" --remote=<ref>` and delete the file.
    - Vault: `select vault.update_secret(id, '<new>') from vault.secrets where name = '<name>'`.
 3. Use the feature that needs it and confirm it works.
 4. Revoke the old one, within 72 hours. If the secret leaked, revoke it as soon as step 3 passes.

@@ -74,6 +74,28 @@ describe("sanitizeLegalPageHtml: dangerous content is stripped", () => {
     expect(out).not.toContain("alert");
   });
 
+  it.each([
+    "java\nscript:alert(1)",
+    " javascript:alert(1)",
+    "&#106;avascript:alert(1)",
+    "ftp://example.test",
+    "//example.test",
+    "/relative",
+  ])("drops the href %j", (href) => {
+    expect(sanitizeLegalPageHtml(`<a href="${href}">x</a>`)).toBe("<a>x</a>");
+  });
+
+  it.each([
+    "<svg><style><img src=x onerror=alert(1)></style></svg>",
+    "<math><mtext><table><mglyph><style><!--</style><img title='--&gt;<img src=x onerror=alert(1)>'>",
+    "<<script>script>alert(1)<</script>/script>",
+    '<p title="</p><img src=x onerror=alert(1)>">',
+  ])("leaves no element that runs code in %j", (html) => {
+    const page = document.createElement("div");
+    page.innerHTML = sanitizeLegalPageHtml(html);
+    expect(page.querySelector("script, img, svg, math, style, [onerror]")).toBeNull();
+  });
+
   it("strips unknown attributes (class, id, style) from allowed tags", () => {
     const out = sanitizeLegalPageHtml('<p class="evil" id="x" style="color:red">hi</p>');
     expect(out).not.toContain("class=");

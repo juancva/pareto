@@ -3,12 +3,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { redirect } from "next/navigation";
 
-const { mockRpc } = vi.hoisted(() => ({
+const { mockRpc, mockGetClaims } = vi.hoisted(() => ({
+  mockGetClaims: vi.fn().mockResolvedValue({ data: { claims: {} }, error: null }),
   mockRpc: vi.fn().mockResolvedValue({ data: null, error: null }),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({ rpc: mockRpc }),
+  createClient: async () => ({ rpc: mockRpc, auth: { getClaims: mockGetClaims } }),
 }));
 
 vi.mock("@/lib/logging", () => ({
@@ -69,6 +70,27 @@ describe("requireActiveUser", () => {
     mockRpc.mockResolvedValueOnce({ data: null, error });
 
     await expect(requireActiveUser()).rejects.toThrow("/login?reason=session-ended");
+  });
+
+  const REFUSED = { data: null, error: { code: "42501", message: "permission denied" } };
+
+  it("sends a visitor without a session to the login, and logs no error", async () => {
+    makeRedirectThrow();
+    mockRpc.mockResolvedValueOnce(REFUSED);
+    mockGetClaims.mockResolvedValueOnce({ data: null, error: null });
+
+    const refusal = await requireActiveUser().catch((error: unknown) => error);
+
+    expect((refusal as Error).message).toBe("/login");
+    expect(logError).not.toHaveBeenCalled();
+  });
+
+  it("refuses the page, not as a login, when the database refuses a session that exists", async () => {
+    makeRedirectThrow();
+    mockRpc.mockResolvedValueOnce(REFUSED);
+
+    await expect(requireActiveUser()).rejects.toMatchObject({ code: "forbidden" });
+    expect(logError).toHaveBeenCalledOnce();
   });
 
   it("brings the person back to the page they asked for after that login", async () => {

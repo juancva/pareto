@@ -33,31 +33,31 @@ export function PendingInvitations({ organization }: { organization: MyOrganizat
 
   return (
     <LoadedContent name="the invitations" query={query}>
+      {query.data?.length === 0 && (
+        <p className="text-muted-foreground text-sm">No pending invitations.</p>
+      )}
       {invitations.length > 0 && (
-        <section className="flex min-w-0 flex-col gap-4">
-          <h2 className="text-lg font-semibold">Pending invitations</h2>
-          <TableWithOverflowHint>
-            <TableHeader>
-              <TableRow suppressHover>
-                <TableHead>Email</TableHead>
-                <TableHead className="hidden sm:table-cell">Role</TableHead>
-                <TableHead>
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {invitations.map((invitation) => (
-                <InvitationRow
-                  key={invitation.email}
-                  organization={organization}
-                  invitation={invitation}
-                  onWithdraw={() => setWithdrawing(invitation)}
-                />
-              ))}
-            </TableBody>
-          </TableWithOverflowHint>
-        </section>
+        <TableWithOverflowHint>
+          <TableHeader>
+            <TableRow suppressHover>
+              <TableHead>Email</TableHead>
+              <TableHead className="hidden sm:table-cell">Role</TableHead>
+              <TableHead>
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {invitations.map((invitation) => (
+              <InvitationRow
+                key={invitation.email}
+                organization={organization}
+                invitation={invitation}
+                onWithdraw={() => setWithdrawing(invitation)}
+              />
+            ))}
+          </TableBody>
+        </TableWithOverflowHint>
       )}
       {withdrawing && (
         <WithdrawDialog

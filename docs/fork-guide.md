@@ -60,7 +60,7 @@ Once the project is on GitHub, the owner runs `bash scripts/setup-security.sh`. 
 
 ## Connect the providers
 
-Hosted commands need the Supabase CLI 3: with `supabase --version` below 3, `--remote` does not exist and a bare `db push` writes to the linked project.
+Run every hosted command as `pnpm -w run supabase <command>`, never as a bare `supabase`: [the reason](../.claude/rules/supabase-project.md#commands). Run `pnpm dev:start` once before: it creates the hook secret without which the CLI refuses `supabase/config.toml`. On a Mac the first command opens a dialog of the system that asks for access to your Supabase login.
 
 In this order, because each step needs values of the one before. Do it twice: a project with real data for Production, and a second Supabase project without real data for Preview. An agent names the project and waits for a yes before each command that writes to it.
 
@@ -68,7 +68,7 @@ In this order, because each step needs values of the one before. Do it twice: a 
 
 1. Create the project, and fill its row in `.claude/rules/supabase-project.md`: ref, URL and publishable key.
 2. Decide the final address of Supabase Auth: `https://<ref>.supabase.co`, or a custom domain, which is a paid add-on. Turn the custom domain on now: the first login [registers the address](operations-sop/portable-identity.md#the-issuer-of-a-new-project), and after a later change every login is refused.
-3. Check that `supabase migration list --remote=<ref>` shows nothing applied, then `supabase db push --remote=<ref>`.
+3. Check that `pnpm -w run supabase migration list --remote=<ref>` shows nothing applied, then `pnpm -w run supabase db push --remote=<ref>`.
 4. In the dashboard open Authentication, Hooks, "Customize Access Token (JWT) Claims" and enable `public.custom_access_token_hook`. Until it is on, people log in and every request they make is refused. `config.toml` enables hooks only for local.
 5. In Settings, API Keys, create a publishable key and a secret key named `default` if there are none. Do not use the legacy `anon` and `service_role` keys.
 
@@ -101,7 +101,7 @@ Follow [email-resend.md](operations-sop/email-resend.md). It deploys the Edge Fu
 
 ## Production
 
-Add this to `supabase/config.toml`. It changes nothing in the hosted project by itself: after `supabase config diff --remote=<ref>`, which only reads, settle each difference in the dashboard.
+Add this to `supabase/config.toml`. It changes nothing in the hosted project by itself: after `pnpm -w run supabase config diff --remote=<ref>`, which only reads, in the dashboard, settle the differences in `[remotes.production]` and keep the send-email hook of the hosted project. Never run `config push` with this file: it replaces that hook with the local one, and no auth email goes out.
 
 ```toml
 [remotes.production]
@@ -127,7 +127,7 @@ inactivity_timeout = "30m"
 
 - Keep `enable_confirmations` and `double_confirm_changes` on together: without the first, Supabase Auth ignores the second, and a stolen session can move the account to another address with one link. Every environment that sends real invitations needs the first one: without it a stranger can register an invited address and accept the invitation.
 - A sign-up is finished with the emailed code of six digits, which only the send-email hook makes and sends: until it is on, nobody can finish a sign-up. `otp_length` is the code of Supabase Auth that nobody receives; keep it at 10, because its endpoint is public and does not count tries by code.
-- Session limits: `8h` and `30m` for financial or health data, `12h` and `1h` for internal tools, `24h` and `8h` for consumer products.
+- Session limits need the Supabase Pro plan; on the free plan leave them out. `8h` and `30m` for financial or health data, `12h` and `1h` for internal tools, `24h` and `8h` for consumer products.
 - Closed sign-up: set `enable_signup = false` only in `[remotes.production.auth]`. In `[remotes.production.auth.email]` it also turns off password login for everyone. With sign-up closed, an invited person without an account cannot accept: create each account, the first admin included, in the Supabase dashboard. With it open, a stranger can register but sees no organization except their own.
 
 ### What is not in the migrations

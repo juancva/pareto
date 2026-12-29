@@ -71,6 +71,7 @@ export default defineConfig({
   env: { browser: true, builtin: true, node: true },
   settings: { next: { rootDir: "apps/*/" }, react: { version: "19" } },
   ignorePatterns: [
+    "**/skills/shadcn/",
     "**/out/",
     "**/build/",
     "**/coverage/",

@@ -194,7 +194,6 @@ else printf "PUBLISHABLE_KEY=a\\nSECRET_KEY=b\\n"; fi`,
       setupWorktree(
         configWith(checkoutConfig, FORK).replace('project_id = "pareto"', commented("pareto")),
       );
-      stub("supabase", "");
       devStart(2);
       expect(read(CONFIG)).toContain(`\n${commented("pareto-2")}\n`);
     });
@@ -360,7 +359,6 @@ describe("dev-start.sh when several checkouts start", () => {
     const slot = slotOf(removed);
     git("worktree", "remove", "--force", removed);
     stub("docker", `[ "$1 $2" = "volume ls" ] && echo supabase_db_pareto-${slot}`);
-    stub("supabase", "");
 
     devStart(undefined, worktree);
     expect(slotOf(worktree)).toBeGreaterThan(0);
@@ -385,7 +383,6 @@ describe("dev-start.sh when several checkouts start", () => {
       `[ -f "${started}" ] || exit 1
 case "$*" in "volume ls "*) echo supabase_db_pareto-${slot} ;; esac`,
     );
-    stub("supabase", "");
 
     devStart(undefined, worktree);
     expect(slotOf(worktree)).toBeGreaterThan(0);
@@ -397,7 +394,7 @@ case "$*" in "volume ls "*) echo supabase_db_pareto-${slot} ;; esac`,
     const names = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((slot) => `supabase_db_pareto-${slot}`);
     stub("docker", `[ "$1 $2" = "volume ls" ] && printf '%s\\n' ${names.join(" ")}`);
     expect(() => devStart(undefined, addWorktree("tenth"))).toThrow(
-      /already removed.*deletes its data.*supabase stop --no-backup --project-id pareto-N/,
+      /already removed.*deletes its data.*pnpm supabase stop --no-backup --project-id pareto-N/,
     );
   });
 
@@ -416,9 +413,10 @@ case "$*" in "volume ls "*) echo supabase_db_pareto-${slot} ;; esac`,
   it("does not restart its own database when it runs at the top of a long list", () => {
     setup(config);
     stub("docker", `[ "$1" = ps ] && ${listLongerThanAPipe(["supabase_db_pareto"])}`);
-    stub("supabase", `echo "$*" >> "${join(sandbox, "supabase-calls")}"`);
+    const calls = join(sandbox, "pnpm-calls");
+    stub("pnpm", `echo "$*" >> "${calls}"; printf "PUBLISHABLE_KEY=a\\nSECRET_KEY=b\\n"`);
     expect(devStart()).toContain("OK - running");
-    expect(existsSync(join(sandbox, "supabase-calls"))).toBe(false);
+    expect(readFileSync(calls, "utf8")).not.toMatch(/supabase:start|supabase stop/);
   });
 
   const withProjectId = (id: string) => config.replace(/^project_id = .*/m, `project_id = "${id}"`);
