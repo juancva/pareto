@@ -108,7 +108,10 @@ describe.each(["E2E", "SUPABASE_INTEGRATION"])("with %s on", (flag) => {
   it("gives Supabase the secret of the email hook, without which it shows no keys", () => {
     const file = join(clone, "supabase/functions/.env");
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, 'SEND_EMAIL_HOOK_SECRET="from the file"\n');
+    writeFileSync(
+      file,
+      'SEND_EMAIL_HOOK_SECRET="from the file"\nRESEND_FROM_EMAIL=E2E <noreply@example.test>\n',
+    );
     answerOfSupabase(
       `[ "$SEND_EMAIL_HOOK_SECRET" = "from the file" ] && printf 'PUBLISHABLE_KEY="public"\\nSECRET_KEY="secret"\\n'`,
     );

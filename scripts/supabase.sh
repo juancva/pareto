@@ -7,10 +7,8 @@ CLI_VERSION="$(sed -n "s/^  SUPABASE_CLI: [\"']\(.*\)[\"']$/\1/p" "$ROOT/.github
 
 FUNCTIONS_ENV="$ROOT/supabase/functions/.env"
 if [ -f "$FUNCTIONS_ENV" ]; then
-  set -a
-  # shellcheck disable=SC1090
-  source "$FUNCTIONS_ENV"
-  set +a
+  SEND_EMAIL_HOOK_SECRET="$(sed -nE 's/^SEND_EMAIL_HOOK_SECRET="?([^"]*)"?$/\1/p' "$FUNCTIONS_ENV" | tail -1)"
+  export SEND_EMAIL_HOOK_SECRET
 fi
 
 exec npx --yes --loglevel=error "supabase@$CLI_VERSION" "$@"
