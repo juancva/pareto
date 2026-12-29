@@ -94,6 +94,25 @@ describe.skipIf(!RUN)("The page of an organization (E2E)", () => {
   );
 
   it(
+    "arrives from the server already drawn, with the organization in the sidebar",
+    async () => {
+      await join(acme, person, "owner");
+      await openAcme();
+      await shows("main").toContain("Invite a person");
+      const drawnByServer = await evalJs(`fetch(location.href)
+        .then((reply) => reply.text())
+        .then((html) => new DOMParser().parseFromString(html, "text/html"))
+        .then((page) => {
+          page.querySelectorAll("script").forEach((script) => script.remove());
+          return page.body.textContent;
+        })`);
+      expect(drawnByServer).toContain("Invite a person");
+      expect(drawnByServer).toContain("AcmeOwner");
+    },
+    E2E_TEST_TIMEOUT_MS,
+  );
+
+  it(
     "follows a role and a name that someone else changes, without a reload",
     async () => {
       await join(acme, colleague, "owner");

@@ -4,9 +4,11 @@ import {
   close,
   evalJs,
   open,
+  readDocumentCookie,
   setCookie,
   waitForUrlContains,
 } from "./auth/helpers/agent-browser";
+import { LAST_ORGANIZATION_COOKIE } from "@/lib/organizations/last-visited";
 import { provisionOAuthFixture, type FixtureHandle } from "./auth/fixtures/oauth-session";
 import { createOrganization, publicIdOf, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
@@ -59,6 +61,11 @@ describe.skipIf(!RUN)("The organization in the address (E2E)", () => {
       })
       .toBe(title);
 
+  const remembersTheVisit = (publicId: string) =>
+    expect
+      .poll(() => readDocumentCookie(), { timeout: 20_000, interval: 300 })
+      .toContain(`${LAST_ORGANIZATION_COOKIE}=${publicId}`);
+
   it(
     "opens the link of an organization and returns to the last visit",
     async () => {
@@ -69,6 +76,7 @@ describe.skipIf(!RUN)("The organization in the address (E2E)", () => {
       await setMembership(admin, shared, person.userId, "member");
       await open(`${APP_URL}/portal/o/${sharedPublicId}`);
       await seesTitle("Dashboard");
+      await remembersTheVisit(sharedPublicId);
       await open(`${APP_URL}/portal`);
       expect(await waitForUrlContains("/portal/o/", 20_000)).toBe(`/portal/o/${sharedPublicId}`);
       await seesTitle("Dashboard");
@@ -118,6 +126,7 @@ describe.skipIf(!RUN)("The organization in the address (E2E)", () => {
       await showsOrganization("Shared");
       await evalJs("location.reload()");
       await showsOrganization("Shared");
+      await remembersTheVisit(sharedPublicId);
       await open(`${APP_URL}/portal`);
       expect(await waitForUrlContains("/portal/o/", 20_000)).toBe(`/portal/o/${sharedPublicId}`);
 

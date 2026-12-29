@@ -42,6 +42,8 @@ Keys live beside their factory, in `packages/hooks/src/queries/<entity>.ts`, as 
 
 Copy `apps/web/app/(app)/admin/users/page.tsx`: it prefetches with the factory and wraps the table in `HydrationBoundary`. Do not pass rows as `initialData` or cast them in the page: the mapping of the factory is lost and a renamed field becomes `undefined` in silence.
 
+**Prefetch in the outermost layout whose components use the read.** `apps/web/app/(app)/layout.tsx` loads the organizations because the sidebar reads them before the page does. Prefetched only further in, the server draws the page empty and React reports a hydration error: `HydrationBoundary` leaves a query that already exists for an effect, and effects do not run on the server.
+
 **The page and the client component must read the same URL params**, or their keys differ and the prefetch is wasted. Put the nuqs parsers and a `toXParams(state)` mapper in `search-params.ts` next to the page, with no `"use client"`. The server reads it with `createLoader` and the client with `useQueryStates`. Both pass the result of `toXParams` to the factory.
 
 ## Cache freshness
