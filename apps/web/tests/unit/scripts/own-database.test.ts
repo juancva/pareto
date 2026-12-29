@@ -69,6 +69,7 @@ beforeEach(() => {
     "scripts/email-mode.sh",
     "scripts/gen-types.sh",
     "scripts/local-ports.sh",
+    "scripts/supabase.sh",
     ".github/workflows/web-ci.yml",
   ]) {
     cpSync(join(REPO_ROOT, file), join(clone, file));
@@ -203,11 +204,11 @@ describe.each([
 
     giveSlot(worktree);
     expect(() => runIn(worktree)).toThrow();
-    expect(readFileSync(calls, "utf8")).toMatch(/^(supabase|npx) /);
+    expect(readFileSync(calls, "utf8")).toMatch(/^npx .*supabase@\d+\.\d+\.\d+ /);
   });
 
   it("reaches Supabase from the main checkout", () => {
     expect(() => runIn(clone)).toThrow();
-    expect(readFileSync(calls, "utf8")).toMatch(/^(supabase|npx) /);
+    expect(readFileSync(calls, "utf8")).toMatch(/^npx .*supabase@\d+\.\d+\.\d+ /);
   });
 });

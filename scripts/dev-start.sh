@@ -142,7 +142,7 @@ detect_worktree_slot() {
   done
 
   echo -e "${RED}All Supabase local slots 1-9 are occupied or pinned.${NC}" >&2
-  echo -e "${YELLOW}For a worktree already removed, this frees its slot and deletes its data: supabase stop --no-backup --project-id $(config_project_id "$CONFIG")-N${NC}" >&2
+  echo -e "${YELLOW}For a worktree already removed, this frees its slot and deletes its data: pnpm supabase stop --no-backup --project-id $(config_project_id "$CONFIG")-N${NC}" >&2
   echo -e "${YELLOW}Or force one with: SUPABASE_WORKTREE_SLOT=N pnpm dev:start${NC}" >&2
   exit 1
 }
@@ -335,7 +335,7 @@ if grep -qxF "supabase_db_${PROJECT_NAME}" <<< "$RUNNING_CONTAINERS"; then
   echo -e "${GREEN}OK - running${NC}"
 else
   echo -e "${YELLOW}starting...${NC}"
-  supabase stop --project-id "$PROJECT_NAME" > /dev/null 2>&1 || true
+  pnpm supabase stop --project-id "$PROJECT_NAME" > /dev/null 2>&1 || true
   sleep 2
   if lsof -ti:"${API_PORT}" -sTCP:LISTEN >/dev/null 2>&1; then
     echo -e "    ${RED}FAIL - port ${API_PORT} (Supabase API) is already in use by another process or project.${NC}" >&2
@@ -359,7 +359,7 @@ for i in $(seq 1 10); do
   fi
   if [ "$i" = "10" ]; then
     echo -e "${YELLOW}timeout (last=${code}): auth emails may fail on first send${NC}"
-    echo -e "    ${YELLOW}If this persists, run: supabase functions serve send-email-hook${NC}"
+    echo -e "    ${YELLOW}If this persists, run: pnpm supabase functions serve send-email-hook${NC}"
   fi
   sleep 1
 done

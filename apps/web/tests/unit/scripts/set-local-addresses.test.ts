@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -15,7 +15,7 @@ import {
 import { setLocalAddresses } from "../../utils/set-local-addresses";
 
 const CONFIG = "supabase/config.toml";
-const SCRIPT = "scripts/local-ports.sh";
+const COPIED = ["scripts/local-ports.sh", "scripts/supabase.sh", ".github/workflows/web-ci.yml"];
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -27,7 +27,7 @@ beforeAll(() => {
   sandbox = mkdtempSync(join(tmpdir(), "set-local-addresses-"));
   clone = join(sandbox, "clone");
   worktree = join(sandbox, "worktree");
-  cpSync(join(REPO_ROOT, SCRIPT), join(clone, SCRIPT));
+  for (const file of COPIED) cpSync(join(REPO_ROOT, file), join(clone, file));
   mkdirSync(join(clone, "supabase"));
   writeFileSync(join(clone, CONFIG), configWith(readCheckout(CONFIG), TEMPLATE_PORTS));
   const git = (...args: string[]) =>
@@ -42,7 +42,7 @@ beforeAll(() => {
 });
 const answerOfSupabase = (script: string) => {
   mkdirSync(join(sandbox, "bin"), { recursive: true });
-  writeFileSync(join(sandbox, "bin/supabase"), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+  writeFileSync(join(sandbox, "bin/npx"), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
 };
 beforeEach(() => {
   answerOfSupabase(`printf 'PUBLISHABLE_KEY="public"\\nSECRET_KEY="secret"\\n'`);
@@ -103,6 +103,19 @@ describe.each(["E2E", "SUPABASE_INTEGRATION"])("with %s on", (flag) => {
     setLocalAddresses(env, clone);
     expect(env).toMatchObject(keys);
     expect(() => setLocalAddresses(env, clone)).not.toThrow();
+  });
+
+  it("gives Supabase the secret of the email hook, without which it shows no keys", () => {
+    const file = join(clone, "supabase/functions/.env");
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, 'SEND_EMAIL_HOOK_SECRET="from the file"\n');
+    answerOfSupabase(
+      `[ "$SEND_EMAIL_HOOK_SECRET" = "from the file" ] && printf 'PUBLISHABLE_KEY="public"\\nSECRET_KEY="secret"\\n'`,
+    );
+    const env = { [flag]: "1" };
+    setLocalAddresses(env, clone);
+    rmSync(file);
+    expect(env).toMatchObject(keys);
   });
 
   it.each(Object.keys(keys))("refuses the %s of another project, and shows no key", (name) => {

@@ -1,6 +1,6 @@
 # Local setup
 
-Needs the Node version of `.nvmrc` (22.18 and 26 work too), pnpm (`corepack enable`; from Node 25 run `npm install -g corepack` first), Docker running, the Supabase CLI (version 3 to deploy), `jq` for `pnpm test`, and Deno for `pnpm test:functions`, in the version that `DENO` names in `web-ci.yml`.
+Needs the Node version of `.nvmrc` (22.18 and 26 work too), pnpm (`corepack enable`; from Node 25 run `npm install -g corepack` first), Docker running, the Supabase CLI 3 (only to deploy), `jq` for `pnpm test`, and Deno for `pnpm test:functions`, in the version that `DENO` names in `web-ci.yml`.
 
 ```bash
 pnpm install
@@ -36,6 +36,8 @@ pnpm supabase:reset             # erases local data, runs everything and the see
 
 How to write one: [../standards/database.md](../standards/database.md).
 
+`pnpm supabase <command>` and every script above run the CLI version that `SUPABASE_CLI` names in `web-ci.yml`, whatever version the machine has: an older one ignores settings of `supabase/config.toml` without a warning.
+
 ## Several worktrees at once
 
 Each git worktree gets its own Supabase, data and ports. Memory allows about three or four at once. `dev:start` picks a free slot from 1 to 9 and adds ten times the slot to the Supabase ports and the slot to the app port; the main checkout is always slot 0. In a worktree, choose one with `SUPABASE_WORKTREE_SLOT=N pnpm dev:start`.
@@ -53,7 +55,7 @@ git checkout supabase/config.toml
 
 Before you remove a worktree, look at the first line of its `supabase/config.toml`:
 
-- **With the marker:** run `supabase stop --no-backup --project-id <project_id>`, with the `project_id` of that file, which ends in `-N`. It deletes the local data of that worktree.
+- **With the marker:** run `pnpm supabase stop --no-backup --project-id <project_id>`, with the `project_id` of that file, which ends in `-N`. It deletes the local data of that worktree.
 - **Without it:** run nothing, because the worktree has no database of its own. If you just undid the change, start it on its slot again and follow the first case.
 
 ## When something does not start

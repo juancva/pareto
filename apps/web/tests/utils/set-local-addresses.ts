@@ -25,7 +25,7 @@ function assertOwnAddress(name: string, inherited: string, own: string): void {
 
 function setLocalKeys(env: Env, checkout: string): void {
   if (env.GITHUB_ACTIONS === "true" && Object.keys(KEYS).every((name) => env[name])) return;
-  const status = spawnSync("supabase", ["status", "-o", "env"], {
+  const status = spawnSync("bash", ["scripts/supabase.sh", "status", "-o", "env"], {
     cwd: checkout,
     encoding: "utf8",
   });
