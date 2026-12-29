@@ -77,3 +77,7 @@ export const ENTITY_TYPE_OPTIONS = [
   { value: ENTITY_TYPES.ORGANIZATION, label: "Organization" },
   { value: ENTITY_TYPES.AUTH, label: "Auth" },
 ] as const;
+
+export function entityTypeLabel(entityType: string): string {
+  return ENTITY_TYPE_OPTIONS.find(({ value }) => value === entityType)?.label ?? entityType;
+}

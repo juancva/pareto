@@ -40,12 +40,6 @@ export interface RateLimitResult {
   resetAt: number;
 }
 
-export function rateLimitKeyFromRequest(req: Request, endpoint?: string): string | null {
-  const ip = req.headers.get("cf-connecting-ip")?.trim();
-  if (!ip) return null;
-  return endpoint ? `${ip}:${endpoint}` : ip;
-}
-
 export function checkRateLimit(key: string, config: RateLimitConfig): RateLimitResult {
   if (config.windowSeconds <= 0 || config.maxRequests <= 0) {
     return { allowed: true, remaining: 0, resetAt: Date.now() };

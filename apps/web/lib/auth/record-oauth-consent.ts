@@ -21,8 +21,8 @@ async function notAcceptedYet(
   const pending: LegalDocument[] = [];
   for (const document of documents) {
     const { data: isAccepted, error } = await supabase.rpc("check_user_consent", {
-      p_document_type: document.documentType,
-      p_document_version: document.documentVersion,
+      p_slug: document.slug,
+      p_version: document.version,
     });
     if (error) throw error;
     if (!isAccepted) pending.push(document);

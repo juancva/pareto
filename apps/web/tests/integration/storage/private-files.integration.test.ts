@@ -98,7 +98,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     expect((await service.storage.from("files").exists(path)).data).toBe(false);
   });
 
-  it("does not confirm a file until storage holds what was announced", async () => {
+  it("neither confirms nor hands over a file until storage holds what was announced", async () => {
     const incomplete = { status: 409, code: "upload_incomplete" };
     const missing = await call("storage-create-upload-url", UPLOAD);
     expect(await call("storage-confirm-file", { fileId: missing.data.fileId })).toEqual(incomplete);
@@ -107,6 +107,8 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     pathsToRemove.push(other.data.path);
     await putObject(other.data, `${CONTENT} and more`);
     expect(await call("storage-confirm-file", { fileId: other.data.fileId })).toEqual(incomplete);
+    const read = await owner.storage.from("files").download(other.data.path);
+    expect(read.error).not.toBeNull();
   });
 
   it("confirms a file once when two confirmations arrive at once", async () => {
@@ -328,6 +330,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     const { fileId, path } = created.data;
     pathsToRemove.push(path);
     await putObject(created.data, CONTENT);
+    expect(await call("storage-confirm-file", { fileId })).toMatchObject({ status: 200 });
     const download = () => owner.storage.from("files").download(path);
     expect((await download()).error).toBeNull();
 
@@ -345,6 +348,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
     const { fileId, path } = created.data;
     pathsToRemove.push(path);
     await putObject(created.data, CONTENT);
+    expect(await call("storage-confirm-file", { fileId })).toMatchObject({ status: 200 });
     const readable = async () => ({
       rows: (await owner.from("user_files").select("id").eq("id", fileId)).data?.length,
       object: (await owner.storage.from("files").download(path)).data !== null,

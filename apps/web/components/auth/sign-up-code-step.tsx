@@ -87,7 +87,7 @@ export function SignUpCodeStep({
 
 function useNewCode(email: string, form: UseFormReturn<SignUpCodeValues>) {
   const { humanCheck, asHuman } = useHumanCheck();
-  const cooldown = useCooldown(RESEND_COOLDOWN_SECONDS, RESEND_COOLDOWN_SECONDS);
+  const cooldown = useCooldown(RESEND_COOLDOWN_SECONDS);
   const [isSending, setIsSending] = useState(false);
   const [wasSent, setWasSent] = useState(false);
 

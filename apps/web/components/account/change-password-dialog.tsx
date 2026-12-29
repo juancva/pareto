@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { useEffect, type ReactNode } from "react";
+import { useForm, type UseFormReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createClient } from "@repo/db";
 import { errorText, toAppError, type AppErrorCode } from "@repo/db/errors";
@@ -12,6 +12,7 @@ import {
 import { confirmCurrentPassword } from "@/lib/auth/confirm-current-password";
 import { useHumanCheck, type SendAsHuman } from "@/lib/auth/use-human-check";
 import { reportFailure, reportHiddenFailure } from "@/lib/errors/report-failure";
+import { keepFocusOnPress } from "@/lib/keep-focus-on-press";
 import { toast } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -104,41 +105,60 @@ export function ChangePasswordDialog({ email, open, onOpenChange }: ChangePasswo
           <DialogDescription>Enter your current password and choose a new one.</DialogDescription>
         </DialogHeader>
 
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6" noValidate>
-            <AuthFormError form={form} />
-            <CurrentPasswordField
-              control={form.control}
-              name="currentPassword"
-              description="Just confirming it’s you before we change your password."
-              autoFocus
-            />
-
-            <Separator />
-
-            <div className="flex flex-col gap-4">
-              <PasswordFieldGroup control={form.control} name="password" required />
-              <ConfirmPasswordField
-                control={form.control}
-                name="confirmPassword"
-                label="Confirm new password"
-              />
-            </div>
-
-            {humanCheck}
-            <DialogFooter>
-              <DialogClose asChild>
-                <Button type="button" variant="outline">
-                  Cancel
-                </Button>
-              </DialogClose>
-              <Button type="submit" disabled={form.formState.isSubmitting}>
-                {form.formState.isSubmitting ? "Updating..." : "Update password"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </Form>
+        <NewPasswordForm form={form} humanCheck={humanCheck} onSubmit={onSubmit} />
       </DialogContent>
     </Dialog>
+  );
+}
+
+function NewPasswordForm({
+  form,
+  humanCheck,
+  onSubmit,
+}: {
+  form: UseFormReturn<ChangePasswordWithCurrentValues>;
+  humanCheck: ReactNode;
+  onSubmit: (values: ChangePasswordWithCurrentValues) => Promise<void>;
+}) {
+  return (
+    <Form {...form}>
+      <form
+        onSubmit={form.handleSubmit(onSubmit)}
+        onMouseDown={keepFocusOnPress}
+        className="flex flex-col gap-6"
+        noValidate
+      >
+        <AuthFormError form={form} />
+        <CurrentPasswordField
+          control={form.control}
+          name="currentPassword"
+          description="Just confirming it’s you before we change your password."
+          autoFocus
+        />
+
+        <Separator />
+
+        <div className="flex flex-col gap-4">
+          <PasswordFieldGroup control={form.control} name="password" required />
+          <ConfirmPasswordField
+            control={form.control}
+            name="confirmPassword"
+            label="Confirm new password"
+          />
+        </div>
+
+        {humanCheck}
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button type="button" variant="outline">
+              Cancel
+            </Button>
+          </DialogClose>
+          <Button type="submit" disabled={form.formState.isSubmitting}>
+            {form.formState.isSubmitting ? "Updating..." : "Update password"}
+          </Button>
+        </DialogFooter>
+      </form>
+    </Form>
   );
 }

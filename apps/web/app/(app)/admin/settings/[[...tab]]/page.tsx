@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const title = isAdminSettingsTab(tab)
     ? `Settings – ${ADMIN_SETTINGS_TAB_LABELS[tab]}`
     : "Settings";
-  return { title, description: DESCRIPTION, openGraph: { title, description: DESCRIPTION } };
+  return { title, description: DESCRIPTION };
 }
 
 export default async function AdminSettingsPage({ params }: PageProps) {

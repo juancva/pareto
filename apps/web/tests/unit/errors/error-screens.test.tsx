@@ -6,6 +6,7 @@ const { mockReportError } = vi.hoisted(() => ({ mockReportError: vi.fn() }));
 vi.mock("@/lib/observability", () => ({ reportError: mockReportError }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
 
+import { ERROR_TEXT } from "@repo/db/errors";
 import AppErrorScreen from "@/app/error";
 import AuthErrorPage from "@/app/(auth)/error/page";
 
@@ -63,6 +64,10 @@ describe("auth error page", () => {
 
   it.each([
     [{ reason: "oauth-failed" }, "Authentication failed"],
+    [{ reason: "signup_disabled" }, ERROR_TEXT.sign_up_closed],
+    [{ reason: "otp-failed" }, ERROR_TEXT.link_expired],
+    [{ reason: "rate-limited" }, ERROR_TEXT.rate_limited],
+    [{ reason: "unavailable" }, ERROR_TEXT.unavailable],
     [{ error_code: "otp_expired", error: "access_denied" }, "has expired"],
     [{ reason: "constructor" }, "Something went wrong"],
     [{ reason: RAW }, "Something went wrong"],

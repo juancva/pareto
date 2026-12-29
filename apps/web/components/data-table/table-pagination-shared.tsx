@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/select";
 import { PAGE_SIZE_OPTIONS } from "@/lib/data-table/page-size";
 
-export const TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS =
+const TABLE_PAGINATION_PREV_NEXT_TOUCH_CLASS =
   "box-border min-h-11 min-w-28 shrink-0 justify-center lg:h-9 lg:min-h-9 lg:w-auto lg:min-w-0 lg:justify-start [&_span]:block";
 
 export function TablePaginationSummaryText({ children }: { children: ReactNode }) {
@@ -37,18 +37,14 @@ function formatPageNumber(page: number): string {
   return page >= 1000 ? formatNumber(page) : String(page);
 }
 
-export function TablePaginationOffsetPageItems({
+function TablePaginationOffsetPageItems({
   pageItems,
   pageIndex,
   onGoToPage,
-  canActivatePageIndex,
-  getPageLinkAriaLabel,
 }: {
   pageItems: Array<number | "ellipsis">;
   pageIndex: number;
   onGoToPage: (index: number) => void;
-  canActivatePageIndex?: (targetIndex: number) => boolean;
-  getPageLinkAriaLabel?: (pageIndexZeroBased: number) => string;
 }) {
   return pageItems.map((item, i) => (
     <PaginationItem
@@ -60,19 +56,14 @@ export function TablePaginationOffsetPageItems({
       ) : (
         <PaginationLinkButton
           isActive={item === pageIndex}
-          disabled={
-            item !== pageIndex && canActivatePageIndex !== undefined && !canActivatePageIndex(item)
-          }
           size="default"
           className={cn(
             "h-9 min-w-9 px-2",
             item === 0 && item !== pageIndex && "text-muted-foreground",
           )}
-          aria-label={getPageLinkAriaLabel?.(item) ?? `Go to page ${item + 1}`}
+          aria-label={`Go to page ${item + 1}`}
           onClick={() => {
-            if (item === pageIndex) return;
-            if (canActivatePageIndex !== undefined && !canActivatePageIndex(item)) return;
-            onGoToPage(item);
+            if (item !== pageIndex) onGoToPage(item);
           }}
         >
           {formatPageNumber(item + 1)}
@@ -82,7 +73,7 @@ export function TablePaginationOffsetPageItems({
   ));
 }
 
-function scrollToTop() {
+export function scrollToTop() {
   const mainContent = document.getElementById("main-content");
   if (mainContent) {
     mainContent.scrollTo({ top: 0, behavior: "smooth" });
@@ -99,8 +90,6 @@ export function TablePaginationNumberedRail({
   canNext,
   onPrevious,
   onNext,
-  canActivatePageIndex,
-  getPageLinkAriaLabel,
 }: {
   pageItems: Array<number | "ellipsis">;
   pageIndex: number;
@@ -109,8 +98,6 @@ export function TablePaginationNumberedRail({
   canNext: boolean;
   onPrevious: () => void;
   onNext: () => void;
-  canActivatePageIndex?: (targetIndex: number) => boolean;
-  getPageLinkAriaLabel?: (pageIndexZeroBased: number) => string;
 }) {
   return (
     <PaginationContent className="w-full max-w-none flex-nowrap justify-between gap-1 lg:w-auto lg:justify-end">
@@ -131,8 +118,6 @@ export function TablePaginationNumberedRail({
           onGoToPage(idx);
           scrollToTop();
         }}
-        canActivatePageIndex={canActivatePageIndex}
-        getPageLinkAriaLabel={getPageLinkAriaLabel}
       />
       <PaginationItem className="list-none">
         <PaginationNextButton

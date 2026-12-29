@@ -468,7 +468,7 @@ const APP_CASES: ViewerCase[] = [
     steps: [
       {
         as: "admin",
-        do: `select public.upsert_app_setting('viewer_private', '"b"', p_expected_updated_at => now())`,
+        do: `select public.update_app_setting('viewer_private', '"b"', now())`,
         hears: { app_settings: ADMINS, audit_logs: ADMINS },
       },
       {
@@ -493,7 +493,7 @@ const APP_CASES: ViewerCase[] = [
     steps: [
       {
         as: "service",
-        do: `insert into public.app_settings (key, value) values ('email_viewer_new', 'true')`,
+        do: `insert into public.app_settings (key, value, value_type) values ('email_viewer_new', 'true', 'boolean')`,
         hears: { app_settings: ADMINS },
       },
       {

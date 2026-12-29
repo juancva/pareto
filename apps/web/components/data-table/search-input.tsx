@@ -10,29 +10,20 @@ interface SearchInputProps {
   onChange: (value: string) => void;
   placeholder?: string;
   "aria-label"?: string;
-  defaultValue?: string;
   className?: string;
 }
 
 const MIN_LENGTH = 3;
 
-function useDebouncedSearch(onChange: SearchInputProps["onChange"], defaultValue: string) {
-  const [value, setValue] = useState(defaultValue);
-  const inputRef = useRef<HTMLInputElement>(null);
+function useDebouncedSearch(onChange: SearchInputProps["onChange"]) {
+  const [value, setValue] = useState("");
   const onChangeRef = useRef(onChange);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const lastFiredRef = useRef(defaultValue);
+  const lastFiredRef = useRef("");
 
   useEffect(() => {
     onChangeRef.current = onChange;
   });
-
-  useEffect(() => {
-    lastFiredRef.current = defaultValue;
-    if (document.activeElement !== inputRef.current) {
-      setValue(defaultValue);
-    }
-  }, [defaultValue]);
 
   const fire = useCallback((search: string) => {
     onChangeRef.current(search);
@@ -56,17 +47,16 @@ function useDebouncedSearch(onChange: SearchInputProps["onChange"], defaultValue
     fire("");
   };
 
-  return { value, setValue, clear, inputRef };
+  return { value, setValue, clear };
 }
 
 export function SearchInput({
   onChange,
   placeholder = "Search...",
   "aria-label": ariaLabel = "Search",
-  defaultValue = "",
   className,
 }: SearchInputProps) {
-  const { value, setValue, clear, inputRef } = useDebouncedSearch(onChange, defaultValue);
+  const { value, setValue, clear } = useDebouncedSearch(onChange);
   const hintId = useId();
   const showHint = value.length > 0 && value.length < MIN_LENGTH;
 
@@ -75,7 +65,6 @@ export function SearchInput({
       <div className="relative">
         <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
         <Input
-          ref={inputRef}
           placeholder={placeholder}
           value={value}
           onChange={(e) => setValue(e.target.value)}

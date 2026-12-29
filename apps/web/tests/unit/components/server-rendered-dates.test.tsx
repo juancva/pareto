@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 import { renderToString } from "react-dom/server";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { AuditLogEntry } from "@repo/hooks";
+import type { AuditLogEntry, AuditLogParams } from "@repo/hooks";
 import { columns } from "@/app/(app)/admin/audit-logs/columns";
 import { columns as userColumns } from "@/app/(app)/admin/users/columns";
 import { AuditLogDetailSheet } from "@/components/admin/audit-log/detail-sheet";
@@ -25,18 +25,25 @@ function dateRangeFilter(): ReactElement {
   const ignore = () => undefined;
   return (
     <AuditLogFilters
-      filters={{
-        search: null,
-        action: null,
-        "entity-type": null,
+      filterState={{
+        filters: {
+          action: null,
+          "entity-type": null,
+          "date-from": null,
+          "date-to": null,
+          "page-size": 10,
+        },
+        params: {} as AuditLogParams,
+        hasActiveFilters: false,
+        dateRange: { from: new Date(ALREADY_NEXT_DAY_IN_UTC) },
+        searchBoxKey: 0,
+        changeSearch: ignore,
+        changeAction: ignore,
+        changeEntityType: ignore,
+        changeDateRange: ignore,
+        changePageSize: ignore,
+        clearFilters: ignore,
       }}
-      hasActiveFilters={false}
-      dateRange={{ from: new Date(ALREADY_NEXT_DAY_IN_UTC) }}
-      onSearchChange={ignore}
-      onActionChange={ignore}
-      onEntityTypeChange={ignore}
-      onDateRangeChange={ignore}
-      onClearFilters={ignore}
     />
   );
 }

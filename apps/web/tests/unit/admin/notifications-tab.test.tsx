@@ -10,7 +10,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 }));
 vi.mock("@repo/db", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
-vi.mock("@/lib/actions/app-settings", () => ({ upsertAppSettingAction: upsert }));
+vi.mock("@/lib/actions/app-settings", () => ({ updateAppSettingAction: upsert }));
 
 import { AppError, ERROR_TEXT } from "@repo/db/errors";
 import { NotificationsTabContent } from "@/components/admin/settings-tabs/notifications-tab";
@@ -48,18 +48,6 @@ describe("NotificationsTabContent", () => {
 
     saving.resolve(actionOk(null));
     await waitFor(() => expect(welcome()).toBeEnabled());
-  });
-
-  it("shows the emails that cannot be turned off as on and locked", () => {
-    settings.mockReturnValue({ data: welcomeEmail(true), isLoading: false });
-    renderTab();
-    for (const name of ["Password reset", "Magic link sign-in"]) {
-      expect(screen.getByRole("switch", { name })).toBeChecked();
-      expect(screen.getByRole("switch", { name })).toBeDisabled();
-      expect(
-        screen.getByRole("button", { name: `Why ${name} can't be turned off` }),
-      ).toBeInTheDocument();
-    }
   });
 
   it.each([

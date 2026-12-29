@@ -1,8 +1,10 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { publicIdOf } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { commitOnceSomeoneWaits, isHoldingItsLocks } from "@/tests/utils/run-sql";
 import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -171,6 +173,47 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
       entity_type: "user",
       after_data: { is_active: true },
     });
+  });
+
+  it.each(["deactivate_user", "reactivate_user"])(
+    "%s by two admins at once changes the person once and leaves one audit row",
+    async (name) => {
+      const { data: person, error: created } = await service.auth.admin.createUser({
+        email: `c6-raced-${name}-${runTag}@example.com`,
+        email_confirm: true,
+      });
+      if (created) throw created;
+      const id = person.user.id;
+      try {
+        if (name === "reactivate_user") {
+          expect((await adminA.rpc("deactivate_user", { p_user_id: id })).error).toBeNull();
+        }
+        const heldRow = commitOnceSomeoneWaits(
+          `select 1 from public.profiles where id = '${id}' for update`,
+          "select pg_sleep(0.5)",
+        );
+        await vi.waitUntil(isHoldingItsLocks, { timeout: 5_000 });
+        const results = await Promise.all(
+          [adminA, adminA].map((admin) => admin.rpc(name, { p_user_id: id })),
+        );
+        await heldRow;
+        expect(results.map(({ data }) => data?.status).sort()).toEqual(["no_change", "ok"]);
+
+        const { count } = await service
+          .from("audit_logs")
+          .select("id", { count: "exact", head: true })
+          .eq("action", name === "deactivate_user" ? "user.deactivated" : "user.reactivated")
+          .eq("entity_id", await publicIdOf(service, "profiles", id));
+        expect(count).toBe(1);
+      } finally {
+        await deleteTestUser(service, id);
+      }
+    },
+  );
+
+  it.each(["deactivate_user", "reactivate_user"])("%s says when nobody matches", async (name) => {
+    const { error } = await adminA.rpc(name, { p_user_id: randomUUID() });
+    expect(error?.code).toBe("P0002");
   });
 
   it("ends the sessions, pending links and pending codes for good, even after a reactivation", async () => {

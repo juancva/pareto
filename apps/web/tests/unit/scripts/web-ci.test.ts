@@ -155,7 +155,8 @@ describe("Web CI", () => {
             ["event", "branch"].every((name) => [null, run[name]].includes(asked(name))) &&
             [null, run.conclusion].includes(asked("status")),
         );
-        console.log(JSON.stringify({ workflow_runs }));
+        const page = workflow_runs.slice(0, Number(asked("per_page") ?? 30));
+        console.log(JSON.stringify({ total_count: workflow_runs.length, workflow_runs: page }));
       }
     `;
     const findProof = (runs: (typeof green)[]) => {
@@ -197,6 +198,10 @@ describe("Web CI", () => {
       ["it passed only on a second attempt", [{ ...green, run_attempt: 2 }]],
       ["it passed more than 72 hours ago", [{ ...green, hoursAgo: 73 }]],
       ["it passed on another branch", [{ ...green, branch: "feat/x" }]],
+      [
+        "an older one is out of the page of GitHub",
+        [...Array<typeof green>(100).fill(green), { ...green, conclusion: "failure" }],
+      ],
       ["it was started by hand", [{ ...green, event: "workflow_dispatch" }]],
     ])("runs everything when %s", (_case, runs) => {
       expect(findProof(runs)).toBe("run=");

@@ -25,6 +25,7 @@ COMMENT ON COLUMN public.profiles.welcomed_at IS 'When the welcome email was fir
 
 CREATE UNIQUE INDEX profiles_public_id_key ON public.profiles (public_id);
 CREATE INDEX idx_profiles_email ON public.profiles (email);
+CREATE INDEX idx_profiles_active_admins ON public.profiles (id) WHERE app_role = 'admin' AND is_active AND deleted_at IS NULL;
 CREATE INDEX idx_profiles_email_trgm ON public.profiles USING gin (public.immutable_unaccent(email) extensions.gin_trgm_ops);
 CREATE INDEX idx_profiles_first_name_trgm ON public.profiles USING gin (public.immutable_unaccent(first_name) extensions.gin_trgm_ops);
 CREATE INDEX idx_profiles_last_name_trgm ON public.profiles USING gin (public.immutable_unaccent(last_name) extensions.gin_trgm_ops);
@@ -140,15 +141,18 @@ BEGIN
 END;
 $$;
 
+CREATE FUNCTION public.active_admin_ids()
+RETURNS SETOF uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
+AS $$
+  SELECT id FROM public.profiles WHERE app_role = 'admin' AND is_active AND deleted_at IS NULL
+$$;
+
 CREATE FUNCTION public.is_active_admin(p_user_id uuid)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
-  SELECT EXISTS (
-    SELECT 1
-    FROM public.profiles
-    WHERE id = p_user_id AND app_role = 'admin' AND is_active AND deleted_at IS NULL
-  )
+  SELECT EXISTS (SELECT 1 FROM public.active_admin_ids() id WHERE id = p_user_id)
 $$;
 
 CREATE FUNCTION public.is_admin()
@@ -169,13 +173,6 @@ BEGIN
   END IF;
   RETURN public.get_my_actor_id();
 END;
-$$;
-
-CREATE FUNCTION public.active_admin_ids()
-RETURNS SETOF uuid
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
-AS $$
-  SELECT id FROM public.profiles WHERE app_role = 'admin' AND is_active AND deleted_at IS NULL
 $$;
 
 CREATE FUNCTION public.only_unlinks_deleted_users(p_old jsonb, p_new jsonb, p_columns text[])
@@ -280,6 +277,9 @@ BEGIN
   INSERT INTO public.profiles (id, email, created_by, updated_by)
   VALUES (NEW.id, NEW.email, NEW.id, NEW.id);
 
+  INSERT INTO identity_private.logins (issuer_key, subject, user_id)
+  VALUES ('supabase', NEW.id::text, NEW.id);
+
   RETURN NEW;
 
 EXCEPTION WHEN OTHERS THEN
@@ -287,28 +287,11 @@ EXCEPTION WHEN OTHERS THEN
   RAISE EXCEPTION 'Could not create the profile' USING ERRCODE = SQLSTATE;
 END;
 $$;
-COMMENT ON FUNCTION public.auto_create_profile() IS 'Creates the Profile of a new account. The Organization comes later, from open_my_organization() on the first visit, so a person who was invited does not get an extra one.';
+COMMENT ON FUNCTION public.auto_create_profile() IS 'Creates the Profile and the login of a new account. The Organization comes later, from open_my_organization() on the first visit, so a person who was invited does not get an extra one.';
 GRANT EXECUTE ON FUNCTION public.auto_create_profile() TO service_role;
 
 CREATE TRIGGER on_auth_user_created AFTER INSERT ON auth.users
   FOR EACH ROW EXECUTE FUNCTION public.auto_create_profile();
-
-CREATE FUNCTION identity_private.remember_signup()
-RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
-AS $$
-BEGIN
-  IF identity_private.user_for_supabase_subject(NEW.id) IS NOT NULL THEN
-    RETURN NEW;
-  END IF;
-  INSERT INTO identity_private.logins (issuer_key, subject, user_id)
-  VALUES ('supabase', NEW.id::text, NEW.id);
-  RETURN NEW;
-END;
-$$;
-
-CREATE TRIGGER on_auth_user_created_binding AFTER INSERT ON auth.users
-  FOR EACH ROW EXECUTE FUNCTION identity_private.remember_signup();
 
 CREATE FUNCTION identity_private.retire_supabase_login()
 RETURNS trigger
@@ -346,8 +329,14 @@ BEGIN
 END;
 $$;
 
-CREATE TRIGGER on_auth_user_email_changed AFTER UPDATE OF email ON auth.users
-  FOR EACH ROW WHEN (OLD.email IS DISTINCT FROM NEW.email AND NEW.email IS NOT NULL) EXECUTE FUNCTION public.sync_profile_email();
+CREATE TRIGGER on_auth_user_email_changed AFTER UPDATE OF email, email_confirmed_at ON auth.users
+  FOR EACH ROW WHEN (
+    NEW.email IS NOT NULL
+    AND (OLD.email IS DISTINCT FROM NEW.email OR (OLD.email_confirmed_at IS NULL AND NEW.email_confirmed_at IS NOT NULL))
+  ) EXECUTE FUNCTION public.sync_profile_email();
+CREATE TRIGGER on_auth_user_replaced_login AFTER INSERT ON auth.users
+  FOR EACH ROW WHEN (NEW.email IS NOT NULL AND NEW.email_confirmed_at IS NOT NULL) EXECUTE FUNCTION public.sync_profile_email();
+COMMENT ON FUNCTION public.sync_profile_email() IS 'Copies the address of the login to its Profile: when it changes, and when a login that replaced another becomes confirmed.';
 
 CREATE FUNCTION public.clear_unproved_password()
 RETURNS trigger

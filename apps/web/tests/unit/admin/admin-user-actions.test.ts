@@ -124,7 +124,7 @@ import {
   sendPasswordResetEmailAction,
 } from "@/lib/admin/server-actions";
 import { upsertLegalPageAction } from "@/lib/actions/admin/upsert-legal-page";
-import { upsertAppSettingAction } from "@/lib/actions/app-settings";
+import { updateAppSettingAction } from "@/lib/actions/app-settings";
 
 describe("generateRecoveryLinkAction", () => {
   describe("admin guard", () => {
@@ -630,7 +630,7 @@ it.each([
   ["sendPasswordResetEmailAction", sendPasswordResetEmailAction, "admin-users.send-password-reset"],
   ["changeUserEmailAction", changeUserEmailAction, "admin-users.change-email"],
   ["upsertLegalPageAction", upsertLegalPageAction, "legal-pages.upsert"],
-  ["upsertAppSettingAction", upsertAppSettingAction, "app-settings.upsert"],
+  ["updateAppSettingAction", updateAppSettingAction, "app-settings.update"],
 ])("%s checks the role before it reads the input", async (_name, action, attempted) => {
   mockRequireAdminAction.mockResolvedValue(FORBIDDEN_CTX);
   expect(await action({ email: "not-an-email" })).toEqual(FORBIDDEN_CTX);

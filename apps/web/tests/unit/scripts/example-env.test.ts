@@ -40,7 +40,6 @@ it("names every secret that the Edge Functions read, or a project deploys withou
     .map(([, name = ""]) => name);
 
   expect(names).toContain("ALLOWED_ORIGINS");
-  expect(
-    names.filter((name) => !setWithoutTheFile.test(name) && !example.includes(`${name}=`)),
-  ).toEqual([]);
+  const shown = new Set([...example.matchAll(/^(?:# )?(\w+)=\S*$/gm)].map(([, name]) => name));
+  expect(names.filter((name) => !setWithoutTheFile.test(name) && !shown.has(name))).toEqual([]);
 });

@@ -23,7 +23,6 @@ const ARIA_SORT = { asc: "ascending", desc: "descending" } as const;
 
 function responsiveHideClass<TData, TValue>(meta?: ColumnMeta<TData, TValue>) {
   if (meta?.hideBelowLg) return "hidden lg:table-cell";
-  if (meta?.hideBelowMd) return "hidden md:table-cell";
   if (meta?.hideBelowSm) return "hidden sm:table-cell";
   return undefined;
 }

@@ -1,9 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { orgRoleOf, ownOrganizationId, publicIdOf, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { commitOnceSomeoneWaits, isHoldingItsLocks } from "@/tests/utils/run-sql";
+import { commitOnceSomeoneWaits, isHoldingItsLocks, runSqlLocally } from "@/tests/utils/run-sql";
 import { changeAppRole, changeMemberRole, renameOrganization } from "@/tests/utils/versioned-edits";
 import { suiteAddress } from "../../utils/suite-address";
 
@@ -83,7 +83,6 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     ]);
 
     orgId = await ownOrganizationId(owner.client);
-    await setMembership(admin, orgId, member.userId, "member");
     memberPublicId = await publicIdOf(admin, "profiles", member.userId);
   });
 
@@ -93,6 +92,15 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
       [owner, member, otherOwner].map((user) => user?.userId),
     ),
   );
+
+  beforeEach(async () => {
+    await updateProfile(owner.userId, { app_role: "admin", is_active: true, deactivated_at: null });
+    await updateProfile(member.userId, { app_role: "standard" });
+    await updateProfile(otherOwner.userId, { app_role: "standard" });
+    await setMembership(admin, orgId, owner.userId, "owner");
+    await setMembership(admin, orgId, member.userId, "member");
+    await setMembership(admin, orgId, otherOwner.userId, "owner");
+  });
 
   it("records the caller, not the target, when an org role changes", async () => {
     const before = await auditCount();
@@ -115,8 +123,6 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
   });
 
   it("records the caller, not the target, when an app role changes", async () => {
-    await updateProfile(owner.userId, { app_role: "admin" });
-
     const before = await auditCount();
     const { error } = await changeAppRole(admin, owner.client, member.userId, "admin");
     expect(error).toBeNull();
@@ -130,7 +136,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
   });
 
   it("changes nothing when the user already has the role", async () => {
-    await updateProfile(owner.userId, { app_role: "admin" });
+    await updateProfile(member.userId, { app_role: "admin" });
     const before = await auditCount();
     const profile = () => admin.from("profiles").select("updated_at").eq("id", member.userId);
     const { data } = await profile();
@@ -141,8 +147,6 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
   });
 
   it("refuses the change of an admin who lost the role while waiting", async () => {
-    await updateProfile(owner.userId, { app_role: "admin" });
-    await updateProfile(otherOwner.userId, { app_role: "standard" });
     const demotion = commitOnceSomeoneWaits(`
       select 1 from public.profiles where id = '${otherOwner.userId}' for update;
       set local app.bypass_columns = 'app_role';
@@ -160,7 +164,6 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
   });
 
   it("cancels the links and codes sent to a user before they became an admin", async () => {
-    await updateProfile(owner.userId, { app_role: "admin" });
     const email = `role-other-owner-${RUN_ID}@example.com`;
     const newLink = async () => {
       const { data, error } = await admin.auth.admin.generateLink({ type: "recovery", email });
@@ -184,11 +187,9 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     const after = await newLink();
     const fresh = await visitor().verifyOtp({ type: "recovery", token_hash: after.hashed_token });
     expect(fresh.error).toBeNull();
-    await updateProfile(otherOwner.userId, { app_role: "standard" });
   });
 
   it("rejects an org admin demoting an owner, even when another owner exists", async () => {
-    await setMembership(admin, orgId, otherOwner.userId, "owner");
     await setMembership(admin, orgId, member.userId, "admin");
 
     const { error } = await changeMemberRole(admin, member.client, {
@@ -214,15 +215,15 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     const rename = (user: TestUser, name: string) =>
       renameOrganization(admin, user.client, orgId, name);
 
-    expect((await rename(otherOwner, "Renamed by member")).error?.code).toBe("42501");
+    expect((await rename(member, "Renamed by member")).error?.code).toBe("42501");
 
+    await setMembership(admin, orgId, member.userId, "admin");
     const allowed = await rename(member, "Renamed by admin");
     expect(allowed.error).toBeNull();
     expect(allowed.data).toMatchObject({ id: orgId, name: "Renamed by admin" });
   });
 
   it("rejects a deactivated org owner whose session is still valid", async () => {
-    await setMembership(admin, orgId, otherOwner.userId, "owner");
     await updateProfile(owner.userId, {
       is_active: false,
       deactivated_at: new Date().toISOString(),
@@ -231,10 +232,66 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     const { error } = await changeMemberRole(admin, owner.client, {
       organizationId: orgId,
       userId: member.userId,
-      newRole: "member",
+      newRole: "admin",
     });
     expect(error?.code).toBe("28000");
 
-    expect(await orgRole(member.userId)).toBe("admin");
+    expect(await orgRole(member.userId)).toBe("member");
+  });
+
+  describe("the first admin, made by who runs the database", () => {
+    const promote = (email: string) =>
+      runSqlLocally(`select identity_private.promote_to_admin('${email}')`);
+    const appRole = async (userId: string) => {
+      const { data } = await admin.from("profiles").select("app_role").eq("id", userId).single();
+      return data?.app_role;
+    };
+
+    it("promotes one confirmed login, cancels its pending link and leaves an audit row", async () => {
+      const email = `role-member-${RUN_ID}@example.com`;
+      const link = await admin.auth.admin.generateLink({ type: "recovery", email });
+      if (link.error) throw link.error;
+      const before = await auditCount();
+
+      expect(promote(` ${email.toUpperCase()} `)).toBe(member.userId);
+
+      expect(await appRole(member.userId)).toBe("admin");
+      expect(await auditCount()).toBe(before + 1);
+      expect(await latestAudit("user.role_changed")).toMatchObject({
+        user_id: null,
+        before_data: { app_role: "standard" },
+        after_data: { app_role: "admin" },
+      });
+      const opened = await createClient(SUPABASE_URL, PUBLISHABLE_KEY).auth.verifyOtp({
+        type: "recovery",
+        token_hash: link.data.properties.hashed_token,
+      });
+      expect(opened.error?.code).toBe("otp_expired");
+      expect(() => promote(email)).toThrow("query returned no rows");
+    });
+
+    it("never promotes an account left behind by a login that shares its address", async () => {
+      const email = `role-other-owner-${RUN_ID}@example.com`;
+      await updateProfile(member.userId, { email });
+      expect(promote(email)).toBe(otherOwner.userId);
+      expect(await appRole(member.userId)).toBe("standard");
+      await updateProfile(member.userId, { email: `role-member-${RUN_ID}@example.com` });
+    });
+
+    it("refuses an address that nobody confirmed", async () => {
+      const email = `role-unconfirmed-${RUN_ID}@example.com`;
+      const { data, error } = await admin.auth.admin.createUser({ email });
+      if (error) throw error;
+      expect(() => promote(email)).toThrow("query returned no rows");
+      await deleteTestColleagues(admin, [data.user.id]);
+    });
+
+    it("cannot be called by the server or by a browser", () => {
+      const callers = runSqlLocally(`
+        select role from unnest(array['anon', 'authenticated', 'service_role']) role
+        where has_function_privilege(role, 'identity_private.promote_to_admin(text)', 'execute')
+      `);
+      expect(callers).toBe("");
+    });
   });
 });

@@ -17,32 +17,32 @@ export function LoginToggle({ supportEmail, magicLinkEnabled, shownVersions }: L
   const [authMethod, setAuthMethod] = useState<AuthMethod>("password");
   const [email, setEmail] = useState("");
 
-  const switchTo = (method: AuthMethod) => (typedEmail: string) => {
+  if (!magicLinkEnabled && authMethod === "magic-link") setAuthMethod("password");
+
+  const switchToMagicLink = (typedEmail: string) => {
     setEmail(typedEmail);
-    setAuthMethod(method);
+    setAuthMethod("magic-link");
   };
 
-  const [prevMagicLinkEnabled, setPrevMagicLinkEnabled] = useState(magicLinkEnabled);
-  if (prevMagicLinkEnabled !== magicLinkEnabled) {
-    setPrevMagicLinkEnabled(magicLinkEnabled);
-    if (!magicLinkEnabled && authMethod === "magic-link") setAuthMethod("password");
-  }
-
-  if (authMethod === "magic-link" && magicLinkEnabled) {
+  if (authMethod === "magic-link") {
     return (
-      <Suspense fallback={<AuthFormSkeleton noCard />}>
-        <MagicLinkForm initialEmail={email} onSwitchToPassword={switchTo("password")} />
+      <Suspense fallback={<AuthFormSkeleton />}>
+        <MagicLinkForm
+          initialEmail={email}
+          onEmailChange={setEmail}
+          onSwitchToPassword={() => setAuthMethod("password")}
+        />
       </Suspense>
     );
   }
 
   return (
-    <Suspense fallback={<AuthFormSkeleton noCard />}>
+    <Suspense fallback={<AuthFormSkeleton />}>
       <LoginForm
         supportEmail={supportEmail}
         shownVersions={shownVersions}
         initialEmail={email}
-        onUseMagicLink={magicLinkEnabled ? switchTo("magic-link") : undefined}
+        onUseMagicLink={magicLinkEnabled ? switchToMagicLink : undefined}
       />
     </Suspense>
   );

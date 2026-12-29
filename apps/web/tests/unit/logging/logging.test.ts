@@ -228,7 +228,7 @@ describe("logAudit — email fidelity (S4)", () => {
     vi.clearAllMocks();
   });
 
-  it("masks email by default (jua***@example.com)", async () => {
+  it("removes the email by default", async () => {
     await logAudit({
       userId: "admin-1",
       action: "user.email_changed",
@@ -237,8 +237,8 @@ describe("logAudit — email fidelity (S4)", () => {
     });
 
     const call = mockRpc.mock.calls[0]?.[1];
-    expect(call.p_before_data.email).toMatch(/^\w{1,3}\*{3}@/);
-    expect(call.p_after_data.email).toMatch(/^\w{1,3}\*{3}@/);
+    expect(call.p_before_data.email).toBe("[REDACTED]");
+    expect(call.p_after_data.email).toBe("[REDACTED]");
   });
 
   it("preserves full email when unsafeAuditFullEmail=true", async () => {

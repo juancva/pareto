@@ -33,7 +33,7 @@ The theme comes from CSS variables and `next-themes`, and follows the system by 
 
 ## 5. Interactive states
 
-- Every control has disabled, loading, error and `focus-visible` states. A disabled one says why in a tooltip.
+- Every control has disabled, loading, error and `focus-visible` states. A disabled one says why in a tooltip when the reason is not evident.
 - `globals.css` gives every enabled button its pointer cursor. Add `cursor-pointer` only to a clickable `<TableRow>` (with `tabIndex={0}` and `onKeyDown`) and to a `<Label>` over a hidden radio or checkbox.
 - `cursor-default` together with `pointer-events-none` does nothing: an element that cannot be hovered never shows its cursor.
 
@@ -72,7 +72,7 @@ Rich text uses `RichTextEditor` (`apps/web/components/rich-text-editor.tsx`), wh
 ## 10. Admin
 
 - Badges come from `getRoleBadgeVariant` and `getStatusBadgeVariant` (`apps/web/lib/admin/utils.ts`). Audit actions are always `secondary`.
-- Tabs of settings are routes (`/admin/settings/legal`): a `[[...tab]]` page and `apps/web/components/route-tabs.tsx`, never `?tab=` or `useState`, so each tab has its own link, title and breadcrumb.
+- Tabs of settings are routes (`/admin/settings/legal`): a `[[...tab]]` page and `apps/web/components/route-tabs.tsx`, never `?tab=` or `useState`, so each tab has its own link, title and breadcrumb. Tabs nested inside one of them use a query parameter, as `legal-tab.tsx` does.
 - Never import `logAudit` in a Client Component. Who writes the row: [backend-layers.md](backend-layers.md#mutation-routing-and-audit).
 
 ## 11. Navigation
@@ -95,7 +95,7 @@ WCAG 2.2 AA. What lint does not check:
 
 ## 13. Page metadata
 
-- Every page that a person can share or find exports `title`, `description` and `openGraph` with the same two texts; the tab adds the app name by itself. No check catches a missing one.
+- Every page exports `title` and `description`; the tab adds the app name by itself. A public page also exports `openGraph` with the same two texts. No check catches a missing one.
 - Keep the title under 60 characters and the description under 160, or search results cut them. The title says the same as the `<h1>`.
 - Auth pages inherit `robots: { index: false }` from their layout and need no `openGraph`. A page that only redirects sets its own `robots`.
 

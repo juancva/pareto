@@ -1,9 +1,10 @@
 import { useRef } from "react";
-import { useAdminAuditLogs, type AuditLogParams } from "@repo/hooks";
+import { useAdminAuditLogs } from "@repo/hooks";
 
+import { columns } from "@/app/(app)/admin/audit-logs/columns";
 import { AuditLogDetailSheet } from "@/components/admin/audit-log/detail-sheet";
 import { AuditLogRowsTable } from "@/components/admin/audit-log/rows-table";
-import type { useAuditLogFilters } from "@/components/admin/audit-log/use-audit-log-filters";
+import type { AuditLogFilterState } from "@/components/admin/audit-log/use-audit-log-filters";
 import { useEntryDetail } from "@/components/admin/audit-log/use-entry-detail";
 import { CursorPagination } from "@/components/data-table/cursor-pagination";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
@@ -24,13 +25,8 @@ function useSecondTapOfAPageChange() {
   };
 }
 
-interface AuditLogPagedRowsProps {
-  params: AuditLogParams;
-  filterState: ReturnType<typeof useAuditLogFilters>;
-}
-
-export function AuditLogPagedRows({ params, filterState }: AuditLogPagedRowsProps) {
-  const { filters, hasActiveFilters, clearFilters, changePageSize } = filterState;
+export function AuditLogPagedRows({ filterState }: { filterState: AuditLogFilterState }) {
+  const { params, filters, hasActiveFilters, clearFilters, changePageSize } = filterState;
   const pages = useCursorPages(JSON.stringify(params));
   const { beforeChange, isSecondTap } = useSecondTapOfAPageChange();
   const query = useAdminAuditLogs({ ...params, cursor: pages.cursor });
@@ -40,7 +36,7 @@ export function AuditLogPagedRows({ params, filterState }: AuditLogPagedRowsProp
   return (
     <>
       <LoadedContent name="the audit log" query={query}>
-        {!data && <DataTableSkeleton columnCount={4} />}
+        {!data && <DataTableSkeleton columnCount={columns.length} />}
         {data && (
           <>
             <AuditLogRowsTable
@@ -53,7 +49,7 @@ export function AuditLogPagedRows({ params, filterState }: AuditLogPagedRowsProp
               }}
             />
             <CursorPagination
-              pageIndex={pages.depth}
+              isFirstPage={pages.depth === 0}
               hasNext={data.hasMore && !isPlaceholderData}
               onPrevious={beforeChange(pages.goToPrevious)}
               onNext={beforeChange(() => pages.goToNext(data))}

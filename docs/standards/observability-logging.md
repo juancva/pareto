@@ -24,21 +24,15 @@
 - `void logError(...)` is safe: the module keeps the server alive until the row and the alert are out. Do not wrap it in `after()`. Outside that module, pass a PostHog promise to `keepServerAliveUntil()` (`apps/web/lib/logging/keep-server-alive.ts`), or the response can end first and lose the event.
 - `captureExceptionImmediate` of `posthog-node` takes the distinct id second and the properties third. Properties passed second are lost without an error.
 - An error that a visitor can cause at will goes through `logVisitorError` (`apps/web/lib/logging/log-visitor-error.ts`), which keeps 20 a minute for each source and address in each server instance. `logError` has no such limit.
-- One message alerts at most ten times a minute in each instance. Alerts are grouped by source and message through `$exception_fingerprint`; without it PostHog would put all of them in one issue and notify only the first. An uncaught error is grouped by route, name and crashing function instead, because a visitor can choose its message.
 
 ## 3. Personal data
 
-Send to PostHog the UUID of a person, never an email, a phone or a name.
+Never send PostHog an email, a phone or a name. To name a person in an event that you add, use their UUID. Error reports also lose UUIDs, public IDs and IP addresses, which only the database keeps.
 
 Every function in `apps/web/lib/logging/index.ts` cleans its payload, so do not call `sanitize()` before one. Call it yourself only when you save user data by another path. The rules are in `apps/web/lib/sanitization/`, and `apps/web/tests/unit/logging/sanitizer.test.ts` covers them. What you cannot guess:
 
-- A key that contains one of the words in `keys.ts` (`token`, `phone`, `address`, `_key`) loses its value. An `email` key is masked as `jua***@example.com`, or removed with `LOG_STRICT_PII=true`.
 - The query of a URL is removed from a message, not from a string in the context: do not put a full URL there.
-- The database keeps UUIDs, public IDs and IP addresses. PostHog receives none of them from an error report.
-- `logAudit` keeps a full email only with `unsafeAuditFullEmail`. Only the email change by an admin uses it, because a masked address cannot show whether someone took over the account.
 - Session replay hides every text and input, but a photo still shows: put `ph-no-capture` on an image that must not.
-- Automatic capture sends the tag and position of what was clicked, never its text. To count one button, send a named event.
-- The feature flag request of PostHog does not go through our filter. It masks only the parameters in `PERSONAL_QUERY_PARAMETERS` (`apps/web/lib/observability/scrub-event.ts`).
 - Edge Functions do not have this cleaning. `logger` and `trackError` hide email addresses and nothing else, so never pass them a token or a link. With `NEXT_PUBLIC_POSTHOG_KEY` in the function secrets, `trackError` also alerts PostHog, with the message and without the context.
 
 ## 4. Errors: one code, one text

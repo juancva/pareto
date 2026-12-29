@@ -31,7 +31,8 @@ type MagicLinkValues = z.infer<typeof magicLinkSchema>;
 
 interface MagicLinkFormProps extends React.ComponentPropsWithoutRef<"div"> {
   initialEmail?: string;
-  onSwitchToPassword: (email: string) => void;
+  onEmailChange: (email: string) => void;
+  onSwitchToPassword: () => void;
 }
 
 function sendMagicLink(email: string, returnUrl: string, captchaToken?: string) {
@@ -50,6 +51,7 @@ function sendMagicLink(email: string, returnUrl: string, captchaToken?: string) 
 export function MagicLinkForm({
   className,
   initialEmail = "",
+  onEmailChange,
   onSwitchToPassword,
   ...props
 }: MagicLinkFormProps) {
@@ -60,14 +62,12 @@ export function MagicLinkForm({
       {sentToEmail === null ? (
         <RequestMagicLink
           initialEmail={initialEmail}
+          onEmailChange={onEmailChange}
           onSent={setSentToEmail}
           onSwitchToPassword={onSwitchToPassword}
         />
       ) : (
-        <MagicLinkSent
-          email={sentToEmail}
-          onSwitchToPassword={() => onSwitchToPassword(sentToEmail)}
-        />
+        <MagicLinkSent email={sentToEmail} onSwitchToPassword={onSwitchToPassword} />
       )}
     </div>
   );
@@ -87,12 +87,14 @@ function UsePasswordButton({ onClick }: { onClick: () => void }) {
 
 function RequestMagicLink({
   initialEmail,
+  onEmailChange,
   onSent,
   onSwitchToPassword,
 }: {
   initialEmail: string;
+  onEmailChange: (email: string) => void;
   onSent: (email: string) => void;
-  onSwitchToPassword: (email: string) => void;
+  onSwitchToPassword: () => void;
 }) {
   const returnUrl = useReturnUrl();
   const { humanCheck, asHuman } = useHumanCheck();
@@ -116,7 +118,12 @@ function RequestMagicLink({
       </div>
 
       <Form {...form}>
-        <form onSubmit={submit} onMouseDown={keepFocusOnPress} noValidate>
+        <form
+          onSubmit={submit}
+          onChange={() => onEmailChange(form.getValues("email"))}
+          onMouseDown={keepFocusOnPress}
+          noValidate
+        >
           <div className="flex flex-col gap-6">
             <EmailField control={form.control} name="email" autoFocus />
             {humanCheck}
@@ -127,7 +134,7 @@ function RequestMagicLink({
           </div>
 
           <div className="mt-4 text-center text-sm">
-            <UsePasswordButton onClick={() => onSwitchToPassword(form.getValues("email"))} />
+            <UsePasswordButton onClick={onSwitchToPassword} />
           </div>
         </form>
       </Form>
@@ -144,7 +151,7 @@ function MagicLinkSent({
 }) {
   const returnUrl = useReturnUrl();
   const { humanCheck, asHuman } = useHumanCheck();
-  const cooldown = useCooldown(RESEND_COOLDOWN_SECONDS, RESEND_COOLDOWN_SECONDS);
+  const cooldown = useCooldown(RESEND_COOLDOWN_SECONDS);
   const [isResending, setIsResending] = useState(false);
   const [resendError, setResendError] = useState<string | null>(null);
 

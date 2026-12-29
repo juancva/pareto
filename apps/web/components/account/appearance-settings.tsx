@@ -5,7 +5,7 @@ import { LaptopIcon, MoonIcon, SunIcon, type LucideIcon } from "lucide-react";
 import { toast } from "@/components/ui/sonner";
 import { errorText } from "@repo/db/errors";
 import { useUpdateTheme } from "@repo/hooks";
-import { isThemePreference, type ThemePreference } from "@repo/types/auth";
+import type { ThemePreference } from "@repo/types/auth";
 import { ThemeOptionsSkeleton } from "@/components/account/account-page-skeleton";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -40,9 +40,10 @@ function ThemeOptions() {
   const updateTheme = useUpdateTheme();
 
   const handleChange = (value: string) => {
-    if (!isThemePreference(value)) return;
-    setTheme(value);
-    updateTheme.mutate(value, {
+    const chosen = THEMES.find((option) => option.value === value)?.value;
+    if (!chosen) return;
+    setTheme(chosen);
+    updateTheme.mutate(chosen, {
       onSuccess: () => {
         toast.success("Theme updated");
       },

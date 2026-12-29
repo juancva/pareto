@@ -6,7 +6,6 @@ import { reportError } from "@/lib/observability";
 import { keepServerAliveUntil } from "@/lib/logging/keep-server-alive";
 import { checkRateLimit } from "../../../../supabase/functions/_shared/rate-limit.ts";
 import { sanitize, scrubMessage } from "@/lib/logging/sanitizer";
-import type { AuditEventPayload } from "@repo/types";
 
 type LoggingRpcName = "log_event" | "log_audit_event";
 
@@ -90,6 +89,17 @@ export function logError(
     return logEvent(source, message, context);
   }
 }
+
+type AuditEventPayload = {
+  userId: string | null;
+  action: string;
+  entityType?: string;
+  entityId?: string;
+  beforeData?: Record<string, unknown>;
+  afterData?: Record<string, unknown>;
+  ipAddress?: string;
+  unsafeAuditFullEmail?: boolean;
+};
 
 export function logAudit(payload: AuditEventPayload): Promise<void> {
   return callRpc("log_audit_event", () => ({

@@ -68,7 +68,7 @@ AS $$
   SELECT extensions.unaccent($1)
 $$;
 COMMENT ON FUNCTION public.immutable_unaccent(text) IS 'An index needs an immutable function, and extensions.unaccent() is only stable because its dictionary could change.';
-GRANT EXECUTE ON FUNCTION public.immutable_unaccent(text) TO anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.immutable_unaccent(text) TO service_role;
 
 CREATE FUNCTION public.search_pattern(p_search text)
 RETURNS text

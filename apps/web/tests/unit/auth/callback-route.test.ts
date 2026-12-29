@@ -209,10 +209,7 @@ describe("GET /callback", () => {
         error: null,
       });
     const recorded = () =>
-      mockRecordConsent.mock.calls.map(([, args]) => [
-        args.p_document_type,
-        args.p_document_version,
-      ]);
+      mockRecordConsent.mock.calls.map(([, args]) => [args.p_slug, args.p_version]);
     const alerts = () => mockLogError.mock.calls.filter(([, message]) => message === LOST);
 
     beforeEach(() => {
@@ -220,11 +217,11 @@ describe("GET /callback", () => {
       signedInWith([{ method: "oauth", timestamp: 1 }]);
       mockExchangeCodeForSession.mockResolvedValue({ data: { session: {} }, error: null });
       mockRecordConsent.mockResolvedValue({ data: null, error: null });
-      mockRpc.mockImplementation(async (name: string, args: Record<string, string>) => {
+      mockRpc.mockImplementation(async (name: string, args: Record<string, unknown>) => {
         if (name === "get_my_actor_id") return { data: "app-actor-456", error: null };
         expect(name).toBe("check_user_consent");
         return {
-          data: acceptedBefore.has(`${args.p_document_type}:${args.p_document_version}`),
+          data: acceptedBefore.has(`${args.p_slug}:${args.p_version}`),
           error: null,
         };
       });
@@ -234,8 +231,8 @@ describe("GET /callback", () => {
       cookieJar.shown = "3,2";
       await arrive();
       expect(recorded()).toEqual([
-        ["terms_of_service", "3"],
-        ["privacy_policy", "2"],
+        ["terms", 3],
+        ["privacy", 2],
       ]);
       expect(mockRecordConsent).toHaveBeenCalledWith(
         "record_consent",
@@ -250,16 +247,16 @@ describe("GET /callback", () => {
 
     it("records only what the person had not accepted yet", async () => {
       cookieJar.shown = "3,2";
-      acceptedBefore.add("terms_of_service:3");
+      acceptedBefore.add("terms:3");
       await arrive();
-      expect(recorded()).toEqual([["privacy_policy", "2"]]);
+      expect(recorded()).toEqual([["privacy", 2]]);
     });
 
     it.each([undefined, "3,2", "2,2"])(
       "records nothing and stays quiet when both are accepted already, with the cookie %s",
       async (shown) => {
         cookieJar.shown = shown;
-        acceptedBefore.add("terms_of_service:3").add("privacy_policy:2");
+        acceptedBefore.add("terms:3").add("privacy:2");
         await arrive();
         expect(recorded()).toEqual([]);
         expect(alerts()).toEqual([]);

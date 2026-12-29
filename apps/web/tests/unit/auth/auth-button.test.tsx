@@ -32,7 +32,7 @@ const PROFILE = {
   ...RAW_PROFILE,
   first_name: "Ada",
   last_name: "Lovelace",
-  email: "old@example.com",
+  email: "new@example.com",
   avatar_url: "ada.png",
   updated_at: "2026-01-01",
   app_role: "admin",
@@ -55,28 +55,29 @@ async function openPage() {
   return client;
 }
 
-it("shows the name and photo of the profile, with the email of the session", async () => {
+it("shows the name and photo of the profile, with its email, which can be newer than the session", async () => {
   rpc.mockResolvedValue({ data: PROFILE, error: null });
   await openPage();
   expect(menuProps()).toMatchObject({
     user: {
       firstName: "Ada",
       lastName: "Lovelace",
-      email: "ada@example.com",
+      email: "new@example.com",
       avatarUrl: "https://cdn/avatars/ada.png?v=2026-01-01",
     },
     role: "admin",
   });
 });
 
-it("shows a new name without a reload", async () => {
+it("shows a new name and email without a reload", async () => {
   rpc.mockResolvedValue({ data: PROFILE, error: null });
   const client = await openPage();
-  browserRpc.mockResolvedValue({ data: { ...PROFILE, first_name: "Augusta" }, error: null });
+  const changed = { ...PROFILE, first_name: "Augusta", email: "newer@example.com" };
+  browserRpc.mockResolvedValue({ data: changed, error: null });
   await act(() => client.invalidateQueries({ queryKey: profileKeys.mine() }));
   await vi.waitFor(() =>
     expect(menuProps()).toMatchObject({
-      user: { firstName: "Augusta", email: "ada@example.com" },
+      user: { firstName: "Augusta", email: "newer@example.com" },
       role: "admin",
     }),
   );

@@ -15,30 +15,26 @@ const PERSONAL_QUERY_PARAMETERS = [
   "return-url",
 ];
 
-function scrubAddresses(text: string): string {
-  return scrubText(scrubUrls(text, EVENT_POLICY), EVENT_POLICY);
+const KEY_OF_A_SOURCE_MAP = "chunk_id";
+
+function scrubAddresses(text: string, policy = EVENT_POLICY): string {
+  return scrubText(scrubUrls(text, policy), policy);
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return Object.prototype.toString.call(value) === "[object Object]";
 }
 
-function scrubDeep<T>(value: T): T;
-function scrubDeep(value: unknown): unknown {
-  if (typeof value === "string") return scrubAddresses(value);
-  if (Array.isArray(value)) return value.map((item) => scrubDeep(item));
+function scrubDeep<T>(value: T, policy?: ScrubPolicy): T;
+function scrubDeep(value: unknown, policy?: ScrubPolicy): unknown {
+  if (typeof value === "string") return scrubAddresses(value, policy);
+  if (Array.isArray(value)) return value.map((item) => scrubDeep(item, policy));
   if (!isPlainObject(value)) return value;
   return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [scrubAddresses(key), scrubDeep(item)]),
-  );
-}
-
-function scrubExceptionMessages(exceptions: unknown): unknown {
-  if (!Array.isArray(exceptions)) return exceptions;
-  return exceptions.map((exception: unknown) =>
-    isPlainObject(exception) && typeof exception.value === "string"
-      ? { ...exception, value: scrubText(exception.value, POSTHOG_POLICY) }
-      : exception,
+    Object.entries(value).map(([key, item]) => [
+      scrubAddresses(key, policy),
+      key === KEY_OF_A_SOURCE_MAP ? item : scrubDeep(item, policy),
+    ]),
   );
 }
 
@@ -52,7 +48,7 @@ export function scrubEvent(event: CaptureResult): CaptureResult {
     properties: {
       ...properties,
       ...("$exception_list" in properties && {
-        $exception_list: scrubExceptionMessages(properties.$exception_list),
+        $exception_list: scrubDeep(properties.$exception_list, POSTHOG_POLICY),
       }),
     },
     ...(event.$set && { $set: scrubDeep(event.$set) }),

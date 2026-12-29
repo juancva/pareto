@@ -61,6 +61,47 @@ describe("an event on its way to PostHog", () => {
     });
   });
 
+  it("cleans every field of an exception, and keeps the id that finds its source map", () => {
+    const frame = {
+      filename: "https://app.example.com/portal/o/org_7YWHMfk9JZe1LMQ5",
+      function: `open ${SESSION_ID}`,
+      chunk_id: SESSION_ID,
+      lineno: 7,
+    };
+    const { properties } = send({
+      properties: {
+        $session_id: SESSION_ID,
+        $exception_list: [
+          {
+            type: "Error",
+            value: `No ${SESSION_ID}`,
+            stacktrace: { type: "raw", frames: [frame] },
+          },
+        ],
+      },
+    });
+    expect(properties).toEqual({
+      $session_id: SESSION_ID,
+      $exception_list: [
+        {
+          type: "Error",
+          value: "No [redacted]",
+          stacktrace: {
+            type: "raw",
+            frames: [
+              {
+                filename: "https://app.example.com/portal/o/[redacted]",
+                function: "open [redacted]",
+                chunk_id: SESSION_ID,
+                lineno: 7,
+              },
+            ],
+          },
+        },
+      ],
+    });
+  });
+
   it("passes a compressed session recording untouched", () => {
     const snapshot = { $snapshot_data: ["/a?b"] };
     expect(send({ event: "$snapshot", properties: snapshot }).properties).toBe(snapshot);

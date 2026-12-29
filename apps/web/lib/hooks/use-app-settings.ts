@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { unwrapAction } from "@/lib/actions/types";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { appSettingsKeys } from "@repo/hooks";
-import { upsertAppSettingAction } from "@/lib/actions/app-settings";
+import { updateAppSettingAction } from "@/lib/actions/app-settings";
 
 interface UpsertAppSettingParams {
   key: string;
@@ -17,7 +17,7 @@ export function useUpsertAppSetting() {
 
   return useMutation({
     mutationFn: async (params: UpsertAppSettingParams) => {
-      const result = await upsertAppSettingAction(params);
+      const result = await updateAppSettingAction(params);
       if (result.error?.code === "conflict") {
         await queryClient.invalidateQueries(
           { queryKey: appSettingsKeys.all },
@@ -27,6 +27,6 @@ export function useUpsertAppSetting() {
       return unwrapAction(result);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: appSettingsKeys.all }),
-    onError: (err) => reportFailure("app-settings.upsert", err),
+    onError: (err) => reportFailure("app-settings.update", err),
   });
 }

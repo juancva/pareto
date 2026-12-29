@@ -5,7 +5,11 @@ import { SESSION_ENDED } from "@repo/db/errors";
 import { failPage } from "@/lib/errors/fail-page";
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
-import type { AppRole, AuthGuardResult } from "@repo/types/auth";
+import type { AppRole, UserProfile } from "@repo/types/auth";
+
+interface AuthGuardResult {
+  profile: UserProfile;
+}
 
 function refuseWithoutProfile(cause: unknown): never {
   const failure = failPage("auth/guards", cause);

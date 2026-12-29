@@ -2,7 +2,6 @@
 
 import { RowMenu } from "@/components/row-menu";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { AdminUser } from "@repo/hooks";
 
 export type UserAction = "edit" | "reset-password" | "status";
@@ -60,17 +59,12 @@ function BlockableItem({ label, blockedBecause, onSelect, className }: Blockable
     );
   }
   return (
-    <TooltipProvider delayDuration={150}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span tabIndex={0} className="block">
-            <DropdownMenuItem disabled aria-disabled="true" onSelect={(e) => e.preventDefault()}>
-              {label}
-            </DropdownMenuItem>
-          </span>
-        </TooltipTrigger>
-        <TooltipContent side="left">{blockedBecause}</TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+    <DropdownMenuItem
+      disabled
+      className="text-muted-foreground flex-col items-start gap-0 data-disabled:opacity-100"
+    >
+      {label}
+      <span className="text-xs">{blockedBecause}</span>
+    </DropdownMenuItem>
   );
 }

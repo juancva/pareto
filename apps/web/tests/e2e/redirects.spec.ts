@@ -27,18 +27,6 @@ describe.skipIf(!RUN)("Route index redirects (E2E)", () => {
   });
 
   it(
-    "/portal opens an organization of the person",
-    async () => {
-      fixture = await provisionOAuthFixture();
-      await installSession(fixture);
-      await open(`${APP_URL}/portal`);
-      const final = await waitForUrlContains("/portal/o/", 20_000);
-      expect(final.startsWith("/portal/o/")).toBe(true);
-    },
-    E2E_TEST_TIMEOUT_MS,
-  );
-
-  it(
     "/admin redirects an authenticated admin to /admin/dashboard",
     async () => {
       fixture = await provisionOAuthFixture({ appRole: "admin" });

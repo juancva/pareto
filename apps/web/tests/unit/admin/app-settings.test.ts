@@ -44,31 +44,21 @@ beforeEach(() => {
   mockLogAudit.mockResolvedValue(undefined);
 });
 
-import { upsertAppSettingAction } from "@/lib/actions/app-settings";
+import { updateAppSettingAction } from "@/lib/actions/app-settings";
 
-describe("upsertAppSettingAction", () => {
-  it("accepts a valid app_name string value", async () => {
-    const result = await upsertAppSettingAction({
-      key: "app_name",
-      value: "Pareto",
-    });
+const SEEN = "2026-05-02T01:00:00Z";
+const save = (setting: { key: string; value: unknown }) =>
+  updateAppSettingAction({ ...setting, expectedUpdatedAt: SEEN });
+
+describe("updateAppSettingAction", () => {
+  it("sends the trimmed value and the version that the edit started from", async () => {
+    const result = await save({ key: "app_name", value: " Pareto " });
     expect(result.error).toBeNull();
-    expect(mockRpc).toHaveBeenCalledWith(
-      "upsert_app_setting",
-      expect.objectContaining({ p_key: "app_name", p_value: "Pareto" }),
-    );
-  });
-
-  it("sends the version that the edit started from", async () => {
-    await upsertAppSettingAction({
-      key: "app_name",
-      value: "Pareto",
-      expectedUpdatedAt: "2026-05-02T01:00:00Z",
+    expect(mockRpc).toHaveBeenCalledExactlyOnceWith("update_app_setting", {
+      p_key: "app_name",
+      p_value: "Pareto",
+      p_expected_updated_at: SEEN,
     });
-    expect(mockRpc).toHaveBeenCalledWith(
-      "upsert_app_setting",
-      expect.objectContaining({ p_expected_updated_at: "2026-05-02T01:00:00Z" }),
-    );
   });
 
   it("reports a conflict when another admin saved first", async () => {
@@ -76,112 +66,36 @@ describe("upsertAppSettingAction", () => {
       data: null,
       error: { code: "40001", message: "concurrent_modification" },
     });
-    const result = await upsertAppSettingAction({ key: "app_name", value: "Pareto" });
+    const result = await save({ key: "app_name", value: "Pareto" });
     expect(result.error?.code).toBe("conflict");
   });
 
-  it("rejects app_name with a non-string value (object shape)", async () => {
-    const result = await upsertAppSettingAction({
-      key: "app_name",
-      value: { invalid_field: 1 },
-    });
-    expect(result.data).toBeNull();
-    expect(result.error?.code).toBe("invalid_input");
+  it.each([
+    { key: "app_name", value: { invalid_field: 1 } },
+    { key: "app_name", value: "" },
+    { key: "app_name", value: "   " },
+    { key: "app_name", value: "a".repeat(101) },
+    { key: "auth_magic_link_enabled", value: "false" },
+    { key: "branding", value: "unknown" },
+  ])("refuses $key with $value", async (setting) => {
+    expect((await save(setting)).error?.code).toBe("invalid_input");
     expect(mockRpc).not.toHaveBeenCalled();
   });
 
-  it("rejects unknown keys (not in the discriminated union)", async () => {
-    const result = await upsertAppSettingAction({
-      key: "branding",
-      value: { primaryColor: "#000" },
-    });
-    expect(result.data).toBeNull();
-    expect(result.error?.code).toBe("invalid_input");
-    expect(mockRpc).not.toHaveBeenCalled();
-  });
-
-  it("rejects app_name with empty string", async () => {
-    const result = await upsertAppSettingAction({
-      key: "app_name",
-      value: "",
-    });
-    expect(result.data).toBeNull();
-    expect(result.error?.code).toBe("invalid_input");
-    expect(mockRpc).not.toHaveBeenCalled();
-  });
-
-  it("rejects app_name exceeding max length", async () => {
-    const result = await upsertAppSettingAction({
-      key: "app_name",
-      value: "a".repeat(200),
-    });
-    expect(result.data).toBeNull();
-    expect(result.error?.code).toBe("invalid_input");
-    expect(mockRpc).not.toHaveBeenCalled();
-  });
-});
-
-describe("upsertAppSettingAction: the magic link", () => {
-  it("accepts a boolean value and stores it as a public boolean", async () => {
-    const result = await upsertAppSettingAction({
-      key: "auth_magic_link_enabled",
-      value: false,
-    });
-    expect(result.error).toBeNull();
-    expect(mockRpc).toHaveBeenCalledWith(
-      "upsert_app_setting",
-      expect.objectContaining({
-        p_key: "auth_magic_link_enabled",
-        p_value: false,
-        p_value_type: "boolean",
-        p_is_public: true,
-      }),
-    );
-  });
-
-  it("rejects a non-boolean value", async () => {
-    const result = await upsertAppSettingAction({
-      key: "auth_magic_link_enabled",
-      value: "false",
-    });
-    expect(result.data).toBeNull();
-    expect(result.error?.code).toBe("invalid_input");
-    expect(mockRpc).not.toHaveBeenCalled();
-  });
-
-  it("stays public, because the login page reads this flag without a session", async () => {
-    const result = await upsertAppSettingAction({
-      key: "auth_magic_link_enabled",
-      value: true,
-      isPublic: false,
-    });
-    expect(result.error).toBeNull();
-    expect(mockRpc).toHaveBeenCalledWith(
-      "upsert_app_setting",
-      expect.objectContaining({ p_is_public: true }),
-    );
-  });
-
-  it("invalidates the public settings cache tag after a successful update", async () => {
-    await upsertAppSettingAction({
-      key: "auth_magic_link_enabled",
-      value: false,
-    });
-    expect(mockUpdateTag).toHaveBeenCalledWith("public-app-settings");
-  });
-});
-
-it("keeps the switch of the welcome email out of what a visitor can read", async () => {
-  const saved = await upsertAppSettingAction({ key: "email_welcome_enabled", value: false });
-  expect(saved.error).toBeNull();
-  expect(mockRpc).toHaveBeenCalledWith(
-    "upsert_app_setting",
-    expect.objectContaining({ p_value: false, p_is_public: false }),
+  it.each(["auth_magic_link_enabled", "email_welcome_enabled"])(
+    "saves the switch %s and refreshes what a visitor reads",
+    async (key) => {
+      expect((await save({ key, value: false })).error).toBeNull();
+      expect(mockRpc).toHaveBeenCalledWith(
+        "update_app_setting",
+        expect.objectContaining({ p_key: key, p_value: false }),
+      );
+      expect(mockUpdateTag).toHaveBeenCalledWith("public-app-settings");
+    },
   );
-});
 
-it("leaves the audit row to the database function", async () => {
-  expect((await upsertAppSettingAction({ key: "app_name", value: "Pareto" })).error).toBeNull();
-  expect(mockRpc).toHaveBeenCalledOnce();
-  expect(mockLogAudit).not.toHaveBeenCalled();
+  it("leaves the audit row to the database function", async () => {
+    expect((await save({ key: "app_name", value: "Pareto" })).error).toBeNull();
+    expect(mockLogAudit).not.toHaveBeenCalled();
+  });
 });

@@ -22,28 +22,6 @@ module.exports = {
       from: { path: "^((?:apps|packages)/[^/]+)/" },
       to: { path: "^packages/", pathNot: "^$1/", dependencyTypes: ["local"] },
     },
-    {
-      name: "package-internals-from-app",
-      severity: "error",
-      comment: "Import a package through its entry points, never its internal folders.",
-      from: { pathNot: "^packages/" },
-      to: { path: "^packages/[^/]+/src/[^/]+/" },
-    },
-    {
-      name: "hooks-internals-from-app",
-      severity: "error",
-      comment:
-        "Only its entry point: the realtime connection and the read map stay inside the package.",
-      from: { pathNot: "^packages/hooks/" },
-      to: { path: "^packages/hooks/src/", pathNot: "^packages/hooks/src/index\\.ts$" },
-    },
-    {
-      name: "package-internals-across-packages",
-      severity: "error",
-      comment: "Import another package through its entry points, never its internal folders.",
-      from: { path: "^packages/([^/]+)/" },
-      to: { path: "^packages/[^/]+/src/[^/]+/", pathNot: "^packages/$1/" },
-    },
   ],
 
   options: {

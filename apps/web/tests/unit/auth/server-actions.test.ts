@@ -87,14 +87,8 @@ describe("recordConsent", () => {
       p_user_agent: "Mozilla/5.0 (test)",
     };
     expect(mockRpc.mock.calls).toEqual([
-      [
-        "record_consent",
-        { ...evidence, p_document_type: "terms_of_service", p_document_version: "3" },
-      ],
-      [
-        "record_consent",
-        { ...evidence, p_document_type: "privacy_policy", p_document_version: "2" },
-      ],
+      ["record_consent", { ...evidence, p_slug: "terms", p_version: 3 }],
+      ["record_consent", { ...evidence, p_slug: "privacy", p_version: 2 }],
     ]);
   });
 
@@ -150,8 +144,8 @@ describe("recordConsent", () => {
     expect(result.error).not.toBeNull();
     expect(result.error?.code).toBe("unexpected");
     expect(mockLogError.mock.calls.map(([, , context]) => context)).toEqual([
-      { documentType: "terms_of_service", error: "RLS policy violation" },
-      { documentType: "privacy_policy", error: "RLS policy violation" },
+      { slug: "terms", error: "RLS policy violation" },
+      { slug: "privacy", error: "RLS policy violation" },
     ]);
   });
 

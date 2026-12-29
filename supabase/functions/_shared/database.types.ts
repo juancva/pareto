@@ -630,42 +630,39 @@ export type Database = {
       user_consents: {
         Row: {
           created_at: string;
-          created_by: string | null;
-          document_type: string;
-          document_version: string;
           id: string;
           ip_address: unknown;
+          slug: string;
           user_agent: string | null;
           user_id: string | null;
+          version: number;
         };
         ComputedFields: never;
         Insert: {
           created_at?: string;
-          created_by?: string | null;
-          document_type: string;
-          document_version: string;
           id?: string;
           ip_address?: unknown;
+          slug: string;
           user_agent?: string | null;
           user_id?: string | null;
+          version: number;
         };
         Update: {
           created_at?: string;
-          created_by?: string | null;
-          document_type?: string;
-          document_version?: string;
           id?: string;
           ip_address?: unknown;
+          slug?: string;
           user_agent?: string | null;
           user_id?: string | null;
+          version?: number;
         };
         Relationships: [
           {
-            foreignKeyName: "user_consents_created_by_fkey";
-            columns: ["created_by"];
+            foreignKeyName: "user_consents_slug_version_fkey";
+            columns: ["slug", "version"];
             isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
+            referencedRelation: "legal_page_versions";
+            referencedColumns: ["slug", "version"];
           },
           {
             foreignKeyName: "user_consents_user_id_fkey";
@@ -794,10 +791,7 @@ export type Database = {
         };
         Returns: boolean;
       };
-      check_user_consent: {
-        Args: { p_document_type: string; p_document_version: string };
-        Returns: boolean;
-      };
+      check_user_consent: { Args: { p_slug: string; p_version: number }; Returns: boolean };
       cleanup_orphan_user_files: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -909,6 +903,7 @@ export type Database = {
         Returns: boolean;
       };
       is_org_admin: { Args: { p_org_id: string }; Returns: boolean };
+      is_password_change_recorded: { Args: { p_subject: string }; Returns: boolean };
       lock_organization_as_manager: { Args: { p_org_id: string }; Returns: string };
       lock_organization_as_member: { Args: { p_org_id: string }; Returns: string };
       lock_organizations_of: { Args: { p_user_id: string }; Returns: undefined };
@@ -980,11 +975,11 @@ export type Database = {
       reactivate_user: { Args: { p_user_id: string }; Returns: Json };
       record_consent: {
         Args: {
-          p_document_type: string;
-          p_document_version: string;
           p_ip_address?: unknown;
+          p_slug: string;
           p_user_agent?: string;
           p_user_id: string;
+          p_version: number;
         };
         Returns: undefined;
       };
@@ -1014,6 +1009,10 @@ export type Database = {
       search_pattern: { Args: { p_search: string }; Returns: string };
       soft_delete_user_file: { Args: { p_file_id: string }; Returns: Json };
       touch_user_activity: { Args: Record<PropertyKey, never>; Returns: undefined };
+      update_app_setting: {
+        Args: { p_expected_updated_at: string; p_key: string; p_value: Json };
+        Returns: undefined;
+      };
       update_member_role: {
         Args: { p_expected_role: string; p_new_role: string; p_org_id: string; p_user_id: string };
         Returns: Json;
@@ -1036,36 +1035,6 @@ export type Database = {
       update_user_app_role: {
         Args: { p_expected_updated_at: string; p_new_role: string; p_user_id: string };
         Returns: Json;
-      };
-      upsert_app_setting: {
-        Args: {
-          p_description?: string;
-          p_expected_updated_at?: string;
-          p_is_public?: boolean;
-          p_key: string;
-          p_value: Json;
-          p_value_type?: string;
-        };
-        Returns: {
-          created_at: string;
-          created_by: string | null;
-          deleted_at: string | null;
-          deleted_by: string | null;
-          description: string | null;
-          id: string;
-          is_public: boolean;
-          key: string;
-          updated_at: string;
-          updated_by: string | null;
-          value: NonNullable<Json>;
-          value_type: string;
-        };
-        SetofOptions: {
-          from: "*";
-          to: "app_settings";
-          isOneToOne: true;
-          isSetofReturn: false;
-        };
       };
       upsert_legal_page: {
         Args: {

@@ -26,28 +26,16 @@ Go through this once, before other people can reach the project. What repeats in
 | 18  | If the project takes payments, a real one went through                                | Live keys restricted to what the app needs, the webhook in live mode, and one purchase and one refund in the database                                                                                                                                                                                                                    | People pay and the app does not know                                                                 |
 | 19  | `main` only takes a pull request with green CI                                        | Run `bash scripts/protect-main.sh`. A private repo needs GitHub Pro or Team for it. CodeQL on a private repo needs an organization on Team or Enterprise with GitHub Code Security                                                                                                                                                       | Code that fails its tests can reach production                                                       |
 | 20  | Someone outside can report a vulnerability in private                                 | Put an address that a person reads in the `<FILL_IN>` of `.github/SECURITY.md`, and on the site. In a public repo you can also run `gh api -X PUT repos/{owner}/{repo}/private-vulnerability-reporting`                                                                                                                                  | Whoever finds a hole publishes it, or says nothing                                                   |
+| 21  | The project has its final Supabase Auth address                                       | Set the custom domain before the first login, because that login registers the address. If it changes later, update `identity_private.issuers`: [portable-identity.md](portable-identity.md#the-issuer-of-a-new-project)                                                                                                                 | Every login is refused after the change                                                              |
 
 Secrets: [secret-rotation.md](secret-rotation.md).
 
 ## First admin
 
-Every sign-up is `standard` and only an admin can change a role, so the first one is made by hand, once. Sign up in the app with your own address, confirm it and log in; with sign-up closed, create the account in the Supabase dashboard instead. Then run this in the SQL editor of the production project, and log out and in again. It returns one row; with none, nothing changed. Name every later admin in `/admin/users`.
+Every sign-up is `standard` and only an admin can change a role, so the first one is made by hand, once. Sign up in the app with your own address and confirm it; with sign-up closed, create the account in the Supabase dashboard instead. Then run this in the SQL editor of the production project, and log out and in again. It answers with the id of the account, or with an error when the address has no confirmed `standard` account. Name every later admin in `/admin/users`.
 
 ```sql
-BEGIN;
-SELECT set_config('app.bypass_columns', 'app_role', true);
-WITH promoted AS (
-  UPDATE public.profiles
-  SET app_role = 'admin'
-  WHERE email = '<your email>' AND app_role = 'standard' AND is_active
-  RETURNING id
-)
-SELECT id, public.log_audit_event(
-  NULL, 'user.role_changed', 'user', id::text,
-  '{"app_role": "standard"}', '{"app_role": "admin"}'
-)
-FROM promoted;
-COMMIT;
+SELECT identity_private.promote_to_admin('<your email>');
 ```
 
 ## Turnstile

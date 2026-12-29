@@ -13,7 +13,7 @@ import {
   SheetDescription,
 } from "@/components/ui/sheet";
 import { describeAuditActor } from "@/lib/admin/utils";
-import { auditActionLabel } from "@/lib/audit/types";
+import { auditActionLabel, entityTypeLabel } from "@/lib/audit/types";
 import { formatExactDateTime } from "@repo/utils";
 import { useViewerTimeZone } from "@/lib/hooks/use-viewer-time-zone";
 import type { AuditLogEntry } from "@repo/hooks";
@@ -84,7 +84,7 @@ function EntryFacts({ entry }: { entry: AuditLogEntry }) {
       </Fact>
       <Fact label="Entity">
         <span className="min-w-0 flex-1 text-sm break-words">
-          {entry.entityType ?? "N/A"}
+          {entry.entityType ? entityTypeLabel(entry.entityType) : "N/A"}
           {entry.entityId && <span className="text-muted-foreground ml-1">({entry.entityId})</span>}
         </span>
       </Fact>

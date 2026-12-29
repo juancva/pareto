@@ -17,21 +17,26 @@ PARETO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 source "$PARETO_DIR/scripts/local-ports.sh"
 PROJECT_NAME="${1:-}"
 CREATE_GITHUB=true
+ANY_BRANCH=false
 
 shift || true
 for arg in "$@"; do
   case "$arg" in
     --no-github) CREATE_GITHUB=false ;;
+    --any-branch) ANY_BRANCH=true ;;
     *) fail "Unknown flag: $arg" ;;
   esac
 done
 
 if [[ -z "$PROJECT_NAME" ]]; then
-  echo "Usage: ./scripts/create-project.sh <project-name> [--no-github]" >&2
+  echo "Usage: ./scripts/create-project.sh <project-name> [--no-github] [--any-branch]" >&2
   exit 1
 fi
 
 assert_project_id_is_kept_by_supabase "project name" "$PROJECT_NAME"
+if [[ "$PROJECT_NAME" =~ -[1-9]$ ]]; then
+  fail "The project name \"$PROJECT_NAME\" ends in -1 to -9, which names the database of a worktree of \"${PROJECT_NAME%-*}\". Choose another name."
+fi
 
 TARGET_DIR="$HOME/code/$PROJECT_NAME"
 
@@ -39,6 +44,19 @@ echo "=== Pre-flight checks ==="
 
 if [[ -d "$TARGET_DIR" ]] && [[ "$(ls -A "$TARGET_DIR" 2>/dev/null)" ]]; then
   fail "$TARGET_DIR exists and is not empty."
+fi
+
+for toml in "$PARETO_DIR/supabase/config.toml" "$HOME/code/"*/supabase/config.toml; do
+  [ -f "$toml" ] || continue
+  USED_ID=$(config_project_id "$toml")
+  if [[ "$USED_ID" == "$PROJECT_NAME" || "$USED_ID" == "$PROJECT_NAME"-[1-9] ]]; then
+    fail "$toml has the project_id \"$USED_ID\", so $PROJECT_NAME would share its database. Choose another name."
+  fi
+done
+
+BRANCH=$(git -C "$PARETO_DIR" rev-parse --abbrev-ref HEAD)
+if [[ "$BRANCH" != "main" ]] && ! $ANY_BRANCH; then
+  fail "The template is on $BRANCH, not on main. Run git checkout main in $PARETO_DIR, or pass --any-branch to copy $BRANCH."
 fi
 
 command -v jq >/dev/null 2>&1 || fail "jq not found"
@@ -57,7 +75,7 @@ echo "All checks passed."
 
 echo ""
 echo "=== Step 1: Copying pareto to $TARGET_DIR ==="
-echo "From $(git -C "$PARETO_DIR" rev-parse --abbrev-ref HEAD) at $(git -C "$PARETO_DIR" log -1 --format='%h (%s)')"
+echo "From $BRANCH at $(git -C "$PARETO_DIR" log -1 --format='%h (%s)')"
 mkdir -p "$TARGET_DIR"
 git -C "$PARETO_DIR" archive HEAD | tar -x -C "$TARGET_DIR"
 

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { NuqsTestingAdapter } from "nuqs/adapters/testing";
+import { NuqsTestingAdapter, type OnUrlUpdateFunction } from "nuqs/adapters/testing";
 
 const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
 
@@ -65,12 +65,13 @@ const answer = (names: string[], total: number) =>
 const OFFLINE = { data: null, error: { code: "", message: "TypeError: Failed to fetch" } };
 
 let queryClient: QueryClient;
+const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();
 
 const readAgain = () => act(() => queryClient.invalidateQueries());
 
 function open(searchParams = "") {
   render(
-    <NuqsTestingAdapter searchParams={searchParams} hasMemory>
+    <NuqsTestingAdapter searchParams={searchParams} onUrlUpdate={onUrlUpdate} hasMemory>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
           <AdminUsersTable currentUserId="me" />
@@ -86,6 +87,9 @@ const expectLastRequest = (args: object) =>
     expect(rpc).toHaveBeenLastCalledWith("get_admin_users", expect.objectContaining(args)),
   );
 
+const searchBox = () => screen.getByRole("textbox", { name: "Search users" });
+const searchFor = (value: string) => fireEvent.change(searchBox(), { target: { value } });
+
 const openMenuOf = async (name: string) =>
   fireEvent.keyDown(
     await screen.findByRole("button", { name: `Actions for ${name}@example.com` }),
@@ -97,6 +101,7 @@ const openMenuOf = async (name: string) =>
 beforeEach(() => {
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   rpc.mockReset();
+  onUrlUpdate.mockReset();
   answer(["Zoe", "Ada"], 42);
 });
 
@@ -132,15 +137,41 @@ describe("AdminUsersTable", () => {
     await expectLastRequest({ p_page, p_page_size: 10 });
   });
 
-  it("shows the search of the address in the box", async () => {
-    open("?search=zoe");
+  it("reads a damaged sort as the default one, in the request and in the header", async () => {
+    open("?sort-by=email&sort-dir=bad");
+    await expectLastRequest({ p_sort_by: "created_at", p_sort_dir: "desc" });
     await screen.findByText("Zoe Test");
-    expect(screen.getByRole("textbox", { name: "Search users" })).toHaveValue("zoe");
-    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
-    await waitFor(() =>
-      expect(screen.getByRole("textbox", { name: "Search users" })).toHaveValue(""),
-    );
+    expect(header("Joined")).toHaveAttribute("aria-sort", "descending");
   });
+
+  it("searches from the first page, and never writes the text in the address", async () => {
+    open("?page=2");
+    await screen.findByText("Zoe Test");
+    searchFor("zoe@example.com");
+    await expectLastRequest({ p_search: "zoe@example.com", p_page: 1 });
+    const searches = rpc.mock.calls.filter(([, args]) => args.p_search !== "");
+    expect(searches).toHaveLength(1);
+    expect(onUrlUpdate.mock.calls.map(([{ queryString }]) => queryString).join()).not.toContain(
+      "zoe",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(searchBox()).toHaveValue("");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull());
+  });
+
+  it.each(["zo", "zoe"])(
+    "forgets the text %s, not searched yet, with the filters",
+    async (text) => {
+      open("?role=admin");
+      await screen.findByText("Zoe Test");
+      searchFor(text);
+      fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+      expect(searchBox()).toHaveValue("");
+      await act(() => new Promise((resolve) => setTimeout(resolve, 350)));
+      expect(rpc.mock.calls.every(([, args]) => args.p_search === "")).toBe(true);
+    },
+  );
 
   it.each(["?role=owner", "?status=banned"])("ignores the unknown filter %s", async (address) => {
     open(address);
@@ -194,7 +225,7 @@ describe("AdminUsersTable", () => {
 
   it("keeps the search in reach when the first load of a search fails", async () => {
     rpc.mockResolvedValue(OFFLINE);
-    open("?search=zoe");
+    open("?role=admin");
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the users");
     answer(["Zoe"], 1);
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));

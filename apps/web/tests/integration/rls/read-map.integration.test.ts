@@ -203,7 +203,7 @@ describe.skipIf(!RUN)("the read map (integration)", () => {
       const { data } = await admin.client.auth.getSession();
       claims = Buffer.from(data.session!.access_token.split(".")[1]!, "base64url").toString();
       args = {
-        check_user_consent: "'privacy_policy', '1'",
+        check_user_consent: "'privacy', 1",
         find_my_organization: "'org_1111111111111111'",
         get_legal_page: "'terms'",
         get_my_invitation: `'${invitation.data.code}'`,

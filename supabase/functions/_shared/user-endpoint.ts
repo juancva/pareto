@@ -1,6 +1,7 @@
 import { readWithBodyCap } from "./body-cap.ts";
 import { corsHeaders } from "./cors.ts";
 import { envelopeError, envelopeOk } from "./envelope.ts";
+import { isOutage } from "./is-outage.ts";
 import { isRecord } from "./is-record.ts";
 import { checkRateLimit, rateLimitHeaders, type RateLimitResult } from "./rate-limit.ts";
 import { createAuthClient, createServiceClient } from "./supabase-client.ts";
@@ -53,11 +54,6 @@ function parseObject(raw: string): Record<string, unknown> | null {
   } catch {
     return null;
   }
-}
-
-function isOutage({ status }: { status?: number }): boolean {
-  const neverAnswered = status === 0;
-  return neverAnswered || (status !== undefined && status >= 500);
 }
 
 async function openCall(

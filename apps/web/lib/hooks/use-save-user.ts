@@ -84,8 +84,8 @@ export function useSaveUser(user: AdminUser) {
   const claimProfile = () => saveProfile({});
 
   async function readProfile() {
-    const onlyThisUser = loadAdminUsersSearchParams({ search: user.publicId });
-    const search = adminUsersQueryOptions(createClient(), toAdminUsersParams(onlyThisUser));
+    const onlyThisUser = toAdminUsersParams(loadAdminUsersSearchParams({}), user.publicId);
+    const search = adminUsersQueryOptions(createClient(), onlyThisUser);
     await makeNextReadFresh(queryClient, search.queryKey);
     const { users } = await queryClient.fetchQuery(search);
     return users.find(({ id }) => id === user.id);
@@ -135,16 +135,18 @@ export function useSaveUser(user: AdminUser) {
     for (const { key } of failure?.saved ?? []) Object.assign(savedRef.current, valuesByPart[key]);
   }
 
-  async function saveUser(values: AdminEditUserInput, avatar: StagedAvatar) {
+  function whileSaving<Result>(work: Promise<Result>): Promise<Result> {
     setIsSaving(true);
-    try {
-      return await saveInOrder(values, avatar);
-    } finally {
-      setIsSaving(false);
-    }
+    return work.finally(() => setIsSaving(false));
   }
 
   const readSaved = () => savedRef.current;
 
-  return { saveUser, isSaving, readSaved };
+  return {
+    saveUser: (values: AdminEditUserInput, avatar: StagedAvatar) =>
+      whileSaving(saveInOrder(values, avatar)),
+    readLatest: () => whileSaving(readProfile().catch(() => undefined)),
+    isSaving,
+    readSaved,
+  };
 }

@@ -51,7 +51,8 @@ jobs:
           tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha)
           since=$(jq -rn 'now - 3 * 86400 | todate')
           run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/web-ci.yml/runs?branch=dev&event=push&created=%3E%3D$since&per_page=100" \
-            | jq -r --arg tree "$tree" '[.workflow_runs[] | select(.head_commit.tree_id == $tree)]
+            | jq -r --arg tree "$tree" 'select(.total_count <= 100)
+              | [.workflow_runs[] | select(.head_commit.tree_id == $tree)]
               | if all(.conclusion == "success" and .run_attempt == 1) then .[0].html_url // empty else empty end')
           echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "${run:-No green push to dev has these files: every check runs.}" >> "$GITHUB_STEP_SUMMARY"
@@ -324,7 +325,6 @@ jobs:
           name: e2e-artifacts-${{ strategy.job-index }}
           path: |
             apps/web/test-results/**
-            apps/web/screenshots/**
           if-no-files-found: ignore
 
   ci:

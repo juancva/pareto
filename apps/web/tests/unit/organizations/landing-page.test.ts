@@ -18,6 +18,7 @@ vi.mock("next/headers", () => ({
   }),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ rpc }) }));
+vi.mock("@/lib/logging", () => ({ logError: vi.fn() }));
 vi.mock("@/lib/auth/guards", () => ({ requireActiveUser: vi.fn() }));
 vi.mock("@/lib/errors/fail-page", () => ({ failPage: () => new Error("shown as a failure") }));
 

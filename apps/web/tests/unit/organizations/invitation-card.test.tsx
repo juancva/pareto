@@ -18,8 +18,10 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 vi.mock("@repo/db", () => ({ createClient: () => ({ rpc }) }));
 vi.mock("@/lib/auth/logout", () => ({ performLogout }));
 
-import { organizationKeys, type InvitationReading } from "@repo/hooks";
+import { organizationKeys, profileKeys, type InvitationReading } from "@repo/hooks";
+import { AppError, ERROR_TEXT } from "@repo/db/errors";
 import { InvitationCard } from "@/components/organizations/invitation-card";
+import { RAW_PROFILE } from "../../utils/raw-profile";
 
 const PUBLIC_ID = "org_7YWHMfk9JZe1LMQ5";
 const openInvitation = (organization_name = "Acme") => ({
@@ -31,6 +33,7 @@ const CLOSED = refusedWith("INV01");
 const FOR_ANOTHER = refusedWith("INV02");
 
 const server = {
+  email: "guest@example.com",
   invitation: async (): Promise<unknown> => openInvitation(),
   answer: async (): Promise<unknown> => ({ data: PUBLIC_ID, error: null }),
 };
@@ -48,7 +51,7 @@ async function openCard() {
   const page = (state?: DehydratedState) => (
     <QueryClientProvider client={client}>
       <HydrationBoundary state={state}>
-        <InvitationCard code="c0de" email="guest@example.com" />
+        <InvitationCard code="c0de" />
       </HydrationBoundary>
     </QueryClientProvider>
   );
@@ -72,11 +75,15 @@ const cookieWritten = vi.spyOn(document, "cookie", "set");
 describe("InvitationCard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    server.email = "guest@example.com";
     server.invitation = async () => openInvitation();
     server.answer = async () => ({ data: PUBLIC_ID, error: null });
-    rpc.mockImplementation((name: string) =>
-      name === "get_my_invitation" ? server.invitation() : server.answer(),
-    );
+    rpc.mockImplementation(async (name: string) => {
+      if (name === "get_my_profile") {
+        return { data: { ...RAW_PROFILE, email: server.email }, error: null };
+      }
+      return name === "get_my_invitation" ? server.invitation() : server.answer();
+    });
   });
 
   it("says who invites, to what and with which role, and opens the organization on accept", async () => {
@@ -200,6 +207,27 @@ describe("InvitationCard", () => {
       screen.getByRole("heading", { name: "This invitation no longer works" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("shows the new email of the person together with the decision about it", async () => {
+    const { client, hearChange } = await openCard();
+    server.email = "new@example.com";
+    server.invitation = async () => FOR_ANOTHER;
+    await act(async () => void client.invalidateQueries({ queryKey: profileKeys.mine() }));
+    await hearChange();
+    expect(await screen.findByText(/signed in as new@example.com/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "This invitation is for another address" }),
+    ).toBeInTheDocument();
+  });
+
+  it("stays on the card and says so when the sign out fails", async () => {
+    server.invitation = async () => FOR_ANOTHER;
+    performLogout.mockRejectedValue(new AppError("unavailable"));
+    await openCard();
+    press("Use another account");
+    expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TEXT.unavailable);
+    expect(screen.getByRole("button", { name: "Use another account" })).toBeEnabled();
   });
 
   it("signs out before another account is used, without reading as nobody", async () => {

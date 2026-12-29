@@ -3,8 +3,9 @@
 import { useState, type SyntheticEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
-import { ERROR_TEXT, errorText, toAppError } from "@repo/db/errors";
+import { ERROR_TEXT, errorText } from "@repo/db/errors";
 import {
+  isConflict,
   profileQueryOptions,
   useEditVersion,
   useProfile,
@@ -170,7 +171,7 @@ function useProfileEditor(profile: Profile) {
       await save(parsed.data);
       toast.success("Profile updated.");
     } catch (err: unknown) {
-      if (toAppError(err).code === "conflict") setConflictOpen(true);
+      if (isConflict(err)) setConflictOpen(true);
       else setSubmitError(errorText(err));
     }
   };

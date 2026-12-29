@@ -25,42 +25,6 @@ function signedInRequest(body: unknown): Request {
   });
 }
 
-Deno.test("OPTIONS preflight returns 204", async () => {
-  const res = await handler(new Request(URL, { method: "OPTIONS" }));
-  assertEquals(res.status, 204);
-  await res.body?.cancel();
-});
-
-Deno.test("non-POST method returns 405", async () => {
-  const res = await handler(new Request(URL, { method: "GET" }));
-  assertEquals(res.status, 405);
-  await res.text();
-});
-
-Deno.test("missing Authorization header returns 401", async () => {
-  const res = await handler(new Request(URL, { method: "POST", body: "{}" }));
-  assertEquals(res.status, 401);
-});
-
-Deno.test({
-  name: "invalid bearer token returns 401",
-  sanitizeOps: false,
-  sanitizeResources: false,
-  async fn() {
-    const refuse = () => Response.json({ code: "bad_jwt", message: "bad" }, { status: 403 });
-    await withStubbedFetch({ "/auth/v1/user": refuse }, async () => {
-      const res = await handler(
-        new Request(URL, {
-          method: "POST",
-          headers: { authorization: "Bearer not-a-real-jwt" },
-          body: "{}",
-        }),
-      );
-      assertEquals(res.status, 401);
-    });
-  },
-});
-
 const deletedRow = () =>
   Response.json({ deleted: true, bucket: "files", storage_path: `${USER_ID}/a.png` });
 

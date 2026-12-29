@@ -1,9 +1,11 @@
 # Data fetching
 
-Each entity has two files:
+Each entity has two parts:
 
 - **Factory**, `packages/hooks/src/queries/<entity>.ts`: names the read, its query key and the mapping of the reply. The server prefetch and the browser hook share it.
-- **Hook**, `packages/hooks/src/use-<entity>.ts`: adds `"use client"` and the browser Supabase client, and nothing else.
+- **Hook**, one line in `packages/hooks/src/live-reads.ts`: passes the browser Supabase client to the factory, and nothing else.
+
+Export the factory from `packages/hooks/src/index.ts`.
 
 Client code uses the hook. A Server Component that prefetches uses the factory. Lint (`local/live-reads`) rejects a read by another path.
 
@@ -17,20 +19,7 @@ Client code uses the hook. A Server Component that prefetches uses the factory. 
 
 ## Factory
 
-Copy `packages/hooks/src/queries/admin-users.ts`. In short:
-
-```ts
-export function adminUsersQueryOptions(client: DbClient, params: AdminUsersParams) {
-  return liveQueryOptions(client, {
-    read: "get_admin_users",
-    args: { p_page: params.page, p_page_size: params.pageSize },
-    queryKey: adminUsersKeys.list(params),
-    staleTime: CACHE_TIERS.FRESH,
-    keepPrevious: true,
-    toData: (reply) => toAdminUsers(parseReply(adminUserPageSchema, reply, "get_admin_users")),
-  });
-}
-```
+Copy `packages/hooks/src/queries/admin-users.ts`.
 
 - `liveQueryOptions` accepts only the name of a read, and that name tells `LiveUpdates` which tables the query uses. That is all a query needs to stay live ([supabase-rpc-rls.md](supabase-rpc-rls.md) section 6).
 - The factory has no param defaults: every param is required. The defaults live once, in the URL parsers of `search-params.ts`, which the page and the client share. A second copy lets the server and the browser build different keys, so the prefetch is wasted and the user sees a skeleton flash.
@@ -86,12 +75,6 @@ Never read `cookies()`, `headers()`, `draftMode()` or the client bound to cookie
 - After a creation, put in the cache only the row that the server confirmed.
 
 **Optimistic updates** are only for what can be undone at once, such as a switch or the order of a list. Never for a creation, a mutation with several steps, or money. In `onMutate`, cancel the reads in flight, keep the previous value, write the new one; restore it on error, and invalidate in `onSettled`. Tell the user when it was undone.
-
-## New entity
-
-1. Keys and factory in `packages/hooks/src/queries/<entity>.ts`, hook in `use-<entity>.ts`.
-2. Export both from `packages/hooks/src/index.ts`.
-3. For a hybrid page, `search-params.ts` and the prefetch with the same factory.
 
 ## Exceptions
 

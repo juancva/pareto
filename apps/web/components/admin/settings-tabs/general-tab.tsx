@@ -10,44 +10,14 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/sonner";
-import { errorText, toAppError } from "@repo/db/errors";
-import { useAppSettings } from "@repo/hooks";
+import { errorText } from "@repo/db/errors";
+import { isConflict, useAppSettings, useEditVersion, useServerSyncedField } from "@repo/hooks";
 import { useUpsertAppSetting } from "@/lib/hooks/use-app-settings";
 
 const APP_NAME_KEY = "app_name";
 
 interface GeneralTabContentProps {
   initialAppName: string;
-}
-
-interface AppNameDraft {
-  name: string;
-  expectedUpdatedAt: string | undefined;
-}
-
-function isConflict(error: unknown): boolean {
-  return toAppError(error).code === "conflict";
-}
-
-function useAppNameDraft(savedName: string, savedAt: string | undefined) {
-  const [draft, setDraft] = useState<AppNameDraft | null>(null);
-  const name = draft?.name ?? savedName;
-  const trimmed = name.trim();
-  const isValid = trimmed.length >= 1 && trimmed.length <= 100;
-
-  return {
-    name,
-    trimmed,
-    isValid,
-    isChanged: draft !== null && trimmed !== savedName,
-    expectedUpdatedAt: draft?.expectedUpdatedAt,
-    setName: (next: string) =>
-      setDraft((current) => ({
-        name: next,
-        expectedUpdatedAt: current ? current.expectedUpdatedAt : savedAt,
-      })),
-    discard: () => setDraft(null),
-  };
 }
 
 function useAppNameForm(initialAppName: string) {
@@ -58,48 +28,42 @@ function useAppNameForm(initialAppName: string) {
 
   const setting = query.data?.find(({ key }) => key === APP_NAME_KEY);
   const savedName = typeof setting?.value === "string" ? setting.value : initialAppName;
-  const draft = useAppNameDraft(savedName, setting?.updatedAt);
-  const canSave = draft.isValid && draft.isChanged && !upsert.isPending;
+  const name = useServerSyncedField(savedName, "");
+  const { version } = useEditVersion(setting?.updatedAt, name.isDirty);
+  const trimmed = name.value.trim();
+  const isValid = trimmed.length >= 1 && trimmed.length <= 100;
+  const canSave = isValid && name.isDirty && trimmed !== savedName && !upsert.isPending;
 
   const save = () => {
     if (!canSave) return;
     upsert.mutate(
-      {
-        key: APP_NAME_KEY,
-        value: draft.trimmed,
-        expectedUpdatedAt: draft.expectedUpdatedAt,
-      },
+      { key: APP_NAME_KEY, value: trimmed, expectedUpdatedAt: version },
       {
         onSuccess: () => {
-          draft.discard();
+          name.loadLatest();
           router.refresh();
           toast.success("App name updated.");
         },
-        onError: (error) => {
-          if (isConflict(error)) setConflictOpen(true);
-        },
+        onError: (error) => setConflictOpen(isConflict(error)),
       },
     );
   };
 
-  const isReady = query.data !== undefined && !upsert.isPending;
-  const conflict = {
-    open: conflictOpen,
-    onOpenChange: setConflictOpen,
-    onLoadLatest: draft.discard,
-  };
-  const saveError = upsert.error && !isConflict(upsert.error) ? errorText(upsert.error) : null;
   return {
-    name: draft.name,
-    setName: draft.setName,
+    name: name.value,
+    setName: name.setValue,
     save,
-    isValid: draft.isValid,
+    isValid,
     canSave,
-    isReady,
+    isReady: query.data !== undefined && !upsert.isPending,
     isSaving: upsert.isPending,
-    saveError,
+    saveError: upsert.error && !isConflict(upsert.error) ? errorText(upsert.error) : null,
     query,
-    conflict,
+    conflict: {
+      open: conflictOpen,
+      onOpenChange: setConflictOpen,
+      onLoadLatest: name.loadLatest,
+    },
   };
 }
 

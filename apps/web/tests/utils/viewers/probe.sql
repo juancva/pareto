@@ -72,8 +72,8 @@ VALUES (probe.id('member'), 'viewer.test'), (probe.id('outsider'), 'viewer.test'
 DELETE FROM public.legal_pages;
 INSERT INTO public.legal_pages (slug, title, content_html, is_published, updated_by)
 VALUES ('terms', 'Terms', '<p>Terms</p>', true, probe.id('member')), ('privacy', 'Privacy', '<p>Privacy</p>', false, NULL);
-INSERT INTO public.app_settings (key, value, is_public)
-VALUES ('viewer_public', '"a"', true), ('viewer_private', '"a"', false), ('email_viewer', 'true', false);
+INSERT INTO public.app_settings (key, value, value_type, is_public)
+VALUES ('viewer_public', '"a"', 'string', true), ('viewer_private', '"a"', 'string', false), ('email_viewer', 'true', 'boolean', false);
 
 CREATE FUNCTION probe.plan_once(p_function regprocedure) RETURNS void LANGUAGE plpgsql
 AS $$

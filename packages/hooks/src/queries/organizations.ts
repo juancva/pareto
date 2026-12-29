@@ -1,7 +1,7 @@
 import { z } from "zod/v4";
 import type { DbClient } from "@repo/db/types";
 import { parseReply } from "@repo/db/parse-reply";
-import { ORG_ROLES, type OrgRole } from "@repo/types/auth";
+import { ORG_ROLES } from "@repo/types/auth";
 
 import { CACHE_TIERS } from "../query-config";
 import { liveQueryOptions } from "../reads/live-query";
@@ -52,20 +52,23 @@ export function myOrganizationsQueryOptions(
   });
 }
 
-interface MyInvitation {
-  organizationName: string;
-  orgRole: OrgRole;
-  invitedBy: string;
-}
-
 const myInvitationSchema = z.object({
   organization_name: z.string(),
   org_role: z.enum(ORG_ROLES),
   invited_by: z.string(),
 });
 
+function toMyInvitation(raw: z.infer<typeof myInvitationSchema>) {
+  return {
+    organizationName: raw.organization_name,
+    orgRole: raw.org_role,
+    invitedBy: raw.invited_by,
+  };
+}
+
 export type InvitationReading =
-  { invitation: MyInvitation } | { refusal: "invitation_closed" | "invitation_for_another" };
+  | { invitation: ReturnType<typeof toMyInvitation> }
+  | { refusal: "invitation_closed" | "invitation_for_another" };
 
 export function myInvitationQueryOptions(
   client: DbClient,
@@ -78,16 +81,9 @@ export function myInvitationQueryOptions(
     enabled,
     queryKey: organizationKeys.myInvitation(code),
     staleTime: CACHE_TIERS.FRESH,
-    toData: (reply): InvitationReading => {
-      const invitation = parseReply(myInvitationSchema, reply, "get_my_invitation");
-      return {
-        invitation: {
-          organizationName: invitation.organization_name,
-          orgRole: invitation.org_role,
-          invitedBy: invitation.invited_by,
-        },
-      };
-    },
+    toData: (reply): InvitationReading => ({
+      invitation: toMyInvitation(parseReply(myInvitationSchema, reply, "get_my_invitation")),
+    }),
     toDataWhenRefused: ({ code: refusal }) =>
       refusal === "invitation_closed" || refusal === "invitation_for_another"
         ? { refusal }

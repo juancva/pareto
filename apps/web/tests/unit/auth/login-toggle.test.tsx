@@ -65,6 +65,33 @@ it("keeps the typed email when the person changes the way to sign in, both ways"
   expect(screen.getByLabelText("Email")).toHaveValue("ana@example.com");
 });
 
+it.each(["before", "after"])(
+  "keeps the typed email when an admin turns the magic link off %s it is sent",
+  async (moment) => {
+    const page = (enabled: boolean) => (
+      <LoginToggle
+        supportEmail="help@example.com"
+        magicLinkEnabled={enabled}
+        shownVersions={null}
+      />
+    );
+    const { rerender } = render(page(true));
+    press("Sign in without password");
+    typeEmail("maria@example.com");
+    if (moment === "after") {
+      press("Send magic link");
+      await screen.findByRole("heading", { name: "Check your inbox" });
+    }
+
+    rerender(page(false));
+    expect(screen.getByRole("heading", { name: "Login" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toHaveValue("maria@example.com");
+
+    rerender(page(true));
+    expect(screen.getByRole("heading", { name: "Login" })).toBeInTheDocument();
+  },
+);
+
 it("keeps the page asked for in the link to sign up", () => {
   openMagicLink(new URLSearchParams({ "return-url": "/portal/team?a=1" }).toString());
   const address = screen.getByRole("link", { name: "Sign up" }).getAttribute("href");

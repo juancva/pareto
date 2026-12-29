@@ -43,7 +43,6 @@
     "overrides": {
       "picomatch": ">=4.0.4",
       "esbuild": ">=0.28.1",
-      "shell-quote": "^1.11.0",
       "cross-spawn": "^7.1.0",
       "baseline-browser-mapping": "^2.11.0",
       "@babel/core": "^7.29.6",

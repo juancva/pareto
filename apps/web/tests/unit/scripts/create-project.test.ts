@@ -82,12 +82,12 @@ done`;
     const ports = execFileSync("bash", ["-c", script], { cwd: REPO_ROOT, encoding: "utf8" });
     return ports.trim().split("\n");
   };
-  const createProject = (name: string) => {
-    const template = join(sandbox, "template");
-    if (!existsSync(template)) {
+  const template = () => join(sandbox, "template");
+  const createProject = (name: string, ...flags: string[]) => {
+    if (!existsSync(template())) {
       const write = (file: string, content: string) => {
-        mkdirSync(dirname(join(template, file)), { recursive: true });
-        writeFileSync(join(template, file), content);
+        mkdirSync(dirname(join(template(), file)), { recursive: true });
+        writeFileSync(join(template(), file), content);
       };
       write("package.json", "{}\n");
       write("CLAUDE.md", readCheckout("CLAUDE.md"));
@@ -103,12 +103,14 @@ done`;
       ]) {
         write(file, readCheckout(file));
       }
-      const git = (...args: string[]) => execFileSync("git", args, { cwd: template, env: gitEnv });
-      git("init", "-q");
+      const git = (...args: string[]) =>
+        execFileSync("git", args, { cwd: template(), env: gitEnv });
+      git("init", "-q", "-b", "main");
       git("add", ".");
       git("commit", "-q", "-m", "template");
     }
-    execFileSync("bash", [join(template, "scripts/create-project.sh"), name, "--no-github"], {
+    const script = join(template(), "scripts/create-project.sh");
+    execFileSync("bash", [script, name, "--no-github", ...flags], {
       env: {
         ...gitEnv,
         HOME: join(sandbox, "home"),
@@ -161,6 +163,38 @@ done`;
       expect(existsSync(join(sandbox, "home"))).toBe(false);
     },
   );
+
+  it.each(["shop-1", "shop-9"])(
+    "are not given to %s, the database name of a worktree of shop",
+    (name) => {
+      expect(() => createProject(name)).toThrow(/ends in -1 to -9.*worktree/);
+      expect(existsSync(join(sandbox, "home"))).toBe(false);
+      createProject("shop-10");
+    },
+  );
+
+  it.each([
+    ["shop", "shop"],
+    ["shop", "shop-1"],
+    ["pareto", "another"],
+  ])("are not given to %s when a project in another folder is %s", (name, existing) => {
+    addProject("renamed-folder", at(100));
+    writeFileSync(
+      configOf("renamed-folder"),
+      configWith(readCheckout("supabase/config.toml"), at(100), existing),
+    );
+    expect(() => createProject(name)).toThrow(/share.*database/);
+    expect(existsSync(join(sandbox, "home/code", name))).toBe(false);
+  });
+
+  it("are given from a branch other than main only when asked", () => {
+    createProject("from-main");
+    execFileSync("git", ["checkout", "-q", "-b", "feat/x"], { cwd: template() });
+    expect(() => createProject("new-app")).toThrow(/on feat\/x, not on main.*--any-branch/);
+    expect(existsSync(configOf("new-app"))).toBe(false);
+    createProject("new-app", "--any-branch");
+    expect(existsSync(configOf("new-app"))).toBe(true);
+  });
 
   it("are free in every worktree slot of two projects created in a row", () => {
     createProject("first-app");
@@ -219,7 +253,7 @@ esac
     write(join(sandbox, "bin/gh"), FAKE_GH, 0o755);
     const git = (...args: string[]) => execFileSync("git", args, { cwd: template, env: gitEnv });
     git("init", "-q", "--bare", join(sandbox, "remote.git"));
-    git("init", "-q");
+    git("init", "-q", "-b", "main");
     git("add", ".");
     git("commit", "-q", "-m", "template");
   });

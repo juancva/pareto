@@ -1,12 +1,11 @@
 import "server-only";
 
-import type { ConsentDocumentType } from "@repo/types/auth";
 import { getLegalPage, readLegalPage } from "@/lib/legal/get-legal-page";
-import { LEGAL_PAGES, LEGAL_SLUGS } from "@/lib/legal/legal-pages";
+import { LEGAL_SLUGS, type LegalSlug } from "@/lib/legal/legal-pages";
 
 export interface LegalDocument {
-  documentType: ConsentDocumentType;
-  documentVersion: string;
+  slug: LegalSlug;
+  version: number;
 }
 
 async function allPublished(
@@ -15,8 +14,7 @@ async function allPublished(
   const documents = await Promise.all(
     LEGAL_SLUGS.map(async (slug) => {
       const page = await read(slug);
-      const { documentType } = LEGAL_PAGES[slug];
-      return page && { documentType, documentVersion: String(page.version) };
+      return page && { slug, version: page.version };
     }),
   );
   const published = documents.filter((document) => document !== null);
@@ -24,7 +22,7 @@ async function allPublished(
 }
 
 export const versionsOf = (documents: LegalDocument[]): string =>
-  documents.map(({ documentVersion }) => documentVersion).join(",");
+  documents.map(({ version }) => version).join(",");
 
 export async function getShownVersions(): Promise<string | null> {
   const documents = await allPublished(getLegalPage);

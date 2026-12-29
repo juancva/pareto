@@ -157,7 +157,12 @@ GRANT ALL ON public.organizations TO service_role;
 ALTER TABLE public.organization_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.organization_members FORCE ROW LEVEL SECURITY;
 CREATE POLICY organization_members_select ON public.organization_members FOR SELECT TO authenticated
-  USING (deleted_at IS NULL AND organization_id IN (SELECT organization_id FROM public.my_memberships()));
+  USING (
+    deleted_at IS NULL
+    AND user_id = (SELECT public.get_my_actor_id())
+    AND organization_id IN (SELECT organization_id FROM public.my_memberships())
+  );
+COMMENT ON POLICY organization_members_select ON public.organization_members IS 'Only the caller''s own rows. get_organization_members() decides which colleagues a person sees.';
 GRANT SELECT ON public.organization_members TO authenticated;
 GRANT ALL ON public.organization_members TO service_role;
 

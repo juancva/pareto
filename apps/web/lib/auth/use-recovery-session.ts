@@ -11,11 +11,6 @@ const LINK_NOT_CHECKED: ReadonlySet<AppErrorCode> = new Set<AppErrorCode>([
   "rate_limited",
 ]);
 
-export interface RecoveryArrival {
-  recoveredUserId?: string;
-  cameWithCode?: boolean;
-}
-
 export interface RecoverySession {
   userId: string | null | undefined;
   failure: AppError | null;
@@ -26,10 +21,7 @@ function throwIfLinkNotChecked(error: unknown): void {
   if (LINK_NOT_CHECKED.has(failure.code)) throw failure;
 }
 
-export function useRecoverySession({
-  recoveredUserId,
-  cameWithCode = false,
-}: RecoveryArrival): RecoverySession {
+export function useRecoverySession(recoveredUserId?: string): RecoverySession {
   const [userId, setUserId] = useState<string | null>();
   const [failure, setFailure] = useState<AppError | null>(null);
 
@@ -39,8 +31,7 @@ export function useRecoverySession({
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
       const sessionUserId = session?.user.id ?? null;
-      const isUnlocked =
-        event === "PASSWORD_RECOVERY" || cameWithCode || sessionUserId === recoveredUserId;
+      const isUnlocked = event === "PASSWORD_RECOVERY" || sessionUserId === recoveredUserId;
       setUserId((current) => {
         if (current && current !== sessionUserId) return null;
         return sessionUserId && isUnlocked ? sessionUserId : current;
@@ -56,7 +47,7 @@ export function useRecoverySession({
       .catch((error: unknown) => setFailure(reportFailure("recovery-session", error)));
 
     return () => subscription.unsubscribe();
-  }, [recoveredUserId, cameWithCode]);
+  }, [recoveredUserId]);
 
   return { userId, failure };
 }

@@ -12,7 +12,6 @@ import { getEmailLink, waitForEmailTo } from "./helpers/mailpit";
 import { createAdminClient } from "./helpers/supabase-admin";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { runSqlLocally } from "@/tests/utils/run-sql";
 import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("E2E");
@@ -53,10 +52,6 @@ describe.skipIf(!RUN)("Password recovery E2E", () => {
         );
       }
       createdUserId = createRes.data.user.id;
-
-      runSqlLocally(
-        `update auth.users set email_confirmed_at = now() - interval '1 day' where id = '${createdUserId}'`,
-      );
 
       const startedAt = new Date();
 

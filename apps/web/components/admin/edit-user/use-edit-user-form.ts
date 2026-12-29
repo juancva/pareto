@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, type UseFormReturn } from "react-hook-form";
 import { errorText, toAppError, type AppErrorCode } from "@repo/db/errors";
-import type { AdminUser } from "@repo/hooks";
+import { isConflict, type AdminUser } from "@repo/hooks";
 import { adminEditUserSchema, type AdminEditUserInput } from "@repo/validators";
 import { toast } from "@/components/ui/sonner";
 import { partsSummary, type PartsFailure } from "@/lib/errors/save-parts";
@@ -36,7 +36,7 @@ function showFailure(form: UseFormReturn<AdminEditUserInput>, failure: PartsFail
 }
 
 export function useEditUserForm(user: AdminUser, onClose: () => void) {
-  const { saveUser, isSaving, readSaved } = useSaveUser(user);
+  const { saveUser, readLatest, isSaving, readSaved } = useSaveUser(user);
   const form = useForm<AdminEditUserInput>({
     resolver: (values, context, options) =>
       zodResolver(adminEditUserSchema(readSaved()))(values, context, options),
@@ -45,6 +45,11 @@ export function useEditUserForm(user: AdminUser, onClose: () => void) {
   });
   const avatar = useStagedAvatar();
   const [awaitingEmailConfirm, setAwaitingEmailConfirm] = useState<AdminEditUserInput | null>(null);
+  const [theirVersion, setTheirVersion] = useState<AdminUser>();
+
+  const offerTheirVersion = async (error: unknown) => {
+    if (isConflict(error)) setTheirVersion(await readLatest());
+  };
 
   const save = async (values: AdminEditUserInput) => {
     try {
@@ -52,12 +57,14 @@ export function useEditUserForm(user: AdminUser, onClose: () => void) {
       if (failure) {
         if (failure.saved.some(({ key }) => key === "profile")) avatar.markSaved();
         showFailure(form, failure);
+        await offerTheirVersion(failure.error);
       } else {
         toast.success("Changes saved.");
         onClose();
       }
     } catch (error) {
       form.setError("root", { message: `Nothing was saved. ${errorText(error)}` });
+      await offerTheirVersion(error);
     }
     setAwaitingEmailConfirm(null);
   };
@@ -94,6 +101,8 @@ export function useEditUserForm(user: AdminUser, onClose: () => void) {
     avatar,
     submit,
     isSaving,
+    theirVersion,
+    keepEditing: () => setTheirVersion(undefined),
     awaitingEmailConfirm,
     confirmEmailChange: () => awaitingEmailConfirm && save(awaitingEmailConfirm),
     cancelEmailChange: () => setAwaitingEmailConfirm(null),

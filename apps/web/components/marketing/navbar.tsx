@@ -10,17 +10,10 @@ import { cn } from "@repo/utils";
 interface NavbarProps {
   appName: string;
   authButton: ReactNode;
-  compactAuthButton: ReactNode;
 }
 
-export function Navbar({ appName, authButton, compactAuthButton }: NavbarProps) {
+export function Navbar({ appName, authButton }: NavbarProps) {
   const scrolled = useScrolled();
-  const brand = (
-    <Link href="/" className="flex items-center gap-2">
-      <AppLogo className="size-8" />
-      <span className="text-lg font-semibold tracking-tighter">{appName}</span>
-    </Link>
-  );
 
   return (
     <section
@@ -30,13 +23,12 @@ export function Navbar({ appName, authButton, compactAuthButton }: NavbarProps) 
       )}
     >
       <div className="container">
-        <nav aria-label="Main navigation" className="hidden justify-between lg:flex">
-          {brand}
-          <div className="flex items-center gap-2">{authButton}</div>
-        </nav>
-        <nav aria-label="Mobile navigation" className="flex items-center justify-between lg:hidden">
-          {brand}
-          {compactAuthButton}
+        <nav aria-label="Main navigation" className="flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-2">
+            <AppLogo className="size-8" />
+            <span className="text-lg font-semibold tracking-tighter">{appName}</span>
+          </Link>
+          {authButton}
         </nav>
       </div>
     </section>

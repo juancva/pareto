@@ -61,16 +61,13 @@ describe("recordShownConsent", () => {
         "record_consent",
         {
           p_user_id: "user-123",
-          p_document_type: "terms_of_service",
-          p_document_version: "3",
+          p_slug: "terms",
+          p_version: 3,
           p_ip_address: `203.0.113.${testsRun}`,
           p_user_agent: "vitest",
         },
       ],
-      [
-        "record_consent",
-        expect.objectContaining({ p_document_type: "privacy_policy", p_document_version: "2" }),
-      ],
+      ["record_consent", expect.objectContaining({ p_slug: "privacy", p_version: 2 })],
     ]);
   });
 
@@ -121,8 +118,8 @@ describe("recordShownConsent", () => {
     mockRpc.mockResolvedValue({ data: null, error: { message: "refused" } });
     expect(await record("3,2")).toBe("unexpected");
     expect(mockLogError.mock.calls.map(([, , context]) => context)).toEqual([
-      { documentType: "terms_of_service", error: "refused" },
-      { documentType: "privacy_policy", error: "refused" },
+      { slug: "terms", error: "refused" },
+      { slug: "privacy", error: "refused" },
     ]);
   });
 

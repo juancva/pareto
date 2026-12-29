@@ -83,7 +83,7 @@ function resetPassword() {
 }
 
 function askForMagicLink() {
-  render(<MagicLinkForm onSwitchToPassword={vi.fn()} />);
+  render(<MagicLinkForm onEmailChange={vi.fn()} onSwitchToPassword={vi.fn()} />);
   type("Email", "maria@example.com");
   press("Send magic link");
 }

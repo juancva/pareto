@@ -1,6 +1,6 @@
 # Local setup
 
-Needs the Node version of `.nvmrc` (24 and 26 work too), pnpm (`corepack enable`; from Node 25 run `npm install -g corepack` first), Docker running and the Supabase CLI (version 3 to deploy).
+Needs the Node version of `.nvmrc` (24 and 26 work too), pnpm (`corepack enable`; from Node 25 run `npm install -g corepack` first), Docker running, `jq` for the tests, and the Supabase CLI (version 3 to deploy).
 
 ```bash
 pnpm install
@@ -23,13 +23,7 @@ The seed creates them. The password of all three is `Password123!`.
 
 There are also 10,000 people, `bulk-00001@example.com` to `bulk-10000@example.com`, with the same password, for lists and pagination. A database created before a change to the seed keeps its old accounts until `pnpm supabase:reset`, which deletes all local data.
 
-## Email
-
-```bash
-pnpm email:status
-pnpm email:mailpit   # captured, needed for the E2E tests
-pnpm email:resend    # real mail, all of it to EMAIL_REDIRECT_TO; needs RESEND_API_KEY
-```
+Read the email of these accounts in Mailpit, or send real mail: [email-resend.md](email-resend.md#local-and-tests).
 
 ## Migrations
 
@@ -65,4 +59,4 @@ Before you remove a worktree, look at the first line of its `supabase/config.tom
 ## When something does not start
 
 - **A port is in use.** The script does not stop another project. Stop it yourself or use another slot.
-- **Emails or login claims do not change after you edit an env file or an auth hook.** Supabase reads both only at start: `supabase stop && pnpm dev:start`.
+- **Emails or login claims do not change after you edit an env file or an auth hook.** Supabase reads both only at start: `pnpm supabase:stop && pnpm dev:start`.

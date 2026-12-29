@@ -61,6 +61,18 @@ describe("AvatarUploader", () => {
     expect(staged).toMatchObject({ kind: "new", previewUrl: "blob:light.png" });
   });
 
+  it.each([
+    ["a photo chosen before", () => choose(png("one.png"))],
+    ["a removal", () => fireEvent.click(removeButton()!)],
+  ])("a refused file cancels %s and shows the saved photo", (_what, stageBefore) => {
+    render(uploader("https://example.com/old.png"));
+    stageBefore();
+    choose(new File(["x"], "a.svg", { type: "image/svg+xml" }));
+    expect(staged.kind).toBe("unchanged");
+    expect(removeButton()).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(ERROR_TEXT.image_invalid);
+  });
+
   it("offers to remove a chosen file, and frees each preview it replaces", () => {
     const { unmount } = render(uploader(null));
     expect(screen.getByRole("button", { name: "Upload photo" })).toBeInTheDocument();

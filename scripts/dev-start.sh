@@ -422,11 +422,13 @@ if [ -n "$PORT_PIDS" ]; then
   PID_COUNT=$(echo "$PORT_PIDS" | wc -l | tr -d ' ')
   echo -e "${YELLOW}occupied (${PID_COUNT} process(es))${NC}"
   echo "$PORT_PIDS" | xargs kill 2>/dev/null || true
-  sleep 1
-  REMAINING=$(lsof -ti:"${DEV_PORT}" -sTCP:LISTEN 2>/dev/null || true)
-  if [ -n "$REMAINING" ]; then
-    echo "$REMAINING" | xargs kill -9 2>/dev/null || true
+  for _ in $(seq 1 10); do
+    lsof -ti:"${DEV_PORT}" -sTCP:LISTEN >/dev/null 2>&1 || break
     sleep 1
+  done
+  if lsof -ti:"${DEV_PORT}" -sTCP:LISTEN >/dev/null 2>&1; then
+    echo -e "    ${RED}FAIL - port ${DEV_PORT} is still in use. Stop what uses it, then run pnpm dev:start again.${NC}" >&2
+    exit 1
   fi
   echo -e "    ${GREEN}OK - freed${NC}"
 else

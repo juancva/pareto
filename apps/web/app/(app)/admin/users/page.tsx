@@ -11,10 +11,6 @@ import { loadAdminUsersSearchParams, toAdminUsersParams } from "./search-params"
 export const metadata: Metadata = {
   title: "Users",
   description: "Manage user accounts, app roles, and access permissions.",
-  openGraph: {
-    title: "Users",
-    description: "Manage user accounts, app roles, and access permissions.",
-  },
 };
 
 export default async function AdminUsersPage({
@@ -27,7 +23,7 @@ export default async function AdminUsersPage({
   const queryClient = getQueryClient();
   const supabase = await createClient();
 
-  const params = toAdminUsersParams(await loadAdminUsersSearchParams(searchParams));
+  const params = toAdminUsersParams(await loadAdminUsersSearchParams(searchParams), "");
   await queryClient.prefetchQuery(adminUsersQueryOptions(supabase, params));
 
   return (

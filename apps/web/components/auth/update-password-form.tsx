@@ -10,18 +10,14 @@ import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import { resolveDestination } from "@/lib/auth/resolve-destination";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { isSignedInAs } from "@/lib/auth/is-signed-in-as";
-import {
-  useRecoverySession,
-  type RecoveryArrival,
-  type RecoverySession,
-} from "@/lib/auth/use-recovery-session";
+import { useRecoverySession, type RecoverySession } from "@/lib/auth/use-recovery-session";
 import { updatePasswordSchema, type UpdatePasswordValues } from "@repo/validators";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "@/components/ui/sonner";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Form } from "@/components/ui/form";
 import { ErrorState } from "@/components/error-state";
+import { AuthCardSkeleton } from "@/components/auth/auth-form-skeleton";
 import { AuthFormError } from "@/components/auth/auth-form-error";
 import { ConfirmPasswordField } from "@/components/auth/confirm-password-field";
 import { PasswordFieldGroup } from "@/components/auth/password-field-group";
@@ -42,11 +38,10 @@ async function homeOfSignedInUser(): Promise<string> {
 
 export function UpdatePasswordForm({
   recoveredUserId,
-  cameWithCode,
   className,
   ...props
-}: React.ComponentPropsWithoutRef<"div"> & RecoveryArrival) {
-  const { userId, failure } = useRecoverySession({ recoveredUserId, cameWithCode });
+}: React.ComponentPropsWithoutRef<"div"> & { recoveredUserId?: string }) {
+  const { userId, failure } = useRecoverySession(recoveredUserId);
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
@@ -58,7 +53,7 @@ export function UpdatePasswordForm({
 function RecoveryStep({ userId, failure }: RecoverySession) {
   if (userId) return <NewPasswordCard userId={userId} />;
   if (failure) return <LinkNotCheckedCard failure={failure} />;
-  return userId === undefined ? <LoadingCard /> : <LinkExpiredCard />;
+  return userId === undefined ? <AuthCardSkeleton /> : <LinkExpiredCard />;
 }
 
 function LinkNotCheckedCard({ failure }: { failure: AppError }) {
@@ -71,20 +66,6 @@ function LinkNotCheckedCard({ failure }: { failure: AppError }) {
           description={errorText(failure)}
           onRetry={() => window.location.reload()}
         />
-      </CardContent>
-    </Card>
-  );
-}
-
-function LoadingCard() {
-  return (
-    <Card>
-      <CardHeader>
-        <Skeleton className="h-7 w-48" />
-        <Skeleton className="mt-1 h-4 w-64" />
-      </CardHeader>
-      <CardContent>
-        <Skeleton className="h-10 w-full" />
       </CardContent>
     </Card>
   );

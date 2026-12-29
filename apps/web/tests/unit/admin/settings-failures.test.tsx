@@ -20,7 +20,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 }));
 vi.mock("@repo/db", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
-vi.mock("@/lib/actions/app-settings", () => ({ upsertAppSettingAction: upsertAction }));
+vi.mock("@/lib/actions/app-settings", () => ({ updateAppSettingAction: upsertAction }));
 vi.mock("next-themes", () => ({ useTheme: () => ({ theme: "light", setTheme: vi.fn() }) }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 

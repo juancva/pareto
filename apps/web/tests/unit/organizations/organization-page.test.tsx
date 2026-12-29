@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -63,7 +64,11 @@ type Answers = Record<string, unknown>;
 
 const refused = (code: string) => ({ data: null, error: { code, message: "raw sql text" } });
 
-function openPageAs(role: OrgRole, answers: Answers = {}) {
+function openPageAs(
+  role: OrgRole,
+  answers: Answers = {},
+  address: Omit<ComponentProps<typeof NuqsTestingAdapter>, "children"> = {},
+) {
   const replies: Answers = {
     get_my_organizations: [
       { id: ACME, public_id: ACME_PUBLIC_ID, name: "Acme", org_role: role, updated_at: STARTED_AT },
@@ -83,7 +88,7 @@ function openPageAs(role: OrgRole, answers: Answers = {}) {
     Promise.resolve(answers[name] ?? { data: replies[name] ?? null, error: null }),
   );
   render(
-    <NuqsTestingAdapter>
+    <NuqsTestingAdapter hasMemory {...address}>
       <QueryClientProvider client={queryClient}>
         <OrganizationPage publicId={ACME_PUBLIC_ID} viewerId="viewer" />
       </QueryClientProvider>
@@ -158,6 +163,31 @@ describe("what each role sees of an organization", () => {
     for (const name of offered) expect(within(dialog).getByLabelText(name)).toBeVisible();
     expect(within(dialog).getByRole("button", { name: "Save role" })).toBeDisabled();
   });
+});
+
+it("searches people from the first page, and keeps the text out of the address bar", async () => {
+  const onUrlUpdate = vi.fn();
+  const middlePage = {
+    data: { ...page([person("other-member", "member")]), total_pages: 5 },
+    error: null,
+  };
+  await openPageAs(
+    "member",
+    { get_organization_members: middlePage },
+    { searchParams: "?page=3", onUrlUpdate },
+  );
+  expect(calls("get_organization_members").at(-1)?.[1]).toMatchObject({ p_page: 3 });
+  fireEvent.change(screen.getByRole("textbox", { name: /Search/ }), {
+    target: { value: "maria@example.com" },
+  });
+  await waitFor(() =>
+    expect(calls("get_organization_members").at(-1)?.[1]).toMatchObject({
+      p_search: "maria@example.com",
+      p_page: 1,
+    }),
+  );
+  await waitFor(() => expect(onUrlUpdate).toHaveBeenCalled());
+  expect(onUrlUpdate.mock.lastCall?.[0].queryString).toBe("");
 });
 
 describe("managing the people of an organization", () => {

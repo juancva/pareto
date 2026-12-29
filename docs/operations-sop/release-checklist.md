@@ -4,18 +4,18 @@ Run it in every production deploy. Before the first one, do [first-deploy-checkl
 
 ## Before
 
-- [ ] CI is green on the commit you release
+- [ ] CI is green on the commit of `dev` that you release, and the pull request to `main` is open but not merged
 - [ ] Every variable in `apps/web/.env.example` that you use is set in Vercel for production (`vercel env ls production`), with no local URL and no test key. A new Edge Function secret is set too
 - [ ] No page you want indexed has `robots: { index: false }`, and `/sitemap.xml` lists it
 - [ ] The main journey works on a real phone
 
 ## Deploy
 
-In this order, because each part calls the one before:
+Merging into `main` deploys the web app at once, so the database and the functions go first, from that commit of `dev`. The version that is online keeps using them until the new one is out: a migration or a function that breaks it is split into two releases.
 
 1. Migrations: `supabase db push --remote=<ref>`. It does not run the seed.
 2. Edge Functions, all of them: `supabase functions deploy --remote=<ref>`, with no function name.
-3. The web app.
+3. Merge the pull request, and wait until Vercel finishes the production deploy.
 
 ## Smoke test
 
@@ -32,4 +32,4 @@ Delete the test account when you finish: first its row in `profiles`, then its l
 
 ## First day
 
-Watch `system_logs`, failed email deliveries in Resend, and 429 responses in the Vercel logs. There is no health endpoint or uptime check in the template: add the ones your product needs.
+Watch `system_logs`, failed email deliveries in Resend, and 429 responses in the Vercel logs. There is no health endpoint or uptime check: add the ones your product needs.

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { toast } from "@/components/ui/sonner";
 import type { AdminUser } from "@repo/hooks";
@@ -24,10 +25,18 @@ const REACTIVATE = {
 type Props = { user: AdminUser; onClose: () => void };
 
 export function UserStatusDialog({ user, onClose }: Props) {
+  const [wasActive] = useState(user.isActive);
   const deactivate = useDeactivateUser();
   const reactivate = useReactivateUser();
-  const change = user.isActive ? deactivate : reactivate;
-  const copy = user.isActive ? DEACTIVATE : REACTIVATE;
+  const change = wasActive ? deactivate : reactivate;
+  const copy = wasActive ? DEACTIVATE : REACTIVATE;
+  const changedByAnother = user.isActive !== wasActive && !change.isPending && !change.isSuccess;
+
+  useEffect(() => {
+    if (!changedByAnother) return;
+    toast.info(copy.unchanged);
+    onClose();
+  }, [changedByAnother, copy, onClose]);
 
   const confirm = () =>
     change.mutate(user.id, {

@@ -31,8 +31,9 @@ type DialogTarget = { action: "change-role" | "remove"; member: OrganizationMemb
 
 export function MembersTable({ organization, viewerId }: MembersTableProps) {
   const [filters, setFilters] = useQueryStates(membersSearchParams, { history: "replace" });
+  const [search, setSearch] = useState("");
   const [target, setTarget] = useState<DialogTarget | null>(null);
-  const query = useOrganizationMembers(organization.id, toMembersParams(filters));
+  const query = useOrganizationMembers(organization.id, toMembersParams(filters, search));
   const { data, isLoading, isPlaceholderData } = query;
   const columns = useMemo(
     () => columnsFor(organization.orgRole, viewerId, setTarget),
@@ -43,8 +44,10 @@ export function MembersTable({ organization, viewerId }: MembersTableProps) {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <SearchInput
-        defaultValue={filters.search}
-        onChange={(search) => void setFilters({ search: search || null, page: null })}
+        onChange={(text) => {
+          setSearch(text);
+          void setFilters({ page: null });
+        }}
         placeholder="Search members"
         aria-label="Search members"
       />
@@ -56,7 +59,7 @@ export function MembersTable({ organization, viewerId }: MembersTableProps) {
           isLoading={isLoading}
           isShowingPreviousRows={isPlaceholderData}
           emptyMessage={{ filtered: "No members match your search.", empty: "No members yet." }}
-          hasActiveFilters={filters.search !== ""}
+          hasActiveFilters={search !== ""}
           pageCount={data?.totalPages ?? 0}
           totalCount={data?.total}
           pagination={{ pageIndex: filters.page - 1, pageSize: filters["page-size"] }}

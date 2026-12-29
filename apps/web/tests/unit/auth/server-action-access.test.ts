@@ -13,7 +13,7 @@ const ACCESS: Record<string, Access> = {
   "apps/web/lib/actions/admin/upsert-legal-page.ts upsertLegalPageAction": {
     validInput: { slug: "terms", title: "Terms", contentHtml: "<p>Text</p>" },
   },
-  "apps/web/lib/actions/app-settings.ts upsertAppSettingAction": {
+  "apps/web/lib/actions/app-settings.ts updateAppSettingAction": {
     validInput: { key: "app_name", value: "Acme" },
   },
   "apps/web/lib/admin/server-actions.ts changeUserEmailAction": {

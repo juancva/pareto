@@ -1,6 +1,6 @@
 import type { ComponentType, ReactNode } from "react";
 import { renderToReadableStream } from "react-dom/server";
-import { screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/legal/privacy" }));
@@ -11,11 +11,11 @@ vi.mock("@/lib/settings/get-public-app-settings", () => ({
 }));
 vi.mock("@/components/auth/auth-button", () => ({
   AuthButton: () => <button>Account</button>,
-  AuthButtonCompact: () => <button>Compact account</button>,
 }));
 
 import MarketingLayout from "@/app/(marketing)/layout";
 import LegalLayout from "@/app/legal/layout";
+import { HtmlRenderer } from "@/components/html-renderer";
 import sitemap from "@/app/sitemap";
 
 const LEGAL_PATHS = ["/legal/terms", "/legal/privacy"];
@@ -41,12 +41,9 @@ it.each([
 ])("frames a %s page with the brand, the session and the legal links", async (_name, Layout) => {
   await openPageIn(Layout);
 
-  for (const name of ["Main navigation", "Mobile navigation"]) {
-    const bar = screen.getByRole("navigation", { name });
-    expect(within(bar).getByRole("link", { name: "Acme" })).toHaveAttribute("href", "/");
-  }
-  expect(screen.getByRole("button", { name: "Account" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Compact account" })).toBeInTheDocument();
+  const bar = within(screen.getByRole("navigation", { name: /main|mobile/i }));
+  expect(bar.getByRole("link", { name: "Acme" })).toHaveAttribute("href", "/");
+  expect(bar.getByRole("button", { name: "Account" })).toBeInTheDocument();
   expect(within(screen.getByRole("main")).getByText("The page")).toBeInTheDocument();
 
   const footer = screen.getByRole("contentinfo", { name: "Site footer" });
@@ -61,6 +58,11 @@ it("marks the legal page that is open", async () => {
   expect(within(tabs).getByRole("link", { current: "page" })).toHaveTextContent(
     /^privacy policy$/i,
   );
+});
+
+it("shows a stored page with only the markup that the editor can save", () => {
+  render(<HtmlRenderer html='<form><input></form><p style="color:red">Body</p>' />);
+  expect(screen.getByText("Body").parentElement?.innerHTML).toBe("<p>Body</p>");
 });
 
 it("lists every legal page in the sitemap", () => {

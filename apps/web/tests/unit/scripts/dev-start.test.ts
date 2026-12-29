@@ -436,6 +436,23 @@ case "$*" in "volume ls "*) echo supabase_db_pareto-${slot} ;; esac`,
     expect(() => devStart(2, worktree)).toThrow(/use a free slot \(1-9\)/);
   });
 
+  it("stops only its own server, never the one that took the port next", () => {
+    setup(config);
+    const signals = join(sandbox, "signals");
+    stub("sleep", "");
+    stub("kill", `echo "$*" >> "${signals}"`);
+    stub(
+      "lsof",
+      `case "$*" in
+  *-ti:${FORK.app}*) if [ -f "${signals}" ]; then echo 222; else echo 111; fi ;;
+  *"-p 111 -d cwd"*) echo "n${realpathSync(project)}/apps/web" ;;
+  *) exit 1 ;;
+esac`,
+    );
+    expect(() => devStart()).toThrow(new RegExp(`port ${FORK.app} is still in use`));
+    expect(readFileSync(signals, "utf8")).toBe("111\n");
+  });
+
   it("names the folder to delete when a killed run left the lock", () => {
     setup(config);
     stub("sleep", "");

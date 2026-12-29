@@ -9,6 +9,7 @@ import { liveQueryOptions } from "../reads/live-query";
 
 export const profileKeys = {
   mine: () => ["profile", "mine"] as const,
+  change: (change: "update" | "theme") => [...profileKeys.mine(), change] as const,
 };
 
 export const profileSchema: z.ZodType<UserProfile> = z.object({
@@ -37,7 +38,6 @@ export function toProfile(raw: UserProfile, supabase: DbClient) {
     themePreference: raw.theme_preference,
     appRole: raw.app_role,
     isActive: raw.is_active,
-    deactivatedAt: raw.deactivated_at,
     createdAt: raw.created_at,
     updatedAt: raw.updated_at,
   };

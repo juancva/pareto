@@ -83,6 +83,7 @@ CREATE POLICY files_select ON storage.objects FOR SELECT TO authenticated
       WHERE file.bucket = 'files'
         AND file.storage_path = objects.name
         AND file.user_id = (SELECT public.get_my_actor_id())
+        AND file.confirmed_at IS NOT NULL
         AND file.deleted_at IS NULL
     )
   );
@@ -245,7 +246,7 @@ BEGIN
   ) OR (
     o.bucket_id = 'avatars'
     AND split_part(o.name, '/', 1) ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
-    AND position(o.name IN COALESCE(p.avatar_url, '')) = 0
+    AND split_part(COALESCE(p.avatar_url, ''), '?', 1) <> o.name
     AND o.created_at < now() - INTERVAL '24 hours'
   )
   ORDER BY o.created_at

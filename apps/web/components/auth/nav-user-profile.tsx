@@ -27,10 +27,9 @@ export function getDisplayName(user: NavUserBase) {
 interface NavUserProfileProps {
   user: NavUserBase;
   className?: string;
-  textClassName?: string;
 }
 
-export function NavUserProfile({ user, className, textClassName }: NavUserProfileProps) {
+export function NavUserProfile({ user, className }: NavUserProfileProps) {
   const displayName = getDisplayName(user);
 
   return (
@@ -44,7 +43,7 @@ export function NavUserProfile({ user, className, textClassName }: NavUserProfil
           size="sm"
         />
       </div>
-      <div className={cn("grid min-w-0 flex-1 leading-tight", textClassName)}>
+      <div className="grid min-w-0 flex-1 leading-tight">
         <span className="truncate font-medium">{displayName}</span>
         {displayName !== user.email && (
           <span className="text-muted-foreground truncate text-xs">{user.email}</span>

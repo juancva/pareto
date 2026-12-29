@@ -172,6 +172,15 @@ describe("the database of a preview build", () => {
 });
 
 describe("next.config build", () => {
+  it("writes the Vercel environment in the browser code, which cannot read it otherwise", async () => {
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.resetModules();
+    const { default: config } = await import("@/next.config");
+    expect(config.env?.VERCEL_ENV).toBe("production");
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
   it("tells an open page which build the server runs, with the value written in its own code", async () => {
     const build = nextConfig.env?.NEXT_PUBLIC_BUILD_ID;
     const response = await responseFor({ url: "https://app.example.com/favicon.ico", nextConfig });

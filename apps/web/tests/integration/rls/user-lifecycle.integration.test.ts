@@ -56,8 +56,8 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
     const page = await service.from("legal_pages").select("version").eq("slug", "privacy").single();
     const { error: consentError } = await service.rpc("record_consent", {
       p_user_id: leaving.id,
-      p_document_type: "privacy_policy",
-      p_document_version: String(page.data?.version),
+      p_slug: "privacy",
+      p_version: page.data?.version,
     });
     expect(consentError).toBeNull();
     const audit = await service
@@ -84,7 +84,7 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
       .select()
       .eq("id", consent.data.id)
       .single();
-    expect(consentAfter.data).toEqual({ ...consent.data, user_id: null, created_by: null });
+    expect(consentAfter.data).toEqual({ ...consent.data, user_id: null });
 
     for (const change of [{ action: "tampered" }, { user_id: null }]) {
       const editAfter = await service.from("audit_logs").update(change).eq("id", audit.data.id);
@@ -116,15 +116,15 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
   it("lets only the trusted server record a consent", async () => {
     const forged = await first.client.rpc("record_consent", {
       p_user_id: first.id,
-      p_document_type: "terms_of_service",
-      p_document_version: "forged",
+      p_slug: "terms",
+      p_version: 1,
       p_ip_address: "203.0.113.1",
     });
     expect(forged.error?.code).toBe(DENIED);
 
     const inserted = await first.client
       .from("user_consents")
-      .insert({ user_id: first.id, document_type: "terms_of_service", document_version: "forged" });
+      .insert({ user_id: first.id, slug: "terms", version: 1 });
     expect(inserted.error?.code).toBe(DENIED);
 
     const stored = await service.from("user_consents").select("id").eq("user_id", first.id);

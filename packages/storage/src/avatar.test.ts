@@ -30,7 +30,9 @@ vi.mock("browser-image-compression", () => ({
 
 import imageCompression from "browser-image-compression";
 import { uploadAvatar, removeUnsavedAvatar, removeUnusedAvatars } from "./avatar";
-import { makeJpegFile, makePngFile, withArrayBuffer } from "./_internal/test-helpers";
+import { makeJpegFile, makePhoto } from "./_internal/test-helpers";
+
+const SIZE = [0, 0, 0, 0];
 
 describe("uploadAvatar", () => {
   beforeEach(() => {
@@ -95,25 +97,23 @@ describe("uploadAvatar", () => {
     });
   });
 
-  it("throws when file has invalid magic bytes", async () => {
-    const fakeBytes = new TextEncoder().encode("not an image");
-    const fakeFile = withArrayBuffer(
-      new File([fakeBytes], "fake.jpg", { type: "image/jpeg" }),
-      new Uint8Array(fakeBytes),
-    );
-
-    await expect(uploadAvatar(fakeFile, "user-123")).rejects.toThrow("File is not a valid image");
-    expect(mockUpload).not.toHaveBeenCalled();
+  it.each([
+    ["JPEG", [0xff, 0xd8, 0xff, 0xe0, ...SIZE, ...SIZE]],
+    ["PNG", [0x89, "PNG", 0x0d, 0x0a, 0x1a, 0x0a, ...SIZE]],
+    ["WebP", ["RIFF", ...SIZE, "WEBP"]],
+    ["GIF", ["GIF89a", ...SIZE, 0, 0]],
+  ])("accepts a %s", async (_type, content) => {
+    await expect(uploadAvatar(makePhoto(content), "user-123")).resolves.toMatch(/^user-123/);
   });
 
-  it("accepts a PNG file with valid magic bytes", async () => {
-    await uploadAvatar(makePngFile(), "user-456");
-
-    expect(mockUpload).toHaveBeenCalledWith(
-      expect.stringContaining("user-456/"),
-      expect.any(File),
-      expect.any(Object),
-    );
+  it.each([
+    ["a text", ["not an image content"]],
+    ["a RIFF video", ["RIFF", ...SIZE, "AVI "]],
+  ])("refuses %s that says it is an image", async (_what, content) => {
+    await expect(uploadAvatar(makePhoto(content), "user-123")).rejects.toMatchObject({
+      code: "image_invalid",
+    });
+    expect(mockUpload).not.toHaveBeenCalled();
   });
 
   it("retries upload on transient failure and succeeds on second attempt", async () => {

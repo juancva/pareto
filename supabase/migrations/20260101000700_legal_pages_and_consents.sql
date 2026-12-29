@@ -42,7 +42,7 @@ CREATE TABLE public.legal_page_versions (
   published_by uuid        REFERENCES public.profiles(id) ON DELETE SET NULL,
   UNIQUE (slug, version)
 );
-COMMENT ON TABLE public.legal_page_versions IS 'Every text of a legal page that was published, append-only. user_consents.document_version names one of these versions. Only the trigger on legal_pages writes here, and no browser role reads it: the public page shows the current text from legal_pages.';
+COMMENT ON TABLE public.legal_page_versions IS 'Every text of a legal page that was published, append-only. Every row of user_consents names one of these versions. Only the trigger on legal_pages writes here, and no browser role reads it: the public page shows the current text from legal_pages.';
 
 CREATE TRIGGER append_only_legal_page_versions BEFORE DELETE OR UPDATE ON public.legal_page_versions
   FOR EACH ROW EXECUTE FUNCTION public.enforce_append_only();
@@ -197,16 +197,10 @@ BEGIN
     deleted_at   = NULL,
     deleted_by   = NULL
   RETURNING json_build_object(
-    'id', id, 'slug', slug, 'title', title, 'content_html', content_html,
-    'is_published', is_published, 'published_at', published_at,
-    'updated_at', updated_at, 'updated_by', updated_by,
-    'updated_by_name', CASE
-      WHEN updated_by IS NULL THEN NULL::text
-      ELSE COALESCE(
-        (SELECT COALESCE(NULLIF(trim(concat_ws(' ', pr.first_name, pr.last_name)), ''), pr.email)
-         FROM public.profiles pr WHERE pr.id = updated_by AND pr.deleted_at IS NULL LIMIT 1),
-        'Unknown user')
-    END
+    'slug',         slug,
+    'title',        title,
+    'content_html', content_html,
+    'updated_at',   updated_at
   ) INTO v_result;
 
   RETURN v_result;
@@ -216,17 +210,16 @@ COMMENT ON FUNCTION public.upsert_legal_page(text, text, text, boolean, timestam
 GRANT EXECUTE ON FUNCTION public.upsert_legal_page(text, text, text, boolean, timestamptz, uuid) TO service_role;
 
 CREATE TABLE public.user_consents (
-  id               uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id          uuid        REFERENCES public.profiles(id) ON DELETE SET NULL,
-  document_type    text        NOT NULL CHECK (document_type IN ('terms_of_service', 'privacy_policy')),
-  document_version text        NOT NULL CONSTRAINT document_version_max_length CHECK (length(document_version) <= 50),
-  ip_address       inet,
-  user_agent       text,
-  created_at       timestamptz NOT NULL DEFAULT now(),
-  created_by       uuid        REFERENCES public.profiles(id) ON DELETE SET NULL
+  id         uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id    uuid        REFERENCES public.profiles(id) ON DELETE SET NULL,
+  slug       text        NOT NULL,
+  version    integer     NOT NULL,
+  ip_address inet,
+  user_agent text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, slug, version),
+  FOREIGN KEY (slug, version) REFERENCES public.legal_page_versions (slug, version)
 );
-
-CREATE INDEX idx_user_consents_lookup ON public.user_consents (user_id, document_type, created_at DESC);
 
 CREATE TRIGGER append_only_user_consents BEFORE DELETE OR UPDATE ON public.user_consents
   FOR EACH ROW EXECUTE FUNCTION public.enforce_append_only();
@@ -240,8 +233,8 @@ GRANT SELECT, INSERT ON public.user_consents TO service_role;
 
 CREATE FUNCTION public.record_consent(
   p_user_id uuid,
-  p_document_type text,
-  p_document_version text,
+  p_slug text,
+  p_version integer,
   p_ip_address inet DEFAULT NULL,
   p_user_agent text DEFAULT NULL
 )
@@ -251,76 +244,33 @@ AS $$
 BEGIN
   PERFORM public.assert_internal_role();
 
-  IF p_document_type IS NULL OR p_document_type NOT IN ('terms_of_service', 'privacy_policy') THEN
-    RAISE EXCEPTION 'Invalid document_type: must be terms_of_service or privacy_policy'
-      USING ERRCODE = '22023';
-  END IF;
-
-  IF p_document_version IS NULL OR length(trim(p_document_version)) = 0 THEN
-    RAISE EXCEPTION 'document_version must not be empty'
-      USING ERRCODE = '22023';
-  END IF;
-
   PERFORM 1
-  FROM public.legal_pages lp
-  WHERE lp.slug = CASE p_document_type WHEN 'terms_of_service' THEN 'terms' ELSE 'privacy' END
-    AND lp.is_published
-    AND lp.deleted_at IS NULL
-    AND lp.version::text = p_document_version
+  FROM public.legal_pages
+  WHERE slug = p_slug AND version = p_version AND is_published AND deleted_at IS NULL
   FOR SHARE;
 
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'document_version is not the version published now'
-      USING ERRCODE = '22023';
+    RAISE EXCEPTION 'This is not the version published now' USING ERRCODE = '22023';
   END IF;
 
-  PERFORM pg_catalog.pg_advisory_xact_lock(
-    pg_catalog.hashtextextended(pg_catalog.concat_ws(':', 'record_consent', p_user_id, p_document_type), 0)
-  );
-
-  IF EXISTS (
-    SELECT 1
-    FROM public.user_consents uc
-    JOIN public.legal_page_versions v
-      ON v.slug = CASE p_document_type WHEN 'terms_of_service' THEN 'terms' ELSE 'privacy' END
-      AND v.version::text = p_document_version
-    WHERE uc.user_id = p_user_id
-      AND uc.document_type = p_document_type
-      AND uc.document_version = p_document_version
-      AND uc.created_at >= v.published_at
-  ) THEN
-    RETURN;
-  END IF;
-
-  INSERT INTO public.user_consents (user_id, document_type, document_version, ip_address, user_agent, created_by)
-  VALUES (p_user_id, p_document_type, p_document_version, p_ip_address, p_user_agent, p_user_id);
+  INSERT INTO public.user_consents (user_id, slug, version, ip_address, user_agent)
+  VALUES (p_user_id, p_slug, p_version, p_ip_address, p_user_agent)
+  ON CONFLICT DO NOTHING;
 END;
 $$;
-COMMENT ON FUNCTION public.record_consent(uuid, text, text, inet, text) IS 'Records the consent of a user as evidence, once per user and version, and only for the version of the legal page that is published now; a publication in progress makes it wait. A repeated call keeps the first row that check_user_consent counts and writes nothing, so nobody can fill this permanent table. Only the web server calls it, because it knows the real IP address and which versions the person saw.';
-GRANT EXECUTE ON FUNCTION public.record_consent(uuid, text, text, inet, text) TO service_role;
+COMMENT ON FUNCTION public.record_consent(uuid, text, integer, inet, text) IS 'Records the consent of a user as evidence, once per user and version, and only for the version of the legal page that is published now; a publication in progress makes it wait. A repeated call keeps the first row. Only the web server calls it, because it knows the real IP address and which versions the person saw.';
+GRANT EXECUTE ON FUNCTION public.record_consent(uuid, text, integer, inet, text) TO service_role;
 
-CREATE FUNCTION public.check_user_consent(p_document_type text, p_document_version text)
+CREATE FUNCTION public.check_user_consent(p_slug text, p_version integer)
 RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
-  IF (SELECT public.get_my_actor_id()) IS NULL THEN
-    RAISE EXCEPTION 'Not authenticated'
-      USING ERRCODE = '28000';
-  END IF;
-
   RETURN EXISTS (
     SELECT 1
-    FROM public.user_consents uc
-    JOIN public.legal_page_versions v
-      ON v.slug = CASE uc.document_type WHEN 'terms_of_service' THEN 'terms' ELSE 'privacy' END
-      AND v.version::text = uc.document_version
-    WHERE uc.user_id = (SELECT public.get_my_actor_id())
-      AND uc.document_type = p_document_type
-      AND uc.document_version = p_document_version
-      AND uc.created_at >= v.published_at
+    FROM public.user_consents
+    WHERE user_id = public.require_active_user() AND slug = p_slug AND version = p_version
   );
 END;
 $$;
-COMMENT ON FUNCTION public.check_user_consent(text, text) IS 'A consent older than the publication of that version does not count: its label names another text.';
-GRANT EXECUTE ON FUNCTION public.check_user_consent(text, text) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.check_user_consent(text, integer) TO authenticated, service_role;

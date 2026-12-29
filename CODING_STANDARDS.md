@@ -1,6 +1,6 @@
 # Coding standards
 
-How to build in this repo. Load the files that the work touches, before you plan, write or review it.
+How to build in this repository. Load the files that the work touches, before you plan, write or review it.
 
 | File                                                       | Load it for                                                                                       |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |

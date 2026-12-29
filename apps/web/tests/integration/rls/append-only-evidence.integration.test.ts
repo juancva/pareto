@@ -30,8 +30,8 @@ describe.skipIf(!RUN)("evidence cannot be rewritten, even by service_role (integ
     },
     {
       table: "user_consents",
-      row: { document_type: "terms_of_service", document_version: randomUUID() },
-      change: { document_version: "tampered" },
+      row: { slug: "terms", version: 1 },
+      change: { user_agent: "tampered" },
     },
   ])("$table refuses UPDATE and DELETE", async ({ table, row, change }) => {
     const refused = { code: "42501", message: `permission denied for table ${table}` };
@@ -66,11 +66,7 @@ describe.skipIf(!RUN)("evidence cannot be rewritten, even by service_role (integ
 
   it.each([
     ["audit_logs", "insert into public.audit_logs (action) values ('probe')"],
-    [
-      "user_consents",
-      `insert into public.user_consents (document_type, document_version)
-        values ('terms_of_service', 'probe')`,
-    ],
+    ["user_consents", "insert into public.user_consents (slug, version) values ('terms', 1)"],
     [
       "legal_page_versions",
       `insert into public.legal_page_versions (slug, version, title, content_html)

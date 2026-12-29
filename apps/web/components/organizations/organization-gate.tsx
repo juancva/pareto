@@ -27,12 +27,9 @@ export function OrganizationGate({ publicId, children }: OrganizationGateProps) 
   if (!isRefused && !isMember && !isFetching && !readFailed) setIsRefused(true);
 
   if (isMember) return children;
-  if (!isRefused && isFetching) return null;
-  if (!isRefused && readFailed) {
-    return <CouldNotRead error={error} onRetry={() => refetch()} />;
-  }
-
-  return <Refusal lastSeen={lastSeen} next={organizations?.[0]} />;
+  if (isRefused) return <Refusal lastSeen={lastSeen} next={organizations?.[0]} />;
+  if (isFetching) return null;
+  return <CouldNotRead error={error} onRetry={() => refetch()} />;
 }
 
 function useRememberVisit(organization: MyOrganization | undefined) {

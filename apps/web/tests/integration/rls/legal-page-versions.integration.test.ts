@@ -85,17 +85,13 @@ describe.skipIf(!RUN)("versions of the legal pages (integration)", () => {
     return data;
   }
 
-  const accept = (version: number | string, documentType = "terms_of_service") =>
-    service.rpc("record_consent", {
-      p_user_id: adminId,
-      p_document_type: documentType,
-      p_document_version: String(version),
-    });
+  const accept = (version: number) =>
+    service.rpc("record_consent", { p_user_id: adminId, p_slug: "terms", p_version: version });
 
   async function consents() {
     const { data, error } = await service
       .from("user_consents")
-      .select("document_type, document_version")
+      .select("slug, version")
       .eq("user_id", adminId);
     if (error) throw new Error(`consents lookup failed: ${error.message}`);
     return data;
@@ -225,19 +221,14 @@ describe.skipIf(!RUN)("versions of the legal pages (integration)", () => {
     it("names the version that is published", async () => {
       const version = await shownVersion();
       expect((await accept(version)).error).toBeNull();
-      expect(await consents()).toContainEqual({
-        document_type: "terms_of_service",
-        document_version: String(version),
-      });
+      expect(await consents()).toContainEqual({ slug: "terms", version });
     });
 
     it("keeps one row per version, however many times it is accepted, even at once", async () => {
       const version = await shownVersion();
       const repeated = await Promise.all(Array.from({ length: 5 }, () => accept(version)));
       expect(repeated.map(({ error }) => error)).toEqual([null, null, null, null, null]);
-      const rows = (await consents()).filter(
-        ({ document_version }) => document_version === String(version),
-      );
+      const rows = (await consents()).filter((consent) => consent.version === version);
       expect(rows).toHaveLength(1);
     });
 
@@ -249,31 +240,24 @@ describe.skipIf(!RUN)("versions of the legal pages (integration)", () => {
       expect(await consents()).toEqual(before);
     });
 
-    it.each(["1.0", "0", "999999", "", "latest"])("refuses the version %j", async (version) => {
+    it.each([0, 999_999])("refuses the version %j", async (version) => {
       expect((await accept(version)).error?.code).toBe(REFUSED);
     });
 
-    it("counts for its own version and not for an older text with the same label", async () => {
+    it("counts only for the version that was accepted", async () => {
       const isAccepted = async (version: number) => {
         const { data, error } = await admin.rpc("check_user_consent", {
-          p_document_type: "terms_of_service",
-          p_document_version: String(version),
+          p_slug: "terms",
+          p_version: version,
         });
         expect(error).toBeNull();
         return data;
       };
-      const version = await shownVersion();
-      const { error } = await service.from("user_consents").insert({
-        user_id: adminId,
-        document_type: "terms_of_service",
-        document_version: String(version),
-        created_at: "2020-01-01T00:00:00Z",
-      });
-      expect(error).toBeNull();
-      expect(await isAccepted(version)).toBe(false);
-
-      expect((await accept(version)).error).toBeNull();
-      expect(await isAccepted(version)).toBe(true);
+      const accepted = await shownVersion();
+      expect(await isAccepted(accepted)).toBe(false);
+      expect((await accept(accepted)).error).toBeNull();
+      expect(await isAccepted(accepted)).toBe(true);
+      expect(await isAccepted(await publish(newText()))).toBe(false);
     });
 
     it("is refused while the page is not published", async () => {

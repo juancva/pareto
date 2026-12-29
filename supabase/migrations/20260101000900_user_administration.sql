@@ -229,7 +229,7 @@ BEGIN
   END IF;
 
   PERFORM id FROM public.profiles
-  WHERE app_role = 'admin' AND is_active AND deleted_at IS NULL
+  WHERE id IN (SELECT public.active_admin_ids())
   ORDER BY id
   FOR UPDATE;
 
@@ -337,42 +337,67 @@ $$;
 COMMENT ON FUNCTION public.update_user_app_role(uuid, text, timestamptz) IS 'Changes the app role of a user and writes the audit row itself, because log_audit_event rejects authenticated callers. App admin only. It raises 40001 when the profile changed after the admin loaded it. A new admin starts without pending email links or codes. The role that the user already has changes nothing.';
 GRANT EXECUTE ON FUNCTION public.update_user_app_role(uuid, text, timestamptz) TO authenticated, service_role;
 
+CREATE FUNCTION identity_private.promote_to_admin(p_email text)
+RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $$
+DECLARE
+  v_subject uuid;
+  v_user_id uuid;
+BEGIN
+  SELECT u.id, p.id INTO STRICT v_subject, v_user_id
+  FROM auth.users u
+  JOIN public.profiles p ON p.id = identity_private.user_for_supabase_subject(u.id)
+  WHERE lower(u.email) = lower(btrim(p_email))
+    AND u.id = identity_private.usable_supabase_subject(p.id)
+    AND p.app_role = 'standard' AND p.is_active AND p.deleted_at IS NULL
+  FOR UPDATE OF p;
+
+  PERFORM set_config('app.bypass_columns', 'app_role', true);
+  UPDATE public.profiles SET app_role = 'admin' WHERE id = v_user_id;
+  PERFORM set_config('app.bypass_columns', '', true);
+
+  PERFORM identity_private.clear_login_tokens(v_subject);
+
+  INSERT INTO public.audit_logs (action, entity_type, entity_id, before_data, after_data)
+  VALUES ('user.role_changed', 'user', v_user_id::text, '{"app_role": "standard"}', '{"app_role": "admin"}');
+
+  RETURN v_user_id;
+END;
+$$;
+COMMENT ON FUNCTION identity_private.promote_to_admin(text) IS 'Database operator only: makes the first App Admin of a project. The login must be confirmed and usable, and its account standard. It raises when no account or more than one matches.';
+
 CREATE FUNCTION public.deactivate_user(p_user_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_subject uuid;
-  v_current_state record;
+  v_subject       uuid;
+  v_is_active     boolean;
+  v_is_last_admin boolean;
 BEGIN
   PERFORM public.require_admin();
-
   PERFORM public.lock_organizations_of(p_user_id);
+  v_is_last_admin := public.is_last_active_admin(p_user_id);
+
+  SELECT is_active INTO v_is_active
+  FROM public.profiles
+  WHERE id = p_user_id AND deleted_at IS NULL
+  FOR UPDATE;
+
   PERFORM public.require_admin();
 
-  SELECT id, is_active
-  INTO v_current_state
-  FROM public.profiles
-  WHERE id = p_user_id
-    AND deleted_at IS NULL;
-
-  IF v_current_state.id IS NULL THEN
-    RAISE EXCEPTION 'User not found'
-      USING ERRCODE = '42501';
+  IF v_is_active IS NULL THEN
+    RAISE EXCEPTION 'User not found' USING ERRCODE = 'P0002';
   END IF;
-
-  IF v_current_state.is_active = false THEN
+  IF NOT v_is_active THEN
     RETURN jsonb_build_object('status', 'no_change', 'user_id', p_user_id);
   END IF;
-
-  IF public.is_last_active_admin(p_user_id) THEN
-    RAISE EXCEPTION 'Cannot deactivate the last active admin'
-      USING ERRCODE = '42501';
+  IF v_is_last_admin THEN
+    RAISE EXCEPTION 'Cannot deactivate the last active admin' USING ERRCODE = '42501';
   END IF;
-
   IF p_user_id = (SELECT public.get_my_actor_id()) THEN
-    RAISE EXCEPTION 'Cannot deactivate yourself. Use account settings instead.'
-      USING ERRCODE = '42501';
+    RAISE EXCEPTION 'Cannot deactivate yourself' USING ERRCODE = '42501';
   END IF;
 
   PERFORM set_config('app.bypass_columns', 'is_active,deactivated_at,deactivated_by', true);
@@ -412,31 +437,23 @@ RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_current_state record;
-  v_subject uuid;
+  v_subject   uuid;
+  v_is_active boolean;
 BEGIN
   PERFORM public.require_admin();
-
-  IF p_user_id = (SELECT public.get_my_actor_id()) THEN
-    RAISE EXCEPTION 'Cannot reactivate yourself'
-      USING ERRCODE = '42501';
-  END IF;
-
   PERFORM public.lock_organizations_of(p_user_id);
+
+  SELECT is_active INTO v_is_active
+  FROM public.profiles
+  WHERE id = p_user_id AND deleted_at IS NULL
+  FOR UPDATE;
+
   PERFORM public.require_admin();
 
-  SELECT id, is_active
-  INTO v_current_state
-  FROM public.profiles
-  WHERE id = p_user_id
-    AND deleted_at IS NULL;
-
-  IF v_current_state.id IS NULL THEN
-    RAISE EXCEPTION 'User not found'
-      USING ERRCODE = '42501';
+  IF v_is_active IS NULL THEN
+    RAISE EXCEPTION 'User not found' USING ERRCODE = 'P0002';
   END IF;
-
-  IF v_current_state.is_active = true THEN
+  IF v_is_active THEN
     RETURN jsonb_build_object('status', 'no_change', 'user_id', p_user_id);
   END IF;
 

@@ -146,12 +146,12 @@ describe.skipIf(!RUN)("two admins edit the same thing (integration)", () => {
   });
 
   describe("app setting", () => {
-    const save = (admin: TestUser, value: string, expected?: string) =>
-      admin.client.rpc("upsert_app_setting", {
-        p_key: SETTING_KEY,
-        p_value: value,
-        p_expected_updated_at: expected,
-      });
+    beforeAll(async () => {
+      const { error } = await service
+        .from("app_settings")
+        .insert({ key: SETTING_KEY, value: "original" });
+      if (error) throw new Error(`setting fixture failed: ${error.message}`);
+    });
 
     async function read(admin: TestUser) {
       const { data, error } = await admin.client.rpc("get_app_settings");
@@ -161,47 +161,27 @@ describe.skipIf(!RUN)("two admins edit the same thing (integration)", () => {
       );
     }
 
-    it("refuses the second save and keeps the first", async () => {
-      expect((await save(first, "original")).error).toBeNull();
-      const seen = (await read(second))?.updated_at;
-      expect(seen).toEqual(expect.any(String));
+    const save = (admin: TestUser, value: string, expected?: string) =>
+      admin.client.rpc("update_app_setting", {
+        p_key: SETTING_KEY,
+        p_value: value,
+        p_expected_updated_at: expected,
+      });
 
+    it("refuses the second save and keeps the first", async () => {
+      const seen = (await read(second))?.updated_at;
       expect((await save(first, "from first", seen)).error).toBeNull();
       expect((await save(second, "from second", seen)).error?.code).toBe(CONFLICT);
       expect((await read(second))?.value).toBe("from first");
     });
 
-    async function removeSetting() {
-      const { error } = await service.from("app_settings").delete().eq("key", SETTING_KEY);
-      expect(error).toBeNull();
-    }
-
-    it("refuses the second first save and keeps the first", async () => {
-      await removeSetting();
-      expect((await save(first, "from first")).error).toBeNull();
-      expect((await save(second, "from second")).error?.code).toBe(CONFLICT);
-      expect((await read(second))?.value).toBe("from first");
-    });
-
-    it("lets only one of two simultaneous first saves through", async () => {
-      await removeSetting();
-      const results = await Promise.all([save(first, "from first"), save(second, "from second")]);
+    it("lets only one of two simultaneous saves through", async () => {
+      const seen = (await read(second))?.updated_at;
+      const results = await Promise.all([save(first, "one", seen), save(second, "two", seen)]);
       expect(results.map(({ error }) => error?.code ?? "saved").sort()).toEqual([
         CONFLICT,
         "saved",
       ]);
-    });
-
-    it("lets a deleted setting be written again from the form that shows no row", async () => {
-      const seen = (await read(second))?.updated_at;
-      const { error } = await service
-        .from("app_settings")
-        .update({ deleted_at: new Date().toISOString() })
-        .eq("key", SETTING_KEY);
-      expect(error).toBeNull();
-      expect((await save(second, "old form", seen)).error?.code).toBe(CONFLICT);
-      expect((await save(first, "again")).error).toBeNull();
-      expect((await read(first))?.value).toBe("again");
     });
   });
 

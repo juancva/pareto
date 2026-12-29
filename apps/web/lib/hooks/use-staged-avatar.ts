@@ -27,9 +27,9 @@ export function useStagedAvatar() {
     if (previewUrl) return () => URL.revokeObjectURL(previewUrl);
   }, [previewUrl]);
 
-  const replace = (next: StagedAvatar) => {
+  const replace = (next: StagedAvatar, refused: AppError | null = null) => {
     setStaged(next);
-    setProblem(null);
+    setProblem(refused);
   };
 
   return {
@@ -38,7 +38,7 @@ export function useStagedAvatar() {
     shownUrl: (savedUrl: string | null) => (staged.kind === "unchanged" ? savedUrl : previewUrl),
     choose: (file: File) => {
       const refused = fileProblem(file);
-      if (refused) setProblem(refused);
+      if (refused) replace(UNCHANGED, refused);
       else replace({ kind: "new", file, previewUrl: URL.createObjectURL(file) });
     },
     remove: () => replace({ kind: "removed" }),

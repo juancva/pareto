@@ -9,10 +9,8 @@ What the interface is made of and how to rebrand it. How to build screens with i
 | Components | shadcn/ui, style `radix-vega`, base color `stone` (`apps/web/components.json`)                              |
 | Styling    | Tailwind v4, configured only in `apps/web/app/globals.css`. There is no `tailwind.config.ts`                |
 | Colors     | OKLCH values in CSS variables, one set in `:root` (light) and one in `.dark`                                |
-| Dark mode  | `next-themes`, class strategy, follows the system by default. The choice is saved in the user's profile     |
 | Font       | Geist, loaded in `apps/web/app/layout.tsx` as `--font-sans`. Headings use the same font by `--font-heading` |
 | Icons      | Lucide                                                                                                      |
-| Toasts     | Sonner, one `<Toaster>` in the root layout, top right                                                       |
 
 The palette is neutral with one accent: blue for primary actions. Everything else that has color carries a meaning (error, success, warning).
 
@@ -67,8 +65,6 @@ Then use `bg-brand text-brand-foreground`.
 - Only semantic tokens. No hex, no `bg-blue-500`, no `text-black`: lint rejects them. One exception, inside `components/ui/`: the backdrop of a dialog or sheet uses `bg-black/50`, because `foreground` turns light in dark mode and would wash the page out instead of dimming it.
 - `components/ui/` comes from the shadcn CLI. Add with `pnpm dlx shadcn@latest add <name>` from `apps/web`; change looks through tokens, variants and `cn()`. Some files, such as `table.tsx`, already differ from the registry: read `add <name> --diff` before you overwrite one, or those changes are lost.
 - Headings, links and lists get their base style from `globals.css`. `<p>` does not, on purpose: tooltips render a bare `<p>`, dark and in `text-xs`. Use `prose` for long text.
-- Look for an existing component before building one. The order is in [frontend-ui.md](docs/standards/frontend-ui.md) section 1.
-- Unstyled primitives come from `radix-ui`. Base UI is not installed.
 - Visible English text is in sentence case: navigation, buttons, labels, toasts. Proper nouns and acronyms keep their capitals, and text a user wrote is never changed.
 - Registries configured besides shadcn: `@shadcnblocks` (Pro blocks need your own license and `SHADCNBLOCKS_API_KEY`) and `@diceui`.
 
@@ -78,19 +74,19 @@ Emails cannot read CSS variables, so they keep literal values in their own token
 
 The app name, support email and postal address are rows of `app_settings`, which pages and emails read. The rest is changed once, in code.
 
-| What                          | Where                                                                                                                                      |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| App name                      | `/admin/settings`, in local and in each hosted project                                                                                     |
-| Support email, postal address | No screen: the SQL in [fork-guide.md](docs/fork-guide.md#production) in each hosted project; for local, rows in `supabase/seed.sql`        |
-| Fallback name                 | `FALLBACK_APP_NAME` in `apps/web/lib/settings/get-public-app-settings.ts`, `DEFAULT_APP_NAME` in `supabase/functions/_shared/get-brand.ts` |
-| Primary color                 | `--primary`, `--primary-foreground` and `--primary-text`, light and dark, in `globals.css`. Also `--sidebar-primary` and `--chart-*`       |
-| Roundness                     | `--radius` in `globals.css`                                                                                                                |
-| Font                          | The `next/font/google` import in `apps/web/app/layout.tsx`. Keep the variable name `--font-sans`                                           |
-| Logo in the app               | The SVG in `apps/web/components/app-logo.tsx`                                                                                              |
-| Favicon and share images      | `favicon.ico` and `opengraph-image.png` in `apps/web/app/`                                                                                 |
-| Email logo                    | `supabase/storage/app-assets/branding/email-logo.png`. A horizontal PNG, because mail clients do not render SVG                            |
-| Email colors                  | `supabase/functions/_shared/email-styles.ts`                                                                                               |
-| Site description              | `description` in `apps/web/app/layout.tsx`                                                                                                 |
+| What                          | Where                                                                                                                                |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| App name                      | `/admin/settings`, in local and in each hosted project                                                                               |
+| Support email, postal address | No screen: the SQL in [fork-guide.md](docs/fork-guide.md#production) in each hosted project; for local, rows in `supabase/seed.sql`  |
+| Fallback name                 | `FALLBACK_APP_NAME` in `apps/web/lib/settings/get-public-app-settings.ts`                                                            |
+| Primary color                 | `--primary`, `--primary-foreground` and `--primary-text`, light and dark, in `globals.css`. Also `--sidebar-primary` and `--chart-*` |
+| Roundness                     | `--radius` in `globals.css`                                                                                                          |
+| Font                          | The `next/font/google` import in `apps/web/app/layout.tsx`. Keep the variable name `--font-sans`                                     |
+| Logo in the app               | The SVG in `apps/web/components/app-logo.tsx`                                                                                        |
+| Favicon and share images      | `favicon.ico` and `opengraph-image.png` in `apps/web/app/`                                                                           |
+| Email logo                    | `supabase/storage/app-assets/branding/email-logo.png`. A horizontal PNG, because mail clients do not render SVG                      |
+| Email colors                  | `supabase/functions/_shared/email-styles.ts`                                                                                         |
+| Site description              | `description` in `apps/web/app/layout.tsx`                                                                                           |
 
 Leave `background`, `card`, `muted`, `border` and the status colors alone unless the brand really needs it: they work with any accent. After you change a color, `theme-tokens.test.ts` fails when a text has a contrast below 4.5:1 in either theme.
 

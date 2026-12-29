@@ -10,7 +10,11 @@ CREATE TABLE public.app_settings (
   updated_at  timestamptz NOT NULL DEFAULT now(),
   updated_by  uuid        REFERENCES public.profiles(id) ON DELETE SET NULL,
   deleted_at  timestamptz,
-  deleted_by  uuid        REFERENCES public.profiles(id) ON DELETE SET NULL
+  deleted_by  uuid        REFERENCES public.profiles(id) ON DELETE SET NULL,
+  CONSTRAINT app_settings_value_matches_type CHECK (
+    value_type = 'json' OR jsonb_typeof(value) = CASE value_type WHEN 'integer' THEN 'number' ELSE value_type END
+  ),
+  CONSTRAINT app_settings_app_name_length CHECK (key <> 'app_name' OR length(btrim(value #>> '{}')) BETWEEN 1 AND 100)
 );
 
 CREATE TRIGGER set_audit_user BEFORE INSERT OR UPDATE ON public.app_settings
@@ -63,124 +67,53 @@ AS $$
   WHERE a.deleted_at IS NULL
   ORDER BY a.key;
 $$;
-COMMENT ON FUNCTION public.get_app_settings() IS 'updated_at is the version to send back to upsert_app_setting.';
+COMMENT ON FUNCTION public.get_app_settings() IS 'updated_at is the version to send back to update_app_setting.';
 GRANT EXECUTE ON FUNCTION public.get_app_settings() TO authenticated, service_role;
 
-CREATE FUNCTION public.upsert_app_setting(
-  p_key text,
-  p_value jsonb,
-  p_description text DEFAULT NULL,
-  p_value_type text DEFAULT 'string',
-  p_is_public boolean DEFAULT false,
-  p_expected_updated_at timestamptz DEFAULT NULL
-)
-RETURNS public.app_settings
+CREATE FUNCTION public.update_app_setting(p_key text, p_value jsonb, p_expected_updated_at timestamptz)
+RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_result public.app_settings;
-  v_json_type text;
-  v_current_updated_at timestamptz;
+  v_actor_id uuid := public.require_admin();
+  v_before   public.app_settings;
 BEGIN
-  PERFORM public.require_admin();
-
-  IF p_key !~ '^[a-z][a-z0-9_]{1,63}$' THEN
-    RAISE EXCEPTION 'Invalid setting key: must be 2-64 lowercase alphanumeric chars starting with a letter'
-      USING ERRCODE = '22023';
-  END IF;
-
-  v_json_type := jsonb_typeof(p_value);
-  CASE p_value_type
-    WHEN 'string' THEN
-      IF v_json_type != 'string' THEN
-        RAISE EXCEPTION 'value must be a JSON string for value_type=string'
-          USING ERRCODE = '22023';
-      END IF;
-    WHEN 'integer' THEN
-      IF v_json_type != 'number' THEN
-        RAISE EXCEPTION 'value must be a JSON number for value_type=integer'
-          USING ERRCODE = '22023';
-      END IF;
-    WHEN 'boolean' THEN
-      IF v_json_type != 'boolean' THEN
-        RAISE EXCEPTION 'value must be a JSON boolean for value_type=boolean'
-          USING ERRCODE = '22023';
-      END IF;
-    WHEN 'json' THEN
-      NULL;
-    ELSE
-      RAISE EXCEPTION 'Invalid value_type: must be string, integer, boolean, or json'
-        USING ERRCODE = '22023';
-  END CASE;
-
-  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('app_settings:' || p_key, 0));
-
-  SELECT updated_at INTO v_current_updated_at
+  SELECT * INTO v_before
   FROM public.app_settings
   WHERE key = p_key AND deleted_at IS NULL
   FOR UPDATE;
 
-  IF v_current_updated_at IS DISTINCT FROM p_expected_updated_at THEN
+  IF v_before.id IS NULL THEN
+    RAISE EXCEPTION 'Setting not found' USING ERRCODE = 'P0002';
+  END IF;
+  IF v_before.updated_at IS DISTINCT FROM p_expected_updated_at THEN
     RAISE EXCEPTION 'concurrent_modification'
       USING ERRCODE = '40001',
-            DETAIL = json_build_object('current_updated_at', v_current_updated_at)::text;
+            DETAIL = json_build_object('current_updated_at', v_before.updated_at)::text;
   END IF;
 
-  INSERT INTO public.app_settings (key, value, description, value_type, is_public, created_by, updated_by)
-  VALUES (p_key, p_value, p_description, p_value_type, p_is_public, (SELECT public.get_my_actor_id()), (SELECT public.get_my_actor_id()))
-  ON CONFLICT (key)
-  DO UPDATE SET
-    value       = EXCLUDED.value,
-    description = COALESCE(EXCLUDED.description, app_settings.description),
-    value_type  = EXCLUDED.value_type,
-    is_public   = EXCLUDED.is_public,
-    updated_at  = now(),
-    updated_by  = (SELECT public.get_my_actor_id()),
-    deleted_at  = NULL,
-    deleted_by  = NULL
-  RETURNING * INTO v_result;
+  UPDATE public.app_settings SET value = p_value WHERE id = v_before.id;
 
-  INSERT INTO public.audit_logs (
-    user_id, action, entity_type, entity_id, after_data
-  ) VALUES (
-    (SELECT public.get_my_actor_id()),
-    'setting.updated',
-    'setting',
-    v_result.key,
-    jsonb_build_object('value', v_result.value, 'is_public', v_result.is_public)
+  INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data, after_data)
+  VALUES (
+    v_actor_id, 'setting.updated', 'setting', p_key,
+    jsonb_build_object('value', v_before.value), jsonb_build_object('value', p_value)
   );
-
-  RETURN v_result;
+EXCEPTION WHEN check_violation OR not_null_violation THEN
+  RAISE EXCEPTION 'Invalid value for the setting %', p_key USING ERRCODE = '22023';
 END;
 $$;
-COMMENT ON FUNCTION public.upsert_app_setting(text, jsonb, text, text, boolean, timestamptz) IS 'Inserts or updates a global app setting and writes the audit row itself, because an admin can call it from the browser. App admin only. p_expected_updated_at is the date of the setting that the admin loaded; without it the admin saw no setting. A deleted setting counts as none, so it can be written again. Any difference raises 40001, and the lock on the key makes two first saves wait for each other.';
-GRANT EXECUTE ON FUNCTION public.upsert_app_setting(text, jsonb, text, text, boolean, timestamptz) TO authenticated, service_role;
+COMMENT ON FUNCTION public.update_app_setting(text, jsonb, timestamptz) IS 'Changes the value of a setting that a migration created, and writes the audit row itself, because an admin can call it from the browser. Its type and who can read it never change here. App admin only. It raises 40001 when the setting changed after the admin loaded it.';
+GRANT EXECUTE ON FUNCTION public.update_app_setting(text, jsonb, timestamptz) TO authenticated, service_role;
 
 CREATE FUNCTION public.get_notification_flag(p_key text)
 RETURNS boolean
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
-DECLARE
-  v_value jsonb;
-BEGIN
-  SELECT value
-    INTO v_value
-    FROM public.app_settings
-   WHERE key = p_key
-     AND deleted_at IS NULL;
-
-  IF v_value IS NULL THEN
-    RETURN true;
-  END IF;
-
-  IF jsonb_typeof(v_value) <> 'boolean' THEN
-    RAISE WARNING 'Notification flag % is not boolean (got %); defaulting to true',
-      p_key, jsonb_typeof(v_value);
-    RETURN true;
-  END IF;
-
-  RETURN (v_value #>> '{}')::boolean;
-END;
+  SELECT COALESCE(
+    (SELECT value::boolean FROM public.app_settings WHERE key = p_key AND value_type = 'boolean' AND deleted_at IS NULL),
+    true
+  )
 $$;
-COMMENT ON FUNCTION public.get_notification_flag(text) IS 'A missing key or a value that is not a boolean returns true, so a broken setting does not stop the emails.';
+COMMENT ON FUNCTION public.get_notification_flag(text) IS 'A setting that does not exist or is not a boolean returns true, so it does not stop the emails.';
 GRANT EXECUTE ON FUNCTION public.get_notification_flag(text) TO service_role;

@@ -115,31 +115,6 @@ describe("checkRateLimit", () => {
   });
 });
 
-describe("rateLimitKeyFromRequest", () => {
-  async function keyFor(headers: Record<string, string>, endpoint?: string) {
-    const { rateLimitKeyFromRequest } = await freshLimiter();
-    return rateLimitKeyFromRequest(new Request("http://x", { headers }), endpoint);
-  }
-
-  it("counts by the address Cloudflare saw, whatever else the caller sends", async () => {
-    const headers = {
-      "cf-connecting-ip": "9.9.9.9",
-      "x-real-ip": "5.5.5.5",
-      "x-forwarded-for": "1.1.1.1, 2.2.2.2",
-    };
-    expect(await keyFor(headers, "send-email")).toBe("9.9.9.9:send-email");
-    expect(await keyFor(headers)).toBe("9.9.9.9");
-  });
-
-  it.each([
-    ["x-real-ip", "5.5.5.5"],
-    ["x-forwarded-for", "1.1.1.1, 2.2.2.2"],
-    ["cf-connecting-ip", "  "],
-  ])("gives no key when the only address is %s: %s", async (name, value) => {
-    expect(await keyFor({ [name]: value }, "send-email")).toBeNull();
-  });
-});
-
 describe("rateLimitHeaders", () => {
   it("emits X-RateLimit-Remaining and X-RateLimit-Reset (epoch seconds)", async () => {
     const { rateLimitHeaders } = await freshLimiter();

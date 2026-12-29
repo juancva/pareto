@@ -37,9 +37,9 @@ const dedupStore = new Map<string, number>();
 
 type SendEmailHookPayload = {
   user: {
+    id: string | undefined;
     email: string;
     new_email: string | undefined;
-    email_confirmed_at: string | undefined;
   };
   email_data: {
     token: string | undefined;
@@ -65,7 +65,6 @@ type EmailPlan = {
 
 const EMAIL_CHANGED_NOTICE = "email_changed_notification";
 const PASSWORD_CHANGED_NOTICE = "password_changed_notification";
-const SIGN_UP_WINDOW_MS = 60 * 60 * 1000;
 const CODE_ACTIONS = ["signup", "reauthentication"] as const;
 
 type CodeAction = (typeof CODE_ACTIONS)[number];
@@ -125,9 +124,9 @@ function validatePayload(
     ok: true,
     payload: {
       user: {
+        id: textOrNothing(user.id),
         email: user.email,
         new_email: textOrNothing(user.new_email),
-        email_confirmed_at: textOrNothing(user.email_confirmed_at),
       },
       email_data: {
         token: textOrNothing(emailData.token),
@@ -174,7 +173,7 @@ function planEmailChangedNotice({ user, email_data }: SendEmailHookPayload): Ema
   const oldEmail = email_data.old_email ?? "";
   return {
     recipient: oldEmail,
-    dedupKey: `${oldEmail}:${user.email}:${EMAIL_CHANGED_NOTICE}`,
+    dedupKey: crypto.randomUUID(),
     compose: ({ appName, logoUrl, supportEmail }) => ({
       subject: "Your email address was changed",
       element: React.createElement(EmailChangedEmail, {
@@ -187,9 +186,13 @@ function planEmailChangedNotice({ user, email_data }: SendEmailHookPayload): Ema
   };
 }
 
-function isFinishingSignUp({ user, email_data }: SendEmailHookPayload): boolean {
+async function isFirstPassword({ user, email_data }: SendEmailHookPayload): Promise<boolean> {
   if (email_data.email_action_type !== PASSWORD_CHANGED_NOTICE) return false;
-  return Date.now() - Date.parse(user.email_confirmed_at ?? "") < SIGN_UP_WINDOW_MS;
+  const { data: isRecorded, error } = await admin.rpc("is_password_change_recorded", {
+    p_subject: user.id ?? "",
+  });
+  if (error) trackError("could not tell a first password from a change", { error: error.message });
+  return isRecorded === false;
 }
 
 function planPasswordChangedNotice({ user }: SendEmailHookPayload): EmailPlan {
@@ -364,7 +367,7 @@ export async function handler(req: Request): Promise<Response> {
   }
   const action = validated.payload.email_data.email_action_type;
 
-  if (isFinishingSignUp(validated.payload)) {
+  if (await isFirstPassword(validated.payload)) {
     logger.info(SOURCE, "no notice for the password of a new account", { action });
     return jsonResponse(200, {});
   }

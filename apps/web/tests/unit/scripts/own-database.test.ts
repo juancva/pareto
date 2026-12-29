@@ -40,10 +40,10 @@ const git = (cwd: string, ...args: string[]) =>
     encoding: "utf8",
     stdio: "pipe",
   });
-const run = (checkout: string, script: string, ...args: string[]) =>
-  execFileSync("bash", [join(checkout, "scripts", script), ...args], {
+const emailMode = (checkout: string, mode: string, env: Record<string, string> = {}) =>
+  execFileSync("bash", [join(checkout, "scripts/email-mode.sh"), mode], {
     cwd: sandbox,
-    env: { ...process.env, PATH: `${join(sandbox, "bin")}:${process.env.PATH}` },
+    env: { ...process.env, ...env, PATH: `${join(sandbox, "bin")}:${process.env.PATH}` },
     stdio: "pipe",
   });
 const giveSlot = (checkout: string) => {
@@ -76,9 +76,7 @@ afterEach(() => rmSync(sandbox, { recursive: true, force: true }));
 
 describe("email-mode.sh", () => {
   it("refuses a worktree without a slot before it writes or calls anything", () => {
-    expect(() => run(worktree, "email-mode.sh", "mailpit")).toThrow(
-      /database of the main checkout/,
-    );
+    expect(() => emailMode(worktree, "mailpit")).toThrow(/database of the main checkout/);
     expect(existsSync(calls)).toBe(false);
     expect(git(worktree, "status", "--porcelain")).toBe("");
     expect(readFileSync(join(worktree, FUNCTIONS_ENV), "utf8")).toBe(CAPTURE_OFF);
@@ -86,15 +84,46 @@ describe("email-mode.sh", () => {
 
   it("goes on in a worktree with a slot", () => {
     giveSlot(worktree);
-    expect(() => run(worktree, "email-mode.sh", "mailpit")).toThrow();
+    expect(() => emailMode(worktree, "mailpit")).toThrow();
     expect(readFileSync(calls, "utf8")).toContain("pnpm supabase:stop");
   });
 
   it("goes on in the main checkout", () => {
     git(worktree, "checkout", "-q", "--detach");
     git(clone, "checkout", "-q", "dev");
-    expect(() => run(clone, "email-mode.sh", "mailpit")).toThrow();
+    expect(() => emailMode(clone, "mailpit")).toThrow();
     expect(readFileSync(calls, "utf8")).toContain("pnpm supabase:stop");
+  });
+
+  const CAPTURE_ON = "LOCAL_EMAIL_CAPTURE=true\nRESEND_API_KEY=re_x\nEMAIL_REDIRECT_TO=a@b.co\n";
+  const functionsEnv = () => readFileSync(join(clone, FUNCTIONS_ENV), "utf8");
+
+  it.each([
+    ["the file, on the way to Resend", `${CAPTURE_ON}ENV="production"\n`, {}],
+    ["the file, already in Resend", `${CAPTURE_OFF}ENV=production\n`, {}],
+    ["the shell", CAPTURE_ON, { ENV: "production" }],
+  ])("refuses to send to real people when ENV=production is in %s", (_where, file, env) => {
+    write(join(clone, FUNCTIONS_ENV), file);
+    expect(() => emailMode(clone, "resend", env)).toThrow(/ENV=production.*real recipients/);
+    expect(functionsEnv()).toBe(file);
+    expect(existsSync(calls)).toBe(false);
+  });
+
+  it.each([
+    ["stop", /docker says no[^]*did not stop.*mode has not changed/, CAPTURE_ON],
+    [
+      "start",
+      /docker says no[^]*did not start.*pnpm dev:start/,
+      CAPTURE_ON.replace("true", "false"),
+    ],
+  ])("shows why Supabase did not %s, and what became of the mode", (step, message, file) => {
+    write(join(clone, FUNCTIONS_ENV), CAPTURE_ON);
+    write(
+      join(sandbox, "bin/pnpm"),
+      `#!/bin/sh\n[ "$1" != supabase:${step} ] || { echo "docker says no" >&2; exit 1; }\n`,
+    );
+    expect(() => emailMode(clone, "resend")).toThrow(message);
+    expect(functionsEnv()).toBe(file);
   });
 });
 

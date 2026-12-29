@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, type SyntheticEvent } from "react";
-import { errorText, toAppError } from "@repo/db/errors";
-import { useEditVersion, useServerSyncedField, type MyOrganization } from "@repo/hooks";
+import { errorText } from "@repo/db/errors";
+import { isConflict, useEditVersion, useServerSyncedField, type MyOrganization } from "@repo/hooks";
 import { organizationNameSchema } from "@repo/validators";
 
 import { ConflictDialog } from "@/components/conflict-dialog";
@@ -12,8 +12,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/sonner";
 import { useRenameOrganization } from "@/lib/hooks/use-manage-organization";
-
-const isConflict = (error: unknown) => toAppError(error).code === "conflict";
 
 export function OrganizationNameForm({ organization }: { organization: MyOrganization }) {
   const name = useServerSyncedField(organization.name, "");

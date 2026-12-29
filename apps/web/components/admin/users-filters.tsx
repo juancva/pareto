@@ -10,26 +10,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import type { UsersTableState } from "@/components/admin/use-users-table-state";
 import { SearchInput } from "@/components/data-table/search-input";
 
-type Values = { search: string | null; role: string | null; status: string | null };
+export function UsersFilters({ table }: { table: UsersTableState }) {
+  const { filters, changeFilters } = table;
 
-type Props = {
-  filters: Values;
-  onChange: (next: Partial<Values>) => void;
-};
-
-export function hasUsersFilters({ search, role, status }: Values): boolean {
-  return !!(search || role || status);
-}
-
-export function UsersFilters({ filters, onChange }: Props) {
   return (
     <div className="border-border-divider border-b pb-6">
       <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-start">
         <SearchInput
-          defaultValue={filters.search ?? ""}
-          onChange={(value) => onChange({ search: value || null })}
+          key={table.searchBoxKey}
+          onChange={table.changeSearch}
           placeholder="Search by name, email, or ID..."
           aria-label="Search users"
         />
@@ -37,7 +29,7 @@ export function UsersFilters({ filters, onChange }: Props) {
         <div className="grid w-full min-w-0 grid-cols-2 gap-2 lg:flex lg:w-auto lg:flex-nowrap lg:gap-3">
           <Select
             value={filters.role ?? "all"}
-            onValueChange={(v) => onChange({ role: v === "all" ? null : v })}
+            onValueChange={(v) => changeFilters({ role: v === "all" ? null : v })}
           >
             <SelectTrigger className="w-full min-w-0 lg:w-36" aria-label="Filter by role">
               <SelectValue placeholder="All roles" />
@@ -51,7 +43,7 @@ export function UsersFilters({ filters, onChange }: Props) {
 
           <Select
             value={filters.status ?? "all"}
-            onValueChange={(v) => onChange({ status: v === "all" ? null : v })}
+            onValueChange={(v) => changeFilters({ status: v === "all" ? null : v })}
           >
             <SelectTrigger className="w-full min-w-0 lg:w-40" aria-label="Filter by status">
               <SelectValue placeholder="All statuses" />
@@ -64,12 +56,8 @@ export function UsersFilters({ filters, onChange }: Props) {
           </Select>
         </div>
 
-        {hasUsersFilters(filters) && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => onChange({ search: null, role: null, status: null })}
-          >
+        {table.hasActiveFilters && (
+          <Button variant="ghost" size="sm" onClick={table.clearFilters}>
             <X className="mr-1 size-4" />
             Clear filters
           </Button>

@@ -26,23 +26,22 @@ E2E also needs `agent-browser` on the PATH, in the version that `AGENT_BROWSER` 
 
 ## What gates what
 
-| Gate                        | When                                           | What it runs                                                                                                                                                                                                         |
-| --------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Agent edit                  | Claude Code edits a TS or JS file              | Oxlint on that file; it returns the errors and blocks nothing                                                                                                                                                        |
-| Owner's answer              | Claude Code edits a read exception, prompts on | The owner allows it, or the edit does not happen (`.claude/hooks/ask-owner-for-exceptions.mjs`)                                                                                                                      |
-| Pre-commit                  | `git commit`                                   | Oxlint and Prettier on staged files                                                                                                                                                                                  |
-| `ci` result of `web-ci.yml` | PR to `dev` or `main`, push to `dev`           | zizmor, lint, migration markers, import rules, unused code, types, unit tests, Edge Function tests, build                                                                                                            |
-| `integration` result        | Same                                           | Generated types and read map match the migrations, Supabase advisors, integration suite                                                                                                                              |
-| `e2e` result                | PR to `main`, push to `dev`                    | E2E suite. It does not run on a PR to `dev`: run it on your machine when you touch a flow it covers                                                                                                                  |
-| `security.yml`              | The lockfile or `.github/` change, Mondays     | `pnpm audit` and zizmor. An action that is not pinned to a commit fails, because whoever controls a tag can move it. It blocks nothing; the zizmor step in the `ci` job does, without the advisories it reads online |
-| CodeQL                      | PR to `main`, every week                       | It is on in the repository settings, not in a file. A private repo needs GitHub Code Security for it                                                                                                                 |
+| Gate                                     | When                                                             | What it runs                                                                                                                                                                                                               |
+| ---------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Agent edit                               | Claude Code edits a TS or JS file                                | Oxlint on that file; it returns the errors and blocks nothing                                                                                                                                                              |
+| Owner's answer                           | Claude Code edits a read exception, prompts on                   | The owner allows it, or the edit does not happen (`.claude/hooks/ask-owner-for-exceptions.mjs`)                                                                                                                            |
+| Pre-commit                               | `git commit`                                                     | Oxlint and Prettier on staged files                                                                                                                                                                                        |
+| `static` and `unit` jobs of `web-ci.yml` | PR to `dev` or `main`, push to `dev`                             | zizmor, lint, migration markers, import rules, unused code, types, build, Edge Function tests, unit tests                                                                                                                  |
+| `integration-shards` job                 | Same                                                             | Generated types and read map match the migrations, Supabase advisors, integration suite                                                                                                                                    |
+| `e2e-shards` job                         | PR to `main`, push to `dev`                                      | E2E suite. It does not run on a PR to `dev`: run it on your machine when you touch a flow it covers                                                                                                                        |
+| `security.yml`                           | A lockfile or `.github/` changes, Mondays                        | Audits of the packages, for `high` in the web app and only `critical` in the Edge Functions, because `deno audit` cannot skip an advisory without a fix, and zizmor with the advisories it reads online. It blocks nothing |
+| CodeQL                                   | Only if GitHub accepted the request of `scripts/protect-main.sh` | A private repo needs GitHub Code Security for it                                                                                                                                                                           |
 
-`ci`, `integration` and `e2e` are the three results that `main` requires. A new job goes in the `needs` of one of them, or its failure blocks nothing. `scripts/protect-main.sh` makes the three required and asks GitHub to turn CodeQL on. Change the rules in that script, because running it replaces what someone changed on GitHub.
+On a PR to `main` the jobs `ci`, `integration` and `e2e` join the others into the three results that `main` requires. A new job goes in the `needs` of one of them, or its failure blocks nothing. Change what `main` requires in `scripts/protect-main.sh`, because running it replaces what someone changed on GitHub.
 
 A PR to `main` runs nothing again when, in the last 72 hours, a push to `dev` with exactly the same files passed on its first attempt and none failed. It cannot see a new runner, secret or image: after such a change, run the last Web CI of `dev` again, because a second attempt is never reused. So merge `main` into `dev`, wait for green there, and open the PR then. After you change the base of an open PR to `main`, close and reopen it, or its required checks never start. Do not add to `paths-ignore` a file that a test reads.
 
 - GitHub bills every job of a private repo rounded up to a minute, so measure the wait and the billed minutes of a change together. Put a new check in the job that ends first; add a job or a shard only when the longest job is the one it shortens.
-- Vitest gives each runner whole files of about the same total size (`apps/web/tests/utils/shards-of-equal-size.ts`). When one runner takes much longer than the others, split its slowest file.
 - Migrations and seed always run from zero: do not cache a database.
 - To try another runner, such as Blacksmith, set the repository variable `CI_RUNNER`. Runners of your own must be new for each job, with no access to a private network, because a pull request runs its code there.
 - The version after a pinned action (`# v7.0.1`) is not a comment to clean: zizmor compares it with the commit. Dependabot opens one PR to `dev` each month that moves both, and another one with the npm packages, without major versions. It reads its settings only from `main`.
@@ -71,9 +70,6 @@ Upgrade `typescript` and `dependency-cruiser` together: an old `dependency-cruis
 Assert through a signed-in user. `service_role` is only for setup and cleanup. Exemplar: `apps/web/tests/integration/rls/multi-user-rls.integration.test.ts`.
 
 - An INSERT that row security blocks returns error `42501`. A blocked UPDATE or DELETE returns no error, only 0 rows: read the row afterwards with the admin client.
-- Every INSERT policy with a business condition has a paired UPDATE test. Without that parity a user escalates privileges.
-- `callable-functions.integration.test.ts` has one row for each function that `anon` or `authenticated` may execute, with the personas allowed to use it. A new function without a row fails. Add the row only when the grant is intended, never to make a change pass.
-- `tables-have-rls.integration.test.ts` fails when a `public` table has row security off.
 
 ## Test data
 
@@ -83,26 +79,18 @@ Seed accounts, their password and roles: [local setup](../operations-sop/local-s
 - Use `<suite>-${RUN_ID}@example.com`, which is reserved and never bounces. Never `@test.com`: it is a real domain, and bounces damage the reputation of the sender. An address that receives real mail never goes in committed code.
 - Names are realistic, with no "Test" in them.
 - When a test only needs a signed-in person, use `createSignedInPerson` (`apps/web/tests/utils/test-person.ts`): it costs a third of a real sign-up. Use `auth.signUp` when the sign-up or the password is what you test.
-- The integration suite runs `analyze` once at the start (`apps/web/tests/integration/global-setup.ts`). A database that just started has no statistics, and the slow plans make the viewer test miss its time limit.
 
 ## E2E
 
 - One `*.spec.ts` for each route or feature. The helpers in `apps/web/tests/e2e/auth/helpers/` wrap the `agent-browser` CLI.
 - Each spec has its own process and browser session, two at a time. With a shared one, the cleanup of a file left the next one hanging.
 - A test of an email flow reads the real email in Mailpit and follows its link or types its code. Poll for the message, use an address of its own and read only its messages. Never clear Mailpit: the other spec may be waiting for its mail.
-- `auth.admin.generateLink` sends nothing, so it proves nothing about an email.
+- `auth.admin.generateLink` sends nothing, so it proves nothing about an email. Delivery through the real provider is not covered: check it by hand after you set up a domain.
 - The tests of the sign-up code, the first password and the two links of an email change need `enable_confirmations` on and `E2E_CONFIRMATIONS=1`. Web CI turns both on in a job of their own.
-- Delivery through the real provider is not covered: check it by hand after you set up a domain.
 
 ## How to prove a screen is live
 
-| Level                                          | What it proves                                             | When                                                                                      |
-| ---------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Lint                                           | The screen reads through an approved path                  | Every PR                                                                                  |
-| `viewers.integration.test.ts`                  | Its tables announce to the right people and to nobody else | Every PR. A new read or table adds its cases ([supabase-rpc-rls.md](supabase-rpc-rls.md)) |
-| Faked connection (`packages/hooks/__tests__/`) | Lost notices, reconnection, closed channels                | Every PR. It grows only when the connection changes                                       |
-| Two real browsers (`live-name.spec.ts`)        | The whole path, from one person's save to another's screen | Every push to `dev`. One for the whole app, not one for each screen                       |
-| Walk by hand                                   | It updates in front of a person, without flicker           | When the change is visible or touches the connection                                      |
+CI proves the path: lint, `viewers.integration.test.ts`, where a new read or table adds its cases, and `live-name.spec.ts`, one browser test for the whole app and not one for each screen. Walk by hand when the change is visible or touches the connection.
 
 Do the walk in this order, because a save, a click, a tab switch and the timed refetch also read again:
 

@@ -140,9 +140,9 @@ describe("after the current password is confirmed", () => {
   it("names both addresses that got a confirmation link", async () => {
     submitNewEmail();
     expect(await screen.findByText("Confirmation sent")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "We sent a link to new@example.com and another to maria@example.com.",
-    );
+    const sent = "We sent a link to new@example.com and another to maria@example.com.";
+    expect(screen.getByRole("status")).toHaveTextContent(sent);
+    expect(screen.getByRole("dialog")).toHaveAccessibleDescription(expect.stringContaining(sent));
   });
 });
 

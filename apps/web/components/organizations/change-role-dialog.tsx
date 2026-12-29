@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { errorText, toAppError } from "@repo/db/errors";
-import type { MyOrganization, OrganizationMember } from "@repo/hooks";
+import { errorText } from "@repo/db/errors";
+import { isConflict, type MyOrganization, type OrganizationMember } from "@repo/hooks";
 import type { OrgRole } from "@repo/types/auth";
 
 import { ConflictDialog } from "@/components/conflict-dialog";
@@ -35,17 +35,12 @@ export function ChangeRoleDialog({ organization, member, onClose }: ChangeRoleDi
     toast.success("Role changed");
     onClose();
   });
-  const isConflict = error !== null && toAppError(error).code === "conflict";
 
   const save = () => {
     if (!draft) return;
     mutate(
       { userId: member.id, ...draft },
-      {
-        onError: (failure) => {
-          if (toAppError(failure).code === "conflict") setIsConflictOpen(true);
-        },
-      },
+      { onError: (failure) => setIsConflictOpen(isConflict(failure)) },
     );
   };
 
@@ -73,7 +68,7 @@ export function ChangeRoleDialog({ organization, member, onClose }: ChangeRoleDi
             }
             disabled={isPending}
           />
-          <FormAlert message={isConflict ? null : error && errorText(error)} />
+          <FormAlert message={error && !isConflict(error) ? errorText(error) : null} />
           <DialogFooter>
             <Button variant="outline" className="min-h-11" disabled={isPending} onClick={onClose}>
               Cancel

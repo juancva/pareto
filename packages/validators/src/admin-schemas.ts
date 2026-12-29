@@ -1,6 +1,6 @@
 import { z } from "zod/v4";
 import { APP_ROLES } from "@repo/types/auth";
-import { emailSchema } from "./password-schemas";
+import { emailSchema } from "./auth-schemas";
 import { unchangedOrValidName } from "./person-name";
 
 export const adminEditUserSchema = (saved: { firstName: string; lastName: string }) =>

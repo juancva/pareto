@@ -5,16 +5,52 @@ Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
 
 import { assertEquals } from "jsr:@std/assert@1";
 
-import { answerWithStubbedLogs, type FetchRoutes, fakeUserJwt } from "./stub-fetch.ts";
+import {
+  answerWithStubbedLogs,
+  type FetchRoutes,
+  fakeUserJwt,
+  withStubbedFetch,
+} from "./stub-fetch.ts";
 
 const { userEndpoint } = await import("./user-endpoint.ts");
 
 const endpoint = (name: string) =>
   userEndpoint(name, (call) => Promise.resolve(call.ok("reached")));
 
-const authorization = `Bearer ${fakeUserJwt("11111111-1111-4111-8111-111111111111")}`;
-const signedIn = () =>
-  new Request("http://localhost/test", { method: "POST", headers: { authorization } });
+const URL = "http://localhost/test";
+const USER_ID = "11111111-1111-4111-8111-111111111111";
+const authorization = `Bearer ${fakeUserJwt(USER_ID)}`;
+const signedIn = () => new Request(URL, { method: "POST", headers: { authorization } });
+
+Deno.test("a preflight, another method and a call without a session never reach Auth", async () => {
+  const requests = [{ method: "OPTIONS" }, { method: "GET" }, { method: "POST", body: "{}" }];
+  await withStubbedFetch({}, async (sent) => {
+    const answers = await Promise.all(
+      requests.map((init) => endpoint("refusals")(new Request(URL, init))),
+    );
+    assertEquals(
+      answers.map(({ status }) => status),
+      [204, 405, 401],
+    );
+    assertEquals(sent, []);
+  });
+});
+
+Deno.test({
+  name: "a session without an app user is forbidden, and one with it reaches the function",
+  sanitizeOps: false,
+  sanitizeResources: false,
+  async fn() {
+    const statusFor = async (actorId: string | null) => {
+      const { response } = await answerWithStubbedLogs(endpoint("actor"), signedIn(), {
+        "/auth/v1/user": () => Response.json({ id: USER_ID, aud: "authenticated" }),
+        "/rest/v1/rpc/get_my_actor_id": () => Response.json(actorId),
+      });
+      return response.status;
+    };
+    assertEquals([await statusFor(null), await statusFor(USER_ID)], [403, 200]);
+  },
+});
 
 const outages: Record<string, FetchRoutes[string]> = {
   "answers 503": () => new Response("down", { status: 503 }),

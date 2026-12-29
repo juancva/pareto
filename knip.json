@@ -26,7 +26,7 @@
         "tests/integration/global-setup.ts"
       ],
       "project": ["**/*.{ts,tsx}!"],
-      "ignore": ["components/ui/*", "**/*.d.ts"],
+      "ignore": ["components/ui/*"],
       "ignoreDependencies": ["tailwindcss", "tw-animate-css", "@tailwindcss/typography", "shadcn"]
     },
     "packages/*": {

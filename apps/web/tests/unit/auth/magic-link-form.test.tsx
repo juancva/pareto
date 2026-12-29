@@ -15,7 +15,9 @@ import { reportError } from "@/lib/observability";
 import { MagicLinkForm } from "@/components/auth/magic-link-form";
 
 async function screenAfterRequesting(email: string) {
-  const { container, unmount } = render(<MagicLinkForm onSwitchToPassword={vi.fn()} />);
+  const { container, unmount } = render(
+    <MagicLinkForm onEmailChange={vi.fn()} onSwitchToPassword={vi.fn()} />,
+  );
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
   fireEvent.click(screen.getByRole("button", { name: "Send magic link" }));
   await screen.findByText(/is associated with an account/);
@@ -64,7 +66,7 @@ describe("MagicLinkForm", () => {
     ["a lost connection", new AuthRetryableFetchError("raw", 0), /network error/i],
   ])("says %s, which is the same for every email", async (_what, error, text) => {
     mockSignInWithOtp.mockResolvedValueOnce({ error });
-    render(<MagicLinkForm onSwitchToPassword={vi.fn()} />);
+    render(<MagicLinkForm onEmailChange={vi.fn()} onSwitchToPassword={vi.fn()} />);
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "someone@example.com" } });
     fireEvent.click(screen.getByRole("button", { name: "Send magic link" }));
 
@@ -77,7 +79,7 @@ describe("MagicLinkForm", () => {
     mockSignInWithOtp
       .mockResolvedValueOnce({ error: null })
       .mockResolvedValueOnce({ error: new AuthApiError("raw", 429, "over_email_send_rate_limit") });
-    render(<MagicLinkForm onSwitchToPassword={vi.fn()} />);
+    render(<MagicLinkForm onEmailChange={vi.fn()} onSwitchToPassword={vi.fn()} />);
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "a@example.com" } });
     fireEvent.click(screen.getByRole("button", { name: "Send magic link" }));
     await screen.findByRole("button", { name: /resend in/i });

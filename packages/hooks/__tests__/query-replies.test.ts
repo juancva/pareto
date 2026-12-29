@@ -135,7 +135,6 @@ describe("what a screen gets from a reply of the database", () => {
           isActive: false,
           createdAt: "2025-02-01T00:00:00Z",
           updatedAt: "2025-02-02",
-          deactivatedAt: "2025-02-03T00:00:00Z",
           lastSignInAt: "2025-02-04T00:00:00Z",
           lastActiveAt: null,
         },
@@ -223,7 +222,6 @@ describe("what a screen gets from a reply of the database", () => {
       themePreference: "dark",
       appRole: "standard",
       isActive: true,
-      deactivatedAt: null,
       createdAt: "2025-01-15T10:00:00Z",
       updatedAt: "2025-03-01",
     });

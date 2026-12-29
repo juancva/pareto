@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import { sanitize, scrubMessage, REDACTED } from "@/lib/logging/sanitizer";
 
 describe("sanitize: sensitive key matching (full mask)", () => {
@@ -157,62 +157,17 @@ describe("sanitize: SAFE_KEYS allowlist (correlation tokens)", () => {
   });
 });
 
-describe("sanitize: email partial mask", () => {
-  it("masks email keeping first 3 chars + domain", () => {
-    expect(sanitize({ email: "juancamilo@example.com" })).toEqual({
-      email: "jua***@example.com",
+describe("sanitize: email", () => {
+  it.each(["juancamilo@example.com", 12345, null])("removes %j under an email key", (value) => {
+    expect(sanitize({ email: value, email_address: value })).toEqual({
+      email: REDACTED,
+      email_address: REDACTED,
     });
   });
 
-  it("handles short local part (less than 3 chars)", () => {
-    expect(sanitize({ email: "ab@example.com" })).toEqual({
-      email: "ab***@example.com",
-    });
-  });
-
-  it("handles email_address key (substring match)", () => {
-    expect(sanitize({ email_address: "user@test.com" })).toEqual({
-      email_address: "use***@test.com",
-    });
-  });
-
-  it("falls back to [REDACTED] when email value is malformed", () => {
-    expect(sanitize({ email: 12345 })).toEqual({ email: REDACTED });
-    expect(sanitize({ email: null })).toEqual({ email: REDACTED });
-  });
-});
-
-describe("sanitize: LOG_STRICT_PII strict mode + format variants", () => {
-  const originalEnv = process.env.LOG_STRICT_PII;
-
-  afterEach(() => {
-    if (originalEnv === undefined) {
-      delete process.env.LOG_STRICT_PII;
-    } else {
-      process.env.LOG_STRICT_PII = originalEnv;
-    }
-  });
-
-  it("fully redacts email when LOG_STRICT_PII=true", () => {
-    process.env.LOG_STRICT_PII = "true";
-    expect(sanitize({ email: "user@example.com" })).toEqual({ email: REDACTED });
-  });
-
-  it("accepts strict-mode value '1'", () => {
-    process.env.LOG_STRICT_PII = "1";
-    expect(sanitize({ email: "user@example.com" })).toEqual({ email: REDACTED });
-  });
-
-  it("accepts strict-mode value 'TRUE' (case-insensitive)", () => {
-    process.env.LOG_STRICT_PII = "TRUE";
-    expect(sanitize({ email: "user@example.com" })).toEqual({ email: REDACTED });
-  });
-
-  it("partial-masks email when LOG_STRICT_PII=false or unset", () => {
-    process.env.LOG_STRICT_PII = "false";
-    expect(sanitize({ email: "user@example.com" })).toEqual({
-      email: "use***@example.com",
-    });
+  it("keeps it only when the caller asks for the whole email", () => {
+    const input = { email: "maria@example.com" };
+    expect(sanitize(input, { exemptEmail: true })).toEqual(input);
   });
 });
 
@@ -369,7 +324,7 @@ describe("sanitize: nesting and arrays", () => {
         meta: { duration_ms: 10 },
       }),
     ).toEqual({
-      user: { id: "abc", email: "use***@example.com", password: REDACTED },
+      user: { id: "abc", email: REDACTED, password: REDACTED },
       meta: { duration_ms: 10 },
     });
   });

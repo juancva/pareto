@@ -14,7 +14,7 @@ read_capture() {
 print_status() {
   local v; v="$(read_capture)"
   if [ "$v" = "true" ]; then
-    echo "email mode: MAILPIT (capture) — auth/welcome mail goes to http://127.0.0.1:$(config_port "$ROOT/supabase/config.toml" local_smtp port), no real send"
+    echo "email mode: MAILPIT (capture): auth/welcome mail goes to http://127.0.0.1:$(config_port "$ROOT/supabase/config.toml" local_smtp port), no real send"
   elif [ "$v" = "false" ]; then
     echo "email mode: RESEND (real inbox): every email goes to EMAIL_REDIRECT_TO. Flip to mailpit before e2e."
   else
@@ -33,6 +33,11 @@ if [ ! -f "$EF_ENV" ]; then
   echo "✗ $EF_ENV not found. Run pnpm dev:start first."; exit 1
 fi
 
+run_env="$(set -a; . "$EF_ENV" || exit 1; echo "${ENV:-}")"
+if [ "$mode" = "resend" ] && [ "$run_env" = "production" ]; then
+  echo "✗ ENV=production is set in $EF_ENV or in this shell, so Resend mode would write to the real recipients. Remove it and try again. Aborting." >&2; exit 1
+fi
+
 current="$(read_capture)"
 if [ "$current" = "$target" ]; then
   echo "Already in $mode mode (no change)."; print_status; exit 0
@@ -48,13 +53,17 @@ fi
 
 (cd "$ROOT" && assert_own_database supabase/config.toml)
 
+echo "Reloading Supabase so the edge runtime picks up the new mode (~1 min)..."
+if ! (cd "$ROOT" && pnpm supabase:stop >/dev/null); then
+  echo "✗ Supabase did not stop, so the mode has not changed." >&2; exit 1
+fi
+
 tmp="$(mktemp)"
 sed "s/^LOCAL_EMAIL_CAPTURE=.*/LOCAL_EMAIL_CAPTURE=$target/" "$EF_ENV" > "$tmp" && mv "$tmp" "$EF_ENV"
-
-echo "Reloading Supabase so the edge runtime picks up the new mode (~1 min)..."
 set -a; . "$EF_ENV"; set +a
-(cd "$ROOT" && pnpm supabase:stop >/dev/null 2>&1 || true)
-(cd "$ROOT" && pnpm supabase:start >/dev/null 2>&1)
+if ! (cd "$ROOT" && pnpm supabase:start >/dev/null); then
+  echo "✗ The mode is now $mode, but Supabase did not start. Fix the error above and run pnpm dev:start." >&2; exit 1
+fi
 
 echo "✓ Switched to $mode."
 print_status

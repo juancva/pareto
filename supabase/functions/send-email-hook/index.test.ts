@@ -151,6 +151,7 @@ async function deliver(payload: unknown, routes: FetchRoutes = {}) {
     "/rest/v1/rpc/log_email": () => new Response(null, { status: 204 }),
     "/rest/v1/rpc/log_event": () => Response.json(null),
     "/rest/v1/rpc/create_sign_up_code": () => Response.json("384206"),
+    "/rest/v1/rpc/is_password_change_recorded": () => Response.json(true),
     "/emails": () => Response.json({ id: "email_1" }),
   };
   let answer: unknown;
@@ -396,11 +397,8 @@ Deno.test("a code that could not be stored sends nothing and is recorded", async
   assertEquals(errors.length, 1);
 });
 
-const passwordChanged = (email: string, confirmedMinutesAgo: number) => ({
-  user: {
-    email,
-    email_confirmed_at: new Date(Date.now() - confirmedMinutesAgo * 60_000).toISOString(),
-  },
+const passwordChanged = (email: string) => ({
+  user: { id: crypto.randomUUID(), email },
   email_data: {
     token_hash: "",
     email_action_type: "password_changed_notification",
@@ -408,7 +406,7 @@ const passwordChanged = (email: string, confirmedMinutesAgo: number) => ({
 });
 
 Deno.test("after a password change the person gets the notice, without a link", async () => {
-  const { status, emails } = await deliver(passwordChanged("changed@example.com", 61));
+  const { status, emails } = await deliver(passwordChanged("changed@example.com"));
   assertEquals(status, 200);
   assertEquals(
     emails.map(({ to, subject }) => [to, subject]),
@@ -417,16 +415,37 @@ Deno.test("after a password change the person gets the notice, without a link", 
   assertEquals(emails[0].html.includes("token_hash"), false);
 });
 
-Deno.test("a second password change right after the first is told too", async () => {
-  const change = passwordChanged("twice@example.com", 61);
-  assertEquals((await deliver(change)).emails.length, 1);
-  assertEquals((await deliver(change)).emails.length, 1);
+const repeatedChanges = {
+  password: passwordChanged("twice@example.com"),
+  email: JSON.parse(emailChangedPayload("twice@example.com")),
+};
+for (const [what, change] of Object.entries(repeatedChanges)) {
+  Deno.test(`a second ${what} change right after the first is told too`, async () => {
+    assertEquals((await deliver(change)).emails.length, 1);
+    assertEquals((await deliver(change)).emails.length, 1);
+  });
+}
+
+const onceAuditAnswers = (answer: () => Response) => ({
+  "/rest/v1/rpc/is_password_change_recorded": answer,
 });
 
 Deno.test("the password chosen while signing up sends no notice", async () => {
-  const { status, emails } = await deliver(passwordChanged("new@example.com", 1));
+  const { status, emails } = await deliver(
+    passwordChanged("new@example.com"),
+    onceAuditAnswers(() => Response.json(false)),
+  );
   assertEquals(status, 200);
   assertEquals(emails, []);
+});
+
+Deno.test("a password change is told even when the audit cannot be read", async () => {
+  const { emails, errors } = await deliver(
+    passwordChanged("unknown@example.com"),
+    onceAuditAnswers(() => Response.json({ message: "down" }, { status: 400 })),
+  );
+  assertEquals(emails.length, 1);
+  assertEquals(errors.length, 1);
 });
 
 for (const action of ["phone_changed_notification", "mfa_factor_enrolled_notification"]) {

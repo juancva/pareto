@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import type { AdminUser } from "@repo/hooks";
 import { ConfirmEmailDialog } from "@/components/admin/edit-user/confirm-email-dialog";
 import { EditUserFields } from "@/components/admin/edit-user/edit-user-fields";
 import { SavingLabel } from "@/components/admin/edit-user/saving-label";
 import { useEditUserForm } from "@/components/admin/edit-user/use-edit-user-form";
+import { ConflictDialog } from "@/components/conflict-dialog";
 import { FormAlert } from "@/components/form-alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,44 +18,47 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Form } from "@/components/ui/form";
+import { keepFocusOnPress } from "@/lib/keep-focus-on-press";
 
 interface EditUserDialogProps {
-  user: AdminUser | null;
+  user: AdminUser;
   currentUserId: string;
   onClose: () => void;
 }
 
 export function EditUserDialog({ user, currentUserId, onClose }: EditUserDialogProps) {
-  if (!user) return null;
+  const [loaded, setLoaded] = useState<AdminUser>();
+  const isLoadedNewer = loaded !== undefined && loaded.updatedAt > user.updatedAt;
   return (
-    <OpenEditUserDialog
-      key={user.id}
-      user={user}
+    <EditUserForm
+      key={loaded?.updatedAt}
+      user={isLoadedNewer ? loaded : user}
       isSelf={user.id === currentUserId}
       onClose={onClose}
+      onLoadLatest={setLoaded}
     />
   );
 }
 
-interface OpenEditUserDialogProps {
+interface EditUserFormProps {
   user: AdminUser;
   isSelf: boolean;
   onClose: () => void;
+  onLoadLatest: (latest: AdminUser) => void;
 }
 
-function OpenEditUserDialog({ user, isSelf, onClose }: OpenEditUserDialogProps) {
-  const { form, focusRefusedEmail, avatar, submit, isSaving, ...email } = useEditUserForm(
-    user,
-    onClose,
-  );
+function EditUserForm({ user, isSelf, onClose, onLoadLatest }: EditUserFormProps) {
+  const { form, focusRefusedEmail, avatar, submit, isSaving, theirVersion, keepEditing, ...email } =
+    useEditUserForm(user, onClose);
   const isConfirmingEmail = email.awaitingEmailConfirm !== null;
+  const isAnotherDialogOpen = isConfirmingEmail || theirVersion !== undefined;
 
   return (
     <>
       <Dialog
-        open={!isConfirmingEmail}
+        open={!isAnotherDialogOpen}
         onOpenChange={(open) => {
-          if (!open && !isSaving && !isConfirmingEmail) onClose();
+          if (!open && !isSaving && !isAnotherDialogOpen) onClose();
         }}
       >
         <DialogContent className="sm:max-w-lg" onOpenAutoFocus={focusRefusedEmail}>
@@ -63,7 +68,12 @@ function OpenEditUserDialog({ user, isSelf, onClose }: OpenEditUserDialogProps) 
           </DialogHeader>
 
           <Form {...form}>
-            <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+            <form
+              onSubmit={submit}
+              onMouseDown={keepFocusOnPress}
+              className="flex flex-col gap-4"
+              noValidate
+            >
               <fieldset disabled={isSaving} className="flex min-w-0 flex-col gap-4">
                 <EditUserFields user={user} isSelf={isSelf} avatar={avatar} />
               </fieldset>
@@ -88,6 +98,12 @@ function OpenEditUserDialog({ user, isSelf, onClose }: OpenEditUserDialogProps) 
         isSaving={isSaving}
         onConfirm={email.confirmEmailChange}
         onCancel={email.cancelEmailChange}
+      />
+      <ConflictDialog
+        title="Another admin changed this user"
+        open={theirVersion !== undefined}
+        onOpenChange={keepEditing}
+        onLoadLatest={() => theirVersion && onLoadLatest(theirVersion)}
       />
     </>
   );

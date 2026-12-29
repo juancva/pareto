@@ -300,13 +300,11 @@ it("keeps the email typed on /forgot-password", async () => {
   expect(screen.getByLabelText("Email")).toHaveValue("me@example.com");
 });
 
-it("keeps /update-password unlocked when the browser already removed the code from the address", async () => {
-  const addressParams: { code?: string } = { code: "one-time" };
-  await openPage(() => UpdatePasswordPage({ searchParams: Promise.resolve({ ...addressParams }) }));
-  await emitAuthEvent("SIGNED_IN", { access_token: "recovery", user: { id: "ada" } });
+it("keeps /update-password unlocked, with what was typed", async () => {
+  await openPage(() => UpdatePasswordPage({ searchParams: Promise.resolve({}) }));
+  await emitAuthEvent("PASSWORD_RECOVERY", { access_token: "recovery", user: { id: "ada" } });
   const typed = { target: { value: "Str0ngPass!" } };
   fireEvent.change(await screen.findByLabelText("New password"), typed);
-  delete addressParams.code;
 
   await publish(1);
 

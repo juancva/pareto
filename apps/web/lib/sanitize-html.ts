@@ -8,10 +8,6 @@ const LEGAL_PAGE_HTML_CONFIG = {
   ALLOWED_URI_REGEXP: RICH_TEXT_LINK_REGEXP,
 } satisfies Config;
 
-export function sanitizeHtml(html: string): string {
-  return DOMPurify.sanitize(html);
-}
-
 export function sanitizeLegalPageHtml(html: string): string {
   return DOMPurify.sanitize(html, LEGAL_PAGE_HTML_CONFIG);
 }

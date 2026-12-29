@@ -8,15 +8,10 @@ A Next.js (App Router) and Supabase template in a Turborepo monorepo, web only, 
 
 ## Where things are
 
-| Need                                    | Read                                                                                                                         |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| How to build in this stack              | [CODING_STANDARDS.md](CODING_STANDARDS.md), the index of `docs/standards/`                                                   |
-| Words of the domain                     | [GLOSSARY.md](GLOSSARY.md), before you name anything                                                                         |
-| Tokens, look, rebranding                | [DESIGN.md](DESIGN.md)                                                                                                       |
-| Which module to imitate                 | [docs/standards/canonical-modules.md](docs/standards/canonical-modules.md), before a list, feed, form, dialog or detail view |
-| Setup, release, secrets                 | `docs/operations-sop/`                                                                                                       |
-| From new project to first deploy        | [docs/fork-guide.md](docs/fork-guide.md)                                                                                     |
-| Supabase project refs, and which to use | [.claude/rules/supabase-project.md](.claude/rules/supabase-project.md)                                                       |
+- [CODING_STANDARDS.md](CODING_STANDARDS.md) indexes `docs/standards/`: load the files that your work touches.
+- [GLOSSARY.md](GLOSSARY.md): the words of the domain, before you name anything.
+- [docs/fork-guide.md](docs/fork-guide.md), from new project to first deploy; `docs/operations-sop/`, for setup, release and secrets.
+- [.claude/rules/supabase-project.md](.claude/rules/supabase-project.md): which Supabase project a command may touch.
 
 Before you write a function, hook, component or RPC, search the code for one that does it: `packages/hooks/src/`, `packages/utils/src/`, `apps/web/components/`, `supabase/migrations/`.
 
@@ -30,7 +25,7 @@ Until the project has its first real user, prefer a deep refactor or a better to
 - logic that SQL can express in a Route Handler or Server Action
 - a Server Action, unless you are at least 95% sure only the web app will call it in the next 2 years
 
-Build in this order: migration, `pnpm supabase:gen:types`, validator, hook, UI. Validators, types and hooks live in `packages/`, with one hook per entity in `packages/hooks/src/`.
+Build in this order: migration, `pnpm supabase:gen:types`, validator, hook, UI. Validators, types and hooks live in `packages/`, with every read hook in `packages/hooks/src/live-reads.ts`.
 
 An RPC returns flat snake_case, in the offset or cursor shape. An Edge Function returns `{data, error}` and an HTTP status. Exact keys: [supabase-rpc-rls.md](docs/standards/supabase-rpc-rls.md).
 
@@ -55,7 +50,7 @@ A branch is ready for `dev` when typecheck, lint and tests pass and the review f
 
 - **Imports:** `@/` inside the app, `@repo/*` across packages, never into a package's `src/` folders.
 - **UI:** semantic tokens only. Named exports. `components/ui/` comes from the shadcn CLI: change it from outside, and never overwrite a file there without reading the diff ([DESIGN.md](DESIGN.md#component-rules)).
-- **Comments:** none, only complete tool directives, enforced by lint. A reason goes in a name, a type or a test that fails without it.
+- **Comments:** none, enforced by lint, except tool directives and the cases of [testing-tooling.md](docs/standards/testing-tooling.md#lint). A reason goes in a name, a type or a test that fails without it.
 - **Realtime:** any screen that shows data that changes is live, through Supabase Realtime. Lint rejects a read by another path. Skipping it needs the owner's approval, recorded in `packages/hooks/src/reads/exceptions.ts`.
 - **Logging:** `logError()` from `apps/web/lib/logging/` in every server `catch` that handles an error. A `catch` that rethrows keeps `cause` and does not log. PostHog only through `apps/web/lib/observability/`; it is off on localhost.
 - **Names:** kebab-case files, snake_case data.
@@ -65,8 +60,7 @@ A branch is ready for `dev` when typecheck, lint and tests pass and the review f
 - Nothing the browser says is trusted. RPCs, Edge Functions and RLS validate; hiding a button is only courtesy.
 - A rule on `UPDATE` must also be on `INSERT`. Without that parity a user escalates privileges.
 - One Supabase client per request on the server, never a global one, or sessions leak between users. `proxy.ts` refreshes the session; there is no `middleware.ts`.
-- Every page needs a session, except the lists in `apps/web/lib/auth/routes.ts`: `PUBLIC_ROUTES` matches by prefix, `PUBLIC_AUTH_ROUTES` and `PUBLIC_FILES` exactly.
-- The login redirect skips `/api`, so a route handler answers 401 by itself. Mark each one protected or public in `apps/web/tests/unit/auth/route-handler-access.test.ts`.
+- Every page needs a session, and a route handler answers 401 by itself, unless it is public: [Public paths](docs/standards/supabase-rpc-rls.md#public-paths).
 - Redirect targets go through `validateRedirectUrl()` (`apps/web/lib/auth/redirect.ts`). The parameter is `return-url`.
 - Webhooks verify the signature and reject replays.
 - Secrets never reach git.

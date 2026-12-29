@@ -37,13 +37,13 @@ export function reportLostConsent(
 
 async function writeConsent(
   userId: string,
-  { documentType, documentVersion }: LegalDocument,
+  { slug, version }: LegalDocument,
   requestHeaders: Headers,
 ): Promise<void> {
   const { error } = await createServiceClient().rpc("record_consent", {
     p_user_id: userId,
-    p_document_type: documentType,
-    p_document_version: documentVersion,
+    p_slug: slug,
+    p_version: version,
     p_ip_address: getClientIp(requestHeaders) ?? undefined,
     p_user_agent: (requestHeaders.get("user-agent") ?? "").slice(0, 512) || undefined,
   });
@@ -77,7 +77,7 @@ export async function recordShownConsent({
       await writeConsent(userId, document, requestHeaders).catch((error: unknown) => {
         failure = "unexpected";
         reportLostConsent(requestHeaders, source, {
-          documentType: document.documentType,
+          slug: document.slug,
           error: errorDetail(error).message,
         });
       });

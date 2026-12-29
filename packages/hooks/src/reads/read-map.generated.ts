@@ -48,12 +48,12 @@ export const WRITES = [
   "revoke_organization_invitation",
   "soft_delete_user_file",
   "touch_user_activity",
+  "update_app_setting",
   "update_member_role",
   "update_my_profile",
   "update_organization_name",
   "update_user_app_role",
-  "upsert_app_setting",
 ] as const;
 export type WriteName = (typeof WRITES)[number];
-export const NAMES_WITHOUT_TABLES = ["immutable_unaccent"] as const;
+export const NAMES_WITHOUT_TABLES = [] as const;
 export type NameWithoutTables = (typeof NAMES_WITHOUT_TABLES)[number];

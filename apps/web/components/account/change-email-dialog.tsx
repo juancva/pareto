@@ -3,13 +3,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useForm, type UseFormReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Mail } from "lucide-react";
 import { createClient } from "@repo/db";
 import { errorText, toAppError, type AppErrorCode } from "@repo/db/errors";
 import { changeEmailWithCurrentSchema, type ChangeEmailWithCurrentValues } from "@repo/validators";
 import { confirmCurrentPassword } from "@/lib/auth/confirm-current-password";
 import { useHumanCheck, type SendAsHuman } from "@/lib/auth/use-human-check";
 import { reportFailure } from "@/lib/errors/report-failure";
+import { keepFocusOnPress } from "@/lib/keep-focus-on-press";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -22,7 +22,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Form } from "@/components/ui/form";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AuthFormError } from "@/components/auth/auth-form-error";
 import { CurrentPasswordField } from "@/components/auth/current-password-field";
 import { EmailField } from "@/components/auth/email-field";
@@ -107,16 +106,20 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{pendingEmail ? "Confirmation sent" : "Change email address"}</DialogTitle>
-          {!pendingEmail && (
-            <DialogDescription>Enter your new email address below.</DialogDescription>
-          )}
+          <DialogDescription role="status" className="wrap-anywhere">
+            {pendingEmail ? (
+              <SentLinks currentEmail={currentEmail} pendingEmail={pendingEmail} />
+            ) : (
+              "Enter your new email address below."
+            )}
+          </DialogDescription>
         </DialogHeader>
         {pendingEmail ? (
-          <ConfirmationSent
-            currentEmail={currentEmail}
-            pendingEmail={pendingEmail}
-            onDone={() => onOpenChange(false)}
-          />
+          <DialogFooter>
+            <Button type="button" autoFocus onClick={() => onOpenChange(false)}>
+              Done
+            </Button>
+          </DialogFooter>
         ) : (
           <NewEmailForm
             form={form}
@@ -130,36 +133,13 @@ export function ChangeEmailDialog({ currentEmail, open, onOpenChange }: ChangeEm
   );
 }
 
-function ConfirmationSent({
-  currentEmail,
-  pendingEmail,
-  onDone,
-}: {
-  currentEmail: string;
-  pendingEmail: string;
-  onDone: () => void;
-}) {
+function SentLinks({ currentEmail, pendingEmail }: { currentEmail: string; pendingEmail: string }) {
   return (
-    <div className="flex flex-col gap-4">
-      <Alert role="status">
-        <Mail className="h-4 w-4" aria-hidden="true" />
-        <AlertDescription id="email-change-success-description">
-          We sent a link to <strong>{pendingEmail}</strong> and another to{" "}
-          <strong>{currentEmail}</strong>. You may need to open both to finish the change. Your
-          current address stays active until then.
-        </AlertDescription>
-      </Alert>
-      <DialogFooter>
-        <Button
-          type="button"
-          autoFocus
-          onClick={onDone}
-          aria-describedby="email-change-success-description"
-        >
-          Done
-        </Button>
-      </DialogFooter>
-    </div>
+    <>
+      We sent a link to <strong>{pendingEmail}</strong> and another to{" "}
+      <strong>{currentEmail}</strong>. You may need to open both to finish the change. Your current
+      address stays active until then.
+    </>
   );
 }
 
@@ -176,7 +156,12 @@ function NewEmailForm({
 }) {
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6" noValidate>
+      <form
+        onSubmit={form.handleSubmit(onSubmit)}
+        onMouseDown={keepFocusOnPress}
+        className="flex flex-col gap-6"
+        noValidate
+      >
         <AuthFormError form={form} />
         <div className="flex flex-col gap-4">
           <p className="text-muted-foreground text-sm">

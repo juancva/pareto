@@ -9,7 +9,7 @@ Tables, columns, functions, migrations and indexes. Policies, response shapes an
 - The primary key is always `id`. `{entity}_id` is only for foreign keys.
 - One table for each concept that changes on its own. Model business objects, not screens.
 
-**Public identifiers.** Users and Organizations have a `public_id`, `user_` or `org_` and 16 random characters, that `new_public_id()` writes as the column default. Everything a person or a caller outside sees or sends uses it. Resolve it to the UUID at the boundary, with the permissions of the caller; the code inside uses the UUID. The random part is long enough that no list of used IDs is needed, and the unique index is the last guard.
+**Public identifiers.** Users and Organizations have a `public_id`, `user_` or `org_` and 16 random characters, that `new_public_id()` writes as the column default. Everything a person or a caller outside sees or sends uses it. Resolve it to the UUID at the boundary, with the permissions of the caller; the code inside, foreign keys, Realtime topics and storage paths use the UUID. A public ID carries no permission: check access on every request.
 
 **Who a row belongs to.** Reference `profiles.id`, not `auth.users`: the Profile is the permanent identity and a login can be replaced. For a record that must survive the deletion of a user, choose its owner and its deletion behavior explicitly.
 
@@ -167,22 +167,11 @@ ORDER BY created_at DESC, id DESC LIMIT v_page_size + 1
 
 The extra row says if there are more. The cursor travels encoded in base64. Copy `get_admin_audit_logs`; the response keys are in [supabase-rpc-rls.md](supabase-rpc-rls.md) section 3.
 
-| Total of                      | How                                                                                              |
-| ----------------------------- | ------------------------------------------------------------------------------------------------ |
-| Offset pages                  | Count the matching rows, then clamp the page (`get_admin_users`)                                 |
-| First cursor page, filtered   | `COUNT(*)` over the same filtered set as the page                                                |
-| First cursor page, unfiltered | `pg_class.reltuples`, which is instant. Below 0 the table has no statistics: count, with a limit |
-| Later cursor pages            | Return `null`. The client keeps the first total until a filter changes                           |
+The total comes only with the first page, and the client keeps it until a filter changes. Without filters it is the estimate of `pg_class.reltuples`, because a full count is slow.
 
 ## Log tables
 
-| Table                        | Holds                                    | Kept     |
-| ---------------------------- | ---------------------------------------- | -------- |
-| `audit_logs`                 | Who changed what                         | Forever  |
-| `system_logs`                | Server errors and debug events           | 90 days  |
-| `email_logs`, `email_events` | Emails sent, delivery events from Resend | 180 days |
-
-`organization_invitations` go 90 days after they were answered, withdrawn or expired, because they keep the address of someone who may have no account. `user_consents` and `audit_logs` are evidence and never expire.
+Each log table except `audit_logs` has a purge function with its retention period. `user_consents` and `audit_logs` are evidence and never expire.
 
 Write through the `log_*` RPCs, not with a direct `INSERT`. The exception is an RPC that writes its own audit row: [backend-layers.md](backend-layers.md), "Mutation routing and audit".
 

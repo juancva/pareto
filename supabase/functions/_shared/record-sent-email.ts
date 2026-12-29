@@ -10,8 +10,6 @@ export type SentEmail = {
   userId?: string;
 };
 
-const ALREADY_RECORDED = "23505";
-
 export function recordSentEmail(email: SentEmail): void {
   writeInBackground(
     (signal) =>
@@ -24,8 +22,7 @@ export function recordSentEmail(email: SentEmail): void {
           p_user_id: email.userId,
         })
         .abortSignal(signal),
-    ({ code, message }) => {
-      if (code === ALREADY_RECORDED) return;
+    ({ message }) => {
       logger.error("email-record", "a sent email could not be recorded", {
         template: email.template,
         error: message,

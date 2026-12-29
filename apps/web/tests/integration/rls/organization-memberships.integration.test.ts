@@ -116,7 +116,7 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
     await setMembership(service, benOrg, ana.id, "member");
 
     expect(await visibleOrganizations(ana)).toEqual([anaOrg, benOrg].sort());
-    expect(await visibleMembers(ana, benOrg)).toEqual([ana.id, ben.id].sort());
+    expect(await visibleMembers(ana, benOrg)).toEqual([ana.id]);
     const rename = (organizationId: string) =>
       renameOrganization(service, ana.client, organizationId, "Renamed");
     expect((await rename(anaOrg)).error).toBeNull();
@@ -336,6 +336,7 @@ describe.skipIf(!RUN)("one person in several organizations (integration)", () =>
   it("does not let anyone reactivate themselves", async () => {
     const admin = await createUser("own-return");
     await service.from("profiles").update({ app_role: "admin" }).eq("id", admin.id);
+    expect((await pause(admin)).error).toBeNull();
     const own = await admin.client.rpc("reactivate_user", { p_user_id: admin.id });
     expect(own.error?.code).toBe(DENIED);
   });

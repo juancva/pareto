@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { recordRefusal, type RefusalReason } from "@/lib/audit/record-refusal";
 import { failAction } from "@/lib/errors/fail-action";
-import { isOutage } from "@/lib/auth/is-outage";
+import { isOutage } from "../../../../supabase/functions/_shared/is-outage.ts";
 import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { actionFail, type ActionError } from "@/lib/actions/types";
 import type { UserProfile } from "@repo/types/auth";

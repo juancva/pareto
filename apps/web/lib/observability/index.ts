@@ -45,10 +45,6 @@ export async function loadConsentedPostHog(signal?: AbortSignal) {
   }
 }
 
-function textId(context: Record<string, unknown> | undefined): string | undefined {
-  return typeof context?.distinctId === "string" ? context.distinctId : undefined;
-}
-
 export async function reportError(
   error: unknown,
   context?: Record<string, unknown>,
@@ -59,8 +55,10 @@ export async function reportError(
   try {
     if (isServer) {
       const { getPostHogServer } = await import("./posthog-server");
-      const distinctId = textId(safeContext) ?? "anonymous";
-      await getPostHogServer()?.captureExceptionImmediate(safeError, distinctId, safeContext);
+      await getPostHogServer()?.captureExceptionImmediate(safeError, "anonymous", {
+        ...safeContext,
+        environment: getEnvironment(),
+      });
     } else {
       const client = await loadConsentedPostHog();
       client?.captureException(safeError, safeContext);

@@ -22,23 +22,32 @@ A hosted project does not read these values from the file by itself. Check them 
 
 1. **Domain.** In Resend add a subdomain such as `mail.yourapp.com`, never the root domain, so a spam problem does not touch the reputation of the main one. Add the DNS records Resend shows and verify. Their names include the subdomain (`resend._domainkey.mail`, `send.mail`). In Cloudflare set them to DNS only; with DNS in Vercel, `vercel dns add` takes them. It usually takes minutes, sometimes two hours. Then add DMARC, or mail lands in spam: a TXT record `_dmarc.mail` with `v=DMARC1; p=none; rua=mailto:<your address>`.
 2. **Key.** Create an API key with "Sending access" only. It cannot create domains or webhooks: do that in the dashboard, or with a "Full access" key that you delete right after.
-3. **Functions.** They send every email, check the code of a sign-up and store files. In the hosted Supabase project:
+3. **Functions.** They send every email, check the code of a sign-up and store files. In each hosted Supabase project, with its own values:
 
    ```bash
    HOOK_SECRET="v1,whsec_$(openssl rand -base64 32)"
    supabase functions deploy --remote=<ref>
    supabase secrets set --remote=<ref> \
-     ENV=production \
      SEND_EMAIL_HOOK_SECRET="$HOOK_SECRET" \
      RESEND_API_KEY=<key> \
      RESEND_FROM_EMAIL=no-reply@mail.yourapp.com \
-     NEXT_PUBLIC_SITE_URL=https://yourapp.com \
-     ALLOWED_ORIGINS=https://yourapp.com
+     NEXT_PUBLIC_SITE_URL=https://<address of the app> \
+     ALLOWED_ORIGINS=https://<address of the app>
    ```
 
-   `ENV=production` belongs in the production project only. In a preview or staging project leave it out and set `EMAIL_REDIRECT_TO=<your inbox>`: every email then goes to that address. With neither, nothing is sent and the function logs `EMAIL_REDIRECT_TO`.
+   The links in the emails are built from `NEXT_PUBLIC_SITE_URL`. `ALLOWED_ORIGINS` lists every origin whose browser calls the functions, separated by commas: scheme and host, no path, never `*`. The command replaces the whole list. Without it the functions that a browser calls do not start. No email value goes in Vercel.
 
-   `NEXT_PUBLIC_SITE_URL` is the address of the app: the links in the emails are built from it. `ALLOWED_ORIGINS` lists every origin whose browser calls the functions, separated by commas: scheme and host, no path, never `*`. The command replaces the whole list. Without it the functions that a browser calls do not start. No email value goes in Vercel.
+   Nothing is sent until you say who receives it. In Preview, every email goes to your inbox:
+
+   ```bash
+   supabase secrets set --remote=<preview-ref> EMAIL_REDIRECT_TO=<your inbox>
+   ```
+
+   In Production only, every email goes to its real recipient:
+
+   ```bash
+   supabase secrets set --remote=<production-ref> ENV=production
+   ```
 
 4. **Auth emails.** In the dashboard open Authentication, Hooks, Send Email, enter the URL of `send-email-hook` and the same secret. In macOS `pbcopy <<< "$HOOK_SECRET"` copies it without printing it. Turn on the "Email address changed" and "Password changed" security notifications too, or nobody is told when an account changes email or password: `config.toml` turns them on only for local.
 
@@ -48,7 +57,7 @@ A hosted project does not read these values from the file by itself. Check them 
 
 ## Local and tests
 
-`LOCAL_EMAIL_CAPTURE=true` sends every email to Mailpit, at the address that `pnpm email:status` prints, and none to real people. In `resend` mode every email goes to `EMAIL_REDIRECT_TO`, never to the user. Switch with `pnpm email:mailpit` and `pnpm email:resend`, which change `supabase/functions/.env` and restart Supabase.
+`LOCAL_EMAIL_CAPTURE=true` sends every email to Mailpit, at the address that `pnpm email:status` prints, and none to real people. The `resend` mode needs `RESEND_API_KEY`, and every email goes to `EMAIL_REDIRECT_TO`, never to the user. Switch with `pnpm email:mailpit` and `pnpm email:resend`, which change `supabase/functions/.env` and restart Supabase.
 
 **Never set it in production.** The hook would try to reach a local mail server, and every auth email would fail.
 
@@ -60,11 +69,9 @@ A hosted project does not read these values from the file by itself. Check them 
 
 | Symptom                                             | Cause                                                                                         |
 | --------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Log says `RESEND_API_KEY is not set`                | The key is missing in the function secrets, so nothing was sent                               |
 | Log says `Nothing was sent: outside production`     | `ENV=production` is missing in production, or `EMAIL_REDIRECT_TO` anywhere else               |
 | Success, but nothing arrives                        | The domain is not verified, or it is in spam. The first mail to a new inbox often is          |
 | Links open a local address or the wrong site        | `NEXT_PUBLIC_SITE_URL` in the function secrets                                                |
-| A change in `supabase/functions/.env` has no effect | The local functions read it only at start: `supabase stop && pnpm dev:start`                  |
+| A change in `supabase/functions/.env` has no effect | The local functions read it only at start: `pnpm supabase:stop && pnpm dev:start`             |
 | Sign up fails with a hook error                     | The function returned an error, and Supabase has no fallback. Read its logs                   |
 | Auth emails arrive, the welcome email does not      | `send-welcome-email` is not deployed, or `ALLOWED_ORIGINS` is missing in the function secrets |
-| DKIM does not verify                                | The record name must include the subdomain: `resend._domainkey.mail`                          |

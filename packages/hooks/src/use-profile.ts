@@ -1,16 +1,12 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
 import { AppError, toAppError } from "@repo/db/errors";
 import { parseReply } from "@repo/db/parse-reply";
 import type { ThemePreference } from "@repo/types/auth";
 
 import { profileKeys, profileQueryOptions, profileSchema, toProfile } from "./queries/profile";
-
-function useProfile() {
-  return useQuery(profileQueryOptions(createClient()));
-}
 
 interface UpdateProfileParams {
   expectedUpdatedAt: string;
@@ -27,7 +23,7 @@ function useProfileChange<Input>(
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationKey: [...profileKeys.mine(), change],
+    mutationKey: profileKeys.change(change),
     scope: { id: "profile" },
     mutationFn: async (input: Input) => {
       const { avatarUrl, ...update } = await toUpdate(input);
@@ -64,5 +60,5 @@ function useUpdateTheme() {
   });
 }
 
-export { useProfile, useUpdateProfile, useUpdateTheme };
+export { useUpdateProfile, useUpdateTheme };
 export type { UpdateProfileParams };

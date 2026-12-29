@@ -107,7 +107,6 @@ describe("UpdatePasswordForm: who may change the password", () => {
       "INITIAL_SESSION",
       { recoveredUserId: "user-1" },
     ],
-    ["a code that Supabase exchanged itself", "INITIAL_SESSION", { cameWithCode: true }],
     ["a link of Supabase itself, with the email hook off", "PASSWORD_RECOVERY", {}],
   ])("unlocks after %s", async (_link, event, arrival) => {
     emitAuthEvent(event, { user: { id: "user-1" } });

@@ -5,10 +5,9 @@ import { ChevronRight } from "lucide-react";
 import { UserAvatar } from "@/components/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import type { AuditLogEntry } from "@repo/hooks";
 import { describeAuditActor } from "@/lib/admin/utils";
-import { auditActionLabel } from "@/lib/audit/types";
+import { auditActionLabel, entityTypeLabel } from "@/lib/audit/types";
 import { LocalDateTime } from "@/components/viewer-time";
 
 function ActorCell({ entry }: { entry: AuditLogEntry }) {
@@ -37,8 +36,7 @@ function ActorCell({ entry }: { entry: AuditLogEntry }) {
 export const columns: ColumnDef<AuditLogEntry>[] = [
   {
     id: "timestamp",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Timestamp" />,
-    accessorKey: "createdAt",
+    header: "Timestamp",
     cell: ({ row }) => (
       <span className="text-muted-foreground text-sm whitespace-nowrap">
         <LocalDateTime iso={row.original.createdAt} />
@@ -47,13 +45,12 @@ export const columns: ColumnDef<AuditLogEntry>[] = [
   },
   {
     id: "user",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="User" />,
+    header: "User",
     cell: ({ row }) => <ActorCell entry={row.original} />,
   },
   {
     id: "action",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Action" />,
-    accessorKey: "action",
+    header: "Action",
     cell: ({ row }) => (
       <Badge variant="secondary" className="pointer-events-none">
         {auditActionLabel(row.original.action)}
@@ -62,7 +59,7 @@ export const columns: ColumnDef<AuditLogEntry>[] = [
   },
   {
     id: "entity",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Entity" />,
+    header: "Entity",
     cell: ({ row }) => {
       const { entityType, entityId } = row.original;
       if (!entityType) return <span className="text-muted-foreground text-sm">N/A</span>;
@@ -70,8 +67,8 @@ export const columns: ColumnDef<AuditLogEntry>[] = [
       const displayId = needsTruncate ? entityId.slice(0, 12) + "..." : entityId;
       const content = (
         <div className="flex min-w-0 flex-col gap-0.5">
-          <Badge variant="secondary" className="pointer-events-none w-fit capitalize">
-            {entityType}
+          <Badge variant="secondary" className="pointer-events-none w-fit">
+            {entityTypeLabel(entityType)}
           </Badge>
           {entityId && <span className="text-muted-foreground font-mono text-xs">{displayId}</span>}
         </div>

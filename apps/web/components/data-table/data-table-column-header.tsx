@@ -17,14 +17,6 @@ export function DataTableColumnHeader<TData, TValue>({
   className,
   ...props
 }: DataTableColumnHeaderProps<TData, TValue>) {
-  if (!column.getCanSort()) {
-    return (
-      <div className={cn(className)} {...props}>
-        {title}
-      </div>
-    );
-  }
-
   const sorted = column.getIsSorted();
 
   return (

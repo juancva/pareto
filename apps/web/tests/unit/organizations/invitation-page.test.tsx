@@ -11,7 +11,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ rpc }) })
 vi.mock("@/lib/logging", () => ({ logError }));
 vi.mock("@/lib/auth/logout", () => ({ performLogout: vi.fn() }));
 vi.mock("@/lib/auth/guards", () => ({
-  requireActiveUser: async () => ({ profile: { email: "guest@example.com" } }),
+  requireActiveUser: async () => ({ profile: { ...RAW_PROFILE, email: "guest@example.com" } }),
 }));
 vi.mock("@/lib/get-query-client", () => ({
   getQueryClient: () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
@@ -20,6 +20,7 @@ vi.mock("@/components/auth/auth-split-layout", () => ({
   AuthSplitLayout: ({ children }: { children: ReactNode }) => children,
 }));
 
+import { RAW_PROFILE } from "../../utils/raw-profile";
 import Page from "@/app/(auth)/invitation/page";
 
 const open = async () => {
@@ -42,6 +43,7 @@ it("explains a refusal instead of failing", async () => {
   expect(
     screen.getByRole("heading", { name: "This invitation is for another address" }),
   ).toBeInTheDocument();
+  expect(screen.getByText(/signed in as guest@example.com/)).toBeInTheDocument();
   expect(logError).not.toHaveBeenCalled();
 });
 

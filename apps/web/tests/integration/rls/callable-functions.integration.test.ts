@@ -48,7 +48,7 @@ const FUNCTIONS: Record<string, Row> = {
   },
   check_user_consent: {
     allowed: ACTIVE,
-    args: () => ({ p_document_type: "privacy_policy", p_document_version: "1" }),
+    args: () => ({ p_slug: "privacy", p_version: 1 }),
   },
   confirm_user_file: {
     allowed: ACTIVE,
@@ -69,7 +69,6 @@ const FUNCTIONS: Record<string, Row> = {
     args: ({ orgId }) => ({ p_org_id: orgId }),
   },
   get_public_app_settings: { allowed: EVERYONE },
-  immutable_unaccent: { allowed: EVERYONE },
   invite_to_organization: {
     allowed: ORG_OWNER,
     args: ({ orgId }) => ({ p_org_id: orgId, p_email: "x", p_org_role: "member" }),
@@ -114,7 +113,10 @@ const FUNCTIONS: Record<string, Row> = {
       p_expected_updated_at: LONG_AGO,
     }),
   },
-  upsert_app_setting: { allowed: ADMIN, args: () => ({ p_key: "INVALID", p_value: "x" }) },
+  update_app_setting: {
+    allowed: ADMIN,
+    args: () => ({ p_key: "unknown", p_value: "x", p_expected_updated_at: LONG_AGO }),
+  },
 };
 
 const DENIED_CODES = ["42501", "28000"];
@@ -163,8 +165,7 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
 
   async function isDenied(name: string, persona: Persona) {
     const callerId = persona === "signedOut" ? UNKNOWN_ID : fixture.ids[persona];
-    const args =
-      name === "immutable_unaccent" ? { "": "é" } : FUNCTIONS[name]?.args?.(fixture, callerId);
+    const args = FUNCTIONS[name]?.args?.(fixture, callerId);
     const { error } = await clients[persona].rpc(name, args);
     if (error?.code.startsWith("PGRST")) {
       throw new Error(`${name} was not called: ${error.code} ${error.message}`);

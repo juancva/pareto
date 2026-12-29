@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 
-export function useCooldown(seconds: number, initialSeconds = 0) {
-  const [remaining, setRemaining] = useState(initialSeconds);
+export function useCooldown(seconds: number) {
+  const [remaining, setRemaining] = useState(seconds);
 
   useEffect(() => {
     if (remaining <= 0) return;

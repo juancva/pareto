@@ -16,13 +16,10 @@ import { isOrganizationId } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/server";
 import { membersSearchParams, toMembersParams } from "./search-params";
 
-const description =
-  "Rename your organization, see who belongs to it, invite people by email, change their roles, or leave it when you no longer need it.";
-
 export const metadata: Metadata = {
   title: "Organization",
-  description,
-  openGraph: { title: "Organization", description },
+  description:
+    "Rename your organization, see who belongs to it, invite people by email, change their roles, or leave it when you no longer need it.",
 };
 
 const loadSearchParams = createLoader(membersSearchParams);
@@ -36,7 +33,7 @@ export default async function Page({ params, searchParams }: PageProps) {
   const { profile } = await requireActiveUser();
   const { organizationId } = await params;
   if (!isOrganizationId(organizationId)) notFound();
-  const members = toMembersParams(await loadSearchParams(searchParams));
+  const members = toMembersParams(await loadSearchParams(searchParams), "");
 
   const supabase = await createClient();
   const queryClient = getQueryClient();

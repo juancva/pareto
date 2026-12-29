@@ -4,13 +4,13 @@
 
 ```bash
 pnpm install
-pnpm dev:start
 pnpm typecheck && pnpm lint && pnpm test
+pnpm dev:start    # keeps running: open another terminal for more commands
 ```
 
 Use `pnpm dev:start`, not `pnpm dev`. The first one starts Supabase, writes `apps/web/.env.local` and uses the port assigned to the project. With plain `pnpm dev` the port does not match the auth redirect URLs, and login breaks. There is no root `tsconfig`, so `npx tsc --noEmit` at the root checks nothing.
 
-Test users and local services: [local-setup.md](operations-sop/local-setup.md).
+What to install, test users and local services: [local-setup.md](operations-sop/local-setup.md).
 
 ## Decide before you build
 
@@ -76,7 +76,7 @@ Keys of a hosted project never go in `apps/web/.env.local`: `pnpm dev:start` wri
 
 ### Vercel
 
-Import the repo, set the root directory to `apps/web` and the install command to `cd ../.. && pnpm install --frozen-lockfile`, and keep the default build command. Then add these variables, each environment with the values of its own Supabase project:
+Import the repo, set the root directory to `apps/web` and the install command to `cd ../.. && pnpm install --frozen-lockfile`, and keep the default build command. From then on Vercel deploys `main` to production on every merge, so the database goes first: [release-checklist.md](operations-sop/release-checklist.md#deploy). Then add these variables, each environment with the values of its own Supabase project:
 
 | Variable                               | Value                                      |
 | -------------------------------------- | ------------------------------------------ |
@@ -87,9 +87,15 @@ Import the repo, set the root directory to `apps/web` and the install command to
 
 The optional ones are in `apps/web/.env.example`. Until the Preview project exists leave its variables empty: the preview build fails, which is better than a preview that writes to production data. Once `[remotes.production]` below has the project ref, a preview build whose Supabase URL contains it stops with an error; a custom Supabase domain is not recognized.
 
+**Addresses.** In the Supabase dashboard of each project open Authentication, URL Configuration. Set the Site URL to the `NEXT_PUBLIC_SITE_URL` of that environment and add `<that address>/**` to the redirect URLs, or a sign-in link or button cannot return to the page it started from.
+
+The supported Preview address is the one of the `dev` branch, which does not change: open that one, not the address of a single deploy. To support another, add it to the redirect URLs and to `ALLOWED_ORIGINS` of the Preview project.
+
+**Sign-in with Apple or GitHub.** Register an app at the provider with the callback address `https://<ref>.supabase.co/auth/v1/callback`. In the dashboard, Authentication, Sign In / Providers, turn the provider on with the client id and the secret it gave you. Then add its name to `NEXT_PUBLIC_AUTH_PROVIDERS`. Each environment has its own.
+
 ### Email and Edge Functions
 
-Follow [email-resend.md](operations-sop/email-resend.md). It deploys the Edge Functions and sets their secrets, among them `ALLOWED_ORIGINS`: the address of the app in Vercel, without which sign-up, uploads and invitations fail. For Preview use the address of the `dev` branch, which does not change with each deploy. Until you verify a domain, Resend delivers only to the account owner and reports success for the rest.
+Follow [email-resend.md](operations-sop/email-resend.md). It deploys the Edge Functions and sets their secrets, among them `ALLOWED_ORIGINS`: the address of the app in Vercel, without which sign-up, uploads and invitations fail. Until you verify a domain, Resend delivers only to the account owner and reports success for the rest.
 
 ## Production
 

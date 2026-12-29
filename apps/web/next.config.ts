@@ -86,7 +86,7 @@ const askTheServerEachTime = {
 const buildId = process.env.NEXT_PUBLIC_BUILD_ID ?? randomUUID();
 
 const nextConfig: NextConfig = {
-  env: { NEXT_PUBLIC_BUILD_ID: buildId },
+  env: { NEXT_PUBLIC_BUILD_ID: buildId, VERCEL_ENV: process.env.VERCEL_ENV },
   turbopack: {
     root: "../..",
   },

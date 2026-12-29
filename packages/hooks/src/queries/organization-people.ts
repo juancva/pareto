@@ -2,34 +2,40 @@ import { z } from "zod/v4";
 import type { DbClient } from "@repo/db/types";
 import { parseReply } from "@repo/db/parse-reply";
 import { getPublicStorageUrl, STORAGE_BUCKETS } from "@repo/db/storage";
-import { ORG_ROLES, type OrgRole } from "@repo/types/auth";
+import { ORG_ROLES } from "@repo/types/auth";
 
 import { CACHE_TIERS } from "../query-config";
 import { liveQueryOptions } from "../reads/live-query";
 import { organizationKeys } from "./organizations";
 import { offsetPageOf } from "./page-schemas";
 
-const memberPageSchema = offsetPageOf(
-  z.object({
-    id: z.string(),
-    email: z.string(),
-    first_name: z.string().nullable(),
-    last_name: z.string().nullable(),
-    avatar_url: z.string().nullable(),
-    org_role: z.enum(ORG_ROLES),
-    is_active: z.boolean(),
-  }),
-);
+const memberSchema = z.object({
+  id: z.string(),
+  email: z.string(),
+  first_name: z.string().nullable(),
+  last_name: z.string().nullable(),
+  avatar_url: z.string().nullable(),
+  org_role: z.enum(ORG_ROLES),
+  is_active: z.boolean(),
+});
 
-export interface OrganizationMember {
-  id: string;
-  email: string;
-  firstName: string | null;
-  lastName: string | null;
-  avatarUrl: string | null;
-  orgRole: OrgRole;
-  isActive: boolean;
+const memberPageSchema = offsetPageOf(memberSchema);
+
+function toOrganizationMember(raw: z.infer<typeof memberSchema>, client: DbClient) {
+  return {
+    id: raw.id,
+    email: raw.email,
+    firstName: raw.first_name,
+    lastName: raw.last_name,
+    avatarUrl: raw.avatar_url
+      ? getPublicStorageUrl(client, STORAGE_BUCKETS.AVATARS, raw.avatar_url)
+      : null,
+    orgRole: raw.org_role,
+    isActive: raw.is_active,
+  };
 }
+
+export type OrganizationMember = ReturnType<typeof toOrganizationMember>;
 
 export interface OrganizationMembersParams {
   page: number;
@@ -51,16 +57,7 @@ export function organizationMembersQueryOptions(
     toData: (reply) => {
       const members = parseReply(memberPageSchema, reply, "get_organization_members");
       return {
-        members: members.data.map((row): OrganizationMember => ({
-          id: row.id,
-          email: row.email,
-          firstName: row.first_name,
-          lastName: row.last_name,
-          avatarUrl:
-            row.avatar_url && getPublicStorageUrl(client, STORAGE_BUCKETS.AVATARS, row.avatar_url),
-          orgRole: row.org_role,
-          isActive: row.is_active,
-        })),
+        members: members.data.map((row) => toOrganizationMember(row, client)),
         total: members.total,
         totalPages: members.total_pages,
       };
@@ -76,13 +73,17 @@ const invitationSchema = z.object({
   is_usable: z.boolean(),
 });
 
-export interface PendingInvitation {
-  id: string;
-  email: string;
-  orgRole: OrgRole;
-  expiresAt: string;
-  isUsable: boolean;
+function toPendingInvitation(raw: z.infer<typeof invitationSchema>) {
+  return {
+    id: raw.id,
+    email: raw.email,
+    orgRole: raw.org_role,
+    expiresAt: raw.expires_at,
+    isUsable: raw.is_usable,
+  };
 }
+
+export type PendingInvitation = ReturnType<typeof toPendingInvitation>;
 
 export function organizationInvitationsQueryOptions(client: DbClient, organizationId: string) {
   return liveQueryOptions(client, {
@@ -90,15 +91,9 @@ export function organizationInvitationsQueryOptions(client: DbClient, organizati
     args: { p_org_id: organizationId },
     queryKey: organizationKeys.invitations(organizationId),
     staleTime: CACHE_TIERS.FRESH,
-    toData: (reply): PendingInvitation[] =>
+    toData: (reply) =>
       parseReply(z.array(invitationSchema), reply, "get_organization_invitations").map(
-        ({ id, email, org_role, expires_at, is_usable }) => ({
-          id,
-          email,
-          orgRole: org_role,
-          expiresAt: expires_at,
-          isUsable: is_usable,
-        }),
+        toPendingInvitation,
       ),
   });
 }

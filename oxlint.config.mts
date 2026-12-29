@@ -8,7 +8,6 @@ const appScripts = ["apps/**/*.{ts,tsx,mts,js,jsx,mjs}", "packages/**/*.{ts,tsx,
 const tests = ["apps/*/tests/**", "**/__tests__/**", "**/*.test.{ts,tsx}"];
 const testSuites = ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}"];
 const approvedComments = {
-  "apps/web/app/(auth)/update-password/page.tsx": 1,
   "apps/web/lib/supabase/proxy.ts": 1,
   "apps/web/lib/supabase/server.ts": 1,
   "apps/web/next.config.ts": 1,

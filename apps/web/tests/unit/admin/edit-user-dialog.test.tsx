@@ -54,7 +54,6 @@ const user: AdminUser = {
   isActive: true,
   createdAt: "2026-01-01T00:00:00Z",
   updatedAt: "version-1",
-  deactivatedAt: null,
   lastSignInAt: null,
   lastActiveAt: null,
 };
@@ -370,10 +369,59 @@ describe("EditUserDialog", () => {
     expect(
       await screen.findByText(`Nothing was saved. ${ERROR_TEXT.conflict}`),
     ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Load latest" })).toBeNull();
     expect(callsTo("update_user_app_role")).toEqual([]);
     expect(uploadAvatar).not.toHaveBeenCalled();
     expect(changeEmail).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  describe("when another admin saved first and their version can be read", () => {
+    const theirs = {
+      ...RAW_ADMIN_USER,
+      id: user.id,
+      first_name: "Theirs",
+      last_name: "User",
+      updated_at: "version-5",
+    };
+
+    async function saveAndConflict() {
+      rpc.mockImplementation(async (name: string) =>
+        name === "get_admin_users" ? rawUsersPage([theirs]) : conflict,
+      );
+      const { onClose } = renderDialog();
+      type("First name", "Mine");
+      stagePhoto();
+      save();
+      expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+        "Another admin changed this user",
+      );
+      return onClose;
+    }
+
+    it("loads it, and the next save works", async () => {
+      const onClose = await saveAndConflict();
+      fireEvent.click(screen.getByRole("button", { name: "Load latest" }));
+      expect(await screen.findByLabelText("First name")).toHaveValue("Theirs");
+      expect(screen.queryByText(/Nothing was saved/)).toBeNull();
+
+      rpc.mockClear();
+      rpc.mockResolvedValue({ data: { id: user.id, updated_at: "version-6" }, error: null });
+      type("First name", "Grace");
+      save();
+      await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+      expect(callsTo("admin_update_user_profile")).toEqual([
+        expect.objectContaining({ p_first_name: "Grace", p_expected_updated_at: "version-5" }),
+      ]);
+      expect(uploadAvatar).not.toHaveBeenCalled();
+    });
+
+    it("keeps what was typed when the admin keeps editing", async () => {
+      const onClose = await saveAndConflict();
+      fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+      expect(await screen.findByLabelText("First name")).toHaveValue("Mine");
+      expect(onClose).not.toHaveBeenCalled();
+    });
   });
 
   it("uploads the photo after the version check and then saves everything at once", async () => {

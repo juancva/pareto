@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Eye, History, Loader2 } from "lucide-react";
-import { errorText, toAppError } from "@repo/db/errors";
+import { errorText } from "@repo/db/errors";
+import { isConflict } from "@repo/hooks";
 import { ConflictDialog } from "@/components/conflict-dialog";
 import { FormAlert } from "@/components/form-alert";
 import { RichTextEditor } from "@/components/rich-text-editor";
@@ -10,16 +11,15 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "@/components/ui/sonner";
 import { LocalDateTime } from "@/components/viewer-time";
-import { reportFailure } from "@/lib/errors/report-failure";
+import { failureOf } from "@/lib/errors/report-failure";
 import { useLegalPageDraft } from "@/lib/hooks/use-legal-page-draft";
-import type { LegalPageInput } from "@/lib/hooks/use-save-legal-page";
+import { useSaveLegalPage } from "@/lib/hooks/use-save-legal-page";
 import { LEGAL_PAGES, legalPath, type LegalSlug } from "@/lib/legal/legal-pages";
 
 interface LegalPageEditorProps {
   slug: LegalSlug;
   initialContent: string;
   updatedAt: string | null;
-  onSave: (data: LegalPageInput) => Promise<{ updatedAt: string }>;
 }
 
 function PublishedPageLink({ slug }: { slug: LegalSlug }) {
@@ -55,39 +55,25 @@ function LastSave({ updatedAt }: { updatedAt: string | null }) {
   );
 }
 
-function useLegalPageForm({ slug, initialContent, updatedAt, onSave }: LegalPageEditorProps) {
+function useLegalPageForm({ slug, initialContent, updatedAt }: LegalPageEditorProps) {
   const { title } = LEGAL_PAGES[slug];
-  const savingRef = useRef(false);
-  const [isSaving, setIsSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const { mutateAsync, isPending, error } = useSaveLegalPage();
   const [conflictOpen, setConflictOpen] = useState(false);
   const draft = useLegalPageDraft(slug, { content: initialContent, updatedAt });
 
   async function save() {
-    if (savingRef.current) return;
-    savingRef.current = true;
-    setIsSaving(true);
-    setSaveError(null);
     const { content, expectedUpdatedAt } = draft;
     try {
-      const saved = await onSave({
-        slug,
-        title,
-        contentHtml: content,
-        expectedUpdatedAt,
-      });
+      const saved = await mutateAsync({ slug, title, contentHtml: content, expectedUpdatedAt });
       draft.markSaved({ content, updatedAt: saved.updatedAt });
       toast.success(`${title} saved.`);
-    } catch (error) {
-      if (toAppError(error).code === "conflict") setConflictOpen(true);
-      else setSaveError(errorText(reportFailure("legal-page.save", error, { slug })));
-    } finally {
-      savingRef.current = false;
-      setIsSaving(false);
+    } catch (failure) {
+      setConflictOpen(isConflict(failure));
     }
   }
 
-  return { draft, save, isSaving, saveError, conflictOpen, setConflictOpen };
+  const saveError = error && !isConflict(error) ? errorText(failureOf(error)) : null;
+  return { draft, save, isSaving: isPending, saveError, conflictOpen, setConflictOpen };
 }
 
 export function LegalPageEditor(props: LegalPageEditorProps) {

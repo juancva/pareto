@@ -1,12 +1,10 @@
 INSERT INTO organizations (id, name)
 VALUES
   ('00000000-0000-0000-0000-000000000001', 'Northwind'),
-  ('00000000-0000-0000-0000-000000000002', 'Acme')
-ON CONFLICT (id) DO NOTHING;
+  ('00000000-0000-0000-0000-000000000002', 'Acme');
 
 INSERT INTO app_settings (key, value, description, value_type, is_public)
-VALUES ('support_email', '"support@example.com"'::jsonb, 'Support contact email', 'string', true)
-ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
+VALUES ('support_email', '"support@example.com"'::jsonb, 'Support contact email', 'string', true);
 
 SET session_replication_role = 'replica';
 
@@ -72,8 +70,7 @@ VALUES
     NULL, '', '',
     '',
     false, false
-  )
-ON CONFLICT (id) DO NOTHING;
+  );
 
 INSERT INTO auth.identities (
   id, user_id, identity_data, provider, provider_id,
@@ -100,8 +97,7 @@ VALUES
     '{"sub": "00000000-0000-0000-0000-000000000012", "email": "member@example.com"}'::jsonb,
     'email', '00000000-0000-0000-0000-000000000012',
     now(), now(), now()
-  )
-ON CONFLICT (id) DO NOTHING;
+  );
 
 INSERT INTO profiles (
   id, email, first_name, last_name, app_role
@@ -118,17 +114,7 @@ VALUES
   (
     '00000000-0000-0000-0000-000000000012',
     'member@example.com', 'Maya', 'Scott', 'standard'
-  )
-ON CONFLICT (id) DO NOTHING;
-
-UPDATE identity_private.logins
-SET user_id = NULL, retired_at = COALESCE(retired_at, now())
-WHERE user_id IN (SELECT id FROM public.profiles WHERE email LIKE 'bulk-%@example.com');
-
-DELETE FROM public.organization_members WHERE user_id IN (SELECT id FROM public.profiles WHERE email LIKE 'bulk-%@example.com');
-DELETE FROM public.profiles WHERE email LIKE 'bulk-%@example.com';
-DELETE FROM auth.identities WHERE identity_data->>'email' LIKE 'bulk-%@example.com';
-DELETE FROM auth.users WHERE email LIKE 'bulk-%@example.com';
+  );
 
 INSERT INTO auth.users (
   id, instance_id, email, encrypted_password, email_confirmed_at,
@@ -172,16 +158,14 @@ SELECT
   u.raw_user_meta_data->>'last_name',
   CASE WHEN ROW_NUMBER() OVER (ORDER BY u.created_at, u.id) <= 100 THEN 'admin' ELSE 'standard' END
 FROM auth.users u
-WHERE u.email LIKE 'bulk-%@example.com'
-ON CONFLICT (id) DO NOTHING;
+WHERE u.email LIKE 'bulk-%@example.com';
 
 INSERT INTO organization_members (organization_id, user_id, org_role)
 VALUES
   ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000010', 'owner'),
   ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000011', 'owner'),
   ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000012', 'member'),
-  ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000012', 'admin')
-ON CONFLICT DO NOTHING;
+  ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000012', 'admin');
 
 INSERT INTO organization_members (organization_id, user_id, org_role)
 SELECT
@@ -198,8 +182,7 @@ INSERT INTO identity_private.logins (issuer_key, subject, user_id)
 SELECT 'supabase', u.id::text, p.id
 FROM auth.users u JOIN public.profiles p ON p.id = u.id
 WHERE u.email IN ('admin@example.com', 'owner@example.com', 'member@example.com')
-   OR u.email LIKE 'bulk-%@example.com'
-ON CONFLICT (issuer_key, subject) DO NOTHING;
+   OR u.email LIKE 'bulk-%@example.com';
 
 SET session_replication_role = 'origin';
 
@@ -369,7 +352,4 @@ VALUES
     now(),
     '00000000-0000-0000-0000-000000000010',
     '00000000-0000-0000-0000-000000000010'
-  )
-ON CONFLICT (slug) DO UPDATE SET
-  is_published  = EXCLUDED.is_published,
-  published_at  = COALESCE(legal_pages.published_at, EXCLUDED.published_at);
+  );

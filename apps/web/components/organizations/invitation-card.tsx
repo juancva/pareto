@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { errorText } from "@repo/db/errors";
-import { useAnswerInvitation, useMyInvitation } from "@repo/hooks";
+import { useAnswerInvitation, useMyInvitation, useProfile } from "@repo/hooks";
 import type { OrgRole } from "@repo/types/auth";
 
 import { FormAlert } from "@/components/form-alert";
@@ -15,21 +15,38 @@ import { performLogout } from "@/lib/auth/logout";
 import { rememberLastOrganization } from "@/lib/organizations/last-visited";
 import { INVITATION_ROUTE, PORTAL_ROUTES } from "@/lib/routes";
 
-interface InvitationCardProps {
-  code: string;
-  email: string;
-}
-
 const ROLE_OFFERED: Record<OrgRole, string> = {
   owner: "an owner",
   admin: "an admin",
   member: "a member",
 };
 
-export function InvitationCard({ code, email }: InvitationCardProps) {
+function useSwitchAccount(code: string) {
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const switchAccount = async () => {
+    setIsSigningOut(true);
+    setProblem(null);
+    try {
+      await performLogout();
+    } catch (error) {
+      setProblem(errorText(error));
+      setIsSigningOut(false);
+      return;
+    }
+    const returnUrl = `${INVITATION_ROUTE}?token=${encodeURIComponent(code)}`;
+    window.location.replace(authPageHref("/login", returnUrl));
+  };
+
+  return { isSigningOut, problem, switchAccount };
+}
+
+export function InvitationCard({ code }: { code: string }) {
   const router = useRouter();
   const { mutate, isPending, isSuccess, error } = useAnswerInvitation();
-  const [isSigningOut, setIsSigningOut] = useState(false);
+  const { isSigningOut, problem, switchAccount } = useSwitchAccount(code);
+  const { data: profile } = useProfile();
   const isBusy = isPending || isSuccess;
   const { data: latest } = useMyInvitation(code, { enabled: !isBusy && !isSigningOut });
   const [answered, setAnswered] = useState(latest);
@@ -48,21 +65,14 @@ export function InvitationCard({ code, email }: InvitationCardProps) {
     );
   };
 
-  const switchAccount = async () => {
-    setIsSigningOut(true);
-    await performLogout();
-    const returnUrl = `${INVITATION_ROUTE}?token=${encodeURIComponent(code)}`;
-    window.location.replace(authPageHref("/login", returnUrl));
-  };
-
-  if (!reading) return null;
+  if (!reading || !profile) return null;
   return (
     <Card>
       {"invitation" in reading ? (
         <>
           <InvitationHeader title={`Join ${reading.invitation.organizationName}`}>
             {reading.invitation.invitedBy} invited you to be{" "}
-            {ROLE_OFFERED[reading.invitation.orgRole]}. You are signed in as {email}.
+            {ROLE_OFFERED[reading.invitation.orgRole]}. You are signed in as {profile.email}.
           </InvitationHeader>
           <CardContent className="flex flex-col gap-4">
             <FormAlert message={error && errorText(error)} />
@@ -84,8 +94,9 @@ export function InvitationCard({ code, email }: InvitationCardProps) {
       ) : (
         <Refusal
           refusal={reading.refusal}
-          email={email}
+          email={profile.email}
           isSigningOut={isSigningOut}
+          problem={problem}
           onSwitchAccount={switchAccount}
         />
       )}
@@ -108,10 +119,11 @@ interface RefusalProps {
   refusal: "invitation_closed" | "invitation_for_another";
   email: string;
   isSigningOut: boolean;
+  problem: string | null;
   onSwitchAccount: () => void;
 }
 
-function Refusal({ refusal, email, isSigningOut, onSwitchAccount }: RefusalProps) {
+function Refusal({ refusal, email, isSigningOut, problem, onSwitchAccount }: RefusalProps) {
   if (refusal === "invitation_closed") {
     return (
       <>
@@ -132,7 +144,8 @@ function Refusal({ refusal, email, isSigningOut, onSwitchAccount }: RefusalProps
       <InvitationHeader title="This invitation is for another address">
         You are signed in as {email}. Sign in with the address that received the email.
       </InvitationHeader>
-      <CardContent>
+      <CardContent className="flex flex-col gap-4">
+        <FormAlert message={problem} />
         <Button className="min-h-11 w-full" disabled={isSigningOut} onClick={onSwitchAccount}>
           {isSigningOut ? "Signing out..." : "Use another account"}
         </Button>

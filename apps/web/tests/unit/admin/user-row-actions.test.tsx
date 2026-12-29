@@ -29,8 +29,11 @@ it.each([
 ])("offers an admin a password reset according to the row: %s", async (_case, row, isBlocked) => {
   render(<UserRowActions user={row} currentUserId="me" onAction={vi.fn()} />);
   fireEvent.keyDown(screen.getByRole("button"), { key: "Enter" });
-  const item = await screen.findByRole("menuitem", { name: "Reset password" });
+  const item = await screen.findByRole("menuitem", { name: /^Reset password/ });
   expect(item.hasAttribute("data-disabled")).toBe(isBlocked);
+  expect(item).toHaveTextContent(
+    isBlocked ? /Reset password(Change|Cannot) .+/ : /^Reset password$/,
+  );
 });
 
 it.each([
@@ -39,6 +42,9 @@ it.each([
 ])("offers an admin a deactivation according to the row: %s", async (_case, row, isBlocked) => {
   render(<UserRowActions user={row} currentUserId="me" onAction={vi.fn()} />);
   fireEvent.keyDown(screen.getByRole("button"), { key: "Enter" });
-  const item = await screen.findByRole("menuitem", { name: "Deactivate" });
+  const item = await screen.findByRole("menuitem", { name: /^Deactivate/ });
   expect(item.hasAttribute("data-disabled")).toBe(isBlocked);
+  expect(item).toHaveTextContent(
+    isBlocked ? "DeactivateYou cannot deactivate yourself" : /^Deactivate$/,
+  );
 });

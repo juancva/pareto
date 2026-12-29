@@ -1,4 +1,3 @@
-import { cache } from "react";
 import Link from "next/link";
 import { HydrationBoundary, type DehydratedState } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -13,7 +12,7 @@ interface AuthSession {
   profileState: DehydratedState | null;
 }
 
-const getAuthSession = cache(async (): Promise<AuthSession | null> => {
+async function getAuthSession(): Promise<AuthSession | null> {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
@@ -31,7 +30,7 @@ const getAuthSession = cache(async (): Promise<AuthSession | null> => {
     email: claims.email ?? "",
     profileState: result.ok ? await dehydratedProfileState(result.profile) : null,
   };
-});
+}
 
 function LoggedOutLinks() {
   return (
@@ -53,18 +52,7 @@ export async function AuthButton() {
 
   return (
     <HydrationBoundary state={session.profileState}>
-      <SessionMenu email={session.email} className="hidden lg:flex" />
-    </HydrationBoundary>
-  );
-}
-
-export async function AuthButtonCompact() {
-  const session = await getAuthSession();
-  if (!session) return <LoggedOutLinks />;
-
-  return (
-    <HydrationBoundary state={session.profileState}>
-      <SessionMenu email={session.email} compact />
+      <SessionMenu email={session.email} />
     </HydrationBoundary>
   );
 }

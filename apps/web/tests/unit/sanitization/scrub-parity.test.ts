@@ -51,8 +51,8 @@ describe("scrub parity: DB_POLICY vs POSTHOG_POLICY (same dirty payload)", () =>
     }
   });
 
-  it("email keys: DB partial-masks, PostHog fully redacts (policy-owned divergence)", () => {
-    expect(db.email).toBe("jua***@example.com");
+  it("email keys: redacted in BOTH sinks", () => {
+    expect(db.email).toBe("[REDACTED]");
     expect(ph.email).toBe("[redacted]");
   });
 

@@ -10,7 +10,7 @@ BEGIN
 
   IF TG_OP = 'UPDATE' AND TG_TABLE_NAME <> 'audit_logs' AND public.only_unlinks_deleted_users(
        pg_catalog.to_jsonb(OLD), pg_catalog.to_jsonb(NEW),
-       ARRAY['user_id', 'created_by', 'published_by']
+       ARRAY['user_id', 'published_by']
      ) THEN
     RETURN NEW;
   END IF;
@@ -315,25 +315,19 @@ DECLARE
 BEGIN
   IF v_actor_id IS NULL THEN RETURN NEW; END IF;
 
-  IF v_actor_id <> NEW.id AND NEW.email_confirmed_at IS NOT NULL AND NEW.email IS NOT NULL THEN
-    PERFORM set_config('app.bypass_columns', 'email', true);
-    UPDATE public.profiles SET email = NEW.email WHERE id = v_actor_id AND email IS DISTINCT FROM NEW.email;
-    PERFORM set_config('app.bypass_columns', '', true);
-  END IF;
-  BEGIN
-    INSERT INTO public.audit_logs (user_id, action, entity_type)
-    SELECT v_actor_id, 'signup', 'auth'
-    WHERE NOT EXISTS (
-      SELECT 1 FROM public.audit_logs WHERE user_id = v_actor_id AND action = 'signup'
-    );
-  EXCEPTION WHEN OTHERS THEN
-    RAISE LOG 'record_signup failed for user % (SQLSTATE %)', NEW.id, SQLSTATE;
-  END;
+  INSERT INTO public.audit_logs (user_id, action, entity_type)
+  SELECT v_actor_id, 'signup', 'auth'
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.audit_logs WHERE user_id = v_actor_id AND action = 'signup'
+  );
 
+  RETURN NEW;
+EXCEPTION WHEN OTHERS THEN
+  RAISE LOG 'record_signup failed for user % (SQLSTATE %)', NEW.id, SQLSTATE;
   RETURN NEW;
 END;
 $$;
-COMMENT ON FUNCTION public.record_signup() IS 'Writes the signup audit row once per user, and copies the address of a login that replaced another to the Profile, when the email becomes confirmed: at creation where no confirmation is asked, or later through the emailed code, an accepted invitation or an admin. Its own failure goes to the Postgres log and never blocks the sign-up.';
+COMMENT ON FUNCTION public.record_signup() IS 'Writes the signup audit row once per user, when the email becomes confirmed: at creation where no confirmation is asked, or later through the emailed code, an accepted invitation or an admin. Its own failure goes to the Postgres log and never blocks the sign-up.';
 
 CREATE TRIGGER on_auth_user_created_confirmed AFTER INSERT ON auth.users
   FOR EACH ROW WHEN (NEW.email_confirmed_at IS NOT NULL) EXECUTE FUNCTION public.record_signup();
@@ -374,3 +368,22 @@ CREATE TRIGGER on_auth_user_email_change_requested AFTER UPDATE OF email_change 
   EXECUTE FUNCTION public.record_auth_change('email_change_requested');
 CREATE TRIGGER on_auth_user_email_confirmed AFTER UPDATE OF email_change ON auth.users
   FOR EACH ROW WHEN (OLD.email IS DISTINCT FROM NEW.email) EXECUTE FUNCTION public.record_auth_change('email_changed');
+
+CREATE FUNCTION public.is_password_change_recorded(p_subject uuid)
+RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
+AS $$
+BEGIN
+  PERFORM public.assert_internal_role();
+
+  RETURN EXISTS (
+    SELECT 1
+    FROM public.audit_logs
+    WHERE user_id = identity_private.user_for_supabase_subject(p_subject)
+      AND action = 'password_changed'
+      AND created_at > now() - interval '5 minutes'
+  );
+END;
+$$;
+COMMENT ON FUNCTION public.is_password_change_recorded(uuid) IS 'Supabase Auth also announces the first password of a sign-up as a change. record_auth_change() writes no row for that one, so send-email-hook asks here before it sends the notice.';
+GRANT EXECUTE ON FUNCTION public.is_password_change_recorded(uuid) TO service_role;

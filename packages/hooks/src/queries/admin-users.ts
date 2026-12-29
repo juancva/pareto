@@ -24,7 +24,6 @@ const adminUserSchema = z.object({
   is_active: z.boolean(),
   created_at: z.string(),
   updated_at: z.string(),
-  deactivated_at: z.string().nullable(),
   last_sign_in_at: z.string().nullable(),
   last_active_at: z.string().nullable(),
 });
@@ -62,7 +61,6 @@ function toAdminUser(raw: z.infer<typeof adminUserSchema>, client: DbClient) {
     isActive: raw.is_active,
     createdAt: raw.created_at,
     updatedAt: raw.updated_at,
-    deactivatedAt: raw.deactivated_at,
     lastSignInAt: raw.last_sign_in_at,
     lastActiveAt: raw.last_active_at,
   };

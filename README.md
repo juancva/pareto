@@ -17,7 +17,7 @@ Not included: payments, AI features, in-app notifications and mobile apps.
 
 ## Run it
 
-You need the Node version of `.nvmrc`, Docker running and the Supabase CLI (version 3 to deploy).
+You need the Node version of `.nvmrc`, Docker running, `jq` and the Supabase CLI (version 3 to deploy).
 
 ```bash
 corepack enable
@@ -35,19 +35,11 @@ Run `/start-here` in Claude Code, or:
 ./scripts/create-project.sh <project-name>    # --no-github skips the GitHub repo
 ```
 
-It needs `jq` and, for the repo, an authenticated `gh`. It copies the last commit to `~/code/<project-name>` without the files that only serve to make projects; gives it a name and ports that no other project under `~/code` uses; and opens a GitHub issue with what is pending before the first deploy. Then follow [docs/fork-guide.md](docs/fork-guide.md) in the new project.
+The GitHub repo needs an authenticated `gh`. It copies the last commit to `~/code/<project-name>` without the files that only serve to make projects; gives it a name and ports that no other project under `~/code` uses; and opens a GitHub issue with what is pending before the first deploy. Then follow [docs/fork-guide.md](docs/fork-guide.md) in the new project.
 
 Before you send email to real people read [docs/operations-sop/email-resend.md](docs/operations-sop/email-resend.md): until a domain is verified, Resend reports success and delivers nothing.
 
-## Where things are
-
-| You want                      | Look at                                    |
-| ----------------------------- | ------------------------------------------ |
-| How we build here             | [CODING_STANDARDS.md](CODING_STANDARDS.md) |
-| What the words mean           | [GLOSSARY.md](GLOSSARY.md)                 |
-| Look, tokens and rebranding   | [DESIGN.md](DESIGN.md)                     |
-| Instructions for AI agents    | [CLAUDE.md](CLAUDE.md)                     |
-| How to report a vulnerability | [.github/SECURITY.md](.github/SECURITY.md) |
+How we build, for people and AI agents: [CLAUDE.md](CLAUDE.md). To report a vulnerability: [.github/SECURITY.md](.github/SECURITY.md).
 
 ## Credits
 

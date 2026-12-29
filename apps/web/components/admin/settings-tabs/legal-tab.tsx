@@ -4,20 +4,13 @@ import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { LegalPageEditor } from "@/components/admin/legal-page-editor";
 import { LegalPageLoader } from "@/components/admin/settings-tabs/legal-page-loader";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useSaveLegalPage } from "@/lib/hooks/use-save-legal-page";
 import { findLegalSlug, LEGAL_PAGES, LEGAL_SLUGS, type LegalSlug } from "@/lib/legal/legal-pages";
 
 function LegalSubtabPanel({ slug }: { slug: LegalSlug }) {
-  const saveLegalPage = useSaveLegalPage();
   return (
     <LegalPageLoader slug={slug}>
       {(page) => (
-        <LegalPageEditor
-          slug={slug}
-          initialContent={page.contentHtml}
-          updatedAt={page.updatedAt}
-          onSave={saveLegalPage}
-        />
+        <LegalPageEditor slug={slug} initialContent={page.contentHtml} updatedAt={page.updatedAt} />
       )}
     </LegalPageLoader>
   );

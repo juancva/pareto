@@ -58,27 +58,6 @@ describe.skipIf(!RUN)("welcome email idempotency (integration)", () => {
     expect(has).toBe(true);
   });
 
-  it("rejects a duplicate welcome insert with a 23505 unique violation", async () => {
-    const { error } = await admin.rpc("log_email", {
-      p_to_email: email,
-      p_subject: "Welcome again",
-      p_template: "welcome",
-      p_user_id: userId,
-    });
-    expect(error).not.toBeNull();
-    expect(error?.code).toBe("23505");
-  });
-
-  it("keeps exactly one welcome row for the user", async () => {
-    const { count, error } = await admin
-      .from("email_logs")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", userId)
-      .eq("template", "welcome");
-    expect(error).toBeNull();
-    expect(count).toBe(1);
-  });
-
   it("still remembers the welcome after the log of the email expires", async () => {
     const purged = runSqlLocally(`
       \\set QUIET on

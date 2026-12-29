@@ -17,7 +17,7 @@ vi.mock("browser-image-compression", () => ({
   default: vi.fn((file: File) => Promise.resolve(file)),
 }));
 
-import { makeJpegFile, withArrayBuffer } from "./_internal/test-helpers";
+import { makeJpegFile, makePhoto } from "./_internal/test-helpers";
 
 function httpError(context: Response): Error {
   const error = new Error("Edge Function returned a non-2xx status code");
@@ -110,9 +110,7 @@ describe("uploadFile", () => {
   });
 
   it("rejects a file that only says it is an image", async () => {
-    const text = new TextEncoder().encode("not an image");
-    const file = withArrayBuffer(new File([text], "photo.jpg", { type: "image/jpeg" }), text);
-    await expect(uploadFile(file)).rejects.toThrow("not a valid image");
+    await expect(uploadFile(makePhoto(["not an image"]))).rejects.toThrow("not a valid image");
     expect(mockInvoke).not.toHaveBeenCalled();
   });
 
@@ -264,7 +262,7 @@ describe("uploadFile", () => {
         data: { data: { token: "tok", path: "uid/general/a.pdf", fileId: FILE_ID }, error: null },
         error: null,
       });
-      for (const each of answers) mockUploadToSignedUrl.mockResolvedValueOnce(each);
+      for (const each of answers) mockUploadToSignedUrl.mockReturnValueOnce(Promise.resolve(each));
       const outcome = uploadFile(makeFile()).catch((error: unknown) => error);
       await vi.runAllTimersAsync();
       vi.useRealTimers();
@@ -282,6 +280,16 @@ describe("uploadFile", () => {
       expect(await uploadThrough(answer("503"), answer("409"))).toMatchObject({
         fileId: FILE_ID,
       });
+    });
+
+    it("does not take an occupied path for its own file on the first attempt", async () => {
+      expect(await uploadThrough(answer("409"))).toMatchObject({ code: "unexpected" });
+      expect(mockInvoke).toHaveBeenCalledOnce();
+    });
+
+    it("starts no second transfer while one that ran out of time goes on", async () => {
+      expect(await uploadThrough(new Promise(() => {}))).toMatchObject({ code: "upload_timeout" });
+      expect(mockUploadToSignedUrl).toHaveBeenCalledOnce();
     });
 
     it("does not repeat a request that the storage refused", async () => {

@@ -4,6 +4,7 @@ import { CalendarIcon, X } from "lucide-react";
 import type { DateRange } from "react-day-picker";
 
 import { Button } from "@/components/ui/button";
+import type { AuditLogFilterState } from "@/components/admin/audit-log/use-audit-log-filters";
 import { SearchInput } from "@/components/data-table/search-input";
 import {
   Select,
@@ -18,39 +19,17 @@ import { AUDIT_ACTION_OPTIONS, ENTITY_TYPE_OPTIONS } from "@/lib/audit/types";
 import { useViewerTimeZone } from "@/lib/hooks/use-viewer-time-zone";
 import { cn, formatDate } from "@repo/utils";
 
-interface AuditLogFiltersProps {
-  filters: {
-    search: string | null;
-    action: string | null;
-    "entity-type": string | null;
-  };
-  hasActiveFilters: boolean;
-  dateRange: DateRange | undefined;
-  onSearchChange: (value: string) => void;
-  onActionChange: (value: string) => void;
-  onEntityTypeChange: (value: string) => void;
-  onDateRangeChange: (range: DateRange | undefined) => void;
-  onClearFilters: () => void;
-}
+export function AuditLogFilters({ filterState }: { filterState: AuditLogFilterState }) {
+  const { filters } = filterState;
 
-export function AuditLogFilters({
-  filters,
-  hasActiveFilters,
-  dateRange,
-  onSearchChange,
-  onActionChange,
-  onEntityTypeChange,
-  onDateRangeChange,
-  onClearFilters,
-}: AuditLogFiltersProps) {
   return (
     <div className="border-border-divider border-b pb-6">
       <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-start">
         <SearchInput
           placeholder="Search by user, action, or ID..."
           aria-label="Search audit logs"
-          defaultValue={filters.search ?? ""}
-          onChange={onSearchChange}
+          key={filterState.searchBoxKey}
+          onChange={filterState.changeSearch}
           className="lg:flex-1"
         />
 
@@ -60,7 +39,7 @@ export function AuditLogFilters({
             allLabel="All actions"
             value={filters.action}
             options={AUDIT_ACTION_OPTIONS}
-            onChange={onActionChange}
+            onChange={filterState.changeAction}
             className="lg:w-44"
           />
           <OptionFilter
@@ -68,15 +47,15 @@ export function AuditLogFilters({
             allLabel="All entities"
             value={filters["entity-type"]}
             options={ENTITY_TYPE_OPTIONS}
-            onChange={onEntityTypeChange}
+            onChange={filterState.changeEntityType}
             className="lg:w-36"
           />
         </div>
 
-        <DateRangeFilter range={dateRange} onChange={onDateRangeChange} />
+        <DateRangeFilter range={filterState.dateRange} onChange={filterState.changeDateRange} />
 
-        {hasActiveFilters && (
-          <Button variant="ghost" size="sm" onClick={onClearFilters}>
+        {filterState.hasActiveFilters && (
+          <Button variant="ghost" size="sm" onClick={filterState.clearFilters}>
             <X className="mr-1 size-4" />
             Clear filters
           </Button>
@@ -119,19 +98,20 @@ interface DateRangeFilterProps {
 }
 
 function DateRangeFilter({ range, onChange }: DateRangeFilterProps) {
+  const chosen = dateRangeText(range, useViewerTimeZone());
   return (
     <Popover>
       <PopoverTrigger asChild>
         <Button
           variant="outline"
-          aria-label="Filter by date range"
+          aria-label={chosen ? `Filter by date range: ${chosen}` : "Filter by date range"}
           className={cn(
             "w-full justify-start text-left font-normal lg:w-60",
-            !range && "text-muted-foreground",
+            !chosen && "text-muted-foreground",
           )}
         >
           <CalendarIcon className="mr-2 size-4" />
-          <DateRangeLabel range={range} />
+          {chosen ?? "Pick a date range"}
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
@@ -141,9 +121,9 @@ function DateRangeFilter({ range, onChange }: DateRangeFilterProps) {
   );
 }
 
-function DateRangeLabel({ range }: { range: DateRange | undefined }) {
-  const timeZone = useViewerTimeZone();
-  if (!range?.from) return <>Pick a date range</>;
-  const from = formatDate(range.from, timeZone);
-  return <>{range.to ? `${from} - ${formatDate(range.to, timeZone)}` : from}</>;
+function dateRangeText(range: DateRange | undefined, timeZone: string): string | null {
+  const from = range?.from && formatDate(range.from, timeZone);
+  const to = range?.to && formatDate(range.to, timeZone);
+  if (from && to) return `${from} - ${to}`;
+  return from ?? (to ? `Until ${to}` : null);
 }

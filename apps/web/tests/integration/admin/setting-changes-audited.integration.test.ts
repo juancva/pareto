@@ -47,8 +47,23 @@ describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
     return (await auditRows(entityId)).filter(({ id }) => !before.has(id));
   }
 
-  const saveSetting = (client: SupabaseClient, args: Record<string, unknown> = {}) =>
-    client.rpc("upsert_app_setting", { p_key: SETTING_KEY, p_value: "Acme", ...args });
+  async function versionOf(key: string) {
+    const { data, error } = await service
+      .from("app_settings")
+      .select("updated_at")
+      .eq("key", key)
+      .single();
+    if (error) throw new Error(`setting lookup failed: ${error.message}`);
+    return data.updated_at;
+  }
+
+  const saveSetting = async (client: SupabaseClient, args: Record<string, unknown> = {}) =>
+    client.rpc("update_app_setting", {
+      p_key: SETTING_KEY,
+      p_value: "Acme",
+      p_expected_updated_at: await versionOf(SETTING_KEY),
+      ...args,
+    });
 
   beforeAll(async () => {
     const [signedAdmin, signedMember] = await Promise.all([
@@ -58,15 +73,19 @@ describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
     admin = signedAdmin.client;
     adminId = signedAdmin.userId;
     member = signedMember.client;
+    const { error } = await service
+      .from("app_settings")
+      .insert({ key: SETTING_KEY, value: "Original", is_public: true });
+    if (error) throw new Error(`setting fixture failed: ${error.message}`);
   });
 
   afterAll(async () => {
     await service.from("app_settings").delete().eq("key", SETTING_KEY);
   });
 
-  it("leaves one row when an admin saves a setting without the Server Action", async () => {
+  it("leaves one row, with both values, when an admin saves without the Server Action", async () => {
     const added = await rowsAddedBy(SETTING_KEY, async () => {
-      expect((await saveSetting(admin, { p_is_public: true })).error).toBeNull();
+      expect((await saveSetting(admin)).error).toBeNull();
     });
     expect(added).toEqual([
       {
@@ -75,40 +94,47 @@ describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
         action: "setting.updated",
         entity_type: "setting",
         entity_id: SETTING_KEY,
-        before_data: null,
-        after_data: { value: "Acme", is_public: true },
+        before_data: { value: "Original" },
+        after_data: { value: "Acme" },
       },
     ]);
   });
 
-  it("leaves no row when the save of a setting is refused", async () => {
-    const { data: saved } = await service
-      .from("app_settings")
-      .select("updated_at")
-      .eq("key", SETTING_KEY)
-      .single();
+  it("changes nothing and leaves no row when the save is refused", async () => {
+    const before = await versionOf(SETTING_KEY);
     const added = await rowsAddedBy(SETTING_KEY, async () => {
-      const seen = { p_expected_updated_at: saved?.updated_at };
-      expect((await saveSetting(admin, seen)).error).toBeNull();
-    });
-    expect(added).toHaveLength(1);
-
-    const addedByRefusals = await rowsAddedBy(SETTING_KEY, async () => {
       expect((await saveSetting(member)).error?.code).toBe("42501");
-      expect((await saveSetting(admin, { p_value: 1 })).error?.code).toBe("22023");
+      for (const value of [1, true, null, { text: "Acme" }]) {
+        expect((await saveSetting(admin, { p_value: value })).error?.code).toBe("22023");
+      }
       expect((await saveSetting(admin, { p_expected_updated_at: LONG_AGO })).error?.code).toBe(
         "40001",
       );
-      expect((await saveSetting(admin)).error?.code).toBe("40001");
     });
-    expect(addedByRefusals).toEqual([]);
+    expect(added).toEqual([]);
+    expect(await versionOf(SETTING_KEY)).toBe(before);
+  });
+
+  it("creates no setting that a migration did not create", async () => {
+    const { error } = await saveSetting(admin, { p_key: `new_${SETTING_KEY}` });
+    expect(error?.code).toBe("P0002");
+  });
+
+  it.each(["", "   ", "x".repeat(101)])("refuses %j as the name of the app", async (name) => {
+    const seen = await versionOf("app_name");
+    const { error } = await saveSetting(admin, {
+      p_key: "app_name",
+      p_value: name,
+      p_expected_updated_at: seen,
+    });
+    expect(error?.code).toBe("22023");
+    expect(await versionOf("app_name")).toBe(seen);
   });
 
   it(
-    "tells open pages that a public setting was created, without naming it",
+    "tells open pages that a public setting changed, without naming it",
     { timeout: 30_000 },
     async () => {
-      const key = `announced_${SETTING_KEY}`;
       const listening: string[] = [];
       const received: unknown[] = [];
       const channel = admin
@@ -119,14 +145,13 @@ describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
 
       try {
         await vi.waitFor(() => expect(listening).toContain("ok"), { timeout: 15_000 });
-        expect((await saveSetting(admin, { p_key: key, p_is_public: true })).error).toBeNull();
+        expect((await saveSetting(admin)).error).toBeNull();
         await vi.waitFor(
           () => expect(received).toEqual([{ table: "app_settings", id: expect.any(String) }]),
           { timeout: 10_000 },
         );
       } finally {
         await admin.removeChannel(channel);
-        await service.from("app_settings").delete().eq("key", key);
       }
     },
   );

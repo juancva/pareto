@@ -37,7 +37,6 @@ async function svixSign(svixId: string, ts: string, body: string): Promise<strin
 
 interface ReqOpts {
   method?: string;
-  ip?: string | null;
   svixId?: string;
   svixTimestamp?: string;
   svixSignature?: string;
@@ -46,7 +45,6 @@ interface ReqOpts {
 
 function makeRequest(opts: ReqOpts): Request {
   const headers = new Headers({ "content-type": "application/json" });
-  if (opts.ip) headers.set("cf-connecting-ip", opts.ip);
   if (opts.svixId) headers.set("svix-id", opts.svixId);
   if (opts.svixTimestamp) headers.set("svix-timestamp", opts.svixTimestamp);
   if (opts.svixSignature) headers.set("svix-signature", opts.svixSignature);
@@ -61,27 +59,22 @@ function nowTs(): string {
   return String(Math.floor(Date.now() / 1000));
 }
 
-Deno.test("OPTIONS preflight returns 200", async () => {
-  Deno.env.set("RESEND_WEBHOOK_SECRET", SECRET);
-  const res = await handler(makeRequest({ method: "OPTIONS", ip: "10.0.0.1" }));
-  assertEquals(res.status, 200);
+Deno.test("only POST is accepted", async () => {
+  for (const method of ["GET", "OPTIONS"]) {
+    assertEquals((await handler(makeRequest({ method }))).status, 405);
+  }
 });
 
-Deno.test("non-POST method returns 405", async () => {
-  const res = await handler(makeRequest({ method: "GET", ip: "10.0.0.2" }));
-  assertEquals(res.status, 405);
-});
-
-Deno.test("missing client IP header returns 400 (fail closed)", async () => {
-  const res = await answerTo(makeRequest({ ip: null, body: "{}" }));
-  assertEquals(res.status, 400);
+Deno.test("an oversized body is refused before its signature is checked", async () => {
+  const res = await handler(makeRequest({ body: "x".repeat(64_001) }));
+  assertEquals(res.status, 413);
 });
 
 Deno.test("unset webhook secret returns 500 (refuse to process unverifiable)", async () => {
   const saved = Deno.env.get("RESEND_WEBHOOK_SECRET");
   Deno.env.delete("RESEND_WEBHOOK_SECRET");
   try {
-    const res = await answerTo(makeRequest({ ip: "10.0.0.3", body: "{}" }));
+    const res = await answerTo(makeRequest({ body: "{}" }));
     assertEquals(res.status, 500);
   } finally {
     if (saved) Deno.env.set("RESEND_WEBHOOK_SECRET", saved);
@@ -90,7 +83,7 @@ Deno.test("unset webhook secret returns 500 (refuse to process unverifiable)", a
 
 Deno.test("missing Svix headers returns 401", async () => {
   Deno.env.set("RESEND_WEBHOOK_SECRET", SECRET);
-  const res = await answerTo(makeRequest({ ip: "10.0.0.4", body: "{}" }));
+  const res = await answerTo(makeRequest({ body: "{}" }));
   assertEquals(res.status, 401);
 });
 
@@ -101,7 +94,6 @@ Deno.test("stale timestamp (outside replay window) returns 401", async () => {
   const sig = await svixSign("msg_stale", staleTs, body);
   const res = await answerTo(
     makeRequest({
-      ip: "10.0.0.5",
       svixId: "msg_stale",
       svixTimestamp: staleTs,
       svixSignature: sig,
@@ -119,7 +111,6 @@ Deno.test("tampered signature returns 401", async () => {
   const tamperedBody = JSON.stringify({ type: "email.delivered", data: { email_id: "EVIL" } });
   const res = await answerTo(
     makeRequest({
-      ip: "10.0.0.6",
       svixId: "msg_tamper",
       svixTimestamp: ts,
       svixSignature: sig,
@@ -136,7 +127,6 @@ Deno.test("valid signature, unknown event type returns 200 ignored (no DB)", asy
   const sig = await svixSign("msg_ok", ts, body);
   const res = await answerTo(
     makeRequest({
-      ip: "10.0.0.7",
       svixId: "msg_ok",
       svixTimestamp: ts,
       svixSignature: sig,
@@ -155,32 +145,12 @@ for (const body of ["null", "[]", '"text"', '{"type":"email.sent","data":null}']
     const ts = nowTs();
     const svixSignature = await svixSign("msg_odd", ts, body);
     const res = await answerTo(
-      makeRequest({ ip: "10.0.0.88", svixId: "msg_odd", svixTimestamp: ts, svixSignature, body }),
+      makeRequest({ svixId: "msg_odd", svixTimestamp: ts, svixSignature, body }),
     );
     assertEquals(res.status, 200);
     assertEquals((await res.json()).data.ignored, true);
   });
 }
-
-Deno.test("signature guesses use up the caller's rate limit", async () => {
-  Deno.env.set("RESEND_WEBHOOK_SECRET", SECRET);
-  const guess = () =>
-    answerTo(
-      makeRequest({
-        ip: "10.0.0.8",
-        svixId: "msg_guess",
-        svixTimestamp: nowTs(),
-        svixSignature: "v1," + btoa("wrong"),
-        body: "{}",
-      }),
-    );
-
-  const statuses: number[] = [];
-  for (let i = 0; i < 61; i++) statuses.push((await guess()).status);
-
-  assertEquals(new Set(statuses.slice(0, 60)), new Set([401]));
-  assertEquals(statuses[60], 429);
-});
 
 Deno.test("the signature is checked over the raw bytes, not over re-serialized JSON", async () => {
   Deno.env.set("RESEND_WEBHOOK_SECRET", SECRET);
@@ -188,7 +158,6 @@ Deno.test("the signature is checked over the raw bytes, not over re-serialized J
   const body = '{ "type": "email.not_tracked",\n  "data": { "email_id": "e1" } }';
   const res = await answerTo(
     makeRequest({
-      ip: "10.0.0.9",
       svixId: "msg_raw",
       svixTimestamp: ts,
       svixSignature: await svixSign("msg_raw", ts, body),
@@ -201,7 +170,7 @@ Deno.test("the signature is checked over the raw bytes, not over re-serialized J
 const RECORD_PATH = "/rest/v1/rpc/record_email_event";
 const LOG_PATH = "/rest/v1/rpc/log_event";
 
-async function deliver(ip: string, event: unknown, answer: FetchRoutes[string]) {
+async function deliver(event: unknown, answer: FetchRoutes[string]) {
   Deno.env.set("RESEND_WEBHOOK_SECRET", SECRET);
   const ts = nowTs();
   const body = JSON.stringify(event);
@@ -214,7 +183,7 @@ async function deliver(ip: string, event: unknown, answer: FetchRoutes[string]) 
       { [RECORD_PATH]: answer, [LOG_PATH]: () => Response.json(null) },
       async (requests, backgroundWork) => {
         response = await handler(
-          makeRequest({ ip, svixId: "msg_record", svixTimestamp: ts, svixSignature, body }),
+          makeRequest({ svixId: "msg_record", svixTimestamp: ts, svixSignature, body }),
         );
         await backgroundWork();
         const sentTo = (target: string) =>
@@ -234,7 +203,7 @@ const opened = {
 };
 
 Deno.test("a tracked event is recorded with the time of the provider", async () => {
-  const result = await deliver("10.0.1.1", opened, () => Response.json(true));
+  const result = await deliver(opened, () => Response.json(true));
   assertEquals(result.status, 200);
   assertEquals(result.json, { data: { recorded: true }, error: null });
   assertEquals(result.recorded, [
@@ -258,7 +227,7 @@ Deno.test("the link of a click and the addresses never reach the database", asyn
       click: { link: "https://example.com/confirm?token_hash=secret", ipAddress: "10.1.1.1" },
     },
   };
-  const { recorded } = await deliver("10.0.1.6", clicked, () => Response.json(true));
+  const { recorded } = await deliver(clicked, () => Response.json(true));
   assertEquals(recorded, [
     {
       p_svix_id: "msg_record",
@@ -271,13 +240,13 @@ Deno.test("the link of a click and the addresses never reach the database", asyn
 
 Deno.test("an event without its own time takes the time of the signature", async () => {
   const { created_at: _, ...undated } = opened;
-  const { recorded, ts } = await deliver("10.0.1.2", undated, () => Response.json(true));
+  const { recorded, ts } = await deliver(undated, () => Response.json(true));
   const [event] = recorded as Array<{ p_occurred_at: string }>;
   assertEquals(event?.p_occurred_at, new Date(Number(ts) * 1000).toISOString());
 });
 
 Deno.test("a repeated event answers 200 and says it was not recorded again", async () => {
-  const { status, json } = await deliver("10.0.1.3", opened, () => Response.json(false));
+  const { status, json } = await deliver(opened, () => Response.json(false));
   assertEquals(status, 200);
   assertEquals(json.data, { recorded: false });
 });
@@ -290,9 +259,9 @@ Deno.test("an event that cannot be recorded answers 500, so the provider retries
     },
   ];
   for (const fail of failures) {
-    const { status, json, errors } = await deliver("10.0.1.4", opened, fail);
+    const { status, json, errors } = await deliver(opened, fail);
     assertEquals(status, 500);
-    assertEquals(json.error.code, "DB_001");
+    assertEquals(json.error.code, "event_not_recorded");
     assertEquals(errors.length, 1);
     assertStringIncludes(JSON.stringify(errors), '"type":"opened","svix_id":"msg_record"');
   }
@@ -303,7 +272,6 @@ Deno.test("a signed body that is not JSON answers 400", async () => {
   const ts = nowTs();
   const res = await answerTo(
     makeRequest({
-      ip: "10.0.1.5",
       svixId: "msg_text",
       svixTimestamp: ts,
       svixSignature: await svixSign("msg_text", ts, "not json"),
@@ -313,12 +281,11 @@ Deno.test("a signed body that is not JSON answers 400", async () => {
   assertEquals(res.status, 400);
 });
 
-async function refusal(ip: string, secret: string, overrides: ReqOpts = {}) {
+async function refusal(secret: string, overrides: ReqOpts = {}) {
   Deno.env.set("RESEND_WEBHOOK_SECRET", secret);
   const ts = overrides.svixTimestamp ?? nowTs();
   const res = await answerTo(
     makeRequest({
-      ip,
       svixId: "msg_refused",
       svixTimestamp: ts,
       svixSignature: await svixSign("msg_refused", ts, "{}"),
@@ -339,15 +306,15 @@ Deno.test("each refusal says what is wrong with the request, never with the secr
     ["whsec_%not-base64%", {}, "Signature verification failed"],
   ];
   for (const [secret, overrides, message] of refusals) {
-    assertEquals(await refusal("10.0.2.1", secret, overrides), [401, message]);
+    assertEquals(await refusal(secret, overrides), [401, message]);
   }
 });
 
 Deno.test("accepts the secret with or without whsec_, and no other prefix", async () => {
   const bare = SECRET.slice("whsec_".length);
-  assertEquals((await refusal("10.0.2.2", SECRET))[0], 200);
-  assertEquals((await refusal("10.0.2.2", bare))[0], 200);
-  assertEquals((await refusal("10.0.2.2", `v1,${SECRET}`))[0], 401);
+  assertEquals((await refusal(SECRET))[0], 200);
+  assertEquals((await refusal(bare))[0], 200);
+  assertEquals((await refusal(`v1,${SECRET}`))[0], 401);
 });
 
 Deno.test(
@@ -356,8 +323,7 @@ Deno.test(
     using time = new FakeTime(Date.now() + 120_000);
     Deno.env.set("RESEND_WEBHOOK_SECRET", SECRET);
     const recordedFor = async () =>
-      (await answerWithStubbedLogs(handler, makeRequest({ ip: "10.0.3.1", body: "{}" }))).logs
-        .length;
+      (await answerWithStubbedLogs(handler, makeRequest({ body: "{}" }))).logs.length;
     assertEquals([await recordedFor(), await recordedFor()], [1, 0]);
     time.tick(61_000);
     assertEquals(await recordedFor(), 1);

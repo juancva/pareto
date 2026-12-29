@@ -69,6 +69,10 @@ it.each([
   ["destructive", "background"],
   ["destructive", "card"],
   ["destructive", "popover"],
+  ["success-foreground", "success"],
+  ["success", "background"],
+  ["success", "card"],
+  ["warning-foreground", "warning"],
   ["sidebar-foreground", "sidebar"],
   ["sidebar-accent-foreground", "sidebar-accent"],
 ])("the text %s can be read on %s in both themes", (text, surface) => {

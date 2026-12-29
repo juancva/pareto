@@ -11,18 +11,10 @@
   },
   "dependencies": {
     "@repo/db": "workspace:*",
+    "browser-image-compression": "^2.0.2",
     "zod": "^4.6.7"
   },
-  "peerDependencies": {
-    "browser-image-compression": ">=2.0.0"
-  },
-  "peerDependenciesMeta": {
-    "browser-image-compression": {
-      "optional": true
-    }
-  },
   "devDependencies": {
-    "browser-image-compression": "^2.0.2",
     "happy-dom": "^21.0.4",
     "vitest": "^4.1.0"
   }

@@ -1,14 +1,26 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { DEFAULT_ACCOUNT_TAB, isAccountTab } from "@/lib/routes";
+import { ACCOUNT_TAB_LABELS, DEFAULT_ACCOUNT_TAB, isAccountTab } from "@/lib/routes";
 import { AccountSettingsView } from "@/components/account/account-settings-view";
 
-interface AccountRoutePageProps {
-  tab: string[] | undefined;
-  basePath: string;
+export interface AccountPageProps {
+  params: Promise<{ tab?: string[] }>;
 }
 
-export async function AccountRoutePage({ tab, basePath }: AccountRoutePageProps) {
-  const [activeTab, ...rest] = tab ?? [];
+export async function accountMetadata({ params }: AccountPageProps): Promise<Metadata> {
+  const tab = (await params).tab?.[0] ?? "";
+  return {
+    title: `Account – ${ACCOUNT_TAB_LABELS[isAccountTab(tab) ? tab : DEFAULT_ACCOUNT_TAB]}`,
+    description:
+      "Manage your account: update your profile, security settings, and appearance preferences.",
+  };
+}
+
+export async function AccountRoutePage({
+  params,
+  basePath,
+}: AccountPageProps & { basePath: string }) {
+  const [activeTab, ...rest] = (await params).tab ?? [];
 
   if (!activeTab) {
     redirect(`${basePath}/${DEFAULT_ACCOUNT_TAB}`);

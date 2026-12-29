@@ -1,6 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 
-import { AuthButton, AuthButtonCompact } from "@/components/auth/auth-button";
+import { AuthButton } from "@/components/auth/auth-button";
 import { Footer } from "@/components/marketing/footer";
 import { Navbar } from "@/components/marketing/navbar";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,13 +20,10 @@ export async function SiteFrame({ children, className }: SiteFrameProps) {
       <Navbar
         appName={appName}
         authButton={
-          <Suspense fallback={<Skeleton className="h-9 w-20" />}>
+          <Suspense
+            fallback={<Skeleton className="size-11 rounded-full lg:h-9 lg:w-20 lg:rounded-md" />}
+          >
             <AuthButton />
-          </Suspense>
-        }
-        compactAuthButton={
-          <Suspense fallback={<Skeleton className="size-11 rounded-full" />}>
-            <AuthButtonCompact />
           </Suspense>
         }
       />

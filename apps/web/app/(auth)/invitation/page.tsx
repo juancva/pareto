@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
-import { myInvitationQueryOptions } from "@repo/hooks";
+import { myInvitationQueryOptions, profileKeys, toProfile } from "@repo/hooks";
 
 import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 import { InvitationCard } from "@/components/organizations/invitation-card";
@@ -20,9 +20,11 @@ export default async function Page({
   const { token } = await searchParams;
   const code = typeof token === "string" ? token : "";
 
+  const supabase = await createClient();
   const queryClient = getQueryClient();
+  queryClient.setQueryData(profileKeys.mine(), toProfile(profile, supabase));
   try {
-    await queryClient.fetchQuery(myInvitationQueryOptions(await createClient(), code));
+    await queryClient.fetchQuery(myInvitationQueryOptions(supabase, code));
   } catch (error) {
     throw failPage("invitation", error);
   }
@@ -30,7 +32,7 @@ export default async function Page({
   return (
     <AuthSplitLayout>
       <HydrationBoundary state={dehydrate(queryClient)}>
-        <InvitationCard code={code} email={profile.email} />
+        <InvitationCard code={code} />
       </HydrationBoundary>
     </AuthSplitLayout>
   );
