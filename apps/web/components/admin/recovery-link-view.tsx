@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
 
+import { isSameEmail } from "@repo/validators";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { toast } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
@@ -52,7 +53,7 @@ export function RecoveryLinkView({ link, email, emailOnRow }: Props) {
           <span className="text-foreground font-medium">{email}</span>. It expires in 60 minutes.
         </AlertDialogDescription>
       </AlertDialogHeader>
-      {email !== emailOnRow && (
+      {!isSameEmail(email, emailOnRow) && (
         <Alert variant="destructive">
           <AlertDescription>
             This user&apos;s email changed from {emailOnRow} to {email}. Do not send the link to the

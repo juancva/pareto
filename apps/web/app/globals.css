@@ -104,10 +104,6 @@
   h1 {
     @apply text-foreground text-4xl font-bold tracking-tight;
   }
-  [data-slot="card-title"] h1 {
-    font-size: inherit;
-    line-height: inherit;
-  }
   h2 {
     @apply text-foreground text-3xl font-semibold tracking-tight;
   }
@@ -157,15 +153,18 @@
     [data-slot^="dropdown-menu"][role^="menuitem"],
     [data-slot="tabs-trigger"],
     [data-sidebar="menu-button"],
-    [data-sidebar="menu-sub-button"] {
+    [data-sidebar="menu-sub-button"],
+    [data-slot="breadcrumb-link"] {
       min-height: 2.75rem;
     }
-    .group\/button[data-size^="icon"],
-    [data-slot="calendar"] .group\/button {
-      min-width: 2.75rem;
+    [data-slot="breadcrumb-link"] {
+      display: inline-flex;
+      align-items: center;
     }
-    .group\/toggle:has(> svg:only-child) {
-      width: 2.75rem;
+    .group\/button[data-size^="icon"],
+    [data-slot="calendar"] .group\/button,
+    .group\/toggle {
+      min-width: 2.75rem !important;
     }
     [data-slot="tabs-list"][data-orientation="horizontal"] {
       min-height: 3.25rem;

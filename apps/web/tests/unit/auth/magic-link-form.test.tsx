@@ -94,12 +94,12 @@ describe("MagicLinkForm", () => {
     render(<MagicLinkForm onEmailChange={vi.fn()} onSwitchToPassword={vi.fn()} />);
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "a@example.test" } });
     fireEvent.click(screen.getByRole("button", { name: "Send magic link" }));
-    await screen.findByRole("button", { name: /resend in/i });
+    await screen.findByText(/^Send a new link in/);
     for (let second = 0; second < 60; second++) await act(() => vi.advanceTimersByTimeAsync(1000));
 
-    fireEvent.click(screen.getByRole("button", { name: "Resend magic link" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send a new link" }));
 
-    await screen.findByRole("button", { name: /resend in/i });
+    await screen.findByText(/^Send a new link in/);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent(
       "Requested again. If more than one link arrives, only the latest one works.",

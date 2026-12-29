@@ -10,7 +10,7 @@ export async function AuthSplitLayout({ children }: { children: React.ReactNode 
       <div className="bg-muted relative hidden flex-col justify-start p-10 lg:flex">
         <Link
           href="/"
-          className="text-foreground relative z-10 flex w-fit items-center gap-2 rounded-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+          className="text-foreground relative z-10 flex min-h-6 w-fit items-center gap-2 rounded-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none pointer-coarse:min-h-11"
         >
           <AppLogo />
           <span className="text-sm font-semibold tracking-tight">{appName}</span>

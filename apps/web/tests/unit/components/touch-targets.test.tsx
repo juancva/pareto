@@ -7,6 +7,7 @@ import { expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 
 import { EmailField } from "@/components/auth/email-field";
+import { BreadcrumbLink } from "@/components/ui/breadcrumb";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -17,7 +18,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { PaginationLinkButton } from "@/components/ui/pagination";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
+import { SidebarMenuButton, SidebarProvider } from "@/components/ui/sidebar";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toggle } from "@/components/ui/toggle";
@@ -99,6 +102,20 @@ const text: [string, string, ReactElement][] = [
       </TabsList>
     </Tabs>,
   ],
+  [
+    "an entry of the sidebar",
+    "button",
+    <SidebarProvider key="n">
+      <SidebarMenuButton>Users</SidebarMenuButton>
+    </SidebarProvider>,
+  ],
+  [
+    "a link of the breadcrumbs",
+    "link",
+    <BreadcrumbLink key="l" href="/">
+      Home
+    </BreadcrumbLink>,
+  ],
 ];
 
 it.each(text)("%s is 44px tall on a touch screen", (_what, role, ui) => {
@@ -124,6 +141,13 @@ it.each<[string, string, ReactElement]>([
   ],
   ["the number of a page", "button", <PaginationLinkButton key="p">2</PaginationLinkButton>],
   ["a checkbox", "checkbox", <Checkbox key="c" />],
+  [
+    "a radio",
+    "radio",
+    <RadioGroup key="r">
+      <RadioGroupItem value="a" />
+    </RadioGroup>,
+  ],
   ["a switch", "switch", <Switch key="s" />],
 ])("%s is also 44px wide", (_what, role, ui) => {
   render(ui);

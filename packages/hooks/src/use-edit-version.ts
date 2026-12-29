@@ -40,13 +40,13 @@ export async function saveVersioned<Saved extends { updatedAt: string }>(
 ): Promise<Saved> {
   const saved = await readLatestOnConflict(queryClient, queryKey, save);
   const isSameRow = (row: Saved) => row[idField] === saved[idField];
-  const keepNewer = (row: Saved) =>
+  const replaceEditedRow = (row: Saved) =>
     isSameRow(row) && row.updatedAt === expectedUpdatedAt ? { ...row, ...saved } : row;
 
   queryClient.setQueryData(queryKey, (cached?: Saved | Saved[] | null) => {
-    if (!Array.isArray(cached)) return cached && keepNewer(cached);
+    if (!Array.isArray(cached)) return cached && replaceEditedRow(cached);
     const isFirstSave = expectedUpdatedAt === null && !cached.some(isSameRow);
-    return isFirstSave ? [...cached, saved] : cached.map(keepNewer);
+    return isFirstSave ? [...cached, saved] : cached.map(replaceEditedRow);
   });
   return saved;
 }

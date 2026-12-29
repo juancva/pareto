@@ -7,6 +7,7 @@ import { emailOnlySchema, type EmailOnlyValues } from "@repo/validators";
 import { env } from "@/lib/env";
 import { requestAccountEmail } from "@/lib/auth/request-account-email";
 import { useHumanCheck } from "@/lib/auth/use-human-check";
+import { SendAgain } from "@/components/auth/send-again";
 import { useResend } from "@/lib/auth/use-resend";
 import { useReturnUrl } from "@/lib/auth/use-return-url";
 import { useSubmitForm } from "@/lib/forms/use-submit-form";
@@ -116,7 +117,7 @@ function MagicLinkSent({
   onSwitchToPassword: () => void;
 }) {
   const returnUrl = useReturnUrl();
-  const { resend, isSending, wasSent, secondsLeft, problem, humanCheck } = useResend({
+  const newLink = useResend({
     source: "magic-link",
     send: (captchaToken) => sendMagicLink(email, returnUrl, captchaToken),
   });
@@ -134,7 +135,7 @@ function MagicLinkSent({
               " is associated with an account, you'll receive a magic link to sign in. Click the link in the email to continue."
             }
           </p>
-          {wasSent && (
+          {newLink.wasSent && (
             <p className="text-foreground mt-2">
               Requested again. If more than one link arrives, only the latest one works.
             </p>
@@ -149,24 +150,11 @@ function MagicLinkSent({
         </p>
       </div>
 
-      {humanCheck}
-      <FormAlert message={problem} />
+      {newLink.humanCheck}
+      <FormAlert message={newLink.problem} />
 
-      <div className="flex flex-col gap-3">
-        <Button
-          type="button"
-          variant="outline"
-          className="w-full"
-          disabled={secondsLeft > 0 || isSending}
-          onClick={resend}
-        >
-          {isSending
-            ? "Sending..."
-            : secondsLeft > 0
-              ? `Resend in ${secondsLeft}s`
-              : "Resend magic link"}
-        </Button>
-
+      <div className="flex flex-col items-center">
+        <SendAgain what="link" resend={newLink} onClick={() => void newLink.resend()} />
         <Button type="button" variant="link" onClick={onSwitchToPassword}>
           Use password instead
         </Button>

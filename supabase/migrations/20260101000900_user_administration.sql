@@ -65,12 +65,12 @@ BEGIN
       p.created_at,
       p.updated_at,
       p.deactivated_at,
-      au.last_sign_in_at,
-      ua.last_active_at
+      (SELECT au.last_sign_in_at FROM auth.users au
+        WHERE au.id = identity_private.supabase_subject(p.id)) AS last_sign_in_at,
+      (SELECT ua.last_active_at FROM public.user_activity ua
+        WHERE ua.user_id = p.id) AS last_active_at
     FROM matching
     JOIN public.profiles p ON p.id = matching.id
-    LEFT JOIN auth.users au ON au.id = identity_private.supabase_subject(p.id)
-    LEFT JOIN public.user_activity ua ON ua.user_id = p.id
     ORDER BY
       CASE WHEN p_sort_dir = 'asc' THEN
         CASE p_sort_by WHEN 'created_at' THEN p.created_at END

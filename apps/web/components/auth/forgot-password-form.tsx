@@ -54,9 +54,9 @@ function CheckYourEmail({ email }: { email: string }) {
         </>
       }
     >
-      <LoginLink className="text-foreground self-start text-sm underline underline-offset-4">
-        Back to login
-      </LoginLink>
+      <Button asChild variant="link">
+        <LoginLink>Back to login</LoginLink>
+      </Button>
     </AuthStep>
   );
 }

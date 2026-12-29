@@ -586,7 +586,10 @@ describe("SignUpForm", () => {
       await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith(FORGOT_PASSWORD));
     });
 
-    it("does not take a refused password for the one whose answer was lost", async () => {
+    it.each([
+      ["the refused password", "Str0ngPass!", FORGOT_PASSWORD],
+      ["the password whose answer was lost", "An0therPass!", "/portal/team"],
+    ])("after a refusal and a lost answer, %s leads to %s, %s", async (_which, last, page) => {
       mockUpdateUser
         .mockResolvedValueOnce({ data: {}, error: WEAK })
         .mockResolvedValueOnce({ data: {}, error: OFFLINE })
@@ -595,9 +598,9 @@ describe("SignUpForm", () => {
       typePassword("An0therPass!");
       savePassword();
       expect(await screen.findByText(ERROR_TEXT.network)).toBeInTheDocument();
-      typePassword("Str0ngPass!");
+      typePassword(last);
       savePassword();
-      await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith(FORGOT_PASSWORD));
+      await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith(page));
     });
 
     it("sends the person to a new password when the account already had one", async () => {

@@ -20,7 +20,7 @@ export function LegalNav() {
           key={href}
           href={href}
           className={cn(
-            "-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors",
+            "-mb-px inline-flex items-center border-b-2 px-4 py-2 text-sm font-medium transition-colors pointer-coarse:min-h-11",
             pathname === href
               ? "border-foreground text-foreground"
               : "text-muted-foreground hover:text-foreground border-transparent",

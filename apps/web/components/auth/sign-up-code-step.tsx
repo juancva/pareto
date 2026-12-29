@@ -9,6 +9,7 @@ import { isSignedInAs } from "@/lib/auth/is-signed-in-as";
 import { signUpCodeSchema, type SignUpCodeValues } from "@repo/validators";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { redeemSignUpCode } from "@/lib/auth/redeem-sign-up-code";
+import { SendAgain } from "@/components/auth/send-again";
 import { useResend } from "@/lib/auth/use-resend";
 import { useSubmitForm } from "@/lib/forms/use-submit-form";
 import { AuthStep } from "@/components/auth/auth-step";
@@ -172,8 +173,8 @@ function EnterCode({ email, onEmailProved, onChangeEmail, savePassword }: EnterC
         {newCode.humanCheck}
         <div className="flex flex-col items-center text-sm">
           <SendAgain
-            secondsLeft={newCode.secondsLeft}
-            isSending={newCode.isSending}
+            what="code"
+            resend={newCode}
             isDisabled={isSubmitting}
             onClick={() => {
               form.clearErrors("root");
@@ -186,25 +187,6 @@ function EnterCode({ email, onEmailProved, onChangeEmail, savePassword }: EnterC
         </div>
       </SubmitForm>
     </AuthStep>
-  );
-}
-
-interface SendAgainProps {
-  secondsLeft: number;
-  isSending: boolean;
-  isDisabled: boolean;
-  onClick: () => void;
-}
-
-function SendAgain({ secondsLeft, isSending, isDisabled, onClick }: SendAgainProps) {
-  return secondsLeft > 0 ? (
-    <p className="text-muted-foreground flex min-h-9 items-center tabular-nums pointer-coarse:min-h-11">
-      Send a new code in {secondsLeft}s
-    </p>
-  ) : (
-    <Button type="button" variant="link" onClick={onClick} disabled={isSending || isDisabled}>
-      {isSending ? "Sending..." : "Send a new code"}
-    </Button>
   );
 }
 

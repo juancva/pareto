@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useLegalDraft } from "@/components/admin/legal-drafts-provider";
+import type { LegalPage } from "@repo/hooks";
 import type { LegalSlug } from "@/lib/legal/legal-pages";
 
 const timeOf = (updatedAt: string | null) => (updatedAt ? Date.parse(updatedAt) : 0);
@@ -31,11 +32,15 @@ export function useLegalPageDraft(
     updateDraft(() => undefined);
   }
 
-  function markSaved(submitted: string, savedAt: string) {
-    if (draft) setLoaded((current) => ({ ...current, content: submitted }));
+  function markSaved(submitted: string, saved: Pick<LegalPage, "contentHtml" | "updatedAt">) {
+    setLoaded(({ revision }) => ({
+      content: saved.contentHtml,
+      updatedAt: saved.updatedAt,
+      revision,
+    }));
     updateDraft((current) =>
       current && current.content !== submitted
-        ? { ...current, expectedUpdatedAt: savedAt }
+        ? { ...current, expectedUpdatedAt: saved.updatedAt }
         : undefined,
     );
   }

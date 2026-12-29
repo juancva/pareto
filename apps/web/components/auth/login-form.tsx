@@ -172,7 +172,7 @@ function LoginPasswordField({ control, forgotPasswordHref }: LoginPasswordFieldP
             <FormLabel>Password</FormLabel>
             <Link
               href={forgotPasswordHref}
-              className="text-foreground ml-auto inline-block text-sm underline-offset-4 hover:underline"
+              className="text-foreground ml-auto inline-flex min-h-6 items-center text-sm underline-offset-4 hover:underline pointer-coarse:min-h-11"
             >
               Forgot your password?
             </Link>

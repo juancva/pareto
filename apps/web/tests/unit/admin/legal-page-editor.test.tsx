@@ -333,13 +333,12 @@ describe("LegalPageEditor", () => {
     it.each([
       ["a new version", before],
       ["the first one", []],
-    ])("shows the page that was published, and its date, for %s", async (_which, cached) => {
+    ])("continues from the page that was published, for %s", async (_which, cached) => {
       upsert.mockResolvedValue(actionOk(published("<p>clean</p>")));
       render(<CachedEditor before={cached} />);
       type(mine);
       clickSave();
-      await waitFor(() => expect(text()).toHaveValue("<p>clean</p>"));
-      expect(screen.getByText(/^Last updated on Jun \d, 2026/)).toBeInTheDocument();
+      expect(await screen.findByText(/^Last updated on Jun \d, 2026/)).toBeInTheDocument();
 
       clickSave();
       await waitFor(() => expect(upsert).toHaveBeenCalledTimes(2));
@@ -349,8 +348,8 @@ describe("LegalPageEditor", () => {
       });
     });
 
-    it("leaves the editor alone when the page was published as it was typed", async () => {
-      upsert.mockResolvedValue(actionOk(published(mine)));
+    it("leaves the editor, with its undo history, alone after a save", async () => {
+      upsert.mockResolvedValue(actionOk(published("<p>clean</p>")));
       render(<CachedEditor before={before} />);
       type(mine);
       const editor = text();
@@ -373,11 +372,10 @@ describe("LegalPageEditor", () => {
       expect(text()).toHaveValue("<p>mine and more</p>");
     });
 
-    it("shows the published page of a save without edits, and saves it again", async () => {
+    it("continues from the published page after a save without edits", async () => {
       upsert.mockResolvedValue(actionOk(published("<p>clean</p>")));
       render(<CachedEditor before={before} />);
       clickSave();
-      await waitFor(() => expect(text()).toHaveValue("<p>clean</p>"));
       await waitFor(() => expect(toastSuccess).toHaveBeenCalled());
       clickSave();
       await waitFor(() => expect(upsert).toHaveBeenCalledTimes(2));
