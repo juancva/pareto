@@ -111,10 +111,12 @@ describe.each(["E2E", "SUPABASE_INTEGRATION"])("with %s on", (flag) => {
     expect(start).not.toThrow(/hosted|public|secret/);
   });
 
-  it("asks Supabase even when the shell has both keys, except in CI", () => {
+  it("asks Supabase even when the shell has both keys and CI, except in GitHub Actions", () => {
     answerOfSupabase("exit 1");
-    expect(() => setLocalAddresses({ [flag]: "1", ...keys }, clone)).toThrow(/pnpm dev:start/);
-    expect(() => setLocalAddresses({ [flag]: "1", ...keys, CI: "true" }, clone)).not.toThrow();
+    const start = (runner: string) => () =>
+      setLocalAddresses({ [flag]: "1", ...keys, [runner]: "true" }, clone);
+    expect(start("CI")).toThrow(/pnpm dev:start/);
+    expect(start("GITHUB_ACTIONS")).not.toThrow();
   });
 
   it.each(["exit 1", "echo 'SECRET_KEY=\"secret\"'"])(

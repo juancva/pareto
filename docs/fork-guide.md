@@ -76,7 +76,9 @@ Keys of a hosted project never go in `apps/web/.env.local`: `pnpm dev:start` wri
 
 ### Vercel
 
-Import the repo, set the root directory to `apps/web` and the install command to `cd ../.. && pnpm install --frozen-lockfile`, and keep the default build command. From then on Vercel deploys `main` to production on every merge, so the database goes first: [release-checklist.md](operations-sop/release-checklist.md#deploy). Add these variables on the import screen, because the import builds `main` at once and fails without them. If the address of the app changes later, correct it and redeploy. Each environment has the values of its own Supabase project, so check in the settings that those of Production are not also set for Preview:
+**Keep it private until the end.** A new Vercel project protects its previews and leaves the production address public, and the import publishes `main` at once. So before the import open the settings of the team, Deployment Protection, and make Vercel Authentication for All Deployments the [default of new projects](https://vercel.com/docs/deployment-protection#how-team-default-settings-apply-to-new-projects). Only people with access to the Vercel project can open the app until you [open it](#open-it-to-people). After the import check it in the settings of the project, and give the team its old default back if other projects need it.
+
+Import the repo, set the root directory to `apps/web` and the install command to `cd ../.. && pnpm install --frozen-lockfile`, and keep the default build command. From then on Vercel deploys `main` to production on every merge, so the database goes first: [release-checklist.md](operations-sop/release-checklist.md#deploy). Add these variables on the import screen, because the import fails without them. If the address of the app changes later, correct it and redeploy. Each environment has the values of its own Supabase project, so check in the settings that those of Production are not also set for Preview:
 
 | Variable                               | Value                                             |
 | -------------------------------------- | ------------------------------------------------- |
@@ -84,8 +86,6 @@ Import the repo, set the root directory to `apps/web` and the install command to
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The publishable key, `sb_publishable_...`         |
 | `SUPABASE_SERVICE_ROLE_KEY`            | The secret key, `sb_secret_...`                   |
 | `NEXT_PUBLIC_SITE_URL`                 | The address of the app in that environment        |
-
-**Keep it private until the end.** A new Vercel project protects its previews and leaves the production address public. Right after the import open Settings, Deployment Protection, and choose Vercel Authentication for All Deployments, which [every plan has](https://vercel.com/docs/deployment-protection#all-deployments). Only people with access to the Vercel project can open the app until you [open it](#open-it-to-people).
 
 The optional ones are in `apps/web/.env.example`. Until the Preview project exists leave its variables empty: the preview build fails, which is better than a preview that writes to production data. Once `[remotes.production]` below has the project ref, a preview build whose Supabase URL contains it stops with an error; a custom Supabase domain is not recognized.
 

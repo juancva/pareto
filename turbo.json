@@ -25,6 +25,7 @@
       "cache": false,
       "passThroughEnv": [
         "CI",
+        "GITHUB_ACTIONS",
         "SUPABASE_INTEGRATION",
         "SUPABASE_URL",
         "SUPABASE_SERVICE_ROLE_KEY",
@@ -35,6 +36,7 @@
       "cache": false,
       "passThroughEnv": [
         "CI",
+        "GITHUB_ACTIONS",
         "E2E",
         "E2E_CONFIRMATIONS",
         "APP_URL",

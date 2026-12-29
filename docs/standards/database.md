@@ -165,7 +165,7 @@ ORDER BY created_at DESC, id DESC LIMIT v_page_size + 1
 
 The extra row says if there are more. The cursor travels encoded in base64. Copy `get_admin_audit_logs`; the response keys are in [supabase-rpc-rls.md](supabase-rpc-rls.md) section 3.
 
-The total comes only with the first page, and the client keeps it until a filter changes. Without filters it is the estimate of `pg_class.reltuples`, because a full count is slow.
+The total comes only with the first page, and the next pages show none, because a copy kept by the client goes stale as rows arrive. Without filters it is the estimate of `pg_class.reltuples`, because a full count is slow.
 
 ## Log tables
 
