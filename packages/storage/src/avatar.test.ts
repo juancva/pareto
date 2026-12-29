@@ -135,8 +135,7 @@ describe("the photos that nobody uses", () => {
   const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
   const stored = (name: string, minutes: number) => ({ name, created_at: minutesAgo(minutes) });
   const urlOf = (path: string) => `https://cdn.example.com/avatars/${path}`;
-  const savedIs = (path: string | null) =>
-    vi.fn().mockResolvedValue(path && `${urlOf(path)}?v=2026-01-01`);
+  const savedIs = (path: string | null) => vi.fn().mockResolvedValue(path && urlOf(path));
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -148,7 +147,7 @@ describe("the photos that nobody uses", () => {
     removeUnusedAvatars({
       userId: "user-123",
       savedPath,
-      replacedUrl: "https://cdn.example.com/avatars/user-123/replaced.webp?v=1",
+      replacedUrl: "https://cdn.example.com/avatars/user-123/replaced.webp",
       readSavedUrl,
     });
 

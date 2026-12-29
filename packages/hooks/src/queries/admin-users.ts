@@ -55,7 +55,7 @@ function toAdminUser(raw: z.infer<typeof adminUserSchema>, client: DbClient) {
     firstName: raw.first_name,
     lastName: raw.last_name,
     avatarUrl: raw.avatar_url
-      ? getPublicStorageUrl(client, STORAGE_BUCKETS.AVATARS, raw.avatar_url, raw.updated_at)
+      ? getPublicStorageUrl(client, STORAGE_BUCKETS.AVATARS, raw.avatar_url)
       : null,
     appRole: raw.app_role,
     isActive: raw.is_active,

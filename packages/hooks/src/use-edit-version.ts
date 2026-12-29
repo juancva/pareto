@@ -26,3 +26,27 @@ export async function readLatestOnConflict<Reply>(
     throw error;
   }
 }
+
+interface VersionedSave<Saved> {
+  queryKey: QueryKey;
+  idField: keyof Saved;
+  expectedUpdatedAt: string | null;
+  save: () => Promise<Saved>;
+}
+
+export async function saveVersioned<Saved extends { updatedAt: string }>(
+  queryClient: QueryClient,
+  { queryKey, idField, expectedUpdatedAt, save }: VersionedSave<Saved>,
+): Promise<Saved> {
+  const saved = await readLatestOnConflict(queryClient, queryKey, save);
+  const isSameRow = (row: Saved) => row[idField] === saved[idField];
+  const keepNewer = (row: Saved) =>
+    isSameRow(row) && row.updatedAt === expectedUpdatedAt ? { ...row, ...saved } : row;
+
+  queryClient.setQueryData(queryKey, (cached?: Saved | Saved[] | null) => {
+    if (!Array.isArray(cached)) return cached && keepNewer(cached);
+    const isFirstSave = expectedUpdatedAt === null && !cached.some(isSameRow);
+    return isFirstSave ? [...cached, saved] : cached.map(keepNewer);
+  });
+  return saved;
+}

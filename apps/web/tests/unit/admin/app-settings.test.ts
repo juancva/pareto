@@ -31,6 +31,13 @@ vi.mock("@/lib/settings/get-public-app-settings", () => ({
   PUBLIC_APP_SETTINGS_TAG: "public-app-settings",
 }));
 
+const SAVED = {
+  key: "app_name",
+  value: "Pareto",
+  description: "Application display name",
+  updated_at: "2026-05-02T02:00:00Z",
+};
+
 const FAKE_CTX = {
   user: { id: "u1" },
   supabase: { rpc: mockRpc },
@@ -40,7 +47,7 @@ const FAKE_CTX = {
 beforeEach(() => {
   vi.clearAllMocks();
   mockRequireAdmin.mockResolvedValue(FAKE_CTX);
-  mockRpc.mockResolvedValue({ data: null, error: null });
+  mockRpc.mockReturnValue({ single: async () => ({ data: SAVED, error: null }) });
   mockLogAudit.mockResolvedValue(undefined);
 });
 
@@ -51,9 +58,17 @@ const save = (setting: { key: string; value: unknown }) =>
   updateAppSettingAction({ ...setting, expectedUpdatedAt: SEEN });
 
 describe("updateAppSettingAction", () => {
-  it("sends the trimmed value and the version that the edit started from", async () => {
+  it("sends the trimmed value with the version of the edit, and returns the saved setting", async () => {
     const result = await save({ key: "app_name", value: " Pareto " });
-    expect(result.error).toBeNull();
+    expect(result).toEqual({
+      data: {
+        key: "app_name",
+        value: "Pareto",
+        description: "Application display name",
+        updatedAt: "2026-05-02T02:00:00Z",
+      },
+      error: null,
+    });
     expect(mockRpc).toHaveBeenCalledExactlyOnceWith("update_app_setting", {
       p_key: "app_name",
       p_value: "Pareto",
@@ -62,10 +77,8 @@ describe("updateAppSettingAction", () => {
   });
 
   it("reports a conflict when another admin saved first", async () => {
-    mockRpc.mockResolvedValueOnce({
-      data: null,
-      error: { code: "40001", message: "concurrent_modification" },
-    });
+    const error = { code: "40001", message: "concurrent_modification" };
+    mockRpc.mockReturnValueOnce({ single: async () => ({ data: null, error }) });
     const result = await save({ key: "app_name", value: "Pareto" });
     expect(result.error?.code).toBe("conflict");
   });

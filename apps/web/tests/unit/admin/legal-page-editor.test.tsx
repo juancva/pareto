@@ -32,8 +32,9 @@ vi.mock("@/components/ui/sonner", () => ({
 vi.mock("@/lib/legal/server-actions", () => ({ upsertLegalPageAction: upsert }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { AppError } from "@repo/db/errors";
+import { legalKeys, type LegalPage } from "@repo/hooks";
 import { actionFail, actionOk } from "@/lib/actions/types";
 import { reportError } from "@/lib/observability";
 import { LegalDraftsProvider } from "@/components/admin/legal-drafts-provider";
@@ -296,5 +297,91 @@ describe("LegalPageEditor", () => {
     await waitFor(() => expect(toastSuccess).toHaveBeenCalled());
     rerender(<LegalPageEditor {...baseProps} />);
     expect(text().value).toBe("<p>mine</p>");
+  });
+
+  describe("when the pages cannot be read again after the save", () => {
+    const mine = "<p>mine</p>";
+    const published = (contentHtml: string): LegalPage => ({
+      slug: "terms",
+      title: "Terms of service",
+      contentHtml,
+      updatedAt: "2026-06-02T12:00:00Z",
+    });
+    const text = () => screen.getByTestId<HTMLTextAreaElement>("rich-text");
+    const type = (value: string) => fireEvent.change(text(), { target: { value } });
+    const clickSave = () => fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    function CachedEditor({ before }: { before: LegalPage[] }) {
+      const { data } = useQuery<LegalPage[]>({
+        queryKey: legalKeys.all,
+        queryFn: () => Promise.reject(new AppError("network")),
+        initialData: before,
+        staleTime: Infinity,
+        retry: false,
+      });
+      const page = data?.[0];
+      return (
+        <LegalPageEditor
+          slug="terms"
+          initialContent={page?.contentHtml ?? ""}
+          updatedAt={page?.updatedAt ?? null}
+        />
+      );
+    }
+    const before = [{ ...published("<p>v1</p>"), updatedAt: baseProps.updatedAt }];
+
+    it.each([
+      ["a new version", before],
+      ["the first one", []],
+    ])("shows the page that was published, and its date, for %s", async (_which, cached) => {
+      upsert.mockResolvedValue(actionOk(published("<p>clean</p>")));
+      render(<CachedEditor before={cached} />);
+      type(mine);
+      clickSave();
+      await waitFor(() => expect(text()).toHaveValue("<p>clean</p>"));
+      expect(screen.getByText(/^Last updated on Jun \d, 2026/)).toBeInTheDocument();
+
+      clickSave();
+      await waitFor(() => expect(upsert).toHaveBeenCalledTimes(2));
+      expect(upsert.mock.lastCall?.[0]).toMatchObject({
+        contentHtml: "<p>clean</p>",
+        expectedUpdatedAt: published("").updatedAt,
+      });
+    });
+
+    it("leaves the editor alone when the page was published as it was typed", async () => {
+      upsert.mockResolvedValue(actionOk(published(mine)));
+      render(<CachedEditor before={before} />);
+      type(mine);
+      const editor = text();
+      clickSave();
+      expect(await screen.findByText(/^Last updated on Jun/)).toBeInTheDocument();
+      expect(text()).toBe(editor);
+    });
+
+    it("leaves the editor alone when the person typed during the save", async () => {
+      const saving = Promise.withResolvers<unknown>();
+      upsert.mockReturnValue(saving.promise);
+      render(<CachedEditor before={before} />);
+      type(mine);
+      const editor = text();
+      clickSave();
+      type("<p>mine and more</p>");
+      await act(async () => saving.resolve(actionOk(published("<p>clean</p>"))));
+      expect(await screen.findByText(/^Last updated on Jun/)).toBeInTheDocument();
+      expect(text()).toBe(editor);
+      expect(text()).toHaveValue("<p>mine and more</p>");
+    });
+
+    it("shows the published page of a save without edits, and saves it again", async () => {
+      upsert.mockResolvedValue(actionOk(published("<p>clean</p>")));
+      render(<CachedEditor before={before} />);
+      clickSave();
+      await waitFor(() => expect(text()).toHaveValue("<p>clean</p>"));
+      await waitFor(() => expect(toastSuccess).toHaveBeenCalled());
+      clickSave();
+      await waitFor(() => expect(upsert).toHaveBeenCalledTimes(2));
+      expect(upsert.mock.lastCall?.[0]).toMatchObject({ contentHtml: "<p>clean</p>" });
+    });
   });
 });

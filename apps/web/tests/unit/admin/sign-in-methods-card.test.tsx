@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
@@ -23,11 +23,19 @@ vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: toastError } }));
 
 import { ERROR_TEXT } from "@repo/db/errors";
+import { actionFail, actionOk } from "@/lib/actions/types";
 import { SignInMethodsCard } from "@/components/admin/settings-tabs/sign-in-methods-card";
 
 beforeEach(() => {
   vi.clearAllMocks();
-  upsert.mockResolvedValue({ data: null, error: null });
+  upsert.mockImplementation(async ({ value }) => actionOk(savedSetting(value)));
+});
+
+const savedSetting = (value: boolean) => ({
+  key: "auth_magic_link_enabled",
+  value,
+  description: null,
+  updatedAt: "version-2",
 });
 
 let client: QueryClient;
@@ -85,34 +93,66 @@ it("says that another admin changed it when the version is old", async () => {
   );
 });
 
-it.each([
-  ["closes once the method is disabled", { data: null, error: null }, false],
-  [
-    "stays open when the method is still enabled",
-    { data: null, error: { code: "conflict" } },
-    true,
-  ],
-])("the question %s", async (_what, answer, staysOpen) => {
-  let finish = (_: object) => {};
-  upsert.mockReturnValue(new Promise((resolve) => (finish = resolve)));
-  fireEvent.click(await renderCard(true));
+it("shows the saved value, and saves the next one on its version, when it cannot be read again", async () => {
+  const methodSwitch = await renderCard(false);
+  rpc.mockResolvedValue({ data: null, error: { code: "", message: "Failed to fetch" } });
+  fireEvent.click(methodSwitch);
+  await waitFor(() => expect(methodSwitch).toBeChecked());
+  await waitFor(() => expect(methodSwitch).toBeEnabled());
+
+  fireEvent.click(methodSwitch);
   fireEvent.click(await screen.findByRole("button", { name: "Hide" }));
-  await waitFor(() => expect(screen.getByRole("button", { name: "Processing..." })).toBeDisabled());
-  fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" });
-  expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+  await waitFor(() => expect(upsert).toHaveBeenCalledTimes(2));
+  expect(upsert.mock.lastCall?.[0]).toMatchObject({ expectedUpdatedAt: "version-2" });
+});
 
-  finish(answer);
-  await waitFor(() => expect(upsert).toHaveResolved());
-  await waitFor(() => expect(screen.queryByRole("alertdialog") !== null).toBe(staysOpen));
-  expect(toastError).not.toHaveBeenCalled();
-  if (!staysOpen) return;
-  expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TEXT.conflict);
-  expect(screen.getByRole("button", { name: "Hide" })).toBeEnabled();
+describe("the question", () => {
+  async function answerWhileSaving(answer: object) {
+    let finish = (_: object) => {};
+    upsert.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    fireEvent.click(await renderCard(true));
+    fireEvent.click(await screen.findByRole("button", { name: "Hide" }));
+    const processing = await screen.findByRole("button", { name: "Processing..." });
+    expect(processing).toBeDisabled();
+    fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" });
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    finish(answer);
+  }
+  const questionCloses = () => waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
 
-  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-  fireEvent.click(screen.getByRole("switch"));
-  await screen.findByRole("alertdialog");
-  expect(screen.queryByRole("alert")).toBeNull();
+  it("closes once the method is disabled", async () => {
+    await answerWhileSaving(actionOk(savedSetting(false)));
+    await questionCloses();
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it("closes when another admin changed the method, and the next one is about the new version", async () => {
+    const answered = answerWhileSaving(actionFail("conflict"));
+    await waitFor(() => expect(upsert).toHaveBeenCalledOnce());
+    rpc.mockResolvedValue(savedAs(true, "version-3"));
+    await answered;
+    await questionCloses();
+    expect(toastError).toHaveBeenCalledExactlyOnceWith("Could not update the magic-link option", {
+      description: ERROR_TEXT.conflict,
+    });
+
+    fireEvent.click(screen.getByRole("switch"));
+    fireEvent.click(await screen.findByRole("button", { name: "Hide" }));
+    await waitFor(() => expect(upsert).toHaveBeenCalledTimes(2));
+    expect(upsert.mock.lastCall?.[0]).toMatchObject({ expectedUpdatedAt: "version-3" });
+  });
+
+  it("stays open for another try when the request fails", async () => {
+    await answerWhileSaving(actionFail("network"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TEXT.network);
+    expect(screen.getByRole("button", { name: "Hide" })).toBeEnabled();
+    expect(toastError).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("switch"));
+    await screen.findByRole("alertdialog");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
 });
 
 it("keeps the switch and the open question when a refresh fails", async () => {

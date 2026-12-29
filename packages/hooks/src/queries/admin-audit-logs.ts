@@ -21,7 +21,6 @@ const auditLogEntrySchema = z.object({
   user_last_name: z.string().nullable(),
   user_email: z.string().nullable(),
   user_avatar_url: z.string().nullable(),
-  user_updated_at: z.string().nullable(),
   action: z.string(),
   entity_type: z.string().nullable(),
   entity_id: z.string().nullable(),
@@ -54,12 +53,7 @@ function toAuditLogEntry(raw: z.infer<typeof auditLogEntrySchema>, client: DbCli
     userLastName: raw.user_last_name,
     userEmail: raw.user_email,
     userAvatarUrl: raw.user_avatar_url
-      ? getPublicStorageUrl(
-          client,
-          STORAGE_BUCKETS.AVATARS,
-          raw.user_avatar_url,
-          raw.user_updated_at,
-        )
+      ? getPublicStorageUrl(client, STORAGE_BUCKETS.AVATARS, raw.user_avatar_url)
       : null,
     action: raw.action,
     entityType: raw.entity_type,

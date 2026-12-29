@@ -6,10 +6,10 @@ import { callFunction } from "@repo/db/call-function";
 import { toAppError } from "@repo/db/errors";
 import { parseReply } from "@repo/db/parse-reply";
 import {
-  myOrganizationsQueryOptions,
   organizationKeys,
   readLatestOnConflict,
   renamedOrganizationSchema,
+  saveVersioned,
   type MyOrganization,
 } from "@repo/hooks";
 import type { OrgRole } from "@repo/types/auth";
@@ -53,26 +53,22 @@ interface Rename {
 
 export const useRenameOrganization = (organizationId: string) =>
   useOrganizationChange("rename", {
-    mutationFn: async ({ name, expectedUpdatedAt }: Rename, { client }) => {
-      const supabase = createClient();
-      const reply = await readLatestOnConflict(client, organizationKeys.mine(), () =>
-        succeed(
-          supabase.rpc("update_organization_name", {
-            p_org_id: organizationId,
-            p_name: name,
-            p_expected_updated_at: expectedUpdatedAt,
-          }),
-        ),
-      );
-      const saved = parseReply(renamedOrganizationSchema, reply, "update_organization_name");
-      client.setQueryData(myOrganizationsQueryOptions(supabase).queryKey, (mine) =>
-        mine?.map((organization) =>
-          organization.id === organizationId && organization.updatedAt === expectedUpdatedAt
-            ? { ...organization, name: saved.name, updatedAt: saved.updated_at }
-            : organization,
-        ),
-      );
-    },
+    mutationFn: ({ name, expectedUpdatedAt }: Rename, { client }) =>
+      saveVersioned(client, {
+        queryKey: organizationKeys.mine(),
+        idField: "id",
+        expectedUpdatedAt,
+        save: async () => {
+          const reply = await succeed(
+            createClient().rpc("update_organization_name", {
+              p_org_id: organizationId,
+              p_name: name,
+              p_expected_updated_at: expectedUpdatedAt,
+            }),
+          );
+          return parseReply(renamedOrganizationSchema, reply, "update_organization_name");
+        },
+      }),
   });
 
 interface RoleChange {

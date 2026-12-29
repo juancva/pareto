@@ -25,7 +25,7 @@ vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: toastError } }));
 
 import { reportError } from "@/lib/observability";
-import { actionFail } from "@/lib/actions/types";
+import { actionFail, actionOk } from "@/lib/actions/types";
 import { toast } from "@/components/ui/sonner";
 import { appSettingsKeys } from "@repo/hooks";
 import { GeneralTabContent } from "@/components/admin/settings-tabs/general-tab";
@@ -62,7 +62,9 @@ beforeEach(() => {
     data: [{ key: "app_name", description: null, ...server }],
     error: null,
   }));
-  upsert.mockResolvedValue({ data: null, error: null });
+  upsert.mockImplementation(async ({ key, value }) =>
+    actionOk({ key, value, description: null, updatedAt: "version-2" }),
+  );
 });
 
 describe("GeneralTabContent", () => {
@@ -259,13 +261,32 @@ describe("GeneralTabContent", () => {
     await renderTab();
     upsert.mockImplementationOnce(async () => {
       server = { value: "Initech", updated_at: "version-2" };
-      return { data: null, error: null };
+      return actionOk({
+        key: "app_name",
+        value: "Initech",
+        description: null,
+        updatedAt: "version-2",
+      });
     });
     fireEvent.change(input(), { target: { value: "  Initech " } });
     fireEvent.click(save());
     await waitFor(() => expect(input().value).toBe("Initech"));
     await waitFor(() => expect(input()).toBeEnabled());
     expect(save()).toBeDisabled();
+
+    fireEvent.change(input(), { target: { value: "Hooli" } });
+    fireEvent.click(save());
+    await waitFor(() => expect(upsert).toHaveBeenCalledTimes(2));
+    expect(upsert.mock.lastCall?.[0]).toMatchObject({ expectedUpdatedAt: "version-2" });
+  });
+
+  it("keeps the saved name and its version when the settings cannot be read again", async () => {
+    await renderTab();
+    rpc.mockResolvedValue({ data: null, error: { code: "", message: "Failed to fetch" } });
+    fireEvent.change(input(), { target: { value: "Initech" } });
+    fireEvent.click(save());
+    await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
+    expect(input()).toHaveValue("Initech");
 
     fireEvent.change(input(), { target: { value: "Hooli" } });
     fireEvent.click(save());

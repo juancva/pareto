@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type SyntheticEvent } from "react";
+import { useState, type ChangeEvent, type SyntheticEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
 import { errorText } from "@repo/db/errors";
@@ -131,8 +131,14 @@ function useProfileEditor(profile: Profile) {
       return;
     }
 
+    const changed = changedNames(profile, names);
+    if (Object.keys(changed).length === 0 && avatar.staged.kind === "unchanged") {
+      loadLatest();
+      return;
+    }
+
     try {
-      await save(changedNames(profile, names));
+      await save(changed);
       toast.success("Profile updated.");
     } catch (err: unknown) {
       if (isConflict(err)) setConflictOpen(true);
@@ -140,11 +146,21 @@ function useProfileEditor(profile: Profile) {
     }
   };
 
+  const nameField = (key: FieldKey) => ({
+    value: draft[key].value,
+    onChange: (event: ChangeEvent<HTMLInputElement>) => {
+      setFieldErrors((errors) => ({ ...errors, [key]: undefined }));
+      draft[key].setValue(event.target.value);
+    },
+    "aria-required": Boolean(profile[key]),
+    error: fieldErrors[key],
+  });
+
   return {
     firstName,
     lastName,
     avatar,
-    fieldErrors,
+    nameField,
     submitError,
     isBusy,
     isDirty,
@@ -154,7 +170,7 @@ function useProfileEditor(profile: Profile) {
 }
 
 function ProfileEditor({ profile }: { profile: Profile }) {
-  const { firstName, lastName, avatar, fieldErrors, isBusy, isDirty, submit, ...status } =
+  const { firstName, lastName, avatar, nameField, isBusy, isDirty, submit, ...status } =
     useProfileEditor(profile);
 
   return (
@@ -169,20 +185,14 @@ function ProfileEditor({ profile }: { profile: Profile }) {
       <TextField
         id="first-name"
         label="First name"
-        value={firstName.value}
-        onChange={(event) => firstName.setValue(event.target.value)}
         autoComplete="given-name"
-        aria-required={Boolean(profile.firstName)}
-        error={fieldErrors.firstName}
+        {...nameField("firstName")}
       />
       <TextField
         id="last-name"
         label="Last name"
-        value={lastName.value}
-        onChange={(event) => lastName.setValue(event.target.value)}
         autoComplete="family-name"
-        aria-required={Boolean(profile.lastName)}
-        error={fieldErrors.lastName}
+        {...nameField("lastName")}
       />
       <FormAlert message={status.submitError} />
       <div className="flex justify-end">

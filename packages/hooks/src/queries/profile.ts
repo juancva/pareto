@@ -31,7 +31,7 @@ export function toProfile(raw: UserProfile, supabase: DbClient) {
     firstName: raw.first_name,
     lastName: raw.last_name,
     avatarUrl: raw.avatar_url
-      ? getPublicStorageUrl(supabase, STORAGE_BUCKETS.AVATARS, raw.avatar_url, raw.updated_at)
+      ? getPublicStorageUrl(supabase, STORAGE_BUCKETS.AVATARS, raw.avatar_url)
       : null,
     themePreference: raw.theme_preference,
     appRole: raw.app_role,

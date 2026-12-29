@@ -4,19 +4,23 @@ import { useState } from "react";
 import { useLegalDraft } from "@/components/admin/legal-drafts-provider";
 import type { LegalSlug } from "@/lib/legal/legal-pages";
 
-interface LegalPageVersion {
-  content: string;
-  updatedAt: string | null;
-}
-
 const timeOf = (updatedAt: string | null) => (updatedAt ? Date.parse(updatedAt) : 0);
 
-export function useLegalPageDraft(slug: LegalSlug, { content, updatedAt }: LegalPageVersion) {
+export function useLegalPageDraft(
+  slug: LegalSlug,
+  { content, updatedAt }: { content: string; updatedAt: string | null },
+) {
   const { draft, updateDraft } = useLegalDraft(slug);
   const [loaded, setLoaded] = useState({ content, updatedAt, revision: 0 });
 
+  const shown = draft?.content ?? loaded.content;
+
   const showLatest = () =>
-    setLoaded(({ revision }) => ({ content, updatedAt, revision: revision + 1 }));
+    setLoaded(({ revision }) => ({
+      content,
+      updatedAt,
+      revision: content === shown ? revision : revision + 1,
+    }));
 
   if (!draft && timeOf(updatedAt) > timeOf(loaded.updatedAt)) showLatest();
 
@@ -27,17 +31,17 @@ export function useLegalPageDraft(slug: LegalSlug, { content, updatedAt }: Legal
     updateDraft(() => undefined);
   }
 
-  function markSaved(saved: LegalPageVersion) {
-    setLoaded(({ revision }) => ({ ...saved, revision }));
+  function markSaved(submitted: string, savedAt: string) {
+    if (draft) setLoaded((current) => ({ ...current, content: submitted }));
     updateDraft((current) =>
-      current && current.content !== saved.content
-        ? { ...current, expectedUpdatedAt: saved.updatedAt }
+      current && current.content !== submitted
+        ? { ...current, expectedUpdatedAt: savedAt }
         : undefined,
     );
   }
 
   return {
-    content: draft?.content ?? loaded.content,
+    content: shown,
     expectedUpdatedAt,
     revision: loaded.revision,
     setDraft: (next: string) =>

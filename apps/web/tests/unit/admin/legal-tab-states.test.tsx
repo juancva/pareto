@@ -78,12 +78,18 @@ describe("legal page in the admin settings", () => {
     expect(await screen.findByText("editor: new")).toBeInTheDocument();
   });
 
-  it("keeps the editor open when a later refresh fails", async () => {
+  it("keeps the editor open when a later refresh fails, says so and offers to retry", async () => {
     rpc.mockResolvedValueOnce({ data: [TERMS], error: null }).mockResolvedValue(REFUSED);
     const client = openTab();
     await screen.findByText("The terms");
     await act(() => client.refetchQueries());
-    expect(rpc).toHaveBeenCalledTimes(2);
+    expect(await screen.findByText(/^Could not refresh Terms of service/)).toBeVisible();
     expect(screen.getByText("The terms")).toBeInTheDocument();
+
+    const newer = { ...TERMS, content_html: "The newer terms" };
+    rpc.mockResolvedValue({ data: [newer], error: null });
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("The newer terms")).toBeInTheDocument();
+    expect(screen.queryByText(/^Could not refresh/)).toBeNull();
   });
 });
