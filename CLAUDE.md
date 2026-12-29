@@ -49,7 +49,7 @@ A branch is ready for `dev` when typecheck, lint and both test commands pass and
 ## Conventions
 
 - **Imports:** `@/` inside the app, `@repo/*` across packages, never into a package's `src/` folders.
-- **UI:** semantic tokens only. Named exports. `components/ui/` comes from the shadcn CLI: change it from outside, and never overwrite a file there without reading the diff ([DESIGN.md](DESIGN.md#component-rules)).
+- **UI:** semantic tokens only. Named exports. `components/ui/` comes from the shadcn CLI: change it from outside, and never overwrite a file there without reading the diff ([DESIGN.md](DESIGN.md#component-rules)). Run every shadcn command from `apps/web`: from the root, `docs` returns the Base UI pages with no warning, and this project uses Radix. Where the shadcn skill differs from `DESIGN.md` or `docs/standards/`, the project wins.
 - **Comments:** none, enforced by lint, except tool directives and the cases of [testing-tooling.md](docs/standards/testing-tooling.md#lint). A reason goes in a name, a type or a test that fails without it.
 - **Realtime:** any screen that shows data that changes is live, through Supabase Realtime. Lint rejects a read by another path. Skipping it needs the owner's approval, recorded in `packages/hooks/src/reads/exceptions.ts`.
 - **Logging:** `logError()` from `apps/web/lib/logging/` in every server `catch` that handles an error. A `catch` that rethrows keeps `cause` and does not log. PostHog only through `apps/web/lib/observability/`; it is off on localhost.
