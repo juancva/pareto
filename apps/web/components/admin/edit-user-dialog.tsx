@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import type { AdminUser } from "@repo/hooks";
-import { ConfirmEmailDialog } from "@/components/admin/edit-user/confirm-email-dialog";
 import { EditUserFields } from "@/components/admin/edit-user/edit-user-fields";
-import { PendingLabel } from "@/components/admin/pending-label";
 import { useEditUserForm } from "@/components/admin/edit-user/use-edit-user-form";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ConflictDialog } from "@/components/conflict-dialog";
 import { FormAlert } from "@/components/form-alert";
+import { SubmitForm } from "@/components/submit-form";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,8 +17,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Form } from "@/components/ui/form";
-import { keepFocusOnPress } from "@/lib/keep-focus-on-press";
 
 interface EditUserDialogProps {
   user: AdminUser;
@@ -50,8 +48,7 @@ interface EditUserFormProps {
 function EditUserForm({ user, isSelf, onClose, onLoadLatest }: EditUserFormProps) {
   const { form, focusRefusedEmail, avatar, submit, isSaving, theirVersion, keepEditing, ...email } =
     useEditUserForm(user, onClose);
-  const isConfirmingEmail = email.awaitingEmailConfirm !== null;
-  const isAnotherDialogOpen = isConfirmingEmail || theirVersion !== undefined;
+  const isAnotherDialogOpen = email.awaitingEmailConfirm !== null || theirVersion !== undefined;
 
   return (
     <>
@@ -67,38 +64,38 @@ function EditUserForm({ user, isSelf, onClose, onLoadLatest }: EditUserFormProps
             <DialogDescription>{user.email}</DialogDescription>
           </DialogHeader>
 
-          <Form {...form}>
-            <form
-              onSubmit={submit}
-              onMouseDown={keepFocusOnPress}
-              className="flex flex-col gap-4"
-              noValidate
-            >
-              <fieldset disabled={isSaving} className="flex min-w-0 flex-col gap-4">
-                <EditUserFields user={user} isSelf={isSelf} avatar={avatar} />
-              </fieldset>
-              <FormAlert message={form.formState.errors.root?.message} />
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={isSaving} aria-busy={isSaving}>
-                  {isSaving ? <PendingLabel label="Saving..." /> : "Save changes"}
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
+          <SubmitForm form={form} submit={submit} className="flex flex-col gap-4">
+            <fieldset disabled={isSaving} className="flex min-w-0 flex-col gap-4">
+              <EditUserFields user={user} isSelf={isSelf} avatar={avatar} />
+            </fieldset>
+            <FormAlert message={form.formState.errors.root?.message} />
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isSaving} aria-busy={isSaving}>
+                {isSaving ? "Saving..." : "Save changes"}
+              </Button>
+            </DialogFooter>
+          </SubmitForm>
         </DialogContent>
       </Dialog>
 
-      <ConfirmEmailDialog
-        open={isConfirmingEmail}
-        currentEmail={user.email}
-        newEmail={email.awaitingEmailConfirm?.email ?? ""}
-        isSaving={isSaving}
-        onConfirm={email.confirmEmailChange}
-        onCancel={email.cancelEmailChange}
-      />
+      {email.awaitingEmailConfirm && (
+        <ConfirmDialog
+          title="Change email address?"
+          verb="Change email"
+          change={{ isPending: isSaving, error: null }}
+          onConfirm={email.confirmEmailChange}
+          onClose={email.cancelEmailChange}
+        >
+          Change email from <span className="text-foreground font-medium">{user.email}</span> to{" "}
+          <span className="text-foreground font-medium">{email.awaitingEmailConfirm.email}</span>?
+          This takes effect immediately, signs the user out and removes their password and linked
+          social sign-in. They set a new password with &quot;Forgot your password?&quot; and the new
+          email. The user is not notified.
+        </ConfirmDialog>
+      )}
       <ConflictDialog
         title="Another admin changed this user"
         open={theirVersion !== undefined}

@@ -101,7 +101,10 @@ it("shows an empty history for a filter that nothing matches, and a way out of i
     error: null,
   });
   renderTable("?action=login");
-  expect(await screen.findAllByText(/No audit logs/)).not.toHaveLength(0);
+  expect(await screen.findByRole("cell")).toHaveTextContent("No audit logs match your filters.");
+  expect(
+    screen.getByText("No audit logs match your filters.", { selector: "[role=status]" }),
+  ).toBeInTheDocument();
   mockRpc.mockImplementation((name: string, args: RpcArgs) => whenAsked?.(name, args));
   fireEvent.click(screen.getAllByRole("button", { name: "Clear filters" })[0]!);
   await vi.waitFor(() => expect(answerPending).toHaveLength(1));
@@ -232,6 +235,7 @@ describe("AdminAuditLogTable paging", () => {
     });
     renderTable("");
     expect(await screen.findByRole("row", { name: /ana@example\.test.*Login/ })).toBeVisible();
+    expect(screen.getAllByText("ana@example.test")).toHaveLength(1);
     expect(screen.getByRole("row", { name: /leo@example\.test.*Login/ })).toBeVisible();
   });
 

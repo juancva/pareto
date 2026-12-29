@@ -88,6 +88,7 @@ describe("LegalPageEditor", () => {
     const saveButton = screen.getByRole("button", { name: /save/i });
     fireEvent.click(saveButton);
     await waitFor(() => expect(saveButton).toBeDisabled());
+    expect(saveButton).toHaveAccessibleName("Saving...");
     fireEvent.click(saveButton);
     await act(async () => finishSave(savedAt("2026-05-02T02:00:00Z")));
 
@@ -221,6 +222,20 @@ describe("LegalPageEditor", () => {
         }),
       ),
     );
+  });
+
+  it("counts a save as done when the admin leaves the editor before it ends", async () => {
+    let finishSave: (saved: ReturnType<typeof savedAt>) => void = () => {};
+    upsert.mockReturnValue(new Promise((resolve) => (finishSave = resolve)));
+    const { rerender } = render(<LegalPageEditor {...baseProps} />);
+    fireEvent.change(screen.getByTestId("rich-text"), { target: { value: "<p>mine</p>" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(upsert).toHaveBeenCalled());
+    rerender(<p>Another tab</p>);
+    await act(async () => finishSave(savedAt("2026-05-02T02:00:00Z")));
+
+    rerender(<LegalPageEditor {...baseProps} initialContent="<p>theirs</p>" />);
+    expect(screen.getByTestId("rich-text")).toHaveValue("<p>theirs</p>");
   });
 
   describe("when another admin saves right after, before this save has answered", () => {

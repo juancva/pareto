@@ -93,6 +93,8 @@ export function DataTable<TData, TValue>({
     manualSorting: true,
   });
   const { rows } = table.getRowModel();
+  const noResults =
+    rows.length === 0 && (hasActiveFilters ? emptyMessage.filtered : emptyMessage.empty);
 
   if (isLoading) {
     return <DataTableSkeleton columnCount={columns.length} />;
@@ -103,6 +105,7 @@ export function DataTable<TData, TValue>({
       <ResultsTable
         header={<SortableHeader table={table} />}
         isShowingPreviousRows={isShowingPreviousRows}
+        noResults={noResults}
       >
         {rows.map((row) => (
           <TableRow key={row.id}>
@@ -113,13 +116,13 @@ export function DataTable<TData, TValue>({
             ))}
           </TableRow>
         ))}
-        {rows.length === 0 && (
+        {noResults && (
           <TableRow>
             <TableCell
               colSpan={table.getVisibleLeafColumns().length}
               className="text-muted-foreground h-24 text-center"
             >
-              {hasActiveFilters ? emptyMessage.filtered : emptyMessage.empty}
+              {noResults}
             </TableCell>
           </TableRow>
         )}

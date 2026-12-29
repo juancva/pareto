@@ -637,6 +637,33 @@ describe("EditUserDialog", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it("takes other capital letters in the email for no change", async () => {
+    renderDialog();
+    type("Email", "User@Example.test");
+    save();
+    await waitFor(() => expect(toast.info).toHaveBeenCalledExactlyOnceWith("No changes to save."));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(changeEmail).not.toHaveBeenCalled();
+  });
+
+  it("promotes a user whose email only got other capital letters", async () => {
+    const { onClose } = renderDialog();
+    type("Email", "User@Example.test");
+    chooseRole("Admin");
+    save();
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(callsTo("update_user_app_role")).toHaveLength(1);
+    expect(changeEmail).not.toHaveBeenCalled();
+  });
+
+  it("keeps the email of an admin locked when it only has other capital letters", () => {
+    renderDialog(adminUser);
+    chooseRole("Standard");
+    type("Email", "User@Example.test");
+    chooseRole("Admin");
+    expect(screen.getByLabelText("Email")).toHaveAttribute("readonly");
+  });
+
   it("gives the reason of a part that has no field of its own", async () => {
     rpc.mockResolvedValue({ data: null, error: { code: "PGRST002", message: "raw" } });
     renderDialog();

@@ -5,10 +5,16 @@ import { TableBody, TableWithOverflowHint } from "@/components/ui/table";
 interface ResultsTableProps {
   header: ReactNode;
   isShowingPreviousRows: boolean;
+  noResults: string | false;
   children: ReactNode;
 }
 
-export function ResultsTable({ header, isShowingPreviousRows, children }: ResultsTableProps) {
+export function ResultsTable({
+  header,
+  isShowingPreviousRows,
+  noResults,
+  children,
+}: ResultsTableProps) {
   return (
     <div className="relative min-w-0">
       <p
@@ -19,7 +25,7 @@ export function ResultsTable({ header, isShowingPreviousRows, children }: Result
             : "sr-only"
         }
       >
-        {isShowingPreviousRows && "Loading results…"}
+        {isShowingPreviousRows ? "Loading results…" : noResults}
       </p>
       <TableWithOverflowHint>
         {header}

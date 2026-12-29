@@ -25,6 +25,7 @@ vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: toastError } }));
 
 import { actionFail } from "@/lib/actions/types";
+import { toast } from "@/components/ui/sonner";
 import { appSettingsKeys } from "@repo/hooks";
 import { GeneralTabContent } from "@/components/admin/settings-tabs/general-tab";
 
@@ -142,6 +143,40 @@ describe("GeneralTabContent", () => {
     await screen.findByRole("alert");
     fireEvent.click(await screen.findByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+
+  it.each([
+    ["   ", "Name is required"],
+    ["a".repeat(101), "Name must be 100 characters or fewer"],
+  ])("explains the invalid name '%s' on the field, and focuses it", async (name, problem) => {
+    await renderTab();
+    fireEvent.change(input(), { target: { value: name } });
+    fireEvent.click(save());
+    expect(await screen.findByText(problem)).toBeVisible();
+    expect(input()).toHaveFocus();
+    expect(input()).toBeInvalid();
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it("writes nothing when only spaces were added around the saved name", async () => {
+    await renderTab();
+    fireEvent.change(input(), { target: { value: " Acme " } });
+    fireEvent.click(save());
+    await waitFor(() => expect(input()).toHaveValue("Acme"));
+    expect(save()).toBeDisabled();
+    expect(upsert).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("keeps the focus on the name while it saves", async () => {
+    upsert.mockReturnValue(new Promise(() => {}));
+    await renderTab();
+    input().focus();
+    fireEvent.change(input(), { target: { value: "Initech" } });
+    fireEvent.click(save());
+    expect(await screen.findByRole("button", { name: "Saving..." })).toBeDisabled();
+    expect(input()).toHaveFocus();
+    expect(input()).toHaveAttribute("readonly");
   });
 
   describe("when another admin saved first", () => {

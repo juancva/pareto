@@ -1,9 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { Eye, History, Loader2 } from "lucide-react";
-import { errorText } from "@repo/db/errors";
-import { isConflict } from "@repo/hooks";
+import { Eye, History } from "lucide-react";
 import { ConflictDialog } from "@/components/conflict-dialog";
 import { FormAlert } from "@/components/form-alert";
 import { RichTextEditor } from "@/components/rich-text-editor";
@@ -11,8 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "@/components/ui/sonner";
 import { LocalDateTime } from "@/components/viewer-time";
-import { failureOf } from "@/lib/errors/report-failure";
 import { useLegalPageDraft } from "@/lib/hooks/use-legal-page-draft";
+import { useSaveFailure } from "@/lib/hooks/use-save-failure";
 import { useSaveLegalPage } from "@/lib/hooks/use-save-legal-page";
 import { LEGAL_PAGES, legalPath, type LegalSlug } from "@/lib/legal/legal-pages";
 
@@ -58,29 +55,24 @@ function LastSave({ updatedAt }: { updatedAt: string | null }) {
 function useLegalPageForm({ slug, initialContent, updatedAt }: LegalPageEditorProps) {
   const { title } = LEGAL_PAGES[slug];
   const { mutateAsync, isPending, error } = useSaveLegalPage();
-  const [conflictOpen, setConflictOpen] = useState(false);
   const draft = useLegalPageDraft(slug, { content: initialContent, updatedAt });
 
   async function save() {
     const { content, expectedUpdatedAt } = draft;
-    try {
-      const saved = await mutateAsync({ slug, contentHtml: content, expectedUpdatedAt });
-      draft.markSaved({ content, updatedAt: saved.updatedAt });
-      toast.success(`${title} saved.`);
-    } catch (failure) {
-      setConflictOpen(isConflict(failure));
-    }
+    const edit = { slug, contentHtml: content, expectedUpdatedAt };
+    const saved = await mutateAsync(edit).catch(() => null);
+    if (!saved) return;
+    draft.markSaved({ content, updatedAt: saved.updatedAt });
+    toast.success(`${title} saved.`);
   }
 
-  const saveError = error && !isConflict(error) ? errorText(failureOf(error)) : null;
-  return { draft, save, isSaving: isPending, saveError, conflictOpen, setConflictOpen };
+  return { draft, save, isSaving: isPending, ...useSaveFailure(error) };
 }
 
 export function LegalPageEditor(props: LegalPageEditorProps) {
   const { slug, updatedAt } = props;
   const { title, editorDescription } = LEGAL_PAGES[slug];
-  const { draft, save, isSaving, saveError, conflictOpen, setConflictOpen } =
-    useLegalPageForm(props);
+  const { draft, save, isSaving, message, conflict } = useLegalPageForm(props);
 
   return (
     <>
@@ -98,14 +90,13 @@ export function LegalPageEditor(props: LegalPageEditorProps) {
             placeholder={`Write your ${title.toLowerCase()} here...`}
           />
 
-          <FormAlert message={saveError} />
+          <FormAlert message={message} />
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <LastSave updatedAt={updatedAt} />
             <div className="flex gap-2">
               <PublishedPageLink slug={slug} />
-              <Button size="sm" onClick={save} disabled={isSaving || conflictOpen}>
-                {isSaving && <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden />}
-                Save
+              <Button size="sm" onClick={save} disabled={isSaving || conflict.open}>
+                {isSaving ? "Saving..." : "Save"}
               </Button>
             </div>
           </div>
@@ -114,8 +105,7 @@ export function LegalPageEditor(props: LegalPageEditorProps) {
 
       <ConflictDialog
         title="Another admin edited this page"
-        open={conflictOpen}
-        onOpenChange={setConflictOpen}
+        {...conflict}
         onLoadLatest={draft.loadLatest}
       />
     </>

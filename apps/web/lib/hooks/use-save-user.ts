@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
 import { adminUsersQueryOptions, type AdminUser } from "@repo/hooks";
-import type { AdminEditUserInput } from "@repo/validators";
+import { changedNames, isSameEmail, type AdminEditUserInput } from "@repo/validators";
 import { uploadAvatar } from "@repo/storage";
 import {
   loadAdminUsersSearchParams,
@@ -31,14 +31,6 @@ export function valuesOf(user: AdminUser): AdminEditUserInput {
   };
 }
 
-function changedNames(saved: AdminEditUserInput, typed: AdminEditUserInput) {
-  const { firstName, lastName } = typed;
-  return {
-    ...(firstName !== saved.firstName && { firstName }),
-    ...(lastName !== saved.lastName && { lastName }),
-  };
-}
-
 export function changedParts(
   saved: AdminEditUserInput,
   typed: AdminEditUserInput,
@@ -48,12 +40,12 @@ export function changedParts(
   return [
     ...(nameChanged || avatar.kind !== "unchanged" ? (["profile"] as const) : []),
     ...(typed.appRole !== saved.appRole ? (["role"] as const) : []),
-    ...(typed.email !== saved.email ? (["email"] as const) : []),
+    ...(!isSameEmail(typed.email, saved.email) ? (["email"] as const) : []),
   ];
 }
 
 export function isNewEmailOfAdmin(saved: AdminEditUserInput, typed: AdminEditUserInput) {
-  return typed.appRole === "admin" && typed.email !== saved.email;
+  return typed.appRole === "admin" && !isSameEmail(typed.email, saved.email);
 }
 
 function useUpdatesInSequence({ id: userId, updatedAt }: AdminUser) {

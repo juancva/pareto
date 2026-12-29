@@ -1,6 +1,6 @@
 import { useController, useFormContext } from "react-hook-form";
 import type { AdminUser } from "@repo/hooks";
-import type { AdminEditUserInput } from "@repo/validators";
+import { isSameEmail, type AdminEditUserInput } from "@repo/validators";
 import { AvatarUploader } from "@/components/avatar-uploader";
 import { TextField } from "@/components/text-field";
 import {
@@ -84,7 +84,7 @@ interface EditUserFieldsProps {
 
 export function EditUserFields({ user, isSelf, avatar }: EditUserFieldsProps) {
   const { firstName, lastName, email, appRole } = useFormContext<AdminEditUserInput>().watch();
-  const isEmailLocked = isSelf || (appRole === "admin" && email === user.email);
+  const isEmailLocked = isSelf || (appRole === "admin" && isSameEmail(email, user.email));
   return (
     <>
       <AvatarUploader

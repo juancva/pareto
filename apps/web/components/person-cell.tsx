@@ -16,11 +16,11 @@ export function PersonCell({ person, isViewer = false, badgeBelowSm }: PersonCel
   const { email, firstName, lastName, avatarUrl } = person;
   const name = personName(person);
   return (
-    <div className="flex min-w-0 items-center gap-3 whitespace-normal sm:whitespace-nowrap">
+    <div className="flex min-w-0 items-center gap-3 max-sm:whitespace-normal">
       <UserAvatar
         src={avatarUrl}
-        firstName={firstName ?? undefined}
-        lastName={lastName ?? undefined}
+        firstName={firstName}
+        lastName={lastName}
         email={email}
         size="sm"
         className="shrink-0"

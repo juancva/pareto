@@ -10,9 +10,11 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 }));
 vi.mock("@repo/db", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
+vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/settings/server-actions", () => ({ updateAppSettingAction: upsert }));
 
 import { AppError, ERROR_TEXT } from "@repo/db/errors";
+import { toast } from "@/components/ui/sonner";
 import { NotificationsTabContent } from "@/components/admin/settings-tabs/notifications-tab";
 import { actionOk } from "@/lib/actions/types";
 
@@ -48,6 +50,17 @@ describe("NotificationsTabContent", () => {
 
     saving.resolve(actionOk(null));
     await waitFor(() => expect(welcome()).toBeEnabled());
+  });
+
+  it.each([
+    [true, "Welcome email turned on."],
+    [false, "Welcome email turned off."],
+  ])("confirms the change to %s", async (value, text) => {
+    upsert.mockResolvedValue(actionOk(null));
+    settings.mockReturnValue({ data: welcomeEmail(!value), isLoading: false });
+    renderTab();
+    fireEvent.click(welcome());
+    await waitFor(() => expect(toast.success).toHaveBeenCalledExactlyOnceWith(text));
   });
 
   it.each([

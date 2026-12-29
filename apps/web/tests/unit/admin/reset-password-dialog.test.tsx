@@ -14,6 +14,7 @@ vi.mock("@/lib/admin/server-actions", () => ({
   generateRecoveryLinkAction: mockLink,
 }));
 
+import { reportError } from "@/lib/observability";
 import { toast } from "@/components/ui/sonner";
 import { ResetPasswordDialog } from "@/components/admin/reset-password-dialog";
 
@@ -72,6 +73,31 @@ describe("ResetPasswordDialog", () => {
     expect(button(name)).toBeEnabled();
     expect(onClose).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["Send reset email", mockSend],
+    ["Get reset link", mockLink],
+  ])("%s: shows the reference that was reported when the call is lost", async (name, action) => {
+    action.mockRejectedValue(new Error("lost"));
+    openDialog();
+    fireEvent.click(button(name));
+
+    const alert = await screen.findByRole("alert");
+    expect(reportError).toHaveBeenCalledOnce();
+    const reference = vi.mocked(reportError).mock.calls[0]?.[1]?.reference;
+    expect(reference).toEqual(expect.any(String));
+    expect(alert).toHaveTextContent(`Reference: ${reference}`);
+  });
+
+  it.each([
+    ["Send reset email", mockSend, "Sending..."],
+    ["Get reset link", mockLink, "Generating..."],
+  ])("%s: its button says that it is working", async (name, action, busyName) => {
+    action.mockReturnValue(new Promise(() => {}));
+    openDialog();
+    fireEvent.click(button(name));
+    expect(await screen.findByRole("button", { name: busyName })).toBeDisabled();
   });
 
   it.each([

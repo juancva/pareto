@@ -1,21 +1,11 @@
 import { UserAvatar } from "@/components/user-avatar";
 import { cn, personName } from "@repo/utils";
-import type { Profile } from "@repo/hooks";
 
 export interface NavUserBase {
   firstName: string | null;
   lastName: string | null;
   email: string;
   avatarUrl: string | null;
-}
-
-export function profileToNavUserBase(profile: Profile): NavUserBase {
-  return {
-    firstName: profile.firstName,
-    lastName: profile.lastName,
-    email: profile.email,
-    avatarUrl: profile.avatarUrl,
-  };
 }
 
 interface NavUserProfileProps {
@@ -31,8 +21,8 @@ export function NavUserProfile({ user, className }: NavUserProfileProps) {
       <div aria-hidden="true" className="shrink-0">
         <UserAvatar
           src={user.avatarUrl}
-          firstName={user.firstName ?? undefined}
-          lastName={user.lastName ?? undefined}
+          firstName={user.firstName}
+          lastName={user.lastName}
           email={user.email}
           size="sm"
         />

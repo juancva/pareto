@@ -39,14 +39,14 @@ Every function in `apps/web/lib/logging/index.ts` cleans its payload, so do not 
 
 `packages/db/src/errors.ts` (`@repo/db/errors`) is the only place that turns a failure into something a person reads. One stable code for each failure, one text for each code (`ERROR_TEXT`). Never branch on the text of a message, and never write an error text in a hook or a component.
 
-| Where                        | Use                                                                 | What it does                                                                                  |
-| ---------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Hook or storage call         | `throw toAppError(error)`                                           | Provider code to our code; the original stays in `cause`                                      |
-| Server Action                | `withAction`, or `failAction(source, error)` outside it             | Logs the detail and returns `{ code, reference? }`, never a text                              |
-| Page that must throw         | `throw failPage(source, error)`                                     | Logs first, so `onRequestError` does not log it again                                         |
-| Hook over an action          | `unwrapAction(await action(...))` (`apps/web/lib/actions/types.ts`) | Throws the `AppError` of a refused action                                                     |
-| Client `catch`               | `errorText(reportFailure(source, error))`                           | Reports once and gives the text to show. If the hook already reports, only `errorText(error)` |
-| Failure kept from the person | `reportHiddenFailure(source, error)`                                | Also reports the codes that `reportFailure` skips because the person fixes them alone         |
+| Where                        | Use                                                                     | What it does                                                                                  |
+| ---------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Hook or storage call         | `throw toAppError(error)`                                               | Provider code to our code; the original stays in `cause`                                      |
+| Server Action                | `withAction`, or `failAction(source, error)` outside it                 | Logs the detail and returns `{ code, reference? }`, never a text                              |
+| Page that must throw         | `throw failPage(source, error)`                                         | Logs first, so `onRequestError` does not log it again                                         |
+| Hook over an action          | `callAction(() => action(...))` (`apps/web/lib/actions/call-action.ts`) | Throws the `AppError` of a refused action, or of a call that never arrived                    |
+| Client `catch`               | `errorText(reportFailure(source, error))`                               | Reports once and gives the text to show. If the hook already reports, only `errorText(error)` |
+| Failure kept from the person | `reportHiddenFailure(source, error)`                                    | Also reports the codes that `reportFailure` skips because the person fixes them alone         |
 
 `reportFailure`, `failAction` and `failPage` live in `apps/web/lib/errors/`.
 

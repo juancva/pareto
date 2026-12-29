@@ -228,6 +228,18 @@ it("searches people from the first page, and keeps the text out of the address b
   expect(onUrlUpdate.mock.lastCall?.[0].queryString).toBe("");
 });
 
+it("announces that a search found nobody", async () => {
+  const answers: Answers = {};
+  await openPageAs("member", answers);
+  answers.get_organization_members = { data: page([]), error: null };
+  fireEvent.change(screen.getByRole("textbox", { name: /Search/ }), {
+    target: { value: "nobody" },
+  });
+  expect(
+    await screen.findByText("No members match your search.", { selector: "[role=status]" }),
+  ).toBeInTheDocument();
+});
+
 describe("managing the people of an organization", () => {
   const renamed = (name: string) => ({
     data: { id: ACME, name, updated_at: "2026-02-02T00:00:00Z" },
@@ -403,6 +415,16 @@ describe("managing the people of an organization", () => {
         { p_org_id: ACME, p_name: "Acme Labs", p_expected_updated_at: STARTED_AT },
       ],
     ]);
+  });
+
+  it("writes nothing when only spaces were added around the saved name", async () => {
+    await openPageAs("admin");
+    const name = screen.getByLabelText("Name");
+    fireEvent.change(name, { target: { value: " Acme " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(name).toHaveValue("Acme"));
+    expect(calls("update_organization_name")).toEqual([]);
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("says that the organization was renamed once the new name was read back", async () => {
