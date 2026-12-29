@@ -100,7 +100,7 @@ export function OAuthButtons({ shownVersions, returnUrl, className }: OAuthButto
             className="flex-1"
             disabled={loadingProvider !== null}
             onClick={() => handleOAuth(provider)}
-            aria-label={`Sign in with ${PROVIDER_LABELS[provider]}`}
+            aria-label={`${loadingProvider === provider ? "Redirecting to" : "Sign in with"} ${PROVIDER_LABELS[provider]}`}
           >
             {PROVIDER_ICONS[provider]}
             <span className="ml-2">

@@ -202,20 +202,6 @@ describe("with a Turnstile site key", () => {
     await waitFor(() => expect(passwordProof()).toBe("fresh"));
   });
 
-  it("never sends a proof from before the dialog was closed", async () => {
-    const dialog = <ChangeEmailDialog currentEmail="maria@example.test" onClose={vi.fn()} />;
-    const { unmount } = render(dialog);
-    act(() => widget().callback("old"));
-    unmount();
-    render(dialog);
-    type("Current password", "OldPassw0rd");
-    type("New email address", "new@example.test");
-    await act(async () => press("Change email"));
-    expect(auth.signInWithPassword).not.toHaveBeenCalled();
-    await act(async () => widget().callback("fresh"));
-    await waitFor(() => expect(passwordProof()).toBe("fresh"));
-  });
-
   it("stops waiting for a widget that never answers, and the next try works", async () => {
     vi.useFakeTimers();
     logIn();

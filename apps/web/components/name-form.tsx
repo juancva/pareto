@@ -45,6 +45,7 @@ export function NameForm({
 
   const save = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!name.isDirty || isPending) return;
     const parsed = schema.safeParse(name.value);
     setRefusal(parsed.error?.issues[0]?.message);
     if (!parsed.success) {
@@ -72,7 +73,10 @@ export function NameForm({
         id={id}
         {...field}
         value={name.value}
-        onChange={(event) => name.setValue(event.target.value)}
+        onChange={(event) => {
+          setRefusal(undefined);
+          name.setValue(event.target.value);
+        }}
         readOnly={isPending}
         error={refusal}
         className="min-h-11"

@@ -102,7 +102,7 @@ describe("MagicLinkForm", () => {
     await screen.findByRole("button", { name: /resend in/i });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent(
-      "If this address has an account, a new link is on its way.",
+      "Requested again. If more than one link arrives, only the latest one works.",
     );
     expect(reportError).toHaveBeenCalledOnce();
     vi.useRealTimers();

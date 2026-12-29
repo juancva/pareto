@@ -97,7 +97,9 @@ describe("an accepted login", () => {
     openLogin();
     logIn();
     await waitFor(() => expect(mockPush).toHaveBeenCalledOnce());
-    expect(await screen.findByRole("button", { name: "Login" })).toBeEnabled();
+    fireEvent.click(await screen.findByRole("button", { name: "Login" }));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(2));
+    expect(mockSignIn).toHaveBeenCalledTimes(2);
   });
 });
 

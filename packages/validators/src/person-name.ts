@@ -16,7 +16,7 @@ type NameField = keyof typeof NAME_RULES;
 export type SavedNames = Record<NameField, string | null>;
 
 const isChanged = (field: NameField, saved: SavedNames, name: string) =>
-  name !== (saved[field] ?? "");
+  name.trim() !== (saved[field] ?? "");
 
 const unchangedOrValidName = (field: NameField, saved: SavedNames) =>
   z.string().superRefine((name, context) => {
@@ -36,7 +36,7 @@ export function changedNames(
   { firstName, lastName }: Record<NameField, string>,
 ): Partial<Record<NameField, string>> {
   return {
-    ...(isChanged("firstName", saved, firstName) && { firstName }),
-    ...(isChanged("lastName", saved, lastName) && { lastName }),
+    ...(isChanged("firstName", saved, firstName) && { firstName: firstName.trim() }),
+    ...(isChanged("lastName", saved, lastName) && { lastName: lastName.trim() }),
   };
 }

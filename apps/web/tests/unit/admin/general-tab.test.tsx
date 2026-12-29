@@ -24,6 +24,7 @@ vi.mock("@/lib/settings/server-actions", () => ({ updateAppSettingAction: upsert
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: toastError } }));
 
+import { reportError } from "@/lib/observability";
 import { actionFail } from "@/lib/actions/types";
 import { toast } from "@/components/ui/sonner";
 import { appSettingsKeys } from "@repo/hooks";
@@ -110,6 +111,28 @@ describe("GeneralTabContent", () => {
     expect(await screen.findByText(/^Could not refresh the application name/)).toBeVisible();
     expect(input()).toHaveValue("My draft");
     expect(save()).toBeEnabled();
+  });
+
+  it("stops refusing the name once the saved one is typed again", async () => {
+    await renderTab();
+    const savedName = input().value;
+    fireEvent.change(input(), { target: { value: " " } });
+    fireEvent.click(save());
+    expect(input()).toHaveAttribute("aria-invalid", "true");
+
+    fireEvent.change(input(), { target: { value: savedName } });
+    expect(input()).not.toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("shows the reference that was reported when the request never arrives", async () => {
+    upsert.mockRejectedValue(new Error("Failed to fetch"));
+    await renderTab();
+    fireEvent.change(input(), { target: { value: "Initech" } });
+    fireEvent.click(save());
+
+    const alert = await screen.findByRole("alert");
+    const { reference } = vi.mocked(reportError).mock.lastCall?.[1] as { reference: string };
+    expect(alert).toHaveTextContent(`Reference: ${reference}`);
   });
 
   it.each([

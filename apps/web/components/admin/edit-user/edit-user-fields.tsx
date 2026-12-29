@@ -27,6 +27,7 @@ interface UserTextFieldProps {
   type?: "email";
   hint?: string;
   readOnly?: boolean;
+  "aria-required"?: boolean;
 }
 
 function UserTextField({ name, ...input }: UserTextFieldProps) {
@@ -94,8 +95,8 @@ export function EditUserFields({ user, isSelf, avatar }: EditUserFieldsProps) {
         lastName={lastName || (user.lastName ?? "")}
         email={user.email}
       />
-      <UserTextField name="firstName" label="First name" />
-      <UserTextField name="lastName" label="Last name" />
+      <UserTextField name="firstName" label="First name" aria-required={Boolean(user.firstName)} />
+      <UserTextField name="lastName" label="Last name" aria-required={Boolean(user.lastName)} />
       <UserTextField
         name="email"
         label="Email"

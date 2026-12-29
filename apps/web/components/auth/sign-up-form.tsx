@@ -84,7 +84,7 @@ function useSignUp(shownVersions: string | null) {
     source: "sign-up",
     schema: signUpSchema,
     defaultValues: { email: "", password: "", confirmPassword: "" },
-    fieldOf: NEW_PASSWORD_ERRORS,
+    fieldOf: { ...NEW_PASSWORD_ERRORS, invalid_email: "email" },
     onSubmit: async (values) => {
       if (!terms.isAccepted) {
         terms.demand();
@@ -129,7 +129,7 @@ export function SignUpForm({ shownVersions }: { shownVersions: string | null }) 
           password={signUp.awaitingCode.password}
           onEmailProved={signUp.recordNewAccount}
           onFinished={() => router.push(destination)}
-          onSessionLost={() => router.push("/forgot-password")}
+          onSessionLost={() => router.push(authPageHref("/forgot-password", returnUrl))}
           onChangeEmail={signUp.changeEmail}
         />
       </div>

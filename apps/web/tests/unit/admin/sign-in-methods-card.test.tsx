@@ -32,11 +32,13 @@ beforeEach(() => {
 
 let client: QueryClient;
 
+const savedAs = (value: boolean, updated_at: string) => ({
+  data: [{ key: "auth_magic_link_enabled", value, description: null, updated_at }],
+  error: null,
+});
+
 async function renderCard(value: boolean) {
-  rpc.mockResolvedValue({
-    data: [{ key: "auth_magic_link_enabled", value, description: null, updated_at: "version-1" }],
-    error: null,
-  });
+  rpc.mockResolvedValue(savedAs(value, "version-1"));
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -61,6 +63,16 @@ it("asks first and then disables the method on the version that is on screen", a
   expect(upsert).toHaveBeenCalledWith(
     expect.objectContaining({ value: false, expectedUpdatedAt: "version-1" }),
   );
+});
+
+it("disables the version the question was about, not one that arrived while it was open", async () => {
+  fireEvent.click(await renderCard(true));
+  const confirm = await screen.findByRole("button", { name: "Hide" });
+  rpc.mockResolvedValue(savedAs(true, "version-2"));
+  await act(() => client.invalidateQueries());
+  fireEvent.click(confirm);
+  await waitFor(() => expect(upsert).toHaveBeenCalled());
+  expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ expectedUpdatedAt: "version-1" }));
 });
 
 it("says that another admin changed it when the version is old", async () => {

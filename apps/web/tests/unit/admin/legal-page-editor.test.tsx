@@ -126,6 +126,16 @@ describe("LegalPageEditor", () => {
     expect(toastError).not.toHaveBeenCalled();
   });
 
+  it("shows the reference that was reported when the request never arrives", async () => {
+    upsert.mockRejectedValue(new Error("Failed to fetch"));
+    render(<LegalPageEditor {...baseProps} />);
+    fireEvent.click(screen.getByRole("button", { name: /save/i }));
+
+    const alert = await screen.findByRole("alert");
+    const { reference } = vi.mocked(reportError).mock.lastCall?.[1] as { reference: string };
+    expect(alert).toHaveTextContent(`Reference: ${reference}`);
+  });
+
   it.each([
     [
       new AppError("unexpected", { reference: "0A1B2C3D" }),

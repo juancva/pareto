@@ -31,3 +31,5 @@ export function isPublicRoute(pathname: string): boolean {
 export function isApiRoute(pathname: string): boolean {
   return pathname === "/api" || pathname.startsWith("/api/");
 }
+
+export const REQUESTED_PAGE_HEADER = "x-requested-page";

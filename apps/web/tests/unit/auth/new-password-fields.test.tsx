@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AuthApiError } from "@supabase/supabase-js";
 
@@ -60,12 +60,6 @@ const FORMS = [
   },
 ];
 
-beforeEach(() => {
-  const refused = { data: {}, error: new AuthApiError("raw", 422, "weak_password") };
-  auth.signUp.mockResolvedValue(refused);
-  auth.updateUser.mockResolvedValue(refused);
-});
-
 describe.each(FORMS)("a new password at the $name form", ({ form, label, submit, others }) => {
   const confirmation = `Confirm ${label.toLowerCase()}`;
 
@@ -90,7 +84,10 @@ describe.each(FORMS)("a new password at the $name form", ({ form, label, submit,
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("marks and focuses the password that the server refuses", async () => {
+  it.each(["weak_password", "same_password"])("marks and focuses it on %s", async (code) => {
+    const refused = { data: {}, error: new AuthApiError("raw", 422, code) };
+    auth.signUp.mockResolvedValue(refused);
+    auth.updateUser.mockResolvedValue(refused);
     render(form);
     for (const [name = "", value = ""] of others) await type(name, value);
     await type(label, PASSWORD);
@@ -114,4 +111,17 @@ it("accepts the new password once the current one stops being the same", async (
 
   await type("Current password", "OldPassw0rd");
   await waitFor(() => expect(screen.queryByText(/must be different/)).not.toBeInTheDocument());
+});
+
+it("keeps the refusal of the server while only the current password changes", async () => {
+  auth.updateUser.mockResolvedValue({ error: new AuthApiError("raw", 422, "weak_password") });
+  render(change);
+  await type("Current password", "OldPassw0rd");
+  await type("New password", PASSWORD);
+  await type("Confirm new password", PASSWORD);
+  fireEvent.click(screen.getByRole("button", { name: "Update password" }));
+  await waitFor(() => expect(field("New password")).toHaveAttribute("aria-invalid", "true"));
+
+  await type("Current password", "OldPassw0rd2");
+  expect(field("New password")).toHaveAttribute("aria-invalid", "true");
 });

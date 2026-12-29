@@ -172,6 +172,7 @@ function ProfileEditor({ profile }: { profile: Profile }) {
         value={firstName.value}
         onChange={(event) => firstName.setValue(event.target.value)}
         autoComplete="given-name"
+        aria-required={Boolean(profile.firstName)}
         error={fieldErrors.firstName}
       />
       <TextField
@@ -180,6 +181,7 @@ function ProfileEditor({ profile }: { profile: Profile }) {
         value={lastName.value}
         onChange={(event) => lastName.setValue(event.target.value)}
         autoComplete="family-name"
+        aria-required={Boolean(profile.lastName)}
         error={fieldErrors.lastName}
       />
       <FormAlert message={status.submitError} />

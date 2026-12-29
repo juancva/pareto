@@ -5,7 +5,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@repo/types";
 import { env } from "@/lib/env";
 
-import { isPublicRoute, isApiRoute } from "@/lib/auth/routes";
+import { isPublicRoute, isApiRoute, REQUESTED_PAGE_HEADER } from "@/lib/auth/routes";
 import { validateRedirectUrl } from "@/lib/auth/redirect";
 import { homeOfRole } from "@/lib/auth/resolve-destination";
 
@@ -66,11 +66,15 @@ function openSession(request: NextRequest) {
   return { supabase, session };
 }
 
-function loginThenBack({ nextUrl }: NextRequest): URL {
-  const url = nextUrl.clone();
+function pageOf({ nextUrl }: NextRequest): string {
+  return nextUrl.pathname + nextUrl.search;
+}
+
+function loginThenBack(request: NextRequest): URL {
+  const url = request.nextUrl.clone();
   url.pathname = "/login";
   url.search = "";
-  url.searchParams.set("return-url", nextUrl.pathname + nextUrl.search);
+  url.searchParams.set("return-url", pageOf(request));
   return url;
 }
 
@@ -80,6 +84,7 @@ function redirectFor(request: NextRequest, user: JwtPayload | undefined): URL | 
 }
 
 export async function updateSession(request: NextRequest) {
+  request.headers.set(REQUESTED_PAGE_HEADER, pageOf(request));
   const { supabase, session } = openSession(request);
   // Code between createServerClient and getClaims can log users out at random.
   const { data } = await supabase.auth.getClaims();

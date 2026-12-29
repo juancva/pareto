@@ -282,6 +282,16 @@ describe("SignUpForm", () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
+  it("marks the address that Supabase refuses", async () => {
+    mockSignUp.mockResolvedValue({
+      data: { user: null, session: null },
+      error: new AuthApiError("raw", 400, "email_address_invalid"),
+    });
+    submitSignUp();
+    await waitFor(() => expect(screen.getByLabelText("Email")).toHaveFocus());
+    expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
+  });
+
   it("says when the address already got too many codes", async () => {
     mockSignUp.mockResolvedValue({
       data: { user: null, session: null },
@@ -537,7 +547,11 @@ describe("SignUpForm", () => {
       mockGetSession.mockResolvedValue({ data: { session }, error: null });
       fireEvent.click(tryAgain);
 
-      await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith("/forgot-password"));
+      await waitFor(() =>
+        expect(mockPush).toHaveBeenCalledExactlyOnceWith(
+          "/forgot-password?return-url=%2Fportal%2Fteam",
+        ),
+      );
       expect(mockUpdateUser).toHaveBeenCalledOnce();
     });
 

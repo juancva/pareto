@@ -152,7 +152,7 @@ function MagicLinkSent({
           </p>
           {wasSent && (
             <p className="text-foreground">
-              If this address has an account, a new link is on its way. Only the latest one works.
+              Requested again. If more than one link arrives, only the latest one works.
             </p>
           )}
         </div>

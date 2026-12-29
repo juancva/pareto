@@ -328,6 +328,7 @@ describe("ProfileForm save", () => {
       error: null,
     });
     await rename("Ana");
+    expect(screen.getByLabelText("Last name")).not.toBeRequired();
     await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
     expect(mockRpc).toHaveBeenCalledWith(
       "update_my_profile",

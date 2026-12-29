@@ -25,7 +25,8 @@ function useRecheckOfDependentPasswords() {
   useEffect(() => {
     const edits = watch((_values, { name }) => {
       if (name === "password" && getValues("confirmPassword")) void trigger("confirmPassword");
-      if (name === "currentPassword" && getFieldState("password").invalid) void trigger("password");
+      const brokeALocalRule = getFieldState("password").error?.type === "custom";
+      if (name === "currentPassword" && brokeALocalRule) void trigger("password");
     });
     return () => edits.unsubscribe();
   }, [watch, getValues, getFieldState, trigger]);

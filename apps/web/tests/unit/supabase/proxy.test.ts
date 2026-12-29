@@ -113,6 +113,16 @@ describe("updateSession", () => {
       expect(location.search).toBe("?return-url=%2Finvitation%3Ftoken%3Dabc");
     });
 
+    it("tells the page which address was asked for, whatever the visitor sends", async () => {
+      mockGetClaims.mockResolvedValue({ data: { claims: { sub: "u" } } });
+      const request = makeRequest("/admin/users?page=3");
+      request.headers.set("x-requested-page", "/forged");
+      const response = await updateSession(request);
+      expect(response.headers.get("x-middleware-request-x-requested-page")).toBe(
+        "/admin/users?page=3",
+      );
+    });
+
     it("redirects to /login for /admin/users without a session", async () => {
       mockGetClaims.mockResolvedValue({ data: { claims: null } });
       const req = makeRequest("/admin/users");

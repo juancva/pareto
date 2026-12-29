@@ -30,7 +30,7 @@ export function SettingSwitch({
   askBeforeOff,
 }: SettingSwitchProps) {
   const update = useUpdateAppSetting();
-  const [isAsking, setIsAsking] = useState(false);
+  const [asked, setAsked] = useState<AppSetting | null>(null);
 
   const save = ({ updatedAt }: AppSetting, value: boolean) =>
     update.mutate(
@@ -38,10 +38,10 @@ export function SettingSwitch({
       {
         onSuccess: () => {
           toast.success(value ? texts.on : texts.off);
-          setIsAsking(false);
+          setAsked(null);
         },
         onError: (error) => {
-          if (!isAsking) toast.error(texts.failed, { description: errorText(error) });
+          if (!asked) toast.error(texts.failed, { description: errorText(error) });
         },
       },
     );
@@ -49,7 +49,7 @@ export function SettingSwitch({
   const change = (setting: AppSetting, value: boolean) => {
     if (value || !askBeforeOff) return save(setting, value);
     update.reset();
-    setIsAsking(true);
+    setAsked(setting);
   };
 
   return (
@@ -67,14 +67,14 @@ export function SettingSwitch({
             disabled={update.isPending}
             onCheckedChange={(value) => change(setting, value)}
           />
-          {askBeforeOff && isAsking && (
+          {askBeforeOff && asked && (
             <ConfirmDialog
               title={askBeforeOff.title}
               verb={askBeforeOff.verb}
               variant="default"
               change={update}
-              onConfirm={() => save(setting, false)}
-              onClose={() => setIsAsking(false)}
+              onConfirm={() => save(asked, false)}
+              onClose={() => setAsked(null)}
             >
               {askBeforeOff.consequence}
             </ConfirmDialog>
