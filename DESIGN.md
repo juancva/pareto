@@ -44,7 +44,10 @@ A color with no token gets one first, with its `-foreground` pair, in three plac
 ## Component rules
 
 - Only semantic tokens. No hex, no `bg-blue-500`, no `text-black`: lint rejects them. One exception, inside `components/ui/`: the backdrop of a dialog or sheet uses `bg-black/50`, because `foreground` turns light in dark mode and would wash the page out instead of dimming it.
-- `components/ui/` comes from the shadcn CLI. Add with `pnpm dlx shadcn@latest add <name>` from `apps/web`; change looks through tokens, variants and `cn()`. Some files, such as `table.tsx`, already differ from the registry: read `add <name> --diff` before you overwrite one, or those changes are lost.
+- `components/ui/` comes from the shadcn CLI. Add with `pnpm dlx shadcn@latest add <name>`, and run every shadcn command from `apps/web`; change looks through tokens, variants and `cn()`. Some files, such as `table.tsx`, already differ from the registry: read `add <name> --diff` before you overwrite one, or those changes are lost.
+- Paid `@shadcnblocks` blocks need `SHADCNBLOCKS_API_KEY` in `apps/web/.env.local`. They go only in a private project made from Pareto, never in Pareto or another public repository, adapted or not: the [license](https://www.shadcnblocks.com/license) forbids it. A block can overwrite `components/ui/button.tsx`, so run `add` with `--dry-run` first.
+- Where the shadcn skill (`.agents/skills/shadcn`) differs from this file or `docs/standards/`, the project wins: forms follow [frontend-ui.md](docs/standards/frontend-ui.md), not its `Field` components, and its steps to create a design system are for a new app, not this one.
+- After `skills update`, put back the one local change of that skill: its `info` command ends in `-c "$(git rev-parse --show-toplevel)/apps/web"`. Without it the skill does not load from the root.
 - Headings, links and lists get their base style from `globals.css`. `<p>` does not, on purpose: tooltips render a bare `<p>`, dark and in `text-xs`. Use `prose` for long text.
 - Visible English text is in sentence case: navigation, buttons, labels, toasts. Proper nouns and acronyms keep their capitals, and text a user wrote is never changed.
 
