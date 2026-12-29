@@ -124,8 +124,9 @@ export function useSaveUser(user: AdminUser) {
   }
 
   function rememberSaved(values: AdminEditUserInput, failure: PartsFailure<UserPart> | null) {
-    const { firstName, lastName, appRole, email } = values;
-    const valuesByPart = { profile: { firstName, lastName }, role: { appRole }, email: { email } };
+    const { appRole, email } = values;
+    const profile = changedNames(savedRef.current, values);
+    const valuesByPart = { profile, role: { appRole }, email: { email } };
     if (!failure) savedRef.current = values;
     for (const { key } of failure?.saved ?? []) Object.assign(savedRef.current, valuesByPart[key]);
   }

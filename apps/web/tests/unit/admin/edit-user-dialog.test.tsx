@@ -557,7 +557,7 @@ describe("EditUserDialog", () => {
     async function saveNameAndRefuseEmail() {
       changeEmail.mockResolvedValueOnce({ data: null, error: { code: "email_exists" } });
       const { onClose } = renderDialog();
-      type("First name", "Grace");
+      type("First name", "Grace ");
       type("Email", "taken@example.test");
       save();
       fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
