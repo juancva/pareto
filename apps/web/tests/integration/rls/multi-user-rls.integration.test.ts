@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
-import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
+import { createSignedInPerson, setProfile, type TestPerson } from "@/tests/utils/test-person";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
@@ -18,13 +18,7 @@ describe.skipIf(!RUN)("multi-user RLS isolation (integration)", () => {
       createSignedInPerson(admin, "rls-b"),
       createSignedInPerson(admin, "rls-admin"),
     ]);
-    const { error: promoteErr } = await admin
-      .from("profiles")
-      .update({ app_role: "admin" })
-      .eq("id", adminUser.id);
-    if (promoteErr) {
-      throw new Error(`failed to promote admin test user: ${promoteErr.message}`);
-    }
+    await setProfile(admin, adminUser.id, { app_role: "admin" });
   });
 
   afterAll(async () => {

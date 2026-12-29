@@ -343,6 +343,18 @@ $$;
 COMMENT ON FUNCTION public.update_organization_name(uuid, text, timestamptz) IS 'Renames an Organization and writes the audit row, without the names: the first one comes from the name or email of a person, and an audit row is never erased. It raises 40001 when the Organization changed after the caller loaded it.';
 GRANT EXECUTE ON FUNCTION public.update_organization_name(uuid, text, timestamptz) TO authenticated;
 
+CREATE FUNCTION public.offset_page(p_total bigint, p_page integer, p_page_size integer)
+RETURNS TABLE(page_size integer, row_offset bigint, reply jsonb)
+LANGUAGE sql IMMUTABLE SET search_path = ''
+AS $$
+  SELECT size, (page - 1)::bigint * size,
+    jsonb_build_object('total', p_total, 'page', page, 'page_size', size, 'total_pages', pages)
+  FROM (SELECT GREATEST(LEAST(p_page_size, 100), 1) AS size) AS sized,
+    LATERAL (SELECT GREATEST(CEIL(p_total::numeric / size), 1)::int AS pages) AS counted,
+    LATERAL (SELECT LEAST(GREATEST(p_page, 1), pages) AS page) AS clamped
+$$;
+COMMENT ON FUNCTION public.offset_page(bigint, integer, integer) IS 'The rows to read and the reply without its data. A page past the end is the last page.';
+
 CREATE FUNCTION public.get_organization_members(
   p_org_id uuid,
   p_page integer DEFAULT 1,
@@ -353,9 +365,6 @@ RETURNS json
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_total    bigint;
-  v_pages    int;
-  v_members  json;
   v_pattern  text := public.search_pattern(p_search);
   v_manages  boolean := public.is_org_admin(p_org_id);
 BEGIN
@@ -364,10 +373,7 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
-  p_page      := GREATEST(p_page, 1);
-  p_page_size := GREATEST(LEAST(p_page_size, 100), 1);
-
-  WITH matching AS (
+  RETURN (WITH matching AS (
     SELECT pr.id, m.org_role
     FROM public.organization_members m
     JOIN public.profiles pr ON pr.id = m.user_id
@@ -380,15 +386,8 @@ BEGIN
         OR public.person_search_text(pr.first_name, pr.last_name, pr.email) ILIKE v_pattern
       )
   ),
-  counted AS (
-    SELECT
-      total,
-      total_pages,
-      LEAST(p_page, total_pages) AS page
-    FROM (
-      SELECT count(*) AS total, GREATEST(CEIL(count(*)::numeric / p_page_size), 1)::int AS total_pages
-      FROM matching
-    ) AS totals
+  offset_page AS (
+    SELECT * FROM public.offset_page((SELECT count(*) FROM matching), p_page, p_page_size)
   ),
   page_rows AS (
     SELECT
@@ -402,24 +401,13 @@ BEGIN
     FROM matching
     JOIN public.profiles pr ON pr.id = matching.id
     ORDER BY pr.email
-    LIMIT p_page_size
-    OFFSET (SELECT (page - 1)::bigint * p_page_size FROM counted)
+    LIMIT (SELECT page_size FROM offset_page)
+    OFFSET (SELECT row_offset FROM offset_page)
   )
-  SELECT
-    (SELECT COALESCE(json_agg(row_to_json(page_rows) ORDER BY page_rows.email), '[]'::json) FROM page_rows),
-    total,
-    total_pages,
-    page
-  INTO v_members, v_total, v_pages, p_page
-  FROM counted;
-
-  RETURN json_build_object(
-    'data',        v_members,
-    'total',       v_total,
-    'page',        p_page,
-    'page_size',   p_page_size,
-    'total_pages', v_pages
-  );
+  SELECT reply || jsonb_build_object(
+    'data', (SELECT COALESCE(jsonb_agg(to_jsonb(page_rows) ORDER BY page_rows.email), '[]'::jsonb) FROM page_rows)
+  )
+  FROM offset_page);
 END;
 $$;
 COMMENT ON FUNCTION public.get_organization_members(uuid, integer, integer, text) IS 'Only who manages the Organization sees its deactivated Members: their Membership comes back with them, so it can be removed before.';

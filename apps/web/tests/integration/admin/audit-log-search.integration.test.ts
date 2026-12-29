@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { publicIdOf } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
+import { createSignedInPerson, setProfile, type TestPerson } from "@/tests/utils/test-person";
 import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -45,11 +45,8 @@ describe.skipIf(!RUN)("search in the Audit Log (integration)", () => {
       createSignedInPerson(service, "audit-author"),
       createSignedInPerson(service, "audit-other"),
     ]);
-    await service.from("profiles").update({ app_role: "admin" }).eq("id", admin.id);
-    await service
-      .from("profiles")
-      .update({ first_name: `Zoé${TAG}` })
-      .eq("id", author.id);
+    await setProfile(service, admin.id, { app_role: "admin" });
+    await setProfile(service, author.id, { first_name: `Zoé${TAG}` });
     const rows = [
       { user_id: author.id, action: `${TAG}.opened`, entity_type: "door" },
       { user_id: other.id, action: `${TAG}.opened`, entity_type: `window${TAG}` },

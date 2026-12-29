@@ -6,7 +6,7 @@ import { publicIdOf } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { commitOnceSomeoneWaits, isHoldingItsLocks } from "@/tests/utils/run-sql";
 import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
-import { createSignedInPerson } from "@/tests/utils/test-person";
+import { createSignedInPerson, setProfile } from "@/tests/utils/test-person";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
@@ -37,11 +37,7 @@ describe.skipIf(!RUN)("deactivate_user / reactivate_user invariants (integration
     adminAId = signIn.user.id;
 
     ({ id: adminBId } = await createSignedInPerson(service, "c6-admin-b"));
-    const { error: promoteError } = await service
-      .from("profiles")
-      .update({ app_role: "admin" })
-      .eq("id", adminBId);
-    if (promoteError) throw new Error(`admin promotion failed: ${promoteError.message}`);
+    await setProfile(service, adminBId, { app_role: "admin" });
 
     ({
       id: standardCId,

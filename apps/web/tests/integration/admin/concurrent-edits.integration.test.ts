@@ -4,7 +4,7 @@ import { publicIdOf } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { commitOnceSomeoneWaits, isHoldingItsLocks } from "@/tests/utils/run-sql";
 import { serviceClient } from "@/tests/utils/suite-clients";
-import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
+import { createSignedInPerson, setProfile, type TestPerson } from "@/tests/utils/test-person";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
@@ -23,11 +23,7 @@ describe.skipIf(!RUN)("two admins edit the same thing (integration)", () => {
   async function createTestUser(label: string, appRole: "admin" | "standard"): Promise<TestPerson> {
     const user = await createSignedInPerson(service, `concurrent-${label}`);
     created.push(user);
-    const { error: roleError } = await service
-      .from("profiles")
-      .update({ app_role: appRole })
-      .eq("id", user.id);
-    if (roleError) throw new Error(`role fixture failed: ${roleError.message}`);
+    await setProfile(service, user.id, { app_role: appRole });
     return user;
   }
 

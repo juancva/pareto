@@ -243,7 +243,6 @@ BEGIN
       p.last_name  AS user_last_name,
       p.email      AS user_email,
       p.avatar_url AS user_avatar_url,
-      p.updated_at AS user_updated_at,
       m.action,
       m.entity_type,
       m.entity_id,

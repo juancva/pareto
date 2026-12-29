@@ -12,9 +12,6 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
   v_pattern  text := public.search_pattern(p_search);
-  v_total    bigint;
-  v_pages    int;
-  v_users    json;
 BEGIN
   PERFORM public.require_admin();
 
@@ -36,10 +33,7 @@ BEGIN
     p_sort_dir := 'desc';
   END IF;
 
-  p_page      := GREATEST(p_page, 1);
-  p_page_size := GREATEST(LEAST(p_page_size, 100), 1);
-
-  WITH matching AS (
+  RETURN (WITH matching AS (
     SELECT p.id
     FROM public.profiles p
     WHERE p.deleted_at IS NULL
@@ -55,15 +49,8 @@ BEGIN
         OR (p_status = 'deactivated' AND p.is_active = false)
       )
   ),
-  counted AS (
-    SELECT
-      total,
-      total_pages,
-      LEAST(p_page, total_pages) AS page
-    FROM (
-      SELECT count(*) AS total, GREATEST(CEIL(count(*)::numeric / p_page_size), 1)::int AS total_pages
-      FROM matching
-    ) AS totals
+  offset_page AS (
+    SELECT * FROM public.offset_page((SELECT count(*) FROM matching), p_page, p_page_size)
   ),
   page_rows AS (
     SELECT
@@ -114,27 +101,16 @@ BEGIN
         CASE p_sort_by WHEN 'is_active' THEN p.is_active END
       END DESC NULLS LAST,
       p.id
-    LIMIT p_page_size
-    OFFSET (SELECT (page - 1)::bigint * p_page_size FROM counted)
+    LIMIT (SELECT page_size FROM offset_page)
+    OFFSET (SELECT row_offset FROM offset_page)
   )
-  SELECT
-    (SELECT COALESCE(json_agg(row_to_json(page_rows)), '[]'::json) FROM page_rows),
-    total,
-    total_pages,
-    page
-  INTO v_users, v_total, v_pages, p_page
-  FROM counted;
-
-  RETURN json_build_object(
-    'data',        v_users,
-    'total',       v_total,
-    'page',        p_page,
-    'page_size',   p_page_size,
-    'total_pages', v_pages
-  );
+  SELECT reply || jsonb_build_object(
+    'data', (SELECT COALESCE(jsonb_agg(to_jsonb(page_rows)), '[]'::jsonb) FROM page_rows)
+  )
+  FROM offset_page);
 END;
 $$;
-COMMENT ON FUNCTION public.get_admin_users(integer, integer, text, text, text, text, text) IS 'SECURITY: last_sign_in_at is the only column of auth.users that may be returned; any other needs a security review. A page past the end returns the last page. updated_at is part of the address of the avatar, so a new photo is not read from a cache.';
+COMMENT ON FUNCTION public.get_admin_users(integer, integer, text, text, text, text, text) IS 'SECURITY: last_sign_in_at is the only column of auth.users that may be returned; any other needs a security review.';
 GRANT EXECUTE ON FUNCTION public.get_admin_users(integer, integer, text, text, text, text, text) TO authenticated;
 
 CREATE FUNCTION public.admin_update_user_profile(

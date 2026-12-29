@@ -5,7 +5,7 @@ import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { publicIdOf } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { runSqlLocally } from "@/tests/utils/run-sql";
-import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
+import { createSignedInPerson, setProfile, type TestPerson } from "@/tests/utils/test-person";
 import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -21,25 +21,20 @@ describe.skipIf(!RUN)("who finds a person by ID (integration)", () => {
   >;
   let targetPublicId: string;
 
-  const setProfile = async (name: keyof typeof people, values: Record<string, unknown>) => {
-    const { error } = await service.from("profiles").update(values).eq("id", people[name].id);
-    if (error) throw new Error(`profile fixture failed: ${error.message}`);
-  };
-
   beforeAll(async () => {
     for (const name of ["admin", "standard", "formerAdmin", "inactiveAdmin", "target"] as const) {
       people[name] = await createSignedInPerson(service, `find-${name.toLowerCase()}`);
     }
     for (const name of ["admin", "formerAdmin", "inactiveAdmin"] as const) {
-      await setProfile(name, { app_role: "admin" });
+      await setProfile(service, people[name].id, { app_role: "admin" });
     }
-    await setProfile("formerAdmin", { app_role: "standard" });
-    await setProfile("inactiveAdmin", {
+    await setProfile(service, people.formerAdmin.id, { app_role: "standard" });
+    await setProfile(service, people.inactiveAdmin.id, {
       is_active: false,
       deactivated_at: new Date().toISOString(),
     });
     targetPublicId = await publicIdOf(service, "profiles", people.target.id);
-    await setProfile("target", {
+    await setProfile(service, people.target.id, {
       first_name: "Ángela",
       last_name: `Find ${people.target.id.slice(0, 8)}`,
     });

@@ -68,7 +68,7 @@ Keep published error codes stable, and give a new business outcome a `snake_case
 { "data": [], "total": 142, "page": 2, "page_size": 20, "total_pages": 8 }
 ```
 
-`total` counts every row that matches the filters. `total_pages` is 1 when `total` is 0. A page past the end returns the last one, and `page` says which: count first, then clamp the offset, because a count taken from the returned rows is 0 there. Copy `get_admin_users`.
+`total` counts every row that matches the filters. `total_pages` is 1 when `total` is 0. A page past the end returns the last one, and `page` says which. Count the matching rows first and give the count to `public.offset_page()`, which returns the limit, the offset and this reply without `data`: a count taken from the returned rows is 0 past the end. Copy `get_admin_users`.
 
 **Cursor pages** (feeds): add `total_count` only if you accept the cost of counting.
 
@@ -111,7 +111,7 @@ API routes skip the redirect: each one answers 401 by itself, or is marked publi
 
 ### Redirects and logout
 
-- A signed-in person who opens `/login` goes to their destination. The proxy decides it with the token alone, so a guard that refuses a live session must send it to `/login` with a `reason`; without one the two redirects loop. When Auth or the profile cannot be read, the proxy lets the page through and the guard refuses it with an error and Retry, not with a login.
+- A signed-in person who opens `/login` goes to their destination. The proxy decides it with the token alone, so a guard that refuses a live session must send it to `/login` with a `reason`; without one the two redirects loop. When Auth or the profile cannot be read, the proxy lets the page through and the guard refuses it with an error and "Try again", not with a login.
 - An expired session keeps `return-url`; a deliberate logout does not, because on a shared device the path can reveal what the previous person was doing.
 - Logging out ends only the session of that browser: pass `{ scope: "local" }` to `signOut()`, whose default ends the sessions of the person on every device.
 - Recognize Supabase auth errors with `isAuthError()`, never with `"status" in err`, which matches any HTTP error.

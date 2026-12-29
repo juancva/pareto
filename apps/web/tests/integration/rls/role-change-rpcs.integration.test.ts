@@ -5,7 +5,7 @@ import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { commitOnceSomeoneWaits, isHoldingItsLocks, runSqlLocally } from "@/tests/utils/run-sql";
 import { changeAppRole, changeMemberRole, renameOrganization } from "@/tests/utils/versioned-edits";
 import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
-import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
+import { createSignedInPerson, setProfile, type TestPerson } from "@/tests/utils/test-person";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
@@ -18,11 +18,6 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
   let otherOwner: TestPerson;
   let orgId: string;
   let memberPublicId: string;
-
-  async function updateProfile(userId: string, values: Record<string, unknown>) {
-    const { error } = await admin.from("profiles").update(values).eq("id", userId);
-    if (error) throw new Error(`profile fixture update failed: ${error.message}`);
-  }
 
   const orgRole = (userId: string) => orgRoleOf(admin, orgId, userId);
 
@@ -67,9 +62,9 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
   );
 
   beforeEach(async () => {
-    await updateProfile(owner.id, { app_role: "admin", is_active: true, deactivated_at: null });
-    await updateProfile(member.id, { app_role: "standard" });
-    await updateProfile(otherOwner.id, { app_role: "standard" });
+    await setProfile(admin, owner.id, { app_role: "admin", is_active: true, deactivated_at: null });
+    await setProfile(admin, member.id, { app_role: "standard" });
+    await setProfile(admin, otherOwner.id, { app_role: "standard" });
     await setMembership(admin, orgId, owner.id, "owner");
     await setMembership(admin, orgId, member.id, "member");
     await setMembership(admin, orgId, otherOwner.id, "owner");
@@ -109,7 +104,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
   });
 
   it("changes nothing when the user already has the role", async () => {
-    await updateProfile(member.id, { app_role: "admin" });
+    await setProfile(admin, member.id, { app_role: "admin" });
     const before = await auditCount();
     const profile = () => admin.from("profiles").select("updated_at").eq("id", member.id);
     const { data } = await profile();
@@ -194,7 +189,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
   });
 
   it("rejects a deactivated org owner whose session is still valid", async () => {
-    await updateProfile(owner.id, {
+    await setProfile(admin, owner.id, {
       is_active: false,
       deactivated_at: new Date().toISOString(),
     });
@@ -242,10 +237,10 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
 
     it("never promotes an account left behind by a login that shares its address", async () => {
       const { email } = otherOwner;
-      await updateProfile(member.id, { email });
+      await setProfile(admin, member.id, { email });
       expect(promote(email)).toBe(otherOwner.id);
       expect(await appRole(member.id)).toBe("standard");
-      await updateProfile(member.id, { email: member.email });
+      await setProfile(admin, member.id, { email: member.email });
     });
 
     it("refuses an address that nobody confirmed", async () => {

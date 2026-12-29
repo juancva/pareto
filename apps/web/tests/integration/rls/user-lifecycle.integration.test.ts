@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { deleteTestColleagues, deleteTestUser } from "@/tests/utils/delete-test-user";
 import { ownOrganizationId, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
+import { createSignedInPerson, setProfile, type TestPerson } from "@/tests/utils/test-person";
 import { suiteAddress } from "../../utils/suite-address";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -28,11 +28,6 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
     const user = await createSignedInPerson(service, `lifecycle-${label}`);
     users.push(user);
     return user;
-  }
-
-  async function setProfile(user: TestPerson, values: Record<string, unknown>) {
-    const { error } = await service.from("profiles").update(values).eq("id", user.id);
-    if (error) throw new Error(`profile fixture failed: ${error.message}`);
   }
 
   beforeAll(async () => {
@@ -155,7 +150,10 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
         .upload(`${paused.id}/${name}`, new Blob(["x"], { type: "image/webp" }));
     expect((await upload("avatar.webp")).error).toBeNull();
 
-    await setProfile(paused, { is_active: false, deactivated_at: new Date().toISOString() });
+    await setProfile(service, paused.id, {
+      is_active: false,
+      deactivated_at: new Date().toISOString(),
+    });
 
     expect((await upload("another.webp")).error).not.toBeNull();
     await paused.client.storage.from("avatars").remove([`${paused.id}/avatar.webp`]);
@@ -222,7 +220,7 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
       owner = await createUser("owner");
       member = await createUser("member");
       admin = await createUser("admin");
-      await setProfile(admin, { app_role: "admin" });
+      await setProfile(service, admin.id, { app_role: "admin" });
       sharedOrgId = await ownOrganizationId(owner.client);
       await setMembership(service, sharedOrgId, member.id, "member");
     });
@@ -243,14 +241,14 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
       expect((await service.from("profiles").delete().eq("id", owner.id)).error).toMatchObject(
         refusal,
       );
-      await setProfile(owner, { is_active: true, deactivated_at: null });
-      await setProfile(member, { is_active: true, deactivated_at: null });
+      await setProfile(service, owner.id, { is_active: true, deactivated_at: null });
+      await setProfile(service, member.id, { is_active: true, deactivated_at: null });
     });
 
     it("demotes and deactivates the same owner at once without a deadlock", async () => {
       const colleague = await createUser("colleague");
       for (let round = 0; round < 15; round += 1) {
-        await setProfile(colleague, { is_active: true, deactivated_at: null });
+        await setProfile(service, colleague.id, { is_active: true, deactivated_at: null });
         await setMembership(service, sharedOrgId, colleague.id, "owner");
         const [demotion, deactivation] = await Promise.all([
           owner.client.rpc("update_member_role", {
@@ -272,8 +270,8 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
 
       for (let round = 0; round < 10; round += 1) {
         const back = { is_active: true, deactivated_at: null };
-        await setProfile(owner, back);
-        await setProfile(third, back);
+        await setProfile(service, owner.id, back);
+        await setProfile(service, third.id, back);
         const results = await Promise.all([deactivate(owner), deactivate(third)]);
         expect(results.map(({ error }) => error?.code ?? "left").sort()).toEqual([
           NEEDS_OWNER,

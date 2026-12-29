@@ -955,6 +955,14 @@ export type Database = {
         };
       };
       new_public_id: { Args: { p_type: string }; Returns: string };
+      offset_page: {
+        Args: { p_page: number; p_page_size: number; p_total: number };
+        Returns: {
+          page_size: number;
+          reply: Json;
+          row_offset: number;
+        }[];
+      };
       only_unlinks_deleted_users: {
         Args: { p_columns: string[]; p_new: Json; p_old: Json };
         Returns: boolean;
@@ -1008,7 +1016,12 @@ export type Database = {
       touch_user_activity: { Args: Record<PropertyKey, never>; Returns: undefined };
       update_app_setting: {
         Args: { p_expected_updated_at: string; p_key: string; p_value: Json };
-        Returns: undefined;
+        Returns: {
+          description: string;
+          key: string;
+          updated_at: string;
+          value: Json;
+        }[];
       };
       update_member_role: {
         Args: { p_expected_role: string; p_new_role: string; p_org_id: string; p_user_id: string };

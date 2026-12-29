@@ -93,6 +93,14 @@ describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
     ]);
   });
 
+  it("returns the saved setting as the next read shows it", async () => {
+    const { data: saved, error } = await saveSetting(admin, { p_value: "Globex" });
+    expect(error).toBeNull();
+    const { data: read } = await admin.rpc("get_app_settings").eq("key", SETTING_KEY);
+    expect(saved).toEqual([expect.objectContaining({ key: SETTING_KEY, value: "Globex" })]);
+    expect(saved).toEqual(read);
+  });
+
   it("changes nothing and leaves no row when the save is refused", async () => {
     const before = await versionOf(SETTING_KEY);
     const added = await rowsAddedBy(SETTING_KEY, async () => {

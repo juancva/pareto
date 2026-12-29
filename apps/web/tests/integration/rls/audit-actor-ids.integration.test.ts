@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { publicIdOf } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
+import { createSignedInPerson, setProfile, type TestPerson } from "@/tests/utils/test-person";
 import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -15,11 +15,6 @@ describe.skipIf(!RUN)("the audit history of one person, found by ID (integration
   const people = {} as Record<(typeof NAMES)[number], TestPerson>;
   const publicIds = {} as Record<(typeof NAMES)[number], string>;
   let returned: TestPerson;
-
-  const updateProfile = async (name: keyof typeof people, values: Record<string, unknown>) => {
-    const { error } = await service.from("profiles").update(values).eq("id", people[name].id);
-    if (error) throw new Error(`profile fixture failed: ${error.message}`);
-  };
 
   const record = async (user_id: string, entity_id: string) => {
     const { data, error } = await service
@@ -39,10 +34,10 @@ describe.skipIf(!RUN)("the audit history of one person, found by ID (integration
       publicIds[name] = await publicIdOf(service, "profiles", people[name].id);
     }
     for (const name of ["admin", "revoked", "inactive"] as const) {
-      await updateProfile(name, { app_role: "admin" });
+      await setProfile(service, people[name].id, { app_role: "admin" });
     }
-    await updateProfile("revoked", { app_role: "standard" });
-    await updateProfile("inactive", {
+    await setProfile(service, people.revoked.id, { app_role: "standard" });
+    await setProfile(service, people.inactive.id, {
       is_active: false,
       deactivated_at: new Date().toISOString(),
     });

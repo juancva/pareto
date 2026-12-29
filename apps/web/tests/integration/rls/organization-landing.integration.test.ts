@@ -12,7 +12,7 @@ import {
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { updateMyProfile } from "@/tests/utils/versioned-edits";
 import { commitOnceSomeoneWaits, isHoldingItsLocks } from "@/tests/utils/run-sql";
-import { createSignedInPerson } from "@/tests/utils/test-person";
+import { createSignedInPerson, setProfile } from "@/tests/utils/test-person";
 import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
@@ -26,7 +26,7 @@ describe.skipIf(!RUN)("the organization a person lands on (integration)", () => 
 
   beforeEach(async () => {
     const person = await createSignedInPerson(service, "landing");
-    await service.from("profiles").update({ first_name: "Ada" }).eq("id", person.id);
+    await setProfile(service, person.id, { first_name: "Ada" });
     client = person.client;
     userId = person.id;
     userIds.push(userId);

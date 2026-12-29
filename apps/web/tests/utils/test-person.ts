@@ -27,3 +27,12 @@ export async function createSignedInPerson(
   if (signedIn.error) throw new Error(`sign-in failed: ${signedIn.error.message}`);
   return { id: created.data.user.id, email, client };
 }
+
+export async function setProfile(
+  service: SupabaseClient,
+  id: string,
+  values: Record<string, unknown>,
+): Promise<void> {
+  const { error } = await service.from("profiles").update(values).eq("id", id);
+  if (error) throw new Error(`profile fixture failed: ${error.message}`);
+}
