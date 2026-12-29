@@ -11,6 +11,13 @@ interface AuthGuardResult {
   profile: UserProfile;
 }
 
+const REFUSED_BY_DATABASE = "42501";
+
+async function requireSession(supabase: Awaited<ReturnType<typeof createClient>>): Promise<void> {
+  const { data } = await supabase.auth.getClaims();
+  if (!data) redirect("/login");
+}
+
 function refuseWithoutProfile(cause: unknown, returnUrl?: string): never {
   const failure = failPage("auth/guards", cause);
   if (SESSION_ENDED.has(failure.code)) {
@@ -25,7 +32,10 @@ export const requireActiveUser = cache(async (returnUrl?: string): Promise<AuthG
 
   const result = await loadMyProfile(supabase);
 
-  if (!result.ok) refuseWithoutProfile(result.detail ?? result.reason, returnUrl);
+  if (!result.ok) {
+    if (result.detail?.code === REFUSED_BY_DATABASE) await requireSession(supabase);
+    refuseWithoutProfile(result.detail ?? result.reason, returnUrl);
+  }
 
   if (!result.profile.is_active) {
     redirect("/login?reason=deactivated");
