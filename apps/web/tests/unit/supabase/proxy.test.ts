@@ -3,6 +3,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { AuthRetryableFetchError } from "@supabase/supabase-js";
 
 const { mockGetClaims } = vi.hoisted(() => ({ mockGetClaims: vi.fn() }));
 
@@ -105,6 +106,15 @@ describe("updateSession", () => {
 
       expect(res.status).toBe(307);
       expect(res.headers.get("location")).toBe("http://localhost:3000/login?return-url=%2Fportal");
+    });
+
+    it("leaves the page to its guard when Auth is down and nobody can tell who asks", async () => {
+      mockGetClaims.mockResolvedValueOnce({
+        data: null,
+        error: new AuthRetryableFetchError("", 503),
+      });
+      const res = await updateSession(makeRequest("/portal"));
+      expect(res.headers.get("location")).toBeNull();
     });
 
     it("keeps the query of the requested page inside return-url only", async () => {
