@@ -87,7 +87,7 @@ describe("recordShownConsent", () => {
     },
   );
 
-  it.each(["3,2 maria@example.com", "<script>", "3".repeat(60)])(
+  it.each(["3,2 maria@example.test", "<script>", "3".repeat(60)])(
     "does not log the text %s, which did not come from the page",
     async (shownVersions) => {
       await record(shownVersions);

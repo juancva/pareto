@@ -31,5 +31,5 @@ export default function PasswordChangedEmail(brand: PasswordChangedEmailProps) {
 PasswordChangedEmail.PreviewProps = {
   appName: "Pareto",
   logoUrl: undefined,
-  supportEmail: "support@example.com",
+  supportEmail: "support@example.test",
 } satisfies PasswordChangedEmailProps;

@@ -17,12 +17,12 @@ function failureOf(data: unknown): unknown {
 
 describe("parseReply", () => {
   it("returns the reply when it has the shape we use", () => {
-    const reply = { email: "ana@example.com", role: "owner" };
+    const reply = { email: "ana@example.test", role: "owner" };
     expect(parseReply(member, reply, "get_member")).toEqual(reply);
   });
 
   it("does not tell the person that their own input was wrong", () => {
-    const failure = failureOf({ email: "ana@example.com", role: "king" });
+    const failure = failureOf({ email: "ana@example.test", role: "king" });
     expect(failure).toBeInstanceOf(AppError);
     expect(failure).toMatchObject({ code: "unexpected" });
   });

@@ -54,7 +54,7 @@ window.matchMedia = vi.fn().mockReturnValue({
 const user = (first_name: string) => ({
   ...RAW_ADMIN_USER,
   id: first_name,
-  email: `${first_name}@example.com`,
+  email: `${first_name}@example.test`,
   first_name,
   last_name: "Test",
 });
@@ -92,7 +92,7 @@ const searchFor = (value: string) => fireEvent.change(searchBox(), { target: { v
 
 const openMenuOf = async (name: string) =>
   fireEvent.keyDown(
-    await screen.findByRole("button", { name: `Actions for ${name}@example.com` }),
+    await screen.findByRole("button", { name: `Actions for ${name}@example.test` }),
     {
       key: "Enter",
     },
@@ -147,8 +147,8 @@ describe("AdminUsersTable", () => {
   it("searches from the first page, and never writes the text in the address", async () => {
     open("?page=2");
     await screen.findByText("Zoe Test");
-    searchFor("zoe@example.com");
-    await expectLastRequest({ p_search: "zoe@example.com", p_page: 1 });
+    searchFor("zoe@example.test");
+    await expectLastRequest({ p_search: "zoe@example.test", p_page: 1 });
     const searches = rpc.mock.calls.filter(([, args]) => args.p_search !== "");
     expect(searches).toHaveLength(1);
     expect(onUrlUpdate.mock.calls.map(([{ queryString }]) => queryString).join()).not.toContain(

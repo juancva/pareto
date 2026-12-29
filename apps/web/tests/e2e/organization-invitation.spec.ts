@@ -57,8 +57,8 @@ describe.skipIf(!RUN)("An invitation by email (E2E)", () => {
 
   beforeEach(async () => {
     organizationId = randomUUID();
-    owner = `owner-${organizationId}@example.com`;
-    guest = `guest-${organizationId}@example.com`;
+    owner = `owner-${organizationId}@example.test`;
+    guest = `guest-${organizationId}@example.test`;
     const { error } = await admin
       .from("organizations")
       .insert({ id: organizationId, name: "Acme" });

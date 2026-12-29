@@ -19,7 +19,7 @@ const ACCESS: Record<string, Access> = {
   "apps/web/lib/admin/server-actions.ts changeUserEmailAction": {
     validInput: {
       userId: "00000000-0000-4000-8000-000000000001",
-      newEmail: "new@example.com",
+      newEmail: "new@example.test",
       expectedUpdatedAt: "2026-01-01T00:00:00Z",
     },
   },

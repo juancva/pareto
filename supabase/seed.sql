@@ -4,7 +4,7 @@ VALUES
   ('00000000-0000-0000-0000-000000000002', 'Acme');
 
 INSERT INTO app_settings (key, value, description, value_type, is_public)
-VALUES ('support_email', '"support@example.com"'::jsonb, 'Support contact email', 'string', true);
+VALUES ('support_email', '"support@example.test"'::jsonb, 'Support contact email', 'string', true);
 
 SET session_replication_role = 'replica';
 
@@ -23,7 +23,7 @@ VALUES
   (
     '00000000-0000-0000-0000-000000000010',
     '00000000-0000-0000-0000-000000000000',
-    'admin@example.com',
+    'admin@example.test',
     extensions.crypt('Password123!', extensions.gen_salt('bf')),
     now(),
     '{"provider": "email", "providers": ["email"]}'::jsonb,
@@ -40,7 +40,7 @@ VALUES
   (
     '00000000-0000-0000-0000-000000000011',
     '00000000-0000-0000-0000-000000000000',
-    'owner@example.com',
+    'owner@example.test',
     extensions.crypt('Password123!', extensions.gen_salt('bf')),
     now(),
     '{"provider": "email", "providers": ["email"]}'::jsonb,
@@ -57,7 +57,7 @@ VALUES
   (
     '00000000-0000-0000-0000-000000000012',
     '00000000-0000-0000-0000-000000000000',
-    'member@example.com',
+    'member@example.test',
     extensions.crypt('Password123!', extensions.gen_salt('bf')),
     now(),
     '{"provider": "email", "providers": ["email"]}'::jsonb,
@@ -80,21 +80,21 @@ VALUES
   (
     '00000000-0000-0000-0000-000000000010',
     '00000000-0000-0000-0000-000000000010',
-    '{"sub": "00000000-0000-0000-0000-000000000010", "email": "admin@example.com"}'::jsonb,
+    '{"sub": "00000000-0000-0000-0000-000000000010", "email": "admin@example.test"}'::jsonb,
     'email', '00000000-0000-0000-0000-000000000010',
     now(), now(), now()
   ),
   (
     '00000000-0000-0000-0000-000000000011',
     '00000000-0000-0000-0000-000000000011',
-    '{"sub": "00000000-0000-0000-0000-000000000011", "email": "owner@example.com"}'::jsonb,
+    '{"sub": "00000000-0000-0000-0000-000000000011", "email": "owner@example.test"}'::jsonb,
     'email', '00000000-0000-0000-0000-000000000011',
     now(), now(), now()
   ),
   (
     '00000000-0000-0000-0000-000000000012',
     '00000000-0000-0000-0000-000000000012',
-    '{"sub": "00000000-0000-0000-0000-000000000012", "email": "member@example.com"}'::jsonb,
+    '{"sub": "00000000-0000-0000-0000-000000000012", "email": "member@example.test"}'::jsonb,
     'email', '00000000-0000-0000-0000-000000000012',
     now(), now(), now()
   );
@@ -105,15 +105,15 @@ INSERT INTO profiles (
 VALUES
   (
     '00000000-0000-0000-0000-000000000010',
-    'admin@example.com', 'Rachel', 'Peterson', 'admin'
+    'admin@example.test', 'Rachel', 'Peterson', 'admin'
   ),
   (
     '00000000-0000-0000-0000-000000000011',
-    'owner@example.com', 'Andrew', 'Philips', 'standard'
+    'owner@example.test', 'Andrew', 'Philips', 'standard'
   ),
   (
     '00000000-0000-0000-0000-000000000012',
-    'member@example.com', 'Maya', 'Scott', 'standard'
+    'member@example.test', 'Maya', 'Scott', 'standard'
   );
 
 INSERT INTO auth.users (
@@ -130,7 +130,7 @@ INSERT INTO auth.users (
 SELECT
   gen_random_uuid(),
   '00000000-0000-0000-0000-000000000000'::uuid,
-  'bulk-' || lpad(n::text, 5, '0') || '@example.com',
+  'bulk-' || lpad(n::text, 5, '0') || '@example.test',
   (SELECT extensions.crypt('Password123!', extensions.gen_salt('bf'))),
   now(),
   '{"provider": "email", "providers": ["email"]}'::jsonb,
@@ -158,7 +158,7 @@ SELECT
   u.raw_user_meta_data->>'last_name',
   CASE WHEN ROW_NUMBER() OVER (ORDER BY u.created_at, u.id) <= 100 THEN 'admin' ELSE 'standard' END
 FROM auth.users u
-WHERE u.email LIKE 'bulk-%@example.com';
+WHERE u.email LIKE 'bulk-%@example.test';
 
 INSERT INTO organization_members (organization_id, user_id, org_role)
 VALUES
@@ -176,13 +176,13 @@ SELECT
   p.id,
   'member'
 FROM profiles p
-WHERE p.email LIKE 'bulk-%@example.com';
+WHERE p.email LIKE 'bulk-%@example.test';
 
 INSERT INTO identity_private.logins (issuer_key, subject, user_id)
 SELECT 'supabase', u.id::text, p.id
 FROM auth.users u JOIN public.profiles p ON p.id = u.id
-WHERE u.email IN ('admin@example.com', 'owner@example.com', 'member@example.com')
-   OR u.email LIKE 'bulk-%@example.com';
+WHERE u.email IN ('admin@example.test', 'owner@example.test', 'member@example.test')
+   OR u.email LIKE 'bulk-%@example.test';
 
 SET session_replication_role = 'origin';
 

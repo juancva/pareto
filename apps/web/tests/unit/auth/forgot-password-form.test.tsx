@@ -28,19 +28,19 @@ describe("ForgotPasswordForm", () => {
 
   it("shows the same screen whether or not Supabase rejects the email", async () => {
     mockResetPasswordForEmail.mockResolvedValueOnce({ error: null });
-    const accepted = await screenAfterRequesting("someone@example.com");
+    const accepted = await screenAfterRequesting("someone@example.test");
 
     mockResetPasswordForEmail.mockResolvedValueOnce({
       error: new AuthApiError("User not found", 404, "user_not_found"),
     });
-    const rejected = await screenAfterRequesting("someone@example.com");
+    const rejected = await screenAfterRequesting("someone@example.test");
 
     expect(rejected).toBe(accepted);
   });
 
   it("never puts the typed email in the address of the login page", () => {
     render(<ForgotPasswordForm />);
-    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "maria@example.com" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "maria@example.test" } });
     expect(screen.getByRole("link", { name: "Login" })).toHaveAttribute("href", "/login");
   });
 
@@ -54,7 +54,7 @@ describe("ForgotPasswordForm", () => {
       mockResetPasswordForEmail.mockResolvedValueOnce({
         error: new AuthApiError("raw", status, code),
       });
-      const text = await screenAfterRequesting("someone@example.com");
+      const text = await screenAfterRequesting("someone@example.test");
 
       expect(text).not.toContain("raw");
       expect(reportError).toHaveBeenCalledWith(
@@ -71,7 +71,7 @@ describe("ForgotPasswordForm", () => {
   ])("says %s, which is the same for every email", async (_what, error, text) => {
     mockResetPasswordForEmail.mockResolvedValueOnce({ error });
     render(<ForgotPasswordForm />);
-    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "someone@example.com" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "someone@example.test" } });
     fireEvent.click(screen.getByRole("button", { name: "Send reset email" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(text);

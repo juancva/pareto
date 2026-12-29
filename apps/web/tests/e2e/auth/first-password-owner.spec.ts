@@ -24,7 +24,7 @@ describe.skipIf(!RUN)("Two sign-ups with one address (E2E)", () => {
   });
 
   it("opens the account only with the password of the person who proves the address", async () => {
-    const email = `first-password-${randomUUID()}@example.com`;
+    const email = `first-password-${randomUUID()}@example.test`;
     const signIn = (password: string) => newVisitor().auth.signInWithPassword({ email, password });
 
     const first = await newVisitor().auth.signUp({ email, password: FIRST_PASSWORD });

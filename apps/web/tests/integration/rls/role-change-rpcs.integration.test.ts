@@ -34,7 +34,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const { data, error } = await client.auth.signUp({
-      email: `role-${label}-${RUN_ID}@example.com`,
+      email: `role-${label}-${RUN_ID}@example.test`,
       password: PASSWORD,
     });
     if (error || !data.user || !data.session) {
@@ -164,7 +164,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
   });
 
   it("cancels the links and codes sent to a user before they became an admin", async () => {
-    const email = `role-other-owner-${RUN_ID}@example.com`;
+    const email = `role-other-owner-${RUN_ID}@example.test`;
     const newLink = async () => {
       const { data, error } = await admin.auth.admin.generateLink({ type: "recovery", email });
       if (error) throw new Error(`recovery link failed: ${error.message}`);
@@ -248,7 +248,7 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     };
 
     it("promotes one confirmed login, cancels its pending link and leaves an audit row", async () => {
-      const email = `role-member-${RUN_ID}@example.com`;
+      const email = `role-member-${RUN_ID}@example.test`;
       const link = await admin.auth.admin.generateLink({ type: "recovery", email });
       if (link.error) throw link.error;
       const before = await auditCount();
@@ -271,15 +271,15 @@ describe.skipIf(!RUN)("role-change RPCs (integration)", () => {
     });
 
     it("never promotes an account left behind by a login that shares its address", async () => {
-      const email = `role-other-owner-${RUN_ID}@example.com`;
+      const email = `role-other-owner-${RUN_ID}@example.test`;
       await updateProfile(member.userId, { email });
       expect(promote(email)).toBe(otherOwner.userId);
       expect(await appRole(member.userId)).toBe("standard");
-      await updateProfile(member.userId, { email: `role-member-${RUN_ID}@example.com` });
+      await updateProfile(member.userId, { email: `role-member-${RUN_ID}@example.test` });
     });
 
     it("refuses an address that nobody confirmed", async () => {
-      const email = `role-unconfirmed-${RUN_ID}@example.com`;
+      const email = `role-unconfirmed-${RUN_ID}@example.test`;
       const { data, error } = await admin.auth.admin.createUser({ email });
       if (error) throw error;
       expect(() => promote(email)).toThrow("query returned no rows");

@@ -73,7 +73,7 @@ function openTabWithDataOf(userId: string): QueryClient {
     </QueryProvider>,
   );
   act(() => auth.emit("INITIAL_SESSION", session(userId)));
-  client.setQueryData(["profile"], { email: `${userId}@example.com` });
+  client.setQueryData(["profile"], { email: `${userId}@example.test` });
   return client;
 }
 
@@ -221,7 +221,7 @@ describe("QueryProvider when the account changes", () => {
     act(() => auth.emit("TOKEN_REFRESHED", session("maria")));
     act(() => auth.emit("SIGNED_IN", session("maria")));
 
-    expect(client.getQueryData(["profile"])).toEqual({ email: "maria@example.com" });
+    expect(client.getQueryData(["profile"])).toEqual({ email: "maria@example.test" });
     expect(mockRefresh).not.toHaveBeenCalled();
     expect(mockReload).not.toHaveBeenCalled();
   });

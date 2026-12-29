@@ -25,7 +25,7 @@ describe.skipIf(!RUN)(
     let userId: string | undefined;
 
     beforeEach(() => {
-      email = `first-password-${randomUUID()}@example.com`;
+      email = `first-password-${randomUUID()}@example.test`;
       userId = undefined;
     });
 

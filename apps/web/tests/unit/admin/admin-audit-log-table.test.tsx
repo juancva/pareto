@@ -248,11 +248,11 @@ describe("AdminAuditLogTable search", () => {
     await renderFirstPage();
     fireEvent.click(next());
     await answerAll();
-    type("maria@example.com");
+    type("maria@example.test");
     await wait();
     await answerAll();
     expect(requests().at(-1)).toMatchObject({
-      p_search: "maria@example.com",
+      p_search: "maria@example.test",
       p_cursor: undefined,
     });
     expect(onUrlUpdate).not.toHaveBeenCalled();
@@ -361,7 +361,7 @@ describe("AdminAuditLogTable detail", () => {
       ...auditRow("page.one"),
       user_id: "ana",
       user_first_name,
-      user_email: "ana@example.com",
+      user_email: "ana@example.test",
     });
     answerWith(by("Ana"));
     await renderFirstPage();

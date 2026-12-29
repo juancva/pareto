@@ -3,14 +3,14 @@ import { getInitials } from "../src/index";
 
 it.each([
   ["Juan", "Doe", undefined, "JD"],
-  ["ana", "bolivar", "x@example.com", "AB"],
+  ["ana", "bolivar", "x@example.test", "AB"],
   ["A", "Diaz", undefined, "AD"],
   ["Carlos", undefined, undefined, "CA"],
   ["Z", undefined, undefined, "Z"],
   [undefined, "Smith", undefined, "SM"],
   [undefined, "X", undefined, "X"],
   ["   ", "Rivera", undefined, "RI"],
-  ["   ", "   ", "test@example.com", "T"],
+  ["   ", "   ", "test@example.test", "T"],
   [undefined, undefined, undefined, "U"],
   ["", "   ", "", "U"],
 ])("shows %j %j %j as %s", (firstName, lastName, email, initials) => {

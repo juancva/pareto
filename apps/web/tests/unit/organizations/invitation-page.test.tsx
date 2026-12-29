@@ -11,10 +11,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ rpc }) })
 vi.mock("@/lib/logging", () => ({ logError }));
 vi.mock("@/lib/auth/logout", () => ({ performLogout: vi.fn() }));
 vi.mock("@/lib/auth/guards", () => ({
-  requireActiveUser: async () => ({ profile: { ...RAW_PROFILE, email: "guest@example.com" } }),
-}));
-vi.mock("@/lib/get-query-client", () => ({
-  getQueryClient: () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  requireActiveUser: async () => ({ profile: { ...RAW_PROFILE, email: "guest@example.test" } }),
 }));
 vi.mock("@/components/auth/auth-split-layout", () => ({
   AuthSplitLayout: ({ children }: { children: ReactNode }) => children,
@@ -30,7 +27,7 @@ const open = async () => {
 beforeEach(() => vi.clearAllMocks());
 
 it("shows the invitation before the browser has read anything", async () => {
-  const data = { organization_name: "Acme", org_role: "member", invited_by: "ada@example.com" };
+  const data = { organization_name: "Acme", org_role: "member", invited_by: "ada@example.test" };
   rpc.mockResolvedValue({ data, error: null });
   await open();
   expect(screen.getByRole("heading", { name: "Join Acme" })).toBeInTheDocument();
@@ -43,7 +40,7 @@ it("explains a refusal instead of failing", async () => {
   expect(
     screen.getByRole("heading", { name: "This invitation is for another address" }),
   ).toBeInTheDocument();
-  expect(screen.getByText(/signed in as guest@example.com/)).toBeInTheDocument();
+  expect(screen.getByText(/signed in as guest@example.test/)).toBeInTheDocument();
   expect(logError).not.toHaveBeenCalled();
 });
 

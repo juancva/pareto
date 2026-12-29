@@ -33,7 +33,7 @@ function makeRedirectThrow() {
 const ADMIN_PROFILE = {
   ...RAW_PROFILE,
   id: "admin-456",
-  email: "admin@example.com",
+  email: "admin@example.test",
   app_role: "admin" as const,
 };
 

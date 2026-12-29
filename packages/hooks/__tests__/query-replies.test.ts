@@ -20,7 +20,7 @@ const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } 
 const RAW_USER = {
   id: "user-111",
   public_id: "user_7YWHMfk9JZe1LMQ5",
-  email: "elena.reyes@example.com",
+  email: "elena.reyes@example.test",
   first_name: "Elena",
   last_name: null,
   avatar_url: "elena.webp",
@@ -40,7 +40,7 @@ const RAW_LOG = {
   user_public_id: "user_7YWHMfk9JZe1LMQ5",
   user_first_name: "Carlos",
   user_last_name: "Mendez",
-  user_email: "carlos.mendez@example.com",
+  user_email: "carlos.mendez@example.test",
   user_avatar_url: null,
   user_updated_at: null,
   action: "user.role_changed",
@@ -62,7 +62,7 @@ const RAW_PAGE = {
 
 const RAW_PROFILE = {
   id: "user-abc",
-  email: "maria.garcia@example.com",
+  email: "maria.garcia@example.test",
   first_name: "Maria",
   last_name: null,
   avatar_url: "maria.webp",
@@ -127,7 +127,7 @@ describe("what a screen gets from a reply of the database", () => {
         {
           id: "user-111",
           publicId: "user_7YWHMfk9JZe1LMQ5",
-          email: "elena.reyes@example.com",
+          email: "elena.reyes@example.test",
           firstName: "Elena",
           lastName: null,
           avatarUrl: "https://cdn/avatars/elena.webp?v=2025-02-02",
@@ -164,7 +164,7 @@ describe("what a screen gets from a reply of the database", () => {
           userPublicId: "user_7YWHMfk9JZe1LMQ5",
           userFirstName: "Carlos",
           userLastName: "Mendez",
-          userEmail: "carlos.mendez@example.com",
+          userEmail: "carlos.mendez@example.test",
           userAvatarUrl: null,
           action: "user.role_changed",
           entityType: "user",
@@ -215,7 +215,7 @@ describe("what a screen gets from a reply of the database", () => {
   it("the profile, or none for a person without one", async () => {
     expect(await profileFrom(RAW_PROFILE)).toEqual({
       id: "user-abc",
-      email: "maria.garcia@example.com",
+      email: "maria.garcia@example.test",
       firstName: "Maria",
       lastName: null,
       avatarUrl: "https://cdn/avatars/maria.webp?v=2025-03-01",

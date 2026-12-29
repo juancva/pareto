@@ -20,7 +20,7 @@ describe.skipIf(!RUN)("the tries and the number of sign-up codes (integration)",
   let userId: string | undefined;
 
   beforeEach(() => {
-    email = `sign-up-code-${randomUUID()}@example.com`;
+    email = `sign-up-code-${randomUUID()}@example.test`;
     userId = undefined;
   });
   afterEach(() => deleteTestUser(service, userId));

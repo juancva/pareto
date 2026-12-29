@@ -12,7 +12,7 @@ import {
 } from "../src/index";
 
 const PASSWORD = "Secure1Pass";
-const EMAIL = "maria.garcia@example.com";
+const EMAIL = "maria.garcia@example.test";
 const PASSWORD_OF_72 = `Aa1${"x".repeat(69)}`;
 const UNMET = "Password does not meet all requirements";
 
@@ -32,7 +32,7 @@ describe("emailSchema", () => {
 
   it("asks for an email, and for one of 254 characters or fewer", () => {
     expect(refusals(emailSchema, "")[0]).toBe("Email is required");
-    expect(refusals(emailSchema, `${"a".repeat(243)}@example.com`)).toContain(
+    expect(refusals(emailSchema, `${"a".repeat(243)}@example.test`)).toContain(
       "Email must be 254 characters or fewer",
     );
   });

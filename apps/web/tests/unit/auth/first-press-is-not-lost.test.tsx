@@ -23,10 +23,10 @@ import { SignUpForm } from "@/components/auth/sign-up-form";
 
 describe("the first press on what is under an untouched form", () => {
   it.each([
-    ["Sign up", <LoginForm supportEmail="help@example.com" key="login" shownVersions={null} />],
+    ["Sign up", <LoginForm supportEmail="help@example.test" key="login" shownVersions={null} />],
     [
       "Forgot your password?",
-      <LoginForm supportEmail="help@example.com" key="login" shownVersions={null} />,
+      <LoginForm supportEmail="help@example.test" key="login" shownVersions={null} />,
     ],
     ["Login", <SignUpForm key="sign-up" shownVersions={null} />],
     ["Login", <ForgotPasswordForm key="forgot" />],
@@ -48,15 +48,15 @@ describe("the first press on what is under an untouched form", () => {
     expect(screen.getByLabelText("Email")).toHaveFocus();
   });
 
-  const ada = { id: "ada", email: "ada@example.com", firstName: "Ada", lastName: "Lee" };
+  const ada = { id: "ada", email: "ada@example.test", firstName: "Ada", lastName: "Lee" };
   it.each([
     [
       "New email address",
-      <ChangeEmailDialog key="email" currentEmail="ada@example.com" open onOpenChange={vi.fn()} />,
+      <ChangeEmailDialog key="email" currentEmail="ada@example.test" open onOpenChange={vi.fn()} />,
     ],
     [
       "Current password",
-      <ChangePasswordDialog key="password" email="ada@example.com" open onOpenChange={vi.fn()} />,
+      <ChangePasswordDialog key="password" email="ada@example.test" open onOpenChange={vi.fn()} />,
     ],
     [
       "First name",

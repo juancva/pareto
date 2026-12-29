@@ -29,11 +29,11 @@ import { reportError } from "@/lib/observability";
 
 function openLogin(search = "") {
   address.search = search;
-  render(<LoginForm supportEmail="help@example.com" shownVersions={null} />);
+  render(<LoginForm supportEmail="help@example.test" shownVersions={null} />);
 }
 
 function logIn() {
-  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "maria@example.com" } });
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "maria@example.test" } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "Str0ngPass!" } });
   fireEvent.click(screen.getByRole("button", { name: "Login" }));
 }
@@ -79,7 +79,7 @@ describe("an accepted login", () => {
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledExactlyOnceWith(destination));
     expect(mockSignIn).toHaveBeenCalledExactlyOnceWith({
-      email: "maria@example.com",
+      email: "maria@example.test",
       password: "Str0ngPass!",
       options: { captchaToken: undefined },
     });

@@ -36,7 +36,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useProfile: profileQuery,
 }));
 const loaded = (email: string) => ({ data: { email }, isPending: false, error: null });
-beforeEach(() => profileQuery.mockReturnValue(loaded("user@example.com")));
+beforeEach(() => profileQuery.mockReturnValue(loaded("user@example.test")));
 
 import { AccountTabs } from "@/components/account/account-tabs";
 
@@ -76,10 +76,10 @@ describe("the security tab", () => {
   it("shows the new address when the email changes in another tab", () => {
     const tabs = <AccountTabs activeTab="security" basePath="/portal/account" />;
     const { rerender } = render(tabs);
-    expect(screen.getByText("user@example.com")).toBeInTheDocument();
-    profileQuery.mockReturnValue(loaded("new@example.com"));
+    expect(screen.getByText("user@example.test")).toBeInTheDocument();
+    profileQuery.mockReturnValue(loaded("new@example.test"));
     rerender(<AccountTabs activeTab="security" basePath="/portal/account" />);
-    expect(screen.getByText("new@example.com")).toBeInTheDocument();
+    expect(screen.getByText("new@example.test")).toBeInTheDocument();
   });
 
   it("offers a retry when the profile cannot be read", () => {

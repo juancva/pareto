@@ -98,7 +98,7 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
       .from("email_logs")
       .insert({
         user_id: leaving.id,
-        to_email: "leaving@example.com",
+        to_email: "leaving@example.test",
         subject: "Hi",
         template: "lifecycle",
       })

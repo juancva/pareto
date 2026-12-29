@@ -19,8 +19,8 @@ const newClient = (key: string | undefined) =>
 describe.skipIf(!RUN)("profile email follows auth.users (integration)", () => {
   let service: SupabaseClient;
   let userId: string;
-  const oldEmail = `email-sync-old-${RUN_ID}@example.com`;
-  const newEmail = `email-sync-new-${RUN_ID}@example.com`;
+  const oldEmail = `email-sync-old-${RUN_ID}@example.test`;
+  const newEmail = `email-sync-new-${RUN_ID}@example.test`;
 
   const setPassword = async () => {
     const { error } = await service.auth.admin.updateUserById(userId, { password: PASSWORD });
@@ -159,7 +159,7 @@ describe.skipIf(!RUN)("profile email follows auth.users (integration)", () => {
   });
 
   it("cancels an email change the user had asked for, also when its code is typed", async () => {
-    const requested = `email-sync-requested-${RUN_ID}@example.com`;
+    const requested = `email-sync-requested-${RUN_ID}@example.test`;
     const { data, error: linkError } = await service.auth.admin.generateLink({
       type: "email_change_new",
       email: newEmail,
@@ -190,7 +190,7 @@ describe.skipIf(!RUN)("profile email follows auth.users (integration)", () => {
 
     const { error } = await client
       .from("profiles")
-      .update({ email: `forged-${RUN_ID}@example.com` })
+      .update({ email: `forged-${RUN_ID}@example.test` })
       .eq("id", userId);
     expect(error?.code).toBe("42501");
     expect(await profileEmail()).toBe(newEmail);

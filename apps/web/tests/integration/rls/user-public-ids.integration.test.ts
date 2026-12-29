@@ -118,7 +118,7 @@ describe.skipIf(!RUN)("who finds a person by ID (integration)", () => {
   });
 
   it("gives another ID to a new account with the address of an erased one", async () => {
-    const email = `again-${randomUUID()}@example.com`;
+    const email = `again-${randomUUID()}@example.test`;
     const given: string[] = [];
     for (let account = 0; account < 2; account += 1) {
       const { data } = await service.auth.admin.createUser({ email, email_confirm: true });
@@ -134,7 +134,7 @@ describe.skipIf(!RUN)("who finds a person by ID (integration)", () => {
     const created = await Promise.all(
       Array.from({ length: 8 }, () =>
         service.auth.admin.createUser({
-          email: `crowd-${randomUUID()}@example.com`,
+          email: `crowd-${randomUUID()}@example.test`,
           email_confirm: true,
         }),
       ),

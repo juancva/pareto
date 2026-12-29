@@ -34,5 +34,5 @@ ReauthenticationEmail.PreviewProps = {
   appName: "Pareto",
   code: "123456",
   logoUrl: undefined,
-  supportEmail: "support@example.com",
+  supportEmail: "support@example.test",
 } satisfies ReauthenticationEmailProps;

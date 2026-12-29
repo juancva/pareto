@@ -16,7 +16,7 @@ it.skipIf(!RUN)("the session of a person carries their app role (integration)", 
   const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY);
   const person = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
   const { data, error } = await person.auth.signUp({
-    email: `role-claim-${randomUUID()}@example.com`,
+    email: `role-claim-${randomUUID()}@example.test`,
     password: "Password123!",
   });
   if (error || !data.user) throw new Error(`signUp failed: ${error?.message}`);

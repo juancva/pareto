@@ -40,7 +40,7 @@ describe.skipIf(!RUN)("Password recovery E2E", () => {
   it(
     "resets password via real recovery email, shows success and tells the person by email",
     async () => {
-      const email = `recovery-e2e-${RUN_ID}@example.com`;
+      const email = `recovery-e2e-${RUN_ID}@example.test`;
       const createRes = await adminClient.auth.admin.createUser({
         email,
         password: FIXTURE_PASSWORD,

@@ -61,7 +61,7 @@ describe.skipIf(!RUN)("who may manage which Org Role (integration)", () => {
   const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY);
   const clients = new Map<Person, SupabaseClient>();
   const ids = new Map<Person, string>();
-  const guestEmail = `guest-${randomUUID()}@example.com`;
+  const guestEmail = `guest-${randomUUID()}@example.test`;
   let organizationId: string;
 
   function clientOf(caller: Caller) {

@@ -19,7 +19,7 @@ function Uploader({ savedUrl }: { savedUrl: string | null }) {
       savedUrl={savedUrl}
       firstName="Ada"
       lastName="Lovelace"
-      email="ada@example.com"
+      email="ada@example.test"
     />
   );
 }

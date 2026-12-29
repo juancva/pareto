@@ -57,7 +57,7 @@ export default function EmailChangeEmail({ actionUrl, newEmail, ...brand }: Emai
 EmailChangeEmail.PreviewProps = {
   appName: "Pareto",
   actionUrl: "https://example.com/confirm?token_hash=abc123&type=email_change",
-  newEmail: "newemail@example.com",
+  newEmail: "newemail@example.test",
   logoUrl: undefined,
-  supportEmail: "support@example.com",
+  supportEmail: "support@example.test",
 } satisfies EmailChangeEmailProps;

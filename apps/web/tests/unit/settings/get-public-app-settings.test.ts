@@ -53,7 +53,7 @@ const SAVED = [
 ];
 const DEFAULTS = {
   appName: FALLBACK_APP_NAME,
-  supportEmail: "support@example.com",
+  supportEmail: "support@example.test",
   magicLinkEnabled: true,
 };
 const TIMEOUT = { data: null, error: { message: "timeout", code: "57014" } };

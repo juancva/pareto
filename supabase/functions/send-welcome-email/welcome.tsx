@@ -41,7 +41,7 @@ export default function WelcomeEmail({ dashboardUrl, ...brand }: WelcomeEmailPro
 WelcomeEmail.PreviewProps = {
   appName: "Pareto",
   dashboardUrl: "https://example.com",
-  supportEmail: "support@example.com",
+  supportEmail: "support@example.test",
   logoUrl: undefined,
   postalAddress: "123 Main St, San Francisco, CA 94105",
 } satisfies WelcomeEmailProps;

@@ -12,6 +12,14 @@ Use `pnpm dev:start`, not `pnpm dev`. The first one starts Supabase, writes `app
 
 What to install, test users and local services: [local-setup.md](operations-sop/local-setup.md).
 
+## Security setup
+
+Run `bash scripts/setup-security.sh` with the owner after connecting GitHub, including after a transfer or plan change. The creator offers it interactively. Review inherited controls and current plan entitlements first. Decline any change you cannot verify. A failed rules lookup can mean missing access.
+
+- Local only or private Free: run tests locally. With Docker running, use `bash scripts/security-scans.sh gitleaks` for staged files and `bash scripts/security-scans.sh semgrep` for the directory. The optional pre-commit check applies to this clone after installation. Disable it with `git config --local pareto.gitleaks false`. Local hooks can be skipped.
+- On GitHub, prefer available native controls. For missing coverage, the optional Web CI checks run in the static job. Semgrep Community downloads registry rules. Gitleaks examines incoming commits after push. Run Web CI manually once for the full history. Review alerts and rotate exposed credentials.
+- Verify Actions billing and a real run before requiring checks on main. Check the PR results against effective rules, including inherited rules. Keep one runner provider until comparable runs show a benefit in wait time and cost. A paid plan, an external app or a provider change needs the owner's separate approval.
+
 ## Decide before you build
 
 | Question                                      | Default                    | Cost of changing later                                                                                                              |
@@ -132,7 +140,7 @@ inactivity_timeout = "30m"
 
 Once you are the [first admin](operations-sop/first-deploy-checklist.md#first-admin), write in `/admin/settings` of the hosted project the app name, which starts as "Pareto", and both legal pages, which start empty. In the Supabase dashboard upload your logo to the `app-assets` bucket as `branding/email-logo.png`: without it the emails show a broken image.
 
-The support email and the postal address have no screen. Write them in the SQL editor of the hosted project. Until you do, the login page tells a blocked person to write to `support@example.com`, and the emails name no contact or address.
+The support email and the postal address have no screen. Write them in the SQL editor of the hosted project. Until you do, the login page tells a blocked person to write to `support@example.test`, and the emails name no contact or address.
 
 ```sql
 insert into public.app_settings (key, value, is_public)

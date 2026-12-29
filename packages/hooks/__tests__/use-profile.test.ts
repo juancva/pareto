@@ -11,7 +11,7 @@ import { useProfile, useUpdateProfile, useUpdateTheme } from "../src/index";
 
 const RAW_PROFILE = {
   id: "user-abc",
-  email: "maria.garcia@example.com",
+  email: "maria.garcia@example.test",
   first_name: "Maria",
   last_name: "Garcia",
   avatar_url: null,

@@ -97,7 +97,7 @@ beforeEach(() => {
     error: null,
   }));
   mockProfileSelect.mockResolvedValue({
-    data: { id: STANDARD_TARGET, app_role: "standard", email: "old@example.com" },
+    data: { id: STANDARD_TARGET, app_role: "standard", email: "old@example.test" },
     error: null,
   });
   mockGenerateLink.mockResolvedValue({
@@ -112,7 +112,7 @@ beforeEach(() => {
   });
   mockUpdateUserById.mockResolvedValue({ data: { user: { id: SUPABASE_SUBJECT } }, error: null });
   mockGetUserById.mockResolvedValue({
-    data: { user: { id: SUPABASE_SUBJECT, email: "old@example.com" } },
+    data: { user: { id: SUPABASE_SUBJECT, email: "old@example.test" } },
     error: null,
   });
   mockResetPasswordForEmail.mockResolvedValue({ data: {}, error: null });
@@ -229,14 +229,14 @@ describe("generateRecoveryLinkAction", () => {
       expect(res).toEqual({
         data: {
           actionLink: "https://example.test/confirm?token_hash=hash%2Babc&type=recovery",
-          email: "old@example.com",
+          email: "old@example.test",
         },
         error: null,
       });
       expect(mockProfileSelect).toHaveBeenCalledWith("id", STANDARD_TARGET);
       expect(mockGenerateLink).toHaveBeenCalledWith({
         type: "recovery",
-        email: "old@example.com",
+        email: "old@example.test",
       });
       expect(mockLogAudit).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -319,8 +319,8 @@ describe("sendPasswordResetEmailAction", () => {
     it("sends reset email and writes audit row with server-resolved entityId", async () => {
       const res = await sendPasswordResetEmailAction({ userId: STANDARD_TARGET });
 
-      expect(res).toEqual({ data: { email: "old@example.com" }, error: null });
-      expect(mockResetPasswordForEmail).toHaveBeenCalledWith("old@example.com", {
+      expect(res).toEqual({ data: { email: "old@example.test" }, error: null });
+      expect(mockResetPasswordForEmail).toHaveBeenCalledWith("old@example.test", {
         redirectTo: "https://example.test/update-password",
       });
       expect(mockLogAudit).toHaveBeenCalledWith(
@@ -369,7 +369,7 @@ describe("changeUserEmailAction", () => {
     mockRpc.mockResolvedValueOnce({ data, error: null });
     const result = await changeUserEmailAction({
       userId: STANDARD_TARGET,
-      newEmail: "new@example.com",
+      newEmail: "new@example.test",
       expectedUpdatedAt: LOADED_VERSION,
     });
     expect(result.error).toBeTruthy();
@@ -387,12 +387,12 @@ describe("changeUserEmailAction", () => {
 
   it("refuses a login that does not match the resolved subject", async () => {
     mockGetUserById.mockResolvedValueOnce({
-      data: { user: { id: STANDARD_TARGET, email: "other@example.com" } },
+      data: { user: { id: STANDARD_TARGET, email: "other@example.test" } },
       error: null,
     });
     const result = await changeUserEmailAction({
       userId: STANDARD_TARGET,
-      newEmail: "new@example.com",
+      newEmail: "new@example.test",
       expectedUpdatedAt: LOADED_VERSION,
     });
     expect(result.error).toBeTruthy();
@@ -405,7 +405,7 @@ describe("changeUserEmailAction", () => {
 
       const res = await changeUserEmailAction({
         userId: STANDARD_TARGET,
-        newEmail: "new@example.com",
+        newEmail: "new@example.test",
         expectedUpdatedAt: LOADED_VERSION,
       });
 
@@ -424,7 +424,7 @@ describe("changeUserEmailAction", () => {
 
       const res = await changeUserEmailAction({
         userId: ADMIN_TARGET,
-        newEmail: "new@example.com",
+        newEmail: "new@example.test",
         expectedUpdatedAt: LOADED_VERSION,
       });
 
@@ -444,7 +444,7 @@ describe("changeUserEmailAction", () => {
 
       const res = await changeUserEmailAction({
         userId: STANDARD_TARGET,
-        newEmail: "new@example.com",
+        newEmail: "new@example.test",
         expectedUpdatedAt: LOADED_VERSION,
       });
 
@@ -464,7 +464,7 @@ describe("changeUserEmailAction", () => {
     const change = (expectedUpdatedAt: unknown) =>
       changeUserEmailAction({
         userId: STANDARD_TARGET,
-        newEmail: "new@example.com",
+        newEmail: "new@example.test",
         expectedUpdatedAt,
       });
 
@@ -498,7 +498,7 @@ describe("changeUserEmailAction", () => {
       );
       const res = await changeUserEmailAction({
         userId: STANDARD_TARGET,
-        newEmail: "new@example.com",
+        newEmail: "new@example.test",
         expectedUpdatedAt: LOADED_VERSION,
       });
 
@@ -521,13 +521,13 @@ describe("changeUserEmailAction", () => {
     it("calls updateUserById and writes the audit row with new_email", async () => {
       const res = await changeUserEmailAction({
         userId: STANDARD_TARGET,
-        newEmail: "new@example.com",
+        newEmail: "new@example.test",
         expectedUpdatedAt: LOADED_VERSION,
       });
 
       expect(res).toEqual({ data: { oldAccessRemoved: true }, error: null });
       expect(mockUpdateUserById).toHaveBeenCalledWith(SUPABASE_SUBJECT, {
-        email: "new@example.com",
+        email: "new@example.test",
       });
       expect(mockLogAudit).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -535,8 +535,8 @@ describe("changeUserEmailAction", () => {
           action: "user.email_changed_by_admin",
           entityType: "user",
           entityId: STANDARD_TARGET,
-          beforeData: { email: "old@example.com" },
-          afterData: { email: "new@example.com" },
+          beforeData: { email: "old@example.test" },
+          afterData: { email: "new@example.test" },
         }),
       );
     });
@@ -551,7 +551,7 @@ describe("changeUserEmailAction", () => {
 
       const res = await changeUserEmailAction({
         userId: STANDARD_TARGET,
-        newEmail: "taken@example.com",
+        newEmail: "taken@example.test",
         expectedUpdatedAt: LOADED_VERSION,
       });
 
@@ -566,7 +566,7 @@ describe("changeUserEmailAction", () => {
       });
       const res = await changeUserEmailAction({
         userId: STANDARD_TARGET,
-        newEmail: "free@example.com",
+        newEmail: "free@example.test",
         expectedUpdatedAt: LOADED_VERSION,
       });
       expect(res.error?.code).toBe("unavailable");
@@ -580,7 +580,7 @@ describe("changeUserEmailAction", () => {
 
       const res = await changeUserEmailAction({
         userId: STANDARD_TARGET,
-        newEmail: "new@example.com",
+        newEmail: "new@example.test",
         expectedUpdatedAt: LOADED_VERSION,
       });
 
@@ -595,7 +595,7 @@ describe("changeUserEmailAction", () => {
 
       const res = await changeUserEmailAction({
         userId: STANDARD_TARGET,
-        newEmail: "weird@example.com",
+        newEmail: "weird@example.test",
         expectedUpdatedAt: LOADED_VERSION,
       });
 
@@ -610,7 +610,7 @@ describe("changeUserEmailAction", () => {
 
       const res = await changeUserEmailAction({
         userId: STANDARD_TARGET,
-        newEmail: "new@example.com",
+        newEmail: "new@example.test",
         expectedUpdatedAt: LOADED_VERSION,
       });
 
@@ -643,13 +643,13 @@ it.each([
   ["changeUserEmailAction", changeUserEmailAction, "admin-users.change-email"],
 ])("%s refuses the admin's own account and records it", async (_name, action, attempted) => {
   mockProfileSelect.mockResolvedValue({
-    data: { id: ADMIN_ACTOR, app_role: "admin", email: "self-admin@example.com" },
+    data: { id: ADMIN_ACTOR, app_role: "admin", email: "self-admin@example.test" },
     error: null,
   });
 
   const res = await action({
     userId: ADMIN_ACTOR,
-    newEmail: "self-new@example.com",
+    newEmail: "self-new@example.test",
     expectedUpdatedAt: LOADED_VERSION,
   });
 

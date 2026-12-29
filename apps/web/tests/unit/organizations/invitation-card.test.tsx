@@ -25,7 +25,7 @@ import { RAW_PROFILE } from "../../utils/raw-profile";
 
 const PUBLIC_ID = "org_7YWHMfk9JZe1LMQ5";
 const openInvitation = (organization_name = "Acme") => ({
-  data: { organization_name, org_role: "admin", invited_by: "ada@example.com" },
+  data: { organization_name, org_role: "admin", invited_by: "ada@example.test" },
   error: null,
 });
 const refusedWith = (code: string) => ({ data: null, error: { code, message: "x" } });
@@ -33,7 +33,7 @@ const CLOSED = refusedWith("INV01");
 const FOR_ANOTHER = refusedWith("INV02");
 
 const server = {
-  email: "guest@example.com",
+  email: "guest@example.test",
   invitation: async (): Promise<unknown> => openInvitation(),
   answer: async (): Promise<unknown> => ({ data: PUBLIC_ID, error: null }),
 };
@@ -75,7 +75,7 @@ const cookieWritten = vi.spyOn(document, "cookie", "set");
 describe("InvitationCard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    server.email = "guest@example.com";
+    server.email = "guest@example.test";
     server.invitation = async () => openInvitation();
     server.answer = async () => ({ data: PUBLIC_ID, error: null });
     rpc.mockImplementation(async (name: string) => {
@@ -89,7 +89,7 @@ describe("InvitationCard", () => {
   it("says who invites, to what and with which role, and opens the organization on accept", async () => {
     await openCard();
     expect(screen.getByRole("heading", { name: "Join Acme" })).toBeInTheDocument();
-    expect(screen.getByText(/ada@example.com invited you to be an admin/)).toBeInTheDocument();
+    expect(screen.getByText(/ada@example.test invited you to be an admin/)).toBeInTheDocument();
 
     press("Accept invitation");
     await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith("/portal"));
@@ -211,11 +211,11 @@ describe("InvitationCard", () => {
 
   it("shows the new email of the person together with the decision about it", async () => {
     const { client, hearChange } = await openCard();
-    server.email = "new@example.com";
+    server.email = "new@example.test";
     server.invitation = async () => FOR_ANOTHER;
     await act(async () => void client.invalidateQueries({ queryKey: profileKeys.mine() }));
     await hearChange();
-    expect(await screen.findByText(/signed in as new@example.com/)).toBeInTheDocument();
+    expect(await screen.findByText(/signed in as new@example.test/)).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "This invitation is for another address" }),
     ).toBeInTheDocument();
@@ -234,7 +234,7 @@ describe("InvitationCard", () => {
     server.invitation = async () => FOR_ANOTHER;
     performLogout.mockReturnValue(new Promise(() => {}));
     const { client, hearChange } = await openCard();
-    expect(screen.getByText(/signed in as guest@example.com/)).toBeInTheDocument();
+    expect(screen.getByText(/signed in as guest@example.test/)).toBeInTheDocument();
     const readsBefore = reads();
 
     press("Use another account");

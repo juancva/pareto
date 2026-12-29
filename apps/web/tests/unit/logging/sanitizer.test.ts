@@ -158,7 +158,7 @@ describe("sanitize: SAFE_KEYS allowlist (correlation tokens)", () => {
 });
 
 describe("sanitize: email", () => {
-  it.each(["juancamilo@example.com", 12345, null])("removes %j under an email key", (value) => {
+  it.each(["juancamilo@example.test", 12345, null])("removes %j under an email key", (value) => {
     expect(sanitize({ email: value, email_address: value })).toEqual({
       email: REDACTED,
       email_address: REDACTED,
@@ -166,7 +166,7 @@ describe("sanitize: email", () => {
   });
 
   it("keeps it only when the caller asks for the whole email", () => {
-    const input = { email: "maria@example.com" };
+    const input = { email: "maria@example.test" };
     expect(sanitize(input, { exemptEmail: true })).toEqual(input);
   });
 });
@@ -198,7 +198,7 @@ describe("sanitize: non-sensitive fields preserved", () => {
 
 describe("sanitize: freeform-string regex scrub (defense in depth)", () => {
   it("scrubs email inside a freeform string at the root", () => {
-    expect(sanitize("User juan@example.com signed in")).toBe(`User ${REDACTED} signed in`);
+    expect(sanitize("User juan@example.test signed in")).toBe(`User ${REDACTED} signed in`);
   });
 
   it("scrubs JWT inside a freeform string", () => {
@@ -210,7 +210,7 @@ describe("sanitize: freeform-string regex scrub (defense in depth)", () => {
     expect(
       sanitize({
         action: "audit",
-        note: "Reset for juan@example.com requested",
+        note: "Reset for juan@example.test requested",
       }),
     ).toEqual({
       action: "audit",
@@ -320,7 +320,7 @@ describe("sanitize: nesting and arrays", () => {
   it("redacts nested sensitive fields", () => {
     expect(
       sanitize({
-        user: { id: "abc", email: "user@example.com", password: "x" },
+        user: { id: "abc", email: "user@example.test", password: "x" },
         meta: { duration_ms: 10 },
       }),
     ).toEqual({

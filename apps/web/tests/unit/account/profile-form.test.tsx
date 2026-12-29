@@ -44,7 +44,7 @@ import { RAW_PROFILE } from "../../utils/raw-profile";
 const PROFILE = {
   ...RAW_PROFILE,
   id: "u1",
-  email: "maria@example.com",
+  email: "maria@example.test",
   first_name: "Maria",
   last_name: "Garcia",
 };

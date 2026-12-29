@@ -42,5 +42,5 @@ InviteEmail.PreviewProps = {
   appName: "Pareto",
   actionUrl: "https://example.com/confirm?token_hash=abc123&type=invite",
   logoUrl: undefined,
-  supportEmail: "support@example.com",
+  supportEmail: "support@example.test",
 } satisfies InviteEmailProps;

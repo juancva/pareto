@@ -153,16 +153,16 @@ describe("/confirm page", () => {
   });
 
   it("warns which account is open and that the link may replace it", async () => {
-    mockGetUser.mockResolvedValue({ data: { user: { email: "maria@example.com" } }, error: null });
+    mockGetUser.mockResolvedValue({ data: { user: { email: "maria@example.test" } }, error: null });
     await openLink({ token_hash: "hash", type: "magiclink" });
 
-    expect(screen.getByRole("alert")).toHaveTextContent(/signed in as maria@example\.com/i);
+    expect(screen.getByRole("alert")).toHaveTextContent(/signed in as maria@example\.test/i);
     expect(screen.getByRole("alert")).toHaveTextContent(/replaces/i);
     expect(mockVerifyOtp).not.toHaveBeenCalled();
   });
 
   it("drops the warning once the link is confirmed", async () => {
-    mockGetUser.mockResolvedValue({ data: { user: { email: "maria@example.com" } }, error: null });
+    mockGetUser.mockResolvedValue({ data: { user: { email: "maria@example.test" } }, error: null });
     mockRedeem.mockResolvedValue({ destination: "/portal" });
     await openLink({ token_hash: "hash", type: "magiclink" });
 

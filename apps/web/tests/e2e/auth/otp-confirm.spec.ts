@@ -46,7 +46,7 @@ describe.skipIf(!RUN)("OTP confirm route E2E (/confirm)", () => {
     "a link already opened by a mail scanner still works when the person confirms",
     async () => {
       const admin = createAdminClient();
-      const email = `otp-confirm-${RUN_ID}@example.com`;
+      const email = `otp-confirm-${RUN_ID}@example.test`;
       const { data, error } = await admin.auth.admin.generateLink({ type: "invite", email });
       if (error || !data.user) {
         throw new Error(`generateLink failed: ${error?.message ?? "no user"}`);

@@ -68,7 +68,7 @@ describe.skipIf(!RUN)("an invitation that names its organization by ID (integrat
   it.each(["owner", "admin"] as const)(
     "reaches the organization when an %s writes its ID, and the emailed code opens it",
     async (name) => {
-      const email = `guest-${randomUUID()}@example.com`;
+      const email = `guest-${randomUUID()}@example.test`;
       const since = new Date();
       const { status, data } = await invite(people[name].client, publicId, email);
       expect(status).toBe(200);
@@ -97,7 +97,7 @@ describe.skipIf(!RUN)("an invitation that names its organization by ID (integrat
         .match({ user_id: people.revoked.id, organization_id: acme });
       expect(error).toBeNull();
 
-      const email = `nobody-${randomUUID()}@example.com`;
+      const email = `nobody-${randomUUID()}@example.test`;
       const refused = { status: 403, code: "42501" };
       for (const name of ["member", "revoked", "unrelated"] as const) {
         for (const organizationId of [publicId, "org_1111111111111111"]) {
@@ -110,7 +110,7 @@ describe.skipIf(!RUN)("an invitation that names its organization by ID (integrat
   );
 
   it("gives an owner the same answer for the UUID, another kind of ID or a damaged one", async () => {
-    const email = `nobody-${randomUUID()}@example.com`;
+    const email = `nobody-${randomUUID()}@example.test`;
     const wrong = [acme, publicId.replace("org_", "user_"), publicId.slice(0, -1), "Acme"];
     for (const organizationId of wrong) {
       expect(await invite(people.owner.client, organizationId, email)).toEqual({

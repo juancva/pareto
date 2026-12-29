@@ -78,16 +78,16 @@ it("prints what production could not store, without personal data", async () => 
   const print = vi.spyOn(console, "error").mockImplementation(() => undefined);
   mockRpc.mockResolvedValueOnce({
     data: null,
-    error: { message: "no route for ana@example.com", code: "57P03" },
+    error: { message: "no route for ana@example.test", code: "57P03" },
   });
 
-  await logError("orders.create", "Charge failed for ana@example.com", { note: "private" });
+  await logError("orders.create", "Charge failed for ana@example.test", { note: "private" });
 
   const printed = JSON.stringify(print.mock.calls);
   for (const detail of ["log_event", "57P03", "orders.create", "Charge failed for"]) {
     expect(printed).toContain(detail);
   }
-  expect(printed).not.toContain("ana@example.com");
+  expect(printed).not.toContain("ana@example.test");
   vi.unstubAllEnvs();
   print.mockRestore();
 });
@@ -100,7 +100,7 @@ describe("logError — alertable escalation ({ alert: true })", () => {
   it("pages PostHog with the SAME sanitized payload that goes to system_logs", async () => {
     await logError(
       "auth/callback",
-      "Consent write failed for user@example.com",
+      "Consent write failed for user@example.test",
       { documentType: "terms_of_service", password: "leak" },
       { alert: true },
     );
@@ -232,8 +232,8 @@ describe("logAudit — email fidelity (S4)", () => {
     await logAudit({
       userId: "admin-1",
       action: "user.email_changed",
-      beforeData: { email: "juancamilo@example.com" },
-      afterData: { email: "new@example.com" },
+      beforeData: { email: "juancamilo@example.test" },
+      afterData: { email: "new@example.test" },
     });
 
     const call = mockRpc.mock.calls[0]?.[1];
@@ -245,27 +245,27 @@ describe("logAudit — email fidelity (S4)", () => {
     await logAudit({
       userId: "admin-1",
       action: "user.email_changed",
-      beforeData: { email: "juancamilo@example.com" },
-      afterData: { email: "new@example.com" },
+      beforeData: { email: "juancamilo@example.test" },
+      afterData: { email: "new@example.test" },
       unsafeAuditFullEmail: true,
     });
 
     const call = mockRpc.mock.calls[0]?.[1];
-    expect(call.p_before_data.email).toBe("juancamilo@example.com");
-    expect(call.p_after_data.email).toBe("new@example.com");
+    expect(call.p_before_data.email).toBe("juancamilo@example.test");
+    expect(call.p_after_data.email).toBe("new@example.test");
   });
 
   it("still redacts token alongside email when unsafeAuditFullEmail=true", async () => {
     await logAudit({
       userId: "admin-1",
       action: "user.email_changed",
-      beforeData: { email: "juancamilo@example.com", access_token: "secret-value" },
-      afterData: { email: "new@example.com" },
+      beforeData: { email: "juancamilo@example.test", access_token: "secret-value" },
+      afterData: { email: "new@example.test" },
       unsafeAuditFullEmail: true,
     });
 
     const call = mockRpc.mock.calls[0]?.[1];
-    expect(call.p_before_data.email).toBe("juancamilo@example.com");
+    expect(call.p_before_data.email).toBe("juancamilo@example.test");
     expect(call.p_before_data.access_token).toBe("[REDACTED]");
   });
 });

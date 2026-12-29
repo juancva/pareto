@@ -369,7 +369,7 @@ CREATE TRIGGER on_auth_user_email_change_requested AFTER UPDATE OF email_change 
 CREATE TRIGGER on_auth_user_email_confirmed AFTER UPDATE OF email_change ON auth.users
   FOR EACH ROW WHEN (OLD.email IS DISTINCT FROM NEW.email) EXECUTE FUNCTION public.record_auth_change('email_changed');
 
-CREATE FUNCTION public.is_password_change_recorded(p_subject uuid)
+CREATE FUNCTION public.is_awaiting_first_password(p_subject uuid)
 RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
@@ -378,12 +378,12 @@ BEGIN
 
   RETURN EXISTS (
     SELECT 1
-    FROM public.audit_logs
-    WHERE user_id = identity_private.user_for_supabase_subject(p_subject)
-      AND action = 'password_changed'
-      AND created_at > now() - interval '5 minutes'
+    FROM auth.users
+    WHERE id = p_subject
+      AND encrypted_password IS NULL
+      AND email_confirmed_at > now() - interval '1 hour'
   );
 END;
 $$;
-COMMENT ON FUNCTION public.is_password_change_recorded(uuid) IS 'Supabase Auth also announces the first password of a sign-up as a change. record_auth_change() writes no row for that one, so send-email-hook asks here before it sends the notice.';
-GRANT EXECUTE ON FUNCTION public.is_password_change_recorded(uuid) TO service_role;
+COMMENT ON FUNCTION public.is_awaiting_first_password(uuid) IS 'Supabase Auth also announces the first password of a sign-up as a change, and calls send-email-hook before it commits. So the hook, on its own connection, still reads here the login as it was before that password.';
+GRANT EXECUTE ON FUNCTION public.is_awaiting_first_password(uuid) TO service_role;

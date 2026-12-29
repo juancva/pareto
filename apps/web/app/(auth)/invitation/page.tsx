@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
+import { dehydrate, HydrationBoundary, QueryClient } from "@tanstack/react-query";
 import { myInvitationQueryOptions, profileKeys, toProfile } from "@repo/hooks";
 
 import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 import { InvitationCard } from "@/components/organizations/invitation-card";
 import { requireActiveUser } from "@/lib/auth/guards";
 import { failPage } from "@/lib/errors/fail-page";
-import { getQueryClient } from "@/lib/get-query-client";
+import { defaultQueryOptions } from "@/lib/query-defaults";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Invitation" };
@@ -21,17 +21,17 @@ export default async function Page({
   const code = typeof token === "string" ? token : "";
 
   const supabase = await createClient();
-  const queryClient = getQueryClient();
-  queryClient.setQueryData(profileKeys.mine(), toProfile(profile, supabase));
+  const queryClientThatLogsNothing = new QueryClient({ defaultOptions: defaultQueryOptions });
+  queryClientThatLogsNothing.setQueryData(profileKeys.mine(), toProfile(profile, supabase));
   try {
-    await queryClient.fetchQuery(myInvitationQueryOptions(supabase, code));
+    await queryClientThatLogsNothing.fetchQuery(myInvitationQueryOptions(supabase, code));
   } catch (error) {
     throw failPage("invitation", error);
   }
 
   return (
     <AuthSplitLayout>
-      <HydrationBoundary state={dehydrate(queryClient)}>
+      <HydrationBoundary state={dehydrate(queryClientThatLogsNothing)}>
         <InvitationCard code={code} />
       </HydrationBoundary>
     </AuthSplitLayout>

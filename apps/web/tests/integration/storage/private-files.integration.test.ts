@@ -40,7 +40,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
 
   async function signUp(client: SupabaseClient) {
     const { data, error } = await client.auth.signUp({
-      email: `private-files-${randomUUID()}@example.com`,
+      email: `private-files-${randomUUID()}@example.test`,
       password: "Password123!",
     });
     if (error || !data.user) throw new Error(`signUp failed: ${error?.message}`);

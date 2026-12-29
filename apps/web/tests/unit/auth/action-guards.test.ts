@@ -34,7 +34,7 @@ const FAKE_USER = { id: "00000000-0000-0000-0000-000000000001" } as const;
 const ACTIVE_ADMIN = {
   ...RAW_PROFILE,
   id: "00000000-0000-0000-0000-000000000002",
-  email: "admin@example.com",
+  email: "admin@example.test",
   app_role: "admin" as const,
 };
 

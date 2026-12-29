@@ -17,7 +17,7 @@ const newClient = (key: string | undefined) =>
 describe.skipIf(!RUN)("sign-ins recorded by the database (integration)", () => {
   let service: SupabaseClient;
   let userId: string;
-  const email = `sign-in-audit-${randomUUID()}@example.com`;
+  const email = `sign-in-audit-${randomUUID()}@example.test`;
 
   const recordedLogins = async () => {
     const { data, error } = await service

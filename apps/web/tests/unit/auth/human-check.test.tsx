@@ -61,8 +61,8 @@ const type = (label: string, value: string) =>
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
 function logIn() {
-  const page = render(<LoginForm supportEmail="help@example.com" shownVersions={null} />);
-  type("Email", "maria@example.com");
+  const page = render(<LoginForm supportEmail="help@example.test" shownVersions={null} />);
+  type("Email", "maria@example.test");
   type("Password", PASSWORD);
   press("Login");
   return page;
@@ -70,7 +70,7 @@ function logIn() {
 
 function signUp() {
   render(<SignUpForm shownVersions={null} />);
-  type("Email", "maria@example.com");
+  type("Email", "maria@example.test");
   type("Password", PASSWORD);
   type("Confirm password", PASSWORD);
   press("Sign up");
@@ -78,18 +78,18 @@ function signUp() {
 
 function resetPassword() {
   render(<ForgotPasswordForm />);
-  type("Email", "maria@example.com");
+  type("Email", "maria@example.test");
   press("Send reset email");
 }
 
 function askForMagicLink() {
   render(<MagicLinkForm onEmailChange={vi.fn()} onSwitchToPassword={vi.fn()} />);
-  type("Email", "maria@example.com");
+  type("Email", "maria@example.test");
   press("Send magic link");
 }
 
 function changePassword() {
-  render(<ChangePasswordDialog email="maria@example.com" open onOpenChange={vi.fn()} />);
+  render(<ChangePasswordDialog email="maria@example.test" open onOpenChange={vi.fn()} />);
   type("Current password", "OldPassw0rd");
   type("New password", PASSWORD);
   type("Confirm new password", PASSWORD);
@@ -97,9 +97,9 @@ function changePassword() {
 }
 
 function changeEmail() {
-  render(<ChangeEmailDialog currentEmail="maria@example.com" open onOpenChange={vi.fn()} />);
+  render(<ChangeEmailDialog currentEmail="maria@example.test" open onOpenChange={vi.fn()} />);
   type("Current password", "OldPassw0rd");
-  type("New email address", "new@example.com");
+  type("New email address", "new@example.test");
   press("Change email");
 }
 
@@ -107,7 +107,7 @@ function resendCode() {
   vi.useFakeTimers();
   render(
     <SignUpCodeStep
-      email="maria@example.com"
+      email="maria@example.test"
       password={PASSWORD}
       onEmailProved={vi.fn()}
       onFinished={vi.fn()}
@@ -192,10 +192,10 @@ describe("with a Turnstile site key", () => {
   });
 
   it("never sends a proof that expired", async () => {
-    render(<LoginForm supportEmail="help@example.com" shownVersions={null} />);
+    render(<LoginForm supportEmail="help@example.test" shownVersions={null} />);
     act(() => widget().callback("old"));
     act(() => widget()["expired-callback"]());
-    type("Email", "maria@example.com");
+    type("Email", "maria@example.test");
     type("Password", PASSWORD);
     await act(async () => press("Login"));
     expect(auth.signInWithPassword).not.toHaveBeenCalled();
@@ -205,14 +205,14 @@ describe("with a Turnstile site key", () => {
 
   it("never sends a proof from before the dialog was closed", async () => {
     const dialog = (open: boolean) => (
-      <ChangeEmailDialog currentEmail="maria@example.com" open={open} onOpenChange={vi.fn()} />
+      <ChangeEmailDialog currentEmail="maria@example.test" open={open} onOpenChange={vi.fn()} />
     );
     const { rerender } = render(dialog(true));
     act(() => widget().callback("old"));
     rerender(dialog(false));
     rerender(dialog(true));
     type("Current password", "OldPassw0rd");
-    type("New email address", "new@example.com");
+    type("New email address", "new@example.test");
     await act(async () => press("Change email"));
     expect(auth.signInWithPassword).not.toHaveBeenCalled();
     await act(async () => widget().callback("fresh"));
@@ -283,7 +283,7 @@ describe("with a Turnstile site key", () => {
   });
 
   it("takes space in the form only when the person has to act", () => {
-    render(<LoginForm supportEmail="help@example.com" shownVersions={null} />);
+    render(<LoginForm supportEmail="help@example.test" shownVersions={null} />);
     expect(screen.getByTestId("human-check")).toHaveClass("absolute");
     act(() => widget()["before-interactive-callback"]());
     expect(screen.getByTestId("human-check")).not.toHaveClass("absolute");

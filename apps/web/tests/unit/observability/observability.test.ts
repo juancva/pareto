@@ -81,10 +81,10 @@ describe("client-side when observability is enabled", () => {
   it("reportError scrubs the error message, stack and cause chain (PostHog serializes all three)", async () => {
     const cause = {
       code: "22P02",
-      message: "invalid input: jane@example.com",
-      details: "row jane@example.com",
+      message: "invalid input: jane@example.test",
+      details: "row jane@example.test",
     };
-    const err = new Error("failed for jane@example.com", { cause });
+    const err = new Error("failed for jane@example.test", { cause });
     err.name = "AppError";
     await reportError(err);
 
@@ -93,13 +93,13 @@ describe("client-side when observability is enabled", () => {
     expect(sent.name).toBe("AppError");
     expect(sent.message).toBe("failed for [redacted]");
     expect(sent.stack).toContain("observability.test");
-    expect(sent.stack).not.toContain("jane@example.com");
+    expect(sent.stack).not.toContain("jane@example.test");
     expect(sent.cause).toEqual({
       code: "22P02",
       message: "invalid input: [redacted]",
       details: "row [redacted]",
     });
-    expect(err.message).toBe("failed for jane@example.com");
+    expect(err.message).toBe("failed for jane@example.test");
   });
 
   it("reportError survives a self-referencing cause", async () => {

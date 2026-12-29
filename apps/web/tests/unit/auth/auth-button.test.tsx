@@ -32,7 +32,7 @@ const PROFILE = {
   ...RAW_PROFILE,
   first_name: "Ada",
   last_name: "Lovelace",
-  email: "new@example.com",
+  email: "new@example.test",
   avatar_url: "ada.png",
   updated_at: "2026-01-01",
   app_role: "admin",
@@ -41,7 +41,7 @@ const PROFILE = {
 beforeEach(() => {
   vi.clearAllMocks();
   browserRpc.mockResolvedValue({ data: null, error: { message: "down", code: "XX000" } });
-  getClaims.mockResolvedValue({ data: { claims: { sub: "user-1", email: "ada@example.com" } } });
+  getClaims.mockResolvedValue({ data: { claims: { sub: "user-1", email: "ada@example.test" } } });
 });
 
 const menuProps = () => NavUserMenu.mock.lastCall?.[0];
@@ -62,7 +62,7 @@ it("shows the name and photo of the profile, with its email, which can be newer 
     user: {
       firstName: "Ada",
       lastName: "Lovelace",
-      email: "new@example.com",
+      email: "new@example.test",
       avatarUrl: "https://cdn/avatars/ada.png?v=2026-01-01",
     },
     role: "admin",
@@ -72,12 +72,12 @@ it("shows the name and photo of the profile, with its email, which can be newer 
 it("shows a new name and email without a reload", async () => {
   rpc.mockResolvedValue({ data: PROFILE, error: null });
   const client = await openPage();
-  const changed = { ...PROFILE, first_name: "Augusta", email: "newer@example.com" };
+  const changed = { ...PROFILE, first_name: "Augusta", email: "newer@example.test" };
   browserRpc.mockResolvedValue({ data: changed, error: null });
   await act(() => client.invalidateQueries({ queryKey: profileKeys.mine() }));
   await vi.waitFor(() =>
     expect(menuProps()).toMatchObject({
-      user: { firstName: "Augusta", email: "newer@example.com" },
+      user: { firstName: "Augusta", email: "newer@example.test" },
       role: "admin",
     }),
   );
@@ -93,7 +93,7 @@ it("falls back to the email and the standard role when the profile does not load
   rpc.mockResolvedValue({ data: null, error: { message: "down", code: "XX000" } });
   await openPage();
   expect(menuProps()).toMatchObject({
-    user: { firstName: null, lastName: null, email: "ada@example.com", avatarUrl: null },
+    user: { firstName: null, lastName: null, email: "ada@example.test", avatarUrl: null },
     role: "standard",
   });
   expect(logError).toHaveBeenCalledOnce();

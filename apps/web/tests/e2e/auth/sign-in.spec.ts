@@ -28,7 +28,7 @@ describe.skipIf(!RUN)("sign-in from a page that needs a session", () => {
   let userId: string | undefined;
 
   beforeEach(async () => {
-    email = `sign-in-${crypto.randomUUID()}@example.com`;
+    email = `sign-in-${crypto.randomUUID()}@example.test`;
     const { data, error } = await admin.auth.admin.createUser({
       email,
       password: PASSWORD,

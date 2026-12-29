@@ -46,7 +46,7 @@ import { RAW_ADMIN_USER, rawUsersPage } from "../../utils/raw-admin-user";
 const user: AdminUser = {
   id: "00000000-0000-0000-0000-000000000001",
   publicId: "user_7YWHMfk9JZe1LMQ5",
-  email: "user@example.com",
+  email: "user@example.test",
   firstName: "Test",
   lastName: "User",
   avatarUrl: null,
@@ -163,7 +163,7 @@ describe("EditUserDialog", () => {
   ])("keeps showing %s after the email question is cancelled", async (_w, stage, shows, saved) => {
     const { onClose } = renderDialog({ ...user, avatarUrl: "https://cdn/old.webp" });
     stage();
-    type("Email", "new@example.com");
+    type("Email", "new@example.test");
     save();
     const question = await screen.findByRole("alertdialog");
     fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
@@ -206,7 +206,7 @@ describe("EditUserDialog", () => {
     it("can get another role and email, and no name is written", async () => {
       const { onClose } = renderDialog({ ...nameless, appRole: "admin" });
       chooseRole("Standard");
-      type("Email", "new@example.com");
+      type("Email", "new@example.test");
       save();
       fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
 
@@ -231,7 +231,7 @@ describe("EditUserDialog", () => {
       changeEmail.mockResolvedValueOnce({ data: null, error: { code: "email_exists" } });
       renderDialog(nameless);
       type("First name", "Grace");
-      type("Email", "taken@example.com");
+      type("Email", "taken@example.test");
       save();
       fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
       await screen.findByText(/Saved: name and photo/);
@@ -283,7 +283,7 @@ describe("EditUserDialog", () => {
     {
       oldAccessRemoved: false,
       warnings: [
-        [expect.stringMatching(/new@example\.com.*Deactivate this user/), { duration: Infinity }],
+        [expect.stringMatching(/new@example\.test.*Deactivate this user/), { duration: Infinity }],
       ],
     },
   ])(
@@ -292,7 +292,7 @@ describe("EditUserDialog", () => {
       vi.mocked(toast.warning).mockClear();
       changeEmail.mockResolvedValueOnce({ data: { oldAccessRemoved }, error: null });
       const { onClose } = renderDialog();
-      type("Email", "new@example.com");
+      type("Email", "new@example.test");
       save();
       fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
 
@@ -303,7 +303,7 @@ describe("EditUserDialog", () => {
 
   it("refuses to promote and change the email together, before any write", async () => {
     const { onClose } = renderDialog();
-    type("Email", "new@example.com");
+    type("Email", "new@example.test");
     chooseRole("Admin");
     await waitFor(() => expect(screen.getByLabelText("Role")).toHaveFocus());
     save();
@@ -321,7 +321,7 @@ describe("EditUserDialog", () => {
       changeEmail.mockResolvedValueOnce({ data: null, error: { code: "email_exists" } });
       renderDialog(adminUser);
       chooseRole("Standard");
-      type("Email", "taken@example.com");
+      type("Email", "taken@example.test");
       save();
       fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
       await screen.findByText(ERROR_TEXT.email_exists);
@@ -362,7 +362,7 @@ describe("EditUserDialog", () => {
     const { onClose } = renderDialog(adminUser);
     chooseRole("Standard");
     stagePhoto();
-    type("Email", "new@example.com");
+    type("Email", "new@example.test");
     save();
     fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
 
@@ -501,7 +501,7 @@ describe("EditUserDialog", () => {
   it("changes the role and the email only on the version that its own save produced", async () => {
     const { onClose } = renderDialog(adminUser);
     chooseRole("Standard");
-    type("Email", "new@example.com");
+    type("Email", "new@example.test");
     save();
     fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
 
@@ -511,7 +511,7 @@ describe("EditUserDialog", () => {
     ]);
     expect(changeEmail).toHaveBeenCalledExactlyOnceWith({
       userId: user.id,
-      newEmail: "new@example.com",
+      newEmail: "new@example.test",
       expectedUpdatedAt: "version-2",
     });
   });
@@ -536,7 +536,7 @@ describe("EditUserDialog", () => {
     changeEmail.mockResolvedValueOnce({ data: null, error: { code: "unavailable" } });
     const { onClose } = renderDialog(adminUser);
     chooseRole("Standard");
-    type("Email", "new@example.com");
+    type("Email", "new@example.test");
     save();
     fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
     await waitFor(() => expect(changeEmail).toHaveBeenCalledTimes(1));
@@ -558,7 +558,7 @@ describe("EditUserDialog", () => {
       changeEmail.mockResolvedValueOnce({ data: null, error: { code: "email_exists" } });
       const { onClose } = renderDialog();
       type("First name", "Grace");
-      type("Email", "taken@example.com");
+      type("Email", "taken@example.test");
       save();
       fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
       const summary = await screen.findByText(/Saved: name and photo/);
@@ -576,7 +576,7 @@ describe("EditUserDialog", () => {
 
     it("sends only the part that failed when the admin tries again", async () => {
       const { onClose } = await saveNameAndRefuseEmail();
-      type("Email", "grace@example.com");
+      type("Email", "grace@example.test");
       save();
       fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
 
@@ -584,7 +584,7 @@ describe("EditUserDialog", () => {
       expect(callsTo("admin_update_user_profile")).toHaveLength(1);
       expect(changeEmail).toHaveBeenLastCalledWith({
         userId: user.id,
-        newEmail: "grace@example.com",
+        newEmail: "grace@example.test",
         expectedUpdatedAt: "version-2",
       });
     });
@@ -593,12 +593,12 @@ describe("EditUserDialog", () => {
       changeEmail.mockResolvedValueOnce({ data: null, error: { code: "email_exists" } });
       const { onClose } = renderDialog();
       stagePhoto();
-      type("Email", "taken@example.com");
+      type("Email", "taken@example.test");
       save();
       fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
       await screen.findByText(/Saved: name and photo/);
 
-      type("Email", "grace@example.com");
+      type("Email", "grace@example.test");
       save();
       fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
       await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
@@ -609,7 +609,7 @@ describe("EditUserDialog", () => {
       rpc.mockResolvedValue({ data: null, error: { code: "PGRST002", message: "raw" } });
       renderDialog(adminUser);
       chooseRole("Standard");
-      type("Email", "new@example.com");
+      type("Email", "new@example.test");
       save();
       fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
 
@@ -658,7 +658,7 @@ describe("EditUserDialog", () => {
 
   it("says before an email change that the password and the linked accounts stop working", async () => {
     renderDialog();
-    type("Email", "new@example.com");
+    type("Email", "new@example.test");
     save();
     expect(await screen.findByRole("alertdialog")).toHaveTextContent(
       "removes their password and linked Google, GitHub or Apple access",
@@ -670,7 +670,7 @@ describe("EditUserDialog", () => {
     let finish!: (answer: unknown) => void;
     changeEmail.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     const { onClose } = renderDialog();
-    type("Email", "new@example.com");
+    type("Email", "new@example.test");
     save();
     fireEvent.click(await screen.findByRole("button", { name: "Change email" }));
 

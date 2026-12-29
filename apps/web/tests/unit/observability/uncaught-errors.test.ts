@@ -59,7 +59,7 @@ afterEach(() => {
 it("reports an uncaught error of the browser, without the personal data of its message", async () => {
   await loadConsentedPostHog();
   const error = new Error(
-    `Cannot open maria@example.com (${PERSON_ID}) at https://app.example.com/invite?code=secret`,
+    `Cannot open maria@example.test (${PERSON_ID}) at https://app.example.com/invite?code=secret`,
   );
   window.onerror?.(error.message, "app.js", 1, 1, error);
 

@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 
 vi.mock("@repo/db", () => ({
   createClient: () => ({
@@ -25,7 +26,7 @@ import { SignUpForm } from "@/components/auth/sign-up-form";
 const FORMS: [name: string, form: ReactElement, submit: string][] = [
   [
     "login",
-    <LoginForm supportEmail="help@example.com" key="login" shownVersions={null} />,
+    <LoginForm supportEmail="help@example.test" key="login" shownVersions={null} />,
     "Login",
   ],
   ["sign up", <SignUpForm key="sign-up" shownVersions={null} />, "Sign up"],
@@ -46,5 +47,11 @@ describe("an email without a domain", () => {
 
     expect(await screen.findByText("Please enter a valid email")).toBeInTheDocument();
     expect(email).toHaveAttribute("aria-invalid", "true");
+  });
+});
+
+describe("a form sent before its script loads", () => {
+  it.each(FORMS)("keeps what was typed in %s out of the address", (_name, form) => {
+    expect(renderToString(form)).toMatch(/<form[^>]* method="post"/);
   });
 });

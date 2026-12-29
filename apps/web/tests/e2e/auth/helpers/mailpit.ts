@@ -19,7 +19,6 @@ export interface MailpitMessage {
 }
 
 interface MailpitListResponse {
-  total: number;
   messages: MailpitMessage[];
 }
 
@@ -39,14 +38,7 @@ export async function waitForEmailTo(
   const deadline = Date.now() + timeoutMs;
 
   while (Date.now() < deadline) {
-    const searchUrl = `${MAILPIT_BASE}/api/v1/search?query=${encodeURIComponent(`to:"${address}"`)}&limit=20`;
-    const res = await fetch(searchUrl);
-    if (!res.ok) {
-      throw new Error(`Mailpit search failed: ${res.status} ${res.statusText}`);
-    }
-    const body = (await res.json()) as MailpitListResponse;
-
-    for (const msg of body.messages ?? []) {
+    for (const msg of await messagesTo(address)) {
       if (new Date(msg.Created) < since) continue;
       if (subjectIncludes && !msg.Subject.includes(subjectIncludes)) continue;
 
@@ -61,6 +53,17 @@ export async function waitForEmailTo(
     `waitForEmailTo: no email for "${address}" arrived within ${timeoutMs}ms` +
       (subjectIncludes ? ` (subject must include "${subjectIncludes}")` : ""),
   );
+}
+
+export async function subjectsSentTo(address: string): Promise<string[]> {
+  return (await messagesTo(address)).map((message) => message.Subject);
+}
+
+async function messagesTo(address: string): Promise<MailpitMessage[]> {
+  const query = encodeURIComponent(`to:"${address}"`);
+  const res = await fetch(`${MAILPIT_BASE}/api/v1/search?query=${query}&limit=20`);
+  if (!res.ok) throw new Error(`Mailpit search failed: ${res.status} ${res.statusText}`);
+  return ((await res.json()) as MailpitListResponse).messages ?? [];
 }
 
 async function fetchFullMessage(id: string): Promise<MailpitMessage> {

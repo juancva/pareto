@@ -11,7 +11,7 @@ import {
   close,
   waitForText,
 } from "./helpers/agent-browser";
-import { getEmailCode } from "./helpers/mailpit";
+import { getEmailCode, subjectsSentTo } from "./helpers/mailpit";
 import { consentsOf, publishedVersions } from "./helpers/legal-consent";
 import { countRecordedSignups } from "./helpers/recorded-signups";
 import { createAdminClient, SUPABASE_URL } from "./helpers/supabase-admin";
@@ -42,7 +42,7 @@ describe.skipIf(!RUN)("Signup confirmation E2E", () => {
   it(
     "opens the account with the emailed code, after a wrong one, and keeps the password typed",
     async () => {
-      const email = `confirm-e2e-${RUN_ID}@example.com`;
+      const email = `confirm-e2e-${RUN_ID}@example.test`;
       const password = "Password123!";
       const startedAt = new Date();
 
@@ -108,6 +108,10 @@ describe.skipIf(!RUN)("Signup confirmation E2E", () => {
           true,
         );
       }
+      expect(
+        (await subjectsSentTo(email)).filter((subject) => /password/i.test(subject)),
+        "choosing the first password is not a password change",
+      ).toEqual([]);
     },
     E2E_TEST_TIMEOUT_MS,
   );
@@ -115,7 +119,7 @@ describe.skipIf(!RUN)("Signup confirmation E2E", () => {
   it(
     "says that an address got too many codes, with the reason that crosses Supabase Auth",
     async () => {
-      const email = `capped-e2e-${RUN_ID}@example.com`;
+      const email = `capped-e2e-${RUN_ID}@example.test`;
       for (const n of [1, 2, 3, 4, 5]) {
         const { error } = await adminClient.rpc("create_sign_up_code", {
           p_email: email,

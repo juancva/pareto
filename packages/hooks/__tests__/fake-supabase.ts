@@ -150,7 +150,7 @@ export class FakeSupabase {
     if (name === "get_my_profile") {
       return Response.json({
         id: userId,
-        email: `${userId}@example.com`,
+        email: `${userId}@example.test`,
         last_name: null,
         avatar_url: null,
         theme_preference: "light",

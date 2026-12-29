@@ -892,6 +892,7 @@ export type Database = {
       };
       is_active_admin: { Args: { p_user_id: string }; Returns: boolean };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      is_awaiting_first_password: { Args: { p_subject: string }; Returns: boolean };
       is_last_active_admin: { Args: { p_user_id: string }; Returns: boolean };
       is_open: {
         Args: {
@@ -903,7 +904,6 @@ export type Database = {
         Returns: boolean;
       };
       is_org_admin: { Args: { p_org_id: string }; Returns: boolean };
-      is_password_change_recorded: { Args: { p_subject: string }; Returns: boolean };
       lock_organization_as_manager: { Args: { p_org_id: string }; Returns: string };
       lock_organization_as_member: { Args: { p_org_id: string }; Returns: string };
       lock_organizations_of: { Args: { p_user_id: string }; Returns: undefined };

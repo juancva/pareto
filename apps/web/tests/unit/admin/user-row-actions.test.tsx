@@ -16,7 +16,7 @@ vi.stubGlobal(
 const user = (fields: Partial<AdminUser>) =>
   ({
     id: "maria",
-    email: "maria@example.com",
+    email: "maria@example.test",
     appRole: "standard",
     isActive: true,
     ...fields,

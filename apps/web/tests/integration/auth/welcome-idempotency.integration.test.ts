@@ -17,7 +17,7 @@ const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 describe.skipIf(!RUN)("welcome email idempotency (integration)", () => {
   let admin: SupabaseClient;
   let userId: string;
-  const email = `welcome-${RUN_ID}@example.com`;
+  const email = `welcome-${RUN_ID}@example.test`;
 
   beforeAll(async () => {
     admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {

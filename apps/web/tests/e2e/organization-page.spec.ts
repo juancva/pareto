@@ -117,7 +117,7 @@ describe.skipIf(!RUN)("The page of an organization (E2E)", () => {
     "invites a person, and lets an owner leave once there is another one",
     async () => {
       await join(acme, person, "owner");
-      const guest = `guest-${acme}@example.com`;
+      const guest = `guest-${acme}@example.test`;
       await openAcme();
       await shows("main").toContain("Invite a person");
       await clickButton("Invite a person");

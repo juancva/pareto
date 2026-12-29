@@ -119,6 +119,7 @@ function RequestMagicLink({
 
       <Form {...form}>
         <form
+          method="post"
           onSubmit={submit}
           onChange={() => onEmailChange(form.getValues("email"))}
           onMouseDown={keepFocusOnPress}

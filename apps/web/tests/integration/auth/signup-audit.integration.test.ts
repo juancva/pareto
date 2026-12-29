@@ -31,7 +31,7 @@ describe.skipIf(!RUN)("sign-ups recorded by the database (integration)", () => {
   };
 
   const createUser = async (emailConfirm: boolean) => {
-    const email = `signup-audit-${randomUUID()}@example.com`;
+    const email = `signup-audit-${randomUUID()}@example.test`;
     const { data, error } = await service.auth.admin.createUser({
       email,
       password: PASSWORD,
@@ -77,13 +77,13 @@ describe.skipIf(!RUN)("sign-ups recorded by the database (integration)", () => {
       runSqlLocally(`
         set client_min_messages to log;
         begin;
-        insert into public.profiles (id, email) values ('${id}', 'taken@example.com');
-        insert into auth.users (id, email) values ('${id}', 'signup-audit-${id}@example.com');
+        insert into public.profiles (id, email) values ('${id}', 'taken@example.test');
+        insert into auth.users (id, email) values ('${id}', 'signup-audit-${id}@example.test');
         rollback;
       `);
 
     expect(signUp).toThrow(`LOG:  auto_create_profile failed: user_id=${id} sqlstate=23505\n`);
-    expect(signUp).not.toThrow(/@example\.com/);
+    expect(signUp).not.toThrow(/@example\.test/);
   });
 
   it("lets no signed-in person invent one", async () => {

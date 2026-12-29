@@ -188,11 +188,11 @@ function planEmailChangedNotice({ user, email_data }: SendEmailHookPayload): Ema
 
 async function isFirstPassword({ user, email_data }: SendEmailHookPayload): Promise<boolean> {
   if (email_data.email_action_type !== PASSWORD_CHANGED_NOTICE) return false;
-  const { data: isRecorded, error } = await admin.rpc("is_password_change_recorded", {
+  const { data: isFirst, error } = await admin.rpc("is_awaiting_first_password", {
     p_subject: user.id ?? "",
   });
   if (error) trackError("could not tell a first password from a change", { error: error.message });
-  return isRecorded === false;
+  return isFirst === true;
 }
 
 function planPasswordChangedNotice({ user }: SendEmailHookPayload): EmailPlan {
