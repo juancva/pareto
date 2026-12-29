@@ -1,4 +1,3 @@
-import { render } from "npm:@react-email/components@1.0.10";
 import React from "npm:react@19.3.1";
 import "npm:react-dom@19.3.1";
 
@@ -32,9 +31,8 @@ async function sendWelcome(userId: string, to: string) {
   return await sendViaTransport({
     to,
     subject: welcomeSubject(brand.appName),
-    html: await render(element),
-    text: await render(element, { plainText: true }),
-    from: buildFrom(brand.appName, Deno.env.get("RESEND_FROM_EMAIL") ?? ""),
+    element,
+    from: buildFrom(brand.appName),
     template: "welcome",
     userId,
     idempotencyKey: `welcome-email/${userId}`,

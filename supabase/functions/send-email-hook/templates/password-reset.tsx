@@ -4,7 +4,6 @@ import React from "npm:react@19.3.1";
 import { EmailLayout } from "../../_shared/email-layout.tsx";
 import { styles } from "../../_shared/email-styles.ts";
 import type { EmailBrand } from "../../_shared/get-brand.ts";
-import { LinkFooter } from "./link-footer.tsx";
 
 export type PasswordResetEmailProps = EmailBrand & {
   actionUrl: string;
@@ -16,7 +15,7 @@ export default function PasswordResetEmail({ actionUrl, ...brand }: PasswordRese
       {...brand}
       title="Reset your password"
       preview={`Reset your ${brand.appName} password`}
-      footer={<LinkFooter actionUrl={actionUrl} supportEmail={brand.supportEmail} />}
+      actionUrl={actionUrl}
     >
       <Text style={styles.paragraph}>
         We received a request to reset your {brand.appName} password. Click the button below to

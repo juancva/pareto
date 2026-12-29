@@ -4,7 +4,6 @@ import React from "npm:react@19.3.1";
 import { EmailLayout } from "../../_shared/email-layout.tsx";
 import { styles } from "../../_shared/email-styles.ts";
 import type { EmailBrand } from "../../_shared/get-brand.ts";
-import { LinkFooter } from "./link-footer.tsx";
 
 export type EmailChangeEmailProps = EmailBrand & {
   actionUrl: string;
@@ -17,7 +16,7 @@ export default function EmailChangeEmail({ actionUrl, newEmail, ...brand }: Emai
       {...brand}
       title="Approve your email change"
       preview={`Approve it only if you asked to change the email of your ${brand.appName} account.`}
-      footer={<LinkFooter actionUrl={actionUrl} supportEmail={brand.supportEmail} />}
+      actionUrl={actionUrl}
     >
       <Text style={styles.paragraph}>
         Someone asked to change the email of your {brand.appName} account to this address:

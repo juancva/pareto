@@ -1,20 +1,5 @@
 import { corsHeaders } from "./cors.ts";
 
-export interface EnvelopeError {
-  code: string;
-  message: string;
-}
-
-export interface EnvelopeSuccess<T> {
-  data: T;
-  error: null;
-}
-
-export interface EnvelopeFailure {
-  data: null;
-  error: EnvelopeError;
-}
-
 function jsonHeaders(origin?: string | null): HeadersInit {
   return {
     "Content-Type": "application/json",
@@ -22,12 +7,9 @@ function jsonHeaders(origin?: string | null): HeadersInit {
   };
 }
 
-export function envelopeOk<T>(
-  data: T,
-  init?: { status?: number; origin?: string | null },
-): Response {
-  return new Response(JSON.stringify({ data, error: null } satisfies EnvelopeSuccess<T>), {
-    status: init?.status ?? 200,
+export function envelopeOk(data: unknown, init?: { origin?: string | null }): Response {
+  return new Response(JSON.stringify({ data, error: null }), {
+    status: 200,
     headers: jsonHeaders(init?.origin),
   });
 }
@@ -42,7 +24,7 @@ export function envelopeError(
     JSON.stringify({
       data: null,
       error: { code, message },
-    } satisfies EnvelopeFailure),
+    }),
     {
       status,
       headers: jsonHeaders(init?.origin),

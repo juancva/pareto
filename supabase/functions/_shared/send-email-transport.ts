@@ -1,19 +1,13 @@
-import { sendEmail as sendViaResend, type SendEmailResult } from "./email.ts";
+import { render } from "npm:@react-email/components@1.0.10";
+import type React from "npm:react@19.3.1";
+
+import { sendEmail as sendViaResend, type SendEmailParams, type SendEmailResult } from "./email.ts";
 import { logger } from "./logger.ts";
 import { recordSentEmail } from "./record-sent-email.ts";
 
-export type TransportPayload = {
-  to: string;
-  subject: string;
-  html: string;
-  text?: string;
-  from: string;
-  template: string;
-  userId?: string;
-  idempotencyKey?: string;
-};
+type RenderedEmail = SendEmailParams & { template: string; userId?: string };
 
-export type TransportResult = SendEmailResult;
+export type TransportPayload = Omit<RenderedEmail, "html" | "text"> & { element: React.ReactNode };
 
 function resolveMailpitHost(): string {
   return Deno.env.get("MAILPIT_HOST") ?? "host.docker.internal";
@@ -23,11 +17,11 @@ const SET_MAILPIT_PORT =
   "Check `smtp_port` under `[local_smtp]` in supabase/config.toml, then run " +
   "`pnpm supabase:stop && pnpm dev:start`: it copies that port to MAILPIT_PORT.";
 
-function captureFailed(message: string): TransportResult {
+function captureFailed(message: string): SendEmailResult {
   return { data: null, error: { code: "EMAIL_TRANSPORT_LOCAL", message } };
 }
 
-async function rawSmtpSend(host: string, port: number, payload: TransportPayload): Promise<void> {
+async function rawSmtpSend(host: string, port: number, payload: RenderedEmail): Promise<void> {
   const stripCRLF = (s: string) => s.replace(/[\r\n]+/g, " ").trim();
   const safeFrom = stripCRLF(payload.from);
   const safeTo = stripCRLF(payload.to);
@@ -81,7 +75,7 @@ async function rawSmtpSend(host: string, port: number, payload: TransportPayload
   }
 }
 
-async function sendViaMailpit(payload: TransportPayload): Promise<TransportResult> {
+async function sendViaMailpit(payload: RenderedEmail): Promise<SendEmailResult> {
   const host = resolveMailpitHost();
   const port = Number(Deno.env.get("MAILPIT_PORT"));
   if (!port) {
@@ -125,14 +119,14 @@ async function sendViaMailpit(payload: TransportPayload): Promise<TransportResul
   }
 }
 
-type Delivery = { to: string; result: TransportResult };
+type Delivery = { to: string; result: SendEmailResult };
 
 function allowedRecipient(intended: string): string | null {
   if (Deno.env.get("ENV") === "production") return intended;
   return Deno.env.get("EMAIL_REDIRECT_TO")?.trim() || null;
 }
 
-async function deliver(payload: TransportPayload): Promise<Delivery> {
+async function deliver(payload: RenderedEmail): Promise<Delivery> {
   if (Deno.env.get("LOCAL_EMAIL_CAPTURE") === "true") {
     return { to: payload.to, result: await sendViaMailpit(payload) };
   }
@@ -160,10 +154,15 @@ async function deliver(payload: TransportPayload): Promise<Delivery> {
   return { to, result: await sendViaResend({ to, subject, html, text, from, idempotencyKey }) };
 }
 
-export async function sendViaTransport(payload: TransportPayload): Promise<TransportResult> {
-  const { to, result } = await deliver(payload);
+export async function sendViaTransport({
+  element,
+  ...message
+}: TransportPayload): Promise<SendEmailResult> {
+  const html = await render(element);
+  const text = await render(element, { plainText: true });
+  const { to, result } = await deliver({ ...message, html, text });
   if (result.data) {
-    const { subject, template, userId } = payload;
+    const { subject, template, userId } = message;
     recordSentEmail({ to, subject, template, userId, providerId: result.data.id });
   }
   return result;

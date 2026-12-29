@@ -1,4 +1,5 @@
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
+import React from "npm:react@19.3.1";
 
 import { captureConsole } from "./capture-console.ts";
 import { withStubbedFetch } from "./stub-fetch.ts";
@@ -12,7 +13,7 @@ const { sendViaTransport } = await import("./send-email-transport.ts");
 const message = {
   to: "sarah@example.test",
   subject: "Reset your password",
-  html: "<p>Hello</p>",
+  element: React.createElement("p", null, "Hello"),
   from: "App <noreply@example.test>",
   template: "recovery",
 };
@@ -108,6 +109,18 @@ for (const ENV of ["", "development", "staging"]) {
   });
 }
 
+Deno.test("every email leaves with its plain text beside the HTML", async () => {
+  setEmailEnv({ ENV: "production", RESEND_API_KEY: "test-resend-key" });
+  await captureConsole(() =>
+    withStubbedFetch({ "/emails": sent, [LOG_EMAIL_PATH]: recorded }, async (requests) => {
+      await sendViaTransport(message);
+      const email = JSON.parse(requests.find(({ path }) => path === "/emails")?.body ?? "{}");
+      assertStringIncludes(email.html, "<p>Hello</p>");
+      assertEquals(email.text, "Hello");
+    }),
+  );
+});
+
 Deno.test("a sent email is recorded without its content", async () => {
   setEmailEnv({ ENV: "production", RESEND_API_KEY: "test-resend-key" });
   const link = "https://app.example.com/confirm?token_hash=secret-token";
@@ -115,7 +128,10 @@ Deno.test("a sent email is recorded without its content", async () => {
     withStubbedFetch(
       { "/emails": sent, [LOG_EMAIL_PATH]: recorded },
       async (requests, backgroundWork) => {
-        await sendViaTransport({ ...message, html: `<a href="${link}">Go</a>`, text: link });
+        await sendViaTransport({
+          ...message,
+          element: React.createElement("a", { href: link }, "Go"),
+        });
         await backgroundWork();
         const records = requests.filter(({ path }) => path === LOG_EMAIL_PATH);
         assertEquals(

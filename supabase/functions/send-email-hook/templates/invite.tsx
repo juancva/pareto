@@ -4,7 +4,6 @@ import React from "npm:react@19.3.1";
 import { EmailLayout } from "../../_shared/email-layout.tsx";
 import { styles } from "../../_shared/email-styles.ts";
 import type { EmailBrand } from "../../_shared/get-brand.ts";
-import { LinkFooter } from "./link-footer.tsx";
 
 export type InviteEmailProps = EmailBrand & {
   actionUrl: string;
@@ -16,7 +15,7 @@ export default function InviteEmail({ actionUrl, ...brand }: InviteEmailProps) {
       {...brand}
       title={`Join ${brand.appName}`}
       preview={`You have been invited to ${brand.appName}. Accept to open your account.`}
-      footer={<LinkFooter actionUrl={actionUrl} supportEmail={brand.supportEmail} />}
+      actionUrl={actionUrl}
     >
       <Text style={styles.paragraph}>
         You have been invited to {brand.appName}. Click the button below to accept the invitation

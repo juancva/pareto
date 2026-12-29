@@ -4,7 +4,6 @@ import React from "npm:react@19.3.1";
 import { EmailLayout } from "../../_shared/email-layout.tsx";
 import { styles } from "../../_shared/email-styles.ts";
 import type { EmailBrand } from "../../_shared/get-brand.ts";
-import { LinkFooter } from "./link-footer.tsx";
 
 export type MagicLinkEmailProps = EmailBrand & {
   actionUrl: string;
@@ -16,7 +15,7 @@ export default function MagicLinkEmail({ actionUrl, ...brand }: MagicLinkEmailPr
       {...brand}
       title={`Sign in to ${brand.appName}`}
       preview={`Sign in to ${brand.appName}`}
-      footer={<LinkFooter actionUrl={actionUrl} supportEmail={brand.supportEmail} />}
+      actionUrl={actionUrl}
     >
       <Text style={styles.paragraph}>
         Click the button below to sign in to your account. This link is single-use and expires

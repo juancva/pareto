@@ -45,7 +45,7 @@ The manager who invites can read the code of the invitation, because `invite_to_
 Copy `supabase/functions/send-email-hook/templates/invite.tsx` next to the function that sends yours. Wrap it in `EmailLayout` (`supabase/functions/_shared/email-layout.tsx`) and take every style from `supabase/functions/_shared/email-styles.ts`: no raw `<table>`, no hex.
 
 - One button at most, a subject of 60 characters or fewer, and a `preview` that differs from the title.
-- Send `text` with `html`, made with `render(element, { plainText: true })`. An email with only HTML looks like spam.
+- Give `sendViaTransport()` the element: it renders the HTML and the plain text, because an email with only HTML looks like spam.
 - Brand values come from `getBrand()`, which reads `app_settings`. The logo is a file in a public bucket, `supabase/storage/app-assets/branding/email-logo.png`, and must be a PNG, because mail clients do not render SVG. Only local loads that file by itself: upload it to each hosted project.
 - The text of an auth email never says whether another account exists.
 - Keep `actionUrl` as it arrives, and keep Resend click tracking off: it rewrites the link and breaks the one-time token.

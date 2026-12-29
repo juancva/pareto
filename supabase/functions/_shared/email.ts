@@ -6,7 +6,7 @@ export type SendEmailParams = {
   to: string;
   subject: string;
   html: string;
-  text?: string;
+  text: string;
   from: string;
   idempotencyKey?: string;
 };
@@ -60,7 +60,7 @@ async function sendThroughResend(
 
   try {
     const { data, error } = await resend.emails.send(
-      { from, to: [to], subject, html, ...(text !== undefined && { text }) },
+      { from, to: [to], subject, html, text },
       { idempotencyKey },
     );
 

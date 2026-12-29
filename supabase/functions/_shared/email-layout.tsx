@@ -19,7 +19,7 @@ import type { EmailBrand } from "./get-brand.ts";
 export type EmailLayoutProps = EmailBrand & {
   title: string;
   preview: string;
-  footer?: React.ReactNode;
+  actionUrl?: string;
   children?: React.ReactNode;
 };
 
@@ -30,7 +30,7 @@ export function EmailLayout({
   logoUrl,
   supportEmail,
   postalAddress,
-  footer,
+  actionUrl,
   children,
 }: EmailLayoutProps) {
   return (
@@ -49,7 +49,23 @@ export function EmailLayout({
           <Heading style={styles.heading}>{title}</Heading>
           {children}
           <Hr style={styles.hr} />
-          {footer ?? (
+          {actionUrl ? (
+            <Text style={styles.footer}>
+              If the button does not work, copy and paste this URL into your browser:{" "}
+              <Link href={actionUrl} style={styles.link}>
+                {actionUrl}
+              </Link>
+              {supportEmail ? (
+                <>
+                  {" "}
+                  Need help?{" "}
+                  <Link href={`mailto:${supportEmail}`} style={styles.linkMuted}>
+                    {supportEmail}
+                  </Link>
+                </>
+              ) : null}
+            </Text>
+          ) : (
             <Text style={styles.footer}>
               {appName}
               {postalAddress ? `, ${postalAddress}` : null}

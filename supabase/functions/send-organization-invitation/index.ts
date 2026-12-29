@@ -1,4 +1,3 @@
-import { render } from "npm:@react-email/components@1.0.10";
 import React from "npm:react@19.3.1";
 import "npm:react-dom@19.3.1";
 
@@ -37,7 +36,7 @@ async function prepareEmail() {
   return {
     brand,
     invitationUrl: new URL("/invitation", dashboardUrl),
-    from: buildFrom(brand.appName, Deno.env.get("RESEND_FROM_EMAIL") ?? ""),
+    from: buildFrom(brand.appName),
   };
 }
 
@@ -59,8 +58,7 @@ async function sendInvitation(
   return await sendViaTransport({
     to: email,
     subject: invitationSubject(brand.appName),
-    html: await render(element),
-    text: await render(element, { plainText: true }),
+    element,
     from,
     template: "organization_invitation",
   });

@@ -1,5 +1,5 @@
 import { logger } from "./logger.ts";
-import { loadPublicSettings, type PublicSetting } from "./public-settings.ts";
+import { createServiceClient } from "./supabase-client.ts";
 
 const EMAIL_LOGO_PATH = "app-assets/branding/email-logo.png";
 
@@ -25,6 +25,18 @@ export type EmailBrand = {
 export type Brand = EmailBrand & { dashboardUrl: string };
 
 const DEFAULT_APP_NAME = "App";
+
+type PublicSetting = { key: string; value: unknown };
+
+async function loadPublicSettings(): Promise<PublicSetting[]> {
+  const { data, error } = await createServiceClient().rpc("get_public_app_settings");
+  if (error) {
+    logger.error("brand", "settings could not be read, using the defaults", {
+      error: error.message,
+    });
+  }
+  return data ?? [];
+}
 
 function textSetting(settings: PublicSetting[], key: string): string {
   const value = settings.find((setting) => setting.key === key)?.value;
