@@ -2,6 +2,16 @@
 
 What the interface is made of and how to rebrand it. How to build screens with it (layout, forms, tables, dialogs, accessibility) is in [docs/standards/frontend-ui.md](docs/standards/frontend-ui.md).
 
+## Character
+
+Simple enough for a person who never uses technical software. The reference is an everyday app, such as Todoist or Venmo, not a developer tool or an admin console. This covers every screen outside `/admin`, where the operator needs dense tables.
+
+- **One place per subject.** What belongs together stays in one list: a pending invitation is a row beside the members, not another tab, because people miss what a tab hides.
+- **A list before a table.** Use a table only when people compare several columns.
+- **State in plain words, under the name**: "Invited, hasn't joined yet", not a `PENDING` badge. Color only for what needs action.
+- **One main button per screen.** An action that solves a problem sits in the row that has it; the rest goes in the row menu.
+- **Search and filters appear when the list outgrows the screen**, not before.
+
 ## Foundation
 
 | Piece      | Choice                                                                                                      |
