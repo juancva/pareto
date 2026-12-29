@@ -30,9 +30,11 @@ function responsiveHideClass<TData, TValue>(meta?: ColumnMeta<TData, TValue>) {
 function useExistingPageIndex(
   { pageIndex, pageSize }: PaginationState,
   pageCount: number,
+  isShowingPreviousRows: boolean,
   onPaginationChange: (pagination: PaginationState) => void,
 ) {
-  const existing = pageCount > 0 ? Math.min(Math.max(0, pageIndex), pageCount - 1) : pageIndex;
+  const isCountKnown = pageCount > 0 && !isShowingPreviousRows;
+  const existing = isCountKnown ? Math.min(Math.max(0, pageIndex), pageCount - 1) : pageIndex;
 
   useEffect(() => {
     if (existing !== pageIndex) onPaginationChange({ pageIndex: existing, pageSize });
@@ -72,7 +74,12 @@ export function DataTable<TData, TValue>({
   sorting = NOT_SORTED,
   onSortingChange,
 }: DataTableProps<TData, TValue>) {
-  const pageIndex = useExistingPageIndex(pagination, pageCount, onPaginationChange);
+  const pageIndex = useExistingPageIndex(
+    pagination,
+    pageCount,
+    isShowingPreviousRows,
+    onPaginationChange,
+  );
 
   // oxlint-disable-next-line react/incompatible-library -- TanStack Table is not React Compiler-compatible; this is the canonical usage.
   const table = useReactTable({

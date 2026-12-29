@@ -6,15 +6,10 @@ const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const READABLE_SIGNED_OUT = ["app_settings", "legal_pages"];
 const READABLE_SIGNED_IN = [
   "app_settings",
-  "audit_logs",
-  "email_events",
-  "email_logs",
   "legal_pages",
   "organization_members",
   "organizations",
   "profiles",
-  "system_logs",
-  "user_activity",
   "user_consents",
   "user_files",
 ];

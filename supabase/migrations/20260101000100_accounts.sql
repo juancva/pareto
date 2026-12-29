@@ -21,7 +21,7 @@ CREATE TABLE public.profiles (
   CONSTRAINT profiles_active_state_agrees CHECK (is_active = (deactivated_at IS NULL))
 );
 COMMENT ON TABLE public.profiles IS 'Only auto_create_profile() inserts here. To close an account use deactivate_user(): a fork that must erase one adds its own function.';
-COMMENT ON COLUMN public.profiles.welcomed_at IS 'When the welcome email was first sent. Kept here because email_logs is purged after 180 days.';
+COMMENT ON COLUMN public.profiles.welcomed_at IS 'When the welcome email was first sent. Kept here because email_logs is purged after 180 days. Setting it does not move updated_at, which is the version that an open form holds.';
 
 CREATE UNIQUE INDEX profiles_public_id_key ON public.profiles (public_id);
 CREATE INDEX idx_profiles_email ON public.profiles (email);
@@ -161,7 +161,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
   SELECT public.is_active_admin(public.get_my_actor_id())
 $$;
-GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
 
 CREATE FUNCTION public.require_admin()
 RETURNS uuid
@@ -256,7 +256,7 @@ CREATE TRIGGER retire_closed_account_logins BEFORE UPDATE OF deleted_at ON publi
 CREATE TRIGGER set_audit_user BEFORE INSERT OR UPDATE ON public.profiles
   FOR EACH ROW EXECUTE FUNCTION public.set_audit_user();
 CREATE TRIGGER set_updated_at BEFORE UPDATE ON public.profiles
-  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+  FOR EACH ROW WHEN (NEW.welcomed_at IS NOT DISTINCT FROM OLD.welcomed_at) EXECUTE FUNCTION public.set_updated_at();
 
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.profiles FORCE ROW LEVEL SECURITY;
@@ -502,7 +502,7 @@ BEGIN
 END;
 $$;
 COMMENT ON FUNCTION public.get_my_profile() IS 'A session that is still valid can read its own deactivated Profile, so that the sign-in screen can say why it stops there.';
-GRANT EXECUTE ON FUNCTION public.get_my_profile() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_my_profile() TO authenticated;
 
 CREATE FUNCTION public.assert_profile_fields(p_user_id uuid, p_first_name text, p_last_name text, p_avatar_url text)
 RETURNS void
@@ -517,7 +517,7 @@ BEGIN
     RAISE EXCEPTION 'last_name must be between 2 and 100 characters' USING ERRCODE = '22023';
   END IF;
 
-  IF length(p_avatar_url) > 2048 OR p_avatar_url !~ ('^' || p_user_id || '/[^/]+$') THEN
+  IF length(p_avatar_url) > 2048 OR p_avatar_url !~ ('^' || p_user_id || '/[^/?]+$') THEN
     RAISE EXCEPTION 'avatar_url must be a path in the folder of the person, such as <user id>/photo.webp'
       USING ERRCODE = '22023';
   END IF;
@@ -539,7 +539,6 @@ AS $$
 DECLARE
   v_uid        uuid;
   v_updated_at timestamptz;
-  v_result     json;
 BEGIN
   v_uid := public.require_active_user();
 
@@ -578,33 +577,15 @@ BEGIN
       WHEN p_avatar_url IS NOT NULL THEN p_avatar_url
       ELSE avatar_url
     END,
-    theme_preference = CASE
-      WHEN p_theme_preference IS NOT NULL THEN p_theme_preference
-      ELSE theme_preference
-    END,
-    updated_at = now(),
+    theme_preference = COALESCE(p_theme_preference, theme_preference),
     updated_by = v_uid
-  WHERE id = v_uid
-    AND deleted_at IS NULL
-  RETURNING json_build_object(
-    'id',                      id,
-    'email',                   email,
-    'first_name',              first_name,
-    'last_name',               last_name,
-    'avatar_url',              avatar_url,
-    'theme_preference',        theme_preference,
-    'app_role',                app_role,
-    'is_active',               is_active,
-    'deactivated_at',          deactivated_at,
-    'created_at',              created_at,
-    'updated_at',              updated_at
-  ) INTO v_result;
+  WHERE id = v_uid;
 
-  RETURN v_result;
+  RETURN public.get_my_profile();
 END;
 $$;
 COMMENT ON FUNCTION public.update_my_profile(timestamptz, text, text, text, text, boolean) IS 'Updates the caller''s own profile. It raises 40001 when the profile changed after the caller loaded it.';
-GRANT EXECUTE ON FUNCTION public.update_my_profile(timestamptz, text, text, text, text, boolean) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.update_my_profile(timestamptz, text, text, text, text, boolean) TO authenticated;
 
 CREATE TABLE public.user_activity (
   user_id        uuid        PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
@@ -614,9 +595,6 @@ COMMENT ON TABLE public.user_activity IS 'No audit fields and no secondary index
 
 ALTER TABLE public.user_activity ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_activity FORCE ROW LEVEL SECURITY;
-CREATE POLICY user_activity_admin_read ON public.user_activity FOR SELECT TO authenticated
-  USING ((SELECT public.is_admin()));
-GRANT SELECT ON public.user_activity TO authenticated;
 GRANT ALL ON public.user_activity TO service_role;
 
 CREATE FUNCTION public.touch_user_activity()
@@ -637,4 +615,4 @@ BEGIN
     WHERE public.user_activity.last_active_at < now() - interval '1 minute';
 END;
 $$;
-GRANT EXECUTE ON FUNCTION public.touch_user_activity() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.touch_user_activity() TO authenticated;

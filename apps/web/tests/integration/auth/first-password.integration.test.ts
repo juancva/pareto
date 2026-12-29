@@ -1,26 +1,21 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { runSqlLocally } from "@/tests/utils/run-sql";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const EARLIER_PASSWORD = "Password123!";
 const OWNER_PASSWORD = "Cd12345678.";
 const NEXT_PASSWORD = "Ef12345678.";
 
-const newClient = (key: string | undefined) =>
-  createClient(suiteAddress("SUPABASE_URL"), key || "unset", {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-const visitor = () => newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+const visitor = () => visitorClient();
 
 describe.skipIf(!RUN)(
   "the password of an account is set by who proves the email (integration)",
   () => {
-    const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY);
+    const service = serviceClient();
     let email: string;
     let userId: string | undefined;
 

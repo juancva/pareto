@@ -12,9 +12,9 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/sonner";
 import { errorText } from "@repo/db/errors";
 import { isConflict, useAppSettings, useEditVersion, useServerSyncedField } from "@repo/hooks";
+import { APP_NAME_MAX_LENGTH, appNameSchema } from "@repo/validators";
 import { useUpsertAppSetting } from "@/lib/hooks/use-app-settings";
-
-const APP_NAME_KEY = "app_name";
+import { APP_NAME_KEY } from "@/lib/settings/flags";
 
 interface GeneralTabContentProps {
   initialAppName: string;
@@ -30,14 +30,13 @@ function useAppNameForm(initialAppName: string) {
   const savedName = typeof setting?.value === "string" ? setting.value : initialAppName;
   const name = useServerSyncedField(savedName, "");
   const { version } = useEditVersion(setting?.updatedAt, name.isDirty);
-  const trimmed = name.value.trim();
-  const isValid = trimmed.length >= 1 && trimmed.length <= 100;
-  const canSave = isValid && name.isDirty && trimmed !== savedName && !upsert.isPending;
+  const parsed = appNameSchema.safeParse(name.value);
+  const canSave = parsed.success && name.isDirty && parsed.data !== savedName && !upsert.isPending;
 
   const save = () => {
     if (!canSave) return;
     upsert.mutate(
-      { key: APP_NAME_KEY, value: trimmed, expectedUpdatedAt: version },
+      { key: APP_NAME_KEY, value: parsed.data, expectedUpdatedAt: version },
       {
         onSuccess: () => {
           name.loadLatest();
@@ -53,7 +52,7 @@ function useAppNameForm(initialAppName: string) {
     name: name.value,
     setName: name.setValue,
     save,
-    isValid,
+    isValid: parsed.success,
     canSave,
     isReady: query.data !== undefined && !upsert.isPending,
     isSaving: upsert.isPending,
@@ -86,7 +85,7 @@ function AppNameForm({ initialAppName }: GeneralTabContentProps) {
             value={name}
             onChange={(event) => setName(event.target.value)}
             placeholder="My Application"
-            maxLength={100}
+            maxLength={APP_NAME_MAX_LENGTH}
             required
             aria-required="true"
             disabled={!isReady}
@@ -94,7 +93,7 @@ function AppNameForm({ initialAppName }: GeneralTabContentProps) {
             aria-describedby="app-name-hint"
           />
           <p id="app-name-hint" className="text-muted-foreground text-xs">
-            Between 1 and 100 characters.
+            Between 1 and {APP_NAME_MAX_LENGTH} characters.
           </p>
         </div>
         <FormAlert message={status.saveError} />

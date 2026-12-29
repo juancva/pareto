@@ -1,7 +1,8 @@
-import { useFormContext } from "react-hook-form";
+import { useController, useFormContext } from "react-hook-form";
 import type { AdminUser } from "@repo/hooks";
 import type { AdminEditUserInput } from "@repo/validators";
 import { AvatarUploader } from "@/components/avatar-uploader";
+import { TextField } from "@/components/text-field";
 import {
   FormControl,
   FormDescription,
@@ -10,7 +11,6 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -18,44 +18,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { APP_ROLE_OPTIONS } from "@/lib/admin/utils";
 import type { useStagedAvatar } from "@/lib/hooks/use-staged-avatar";
 
-function Hint({ children }: { children: string }) {
-  return <FormDescription className="text-xs leading-none">{children}</FormDescription>;
-}
-
-interface TextFieldProps {
+interface UserTextFieldProps {
   name: "firstName" | "lastName" | "email";
   label: string;
-  type?: "text" | "email";
+  type?: "email";
   hint?: string;
   readOnly?: boolean;
 }
 
-function TextField({ name, label, type = "text", hint, readOnly }: TextFieldProps) {
+function UserTextField({ name, ...input }: UserTextFieldProps) {
   const { control } = useFormContext<AdminEditUserInput>();
-  return (
-    <FormField
-      control={control}
-      name={name}
-      render={({ field }) => (
-        <FormItem>
-          <FormLabel>{label}</FormLabel>
-          <FormControl>
-            <Input
-              type={type}
-              autoComplete="off"
-              aria-required="true"
-              readOnly={readOnly}
-              {...field}
-            />
-          </FormControl>
-          {hint && <Hint>{hint}</Hint>}
-          <FormMessage role="alert" />
-        </FormItem>
-      )}
-    />
-  );
+  const { field, fieldState } = useController({ control, name });
+  return <TextField id={`user-${name}`} error={fieldState.error?.message} {...input} {...field} />;
 }
 
 function RoleField({ isSelf }: { isSelf: boolean }) {
@@ -74,11 +51,18 @@ function RoleField({ isSelf }: { isSelf: boolean }) {
               </SelectTrigger>
             </FormControl>
             <SelectContent>
-              <SelectItem value="admin">Admin</SelectItem>
-              <SelectItem value="standard">Standard</SelectItem>
+              {APP_ROLE_OPTIONS.map((role) => (
+                <SelectItem key={role.value} value={role.value}>
+                  {role.label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
-          {isSelf && <Hint>You cannot change your own role.</Hint>}
+          {isSelf && (
+            <FormDescription className="text-xs leading-none">
+              You cannot change your own role.
+            </FormDescription>
+          )}
           <FormMessage role="alert" />
         </FormItem>
       )}
@@ -110,9 +94,9 @@ export function EditUserFields({ user, isSelf, avatar }: EditUserFieldsProps) {
         lastName={lastName || (user.lastName ?? "")}
         email={user.email}
       />
-      <TextField name="firstName" label="First name" />
-      <TextField name="lastName" label="Last name" />
-      <TextField
+      <UserTextField name="firstName" label="First name" />
+      <UserTextField name="lastName" label="Last name" />
+      <UserTextField
         name="email"
         label="Email"
         type="email"

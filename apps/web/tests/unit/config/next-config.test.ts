@@ -151,11 +151,12 @@ describe("the database of a preview build", () => {
     vi.resetModules();
   });
 
-  async function build(environment: string, supabaseUrl: string) {
+  const PRODUCTION = '[remotes.production]\nproject_id = "prodref"\n';
+
+  async function build(environment: string, supabaseUrl: string, remotes = PRODUCTION) {
     vi.stubEnv("VERCEL_ENV", environment);
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", supabaseUrl);
-    const readFileSync = () =>
-      'project_id = "app"\n\n[remotes.production]\nproject_id = "prodref"\n';
+    const readFileSync = () => `project_id = "app"\n\n${remotes}`;
     vi.doMock("node:fs", () => ({ readFileSync, default: { readFileSync } }));
     vi.resetModules();
     return import("@/next.config");
@@ -163,6 +164,47 @@ describe("the database of a preview build", () => {
 
   it("cannot be the production one", async () => {
     await expect(build("preview", "https://prodref.supabase.co")).rejects.toThrow("prodref");
+  });
+
+  it.each([
+    ["no spaces", '[remotes.production]\nproject_id="prodref"'],
+    ["many spaces", '  [ remotes . production ]  \n\tproject_id   =   "prodref"  '],
+    ["Windows line ends", '[remotes.production]\r\nproject_id = "prodref"\r\n'],
+    ["single quotes", "[remotes.production]\nproject_id = 'prodref'"],
+    ["quoted keys", '[remotes."production"]\n"project_id" = "prodref"'],
+    ["comments", '[remotes.production] # live\n# [x]\nproject_id = "prodref" # "other"'],
+    ["a list before the ref", '[remotes.production]\na = ["b"]\nproject_id = "prodref"'],
+    ["dotted keys", '[remotes]\nproduction.project_id = "prodref"'],
+    ["another block after it", `${PRODUCTION}[remotes.preview]\nproject_id = "testref"`],
+    ["its settings before it", `[remotes.production.auth]\nsite_url = "x"\n${PRODUCTION}`],
+    ["capitals", '[remotes.production]\nproject_id = "PRODREF"'],
+  ])("cannot be the production one when the config has %s", async (_what, remotes) => {
+    await expect(build("preview", "https://prodref.supabase.co", remotes)).rejects.toThrow(
+      "This preview uses the production database",
+    );
+  });
+
+  it.each([
+    ["no ref", "[remotes.production]\n"],
+    ["an empty ref", '[remotes.production]\nproject_id = ""'],
+    ["only its settings", '[remotes.production.auth]\nsite_url = "x"'],
+    ["a ref from a variable", '[remotes.production]\nproject_id = "env(PRODUCTION_REF)"'],
+    ["a ref over several lines", '[remotes.production]\nproject_id = """\nprodref"""'],
+    ["an inline table", '[remotes]\nproduction = { project_id = "prodref" }'],
+    ["an inline table of remotes", 'remotes = { production = { project_id = "prodref" } }'],
+  ])("is refused when it cannot be compared, because production has %s", async (_what, remotes) => {
+    await expect(build("preview", "https://testref.supabase.co", remotes)).rejects.toThrow(
+      "cannot read the project_id",
+    );
+  });
+
+  it.each([
+    ["no production", ""],
+    ["production in a comment", '# [remotes.production]\n# project_id = "prodref"'],
+    ["only a preview", '[remotes.preview]\nproject_id = "prodref"'],
+    ["the placeholder", '[remotes.production]\nproject_id = "<FILL_IN_PROD_REF>"'],
+  ])("is not compared when the config has %s", async (_what, remotes) => {
+    await expect(build("preview", "https://prodref.supabase.co", remotes)).resolves.toBeDefined();
   });
 
   it("can be another one, and production uses its own", async () => {

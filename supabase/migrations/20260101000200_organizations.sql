@@ -52,7 +52,7 @@ AS $$
     AND m.deleted_at IS NULL
 $$;
 COMMENT ON FUNCTION public.my_memberships() IS 'The caller''s current Memberships, or none for a deactivated person. The only place that decides access to an Organization. A policy uses organization_id IN (SELECT organization_id FROM public.my_memberships()), which runs once per query and not once per row.';
-GRANT EXECUTE ON FUNCTION public.my_memberships() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.my_memberships() TO authenticated;
 
 CREATE FUNCTION public.is_org_admin(p_org_id uuid)
 RETURNS boolean
@@ -64,7 +64,7 @@ AS $$
     WHERE organization_id = p_org_id AND public.org_roles_managed_by(org_role) <> '{}'
   )
 $$;
-GRANT EXECUTE ON FUNCTION public.is_org_admin(uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.is_org_admin(uuid) TO authenticated;
 
 CREATE FUNCTION public.has_other_active_owner(p_org_id uuid, p_user_id uuid)
 RETURNS boolean
@@ -277,7 +277,7 @@ BEGIN
 END;
 $$;
 COMMENT ON FUNCTION public.open_my_organization(text) IS 'The public ID of the Organization to land on: the last one visited while the caller still belongs to it, else the oldest of theirs. Creates an own one only for a person who never had a Membership, so whoever left them all gets null.';
-GRANT EXECUTE ON FUNCTION public.open_my_organization(text) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.open_my_organization(text) TO authenticated;
 
 CREATE FUNCTION public.get_my_organizations()
 RETURNS json
@@ -293,7 +293,7 @@ AS $$
   FROM public.my_memberships() mine
   JOIN public.organizations o ON o.id = mine.organization_id;
 $$;
-GRANT EXECUTE ON FUNCTION public.get_my_organizations() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_my_organizations() TO authenticated;
 
 CREATE FUNCTION public.find_my_organization(p_public_id text)
 RETURNS json
@@ -325,11 +325,7 @@ BEGIN
 
   SELECT name, updated_at INTO v_old_name, v_updated_at
   FROM public.organizations
-  WHERE id = p_org_id AND deleted_at IS NULL;
-
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'Organization not found' USING ERRCODE = 'P0002';
-  END IF;
+  WHERE id = p_org_id;
 
   IF v_updated_at IS DISTINCT FROM p_expected_updated_at THEN
     RAISE EXCEPTION 'concurrent_modification'
@@ -344,22 +340,21 @@ BEGIN
     WHERE id = p_org_id
     RETURNING updated_at INTO v_updated_at;
 
-    INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, before_data, after_data)
+    INSERT INTO public.audit_logs (user_id, action, entity_type, entity_id, after_data)
     VALUES (
       v_caller_id,
       'organization.renamed',
       'organization',
       p_org_id::text,
-      jsonb_build_object('name', v_old_name),
-      jsonb_build_object('name', p_name)
+      jsonb_build_object('changed_fields', ARRAY['name'])
     );
   END IF;
 
   RETURN json_build_object('id', p_org_id, 'name', p_name, 'updated_at', v_updated_at);
 END;
 $$;
-COMMENT ON FUNCTION public.update_organization_name(uuid, text, timestamptz) IS 'Renames an Organization and writes the audit row. It raises 40001 when the Organization changed after the caller loaded it.';
-GRANT EXECUTE ON FUNCTION public.update_organization_name(uuid, text, timestamptz) TO authenticated, service_role;
+COMMENT ON FUNCTION public.update_organization_name(uuid, text, timestamptz) IS 'Renames an Organization and writes the audit row, without the names: the first one comes from the name or email of a person, and an audit row is never erased. It raises 40001 when the Organization changed after the caller loaded it.';
+GRANT EXECUTE ON FUNCTION public.update_organization_name(uuid, text, timestamptz) TO authenticated;
 
 CREATE FUNCTION public.get_organization_members(
   p_org_id uuid,
@@ -372,8 +367,8 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
   v_total    bigint;
+  v_pages    int;
   v_members  json;
-  v_max_page int;
   v_pattern  text := public.search_pattern(p_search);
   v_manages  boolean := public.is_org_admin(p_org_id);
 BEGIN
@@ -402,9 +397,13 @@ BEGIN
   ),
   counted AS (
     SELECT
-      count(*) AS total,
-      LEAST(p_page, GREATEST(CEIL(count(*)::numeric / p_page_size), 1))::int AS page
-    FROM matching
+      total,
+      total_pages,
+      LEAST(p_page, total_pages) AS page
+    FROM (
+      SELECT count(*) AS total, GREATEST(CEIL(count(*)::numeric / p_page_size), 1)::int AS total_pages
+      FROM matching
+    ) AS totals
   ),
   page_rows AS (
     SELECT
@@ -424,23 +423,22 @@ BEGIN
   SELECT
     (SELECT COALESCE(json_agg(row_to_json(page_rows) ORDER BY page_rows.email), '[]'::json) FROM page_rows),
     total,
+    total_pages,
     page
-  INTO v_members, v_total, p_page
+  INTO v_members, v_total, v_pages, p_page
   FROM counted;
-
-  v_max_page := GREATEST(CEIL(v_total::numeric / p_page_size), 1)::int;
 
   RETURN json_build_object(
     'data',        v_members,
     'total',       v_total,
     'page',        p_page,
     'page_size',   p_page_size,
-    'total_pages', v_max_page
+    'total_pages', v_pages
   );
 END;
 $$;
 COMMENT ON FUNCTION public.get_organization_members(uuid, integer, integer, text) IS 'Only who manages the Organization sees its deactivated Members: their Membership comes back with them, so it can be removed before.';
-GRANT EXECUTE ON FUNCTION public.get_organization_members(uuid, integer, integer, text) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_organization_members(uuid, integer, integer, text) TO authenticated;
 
 CREATE FUNCTION public.update_member_role(p_user_id uuid, p_new_role text, p_org_id uuid, p_expected_role text)
 RETURNS json
@@ -508,7 +506,7 @@ BEGIN
 END;
 $$;
 COMMENT ON FUNCTION public.update_member_role(uuid, text, uuid, text) IS 'Changes the Org Role of a member and writes the audit row, unless they already have that role. A membership has no updated_at, so its version is the role that the caller saw: it raises 40001 when the current one is another.';
-GRANT EXECUTE ON FUNCTION public.update_member_role(uuid, text, uuid, text) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.update_member_role(uuid, text, uuid, text) TO authenticated;
 
 CREATE FUNCTION public.remove_organization_member(p_org_id uuid, p_user_id uuid)
 RETURNS json
@@ -563,4 +561,4 @@ BEGIN
   RETURN json_build_object('id', p_user_id, 'organization_id', p_org_id);
 END;
 $$;
-GRANT EXECUTE ON FUNCTION public.remove_organization_member(uuid, uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.remove_organization_member(uuid, uuid) TO authenticated;

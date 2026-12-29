@@ -1,7 +1,6 @@
 import { isNotAuthorized } from "../_shared/is-not-authorized.ts";
 import { isRecord } from "../_shared/is-record.ts";
 import { isUuid } from "../_shared/is-uuid.ts";
-import { logFileEvent } from "../_shared/log-file-event.ts";
 import { userEndpoint, type UserCall } from "../_shared/user-endpoint.ts";
 
 const SOURCE = "storage-delete-file";
@@ -38,18 +37,18 @@ async function deleteFile(call: UserCall): Promise<Response> {
     return call.failUnexpectedly();
   }
 
-  const object = { file_id: fileId, bucket, storage_path };
   const { error: storageError } = await call.admin.storage.from(bucket).remove([storage_path]);
   if (storageError) {
     call.trackError("storage cleanup failed post-soft_delete (orphan_storage)", {
       user_id: call.userId,
-      ...object,
+      file_id: fileId,
+      bucket,
+      storage_path,
       error: storageError.message,
       severity: "critical",
     });
   }
 
-  logFileEvent(call, SOURCE, "file_deleted", object);
   return call.ok({ deleted: true as const });
 }
 

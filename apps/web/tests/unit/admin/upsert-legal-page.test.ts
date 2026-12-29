@@ -55,26 +55,28 @@ beforeEach(() => {
   }));
 });
 
-import { upsertLegalPageAction } from "@/lib/actions/admin/upsert-legal-page";
+import { upsertLegalPageAction } from "@/lib/legal/server-actions";
 
 describe("upsertLegalPageAction — server-side HTML sanitization", () => {
   it("strips <script> tags before persisting", async () => {
     const result = await upsertLegalPageAction({
       slug: "terms",
-      title: "Terms",
       contentHtml: "<script>alert(1)</script><p>hi</p>",
       expectedUpdatedAt: null,
     });
     expect(result.error).toBeNull();
     expect(mockRpc).toHaveBeenCalledTimes(1);
     const args = mockRpc.mock.calls[0]?.[1] as { p_content_html: string } | undefined;
-    expect(args).toMatchObject({ p_content_html: "<p>hi</p>", p_is_published: true });
+    expect(args).toMatchObject({
+      p_title: "Terms of service",
+      p_content_html: "<p>hi</p>",
+      p_is_published: true,
+    });
   });
 
   it("strips inline event handlers (onclick, onerror)", async () => {
     await upsertLegalPageAction({
       slug: "privacy",
-      title: "Privacy",
       contentHtml: '<p onclick="evil()">hi</p>',
       expectedUpdatedAt: null,
     });
@@ -86,7 +88,6 @@ describe("upsertLegalPageAction — server-side HTML sanitization", () => {
   it("strips javascript: URIs from <a href>", async () => {
     await upsertLegalPageAction({
       slug: "terms",
-      title: "Terms",
       contentHtml: '<a href="javascript:alert(1)">click</a>',
       expectedUpdatedAt: null,
     });
@@ -97,7 +98,6 @@ describe("upsertLegalPageAction — server-side HTML sanitization", () => {
   it("strips <iframe> and <style> tags", async () => {
     await upsertLegalPageAction({
       slug: "terms",
-      title: "Terms",
       contentHtml: '<iframe src="evil"></iframe><style>body{display:none}</style><p>ok</p>',
       expectedUpdatedAt: null,
     });
@@ -110,7 +110,6 @@ describe("upsertLegalPageAction — server-side HTML sanitization", () => {
       '<h1>Title</h1><p><strong>bold</strong> <a href="https://example.com">link</a></p><ul><li>item</li></ul>';
     await upsertLegalPageAction({
       slug: "terms",
-      title: "Terms",
       contentHtml: html,
       expectedUpdatedAt: null,
     });
@@ -126,7 +125,6 @@ describe("upsertLegalPageAction — server-side HTML sanitization", () => {
     async (contentHtml) => {
       const result = await upsertLegalPageAction({
         slug: "terms",
-        title: "Terms",
         contentHtml,
         expectedUpdatedAt: null,
       });
@@ -138,7 +136,6 @@ describe("upsertLegalPageAction — server-side HTML sanitization", () => {
   it("rejects invalid slug before sanitizing or calling the RPC", async () => {
     const result = await upsertLegalPageAction({
       slug: "evil",
-      title: "x",
       contentHtml: "<p>x</p>",
       expectedUpdatedAt: null,
     });
@@ -152,7 +149,6 @@ describe("upsertLegalPageAction — audit trail", () => {
   it("writes a fire-and-forget audit entry post-rpc with actor + slug discriminator", async () => {
     await upsertLegalPageAction({
       slug: "terms",
-      title: "Terms v2",
       contentHtml: "<p>updated</p>",
       expectedUpdatedAt: null,
     });
@@ -163,7 +159,7 @@ describe("upsertLegalPageAction — audit trail", () => {
         action: "legal_page.updated",
         entityType: "legal_page",
         entityId: "terms",
-        afterData: { slug: "terms", title: "Terms v2" },
+        afterData: { slug: "terms", title: "Terms of service" },
       }),
     );
     expect(mockUpdateTag).toHaveBeenCalledWith("legal-pages");
@@ -174,7 +170,6 @@ describe("upsertLegalPageAction — audit trail", () => {
 
     const result = await upsertLegalPageAction({
       slug: "terms",
-      title: "Terms v3",
       contentHtml: "<p>saved</p>",
       expectedUpdatedAt: null,
     });
@@ -183,7 +178,7 @@ describe("upsertLegalPageAction — audit trail", () => {
     expect(mockUpdateTag).toHaveBeenCalledWith("legal-pages");
     expect(mockLogAudit).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
-        afterData: { slug: "terms", title: "Terms v3" },
+        afterData: { slug: "terms", title: "Terms of service" },
       }),
     );
   });
@@ -193,7 +188,6 @@ describe("upsertLegalPageAction — audit trail", () => {
 
     await upsertLegalPageAction({
       slug: "terms",
-      title: "x",
       contentHtml: "<p>x</p>",
       expectedUpdatedAt: null,
     });
@@ -224,7 +218,6 @@ describe("upsertLegalPageAction — RPC method binding (regression)", () => {
 
     const result = await upsertLegalPageAction({
       slug: "terms",
-      title: "Terms",
       contentHtml: "<p>ok</p>",
       expectedUpdatedAt: null,
     });

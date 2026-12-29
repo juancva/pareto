@@ -1,15 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { ownOrganizationId, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { runSqlLocally } from "@/tests/utils/run-sql";
 import { createSignedInPerson } from "@/tests/utils/test-person";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient, visitorClient } from "../../utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
-const SUPABASE_URL = suiteAddress("SUPABASE_URL");
 const UNKNOWN_ID = "00000000-0000-4000-8000-000000000000";
 
 const PERSONAS = [
@@ -121,13 +120,8 @@ const FUNCTIONS: Record<string, Row> = {
 
 const DENIED_CODES = ["42501", "28000"];
 
-const newClient = (key: string | undefined) =>
-  createClient(SUPABASE_URL, key ?? "", {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
 describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)", () => {
-  const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY || "unset");
+  const service = serviceClient();
   const clients = {} as Record<Persona, SupabaseClient>;
   const fixture: Fixture = { orgId: "", ids: {} as Fixture["ids"] };
 
@@ -143,7 +137,7 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
   }
 
   beforeAll(async () => {
-    clients.signedOut = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+    clients.signedOut = visitorClient();
     for (const persona of PERSONAS.filter((name) => name !== "signedOut")) {
       await createPersona(persona);
     }
@@ -187,6 +181,8 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
     expect(callableBy("anon")).toEqual(
       names.filter((name) => FUNCTIONS[name]?.allowed.includes("signedOut")),
     );
+    const alsoForTheServer = callableBy("service_role").filter((name) => names.includes(name));
+    expect(alsoForTheServer).toEqual(["get_my_actor_id", "get_public_app_settings"]);
   });
 
   for (const [name, { allowed }] of Object.entries(FUNCTIONS)) {

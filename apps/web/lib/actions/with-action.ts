@@ -1,33 +1,6 @@
-import {
-  requireAuthAction,
-  requireActiveUserAction,
-  requireAdminAction,
-  type AuthContext,
-  type ActiveUserContext,
-} from "@/lib/auth/action-guards";
+import type { AuthContext } from "@/lib/auth/action-guards";
 import { failAction } from "@/lib/errors/fail-action";
 import { actionOk, type ActionError, type ActionResult } from "@/lib/actions/types";
-
-type GuardLevel = "auth" | "active" | "admin";
-
-type GuardContext<L extends GuardLevel> = L extends "admin" | "active"
-  ? ActiveUserContext
-  : AuthContext;
-
-interface WithActionOptions<L extends GuardLevel> {
-  guard?: L;
-}
-
-async function checkGuard(level: GuardLevel, name: string) {
-  switch (level) {
-    case "admin":
-      return requireAdminAction(name);
-    case "active":
-      return requireActiveUserAction();
-    case "auth":
-      return requireAuthAction();
-  }
-}
 
 function isActionError(result: unknown): result is ActionError {
   return (
@@ -35,17 +8,16 @@ function isActionError(result: unknown): result is ActionError {
   );
 }
 
-export async function withAction<T, L extends GuardLevel = "auth">(
+export async function withAction<T, Context extends AuthContext>(
   name: string,
-  options: WithActionOptions<L>,
-  fn: (ctx: GuardContext<L>) => Promise<T | ActionError>,
+  guard: (attemptedAction: string) => Promise<Context | ActionError>,
+  fn: (context: Context) => Promise<T | ActionError>,
 ): Promise<ActionResult<T>> {
   try {
-    const ctx = await checkGuard(options.guard ?? "auth", name);
-    if ("error" in ctx) return ctx;
+    const context = await guard(name);
+    if (isActionError(context)) return context;
 
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- checkGuard(level) returns the context of L, which TypeScript cannot follow through a conditional type
-    const result = await fn(ctx as GuardContext<L>);
+    const result = await fn(context);
     return isActionError(result) ? result : actionOk(result);
   } catch (err) {
     return failAction(`action.${name}`, err);

@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { unwrapAction } from "@/lib/actions/types";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { appSettingsKeys } from "@repo/hooks";
-import { updateAppSettingAction } from "@/lib/actions/app-settings";
+import { updateAppSettingAction } from "@/lib/settings/server-actions";
 
 interface UpsertAppSettingParams {
   key: string;

@@ -13,7 +13,21 @@ Postgres accepts a session only when the `iss` of its token equals the address s
 
 - **Deactivating** pauses access and ends the sessions. Reactivating also ends any session created in between.
 - **Deleting a Supabase login** retires it and keeps the profile, memberships, consents and files.
-- **Erasing the account** is a separate operation on the profile, followed by deleting its login. Files and activity go with it, the last active owner of an organization that still has other members cannot be erased, and the audit log keeps the UUID and the public ID.
+- **Erasing the account** is a separate operation: delete the row in `profiles`, then its login. It is refused for the last active owner of an organization that still has other members. Memberships, activity and file rows go at once. The daily job removes the stored files and avatar later, and only when the [Vault secrets](first-deploy-checklist.md) are set.
+
+Erasing does not remove all personal data. The database keeps:
+
+| What stays                                                                                                    | For how long                        |
+| ------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `audit_logs`: UUID, public ID, an IP address in some rows, and both addresses when an admin changed the email | Always                              |
+| `user_consents`: IP address and browser, no longer linked to the person                                       | Always                              |
+| `identity_private.logins`: the retired login, whose subject is usually the UUID                               | Always                              |
+| Organizations they created, whose first name can contain theirs                                               | Until you delete them               |
+| `email_logs`: the address and the subject of each email                                                       | 180 days                            |
+| `system_logs`: may name the UUID                                                                              | 90 days                             |
+| `organization_invitations`: the address that was invited                                                      | 90 days after the invitation closes |
+
+The three logs and the consents refuse a manual change or delete. A law or contract that asks for more needs a migration that you design first. Backups, Resend and PostHog keep their own copies.
 
 ## Replace a login
 

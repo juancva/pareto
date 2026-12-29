@@ -100,7 +100,7 @@ git -C "$PARETO_DIR" show HEAD:CLAUDE.md | awk '
 cat > "$TARGET_DIR/README.md" <<README
 # $PROJECT_NAME
 
-You need the Node version of \`.nvmrc\`, Docker running and the Supabase CLI (version 3 to deploy).
+You need the Node version of \`.nvmrc\`, Docker running, \`jq\` for the tests, and the Supabase CLI (version 3 to deploy).
 
 \`\`\`bash
 corepack enable
@@ -179,8 +179,13 @@ done
 echo ""
 echo "=== Step 4: Creating the git repo ==="
 cd "$TARGET_DIR"
-git init -q -b main
-git add .
+git init -q --template= -b main
+git -c core.excludesFile=/dev/null add .
+MISSED=$(git ls-files --others)
+if [[ -n "$MISSED" ]]; then
+  fail "The .gitignore of the template leaves out files that it tracks, so they are not in the first commit. Fix it there, delete $TARGET_DIR and run this script again:
+$MISSED"
+fi
 git commit -q -m "chore: initial setup from pareto"
 
 ISSUE_OPENED=false

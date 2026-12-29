@@ -38,9 +38,6 @@ CREATE TRIGGER append_only_system_logs BEFORE DELETE OR UPDATE ON public.system_
 
 ALTER TABLE public.system_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.system_logs FORCE ROW LEVEL SECURITY;
-CREATE POLICY system_logs_select_admin ON public.system_logs FOR SELECT TO authenticated
-  USING ((SELECT public.is_admin()));
-GRANT SELECT ON public.system_logs TO authenticated;
 GRANT SELECT, INSERT ON public.system_logs TO service_role;
 
 CREATE FUNCTION public.log_event(p_level text, p_source text, p_message text, p_context jsonb DEFAULT '{}')
@@ -146,9 +143,6 @@ CREATE TRIGGER set_public_ids BEFORE INSERT ON public.audit_logs
 
 ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.audit_logs FORCE ROW LEVEL SECURITY;
-CREATE POLICY audit_logs_select_admin ON public.audit_logs FOR SELECT TO authenticated
-  USING ((SELECT public.is_admin()));
-GRANT SELECT ON public.audit_logs TO authenticated;
 GRANT SELECT, INSERT ON public.audit_logs TO service_role;
 
 CREATE FUNCTION public.log_audit_event(
@@ -282,7 +276,7 @@ BEGIN
   );
 END;
 $$;
-GRANT EXECUTE ON FUNCTION public.get_admin_audit_logs(text, integer, text, text, text, timestamptz, timestamptz) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_admin_audit_logs(text, integer, text, text, text, timestamptz, timestamptz) TO authenticated;
 
 CREATE FUNCTION public.record_sign_in()
 RETURNS trigger

@@ -48,9 +48,9 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/auth/server-actions", () => ({
+  checkShownTerms: mockCheckShownTerms,
   recordConsent: mockRecordConsent,
 }));
-vi.mock("@/lib/auth/check-shown-terms", () => ({ checkShownTerms: mockCheckShownTerms }));
 vi.mock("@/components/auth/oauth-buttons", () => ({ OAuthButtons: () => null }));
 
 import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
@@ -244,6 +244,7 @@ describe("SignUpForm", () => {
       fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
 
       expect(await screen.findByRole("alert")).toHaveTextContent(/must accept the terms/);
+      expect(screen.getByRole("checkbox")).toHaveFocus();
       expect(mockCheckShownTerms).not.toHaveBeenCalled();
       expect(mockSignUp).not.toHaveBeenCalled();
     });

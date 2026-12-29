@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { createClient, type User } from "@supabase/supabase-js";
+import type { User } from "@supabase/supabase-js";
 import {
   open,
   waitForSelector,
@@ -14,10 +14,10 @@ import {
 import { getEmailCode, subjectsSentTo } from "./helpers/mailpit";
 import { consentsOf, publishedVersions } from "./helpers/legal-consent";
 import { countRecordedSignups } from "./helpers/recorded-signups";
-import { createAdminClient, SUPABASE_URL } from "./helpers/supabase-admin";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("E2E") && process.env.E2E_CONFIRMATIONS === "1";
 const APP_URL = suiteAddress("APP_URL");
@@ -29,7 +29,7 @@ const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 describe.skipIf(!RUN)("Signup confirmation E2E", () => {
   let createdUserId: string | null = null;
 
-  const adminClient = createAdminClient();
+  const adminClient = serviceClient();
 
   afterEach(async () => {
     await close().catch(() => undefined);
@@ -84,11 +84,7 @@ describe.skipIf(!RUN)("Signup confirmation E2E", () => {
       await expect
         .poll(() => consentsOf(adminClient, createdUser.id), { timeout: 15_000, interval: 500 })
         .toEqual(await publishedVersions(adminClient));
-      const signIn = await createClient(
-        SUPABASE_URL,
-        process.env.SUPABASE_PUBLISHABLE_KEY || "unset",
-        { auth: { persistSession: false } },
-      ).auth.signInWithPassword({ email, password });
+      const signIn = await visitorClient().auth.signInWithPassword({ email, password });
       expect(signIn.data.user?.id).toBe(createdUser.id);
       expect(await countRecordedSignups(adminClient, createdUserId)).toBe(1);
 

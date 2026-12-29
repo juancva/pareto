@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { createHmac, randomUUID } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, it, vi } from "vitest";
 
 import { ownOrganizationId, publicIdOf, setMembership } from "@/tests/utils/memberships";
@@ -13,22 +13,19 @@ import {
   updateMyProfile,
 } from "@/tests/utils/versioned-edits";
 import { suiteAddress } from "@/tests/utils/suite-address";
+import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 
 const run = requireSuiteEnv("SUPABASE_INTEGRATION");
 const password = "Password123!";
 const supabaseUrl = suiteAddress("SUPABASE_URL");
 const publishable = process.env.SUPABASE_PUBLISHABLE_KEY ?? "unset";
 const issuer = "SELECT issuer FROM identity_private.issuers WHERE key = 'supabase'";
-const client = (key: string) =>
-  createClient(supabaseUrl, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
 const withToken = (accessToken: string) =>
   createClient(supabaseUrl, publishable, { accessToken: async () => accessToken });
 
 type ClaimPatch = Record<string, string | string[] | number | boolean | undefined>;
 
-async function joinProfile(acting: ReturnType<typeof client>, actorId: string) {
+async function joinProfile(acting: SupabaseClient, actorId: string) {
   const channel = acting.channel(`user:${actorId}:profile`, { config: { private: true } });
   try {
     return await new Promise((resolve) => {
@@ -51,18 +48,16 @@ function localToken(token: string, patch: ClaimPatch): string {
 it.skipIf(!run)(
   "retires the signed login while keeping the actor, membership, and avatar",
   async () => {
-    const service = client(process.env.SUPABASE_SERVICE_ROLE_KEY ?? "unset");
-    const first = client(publishable);
-    const later = client(publishable);
-    const remainingOwner = client(publishable);
+    const service = serviceClient();
+    const first = visitorClient();
+    const later = visitorClient();
+    const remainingOwner = visitorClient();
     const email = `portable-${randomUUID()}@example.test`;
     const { data, error } = await first.auth.signUp({ email, password });
     expect(error).toBeNull();
     const userId = data.user!.id;
     const token = data.session!.access_token;
-    const retired = createClient(supabaseUrl, publishable, {
-      accessToken: async () => token,
-    });
+    const retired = withToken(token);
     const orgId = await ownOrganizationId(first);
     const peer = await remainingOwner.auth.signUp({
       email: `remaining-owner-${randomUUID()}@example.test`,
@@ -152,10 +147,10 @@ it.skipIf(!run)(
 it.skipIf(!run)(
   "moves a login atomically and retains access only through the approved subject",
   async () => {
-    const service = client(process.env.SUPABASE_SERVICE_ROLE_KEY ?? "unset");
-    const original = client(publishable);
-    const replacement = client(publishable);
-    const colleague = client(publishable);
+    const service = serviceClient();
+    const original = visitorClient();
+    const replacement = visitorClient();
+    const colleague = visitorClient();
     const suffix = randomUUID();
     const originalSignup = await original.auth.signUp({
       email: `old-${suffix}@example.test`,
@@ -183,7 +178,7 @@ it.skipIf(!run)(
       `SELECT identity_private.bind_verified_login((${issuerSql}), '${subject}', '${target}', '${proof}')`;
     const retire = `UPDATE identity_private.logins SET retired_at = now()
       WHERE issuer_key = 'supabase' AND subject = '${actorId}'`;
-    const rename = (acting: ReturnType<typeof client>, name: string) =>
+    const rename = (acting: SupabaseClient, name: string) =>
       renameOrganization(service, acting, orgId, name);
 
     try {
@@ -381,8 +376,8 @@ it.skipIf(!run)(
 it.skipIf(!run)(
   "rejects signed tokens outside the issuer, audience and session context",
   async () => {
-    const auth = client(publishable);
-    const service = client(process.env.SUPABASE_SERVICE_ROLE_KEY ?? "unset");
+    const auth = visitorClient();
+    const service = serviceClient();
     const email = `token-context-${randomUUID()}@example.test`;
     const { data, error } = await auth.auth.signUp({ email, password });
     expect(error).toBeNull();

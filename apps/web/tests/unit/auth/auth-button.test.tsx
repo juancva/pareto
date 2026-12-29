@@ -99,6 +99,14 @@ it("falls back to the email and the standard role when the profile does not load
   expect(logError).toHaveBeenCalledOnce();
 });
 
+it("offers to log in when the session ended elsewhere, without an error report", async () => {
+  rpc.mockResolvedValue({ data: null, error: { message: "session ended", code: "28000" } });
+  await openPage();
+  expect(screen.getByRole("link", { name: "Log in" })).toBeInTheDocument();
+  expect(NavUserMenu).not.toHaveBeenCalled();
+  expect(logError).not.toHaveBeenCalled();
+});
+
 it("offers to log in when there is no session", async () => {
   getClaims.mockResolvedValue({ data: null });
   await openPage();

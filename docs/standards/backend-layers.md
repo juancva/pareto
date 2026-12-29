@@ -36,7 +36,7 @@ A Server Action that only calls an Edge Function adds a hop and a cold start: ca
 
 ## Server Actions
 
-A Server Action is a public endpoint. Its first step, before it reads the input, is a guard from `apps/web/lib/auth/action-guards.ts`; `withAction` (`apps/web/lib/actions/with-action.ts`) runs it for you. Row security and the RPC still decide on the data.
+A Server Action is a public endpoint, so it lives in `apps/web/lib/<feature>/server-actions.ts`, where a security review looks for it. Its first step, before it reads the input, is a guard from `apps/web/lib/auth/action-guards.ts`; pass it to `withAction` (`apps/web/lib/actions/with-action.ts`), which runs it first. Row security and the RPC still decide on the data.
 
 ## Webhooks
 

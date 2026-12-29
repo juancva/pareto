@@ -19,6 +19,7 @@ export function useEntryDetail(entriesOnPage: AuditLogEntry[] | undefined) {
       open: isOpen,
       onOpenChange: setIsOpen,
       entry,
+      isOnPage: latest !== undefined,
       onCloseAutoFocus: (event: Event) => {
         if (!openedRow.current?.isConnected) return;
         event.preventDefault();

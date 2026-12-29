@@ -2,24 +2,20 @@
 
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { OrgRole } from "@repo/types/auth";
 import { getEmailLink } from "../../e2e/auth/helpers/mailpit";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { createOrganization, publicIdOf, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const TIMEOUT_MS = 60_000;
 
 describe.skipIf(!RUN)("an invitation that names its organization by ID (integration)", () => {
-  const service = createClient(
-    suiteAddress("SUPABASE_URL"),
-    process.env.SUPABASE_SERVICE_ROLE_KEY || "unset",
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
+  const service = serviceClient();
   const people = {} as Record<"owner" | "admin" | "member" | "revoked" | "unrelated", TestPerson>;
   let acme: string;
   let publicId: string;

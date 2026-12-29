@@ -2,7 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { ORG_ROLES, type OrgRole } from "@repo/types/auth";
 import { rolesManagedBy } from "@/lib/organizations/org-roles";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
@@ -10,7 +10,7 @@ import { createOrganization, orgRoleOf, setMembership } from "@/tests/utils/memb
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { createSignedInPerson } from "@/tests/utils/test-person";
 import { changeMemberRole, renameOrganization } from "@/tests/utils/versioned-edits";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
@@ -43,11 +43,6 @@ const MEMBERSHIPS: [Caller, OrgRole][] = [
   ["deactivatedOwner", "owner"],
 ];
 
-const newClient = (key: string | undefined) =>
-  createClient(suiteAddress("SUPABASE_URL"), key || "unset", {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
 function outcome({ error }: { error: { code: string; message: string } | null }) {
   if (!error) return "done";
   return ["42501", "28000"].includes(error.code) ? "refused" : `${error.code} ${error.message}`;
@@ -58,7 +53,7 @@ const reaches = (caller: Caller, ...orgRoles: OrgRole[]) =>
   orgRoles.every((orgRole) => WITHIN_REACH[caller].includes(orgRole)) ? "done" : "refused";
 
 describe.skipIf(!RUN)("who may manage which Org Role (integration)", () => {
-  const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const service = serviceClient();
   const clients = new Map<Person, SupabaseClient>();
   const ids = new Map<Person, string>();
   const guestEmail = `guest-${randomUUID()}@example.test`;
@@ -99,7 +94,7 @@ describe.skipIf(!RUN)("who may manage which Org Role (integration)", () => {
 
   beforeAll(async () => {
     organizationId = await createOrganization(service, "Who manages whom");
-    clients.set("signedOut", newClient(process.env.SUPABASE_PUBLISHABLE_KEY));
+    clients.set("signedOut", visitorClient());
     const signedIn: Person[] = [...CALLERS.filter((name) => name !== "signedOut"), "target"];
     for (const name of signedIn) {
       const person = await createSignedInPerson(service, `manages-${name.toLowerCase()}`);

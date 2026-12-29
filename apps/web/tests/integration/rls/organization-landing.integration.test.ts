@@ -2,7 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import {
   createOrganization,
@@ -15,18 +15,12 @@ import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { updateMyProfile } from "@/tests/utils/versioned-edits";
 import { commitOnceSomeoneWaits, isHoldingItsLocks } from "@/tests/utils/run-sql";
 import { createSignedInPerson } from "@/tests/utils/test-person";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
-const SUPABASE_URL = suiteAddress("SUPABASE_URL");
-
-const newClient = (key: string | undefined) =>
-  createClient(SUPABASE_URL, key || "unset", {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
 
 describe.skipIf(!RUN)("the organization a person lands on (integration)", () => {
-  const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const service = serviceClient();
   const organizationIds: string[] = [];
   const userIds: string[] = [];
   let client: SupabaseClient;

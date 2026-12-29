@@ -8,8 +8,9 @@
 | `SEND_EMAIL_HOOK_SECRET`    | 180 days                               | Supabase auth hook settings, Edge Function secrets |
 | `RESEND_WEBHOOK_SECRET`     | 180 days, or when the endpoint changes | Resend webhook, Edge Function secrets              |
 | Turnstile secret            | 180 days                               | Cloudflare, Supabase auth settings                 |
-| OAuth client secrets        | 365 days                               | Supabase dashboard                                 |
-| GitHub Actions secrets      | 90 days                                | Repository settings                                |
+| Apple client secret         | Before 6 months, when it expires       | Supabase dashboard                                 |
+| GitHub client secret        | 365 days                               | Supabase dashboard                                 |
+| `POSTHOG_API_KEY`           | 90 days                                | Vercel                                             |
 
 `SUPABASE_SERVICE_ROLE_KEY` holds a secret key, `sb_secret_...`, and a project can have several at once. Edge Functions get the list from Supabase, so skip `supabase secrets set` for this one.
 

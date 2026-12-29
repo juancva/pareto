@@ -1,6 +1,8 @@
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useQueryStates } from "nuqs";
 import { NuqsTestingAdapter, type OnUrlUpdateFunction } from "nuqs/adapters/testing";
 
 const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
@@ -30,6 +32,7 @@ vi.mock("@/components/admin/edit-user-dialog", () => ({
 vi.mock("@/components/admin/reset-password-dialog", () => ({ ResetPasswordDialog: () => null }));
 vi.mock("@/components/admin/user-status-dialog", () => ({ UserStatusDialog: () => null }));
 
+import { adminUsersSearchParams } from "@/app/(app)/admin/users/search-params";
 import { AdminUsersTable } from "@/components/admin/admin-users-table";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ERROR_TEXT } from "@repo/db/errors";
@@ -69,16 +72,22 @@ const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();
 
 const readAgain = () => act(() => queryClient.invalidateQueries());
 
-function open(searchParams = "") {
+function open(searchParams = "", beside: ReactNode = null) {
   render(
     <NuqsTestingAdapter searchParams={searchParams} onUrlUpdate={onUrlUpdate} hasMemory>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
           <AdminUsersTable currentUserId="me" />
+          {beside}
         </TooltipProvider>
       </QueryClientProvider>
     </NuqsTestingAdapter>,
   );
+}
+
+function BackToPageFour() {
+  const [, setFilters] = useQueryStates(adminUsersSearchParams);
+  return <button onClick={() => void setFilters({ role: null, page: 4 })}>Back to page 4</button>;
 }
 
 const header = (name: string) => screen.getByRole("columnheader", { name });
@@ -186,6 +195,29 @@ describe("AdminUsersTable", () => {
     });
     fireEvent.keyDown(screen.getByRole("option", { name: "20" }), { key: "Enter" });
     await expectLastRequest({ p_page: 1, p_page_size: 20 });
+  });
+
+  it.each(["0", "-3", "2147483648", "many"])(
+    "reads the impossible page %s as the first one",
+    async (page) => {
+      open(`?page=${page}`);
+      await expectLastRequest({ p_page: 1 });
+      expect(await screen.findByText("Showing 1 to 10 of 42 results")).toBeInTheDocument();
+    },
+  );
+
+  it("keeps the requested page while the rows of the previous filter show", async () => {
+    answer(["Zoe"], 1);
+    open("?role=admin", <BackToPageFour />);
+    await screen.findByText("Zoe Test");
+
+    const reply = Promise.withResolvers<unknown>();
+    rpc.mockReturnValue(reply.promise);
+    fireEvent.click(screen.getByRole("button", { name: "Back to page 4" }));
+    await screen.findByText("Loading results…");
+    await act(async () => reply.resolve(rawUsersPage([user("Eve")], 42)));
+    expect(await screen.findByText("Showing 31 to 40 of 42 results")).toBeInTheDocument();
+    expect(rpc.mock.lastCall?.[1]).toMatchObject({ p_page: 4 });
   });
 
   it("goes to the last page when the URL asks for one that does not exist", async () => {

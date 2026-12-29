@@ -1,4 +1,4 @@
-const relativeFormatter = new Intl.RelativeTimeFormat("en-US", { numeric: "auto" });
+const relativeFormatter = new Intl.RelativeTimeFormat("en-US", { numeric: "always" });
 
 function toInstant(value: Date | string | number): number {
   const d = value instanceof Date ? value : new Date(value);
@@ -19,22 +19,15 @@ export function formatRelativeTime(
   if (Number.isNaN(thenMs)) return "";
 
   const nowMs = (options?.now ?? new Date()).getTime();
-  const diffSec = Math.round((thenMs - nowMs) / 1000);
+  const seconds = Math.trunc((thenMs - nowMs) / 1000);
+  if (seconds === 0) return "now";
+  if (Math.abs(seconds) < 60) return relativeFormatter.format(seconds, "second");
 
-  if (Math.abs(diffSec) < 60) {
-    return relativeFormatter.format(diffSec, "second");
-  }
+  const minutes = Math.trunc(seconds / 60);
+  if (Math.abs(minutes) < 60) return relativeFormatter.format(minutes, "minute");
 
-  const diffMin = Math.round(diffSec / 60);
-  if (Math.abs(diffMin) < 60) {
-    return relativeFormatter.format(diffMin, "minute");
-  }
+  const hours = Math.trunc(minutes / 60);
+  if (Math.abs(hours) < 24) return relativeFormatter.format(hours, "hour");
 
-  const diffHour = Math.round(diffMin / 60);
-  if (Math.abs(diffHour) < 24) {
-    return relativeFormatter.format(diffHour, "hour");
-  }
-
-  const diffDay = Math.round(diffHour / 24);
-  return relativeFormatter.format(diffDay, "day");
+  return relativeFormatter.format(Math.trunc(hours / 24), "day");
 }

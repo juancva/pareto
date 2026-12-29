@@ -12,8 +12,11 @@ import {
 } from "@/app/(app)/admin/users/search-params";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { savePartsInOrder, type PartsFailure, type SavePart } from "@/lib/errors/save-parts";
-import { useAdminUpdateEmail, useAdminUpdateProfile } from "@/lib/hooks/use-admin-update-user";
-import { useUpdateUserRole } from "@/lib/hooks/use-admin-users";
+import {
+  useUpdateUserEmail,
+  useUpdateUserProfile,
+  useUpdateUserRole,
+} from "@/lib/hooks/use-admin-users";
 import type { StagedAvatar } from "@/lib/hooks/use-staged-avatar";
 import { makeNextReadFresh, saveWithAvatar } from "@/lib/storage/save-with-avatar";
 
@@ -55,9 +58,9 @@ export function isNewEmailOfAdmin(saved: AdminEditUserInput, typed: AdminEditUse
 
 function useUpdatesInSequence({ id: userId, updatedAt }: AdminUser) {
   const versionRef = useRef(updatedAt);
-  const { mutateAsync: updateProfile } = useAdminUpdateProfile();
+  const { mutateAsync: updateProfile } = useUpdateUserProfile();
   const { mutateAsync: updateRole } = useUpdateUserRole();
-  const { mutateAsync: updateEmail } = useAdminUpdateEmail();
+  const { mutateAsync: updateEmail } = useUpdateUserEmail();
 
   type ProfileFields = Omit<Parameters<typeof updateProfile>[0], "userId" | "expectedUpdatedAt">;
 

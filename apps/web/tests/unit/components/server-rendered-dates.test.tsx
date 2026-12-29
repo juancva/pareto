@@ -4,7 +4,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { AuditLogEntry, AuditLogParams } from "@repo/hooks";
 import { columns } from "@/app/(app)/admin/audit-logs/columns";
-import { columns as userColumns } from "@/app/(app)/admin/users/columns";
+import { columnsFor } from "@/app/(app)/admin/users/columns";
 import { AuditLogDetailSheet } from "@/components/admin/audit-log/detail-sheet";
 import { AuditLogFilters } from "@/components/admin/audit-log/filters";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -49,7 +49,7 @@ function dateRangeFilter(): ReactElement {
 }
 
 function userCell(columnId: "last_active" | "last_login" | "joined"): ReactElement {
-  const cell = userColumns.find(({ id }) => id === columnId)?.cell;
+  const cell = columnsFor("me", () => undefined).find(({ id }) => id === columnId)?.cell;
   if (typeof cell !== "function") throw new Error(`the ${columnId} column has no cell`);
   const user = {
     lastActiveAt: ALREADY_NEXT_DAY_IN_UTC,
@@ -142,6 +142,6 @@ it.each([
 
 it("shows the audit details in the zone of the viewer", () => {
   const entry = { action: "user.updated", createdAt: ALREADY_NEXT_DAY_IN_UTC } as AuditLogEntry;
-  render(<AuditLogDetailSheet open onOpenChange={() => undefined} entry={entry} />);
+  render(<AuditLogDetailSheet open onOpenChange={() => undefined} entry={entry} isOnPage />);
   expect(screen.getByText(/Mon, Jan 5, 2026, 9:30:00.PM/)).toBeTruthy();
 });

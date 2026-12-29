@@ -9,11 +9,6 @@ export function isUnderPortal(pathname: string): boolean {
   return pathname === PORTAL_BASE || pathname.startsWith(`${PORTAL_BASE}/`);
 }
 
-function lastPathSegment(pathname: string): string {
-  const parts = pathname.split("/").filter(Boolean);
-  return parts[parts.length - 1] ?? "";
-}
-
 export const PORTAL_ROUTES = {
   home: PORTAL_BASE,
   account: `${PORTAL_BASE}/account`,
@@ -54,13 +49,6 @@ export const ADMIN_ROUTES = {
 export const ACCOUNT_TABS = ["profile", "security", "appearance"] as const;
 export type AccountTab = (typeof ACCOUNT_TABS)[number];
 export const DEFAULT_ACCOUNT_TAB = "profile" satisfies AccountTab;
-
-export const ADMIN_BREADCRUMB_SEGMENTS = {
-  dashboard: lastPathSegment(ADMIN_ROUTES.dashboard),
-  users: lastPathSegment(ADMIN_ROUTES.users),
-  auditLogs: lastPathSegment(ADMIN_ROUTES.auditLogs),
-  settings: lastPathSegment(ADMIN_ROUTES.settings),
-} as const;
 
 export const ACCOUNT_TAB_LABELS: Record<AccountTab, string> = {
   profile: "Profile",

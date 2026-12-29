@@ -1,7 +1,7 @@
 "use client";
 
 import type { AppRole } from "@repo/types";
-import { cn } from "@repo/utils";
+import { cn, personName } from "@repo/utils";
 import { ChevronDownIcon } from "lucide-react";
 
 import {
@@ -12,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { UserAvatar } from "@/components/user-avatar";
-import { NavUserBase, NavUserProfile, getDisplayName } from "@/components/auth/nav-user-profile";
+import { NavUserBase, NavUserProfile } from "@/components/auth/nav-user-profile";
 import { useNavMenuItems } from "@/lib/hooks/use-nav-menu-items";
 import { NavUserDropdownItems } from "@/components/auth/nav-user-dropdown-items";
 
@@ -24,7 +24,7 @@ interface NavUserMenuProps {
 
 export function NavUserMenu({ user, role, compact = false }: NavUserMenuProps) {
   const sections = useNavMenuItems(role);
-  const displayName = getDisplayName(user);
+  const displayName = personName(user);
 
   return (
     <DropdownMenu>

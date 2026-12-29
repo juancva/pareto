@@ -50,34 +50,6 @@ Deno.test({
 });
 
 Deno.test({
-  name: "the shared admin client never takes on the caller's session",
-  sanitizeOps: false,
-  sanitizeResources: false,
-  async fn() {
-    await withStubbedFetch(
-      {
-        "/auth/v1/user": signedInUser,
-        "/rest/v1/rpc/get_my_actor_id": () => Response.json(USER_ID),
-        "/rest/v1/rpc/confirm_user_file": () =>
-          Response.json({ confirmed: true, was_idempotent: false }),
-        "/rest/v1/rpc/log_event": () => Response.json(null),
-      },
-      async (requests, backgroundWork) => {
-        const res = await handler(signedInRequest({ fileId: FILE_ID }));
-        await backgroundWork();
-
-        assertEquals(res.status, 200);
-        const audit = requests.filter(({ path }) => path === "/rest/v1/rpc/log_event");
-        assertEquals(
-          audit.map(({ authorization }) => authorization),
-          ["Bearer test-secret-key"],
-        );
-      },
-    );
-  },
-});
-
-Deno.test({
   name: "a file that did not reach storage gets its own answer, not a generic failure",
   sanitizeOps: false,
   sanitizeResources: false,

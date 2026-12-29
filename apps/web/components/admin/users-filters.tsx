@@ -3,15 +3,15 @@
 import { X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import type { UsersTableState } from "@/components/admin/use-users-table-state";
+import { OptionFilter } from "@/components/data-table/option-filter";
 import { SearchInput } from "@/components/data-table/search-input";
+import { APP_ROLE_OPTIONS } from "@/lib/admin/utils";
+
+const STATUS_OPTIONS = [
+  { value: "active", label: "Active" },
+  { value: "deactivated", label: "Deactivated" },
+] as const;
 
 export function UsersFilters({ table }: { table: UsersTableState }) {
   const { filters, changeFilters } = table;
@@ -27,33 +27,22 @@ export function UsersFilters({ table }: { table: UsersTableState }) {
         />
 
         <div className="grid w-full min-w-0 grid-cols-2 gap-2 lg:flex lg:w-auto lg:flex-nowrap lg:gap-3">
-          <Select
-            value={filters.role ?? "all"}
-            onValueChange={(v) => changeFilters({ role: v === "all" ? null : v })}
-          >
-            <SelectTrigger className="w-full min-w-0 lg:w-36" aria-label="Filter by role">
-              <SelectValue placeholder="All roles" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All roles</SelectItem>
-              <SelectItem value="admin">Admin</SelectItem>
-              <SelectItem value="standard">Standard</SelectItem>
-            </SelectContent>
-          </Select>
-
-          <Select
-            value={filters.status ?? "all"}
-            onValueChange={(v) => changeFilters({ status: v === "all" ? null : v })}
-          >
-            <SelectTrigger className="w-full min-w-0 lg:w-40" aria-label="Filter by status">
-              <SelectValue placeholder="All statuses" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
-              <SelectItem value="active">Active</SelectItem>
-              <SelectItem value="deactivated">Deactivated</SelectItem>
-            </SelectContent>
-          </Select>
+          <OptionFilter
+            label="Filter by role"
+            allLabel="All roles"
+            value={filters.role}
+            options={APP_ROLE_OPTIONS}
+            onChange={(role) => changeFilters({ role })}
+            className="lg:w-36"
+          />
+          <OptionFilter
+            label="Filter by status"
+            allLabel="All statuses"
+            value={filters.status}
+            options={STATUS_OPTIONS}
+            onChange={(status) => changeFilters({ status })}
+            className="lg:w-40"
+          />
         </div>
 
         {table.hasActiveFilters && (

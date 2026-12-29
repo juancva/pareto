@@ -10,7 +10,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 }));
 vi.mock("@repo/db", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
-vi.mock("@/lib/actions/app-settings", () => ({ updateAppSettingAction: upsert }));
+vi.mock("@/lib/settings/server-actions", () => ({ updateAppSettingAction: upsert }));
 
 import { AppError, ERROR_TEXT } from "@repo/db/errors";
 import { NotificationsTabContent } from "@/components/admin/settings-tabs/notifications-tab";

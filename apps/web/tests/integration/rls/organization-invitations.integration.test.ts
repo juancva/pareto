@@ -199,6 +199,14 @@ describe.skipIf(!RUN)("invitations to an organization (integration)", () => {
     expect(await roleOf(guest)).toBeNull();
   });
 
+  it("an inviter without a confirmed address replaces nothing", async () => {
+    const code = await codeFrom(owner);
+    runSqlLocally(`update auth.users set email_confirmed_at = null where id = '${owner.id}'`);
+    expect((await invite(owner)).error?.code).toBe(DENIED);
+    runSqlLocally(`update auth.users set email_confirmed_at = now() where id = '${owner.id}'`);
+    expect((await read(guest, code)).error).toBeNull();
+  });
+
   it("stores the code only as a hash", async () => {
     const code = await codeFrom(owner);
     const { data } = await service

@@ -1,12 +1,13 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { Fragment, useState, type Ref } from "react";
 import Link from "next/link";
 import { ERROR_TEXT } from "@repo/db/errors";
 import { Checkbox } from "@/components/ui/checkbox";
 import { LEGAL_PAGES, LEGAL_SLUGS, legalPath } from "@/lib/legal/legal-pages";
 
 interface TermsConsentProps {
+  checkboxRef: Ref<HTMLButtonElement>;
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
   isMissing: boolean;
@@ -49,11 +50,17 @@ export function ContinuingAcceptsTerms({ shownVersions }: { shownVersions: strin
   );
 }
 
-export function TermsConsent({ checked, onCheckedChange, isMissing }: TermsConsentProps) {
+export function TermsConsent({
+  checkboxRef,
+  checked,
+  onCheckedChange,
+  isMissing,
+}: TermsConsentProps) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-start gap-2">
         <Checkbox
+          ref={checkboxRef}
           id="terms"
           checked={checked}
           onCheckedChange={(next) => onCheckedChange(next === true)}

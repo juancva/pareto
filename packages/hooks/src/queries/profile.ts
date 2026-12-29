@@ -38,7 +38,6 @@ export function toProfile(raw: UserProfile, supabase: DbClient) {
     themePreference: raw.theme_preference,
     appRole: raw.app_role,
     isActive: raw.is_active,
-    createdAt: raw.created_at,
     updatedAt: raw.updated_at,
   };
 }

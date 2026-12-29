@@ -1,8 +1,9 @@
-import { Button, Link, Text } from "npm:@react-email/components@1.0.10";
+import { Button, Text } from "npm:@react-email/components@1.0.10";
 import React from "npm:react@19.3.1";
 
 import { EmailLayout } from "../../_shared/email-layout.tsx";
 import { styles } from "../../_shared/email-styles.ts";
+import { LinkFooter } from "./link-footer.tsx";
 
 export type InviteEmailProps = {
   appName: string;
@@ -17,6 +18,7 @@ export default function InviteEmail({ actionUrl, ...brand }: InviteEmailProps) {
       {...brand}
       title={`Join ${brand.appName}`}
       preview={`You have been invited to ${brand.appName}. Accept to open your account.`}
+      footer={<LinkFooter actionUrl={actionUrl} supportEmail={brand.supportEmail} />}
     >
       <Text style={styles.paragraph}>
         You have been invited to {brand.appName}. Click the button below to accept the invitation
@@ -27,12 +29,6 @@ export default function InviteEmail({ actionUrl, ...brand }: InviteEmailProps) {
       </Button>
       <Text style={styles.paragraph}>
         If you were not expecting this invitation, you can safely ignore this email.
-      </Text>
-      <Text style={styles.footer}>
-        If the button does not work, copy and paste this URL into your browser:{" "}
-        <Link href={actionUrl} style={styles.linkMuted}>
-          {actionUrl}
-        </Link>
       </Text>
     </EmailLayout>
   );

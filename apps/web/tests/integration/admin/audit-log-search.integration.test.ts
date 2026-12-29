@@ -2,12 +2,11 @@
 
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { publicIdOf } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const TAG = randomUUID().slice(0, 8);
@@ -22,11 +21,7 @@ interface AuditPage {
 }
 
 describe.skipIf(!RUN)("search in the Audit Log (integration)", () => {
-  const service = createClient(
-    suiteAddress("SUPABASE_URL"),
-    process.env.SUPABASE_SERVICE_ROLE_KEY || "unset",
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
+  const service = serviceClient();
   let admin: TestPerson;
   let author: TestPerson;
   let other: TestPerson;

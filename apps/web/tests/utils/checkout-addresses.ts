@@ -35,6 +35,12 @@ export function configWith(config: string, to: Ports, projectId = "pareto"): str
     .replaceAll(`:${from.app}`, `:${to.app}`);
 }
 
+export function configOfSlot(config: string, slot: number, projectId = "pareto"): string {
+  const { api, inspector, app } = portsOf(config);
+  const ports = { api: api + slot * 10, inspector: inspector + slot * 10, app: app + slot };
+  return `# WORKTREE_SLOT=${slot} (managed)\n${configWith(config, ports, `${projectId}-${slot}`)}`;
+}
+
 export function envExampleWith(env: string, to: Ports): string {
   return env
     .replace(/^(NEXT_PUBLIC_SITE_URL|ALLOWED_ORIGINS)=(\S+):\d+/gm, `$1=$2:${to.app}`)

@@ -44,8 +44,8 @@ export default function InvitationEmail({
         See the invitation
       </Button>
       <Text style={styles.paragraph}>
-        The link works for 7 days, and only for this email address. If you do not know this person,
-        ignore this email: nothing happens until you accept.
+        The link expires in 7 days and works only for this email address. If you do not know this
+        person, ignore this email: nothing happens until you accept.
       </Text>
     </EmailLayout>
   );

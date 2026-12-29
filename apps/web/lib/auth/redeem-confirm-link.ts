@@ -27,8 +27,9 @@ export async function redeemConfirmLink(
   }
 
   if (type === "recovery") {
-    const sep = next.includes("?") ? "&" : "?";
-    return { destination: `${next}${sep}recovery=${data.user?.id ?? ""}` };
+    const page = next ?? "/update-password";
+    const sep = page.includes("?") ? "&" : "?";
+    return { destination: `${page}${sep}recovery=${data.user?.id ?? ""}` };
   }
   if (type === "email_change") {
     if (!data.session) return { otherAddressPending: true };
@@ -40,5 +41,8 @@ export async function redeemConfirmLink(
   }
   if (type === "invite") await sendSignupConsent(shownVersions);
 
-  return { destination: await resolveDestination(supabase, next) };
+  const destination = await resolveDestination(supabase, next, (error) =>
+    reportHiddenFailure("confirm-link.destination", error),
+  );
+  return { destination };
 }

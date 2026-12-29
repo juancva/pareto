@@ -63,6 +63,23 @@ describe("a server send to PostHog", () => {
     expect(onSent).toHaveBeenCalledOnce();
   });
 
+  it("sends a constant text when the error cannot be cleaned, and nothing of the error", async () => {
+    const cause = {
+      note: "maria@example.test",
+      get broken(): string {
+        throw new Error("maria@example.test");
+      },
+    };
+    await expect(
+      reportError(new Error("boom", { cause }), { source: "job" }),
+    ).resolves.toBeUndefined();
+    expect(captureExceptionImmediate).toHaveBeenCalledExactlyOnceWith(
+      new Error("An error could not be cleaned, so its details were discarded"),
+      "anonymous",
+      { environment: "preview" },
+    );
+  });
+
   it("never rejects when PostHog is down", async () => {
     captureExceptionImmediate.mockRejectedValue(new Error("offline"));
     await expect(reportError(new Error("boom"))).resolves.toBeUndefined();

@@ -8,7 +8,7 @@ source "$ROOT/scripts/local-ports.sh"
 mode="${1:-status}"
 
 read_capture() {
-  grep -E '^LOCAL_EMAIL_CAPTURE=' "$EF_ENV" 2>/dev/null | head -1 | cut -d= -f2 || echo ""
+  grep -E '^LOCAL_EMAIL_CAPTURE=' "$EF_ENV" 2>/dev/null | tail -1 | cut -d= -f2 || echo ""
 }
 
 print_status() {
@@ -24,9 +24,16 @@ print_status() {
 
 case "$mode" in
   status) print_status; exit 0 ;;
+  assert)
+    if [ "$(read_capture)" = "true" ]; then exit 0; fi
+    print_status >&2
+    echo "✗ The E2E specs read their mail in Mailpit, which stays empty in this mode. Run:" >&2
+    echo "    pnpm email:mailpit    # changes the mode and restarts Supabase (~1 min)" >&2
+    echo "    E2E=1 pnpm turbo test:e2e --filter=@repo/web" >&2
+    exit 1 ;;
   mailpit) target="true" ;;
   resend) target="false" ;;
-  *) echo "usage: bash scripts/email-mode.sh [mailpit|resend|status]"; exit 1 ;;
+  *) echo "usage: bash scripts/email-mode.sh [mailpit|resend|status|assert]"; exit 1 ;;
 esac
 
 if [ ! -f "$EF_ENV" ]; then
@@ -59,8 +66,14 @@ if ! (cd "$ROOT" && pnpm supabase:stop >/dev/null); then
 fi
 
 tmp="$(mktemp)"
-sed "s/^LOCAL_EMAIL_CAPTURE=.*/LOCAL_EMAIL_CAPTURE=$target/" "$EF_ENV" > "$tmp" && mv "$tmp" "$EF_ENV"
+awk -v setting="LOCAL_EMAIL_CAPTURE=$target" '
+  /^LOCAL_EMAIL_CAPTURE=/ { if (!written++) print setting; next }
+  { print }
+  END { if (!written) print setting }' "$EF_ENV" > "$tmp" && mv "$tmp" "$EF_ENV"
 set -a; . "$EF_ENV"; set +a
+if [ "$LOCAL_EMAIL_CAPTURE" != "$target" ]; then
+  echo "✗ $EF_ENV still sets LOCAL_EMAIL_CAPTURE=$LOCAL_EMAIL_CAPTURE on another line. Remove it, then run pnpm dev:start." >&2; exit 1
+fi
 if ! (cd "$ROOT" && pnpm supabase:start >/dev/null); then
   echo "✗ The mode is now $mode, but Supabase did not start. Fix the error above and run pnpm dev:start." >&2; exit 1
 fi

@@ -133,6 +133,10 @@ DECLARE
   v_sends_today int;
   v_sends_today_from_all int;
 BEGIN
+  IF identity_private.usable_supabase_subject(v_caller_id) IS NULL THEN
+    RAISE EXCEPTION 'Your own email must be confirmed before you invite' USING ERRCODE = '42501';
+  END IF;
+
   IF p_org_role IS NULL OR p_org_role <> ALL (public.org_roles_managed_by('owner')) THEN
     RAISE EXCEPTION 'Invalid email or role' USING ERRCODE = '22023';
   END IF;
@@ -204,7 +208,7 @@ EXCEPTION WHEN check_violation OR not_null_violation THEN
 END;
 $$;
 COMMENT ON FUNCTION public.invite_to_organization(uuid, text, text) IS 'Creates the invitation of an address, or replaces the pending one, and returns the code of its link, once. Called again it is a resend: the earlier link stops working. The caller may see the code without harm, because accepting needs a session whose confirmed address is the invited one. An address has a limit for each Organization below its limit for all of them, or one Organization could stop the others from inviting it.';
-GRANT EXECUTE ON FUNCTION public.invite_to_organization(uuid, text, text) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.invite_to_organization(uuid, text, text) TO authenticated;
 
 CREATE FUNCTION public.get_organization_invitations(p_org_id uuid)
 RETURNS json
@@ -234,7 +238,7 @@ BEGIN
   );
 END;
 $$;
-GRANT EXECUTE ON FUNCTION public.get_organization_invitations(uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_organization_invitations(uuid) TO authenticated;
 
 CREATE FUNCTION public.revoke_organization_invitation(p_org_id uuid, p_invitation_id uuid)
 RETURNS void
@@ -272,7 +276,7 @@ BEGIN
   );
 END;
 $$;
-GRANT EXECUTE ON FUNCTION public.revoke_organization_invitation(uuid, uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.revoke_organization_invitation(uuid, uuid) TO authenticated;
 
 CREATE FUNCTION public.get_my_invitation(p_code text)
 RETURNS json
@@ -287,7 +291,7 @@ AS $$
   JOIN public.organizations o ON o.id = i.organization_id
   JOIN public.profiles p ON p.id = i.invited_by;
 $$;
-GRANT EXECUTE ON FUNCTION public.get_my_invitation(text) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_my_invitation(text) TO authenticated;
 
 CREATE FUNCTION public.answer_my_invitation(p_code text, p_accept boolean)
 RETURNS text
@@ -336,7 +340,7 @@ BEGIN
 END;
 $$;
 COMMENT ON FUNCTION public.answer_my_invitation(text, boolean) IS 'Accepts or declines, and returns the public ID of the Organization joined. It locks the Organization and then the Profile, in the order of a deactivation, and checks both again: a deactivation at the same moment would not see the new Membership and could leave the Organization without an active owner. A current Member keeps their Org Role.';
-GRANT EXECUTE ON FUNCTION public.answer_my_invitation(text, boolean) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.answer_my_invitation(text, boolean) TO authenticated;
 
 CREATE FUNCTION public.purge_organization_invitations()
 RETURNS integer

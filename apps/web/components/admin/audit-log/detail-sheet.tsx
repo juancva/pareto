@@ -3,7 +3,7 @@
 import { useId, type ReactNode } from "react";
 
 import { Separator } from "@/components/ui/separator";
-import { UserAvatar } from "@/components/user-avatar";
+import { AuditActor } from "@/components/admin/audit-log/audit-actor";
 import { Badge } from "@/components/ui/badge";
 import {
   Sheet,
@@ -12,7 +12,6 @@ import {
   SheetTitle,
   SheetDescription,
 } from "@/components/ui/sheet";
-import { describeAuditActor } from "@/lib/admin/utils";
 import { auditActionLabel, entityTypeLabel } from "@/lib/audit/types";
 import { formatExactDateTime } from "@repo/utils";
 import { useViewerTimeZone } from "@/lib/hooks/use-viewer-time-zone";
@@ -22,6 +21,7 @@ interface AuditLogDetailSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   entry: AuditLogEntry | null;
+  isOnPage: boolean;
   onCloseAutoFocus?: (event: Event) => void;
 }
 
@@ -29,6 +29,7 @@ export function AuditLogDetailSheet({
   open,
   onOpenChange,
   entry,
+  isOnPage,
   onCloseAutoFocus,
 }: AuditLogDetailSheetProps) {
   return (
@@ -47,7 +48,7 @@ export function AuditLogDetailSheet({
 
         {entry && (
           <div className="flex flex-col gap-6 px-4 pb-4">
-            <EntryFacts entry={entry} />
+            <EntryFacts entry={entry} isOnPage={isOnPage} />
 
             <Separator />
 
@@ -66,7 +67,12 @@ export function AuditLogDetailSheet({
   );
 }
 
-function EntryFacts({ entry }: { entry: AuditLogEntry }) {
+interface EntryProps {
+  entry: AuditLogEntry;
+  isOnPage: boolean;
+}
+
+function EntryFacts({ entry, isOnPage }: EntryProps) {
   const timeZone = useViewerTimeZone();
 
   return (
@@ -75,7 +81,7 @@ function EntryFacts({ entry }: { entry: AuditLogEntry }) {
         <Badge variant="secondary">{auditActionLabel(entry.action)}</Badge>
       </Fact>
       <Fact label="User">
-        <EntryUser entry={entry} />
+        <EntryUser entry={entry} isOnPage={isOnPage} />
       </Fact>
       <Fact label="Time">
         <span className="min-w-0 flex-1 text-sm">
@@ -106,26 +112,14 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function EntryUser({ entry }: { entry: AuditLogEntry }) {
-  if (!entry.userId) {
-    return <span className="text-muted-foreground text-sm italic">System</span>;
-  }
-  const { name, detail } = describeAuditActor(entry);
-
+function EntryUser({ entry, isOnPage }: EntryProps) {
+  if (isOnPage || !entry.userId) return <AuditActor entry={entry} />;
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-1">
-      <div className="flex min-w-0 items-center gap-2">
-        <UserAvatar
-          src={entry.userAvatarUrl}
-          firstName={entry.userFirstName ?? undefined}
-          lastName={entry.userLastName ?? undefined}
-          email={entry.userEmail ?? undefined}
-          size="sm"
-          className="size-6 shrink-0"
-        />
-        <span className="truncate text-sm">{name}</span>
-      </div>
-      <span className="text-muted-foreground w-full text-xs break-all">{detail}</span>
+    <div className="flex min-w-0 flex-1 flex-col gap-1 wrap-anywhere">
+      <span className="text-sm">{entry.userPublicId}</span>
+      <span className="text-muted-foreground text-xs">
+        This entry moved to another page. Open it there to see who this person is now.
+      </span>
     </div>
   );
 }
@@ -140,6 +134,7 @@ function Snapshot({ label, data }: { label: string; data: AuditLogEntry["beforeD
       </p>
       {data ? (
         <pre
+          role="region"
           aria-labelledby={labelId}
           tabIndex={0}
           className="bg-muted max-h-64 overflow-auto rounded-md p-4 text-xs"

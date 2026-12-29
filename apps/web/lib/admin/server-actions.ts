@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 
 import { env } from "@/lib/env";
 import { type ActionError, actionFail, actionOk, type ActionResult } from "@/lib/actions/types";
+import { requireAdminAction } from "@/lib/auth/action-guards";
 import { withAction } from "@/lib/actions/with-action";
 import { failAction, type CodeOverrides } from "@/lib/errors/fail-action";
 import { logAudit, logError } from "@/lib/logging";
@@ -90,7 +91,7 @@ function changeUserAsAdmin<Input extends { userId: AppUserId }, Reply>(
   { attemptedAction, schema, rawInput }: UserChange<Input>,
   change: (user: ModifiableUser, input: Input, adminId: string) => Promise<Reply | ActionError>,
 ): Promise<ActionResult<Reply>> {
-  return withAction(attemptedAction, { guard: "admin" }, async ({ profile: admin }) => {
+  return withAction(attemptedAction, requireAdminAction, async ({ profile: admin }) => {
     const parsed = schema.safeParse(rawInput);
     if (!parsed.success) return actionFail("invalid_input");
     const { userId } = parsed.data;
@@ -149,9 +150,7 @@ export async function sendPasswordResetEmailAction(
     rawInput,
   };
   return changeUserAsAdmin(attempt, async ({ id, email }, _input, adminId) => {
-    const { error } = await createServiceClient().auth.resetPasswordForEmail(email, {
-      redirectTo: `${env.NEXT_PUBLIC_SITE_URL}/update-password`,
-    });
+    const { error } = await createServiceClient().auth.resetPasswordForEmail(email);
     if (error) return failAction("sendPasswordResetEmailAction", error, ADMIN_AUTH_CODES);
 
     await logAudit({

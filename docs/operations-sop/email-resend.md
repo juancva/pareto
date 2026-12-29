@@ -13,8 +13,8 @@ Resend limits the emails of each day and month, the domains and the requests per
 
 Supabase has its own limits, in `[auth.rate_limit]` and `[auth.email]` of `supabase/config.toml`:
 
-- `email_sent = 30`: auth emails per hour for the whole project. Raise it with your traffic.
-- `max_frequency = "60s"`: one auth email per address per minute. A second request inside the minute sends nothing and shows the user a "wait about a minute" message.
+- `email_sent`: auth emails per hour for the whole project. Raise it with your traffic.
+- `max_frequency`: the wait between two auth emails to one address. A request before that sends nothing and asks the user to wait.
 
 A hosted project does not read these values from the file by itself. Check them in the dashboard.
 

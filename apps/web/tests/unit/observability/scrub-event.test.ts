@@ -8,7 +8,7 @@ import {
   scrubRecordedUrl,
 } from "@/lib/observability/scrub-event";
 
-const JWT = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJl";
+const JWT = ["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiIxMjM0In0", "c2lnbmF0dXJl"].join(".");
 const SESSION_ID = "0198c1f2-5a5b-7c3d-9e4f-123456789abc";
 
 function send(event: Partial<CaptureResult>): CaptureResult {

@@ -186,7 +186,7 @@ WHERE u.email IN ('admin@example.test', 'owner@example.test', 'member@example.te
 
 SET session_replication_role = 'origin';
 
-INSERT INTO legal_pages (slug, title, content_html, is_published, published_at, created_by, updated_by)
+INSERT INTO legal_pages (slug, title, content_html, is_published, created_by, updated_by)
 VALUES
   (
     'terms',
@@ -245,7 +245,6 @@ VALUES
 <li><strong>Company:</strong> [Company Name]</li>
 </ul>$terms$,
     true,
-    now(),
     '00000000-0000-0000-0000-000000000010',
     '00000000-0000-0000-0000-000000000010'
   ),
@@ -349,7 +348,6 @@ VALUES
 <li><strong>Company:</strong> [Company Name]</li>
 </ul>$privacy$,
     true,
-    now(),
     '00000000-0000-0000-0000-000000000010',
     '00000000-0000-0000-0000-000000000010'
   );

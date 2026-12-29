@@ -38,6 +38,21 @@ describe("ForgotPasswordForm", () => {
     expect(rejected).toBe(accepted);
   });
 
+  it("announces the same conditional text that it shows, and promises nothing else", async () => {
+    mockResetPasswordForEmail.mockResolvedValueOnce({ error: null });
+    render(<ForgotPasswordForm />);
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "someone@example.test" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send reset email" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      /^If someone@example.test is associated with an account/,
+    );
+    expect(screen.queryByText("Password reset email sent.")).not.toBeInTheDocument();
+    expect(mockResetPasswordForEmail).toHaveBeenCalledExactlyOnceWith("someone@example.test", {
+      captchaToken: undefined,
+    });
+  });
+
   it("never puts the typed email in the address of the login page", () => {
     render(<ForgotPasswordForm />);
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "maria@example.test" } });

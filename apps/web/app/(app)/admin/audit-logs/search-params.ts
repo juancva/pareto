@@ -1,10 +1,11 @@
-import { parseAsString, parseAsIsoDateTime, type inferParserType } from "nuqs/server";
+import { parseAsIsoDateTime, parseAsStringLiteral, type inferParserType } from "nuqs/server";
 import type { AuditLogParams } from "@repo/hooks";
+import { AUDIT_ACTION_OPTIONS, ENTITY_TYPE_OPTIONS } from "@/lib/audit/types";
 import { parseAsPageSize } from "@/lib/data-table/page-size";
 
 export const adminAuditLogsSearchParams = {
-  action: parseAsString,
-  "entity-type": parseAsString,
+  action: parseAsStringLiteral(AUDIT_ACTION_OPTIONS.map(({ value }) => value)),
+  "entity-type": parseAsStringLiteral(ENTITY_TYPE_OPTIONS.map(({ value }) => value)),
   "date-from": parseAsIsoDateTime,
   "date-to": parseAsIsoDateTime,
   "page-size": parseAsPageSize,

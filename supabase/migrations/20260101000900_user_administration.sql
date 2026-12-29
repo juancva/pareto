@@ -13,8 +13,8 @@ AS $$
 DECLARE
   v_pattern  text := public.search_pattern(p_search);
   v_total    bigint;
+  v_pages    int;
   v_users    json;
-  v_max_page int;
 BEGIN
   PERFORM public.require_admin();
 
@@ -59,9 +59,13 @@ BEGIN
   ),
   counted AS (
     SELECT
-      count(*) AS total,
-      LEAST(p_page, GREATEST(CEIL(count(*)::numeric / p_page_size), 1))::int AS page
-    FROM matching
+      total,
+      total_pages,
+      LEAST(p_page, total_pages) AS page
+    FROM (
+      SELECT count(*) AS total, GREATEST(CEIL(count(*)::numeric / p_page_size), 1)::int AS total_pages
+      FROM matching
+    ) AS totals
   ),
   page_rows AS (
     SELECT
@@ -118,23 +122,22 @@ BEGIN
   SELECT
     (SELECT COALESCE(json_agg(row_to_json(page_rows)), '[]'::json) FROM page_rows),
     total,
+    total_pages,
     page
-  INTO v_users, v_total, p_page
+  INTO v_users, v_total, v_pages, p_page
   FROM counted;
-
-  v_max_page := GREATEST(CEIL(v_total::numeric / p_page_size), 1)::int;
 
   RETURN json_build_object(
     'data',        v_users,
     'total',       v_total,
     'page',        p_page,
     'page_size',   p_page_size,
-    'total_pages', v_max_page
+    'total_pages', v_pages
   );
 END;
 $$;
 COMMENT ON FUNCTION public.get_admin_users(integer, integer, text, text, text, text, text) IS 'SECURITY: last_sign_in_at is the only column of auth.users that may be returned; any other needs a security review. A page past the end returns the last page. updated_at is part of the address of the avatar, so a new photo is not read from a cache.';
-GRANT EXECUTE ON FUNCTION public.get_admin_users(integer, integer, text, text, text, text, text) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_admin_users(integer, integer, text, text, text, text, text) TO authenticated;
 
 CREATE FUNCTION public.admin_update_user_profile(
   p_user_id uuid,
@@ -181,13 +184,10 @@ BEGIN
          avatar_url = CASE
                         WHEN p_clear_avatar THEN NULL
                         ELSE COALESCE(p_avatar_url, avatar_url)
-                      END,
-         updated_at = now()
+                      END
    WHERE id = p_user_id
    RETURNING * INTO v_after;
-  IF v_after.id IS NULL THEN
-    RAISE EXCEPTION 'user_not_found' USING ERRCODE = 'P0002', HINT = 'profile_update_no_rows';
-  END IF;
+
   v_changed_fields := array_remove(ARRAY[
     CASE WHEN v_before.first_name IS DISTINCT FROM v_after.first_name THEN 'first_name' END,
     CASE WHEN v_before.last_name  IS DISTINCT FROM v_after.last_name  THEN 'last_name'  END,
@@ -215,7 +215,7 @@ BEGIN
 END;
 $$;
 COMMENT ON FUNCTION public.admin_update_user_profile(uuid, timestamptz, text, text, text, boolean) IS 'Admin edits the name or avatar of another user and writes the audit row itself, because log_audit_event rejects authenticated callers. It raises 40001 when the profile changed after the admin loaded it. With no field to change it only moves updated_at, which claims the profile before a role, email or avatar file is written.';
-GRANT EXECUTE ON FUNCTION public.admin_update_user_profile(uuid, timestamptz, text, text, text, boolean) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.admin_update_user_profile(uuid, timestamptz, text, text, text, boolean) TO authenticated;
 
 CREATE FUNCTION public.is_last_active_admin(p_user_id uuid)
 RETURNS boolean
@@ -335,7 +335,7 @@ BEGIN
 END;
 $$;
 COMMENT ON FUNCTION public.update_user_app_role(uuid, text, timestamptz) IS 'Changes the app role of a user and writes the audit row itself, because log_audit_event rejects authenticated callers. App admin only. It raises 40001 when the profile changed after the admin loaded it. A new admin starts without pending email links or codes. The role that the user already has changes nothing.';
-GRANT EXECUTE ON FUNCTION public.update_user_app_role(uuid, text, timestamptz) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.update_user_app_role(uuid, text, timestamptz) TO authenticated;
 
 CREATE FUNCTION identity_private.promote_to_admin(p_email text)
 RETURNS uuid
@@ -430,7 +430,7 @@ BEGIN
 END;
 $$;
 COMMENT ON FUNCTION public.deactivate_user(uuid) IS 'Pauses the app account and cancels its current Supabase sessions and outstanding codes. Reactivation requires a new session.';
-GRANT EXECUTE ON FUNCTION public.deactivate_user(uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.deactivate_user(uuid) TO authenticated;
 
 CREATE FUNCTION public.reactivate_user(p_user_id uuid)
 RETURNS jsonb
@@ -486,7 +486,7 @@ BEGIN
   RETURN jsonb_build_object('status', 'ok', 'user_id', p_user_id);
 END;
 $$;
-GRANT EXECUTE ON FUNCTION public.reactivate_user(uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.reactivate_user(uuid) TO authenticated;
 
 CREATE FUNCTION public.close_supabase_login_sessions(p_user_id uuid, p_expected_subject uuid)
 RETURNS void

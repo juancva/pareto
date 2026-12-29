@@ -1,31 +1,31 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
+import { UserRowActions, type UserAction } from "@/components/admin/user-row-actions";
 import { PersonCell } from "@/components/person-cell";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import { LocalDateTime, RelativeTime } from "@/components/viewer-time";
 import type { AdminUser } from "@repo/hooks";
-import { useIsHydrated } from "@/lib/hooks/use-is-hydrated";
-import { getRoleBadgeVariant, getStatusBadgeVariant } from "@/lib/admin/utils";
+import { useMinuteClock } from "@/lib/hooks/use-minute-clock";
+import { APP_ROLE_LABEL, getRoleBadgeVariant, getStatusBadgeVariant } from "@/lib/admin/utils";
 
-function isActiveNow(iso: string): boolean {
-  return Date.now() - new Date(iso).getTime() < 2 * 60_000;
-}
+const ACTIVE_FOR_MS = 2 * 60_000;
 
 function TimestampCell({ iso, activeNow }: { iso: string | null; activeNow?: boolean }) {
-  const isHydrated = useIsHydrated();
+  const now = useMinuteClock();
   if (!iso) {
     return <span className="text-muted-foreground/60 text-sm">—</span>;
   }
+  const isActiveNow = activeNow && now !== null && now - Date.parse(iso) < ACTIVE_FOR_MS;
   return (
     <Tooltip>
       <TooltipTrigger
         type="button"
         className="text-muted-foreground focus-visible:ring-ring inline-flex cursor-default items-center gap-2 rounded-sm text-sm focus-visible:ring-2 focus-visible:outline-none"
       >
-        {isHydrated && activeNow && isActiveNow(iso) ? (
+        {isActiveNow ? (
           <>
             <span aria-hidden="true" className="bg-success size-2 shrink-0 rounded-full" />
             Active now
@@ -43,7 +43,7 @@ function TimestampCell({ iso, activeNow }: { iso: string | null; activeNow?: boo
   );
 }
 
-export const columns: ColumnDef<AdminUser>[] = [
+const DATA_COLUMNS: ColumnDef<AdminUser>[] = [
   {
     id: "user",
     header: ({ column }) => <DataTableColumnHeader column={column} title="User" />,
@@ -59,9 +59,9 @@ export const columns: ColumnDef<AdminUser>[] = [
       return (
         <Badge
           variant={getRoleBadgeVariant(role)}
-          className="pointer-events-none max-w-full truncate capitalize"
+          className="pointer-events-none max-w-full truncate"
         >
-          {role}
+          {APP_ROLE_LABEL[role]}
         </Badge>
       );
     },
@@ -103,10 +103,20 @@ export const columns: ColumnDef<AdminUser>[] = [
     meta: { hideBelowLg: true },
     cell: ({ row }) => <TimestampCell iso={row.original.createdAt} />,
   },
-  {
-    id: "actions",
-    header: () => <span className="sr-only">Actions</span>,
-    cell: () => null,
-    enableHiding: false,
-  },
 ];
+
+export function columnsFor(
+  currentUserId: string,
+  onAction: (action: UserAction, user: AdminUser) => void,
+): ColumnDef<AdminUser>[] {
+  return [
+    ...DATA_COLUMNS,
+    {
+      id: "actions",
+      header: () => <span className="sr-only">Actions</span>,
+      cell: ({ row }) => (
+        <UserRowActions user={row.original} currentUserId={currentUserId} onAction={onAction} />
+      ),
+    },
+  ];
+}

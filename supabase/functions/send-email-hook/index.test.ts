@@ -142,7 +142,7 @@ Deno.test("email_change without new_email returns 400 (fail-closed)", async () =
   assertEquals(res.status, 400);
 });
 
-async function deliver(payload: unknown, routes: FetchRoutes = {}) {
+async function deliver(payload: unknown, routes: FetchRoutes = {}, id?: string) {
   let status = 0;
   let requests: CapturedRequest[] = [];
   const healthyRoutes: FetchRoutes = {
@@ -156,7 +156,7 @@ async function deliver(payload: unknown, routes: FetchRoutes = {}) {
   };
   let answer: unknown;
   await withStubbedFetch({ ...healthyRoutes, ...routes }, async (captured) => {
-    const response = await handler(await signedRequest(JSON.stringify(payload)));
+    const response = await handler(await signedRequest(JSON.stringify(payload), id));
     status = response.status;
     answer = await response.json();
     requests = captured;
@@ -423,6 +423,12 @@ for (const [what, change] of Object.entries(repeatedChanges)) {
   Deno.test(`a second ${what} change right after the first is told too`, async () => {
     assertEquals((await deliver(change)).emails.length, 1);
     assertEquals((await deliver(change)).emails.length, 1);
+  });
+
+  Deno.test(`the same ${what} change delivered twice is told once`, async () => {
+    const id = `msg_same_${what}`;
+    assertEquals((await deliver(change, {}, id)).emails.length, 1);
+    assertEquals((await deliver(change, {}, id)).emails.length, 0);
   });
 }
 

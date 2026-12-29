@@ -78,6 +78,7 @@ interface InvitationRowProps {
 
 function InvitationRow({ organization, invitation, onWithdraw }: InvitationRowProps) {
   const { email, orgRole, expiresAt, isUsable } = invitation;
+  const canManage = rolesManagedBy(organization.orgRole).includes(orgRole);
   const resend = useSendInvitation(organization, () =>
     toast.success(`Invitation sent to ${email}`),
   );
@@ -101,7 +102,7 @@ function InvitationRow({ organization, invitation, onWithdraw }: InvitationRowPr
                 Expires <LocalDateTime iso={expiresAt} />
               </>
             ) : (
-              "No longer works. Send it again."
+              `No longer works. ${canManage ? "Send it again." : "Only an owner can send it again."}`
             )}
           </span>
           <div className="pt-1 sm:hidden">
@@ -113,7 +114,7 @@ function InvitationRow({ organization, invitation, onWithdraw }: InvitationRowPr
         <OrgRoleBadge orgRole={orgRole} />
       </TableCell>
       <TableCell>
-        {rolesManagedBy(organization.orgRole).includes(orgRole) && (
+        {canManage && (
           <RowMenu about={email}>
             <DropdownMenuItem className="min-h-11" disabled={resend.isPending} onSelect={sendAgain}>
               Send again

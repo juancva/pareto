@@ -169,11 +169,14 @@ function selectTemplate(
   }
 }
 
-function planEmailChangedNotice({ user, email_data }: SendEmailHookPayload): EmailPlan {
+function planEmailChangedNotice(
+  { user, email_data }: SendEmailHookPayload,
+  deliveryId: string,
+): EmailPlan {
   const oldEmail = email_data.old_email ?? "";
   return {
     recipient: oldEmail,
-    dedupKey: crypto.randomUUID(),
+    dedupKey: deliveryId,
     compose: ({ appName, logoUrl, supportEmail }) => ({
       subject: "Your email address was changed",
       element: React.createElement(EmailChangedEmail, {
@@ -195,10 +198,10 @@ async function isFirstPassword({ user, email_data }: SendEmailHookPayload): Prom
   return isFirst === true;
 }
 
-function planPasswordChangedNotice({ user }: SendEmailHookPayload): EmailPlan {
+function planPasswordChangedNotice({ user }: SendEmailHookPayload, deliveryId: string): EmailPlan {
   return {
     recipient: user.email,
-    dedupKey: crypto.randomUUID(),
+    dedupKey: deliveryId,
     compose: ({ appName, logoUrl, supportEmail }) => ({
       subject: "Your password was changed",
       element: React.createElement(PasswordChangedEmail, {
@@ -279,14 +282,14 @@ function planEmailChange(payload: SendEmailHookPayload): EmailPlan[] {
     : [toNewAddress];
 }
 
-function planEmails(payload: SendEmailHookPayload): EmailPlan[] {
+function planEmails(payload: SendEmailHookPayload, deliveryId: string): EmailPlan[] {
   const { user, email_data } = payload;
   const action = email_data.email_action_type;
   switch (action) {
     case EMAIL_CHANGED_NOTICE:
-      return [planEmailChangedNotice(payload)];
+      return [planEmailChangedNotice(payload, deliveryId)];
     case PASSWORD_CHANGED_NOTICE:
-      return [planPasswordChangedNotice(payload)];
+      return [planPasswordChangedNotice(payload, deliveryId)];
     case "signup":
       return [planSignUpEmail(payload)];
     case "reauthentication":
@@ -338,10 +341,11 @@ export async function handler(req: Request): Promise<Response> {
   const rawBody = capped.raw;
 
   const secret = Deno.env.get("SEND_EMAIL_HOOK_SECRET") ?? "";
+  const deliveryId = req.headers.get("webhook-id");
   const verification = await verifyStandardWebhook(
     rawBody,
     {
-      id: req.headers.get("webhook-id"),
+      id: deliveryId,
       timestamp: req.headers.get("webhook-timestamp"),
       signature: req.headers.get("webhook-signature"),
     },
@@ -374,7 +378,7 @@ export async function handler(req: Request): Promise<Response> {
 
   const now = Date.now();
   if (dedupStore.size > 256) pruneExpired(dedupStore, now, DEDUP_TTL_MS);
-  const pending = planEmails(validated.payload).filter(
+  const pending = planEmails(validated.payload, deliveryId ?? "").filter(
     ({ dedupKey }) => !shouldSuppress(dedupStore, dedupKey, now, DEDUP_TTL_MS),
   );
   if (pending.length === 0) {

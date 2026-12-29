@@ -2,36 +2,12 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import { ChevronRight } from "lucide-react";
-import { UserAvatar } from "@/components/user-avatar";
+import { AuditActor } from "@/components/admin/audit-log/audit-actor";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { AuditLogEntry } from "@repo/hooks";
-import { describeAuditActor } from "@/lib/admin/utils";
 import { auditActionLabel, entityTypeLabel } from "@/lib/audit/types";
 import { LocalDateTime } from "@/components/viewer-time";
-
-function ActorCell({ entry }: { entry: AuditLogEntry }) {
-  if (!entry.userId) {
-    return <span className="text-muted-foreground text-sm italic">System</span>;
-  }
-  const { name, detail } = describeAuditActor(entry);
-  return (
-    <div className="flex min-w-0 items-center gap-3">
-      <UserAvatar
-        src={entry.userAvatarUrl}
-        firstName={entry.userFirstName ?? undefined}
-        lastName={entry.userLastName ?? undefined}
-        email={entry.userEmail ?? undefined}
-        size="sm"
-        className="shrink-0"
-      />
-      <div className="flex min-w-0 flex-col">
-        <span className="truncate text-sm font-medium">{name}</span>
-        <span className="text-muted-foreground truncate text-xs">{detail}</span>
-      </div>
-    </div>
-  );
-}
 
 export const columns: ColumnDef<AuditLogEntry>[] = [
   {
@@ -46,7 +22,7 @@ export const columns: ColumnDef<AuditLogEntry>[] = [
   {
     id: "user",
     header: "User",
-    cell: ({ row }) => <ActorCell entry={row.original} />,
+    cell: ({ row }) => <AuditActor entry={row.original} />,
   },
   {
     id: "action",

@@ -76,7 +76,7 @@ export function InviteDialog({ organization, onClose }: InviteDialogProps) {
         <DialogHeader>
           <DialogTitle>Invite a person</DialogTitle>
           <DialogDescription className="wrap-anywhere">
-            They get an email with a link to join {organization.name}. It works for 7 days.
+            They get an email with a link to join {organization.name}. It expires in 7 days.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>

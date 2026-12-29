@@ -661,7 +661,7 @@ describe("EditUserDialog", () => {
     type("Email", "new@example.test");
     save();
     expect(await screen.findByRole("alertdialog")).toHaveTextContent(
-      "removes their password and linked Google, GitHub or Apple access",
+      "removes their password and linked social sign-in",
     );
     expect(changeEmail).not.toHaveBeenCalled();
   });

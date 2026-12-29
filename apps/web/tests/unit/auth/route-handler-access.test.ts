@@ -30,12 +30,25 @@ const ACCESS: Record<string, Access> = {
 
 type Handler = (
   request: NextRequest,
-  context: { params: Promise<Record<string, string>> },
+  context: { params: Promise<Record<string, string | string[]>> },
 ) => Promise<Response>;
 
 function urlPath(file: string): string {
   const segments = file.split("/").slice(0, -1);
   return `/${segments.filter((segment) => !/^(\(.*\)|@.*)$/.test(segment)).join("/")}`;
+}
+
+const PARAM = "00000000-0000-4000-8000-000000000001";
+
+function openWithoutSession(name: string, handler: Handler): Promise<Response> {
+  const [method, route = ""] = name.split(" ");
+  const params: Record<string, string | string[]> = {};
+  const path = route.replace(/\[+(\.{3})?([^\]]+)\]+/g, (_segment, catchAll, param) => {
+    params[param] = catchAll ? [PARAM] : PARAM;
+    return PARAM;
+  });
+  const request = new NextRequest(new URL(path, "http://localhost:3000"), { method });
+  return handler(request, { params: Promise.resolve(params) });
 }
 
 const files = readdirSync(APP, { recursive: true, encoding: "utf8" }).filter((file) =>
@@ -68,13 +81,21 @@ describe("access to route handlers", () => {
     expect(markedPublic.filter((name) => !handlers.has(name))).toEqual([]);
   });
 
+  it("opens a dynamic route with a value for each part, so a missing one never explains a 401", async () => {
+    const response = await openWithoutSession(
+      "GET /api/accounts/[id]/files/[...path]",
+      async (request, { params }) => Response.json({ url: request.url, params: await params }),
+    );
+    expect(await response.json()).toEqual({
+      url: `http://localhost:3000/api/accounts/${PARAM}/files/${PARAM}`,
+      params: { id: PARAM, path: [PARAM] },
+    });
+  });
+
   it.each([...handlers].filter(([name]) => ACCESS[name] === "protected"))(
     "%s answers 401 without a session",
     async (name, handler) => {
-      const [method, path = ""] = name.split(" ");
-      const request = new NextRequest(new URL(path, "http://localhost:3000"), { method });
-      const response = await handler(request, { params: Promise.resolve({}) });
-      expect(response.status).toBe(401);
+      expect((await openWithoutSession(name, handler)).status).toBe(401);
     },
   );
 });

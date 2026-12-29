@@ -69,7 +69,7 @@ Upgrade `typescript` and `dependency-cruiser` together: an old `dependency-cruis
 
 Assert through a signed-in user. `service_role` is only for setup and cleanup. Exemplar: `apps/web/tests/integration/rls/multi-user-rls.integration.test.ts`.
 
-- An INSERT that row security blocks returns error `42501`. A blocked UPDATE or DELETE returns no error, only 0 rows: read the row afterwards with the admin client.
+- A missing grant returns error `42501`, and so does an INSERT that row security blocks. An UPDATE or DELETE that row security filters returns no error, only 0 rows. After either, read the row with the admin client.
 
 ## Test data
 

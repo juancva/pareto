@@ -5,7 +5,6 @@ import Link from "next/link";
 import { AlertCircle } from "lucide-react";
 import type { Control } from "react-hook-form";
 import type { AuthError } from "@supabase/supabase-js";
-import { cn } from "@repo/utils";
 import { createClient } from "@repo/db";
 import { reportHiddenFailure } from "@/lib/errors/report-failure";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
@@ -36,7 +35,7 @@ function reportIfBanned(error: AuthError): AuthError {
   return error;
 }
 
-function useLogin(initialEmail: string, returnUrl: string) {
+function useLogin(initialEmail: string, returnUrl: string | null) {
   const router = useRouter();
   const { humanCheck, asHuman } = useHumanCheck();
   const authForm = useAuthForm<LoginValues>({
@@ -49,13 +48,16 @@ function useLogin(initialEmail: string, returnUrl: string) {
         supabase.auth.signInWithPassword({ email, password, options: { captchaToken } }),
       );
       if (error) throw reportIfBanned(error);
-      router.push(await resolveDestination(supabase, returnUrl));
+      const destination = await resolveDestination(supabase, returnUrl, (unread) =>
+        reportHiddenFailure("login.destination", unread),
+      );
+      router.push(destination);
     },
   });
   return { ...authForm, humanCheck };
 }
 
-interface LoginFormProps extends React.ComponentPropsWithoutRef<"div"> {
+interface LoginFormProps {
   supportEmail: string;
   shownVersions: string | null;
   initialEmail?: string;
@@ -63,12 +65,10 @@ interface LoginFormProps extends React.ComponentPropsWithoutRef<"div"> {
 }
 
 export function LoginForm({
-  className,
   supportEmail,
   shownVersions,
   initialEmail = "",
   onUseMagicLink,
-  ...props
 }: LoginFormProps) {
   const searchParams = useSearchParams();
   const returnUrl = useReturnUrl();
@@ -80,14 +80,14 @@ export function LoginForm({
 
   if (notice && BLOCKING_REASONS.has(reason)) {
     return (
-      <div className={cn("flex flex-col gap-6", className)} {...props}>
+      <div className="flex flex-col gap-6">
         <BlockedNotice message={notice} supportEmail={supportEmail} />
       </div>
     );
   }
 
   return (
-    <div className={cn("flex flex-col gap-6", className)} {...props}>
+    <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold">Login</h1>
         <p className="text-muted-foreground text-sm">
@@ -196,7 +196,7 @@ function LoginPasswordField({ control }: LoginPasswordFieldProps) {
           <FormControl>
             <PasswordInput autoComplete="current-password" aria-required="true" {...field} />
           </FormControl>
-          <FormMessage />
+          <FormMessage role="alert" />
         </FormItem>
       )}
     />

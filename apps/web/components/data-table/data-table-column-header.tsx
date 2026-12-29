@@ -4,9 +4,8 @@ import type { Column } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { cn } from "@repo/utils";
 
-interface DataTableColumnHeaderProps<TData, TValue> extends React.ComponentPropsWithoutRef<"div"> {
+interface DataTableColumnHeaderProps<TData, TValue> {
   column: Column<TData, TValue>;
   title: string;
 }
@@ -14,13 +13,11 @@ interface DataTableColumnHeaderProps<TData, TValue> extends React.ComponentProps
 export function DataTableColumnHeader<TData, TValue>({
   column,
   title,
-  className,
-  ...props
 }: DataTableColumnHeaderProps<TData, TValue>) {
   const sorted = column.getIsSorted();
 
   return (
-    <div className={cn("flex items-center gap-1", className)} {...props}>
+    <div className="flex items-center gap-1">
       <Button
         variant="ghost"
         size="sm"

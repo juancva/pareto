@@ -6,8 +6,9 @@ import type { Database } from "@repo/types";
 import { env } from "@/lib/env";
 
 import { isPublicRoute, isApiRoute } from "@/lib/auth/routes";
-import { ADMIN_ROUTES, isUnderAdmin } from "@/lib/routes";
+import { isUnderAdmin } from "@/lib/routes";
 import { DEFAULT_AUTHENTICATED_ROUTE, validateRedirectUrl } from "@/lib/auth/redirect";
+import { homeOfRole } from "@/lib/auth/resolve-destination";
 
 function redirectWithSession(
   url: URL,
@@ -29,8 +30,8 @@ function opensLogin({ method, nextUrl }: NextRequest): boolean {
 }
 
 function destinationAfterLogin({ nextUrl }: NextRequest, role: unknown): URL {
-  const home = role === "admin" ? ADMIN_ROUTES.dashboard : DEFAULT_AUTHENTICATED_ROUTE;
-  return new URL(validateRedirectUrl(nextUrl.searchParams.get("return-url"), home), nextUrl);
+  const pageAskedFor = validateRedirectUrl(nextUrl.searchParams.get("return-url"));
+  return new URL(pageAskedFor ?? homeOfRole(role), nextUrl);
 }
 
 function openSession(request: NextRequest) {

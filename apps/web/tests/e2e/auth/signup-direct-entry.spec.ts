@@ -11,10 +11,10 @@ import {
 } from "./helpers/agent-browser";
 import { consentsOf, publishedVersions } from "./helpers/legal-consent";
 import { countRecordedSignups } from "./helpers/recorded-signups";
-import { createAdminClient } from "./helpers/supabase-admin";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("E2E");
 const APP_URL = suiteAddress("APP_URL");
@@ -26,7 +26,7 @@ const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 describe.skipIf(!RUN)("Signup direct-entry E2E (zero-friction default)", () => {
   let createdUserId: string | null = null;
 
-  const adminClient = createAdminClient();
+  const adminClient = serviceClient();
 
   beforeEach(() => {
     createdUserId = null;

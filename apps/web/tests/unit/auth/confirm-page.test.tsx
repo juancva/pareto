@@ -177,7 +177,7 @@ describe("/confirm page", () => {
 
   it("never forwards an external destination", async () => {
     await openLink({ token_hash: "hash", type: "recovery", next: "https://evil.com" });
-    expect((await redeemedWith()).link.next).toBe("/update-password");
+    expect((await redeemedWith()).link.next).toBeNull();
   });
 
   it.each([

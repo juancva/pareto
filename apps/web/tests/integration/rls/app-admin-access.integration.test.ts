@@ -2,21 +2,16 @@
 
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const REFUSALS = ["42501", "28000"];
 
 describe.skipIf(!RUN)("who is an App Admin and who is active (integration)", () => {
-  const service = createClient(
-    suiteAddress("SUPABASE_URL"),
-    process.env.SUPABASE_SERVICE_ROLE_KEY || "unset",
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
+  const service = serviceClient();
   let admin: TestPerson;
   let standard: TestPerson;
   let deactivatedAdmin: TestPerson;

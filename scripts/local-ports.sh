@@ -48,7 +48,7 @@ shift_config_ports() {
     return 1
   fi
 
-  local edits=(
+  local edits=("${@:3}"
     -e "s#(127\.0\.0\.1|localhost):${app_port}([^0-9]|\$)#\1:$((app_port + slot))\2#g"
     -e "s#(host\.docker\.internal):[0-9]+(/functions/v1/)#\1:$((api_port + slot * 10))\2#g"
   )
@@ -62,8 +62,42 @@ shift_config_ports() {
   rm -f "$shifted"
 }
 
-config_main_ports() {
-  echo "API $(config_port "$1" api port), app $(config_app_port "$1"), email hook $(config_email_hook_port "$1")"
+move_config_to_slot() {
+  shift_config_ports "$1" "$2" -e "1,/^\[/ s/^(project_id = \"[^\"]+)\"/\1-$2\"/"
+}
+
+config_identity() {
+  echo "project_id $(config_project_id "$1"), API $(config_port "$1" api port), database $(config_port "$1" db port), app $(config_app_port "$1"), email hook $(config_email_hook_port "$1")"
+}
+
+print_config_restore_steps() {
+  echo "Save any edit of yours in $1, restore it, then run ${2:+SUPABASE_WORKTREE_SLOT=$2 }pnpm dev:start:" >&2
+  echo "  git update-index --no-skip-worktree $1" >&2
+  echo "  git checkout $1" >&2
+}
+
+config_slot() {
+  sed -nE '1s/^# WORKTREE_SLOT=([0-9]+) .*/\1/p' "$1"
+}
+
+assert_config_of_slot() {
+  local config="$1" slot="$2" committed expected actual
+  committed=$(mktemp) || return 1
+  if ! git show "HEAD:./$config" > "$committed" || ! move_config_to_slot "$committed" "$slot"; then
+    rm -f "$committed"
+    echo "Could not read the committed $config, so nothing proves that slot $slot has its own database." >&2
+    return 1
+  fi
+  expected=$(config_identity "$committed")
+  rm -f "$committed"
+  actual=$(config_identity "$config")
+  if [ "$actual" != "$expected" ]; then
+    echo "$config is not the one of slot $slot, so a command could reach the database of another checkout." >&2
+    echo "  It has:   $actual" >&2
+    echo "  Expected: $expected" >&2
+    print_config_restore_steps "$config" "$slot"
+    return 1
+  fi
 }
 
 print_local_addresses() {
@@ -98,10 +132,14 @@ is_linked_worktree() {
 }
 
 assert_own_database() {
-  if is_linked_worktree && ! head -1 "$1" | grep -q '^# WORKTREE_SLOT=[1-9] '; then
+  local slot
+  is_linked_worktree || return 0
+  slot=$(config_slot "$1")
+  if ! [[ "$slot" =~ ^[1-9]$ ]]; then
     echo "This worktree has no slot yet, so $1 points at the database of the main checkout. Run pnpm dev:start here first." >&2
     return 1
   fi
+  assert_config_of_slot "$1" "$slot"
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then

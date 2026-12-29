@@ -19,7 +19,7 @@ Tables, columns, functions, migrations and indexes. Policies, response shapes an
 
 **Order:** primary key, identity (name, title), foreign keys together with the domain fields, status, optional fields, lifecycle timestamps, audit fields. Postgres appends a column added later, and that is fine.
 
-**Audit fields.** Every table gets these six. Ask before you leave one out. A junction table skips `updated_at` and `updated_by`.
+**Audit fields.** A table whose rows people edit gets these six. Ask before you leave one out. A log, a membership or an invitation has only the ones it needs.
 
 ```sql
 created_at timestamptz NOT NULL DEFAULT now(),
@@ -61,13 +61,13 @@ A new table derives its active state from `deactivated_at IS NULL` and stores no
 **Foreign keys** always say `ON DELETE`: `CASCADE` for junction tables, files and versions, `RESTRICT` for financial records, `SET NULL` for the audit `_by` columns.
 
 - `CASCADE` runs only on a hard delete. A soft delete that must reach the children needs its own trigger.
-- On an append-only table, `SET NULL` reaches the trigger as an update. `enforce_append_only()` allows it only for `user_id`, `created_by` and `published_by`, and only when that user no longer exists. If a new append-only table references a user from another column, add the column there, or deleting the user fails.
+- On an append-only table, `SET NULL` reaches the trigger as an update. `enforce_append_only()` allows it only for `user_id` and `published_by`, and only when that user no longer exists. If a new append-only table references a user from another column, such as `created_by`, add the column there, or deleting the user fails.
 - `audit_logs.user_id` has no foreign key and never changes, so the row still says who acted after that user is deleted.
 - Delete junction tables first, then children, parents and `profiles`. The login in `auth.users` is a separate delete, because nothing cascades between it and `profiles`.
 
 Delete and insert at most 2,000 rows in each batch.
 
-**Duplicates.** Critical mutations such as payments, orders and invitations need an idempotency key with a unique constraint. For a rule that ignores deleted rows, use a partial index: `CREATE UNIQUE INDEX ... WHERE deleted_at IS NULL`.
+**Duplicates.** Critical mutations such as payments and orders need an idempotency key with a unique constraint. `invite_to_organization` has none: a second call sends another email and cancels the earlier link, so never retry it automatically. For a rule that ignores deleted rows, use a partial index: `CREATE UNIQUE INDEX ... WHERE deleted_at IS NULL`.
 
 **Two people editing the same row.** Detect the conflict with the `updated_at` that the form loaded:
 

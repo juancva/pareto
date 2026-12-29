@@ -44,7 +44,7 @@ beforeEach(() => {
   mockLogAudit.mockResolvedValue(undefined);
 });
 
-import { updateAppSettingAction } from "@/lib/actions/app-settings";
+import { updateAppSettingAction } from "@/lib/settings/server-actions";
 
 const SEEN = "2026-05-02T01:00:00Z";
 const save = (setting: { key: string; value: unknown }) =>

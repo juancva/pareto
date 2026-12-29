@@ -1,23 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { runSqlLocally } from "@/tests/utils/run-sql";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
-const SUPABASE_URL = suiteAddress("SUPABASE_URL");
 const PASSWORD = "Password123!";
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-const newClient = (key: string | undefined) =>
-  createClient(SUPABASE_URL, key ?? "", {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
 describe.skipIf(!RUN)("profile email follows auth.users (integration)", () => {
-  let service: SupabaseClient;
+  const service = serviceClient();
   let userId: string;
   const oldEmail = `email-sync-old-${RUN_ID}@example.test`;
   const newEmail = `email-sync-new-${RUN_ID}@example.test`;
@@ -34,7 +27,7 @@ describe.skipIf(!RUN)("profile email follows auth.users (integration)", () => {
     });
 
   const signIn = () =>
-    newClient(process.env.SUPABASE_PUBLISHABLE_KEY).auth.signInWithPassword({
+    visitorClient().auth.signInWithPassword({
       email: newEmail,
       password: PASSWORD,
     });
@@ -50,7 +43,6 @@ describe.skipIf(!RUN)("profile email follows auth.users (integration)", () => {
   };
 
   beforeAll(async () => {
-    service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY);
     const { data, error } = await service.auth.admin.createUser({
       email: oldEmail,
       password: PASSWORD,
@@ -77,7 +69,7 @@ describe.skipIf(!RUN)("profile email follows auth.users (integration)", () => {
   });
 
   it("ends every open session of the user", async () => {
-    const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+    const client = visitorClient();
     const { error: signInError } = await client.auth.signInWithPassword({
       email: newEmail,
       password: PASSWORD,
@@ -100,7 +92,7 @@ describe.skipIf(!RUN)("profile email follows auth.users (integration)", () => {
       return data.properties.hashed_token;
     };
     const open = async (tokenHash: string) =>
-      newClient(process.env.SUPABASE_PUBLISHABLE_KEY).auth.verifyOtp({
+      visitorClient().auth.verifyOtp({
         type: "recovery",
         token_hash: tokenHash,
       });
@@ -131,7 +123,7 @@ describe.skipIf(!RUN)("profile email follows auth.users (integration)", () => {
     expect(await providers()).toEqual(["email"]);
 
     const recovery = await service.auth.admin.generateLink({ type: "recovery", email: newEmail });
-    const opened = await newClient(process.env.SUPABASE_PUBLISHABLE_KEY).auth.verifyOtp({
+    const opened = await visitorClient().auth.verifyOtp({
       type: "recovery",
       token_hash: recovery.data.properties?.hashed_token ?? "",
     });
@@ -170,7 +162,7 @@ describe.skipIf(!RUN)("profile email follows auth.users (integration)", () => {
     const { error } = await closeSessions();
     expect(error).toBeNull();
 
-    const typed = await newClient(process.env.SUPABASE_PUBLISHABLE_KEY).auth.verifyOtp({
+    const typed = await visitorClient().auth.verifyOtp({
       type: "email_change",
       email: requested,
       token: data.properties?.email_otp ?? "",
@@ -181,7 +173,7 @@ describe.skipIf(!RUN)("profile email follows auth.users (integration)", () => {
 
   it("still rejects a user writing the email on their own profile", async () => {
     await setPassword();
-    const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+    const client = visitorClient();
     const { error: signInError } = await client.auth.signInWithPassword({
       email: newEmail,
       password: PASSWORD,

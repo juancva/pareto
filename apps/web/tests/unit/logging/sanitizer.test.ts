@@ -202,7 +202,11 @@ describe("sanitize: freeform-string regex scrub (defense in depth)", () => {
   });
 
   it("scrubs JWT inside a freeform string", () => {
-    const jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NSJ9.SflKxwRJSMeKKF2QT4fwpMeJf36";
+    const jwt = [
+      "eyJhbGciOiJIUzI1NiJ9",
+      "eyJzdWIiOiIxMjM0NSJ9",
+      "SflKxwRJSMeKKF2QT4fwpMeJf36",
+    ].join(".");
     expect(sanitize(`Auth failed for ${jwt} now`)).toBe(`Auth failed for ${REDACTED} now`);
   });
 

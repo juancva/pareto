@@ -2,23 +2,17 @@
 
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { publicIdOf } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const NAMES = ["admin", "standard", "revoked", "inactive", "actor", "other", "erased"] as const;
 
-const newClient = (key: string | undefined) =>
-  createClient(suiteAddress("SUPABASE_URL"), key || "unset", {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
 describe.skipIf(!RUN)("the audit history of one person, found by ID (integration)", () => {
-  const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const service = serviceClient();
   const action = `actor-ids.${randomUUID()}`;
   const people = {} as Record<(typeof NAMES)[number], TestPerson>;
   const publicIds = {} as Record<(typeof NAMES)[number], string>;
@@ -131,14 +125,12 @@ describe.skipIf(!RUN)("the audit history of one person, found by ID (integration
   });
 
   it("refuses everyone who is not an active App Admin before it looks at the ID", async () => {
-    const visitor = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+    const visitor = visitorClient();
     const { standard, revoked, inactive } = people;
     for (const client of [visitor, standard.client, revoked.client, inactive.client]) {
       for (const id of [publicIds.actor, publicIds.erased, "user_x"]) {
         expect((await find({ p_search: id }, client)).code).toBe("42501");
       }
-      const { data } = await client.from("audit_logs").select("id").eq("action", action);
-      expect(data ?? []).toEqual([]);
     }
   });
 });

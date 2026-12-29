@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { AdminUser } from "@repo/hooks";
 import { ConfirmEmailDialog } from "@/components/admin/edit-user/confirm-email-dialog";
 import { EditUserFields } from "@/components/admin/edit-user/edit-user-fields";
-import { SavingLabel } from "@/components/admin/edit-user/saving-label";
+import { PendingLabel } from "@/components/admin/pending-label";
 import { useEditUserForm } from "@/components/admin/edit-user/use-edit-user-form";
 import { ConflictDialog } from "@/components/conflict-dialog";
 import { FormAlert } from "@/components/form-alert";
@@ -83,7 +83,7 @@ function EditUserForm({ user, isSelf, onClose, onLoadLatest }: EditUserFormProps
                   Cancel
                 </Button>
                 <Button type="submit" disabled={isSaving} aria-busy={isSaving}>
-                  {isSaving ? <SavingLabel /> : "Save changes"}
+                  {isSaving ? <PendingLabel label="Saving..." /> : "Save changes"}
                 </Button>
               </DialogFooter>
             </form>

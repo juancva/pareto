@@ -15,9 +15,6 @@ CREATE TRIGGER append_only_email_logs BEFORE DELETE OR UPDATE ON public.email_lo
 
 ALTER TABLE public.email_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.email_logs FORCE ROW LEVEL SECURITY;
-CREATE POLICY email_logs_select_admin ON public.email_logs FOR SELECT TO authenticated
-  USING ((SELECT public.is_admin()));
-GRANT SELECT ON public.email_logs TO authenticated;
 GRANT SELECT, INSERT ON public.email_logs TO service_role;
 
 CREATE FUNCTION public.log_email(
@@ -93,9 +90,6 @@ CREATE TRIGGER append_only_email_events BEFORE DELETE OR UPDATE ON public.email_
 
 ALTER TABLE public.email_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.email_events FORCE ROW LEVEL SECURITY;
-CREATE POLICY email_events_select_admin ON public.email_events FOR SELECT TO authenticated
-  USING ((SELECT public.is_admin()));
-GRANT SELECT ON public.email_events TO authenticated;
 GRANT SELECT ON public.email_events TO service_role;
 
 CREATE FUNCTION public.record_email_event(

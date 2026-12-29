@@ -6,6 +6,7 @@ import { loadMyProfile } from "@/lib/auth/load-my-profile";
 import { dehydratedProfileState } from "@/lib/auth/profile-cache";
 import { SessionMenu } from "@/components/auth/session-menu";
 import { logError } from "@/lib/logging";
+import { SESSION_ENDED, toAppError } from "@repo/db/errors";
 
 interface AuthSession {
   email: string;
@@ -19,6 +20,7 @@ async function getAuthSession(): Promise<AuthSession | null> {
   if (!claims) return null;
 
   const result = await loadMyProfile(supabase);
+  if (!result.ok && SESSION_ENDED.has(toAppError(result.detail).code)) return null;
   if (!result.ok && result.reason === "rpc_failed") {
     void logError("auth/auth-button", result.detail?.message ?? result.reason, {
       code: result.detail?.code,

@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
+import { logError } from "@/lib/logging";
 import { logVisitorError } from "@/lib/logging/log-visitor-error";
-import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
+import { validateRedirectUrl } from "@/lib/auth/redirect";
 import { resolveDestination } from "@/lib/auth/resolve-destination";
 import { canBeAuthCode } from "@/lib/auth/confirm-link";
 import { reportFailedExchange } from "@/lib/auth/report-failed-exchange";
@@ -10,6 +11,7 @@ import { welcomeProviderAccount } from "@/lib/auth/welcome-provider-account";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { type NextRequest } from "next/server";
+import { errorDetail } from "@repo/db/errors";
 
 async function takeShownTerms(): Promise<string | undefined> {
   const cookieStore = await cookies();
@@ -30,11 +32,16 @@ function missingCodeReason(providerError: string | null, errorCode: string | nul
   return REASON_BY_PROVIDER_ERROR.get(providerError) ?? "oauth-failed";
 }
 
+function logUnreadRole(error: unknown): void {
+  const { message, providerCode } = errorDetail(error);
+  void logError("auth/callback.destination", message, { providerCode });
+}
+
 export async function GET(request: NextRequest) {
   const versionsFromCookie = await takeShownTerms();
   const { searchParams } = new URL(request.url);
   const code = searchParams.get("code");
-  const next = validateRedirectUrl(searchParams.get("next"), DEFAULT_AUTHENTICATED_ROUTE);
+  const next = validateRedirectUrl(searchParams.get("next"));
 
   if (!canBeAuthCode(code)) {
     const providerError = searchParams.get("error");
@@ -50,7 +57,7 @@ export async function GET(request: NextRequest) {
   if (!error) {
     await welcomeProviderAccount(supabase, data.session);
     await recordOAuthConsent({ supabase, versionsFromCookie, requestHeaders: request.headers });
-    redirect(await resolveDestination(supabase, next));
+    redirect(await resolveDestination(supabase, next, logUnreadRole));
   }
 
   const failure = reportFailedExchange(request.headers, "auth/callback", error, {

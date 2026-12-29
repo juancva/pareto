@@ -71,7 +71,7 @@ Prove that a person hears about an error, before real users arrive.
    They cannot go by email. Without Slack or Discord, save a trends insight that counts `$exception` by the hour, and in Monitor, Alerts, create an hourly alert for more than 0, sent to that person. For the decoy path alone, filter it by `source` equal to `security.decoy`. This alert does not depend on resolving the issue.
 
 3. Browser: accept the analytics cookies, since nothing is sent without them. Block `*get_admin_users*` in the network tools of the browser and search in `/admin/users`.
-4. Server: send a broken form to `/login`, first on a preview and then in production. Next.js fails while it reads the form, before any action runs, so the only thing it writes is one row in `system_logs`.
+4. Server: send a broken form to `/login` in production. Next.js fails while it reads the form, before any action runs, so the only thing it writes is one row in `system_logs`.
 
    ```bash
    curl -X POST -H 'content-type: multipart/form-data; boundary=x' --data 'broken' https://<domain>/login

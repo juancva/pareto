@@ -9,10 +9,10 @@ import {
   waitForText,
 } from "./helpers/agent-browser";
 import { getEmailLink } from "./helpers/mailpit";
-import { createAdminClient } from "./helpers/supabase-admin";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("E2E");
 const APP_URL = suiteAddress("APP_URL");
@@ -26,7 +26,7 @@ const BOTH_ADDRESSES_CONFIRM = process.env.E2E_CONFIRMATIONS === "1";
 describe.skipIf(!RUN)("Account email-change E2E", () => {
   let createdUserId: string | null = null;
 
-  const adminClient = createAdminClient();
+  const adminClient = serviceClient();
 
   afterEach(async () => {
     await close().catch(() => undefined);

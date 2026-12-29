@@ -33,7 +33,7 @@ env:
 jobs:
   proof:
     name: Same files already green on dev
-    if: github.event_name == 'pull_request' && github.base_ref == 'main' && !vars.PARETO_SCANS
+    if: github.event_name == 'pull_request' && github.base_ref == 'main' && !vars.SECURITY_SCANS
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 2
     permissions:
@@ -73,11 +73,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: ${{ contains(vars.PARETO_SCANS, 'gitleaks') && '0' || '1' }}
+          fetch-depth: ${{ contains(vars.SECURITY_SCANS, 'gitleaks') && '0' || '1' }}
 
       - name: Run selected security checks
         env:
-          SCANS: ${{ vars.PARETO_SCANS }}
+          SCANS: ${{ vars.SECURITY_SCANS }}
           SCAN_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           if [[ -n "$SCANS" ]]; then
@@ -210,7 +210,7 @@ jobs:
           MAILPIT_PORT=1025
           NEXT_PUBLIC_SITE_URL=${APP_URL}
           LOCAL_API_URL=${SUPABASE_URL}
-          RESEND_FROM_EMAIL=Pareto CI <noreply@localhost>
+          RESEND_FROM_EMAIL=CI <noreply@localhost>
           ALLOWED_ORIGINS=${APP_URL}
           EOF
 
@@ -265,7 +265,7 @@ jobs:
         shard: [1/2, 2/2, with email confirmation]
 
     env:
-      LOCAL_PUBLISHABLE_KEY: sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH
+      LOCAL_PUBLISHABLE_KEY: sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH # gitleaks:allow
 
     steps:
       - *checkout

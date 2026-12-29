@@ -76,33 +76,8 @@ Deno.test({
           "/rest/v1/rpc/soft_delete_user_file",
           "/storage/v1/object/files",
         ]);
-      },
-    );
-  },
-});
-
-Deno.test({
-  name: "the shared admin client never takes on the caller's session",
-  sanitizeOps: false,
-  sanitizeResources: false,
-  async fn() {
-    await withStubbedFetch(
-      {
-        "/auth/v1/user": signedInUser,
-        "/rest/v1/rpc/get_my_actor_id": () => Response.json(USER_ID),
-        "/rest/v1/rpc/soft_delete_user_file": deletedRow,
-        "/storage/v1/object/": () => Response.json([]),
-        "/rest/v1/rpc/log_event": () => Response.json(null),
-      },
-      async (requests, backgroundWork) => {
-        await handler(signedInRequest({ fileId: FILE_ID }));
-        await backgroundWork();
-
-        const audit = requests.filter(({ path }) => path === "/rest/v1/rpc/log_event");
-        assertEquals(
-          audit.map(({ authorization }) => authorization),
-          ["Bearer test-secret-key"],
-        );
+        const removal = requests.find(({ path }) => path.includes("/storage/"));
+        assertEquals(removal?.authorization, "Bearer test-secret-key");
       },
     );
   },

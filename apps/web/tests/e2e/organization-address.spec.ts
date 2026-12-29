@@ -7,18 +7,18 @@ import {
   setCookie,
   waitForUrlContains,
 } from "./auth/helpers/agent-browser";
-import { createAdminClient } from "./auth/helpers/supabase-admin";
 import { provisionOAuthFixture, type FixtureHandle } from "./auth/fixtures/oauth-session";
 import { createOrganization, publicIdOf, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../utils/suite-address";
+import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("E2E");
 const APP_URL = suiteAddress("APP_URL");
 const E2E_TEST_TIMEOUT_MS = 90_000;
 
 describe.skipIf(!RUN)("The organization in the address (E2E)", () => {
-  const admin = createAdminClient();
+  const admin = serviceClient();
   let person: FixtureHandle;
   let shared: string;
   let other: string;

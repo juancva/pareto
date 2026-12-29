@@ -10,10 +10,10 @@ const REPO_ROOT = join(__dirname, "../../../../..");
 type Access = { validInput: unknown } | { publicBecause: string };
 
 const ACCESS: Record<string, Access> = {
-  "apps/web/lib/actions/admin/upsert-legal-page.ts upsertLegalPageAction": {
-    validInput: { slug: "terms", title: "Terms", contentHtml: "<p>Text</p>" },
+  "apps/web/lib/legal/server-actions.ts upsertLegalPageAction": {
+    validInput: { slug: "terms", contentHtml: "<p>Text</p>" },
   },
-  "apps/web/lib/actions/app-settings.ts updateAppSettingAction": {
+  "apps/web/lib/settings/server-actions.ts updateAppSettingAction": {
     validInput: { key: "app_name", value: "Acme" },
   },
   "apps/web/lib/admin/server-actions.ts changeUserEmailAction": {
@@ -29,7 +29,7 @@ const ACCESS: Record<string, Access> = {
   "apps/web/lib/admin/server-actions.ts sendPasswordResetEmailAction": {
     validInput: { userId: "00000000-0000-4000-8000-000000000001" },
   },
-  "apps/web/lib/auth/check-shown-terms.ts checkShownTerms": {
+  "apps/web/lib/auth/server-actions.ts checkShownTerms": {
     publicBecause:
       "sign-up asks before a session exists, and it only says whether the terms shown are current",
   },

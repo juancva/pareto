@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   check,
@@ -13,11 +12,10 @@ import {
   waitForUrlContains,
 } from "./auth/helpers/agent-browser";
 import { getEmailCode, getEmailLink } from "./auth/helpers/mailpit";
-import { createAdminClient } from "./auth/helpers/supabase-admin";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { publicIdOf, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { suiteAddress } from "../utils/suite-address";
+import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("E2E");
 const SIGN_UP_ASKS_TO_CONFIRM = process.env.E2E_CONFIRMATIONS === "1";
@@ -25,7 +23,7 @@ const PASSWORD = "Password123!";
 const E2E_TEST_TIMEOUT_MS = 90_000;
 
 describe.skipIf(!RUN)("An invitation by email (E2E)", () => {
-  const admin = createAdminClient();
+  const admin = serviceClient();
   let organizationId: string;
   let publicId: string;
   let owner: string;
@@ -43,11 +41,7 @@ describe.skipIf(!RUN)("An invitation by email (E2E)", () => {
   }
 
   async function sendInvitation() {
-    const caller = createClient(
-      suiteAddress("SUPABASE_URL"),
-      process.env.SUPABASE_PUBLISHABLE_KEY ?? "",
-      { auth: { persistSession: false } },
-    );
+    const caller = visitorClient();
     await caller.auth.signInWithPassword({ email: owner, password: PASSWORD });
     const { error } = await caller.functions.invoke("send-organization-invitation", {
       body: { organization_id: publicId, email: guest, org_role: "admin" },

@@ -3,12 +3,11 @@
 import { useState, type SyntheticEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
-import { ERROR_TEXT, errorText } from "@repo/db/errors";
+import { errorText } from "@repo/db/errors";
 import {
   isConflict,
   profileQueryOptions,
   useEditVersion,
-  useProfile,
   useServerSyncedField,
   useUpdateProfile,
   type Profile,
@@ -18,58 +17,25 @@ import { personNamesSchema } from "@repo/validators";
 import { uploadAvatar } from "@repo/storage";
 import { firstErrorByField } from "@/lib/errors/field-errors";
 import { reportFailure } from "@/lib/errors/report-failure";
-import { useIsHydrated } from "@/lib/hooks/use-is-hydrated";
 import { useStagedAvatar } from "@/lib/hooks/use-staged-avatar";
 import { makeNextReadFresh, saveWithAvatar } from "@/lib/storage/save-with-avatar";
+import { ProfileFormSkeleton } from "@/components/account/account-page-skeleton";
+import { LoadedProfile } from "@/components/account/loaded-profile";
 import { AvatarUploader } from "@/components/avatar-uploader";
 import { ConflictDialog } from "@/components/conflict-dialog";
-import { ErrorState } from "@/components/error-state";
 import { FormAlert } from "@/components/form-alert";
 import { TextField } from "@/components/text-field";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/sonner";
 
 type Names = Pick<UpdateProfileParams, "firstName" | "lastName">;
 type FieldKey = keyof Names;
 
 export function ProfileForm() {
-  const { data: profile, isPending, error, refetch } = useProfile();
-  const isHydrated = useIsHydrated();
-
-  if (!isHydrated || isPending) return <ProfileFormSkeleton />;
-  if (!profile) {
-    return (
-      <ErrorState
-        title="Could not load your profile"
-        description={error ? errorText(error) : ERROR_TEXT.not_found}
-        onRetry={() => refetch()}
-      />
-    );
-  }
-  return <ProfileEditor profile={profile} />;
-}
-
-function ProfileFormSkeleton() {
   return (
-    <div className="flex flex-col gap-6" aria-busy="true">
-      <span className="sr-only">Loading profile</span>
-      <div className="flex items-center gap-4">
-        <Skeleton className="size-16 rounded-full" />
-        <Skeleton className="h-9 w-32" />
-      </div>
-      <div className="grid gap-2">
-        <Skeleton className="h-4 w-20" />
-        <Skeleton className="h-9 w-full" />
-      </div>
-      <div className="grid gap-2">
-        <Skeleton className="h-4 w-20" />
-        <Skeleton className="h-9 w-full" />
-      </div>
-      <div className="flex justify-end">
-        <Skeleton className="h-9 w-28" />
-      </div>
-    </div>
+    <LoadedProfile skeleton={<ProfileFormSkeleton />}>
+      {(profile) => <ProfileEditor profile={profile} />}
+    </LoadedProfile>
   );
 }
 
@@ -206,7 +172,7 @@ function ProfileEditor({ profile }: { profile: Profile }) {
         id="first-name"
         label="First name"
         value={firstName.value}
-        onChange={firstName.setValue}
+        onChange={(event) => firstName.setValue(event.target.value)}
         autoComplete="given-name"
         error={fieldErrors.firstName}
       />
@@ -214,7 +180,7 @@ function ProfileEditor({ profile }: { profile: Profile }) {
         id="last-name"
         label="Last name"
         value={lastName.value}
-        onChange={lastName.setValue}
+        onChange={(event) => lastName.setValue(event.target.value)}
         autoComplete="family-name"
         error={fieldErrors.lastName}
       />

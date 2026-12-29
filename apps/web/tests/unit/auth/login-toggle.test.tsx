@@ -46,6 +46,10 @@ it("a magic link keeps the page asked for in return-url", async () => {
   expect(Object.fromEntries(target.searchParams)).toEqual({ next: "/portal/team?a=1" });
 });
 
+it("a magic link names no page when none was asked for, so the role decides", async () => {
+  expect((await linkTargetFor("")).href).toBe("https://app.example.com/confirm");
+});
+
 it.each(["https://evil.example", "//evil.example", "/\\evil.example"])(
   "a magic link never asks for %s",
   async (hostile) => {

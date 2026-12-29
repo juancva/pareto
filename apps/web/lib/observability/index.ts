@@ -45,13 +45,21 @@ export async function loadConsentedPostHog(signal?: AbortSignal) {
   }
 }
 
+function cleanReport(error: unknown, context?: Record<string, unknown>) {
+  try {
+    return { safeError: scrubError(error), safeContext: scrubContext(context) };
+  } catch {
+    const safeError = new Error("An error could not be cleaned, so its details were discarded");
+    return { safeError, safeContext: undefined };
+  }
+}
+
 export async function reportError(
   error: unknown,
   context?: Record<string, unknown>,
 ): Promise<void> {
   if (!isObservabilityEnabled()) return;
-  const safeError = scrubError(error);
-  const safeContext = scrubContext(context);
+  const { safeError, safeContext } = cleanReport(error, context);
   try {
     if (isServer) {
       const { getPostHogServer } = await import("./posthog-server");

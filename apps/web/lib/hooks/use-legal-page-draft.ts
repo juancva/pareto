@@ -9,18 +9,16 @@ interface LegalPageVersion {
   updatedAt: string | null;
 }
 
+const timeOf = (updatedAt: string | null) => (updatedAt ? Date.parse(updatedAt) : 0);
+
 export function useLegalPageDraft(slug: LegalSlug, { content, updatedAt }: LegalPageVersion) {
   const { draft, updateDraft } = useLegalDraft(slug);
   const [loaded, setLoaded] = useState({ content, updatedAt, revision: 0 });
-  const [seenUpdatedAt, setSeenUpdatedAt] = useState(updatedAt);
 
   const showLatest = () =>
     setLoaded(({ revision }) => ({ content, updatedAt, revision: revision + 1 }));
 
-  if (updatedAt !== seenUpdatedAt) {
-    setSeenUpdatedAt(updatedAt);
-    if (!draft && updatedAt !== loaded.updatedAt) showLatest();
-  }
+  if (!draft && timeOf(updatedAt) > timeOf(loaded.updatedAt)) showLatest();
 
   const expectedUpdatedAt = draft ? draft.expectedUpdatedAt : loaded.updatedAt;
 

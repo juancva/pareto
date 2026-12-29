@@ -6,13 +6,11 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 const SIZE_CLASSES = {
   sm: "size-8",
-  md: "size-10",
   lg: "size-14",
 } as const;
 
 const TEXT_SIZE_CLASSES = {
   sm: "text-xs",
-  md: "text-sm",
   lg: "text-base",
 } as const;
 
@@ -21,18 +19,11 @@ interface UserAvatarProps {
   firstName?: string;
   lastName?: string;
   email?: string;
-  size?: "sm" | "md" | "lg";
+  size: "sm" | "lg";
   className?: string;
 }
 
-export function UserAvatar({
-  src,
-  firstName,
-  lastName,
-  email,
-  size = "md",
-  className,
-}: UserAvatarProps) {
+export function UserAvatar({ src, firstName, lastName, email, size, className }: UserAvatarProps) {
   const sizeClass = SIZE_CLASSES[size];
   const textClass = TEXT_SIZE_CLASSES[size];
   const initials = getInitials(firstName, lastName, email);
@@ -46,7 +37,7 @@ export function UserAvatar({
           textClass,
           className,
         )}
-        aria-label={`Avatar for ${firstName ?? email ?? "user"}`}
+        aria-hidden="true"
       >
         {initials}
       </div>
@@ -54,8 +45,8 @@ export function UserAvatar({
   }
 
   return (
-    <Avatar className={cn("shrink-0", sizeClass, className)}>
-      <AvatarImage src={src} alt={`Avatar for ${firstName ?? email ?? "user"}`} />
+    <Avatar aria-hidden="true" className={cn("shrink-0", sizeClass, className)}>
+      <AvatarImage src={src} alt="" />
       <AvatarFallback className={textClass}>{initials}</AvatarFallback>
     </Avatar>
   );

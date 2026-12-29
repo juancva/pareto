@@ -218,22 +218,29 @@ describe("uploadFile", () => {
     expect(mockInvoke).toHaveBeenCalledOnce();
   });
 
-  it("sends the original name even when the photo is compressed to another file", async () => {
-    vi.mocked(imageCompression).mockResolvedValue(new File(["x"], "blob", { type: "image/webp" }));
-    await uploadFile(makeJpegFile("Playa.jpg")).catch(() => undefined);
-
-    expect(mockInvoke.mock.calls[0]?.[1].body).toMatchObject({
-      fileName: "Playa.jpg",
-      mimeType: "image/webp",
+  it.each([
+    ["the smaller compressed copy", new File(["x"], "blob", { type: "image/webp" }), true],
+    ["the original when compressing makes it larger", new File(["x".repeat(99)], "blob"), false],
+  ])("uploads %s under the original name", async (_what, compressed, isSmaller) => {
+    const original = makeJpegFile("Playa.jpg");
+    const uploaded = isSmaller ? compressed : original;
+    vi.mocked(imageCompression).mockResolvedValue(compressed);
+    mockInvoke.mockResolvedValueOnce({
+      data: { data: { token: "tok", path: "uid/x", fileId: FILE_ID }, error: null },
+      error: null,
     });
-  });
+    mockUploadToSignedUrl.mockResolvedValueOnce({ error: null });
 
-  it("sends the photo as it is when compressing makes it larger", async () => {
-    const larger = new File(["x".repeat(99)], "blob", { type: "image/webp" });
-    vi.mocked(imageCompression).mockResolvedValue(larger);
-    await uploadFile(makeJpegFile()).catch(() => undefined);
+    await uploadFile(original);
 
-    expect(mockInvoke.mock.calls[0]?.[1].body).toMatchObject({ mimeType: "image/jpeg" });
+    expect(mockInvoke.mock.calls[0]?.[1].body).toEqual({
+      fileName: "Playa.jpg",
+      mimeType: uploaded.type,
+      fileSize: uploaded.size,
+    });
+    const [, , sent, options] = mockUploadToSignedUrl.mock.calls[0] ?? [];
+    expect(sent).toBe(uploaded);
+    expect(options).toEqual({ contentType: uploaded.type });
   });
 
   it.each([

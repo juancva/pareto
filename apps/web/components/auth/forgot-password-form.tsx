@@ -2,10 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { cn } from "@repo/utils";
 import { createClient } from "@repo/db";
 import { forgotPasswordSchema, type ForgotPasswordValues } from "@repo/validators";
-import { env } from "@/lib/env";
 import { requestAccountEmail } from "@/lib/auth/request-account-email";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { useHumanCheck } from "@/lib/auth/use-human-check";
@@ -17,14 +15,11 @@ import { Form } from "@/components/ui/form";
 import { Spinner } from "@/components/ui/spinner";
 import { keepFocusOnPress } from "@/lib/keep-focus-on-press";
 
-export function ForgotPasswordForm({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {
+export function ForgotPasswordForm() {
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
 
   return (
-    <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <div aria-live="polite" aria-atomic="true" className="sr-only">
-        {submittedEmail === null ? "" : "Password reset email sent."}
-      </div>
+    <div className="flex flex-col gap-6">
       {submittedEmail === null ? (
         <RequestResetCard onRequested={setSubmittedEmail} />
       ) : (
@@ -43,7 +38,7 @@ function CheckYourEmailCard({ email }: { email: string }) {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <p className="text-muted-foreground text-sm">
+        <p role="status" className="text-muted-foreground text-sm">
           {"If "}
           <span className="text-foreground font-medium">{email}</span>
           {
@@ -70,10 +65,7 @@ function RequestResetCard({ onRequested }: { onRequested: (email: string) => voi
     onSubmit: async ({ email }) => {
       await asHuman((captchaToken) =>
         requestAccountEmail("forgot-password", () =>
-          createClient().auth.resetPasswordForEmail(email, {
-            redirectTo: `${env.NEXT_PUBLIC_SITE_URL}/update-password`,
-            captchaToken,
-          }),
+          createClient().auth.resetPasswordForEmail(email, { captchaToken }),
         ),
       );
       onRequested(email);

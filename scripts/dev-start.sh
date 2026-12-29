@@ -119,7 +119,7 @@ detect_worktree_slot() {
 
   if [ -f supabase/config.toml ]; then
     local existing
-    existing=$(head -1 supabase/config.toml 2>/dev/null | grep -oE 'WORKTREE_SLOT=[0-9]+' | grep -oE '[0-9]+' || true)
+    existing=$(config_slot "$CONFIG")
     if [ -n "$existing" ]; then
       echo "$existing"
       return
@@ -150,7 +150,7 @@ detect_worktree_slot() {
 assert_config_project_id_is_kept_by_supabase() {
   local project_id slot
   project_id=$(config_project_id "$CONFIG")
-  slot=$(sed -nE '1s/^# WORKTREE_SLOT=([0-9]+) .*/\1/p' "$CONFIG")
+  slot=$(config_slot "$CONFIG")
   assert_project_id_is_kept_by_supabase "project_id in $CONFIG" "${project_id%"${slot:+-$slot}"}"
 }
 
@@ -191,13 +191,6 @@ lock_slot_choice
 WORKTREE_SLOT=$(detect_worktree_slot)
 export SUPABASE_WORKTREE_SLOT="$WORKTREE_SLOT"
 
-print_config_restore_steps() {
-  local start="${1:+SUPABASE_WORKTREE_SLOT=$1 }pnpm dev:start"
-  echo -e "    ${YELLOW}Save any edit of yours in it, restore it, then run ${start}:${NC}" >&2
-  echo -e "    ${YELLOW}  git update-index --no-skip-worktree $CONFIG${NC}" >&2
-  echo -e "    ${YELLOW}  git checkout $CONFIG${NC}" >&2
-}
-
 assert_slot_is_ours() {
   local slot="$1" sibling
   sibling=$(sibling_worktree_with_slot "$slot")
@@ -206,31 +199,11 @@ assert_slot_is_ours() {
   fi
   echo -e "    ${RED}Slot ${slot} belongs to ${sibling}. Two checkouts cannot share a database.${NC}" >&2
   if head -1 "$CONFIG" | grep -q "^# WORKTREE_SLOT="; then
-    print_config_restore_steps
+    print_config_restore_steps "$CONFIG"
   else
     echo -e "    ${YELLOW}Run pnpm dev:start without SUPABASE_WORKTREE_SLOT to get a free slot.${NC}" >&2
   fi
   exit 1
-}
-
-assert_shifted_from_committed_config() {
-  local slot="$1" expected actual_ports expected_ports
-  expected=$(mktemp)
-  if ! git show "HEAD:$CONFIG" > "$expected" 2>/dev/null; then
-    rm -f "$expected"
-    return
-  fi
-  shift_config_ports "$expected" "$slot"
-  actual_ports=$(config_main_ports "$CONFIG")
-  expected_ports=$(config_main_ports "$expected")
-  rm -f "$expected"
-  if [ "$actual_ports" != "$expected_ports" ]; then
-    echo -e "    ${RED}$CONFIG does not have the ports of slot ${slot}.${NC}" >&2
-    echo "    It has:   $actual_ports" >&2
-    echo "    Expected: $expected_ports" >&2
-    print_config_restore_steps "$slot"
-    exit 1
-  fi
 }
 
 apply_slot_offset_to_config() {
@@ -243,13 +216,13 @@ apply_slot_offset_to_config() {
   fi
 
   if head -1 "$config" 2>/dev/null | grep -qF "WORKTREE_SLOT=${slot} "; then
-    assert_shifted_from_committed_config "$slot"
+    assert_config_of_slot "$config" "$slot"
     return
   fi
 
   if head -1 "$config" 2>/dev/null | grep -q "^# WORKTREE_SLOT="; then
     echo -e "    ${RED}$config carries a different slot marker.${NC}" >&2
-    print_config_restore_steps "$slot"
+    print_config_restore_steps "$config" "$slot"
     exit 1
   fi
 
@@ -257,8 +230,7 @@ apply_slot_offset_to_config() {
 
   printf '%s\n' "$marker" > "$CONFIG_TMP"
   cat "$config" >> "$CONFIG_TMP"
-  shift_config_ports "$CONFIG_TMP" "$slot"
-  sedi -E "1,/^\[/ s/^project_id = \"([^\"]+)\"$/project_id = \"\1-${slot}\"/" "$CONFIG_TMP"
+  move_config_to_slot "$CONFIG_TMP" "$slot"
 
   mv "$CONFIG_TMP" "$config"
   CONFIG_TMP=""

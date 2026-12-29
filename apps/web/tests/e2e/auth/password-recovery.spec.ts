@@ -9,10 +9,10 @@ import {
   waitForText,
 } from "./helpers/agent-browser";
 import { getEmailLink, waitForEmailTo } from "./helpers/mailpit";
-import { createAdminClient } from "./helpers/supabase-admin";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("E2E");
 const APP_URL = suiteAddress("APP_URL");
@@ -27,7 +27,7 @@ const NEW_PASSWORD = "RecoveryNewPass!2026";
 describe.skipIf(!RUN)("Password recovery E2E", () => {
   let createdUserId: string | null = null;
 
-  const adminClient = createAdminClient();
+  const adminClient = serviceClient();
 
   afterEach(async () => {
     await close().catch(() => undefined);

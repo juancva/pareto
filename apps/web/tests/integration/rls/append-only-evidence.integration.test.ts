@@ -1,11 +1,10 @@
 // @vitest-environment node
 
 import { randomUUID } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { runSqlLocally } from "@/tests/utils/run-sql";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient } from "../../utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
@@ -16,11 +15,7 @@ interface Evidence {
 }
 
 describe.skipIf(!RUN)("evidence cannot be rewritten, even by service_role (integration)", () => {
-  const service = createClient(
-    suiteAddress("SUPABASE_URL"),
-    process.env.SUPABASE_SERVICE_ROLE_KEY || "unset",
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
+  const service = serviceClient();
 
   it.each<Evidence>([
     {
@@ -92,16 +87,38 @@ describe.skipIf(!RUN)("evidence cannot be rewritten, even by service_role (integ
     expect(() => runSqlLocally(rewrite)).toThrow("Table email_events is append-only");
   });
 
-  it("the retention purge still deletes expired system logs", async () => {
-    const message = `append-only.${randomUUID()}`;
-    const expired = await service
-      .from("system_logs")
-      .insert({ level: "info", source: "test", message, created_at: "2000-01-01T00:00:00Z" });
-    expect(expired.error).toBeNull();
-
-    expect((await service.rpc("purge_system_logs")).error).toBeNull();
-
-    const after = await service.from("system_logs").select("id").eq("message", message);
-    expect(after.data).toEqual([]);
+  const EXPIRED = "2000-01-01T00:00:00Z";
+  it.each([
+    [
+      "system_logs",
+      "purge_system_logs",
+      `(level, source, message, created_at) values
+        ('info', 'test', 'expired', '${EXPIRED}'), ('info', 'test', 'recent', now())`,
+      "message",
+    ],
+    [
+      "email_logs",
+      "purge_email_logs",
+      `(to_email, subject, template, created_at) values
+        ('a@example.test', 'expired', 'test', '${EXPIRED}'), ('a@example.test', 'recent', 'test', now())`,
+      "subject",
+    ],
+    [
+      "email_events",
+      "purge_email_events",
+      `(svix_id, email_id, event_type, occurred_at, created_at) values
+        ('expired', 'purge-test', 'sent', now(), '${EXPIRED}'), ('recent', 'purge-test', 'sent', now(), now())`,
+      "svix_id",
+    ],
+  ])("the retention purge of %s deletes only what expired", (table, purge, rows, label) => {
+    const left = runSqlLocally(`
+      \\set QUIET on
+      begin;
+      insert into public.${table} ${rows};
+      do $$ begin perform public.${purge}(); end $$;
+      select ${label} from public.${table} where ${label} in ('expired', 'recent');
+      rollback;
+    `);
+    expect(left).toBe("recent");
   });
 });

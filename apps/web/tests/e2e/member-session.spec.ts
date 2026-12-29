@@ -8,10 +8,10 @@ import {
   waitForSelector,
   waitForUrlContains,
 } from "./auth/helpers/agent-browser";
-import { createAdminClient } from "./auth/helpers/supabase-admin";
 import { provisionOAuthFixture, type FixtureHandle } from "./auth/fixtures/oauth-session";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../utils/suite-address";
+import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("E2E");
 const APP_URL = suiteAddress("APP_URL");
@@ -50,7 +50,7 @@ describe.skipIf(!RUN)("Session of a member (E2E)", () => {
       await expect
         .poll(
           async () => {
-            const { data, error } = await createAdminClient()
+            const { data, error } = await serviceClient()
               .from("profiles")
               .select("first_name, last_name")
               .eq("id", member?.userId ?? "")

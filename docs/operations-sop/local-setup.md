@@ -1,6 +1,6 @@
 # Local setup
 
-Needs the Node version of `.nvmrc` (24 and 26 work too), pnpm (`corepack enable`; from Node 25 run `npm install -g corepack` first), Docker running, `jq` for the tests, and the Supabase CLI (version 3 to deploy).
+Needs the Node version of `.nvmrc` (22.18 and 26 work too), pnpm (`corepack enable`; from Node 25 run `npm install -g corepack` first), Docker running, `jq` for the tests, and the Supabase CLI (version 3 to deploy).
 
 ```bash
 pnpm install
@@ -40,9 +40,9 @@ How to write one: [../standards/database.md](../standards/database.md).
 
 Each git worktree gets its own Supabase, data and ports. Memory allows about three or four at once. `dev:start` picks a free slot from 1 to 9 and adds ten times the slot to the Supabase ports and the slot to the app port; the main checkout is slot 0. Choose one with `SUPABASE_WORKTREE_SLOT=N pnpm dev:start`.
 
-It moves only the ports from one below to eight above the `[api]` port of `supabase/config.toml`, so keep them all in that block. It also rewrites the `localhost` addresses of both env files and leaves any other address, except `NEXT_PUBLIC_SUPABASE_URL` in `apps/web/.env.local`, which always becomes the local one.
+It moves `inspector_port` and the ports from one below to eight above the `[api]` port of `supabase/config.toml`, so keep the rest in that block. It also rewrites the `localhost` addresses of both env files and leaves any other address, except `NEXT_PUBLIC_SUPABASE_URL` in `apps/web/.env.local`, which always becomes the local one.
 
-**Run `pnpm dev:start` before any Supabase command in a new worktree.** Until then its `supabase/config.toml` has the `project_id` of the main checkout, and `pnpm supabase:reset` or `supabase stop` act on that database. After it, the first line of the file is `# WORKTREE_SLOT=N`.
+**Run `pnpm dev:start` before any Supabase command in a new worktree.** Until then its `supabase/config.toml` has the `project_id` of the main checkout, so a bare `supabase db reset` or `supabase stop` acts on that database. `pnpm supabase:reset`, `supabase:stop`, `supabase:migration:up` and `supabase:gen:types` refuse to run. After it, the first line of the file is `# WORKTREE_SLOT=N`.
 
 The script hides its change to `supabase/config.toml` from git. Edit and commit that file only from the main checkout. When a real change to it arrives from `dev`, note your slot, undo the local change, pull and start again on that slot. A plain `pnpm dev:start` would pick another one, because yours still has a database.
 

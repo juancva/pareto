@@ -3,11 +3,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { cn } from "@repo/utils";
 import { createClient } from "@repo/db";
 import { AppError, errorText, toAppError } from "@repo/db/errors";
-import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import { resolveDestination } from "@/lib/auth/resolve-destination";
+import { reportHiddenFailure } from "@/lib/errors/report-failure";
 import { useAuthForm } from "@/lib/auth/use-auth-form";
 import { isSignedInAs } from "@/lib/auth/is-signed-in-as";
 import { useRecoverySession, type RecoverySession } from "@/lib/auth/use-recovery-session";
@@ -33,18 +32,16 @@ async function saveNewPassword(userId: string, password: string): Promise<void> 
 }
 
 async function homeOfSignedInUser(): Promise<string> {
-  return resolveDestination(createClient(), DEFAULT_AUTHENTICATED_ROUTE);
+  return resolveDestination(createClient(), null, (error) =>
+    reportHiddenFailure("update-password.destination", error),
+  );
 }
 
-export function UpdatePasswordForm({
-  recoveredUserId,
-  className,
-  ...props
-}: React.ComponentPropsWithoutRef<"div"> & { recoveredUserId?: string }) {
+export function UpdatePasswordForm({ recoveredUserId }: { recoveredUserId?: string }) {
   const { userId, failure } = useRecoverySession(recoveredUserId);
 
   return (
-    <div className={cn("flex flex-col gap-6", className)} {...props}>
+    <div className="flex flex-col gap-6">
       <RecoveryStep userId={userId} failure={failure} />
     </div>
   );

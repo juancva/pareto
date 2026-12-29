@@ -144,6 +144,20 @@ describe("what each role sees of an organization", () => {
     ]);
   });
 
+  it.each([
+    ["admin", "Only an owner can send it again."],
+    ["owner", "Send it again."],
+  ] as const)("tells an %s who can renew an unusable owner invitation", async (role, who) => {
+    await openPageAs(role, {
+      get_organization_invitations: {
+        data: [invitation("late-owner@example.test", "owner", false)],
+        error: null,
+      },
+    });
+    expect(await screen.findByText(`No longer works. ${who}`)).toBeVisible();
+    expect(peopleWithMenu().includes("late-owner@example.test")).toBe(role === "owner");
+  });
+
   it("lets an owner manage everyone, and change their own role but not remove themselves", async () => {
     await openPageAs("owner");
     await screen.findByText("late@example.test");

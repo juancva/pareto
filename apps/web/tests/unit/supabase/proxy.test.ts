@@ -45,7 +45,6 @@ describe("isPublicRoute", () => {
     "/legal/terms",
     "/robots.txt",
     "/sitemap.xml",
-    "/manifest.json",
   ])("opens %s to a visitor without a session", (path) => {
     expect(isPublicRoute(path)).toBe(true);
   });
@@ -170,6 +169,7 @@ describe("updateSession", () => {
       ["/login", "admin", "/admin/dashboard"],
       ["/login", undefined, "/portal"],
       ["/login?return-url=%2Fportal%2Faccount%3Ftab%3D1", "admin", "/portal/account?tab=1"],
+      ["/login?return-url=%2Fportal", "admin", "/portal"],
       ["/login?return-url=https%3A%2F%2Fevil.com", "standard", "/portal"],
       ["/login?return-url=%2Flogin", "standard", "/portal"],
       ["/login?return-url=/.//evil.com", "standard", "/portal"],

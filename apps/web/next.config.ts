@@ -5,11 +5,11 @@ import { withPostHogConfig } from "@posthog/nextjs-config";
 import { readTurnstileSiteKey, TURNSTILE_ORIGIN } from "./lib/auth/turnstile";
 import { LEGAL_SLUGS, legalPath } from "./lib/legal/legal-pages";
 import { readPostHogConfig } from "./lib/observability/posthog-config";
+import { readProductionRef } from "./lib/supabase/production-ref";
 
 if (process.env.VERCEL_ENV === "preview") {
-  const config = readFileSync("../../supabase/config.toml", "utf8");
-  const production = /^\[remotes\.production\]\n[^[]*?^project_id = "(.+)"/m.exec(config)?.[1];
-  if (production && process.env.NEXT_PUBLIC_SUPABASE_URL?.includes(production)) {
+  const production = readProductionRef(readFileSync("../../supabase/config.toml", "utf8"));
+  if (production && process.env.NEXT_PUBLIC_SUPABASE_URL?.toLowerCase().includes(production)) {
     throw new Error(
       `This preview uses the production database (${production}). In Vercel, give NEXT_PUBLIC_SUPABASE_URL and the keys of another Supabase project to Preview.`,
     );

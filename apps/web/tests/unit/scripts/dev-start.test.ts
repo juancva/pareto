@@ -107,7 +107,7 @@ beforeEach(() => {
   const stubs = {
     curl: "echo 401",
     docker:
-      '[ "$1" = ps ] && sed -nE \'s/^project_id = "(.*)"/supabase_db_\\1/p\' supabase/config.toml',
+      '[ "$1" = ps ] && sed -nE \'s/^project_id = "([^"]*)".*/supabase_db_\\1/p\' supabase/config.toml',
     lsof: "exit 1",
     pnpm: 'if [ "$1" = --filter ]; then echo "next dev on $PORT"; else printf "PUBLISHABLE_KEY=a\\nSECRET_KEY=b\\nAPI_URL=c\\n"; fi',
   };
@@ -163,6 +163,14 @@ describe("dev-start.sh", () => {
       setup(configWith(checkoutConfig, FORK));
       stub("pnpm", "");
       expect(() => devStart(0)).toThrow(/Supabase did not give its keys/);
+    });
+
+    it("gives the slot to a project_id with a comment after it", () => {
+      const commented = (id: string) => `project_id = "${id}" # a "name" of ours`;
+      setup(configWith(checkoutConfig, FORK).replace('project_id = "pareto"', commented("pareto")));
+      stub("supabase", "");
+      devStart(2);
+      expect(read(CONFIG)).toContain(`\n${commented("pareto-2")}\n`);
     });
 
     it("does not move the config twice", () => {

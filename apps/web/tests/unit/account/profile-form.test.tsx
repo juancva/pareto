@@ -104,6 +104,33 @@ it("keeps unsaved text when the profile changes elsewhere, and updates the untou
   expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
 });
 
+it("follows the server again once an edit is undone", async () => {
+  const client = openForm();
+  const firstName = await screen.findByLabelText("First name");
+  fireEvent.change(firstName, { target: { value: "Ana" } });
+  fireEvent.change(firstName, { target: { value: "Maria" } });
+  expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+
+  answers.get_my_profile = () => ({ data: { ...PROFILE, first_name: "Mia" }, error: null });
+  await act(() => client.invalidateQueries({ queryKey: profileKeys.mine() }));
+  await waitFor(() => expect(firstName).toHaveValue("Mia"));
+});
+
+it("keeps the draft when a refresh fails, says so and offers to retry", async () => {
+  const client = openForm();
+  fireEvent.change(await screen.findByLabelText("First name"), { target: { value: "Ana" } });
+  answers.get_my_profile = () => ({ data: null, error: { code: "XX000", message: "raw" } });
+  await act(() => client.invalidateQueries({ queryKey: profileKeys.mine() }));
+  expect(await screen.findByText(/^Could not refresh your profile/)).toBeVisible();
+  expect(screen.getByLabelText("First name")).toHaveValue("Ana");
+
+  answers.get_my_profile = () => ({ data: { ...PROFILE, last_name: "Lopez" }, error: null });
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  await waitFor(() => expect(screen.getByLabelText("Last name")).toHaveValue("Lopez"));
+  expect(screen.queryByText(/^Could not refresh/)).toBeNull();
+  expect(screen.getByLabelText("First name")).toHaveValue("Ana");
+});
+
 describe("ProfileForm when the person keeps editing during a save", () => {
   let finishSave: () => void;
 
@@ -150,6 +177,21 @@ describe("ProfileForm when the person keeps editing during a save", () => {
       p_first_name: "Ana Maria",
       p_expected_updated_at: SAVED_AT,
     });
+  });
+
+  it("keeps the old name typed again during the save as an unsaved change", async () => {
+    openForm();
+    await screen.findByLabelText("First name");
+    typeFirstName("Ana");
+    pressSave();
+    await waitFor(() => expect(savesSent()).toHaveLength(1));
+    typeFirstName("Maria");
+
+    answers.get_my_profile = () => ({ data: { ...PROFILE, first_name: "Ana" }, error: null });
+    await act(async () => finishSave());
+    await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
+    expect(screen.getByLabelText("First name")).toHaveValue("Maria");
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
   });
 
   it("shows the newer name that someone else saved before this save ended", async () => {

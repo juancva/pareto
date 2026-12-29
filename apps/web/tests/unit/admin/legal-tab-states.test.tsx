@@ -14,7 +14,7 @@ vi.mock("@repo/db", () => ({
     return { rpc, auth, channel: () => channel, removeChannel: vi.fn() };
   },
 }));
-vi.mock("@/lib/actions/admin/upsert-legal-page", () => ({ upsertLegalPageAction: vi.fn() }));
+vi.mock("@/lib/legal/server-actions", () => ({ upsertLegalPageAction: vi.fn() }));
 vi.mock("@/components/admin/legal-page-editor", () => ({
   LegalPageEditor: ({
     initialContent,

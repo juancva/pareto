@@ -1,18 +1,35 @@
 "use client";
 
+import { useLegalPages } from "@repo/hooks";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { LegalPageEditor } from "@/components/admin/legal-page-editor";
-import { LegalPageLoader } from "@/components/admin/settings-tabs/legal-page-loader";
+import { LoadedContent } from "@/components/loaded-content";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { findLegalSlug, LEGAL_PAGES, LEGAL_SLUGS, type LegalSlug } from "@/lib/legal/legal-pages";
 
 function LegalSubtabPanel({ slug }: { slug: LegalSlug }) {
+  const query = useLegalPages();
+  const { title } = LEGAL_PAGES[slug];
+
+  if (query.isPending) {
+    return (
+      <div role="status" aria-label={`Loading ${title}`} className="flex flex-col gap-4">
+        <Skeleton className="h-9 w-full" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  }
+
+  const page = query.data?.find((saved) => saved.slug === slug);
   return (
-    <LegalPageLoader slug={slug}>
-      {(page) => (
-        <LegalPageEditor slug={slug} initialContent={page.contentHtml} updatedAt={page.updatedAt} />
-      )}
-    </LegalPageLoader>
+    <LoadedContent name={title} query={query}>
+      <LegalPageEditor
+        slug={slug}
+        initialContent={page?.contentHtml ?? ""}
+        updatedAt={page?.updatedAt ?? null}
+      />
+    </LoadedContent>
   );
 }
 

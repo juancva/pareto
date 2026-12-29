@@ -2,7 +2,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockRpc, mockConnection } = vi.hoisted(() => ({
+const { cachedReads, mockRpc, mockConnection } = vi.hoisted(() => ({
+  cachedReads: vi.fn(),
   mockRpc: vi.fn(),
   mockConnection: vi.fn(),
 }));
@@ -11,13 +12,17 @@ vi.mock("react", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   cache: <T>(fn: T) => fn,
 }));
-vi.mock("next/cache", () => ({ unstable_cache: vi.fn(<T>(fn: T) => fn) }));
+vi.mock("next/cache", () => ({
+  unstable_cache: (read: (slug: string) => unknown) => (slug: string) => {
+    cachedReads(slug);
+    return read(slug);
+  },
+}));
 vi.mock("next/server", () => ({ connection: mockConnection }));
 vi.mock("@repo/db", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/anon", () => ({ createAnonServerClient: () => ({ rpc: mockRpc }) }));
 vi.mock("@/lib/logging", () => ({ logError: vi.fn() }));
 
-import { unstable_cache } from "next/cache";
 import { logError } from "@/lib/logging";
 import { getLegalPage, readLegalPage } from "@/lib/legal/get-legal-page";
 
@@ -26,6 +31,7 @@ const DATABASE_DOWN = { data: null, error: { code: "PGRST002", message: "raw tex
 beforeEach(() => {
   mockRpc.mockReset();
   mockConnection.mockReset();
+  cachedReads.mockClear();
   vi.mocked(logError).mockClear();
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -68,7 +74,7 @@ describe("getLegalPage", () => {
   it("reads the page again, past the cache, to check what a person accepted", async () => {
     mockRpc.mockResolvedValue({ data: null, error: null });
     expect(await readLegalPage("terms")).toBeNull();
-    expect(vi.mocked(unstable_cache).mock.calls.map(([read]) => read)).toEqual([readLegalPage]);
+    expect(cachedReads).not.toHaveBeenCalled();
   });
 
   it("fails instead of publishing a page without its text", async () => {

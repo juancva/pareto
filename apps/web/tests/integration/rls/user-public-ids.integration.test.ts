@@ -2,26 +2,21 @@
 
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { publicIdOf } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { runSqlLocally } from "@/tests/utils/run-sql";
 import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const PUBLIC_ID = /^user_[1-9A-HJ-NP-Za-km-z]{16}$/;
 
-const newClient = (key: string | undefined) =>
-  createClient(suiteAddress("SUPABASE_URL"), key || "unset", {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
 const CHOSEN = "user_2222222222222222";
 
 describe.skipIf(!RUN)("who finds a person by ID (integration)", () => {
-  const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const service = serviceClient();
   const people = {} as Record<
     "admin" | "standard" | "formerAdmin" | "inactiveAdmin" | "target",
     TestPerson
@@ -97,7 +92,7 @@ describe.skipIf(!RUN)("who finds a person by ID (integration)", () => {
   });
 
   it("refuses everyone else, who learn nothing from the table either", async () => {
-    const visitor = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+    const visitor = visitorClient();
     const others = { visitor, ...people } as Record<string, unknown>;
     for (const name of ["visitor", "standard", "formerAdmin", "inactiveAdmin"]) {
       const client = name === "visitor" ? visitor : (others[name] as TestPerson).client;

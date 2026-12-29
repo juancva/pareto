@@ -1,13 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { ownOrganizationId, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
-const SUPABASE_URL = suiteAddress("SUPABASE_URL");
 const PASSWORD = "Password123!";
 const RUN_ID = `${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
 const LARGEST_INTEGER = 2_147_483_647;
@@ -26,14 +25,9 @@ interface Page {
   total_pages: number;
 }
 
-const newClient = (key: string | undefined) =>
-  createClient(SUPABASE_URL, key || "unset", {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
 describe.skipIf(!RUN)("offset pages past the end (integration)", () => {
-  const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY);
-  const caller: SupabaseClient = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+  const service = serviceClient();
+  const caller: SupabaseClient = visitorClient();
   const userIds: string[] = [];
   let orgId: string;
 

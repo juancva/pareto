@@ -1,20 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { ownOrganizationId } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { suiteAddress } from "@/tests/utils/suite-address";
 import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
+import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const FULL_WIDTH_WILDCARDS = ["search\uff05example", "search\uff3ftext"];
 
 describe.skipIf(!RUN)("the text of a search (integration)", () => {
-  const service = createClient(
-    suiteAddress("SUPABASE_URL"),
-    process.env.SUPABASE_SERVICE_ROLE_KEY || "unset",
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
+  const service = serviceClient();
   let admin: TestPerson;
   let orgId: string;
 

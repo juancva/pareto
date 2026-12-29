@@ -7,55 +7,47 @@ import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
 import { captureConsole } from "./capture-console.ts";
 import { withStubbedFetch } from "./stub-fetch.ts";
-import type { UserCall } from "./user-endpoint.ts";
 
 const { createServiceClient } = await import("./supabase-client.ts");
 const { makeTrackError, trackUnverifiedWebhook } = await import("./track-error.ts");
-const { logFileEvent } = await import("./log-file-event.ts");
 
 const admin = createServiceClient();
-const writes: Record<string, () => void> = {
-  trackError: () => makeTrackError("test", admin)("it broke", {}),
-  logFileEvent: () => logFileEvent({ admin, userId: "u" } as UserCall, "test", "file_deleted", {}),
-};
 
-for (const [name, write] of Object.entries(writes)) {
-  Deno.test({
-    name: `${name} keeps the function alive until the write ends`,
-    sanitizeOps: false,
-    sanitizeResources: false,
-    async fn() {
-      let isWritten = false;
-      const slowLog = async () => {
-        await new Promise((resolve) => setTimeout(resolve, 30));
-        isWritten = true;
-        return Response.json(null);
-      };
-      await withStubbedFetch({ "/rest/v1/rpc/log_event": slowLog }, async (_, backgroundWork) => {
-        write();
-        assertEquals(isWritten, false);
+Deno.test({
+  name: "trackError keeps the function alive until the write ends",
+  sanitizeOps: false,
+  sanitizeResources: false,
+  async fn() {
+    let isWritten = false;
+    const slowLog = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      isWritten = true;
+      return Response.json(null);
+    };
+    await withStubbedFetch({ "/rest/v1/rpc/log_event": slowLog }, async (_, backgroundWork) => {
+      makeTrackError("test", admin)("it broke", {});
+      assertEquals(isWritten, false);
+      await backgroundWork();
+      assertEquals(isWritten, true);
+    });
+  },
+});
+
+Deno.test({
+  name: "trackError says so when the database refuses the write",
+  sanitizeOps: false,
+  sanitizeResources: false,
+  async fn() {
+    const refuse = () => Response.json({ code: "42501", message: "refused" }, { status: 403 });
+    const output = await captureConsole(() =>
+      withStubbedFetch({ "/rest/v1/rpc/log_event": refuse }, async (_, backgroundWork) => {
+        makeTrackError("test", admin)("it broke", {});
         await backgroundWork();
-        assertEquals(isWritten, true);
-      });
-    },
-  });
-
-  Deno.test({
-    name: `${name} says so when the database refuses the write`,
-    sanitizeOps: false,
-    sanitizeResources: false,
-    async fn() {
-      const refuse = () => Response.json({ code: "42501", message: "refused" }, { status: 403 });
-      const output = await captureConsole(() =>
-        withStubbedFetch({ "/rest/v1/rpc/log_event": refuse }, async (_, backgroundWork) => {
-          write();
-          await backgroundWork();
-        }),
-      );
-      assertStringIncludes(output, "refused");
-    },
-  });
-}
+      }),
+    );
+    assertStringIncludes(output, "refused");
+  },
+});
 
 Deno.test({
   name: "trackError stores no email address, at any depth",

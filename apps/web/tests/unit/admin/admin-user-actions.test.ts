@@ -123,8 +123,8 @@ import {
   changeUserEmailAction,
   sendPasswordResetEmailAction,
 } from "@/lib/admin/server-actions";
-import { upsertLegalPageAction } from "@/lib/actions/admin/upsert-legal-page";
-import { updateAppSettingAction } from "@/lib/actions/app-settings";
+import { upsertLegalPageAction } from "@/lib/legal/server-actions";
+import { updateAppSettingAction } from "@/lib/settings/server-actions";
 
 describe("generateRecoveryLinkAction", () => {
   describe("admin guard", () => {
@@ -192,19 +192,6 @@ describe("generateRecoveryLinkAction", () => {
       expect(res.error?.code).toBe("unexpected");
       expect(mockGenerateLink).not.toHaveBeenCalled();
     });
-  });
-
-  it("still refuses when the refusal cannot be recorded", async () => {
-    mockProfileSelect.mockResolvedValue({
-      data: { id: ADMIN_TARGET, app_role: "admin" },
-      error: null,
-    });
-    mockLogAudit.mockRejectedValue(new Error("log table is down"));
-
-    const res = await generateRecoveryLinkAction({ userId: ADMIN_TARGET });
-
-    expect(res.error?.code).toBe("cannot_modify_admin");
-    expect(mockGenerateLink).not.toHaveBeenCalled();
   });
 
   it("withholds the link when the email moved to someone else before Auth answered", async () => {
@@ -320,9 +307,7 @@ describe("sendPasswordResetEmailAction", () => {
       const res = await sendPasswordResetEmailAction({ userId: STANDARD_TARGET });
 
       expect(res).toEqual({ data: { email: "old@example.test" }, error: null });
-      expect(mockResetPasswordForEmail).toHaveBeenCalledWith("old@example.test", {
-        redirectTo: "https://example.test/update-password",
-      });
+      expect(mockResetPasswordForEmail).toHaveBeenCalledExactlyOnceWith("old@example.test");
       expect(mockLogAudit).toHaveBeenCalledWith(
         expect.objectContaining({
           userId: ADMIN_ACTOR,

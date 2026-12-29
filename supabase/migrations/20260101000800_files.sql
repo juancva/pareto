@@ -24,15 +24,6 @@ CREATE POLICY "User or admin can upload avatar" ON storage.objects FOR INSERT TO
     bucket_id = 'avatars'
     AND ((storage.foldername(name))[1] = (SELECT public.get_my_actor_id())::text OR (SELECT public.is_admin()))
   );
-CREATE POLICY "User or admin can update avatar" ON storage.objects FOR UPDATE TO authenticated
-  USING (
-    bucket_id = 'avatars'
-    AND ((storage.foldername(name))[1] = (SELECT public.get_my_actor_id())::text OR (SELECT public.is_admin()))
-  )
-  WITH CHECK (
-    bucket_id = 'avatars'
-    AND ((storage.foldername(name))[1] = (SELECT public.get_my_actor_id())::text OR (SELECT public.is_admin()))
-  );
 CREATE POLICY "User or admin can delete avatar" ON storage.objects FOR DELETE TO authenticated
   USING (
     bucket_id = 'avatars'
@@ -156,7 +147,7 @@ BEGIN
   END IF;
 
   IF v_file.confirmed_at IS NOT NULL THEN
-    RETURN json_build_object('confirmed', true, 'was_idempotent', true);
+    RETURN json_build_object('confirmed', true);
   END IF;
 
   IF NOT EXISTS (
@@ -176,11 +167,11 @@ BEGIN
          updated_by   = v_uid
    WHERE id = p_file_id;
 
-  RETURN json_build_object('confirmed', true, 'was_idempotent', false);
+  RETURN json_build_object('confirmed', true);
 END;
 $$;
 COMMENT ON FUNCTION public.confirm_user_file(uuid) IS 'Turns a pending file of the caller into a ready one. Raises 55000 while storage does not hold an object of the announced size and type. The row lock makes two calls at once wait for each other.';
-GRANT EXECUTE ON FUNCTION public.confirm_user_file(uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.confirm_user_file(uuid) TO authenticated;
 
 CREATE FUNCTION public.soft_delete_user_file(p_file_id uuid)
 RETURNS json
@@ -221,7 +212,7 @@ BEGIN
 END;
 $$;
 COMMENT ON FUNCTION public.soft_delete_user_file(uuid) IS 'Returns the bucket and the path so that the caller can remove the object from Storage.';
-GRANT EXECUTE ON FUNCTION public.soft_delete_user_file(uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.soft_delete_user_file(uuid) TO authenticated;
 
 CREATE FUNCTION public.get_leftover_uploads()
 RETURNS TABLE(bucket text, storage_path text)
@@ -246,7 +237,7 @@ BEGIN
   ) OR (
     o.bucket_id = 'avatars'
     AND split_part(o.name, '/', 1) ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
-    AND split_part(COALESCE(p.avatar_url, ''), '?', 1) <> o.name
+    AND p.avatar_url IS DISTINCT FROM o.name
     AND o.created_at < now() - INTERVAL '24 hours'
   )
   ORDER BY o.created_at

@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { describe, expect, it } from "vitest";
-import { validateRedirectUrl, DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
+import { validateRedirectUrl } from "@/lib/auth/redirect";
 
 describe("validateRedirectUrl", () => {
   it.each([
@@ -31,13 +31,13 @@ describe("validateRedirectUrl", () => {
     "/x/..//evil.com",
     "/%2e//evil.com",
   ])("refuses %s, which can leave the app", (url) => {
-    expect(validateRedirectUrl(url)).toBe(DEFAULT_AUTHENTICATED_ROUTE);
+    expect(validateRedirectUrl(url)).toBeNull();
   });
 
   it.each(["/path\nheader: injected", "/path%0aheader:injected", "/path%0dheader", "/path\u007f"])(
     "refuses %j, which can add a header",
     (url) => {
-      expect(validateRedirectUrl(url)).toBe(DEFAULT_AUTHENTICATED_ROUTE);
+      expect(validateRedirectUrl(url)).toBeNull();
     },
   );
 
@@ -53,7 +53,7 @@ describe("validateRedirectUrl", () => {
     "/x/../login?return-url=/account",
     "/%6cogin",
   ])("refuses %s, a page to sign in", (url) => {
-    expect(validateRedirectUrl(url)).toBe(DEFAULT_AUTHENTICATED_ROUTE);
+    expect(validateRedirectUrl(url)).toBeNull();
   });
 
   it.each([
@@ -69,18 +69,10 @@ describe("validateRedirectUrl", () => {
     "/%6C%6F%67%6F%75%74",
     "/logout%2Fnow",
   ])("refuses %s, which would end the session that just started", (url) => {
-    expect(validateRedirectUrl(url)).toBe(DEFAULT_AUTHENTICATED_ROUTE);
+    expect(validateRedirectUrl(url)).toBeNull();
   });
 
-  it.each([null, "", "/portal/%"])("goes to the default page for %j", (url) => {
-    expect(validateRedirectUrl(url)).toBe(DEFAULT_AUTHENTICATED_ROUTE);
-  });
-
-  it.each([
-    [null, "/login"],
-    ["https://evil.com", "/login"],
-    ["/account", "/account"],
-  ])("with a fallback of its own sends %j to %s", (url, destination) => {
-    expect(validateRedirectUrl(url, "/login")).toBe(destination);
+  it.each([null, "", "/portal/%"])("has no destination for %j", (url) => {
+    expect(validateRedirectUrl(url)).toBeNull();
   });
 });

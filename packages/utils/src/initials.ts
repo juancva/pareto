@@ -15,3 +15,14 @@ export function getInitials(
   if (e) return e.charAt(0).toUpperCase();
   return "U";
 }
+
+interface Person {
+  firstName: string | null;
+  lastName: string | null;
+  email: string;
+}
+
+export function personName({ firstName, lastName, email }: Person): string {
+  const name = [firstName?.trim(), lastName?.trim()].filter(Boolean).join(" ");
+  return name || email;
+}

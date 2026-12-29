@@ -339,6 +339,15 @@ describe("AdminAuditLogTable filters", () => {
   });
 });
 
+it("ignores a retired action and entity type of an old link", async () => {
+  await renderFirstPage("?action=user.signup&entity-type=team");
+  expect(requests().at(-1)).toMatchObject({ p_action: undefined, p_entity_type: undefined });
+  expect(screen.getByRole("combobox", { name: "Filter by action" })).toHaveTextContent(
+    "All actions",
+  );
+  expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+});
+
 describe("AdminAuditLogTable detail", () => {
   it("calls the entity by its name, in the table and in the detail", async () => {
     answerWith({ ...auditRow("page.one"), entity_type: "legal_page" });
@@ -356,10 +365,11 @@ describe("AdminAuditLogTable detail", () => {
     });
   const readAgain = () => act(() => queryClient.invalidateQueries());
 
-  it("shows the current name of the person while it is open, and the last one if the entry leaves the page", async () => {
+  it("shows the current name of the person while it is open, and only their public ID if the entry leaves the page", async () => {
     const by = (user_first_name: string) => ({
       ...auditRow("page.one"),
       user_id: "ana",
+      user_public_id: "user_7YWHMfk9JZe1LMQ5",
       user_first_name,
       user_email: "ana@example.test",
     });
@@ -375,7 +385,9 @@ describe("AdminAuditLogTable detail", () => {
     answerWith(auditRow("page.zero"));
     await readAgain();
     await vi.waitFor(() => expect(screen.queryAllByRole("row", { hidden: true })).toHaveLength(2));
-    expect(screen.getByRole("dialog")).toHaveTextContent("Anabel");
+    expect(screen.getByRole("dialog")).toHaveTextContent("page.one");
+    expect(screen.getByRole("dialog")).toHaveTextContent("user_7YWHMfk9JZe1LMQ5");
+    expect(screen.getByRole("dialog")).not.toHaveTextContent(/Anabel|ana@example.test/);
   });
 
   it("stays open over its table when a refresh fails", async () => {
@@ -415,7 +427,7 @@ describe("AdminAuditLogTable detail", () => {
       ["Before", "standard"],
       ["After", "admin"],
     ] as const) {
-      const snapshot = screen.getByLabelText(label);
+      const snapshot = screen.getByRole("region", { name: label });
       expect(snapshot).toHaveTextContent(`"app_role": "${role}"`);
       expect(snapshot).toHaveAttribute("tabindex", "0");
     }

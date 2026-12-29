@@ -76,7 +76,8 @@ vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/logging", () => ({ logError: vi.fn() }));
 vi.mock("@/lib/auth/redeem-confirm-link", () => ({ redeemConfirmLink: mockRedeem }));
-vi.mock("@/lib/auth/server-actions", () => ({
+vi.mock("@/lib/auth/server-actions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   recordConsent: mockRecordConsent,
 }));
 vi.mock("@/lib/supabase/server", () => ({

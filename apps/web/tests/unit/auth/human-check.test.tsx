@@ -20,7 +20,7 @@ vi.mock("@repo/db", () => ({ createClient: () => ({ auth }) }));
 vi.mock("@/lib/observability", () => ({ reportError }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/lib/auth/check-shown-terms", () => ({
+vi.mock("@/lib/auth/server-actions", () => ({
   checkShownTerms: async () => ({ data: null, error: null }),
 }));
 vi.mock("next/navigation", () => ({

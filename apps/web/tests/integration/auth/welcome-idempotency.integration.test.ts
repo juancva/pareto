@@ -1,28 +1,19 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { runSqlLocally } from "@/tests/utils/run-sql";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient } from "../../utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
-
-const SUPABASE_URL = suiteAddress("SUPABASE_URL");
-const SERVICE_ROLE_KEY =
-  process.env.SUPABASE_SERVICE_ROLE_KEY ??
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU";
 
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 describe.skipIf(!RUN)("welcome email idempotency (integration)", () => {
-  let admin: SupabaseClient;
+  const admin = serviceClient();
   let userId: string;
   const email = `welcome-${RUN_ID}@example.test`;
 
   beforeAll(async () => {
-    admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
     const { data, error } = await admin.auth.admin.createUser({
       email,
       password: "Password123!",
@@ -44,7 +35,10 @@ describe.skipIf(!RUN)("welcome email idempotency (integration)", () => {
     expect(data).toBe(false);
   });
 
-  it("logs the first welcome email and flips has_welcome_email to true", async () => {
+  it("logs the first welcome email without moving the version that an open form holds", async () => {
+    const version = async () =>
+      (await admin.from("profiles").select("updated_at").eq("id", userId).single()).data;
+    const versionBefore = await version();
     const { error: logError } = await admin.rpc("log_email", {
       p_to_email: email,
       p_subject: "Welcome",
@@ -52,6 +46,8 @@ describe.skipIf(!RUN)("welcome email idempotency (integration)", () => {
       p_user_id: userId,
     });
     expect(logError).toBeNull();
+    expect(versionBefore).not.toBeNull();
+    expect(await version()).toEqual(versionBefore);
 
     const { data: has, error } = await admin.rpc("has_welcome_email", { p_user_id: userId });
     expect(error).toBeNull();

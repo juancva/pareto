@@ -1,6 +1,8 @@
 # Frontend UI
 
-Tokens, dark mode colors, typography and casing: [DESIGN.md](../../DESIGN.md). Which screen to imitate: [canonical-modules.md](canonical-modules.md).
+Tokens, dark mode colors, typography and casing: [DESIGN.md](../../DESIGN.md).
+
+The modules that a section says to copy are examples: if none fits, say so instead of forcing it. No dashboard with metrics exists yet, and `dashboard-home.tsx` is a placeholder: ask before you invent a pattern.
 
 ## 1. Where a component comes from
 
@@ -17,7 +19,7 @@ The theme comes from CSS variables and `next-themes`, and follows the system by 
 ## 3. Components
 
 - Named exports, except where Next.js needs a default one.
-- Accept `className` through `React.ComponentPropsWithoutRef<...>` and merge it with `cn()`, never with a template literal.
+- Accept `className` only when a caller passes it, and merge it with `cn()`, never with a template literal.
 - Lint limits a function to 80 lines: extract a hook or a component. The same pattern in three places becomes one component; loading, error and empty states already at two.
 - No outer margin on the root of a component. The parent sets the space with `gap-*`.
 - The parent wraps in `<Card>`; a child does not wrap itself. A `Card` with only `CardContent` needs `py-0`, or the padding doubles.
@@ -39,7 +41,7 @@ The theme comes from CSS variables and `next-themes`, and follows the system by 
 
 ## 6. Dialogs and sheets
 
-`AlertDialog` confirms something destructive, `Dialog` holds a focused form, `Sheet` shows a detail on the right. `Drawer`, for the bottom of a phone, is not installed.
+`AlertDialog` confirms something destructive, `Dialog` holds a focused form, `Sheet` shows a detail on the right. `Drawer`, for the bottom of a phone, is not installed. Copy `edit-user-dialog.tsx` and `audit-log/detail-sheet.tsx` in `apps/web/components/admin/`.
 
 - No dialog inside a dialog: show one step at a time.
 - Every `DialogContent` and `SheetContent` has a title and a description, `sr-only` when the screen already shows them. `globals.css` keeps every dialog inside the screen, with its own scroll.
@@ -52,10 +54,11 @@ A component that reads the theme, the clock or browser state, or whose root diff
 ## 8. Forms
 
 - One Zod schema for each form. When the server validates the same input, both use one schema from `packages/validators`.
-- React Hook Form for three fields or more, with `mode: "onTouched"`: the first error appears when the person leaves the field, and then it updates live.
+- React Hook Form for three fields or more, with `mode: "onTouched"`: the first error appears when the person leaves the field, and then it updates live. `apps/web/components/account/profile-form.tsx` does without it, to keep what the person types while the server value changes: copy it for a form where people edit their own data.
 - A form with a link or a second button under a field has `onMouseDown={keepFocusOnPress}`. Without it, the error that appears on the press moves the link, and the first click is lost.
 - `aria-required` on every required field: `globals.css` draws the asterisk from it.
 - In a form with a Save button nothing is saved before Save, files included, and if the upload fails the other fields are not saved either. A single toggle without a Save button may save on change.
+- Each upload is a new file, and the old one is removed only after the row points at the new one, so a failed save changes nothing. Copy `apps/web/components/avatar-uploader.tsx`. No screen uploads a private file yet: use `uploadFile` and `deleteFile` of `packages/storage/src/file.ts`.
 - A value that arrives from the server never replaces what the person is typing.
 
 Rich text uses `RichTextEditor` (`apps/web/components/rich-text-editor.tsx`), which loads the editor only where it is used. The editor and `sanitizeLegalPageHtml()` read one list of formats, `apps/web/lib/rich-text/formats.ts`, so nothing the person sees is lost on save. Save the HTML through that function and show it with `HtmlRenderer`.
@@ -65,6 +68,7 @@ Rich text uses `RichTextEditor` (`apps/web/components/rich-text-editor.tsx`), wh
 ## 9. Tables
 
 - `DataTable` with `DataTablePagination` for pages, 10 rows by default. It never sorts, filters or pages by itself: the RPC does. Pass `isPlaceholderData` as `isShowingPreviousRows`: the rows of the previous search cannot be used while the new ones load. `CursorPagination` for a table that only grows, such as a log. Sheets and dialogs live outside the table.
+- Copy `admin-users-table.tsx` for pages and `audit-log/paged-rows.tsx` for a cursor, both in `apps/web/components/admin/`. For a list inside an organization, copy `apps/web/app/(app)/portal/o/[organizationId]/organization/page.tsx`.
 - Every table has search. A new search goes back to the first page. How to escape it: [database.md](database.md). Debounce and minimum length: [data-fetching.md](data-fetching.md).
 - One to three filters go inline. With more, move the rest to a sheet.
 - Admin tables use `TableWithOverflowHint`, which tells the person that there is more to the side. Hide a scrollbar (`no-scrollbar`) only in navigation, never on data.
@@ -95,13 +99,13 @@ WCAG 2.2 AA. What lint does not check:
 
 ## 13. Page metadata
 
-- Every page exports `title` and `description`; the tab adds the app name by itself. A public page also exports `openGraph` with the same two texts. No check catches a missing one.
+- Every page exports `title`; the tab adds the app name by itself. The home page takes both texts from the root layout. A public page that search engines index also exports `description` and an `openGraph` object, without repeating the texts: Next.js copies them into it, but only when the object exists. No check catches a missing one.
 - Keep the title under 60 characters and the description under 160, or search results cut them. The title says the same as the `<h1>`.
 - Auth pages inherit `robots: { index: false }` from their layout and need no `openGraph`. A page that only redirects sets its own `robots`.
 
 ## 14. Marketing images
 
-The first `<Image>` above the fold has `priority` and `sizes`, also when it is a logo. Without `priority` the main image of the page loads late on a phone.
+Give `preload` and `sizes` only to the image that is the largest element of the first screen: without `preload` it loads late on a phone. A preloaded logo competes with it. `priority` is the deprecated name.
 
 ## 15. Small traps
 

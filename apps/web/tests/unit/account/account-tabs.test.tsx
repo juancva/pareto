@@ -62,12 +62,12 @@ it.each([
 
 describe("the security tab", () => {
   it.each([
-    ["change-password-trigger", "Change password"],
-    ["change-email-trigger", "Change email"],
+    ["Change password", "Change password"],
+    ["Change email address", "Change email"],
   ])("%s opens only its dialog, which can be closed", (trigger, dialog) => {
     render(<AccountTabs activeTab="security" basePath="/admin/account" />);
     expect(screen.queryByRole("dialog")).toBeNull();
-    fireEvent.click(screen.getByTestId(trigger));
+    fireEvent.click(screen.getByRole("button", { name: trigger }));
     expect(screen.getByRole("dialog")).toHaveAccessibleName(dialog);
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).toBeNull();

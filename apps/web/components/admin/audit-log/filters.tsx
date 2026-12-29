@@ -5,14 +5,8 @@ import type { DateRange } from "react-day-picker";
 
 import { Button } from "@/components/ui/button";
 import type { AuditLogFilterState } from "@/components/admin/audit-log/use-audit-log-filters";
+import { OptionFilter } from "@/components/data-table/option-filter";
 import { SearchInput } from "@/components/data-table/search-input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { AUDIT_ACTION_OPTIONS, ENTITY_TYPE_OPTIONS } from "@/lib/audit/types";
@@ -62,33 +56,6 @@ export function AuditLogFilters({ filterState }: { filterState: AuditLogFilterSt
         )}
       </div>
     </div>
-  );
-}
-
-interface OptionFilterProps {
-  label: string;
-  allLabel: string;
-  value: string | null;
-  options: ReadonlyArray<{ value: string; label: string }>;
-  onChange: (value: string) => void;
-  className: string;
-}
-
-function OptionFilter({ label, allLabel, value, options, onChange, className }: OptionFilterProps) {
-  return (
-    <Select value={value ?? "all"} onValueChange={onChange}>
-      <SelectTrigger className={cn("w-full min-w-0", className)} aria-label={label}>
-        <SelectValue placeholder={allLabel} />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value="all">{allLabel}</SelectItem>
-        {options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
   );
 }
 

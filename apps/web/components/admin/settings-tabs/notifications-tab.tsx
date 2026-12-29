@@ -1,10 +1,11 @@
 "use client";
 
+import {
+  SettingSwitch,
+  SettingSwitchLoading,
+} from "@/components/admin/settings-tabs/setting-switch";
 import { LoadedContent } from "@/components/loaded-content";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/sonner";
 import { errorText } from "@repo/db/errors";
 import { useAppSettings, type AppSetting } from "@repo/hooks";
@@ -28,7 +29,7 @@ export function NotificationsTabContent() {
           {query.data ? (
             <WelcomeEmailToggle setting={query.data.find(({ key }) => key === WELCOME_EMAIL_KEY)} />
           ) : (
-            <NotificationsLoading />
+            <SettingSwitchLoading />
           )}
         </LoadedContent>
       </CardContent>
@@ -50,32 +51,13 @@ function WelcomeEmailToggle({ setting }: { setting: AppSetting | undefined }) {
     );
 
   return (
-    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-      <div className="min-w-0">
-        <Label htmlFor={WELCOME_EMAIL_KEY}>Welcome email</Label>
-        <p className="text-muted-foreground text-sm">
-          Send a welcome email to new users after sign-up.
-        </p>
-      </div>
-      <Switch
-        className="shrink-0"
-        id={WELCOME_EMAIL_KEY}
-        checked={parseBooleanSetting(setting?.value)}
-        disabled={upsert.isPending}
-        onCheckedChange={save}
-      />
-    </div>
-  );
-}
-
-function NotificationsLoading() {
-  return (
-    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-      <div className="flex min-w-0 flex-col gap-2">
-        <Skeleton className="h-4 w-full max-w-40" />
-        <Skeleton className="h-3 w-full max-w-72" />
-      </div>
-      <Skeleton className="h-5 w-9 shrink-0 rounded-full" />
-    </div>
+    <SettingSwitch
+      id={WELCOME_EMAIL_KEY}
+      label="Welcome email"
+      description="Send a welcome email to new users after sign-up."
+      checked={parseBooleanSetting(setting?.value)}
+      disabled={upsert.isPending}
+      onCheckedChange={save}
+    />
   );
 }

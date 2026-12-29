@@ -57,7 +57,7 @@ export function useUsersTableState() {
       changeSearch(text);
       void setFilters({ page: null });
     },
-    changeFilters: (next: { role?: string | null; status?: string | null }) =>
+    changeFilters: (next: Partial<Pick<typeof filters, "role" | "status">>) =>
       void setFilters({ ...next, page: null }),
     clearFilters: () => {
       clearSearch();

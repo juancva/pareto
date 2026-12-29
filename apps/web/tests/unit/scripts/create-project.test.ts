@@ -50,6 +50,7 @@ describe("the ports of a new project", () => {
   let sandbox: string;
 
   beforeEach(() => {
+    extraFiles = {};
     sandbox = mkdtempSync(join(tmpdir(), "create-project-ports-"));
     mkdirSync(join(sandbox, "bin"));
     for (const command of ["docker", "supabase", "pnpm", "rsync"]) {
@@ -83,6 +84,7 @@ done`;
     return ports.trim().split("\n");
   };
   const template = () => join(sandbox, "template");
+  let extraFiles: Record<string, string> = {};
   const createProject = (name: string, ...flags: string[]) => {
     if (!existsSync(template())) {
       const write = (file: string, content: string) => {
@@ -105,8 +107,9 @@ done`;
       }
       const git = (...args: string[]) =>
         execFileSync("git", args, { cwd: template(), env: gitEnv });
+      for (const [file, content] of Object.entries(extraFiles)) write(file, content);
       git("init", "-q", "-b", "main");
-      git("add", ".");
+      git("add", "--force", ".");
       git("commit", "-q", "-m", "template");
     }
     const script = join(template(), "scripts/create-project.sh");
@@ -196,6 +199,32 @@ done`;
     expect(existsSync(configOf("new-app"))).toBe(true);
   });
 
+  it("reach the first commit with every file, whatever the developer excludes from git", () => {
+    const home = join(sandbox, "home");
+    mkdirSync(join(home, "git-template/info"), { recursive: true });
+    writeFileSync(join(home, "git-template/info/exclude"), "deno.lock\n");
+    writeFileSync(join(home, "excludes"), "CLAUDE.md\n*.sql\n");
+    writeFileSync(
+      join(home, ".gitconfig"),
+      `[core]\nexcludesFile = ${home}/excludes\n[init]\ntemplateDir = ${home}/git-template\n`,
+    );
+    const excluded = { "supabase/migrations/1_a.sql": "select 1;\n", "deno.lock": "{}\n" };
+    extraFiles = { ...excluded, ".gitignore": ".env\n" };
+    createProject("new-app");
+    const committed = execFileSync("git", ["ls-tree", "-r", "--name-only", "HEAD"], {
+      cwd: join(home, "code/new-app"),
+      encoding: "utf8",
+    });
+    expect(committed.split("\n")).toEqual(
+      expect.arrayContaining(["CLAUDE.md", ".gitignore", ...Object.keys(excluded)]),
+    );
+  });
+
+  it("stop when the .gitignore of the template would leave out one of its own files", () => {
+    extraFiles = { ".gitignore": "kept.txt\n", "docs/kept.txt": "kept\n" };
+    expect(() => createProject("new-app")).toThrow(/not in the first commit[^]*docs\/kept\.txt/);
+  });
+
   it("are free in every worktree slot of two projects created in a row", () => {
     createProject("first-app");
     createProject("second-app");
@@ -281,7 +310,25 @@ esac
     return existsSync(issues) ? readFileSync(issues, "utf8").split("\0").slice(0, -1) : [];
   };
 
+  const boxesOf = (body: string) => body.split("\n").filter((line) => line.startsWith("- "));
+
   it("opens in the new repo, with one box for each row of the checklist and each guide", () => {
+    const template = join(sandbox, "template");
+    writeFileSync(
+      join(template, CHECKLIST),
+      `# Checklist
+
+| #   | Check               | How    | If you skip it |
+| --- | ------------------- | ------ | -------------- |
+| 1   | The domain is yours | Buy it | Nobody comes   |
+| 12  | \`main\` is closed  | Ask    | It breaks      |
+
+| Event | Alert |
+| ----- | ----- |
+| Error | Yes   |
+`,
+    );
+    execFileSync("git", ["commit", "-q", "-a", "-m", "checklist"], { cwd: template, env: gitEnv });
     const output = create();
     const issue = openedIssue();
     const body = issue.pop() ?? "";
@@ -295,21 +342,20 @@ esac
       "--body",
     ]);
 
-    const rows = readCheckout(CHECKLIST)
-      .split("\n")
-      .map((line) => line.split("|").map((cell) => cell.trim()))
-      .filter(([, number]) => /^\d+$/.test(number ?? ""))
-      .map(
-        ([, number, check]) =>
-          `- [ ] ${check} ([row ${number}](${DOCS_URL}/operations-sop/first-deploy-checklist.md))`,
-      );
-    expect(body.split("\n").filter((line) => line.startsWith("- "))).toEqual([
+    expect(boxesOf(body)).toEqual([
       `- [ ] Connect the providers ([how](${DOCS_URL}/fork-guide.md#connect-the-providers))`,
-      ...rows,
+      `- [ ] The domain is yours ([row 1](${DOCS_URL}/operations-sop/first-deploy-checklist.md))`,
+      `- [ ] \`main\` is closed ([row 12](${DOCS_URL}/operations-sop/first-deploy-checklist.md))`,
       `- [ ] Go through the release checklist ([how](${DOCS_URL}/operations-sop/release-checklist.md))`,
     ]);
-    expect(body).toMatch(/firewall[^]*decoy path[^]*AI model/);
     expect(output).not.toContain(HOW_TO_OPEN_IT);
+  });
+
+  it("has the boxes of the real checklist", () => {
+    create();
+    const body = openedIssue().pop() ?? "";
+    expect(boxesOf(body).length).toBeGreaterThan(10);
+    expect(body).toMatch(/firewall[^]*decoy path[^]*AI model/);
   });
 
   it("creates the triage labels, and does nothing the second time", () => {
@@ -493,6 +539,7 @@ describe.each([
     const readme = readFileSync(join(project, "README.md"), "utf8");
     expect(readme).toMatch(/^# new-app\n/);
     expect(readme).not.toContain("template");
+    expect(readme).toContain("`jq`");
   });
 
   it("copies the committed config, not local edits hidden by skip-worktree", () => {

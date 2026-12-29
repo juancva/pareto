@@ -9,16 +9,10 @@ function strengthOf(password: string, passed: number) {
     : { label: "Too long", color: "bg-destructive" };
 }
 
-export function PasswordStrengthMeter({
-  password,
-  className,
-}: {
-  password: string;
-  className?: string;
-}) {
+export function PasswordStrengthMeter({ password }: { password: string }) {
   if (!password) {
     return (
-      <div className={cn("invisible flex items-center gap-1.5", className)} aria-hidden="true">
+      <div className="invisible flex items-center gap-1.5" aria-hidden="true">
         {Array.from({ length: PASSWORD_RULES.length }, (_, i) => (
           <div key={i} className="bg-muted h-1.5 flex-1 rounded-full" />
         ))}
@@ -40,7 +34,7 @@ export function PasswordStrengthMeter({
       aria-valuemin={0}
       aria-valuemax={total}
       aria-valuetext={label}
-      className={cn("flex items-center gap-1.5", className)}
+      className="flex items-center gap-1.5"
     >
       {Array.from({ length: total }, (_, i) => (
         <div

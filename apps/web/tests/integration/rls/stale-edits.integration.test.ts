@@ -1,21 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createClient } from "@supabase/supabase-js";
 import { deleteTestColleagues } from "@/tests/utils/delete-test-user";
 import { orgRoleOf, ownOrganizationId, publicIdOf, setMembership } from "@/tests/utils/memberships";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { suiteAddress } from "@/tests/utils/suite-address";
 import { createSignedInPerson, type TestPerson } from "@/tests/utils/test-person";
+import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 const CONFLICT = "40001";
 const INVALID = "22023";
 
 describe.skipIf(!RUN)("a save based on an old version (integration)", () => {
-  const service = createClient(
-    suiteAddress("SUPABASE_URL"),
-    process.env.SUPABASE_SERVICE_ROLE_KEY || "unset",
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
+  const service = serviceClient();
   let ada: TestPerson;
   let grace: TestPerson;
   let member: TestPerson;
@@ -77,8 +72,8 @@ describe.skipIf(!RUN)("a save based on an old version (integration)", () => {
         {
           user_id: ada.id,
           entity_type: "organization",
-          before_data: { name: seen.name },
-          after_data: { name: "Analytical Engines" },
+          before_data: null,
+          after_data: { changed_fields: ["name"] },
         },
       ]);
     });

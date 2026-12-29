@@ -80,11 +80,11 @@ Keep published error codes stable, and give a new business outcome a `snake_case
 
 `getClaims()` trusts the token, so for up to an hour it does not see that the person was banned, deactivated or signed out. `getUser()` asks Supabase Auth.
 
-| Where                        | Use                                                                                                     |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `proxy.ts`, and what to show | `getClaims()`                                                                                           |
-| Protected page               | `requireActiveUser()` or `requireRole()`, which read the profile from the database                      |
-| Server Action                | `withAction` with its `guard`, which calls `getUser()` and, for `active` and `admin`, reads the profile |
+| Where                        | Use                                                                                                                              |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `proxy.ts`, and what to show | `getClaims()`                                                                                                                    |
+| Protected page               | `requireActiveUser()` or `requireRole()`, which read the profile from the database                                               |
+| Server Action                | `withAction` with a guard of `lib/auth/action-guards.ts`, which calls `getUser()` and reads the profile when the action needs it |
 
 Our database functions check the session, the ban and the deactivation by themselves. A call with the service role skips all of that, so the guard before it is the only check.
 

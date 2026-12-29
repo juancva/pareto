@@ -25,8 +25,11 @@ import type { ConfirmLinkType } from "@/lib/auth/confirm-link";
 import { redeemConfirmLink } from "@/lib/auth/redeem-confirm-link";
 import { reportError } from "@/lib/observability";
 
-const redeem = (type: ConfirmLinkType, next = "/portal", shownVersions: string | null = null) =>
-  redeemConfirmLink({ tokenHash: "hash", type, next }, shownVersions);
+const redeem = (
+  type: ConfirmLinkType,
+  next: string | null = null,
+  shownVersions: string | null = null,
+) => redeemConfirmLink({ tokenHash: "hash", type, next }, shownVersions);
 
 const reportedSources = () =>
   vi.mocked(reportError).mock.calls.map(([, details]) => details?.source);
@@ -44,7 +47,7 @@ describe("redeemConfirmLink", () => {
   });
 
   it.each([
-    ["recovery", "/update-password", "/update-password?recovery=user-1"],
+    ["recovery", null, "/update-password?recovery=user-1"],
     ["recovery", "/update-password?a=1", "/update-password?a=1&recovery=user-1"],
     ["invite", "/portal", "/portal"],
     ["magiclink", "/portal/account", "/portal/account"],
@@ -56,6 +59,13 @@ describe("redeemConfirmLink", () => {
   it("takes an admin to the dashboard", async () => {
     mockGetClaims.mockResolvedValue({ data: { claims: { app_role: "admin" } } });
     expect(await redeem("magiclink")).toEqual({ destination: "/admin/dashboard" });
+    expect(await redeem("magiclink", "/portal")).toEqual({ destination: "/portal" });
+  });
+
+  it("reports a role that could not be read, and goes to the portal", async () => {
+    mockGetClaims.mockRejectedValue(new Error("down"));
+    expect(await redeem("magiclink")).toEqual({ destination: "/portal" });
+    expect(reportedSources()).toEqual(["confirm-link.destination"]);
   });
 
   it.each([

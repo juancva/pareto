@@ -18,7 +18,7 @@ vi.mock("@repo/db", () => ({
     return { rpc, auth, channel: () => channel, removeChannel: vi.fn() };
   },
 }));
-vi.mock("@/lib/actions/admin/upsert-legal-page", () => ({ upsertLegalPageAction: upsert }));
+vi.mock("@/lib/legal/server-actions", () => ({ upsertLegalPageAction: upsert }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/rich-text-editor", () => ({
@@ -142,7 +142,6 @@ it("publishes the first text of a page that did not exist", async () => {
   await waitFor(() =>
     expect(upsert).toHaveBeenCalledExactlyOnceWith({
       slug: "terms",
-      title: "Terms of service",
       contentHtml: "<p>first</p>",
       expectedUpdatedAt: null,
     }),

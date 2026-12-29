@@ -14,7 +14,6 @@ CREATE TABLE public.legal_pages (
   content_html text        NOT NULL DEFAULT '',
   version      integer     CHECK (version > 0),
   is_published boolean     NOT NULL DEFAULT false,
-  published_at timestamptz,
   created_at   timestamptz NOT NULL DEFAULT now(),
   created_by   uuid        REFERENCES public.profiles(id) ON DELETE SET NULL,
   updated_at   timestamptz NOT NULL DEFAULT now(),
@@ -28,7 +27,7 @@ ALTER TABLE public.legal_pages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.legal_pages FORCE ROW LEVEL SECURITY;
 CREATE POLICY legal_pages_select_published ON public.legal_pages FOR SELECT TO anon, authenticated
   USING (is_published = true AND deleted_at IS NULL);
-GRANT SELECT (id, slug, title, content_html, version, is_published, published_at, created_at, updated_at, deleted_at)
+GRANT SELECT (id, slug, title, content_html, version, is_published, created_at, updated_at, deleted_at)
   ON public.legal_pages TO anon, authenticated;
 GRANT ALL ON public.legal_pages TO service_role;
 
@@ -123,7 +122,7 @@ BEGIN
   RETURN v_result;
 END;
 $$;
-GRANT EXECUTE ON FUNCTION public.get_legal_page(text) TO anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_legal_page(text) TO anon, authenticated;
 
 CREATE FUNCTION public.get_all_legal_pages()
 RETURNS json
@@ -144,7 +143,7 @@ BEGIN
   );
 END;
 $$;
-GRANT EXECUTE ON FUNCTION public.get_all_legal_pages() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_all_legal_pages() TO authenticated;
 
 CREATE FUNCTION public.upsert_legal_page(
   p_slug text,
@@ -181,18 +180,12 @@ BEGIN
             )::text;
   END IF;
 
-  INSERT INTO public.legal_pages (slug, title, content_html, is_published, published_at, created_by, updated_by)
-  VALUES (p_slug, p_title, p_content_html, p_is_published,
-          CASE WHEN p_is_published THEN now() ELSE NULL END, p_actor_id, p_actor_id)
+  INSERT INTO public.legal_pages (slug, title, content_html, is_published, created_by, updated_by)
+  VALUES (p_slug, p_title, p_content_html, p_is_published, p_actor_id, p_actor_id)
   ON CONFLICT (slug) DO UPDATE SET
     title        = EXCLUDED.title,
     content_html = EXCLUDED.content_html,
     is_published = EXCLUDED.is_published,
-    published_at = CASE
-                     WHEN EXCLUDED.is_published AND NOT legal_pages.is_published THEN now()
-                     WHEN NOT EXCLUDED.is_published THEN NULL
-                     ELSE legal_pages.published_at
-                   END,
     updated_by   = p_actor_id,
     deleted_at   = NULL,
     deleted_by   = NULL
@@ -273,4 +266,4 @@ BEGIN
   );
 END;
 $$;
-GRANT EXECUTE ON FUNCTION public.check_user_consent(text, integer) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.check_user_consent(text, integer) TO authenticated;

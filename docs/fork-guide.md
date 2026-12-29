@@ -2,6 +2,8 @@
 
 ## First run
 
+Install first what [local-setup.md](operations-sop/local-setup.md) lists. It also has the test users.
+
 ```bash
 pnpm install
 pnpm typecheck && pnpm lint && pnpm test
@@ -9,16 +11,6 @@ pnpm dev:start    # keeps running: open another terminal for more commands
 ```
 
 Use `pnpm dev:start`, not `pnpm dev`. The first one starts Supabase, writes `apps/web/.env.local` and uses the port assigned to the project. With plain `pnpm dev` the port does not match the auth redirect URLs, and login breaks. There is no root `tsconfig`, so `npx tsc --noEmit` at the root checks nothing.
-
-What to install, test users and local services: [local-setup.md](operations-sop/local-setup.md).
-
-## Security setup
-
-Run `bash scripts/setup-security.sh` with the owner after connecting GitHub, including after a transfer or plan change. The creator offers it interactively. Review inherited controls and current plan entitlements first. Decline any change you cannot verify. A failed rules lookup can mean missing access.
-
-- Local only or private Free: run tests locally. With Docker running, use `bash scripts/security-scans.sh gitleaks` for staged files and `bash scripts/security-scans.sh semgrep` for the directory. The optional pre-commit check applies to this clone after installation. Disable it with `git config --local pareto.gitleaks false`. Local hooks can be skipped.
-- On GitHub, prefer available native controls. For missing coverage, the optional Web CI checks run in the static job. Semgrep Community downloads registry rules. Gitleaks examines incoming commits after push. Run Web CI manually once for the full history. Review alerts and rotate exposed credentials.
-- Verify Actions billing and a real run before requiring checks on main. Check the PR results against effective rules, including inherited rules. Keep one runner provider until comparable runs show a benefit in wait time and cost. A paid plan, an external app or a provider change needs the owner's separate approval.
 
 ## Decide before you build
 
@@ -32,9 +24,9 @@ Run `bash scripts/setup-security.sh` with the owner after connecting GitHub, inc
 
 **Account deactivation.** Admins use `deactivate_user` and `reactivate_user`. Before you add a self-service version, decide:
 
-- Whether other members still see a deactivated profile. Today they do not: `get_organization_members` lists active members.
+- Whether other members still see a deactivated profile. Today only the owners and admins of the organization do, and they can remove it.
 - What happens to the content they created. Today nothing changes.
-- Whether you also need deletion. Deactivation keeps the personal data, so it does not cover a legal request to be forgotten, and no delete flow exists.
+- Whether you also need deletion. Deactivation keeps the personal data, so it does not cover a legal request to be forgotten. No screen deletes an account: [what erasing one leaves](operations-sop/portable-identity.md#what-happens-to-an-account).
 
 **Personal organization.** Whoever has never been a member of an organization gets one on their first visit; an invited person who accepted does not. If your customers must not create organizations, restrict `open_my_organization` in the database, not only in the navigation.
 
@@ -67,6 +59,13 @@ Keep the `(marketing)` folder and its layout: the legal pages use the same frame
 2. Delete `hero.tsx`, `feature-showcase.tsx` and `cta-section.tsx` in `apps/web/components/marketing/`, and the folder `apps/web/public/marketing/`.
 3. Delete the entry of the home page, the one with `url: baseUrl`, in `apps/web/app/sitemap.ts`, and its `"/"` in the sitemap test of `apps/web/tests/unit/legal/legal-pages.test.tsx`.
 
+## Security setup
+
+Once the project is on GitHub, the owner runs `bash scripts/setup-security.sh`. It asks before each change and is safe to repeat, for example after a change of plan or owner. Before you require checks on `main`, see Web CI run once: a billing problem would block every merge.
+
+- **Scan locally**, with Docker running: `bash scripts/security-scans.sh gitleaks` reads the staged files, and `semgrep` in its place reads the whole folder. `git config --local security.gitleaks false` turns off the check before each commit.
+- **If you chose Gitleaks for Web CI**, run Web CI once by hand: only that run reads the full history. It finds a secret after the push, so rotate what it finds.
+
 ## Connect the providers
 
 Hosted commands need the Supabase CLI 3: with `supabase --version` below 3, `--remote` does not exist and a bare `db push` writes to the linked project.
@@ -75,7 +74,7 @@ In this order, because each step needs values of the one before. Do it twice: a 
 
 ### Supabase
 
-1. Create the project, and write its ref in `.claude/rules/supabase-project.md`.
+1. Create the project, and fill its row in `.claude/rules/supabase-project.md`: ref, URL and publishable key.
 2. Check that `supabase migration list --remote=<ref>` shows nothing applied, then `supabase db push --remote=<ref>`.
 3. In the dashboard open Authentication, Hooks, "Customize Access Token (JWT) Claims" and enable `public.custom_access_token_hook`. The first login registers the project in the database through it: until it is on, people log in and every request they make is refused. `config.toml` enables hooks only for local.
 4. In Settings, API Keys, create a publishable key and a secret key named `default` if there are none. Do not use the legacy `anon` and `service_role` keys.
@@ -84,7 +83,7 @@ Keys of a hosted project never go in `apps/web/.env.local`: `pnpm dev:start` wri
 
 ### Vercel
 
-Import the repo, set the root directory to `apps/web` and the install command to `cd ../.. && pnpm install --frozen-lockfile`, and keep the default build command. From then on Vercel deploys `main` to production on every merge, so the database goes first: [release-checklist.md](operations-sop/release-checklist.md#deploy). Then add these variables, each environment with the values of its own Supabase project:
+Import the repo, set the root directory to `apps/web` and the install command to `cd ../.. && pnpm install --frozen-lockfile`, and keep the default build command. From then on Vercel deploys `main` to production on every merge, so the database goes first: [release-checklist.md](operations-sop/release-checklist.md#deploy). Add these variables on the import screen, because the import builds `main` at once and fails without them. If the address of the app changes later, correct it and redeploy. Each environment has the values of its own Supabase project, so check in the settings that those of Production are not also set for Preview:
 
 | Variable                               | Value                                      |
 | -------------------------------------- | ------------------------------------------ |
@@ -99,7 +98,7 @@ The optional ones are in `apps/web/.env.example`. Until the Preview project exis
 
 The supported Preview address is the one of the `dev` branch, which does not change: open that one, not the address of a single deploy. To support another, add it to the redirect URLs and to `ALLOWED_ORIGINS` of the Preview project.
 
-**Sign-in with Apple or GitHub.** Register an app at the provider with the callback address `https://<ref>.supabase.co/auth/v1/callback`. In the dashboard, Authentication, Sign In / Providers, turn the provider on with the client id and the secret it gave you. Then add its name to `NEXT_PUBLIC_AUTH_PROVIDERS`. Each environment has its own.
+**Sign-in with Apple or GitHub.** Register an app at the provider with the callback address `https://<ref>.supabase.co/auth/v1/callback`. In the dashboard, Authentication, Sign In / Providers, turn the provider on with the client id and the secret. GitHub gives you the secret. For Apple you generate it from a signing key, the `.p8` file, with the tool in the [Supabase guide](https://supabase.com/docs/guides/auth/social-login/auth-apple). Generate a new one [every 6 months](operations-sop/secret-rotation.md), or sign-in with Apple stops. Then add its name to `NEXT_PUBLIC_AUTH_PROVIDERS`. Each environment has its own.
 
 ### Email and Edge Functions
 

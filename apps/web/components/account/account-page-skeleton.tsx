@@ -18,6 +18,29 @@ function ThemeOptionsSkeleton() {
   );
 }
 
+function ProfileFormSkeleton() {
+  return (
+    <div className="flex flex-col gap-6" aria-busy="true">
+      <span className="sr-only">Loading profile</span>
+      <div className="flex items-center gap-4">
+        <Skeleton className="size-16 rounded-full" />
+        <Skeleton className="h-9 w-28" />
+      </div>
+      <div className="grid gap-2">
+        <Skeleton className="h-4 w-20" />
+        <Skeleton className="h-9 w-full" />
+      </div>
+      <div className="grid gap-2">
+        <Skeleton className="h-4 w-20" />
+        <Skeleton className="h-9 w-full" />
+      </div>
+      <div className="flex justify-end">
+        <Skeleton className="h-9 w-28" />
+      </div>
+    </div>
+  );
+}
+
 function ProfileTabSkeleton() {
   return (
     <Card className="max-w-2xl">
@@ -25,22 +48,8 @@ function ProfileTabSkeleton() {
         <Skeleton className="h-5 w-40" />
         <Skeleton className="h-4 w-64" />
       </CardHeader>
-      <CardContent className="flex flex-col gap-6">
-        <div className="flex items-center gap-4">
-          <Skeleton className="size-16 rounded-full" />
-          <Skeleton className="h-9 w-28" />
-        </div>
-        <div className="grid gap-2">
-          <Skeleton className="h-4 w-20" />
-          <Skeleton className="h-9 w-full" />
-        </div>
-        <div className="grid gap-2">
-          <Skeleton className="h-4 w-20" />
-          <Skeleton className="h-9 w-full" />
-        </div>
-        <div className="flex justify-end">
-          <Skeleton className="h-9 w-28" />
-        </div>
+      <CardContent>
+        <ProfileFormSkeleton />
       </CardContent>
     </Card>
   );
@@ -110,4 +119,4 @@ function AccountPageSkeleton({ activeTab }: { activeTab: AccountTab }) {
   );
 }
 
-export { AccountPageSkeleton, SecurityTabSkeleton, ThemeOptionsSkeleton };
+export { AccountPageSkeleton, ProfileFormSkeleton, SecurityTabSkeleton, ThemeOptionsSkeleton };

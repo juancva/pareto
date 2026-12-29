@@ -12,14 +12,16 @@ vi.mock("@repo/db", () => ({ createClient: () => ({ rpc: mockRpc }) }));
 vi.mock("@/lib/observability", () => ({ reportError: mockReportError }));
 vi.mock("@/lib/admin/server-actions", () => ({}));
 
+import { adminUsersKeys } from "@repo/hooks";
 import {
   useUpdateUserRole,
   useDeactivateUser,
   useReactivateUser,
 } from "@/lib/hooks/use-admin-users";
 
+let client: QueryClient;
 const wrapper = ({ children }: { children: ReactNode }) =>
-  createElement(QueryClientProvider, { client: new QueryClient() }, children);
+  createElement(QueryClientProvider, { client }, children);
 
 const hookOf = <T>(useHook: () => T) => renderHook(useHook, { wrapper }).result;
 
@@ -39,7 +41,10 @@ const reactivate = () => {
   return result;
 };
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  client = new QueryClient();
+});
 
 describe("changing a user", () => {
   it.each([
@@ -62,10 +67,12 @@ describe("changing a user", () => {
     ["update_user_app_role", changeRole],
     ["deactivate_user", deactivate],
     ["reactivate_user", reactivate],
-  ])("%s says that a service is down, and reports it", async (_name, change) => {
+  ])("%s says that a service is down, reports it and refreshes the list", async (_name, change) => {
     mockRpc.mockResolvedValue({ data: null, error: { code: "PGRST000", message: "down" } });
+    client.setQueryData(adminUsersKeys.all, []);
     const result = change();
     await waitFor(() => expect(result.current.error).toMatchObject({ code: "unavailable" }));
+    expect(client.getQueryState(adminUsersKeys.all)?.isInvalidated).toBe(true);
     expect(mockReportError).toHaveBeenCalledOnce();
   });
 

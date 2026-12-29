@@ -1,4 +1,4 @@
 pnpm exec lint-staged
-if [ "$(git config --local --get pareto.gitleaks || true)" = true ]; then
+if [ "$(git config --local --get security.gitleaks || true)" = true ]; then
   bash scripts/security-scans.sh gitleaks
 fi

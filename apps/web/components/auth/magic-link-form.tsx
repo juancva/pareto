@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { z } from "zod/v4";
 import { Mail } from "lucide-react";
-import { cn } from "@repo/utils";
 import { createClient } from "@repo/db";
 import { errorText } from "@repo/db/errors";
 import { emailSchema } from "@repo/validators";
@@ -29,18 +28,20 @@ const magicLinkSchema = z.object({
 
 type MagicLinkValues = z.infer<typeof magicLinkSchema>;
 
-interface MagicLinkFormProps extends React.ComponentPropsWithoutRef<"div"> {
+interface MagicLinkFormProps {
   initialEmail?: string;
   onEmailChange: (email: string) => void;
   onSwitchToPassword: () => void;
 }
 
-function sendMagicLink(email: string, returnUrl: string, captchaToken?: string) {
+function sendMagicLink(email: string, returnUrl: string | null, captchaToken?: string) {
+  const confirmPage = new URL("/confirm", env.NEXT_PUBLIC_SITE_URL);
+  if (returnUrl) confirmPage.searchParams.set("next", returnUrl);
   return requestAccountEmail("magic-link", () =>
     createClient().auth.signInWithOtp({
       email,
       options: {
-        emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL}/confirm?next=${encodeURIComponent(returnUrl)}`,
+        emailRedirectTo: confirmPage.href,
         shouldCreateUser: false,
         captchaToken,
       },
@@ -49,16 +50,14 @@ function sendMagicLink(email: string, returnUrl: string, captchaToken?: string) 
 }
 
 export function MagicLinkForm({
-  className,
   initialEmail = "",
   onEmailChange,
   onSwitchToPassword,
-  ...props
 }: MagicLinkFormProps) {
   const [sentToEmail, setSentToEmail] = useState<string | null>(null);
 
   return (
-    <div className={cn("flex flex-col gap-6", className)} {...props}>
+    <div className="flex flex-col gap-6">
       {sentToEmail === null ? (
         <RequestMagicLink
           initialEmail={initialEmail}
@@ -172,12 +171,9 @@ function MagicLinkSent({
 
   return (
     <>
-      <div role="status" aria-live="polite" className="sr-only">
-        Magic link sent. Check your inbox.
-      </div>
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold">Check your inbox</h1>
-        <p className="text-muted-foreground text-sm">
+        <p role="status" className="text-muted-foreground text-sm">
           {"If "}
           <span className="text-foreground font-medium">{email}</span>
           {

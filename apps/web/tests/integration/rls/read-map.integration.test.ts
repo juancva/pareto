@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createClient } from "@supabase/supabase-js";
 import { READ_EXCEPTIONS } from "../../../../../packages/hooks/src/reads/exceptions";
 import { READS } from "../../../../../packages/hooks/src/reads/read-map.generated";
 import { buildReadMap, type ClientFunctionScan } from "../../../../../scripts/read-map.mts";
@@ -9,7 +8,7 @@ import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { runSqlLocally } from "@/tests/utils/run-sql";
 import { scanClientFunctions } from "@/tests/utils/scan-client-functions";
 import { createSignedInPerson } from "@/tests/utils/test-person";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
@@ -167,11 +166,7 @@ describe.skipIf(!RUN)("the read map (integration)", () => {
   });
 
   describe("compared with the tables that Postgres locks", () => {
-    const newClient = (key: string | undefined) =>
-      createClient(suiteAddress("SUPABASE_URL"), key || "unset", {
-        auth: { persistSession: false, autoRefreshToken: false },
-      });
-    const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY);
+    const service = serviceClient();
     const userIds: string[] = [];
     const scan = RUN ? scanClientFunctions() : { sessionTables: [], functions: [] };
     const reads = scan.functions.filter((fn) => fn.readsTables && !fn.writes);

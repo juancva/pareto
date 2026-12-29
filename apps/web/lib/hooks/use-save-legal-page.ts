@@ -2,14 +2,13 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { legalKeys } from "@repo/hooks";
-import { upsertLegalPageAction } from "@/lib/actions/admin/upsert-legal-page";
+import { upsertLegalPageAction } from "@/lib/legal/server-actions";
 import { unwrapAction } from "@/lib/actions/types";
 import { reportFailure } from "@/lib/errors/report-failure";
 import type { LegalSlug } from "@/lib/legal/legal-pages";
 
 interface LegalPageInput {
   slug: LegalSlug;
-  title: string;
   contentHtml: string;
   expectedUpdatedAt: string | null;
 }

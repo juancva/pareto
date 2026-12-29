@@ -7,7 +7,7 @@ import {
   formatRelativeTime,
   isRecent,
 } from "@repo/utils";
-import { useIsHydrated } from "@/lib/hooks/use-is-hydrated";
+import { useMinuteClock } from "@/lib/hooks/use-minute-clock";
 import { useViewerTimeZone } from "@/lib/hooks/use-viewer-time-zone";
 
 export function LocalDate({ iso }: { iso: string }) {
@@ -20,6 +20,9 @@ export function LocalDateTime({ iso }: { iso: string }) {
 
 export function RelativeTime({ iso }: { iso: string }) {
   const timeZone = useViewerTimeZone();
-  if (!useIsHydrated()) return <LocalDateTime iso={iso} />;
-  return <>{isRecent(iso) ? formatRelativeTime(iso) : formatDate(iso, timeZone)}</>;
+  const minute = useMinuteClock();
+  if (minute === null) return <LocalDateTime iso={iso} />;
+
+  const now = new Date(Math.max(minute, Date.parse(iso)));
+  return <>{isRecent(iso, now) ? formatRelativeTime(iso, { now }) : formatDate(iso, timeZone)}</>;
 }

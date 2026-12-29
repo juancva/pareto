@@ -81,7 +81,6 @@ export function Hero() {
                     key={logo.src}
                     {...logo}
                     alt={logo.alt}
-                    priority
                     sizes={`${logo.width}px`}
                     className={cn(STACK_LOGO_CLASS, heightClass, "w-auto")}
                   />

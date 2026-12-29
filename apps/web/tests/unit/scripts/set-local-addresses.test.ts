@@ -5,7 +5,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { REPO_ROOT } from "../../utils/checkout-addresses";
+import {
+  configOfSlot,
+  configWith,
+  readCheckout,
+  REPO_ROOT,
+  TEMPLATE_PORTS,
+} from "../../utils/checkout-addresses";
 import { setLocalAddresses } from "../../utils/set-local-addresses";
 
 const CONFIG = "supabase/config.toml";
@@ -21,9 +27,9 @@ beforeAll(() => {
   sandbox = mkdtempSync(join(tmpdir(), "set-local-addresses-"));
   clone = join(sandbox, "clone");
   worktree = join(sandbox, "worktree");
-  for (const file of [CONFIG, SCRIPT]) cpSync(join(REPO_ROOT, file), join(clone, file));
-  const config = readFileSync(join(clone, CONFIG), "utf8").replace(/^# WORKTREE_SLOT=.*\n/, "");
-  writeFileSync(join(clone, CONFIG), config);
+  cpSync(join(REPO_ROOT, SCRIPT), join(clone, SCRIPT));
+  mkdirSync(join(clone, "supabase"));
+  writeFileSync(join(clone, CONFIG), configWith(readCheckout(CONFIG), TEMPLATE_PORTS));
   const git = (...args: string[]) =>
     execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.test", ...args], {
       cwd: clone,
@@ -135,6 +141,8 @@ describe.each(["E2E", "SUPABASE_INTEGRATION"])("with %s on", (flag) => {
 
     const config = readFileSync(join(worktree, CONFIG), "utf8");
     writeFileSync(join(worktree, CONFIG), `# WORKTREE_SLOT=2 (managed)\n${config}`);
+    expect(refusal).toThrow(/is not the one of slot 2/);
+    writeFileSync(join(worktree, CONFIG), configOfSlot(config, 2));
     expect(refusal).not.toThrow();
     writeFileSync(join(worktree, CONFIG), config);
   });

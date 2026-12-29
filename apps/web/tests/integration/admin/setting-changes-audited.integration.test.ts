@@ -1,28 +1,22 @@
 // @vitest-environment node
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
 
-const SUPABASE_URL = suiteAddress("SUPABASE_URL");
 const SETTING_KEY = `audited_${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
 const LONG_AGO = "2001-01-01T00:00:00Z";
 
-const newClient = (key: string | undefined) =>
-  createClient(SUPABASE_URL, key || "unset", {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
 describe.skipIf(!RUN)("setting changes record themselves (integration)", () => {
-  const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const service = serviceClient();
   let admin: SupabaseClient;
   let member: SupabaseClient;
   let adminId: string;
 
   async function signIn(email: string) {
-    const client = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+    const client = visitorClient();
     const { data, error } = await client.auth.signInWithPassword({
       email,
       password: "Password123!",

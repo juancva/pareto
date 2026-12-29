@@ -1,9 +1,9 @@
-import { parseAsInteger, type inferParserType } from "nuqs/server";
+import type { inferParserType } from "nuqs/server";
 import type { OrganizationMembersParams } from "@repo/hooks";
-import { parseAsPageSize } from "@/lib/data-table/page-size";
+import { parseAsPage, parseAsPageSize } from "@/lib/data-table/page-size";
 
 export const membersSearchParams = {
-  page: parseAsInteger.withDefault(1),
+  page: parseAsPage,
   "page-size": parseAsPageSize,
 };
 

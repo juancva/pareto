@@ -2,17 +2,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AuthApiError } from "@supabase/supabase-js";
 
-const { mockSignIn, mockPush, address } = vi.hoisted(() => ({
+const { mockSignIn, mockPush, address, session } = vi.hoisted(() => ({
   mockSignIn: vi.fn(),
   mockPush: vi.fn(),
   address: { search: "" },
+  session: { role: "standard" },
 }));
 
 vi.mock("@repo/db", () => ({
   createClient: () => ({
     auth: {
       signInWithPassword: mockSignIn,
-      getClaims: async () => ({ data: { claims: { app_role: "user" } } }),
+      getClaims: async () => ({ data: { claims: { app_role: session.role } } }),
     },
   }),
 }));
@@ -70,9 +71,13 @@ describe("the reason in the address", () => {
 
 describe("an accepted login", () => {
   it.each([
-    ["return-url=/portal/team", "/portal/team"],
-    ["return-url=https://evil.example", "/portal"],
-  ])("with %s opens %s", async (search, destination) => {
+    ["return-url=/portal/team", "standard", "/portal/team"],
+    ["return-url=https://evil.example", "standard", "/portal"],
+    ["return-url=https://evil.example", "admin", "/admin/dashboard"],
+    ["", "admin", "/admin/dashboard"],
+    ["return-url=/portal", "admin", "/portal"],
+  ])("with %j as %s opens %s", async (search, role, destination) => {
+    session.role = role;
     mockSignIn.mockResolvedValue({ error: null });
     openLogin(search);
     logIn();
@@ -88,6 +93,13 @@ describe("an accepted login", () => {
 });
 
 describe("a refused login", () => {
+  it("announces the empty password", async () => {
+    openLogin();
+    fireEvent.click(screen.getByRole("button", { name: "Login" }));
+    const refusals = await screen.findAllByRole("alert");
+    expect(refusals.map(({ textContent }) => textContent)).toContain("Password is required");
+  });
+
   it("reports a banned account and still answers like a wrong password", async () => {
     const banned = new AuthApiError("User is banned", 400, "user_banned");
     expect(await logInRefusedWith(banned)).toHaveTextContent(ERROR_TEXT.invalid_credentials);

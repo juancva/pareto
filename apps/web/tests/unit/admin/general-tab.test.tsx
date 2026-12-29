@@ -20,7 +20,7 @@ vi.mock("@repo/db", () => ({
   },
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
-vi.mock("@/lib/actions/app-settings", () => ({ updateAppSettingAction: upsert }));
+vi.mock("@/lib/settings/server-actions", () => ({ updateAppSettingAction: upsert }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: toastError } }));
 

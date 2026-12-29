@@ -1,7 +1,6 @@
 import { isNotAuthorized } from "../_shared/is-not-authorized.ts";
 import { isRecord } from "../_shared/is-record.ts";
 import { isUuid } from "../_shared/is-uuid.ts";
-import { logFileEvent } from "../_shared/log-file-event.ts";
 import { userEndpoint, type UserCall } from "../_shared/user-endpoint.ts";
 
 const SOURCE = "storage-confirm-file";
@@ -38,9 +37,6 @@ async function confirmFile(call: UserCall): Promise<Response> {
     return call.failUnexpectedly();
   }
 
-  if (data.was_idempotent !== true) {
-    logFileEvent(call, SOURCE, "file_confirmed", { file_id: fileId });
-  }
   return call.ok({ confirmed: true as const });
 }
 

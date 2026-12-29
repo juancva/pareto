@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { click, close, open, waitForSelector, waitForUrlContains } from "./helpers/agent-browser";
-import { createAdminClient } from "./helpers/supabase-admin";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient } from "@/tests/utils/suite-clients";
 
 const RUN = requireSuiteEnv("E2E");
 const APP_URL = suiteAddress("APP_URL");
@@ -16,7 +16,7 @@ describe.skipIf(!RUN)("OTP confirm route E2E (/confirm)", () => {
   afterEach(async () => {
     await close().catch(() => undefined);
     if (createdUserId) {
-      await deleteTestUser(createAdminClient(), createdUserId);
+      await deleteTestUser(serviceClient(), createdUserId);
       createdUserId = null;
     }
   });
@@ -45,7 +45,7 @@ describe.skipIf(!RUN)("OTP confirm route E2E (/confirm)", () => {
   it(
     "a link already opened by a mail scanner still works when the person confirms",
     async () => {
-      const admin = createAdminClient();
+      const admin = serviceClient();
       const email = `otp-confirm-${RUN_ID}@example.test`;
       const { data, error } = await admin.auth.admin.generateLink({ type: "invite", email });
       if (error || !data.user) {

@@ -1,7 +1,8 @@
-import { createClient, type Session } from "@supabase/supabase-js";
+import type { Session } from "@supabase/supabase-js";
 import { MAX_CHUNK_SIZE, createChunks } from "@supabase/ssr";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
-import { createAdminClient, SUPABASE_URL } from "../helpers/supabase-admin";
+import { suiteAddress } from "@/tests/utils/suite-address";
+import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
 
 const FIXTURE_PASSWORD = "Password123!";
 const BASE64_PREFIX = "base64-";
@@ -35,7 +36,7 @@ function base64UrlEncode(value: string): string {
 
 export async function provisionOAuthFixture(opts: FixtureOptions = {}): Promise<FixtureHandle> {
   const domain = opts.domain ?? "localhost";
-  const admin = createAdminClient();
+  const admin = serviceClient();
 
   const runId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const email = `oauth-fixture-${runId}@example.test`;
@@ -67,9 +68,7 @@ export async function provisionOAuthFixture(opts: FixtureOptions = {}): Promise<
       }
     }
 
-    const userClient = createClient(SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY || "unset", {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
+    const userClient = visitorClient();
     const signin = await userClient.auth.signInWithPassword({ email, password: FIXTURE_PASSWORD });
     if (signin.error || !signin.data.session) {
       throw new Error(
@@ -78,7 +77,7 @@ export async function provisionOAuthFixture(opts: FixtureOptions = {}): Promise<
     }
 
     const session: Session = signin.data.session;
-    const cookieName = deriveCookieName(SUPABASE_URL);
+    const cookieName = deriveCookieName(suiteAddress("SUPABASE_URL"));
 
     const serialisedSession = JSON.stringify(session);
     const encoded = BASE64_PREFIX + base64UrlEncode(serialisedSession);

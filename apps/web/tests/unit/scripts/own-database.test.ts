@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  configOfSlot,
   configWith,
   readCheckout,
   REPO_ROOT,
@@ -46,9 +47,10 @@ const emailMode = (checkout: string, mode: string, env: Record<string, string> =
     env: { ...process.env, ...env, PATH: `${join(sandbox, "bin")}:${process.env.PATH}` },
     stdio: "pipe",
   });
-const giveSlot = (checkout: string) => {
-  const config = readFileSync(join(checkout, CONFIG), "utf8");
-  write(join(checkout, CONFIG), `# WORKTREE_SLOT=2 (managed)\n${config}`);
+const committed = configWith(readCheckout(CONFIG), TEMPLATE_PORTS);
+const MARKER = "# WORKTREE_SLOT=2 (managed)\n";
+const giveSlot = (checkout: string, config = configOfSlot(committed, 2)) => {
+  write(join(checkout, CONFIG), config);
   git(checkout, "update-index", "--skip-worktree", CONFIG);
 };
 
@@ -57,14 +59,19 @@ beforeEach(() => {
   clone = join(sandbox, "clone");
   worktree = join(sandbox, "worktree");
   calls = join(sandbox, "calls");
-  for (const command of ["supabase", "docker", "pnpm"]) {
+  for (const command of ["supabase", "docker", "pnpm", "npx"]) {
     write(join(sandbox, "bin", command), `#!/bin/sh\necho "${command} $*" >> "${calls}"\nexit 1\n`);
     execFileSync("chmod", ["+x", join(sandbox, "bin", command)]);
   }
-  write(join(clone, CONFIG), configWith(readCheckout(CONFIG), TEMPLATE_PORTS));
+  write(join(clone, CONFIG), committed);
   write(join(clone, ".gitignore"), `${FUNCTIONS_ENV}\n`);
-  for (const script of ["email-mode.sh", "local-ports.sh"]) {
-    cpSync(join(REPO_ROOT, "scripts", script), join(clone, "scripts", script));
+  for (const file of [
+    "scripts/email-mode.sh",
+    "scripts/gen-types.sh",
+    "scripts/local-ports.sh",
+    ".github/workflows/web-ci.yml",
+  ]) {
+    cpSync(join(REPO_ROOT, file), join(clone, file));
   }
   git(clone, "init", "-q", "-b", "main");
   git(clone, "add", ".");
@@ -93,6 +100,28 @@ describe("email-mode.sh", () => {
     git(clone, "checkout", "-q", "dev");
     expect(() => emailMode(clone, "mailpit")).toThrow();
     expect(readFileSync(calls, "utf8")).toContain("pnpm supabase:stop");
+  });
+
+  it.each([
+    ["is missing", "ENV=preview"],
+    ["is empty", "LOCAL_EMAIL_CAPTURE=\nENV=preview\n"],
+    ["is there twice", "LOCAL_EMAIL_CAPTURE=true\nLOCAL_EMAIL_CAPTURE=false\n"],
+  ])("turns the capture on when the setting %s", (_what, file) => {
+    write(join(clone, FUNCTIONS_ENV), file);
+    write(join(sandbox, "bin/pnpm"), "#!/bin/sh\n");
+    expect(() => emailMode(clone, "assert")).toThrow(
+      /pnpm email:mailpit[^]*E2E=1 pnpm turbo test:e2e --filter=@repo\/web/,
+    );
+    emailMode(clone, "mailpit");
+    expect(functionsEnv()).toMatch(/^LOCAL_EMAIL_CAPTURE=true$/m);
+    expect(functionsEnv()).not.toMatch(/^LOCAL_EMAIL_CAPTURE=(?!true$)/m);
+    expect(() => emailMode(clone, "assert")).not.toThrow();
+  });
+
+  it("does not say it switched when another line of the file undoes it", () => {
+    write(join(clone, FUNCTIONS_ENV), `${CAPTURE_OFF}export LOCAL_EMAIL_CAPTURE=false\n`);
+    write(join(sandbox, "bin/pnpm"), "#!/bin/sh\n");
+    expect(() => emailMode(clone, "mailpit")).toThrow(/still sets LOCAL_EMAIL_CAPTURE=false/);
   });
 
   const CAPTURE_ON = "LOCAL_EMAIL_CAPTURE=true\nRESEND_API_KEY=re_x\nEMAIL_REDIRECT_TO=a@b.co\n";
@@ -127,21 +156,55 @@ describe("email-mode.sh", () => {
   });
 });
 
-describe.each(["supabase:reset", "supabase:migration:up", "supabase:stop"])("pnpm %s", (name) => {
-  const command = JSON.parse(readCheckout("package.json")).scripts[name];
-  const runIn = (checkout: string) =>
-    execFileSync("sh", ["-c", command], {
-      cwd: checkout,
-      env: { ...process.env, PATH: `${join(sandbox, "bin")}:${process.env.PATH}` },
+describe("local-ports.sh --own-database", () => {
+  const assertOwn = () =>
+    execFileSync("bash", [join(worktree, "scripts/local-ports.sh"), "--own-database"], {
+      encoding: "utf8",
       stdio: "pipe",
     });
+  const own = configOfSlot(committed, 2);
 
-  it("reaches Supabase only from a checkout with its own database", () => {
-    expect(() => runIn(worktree)).toThrow(/database of the main checkout/);
-    expect(existsSync(calls)).toBe(false);
-
+  it("accepts the project_id and the ports of the slot", () => {
     giveSlot(worktree);
-    expect(() => runIn(worktree)).toThrow();
-    expect(readFileSync(calls, "utf8")).toMatch(/^supabase /);
+    expect(assertOwn()).toContain("MAILPIT_HOST=supabase_inbucket_pareto-2");
+  });
+
+  it.each([
+    ["only the marker", `${MARKER}${committed}`],
+    ["the project_id of main", own.replace('"pareto-2"', '"pareto"')],
+    ["the project_id of another slot", own.replace('"pareto-2"', '"pareto-3"')],
+    ["the ports of main", MARKER + configWith(committed, TEMPLATE_PORTS, "pareto-2")],
+    ["the database port of main", own.replace("port = 54342", "port = 54322")],
+  ])("refuses a marked config with %s", (_what, config) => {
+    expect(config).not.toBe(own);
+    giveSlot(worktree, config);
+    expect(assertOwn).toThrow(/is not the one of slot 2[^]*git checkout supabase\/config\.toml/);
   });
 });
+
+describe.each(["supabase:reset", "supabase:migration:up", "supabase:stop", "supabase:gen:types"])(
+  "pnpm %s",
+  (name) => {
+    const command = JSON.parse(readCheckout("package.json")).scripts[name];
+    const runIn = (checkout: string) =>
+      execFileSync("sh", ["-c", command], {
+        cwd: checkout,
+        env: { ...process.env, PATH: `${join(sandbox, "bin")}:${process.env.PATH}` },
+        stdio: "pipe",
+      });
+
+    it("reaches Supabase only from a checkout with its own database", () => {
+      expect(() => runIn(worktree)).toThrow(/database of the main checkout/);
+      expect(existsSync(calls)).toBe(false);
+
+      giveSlot(worktree);
+      expect(() => runIn(worktree)).toThrow();
+      expect(readFileSync(calls, "utf8")).toMatch(/^(supabase|npx) /);
+    });
+
+    it("reaches Supabase from the main checkout", () => {
+      expect(() => runIn(clone)).toThrow();
+      expect(readFileSync(calls, "utf8")).toMatch(/^(supabase|npx) /);
+    });
+  },
+);

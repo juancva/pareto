@@ -74,12 +74,7 @@ function TablePaginationOffsetPageItems({
 }
 
 export function scrollToTop() {
-  const mainContent = document.getElementById("main-content");
-  if (mainContent) {
-    mainContent.scrollTo({ top: 0, behavior: "smooth" });
-  } else {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
+  (document.getElementById("main-content") ?? window).scrollTo({ top: 0 });
 }
 
 export function TablePaginationNumberedRail({

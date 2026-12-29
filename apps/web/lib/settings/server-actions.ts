@@ -2,8 +2,10 @@
 
 import { z } from "zod/v4";
 import { updateTag } from "next/cache";
+import { appNameSchema } from "@repo/validators";
 import { PUBLIC_APP_SETTINGS_TAG } from "@/lib/settings/get-public-app-settings";
-import { AUTH_MAGIC_LINK_KEY, WELCOME_EMAIL_KEY } from "@/lib/settings/flags";
+import { APP_NAME_KEY, AUTH_MAGIC_LINK_KEY, WELCOME_EMAIL_KEY } from "@/lib/settings/flags";
+import { requireAdminAction } from "@/lib/auth/action-guards";
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
 
@@ -11,8 +13,8 @@ const editedVersion = { expectedUpdatedAt: z.string() };
 
 const updateAppSettingSchema = z.discriminatedUnion("key", [
   z.object({
-    key: z.literal("app_name"),
-    value: z.string().trim().min(1).max(100),
+    key: z.literal(APP_NAME_KEY),
+    value: appNameSchema,
     ...editedVersion,
   }),
   z.object({
@@ -23,7 +25,7 @@ const updateAppSettingSchema = z.discriminatedUnion("key", [
 ]);
 
 export async function updateAppSettingAction(raw: unknown) {
-  return withAction("app-settings.update", { guard: "admin" }, async ({ supabase }) => {
+  return withAction("app-settings.update", requireAdminAction, async ({ supabase }) => {
     const parsed = updateAppSettingSchema.safeParse(raw);
     if (!parsed.success) return actionFail("invalid_input");
     const { key, value, expectedUpdatedAt } = parsed.data;

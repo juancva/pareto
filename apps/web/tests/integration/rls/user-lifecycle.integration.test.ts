@@ -151,17 +151,15 @@ describe.skipIf(!RUN)("user lifecycle rules enforced by the database (integratio
 
   it("refuses storage writes and activity from a deactivated user", async () => {
     const paused = await createUser("paused");
-    const upload = () =>
+    const upload = (name: string) =>
       paused.client.storage
         .from("avatars")
-        .upload(`${paused.id}/avatar.webp`, new Blob(["x"], { type: "image/webp" }), {
-          upsert: true,
-        });
-    expect((await upload()).error).toBeNull();
+        .upload(`${paused.id}/${name}`, new Blob(["x"], { type: "image/webp" }));
+    expect((await upload("avatar.webp")).error).toBeNull();
 
     await setProfile(paused, { is_active: false, deactivated_at: new Date().toISOString() });
 
-    expect((await upload()).error).not.toBeNull();
+    expect((await upload("another.webp")).error).not.toBeNull();
     await paused.client.storage.from("avatars").remove([`${paused.id}/avatar.webp`]);
     const kept = await service.storage.from("avatars").list(paused.id);
     expect(kept.data?.map((file) => file.name)).toEqual(["avatar.webp"]);

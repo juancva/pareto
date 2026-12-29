@@ -248,11 +248,7 @@ describe.skipIf(!RUN)("private files through the storage functions (integration)
       ]);
 
       const withVersion = await updateMyProfile(owner, { p_avatar_url: `${saved}?v=1` });
-      expect(withVersion.error).toBeNull();
-      const { data: leftovers } = await service.rpc("get_leftover_uploads");
-      expect(leftovers?.map((file: { storage_path: string }) => file.storage_path)).not.toContain(
-        saved,
-      );
+      expect(withVersion.error?.code, "the cleanup compares whole paths").toBe("22023");
       await service.storage.from("avatars").remove([saved, recent]);
     }, 60_000);
 

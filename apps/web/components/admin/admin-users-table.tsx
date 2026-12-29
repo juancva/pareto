@@ -2,15 +2,13 @@
 
 import { useMemo, useState } from "react";
 
-import type { ColumnDef } from "@tanstack/react-table";
-
 import { DataTable } from "@/components/data-table/data-table";
-import { columns as baseColumns } from "@/app/(app)/admin/users/columns";
+import { columnsFor } from "@/app/(app)/admin/users/columns";
 import { useAdminUsers, type AdminUser } from "@repo/hooks";
 import { LoadedContent } from "@/components/loaded-content";
 import { EditUserDialog } from "@/components/admin/edit-user-dialog";
 import { ResetPasswordDialog } from "@/components/admin/reset-password-dialog";
-import { UserRowActions, type UserAction } from "@/components/admin/user-row-actions";
+import type { UserAction } from "@/components/admin/user-row-actions";
 import { UserStatusDialog } from "@/components/admin/user-status-dialog";
 import { UsersFilters } from "@/components/admin/users-filters";
 import { useUsersTableState } from "@/components/admin/use-users-table-state";
@@ -25,21 +23,8 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
   const query = useAdminUsers(table.params);
   const { data, isLoading, isPlaceholderData } = query;
 
-  const columns = useMemo<ColumnDef<AdminUser>[]>(
-    () =>
-      baseColumns.map((col) => {
-        if (col.id !== "actions") return col;
-        return {
-          ...col,
-          cell: ({ row }) => (
-            <UserRowActions
-              user={row.original}
-              currentUserId={currentUserId}
-              onAction={(action, user) => setTarget({ action, user })}
-            />
-          ),
-        };
-      }),
+  const columns = useMemo(
+    () => columnsFor(currentUserId, (action, user) => setTarget({ action, user })),
     [currentUserId],
   );
 

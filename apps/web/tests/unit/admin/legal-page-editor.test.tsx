@@ -29,7 +29,7 @@ vi.mock("@/components/ui/sonner", () => ({
   toast: { success: toastSuccess, error: toastError },
 }));
 
-vi.mock("@/lib/actions/admin/upsert-legal-page", () => ({ upsertLegalPageAction: upsert }));
+vi.mock("@/lib/legal/server-actions", () => ({ upsertLegalPageAction: upsert }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -221,5 +221,55 @@ describe("LegalPageEditor", () => {
         }),
       ),
     );
+  });
+
+  describe("when another admin saves right after, before this save has answered", () => {
+    const mine = "2026-05-02T02:00:00Z";
+    const theirs = { initialContent: "<p>theirs</p>", updatedAt: "2026-05-02T03:00:00Z" };
+    const text = () => screen.getByTestId<HTMLTextAreaElement>("rich-text");
+    const clickSave = () => fireEvent.click(screen.getByRole("button", { name: /save/i }));
+
+    async function saveWhileTheirsArrives(typedMeanwhile?: string) {
+      let finishSave: (saved: ReturnType<typeof savedAt>) => void = () => {};
+      upsert.mockReturnValueOnce(new Promise((resolve) => (finishSave = resolve)));
+      const { rerender } = render(<LegalPageEditor {...baseProps} />);
+      fireEvent.change(text(), { target: { value: "<p>mine</p>" } });
+      clickSave();
+      if (typedMeanwhile) fireEvent.change(text(), { target: { value: typedMeanwhile } });
+      rerender(<LegalPageEditor {...baseProps} {...theirs} />);
+      await act(async () => finishSave(savedAt(mine)));
+      upsert.mockResolvedValue(actionFail("conflict"));
+      clickSave();
+      await waitFor(() => expect(upsert).toHaveBeenCalledTimes(2));
+      return upsert.mock.lastCall?.[0];
+    }
+
+    it("shows their text and saves against their version", async () => {
+      expect(await saveWhileTheirsArrives()).toMatchObject({
+        contentHtml: theirs.initialContent,
+        expectedUpdatedAt: theirs.updatedAt,
+      });
+      expect(text().value).toBe(theirs.initialContent);
+    });
+
+    it("keeps what was typed meanwhile, against the version this save wrote", async () => {
+      const typed = "<p>mine and more</p>";
+      expect(await saveWhileTheirsArrives(typed)).toMatchObject({
+        contentHtml: typed,
+        expectedUpdatedAt: mine,
+      });
+      expect(text().value).toBe(typed);
+    });
+  });
+
+  it("does not go back to the older text while the saved page is still on its way", async () => {
+    upsert.mockResolvedValue(savedAt("2026-05-02T02:00:00Z"));
+    const { rerender } = render(<LegalPageEditor {...baseProps} />);
+    const text = () => screen.getByTestId<HTMLTextAreaElement>("rich-text");
+    fireEvent.change(text(), { target: { value: "<p>mine</p>" } });
+    fireEvent.click(screen.getByRole("button", { name: /save/i }));
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalled());
+    rerender(<LegalPageEditor {...baseProps} />);
+    expect(text().value).toBe("<p>mine</p>");
   });
 });

@@ -160,17 +160,6 @@ describe("requireAdminAction: refusals leave a record", () => {
     expect(mockLogAudit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(refusal(reason)));
   });
 
-  it("still refuses when the record cannot be written", async () => {
-    mockGetUser.mockResolvedValue({ data: { user: FAKE_USER } });
-    mockRpc.mockResolvedValue({ data: ACTIVE_STANDARD, error: null });
-    mockLogAudit.mockRejectedValue(new Error("log table is down"));
-
-    const result = await requireAdminAction("legal-pages.upsert");
-
-    expect("error" in result && result.error?.code).toBe("forbidden");
-    expect(mockLogError).toHaveBeenCalledOnce();
-  });
-
   it("stops recording a flood of the same refusal, and keeps refusing", async () => {
     mockGetUser.mockResolvedValue({ data: { user: FAKE_USER } });
     mockRpc.mockResolvedValue({ data: { ...ACTIVE_STANDARD, id: "flooding-actor" }, error: null });

@@ -222,7 +222,6 @@ describe("what a screen gets from a reply of the database", () => {
       themePreference: "dark",
       appRole: "standard",
       isActive: true,
-      createdAt: "2025-01-15T10:00:00Z",
       updatedAt: "2025-03-01",
     });
     expect(rpc).toHaveBeenCalledExactlyOnceWith("get_my_profile");

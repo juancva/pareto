@@ -8,8 +8,8 @@ import { cn } from "@repo/utils";
 
 interface SearchInputProps {
   onChange: (value: string) => void;
-  placeholder?: string;
-  "aria-label"?: string;
+  placeholder: string;
+  "aria-label": string;
   className?: string;
 }
 
@@ -52,8 +52,8 @@ function useDebouncedSearch(onChange: SearchInputProps["onChange"]) {
 
 export function SearchInput({
   onChange,
-  placeholder = "Search...",
-  "aria-label": ariaLabel = "Search",
+  placeholder,
+  "aria-label": ariaLabel,
   className,
 }: SearchInputProps) {
   const { value, setValue, clear } = useDebouncedSearch(onChange);

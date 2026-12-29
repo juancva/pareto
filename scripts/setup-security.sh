@@ -37,11 +37,11 @@ if $alerts; then
 fi
 
 scans=()
-current=$(gh variable list --repo "$repo" --json name,value --jq '.[] | select(.name == "PARETO_SCANS") | .value')
+current=$(gh variable list --repo "$repo" --json name,value --jq '.[] | select(.name == "SECURITY_SCANS") | .value')
 case "$current" in
   "") ;;
   semgrep|gitleaks|"semgrep gitleaks") echo "Already selected: $current" ;;
-  *) echo "Review existing PARETO_SCANS before setup." >&2; exit 1 ;;
+  *) echo "Review existing SECURITY_SCANS before setup." >&2; exit 1 ;;
 esac
 if jq -e '.visibility == "public" or .security_and_analysis.advanced_security.status == "enabled" or .security_and_analysis.code_security.status == "enabled"' <<< "$info" >/dev/null; then
   if state=$(gh api "$api/code-scanning/default-setup" --jq .state); then
@@ -70,15 +70,15 @@ fi
 
 if (( ${#scans[@]} )) && [[ "${scans[*]}" != "$current" ]]; then
   if confirm "Set Web CI scanners on $repo to ${scans[*]}?"; then
-    gh variable set PARETO_SCANS --repo "$repo" --body "${scans[*]}"
-    [[ $(gh variable get PARETO_SCANS --repo "$repo") == "${scans[*]}" ]] ||
+    gh variable set SECURITY_SCANS --repo "$repo" --body "${scans[*]}"
+    [[ $(gh variable get SECURITY_SCANS --repo "$repo") == "${scans[*]}" ]] ||
       { echo "Could not verify selected scanners." >&2; exit 1; }
   fi
 fi
 
-if [[ $(git config --local --get pareto.gitleaks || true) != true ]] &&
+if [[ $(git config --local --get security.gitleaks || true) != true ]] &&
   confirm "Check staged files with Gitleaks before each local commit? Requires Docker and installed project hooks."; then
-  git config --local pareto.gitleaks true
+  git config --local security.gitleaks true
 fi
 
 if rules=$(gh api "$api/rules/branches/main" --paginate --slurp | jq -e 'add // []'); then

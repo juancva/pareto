@@ -42,6 +42,18 @@ describe("MagicLinkForm", () => {
     expect(rejected).toBe(accepted);
   });
 
+  it("announces the same conditional text that it shows, and promises nothing else", async () => {
+    mockSignInWithOtp.mockResolvedValueOnce({ error: null });
+    render(<MagicLinkForm onEmailChange={vi.fn()} onSwitchToPassword={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "someone@example.test" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send magic link" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      /^If someone@example.test is associated with an account/,
+    );
+    expect(screen.queryByText(/Magic link sent/)).not.toBeInTheDocument();
+  });
+
   it.each([
     ["over_email_send_rate_limit", 429],
     ["user_banned", 403],

@@ -38,9 +38,9 @@ export function useAuditLogFilters() {
     dateRange: toDateRange(filters["date-from"], filters["date-to"]),
     hasActiveFilters: search !== "" || Object.values(narrowingFilters).some(Boolean),
     changeSearch,
-    changeAction: (value: string) => void setFilters({ action: value === "all" ? null : value }),
-    changeEntityType: (value: string) =>
-      void setFilters({ "entity-type": value === "all" ? null : value }),
+    changeAction: (action: typeof filters.action) => void setFilters({ action }),
+    changeEntityType: (entityType: (typeof filters)["entity-type"]) =>
+      void setFilters({ "entity-type": entityType }),
     changeDateRange: (range: DateRange | undefined) =>
       void setFilters({
         "date-from": range?.from ?? null,

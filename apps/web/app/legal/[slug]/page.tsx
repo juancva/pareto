@@ -13,12 +13,12 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const slug = findLegalSlug((await params).slug);
   if (!slug) return {};
-  const { title, publicDescription: description } = LEGAL_PAGES[slug];
+  const { title, publicDescription } = LEGAL_PAGES[slug];
   return {
     title,
-    description,
+    description: publicDescription,
     alternates: { canonical: legalPath(slug) },
-    openGraph: { title, description },
+    openGraph: { type: "website", url: legalPath(slug) },
   };
 }
 

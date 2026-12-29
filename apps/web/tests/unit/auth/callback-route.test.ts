@@ -152,15 +152,29 @@ describe("GET /callback", () => {
       expect(mockRedirect).toHaveBeenCalledWith("/admin/dashboard");
     });
 
-    it("respects an explicit non-default next even for an admin claim", async () => {
+    it.each(["/account", "/portal"])("respects an explicit %s for an admin claim", async (next) => {
       mockExchangeCodeForSession.mockResolvedValue({ data: { session: null }, error: null });
       mockGetClaims.mockResolvedValue({ data: { claims: { app_role: "admin" } } });
 
       try {
-        await GET(makeRequest({ code: "valid-oauth-code", next: "/account" }));
+        await GET(makeRequest({ code: "valid-oauth-code", next }));
       } catch {}
 
-      expect(mockRedirect).toHaveBeenCalledWith("/account");
+      expect(mockRedirect).toHaveBeenCalledWith(next);
+    });
+
+    it("logs once a role that could not be read, and goes to the portal", async () => {
+      mockExchangeCodeForSession.mockResolvedValue({ data: { session: null }, error: null });
+      mockGetClaims
+        .mockResolvedValueOnce({ data: null, error: null })
+        .mockResolvedValue({ data: null, error: { message: "down", code: "XX000" } });
+
+      await GET(makeRequest({ code: "valid-oauth-code" })).catch(() => {});
+
+      expect(mockRedirect).toHaveBeenCalledWith("/portal");
+      expect(mockLogError).toHaveBeenCalledExactlyOnceWith("auth/callback.destination", "down", {
+        providerCode: "XX000",
+      });
     });
 
     it("passes the code to exchangeCodeForSession", async () => {

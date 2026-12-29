@@ -23,20 +23,18 @@ export async function readLegalPage(slug: string) {
     p_slug: slug,
   });
 
-  if (error) throw failPage("legal.get_legal_page", error);
-  if (data === null) return null;
-
-  try {
-    return parseReply(publishedLegalPageSchema, data, "get_legal_page");
-  } catch (cause) {
-    throw failPage("legal.get_legal_page", cause);
-  }
+  if (error) throw error;
+  return data === null ? null : parseReply(publishedLegalPageSchema, data, "get_legal_page");
 }
 
-const fetchLegalPage = unstable_cache(readLegalPage, ["legal-page-with-version"], {
-  tags: [LEGAL_PAGES_TAG],
-  revalidate: 300,
-});
+const fetchLegalPage = unstable_cache(
+  (slug: string) =>
+    readLegalPage(slug).catch((cause: unknown) => {
+      throw failPage("legal.get_legal_page", cause);
+    }),
+  ["legal-page-with-version"],
+  { tags: [LEGAL_PAGES_TAG], revalidate: 300 },
+);
 
 async function leavePageForTheFirstVisit(): Promise<void> {
   if (process.env.NEXT_PHASE === PHASE_PRODUCTION_BUILD) await connection();

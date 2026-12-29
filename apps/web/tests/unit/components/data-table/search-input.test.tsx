@@ -16,7 +16,7 @@ afterEach(() => vi.useRealTimers());
 
 describe("SearchInput", () => {
   it("searches once, 300 ms after the last key", () => {
-    render(<SearchInput onChange={onChange} />);
+    render(<SearchInput onChange={onChange} placeholder="Search" aria-label="Search" />);
     type("ada");
     wait(299);
     type("adal");
@@ -27,7 +27,7 @@ describe("SearchInput", () => {
   });
 
   it("explains a text that is too short and does not search it", () => {
-    render(<SearchInput onChange={onChange} />);
+    render(<SearchInput onChange={onChange} placeholder="Search" aria-label="Search" />);
     type("ad");
     wait(1000);
     expect(onChange).not.toHaveBeenCalled();
@@ -35,7 +35,7 @@ describe("SearchInput", () => {
   });
 
   it("drops the search once when the text becomes too short", () => {
-    render(<SearchInput onChange={onChange} />);
+    render(<SearchInput onChange={onChange} placeholder="Search" aria-label="Search" />);
     type("ada");
     wait(300);
     type("ad");
@@ -49,7 +49,7 @@ describe("SearchInput", () => {
     ["the clear button", () => fireEvent.click(screen.getByRole("button"))],
     ["Escape", () => fireEvent.keyDown(input(), { key: "Escape" })],
   ])("%s clears at once and cancels the pending search", (_name, clear) => {
-    render(<SearchInput onChange={onChange} />);
+    render(<SearchInput onChange={onChange} placeholder="Search" aria-label="Search" />);
     type("ada");
     clear();
     expect(input()).toHaveValue("");

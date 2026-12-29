@@ -1,43 +1,33 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
 import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
 import { runSqlLocally } from "@/tests/utils/run-sql";
-import { suiteAddress } from "../../utils/suite-address";
+import { serviceClient, visitorClient } from "@/tests/utils/suite-clients";
+import { createSignedInPerson } from "@/tests/utils/test-person";
 
 const RUN = requireSuiteEnv("SUPABASE_INTEGRATION");
-const SUPABASE_URL = suiteAddress("SUPABASE_URL");
-const PASSWORD = "Password123!";
 const DENIED = "42501";
 const REFUSED = "22023";
-
-const newClient = (key: string | undefined) =>
-  createClient(SUPABASE_URL, key || "unset", {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
 
 const newText = () => `<p>Terms ${randomUUID()}</p>`;
 
 describe.skipIf(!RUN)("versions of the legal pages (integration)", () => {
-  const service = newClient(process.env.SUPABASE_SERVICE_ROLE_KEY);
-  const visitor = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
-  const admin = newClient(process.env.SUPABASE_PUBLISHABLE_KEY);
+  const service = serviceClient();
+  const visitor = visitorClient();
+  let admin: SupabaseClient;
   let adminId: string;
   let original: { title: string; content_html: string };
 
-  async function createAdmin(client: SupabaseClient): Promise<string> {
-    const { data, error } = await client.auth.signUp({
-      email: `legal-versions-${randomUUID()}@example.test`,
-      password: PASSWORD,
-    });
-    if (error || !data.user) throw new Error(`signUp failed: ${error?.message}`);
+  async function createAdmin() {
+    const person = await createSignedInPerson(service, "legal-versions");
     const { error: roleError } = await service
       .from("profiles")
       .update({ app_role: "admin" })
-      .eq("id", data.user.id);
+      .eq("id", person.id);
     if (roleError) throw new Error(`role fixture failed: ${roleError.message}`);
-    return data.user.id;
+    return person;
   }
 
   async function currentDate(): Promise<string | undefined> {
@@ -98,7 +88,7 @@ describe.skipIf(!RUN)("versions of the legal pages (integration)", () => {
   }
 
   beforeAll(async () => {
-    adminId = await createAdmin(admin);
+    ({ id: adminId, client: admin } = await createAdmin());
     const { data, error } = await service
       .from("legal_pages")
       .select("title, content_html")
@@ -299,7 +289,7 @@ describe.skipIf(!RUN)("versions of the legal pages (integration)", () => {
     });
 
     it("keeps the text and clears only the author when the author is deleted", async () => {
-      const leavingId = await createAdmin(newClient(process.env.SUPABASE_PUBLISHABLE_KEY));
+      const { id: leavingId } = await createAdmin();
       const text = newText();
       const version = await publish(text, { actor: leavingId });
       await deleteTestUser(service, leavingId);

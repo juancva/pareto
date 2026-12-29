@@ -226,7 +226,6 @@ export type Database = {
           deleted_by: string | null;
           id: string;
           is_published: boolean;
-          published_at: string | null;
           slug: string;
           title: string;
           updated_at: string;
@@ -242,7 +241,6 @@ export type Database = {
           deleted_by?: string | null;
           id?: string;
           is_published?: boolean;
-          published_at?: string | null;
           slug: string;
           title: string;
           updated_at?: string;
@@ -257,7 +255,6 @@ export type Database = {
           deleted_by?: string | null;
           id?: string;
           is_published?: boolean;
-          published_at?: string | null;
           slug?: string;
           title?: string;
           updated_at?: string;
