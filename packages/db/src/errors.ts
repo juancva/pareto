@@ -17,7 +17,6 @@ export const ERROR_TEXT = {
   wrong_current_password: "Current password is incorrect.",
   email_not_confirmed: "This email is not confirmed yet. Sign up again with it to get a new code.",
   email_exists: "An account with this email already exists.",
-  sign_up_refused: "Unable to create account. Please try a different email or log in.",
   sign_up_closed: "New accounts are closed. Ask an admin to create yours.",
   terms_changed: "The terms changed while this page was open. Read them before you continue.",
   invalid_email: "Please enter a valid email address.",

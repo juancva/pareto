@@ -59,10 +59,11 @@ import { reportError } from "@/lib/observability";
 import { SignUpForm } from "@/components/auth/sign-up-form";
 
 function submitSignUp(shownVersions: string | null = null) {
-  render(<SignUpForm shownVersions={shownVersions} />);
+  const page = render(<SignUpForm shownVersions={shownVersions} />);
   if (shownVersions) fireEvent.click(screen.getByRole("checkbox"));
   fillAccount();
   fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
+  return page;
 }
 
 function fillAccount() {
@@ -258,19 +259,23 @@ describe("SignUpForm", () => {
     expect(mockRecordConsent).not.toHaveBeenCalled();
   });
 
-  it("shows an error instead of the success page when the email is already registered", async () => {
-    mockSignUp.mockResolvedValue({
-      data: { user: { id: "decoy", identities: [] }, session: null },
-      error: null,
-    });
+  it("shows the same screen for a new email and for one that has an account", async () => {
+    const screenAfterSignUp = async (identities: { id: string }[]) => {
+      mockSignUp.mockResolvedValue({
+        data: { user: { id: "user", identities }, session: null },
+        error: null,
+      });
+      const { container, unmount } = submitSignUp();
+      await screen.findByLabelText("Code");
+      const html = container.innerHTML.replaceAll(/_r_\w+_/g, "id");
+      unmount();
+      return html;
+    };
 
-    submitSignUp();
-
-    expect(await screen.findByText(/Unable to create account/)).toBeInTheDocument();
-    expect(mockPush).not.toHaveBeenCalled();
+    expect(await screenAfterSignUp([])).toBe(await screenAfterSignUp([{ id: "identity" }]));
   });
 
-  it("answers a registered email with the same text when Supabase names it", async () => {
+  it("marks a registered email when Supabase names it, as it does without confirmation", async () => {
     mockSignUp.mockResolvedValue({
       data: { user: null, session: null },
       error: new AuthApiError("User already registered", 422, "user_already_exists"),
@@ -278,7 +283,8 @@ describe("SignUpForm", () => {
 
     submitSignUp();
 
-    expect(await screen.findByText(ERROR_TEXT.sign_up_refused)).toBeInTheDocument();
+    expect(await screen.findByText(ERROR_TEXT.email_exists)).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
     expect(mockPush).not.toHaveBeenCalled();
   });
 
@@ -387,6 +393,20 @@ describe("SignUpForm", () => {
       expect(mockRecordConsent).not.toHaveBeenCalled();
       expect(mockInvoke).not.toHaveBeenCalled();
     });
+
+    it.each([
+      ["log in", "/login"],
+      ["reset your password", "/forgot-password"],
+    ])(
+      "lets the owner of an account %s and still reach the page they came for",
+      async (name, path) => {
+        await openCodeStep();
+        expect(screen.getByRole("link", { name })).toHaveAttribute(
+          "href",
+          `${path}?return-url=%2Fportal%2Fteam`,
+        );
+      },
+    );
 
     it("proves the email, then saves the password, the consent and the welcome email", async () => {
       await openCodeStep("3,2");
@@ -677,7 +697,7 @@ describe("SignUpForm", () => {
       });
       fireEvent.click(await waitForNewCode());
       expect(await screen.findByRole("alert")).toHaveTextContent(ERROR_TEXT.email_rate_limited);
-      expect(screen.queryByText(/We sent a new code/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/we sent a new code/)).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Send a new code" })).toBeEnabled();
     });
   });

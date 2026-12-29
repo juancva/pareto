@@ -4,7 +4,6 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@repo/db";
-import { AppError, toAppError } from "@repo/db/errors";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { unwrapAction } from "@/lib/actions/types";
 import { checkShownTerms } from "@/lib/auth/server-actions";
@@ -32,10 +31,6 @@ async function createAccount({ email, password }: SignUpValues, captchaToken?: s
     password,
     options: { captchaToken },
   });
-  const emailIsTaken = error
-    ? toAppError(error).code === "email_exists"
-    : data.user?.identities?.length === 0;
-  if (emailIsTaken) throw new AppError("sign_up_refused", { cause: error ?? undefined });
   if (error) throw error;
   return data;
 }

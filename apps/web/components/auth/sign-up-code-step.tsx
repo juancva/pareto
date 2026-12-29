@@ -1,16 +1,19 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
 import { flushSync } from "react-dom";
 import type { Control } from "react-hook-form";
 import { createClient } from "@repo/db";
 import { toAppError, type AppErrorCode } from "@repo/db/errors";
+import { authPageHref } from "@/lib/auth/auth-page-href";
 import { isSignedInAs } from "@/lib/auth/is-signed-in-as";
 import { signUpCodeSchema, type SignUpCodeValues } from "@repo/validators";
 import { reportFailure } from "@/lib/errors/report-failure";
 import { redeemSignUpCode } from "@/lib/auth/redeem-sign-up-code";
 import { SendAgain } from "@/components/auth/send-again";
 import { useResend } from "@/lib/auth/use-resend";
+import { useReturnUrl } from "@/lib/auth/use-return-url";
 import { useSubmitForm } from "@/lib/forms/use-submit-form";
 import { AuthStep } from "@/components/auth/auth-step";
 import { NewPasswordForm, type FailedPassword } from "@/components/auth/new-password-form";
@@ -143,12 +146,7 @@ function EnterCode({ email, onEmailProved, onChangeEmail, savePassword }: EnterC
     <AuthStep
       title="Check your email"
       announcesDescription
-      description={
-        <>
-          Enter the 6-digit code we sent to{" "}
-          <span className="text-foreground font-medium">{email}</span>
-        </>
-      }
+      description={<WhereTheCodeWent email={email} />}
     >
       <SubmitForm
         form={form}
@@ -160,7 +158,9 @@ function EnterCode({ email, onEmailProved, onChangeEmail, savePassword }: EnterC
       >
         <CodeField control={form.control} isDisabled={isCodeUsedUp} />
         <p role="status" className="text-muted-foreground text-sm empty:hidden">
-          {newCode.wasSent && !isCodeUsedUp && "We sent a new code. Only the latest one works."}
+          {newCode.wasSent &&
+            !isCodeUsedUp &&
+            "If this address is new here, we sent a new code. Only the latest one works."}
         </p>
         <FormAlert message={errors.root?.message ?? newCode.problem} />
         <Button
@@ -187,6 +187,27 @@ function EnterCode({ email, onEmailProved, onChangeEmail, savePassword }: EnterC
         </div>
       </SubmitForm>
     </AuthStep>
+  );
+}
+
+function WhereTheCodeWent({ email }: { email: string }) {
+  const returnUrl = useReturnUrl();
+  return (
+    <>
+      If <span className="text-foreground font-medium">{email}</span> is new here, we sent it a
+      6-digit code. If you already have an account,{" "}
+      <Link href={authPageHref("/login", returnUrl)} className="underline underline-offset-4">
+        log in
+      </Link>{" "}
+      or{" "}
+      <Link
+        href={authPageHref("/forgot-password", returnUrl)}
+        className="underline underline-offset-4"
+      >
+        reset your password
+      </Link>
+      .
+    </>
   );
 }
 

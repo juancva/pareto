@@ -125,6 +125,7 @@ The token carries `app_role`, only to choose the destination without waiting for
 - Only `/callback` and `/confirm` create the session from an email link, so `emailRedirectTo` points to one of them, never to the final page.
 - Opening `/confirm` never spends the one-time code, because mail scanners open links. The page shows a button, and the browser calls `verifyOtp`, so Supabase Auth counts attempts by the address of each visitor and nobody can use up the limit of everyone. The browser then goes to the validated destination with a full page load, so its Supabase client and realtime socket start with the new session. PostHog stays off on that page, because the address holds the unused code.
 - A sign-up has no link, because a link can open in a tab that does not know the password. The email carries six digits, typed in the tab that holds it, and `/confirm` refuses sign-up links. The code is ours, because Supabase Auth limits wrong tries by visitor and not by code, so someone with many addresses could guess it. The browser redeems it through the Edge Function `redeem-sign-up-code`.
+- With email and SMS confirmation on, Supabase Auth answers a sign-up with a taken email as if it were new, with an empty `identities`. The form does not read that field and always opens the code step, so the page does not say who has an account.
 - Consent records the versions that the page showed, never the ones published later. They never travel in the address, because anybody can write one.
 
 ## 6. Realtime
