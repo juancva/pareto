@@ -21,7 +21,7 @@ Merging into `main` deploys the web app at once, so the database and the functio
 
 In a private window, with a test account, never a real customer's:
 
-1. Sign up with a new address. The email with the code arrives from your domain, and the code opens the account. If sign-up is closed, use an account created in the Supabase dashboard instead.
+1. Sign up with a new address. The email with the code arrives from your domain, and the code opens the account. Log out and sign up with it again: the code screen opens the same way and no email arrives. If sign-up is closed, use an account created in the Supabase dashboard instead.
 2. Log in as a standard user. You land on `/portal/o/<id>`, inside an organization.
 3. Log in as an admin. You land on `/admin/dashboard`, and `/admin/users` lists users.
 4. Reset the password from `/forgot-password`.

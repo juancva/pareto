@@ -386,7 +386,7 @@ describe("SignUpForm", () => {
 
     it("asks for the code on the same screen and says where it went", async () => {
       await openCodeStep("3,2");
-      expect(screen.getAllByRole("status")[0]).toHaveTextContent("new@example.test");
+      expect(screen.getAllByRole("status")[0]).toHaveTextContent("If new@example.test is new here");
       expect(screen.getByLabelText("Code")).toHaveAttribute("autocomplete", "one-time-code");
       expect(screen.getByLabelText("Code")).toHaveFocus();
       expect(mockPush).not.toHaveBeenCalled();
@@ -666,7 +666,7 @@ describe("SignUpForm", () => {
       typeCode("111111");
       fireEvent.click(sendAgain);
 
-      expect(await screen.findByText(/Only the latest one works/)).toHaveAttribute(
+      expect(await screen.findByText(/^If this address is new here/)).toHaveAttribute(
         "role",
         "status",
       );
