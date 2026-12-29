@@ -1,37 +1,24 @@
 import { z } from "zod/v4";
 import type { DbClient } from "@repo/db/types";
 import { parseReply } from "@repo/db/parse-reply";
-import { getPublicStorageUrl, STORAGE_BUCKETS } from "@repo/db/storage";
 import { ORG_ROLES } from "@repo/types/auth";
 
 import { CACHE_TIERS } from "../query-config";
 import { liveQueryOptions } from "../reads/live-query";
 import { organizationKeys } from "./organizations";
 import { offsetPageOf } from "./page-schemas";
+import { personSchema, toPerson } from "./person";
 
-const memberSchema = z.object({
-  id: z.string(),
-  email: z.string(),
-  first_name: z.string().nullable(),
-  last_name: z.string().nullable(),
-  avatar_url: z.string().nullable(),
+const memberSchema = personSchema.extend({
   org_role: z.enum(ORG_ROLES),
-  is_active: z.boolean(),
 });
 
 const memberPageSchema = offsetPageOf(memberSchema);
 
 function toOrganizationMember(raw: z.infer<typeof memberSchema>, client: DbClient) {
   return {
-    id: raw.id,
-    email: raw.email,
-    firstName: raw.first_name,
-    lastName: raw.last_name,
-    avatarUrl: raw.avatar_url
-      ? getPublicStorageUrl(client, STORAGE_BUCKETS.AVATARS, raw.avatar_url)
-      : null,
+    ...toPerson(raw, client),
     orgRole: raw.org_role,
-    isActive: raw.is_active,
   };
 }
 

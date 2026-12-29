@@ -1,27 +1,21 @@
 import { z } from "zod/v4";
 import type { DbClient } from "@repo/db/types";
 import { parseReply } from "@repo/db/parse-reply";
-import { getPublicStorageUrl, STORAGE_BUCKETS } from "@repo/db/storage";
 import { APP_ROLES } from "@repo/types/auth";
 
 import { CACHE_TIERS } from "../query-config";
 import { liveQueryOptions } from "../reads/live-query";
 import { offsetPageOf } from "./page-schemas";
+import { personSchema, toPerson } from "./person";
 
 export const adminUsersKeys = {
   all: ["admin", "users"] as const,
   list: (filters: object) => [...adminUsersKeys.all, filters] as const,
 };
 
-const adminUserSchema = z.object({
-  id: z.string(),
+const adminUserSchema = personSchema.extend({
   public_id: z.string(),
-  email: z.string(),
-  first_name: z.string().nullable(),
-  last_name: z.string().nullable(),
-  avatar_url: z.string().nullable(),
   app_role: z.enum(APP_ROLES),
-  is_active: z.boolean(),
   created_at: z.string(),
   updated_at: z.string(),
   last_sign_in_at: z.string().nullable(),
@@ -49,16 +43,9 @@ export interface AdminUsersParams {
 
 function toAdminUser(raw: z.infer<typeof adminUserSchema>, client: DbClient) {
   return {
-    id: raw.id,
+    ...toPerson(raw, client),
     publicId: raw.public_id,
-    email: raw.email,
-    firstName: raw.first_name,
-    lastName: raw.last_name,
-    avatarUrl: raw.avatar_url
-      ? getPublicStorageUrl(client, STORAGE_BUCKETS.AVATARS, raw.avatar_url)
-      : null,
     appRole: raw.app_role,
-    isActive: raw.is_active,
     createdAt: raw.created_at,
     updatedAt: raw.updated_at,
     lastSignInAt: raw.last_sign_in_at,
