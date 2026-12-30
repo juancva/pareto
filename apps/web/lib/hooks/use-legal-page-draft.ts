@@ -38,27 +38,30 @@ export function useLegalPageDraft(
       updatedAt: saved.updatedAt,
       revision,
     }));
-    updateDraft((current) =>
-      current && current.content !== submitted
-        ? {
-            ...current,
-            savedContent: saved.contentHtml,
-            expectedUpdatedAt: saved.updatedAt,
-          }
-        : undefined,
-    );
+    updateDraft((current) => {
+      if (!current) return undefined;
+      const savedContent = current.isSaving ? submitted : current.savedContent;
+      if (current.content === savedContent) return undefined;
+      return { ...current, savedContent, expectedUpdatedAt: saved.updatedAt, isSaving: false };
+    });
   }
+
+  const setSaving = (isSaving: boolean) =>
+    updateDraft((current) => current && { ...current, isSaving });
 
   return {
     content: shown,
     expectedUpdatedAt,
     revision: loaded.revision,
-    setDraft: (next: string) =>
+    setDraft: (next: string, before: string) =>
       updateDraft((current) => ({
+        savedContent: before,
+        expectedUpdatedAt: loaded.updatedAt,
+        isSaving: false,
+        ...current,
         content: next,
-        savedContent: current ? current.savedContent : loaded.content,
-        expectedUpdatedAt: current ? current.expectedUpdatedAt : loaded.updatedAt,
       })),
+    setSaving,
     loadLatest,
     markSaved,
   };

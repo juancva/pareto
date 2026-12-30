@@ -9,15 +9,20 @@ vi.mock("@/components/rich-text-editor", () => ({
     placeholder,
   }: {
     content: string;
-    onChange: (v: string) => void;
+    onChange: (text: string, before: string) => void;
     placeholder?: string;
-  }) =>
-    React.createElement("textarea", {
+  }) => {
+    const before = React.useRef(content);
+    return React.createElement("textarea", {
       "data-testid": "rich-text",
       defaultValue: content,
       placeholder,
-      onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => onChange(e.target.value),
-    }),
+      onChange: ({ target }: React.ChangeEvent<HTMLTextAreaElement>) => {
+        onChange(target.value, before.current);
+        before.current = target.value;
+      },
+    });
+  },
 }));
 
 const { upsert, toastSuccess, toastError } = vi.hoisted(() => ({
@@ -369,6 +374,24 @@ describe("LegalPageEditor", () => {
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
       await waitFor(() => expect(isStopped()).toBe(false));
     });
+  });
+
+  it("asks while a save runs and after it, when the text went back to the one before", async () => {
+    let finishSave: (saved: ReturnType<typeof savedAt>) => void = () => {};
+    upsert.mockReturnValue(new Promise((resolve) => (finishSave = resolve)));
+    render(<LegalPageEditor {...baseProps} />);
+    const write = (value: string) =>
+      fireEvent.change(screen.getByTestId("rich-text"), { target: { value } });
+    const isStopped = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    write("<p>B</p>");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(upsert).toHaveBeenCalled());
+    write(baseProps.initialContent);
+    expect(isStopped()).toBe(true);
+    await act(async () => finishSave(savedAt("2026-05-02T02:00:00Z")));
+    expect(isStopped()).toBe(true);
+    write("<p>B</p>");
+    expect(isStopped()).toBe(false);
   });
 
   it("does not go back to the older text while the saved page is still on its way", async () => {

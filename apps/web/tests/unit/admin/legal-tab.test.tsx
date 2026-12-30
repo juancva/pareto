@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -22,13 +22,25 @@ vi.mock("@/lib/legal/server-actions", () => ({ upsertLegalPageAction: upsert }))
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/rich-text-editor", () => ({
-  RichTextEditor: ({ content, onChange }: { content: string; onChange: (v: string) => void }) => (
-    <textarea
-      aria-label="Text"
-      defaultValue={content}
-      onChange={(event) => onChange(event.target.value)}
-    />
-  ),
+  RichTextEditor: ({
+    content,
+    onChange,
+  }: {
+    content: string;
+    onChange: (text: string, before: string) => void;
+  }) => {
+    const before = useRef(content);
+    return (
+      <textarea
+        aria-label="Text"
+        defaultValue={content}
+        onChange={({ target }) => {
+          onChange(target.value, before.current);
+          before.current = target.value;
+        }}
+      />
+    );
+  },
 }));
 
 import { legalKeys } from "@repo/hooks";

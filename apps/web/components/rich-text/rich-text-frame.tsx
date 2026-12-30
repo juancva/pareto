@@ -9,6 +9,7 @@ import {
   type Editor,
   type Extensions,
 } from "@tiptap/react";
+import type { Node } from "@tiptap/pm/model";
 
 import type { LinkField } from "@/components/rich-text/link-popover";
 import { RichTextToolbar } from "@/components/rich-text/rich-text-toolbar";
@@ -27,7 +28,7 @@ interface RichTextEditorOptions {
   content: Content;
   createExtensions: () => Extensions;
   attributes?: Record<string, string>;
-  onUpdate: (editor: Editor) => void;
+  onUpdate: (editor: Editor, before: Node) => void;
   onFocus?: (editor: Editor) => void;
 }
 
@@ -50,7 +51,7 @@ export function useRichTextEditor({
     content: initialContent,
     extensions,
     editorProps,
-    onUpdate: ({ editor }) => onUpdate(editor),
+    onUpdate: ({ editor, transaction }) => onUpdate(editor, transaction.before),
     onFocus: ({ editor }) => onFocus?.(editor),
   });
   useEditorState({ editor, selector: ({ transactionNumber }) => transactionNumber });

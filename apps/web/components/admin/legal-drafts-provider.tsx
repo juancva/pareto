@@ -9,6 +9,7 @@ interface LegalDraft {
   content: string;
   savedContent: string;
   expectedUpdatedAt: string | null;
+  isSaving: boolean;
 }
 
 type LegalDrafts = Partial<Record<LegalSlug, LegalDraft>>;
@@ -23,7 +24,7 @@ const isInSettings = (pathname: string) =>
 export function LegalDraftsProvider({ children }: { children: React.ReactNode }) {
   const [drafts, setDrafts] = useState<LegalDrafts>({});
   const isDirty = Object.values(drafts).some(
-    (draft) => draft !== undefined && draft.content !== draft.savedContent,
+    (draft) => draft !== undefined && (draft.isSaving || draft.content !== draft.savedContent),
   );
 
   return (

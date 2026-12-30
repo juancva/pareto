@@ -60,8 +60,9 @@ function useLegalPageForm({ slug, initialContent, updatedAt }: LegalPageEditorPr
   async function save() {
     const { content, expectedUpdatedAt } = draft;
     const edit = { slug, contentHtml: content, expectedUpdatedAt };
+    draft.setSaving(true);
     const saved = await mutateAsync(edit).catch(() => null);
-    if (!saved) return;
+    if (!saved) return draft.setSaving(false);
     draft.markSaved(content, saved);
     toast.success(`${title} saved.`);
   }
