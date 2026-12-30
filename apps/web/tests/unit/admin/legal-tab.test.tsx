@@ -77,6 +77,7 @@ function renderTab() {
 async function saveAndConflict(
   reload: { data: unknown; error: unknown },
   loaded = [page("<p>v1</p>", "2026-05-02T01:00:00Z")],
+  written = "<p>mine</p>",
 ) {
   rpc.mockResolvedValue({ data: loaded, error: null });
   upsert.mockImplementation(async () => {
@@ -84,7 +85,7 @@ async function saveAndConflict(
     return { data: null, error: { code: "conflict", message: "Changed." } };
   });
   renderTab();
-  fireEvent.change(await screen.findByLabelText("Text"), { target: { value: "<p>mine</p>" } });
+  fireEvent.change(await screen.findByLabelText("Text"), { target: { value: written } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
 }
 
@@ -262,4 +263,27 @@ it("still says why a save failed when it ends while the other page is open", asy
   await mineIsShown();
   expect(screen.getByRole("alert")).toHaveTextContent(ERROR_TEXT.legal_page_empty);
   expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+});
+
+it("asks about a conflict once, also after a visit to the other page", async () => {
+  await saveAndConflict({ data: [page("<p>theirs</p>", "2026-05-02T02:00:00Z")], error: null });
+  fireEvent.click(await screen.findByRole("button", { name: "Keep editing" }));
+
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Privacy policy" }));
+  await waitFor(() => expect(screen.getByLabelText("Text")).toHaveValue(""));
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Terms of service" }));
+
+  await mineIsShown();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+it("says that another admin saved first when the page is saved without edits", async () => {
+  await saveAndConflict(
+    { data: [page("<p>theirs</p>", "2026-05-02T02:00:00Z")], error: null },
+    undefined,
+    "<p>v1</p>",
+  );
+  expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+    "Another admin edited this page",
+  );
 });

@@ -1,7 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { Editor } from "@tiptap/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient } from "@tanstack/react-query";
 import { AppError } from "@repo/db/errors";
 
 const { callFunction, rpc } = vi.hoisted(() => ({ callFunction: vi.fn(), rpc: vi.fn() }));
@@ -11,9 +10,8 @@ vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-import { EmailEditor } from "@/components/admin/emails/email-editor";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { brand } from "@/lib/brand";
+import { openEmailEditor, type } from "@/tests/utils/email-editor";
 import { stubEditorLayout } from "@/tests/utils/stub-editor-layout";
 
 const ORIGINAL_SUBJECT = "Reset your password";
@@ -119,11 +117,6 @@ const previewed = () => {
 };
 const readsOf = (name: string) => rpc.mock.calls.filter(([read]) => read === name);
 
-function writeSubject(value: string) {
-  const { view } = (subject() as HTMLElement & { editor: Editor }).editor;
-  act(() => view.dispatch(view.state.tr.insertText(value, 0, view.state.doc.content.size)));
-}
-
 function refuseSavesOfAnOlderVersion() {
   const answer = callFunction.getMockImplementation()!;
   callFunction.mockImplementation(async (name, body) => {
@@ -134,16 +127,7 @@ function refuseSavesOfAnOlderVersion() {
   });
 }
 
-async function openEditor() {
-  render(
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <EmailEditor emailKey="reset_password" />
-      </TooltipProvider>
-    </QueryClientProvider>,
-  );
-  await screen.findByRole("textbox", { name: "Text of the button" }, { timeout: 10_000 });
-}
+const openEditor = () => openEmailEditor("reset_password", { queryClient });
 
 async function openHistory() {
   await openEditor();
@@ -305,7 +289,7 @@ describe("restoring a version of an email", () => {
 
   it("asks before it replaces unsaved changes, and goes back to the version on Cancel", async () => {
     await openEditor();
-    writeSubject("Mine");
+    type("Subject", "Mine");
     fireEvent.click(historyButton());
     await pick(/Dec 11/);
     await restore();
@@ -327,7 +311,7 @@ describe("restoring a version of an email", () => {
   it("goes back to the page of the version on Cancel, and to the first page when it opens again", async () => {
     pageSize = 2;
     await openEditor();
-    writeSubject("Mine");
+    type("Subject", "Mine");
     fireEvent.click(historyButton());
     await row(/Dec 13/);
     fireEvent.click(screen.getByRole("button", { name: "Older" }));
@@ -345,7 +329,7 @@ describe("restoring a version of an email", () => {
 
   it("goes back to the version it opened with on Cancel, although another admin saved", async () => {
     await openEditor();
-    writeSubject("Mine");
+    type("Subject", "Mine");
     fireEvent.click(historyButton());
     await restore();
     const question = await screen.findByRole("alertdialog");
@@ -358,7 +342,7 @@ describe("restoring a version of an email", () => {
 
   it("keeps the chosen text over a newer version, also when it is the text it started from", async () => {
     await openEditor();
-    writeSubject("Mine");
+    type("Subject", "Mine");
     versions = [{ version: 4, subject: "Fourth", by: "Ana Lopez" }, ...versions];
     await act(() => queryClient.invalidateQueries());
     fireEvent.click(historyButton());
@@ -380,7 +364,7 @@ describe("restoring a version of an email", () => {
       body.action === "save" ? saving.promise : answer(name, body),
     );
     await openEditor();
-    writeSubject("Mine");
+    type("Subject", "Mine");
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     fireEvent.click(historyButton());
     await pick(/Dec 11/);
@@ -393,7 +377,7 @@ describe("restoring a version of an email", () => {
 
   it("can be saved after a conflict: load the latest, then restore", async () => {
     await openEditor();
-    writeSubject("Mine");
+    type("Subject", "Mine");
     versions = [{ version: 4, subject: "Fourth", by: "Ana Lopez" }, ...versions];
     refuseSavesOfAnOlderVersion();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -431,7 +415,7 @@ describe("restoring a version of an email", () => {
     await restore();
     await waitFor(() => expect(subject()).toHaveTextContent("For {{first_name}}"));
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
-    writeSubject("For you");
+    type("Subject", "For you");
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
   });
 });

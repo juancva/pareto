@@ -1,7 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { Editor } from "@tiptap/react";
 
 const { callFunction, rpc } = vi.hoisted(() => ({ callFunction: vi.fn(), rpc: vi.fn() }));
 vi.mock("@repo/db/call-function", () => ({ callFunction }));
@@ -12,6 +11,7 @@ vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.
 import { EmailEditor } from "@/components/admin/emails/email-editor";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { EmailKey } from "@/lib/emails/email-templates";
+import { type } from "@/tests/utils/email-editor";
 import { stubEditorLayout } from "@/tests/utils/stub-editor-layout";
 
 const HTML = "<p>The rendered email</p>";
@@ -44,11 +44,6 @@ async function openEditor() {
   return { show: (key: EmailKey) => rerender(page(key)) };
 }
 
-function writeSubject(text: string) {
-  const { view } = (subject() as HTMLElement & { editor: Editor }).editor;
-  act(() => view.dispatch(view.state.tr.insertText(text, 0, view.state.doc.content.size)));
-}
-
 describe("the frame of the preview", () => {
   it("refreshes the preview in the same frame", async () => {
     await openEditor();
@@ -56,7 +51,7 @@ describe("the frame of the preview", () => {
     fireEvent.load(frame);
 
     html = '<body style="color: red"><p>The next email</p></body>';
-    writeSubject("Mine");
+    type("Subject", "Mine");
     await waitFor(() => expect(frame.contentDocument?.body.textContent).toBe("The next email"));
     expect(frame.contentDocument?.body.style.color).toBe("red");
     expect(screen.getByTitle("Preview of the email")).toBe(frame);
@@ -74,9 +69,9 @@ describe("the frame of the preview", () => {
       content.subject === "Older" ? older.promise : Promise.resolve(previewOf(content.subject)),
     );
     const asked = () => callFunction.mock.calls.map(([, body]) => body.content.subject);
-    writeSubject("Older");
+    type("Subject", "Older");
     await waitFor(() => expect(asked()).toContain("Older"));
-    writeSubject("Newer");
+    type("Subject", "Newer");
     await waitFor(() => expect(frame.contentDocument?.body.textContent).toBe("Newer"));
     await act(async () => end(older));
     expect(frame.contentDocument?.body.textContent).toBe("Newer");
@@ -101,7 +96,7 @@ describe("the changes that an admin discards", () => {
     await openEditor();
     const original = subject().textContent!;
     const discard = () => fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
-    writeSubject("Mine");
+    type("Subject", "Mine");
     discard();
     const question = await screen.findByRole("alertdialog", { name: "Discard your changes?" });
     fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
@@ -134,7 +129,7 @@ describe("the changes that an admin discards", () => {
     it("offers no discard of the text that is being saved", async () => {
       const saving = holdTheSave();
       await openEditor();
-      writeSubject("Mine");
+      type("Subject", "Mine");
       expect(discardLink()).toBeEnabled();
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
       await screen.findByRole("button", { name: "Saving..." });
@@ -147,7 +142,7 @@ describe("the changes that an admin discards", () => {
       const saving = holdTheSave();
       await openEditor();
       const original = subject().textContent!;
-      writeSubject("Mine");
+      type("Subject", "Mine");
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
       await screen.findByRole("button", { name: "Saving..." });
       await act(async () => saving.reject(new Error("down")));
@@ -161,13 +156,13 @@ describe("the changes that an admin discards", () => {
     it("takes away the question before leaving once the changes are saved", async () => {
       const saving = holdTheSave();
       await openEditor();
-      writeSubject("Mine");
+      type("Subject", "Mine");
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
       fireEvent.click(screen.getByRole("link", { name: "Welcome" }));
       expect(await screen.findByRole("alertdialog")).toBeVisible();
       await finishTheSave(saving);
       expect(screen.queryByRole("alertdialog")).toBeNull();
-      writeSubject("Mine again");
+      type("Subject", "Mine again");
       expect(screen.queryByRole("alertdialog")).toBeNull();
     });
   });
@@ -199,7 +194,7 @@ describe("the emails in a sheet, below the width of the sidebar", () => {
 
   it("asks over unsaved changes in place of the sheet: Cancel returns to the link, Leave goes", async () => {
     await openEditor();
-    writeSubject("Mine");
+    type("Subject", "Mine");
     const welcome = () =>
       within(screen.getByRole("dialog", { name: "Emails" })).getByRole("link", { name: "Welcome" });
     await openSheet();

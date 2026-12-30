@@ -92,6 +92,7 @@ export function LegalPageEditor({ slug, initialContent, updatedAt }: LegalPageEd
       <ConflictDialog
         title="Another admin edited this page"
         {...conflict}
+        onOpenChange={draft.forgetError}
         onLoadLatest={draft.loadLatest}
       />
     </>

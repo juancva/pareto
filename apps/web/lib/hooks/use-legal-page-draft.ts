@@ -29,7 +29,7 @@ export function useLegalPageDraft(
   const draftFrom = (current: LegalDraft | undefined): LegalDraft =>
     current && (isOutstanding(current) || timeOf(current.updatedAt) >= timeOf(updatedAt))
       ? current
-      : published;
+      : { ...published, error: current?.error ?? null };
 
   const draft = draftFrom(kept);
 
@@ -83,5 +83,6 @@ export function useLegalPageDraft(
     loadLatest: () => setKept(() => published),
     save,
     error: draft.error,
+    forgetError: () => updateDraft(() => ({ error: null })),
   };
 }
