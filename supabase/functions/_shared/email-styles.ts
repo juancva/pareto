@@ -1,4 +1,4 @@
-const COLOR_BACKGROUND_PAGE = "#f6f9fc";
+const COLOR_BACKGROUND_PAGE = "#f5f5f4";
 const COLOR_BACKGROUND_CARD = "#ffffff";
 const COLOR_TEXT_PRIMARY = "#1a1a1a";
 const COLOR_TEXT_BODY = "#4a4a4a";
@@ -18,7 +18,7 @@ export const styles = {
     backgroundColor: COLOR_BACKGROUND_PAGE,
     fontFamily: FONT_FAMILY,
     margin: "0",
-    padding: "0",
+    padding: "24px 0",
   },
 
   container: {
