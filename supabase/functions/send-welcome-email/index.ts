@@ -1,14 +1,8 @@
-import { render } from "npm:@react-email/components@1.0.10";
-import React from "npm:react@19.3.1";
-import "npm:react-dom@19.3.1";
-
 import { buildFrom } from "../_shared/build-from.ts";
 import { brand } from "../_shared/brand.ts";
-import { emailBrand } from "../_shared/email-brand.ts";
+import { composeEmail } from "../_shared/emails/compose.ts";
 import { sendViaTransport } from "../_shared/send-email-transport.ts";
 import { userEndpoint, type UserCall } from "../_shared/user-endpoint.ts";
-
-import WelcomeEmail, { welcomeSubject } from "./welcome.tsx";
 
 const SOURCE = "send-welcome-email";
 
@@ -27,16 +21,13 @@ async function isUnwanted({ userId, admin, trackError }: UserCall): Promise<bool
   return alreadySent.data === true || enabled.data === false;
 }
 
-async function sendWelcome(userId: string, to: string) {
-  const element = React.createElement(WelcomeEmail, {
-    ...emailBrand(),
-    dashboardUrl: Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? "",
-  });
+async function sendWelcome({ userId, admin, trackError }: UserCall, to: string) {
+  const { subject, html, text } = await composeEmail("welcome", {}, { admin, trackError });
   return await sendViaTransport({
     to,
-    subject: welcomeSubject(brand.appName),
-    html: await render(element),
-    text: await render(element, { plainText: true }),
+    subject,
+    html,
+    text,
     from: buildFrom(brand.appName, Deno.env.get("RESEND_FROM_EMAIL") ?? ""),
     template: "welcome",
     userId,
@@ -51,7 +42,7 @@ async function welcome(call: UserCall): Promise<Response> {
   }
   if (await isUnwanted(call)) return ok({ sent: false });
 
-  const { data, error } = await sendWelcome(userId, confirmedEmail);
+  const { data, error } = await sendWelcome(call, confirmedEmail);
   if (error) {
     trackError("the welcome email was not sent", { user_id: userId, code: error.code });
     return fail("send_failed", error.message, 502);

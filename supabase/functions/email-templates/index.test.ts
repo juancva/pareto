@@ -10,7 +10,7 @@ import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
 import { brand } from "../_shared/brand.ts";
 import { captureConsole } from "../_shared/capture-console.ts";
-import { EMAIL_CATALOG } from "../_shared/emails/catalog.ts";
+import { EMAIL_CATALOG, isEmailKey } from "../_shared/emails/catalog.ts";
 import { composeEmail } from "../_shared/emails/compose.ts";
 import {
   type CapturedRequest,
@@ -71,7 +71,8 @@ async function call(body: unknown, routes: FetchRoutes = {}) {
   return { userId, status: response.status, data, error, saves };
 }
 
-const preview = (content: unknown) => call({ action: "preview", key: "reset_password", content });
+const preview = (content: unknown, key = "reset_password") =>
+  call({ action: "preview", key, content });
 
 const save = (content: unknown, changes: Record<string, unknown> = {}, routes?: FetchRoutes) =>
   call(
@@ -88,7 +89,8 @@ async function send(content: unknown, secret: string) {
         throw new Error(message);
       };
       email = await composeEmail(
-        { key: "reset_password", secret },
+        "reset_password",
+        { secret },
         { admin: createServiceClient(), trackError },
       );
     },
@@ -156,6 +158,79 @@ for (const [what, [content, field, message]] of Object.entries(refused)) {
     assertEquals([saved.status, saved.error.code, saved.saves], [422, "22023", []]);
   });
 }
+
+for (const key of Object.keys(EMAIL_CATALOG).filter(isEmailKey)) {
+  const { original } = EMAIL_CATALOG[key];
+
+  Deno.test(`the original of ${key} previews filled, and is stored without content`, async () => {
+    const { data } = await preview(original, key);
+    assertEquals(data.problems, undefined);
+    assertStringIncludes(data.html, brand.appName);
+    assertEquals(/\{\{|\}\}/.test(data.html), false);
+    const { status, saves } = await save(original, { key });
+    assertEquals([status, saves[0].p_content], [200, null]);
+  });
+}
+
+const CODE = { type: "emailCode" };
+const HOME = "{{app_url}}/";
+const own = (button_label: string | null, button_url: string | null, blocks = [BUTTON]) => ({
+  ...written(...blocks),
+  button_label,
+  button_url,
+});
+
+const refusedElsewhere: Record<string, [key: string, content: unknown, message: string]> = {
+  "a sign-up email without its code": ["confirm_email", written(paragraph("Hi")), "needs its code"],
+  "a verification without its code": ["verification_code", written(), "needs its code"],
+  "two codes": ["confirm_email", written(CODE, CODE), "only one code"],
+  "a button in a code email": ["confirm_email", written(CODE, BUTTON), "no button"],
+  "a button in a notice": ["password_changed", written(BUTTON), "no button"],
+  "the organization name in a subject": [
+    "organization_invitation",
+    { ...written(BUTTON), subject: "Join {{organization_name}}" },
+    "{{organization_name}} is written by people",
+  ],
+  "the address of the inviter in a subject": [
+    "organization_invitation",
+    { ...written(BUTTON), subject: "From {{inviter_email}}" },
+    "{{inviter_email}} is written by people",
+  ],
+  "the organization name in a link": [
+    "organization_invitation",
+    written(BUTTON, linkTo("https://example.com/{{organization_name}}")),
+    "Change the link",
+  ],
+  "a variable of another email": [
+    "welcome",
+    { ...own("Go", HOME), subject: "{{new_email}}" },
+    "not a variable of this email",
+  ],
+  "a button of its own without an address": ["welcome", own("Go", null), "https://"],
+  "a button of its own without a label": ["welcome", own(null, HOME), "Write the text"],
+  "a button of its own to a script": ["welcome", own("Go", "javascript:alert(1)"), "https://"],
+  "a button of its own to a hidden site": [
+    "welcome",
+    own("Go", "https://good.com@evil.com"),
+    "https://",
+  ],
+  "two buttons of its own": ["welcome", own("Go", HOME, [BUTTON, BUTTON]), "only one button"],
+};
+for (const [what, [key, content, message]] of Object.entries(refusedElsewhere)) {
+  Deno.test(`${what} is refused in the preview and on save`, async () => {
+    const { data } = await preview(content, key);
+    const problems: { message: string }[] = data.problems;
+    assertStringIncludes(problems.map((problem) => problem.message).join(" "), message);
+    const saved = await save(content, { key });
+    assertEquals([saved.status, saved.saves], [422, []]);
+  });
+}
+
+Deno.test("a welcome without a button forgets the label and the address it had", async () => {
+  const { status, saves } = await save(own("Go", HOME, []), { key: "welcome" });
+  const { button_label, button_url } = saves[0].p_content;
+  assertEquals([status, button_label, button_url], [200, null, null]);
+});
 
 const links: Record<string, boolean> = {
   "https://example.com/guide?a=1#b": true,
@@ -287,3 +362,18 @@ for (const [what, changes] of Object.entries(malformed)) {
     assertEquals([status, saves], [400, []]);
   });
 }
+
+type SentBy<K extends Parameters<typeof composeEmail>[0]> = Parameters<typeof composeEmail<K>>[1];
+
+Deno.test("a sender that forgets a value of its email does not compile", () => {
+  const complete: SentBy<"organization_invitation"> = {
+    secret: "",
+    organization_name: "",
+    inviter_email: "",
+  };
+  // @ts-expect-error -- the organization name is missing
+  const withoutName: SentBy<"organization_invitation"> = { secret: "", inviter_email: "" };
+  // @ts-expect-error -- the code is missing
+  const withoutCode: SentBy<"confirm_email"> = {};
+  assertEquals([complete, withoutName, withoutCode].length, 3);
+});

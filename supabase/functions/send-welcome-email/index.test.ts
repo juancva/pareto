@@ -17,12 +17,14 @@ import {
   type FetchRoutes,
   withStubbedFetch,
 } from "../_shared/stub-fetch.ts";
+import { UNUSABLE_TEXTS, whileTheFirstRenderFails } from "../_shared/unusable-text.ts";
 import { withAppName } from "../_shared/with-app-name.ts";
 
 const { handler } = await import("./index.ts");
 
 const EMAIL = "sarah@example.test";
 const CONFIRMED_AT = "2026-01-01T00:00:00Z";
+const VERSIONS = "/rest/v1/email_template_versions";
 const USER_WRITTEN_NAME = "winner, claim your prize at evil.example";
 
 interface Call {
@@ -59,6 +61,7 @@ async function call({
       }),
     "/rest/v1/rpc/has_welcome_email": () => Response.json(false),
     "/rest/v1/rpc/get_notification_flag": () => Response.json(true),
+    [VERSIONS]: () => Response.json([]),
     "/rest/v1/rpc/log_e": () => new Response(null, { status: 204 }),
     "/emails": () => Response.json({ id: "email_1" }),
   };
@@ -119,6 +122,59 @@ Deno.test("an app named like a site sends its welcome, and the name is no link",
     requests.some(({ path }) => path.endsWith("/get_public_app_settings")),
     false,
   );
+});
+
+const editedWelcome = (blocks: unknown[], button_url: string | null) => ({
+  subject: "Good to see you",
+  body: { type: "doc", content: blocks },
+  button_label: button_url && "Read the guide",
+  button_url,
+});
+const sendEdited = (stored: unknown) =>
+  call({ routes: { [VERSIONS]: () => Response.json([stored]) } });
+
+Deno.test("the welcome has one button to the app, and no link printed below it", async () => {
+  const { emails } = await call();
+  assertEquals(emails[0].html.match(/<a href="https?:[^"]*"/g), [
+    '<a href="https://app.example.com/"',
+  ]);
+  assertEquals(emails[0].text.includes("copy and paste"), false);
+});
+
+for (const [saved, sent] of [
+  ["https://example.com/guide", "https://example.com/guide"],
+  ["{{app_url}}/login", "https://app.example.com/login"],
+] as const) {
+  Deno.test(`the button of an edited welcome opens ${saved}`, async () => {
+    const { emails } = await sendEdited(editedWelcome([{ type: "emailButton" }], saved));
+    assertEquals(emails[0].subject, "Good to see you");
+    assertStringIncludes(emails[0].html, `href="${sent}"`);
+    assertStringIncludes(emails[0].html, "Read the guide");
+  });
+}
+
+Deno.test("an edited welcome can have no button", async () => {
+  const { emails, logged } = await sendEdited(editedWelcome([{ type: "paragraph" }], null));
+  assertEquals(emails[0].subject, "Good to see you");
+  assertEquals(/<a href="https?:/.test(emails[0].html), false);
+  assertEquals(logged.includes("the original email went out"), false);
+});
+
+function assertOriginalWelcome({ status, emails, logged }: Awaited<ReturnType<typeof call>>) {
+  assertEquals([status, emails.length], [200, 1]);
+  assertEquals(emails[0].subject, "Welcome to Pareto");
+  assertStringIncludes(logged, "the original email went out");
+}
+
+for (const [what, answer] of Object.entries(UNUSABLE_TEXTS)) {
+  Deno.test(`${what} sends the original welcome once, and is reported`, async () => {
+    assertOriginalWelcome(await call({ routes: { [VERSIONS]: answer } }));
+  });
+}
+
+Deno.test("a render that fails sends the original welcome once, and is reported", async () => {
+  const stored = editedWelcome([{ type: "paragraph" }], null);
+  assertOriginalWelcome(await whileTheFirstRenderFails(() => sendEdited(stored)));
 });
 
 Deno.test("without a session it asks nothing of Auth, the database or Resend", async () => {

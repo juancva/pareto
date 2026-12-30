@@ -35,12 +35,14 @@ export async function withStubbedFetch(
     });
     const respond = Object.entries(routes).find(([prefix]) => path.startsWith(prefix))?.[1];
     if (!respond) return Response.json({ message: `no stub for ${path}` }, { status: 500 });
-    return Promise.race([respond(), whenAborted(request.signal)]);
+    return Promise.race([respond(), whenAborted(init?.signal ?? request.signal)]);
   };
 
+  const keepsTheTestAlive = setInterval(() => {}, 1000);
   try {
     await run(requests, backgroundWork);
   } finally {
+    clearInterval(keepsTheTestAlive);
     await backgroundWork();
     globalThis.fetch = originalFetch;
     Reflect.deleteProperty(globalThis, "EdgeRuntime");

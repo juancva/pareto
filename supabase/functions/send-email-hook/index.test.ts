@@ -21,7 +21,9 @@ import {
   type FetchRoutes,
   withStubbedFetch,
 } from "../_shared/stub-fetch.ts";
+import { UNUSABLE_TEXTS, whileTheFirstRenderFails } from "../_shared/unusable-text.ts";
 import { withAppName } from "../_shared/with-app-name.ts";
+import { withoutLinks } from "../_shared/without-links.ts";
 
 const { handler } = await import("./index.ts");
 const answerTo = async (req: Request) => (await answerWithStubbedLogs(handler, req)).response;
@@ -230,6 +232,7 @@ Deno.test("after an email change the old address gets the notice, without a link
   await withStubbedFetch(
     {
       "/rest/v1/rpc/log_email": () => new Response(null, { status: 204 }),
+      "/rest/v1/email_template_versions": () => Response.json([]),
       "/emails": () => Response.json({ id: "email_1" }),
     },
     async (requests) => {
@@ -242,7 +245,10 @@ Deno.test("after an email change the old address gets the notice, without a link
         emails.map(({ to }) => to),
         [["old@example.test"]],
       );
-      assertStringIncludes(emails[0].html, "new@example.test");
+      for (const part of [emails[0].html, emails[0].text]) {
+        assertStringIncludes(part, withoutLinks("new@example.test"));
+        assertEquals(part.includes("new@example.test"), false, "it cannot become a link");
+      }
       assertEquals(emails[0].html.includes("token_hash"), false);
     },
   );
@@ -281,7 +287,7 @@ Deno.test("a secure email change writes to both addresses, each with its own lin
     assertStringIncludes(html, "Someone asked to change the email");
     assertStringIncludes(html, "Approve it only if you asked for this change");
     assertEquals(html.includes("You requested"), false);
-    assertStringIncludes(html, "new@example.test");
+    assertStringIncludes(html, withoutLinks("new@example.test"));
   }
 });
 
@@ -440,6 +446,51 @@ for (const [what, payload] of Object.entries(everyEmail)) {
   });
 }
 
+const freshly = ({ user, email_data }: ReturnType<typeof codeEmail>) => ({
+  user: { ...user, email: `${crypto.randomUUID()}@example.test` },
+  email_data: { ...email_data, token_hash: `fallback-${crypto.randomUUID()}` },
+});
+
+const BLOCKS_THAT_IT_NEEDS: Record<string, unknown[]> = {
+  signup: [{ type: "emailCode" }],
+  reauthentication: [{ type: "emailCode" }],
+  "password change": [],
+  "email changed": [],
+};
+
+for (const [what, payload] of Object.entries(everyEmail)) {
+  const originalSubject = async () => (await deliver(freshly(payload))).emails[0].subject;
+
+  for (const [failure, answer] of Object.entries(UNUSABLE_TEXTS)) {
+    Deno.test(`${failure} sends the original ${what} email once, and is reported`, async () => {
+      const subject = await originalSubject();
+      const sent = await deliver(freshly(payload), { "/rest/v1/email_template_versions": answer });
+      assertEquals([sent.status, sent.emails.length, sent.errors.length], [200, 1, 1]);
+      assertEquals(sent.emails[0].subject, subject);
+      assertEquals(sent.codeRequests.length, what === "signup" ? 1 : 0);
+    });
+  }
+
+  Deno.test(`a render that fails sends the original ${what} email once`, async () => {
+    const subject = await originalSubject();
+    const blocks = BLOCKS_THAT_IT_NEEDS[what] ?? [{ type: "emailButton" }];
+    const stored = {
+      subject: "Edited",
+      body: { type: "doc", content: [{ type: "paragraph" }, ...blocks] },
+      button_label: "Open",
+      button_url: null,
+    };
+    const routes = { "/rest/v1/email_template_versions": () => Response.json([stored]) };
+    const usable = await deliver(freshly(payload), routes);
+    assertEquals([usable.emails[0].subject, usable.errors], ["Edited", []]);
+
+    const sent = await whileTheFirstRenderFails(() => deliver(freshly(payload), routes));
+    assertEquals([sent.status, sent.emails.length, sent.errors.length], [200, 1, 1]);
+    assertEquals(sent.emails[0].subject, subject);
+    assertEquals(sent.codeRequests.length, what === "signup" ? 1 : 0);
+  });
+}
+
 const paragraph = (text: string, marks?: unknown[]) => ({
   type: "paragraph",
   content: [{ type: "text", text, marks }],
@@ -494,18 +545,17 @@ Deno.test("a version without content sends the original, and reports nothing", a
   assertStringIncludes(html, "Hi there");
 });
 
-const unusable: Record<string, () => Response | Promise<Response>> = {
-  "a read that never answers": () => new Promise<Response>(() => {}),
-  "a read that fails": () => Response.json({ message: "down" }, { status: 400 }),
-  "a text with a variable that no longer exists": () =>
-    Response.json([edited(paragraph("For {{old_name}}"), { type: "emailButton" })]),
-  "a text without its button": () => Response.json([edited(paragraph("No way in"))]),
-  "a text with a link that is not allowed": () =>
-    Response.json([edited(linkTo("https://good.com@evil.com"), { type: "emailButton" })]),
+const refusedTexts: Record<string, unknown[]> = {
+  "a variable that no longer exists": [paragraph("For {{old_name}}"), { type: "emailButton" }],
+  "no button": [paragraph("No way in")],
+  "a link that is not allowed": [linkTo("https://good.com@evil.com"), { type: "emailButton" }],
 };
-for (const [what, answer] of Object.entries(unusable)) {
-  Deno.test(`${what} sends the original once, with its link, and is reported`, async () => {
-    const { subject, html, errors } = await resetEmail(answer, `th-${what.replaceAll(" ", "-")}`);
+for (const [what, blocks] of Object.entries(refusedTexts)) {
+  Deno.test(`a text with ${what} sends the original once, with its link`, async () => {
+    const { subject, html, errors } = await resetEmail(
+      () => Response.json([edited(...blocks)]),
+      `th-${what.replaceAll(" ", "-")}`,
+    );
     assertEquals(subject, "Reset your password");
     assertStringIncludes(html, "Hi there");
     assertEquals(
@@ -515,19 +565,16 @@ for (const [what, answer] of Object.entries(unusable)) {
   });
 }
 
-Deno.test(
-  "a render that throws sends the original once, with its link, and is reported",
-  async () => {
-    Deno.env.set("NEXT_PUBLIC_SITE_URL", "https://good.com@evil.com");
-    try {
-      const stored = edited({ type: "emailButton" }, linkTo("{{app_url}}/help"));
-      const { subject, errors } = await resetEmail(() => Response.json([stored]), "th-throws");
-      assertEquals([subject, errors.length], ["Reset your password", 1]);
-    } finally {
-      Deno.env.set("NEXT_PUBLIC_SITE_URL", "http://x");
-    }
-  },
-);
+Deno.test("a link that is unsafe once it is filled sends the original, with its link", async () => {
+  Deno.env.set("NEXT_PUBLIC_SITE_URL", "https://good.com@evil.com");
+  try {
+    const stored = edited({ type: "emailButton" }, linkTo("{{app_url}}/help"));
+    const { subject, errors } = await resetEmail(() => Response.json([stored]), "th-throws");
+    assertEquals([subject, errors.length], ["Reset your password", 1]);
+  } finally {
+    Deno.env.set("NEXT_PUBLIC_SITE_URL", "http://x");
+  }
+});
 
 Deno.test("an email that the provider refuses is not sent again with the original", async () => {
   const stored = edited({ type: "emailButton" });
@@ -581,6 +628,15 @@ Deno.test("a password change is told even when the login cannot be read", async 
   );
   assertEquals(emails.length, 1);
   assertEquals(errors.length, 1);
+});
+
+Deno.test("a password change is told when the check of the login never answers", async () => {
+  const startedAt = Date.now();
+  const { emails, errors } = await deliver(passwordChanged("slow@example.test"), {
+    "/rest/v1/rpc/is_awaiting_first_password": () => new Promise<Response>(() => {}),
+  });
+  assertEquals([emails.length, errors.length], [1, 1]);
+  assertEquals(Date.now() - startedAt < 3000, true);
 });
 
 for (const action of ["phone_changed_notification", "mfa_factor_enrolled_notification"]) {

@@ -4,11 +4,12 @@ import {
   type EmailContent,
   type EmailKey,
   type EmailTemplate,
+  isWrittenByPeople,
 } from "./catalog.ts";
 import { isRecord } from "../is-record.ts";
 import { everyNode, normalizeDocument } from "./internal/document.ts";
 import { isAllowedLink } from "./internal/links.ts";
-import { valuesOf } from "./internal/values.ts";
+import { valuesOfSubject } from "./internal/values.ts";
 import { fillVariables, unknownVariables } from "./internal/variables.ts";
 
 export interface EmailProblem {
@@ -45,6 +46,9 @@ const BLOCKS_OF_ACTION = {
   own: { emailButton: "optional", emailCode: "none" },
   none: { emailButton: "none", emailCode: "none" },
 } as const satisfies Record<EmailAction, Record<string, "one" | "optional" | "none">>;
+
+const hasButton = ({ content }: EmailContent["body"]) =>
+  everyNode(content).some(({ type }) => type === "emailButton");
 
 const BLOCK_NAMES = { emailButton: "button", emailCode: "code" } as const;
 
@@ -86,15 +90,30 @@ function checkBody(template: EmailTemplate, content: EmailContent, refuse: Refus
   checkBlocks(template, content, refuse);
 }
 
+function checkSubject(template: EmailTemplate, { subject }: EmailContent, refuse: Refuse): void {
+  if (!subject) refuse("subject", "Write a subject.");
+  checkText("subject", subject, template, refuse);
+  for (const name of template.variables.filter(isWrittenByPeople)) {
+    if (!subject.includes(`{{${name}}}`)) continue;
+    refuse("subject", `{{${name}}} is written by people. Use it in the text, not in the subject.`);
+  }
+}
+
 function checkButton(template: EmailTemplate, content: EmailContent, refuse: Refuse): void {
+  if (!hasButton(content.body)) return;
   const label = content.button_label ?? "";
-  const hasButton = everyNode(content.body.content).some(({ type }) => type === "emailButton");
-  if (hasButton && !label) refuse("button_label", "Write the text of the button.");
+  if (!label) refuse("button_label", "Write the text of the button.");
   if (label.length > MAX_LABEL_LENGTH) {
     refuse("button_label", `Use ${MAX_LABEL_LENGTH} characters or fewer.`);
   }
   checkText("button_label", label, template, refuse);
-  if (content.button_url) refuse("button_url", "The app writes the address of this button.");
+  const address = content.button_url ?? "";
+  if (template.action !== "own") {
+    if (address) refuse("button_url", "The app writes the address of this button.");
+    return;
+  }
+  const problem = linkProblem(address);
+  if (problem) refuse("button_url", problem);
 }
 
 export function validateEmail(key: EmailKey, written: unknown): EmailCheck {
@@ -102,15 +121,16 @@ export function validateEmail(key: EmailKey, written: unknown): EmailCheck {
   const problems: EmailProblem[] = [];
   const refuse: Refuse = (field, message) => void problems.push({ field, message });
   const fields = isRecord(written) ? written : {};
+  const body = normalizeDocument(fields.body, (message) => refuse("body", message));
+  const button = hasButton(body) ? fields : {};
   const content: EmailContent = {
     subject: textOrEmpty(fields.subject),
-    body: normalizeDocument(fields.body, (message) => refuse("body", message)),
-    button_label: textOrEmpty(fields.button_label) || null,
-    button_url: textOrEmpty(fields.button_url) || null,
+    body,
+    button_label: textOrEmpty(button.button_label) || null,
+    button_url: textOrEmpty(button.button_url) || null,
   };
 
-  if (!content.subject) refuse("subject", "Write a subject.");
-  checkText("subject", content.subject, template, refuse);
+  checkSubject(template, content, refuse);
   checkBody(template, content, refuse);
   checkButton(template, content, refuse);
   return problems.length > 0 ? { ok: false, problems } : { ok: true, content };
@@ -127,7 +147,7 @@ export function validateEmailToSave(
   if (original.ok && JSON.stringify(check.content) === JSON.stringify(original.content)) {
     return { ok: true, content: null };
   }
-  const subject = fillVariables(check.content.subject, valuesOf(template, SAMPLE_APP_URL));
+  const subject = fillVariables(check.content.subject, valuesOfSubject(template, SAMPLE_APP_URL));
   if (subject.length > MAX_SUBJECT_LENGTH) {
     const message = `Use ${MAX_SUBJECT_LENGTH} characters or fewer. It has ${subject.length} once its variables are filled.`;
     return { ok: false, problems: [{ field: "subject", message }] };

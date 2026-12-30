@@ -5,12 +5,10 @@ import "npm:react-dom@19.3.1";
 import { emailBrand } from "../../email-brand.ts";
 import { EmailLayout } from "../../email-layout.tsx";
 import { styles } from "../../email-styles.ts";
-import { LinkFooter } from "../../link-footer.tsx";
-import { withoutLinks } from "../../without-links.ts";
 import type { EmailContent, EmailTemplate } from "../catalog.ts";
 import type { EmailBlock, EmailInline, EmailMark } from "./document.ts";
 import { fillLink } from "./links.ts";
-import { valuesOf } from "./values.ts";
+import { type EmailFilling, valuesOfSubject, valuesOfText } from "./values.ts";
 import { fillVariables } from "./variables.ts";
 
 export interface RenderedEmail {
@@ -22,11 +20,12 @@ export interface RenderedEmail {
 interface Filling {
   appUrl: string;
   secret: string;
-  label: string;
+  button: { label: string; href: string };
   fill: (text: string) => string;
 }
 
 const NON_BREAKING_SPACE = "\u00a0";
+const ONLY_VISIBLE_SPACES = " \t\r\n\f";
 
 const TAG_OF_MARK = { bold: "strong", italic: "em", underline: "u" } as const;
 
@@ -80,8 +79,8 @@ function renderBlock(block: EmailBlock, filling: Filling) {
       );
     case "emailButton":
       return (
-        <Button href={filling.secret} style={styles.button}>
-          {filling.fill(filling.label)}
+        <Button href={filling.button.href} style={styles.button}>
+          {filling.fill(filling.button.label)}
         </Button>
       );
     case "emailCode":
@@ -102,34 +101,36 @@ function renderBlocks(blocks: EmailBlock[], filling: Filling): React.ReactNode {
 export async function renderEmail(
   template: EmailTemplate,
   content: EmailContent,
-  secret: string,
+  values: EmailFilling,
 ): Promise<RenderedEmail> {
-  const brand = emailBrand();
-  const values = valuesOf(template, Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? "");
-  const fill = (text: string) =>
-    fillVariables(text, { ...values, app_name: withoutLinks(values.app_name) });
+  const siteUrl = Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? "";
+  const ofSubject = valuesOfSubject(template, siteUrl);
+  const ofText = valuesOfText(template, siteUrl, values);
+  const fill = (text: string) => fillVariables(text, ofText);
+  const { secret = "" } = values;
+  const appUrl = ofSubject.app_url;
+  const href = content.button_url ? fillLink(content.button_url, appUrl) : secret;
   const email = (
     <EmailLayout
-      {...brand}
+      {...emailBrand()}
       title={fill(content.subject)}
       preview={fill(template.preheader)}
-      footer={
-        template.action === "link" ? (
-          <LinkFooter actionUrl={secret} supportEmail={brand.supportEmail} />
-        ) : undefined
-      }
+      privateLink={template.action === "link" ? secret : undefined}
     >
       {renderBlocks(content.body.content, {
-        appUrl: values.app_url,
+        appUrl,
         secret,
-        label: content.button_label ?? "",
+        button: { label: content.button_label ?? "", href },
         fill,
       })}
     </EmailLayout>
   );
   return {
-    subject: fillVariables(content.subject, values).replace(/\p{Cc}+/gu, " "),
+    subject: fillVariables(content.subject, ofSubject).replace(/\p{Cc}+/gu, " "),
     html: await render(email),
-    text: await render(email, { plainText: true }),
+    text: await render(email, {
+      plainText: true,
+      htmlToTextOptions: { whitespaceCharacters: ONLY_VISIBLE_SPACES },
+    }),
   };
 }

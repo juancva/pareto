@@ -44,3 +44,35 @@ Deno.test("the footer names the postal address, and leaves an empty one out", as
   assertStringIncludes(await textOfEmailWith("123 Main St"), `${brand.appName}, 123 Main St.`);
   assertStringIncludes(await textOfEmailWith(""), `${brand.appName}. Need help?`);
 });
+
+function luminance(hex: string): number {
+  const [red = 0, green = 0, blue = 0] = [1, 3, 5]
+    .map((at) => Number.parseInt(hex.slice(at, at + 2), 16) / 255)
+    .map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+function contrast(one: string, other: string): number {
+  const [lighter = 0, darker = 0] = [luminance(one), luminance(other)].sort((a, b) => b - a);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+Deno.test("the footer can be read on the background it lies on", async () => {
+  assertEquals(contrast("#000000", "#ffffff"), 21);
+  for (const privateLink of [undefined, "https://app.example.com/confirm?token_hash=abc"]) {
+    const html = await render(
+      React.createElement(EmailLayout, {
+        ...brandOnSite("https://app.example.com"),
+        title: "Title",
+        preview: "Preview",
+        privateLink,
+      }),
+    );
+    const card = html.slice(html.lastIndexOf("background-color:"));
+    const background = card.match(/#[0-9a-f]{6}/)?.[0] ?? "";
+    const footer = html.slice(html.lastIndexOf("<hr"));
+    const colors = [...footer.matchAll(/[";]color:(#[0-9a-f]{6})/g)].map(([, color = ""]) => color);
+    assertEquals(colors.length, privateLink ? 3 : 2);
+    for (const color of colors) assertEquals(contrast(color, background) >= 4.5, true, color);
+  }
+});
