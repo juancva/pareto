@@ -174,7 +174,7 @@ it("keeps the switch and the open question when a refresh fails", async () => {
   await screen.findByRole("alertdialog");
   rpc.mockResolvedValue({ data: null, error: { code: "", message: "Failed to fetch" } });
   await act(() => client.invalidateQueries());
-  expect(await screen.findByText(/^Could not refresh the sign-in methods/)).toBeInTheDocument();
+  expect(await screen.findByText(/^Could not refresh the login methods/)).toBeInTheDocument();
   expect(screen.getByRole("switch", { hidden: true })).toBeChecked();
   expect(screen.getByRole("alertdialog")).toBeInTheDocument();
 });

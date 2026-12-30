@@ -140,7 +140,7 @@ Deno.test(
 
 Deno.test("an organization name cannot carry a link or enter the subject", async () => {
   const { emails } = await call();
-  assertEquals(emails[0].subject, `You have an invitation on ${brand.appName}`);
+  assertEquals(emails[0].subject, `You're invited to an organization on ${brand.appName}`);
   assertStringIncludes(emails[0].html, "Acme");
   assertEquals(JSON.stringify(emails).includes("evil.example"), false);
   assertEquals(JSON.stringify(emails).includes("https://evil"), false);
@@ -149,7 +149,7 @@ Deno.test("an organization name cannot carry a link or enter the subject", async
 Deno.test("an app named like a site sends its invitation, and the name is no link", async () => {
   const { status, emails, requests } = await withAppName("example.app", () => call());
   assertEquals(status, 200);
-  assertEquals(emails[0].subject, "You have an invitation on example.app");
+  assertEquals(emails[0].subject, "You're invited to an organization on example.app");
   assertEquals(emails[0].from, '"example.app" <noreply@example.test>');
   assertEquals(/example\.app/.test(emails[0].html + emails[0].text), false);
   assertEquals(
@@ -192,7 +192,7 @@ Deno.test("an edited invitation goes out filled, and was read before the invitat
 
 function assertOriginalInvitation(sent: Awaited<ReturnType<typeof call>>) {
   assertEquals([sent.status, sent.emails.length], [200, 1]);
-  assertEquals(sent.emails[0].subject, `You have an invitation on ${brand.appName}`);
+  assertEquals(sent.emails[0].subject, `You're invited to an organization on ${brand.appName}`);
   assertStringIncludes(sent.emails[0].html, `/invitation?token=${CODE}`);
   assertEquals(sent.requests.filter(({ path }) => path === INVITE).length, 1);
   assertStringIncludes(sent.logged, "the original email was used");

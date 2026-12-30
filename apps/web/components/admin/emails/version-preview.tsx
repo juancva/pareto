@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import { type Device, DeviceFrame, widthOf } from "@/components/admin/emails/device-frame";
 import { ErrorState } from "@/components/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { EmailKey, EmailText } from "@/lib/emails/email-templates";
@@ -9,25 +10,31 @@ import { useEmailPreview } from "@/lib/hooks/use-email-preview";
 interface VersionPreviewProps {
   emailKey: EmailKey;
   text: EmailText | null;
+  device: Device;
   height: number | undefined;
-  onMeasure: (height: number) => void;
+  onMeasure: (width: number, height: number) => void;
 }
 
-export function VersionPreview({ emailKey, text, height, onMeasure }: VersionPreviewProps) {
+export function VersionPreview({
+  emailKey,
+  text,
+  device,
+  height = 560,
+  onMeasure,
+}: VersionPreviewProps) {
   const { html, problem } = useEmailPreview(emailKey, text);
   const frame = useRef<HTMLIFrameElement>(null);
 
   function measureTheEmail() {
     const { contentDocument, contentWindow } = frame.current ?? {};
     if (!contentDocument || !contentWindow) return;
-    const measure = () => onMeasure(contentDocument.body.offsetHeight);
-    contentWindow.addEventListener("resize", measure);
-    measure();
+    const { body } = contentDocument;
+    new ResizeObserver(() => onMeasure(contentWindow.innerWidth, body.offsetHeight)).observe(body);
   }
 
   if (problem) {
     return (
-      <div className="p-4" style={{ minHeight: height }}>
+      <div style={{ minHeight: height }}>
         <ErrorState
           title={problem.retry ? "Could not load the preview" : "Has an error"}
           description={problem.message}
@@ -38,22 +45,22 @@ export function VersionPreview({ emailKey, text, height, onMeasure }: VersionPre
   }
   if (!html) {
     return (
-      <div className="bg-background h-140 p-4" style={{ height }}>
+      <div className="mx-auto max-w-full" style={{ height, width: widthOf(device) }}>
         <Skeleton className="size-full" />
       </div>
     );
   }
   return (
-    <iframe
+    <DeviceFrame
       key={html}
       ref={frame}
+      device={device}
+      height={height}
       title="Preview of this version"
-      sandbox="allow-same-origin"
       tabIndex={-1}
       srcDoc={html}
       onLoad={measureTheEmail}
-      style={{ height }}
-      className="pointer-events-none block h-140 w-full"
+      className="pointer-events-none"
     />
   );
 }

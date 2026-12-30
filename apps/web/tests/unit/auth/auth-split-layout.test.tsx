@@ -21,7 +21,7 @@ it("names the logo links with the brand text that people see", () => {
 
 it.each([
   ["Error", <ErrorPage key="error" searchParams={Promise.resolve({})} />],
-  ["Sign out", <LogoutPage key="logout" />],
+  ["Log out", <LogoutPage key="logout" />],
 ])("frames the page %s", async (title, page) => {
   open(page);
   expect(await screen.findByRole("heading", { level: 1, name: title })).toBeInTheDocument();

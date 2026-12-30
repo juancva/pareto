@@ -1,7 +1,7 @@
 import type { MouseEvent } from "react";
 import Link from "next/link";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/react";
 import { AppError } from "@repo/db/errors";
@@ -178,6 +178,19 @@ describe("the editor of an email", () => {
     const frame = await screen.findByTitle("Preview of the email");
     expect(frame).toHaveAttribute("srcdoc", HTML);
     expect(frame).toHaveAttribute("sandbox", "allow-same-origin");
+  });
+
+  it("shows the email as wide as on a desktop, or on a phone when that is chosen", async () => {
+    await openEditor();
+    const frame = await screen.findByTitle("Preview of the email");
+    expect(frame).toHaveStyle({ width: "600px" });
+    expect(screen.getByRole("button", { name: "Desktop" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Mobile" }));
+    expect(frame).toHaveStyle({ width: "375px" });
+    expect(screen.getByRole("button", { name: "Desktop" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
   });
 
   it("names an unknown variable, asks for no preview of it and does not let it be saved", async () => {
@@ -548,7 +561,7 @@ describe("the button of an email", () => {
     const editor = await openEditor();
     act(() => void editor.chain().selectAll().deleteSelection().run());
     act(() => void editor.commands.undo());
-    expect(blocksOf(editor)).toEqual(["text", "text", "emailButton", "text"]);
+    expect(blocksOf(editor)).toEqual(["text", "emailButton", "text"]);
   });
 
   it("is one, also when it is pasted again", async () => {
@@ -563,16 +576,23 @@ describe("the button of an email", () => {
     const editor = await openEditor();
     const arrow = (name: string) => screen.getByRole("button", { name });
     fireEvent.click(arrow("Move the button down"));
-    expect(blocksOf(editor)).toEqual(["text", "text", "text", "emailButton"]);
+    expect(blocksOf(editor)).toEqual(["text", "text", "emailButton"]);
     await waitFor(() => expect(arrow("Move the button down")).toHaveFocus());
     expect(arrow("Move the button down")).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(arrow("Move the button down"));
-    for (let step = 0; step < 4; step += 1) {
+    for (let step = 0; step < 3; step += 1) {
       fireEvent.click(arrow("Move the button up"));
       await waitFor(() => expect(arrow("Move the button up")).toHaveFocus());
     }
-    expect(blocksOf(editor)).toEqual(["emailButton", "text", "text", "text"]);
+    expect(blocksOf(editor)).toEqual(["emailButton", "text", "text"]);
     expect(saveButton()).toBeEnabled();
+  });
+
+  it("can be moved right before the page closes", async () => {
+    await openEditor();
+    fireEvent.click(screen.getByRole("button", { name: "Move the button down" }));
+    cleanup();
+    await new Promise(requestAnimationFrame);
   });
 
   it("takes its text in place, and shows its link locked", async () => {
@@ -631,7 +651,7 @@ describe("the button that an admin adds", () => {
     const editor = await openEditor("welcome");
     expect(tool()).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(tool());
-    expect(blocksOf(editor)).toEqual(["text", "text", "text"]);
+    expect(blocksOf(editor)).toEqual(["text", "text"]);
     expect(tool()).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(saveButton());
     await waitFor(() => expect(callsTo("save")).toHaveLength(1));
@@ -645,8 +665,8 @@ describe("the button that an admin adds", () => {
     fireEvent.click(tool());
     act(() => void editor.commands.setTextSelection(1));
     fireEvent.click(tool());
-    expect(blocksOf(editor)).toEqual(["text", "emailButton", "text", "text"]);
-    expect(await label()).toHaveTextContent("Go to Dashboard");
+    expect(blocksOf(editor)).toEqual(["text", "emailButton", "text"]);
+    expect(await label()).toHaveTextContent("Go to dashboard");
 
     fireEvent.click(tool());
     fireEvent.click(saveButton());

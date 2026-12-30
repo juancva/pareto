@@ -9,7 +9,7 @@ import { type EmailInUse, emailTemplate, type EmailTemplate } from "@/lib/emails
 import { parseBooleanSetting } from "@/lib/settings/flags";
 
 const STATE = "text-muted-foreground text-xs";
-const REQUIRED = "This email is required. It cannot be turned off.";
+const REQUIRED = "Email required";
 
 export function SendSwitch({ email }: { email: EmailInUse }) {
   const { send_setting, name } = emailTemplate(email.key);

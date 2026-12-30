@@ -111,6 +111,10 @@ const nextConfig: NextConfig = {
         headers: securityHeaders,
       },
       {
+        source: "/email-font.woff2",
+        headers: [{ key: "Access-Control-Allow-Origin", value: "*" }],
+      },
+      {
         source: "/favicon.ico",
         headers: [{ key: "X-Build-Id", value: buildId }],
       },

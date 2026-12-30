@@ -83,8 +83,8 @@ function RequestMagicLink({
 
   return (
     <AuthStep
-      title="Sign in without password"
-      description="Enter your email and we'll send you a magic link to sign in instantly."
+      title="Log in without a password"
+      description="Enter your email and we'll send you a magic link to log in instantly."
     >
       <SubmitForm form={form} submit={submit}>
         <div
@@ -132,7 +132,7 @@ function MagicLinkSent({
             {"If "}
             <span className="text-foreground font-medium">{email}</span>
             {
-              " is associated with an account, you'll receive a magic link to sign in. Click the link in the email to continue."
+              " is associated with an account, you'll receive a magic link to log in. Click the link in the email to continue."
             }
           </p>
           {newLink.wasSent && (

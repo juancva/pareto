@@ -6,18 +6,18 @@ export function SignInMethodsCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Sign-in methods</CardTitle>
+        <CardTitle>Login methods</CardTitle>
         <CardDescription>
-          Control which sign-in options the login page offers. Changes apply live to all open
+          Control which login options the login page offers. Changes apply live to all open
           sessions.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
         <SettingSwitch
           settingKey={AUTH_MAGIC_LINK_KEY}
-          loadedName="the sign-in methods"
+          loadedName="the login methods"
           label="Magic link (passwordless)"
-          description="Show the “Sign in without password” option on the login page. Links already sent keep working."
+          description="Show the “Log in without a password” option on the login page. Links already sent keep working."
           texts={{
             on: "Magic-link option shown.",
             off: "Magic-link option hidden.",
@@ -27,7 +27,7 @@ export function SignInMethodsCard() {
             title: "Hide the magic-link option?",
             verb: "Hide",
             consequence:
-              "The login page will no longer show the “Sign in without password” option. Links already sent keep working. You can show it again at any time.",
+              "The login page will no longer show the “Log in without a password” option. Links already sent keep working. You can show it again at any time.",
           }}
         />
       </CardContent>

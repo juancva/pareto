@@ -68,7 +68,7 @@ describe.skipIf(!RUN)("sign-in from a page that needs a session", () => {
     "opens that page with a magic link, without typing the email again",
     async () => {
       const since = new Date();
-      await clickButton("Sign in without password");
+      await clickButton("Log in without a password");
       await clickButton("Send magic link");
 
       await open(await getEmailLink(email, { since, timeoutMs: 20_000 }));

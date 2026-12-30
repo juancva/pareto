@@ -180,7 +180,9 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
       await waitForText("Leave without saving?");
       await clickButton("Leave");
       await waitForUrlContains("/admin/emails/welcome");
-      await expect.poll(previewedHtml, { timeout: 15_000 }).toContain("Thanks for signing up");
+      await expect
+        .poll(previewedHtml, { timeout: 15_000 })
+        .toContain("Open your dashboard to get started");
       expect(await scrolled()).toBe(0);
     },
     TIMEOUT_MS,

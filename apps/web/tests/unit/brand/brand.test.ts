@@ -8,6 +8,7 @@ import { z } from "zod/v4";
 import { emailSchema } from "@repo/validators";
 import { brand } from "@/lib/brand";
 import { REPO_ROOT } from "@/tests/utils/checkout-addresses";
+import { EMAIL_FONT } from "../../../../../supabase/functions/_shared/email-styles";
 
 vi.mock("@/lib/supabase/proxy", () => ({ updateSession: vi.fn() }));
 
@@ -40,4 +41,10 @@ it("serves the email logo as a PNG of the web app, without asking for a session"
   expect(logo.subarray(0, 8).toString("hex")).toBe(PNG_SIGNATURE);
   expect(reachesProxy({ config, nextConfig: {}, url: brand.emailLogoPath })).toBe(false);
   expect(reachesProxy({ config, nextConfig: {}, url: "/admin" })).toBe(true);
+});
+
+it("serves the font of the emails without asking for a session", () => {
+  const font = readFileSync(join(REPO_ROOT, "apps/web/public", EMAIL_FONT.path));
+  expect(font.subarray(0, 4).toString()).toBe("wOF2");
+  expect(reachesProxy({ config, nextConfig: {}, url: EMAIL_FONT.path })).toBe(false);
 });

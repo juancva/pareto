@@ -52,7 +52,7 @@ describe("the reason in the address", () => {
   it("closes the session of a deactivated account before it asks for a different one", () => {
     openLogin("reason=deactivated");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Login");
-    expect(screen.getByRole("link", { name: "Sign in with a different account" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Log in with a different account" })).toHaveAttribute(
       "href",
       "/logout",
     );

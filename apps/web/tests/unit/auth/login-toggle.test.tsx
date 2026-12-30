@@ -27,7 +27,7 @@ function openMagicLink(search = "") {
 
 async function linkTargetFor(search: string): Promise<URL> {
   openMagicLink(search);
-  press("Sign in without password");
+  press("Log in without a password");
   typeEmail("maria@example.test");
   press("Send magic link");
   await waitFor(() => expect(mockSignInWithOtp).toHaveBeenCalledOnce());
@@ -61,7 +61,7 @@ it.each(["https://evil.example", "//evil.example", "/\\evil.example"])(
 it("keeps the typed email when the person changes the way to sign in, both ways", () => {
   openMagicLink();
   typeEmail("maria@example.test");
-  press("Sign in without password");
+  press("Log in without a password");
   expect(screen.getByLabelText("Email")).toHaveValue("maria@example.test");
 
   typeEmail("ana@example.test");
@@ -80,7 +80,7 @@ it.each(["before", "after"])(
       />
     );
     const { rerender } = render(page(true));
-    press("Sign in without password");
+    press("Log in without a password");
     typeEmail("maria@example.test");
     if (moment === "after") {
       press("Send magic link");

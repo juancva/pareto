@@ -14,7 +14,7 @@ import {
 } from "@/lib/routes";
 import { appSettingsQueryOptions, legalPagesQueryOptions } from "@repo/hooks";
 
-const DESCRIPTION = "Manage the sign-in methods and legal pages.";
+const DESCRIPTION = "Manage the login methods and legal pages.";
 
 interface PageProps {
   params: Promise<{ tab?: string[] }>;

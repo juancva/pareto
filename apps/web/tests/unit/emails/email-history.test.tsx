@@ -205,6 +205,17 @@ describe("the history of an email", () => {
     expect(readsOf("get_email_template_version")).toHaveLength(2);
   });
 
+  it("keeps the chosen device from one version to the next", async () => {
+    await openHistory();
+    const width = async (px: string) =>
+      expect(await screen.findByTitle("Preview of this version")).toHaveStyle({ width: px });
+    await width("600px");
+    fireEvent.click(screen.getByRole("button", { name: "Mobile" }));
+    await width("375px");
+    await pick(/Dec 11/);
+    await width("375px");
+  });
+
   it("reaches older versions page by page, with the original at the end", async () => {
     pageSize = 2;
     await openHistory();

@@ -23,10 +23,10 @@ const COPY_BY_TYPE: Record<ConfirmLinkType, LinkCopy> = {
     description: "Accept the invitation to join and open your account.",
     button: "Accept invitation",
   },
-  magiclink: { description: "Sign in to your account on this device.", button: "Sign in" },
+  magiclink: { description: "Log in to your account on this device.", button: "Log in" },
   email_change: {
     description:
-      "This changes the email you sign in with. Approve it only if you asked for this change.",
+      "This changes the email you log in with. Approve it only if you asked for this change.",
     button: "Approve email change",
   },
 };
@@ -56,7 +56,7 @@ export default async function Page({
           signedInUser && (
             <Alert>
               <AlertDescription>
-                You are signed in as {signedInUser.email ?? "another account"}. If this link belongs
+                You are logged in as {signedInUser.email ?? "another account"}. If this link belongs
                 to a different account, continuing replaces that session. Continue only if you asked
                 for this link.
               </AlertDescription>

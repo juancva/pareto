@@ -67,17 +67,18 @@ Emails cannot read CSS variables, so they keep literal values in their own token
 
 Everything is changed once, in code. The pages and the emails read the first row from the same file.
 
-| What                                    | Where                                                                                                                                                                                   |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| App name, support email, postal address | `supabase/functions/_shared/brand.ts`. `brand.test.ts` refuses an empty name, one over 100 characters and an invalid support email. An empty postal address leaves it out of the emails |
-| Primary color                           | `--primary`, `--primary-foreground` and `--primary-text`, light and dark, in `globals.css`. Also `--sidebar-primary` and `--chart-*`                                                    |
-| Roundness                               | `--radius` in `globals.css`                                                                                                                                                             |
-| Font                                    | The `next/font/google` import in `apps/web/app/layout.tsx`. Keep the variable name `--font-sans`                                                                                        |
-| Logo in the app                         | The SVG in `apps/web/components/app-logo.tsx`                                                                                                                                           |
-| Favicon and share images                | `favicon.ico` and `opengraph-image.png` in `apps/web/app/`                                                                                                                              |
-| Email logo                              | `apps/web/public/email-logo.png`, named in `brand.ts`. A horizontal PNG, because mail clients do not render SVG                                                                         |
-| Email colors                            | `supabase/functions/_shared/email-styles.ts`                                                                                                                                            |
-| Site description                        | `description` in `apps/web/app/layout.tsx`                                                                                                                                              |
+| What                                    | Where                                                                                                                                                                                     |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App name, support email, postal address | `supabase/functions/_shared/brand.ts`. `brand.test.ts` refuses an empty name, one over 100 characters and an invalid support email. An empty postal address leaves it out of the emails   |
+| Primary color                           | `--primary`, `--primary-foreground` and `--primary-text`, light and dark, in `globals.css`. Also `--sidebar-primary` and `--chart-*`                                                      |
+| Roundness                               | `--radius` in `globals.css`                                                                                                                                                               |
+| Font                                    | The `next/font/google` import in `apps/web/app/layout.tsx`. Keep the variable name `--font-sans`                                                                                          |
+| Logo in the app                         | The SVG in `apps/web/components/app-logo.tsx`                                                                                                                                             |
+| Favicon and share images                | `favicon.ico` and `opengraph-image.png` in `apps/web/app/`                                                                                                                                |
+| Email logo                              | `apps/web/public/email-logo.png`, named in `brand.ts`. A PNG with its own background, because mail clients do not render SVG and a dark mark on a transparent PNG disappears in dark mode |
+| Email font                              | `apps/web/public/email-font.woff2` and `EMAIL_FONT` in `supabase/functions/_shared/email-styles.ts`                                                                                       |
+| Email colors                            | `supabase/functions/_shared/email-styles.ts`                                                                                                                                              |
+| Site description                        | `description` in `apps/web/app/layout.tsx`                                                                                                                                                |
 
 Leave `background`, `card`, `muted`, `border` and the status colors alone unless the brand really needs it: they work with any accent. After you change a color, `theme-tokens.test.ts` fails when a text has a contrast below 4.5:1 in either theme.
 

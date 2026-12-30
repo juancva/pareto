@@ -291,10 +291,10 @@ Deno.test("a secure email change writes to both addresses, each with its own lin
     "new@example.test": "hash-for-new",
   });
   for (const { subject, html } of emails) {
-    assertEquals(subject, "Approve your email change");
+    assertEquals(subject, "Approve your email address change");
     assertStringIncludes(html, "Approve email change");
-    assertStringIncludes(html, "Someone asked to change the email");
-    assertStringIncludes(html, "Approve it only if you asked for this change");
+    assertStringIncludes(html, "We received a request to change the email address");
+    assertStringIncludes(html, "If you didn&#x27;t ask for this, don&#x27;t approve it");
     assertEquals(html.includes("You requested"), false);
     assertStringIncludes(html, withoutLinks("new@example.test"));
   }
@@ -480,7 +480,8 @@ const TEMPLATE_OF: Record<string, EmailKey> = {
   "password change": "password_changed",
   "email changed": "email_changed",
 };
-const originalSubjectOf = (what: string) => EMAIL_CATALOG[TEMPLATE_OF[what]!].original.subject;
+const originalSubjectOf = (what: string) =>
+  EMAIL_CATALOG[TEMPLATE_OF[what]!].original.subject.replace("{{app_name}}", brand.appName);
 
 const freshly = ({ user, email_data }: ReturnType<typeof codeEmail>) => ({
   user: { ...user, email: `${crypto.randomUUID()}@example.test` },
@@ -625,7 +626,7 @@ Deno.test("the reset email carries the text that an admin saved, in both parts",
   assertStringIncludes(html, "Choose it now");
   assertStringIncludes(html, 'href="http://x/help"');
   assertStringIncludes(text, "It works for 60 minutes, <Sarah>.");
-  assertEquals((html + text).includes("Hi there"), false);
+  assertEquals((html + text).includes("We received a request"), false);
   assertEquals(html.split("th-new").length - 1, 3, "the button, and the link in the footer");
 });
 
@@ -634,8 +635,23 @@ const original = [{ subject: null, body: null, button_label: null, button_url: n
 Deno.test("a version without content sends the original, and reports nothing", async () => {
   const { subject, html, errors } = await resetEmail(() => Response.json(original), "th-null");
   assertEquals([subject, errors], ["Reset your password", []]);
-  assertStringIncludes(html, "Hi there");
+  assertStringIncludes(html, "We received a request");
 });
+
+Deno.test(
+  "what follows the button is small print, and only a phone widens the button",
+  async () => {
+    const { html } = await resetEmail(() => Response.json(original), "th-print");
+    const [before = "", after = ""] = html.slice(html.indexOf("<h1")).split("Reset password</");
+    assertEquals(
+      [before.includes("font-size:16px"), after.includes("font-size:16px")],
+      [true, false],
+    );
+    assertStringIncludes(after, "font-size:14px");
+    assertStringIncludes(before, "display:inline-block");
+    assertStringIncludes(html, "@media (max-width: 480px) { .email-button { display: block");
+  },
+);
 
 const refusedTexts: Record<string, unknown[]> = {
   "a variable that no longer exists": [paragraph("For {{old_name}}"), { type: "emailButton" }],
@@ -649,7 +665,7 @@ for (const [what, blocks] of Object.entries(refusedTexts)) {
       `th-${what.replaceAll(" ", "-")}`,
     );
     assertEquals(subject, "Reset your password");
-    assertStringIncludes(html, "Hi there");
+    assertStringIncludes(html, "We received a request");
     assertEquals(
       errors.map(({ p_context }) => p_context),
       [{ template_key: "reset_password", reason: "it has an error in: body" }],

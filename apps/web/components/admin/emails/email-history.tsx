@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { History } from "lucide-react";
 import { useEmailVersion } from "@repo/hooks";
+import { type Device, DeviceSwitch, widthOf } from "@/components/admin/emails/device-frame";
 import { VersionList } from "@/components/admin/emails/version-list";
 import { VersionPreview } from "@/components/admin/emails/version-preview";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -58,7 +59,7 @@ export function EmailHistory({ email, form }: EmailHistoryProps) {
             History
           </Button>
         </DialogTrigger>
-        <DialogContent className="top-1/2 flex max-h-[calc(100dvh-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(60.5rem,calc(100%-2rem))]">
+        <DialogContent className="top-1/2 flex max-h-[calc(100dvh-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(62rem,calc(100%-2rem))]">
           <DialogHeader className="shrink-0 border-b px-4 py-4 pr-14 sm:px-6">
             <DialogTitle>Version history</DialogTitle>
             <DialogDescription>{email.written.name}</DialogDescription>
@@ -99,8 +100,10 @@ interface VersionChooserProps extends EmailHistoryProps {
 function VersionChooser({ email, form, version, onPick, onRestore }: VersionChooserProps) {
   const isOriginal = version === ORIGINAL_VERSION;
   const query = useEmailVersion(email.key, version, { enabled: !isOriginal });
-  const [tallest, setTallest] = useState<number>();
-  const keepTallest = (height: number) => setTallest((known = 0) => Math.max(known, height));
+  const [device, setDevice] = useState<Device>("desktop");
+  const [tallest, setTallest] = useState<Partial<Record<number, number>>>({});
+  const keepTallest = (width: number, height: number) =>
+    setTallest((known) => ({ ...known, [width]: Math.max(known[width] ?? 0, height) }));
   const { original } = emailTemplate(email.key);
   const text = isOriginal ? original : query.data && (query.data.edited ?? original);
   const isInEditor = text !== undefined && form.holds(text);
@@ -123,14 +126,18 @@ function VersionChooser({ email, form, version, onPick, onRestore }: VersionChoo
           role="region"
           aria-label="Preview of the version"
           tabIndex={0}
-          className="bg-muted focus-visible:ring-ring min-h-0 min-w-0 flex-1 overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-inset max-md:border-t md:col-start-1 md:row-start-1 md:min-h-80"
+          className="bg-muted focus-visible:ring-ring flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-4 outline-none focus-visible:ring-2 focus-visible:ring-inset max-md:border-t md:col-start-1 md:row-start-1 md:min-h-80 md:p-6"
         >
+          <div className="flex justify-center">
+            <DeviceSwitch device={device} onChange={setDevice} />
+          </div>
           <LoadedContent name="this version" query={query}>
             <VersionPreview
               key={version}
               emailKey={email.key}
               text={text ?? null}
-              height={tallest}
+              device={device}
+              height={tallest[widthOf(device)]}
               onMeasure={keepTallest}
             />
           </LoadedContent>

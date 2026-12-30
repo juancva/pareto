@@ -111,7 +111,7 @@ export function LoginForm({
               variant="link"
               onClick={() => onUseMagicLink(form.getValues("email").trim())}
             >
-              Sign in without password
+              Log in without a password
             </Button>
           </div>
         )}
@@ -150,7 +150,7 @@ function BlockedNotice({ message, supportEmail }: BlockedNoticeProps) {
         </AlertDescription>
       </Alert>
       <Button variant="outline" asChild>
-        <Link href="/logout">Sign in with a different account</Link>
+        <Link href="/logout">Log in with a different account</Link>
       </Button>
     </>
   );

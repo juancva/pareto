@@ -7,7 +7,7 @@ export type EmailContent = {
   button_url: string | null;
 };
 
-export type EmailCategory = "Sign-in and account" | "Security notices" | "Invitations and welcome";
+export type EmailCategory = "Login and account" | "Security notices" | "Invitations and welcome";
 
 export type EmailAction = "link" | "code" | "own" | "none";
 
@@ -62,24 +62,23 @@ const CODE: EmailBlock = { type: "emailCode" };
 export const EMAIL_CATALOG = {
   confirm_email: {
     name: "Confirm your email",
-    category: "Sign-in and account",
+    category: "Login and account",
     trigger: "Someone signs up",
     preheader: "Your code to open your {{app_name}} account.",
     action: "code",
     expires_in: "10 minutes",
     variables: ["app_name", "app_url", "expires_in"],
     original: {
-      subject: "Confirm your email",
+      subject: "Confirm your email address",
       body: {
         type: "doc",
         content: [
-          paragraph(
-            "Enter this code on the page where you signed up for {{app_name}}. It works once and expires in {{expires_in}}. If you closed that page, sign up again with this address to get a new code.",
-          ),
+          paragraph("Enter this code on the page where you signed up for {{app_name}}."),
           CODE,
           paragraph(
-            "Never share this code. If you did not sign up for {{app_name}}, you can safely ignore this email.",
+            "This code expires in {{expires_in}} and works once. Don't share it with anyone. If you closed that page, sign up again with this email address to get a new code.",
           ),
+          paragraph("If you didn't sign up, you can ignore this email."),
         ],
       },
       button_label: null,
@@ -88,7 +87,7 @@ export const EMAIL_CATALOG = {
   },
   reset_password: {
     name: "Reset password",
-    category: "Sign-in and account",
+    category: "Login and account",
     trigger: "Someone asks for a new password",
     preheader: "Reset your {{app_name}} password",
     action: "link",
@@ -99,13 +98,10 @@ export const EMAIL_CATALOG = {
       body: {
         type: "doc",
         content: [
-          paragraph("Hi there,"),
-          paragraph(
-            "We received a request to reset your {{app_name}} password. Click the button below to choose a new one.",
-          ),
+          paragraph("We received a request to reset your {{app_name}} password."),
           BUTTON,
           paragraph(
-            "This link expires in {{expires_in}}. If you did not request a password reset, you can safely ignore this email.",
+            "This link expires in {{expires_in}}. If you didn't ask for this, you can ignore this email. Your password won't change.",
           ),
         ],
       },
@@ -114,52 +110,50 @@ export const EMAIL_CATALOG = {
     },
   },
   sign_in_link: {
-    name: "Sign-in link",
-    category: "Sign-in and account",
+    name: "Login link",
+    category: "Login and account",
     trigger: "Someone asks for a link to log in",
-    preheader: "Sign in to {{app_name}}",
+    preheader: "Your link to log in to {{app_name}}.",
     action: "link",
     expires_in: SUPABASE_AUTH_LIFE,
     variables: ["app_name", "app_url", "expires_in"],
     original: {
-      subject: "Your sign-in link",
+      subject: "Log in to {{app_name}}",
       body: {
         type: "doc",
         content: [
-          paragraph(
-            "Click the button below to sign in to your account. This link is single-use and expires shortly.",
-          ),
+          paragraph("Use this link to log in. You don't need your password."),
           BUTTON,
           paragraph(
-            "If you did not request this sign-in link, you can safely ignore this email. Your account is not at risk.",
+            "This link expires in {{expires_in}} and works once. If you didn't ask for it, you can ignore this email. Your account is not at risk.",
           ),
         ],
       },
-      button_label: "Sign in",
+      button_label: "Log in",
       button_url: null,
     },
   },
   confirm_new_email: {
     name: "Confirm a new email",
-    category: "Sign-in and account",
+    category: "Login and account",
     trigger: "Someone asks to change the email of their account",
-    preheader: "Approve it only if you asked to change the email of your {{app_name}} account.",
+    preheader:
+      "Approve it only if you asked to change the email address of your {{app_name}} account.",
     action: "link",
     expires_in: SUPABASE_AUTH_LIFE,
     variables: ["app_name", "app_url", "expires_in", "new_email"],
     original: {
-      subject: "Approve your email change",
+      subject: "Approve your email address change",
       body: {
         type: "doc",
         content: [
           paragraph(
-            "Someone asked to change the email of your {{app_name}} account to this address:",
-          ),
-          paragraph("{{new_email}}"),
-          paragraph(
-            "Approve it only if you asked for this change. If you did not, contact us immediately. This link expires in {{expires_in}}.",
+            "We received a request to change the email address of your {{app_name}} account to {{new_email}}.",
           ),
           BUTTON,
+          paragraph(
+            "This link expires in {{expires_in}}. If you didn't ask for this, don't approve it and contact us right away.",
+          ),
         ],
       },
       button_label: "Approve email change",
@@ -168,7 +162,7 @@ export const EMAIL_CATALOG = {
   },
   verification_code: {
     name: "Verification code",
-    category: "Sign-in and account",
+    category: "Login and account",
     trigger: "Someone has to prove who they are before a sensitive change",
     preheader: "Your {{app_name}} verification code.",
     action: "code",
@@ -179,12 +173,13 @@ export const EMAIL_CATALOG = {
       body: {
         type: "doc",
         content: [
-          paragraph(
-            "Enter this code in {{app_name}} to continue. It is single-use and expires shortly.",
-          ),
+          paragraph("Enter this code in {{app_name}} to continue."),
           CODE,
           paragraph(
-            "Never share this code. If you did not request it, someone else may have access to your account: change your password.",
+            "This code expires in {{expires_in}} and works once. Don't share it with anyone.",
+          ),
+          paragraph(
+            "If you didn't ask for it, someone may have access to your account. Change your password.",
           ),
         ],
       },
@@ -205,9 +200,11 @@ export const EMAIL_CATALOG = {
       body: {
         type: "doc",
         content: [
-          paragraph("Your {{app_name}} account has a new password."),
           paragraph(
-            "If you made this change, you do not need to do anything. If you did not, someone else may have access to your account. Use the button below right away, and then write to us at {{support_email}}.",
+            "The password of your {{app_name}} account was just changed. If this was you, there's nothing else to do.",
+          ),
+          paragraph(
+            "If it wasn't you, someone else may have access to your account. Reset your password now and contact us right away at {{support_email}}.",
           ),
           BUTTON,
         ],
@@ -230,10 +227,10 @@ export const EMAIL_CATALOG = {
         type: "doc",
         content: [
           paragraph(
-            "The email address of your {{app_name}} account is now {{new_email}}. This address can no longer sign in to it.",
+            "Your {{app_name}} account now uses the email address {{new_email}}. You can no longer log in with this one.",
           ),
           paragraph(
-            "If you made this change, you do not need to do anything. If you did not, someone else may have access to your account: tell us right away.",
+            "If this was you, there's nothing else to do. If it wasn't, someone else may have access to your account. Contact us right away at {{support_email}}.",
           ),
           BUTTON,
         ],
@@ -246,20 +243,20 @@ export const EMAIL_CATALOG = {
     name: "App invitation",
     category: "Invitations and welcome",
     trigger: "You invite someone from the Supabase dashboard",
-    preheader: "You have been invited to {{app_name}}. Accept to open your account.",
+    preheader: "Someone invited you to open an account on {{app_name}}.",
     action: "link",
     expires_in: SUPABASE_AUTH_LIFE,
     variables: ["app_name", "app_url", "expires_in"],
     original: {
-      subject: "You have been invited",
+      subject: "You're invited to {{app_name}}",
       body: {
         type: "doc",
         content: [
-          paragraph(
-            "You have been invited to {{app_name}}. Click the button below to accept the invitation and open your account.",
-          ),
+          paragraph("Accept the invitation to set up your account."),
           BUTTON,
-          paragraph("If you were not expecting this invitation, you can safely ignore this email."),
+          paragraph(
+            "This invitation expires in {{expires_in}}. If you weren't expecting it, you can ignore this email.",
+          ),
         ],
       },
       button_label: "Accept invitation",
@@ -275,20 +272,18 @@ export const EMAIL_CATALOG = {
     expires_in: "7 days",
     variables: ["app_name", "app_url", "expires_in", "organization_name", "inviter_email"],
     original: {
-      subject: "You have an invitation on {{app_name}}",
+      subject: "You're invited to an organization on {{app_name}}",
       body: {
         type: "doc",
         content: [
-          paragraph(
-            "{{inviter_email}} invited you to join the organization “{{organization_name}}” on {{app_name}}.",
-          ),
+          paragraph("{{inviter_email}} invited you to join {{organization_name}} on {{app_name}}."),
           BUTTON,
           paragraph(
-            "The link expires in {{expires_in}} and works only for this email address. If you do not know this person, ignore this email: nothing happens until you accept.",
+            "This invitation expires in {{expires_in}} and only works for this email address. If you weren't expecting it, you can ignore this email. Nothing happens until you accept.",
           ),
         ],
       },
-      button_label: "See the invitation",
+      button_label: "View invitation",
       button_url: null,
     },
   },
@@ -306,15 +301,12 @@ export const EMAIL_CATALOG = {
       body: {
         type: "doc",
         content: [
-          paragraph("Hi there,"),
-          paragraph(
-            "Thanks for signing up. Your account is ready and you can access everything from your dashboard.",
-          ),
+          paragraph("Your account is ready. Open your dashboard to get started."),
           BUTTON,
-          paragraph("If you did not create this account, you can safely ignore this email."),
+          paragraph("If you didn't create this account, you can ignore this email."),
         ],
       },
-      button_label: "Go to Dashboard",
+      button_label: "Go to dashboard",
       button_url: "{{app_url}}/portal",
     },
   },

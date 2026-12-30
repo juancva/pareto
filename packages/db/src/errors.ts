@@ -6,7 +6,7 @@ export const ERROR_TEXT = {
   auth_required: "Your session has expired. Please log in again.",
   deactivated: "Your account is deactivated.",
   forbidden: "You don't have permission to perform this action.",
-  access_denied: "Access was denied. Please try signing in again.",
+  access_denied: "Access was denied. Please try logging in again.",
   invalid_input: "Invalid input. Please check your entries.",
   not_found: "The requested record was not found.",
   already_exists: "This record already exists.",
@@ -25,7 +25,7 @@ export const ERROR_TEXT = {
   weak_password:
     "Password must be at least 8 characters and include uppercase, lowercase, and a number.",
   same_password: "New password must be different from your current password.",
-  oauth_failed: "Authentication failed. Please try signing in again.",
+  oauth_failed: "Authentication failed. Please try logging in again.",
   human_check_failed:
     "We could not check that you are human. Try again. If it keeps failing, reload the page.",
   wrong_code: "That code is wrong or expired. Check it, or send a new one.",

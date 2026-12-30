@@ -1,122 +1,159 @@
-const COLOR_BACKGROUND_PAGE = "#f5f5f4";
-const COLOR_BACKGROUND_CARD = "#ffffff";
-const COLOR_TEXT_PRIMARY = "#1a1a1a";
-const COLOR_TEXT_BODY = "#4a4a4a";
-const COLOR_TEXT_MUTED = "#6b6b6b";
-const COLOR_BORDER = "#e6e6e6";
-const COLOR_BUTTON_BG = "#171717";
-const COLOR_BUTTON_TEXT = "#ffffff";
-const COLOR_CODE_BG = "#f4f4f4";
+const LIGHT = {
+  page: "#ffffff",
+  title: "#18181b",
+  text: "#3f3f46",
+  quiet: "#5f5f68",
+  line: "#e4e4e7",
+  button: "#18181b",
+  onButton: "#ffffff",
+};
 
-export const FONT_FAMILY =
-  '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Ubuntu, sans-serif';
+const DARK: typeof LIGHT = {
+  page: "#111113",
+  title: "#fafafa",
+  text: "#d4d4d8",
+  quiet: "#a1a1aa",
+  line: "#2e2e33",
+  button: "#fafafa",
+  onButton: "#18181b",
+};
 
-export const MAX_WIDTH = "600px";
+export const EMAIL_FONT = { family: "Geist", path: "/email-font.woff2" };
 
-export const BUTTON_CLASS = "email-button";
+const FONT_STACK = `${EMAIL_FONT.family}, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`;
+const CODE_FONT_STACK = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
 
-export const PHONE_CSS = `@media (max-width: 480px) { .${BUTTON_CLASS} { display: block !important; } }`;
+export const CLASSES = {
+  page: "email-page",
+  title: "email-title",
+  text: "email-text",
+  quiet: "email-quiet",
+  line: "email-line",
+  button: "email-button",
+};
+
+const FONT_CSS = (url: string) =>
+  `@font-face { font-family: ${EMAIL_FONT.family}; font-style: normal; font-weight: 100 900; font-display: swap; mso-font-alt: Arial; src: url(${url}) format(woff2); }`;
+
+const PHONE_CSS = `@media (max-width: 480px) { .${CLASSES.button} { display: block !important; } }`;
+
+const DARK_CSS = `@media (prefers-color-scheme: dark) {
+  .${CLASSES.page} { background-color: ${DARK.page} !important; }
+  .${CLASSES.title} { color: ${DARK.title} !important; }
+  .${CLASSES.text} { color: ${DARK.text} !important; }
+  .${CLASSES.quiet} { color: ${DARK.quiet} !important; }
+  .${CLASSES.line} { border-color: ${DARK.line} !important; }
+  .${CLASSES.button} { background-color: ${DARK.button} !important; color: ${DARK.onButton} !important; }
+}`;
+
+export const emailCss = (fontUrl: string | undefined) =>
+  [fontUrl && FONT_CSS(fontUrl), PHONE_CSS, DARK_CSS].filter(Boolean).join("\n");
+
+const paragraph = {
+  fontSize: "16px",
+  lineHeight: "24px",
+  color: LIGHT.text,
+  margin: "0 0 16px",
+  overflowWrap: "anywhere" as const,
+};
+
+const title = { color: LIGHT.title, fontWeight: 600 };
 
 export const styles = {
   body: {
-    backgroundColor: COLOR_BACKGROUND_PAGE,
-    fontFamily: FONT_FAMILY,
+    backgroundColor: LIGHT.page,
+    fontFamily: FONT_STACK,
     margin: "0",
-    padding: "40px 16px",
+    padding: "40px 24px",
   },
 
   container: {
-    backgroundColor: COLOR_BACKGROUND_CARD,
     margin: "0 auto",
-    padding: "40px 24px",
-    borderRadius: "8px",
-    maxWidth: MAX_WIDTH,
+    maxWidth: "520px",
   },
 
-  header: {
-    marginBottom: "24px",
+  logo: {
+    borderRadius: "8px",
+    margin: "0 0 28px",
   },
 
   heading: {
+    ...title,
     fontSize: "24px",
-    fontWeight: "bold" as const,
-    color: COLOR_TEXT_PRIMARY,
+    lineHeight: "32px",
+    letterSpacing: "-0.2px",
     margin: "0 0 16px",
   },
 
-  paragraph: {
-    fontSize: "16px",
-    lineHeight: "26px",
-    color: COLOR_TEXT_BODY,
-    margin: "0 0 16px",
-  },
+  paragraph,
+
+  small: { ...paragraph, fontSize: "14px", lineHeight: "20px", color: LIGHT.quiet },
 
   subheading: {
+    ...title,
     fontSize: "18px",
     lineHeight: "26px",
-    fontWeight: "bold" as const,
-    color: COLOR_TEXT_PRIMARY,
     margin: "24px 0 8px",
   },
 
   list: {
-    color: COLOR_TEXT_BODY,
+    color: LIGHT.text,
     fontSize: "16px",
-    lineHeight: "26px",
+    lineHeight: "24px",
     margin: "0 0 16px",
     padding: "0 0 0 24px",
   },
 
   quote: {
-    borderLeft: `3px solid ${COLOR_BORDER}`,
+    borderLeft: `3px solid ${LIGHT.line}`,
     margin: "0 0 16px",
     padding: "0 0 0 16px",
   },
 
   button: {
-    backgroundColor: COLOR_BUTTON_BG,
-    borderRadius: "6px",
-    color: COLOR_BUTTON_TEXT,
+    backgroundColor: LIGHT.button,
+    borderRadius: "8px",
+    color: LIGHT.onButton,
     fontSize: "16px",
-    fontWeight: "bold" as const,
+    lineHeight: "24px",
+    fontWeight: 500,
     textDecoration: "none",
     textAlign: "center" as const,
     display: "inline-block",
-    margin: "8px 0 16px",
+    margin: "8px 0 24px",
     padding: "12px 24px",
     boxSizing: "border-box" as const,
   },
 
+  code: {
+    ...title,
+    fontFamily: CODE_FONT_STACK,
+    fontSize: "30px",
+    lineHeight: "40px",
+    letterSpacing: "6px",
+    margin: "8px 0 24px",
+  },
+
   hr: {
-    borderColor: COLOR_BORDER,
-    margin: "24px 0",
+    borderColor: LIGHT.line,
+    margin: "24px 0 20px",
   },
 
   footer: {
-    fontSize: "12px",
+    fontSize: "13px",
     lineHeight: "20px",
-    color: COLOR_TEXT_MUTED,
-    margin: "0",
+    color: LIGHT.quiet,
+    margin: "0 0 8px",
+    overflowWrap: "anywhere" as const,
   },
 
-  code: {
-    backgroundColor: COLOR_CODE_BG,
-    borderRadius: "4px",
-    padding: "2px 6px",
-    fontFamily: "monospace",
-    fontSize: "14px",
-  },
-
-  link: {
-    color: COLOR_TEXT_BODY,
-  },
-
-  writtenLink: {
-    color: COLOR_TEXT_BODY,
+  footerLink: {
+    color: LIGHT.quiet,
     textDecoration: "underline",
   },
 
-  linkMuted: {
-    color: COLOR_TEXT_MUTED,
+  writtenLink: {
+    color: LIGHT.text,
+    textDecoration: "underline",
   },
-} as const;
+};

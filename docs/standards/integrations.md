@@ -65,6 +65,7 @@ Add its entry to `catalog.ts` and send it with `composeEmail()`; the editor and 
 - Every email goes out with HTML and text. An email with only HTML looks like spam.
 - Brand values come from `supabase/functions/_shared/brand.ts`, never from the database, so an email goes out when a read fails. A subject and `buildFrom()` take the name from there. The layout takes it from `emailBrand()`, where a name such as "example.app" cannot become a link.
 - The logo is a public file of the web app, `apps/web/public/email-logo.png`, and its address is built from `NEXT_PUBLIC_SITE_URL`. A deploy behind Vercel protection shows it broken in its emails. Accepted.
+- The font is `apps/web/public/email-font.woff2`, named in `email-styles.ts`. Apple Mail loads it; Gmail and Outlook show the system font. It needs the `Access-Control-Allow-Origin` header of `next.config.ts`.
 - The text of an auth email never says whether another account exists.
 - Keep Resend click tracking off: it rewrites the link and breaks the one-time token.
 - Send marketing email from another domain, so that its complaints do not hurt these emails.

@@ -20,7 +20,7 @@ import { brand } from "@/lib/brand";
 const CATALOG_NAMES = [
   "Confirm your email",
   "Reset password",
-  "Sign-in link",
+  "Login link",
   "Confirm a new email",
   "Verification code",
   "Password changed",
@@ -95,7 +95,7 @@ const rowOf = async (name: string) => {
 const listedNames = () => screen.queryAllByRole("link").map((link) => link.textContent);
 const searchFor = (value: string) =>
   fireEvent.change(screen.getByRole("textbox", { name: "Search emails" }), { target: { value } });
-const REQUIRED = "This email is required. It cannot be turned off.";
+const REQUIRED = "Email required";
 const welcomeSwitch = () => screen.findByRole("switch", { name: "Send Welcome" });
 
 describe("the list of emails", () => {
@@ -107,7 +107,7 @@ describe("the list of emails", () => {
       CATALOG_NAMES.map((name) => (name === "Reset password" ? "Forgotten key" : name)),
     );
     expect(edited.getAllByText("Choose a new password")).not.toHaveLength(0);
-    expect(edited.getAllByText("Sign-in and account")).not.toHaveLength(0);
+    expect(edited.getAllByText("Login and account")).not.toHaveLength(0);
     expect(edited.getAllByText(/Dec 30, 2026/)).not.toHaveLength(0);
     expect(edited.getAllByText(/Ada Admin/)).not.toHaveLength(0);
     expect((await rowOf("Welcome")).getAllByText(/^Never/)).not.toHaveLength(0);

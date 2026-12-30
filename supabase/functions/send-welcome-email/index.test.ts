@@ -106,7 +106,7 @@ Deno.test("sends to the signed-in user, whoever the body names", async () => {
     [[EMAIL]],
   );
   assertEquals(emails[0].subject, `Welcome to ${brand.appName}`);
-  assertStringIncludes(emails[0].html, "Hi there,");
+  assertStringIncludes(emails[0].html, "Your account is ready.");
   assertEquals(JSON.stringify(emails).includes("evil.example"), false);
   assertEquals(logged.includes("example.test"), false);
 

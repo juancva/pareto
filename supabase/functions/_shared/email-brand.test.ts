@@ -5,6 +5,7 @@ import React from "npm:react@19.3.1";
 import { brand } from "./brand.ts";
 import { emailBrand } from "./email-brand.ts";
 import { EmailLayout } from "./email-layout.tsx";
+import { EMAIL_FONT } from "./email-styles.ts";
 import { withoutLinks } from "./without-links.ts";
 
 function brandOnSite(siteUrl: string) {
@@ -46,18 +47,34 @@ Deno.test("an environment without a site URL shows the name in place of the logo
   }
 });
 
+Deno.test("the font comes from the site, and an environment without a site has none", async () => {
+  const cssOn = (siteUrl: string) =>
+    render(
+      React.createElement(EmailLayout, {
+        ...brandOnSite(siteUrl),
+        title: "Title",
+        preview: "Preview",
+      }),
+    );
+  assertStringIncludes(
+    await cssOn("https://app.example.com"),
+    `url(https://app.example.com${EMAIL_FONT.path})`,
+  );
+  assertEquals((await cssOn("")).includes("@font-face"), false);
+});
+
 Deno.test("the footer names the postal address, and leaves an empty one out", async () => {
   assertStringIncludes(
     await textOfEmailWith("123 Main St"),
-    `${withoutLinks(brand.appName)}, 123 Main St.`,
+    `${withoutLinks(brand.appName)}, 123 Main St ·`,
   );
-  assertStringIncludes(await textOfEmailWith(""), `${withoutLinks(brand.appName)}. Need help?`);
+  assertStringIncludes(await textOfEmailWith(""), `${withoutLinks(brand.appName)} · Need help?`);
 });
 
 Deno.test("an email with a private link prints it, and the postal address too", async () => {
   const text = await textOfEmailWith("123 Main St", PRIVATE_LINK);
   assertStringIncludes(text, PRIVATE_LINK);
-  assertStringIncludes(text, `${withoutLinks(brand.appName)}, 123 Main St.`);
+  assertStringIncludes(text, `${withoutLinks(brand.appName)}, 123 Main St ·`);
 });
 
 function luminance(hex: string): number {

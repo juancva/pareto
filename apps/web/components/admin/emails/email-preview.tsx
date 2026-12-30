@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { type Device, DeviceFrame, DeviceSwitch } from "@/components/admin/emails/device-frame";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { EmailContent, EmailKey } from "@/lib/emails/email-templates";
@@ -19,7 +20,7 @@ function replaceTheEmail({ contentDocument, contentWindow }: HTMLIFrameElement, 
   contentWindow.scrollTo(scrollX, scrollY);
 }
 
-function PreviewFrame({ html }: { html: string }) {
+function PreviewFrame({ html, device }: { html: string; device: Device }) {
   const [firstHtml] = useState(html);
   const frame = useRef<HTMLIFrameElement>(null);
   const htmlInFrame = useRef<string | null>(null);
@@ -34,22 +35,22 @@ function PreviewFrame({ html }: { html: string }) {
   useEffect(showLatest);
 
   return (
-    <iframe
+    <DeviceFrame
       ref={frame}
+      device={device}
       title="Preview of the email"
-      sandbox="allow-same-origin"
       srcDoc={firstHtml}
       onLoad={() => {
         htmlInFrame.current = firstHtml;
         showLatest();
       }}
-      className="bg-background h-160 w-full rounded-md border xl:h-auto xl:min-h-0 xl:flex-1"
     />
   );
 }
 
 export function EmailPreview({ emailKey, content }: EmailPreviewProps) {
   const { html, problem } = useEmailPreview(emailKey, content);
+  const [device, setDevice] = useState<Device>("desktop");
   const notice = content ? problem?.message : "Fix the errors to update the preview.";
 
   return (
@@ -57,9 +58,12 @@ export function EmailPreview({ emailKey, content }: EmailPreviewProps) {
       aria-labelledby="email-preview-title"
       className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-2 p-4 md:p-6 xl:h-full xl:max-w-none"
     >
-      <h2 id="email-preview-title" className="text-sm font-medium tracking-normal">
-        Preview
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="email-preview-title" className="text-sm font-medium tracking-normal">
+          Preview
+        </h2>
+        <DeviceSwitch device={device} onChange={setDevice} />
+      </div>
       <p className="text-muted-foreground text-xs">Example data. It changes as you write.</p>
       <div
         role="status"
@@ -72,7 +76,13 @@ export function EmailPreview({ emailKey, content }: EmailPreviewProps) {
           </Button>
         )}
       </div>
-      {html ? <PreviewFrame html={html} /> : !notice && <Skeleton className="h-160 w-full" />}
+      {html ? (
+        <div className="bg-muted flex h-160 flex-col rounded-lg border p-4 md:p-6 xl:h-auto xl:min-h-0 xl:flex-1">
+          <PreviewFrame html={html} device={device} />
+        </div>
+      ) : (
+        !notice && <Skeleton className="h-160 w-full" />
+      )}
     </section>
   );
 }
