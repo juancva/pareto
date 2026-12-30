@@ -3,7 +3,7 @@ import type { Node } from "@tiptap/pm/model";
 import { Plugin } from "@tiptap/pm/state";
 import { insertPoint } from "@tiptap/pm/transform";
 
-function placesOf(type: string, doc: Node): number[] {
+export function placesOf(type: string, doc: Node): number[] {
   const places: number[] = [];
   doc.descendants((node, place) => {
     if (node.type.name === type) places.push(place);
@@ -11,13 +11,14 @@ function placesOf(type: string, doc: Node): number[] {
   return places;
 }
 
-const keepExactlyOne = (type: string) =>
+const keepOne = (type: string, isRequired: boolean) =>
   new Plugin({
     appendTransaction(transactions, before, { doc, tr, schema }) {
       if (!transactions.some(({ docChanged }) => docChanged)) return null;
       const found = placesOf(type, doc);
       const block = schema.nodes[type];
       if (found.length === 1 || !block) return null;
+      if (found.length === 0 && !isRequired) return null;
 
       const [placeBefore] = placesOf(type, before.doc);
       const place =
@@ -35,8 +36,8 @@ const keepExactlyOne = (type: string) =>
     },
   });
 
-export const createRequiredBlock = (type: string) =>
+export const createSingleBlock = (type: string, { isRequired }: { isRequired: boolean }) =>
   Extension.create({
-    name: "requiredBlock",
-    addProseMirrorPlugins: () => [keepExactlyOne(type)],
+    name: "singleBlock",
+    addProseMirrorPlugins: () => [keepOne(type, isRequired)],
   });

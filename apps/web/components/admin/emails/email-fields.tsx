@@ -1,23 +1,29 @@
 import type { ReactNode } from "react";
 
-import type { ListedOption } from "@/components/option-list";
 import { WrittenProblem } from "@/components/rich-text/written-problem";
 import { EmailTextEditor, VariableLineEditor } from "@/components/rich-text-editor";
 import { TextField } from "@/components/text-field";
 import { Label } from "@/components/ui/label";
+import {
+  type EmailKey,
+  emailTemplate,
+  subjectVariablesOf,
+  variablesOf,
+} from "@/lib/emails/email-templates";
 import type { useEmailForm } from "@/lib/hooks/use-email-form";
 import type { useVariableTarget } from "@/lib/hooks/use-variable-target";
 
 interface EmailFieldsProps {
+  emailKey: EmailKey;
   form: ReturnType<typeof useEmailForm>;
   target: ReturnType<typeof useVariableTarget>;
-  variables: readonly ListedOption[];
   picker: ReactNode;
 }
 
-export function EmailFields({ form, target, variables, picker }: EmailFieldsProps) {
+export function EmailFields({ emailKey, form, target, picker }: EmailFieldsProps) {
   const { written, change, problemsOf } = form;
   const subjectProblem = problemsOf("subject").join(" ");
+  const { action } = emailTemplate(emailKey);
 
   return (
     <>
@@ -41,7 +47,7 @@ export function EmailFields({ form, target, variables, picker }: EmailFieldsProp
             value={written.subject}
             problemId="email-subject-problem"
             isInvalid={subjectProblem !== ""}
-            variables={variables}
+            variables={subjectVariablesOf(emailKey)}
             onChange={(subject) => change({ subject })}
             onFocus={target.onSubjectFocus}
           />
@@ -54,15 +60,24 @@ export function EmailFields({ form, target, variables, picker }: EmailFieldsProp
           {picker}
         </div>
         <EmailTextEditor
+          action={action}
           label="Text of the email"
           content={written.body}
           problemId="email-body-problem"
-          variables={variables}
+          variables={variablesOf(emailKey)}
           button={{
             value: written.button_label ?? "",
-            problem: [...problemsOf("button_label"), ...problemsOf("button_url")].join(" "),
+            problem: problemsOf("button_label").join(" "),
             onChange: (button_label) => change({ button_label }),
             onFocus: target.onButtonFocus,
+            ownLink:
+              action === "own"
+                ? {
+                    address: written.button_url ?? "",
+                    problem: problemsOf("button_url")[0] ?? null,
+                    onChange: (button_url) => change({ button_url }),
+                  }
+                : null,
           }}
           onChange={(body) => change({ body })}
           onReady={target.setText}

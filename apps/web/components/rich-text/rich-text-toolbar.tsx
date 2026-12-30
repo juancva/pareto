@@ -1,4 +1,4 @@
-import { useRef, type FocusEvent, type MouseEvent } from "react";
+import { useRef, type FocusEvent, type MouseEvent, type ReactNode } from "react";
 import type { Editor } from "@tiptap/react";
 import { TextQuote } from "lucide-react";
 
@@ -33,9 +33,10 @@ function useFocusOnTextAfterMenuChoice(editor: Editor) {
 interface RichTextToolbarProps {
   editor: Editor;
   links?: LinkField;
+  children?: ReactNode;
 }
 
-export function RichTextToolbar({ editor, links }: RichTextToolbarProps) {
+export function RichTextToolbar({ editor, links, children }: RichTextToolbarProps) {
   const focusOnText = useFocusOnTextAfterMenuChoice(editor);
   const isPhone = useIsMobile();
 
@@ -65,6 +66,7 @@ export function RichTextToolbar({ editor, links }: RichTextToolbarProps) {
           <TextQuote className="size-5" aria-hidden />
         </ToolbarButton>
         <LinkPopover editor={editor} links={links} />
+        {children}
       </div>
     </div>
   );

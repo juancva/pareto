@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 import {
   type ListedOption,
   matchingOptions,
@@ -27,7 +29,13 @@ const asWritten = (address: string) =>
 
 const asSaved = (written: string) => (/^\/(?!\/)/.test(written) ? `${APP_URL}${written}` : written);
 
-function EmailLinkAddress({ address, problem, onChange }: LinkAddressProps) {
+export function EmailLinkAddress({
+  address,
+  problem,
+  onChange,
+  label = "Link",
+}: LinkAddressProps & { label?: string }) {
+  const id = useId();
   const written = asWritten(address);
   const isPicked = APP_PAGES.some(({ code }) => code === written);
   const { list, activeId, handleKey, restart } = useOptionList({
@@ -39,9 +47,9 @@ function EmailLinkAddress({ address, problem, onChange }: LinkAddressProps) {
 
   return (
     <div className="grid gap-2">
-      <Label htmlFor="email-link">Link</Label>
+      <Label htmlFor={id}>{label}</Label>
       <Input
-        id="email-link"
+        id={id}
         role="combobox"
         aria-expanded={hasPages}
         aria-controls={list.id}
@@ -49,7 +57,7 @@ function EmailLinkAddress({ address, problem, onChange }: LinkAddressProps) {
         aria-autocomplete="list"
         aria-required="true"
         aria-invalid={problem !== null}
-        aria-describedby="email-link-hint email-link-problem"
+        aria-describedby={`${id}-hint ${id}-problem`}
         autoComplete="off"
         value={written}
         onChange={({ target }) => {
@@ -60,10 +68,10 @@ function EmailLinkAddress({ address, problem, onChange }: LinkAddressProps) {
           if (handleKey(event.key)) event.preventDefault();
         }}
       />
-      <p id="email-link-problem" aria-live="polite" className="text-destructive empty:hidden">
+      <p id={`${id}-problem`} aria-live="polite" className="text-destructive empty:hidden">
         {problem}
       </p>
-      <p id="email-link-hint" className="text-muted-foreground text-xs">
+      <p id={`${id}-hint`} className="text-muted-foreground text-xs">
         An address that starts with https://, or a page of the app.
       </p>
       {hasPages && (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type DragEvent } from "react";
+import { useMemo, useState, type DragEvent, type ReactNode } from "react";
 import {
   EditorContent,
   useEditor,
@@ -64,9 +64,10 @@ function stopBrowserFromOpeningFile(event: DragEvent) {
 interface RichTextFrameProps {
   editor: Editor | null;
   links?: LinkField;
+  children?: ReactNode;
 }
 
-export function RichTextFrame({ editor, links }: RichTextFrameProps) {
+export function RichTextFrame({ editor, links, children }: RichTextFrameProps) {
   if (!editor) return null;
 
   return (
@@ -75,7 +76,9 @@ export function RichTextFrame({ editor, links }: RichTextFrameProps) {
       onDrop={stopBrowserFromOpeningFile}
       className="border-input focus-within:border-ring focus-within:ring-ring/50 flex h-auto w-full flex-col rounded-md border shadow-xs focus-within:ring-[3px]"
     >
-      <RichTextToolbar editor={editor} links={links} />
+      <RichTextToolbar editor={editor} links={links}>
+        {children}
+      </RichTextToolbar>
       <EditorContent editor={editor} className="minimal-tiptap-editor min-h-64 p-4" />
     </div>
   );

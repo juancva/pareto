@@ -7,19 +7,23 @@ import {
   type Editor,
   type NodeViewProps,
 } from "@tiptap/react";
-import { ArrowDown, ArrowUp, GripVertical, Lock } from "lucide-react";
+import { ArrowDown, ArrowUp, GripVertical, Lock, RectangleHorizontal } from "lucide-react";
 import { cn } from "@repo/utils";
 
+import { EmailLinkAddress } from "@/components/rich-text/email-link-field";
+import type { LinkAddressProps } from "@/components/rich-text/link-popover";
+import { placesOf } from "@/components/rich-text/single-block";
 import { VariableLine, type VariableLineProps } from "@/components/rich-text/variable-line";
 import { WrittenProblem } from "@/components/rich-text/written-problem";
 import { Button } from "@/components/ui/button";
+import { ToolbarButton } from "@/components/ui/minimal-tiptap/components/toolbar-button";
 
-export type EmailButtonLabel = Pick<
+export type EmailButtonFields = Pick<
   VariableLineProps,
   "value" | "variables" | "onChange" | "onFocus"
-> & { problem: string };
+> & { problem: string; ownLink: LinkAddressProps | null };
 
-export const EmailButtonContext = createContext<EmailButtonLabel | null>(null);
+export const EmailButtonContext = createContext<EmailButtonFields | null>(null);
 
 export const EmailButton = Node.create({
   name: "emailButton",
@@ -72,8 +76,47 @@ function MoveButton({ step, isAtTheEdge, onMove }: MoveButtonProps) {
   );
 }
 
+export function EmailButtonTool({ editor }: { editor: Editor }) {
+  const [place] = placesOf(EmailButton.name, editor.state.doc);
+  const hasButton = place !== undefined;
+
+  function toggle() {
+    if (hasButton) {
+      editor.commands.deleteRange({ from: place, to: place + 1 });
+      return;
+    }
+    const { $to } = editor.state.selection;
+    const afterTheText = $to.depth > 0 ? $to.after(1) : $to.pos;
+    editor.commands.insertContentAt(afterTheText, { type: EmailButton.name });
+  }
+
+  return (
+    <ToolbarButton
+      tooltip={hasButton ? "Remove the button" : "Add a button"}
+      aria-label="Button"
+      pressed={hasButton}
+      isActive={hasButton}
+      onClick={toggle}
+    >
+      <RectangleHorizontal className="size-5" aria-hidden />
+    </ToolbarButton>
+  );
+}
+
+function PrivateLink() {
+  return (
+    <p className="text-muted-foreground flex gap-1.5 text-xs wrap-anywhere">
+      <Lock className="size-3.5 shrink-0" aria-hidden />
+      <span>
+        The link is locked: the app makes a private one for each email, and also prints it below.
+        For example: <span className="font-mono">{EXAMPLE_LINK}</span>
+      </span>
+    </p>
+  );
+}
+
 function ButtonInText({ editor, getPos, selected }: NodeViewProps) {
-  const label = useContext(EmailButtonContext);
+  const fields = useContext(EmailButtonContext);
   const { isFirst, isLast } = useEditorState({
     editor,
     selector: ({ editor: { state } }) => {
@@ -81,9 +124,9 @@ function ButtonInText({ editor, getPos, selected }: NodeViewProps) {
       return { isFirst: index === 0, isLast: index === state.doc.childCount - 1 };
     },
   });
-  if (!label) return <NodeViewWrapper />;
+  if (!fields) return <NodeViewWrapper />;
 
-  const { problem, ...line } = label;
+  const { problem, ownLink, ...line } = fields;
   const moveBy = (step: Step) => move(editor, getPos() ?? 0, step);
   return (
     <NodeViewWrapper
@@ -114,13 +157,13 @@ function ButtonInText({ editor, getPos, selected }: NodeViewProps) {
         <MoveButton step={1} isAtTheEdge={isLast} onMove={moveBy} />
       </div>
       <WrittenProblem id={PROBLEM_ID}>{problem}</WrittenProblem>
-      <p className="text-muted-foreground flex gap-1.5 text-xs wrap-anywhere">
-        <Lock className="size-3.5 shrink-0" aria-hidden />
-        <span>
-          The link is locked: the app makes a private one for each email, and also prints it below.
-          For example: <span className="font-mono">{EXAMPLE_LINK}</span>
-        </span>
-      </p>
+      {ownLink ? (
+        <div className="text-sm">
+          <EmailLinkAddress {...ownLink} label="Link of the button" />
+        </div>
+      ) : (
+        <PrivateLink />
+      )}
     </NodeViewWrapper>
   );
 }

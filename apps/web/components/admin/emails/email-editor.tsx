@@ -21,6 +21,7 @@ import {
   type EmailInUse,
   emailsInUse,
   type EmailKey,
+  subjectVariablesOf,
   variablesOf,
 } from "@/lib/emails/email-templates";
 import { useEmailForm } from "@/lib/hooks/use-email-form";
@@ -115,7 +116,7 @@ function EmailForm({ email, emails }: { email: EmailInUse; emails: readonly Emai
   const target = useVariableTarget();
   const isPhone = useIsMobile();
   const [hasSidebar, setHasSidebar] = useState(true);
-  const variables = variablesOf(email.key);
+  const variables = target.isSubject ? subjectVariablesOf(email.key) : variablesOf(email.key);
   const picker = { variables, into: target.name, onPick: target.insert };
   const panel = isPhone
     ? {}
@@ -154,9 +155,9 @@ function EmailForm({ email, emails }: { email: EmailInUse; emails: readonly Emai
           >
             <FormAlert message={form.message} />
             <EmailFields
+              emailKey={email.key}
               form={form}
               target={target}
-              variables={variables}
               picker={
                 <div className={hasSidebar ? "xl:hidden" : undefined}>
                   <VariableButton {...picker} />

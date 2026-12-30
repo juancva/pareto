@@ -2,10 +2,12 @@ import type { EmailVersion } from "@repo/hooks";
 import {
   EMAIL_CATALOG,
   EMAIL_VARIABLES,
+  type EmailAction,
   type EmailContent,
   type EmailKey,
   type EmailTemplate,
   isEmailKey,
+  isWrittenByPeople,
 } from "../../../../supabase/functions/_shared/emails/catalog.ts";
 import {
   type EmailProblem,
@@ -14,7 +16,7 @@ import {
 } from "../../../../supabase/functions/_shared/emails/validate.ts";
 
 export { isEmailKey, linkProblem, validateEmailToSave };
-export type { EmailContent, EmailKey, EmailProblem };
+export type { EmailAction, EmailContent, EmailKey, EmailProblem };
 
 export type EmailDraft = Omit<EmailContent, "body"> & {
   name: string;
@@ -32,11 +34,17 @@ const EMAIL_KEYS = Object.keys(EMAIL_CATALOG).filter(isEmailKey);
 
 export const emailTemplate = (key: EmailKey): EmailTemplate => EMAIL_CATALOG[key];
 
-export const variablesOf = (key: EmailKey) =>
-  emailTemplate(key).variables.map((name) => ({
-    code: `{{${name}}}`,
-    label: EMAIL_VARIABLES[name].label,
-  }));
+const listed = (name: keyof typeof EMAIL_VARIABLES) => ({
+  code: `{{${name}}}`,
+  label: EMAIL_VARIABLES[name].label,
+});
+
+export const variablesOf = (key: EmailKey) => emailTemplate(key).variables.map(listed);
+
+export const subjectVariablesOf = (key: EmailKey) =>
+  emailTemplate(key)
+    .variables.filter((name) => !isWrittenByPeople(name))
+    .map(listed);
 
 export function emailInUse(key: EmailKey, saved: readonly EmailVersion[]): EmailInUse {
   const { name, original } = emailTemplate(key);

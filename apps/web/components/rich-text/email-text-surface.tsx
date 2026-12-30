@@ -1,53 +1,63 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
-import type { Editor, JSONContent } from "@tiptap/react";
+import type { Editor, Extensions, JSONContent } from "@tiptap/react";
 
 import type { ListedOption } from "@/components/option-list";
 import {
   EmailButton,
   EmailButtonContext,
-  type EmailButtonLabel,
+  type EmailButtonFields,
+  EmailButtonTool,
 } from "@/components/rich-text/email-button";
+import { EmailCode } from "@/components/rich-text/email-code";
 import { EMAIL_LINK_FIELD } from "@/components/rich-text/email-link-field";
 import { RefuseImages } from "@/components/rich-text/refuse-images";
-import { createRequiredBlock } from "@/components/rich-text/required-block";
 import {
   canBecomeSavedLink,
   createRichTextExtensions,
   withScheme,
 } from "@/components/rich-text/rich-text-extensions";
 import { RichTextFrame, useRichTextEditor } from "@/components/rich-text/rich-text-frame";
+import { createSingleBlock } from "@/components/rich-text/single-block";
 import { createVariables } from "@/components/rich-text/variables";
-import { linkProblem } from "@/lib/emails/email-templates";
+import { type EmailAction, linkProblem } from "@/lib/emails/email-templates";
 
 interface EmailTextSurfaceProps {
+  action: EmailAction;
   label: string;
   content: JSONContent;
   problemId: string;
   variables: readonly ListedOption[];
-  button: Omit<EmailButtonLabel, "variables">;
+  button: Omit<EmailButtonFields, "variables">;
   onChange: (document: JSONContent) => void;
   onReady: (editor: Editor) => void;
   onFocus: (editor: Editor) => void;
 }
 
-const createEmailExtensions = (variables: readonly ListedOption[]) => [
+const BLOCKS_OF_ACTION: Record<EmailAction, Extensions> = {
+  link: [EmailButton, createSingleBlock(EmailButton.name, { isRequired: true })],
+  code: [EmailCode, createSingleBlock(EmailCode.name, { isRequired: true })],
+  own: [EmailButton, createSingleBlock(EmailButton.name, { isRequired: false })],
+  none: [],
+};
+
+const createEmailExtensions = (action: EmailAction, variables: readonly ListedOption[]) => [
   ...createRichTextExtensions({
     placeholder: "Write the text of the email here...",
-    topLevel: "(block | emailBlock)+",
+    topLevel: action === "none" ? "block+" : "(block | emailBlock)+",
     links: {
       keepsWhenPasted: canBecomeSavedLink,
       makesWhenTyped: (url) => linkProblem(withScheme(url)) === null,
     },
   }),
   createVariables(variables),
-  EmailButton,
-  createRequiredBlock(EmailButton.name),
+  ...BLOCKS_OF_ACTION[action],
   RefuseImages,
 ];
 
 export function EmailTextSurface({
+  action,
   label,
   content,
   problemId,
@@ -63,7 +73,7 @@ export function EmailTextSurface({
     label,
     content,
     attributes,
-    createExtensions: () => createEmailExtensions(variables),
+    createExtensions: () => createEmailExtensions(action, variables),
     onUpdate: (editor) => {
       const document = editor.getJSON();
       shown.current = JSON.stringify(document);
@@ -85,7 +95,9 @@ export function EmailTextSurface({
 
   return (
     <EmailButtonContext value={{ ...button, variables }}>
-      <RichTextFrame editor={editor} links={EMAIL_LINK_FIELD} />
+      <RichTextFrame editor={editor} links={EMAIL_LINK_FIELD}>
+        {editor && action === "own" && <EmailButtonTool editor={editor} />}
+      </RichTextFrame>
     </EmailButtonContext>
   );
 }

@@ -42,24 +42,28 @@ The manager who invites can read the code of the invitation, because `invite_to_
 
 ### Text that an App Admin edits
 
-The reset email is an Email Template: its original is in `supabase/functions/_shared/emails/catalog.ts`, and each save adds a row to `email_template_versions`.
+Every email is an Email Template: its original is in `supabase/functions/_shared/emails/catalog.ts`, and each save adds a row to `email_template_versions`.
 
 - To send one, call `composeEmail()` (`supabase/functions/_shared/emails/compose.ts`). It reads the version in use and, when that read takes more than 1 second, the text no longer validates or the render fails, it composes the original and reports the error, so an edit never stops a password reset.
+- When the link exists only after another call, as in an organization invitation, call `prepareEmail()` before it and fill the text after. The text is then read before the link is made.
+- `composeEmail()` asks for the values that only the sender knows, by type. Those that people write are in `SAMPLES_OF_WRITTEN_BY_PEOPLE` of the catalog: they cannot become a link, and the validator refuses them in a subject.
 - The private link or code goes in as `secret`, never in the text: a version is stored, previewed and audited.
 - `validateEmailToSave()` decides on the server that a text equals the original. The version then stores no text, so a later change of the original in code goes out without another save.
 - A variable is plain text, `{{app_name}}`, in the subject, the text and the button; the editor only paints it. So a text that nobody changed still equals the original.
 - A link is `https://` or a page of the app, saved as `{{app_url}}/login`. `linkProblem()` in `validate.ts` is the only rule, for the editor and the server, and the final address is checked again after the variables are filled in.
-- A block that an email cannot lose, such as its button, uses `createRequiredBlock()` (`apps/web/components/rich-text/required-block.ts`).
+- A block that an email has once, such as its button or its code, uses `createSingleBlock()` (`apps/web/components/rich-text/single-block.ts`), with `isRequired` when the email cannot lose it.
 - Import only `catalog.ts` and `validate.ts` in the web app: `compose.ts` needs Deno.
 
-### Write a template
+### Add an email
 
-Copy `supabase/functions/send-email-hook/templates/invite.tsx` next to the function that sends yours. Wrap it in `EmailLayout` (`supabase/functions/_shared/email-layout.tsx`) and take every style from `supabase/functions/_shared/email-styles.ts`: no raw `<table>`, no hex.
+Add its entry to `catalog.ts` and send it with `composeEmail()`; the editor and the list read the catalog. `EmailLayout` (`supabase/functions/_shared/email-layout.tsx`) and the styles of `supabase/functions/_shared/email-styles.ts` give every email its look: no raw `<table>`, no hex.
 
-- One button at most, a subject of 60 characters or fewer, and a `preview` that differs from the title.
-- Send `text` with `html`, made with `render(element, { plainText: true })`. An email with only HTML looks like spam.
-- Brand values come from `supabase/functions/_shared/brand.ts`, never from the database, so an email goes out when a read fails. A subject and `buildFrom()` take the name from there. A template takes it from `emailBrand()`, where a name such as "example.app" cannot become a link.
+- One button at most, a subject of 60 characters or fewer, and a `preheader` that differs from the subject.
+- `action` says what the email carries: a private link, which is also printed below the button, a code, a button of its own that an App Admin can change, or none.
+- `expires_in` holds how long its link or code lasts, once. `link-expiry-copy.test.ts` compares it with `supabase/config.toml` and with the SQL functions.
+- Every email goes out with HTML and text. An email with only HTML looks like spam.
+- Brand values come from `supabase/functions/_shared/brand.ts`, never from the database, so an email goes out when a read fails. A subject and `buildFrom()` take the name from there. The layout takes it from `emailBrand()`, where a name such as "example.app" cannot become a link.
 - The logo is a public file of the web app, `apps/web/public/email-logo.png`, and its address is built from `NEXT_PUBLIC_SITE_URL`. A deploy behind Vercel protection shows it broken in its emails. Accepted.
 - The text of an auth email never says whether another account exists.
-- Keep `actionUrl` as it arrives, and keep Resend click tracking off: it rewrites the link and breaks the one-time token.
+- Keep Resend click tracking off: it rewrites the link and breaks the one-time token.
 - Send marketing email from another domain, so that its complaints do not hurt these emails.

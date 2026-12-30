@@ -9,6 +9,7 @@ interface Target {
 }
 
 const TEXT = "Text";
+const SUBJECT = "Subject";
 
 export function useVariableTarget() {
   const [text, setText] = useState<Editor | null>(null);
@@ -31,9 +32,10 @@ export function useVariableTarget() {
 
   return {
     name: target?.name ?? TEXT,
+    isSubject: target?.name === SUBJECT,
     insert,
     setText,
-    onSubjectFocus: useCallback((editor: Editor) => setLastUsed({ name: "Subject", editor }), []),
+    onSubjectFocus: useCallback((editor: Editor) => setLastUsed({ name: SUBJECT, editor }), []),
     onTextFocus: useCallback((editor: Editor) => setLastUsed({ name: TEXT, editor }), []),
     onButtonFocus: useCallback(
       (editor: Editor) => setLastUsed({ name: "Text of the button", editor }),
