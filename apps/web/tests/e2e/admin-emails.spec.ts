@@ -25,6 +25,7 @@ const TIMEOUT_MS = 120_000;
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const SUBJECT = '[aria-label="Subject"]';
 const TEXT = '[aria-label="Text of the email"]';
+const ORIGINAL_ROW = '[aria-label="Versions"] > button:last-of-type';
 const NEW_SUBJECT = `Reset with new words ${RUN_ID}`;
 const NEW_SENTENCE = `Our new sentence for {{app_name}} ${RUN_ID}.`;
 
@@ -128,9 +129,20 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
 
       await close();
       await openTheResetEmail();
-      await writeSubject(EMAIL_CATALOG.reset_password.original.subject);
-      const original = JSON.stringify(EMAIL_CATALOG.reset_password.original.body);
-      await command(TEXT, `setContent(${original}, { emitUpdate: true })`);
+      await clickButton("History");
+      await waitForText("Always today's text in code");
+      await evalJs(`document.querySelector('${ORIGINAL_ROW}').scrollIntoView()`);
+      await click(ORIGINAL_ROW);
+      await waitForSelector('iframe[title="Preview of this version"]');
+      await clickButton("Restore this version");
+      await expect
+        .poll(() => evalJs('document.querySelector("[role=dialog]") === null'))
+        .toBe("true");
+      await waitForText("Not saved yet");
+      await expect
+        .poll(() => evalJs(`document.querySelector('${SUBJECT}').textContent`))
+        .toContain(EMAIL_CATALOG.reset_password.original.subject);
+      expect((await versionInUse())?.subject).toBe(NEW_SUBJECT);
       await clickButton("Save");
       await waitForText("Email saved.");
       expect(await versionInUse()).toEqual({ version: expect.any(Number), subject: null });
