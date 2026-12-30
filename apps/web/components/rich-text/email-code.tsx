@@ -2,6 +2,8 @@ import { Node, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from
 import { Lock } from "lucide-react";
 import { cn } from "@repo/utils";
 
+import { EXAMPLE_CODE } from "@/lib/emails/email-templates";
+
 export const EmailCode = Node.create({
   name: "emailCode",
   group: "emailBlock",
@@ -25,7 +27,7 @@ function CodeInText({ selected }: NodeViewProps) {
           selected && "ring-ring ring-2",
         )}
       >
-        123456
+        {EXAMPLE_CODE}
       </p>
       <p className="text-muted-foreground flex gap-1.5 text-xs">
         <Lock className="size-3.5 shrink-0" aria-hidden />

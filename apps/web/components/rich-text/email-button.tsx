@@ -17,6 +17,7 @@ import { VariableLine, type VariableLineProps } from "@/components/rich-text/var
 import { WrittenProblem } from "@/components/rich-text/written-problem";
 import { Button } from "@/components/ui/button";
 import { ToolbarButton } from "@/components/ui/minimal-tiptap/components/toolbar-button";
+import { EXAMPLE_LINK } from "@/lib/emails/email-templates";
 
 export type EmailButtonFields = Pick<
   VariableLineProps,
@@ -36,7 +37,6 @@ export const EmailButton = Node.create({
 });
 
 const PROBLEM_ID = "email-button-problem";
-const EXAMPLE_LINK = "https://app.example.com/confirm?token_hash=7f3a9c1e…";
 
 type Step = 1 | -1;
 

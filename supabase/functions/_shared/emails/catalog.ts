@@ -29,6 +29,9 @@ export const SAMPLES_OF_WRITTEN_BY_PEOPLE = {
   inviter_email: "ada@example.com",
 } as const satisfies Partial<Record<EmailVariable, string>>;
 
+export const EXAMPLE_LINK = "https://app.example.com/example-of-the-private-link";
+export const EXAMPLE_CODE = "123456";
+
 export type WrittenByPeople = keyof typeof SAMPLES_OF_WRITTEN_BY_PEOPLE;
 
 export function isWrittenByPeople(name: string): name is WrittenByPeople {

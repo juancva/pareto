@@ -8,6 +8,8 @@ import {
   type EmailKey,
   type EmailSendSetting,
   type EmailTemplate,
+  EXAMPLE_CODE,
+  EXAMPLE_LINK,
   isEmailKey,
 } from "../../../../supabase/functions/_shared/emails/catalog.ts";
 import {
@@ -27,6 +29,8 @@ import {
 export {
   BLOCKS_OF_ACTION,
   EMAIL_SEND_SETTINGS,
+  EXAMPLE_CODE,
+  EXAMPLE_LINK,
   isEmailKey,
   isSameEmail,
   linkAsSaved,

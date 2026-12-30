@@ -7,6 +7,8 @@ import {
   type EmailContent,
   type EmailKey,
   type EmailTemplate,
+  EXAMPLE_CODE,
+  EXAMPLE_LINK,
   SAMPLES_OF_WRITTEN_BY_PEOPLE,
   type WrittenByPeople,
 } from "./catalog.ts";
@@ -33,8 +35,8 @@ interface Service {
 
 const MAX_READ_MS = 1000;
 const EXAMPLES: Record<EmailTemplate["action"], EmailFilling> = {
-  link: { secret: "https://app.example.com/example-of-the-private-link" },
-  code: { secret: "123456" },
+  link: { secret: EXAMPLE_LINK },
+  code: { secret: EXAMPLE_CODE },
   own: {},
   none: {},
 };

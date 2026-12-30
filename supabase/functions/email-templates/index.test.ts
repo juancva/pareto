@@ -10,7 +10,7 @@ import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
 import { brand } from "../_shared/brand.ts";
 import { captureConsole } from "../_shared/capture-console.ts";
-import { EMAIL_CATALOG, isEmailKey } from "../_shared/emails/catalog.ts";
+import { EMAIL_CATALOG, EXAMPLE_LINK, isEmailKey } from "../_shared/emails/catalog.ts";
 import { composeEmail } from "../_shared/emails/compose.ts";
 import {
   type CapturedRequest,
@@ -103,8 +103,7 @@ Deno.test("a preview shows the same HTML that a send delivers", async () => {
   const link = "https://app.example.com/confirm?token_hash=abc";
   for (const content of [ORIGINAL, written(paragraph("Dear {{app_name}} user"), BUTTON)]) {
     const { data } = await preview(content);
-    const example = /https:\/\/[^"<]*private-link/.exec(data.html)?.[0] ?? "";
-    assertEquals(data.html.replaceAll(example, link), (await send(content, link)).html);
+    assertEquals(data.html.replaceAll(EXAMPLE_LINK, link), (await send(content, link)).html);
   }
 });
 
