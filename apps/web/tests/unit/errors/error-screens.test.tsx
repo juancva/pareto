@@ -75,6 +75,7 @@ describe("auth error page", () => {
   ])("%o reads as %s", async (params, text) => {
     await open(params);
     const alert = await screen.findByRole("alert");
+    expect(screen.getByRole("heading", { level: 1, name: "Error" })).toBeInTheDocument();
     expect(alert).toHaveTextContent(text);
     expect(alert).not.toHaveTextContent(RAW);
   });

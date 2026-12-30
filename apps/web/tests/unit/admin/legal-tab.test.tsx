@@ -206,3 +206,41 @@ it("keeps the unsaved text after a visit to another tab of the settings", async 
   rerender(<LegalTabContent />);
   await mineIsShown();
 });
+
+it.each([
+  ["a changed text", "<p>mine</p>"],
+  ["a text without changes", "<p>v1</p>"],
+])("keeps the pending save of %s after a visit to the other page", async (_which, sent) => {
+  rpc.mockResolvedValue({ data: [page("<p>v1</p>", "2026-05-02T01:00:00Z")], error: null });
+  const saving = Promise.withResolvers<unknown>();
+  upsert.mockReturnValueOnce(saving.promise).mockReturnValue(new Promise(() => {}));
+  renderTab();
+  const write = (value: string) =>
+    fireEvent.change(screen.getByLabelText("Text"), { target: { value } });
+  await screen.findByLabelText("Text");
+  if (sent !== "<p>v1</p>") write(sent);
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(upsert).toHaveBeenCalledOnce());
+
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Privacy policy" }));
+  await waitFor(() => expect(screen.getByLabelText("Text")).toHaveValue(""));
+  expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Terms of service" }));
+  await waitFor(() => expect(screen.getByLabelText("Text")).toHaveValue(sent));
+  expect(screen.getByRole("button", { name: "Saving..." })).toBeDisabled();
+
+  write("<p>later</p>");
+  const updatedAt = "2026-05-02T03:00:00Z";
+  rpc.mockResolvedValue({ data: [page(sent, updatedAt)], error: null });
+  await act(async () => saving.resolve({ data: { contentHtml: sent, updatedAt }, error: null }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
+  expect(screen.getByLabelText("Text")).toHaveValue("<p>later</p>");
+
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(upsert).toHaveBeenCalledTimes(2));
+  expect(upsert).toHaveBeenLastCalledWith({
+    slug: "terms",
+    contentHtml: "<p>later</p>",
+    expectedUpdatedAt: updatedAt,
+  });
+});

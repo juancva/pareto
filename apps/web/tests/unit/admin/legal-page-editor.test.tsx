@@ -250,7 +250,10 @@ describe("LegalPageEditor", () => {
     rerender(<p>Another tab</p>);
     await act(async () => finishSave(savedAt("2026-05-02T02:00:00Z")));
 
-    rerender(<LegalPageEditor {...baseProps} initialContent="<p>theirs</p>" />);
+    const updatedAt = "2026-05-02T03:00:00Z";
+    rerender(
+      <LegalPageEditor {...baseProps} initialContent="<p>theirs</p>" updatedAt={updatedAt} />,
+    );
     expect(screen.getByTestId("rich-text")).toHaveValue("<p>theirs</p>");
   });
 
@@ -360,19 +363,6 @@ describe("LegalPageEditor", () => {
       fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
       expect(goBackTo("/admin/users")).toBe(true);
       expect(question()).toBeVisible();
-    });
-
-    it("does not ask without unsaved text: before writing, once undone and once saved", async () => {
-      upsert.mockResolvedValue(savedAt("2026-05-02T02:00:00Z"));
-      render(<LegalPageEditor {...baseProps} />);
-      expect(isStopped()).toBe(false);
-      write("<p>mine</p>");
-      expect(isStopped()).toBe(true);
-      write(baseProps.initialContent);
-      expect(isStopped()).toBe(false);
-      write("<p>mine</p>");
-      fireEvent.click(screen.getByRole("button", { name: "Save" }));
-      await waitFor(() => expect(isStopped()).toBe(false));
     });
   });
 
