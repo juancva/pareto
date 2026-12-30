@@ -8,7 +8,6 @@ import {
   fill,
   open,
   setCookie,
-  waitForHydration,
   waitForSelector,
   waitForText,
   waitForUrlContains,
@@ -24,6 +23,8 @@ const RUN = requireSuiteEnv("E2E");
 const APP_URL = suiteAddress("APP_URL");
 const TIMEOUT_MS = 120_000;
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+const SUBJECT = '[aria-label="Subject"]';
+const TEXT = '[aria-label="Text of the email"]';
 const NEW_SUBJECT = `Reset with new words ${RUN_ID}`;
 const NEW_SENTENCE = `Our new sentence for {{app_name}} ${RUN_ID}.`;
 
@@ -65,9 +66,15 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
       await setCookie({ ...cookie, path: "/", sameSite: "Lax" });
     }
     await open(`${APP_URL}/admin/emails/reset_password`);
-    await waitForSelector(".ProseMirror");
-    await waitForHydration("#email-subject");
+    await waitForSelector(TEXT);
+    await waitForSelector(SUBJECT);
   }
+
+  const command = (selector: string, call: string) =>
+    evalJs(`document.querySelector(${JSON.stringify(selector)}).editor.commands.${call}`);
+
+  const writeSubject = (subject: string) =>
+    command(SUBJECT, `setContent(${JSON.stringify(subject)}, { emitUpdate: true })`);
 
   beforeEach(async () => {
     editor = await provisionOAuthFixture({ appRole: "admin" });
@@ -92,10 +99,8 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
     "sends the new text, in both parts, with a link that works",
     async () => {
       await openTheResetEmail();
-      await fill("#email-subject", NEW_SUBJECT);
-      await evalJs(
-        `document.querySelector(".ProseMirror").editor.commands.insertContentAt(0, ${JSON.stringify(NEW_SENTENCE)})`,
-      );
+      await writeSubject(NEW_SUBJECT);
+      await command(TEXT, `insertContentAt(0, ${JSON.stringify(NEW_SENTENCE)})`);
       await expect
         .poll(() => evalJs('document.querySelector("iframe")?.srcdoc ?? ""'), { timeout: 20_000 })
         .toContain(`Our new sentence for Pareto ${RUN_ID}.`);
@@ -123,11 +128,9 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
 
       await close();
       await openTheResetEmail();
-      await fill("#email-subject", EMAIL_CATALOG.reset_password.original.subject);
-      await evalJs(
-        'document.querySelector(".ProseMirror").editor.commands.setContent(' +
-          `${JSON.stringify(EMAIL_CATALOG.reset_password.original.body)}, { emitUpdate: true })`,
-      );
+      await writeSubject(EMAIL_CATALOG.reset_password.original.subject);
+      const original = JSON.stringify(EMAIL_CATALOG.reset_password.original.body);
+      await command(TEXT, `setContent(${original}, { emitUpdate: true })`);
       await clickButton("Save");
       await waitForText("Email saved.");
       expect(await versionInUse()).toEqual({ version: expect.any(Number), subject: null });
