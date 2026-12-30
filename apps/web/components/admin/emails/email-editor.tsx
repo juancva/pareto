@@ -26,7 +26,7 @@ import {
   type EmailKey,
   variablesOf,
 } from "@/lib/emails/email-templates";
-import { useEmailForm } from "@/lib/hooks/use-email-form";
+import { type EmailForm as Form, useEmailForm } from "@/lib/hooks/use-email-form";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
 import { useVariableTarget } from "@/lib/hooks/use-variable-target";
 import { ADMIN_ROUTES } from "@/lib/routes";
@@ -70,14 +70,38 @@ function EditorHeader({ children }: { children: ReactNode }) {
   );
 }
 
-type Form = ReturnType<typeof useEmailForm>;
+function DiscardChanges({ isSaving, onDiscard }: { isSaving: boolean; onDiscard: () => void }) {
+  const [isAsking, setIsAsking] = useState(false);
+
+  return (
+    <>
+      <Button
+        variant="link"
+        className="h-6 p-0 text-xs"
+        disabled={isSaving}
+        onClick={() => setIsAsking(true)}
+      >
+        Discard changes
+      </Button>
+      {isAsking && (
+        <ConfirmDialog
+          title="Discard your changes?"
+          verb="Discard"
+          change={{ isPending: isSaving, error: null }}
+          onClose={() => setIsAsking(false)}
+          onConfirm={onDiscard}
+        >
+          The email goes back to its last saved version. The changes that you did not save are lost.
+        </ConfirmDialog>
+      )}
+    </>
+  );
+}
 
 function EmailTitle({ email, form }: { email: EmailInUse; form: Form }) {
   const title = useRef<HTMLHeadingElement>(null);
-  const [isDiscarding, setIsDiscarding] = useState(false);
 
   function discard() {
-    setIsDiscarding(false);
     form.loadLatest();
     requestAnimationFrame(() => title.current?.focus());
   }
@@ -95,29 +119,13 @@ function EmailTitle({ email, form }: { email: EmailInUse; form: Form }) {
         {form.isDirty ? (
           <>
             Not saved yet
-            <Button
-              variant="link"
-              className="h-6 p-0 text-xs"
-              onClick={() => setIsDiscarding(true)}
-            >
-              Discard changes
-            </Button>
+            <DiscardChanges isSaving={form.isSaving} onDiscard={discard} />
           </>
         ) : (
           <LastEdit lastEdit={email.lastEdit} />
         )}
         {email.hasError && <NotInUseBadge />}
       </div>
-      {isDiscarding && (
-        <ConfirmDialog
-          title="Discard your changes?"
-          verb="Discard"
-          onClose={() => setIsDiscarding(false)}
-          onConfirm={discard}
-        >
-          The email goes back to its last saved version. The changes that you did not save are lost.
-        </ConfirmDialog>
-      )}
     </div>
   );
 }
@@ -147,6 +155,7 @@ function EmailForm({ email, emails }: { email: EmailInUse; emails: readonly Emai
   const target = useVariableTarget();
   const isPhone = useIsMobile();
   const [hasSidebar, setHasSidebar] = useState(true);
+  const [isAskingToLeave, setIsAskingToLeave] = useState(false);
   const picker = {
     variables: variablesOf(email.key, target.field),
     into: FIELD_LABELS[target.field],
@@ -159,7 +168,7 @@ function EmailForm({ email, emails }: { email: EmailInUse; emails: readonly Emai
   return (
     <Tabs defaultValue="edit" className="min-h-0 flex-1 gap-0">
       <EditorHeader>
-        <EmailSheet emails={emails} openKey={email.key} />
+        <EmailSheet emails={emails} openKey={email.key} isPaused={isAskingToLeave} />
         <SidebarButton isOpen={hasSidebar} onToggle={() => setHasSidebar(!hasSidebar)} />
         <EmailTitle email={email} form={form} />
         <div className="flex items-center gap-2 max-md:w-full max-md:justify-between">
@@ -168,7 +177,7 @@ function EmailForm({ email, emails }: { email: EmailInUse; emails: readonly Emai
             <TabsTrigger value="preview">Preview</TabsTrigger>
           </TabsList>
           <div className="flex items-center gap-2">
-            <EmailHistory email={email} form={form} />
+            <EmailHistory email={email} form={form} onRestore={form.change} />
             <Button onClick={form.save} disabled={!form.canSave || form.conflict.open}>
               {form.isSaving ? "Saving..." : "Save"}
             </Button>
@@ -218,7 +227,7 @@ function EmailForm({ email, emails }: { email: EmailInUse; emails: readonly Emai
         {...form.conflict}
         onLoadLatest={form.loadLatest}
       />
-      <UnsavedChangesGuard isDirty={form.isDirty} />
+      <UnsavedChangesGuard isDirty={form.isDirty} onAsking={setIsAskingToLeave} />
     </Tabs>
   );
 }

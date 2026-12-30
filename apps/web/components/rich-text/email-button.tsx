@@ -14,7 +14,7 @@ import { EmailLinkAddress } from "@/components/rich-text/email-link-field";
 import type { LinkAddressProps } from "@/components/rich-text/link-popover";
 import { placesOf } from "@/components/rich-text/single-block";
 import { VariableLine, type VariableLineProps } from "@/components/rich-text/variable-line";
-import { WrittenProblem } from "@/components/rich-text/written-problem";
+import { WrittenProblem } from "@/components/written-problem";
 import { Button } from "@/components/ui/button";
 import { ToolbarButton } from "@/components/ui/minimal-tiptap/components/toolbar-button";
 import { EXAMPLE_LINK } from "@/lib/emails/email-templates";

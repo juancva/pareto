@@ -56,10 +56,14 @@ function EmailNav({ emails, openKey, onPick }: EmailNavProps) {
   );
 }
 
-export function EmailSheet(props: Omit<EmailNavProps, "onPick">) {
+interface EmailSheetProps extends Omit<EmailNavProps, "onPick"> {
+  isPaused: boolean;
+}
+
+export function EmailSheet({ isPaused, ...emails }: EmailSheetProps) {
   const [isOpen, setIsOpen] = useState(false);
   return (
-    <Sheet open={isOpen} onOpenChange={setIsOpen}>
+    <Sheet open={isOpen && !isPaused} onOpenChange={setIsOpen}>
       <SheetTrigger asChild>
         <Button variant="ghost" size="icon" className="xl:hidden" aria-label="Emails">
           <PanelLeft />
@@ -70,7 +74,7 @@ export function EmailSheet(props: Omit<EmailNavProps, "onPick">) {
           <SheetTitle>Emails</SheetTitle>
           <SheetDescription className="sr-only">Pick the email to edit.</SheetDescription>
         </SheetHeader>
-        <EmailNav {...props} onPick={() => setIsOpen(false)} />
+        <EmailNav {...emails} onPick={() => setIsOpen(false)} />
       </SheetContent>
     </Sheet>
   );

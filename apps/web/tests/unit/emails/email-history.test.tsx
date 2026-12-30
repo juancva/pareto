@@ -13,7 +13,7 @@ vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.
 
 import { EmailEditor } from "@/components/admin/emails/email-editor";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { validateEmail } from "../../../../../supabase/functions/_shared/emails/validate";
+import { stubEditorLayout } from "@/tests/utils/stub-editor-layout";
 
 const ORIGINAL_SUBJECT = "Reset your password";
 
@@ -34,6 +34,7 @@ const isOlderThan = (cursor?: string) => (saved: Saved) =>
 
 let versions: Saved[];
 let pageSize: number;
+let refusedPreview: { subject: string; message: string } | null;
 let queryClient: QueryClient;
 const failing = new Set<string>();
 
@@ -66,19 +67,7 @@ const REPLIES: Record<string, (args: { p_cursor?: string; p_version?: number }) 
     textOf(versions.find(({ version }) => version === p_version)!.subject),
 };
 
-beforeAll(() => {
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-  window.matchMedia = () => new EventTarget() as MediaQueryList;
-  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
-  Range.prototype.getBoundingClientRect = () => new DOMRect();
-});
+beforeAll(stubEditorLayout);
 
 beforeEach(() => {
   versions = [
@@ -87,6 +76,7 @@ beforeEach(() => {
     { version: 1, subject: "First", by: null },
   ];
   pageSize = 20;
+  refusedPreview = null;
   failing.clear();
   rpc.mockImplementation(async (name: string, args = {}) =>
     failing.has(name)
@@ -95,13 +85,11 @@ beforeEach(() => {
   );
   callFunction.mockImplementation(async (_name, { action, content }) => {
     if (action === "save") return { data: { version: versions[0]!.version + 1 }, error: null };
-    const check = validateEmail("reset_password", content);
-    return {
-      data: check.ok
-        ? { html: `<p>${check.content.subject}</p>` }
-        : { problems: check.problems.map(({ message }) => ({ message })) },
-      error: null,
-    };
+    const { subject } = content;
+    if (subject !== refusedPreview?.subject) {
+      return { data: { html: `<p>${subject}</p>` }, error: null };
+    }
+    return { data: { problems: [{ message: refusedPreview?.message }] }, error: null };
   });
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 });
@@ -309,6 +297,8 @@ describe("restoring a version of an email", () => {
     await pick(name);
     await restore();
     await waitFor(() => expect(subject()).toHaveTextContent(ORIGINAL_SUBJECT));
+    const read = readsOf("get_email_template_version").map(([, args]) => args.p_version);
+    expect(read).not.toContain(0);
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
   });
 
@@ -333,18 +323,23 @@ describe("restoring a version of an email", () => {
     await waitFor(() => expect(historyButton()).toHaveFocus());
   });
 
-  it("never saves over a version that arrived after the first change", async () => {
+  it("goes back to the page of the version on Cancel, and to the first page when it opens again", async () => {
+    pageSize = 2;
     await openEditor();
     writeSubject("Mine");
-    versions = [{ version: 4, subject: "Fourth", by: "Ana Lopez" }, ...versions];
-    await act(() => queryClient.invalidateQueries());
     fireEvent.click(historyButton());
+    await row(/Dec 13/);
+    fireEvent.click(screen.getByRole("button", { name: "Older" }));
     await pick(/Dec 11/);
     await restore();
-    fireEvent.click(await screen.findByRole("button", { name: "Replace" }));
-    await waitFor(() => expect(subject()).toHaveTextContent("First"));
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(saves()[0]?.version).toBe(3));
+    const question = await screen.findByRole("alertdialog");
+    fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
+    await dialog();
+    expect(await row(/Dec 11/)).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(historyButton());
+    expect(await row(/Dec 13/)).toHaveAttribute("aria-pressed", "true");
   });
 
   it("keeps the chosen text over a newer version, also when it is the text it started from", async () => {
@@ -412,11 +407,13 @@ describe("restoring a version of an email", () => {
   });
 
   it("restores a version with an error to repair it, and blocks Save until then", async () => {
+    const message = "The server refuses this version.";
     versions[2] = { version: 1, subject: "For {{first_name}}", by: null };
+    refusedPreview = { subject: "For {{first_name}}", message };
     await openHistory();
     await pick(/Dec 11/);
     expect(await screen.findByText("Has an error")).toBeVisible();
-    expect(screen.getByText(/\{\{first_name\}\} is not a variable/)).toBeVisible();
+    expect(screen.getByText(message)).toBeVisible();
     await restore();
     await waitFor(() => expect(subject()).toHaveTextContent("For {{first_name}}"));
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();

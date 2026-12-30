@@ -1,21 +1,21 @@
 import type { ReactNode } from "react";
 
-import { WrittenProblem } from "@/components/rich-text/written-problem";
 import { EmailTextEditor, VariableLineEditor } from "@/components/rich-text-editor";
 import { TextField } from "@/components/text-field";
 import { Label } from "@/components/ui/label";
+import { WrittenProblem } from "@/components/written-problem";
 import {
   type EmailKey,
   emailTemplate,
   nameProblem,
   variablesOf,
 } from "@/lib/emails/email-templates";
-import type { useEmailForm } from "@/lib/hooks/use-email-form";
+import type { EmailForm } from "@/lib/hooks/use-email-form";
 import type { useVariableTarget } from "@/lib/hooks/use-variable-target";
 
 interface EmailFieldsProps {
   emailKey: EmailKey;
-  form: ReturnType<typeof useEmailForm>;
+  form: Pick<EmailForm, "written" | "change" | "problemsOf">;
   target: ReturnType<typeof useVariableTarget>;
   picker: ReactNode;
 }
@@ -76,7 +76,7 @@ export function EmailFields({ emailKey, form, target, picker }: EmailFieldsProps
             },
           }}
           onChange={(body) => change({ body })}
-          onReady={target.setText}
+          onReady={target.setEndOfText}
           onFocus={target.onFocus("body")}
         />
         <WrittenProblem id="email-body-problem">{problemsOf("body").join(" ")}</WrittenProblem>

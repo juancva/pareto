@@ -22,6 +22,17 @@ module.exports = {
       from: { path: "^((?:apps|packages)/[^/]+)/" },
       to: { path: "^packages/", pathNot: "^$1/", dependencyTypes: ["local"] },
     },
+    {
+      name: "rich-text-by-its-entry",
+      severity: "error",
+      comment:
+        "Import components/rich-text-editor.tsx: a direct import loads Tiptap with the page.",
+      from: {
+        path: "^apps/web/",
+        pathNot: "^apps/web/components/(rich-text/|rich-text-editor\\.tsx$)",
+      },
+      to: { path: "^apps/web/components/rich-text/" },
+    },
   ],
 
   options: {

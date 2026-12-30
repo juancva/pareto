@@ -18,6 +18,7 @@ export interface LinkAddressProps {
 export interface LinkField {
   Address: ComponentType<LinkAddressProps>;
   problemOf: (address: string) => string | null;
+  defaultText: (address: string) => string;
 }
 
 function SavedLinkAddress({ address, onChange }: LinkAddressProps) {
@@ -39,7 +40,11 @@ function SavedLinkAddress({ address, onChange }: LinkAddressProps) {
   );
 }
 
-const SAVED_LINK_FIELD: LinkField = { Address: SavedLinkAddress, problemOf: () => null };
+const SAVED_LINK_FIELD: LinkField = {
+  Address: SavedLinkAddress,
+  problemOf: () => null,
+  defaultText: (address) => address,
+};
 
 interface LinkFormProps {
   links: LinkField;
@@ -109,7 +114,10 @@ export function LinkPopover({ editor, links = SAVED_LINK_FIELD }: LinkPopoverPro
   function handleSave(href: string, text: string) {
     const link = { type: "link", attrs: { href } };
     if (text !== "" && text === selectedText) editor.commands.setLink({ href });
-    else editor.commands.insertContent({ type: "text", text: text || href, marks: [link] });
+    else {
+      const shown = text || links.defaultText(href);
+      editor.commands.insertContent({ type: "text", text: shown, marks: [link] });
+    }
     setOpen(false);
   }
 

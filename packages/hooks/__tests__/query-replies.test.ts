@@ -289,8 +289,7 @@ describe("what a screen gets from a reply of the database", () => {
     const content = { subject, body, button_label, button_url };
     const read = (version: number, data: unknown) => {
       rpc.mockResolvedValue({ data, error: null });
-      const options = { enabled: true };
-      return queries.fetchQuery(emailVersionQueryOptions(client, "welcome", version, options));
+      return queries.fetchQuery(emailVersionQueryOptions(client, "welcome", version));
     };
     expect(await read(3, content)).toEqual({ edited: content });
     const original = { subject: null, body: null, button_label: null, button_url: null };

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { useEmailHistory } from "@repo/hooks";
 import { cn } from "@repo/utils";
 import { LoadedContent } from "@/components/loaded-content";
@@ -11,20 +11,35 @@ import { LocalDateTime } from "@/components/viewer-time";
 import { useCursorPages } from "@/lib/data-table/use-cursor-pages";
 import { authorOf, type EmailInUse, ORIGINAL_VERSION } from "@/lib/emails/email-templates";
 
-interface VersionListProps {
-  email: EmailInUse;
-  version: number;
-  onPick: (version: number) => void;
+export function useVersionChoice(email: EmailInUse) {
+  const pages = useCursorPages(email.key);
+  const [picked, setPicked] = useState<number | null>(null);
+
+  return {
+    pages,
+    version: picked ?? email.version,
+    pick: setPicked,
+    startOver: () => {
+      pages.goToFirst();
+      setPicked(null);
+    },
+  };
 }
 
-export function VersionList({ email, version, onPick }: VersionListProps) {
-  const pages = useCursorPages(email.key);
+export type VersionChoice = ReturnType<typeof useVersionChoice>;
+
+interface VersionListProps {
+  email: EmailInUse;
+  choice: VersionChoice;
+}
+
+export function VersionList({ email, choice: { pages, version, pick } }: VersionListProps) {
   const query = useEmailHistory(email.key, pages.cursor);
   const { data, isPlaceholderData } = query;
   const rowOf = (listed: number) => ({
     isInUse: listed === email.versionInUse,
     isPicked: listed === version,
-    onPick: () => onPick(listed),
+    onPick: () => pick(listed),
   });
 
   return (

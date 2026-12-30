@@ -1,6 +1,6 @@
 import { useEffect, useImperativeHandle, type Ref } from "react";
 import { Extension, ReactRenderer, type Editor } from "@tiptap/react";
-import { Plugin } from "@tiptap/pm/state";
+import { Plugin, Selection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { Suggestion, type SuggestionOptions, type SuggestionProps } from "@tiptap/suggestion";
 
@@ -41,6 +41,34 @@ const showAsChips = (variables: readonly ListedOption[]) =>
       },
     },
   });
+
+export interface VariablePlace {
+  insert: (code: string) => void;
+  isGone: () => boolean;
+}
+
+function insertCode(editor: Editor, code: string, at: "caret" | "end") {
+  const { doc, selection } = editor.state;
+  const hasCaret = at === "caret" && selection.$from.parent.inlineContent;
+  if (!hasCaret && !Selection.atEnd(doc).$from.parent.inlineContent) {
+    const paragraph = { type: "paragraph", content: [{ type: "text", text: code }] };
+    editor.chain().insertContentAt(doc.content.size, paragraph).focus().run();
+    return;
+  }
+  editor
+    .chain()
+    .focus(hasCaret ? null : "end")
+    .command(({ tr }) => {
+      tr.insertText(code);
+      return true;
+    })
+    .run();
+}
+
+export const placeAt = (at: "caret" | "end", editor: Editor): VariablePlace => ({
+  insert: (code) => insertCode(editor, code, at),
+  isGone: () => editor.isDestroyed,
+});
 
 const STARTED = /\{+([a-z_ ]*)$/i;
 const REST_OF_A_VARIABLE = /^[a-z_ ]*\}/i;

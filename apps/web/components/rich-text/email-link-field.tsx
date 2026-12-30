@@ -81,4 +81,8 @@ export function EmailLinkAddress({
   );
 }
 
-export const EMAIL_LINK_FIELD: LinkField = { Address: EmailLinkAddress, problemOf: linkProblem };
+export const EMAIL_LINK_FIELD: LinkField = {
+  Address: EmailLinkAddress,
+  problemOf: linkProblem,
+  defaultText: (address) => (address === SUPPORT_LINK ? "Contact support" : address),
+};

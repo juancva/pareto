@@ -95,18 +95,13 @@ export function emailHistoryQueryOptions(client: DbClient, key: string, cursor: 
   });
 }
 
-export function emailVersionQueryOptions(
-  client: DbClient,
-  key: string,
-  version: number,
-  { enabled }: { enabled: boolean },
-) {
+export function emailVersionQueryOptions(client: DbClient, key: string, version: number) {
   return liveQueryOptions(client, {
     read: "get_email_template_version",
     args: { p_template_key: key, p_version: version },
     queryKey: emailTemplateKeys.version(key, version),
     staleTime: CACHE_TIERS.STANDARD,
-    enabled,
+    enabled: version > 0,
     toData: (reply) => ({
       edited: toEditedContent(parseReply(contentSchema, reply, "get_email_template_version")),
     }),

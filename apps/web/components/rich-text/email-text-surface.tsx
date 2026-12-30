@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
-import type { Editor, JSONContent } from "@tiptap/react";
+import type { JSONContent } from "@tiptap/react";
 
 import type { ListedOption } from "@/components/option-list";
 import {
@@ -20,7 +20,7 @@ import {
 } from "@/components/rich-text/rich-text-extensions";
 import { RichTextFrame, useRichTextEditor } from "@/components/rich-text/rich-text-frame";
 import { createSingleBlock } from "@/components/rich-text/single-block";
-import { createVariables } from "@/components/rich-text/variables";
+import { createVariables, placeAt, type VariablePlace } from "@/components/rich-text/variables";
 import {
   BLOCKS_OF_ACTION,
   type EmailAction,
@@ -36,8 +36,8 @@ interface EmailTextSurfaceProps {
   variables: readonly ListedOption[];
   button: EmailButtonFields;
   onChange: (document: JSONContent) => void;
-  onReady: (editor: Editor) => void;
-  onFocus: (editor: Editor) => void;
+  onReady: (place: VariablePlace) => void;
+  onFocus: (place: VariablePlace) => void;
 }
 
 const EMAIL_BLOCKS = [
@@ -88,11 +88,11 @@ export function EmailTextSurface({
     attributes,
     createExtensions: () => createEmailExtensions(action, variables),
     onUpdate: (editor) => onChange(editor.getJSON()),
-    onFocus,
+    onFocus: (editor) => onFocus(placeAt("caret", editor)),
   });
 
   useEffect(() => {
-    if (editor) onReady(editor);
+    if (editor) onReady(placeAt("end", editor));
   }, [editor, onReady]);
 
   useEffect(() => {
