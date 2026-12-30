@@ -251,6 +251,15 @@ describe("the editor of an email", () => {
     await waitFor(() => expect(subject()).toHaveTextContent("Mine"));
   });
 
+  it("says that a saved text with an error is not in use, until a valid one is", async () => {
+    versions = [storedVersion(1, "Hello {{old_variable}}")];
+    await openEditor();
+    expect(screen.getByText("Not in use: has an error")).toBeVisible();
+    versions = [storedVersion(2, "Hello")];
+    await act(() => queryClient.invalidateQueries());
+    await waitFor(() => expect(screen.queryByText("Not in use: has an error")).toBeNull());
+  });
+
   it("offers to try again when the emails cannot be read", async () => {
     rpc.mockResolvedValue({ data: null, error: { code: "XX000", message: "down" } });
     render(

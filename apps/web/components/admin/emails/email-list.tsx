@@ -1,45 +1,172 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useEmailTemplates } from "@repo/hooks";
+import { cn } from "@repo/utils";
 import { LastEdit } from "@/components/admin/emails/last-edit";
+import { NotInUseBadge } from "@/components/admin/emails/not-in-use-badge";
+import { SendSwitch } from "@/components/admin/emails/send-switch";
+import { LoadedSetting } from "@/components/admin/settings-tabs/loaded-setting";
+import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
+import { OptionFilter } from "@/components/data-table/option-filter";
+import { ResultsTable } from "@/components/data-table/results-table";
+import { SearchInput } from "@/components/data-table/search-input";
 import { LoadedContent } from "@/components/loaded-content";
-import { Skeleton } from "@/components/ui/skeleton";
-import { emailsInUse, emailTemplate } from "@/lib/emails/email-templates";
+import { TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { LocalDateTime } from "@/components/viewer-time";
+import {
+  EMAIL_CATEGORIES,
+  EMAIL_SEND_SETTINGS,
+  type EmailInUse,
+  emailsInUse,
+  emailTemplate,
+} from "@/lib/emails/email-templates";
+import { useSearchText } from "@/lib/hooks/use-search-text";
 import { emailEditorPath } from "@/lib/routes";
+
+const CATEGORY_OPTIONS = EMAIL_CATEGORIES.map((value) => ({ value, label: value }));
+const COLUMN_COUNT = 5;
+const WIDE_ONLY = "hidden xl:table-cell";
+
+function useEmailFilters() {
+  const [category, setCategory] = useQueryState(
+    "category",
+    parseAsStringLiteral(EMAIL_CATEGORIES).withOptions({ history: "replace" }),
+  );
+  const { search, searchBoxKey, changeSearch, clearSearch } = useSearchText();
+  const wanted = search.trim().toLowerCase();
+
+  return {
+    category,
+    changeCategory: (next: typeof category) => void setCategory(next),
+    searchBoxKey,
+    changeSearch,
+    clear: () => {
+      clearSearch();
+      void setCategory(null);
+    },
+    matches: ({ key, written }: EmailInUse) => {
+      const template = emailTemplate(key);
+      const names = [written.name, template.name];
+      return (
+        (category === null || template.category === category) &&
+        names.some((name) => name.toLowerCase().includes(wanted))
+      );
+    },
+  };
+}
 
 export function EmailList() {
   const query = useEmailTemplates();
+  const filters = useEmailFilters();
+  const found = query.data && emailsInUse(query.data).filter(filters.matches);
 
   return (
-    <LoadedContent name="the emails" query={query}>
-      {query.data ? (
-        <ul className="divide-y rounded-md border">
-          {emailsInUse(query.data).map(({ key, written, lastEdit }) => (
-            <li key={key}>
-              <Link
-                href={emailEditorPath(key)}
-                className="hover:bg-muted/50 focus-visible:ring-ring/50 flex items-center gap-4 p-4 outline-none focus-visible:ring-[3px]"
-              >
-                <span className="grid min-w-0 flex-1 gap-1 wrap-anywhere">
-                  <span className="font-medium">{written.name}</span>
-                  <span className="text-sm">{written.subject}</span>
-                  <span className="text-muted-foreground text-sm">
-                    {emailTemplate(key).category}. {emailTemplate(key).trigger}.
-                  </span>
-                  <span className="text-muted-foreground text-xs">
-                    <LastEdit lastEdit={lastEdit} />
-                  </span>
-                </span>
-                <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <Skeleton className="h-28 w-full" />
-      )}
-    </LoadedContent>
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-start">
+        <SearchInput
+          key={filters.searchBoxKey}
+          onChange={filters.changeSearch}
+          placeholder="Search by name..."
+          aria-label="Search emails"
+        />
+        <OptionFilter
+          label="Filter by category"
+          allLabel="All categories"
+          value={filters.category}
+          options={CATEGORY_OPTIONS}
+          onChange={filters.changeCategory}
+          className="lg:w-56"
+        />
+      </div>
+      {EMAIL_SEND_SETTINGS.map((settingKey) => (
+        <LoadedSetting key={settingKey} name="the Send switch" settingKey={settingKey}>
+          {() => null}
+        </LoadedSetting>
+      ))}
+      <LoadedContent name="the emails" query={query}>
+        {found ? (
+          <ResultsTable
+            header={<EmailColumns />}
+            columnCount={COLUMN_COUNT}
+            isShowingPreviousRows={false}
+            noResults={found.length === 0 && "No emails match your search or category."}
+            hasActiveFilters
+            onClearFilters={filters.clear}
+          >
+            {found.map((email) => (
+              <EmailRow key={email.key} email={email} />
+            ))}
+          </ResultsTable>
+        ) : (
+          <DataTableSkeleton columnCount={COLUMN_COUNT} />
+        )}
+      </LoadedContent>
+    </div>
+  );
+}
+
+function EmailColumns() {
+  return (
+    <TableHeader>
+      <TableRow suppressHover>
+        <TableHead>Email</TableHead>
+        <TableHead className={WIDE_ONLY}>Subject</TableHead>
+        <TableHead className={WIDE_ONLY}>Category</TableHead>
+        <TableHead className={WIDE_ONLY}>Last edit</TableHead>
+        <TableHead className="text-right">Send</TableHead>
+      </TableRow>
+    </TableHeader>
+  );
+}
+
+function EmailRow({ email }: { email: EmailInUse }) {
+  const { key, written, hasError, lastEdit } = email;
+  const { category, trigger } = emailTemplate(key);
+
+  return (
+    <TableRow className="relative">
+      <TableCell className="whitespace-normal">
+        <div className="grid justify-items-start gap-1 wrap-anywhere">
+          <Link
+            href={emailEditorPath(key)}
+            className="focus-visible:after:ring-ring font-medium outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset"
+          >
+            {written.name}
+          </Link>
+          {hasError && <NotInUseBadge />}
+          <span className="text-muted-foreground text-xs">{trigger}</span>
+          <div className="text-muted-foreground grid gap-1 text-xs xl:hidden">
+            <span className="text-foreground text-sm">{written.subject}</span>
+            <span>{category}</span>
+            <span>
+              <LastEdit lastEdit={lastEdit} />
+            </span>
+          </div>
+        </div>
+      </TableCell>
+      <TableCell className={cn(WIDE_ONLY, "wrap-anywhere whitespace-normal")}>
+        {written.subject}
+      </TableCell>
+      <TableCell className={WIDE_ONLY}>{category}</TableCell>
+      <TableCell className={WIDE_ONLY}>
+        {lastEdit ? (
+          <div className="grid">
+            <LocalDateTime iso={lastEdit.at} />
+            <span className="text-muted-foreground max-w-48 truncate text-xs">
+              {lastEdit.by ?? "Deleted user"}
+            </span>
+          </div>
+        ) : (
+          "Never edited"
+        )}
+      </TableCell>
+      <TableCell>
+        <div className="relative z-10 flex justify-end">
+          <SendSwitch email={email} />
+        </div>
+      </TableCell>
+    </TableRow>
   );
 }

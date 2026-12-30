@@ -14,7 +14,8 @@ import {
 } from "@/lib/routes";
 import { appSettingsQueryOptions, legalPagesQueryOptions } from "@repo/hooks";
 
-const DESCRIPTION = "Manage the sign-in methods, notifications and legal pages.";
+const DESCRIPTION = "Manage the sign-in methods and legal pages.";
+const TAB_MOVED_TO_EMAILS = "notifications";
 
 interface PageProps {
   params: Promise<{ tab?: string[] }>;
@@ -33,6 +34,7 @@ export default async function AdminSettingsPage({ params }: PageProps) {
 
   const [tab, ...rest] = (await params).tab ?? [];
   if (!tab) redirect(`${ADMIN_ROUTES.settings}/${DEFAULT_ADMIN_SETTINGS_TAB}`);
+  if (tab === TAB_MOVED_TO_EMAILS) redirect(ADMIN_ROUTES.emails);
   if (!isAdminSettingsTab(tab) || rest.length > 0) notFound();
 
   const queryClient = getQueryClient();
@@ -41,7 +43,6 @@ export default async function AdminSettingsPage({ params }: PageProps) {
   const prefetch = {
     general: () => queryClient.prefetchQuery(appSettingsQueryOptions(supabase)),
     legal: () => queryClient.prefetchQuery(legalPagesQueryOptions(supabase)),
-    notifications: () => queryClient.prefetchQuery(appSettingsQueryOptions(supabase)),
   };
   await prefetch[tab]();
 

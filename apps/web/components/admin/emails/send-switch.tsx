@@ -1,0 +1,66 @@
+"use client";
+
+import { useId } from "react";
+import { useAppSettings } from "@repo/hooks";
+import { SettingToggle } from "@/components/admin/setting-toggle";
+import { Switch } from "@/components/ui/switch";
+import {
+  type EmailInUse,
+  type EmailSendSetting,
+  emailTemplate,
+} from "@/lib/emails/email-templates";
+import { parseBooleanSetting } from "@/lib/settings/flags";
+
+const STATE = "text-muted-foreground text-xs";
+
+export function SendSwitch({ email }: { email: EmailInUse }) {
+  const { send_setting, name } = emailTemplate(email.key);
+  const label = `Send ${email.written.name}`;
+  return (
+    <div className="flex flex-col-reverse items-end gap-1 sm:flex-row sm:items-center sm:justify-end sm:gap-2">
+      {send_setting ? (
+        <OptionalSend settingKey={send_setting} label={label} catalogName={name} />
+      ) : (
+        <AlwaysOn label={label} />
+      )}
+    </div>
+  );
+}
+
+function AlwaysOn({ label }: { label: string }) {
+  const reasonId = useId();
+  return (
+    <>
+      <span id={reasonId} className={STATE}>
+        Always on
+      </span>
+      <Switch checked disabled aria-label={label} aria-describedby={reasonId} />
+    </>
+  );
+}
+
+interface OptionalSendProps {
+  settingKey: EmailSendSetting;
+  label: string;
+  catalogName: string;
+}
+
+function OptionalSend({ settingKey, label, catalogName }: OptionalSendProps) {
+  const setting = useAppSettings().data?.find(({ key }) => key === settingKey);
+  if (!setting) return <span className={STATE}>Not available</span>;
+  return (
+    <>
+      <span className={STATE}>{parseBooleanSetting(setting.value) ? "On" : "Off"}</span>
+      <SettingToggle
+        settingKey={settingKey}
+        setting={setting}
+        aria-label={label}
+        texts={{
+          on: `${catalogName} email turned on.`,
+          off: `${catalogName} email turned off.`,
+          failed: `Could not update ${catalogName.toLowerCase()} email`,
+        }}
+      />
+    </>
+  );
+}

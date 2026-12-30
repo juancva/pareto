@@ -5,9 +5,9 @@ import { PageShell } from "@/components/page-shell";
 import { requireRole } from "@/lib/auth/guards";
 import { createClient } from "@/lib/supabase/server";
 import { getQueryClient } from "@/lib/get-query-client";
-import { emailTemplatesQueryOptions } from "@repo/hooks";
+import { appSettingsQueryOptions, emailTemplatesQueryOptions } from "@repo/hooks";
 
-const DESCRIPTION = "Edit the text of the emails that the app sends.";
+const DESCRIPTION = "Edit the emails that the app sends, and choose if new users get Welcome.";
 
 export const metadata: Metadata = { title: "Emails", description: DESCRIPTION };
 
@@ -15,7 +15,11 @@ export default async function AdminEmailsPage() {
   await requireRole("admin");
 
   const queryClient = getQueryClient();
-  await queryClient.prefetchQuery(emailTemplatesQueryOptions(await createClient()));
+  const supabase = await createClient();
+  await Promise.all([
+    queryClient.prefetchQuery(emailTemplatesQueryOptions(supabase)),
+    queryClient.prefetchQuery(appSettingsQueryOptions(supabase)),
+  ]);
 
   return (
     <PageShell title="Emails" description={DESCRIPTION}>

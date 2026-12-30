@@ -10,6 +10,7 @@ import { EmailHistory } from "@/components/admin/emails/email-history";
 import { EmailPreview } from "@/components/admin/emails/email-preview";
 import { EmailSidebar } from "@/components/admin/emails/email-sidebar";
 import { LastEdit } from "@/components/admin/emails/last-edit";
+import { NotInUseBadge } from "@/components/admin/emails/not-in-use-badge";
 import { VariableButton, VariableSearch } from "@/components/admin/emails/variable-picker";
 import { ConflictDialog } from "@/components/conflict-dialog";
 import { FormAlert } from "@/components/form-alert";
@@ -88,6 +89,7 @@ function EmailTitle({ email, form }: { email: EmailInUse; form: Form }) {
         ) : (
           <LastEdit lastEdit={email.lastEdit} />
         )}
+        {email.hasError && <NotInUseBadge />}
       </div>
     </div>
   );

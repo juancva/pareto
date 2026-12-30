@@ -67,7 +67,6 @@ export function isAccountTab(value: string): value is AccountTab {
 
 export const ADMIN_SETTINGS_TAB_LABELS = {
   general: "General",
-  notifications: "Notifications",
   legal: "Legal",
 } as const;
 export type AdminSettingsTab = keyof typeof ADMIN_SETTINGS_TAB_LABELS;

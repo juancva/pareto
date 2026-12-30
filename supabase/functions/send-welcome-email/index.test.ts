@@ -214,17 +214,25 @@ Deno.test("a user without a confirmed email address gets nothing", async () => {
   }
 });
 
-Deno.test("sends nothing when it was already sent or an admin turned it off", async () => {
-  const silencing: FetchRoutes[] = [
-    { "/rest/v1/rpc/has_welcome_email": () => Response.json(true) },
-    { "/rest/v1/rpc/get_notification_flag": () => Response.json(false) },
-  ];
-  for (const routes of silencing) {
-    const { status, body, emails } = await call({ routes });
-    assertEquals(status, 200);
-    assertEquals(body, { data: { sent: false }, error: null });
-    assertEquals(emails, []);
-  }
+Deno.test("sends nothing when it was already sent", async () => {
+  const { status, body, emails } = await call({
+    routes: { "/rest/v1/rpc/has_welcome_email": () => Response.json(true) },
+  });
+  assertEquals(status, 200);
+  assertEquals(body, { data: { sent: false }, error: null });
+  assertEquals(emails, []);
+});
+
+Deno.test("nobody receives Welcome while its App Setting is off", async () => {
+  const flag = "/rest/v1/rpc/get_notification_flag";
+  const { status, body, emails, requests } = await call({
+    routes: { [flag]: () => Response.json(false) },
+  });
+  assertEquals(status, 200);
+  assertEquals(body, { data: { sent: false }, error: null });
+  assertEquals(emails, []);
+  const asked = requests.find(({ path }) => path === flag);
+  assertEquals(JSON.parse(asked?.body ?? "{}"), { p_key: "email_welcome_enabled" });
 });
 
 Deno.test("two requests at once carry the same key, so Resend sends one email", async () => {

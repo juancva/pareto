@@ -2,7 +2,12 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { cn } from "@repo/utils";
 
-import { type EmailInUse, type EmailKey, emailTemplate } from "@/lib/emails/email-templates";
+import {
+  EMAIL_CATEGORIES,
+  type EmailInUse,
+  type EmailKey,
+  emailTemplate,
+} from "@/lib/emails/email-templates";
 import { emailEditorPath } from "@/lib/routes";
 
 interface EmailSidebarProps {
@@ -13,8 +18,6 @@ interface EmailSidebarProps {
 }
 
 export function EmailSidebar({ id, emails, openKey, children }: EmailSidebarProps) {
-  const categories = [...new Set(emails.map(({ key }) => emailTemplate(key).category))];
-
   return (
     <aside
       id={id}
@@ -23,7 +26,7 @@ export function EmailSidebar({ id, emails, openKey, children }: EmailSidebarProp
     >
       <div className="border-b px-3 py-6">{children}</div>
       <nav aria-label="Emails" className="flex flex-col gap-5 p-3">
-        {categories.map((category) => (
+        {EMAIL_CATEGORIES.map((category) => (
           <div key={category} className="flex flex-col gap-1">
             <h2 className="text-muted-foreground px-2 text-xs font-medium tracking-normal">
               {category}

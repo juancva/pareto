@@ -108,7 +108,6 @@ describe("access to admin pages", () => {
   it.each([
     ["general", "get_app_settings"],
     ["legal", "get_all_legal_pages"],
-    ["notifications", "get_app_settings"],
   ])("loads only the active settings tab for %s", async (tab, rpc) => {
     signInAs("admin");
     await pages.get("settings/[[...tab]]/page.tsx")!({
@@ -120,6 +119,15 @@ describe("access to admin pages", () => {
         (path) => path !== PROFILE_READ && path !== "/rest/v1/rpc/get_public_app_settings",
       ),
     ).toEqual([`/rest/v1/rpc/${rpc}`]);
+  });
+
+  it("sends the old address of the Welcome switch to the emails", async () => {
+    signInAs("admin");
+    const outcome = await pages.get("settings/[[...tab]]/page.tsx")!({
+      params: Promise.resolve({ tab: ["notifications"] }),
+      searchParams: Promise.resolve({}),
+    }).catch((error: Error) => error.message);
+    expect(outcome).toBe("redirect to /admin/emails");
   });
 
   it("has no settings page below a tab", async () => {

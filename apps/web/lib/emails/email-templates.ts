@@ -1,10 +1,12 @@
 import type { EmailVersion } from "@repo/hooks";
 import {
   EMAIL_CATALOG,
+  EMAIL_SEND_SETTINGS,
   EMAIL_VARIABLES,
   type EmailAction,
   type EmailContent,
   type EmailKey,
+  type EmailSendSetting,
   type EmailTemplate,
   isEmailKey,
   isWrittenByPeople,
@@ -12,11 +14,12 @@ import {
 import {
   type EmailProblem,
   linkProblem,
+  validateEmail,
   validateEmailToSave,
 } from "../../../../supabase/functions/_shared/emails/validate.ts";
 
-export { isEmailKey, linkProblem, validateEmailToSave };
-export type { EmailAction, EmailContent, EmailKey, EmailProblem };
+export { EMAIL_SEND_SETTINGS, isEmailKey, linkProblem, validateEmailToSave };
+export type { EmailAction, EmailContent, EmailKey, EmailProblem, EmailSendSetting };
 
 export type EmailText = Omit<EmailContent, "body"> & { body: { type?: string } };
 
@@ -28,12 +31,15 @@ export interface EmailInUse {
   key: EmailKey;
   version: number;
   written: EmailDraft;
+  hasError: boolean;
   lastEdit: { at: string; by: string | null } | null;
 }
 
 const EMAIL_KEYS = Object.keys(EMAIL_CATALOG).filter(isEmailKey);
 
 export const emailTemplate = (key: EmailKey): EmailTemplate => EMAIL_CATALOG[key];
+
+export const EMAIL_CATEGORIES = [...new Set(EMAIL_KEYS.map((key) => emailTemplate(key).category))];
 
 const listed = (name: keyof typeof EMAIL_VARIABLES) => ({
   code: `{{${name}}}`,
@@ -50,10 +56,12 @@ export const subjectVariablesOf = (key: EmailKey) =>
 export function emailInUse(key: EmailKey, saved: readonly EmailVersion[]): EmailInUse {
   const { name, original } = emailTemplate(key);
   const latest = saved.find((version) => version.key === key);
+  const edited = latest?.edited;
   return {
     key,
     version: latest?.version ?? ORIGINAL_VERSION,
-    written: { name: latest?.name ?? name, ...(latest?.edited ?? original) },
+    written: { name: latest?.name ?? name, ...(edited ?? original) },
+    hasError: edited ? !validateEmail(key, edited).ok : false,
     lastEdit: latest ? { at: latest.publishedAt, by: latest.publishedByName } : null,
   };
 }

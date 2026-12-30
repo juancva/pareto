@@ -1,5 +1,6 @@
 import { buildFrom } from "../_shared/build-from.ts";
 import { brand } from "../_shared/brand.ts";
+import { EMAIL_CATALOG } from "../_shared/emails/catalog.ts";
 import { composeEmail } from "../_shared/emails/compose.ts";
 import { sendViaTransport } from "../_shared/send-email-transport.ts";
 import { userEndpoint, type UserCall } from "../_shared/user-endpoint.ts";
@@ -9,7 +10,7 @@ const SOURCE = "send-welcome-email";
 async function isUnwanted({ userId, admin, trackError }: UserCall): Promise<boolean> {
   const [alreadySent, enabled] = await Promise.all([
     admin.rpc("has_welcome_email", { p_user_id: userId }),
-    admin.rpc("get_notification_flag", { p_key: "email_welcome_enabled" }),
+    admin.rpc("get_notification_flag", { p_key: EMAIL_CATALOG.welcome.send_setting }),
   ]);
   const error = alreadySent.error ?? enabled.error;
   if (error) {

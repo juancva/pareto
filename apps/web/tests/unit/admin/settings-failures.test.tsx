@@ -26,7 +26,6 @@ vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.
 
 import { AppearanceSettings } from "@/components/account/appearance-settings";
 import { AdminAuditLogTable } from "@/components/admin/admin-audit-log-table";
-import { NotificationsTabContent } from "@/components/admin/settings-tabs/notifications-tab";
 import { SignInMethodsCard } from "@/components/admin/settings-tabs/sign-in-methods-card";
 import { toast } from "@/components/ui/sonner";
 import { actionFail } from "@/lib/actions/types";
@@ -65,17 +64,6 @@ describe("a settings screen that fails says why", () => {
     updateTheme.mockImplementation((_input, { onError }) => onError(new AppError("forbidden")));
     open(<AppearanceSettings />);
     fireEvent.click(await screen.findByLabelText("Dark"));
-    await expectToastWith(FORBIDDEN);
-  });
-
-  it("when a notification is not switched", async () => {
-    settings.mockReturnValue({
-      data: [{ key: "email_welcome_enabled", value: true }],
-      isLoading: false,
-    });
-    upsertAction.mockResolvedValue(actionFail("forbidden"));
-    open(<NotificationsTabContent />);
-    fireEvent.click(screen.getByLabelText("Welcome email"));
     await expectToastWith(FORBIDDEN);
   });
 
