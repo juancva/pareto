@@ -2,16 +2,16 @@ import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DbClient } from "@repo/db/types";
 
-import { adminAuditLogsQueryOptions } from "../src/queries/admin-audit-logs";
-import { adminUsersQueryOptions } from "../src/queries/admin-users";
-import { appSettingsQueryOptions } from "../src/queries/app-settings";
 import {
+  adminAuditLogsQueryOptions,
+  adminUsersQueryOptions,
+  appSettingsQueryOptions,
   emailHistoryQueryOptions,
   emailTemplatesQueryOptions,
   emailVersionQueryOptions,
-} from "../src/queries/email-templates";
-import { legalPagesQueryOptions } from "../src/queries/legal";
-import { profileQueryOptions } from "../src/queries/profile";
+  legalPagesQueryOptions,
+  profileQueryOptions,
+} from "../src/index";
 
 const rpc = vi.fn();
 const storage = {
