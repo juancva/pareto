@@ -152,7 +152,7 @@ function ButtonInText({ editor, getPos, selected }: NodeViewProps) {
           problemId={PROBLEM_ID}
           isInvalid={problem !== ""}
           className={cn(
-            "bg-foreground text-background focus-within:ring-ring [&_[data-variable]]:bg-background/20 [&_[data-variable]]:text-background flex-1 rounded-md text-center font-semibold ring-offset-2 *:block! *:px-4 *:py-3 focus-within:ring-2",
+            "bg-foreground text-background focus-within:ring-ring [&_[data-variable]]:bg-background/20 [&_[data-variable]]:text-background max-w-full min-w-32 rounded-md text-center font-semibold ring-offset-2 *:block! *:px-4 *:py-3 focus-within:ring-2",
             selected && "ring-ring ring-2",
           )}
         />

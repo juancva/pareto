@@ -21,7 +21,11 @@ interface DeviceSwitchProps {
 
 export function DeviceSwitch({ device, onChange }: DeviceSwitchProps) {
   return (
-    <div role="group" aria-label="Preview size" className="flex gap-1">
+    <div
+      role="group"
+      aria-label="Preview size"
+      className="bg-background flex gap-1 rounded-lg border p-1"
+    >
       {DEVICE_NAMES.map((name) => {
         const { label, icon: Icon } = DEVICES[name];
         return (
@@ -49,7 +53,7 @@ interface DeviceFrameProps extends Omit<ComponentProps<"iframe">, "height" | "st
 
 export function DeviceFrame({ device, height, className, ...frame }: DeviceFrameProps) {
   const width = `${widthOf(device)}px`;
-  const fullHeight = height === undefined ? "100cqh" : `calc(${height}px * var(--fit))`;
+  const fullHeight = height === undefined ? "100%" : `calc(${height}px * var(--fit))`;
   const sheet = {
     "--fit": `min(1, tan(atan2(100cqw, ${width})))`,
     width: `min(100cqw, ${width})`,
@@ -57,16 +61,11 @@ export function DeviceFrame({ device, height, className, ...frame }: DeviceFrame
   } as CSSProperties;
 
   return (
-    <div
-      className={cn(
-        "w-full",
-        height === undefined ? "@container-size min-h-0 flex-1" : "@container",
-      )}
-    >
+    <div className={cn("@container w-full", height === undefined && "min-h-0 flex-1")}>
       <div style={sheet} className="mx-auto overflow-hidden rounded-lg shadow-sm">
         <iframe
           sandbox="allow-same-origin"
-          style={{ width, height: `calc(${fullHeight} / var(--fit))`, scale: "var(--fit)" }}
+          style={{ width, height: "calc(100% / var(--fit))", scale: "var(--fit)" }}
           className={cn("block origin-top-left scheme-light", className)}
           {...frame}
         />

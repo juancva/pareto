@@ -215,6 +215,10 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
       await clickButton("Leave");
       await waitForUrlContains("/admin/emails/welcome");
       await expect.poll(() => isGone("dialog")).toBe("true");
+
+      await click("[role=tab][id$=preview]");
+      const heightOnScreen = () => inPreview("getBoundingClientRect().height").then(Number);
+      await expect.poll(heightOnScreen, { timeout: 15_000 }).toBeGreaterThan(300);
     },
     TIMEOUT_MS,
   );

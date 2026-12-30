@@ -63,6 +63,14 @@ Deno.test("the font comes from the site, and an environment without a site has n
   assertEquals((await cssOn("")).includes("@font-face"), false);
 });
 
+Deno.test("in dark mode the cell that holds the text turns dark too", async () => {
+  const html = await render(
+    React.createElement(EmailLayout, { ...emailBrand(), title: "Title", preview: "Preview" }),
+  );
+  assertStringIncludes(html, '<td style="background-color:#ffffff');
+  assertStringIncludes(html, ".email-page td { background-color:");
+});
+
 Deno.test("the footer names the postal address, and leaves an empty one out", async () => {
   assertStringIncludes(
     await textOfEmailWith("123 Main St"),

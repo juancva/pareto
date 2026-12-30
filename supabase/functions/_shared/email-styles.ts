@@ -38,7 +38,7 @@ const FONT_CSS = (url: string) =>
 const PHONE_CSS = `@media (max-width: 480px) { .${CLASSES.button} { display: block !important; } }`;
 
 const DARK_CSS = `@media (prefers-color-scheme: dark) {
-  .${CLASSES.page} { background-color: ${DARK.page} !important; }
+  .${CLASSES.page}, .${CLASSES.page} td { background-color: ${DARK.page} !important; }
   .${CLASSES.title} { color: ${DARK.title} !important; }
   .${CLASSES.text} { color: ${DARK.text} !important; }
   .${CLASSES.quiet} { color: ${DARK.quiet} !important; }
