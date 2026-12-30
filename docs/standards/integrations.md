@@ -40,6 +40,15 @@ Anyone can sign up with the address of another person, so a name in an email wou
 
 The manager who invites can read the code of the invitation, because `invite_to_organization()` returns it to them. The code alone is not enough: accepting also needs a session with the confirmed address that was invited.
 
+### Text that an App Admin edits
+
+The reset email is an Email Template: its original is in `supabase/functions/_shared/emails/catalog.ts`, and each save adds a row to `email_template_versions`.
+
+- To send one, call `composeEmail()` (`supabase/functions/_shared/emails/compose.ts`). It reads the version in use and, when that read takes more than 1 second, the text no longer validates or the render fails, it composes the original and reports the error, so an edit never stops a password reset.
+- The private link or code goes in as `secret`, never in the text: a version is stored, previewed and audited.
+- `validateEmailToSave()` decides on the server that a text equals the original. The version then stores no text, so a later change of the original in code goes out without another save.
+- Import only `catalog.ts` and `validate.ts` in the web app: `compose.ts` needs Deno.
+
 ### Write a template
 
 Copy `supabase/functions/send-email-hook/templates/invite.tsx` next to the function that sends yours. Wrap it in `EmailLayout` (`supabase/functions/_shared/email-layout.tsx`) and take every style from `supabase/functions/_shared/email-styles.ts`: no raw `<table>`, no hex.
