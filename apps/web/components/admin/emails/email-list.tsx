@@ -156,12 +156,10 @@ function EmailRow({ email }: { email: EmailInUse }) {
         {lastEdit ? (
           <div className="grid">
             <LocalDateTime iso={lastEdit.at} />
-            <span className="text-muted-foreground max-w-48 truncate text-xs">
-              {lastEdit.by ?? "Deleted user"}
-            </span>
+            <span className="text-muted-foreground max-w-48 truncate text-xs">{lastEdit.by}</span>
           </div>
         ) : (
-          "Never edited"
+          <LastEdit lastEdit={null} />
         )}
       </TableCell>
       <TableCell>

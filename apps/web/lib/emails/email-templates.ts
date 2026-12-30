@@ -53,7 +53,7 @@ export interface EmailInUse {
   versionInUse: number;
   written: EmailDraft;
   hasError: boolean;
-  lastEdit: { at: string; by: string | null } | null;
+  lastEdit: { at: string; by: string } | null;
 }
 
 const EMAIL_KEYS = Object.keys(EMAIL_CATALOG).filter(isEmailKey);
@@ -68,6 +68,9 @@ export const variablesOf = (key: EmailKey, field: EmailTextField) =>
     label: EMAIL_VARIABLES[name].label,
   }));
 
+export const authorOf = ({ publishedByName }: Pick<EmailVersion, "publishedByName">) =>
+  publishedByName ?? "Deleted user";
+
 export function emailInUse(key: EmailKey, saved: readonly EmailVersion[]): EmailInUse {
   const { name, original } = emailTemplate(key);
   const latest = saved.find((version) => version.key === key);
@@ -80,7 +83,7 @@ export function emailInUse(key: EmailKey, saved: readonly EmailVersion[]): Email
     versionInUse: hasError ? ORIGINAL_VERSION : version,
     written: { name: latest?.name ?? name, ...(edited ?? original) },
     hasError,
-    lastEdit: latest ? { at: latest.publishedAt, by: latest.publishedByName } : null,
+    lastEdit: latest ? { at: latest.publishedAt, by: authorOf(latest) } : null,
   };
 }
 

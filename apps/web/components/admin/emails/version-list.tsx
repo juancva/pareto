@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LocalDateTime } from "@/components/viewer-time";
 import { useCursorPages } from "@/lib/data-table/use-cursor-pages";
-import { type EmailInUse, ORIGINAL_VERSION } from "@/lib/emails/email-templates";
+import { authorOf, type EmailInUse, ORIGINAL_VERSION } from "@/lib/emails/email-templates";
 
 interface VersionListProps {
   email: EmailInUse;
@@ -42,7 +42,7 @@ export function VersionList({ email, version, onPick }: VersionListProps) {
               {...rowOf(saved.version)}
               title={<LocalDateTime iso={saved.publishedAt} />}
             >
-              {saved.publishedByName ?? "Deleted user"}
+              {authorOf(saved)}
               {saved.isOriginal && ", with the original text"}
             </VersionRow>
           ))}
