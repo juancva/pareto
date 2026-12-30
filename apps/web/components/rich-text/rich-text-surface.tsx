@@ -14,7 +14,7 @@ export function RichTextSurface({ label, content, onChange, placeholder }: RichT
   const editor = useRichTextEditor({
     label,
     content,
-    createExtensions: () => createRichTextExtensions(placeholder),
+    createExtensions: () => createRichTextExtensions({ placeholder }),
     onUpdate: (editor) => onChange(editor.isEmpty ? "" : editor.getHTML()),
   });
   return <RichTextFrame editor={editor} />;

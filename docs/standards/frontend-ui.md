@@ -29,6 +29,7 @@ The theme comes from CSS variables and `next-themes`, and follows the system by 
 
 - Page content goes inside `PageShell` (`apps/web/components/page-shell.tsx`), which owns width and padding. A form is limited to `max-w-2xl` inside it.
 - Only `main#main-content` scrolls in the app. The sidebar wrapper has `h-svh overflow-hidden`; `min-h-svh` would make the page scroll instead. To go back to the top, scroll `#main-content`, not the window.
+- A screen that needs the whole window, such as the email editor, is listed in `fillsTheScreen()` (`apps/web/lib/routes.ts`). There `AppFrame` leaves out the sidebar and the header of the app, and the screen brings its own header with a way back.
 - Next to the sidebar, use `lg:` for rows of filters: `sm:` fires when only about 430px are left.
 - Tailwind v4 has no centered `container`, so `globals.css` defines it.
 - Marketing: `flex min-h-svh flex-col` with `flex-1` on `<main>`. Vertical padding goes on each section, never on `<main>`.

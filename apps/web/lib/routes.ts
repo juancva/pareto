@@ -47,6 +47,10 @@ export const ADMIN_ROUTES = {
   account: `${ADMIN_BASE}/account`,
 } as const;
 
+export const emailEditorPath = (key: string) => `${ADMIN_ROUTES.emails}/${key}`;
+
+export const fillsTheScreen = (pathname: string) => pathname.startsWith(emailEditorPath(""));
+
 export const ACCOUNT_TABS = ["profile", "security", "appearance"] as const;
 export type AccountTab = (typeof ACCOUNT_TABS)[number];
 export const DEFAULT_ACCOUNT_TAB = "profile" satisfies AccountTab;

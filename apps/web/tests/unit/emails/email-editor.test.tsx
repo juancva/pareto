@@ -1,7 +1,7 @@
 import type { MouseEvent } from "react";
 import Link from "next/link";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/react";
 import { AppError } from "@repo/db/errors";
@@ -10,8 +10,10 @@ const { callFunction, rpc } = vi.hoisted(() => ({ callFunction: vi.fn(), rpc: vi
 vi.mock("@repo/db/call-function", () => ({ callFunction }));
 vi.mock("@repo/db", async (original) => ({ ...(await original()), createClient: () => ({ rpc }) }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
+vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { EmailEditor } from "@/components/admin/emails/email-editor";
+import { toast } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { validateEmailToSave } from "@/lib/emails/email-templates";
 import { reportError } from "@/lib/observability";
@@ -34,6 +36,20 @@ let versions: ReturnType<typeof storedVersion>[];
 let save: () => Promise<unknown>;
 let queryClient: QueryClient;
 const followLink = vi.fn((event: MouseEvent) => event.preventDefault());
+
+beforeAll(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  window.matchMedia = () => new EventTarget() as MediaQueryList;
+  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+  Range.prototype.getBoundingClientRect = () => new DOMRect();
+});
 
 beforeEach(() => {
   versions = [];
@@ -63,11 +79,30 @@ async function openEditor() {
     { name: "Text of the email" },
     { timeout: 10_000 },
   );
+  await screen.findByRole("textbox", { name: "Subject" });
+  await screen.findByRole("textbox", { name: "Text of the button" });
   return (text as HTMLElement & { editor: Editor }).editor;
 }
 
-const type = (field: string, value: string) =>
-  fireEvent.change(screen.getByRole("textbox", { name: field }), { target: { value } });
+const editorOf = (name: string) =>
+  (screen.getByRole("textbox", { name }) as HTMLElement & { editor: Editor }).editor;
+
+function type(field: string, value: string) {
+  const box = screen.getByRole("textbox", { name: field });
+  if (box instanceof HTMLInputElement) return void fireEvent.change(box, { target: { value } });
+  const { view } = editorOf(field);
+  const { doc, tr } = view.state;
+  act(() => view.dispatch(tr.insertText(value, 0, doc.content.size)));
+}
+
+const press = (element: Element, key: string) =>
+  act(() => void fireEvent.keyDown(element, { key }));
+const pasteInto = ({ view }: Editor, html: string) =>
+  act(() => void view.pasteHTML(html, new Event("paste") as ClipboardEvent));
+const blocksOf = (editor: Editor) =>
+  editor.getJSON().content?.map((node) => (node.type === "paragraph" ? "text" : node.type));
+const chipsOf = (editor: Editor) =>
+  [...editor.view.dom.querySelectorAll("[data-variable]")].map((chip) => chip.textContent);
 const subject = () => screen.getByRole("textbox", { name: "Subject" });
 const saveButton = () => screen.getByRole("button", { name: "Save" });
 const callsTo = (action: string) =>
@@ -118,10 +153,15 @@ describe("the editor of an email", () => {
     expect(callsTo("preview")).toHaveLength(before);
   });
 
-  it("asks for the button when it is deleted", async () => {
-    const editor = await openEditor();
-    act(() => void editor.commands.setContent("<p>No way in</p>", { emitUpdate: true }));
-    expect(await screen.findByText(/needs its button/)).toBeVisible();
+  it("names an unknown variable of the subject and of the button", async () => {
+    await openEditor();
+    type("Subject", "For {{first_name}}");
+    type("Text of the button", "Go {{organization}}");
+    expect(await screen.findByText(/\{\{first_name\}\} is not a variable/)).toBeVisible();
+    expect(await screen.findByText(/\{\{organization\}\} is not a variable/)).toBeVisible();
+    expect(subject()).toHaveAttribute("aria-invalid", "true");
+    expect(subject()).toHaveAccessibleDescription(/first_name/);
+    expect(saveButton()).toBeDisabled();
   });
 
   it("says that the preview failed, reports it, and tries again", async () => {
@@ -145,9 +185,9 @@ describe("the editor of an email", () => {
       name: "Another admin edited this email",
     });
     expect(dialog).toBeVisible();
-    expect(document.querySelector("#email-subject")).toHaveValue("Mine");
+    expect(document.querySelector("[aria-label=Subject]")).toHaveTextContent("Mine");
     fireEvent.click(screen.getByRole("button", { name: "Load latest" }));
-    await waitFor(() => expect(subject()).toHaveValue("Theirs"));
+    await waitFor(() => expect(subject()).toHaveTextContent("Theirs"));
     expect(screen.getByText(/by Deleted user/)).toBeVisible();
 
     save = async () => ({ data: { version: 2 }, error: null });
@@ -160,7 +200,7 @@ describe("the editor of an email", () => {
     const editor = await openEditor();
     versions = [storedVersion(3, "Theirs")];
     await act(() => queryClient.invalidateQueries());
-    await waitFor(() => expect(subject()).toHaveValue("Theirs"));
+    await waitFor(() => expect(subject()).toHaveTextContent("Theirs"));
     expect(editor.getJSON().content).toEqual([{ type: "emailButton" }]);
     expect(saveButton()).toBeDisabled();
   });
@@ -189,7 +229,7 @@ describe("the editor of an email", () => {
     };
     fireEvent.click(saveButton());
     await waitFor(() => expect(isStopped()).toBe(false));
-    await waitFor(() => expect(subject()).toHaveValue("Mine"));
+    await waitFor(() => expect(subject()).toHaveTextContent("Mine"));
   });
 
   it("offers to try again when the emails cannot be read", async () => {
@@ -201,5 +241,276 @@ describe("the editor of an email", () => {
     );
     expect(await screen.findByText("Could not load the email")).toBeVisible();
     expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+  });
+});
+
+describe("the variables of an email", () => {
+  it("shows a written variable as a chip, in the text, the subject and the button", async () => {
+    const editor = await openEditor();
+    expect(chipsOf(editor)).toEqual(["{{app_name}}", "{{expires_in}}"]);
+    type("Subject", "For {{app_name}}");
+    type("Text of the button", "Open {{app_name}} or {{unknown}}");
+    expect(chipsOf(editorOf("Subject"))).toEqual(["{{app_name}}"]);
+    expect(chipsOf(editorOf("Text of the button"))).toEqual(["{{app_name}}"]);
+  });
+
+  it("recognizes a variable that is pasted or copied from the text itself", async () => {
+    const editor = await openEditor();
+    act(() => void editor.commands.selectAll());
+    const { dom } = editor.view.serializeForClipboard(editor.state.selection.content());
+    act(() => void editor.commands.clearContent(true));
+    pasteInto(editor, dom.innerHTML);
+    expect(chipsOf(editor)).toEqual(["{{app_name}}", "{{expires_in}}"]);
+    expect(editor.getText()).toContain("reset your {{app_name}} password");
+  });
+
+  it.each(["Subject", "Text of the button", "Text of the email"])(
+    "completes a variable typed with { in: %s",
+    async (field) => {
+      await openEditor();
+      const { view } = editorOf(field);
+      act(() => view.dispatch(view.state.tr.insertText("{")));
+      const list = await screen.findByRole("listbox", { name: "Variables" });
+      expect(within(list).getAllByRole("option")).toHaveLength(3);
+      const active = () => document.getElementById(view.dom.getAttribute("aria-activedescendant")!);
+      expect(active()).toHaveTextContent("App name");
+      press(view.dom, "ArrowDown");
+      expect(active()).toHaveTextContent("App address");
+      press(view.dom, "Enter");
+      expect(view.state.doc.textContent).toContain("{{app_url}}");
+      expect(view.state.doc.textContent).not.toContain("{{{");
+      await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+      expect(view.dom).not.toHaveAttribute("aria-activedescendant");
+    },
+  );
+
+  it("finds a variable by its readable name while it is typed, and closes with Escape", async () => {
+    await openEditor();
+    const { view } = editorOf("Subject");
+    act(() => view.dispatch(view.state.tr.insertText("{{time un")));
+    const list = await screen.findByRole("listbox", { name: "Variables" });
+    expect(within(list).getAllByRole("option")).toHaveLength(1);
+    press(view.dom, "Escape");
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+    expect(view.dom).toHaveTextContent("{{time un");
+  });
+
+  it("does not open the list inside a variable that is complete", async () => {
+    await openEditor();
+    type("Subject", "{{app_name}}");
+    act(() => void editorOf("Subject").commands.setTextSelection(6));
+    await act(async () => {});
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
+  it("puts a variable from the sidebar where the person was writing", async () => {
+    const editor = await openEditor();
+    const search = screen.getByRole("combobox", { name: "Search variables" });
+    expect(screen.getByText("It goes into: Text.")).toBeVisible();
+    fireEvent.change(search, { target: { value: "address" } });
+    press(search, "Enter");
+    expect(editor.getText()).toMatch(/\{\{app_url\}\}$/);
+    await waitFor(() => expect(editor.view.dom).toHaveFocus());
+
+    act(() => subject().focus());
+    await screen.findByText("It goes into: Subject.");
+    fireEvent.click(search);
+    fireEvent.click(await screen.findByRole("option", { name: /App name/ }));
+    expect(subject()).toHaveTextContent("{{app_name}}");
+    await waitFor(() => expect(subject()).toHaveFocus());
+  });
+
+  it("opens the variables from a button when the sidebar is closed", async () => {
+    await openEditor();
+    fireEvent.click(screen.getByRole("button", { name: "Variables and emails" }));
+    expect(screen.queryByRole("navigation", { name: "Emails" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Variables" }));
+    const search = await screen.findByRole("combobox", { name: "Search variables" });
+    fireEvent.change(search, { target: { value: "nothing" } });
+    expect(screen.getByText("No variable like that.")).toBeVisible();
+  });
+});
+
+describe("the button of an email", () => {
+  const remove: Record<string, (editor: Editor) => void> = {
+    "select all and delete": (editor) => editor.chain().selectAll().deleteSelection().run(),
+    "a key on the selected button": (editor) => {
+      let place = 0;
+      editor.state.doc.forEach(({ type }, at) => {
+        if (type.name === "emailButton") place = at;
+      });
+      editor.commands.setNodeSelection(place);
+      fireEvent.keyDown(editor.view.dom, { key: "Backspace" });
+    },
+    "select all and write": (editor) =>
+      editor.view.dispatch(
+        editor.chain().selectAll().run() ? editor.state.tr.insertText("x") : editor.state.tr,
+      ),
+    cut: (editor) => {
+      editor.commands.selectAll();
+      fireEvent.cut(editor.view.dom, { clipboardData: { setData: vi.fn(), clearData: vi.fn() } });
+    },
+    "new content": (editor) => editor.commands.setContent("<p>No way in</p>"),
+  };
+
+  it.each(Object.entries(remove))("stays after %s", async (_how, act_) => {
+    const editor = await openEditor();
+    act(() => act_(editor));
+    expect(blocksOf(editor)?.filter((type) => type === "emailButton")).toHaveLength(1);
+    expect(await screen.findByRole("textbox", { name: "Text of the button" })).toHaveTextContent(
+      "Reset password",
+    );
+    act(() => void editor.commands.undo());
+    expect(blocksOf(editor)?.filter((type) => type === "emailButton")).toHaveLength(1);
+  });
+
+  it("comes back with the text when the deletion is undone", async () => {
+    const editor = await openEditor();
+    act(() => void editor.chain().selectAll().deleteSelection().run());
+    act(() => void editor.commands.undo());
+    expect(blocksOf(editor)).toEqual(["text", "text", "emailButton", "text"]);
+  });
+
+  it("is one, also when it is pasted again", async () => {
+    const editor = await openEditor();
+    act(() => void editor.commands.focus("start"));
+    pasteInto(editor, "<p>Before</p><div data-email-button></div><p>After</p>");
+    expect(blocksOf(editor)?.filter((type) => type === "emailButton")).toHaveLength(1);
+    expect(blocksOf(editor)?.at(-2)).toBe("emailButton");
+  });
+
+  it("moves with its arrows, which keep the focus and stop at the ends", async () => {
+    const editor = await openEditor();
+    const arrow = (name: string) => screen.getByRole("button", { name });
+    fireEvent.click(arrow("Move the button down"));
+    expect(blocksOf(editor)).toEqual(["text", "text", "text", "emailButton"]);
+    await waitFor(() => expect(arrow("Move the button down")).toHaveFocus());
+    expect(arrow("Move the button down")).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(arrow("Move the button down"));
+    for (let step = 0; step < 4; step += 1) {
+      fireEvent.click(arrow("Move the button up"));
+      await waitFor(() => expect(arrow("Move the button up")).toHaveFocus());
+    }
+    expect(blocksOf(editor)).toEqual(["emailButton", "text", "text", "text"]);
+    expect(saveButton()).toBeEnabled();
+  });
+
+  it("takes its text in place, and shows its link locked", async () => {
+    await openEditor();
+    const block = screen.getByRole("group", { name: "Button" });
+    expect(block).toHaveTextContent(/The link is locked.*For example: https:\/\//);
+    expect(within(block).getAllByRole("textbox")).toHaveLength(1);
+    type("Text of the button", "Choose it");
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(callsTo("save")[0]?.content.button_label).toBe("Choose it"));
+  });
+});
+
+describe("the links and images of an email", () => {
+  async function openLinkBox() {
+    const editor = await openEditor();
+    act(() => void editor.commands.setTextSelection({ from: 1, to: 3 }));
+    fireEvent.click(screen.getByRole("button", { name: "Link" }));
+    return { editor, link: await screen.findByRole("combobox", { name: "Link" }) };
+  }
+  const linksOf = (editor: Editor) =>
+    [...editor.view.dom.querySelectorAll("a")].map((link) => link.getAttribute("href"));
+
+  it("links to a page of the app picked by its name", async () => {
+    const { editor, link } = await openLinkBox();
+    fireEvent.change(link, { target: { value: "log" } });
+    press(link, "ArrowDown");
+    press(link, "Enter");
+    expect(link).toHaveValue("/login");
+    fireEvent.click(screen.getByRole("button", { name: "Save link" }));
+    expect(linksOf(editor)).toEqual(["{{app_url}}/login"]);
+    expect(screen.queryByText(/Change the link/)).toBeNull();
+    expect(saveButton()).toBeEnabled();
+  });
+
+  it.each([
+    ["https://example.com/a", "https://example.com/a"],
+    ["/help", "{{app_url}}/help"],
+  ])("takes %s written by hand", async (written, saved) => {
+    const { editor, link } = await openLinkBox();
+    fireEvent.change(link, { target: { value: written } });
+    fireEvent.click(screen.getByRole("button", { name: "Save link" }));
+    expect(linksOf(editor)).toEqual([saved]);
+  });
+
+  it.each([
+    "http://example.com",
+    "javascript:alert(1)",
+    "https://good.com@evil.com",
+    "https:\\\\evil.com",
+    "/\\evil.com",
+    "//evil.com",
+    "https://evil.com/\u0007",
+    "example.com",
+    "",
+  ])("refuses %j next to the field", async (written) => {
+    const { editor, link } = await openLinkBox();
+    fireEvent.change(link, { target: { value: written } });
+    fireEvent.click(screen.getByRole("button", { name: "Save link" }));
+    expect(link).toHaveAccessibleDescription(/Use an address that starts with https/);
+    expect(link).toBeInvalid();
+    expect(linksOf(editor)).toEqual([]);
+  });
+
+  it("keeps a link to a page of the app when it is copied, and names a pasted one it refuses", async () => {
+    const editor = await openEditor();
+    pasteInto(editor, '<p><a href="{{app_url}}/login">our page</a></p>');
+    expect(linksOf(editor)).toEqual(["{{app_url}}/login"]);
+    expect(screen.queryByText(/Change the link/)).toBeNull();
+    pasteInto(editor, '<p><a href="http://example.com">old guide</a></p>');
+    expect(await screen.findByText(/Change the link of “old guide”/)).toBeVisible();
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it("makes no link of a typed address that it would refuse", async () => {
+    const editor = await openEditor();
+    for (const text of ["help@example.com ", "http://example.com "]) {
+      for (const character of text) {
+        act(() => editor.view.dispatch(editor.state.tr.insertText(character)));
+      }
+    }
+    expect(linksOf(editor)).toEqual([]);
+  });
+
+  it("offers the tools of a text without the image tool, on one line", async () => {
+    await openEditor();
+    const frame = document.querySelector<HTMLElement>("[data-slot=rich-text-editor]")!;
+    const names = within(frame.firstElementChild as HTMLElement)
+      .getAllByRole("button")
+      .map((tool) => tool.getAttribute("aria-label"));
+    expect(names).toEqual([
+      "Text styles",
+      "Bold",
+      "Italic",
+      "Underline",
+      "More formatting",
+      "Lists",
+      "Blockquote",
+      "Link",
+    ]);
+  });
+
+  it.each<[string, Partial<DataTransfer>]>([
+    [
+      "a page",
+      { getData: () => '<p>Hi <img src="https://example.com/a.png"></p>', files: [] as never },
+    ],
+    [
+      "a file",
+      { getData: () => "", files: [new File(["x"], "a.png", { type: "image/png" })] as never },
+    ],
+  ])("refuses an image pasted from %s, and says so", async (_from, clipboardData) => {
+    const editor = await openEditor();
+    act(() => void fireEvent.paste(editor.view.dom, { clipboardData }));
+    expect(JSON.stringify(editor.getJSON())).not.toContain("image");
+    expect(toast.error).toHaveBeenCalledWith(
+      "Images are not allowed in emails.",
+      expect.anything(),
+    );
   });
 });

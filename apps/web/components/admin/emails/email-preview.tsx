@@ -15,11 +15,18 @@ export function EmailPreview({ emailKey, content }: EmailPreviewProps) {
   const notice = content ? failure : "Fix the errors to update the preview.";
 
   return (
-    <section aria-labelledby="email-preview-title" className="flex min-w-0 flex-col gap-2">
-      <h2 id="email-preview-title" className="text-sm font-medium">
+    <section
+      aria-labelledby="email-preview-title"
+      className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-2 p-4 md:p-6 xl:h-full xl:max-w-none"
+    >
+      <h2 id="email-preview-title" className="text-sm font-medium tracking-normal">
         Preview
       </h2>
-      <div role="status" className="text-muted-foreground flex items-center gap-2 text-sm">
+      <p className="text-muted-foreground text-xs">Example data. It changes as you write.</p>
+      <div
+        role="status"
+        className="text-muted-foreground flex items-center gap-2 text-sm empty:hidden"
+      >
         {notice}
         {content && failure && (
           <Button variant="outline" size="sm" onClick={retry}>
@@ -32,7 +39,7 @@ export function EmailPreview({ emailKey, content }: EmailPreviewProps) {
           title="Preview of the email"
           sandbox=""
           srcDoc={html}
-          className="bg-background h-160 w-full rounded-md border"
+          className="bg-background h-160 w-full rounded-md border xl:h-auto xl:min-h-0 xl:flex-1"
         />
       ) : (
         !notice && <Skeleton className="h-160 w-full" />

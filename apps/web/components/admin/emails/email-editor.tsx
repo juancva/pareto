@@ -1,57 +1,178 @@
 "use client";
 
+import { useState, type ReactNode } from "react";
+import Link from "next/link";
+import { ArrowLeft, PanelLeft } from "lucide-react";
 import { useEmailTemplates } from "@repo/hooks";
+import { cn } from "@repo/utils";
+import { EmailFields } from "@/components/admin/emails/email-fields";
 import { EmailPreview } from "@/components/admin/emails/email-preview";
+import { EmailSidebar } from "@/components/admin/emails/email-sidebar";
 import { LastEdit } from "@/components/admin/emails/last-edit";
+import { VariableButton, VariableSearch } from "@/components/admin/emails/variable-picker";
 import { ConflictDialog } from "@/components/conflict-dialog";
 import { FormAlert } from "@/components/form-alert";
 import { LoadedContent } from "@/components/loaded-content";
-import { EmailTextEditor } from "@/components/rich-text-editor";
-import { TextField } from "@/components/text-field";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UnsavedChangesGuard } from "@/components/unsaved-changes-guard";
 import {
   type EmailInUse,
-  emailInUse,
+  emailsInUse,
   type EmailKey,
   variablesOf,
 } from "@/lib/emails/email-templates";
 import { useEmailForm } from "@/lib/hooks/use-email-form";
+import { useIsMobile } from "@/lib/hooks/use-mobile";
+import { useVariableTarget } from "@/lib/hooks/use-variable-target";
+import { ADMIN_ROUTES } from "@/lib/routes";
 
 export function EmailEditor({ emailKey }: { emailKey: EmailKey }) {
   const query = useEmailTemplates();
+  const emails = query.data && emailsInUse(query.data);
+  const email = emails?.find(({ key }) => key === emailKey);
 
   return (
-    <LoadedContent name="the email" query={query}>
-      {query.data ? (
-        <EmailForm email={emailInUse(emailKey, query.data)} />
-      ) : (
-        <Skeleton className="h-160 w-full" />
+    <div className="flex min-h-full flex-col xl:h-full">
+      {!email && (
+        <EditorHeader>
+          <Skeleton className="h-9 w-48" />
+        </EditorHeader>
       )}
-    </LoadedContent>
+      <LoadedContent name="the email" query={query}>
+        {emails && email ? (
+          <EmailForm key={emailKey} email={email} emails={emails} />
+        ) : (
+          <Skeleton className="m-4 h-160" />
+        )}
+      </LoadedContent>
+    </div>
+  );
+}
+
+function EditorHeader({ children }: { children: ReactNode }) {
+  return (
+    <header
+      aria-label="Page header"
+      className="bg-background sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b px-4 py-2 md:min-h-16"
+    >
+      <Button asChild variant="ghost" size="icon">
+        <Link href={ADMIN_ROUTES.emails} aria-label="Back to emails">
+          <ArrowLeft />
+        </Link>
+      </Button>
+      {children}
+    </header>
   );
 }
 
 type Form = ReturnType<typeof useEmailForm>;
 
-function EmailForm({ email }: { email: EmailInUse }) {
+function EmailTitle({ email, form }: { email: EmailInUse; form: Form }) {
+  return (
+    <div className="min-w-0 flex-1">
+      <h1 className="text-base leading-tight font-semibold tracking-normal wrap-anywhere">
+        {form.written.name.trim() || "No name"}
+      </h1>
+      <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs">
+        {form.isDirty ? (
+          <>
+            Not saved yet
+            <Button variant="link" className="h-6 p-0 text-xs" onClick={form.loadLatest}>
+              Discard changes
+            </Button>
+          </>
+        ) : (
+          <LastEdit lastEdit={email.lastEdit} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+const SIDEBAR_ID = "email-sidebar";
+const HIDDEN_ON_A_PHONE = "max-md:data-[state=inactive]:hidden";
+
+function SidebarButton({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => void }) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className="hidden xl:inline-flex"
+      aria-label="Variables and emails"
+      aria-expanded={isOpen}
+      aria-controls={isOpen ? SIDEBAR_ID : undefined}
+      onClick={onToggle}
+    >
+      <PanelLeft />
+    </Button>
+  );
+}
+
+function EmailForm({ email, emails }: { email: EmailInUse; emails: readonly EmailInUse[] }) {
   const form = useEmailForm(email);
+  const target = useVariableTarget();
+  const isPhone = useIsMobile();
+  const [hasSidebar, setHasSidebar] = useState(true);
+  const variables = variablesOf(email.key);
+  const picker = { variables, into: target.name, onPick: target.insert };
+  const panel = isPhone
+    ? {}
+    : { role: undefined, tabIndex: undefined, "aria-labelledby": undefined };
 
   return (
-    <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-muted-foreground text-sm">
-          <LastEdit lastEdit={email.lastEdit} />
-        </p>
-        <Button onClick={form.save} disabled={!form.canSave || form.conflict.open}>
-          {form.isSaving ? "Saving..." : "Save"}
-        </Button>
-      </div>
-      <FormAlert message={form.message} />
-      <div className="grid items-start gap-6 xl:grid-cols-2">
-        <EmailFields emailKey={email.key} form={form} />
-        <EmailPreview emailKey={email.key} content={form.valid} />
+    <Tabs defaultValue="edit" className="min-h-0 flex-1 gap-0">
+      <EditorHeader>
+        <SidebarButton isOpen={hasSidebar} onToggle={() => setHasSidebar(!hasSidebar)} />
+        <EmailTitle email={email} form={form} />
+        <div className="flex items-center gap-2 max-md:w-full max-md:justify-between">
+          <TabsList className="md:hidden">
+            <TabsTrigger value="edit">Edit</TabsTrigger>
+            <TabsTrigger value="preview">Preview</TabsTrigger>
+          </TabsList>
+          <Button onClick={form.save} disabled={!form.canSave || form.conflict.open}>
+            {form.isSaving ? "Saving..." : "Save"}
+          </Button>
+        </div>
+      </EditorHeader>
+      <div className="flex min-h-0 flex-1">
+        {hasSidebar && (
+          <EmailSidebar id={SIDEBAR_ID} emails={emails} openKey={email.key}>
+            <VariableSearch {...picker} />
+          </EmailSidebar>
+        )}
+        <div className="grid min-w-0 flex-1 content-start xl:grid-cols-2 xl:content-stretch">
+          <TabsContent
+            {...panel}
+            value="edit"
+            forceMount
+            className={cn(
+              "mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-6 p-4 md:p-6 xl:min-h-0 xl:overflow-y-auto",
+              HIDDEN_ON_A_PHONE,
+            )}
+          >
+            <FormAlert message={form.message} />
+            <EmailFields
+              form={form}
+              target={target}
+              variables={variables}
+              picker={
+                <div className={hasSidebar ? "xl:hidden" : undefined}>
+                  <VariableButton {...picker} />
+                </div>
+              }
+            />
+          </TabsContent>
+          <TabsContent
+            {...panel}
+            value="preview"
+            forceMount
+            className={cn("min-w-0 xl:min-h-0 xl:border-l", HIDDEN_ON_A_PHONE)}
+          >
+            <EmailPreview emailKey={email.key} content={form.valid} />
+          </TabsContent>
+        </div>
       </div>
       <ConflictDialog
         title="Another admin edited this email"
@@ -59,56 +180,6 @@ function EmailForm({ email }: { email: EmailInUse }) {
         onLoadLatest={form.loadLatest}
       />
       <UnsavedChangesGuard isDirty={form.isDirty} />
-    </>
-  );
-}
-
-function EmailFields({ emailKey, form }: { emailKey: EmailKey; form: Form }) {
-  const { written, change, problemsOf } = form;
-
-  return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <TextField
-        id="email-name"
-        label="Template name"
-        hint="Only admins see it."
-        maxLength={80}
-        value={written.name}
-        error={written.name.trim() ? undefined : "Write a name."}
-        onChange={({ target }) => change({ name: target.value })}
-      />
-      <TextField
-        id="email-subject"
-        label="Subject"
-        value={written.subject}
-        error={problemsOf("subject").join(" ")}
-        onChange={({ target }) => change({ subject: target.value })}
-      />
-      <div className="grid grid-cols-1 gap-2">
-        <p className="text-sm font-medium">Text</p>
-        <EmailTextEditor
-          label="Text of the email"
-          content={written.body}
-          onChange={(body) => change({ body })}
-        />
-        <FormAlert message={problemsOf("body").join(" ")} />
-        <p className="text-muted-foreground text-xs">
-          Variables you can type:{" "}
-          {variablesOf(emailKey).map(({ code, label }) => (
-            <span key={code} className="mr-3 inline-block">
-              <code>{code}</code> {label}
-            </span>
-          ))}
-        </p>
-      </div>
-      <TextField
-        id="email-button-label"
-        label="Text of the button"
-        hint="The app creates its private link when it sends the email."
-        value={written.button_label ?? ""}
-        error={[...problemsOf("button_label"), ...problemsOf("button_url")].join(" ")}
-        onChange={({ target }) => change({ button_label: target.value })}
-      />
-    </div>
+    </Tabs>
   );
 }

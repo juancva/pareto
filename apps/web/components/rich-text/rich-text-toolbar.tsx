@@ -2,15 +2,16 @@ import { useRef, type FocusEvent, type MouseEvent } from "react";
 import type { Editor } from "@tiptap/react";
 import { TextQuote } from "lucide-react";
 
-import { LinkPopover } from "@/components/rich-text/link-popover";
+import { type LinkField, LinkPopover } from "@/components/rich-text/link-popover";
 import { SectionFour } from "@/components/ui/minimal-tiptap/components/section/four";
 import { SectionOne } from "@/components/ui/minimal-tiptap/components/section/one";
 import { SectionTwo } from "@/components/ui/minimal-tiptap/components/section/two";
 import { ToolbarButton } from "@/components/ui/minimal-tiptap/components/toolbar-button";
 import { Separator } from "@/components/ui/separator";
+import { useIsMobile } from "@/lib/hooks/use-mobile";
 
 function ToolbarDivider() {
-  return <Separator orientation="vertical" className="mx-2" />;
+  return <Separator orientation="vertical" className="mx-2 max-sm:mx-0" />;
 }
 
 function useFocusOnTextAfterMenuChoice(editor: Editor) {
@@ -29,8 +30,14 @@ function useFocusOnTextAfterMenuChoice(editor: Editor) {
   };
 }
 
-export function RichTextToolbar({ editor }: { editor: Editor }) {
+interface RichTextToolbarProps {
+  editor: Editor;
+  links?: LinkField;
+}
+
+export function RichTextToolbar({ editor, links }: RichTextToolbarProps) {
   const focusOnText = useFocusOnTextAfterMenuChoice(editor);
+  const isPhone = useIsMobile();
 
   return (
     <div
@@ -43,7 +50,7 @@ export function RichTextToolbar({ editor }: { editor: Editor }) {
         <SectionTwo
           editor={editor}
           activeActions={["bold", "italic", "underline", "clearFormatting"]}
-          mainActionCount={3}
+          mainActionCount={isPhone ? 2 : 3}
         />
         <ToolbarDivider />
         <SectionFour editor={editor} />
@@ -57,7 +64,7 @@ export function RichTextToolbar({ editor }: { editor: Editor }) {
         >
           <TextQuote className="size-5" aria-hidden />
         </ToolbarButton>
-        <LinkPopover editor={editor} />
+        <LinkPopover editor={editor} links={links} />
       </div>
     </div>
   );

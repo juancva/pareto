@@ -1,6 +1,6 @@
 import { OrderedList } from "@tiptap/extension-list";
 import { Typography } from "@tiptap/extension-typography";
-import { Mark } from "@tiptap/react";
+import { Mark, Node } from "@tiptap/react";
 import { Placeholder, Selection } from "@tiptap/extensions";
 import { StarterKit, type StarterKitOptions } from "@tiptap/starter-kit";
 
@@ -15,8 +15,26 @@ type StarterKitFormat = Exclude<
 
 const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
-const canBecomeSavedLink = (url: string) =>
+export const canBecomeSavedLink = (url: string) =>
   RICH_TEXT_LINK_REGEXP.test(url) || !HAS_SCHEME.test(url);
+
+export const withScheme = (url: string) => (HAS_SCHEME.test(url) ? url : `https://${url}`);
+
+interface LinkPolicy {
+  keepsWhenPasted: (href: string) => boolean;
+  makesWhenTyped: (url: string) => boolean;
+}
+
+const SAVED_LINKS: LinkPolicy = {
+  keepsWhenPasted: (href) => RICH_TEXT_LINK_REGEXP.test(href),
+  makesWhenTyped: canBecomeSavedLink,
+};
+
+interface RichTextOptions {
+  placeholder: string;
+  links?: LinkPolicy;
+  topLevel?: string;
+}
 
 const SAVED_FORMATS = {
   paragraph: { HTMLAttributes: { class: "text-node" } },
@@ -46,34 +64,40 @@ const UNSAVED_FORMATS = {
 
 const PlainOrderedList = OrderedList.extend({ addAttributes: () => ({}) });
 
-const SAVED_LINK_RULE = {
-  tag: "a[href]",
-  getAttrs: (element: HTMLElement) =>
-    RICH_TEXT_LINK_REGEXP.test(element.getAttribute("href") ?? "") ? null : false,
-} as const;
-
-function keepOnlySavedLinks(link: Mark) {
+function keepOnlyLinksOf({ keepsWhenPasted, makesWhenTyped }: LinkPolicy, link: Mark) {
   const { shouldAutoLink } = link.options;
-  return link.extend({ parseHTML: () => [SAVED_LINK_RULE] }).configure({
-    shouldAutoLink: (url: string) => canBecomeSavedLink(url) && shouldAutoLink(url),
+  const rule = {
+    tag: "a[href]",
+    getAttrs: (element: HTMLElement) =>
+      keepsWhenPasted(element.getAttribute("href") ?? "") ? null : false,
+  } as const;
+  return link.extend({ parseHTML: () => [rule] }).configure({
+    shouldAutoLink: (url: string) => makesWhenTyped(url) && shouldAutoLink(url),
   });
 }
 
-const StarterKitWithSavedLinks = StarterKit.extend({
-  addExtensions() {
-    return (this.parent?.() ?? []).map((extension) =>
-      extension instanceof Mark && extension.name === "link"
-        ? keepOnlySavedLinks(extension)
-        : extension,
-    );
-  },
-});
+const starterKitWith = (links: LinkPolicy) =>
+  StarterKit.extend({
+    addExtensions() {
+      return (this.parent?.() ?? []).map((extension) =>
+        extension instanceof Mark && extension.name === "link"
+          ? keepOnlyLinksOf(links, extension)
+          : extension,
+      );
+    },
+  });
 
-export function createRichTextExtensions(placeholder: string) {
+export function createRichTextExtensions({
+  placeholder,
+  links = SAVED_LINKS,
+  topLevel = "block+",
+}: RichTextOptions) {
   return [
-    StarterKitWithSavedLinks.configure({
+    Node.create({ name: "doc", topNode: true, content: topLevel }),
+    starterKitWith(links).configure({
       ...SAVED_FORMATS,
       ...UNSAVED_FORMATS,
+      document: false,
       orderedList: false,
       trailingNode: false,
       dropcursor: { width: 2, class: "ProseMirror-dropcursor border" },

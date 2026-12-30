@@ -10,6 +10,7 @@ import {
   type Extensions,
 } from "@tiptap/react";
 
+import type { LinkField } from "@/components/rich-text/link-popover";
 import { RichTextToolbar } from "@/components/rich-text/rich-text-toolbar";
 import "@/components/ui/minimal-tiptap/styles/index.css";
 
@@ -25,20 +26,24 @@ interface RichTextEditorOptions {
   label: string;
   content: Content;
   createExtensions: () => Extensions;
+  attributes?: Record<string, string>;
   onUpdate: (editor: Editor) => void;
+  onFocus?: (editor: Editor) => void;
 }
 
 export function useRichTextEditor({
   label,
   content,
   createExtensions,
+  attributes,
   onUpdate,
+  onFocus,
 }: RichTextEditorOptions): Editor | null {
   const [extensions] = useState(createExtensions);
   const [initialContent] = useState(content);
   const editorProps = useMemo(
-    () => ({ attributes: { ...EDITABLE_ATTRIBUTES, "aria-label": label } }),
-    [label],
+    () => ({ attributes: { ...EDITABLE_ATTRIBUTES, "aria-label": label, ...attributes } }),
+    [label, attributes],
   );
   const editor = useEditor({
     immediatelyRender: false,
@@ -46,6 +51,7 @@ export function useRichTextEditor({
     extensions,
     editorProps,
     onUpdate: ({ editor }) => onUpdate(editor),
+    onFocus: ({ editor }) => onFocus?.(editor),
   });
   useEditorState({ editor, selector: ({ transactionNumber }) => transactionNumber });
   return editor;
@@ -55,7 +61,12 @@ function stopBrowserFromOpeningFile(event: DragEvent) {
   if (event.dataTransfer.files.length > 0) event.preventDefault();
 }
 
-export function RichTextFrame({ editor }: { editor: Editor | null }) {
+interface RichTextFrameProps {
+  editor: Editor | null;
+  links?: LinkField;
+}
+
+export function RichTextFrame({ editor, links }: RichTextFrameProps) {
   if (!editor) return null;
 
   return (
@@ -64,7 +75,7 @@ export function RichTextFrame({ editor }: { editor: Editor | null }) {
       onDrop={stopBrowserFromOpeningFile}
       className="border-input focus-within:border-ring focus-within:ring-ring/50 flex h-auto w-full flex-col rounded-md border shadow-xs focus-within:ring-[3px]"
     >
-      <RichTextToolbar editor={editor} />
+      <RichTextToolbar editor={editor} links={links} />
       <EditorContent editor={editor} className="minimal-tiptap-editor min-h-64 p-4" />
     </div>
   );

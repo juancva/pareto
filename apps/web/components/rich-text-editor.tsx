@@ -17,6 +17,11 @@ export const EmailTextEditor = dynamic(
   },
 );
 
+export const VariableLineEditor = dynamic(
+  () => import("@/components/rich-text/variable-line").then((mod) => mod.VariableLine),
+  { ssr: false, loading: () => <Skeleton className="h-5 w-40" /> },
+);
+
 function RichTextEditorSkeleton() {
   return (
     <div className="flex flex-col rounded-md border">
