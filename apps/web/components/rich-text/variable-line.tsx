@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
-import { EditorContent, Extension, Node, type Editor } from "@tiptap/react";
+import { EditorContent, Extension, Node } from "@tiptap/react";
 import { UndoRedo } from "@tiptap/extensions";
 import { Plugin } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
@@ -9,7 +9,7 @@ import { cn } from "@repo/utils";
 
 import type { ListedOption } from "@/components/option-list";
 import { useRichTextEditor } from "@/components/rich-text/rich-text-frame";
-import { createVariables } from "@/components/rich-text/variables";
+import { createVariables, placeAt, type VariablePlace } from "@/components/rich-text/variables";
 
 const OneLine = Node.create({ name: "doc", topNode: true, content: "text*" });
 const PlainText = Node.create({ name: "text", group: "inline" });
@@ -39,7 +39,7 @@ export interface VariableLineProps {
   variables: readonly ListedOption[];
   className?: string;
   onChange: (value: string) => void;
-  onFocus: (editor: Editor) => void;
+  onFocus: (place: VariablePlace) => void;
 }
 
 export function VariableLine({
@@ -74,7 +74,7 @@ export function VariableLine({
       createVariables(variables),
     ],
     onUpdate: (editor) => onChange(editor.getText()),
-    onFocus,
+    onFocus: (editor) => onFocus(placeAt("caret", editor)),
   });
 
   useEffect(() => {

@@ -1,6 +1,8 @@
 import dynamic from "next/dynamic";
 import { Skeleton } from "@/components/ui/skeleton";
 
+export type { VariablePlace } from "@/components/rich-text/variables";
+
 export const RichTextEditor = dynamic(
   () => import("@/components/rich-text/rich-text-surface").then((mod) => mod.RichTextSurface),
   {

@@ -18,6 +18,8 @@ import { useSaveFailure } from "@/lib/hooks/use-save-failure";
 const isSame = (one: EmailDraft, other: EmailDraft) =>
   one.name.trim() === other.name.trim() && isSameEmail(one, other);
 
+export type EmailForm = ReturnType<typeof useEmailForm>;
+
 export function useEmailForm(email: EmailInUse) {
   const [base, setBase] = useState<Pick<EmailInUse, "version" | "written">>(email);
   const [draft, setDraft] = useState<EmailDraft | null>(null);
