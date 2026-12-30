@@ -1,13 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 
-type Leave = () => void;
+interface Leave {
+  go: () => void;
+  stay?: () => void;
+}
 
 interface UnsavedChangesGuardProps {
   isDirty: boolean;
   keepsChangesAt?: (pathname: string) => boolean;
+  onAsking?: (isAsking: boolean) => void;
 }
 
 const losesChangesAnywhere = () => false;
@@ -23,15 +28,27 @@ function linkThatLeaves(event: MouseEvent): HTMLAnchorElement | null {
   return staysOpen || isSamePage || isWrittenText ? null : link;
 }
 
+function onScreen(link: HTMLAnchorElement): HTMLAnchorElement {
+  if (link.isConnected) return link;
+  const links = [...document.querySelectorAll<HTMLAnchorElement>("a[href]")];
+  return links.findLast(({ href }) => href === link.href) ?? link;
+}
+
 export function UnsavedChangesGuard({
   isDirty,
   keepsChangesAt = losesChangesAnywhere,
+  onAsking,
 }: UnsavedChangesGuardProps) {
-  const [leave, setLeave] = useState<{ go: Leave } | null>(null);
+  const [leave, setLeave] = useState<Leave | null>(null);
   const isLeaving = useRef(false);
 
   useEffect(() => {
     if (!isDirty) return;
+
+    function ask(next: Leave) {
+      setLeave(next);
+      onAsking?.(true);
+    }
 
     function askBeforeUnload(event: BeforeUnloadEvent) {
       if (!isLeaving.current) event.preventDefault();
@@ -42,7 +59,7 @@ export function UnsavedChangesGuard({
       if (!link || isLeaving.current || keepsChangesAt(link.pathname)) return;
       event.preventDefault();
       event.stopPropagation();
-      setLeave({ go: () => link.click() });
+      ask({ go: () => onScreen(link).click(), stay: () => onScreen(link).focus() });
     }
 
     function askBeforeHistory(event: NavigateEvent) {
@@ -50,7 +67,7 @@ export function UnsavedChangesGuard({
       const { key, sameDocument, url } = event.destination;
       if (sameDocument && keepsChangesAt(new URL(url).pathname)) return;
       event.preventDefault();
-      setLeave({ go: () => window.navigation.traverseTo(key) });
+      ask({ go: () => window.navigation.traverseTo(key) });
     }
 
     function askAgain() {
@@ -70,17 +87,27 @@ export function UnsavedChangesGuard({
       window.removeEventListener("keydown", askAgain, { capture: true });
       history?.removeEventListener("navigate", askBeforeHistory);
     };
-  }, [isDirty, keepsChangesAt]);
+  }, [isDirty, keepsChangesAt, onAsking]);
+
+  function close() {
+    flushSync(() => {
+      setLeave(null);
+      onAsking?.(false);
+    });
+  }
 
   if (!leave) return null;
   return (
     <ConfirmDialog
       title="Leave without saving?"
       verb="Leave"
-      onClose={() => setLeave(null)}
+      onClose={() => {
+        close();
+        leave.stay?.();
+      }}
       onConfirm={() => {
         isLeaving.current = true;
-        setLeave(null);
+        close();
         leave.go();
       }}
     >
