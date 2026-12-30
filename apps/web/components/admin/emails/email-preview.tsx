@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { EmailContent, EmailKey } from "@/lib/emails/email-templates";
@@ -8,6 +9,43 @@ import { useEmailPreview } from "@/lib/hooks/use-email-preview";
 interface EmailPreviewProps {
   emailKey: EmailKey;
   content: EmailContent | null;
+}
+
+function replaceTheEmail({ contentDocument, contentWindow }: HTMLIFrameElement, html: string) {
+  if (!contentDocument || !contentWindow) return;
+  const { scrollX, scrollY } = contentWindow;
+  const next = new DOMParser().parseFromString(html, "text/html");
+  contentDocument.replaceChild(next.documentElement, contentDocument.documentElement);
+  contentWindow.scrollTo(scrollX, scrollY);
+}
+
+function PreviewFrame({ html }: { html: string }) {
+  const [firstHtml] = useState(html);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const htmlInFrame = useRef<string | null>(null);
+
+  function showLatest() {
+    const isLoaded = htmlInFrame.current !== null;
+    if (!frame.current || !isLoaded || htmlInFrame.current === html) return;
+    replaceTheEmail(frame.current, html);
+    htmlInFrame.current = html;
+  }
+
+  useEffect(showLatest);
+
+  return (
+    <iframe
+      ref={frame}
+      title="Preview of the email"
+      sandbox="allow-same-origin"
+      srcDoc={firstHtml}
+      onLoad={() => {
+        htmlInFrame.current = firstHtml;
+        showLatest();
+      }}
+      className="bg-background h-160 w-full rounded-md border xl:h-auto xl:min-h-0 xl:flex-1"
+    />
+  );
 }
 
 export function EmailPreview({ emailKey, content }: EmailPreviewProps) {
@@ -34,17 +72,7 @@ export function EmailPreview({ emailKey, content }: EmailPreviewProps) {
           </Button>
         )}
       </div>
-      {html ? (
-        <iframe
-          key={html}
-          title="Preview of the email"
-          sandbox=""
-          srcDoc={html}
-          className="bg-background h-160 w-full rounded-md border xl:h-auto xl:min-h-0 xl:flex-1"
-        />
-      ) : (
-        !notice && <Skeleton className="h-160 w-full" />
-      )}
+      {html ? <PreviewFrame html={html} /> : !notice && <Skeleton className="h-160 w-full" />}
     </section>
   );
 }

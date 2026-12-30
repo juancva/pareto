@@ -86,6 +86,9 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
   const writeSubject = (subject: string) =>
     command(SUBJECT, `setContent(${JSON.stringify(subject)}, { emitUpdate: true })`);
 
+  const inPreview = (path: string) => evalJs(`document.querySelector('${PREVIEW}')?.${path} ?? ""`);
+  const previewedHtml = () => inPreview("contentDocument.documentElement.outerHTML");
+
   beforeEach(async () => {
     editor = await provisionOAuthFixture({ appRole: "admin" });
     const { data, error } = await service.auth.admin.createUser({
@@ -111,9 +114,7 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
       await openTheResetEmail();
       await writeSubject(NEW_SUBJECT);
       await command(TEXT, `insertContentAt(0, ${JSON.stringify(NEW_SENTENCE)})`);
-      await expect
-        .poll(() => evalJs('document.querySelector("iframe")?.srcdoc ?? ""'), { timeout: 20_000 })
-        .toContain(SENT_SENTENCE);
+      await expect.poll(previewedHtml, { timeout: 20_000 }).toContain(SENT_SENTENCE);
       await clickButton("Save");
       await waitForText("Email saved.");
 
@@ -159,6 +160,32 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
   );
 
   it(
+    "keeps the place of the reader when the preview is refreshed, and starts another email at the top",
+    async () => {
+      const longText = Array.from({ length: 40 }, (_, line) => `<p>Line ${line}</p>`).join("");
+      const scrolled = () => inPreview("contentWindow.scrollY").then(Number);
+      await openTheResetEmail();
+      await waitForSelector(PREVIEW);
+      await command(TEXT, `insertContentAt(0, ${JSON.stringify(longText)})`);
+      await expect.poll(previewedHtml, { timeout: 15_000 }).toContain("Line 39");
+      await evalJs(`document.querySelector('${PREVIEW}').contentWindow.scrollTo(0, 600)`);
+      expect(await scrolled()).toBe(600);
+
+      await writeSubject(NEW_SUBJECT);
+      await expect.poll(previewedHtml, { timeout: 15_000 }).toContain(NEW_SUBJECT);
+      expect(await scrolled()).toBe(600);
+
+      await click('nav[aria-label="Emails"] a[href="/admin/emails/welcome"]');
+      await waitForText("Leave without saving?");
+      await clickButton("Leave");
+      await waitForUrlContains("/admin/emails/welcome");
+      await expect.poll(previewedHtml, { timeout: 15_000 }).toContain("Thanks for signing up");
+      expect(await scrolled()).toBe(0);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
     "asks at the first step back over unsaved changes, after the preview was refreshed",
     async () => {
       const path = () => evalJs("location.pathname");
@@ -170,9 +197,7 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
       await waitForSelector(PREVIEW);
       await writeSubject(NEW_SUBJECT);
       await waitForText("Not saved yet");
-      await expect
-        .poll(() => evalJs(`document.querySelector('${PREVIEW}').srcdoc`), { timeout: 15_000 })
-        .toContain(NEW_SUBJECT);
+      await expect.poll(previewedHtml, { timeout: 15_000 }).toContain(NEW_SUBJECT);
 
       await evalJs("history.back()");
       await waitForText("Leave without saving?");
