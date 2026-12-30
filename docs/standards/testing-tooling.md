@@ -52,7 +52,7 @@ With optional Web CI scanners enabled, every PR to `main` runs the checks becaus
 
 ## Speed
 
-- **App.** Measure a production build (`next build`, `next start`) with the CPU slowed 4 times: `pnpm dev:start` compiles on demand and sends many times more JavaScript, so its speed says nothing about the app. A page is ready in 1 second and answers a press in 200 ms. `scripts/check-page-weight.mjs` fails a page that loads more than 450 KB of compressed JavaScript first: load what the first view does not show with `next/dynamic`, and raise the limit only with the reason in the commit.
+- **App.** Measure a production build (`next build`, `next start`) with the CPU slowed 4 times: `pnpm dev:start` compiles on demand and sends many times more JavaScript, so its speed says nothing about the app. A page is ready in 1 second and answers a press in 200 ms. `scripts/check-page-weight.mjs` fails a page that loads more compressed JavaScript first than its `LIMIT_KB`: load what the first view does not show with `next/dynamic`, and raise it only with the reason in the commit.
 - **No fixed wait** in the app when nothing is being typed, and none in a test: wait for the condition.
 - **Tests.** A unit file that takes more than 5 seconds gets a cheaper way to prove the same: call the function and not the script, share one setup, or join tests that repeat it. Find the slowest with `pnpm --filter @repo/web exec vitest run tests/unit --reporter=json`.
 

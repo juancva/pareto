@@ -6,17 +6,22 @@ import { gzipSync } from "node:zlib";
 const WEB_DIR = fileURLToPath(new URL("../apps/web", import.meta.url));
 const LIMIT_KB = 450;
 
+const inKb = (bytes) => Math.ceil(bytes / 1024);
+
 export function weighPages(pages, read) {
   const weights = new Map();
   const weightOf = (file) => {
-    if (!weights.has(file)) weights.set(file, gzipSync(read(file)).length / 1024);
+    if (!weights.has(file)) weights.set(file, gzipSync(read(file)).length);
     return weights.get(file);
   };
   return pages
-    .map(({ route, firstLoadChunkPaths }) => ({
-      route,
-      kb: Math.round(firstLoadChunkPaths.reduce((total, file) => total + weightOf(file), 0)),
-    }))
+    .map(({ route, firstLoadChunkPaths }) => {
+      if (firstLoadChunkPaths.length === 0) throw new Error(`The build lists no file of ${route}`);
+      return {
+        route,
+        kb: inKb(firstLoadChunkPaths.reduce((total, file) => total + weightOf(file), 0)),
+      };
+    })
     .toSorted((a, b) => b.kb - a.kb);
 }
 

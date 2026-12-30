@@ -23,3 +23,9 @@ it("adds the compressed files that each page loads first, the heaviest page firs
     { route: "/login", kb: 1 },
   ]);
 });
+
+it("rejects a build that lists a page without files, because it would weigh nothing", () => {
+  expect(() =>
+    weighPages([{ route: "/login", firstLoadChunkPaths: [] }], () => Buffer.alloc(0)),
+  ).toThrow("/login");
+});
