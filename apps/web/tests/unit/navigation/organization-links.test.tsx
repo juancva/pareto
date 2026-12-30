@@ -38,7 +38,7 @@ function openAt(pathname: string) {
   render(
     <TooltipProvider>
       <SidebarProvider>
-        <AppSidebar appName="Pareto" />
+        <AppSidebar />
         <AppBreadcrumbs pathname={pathname} />
       </SidebarProvider>
     </TooltipProvider>,

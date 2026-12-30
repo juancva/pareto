@@ -15,11 +15,7 @@ vi.mock("@/components/site-header", async () => {
 
 import { AppFrame } from "@/components/app-frame";
 
-const frame = () => (
-  <AppFrame appName="Acme" isSidebarOpen>
-    The page
-  </AppFrame>
-);
+const frame = () => <AppFrame isSidebarOpen>The page</AppFrame>;
 
 it("keeps the sidebar as the person left it, also after bold text in an email", () => {
   usePathname.mockReturnValue("/admin/emails");

@@ -9,7 +9,6 @@ import { ActivityHeartbeat } from "@/components/activity-heartbeat";
 import { DeactivationGuard } from "@/components/deactivation-guard";
 import { requireActiveUser } from "@/lib/auth/guards";
 import { getQueryClient } from "@/lib/get-query-client";
-import { brand } from "@/lib/brand";
 import { seedMyProfile } from "@/lib/auth/profile-cache";
 import { createClient } from "@/lib/supabase/server";
 
@@ -25,10 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <DeactivationGuard>
           <ThemeSync />
           <ActivityHeartbeat />
-          <AppFrame
-            appName={brand.appName}
-            isSidebarOpen={cookieStore.get("sidebar_state")?.value !== "false"}
-          >
+          <AppFrame isSidebarOpen={cookieStore.get("sidebar_state")?.value !== "false"}>
             {children}
           </AppFrame>
         </DeactivationGuard>

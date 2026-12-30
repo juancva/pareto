@@ -9,12 +9,11 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { fillsTheScreen } from "@/lib/routes";
 
 interface AppFrameProps {
-  appName: string;
   isSidebarOpen: boolean;
   children: ReactNode;
 }
 
-export function AppFrame({ appName, isSidebarOpen, children }: AppFrameProps) {
+export function AppFrame({ isSidebarOpen, children }: AppFrameProps) {
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(isSidebarOpen);
 
@@ -32,7 +31,7 @@ export function AppFrame({ appName, isSidebarOpen, children }: AppFrameProps) {
       onOpenChange={setIsOpen}
       className="h-svh !min-h-0 overflow-hidden"
     >
-      <AppSidebar appName={appName} />
+      <AppSidebar />
       <SidebarInset className="overflow-hidden">
         <SiteHeader />
         <main id="main-content" className="min-w-0 flex-1 overflow-y-auto">
