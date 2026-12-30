@@ -11,16 +11,12 @@ import { ActivityHeartbeat } from "@/components/activity-heartbeat";
 import { DeactivationGuard } from "@/components/deactivation-guard";
 import { requireActiveUser } from "@/lib/auth/guards";
 import { getQueryClient } from "@/lib/get-query-client";
-import { getPublicAppSettings } from "@/lib/settings/get-public-app-settings";
+import { brand } from "@/lib/brand";
 import { seedMyProfile } from "@/lib/auth/profile-cache";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const [{ profile }, { appName }, cookieStore] = await Promise.all([
-    requireActiveUser(),
-    getPublicAppSettings(),
-    cookies(),
-  ]);
+  const [{ profile }, cookieStore] = await Promise.all([requireActiveUser(), cookies()]);
   const queryClient = getQueryClient();
   await seedMyProfile(queryClient, profile);
   await queryClient.prefetchQuery(myOrganizationsQueryOptions(await createClient()));
@@ -35,7 +31,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             defaultOpen={cookieStore.get("sidebar_state")?.value !== "false"}
             className="h-svh !min-h-0 overflow-hidden"
           >
-            <AppSidebar appName={appName} />
+            <AppSidebar appName={brand.appName} />
             <SidebarInset className="overflow-hidden">
               <SiteHeader />
               <main id="main-content" className="min-w-0 flex-1 overflow-y-auto">

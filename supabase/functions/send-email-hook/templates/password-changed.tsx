@@ -3,7 +3,7 @@ import React from "npm:react@19.3.1";
 
 import { EmailLayout } from "../../_shared/email-layout.tsx";
 import { styles } from "../../_shared/email-styles.ts";
-import type { EmailBrand } from "../../_shared/get-brand.ts";
+import type { EmailBrand } from "../../_shared/email-brand.ts";
 
 export default function PasswordChangedEmail(brand: EmailBrand) {
   return (
@@ -16,14 +16,8 @@ export default function PasswordChangedEmail(brand: EmailBrand) {
       <Text style={styles.paragraph}>
         If you made this change, you do not need to do anything. If you did not, someone else may
         have access to your account: choose a new password with &quot;Forgot your password?&quot; on
-        the login page, and contact us right away
-        {brand.supportEmail ? ` at ${brand.supportEmail}` : ""}.
+        the login page, and contact us right away at {brand.supportEmail}.
       </Text>
     </EmailLayout>
   );
 }
-
-PasswordChangedEmail.PreviewProps = {
-  appName: "Pareto",
-  supportEmail: "support@example.test",
-} satisfies EmailBrand;

@@ -46,7 +46,8 @@ Copy `supabase/functions/send-email-hook/templates/invite.tsx` next to the funct
 
 - One button at most, a subject of 60 characters or fewer, and a `preview` that differs from the title.
 - Send `text` with `html`, made with `render(element, { plainText: true })`. An email with only HTML looks like spam.
-- Brand values come from `getBrand()`, which reads `app_settings`. The logo is a file in a public bucket, `supabase/storage/app-assets/branding/email-logo.png`, and must be a PNG, because mail clients do not render SVG. Only local loads that file by itself: upload it to each hosted project.
+- Brand values come from `supabase/functions/_shared/brand.ts`, never from the database, so an email goes out when a read fails. A subject and `buildFrom()` take the name from there. A template takes it from `emailBrand()`, where a name such as "example.app" cannot become a link.
+- The logo is a public file of the web app, `apps/web/public/email-logo.png`, and its address is built from `NEXT_PUBLIC_SITE_URL`. A deploy behind Vercel protection shows it broken in its emails. Accepted.
 - The text of an auth email never says whether another account exists.
 - Keep `actionUrl` as it arrives, and keep Resend click tracking off: it rewrites the link and breaks the one-time token.
 - Send marketing email from another domain, so that its complaints do not hurt these emails.

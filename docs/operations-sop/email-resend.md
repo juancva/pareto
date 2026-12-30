@@ -35,7 +35,7 @@ A hosted project does not read these values from the file by itself. Check them 
    "${EDITOR:-vi}" "$SECRETS"
    ```
 
-   Fill the file in the editor, so that no secret stays in the history of the shell. The links in the emails are built from `NEXT_PUBLIC_SITE_URL`, the address of the app. `ALLOWED_ORIGINS` lists every origin whose browser calls the functions, separated by commas: scheme and host, no path, never `*`. Without it the functions that a browser calls do not start. No email value goes in Vercel.
+   Fill the file in the editor, so that no secret stays in the history of the shell. The links and the logo in the emails are built from `NEXT_PUBLIC_SITE_URL`, the address of the app. `ALLOWED_ORIGINS` lists every origin whose browser calls the functions, separated by commas: scheme and host, no path, never `*`. Without it the functions that a browser calls do not start. No email value goes in Vercel.
 
    Nothing is sent until you add a line that says who receives it. In Preview, `EMAIL_REDIRECT_TO=<your inbox>` sends every email there. In Production only, `ENV=production` sends each one to its real recipient. Then, in the same terminal:
 

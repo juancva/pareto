@@ -6,9 +6,7 @@ import { expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({ usePathname: () => "/legal/privacy" }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://example.com/" } }));
 vi.mock("@/lib/hooks/use-scrolled", () => ({ useScrolled: () => false }));
-vi.mock("@/lib/settings/get-public-app-settings", () => ({
-  getPublicAppSettings: async () => ({ appName: "Acme" }),
-}));
+vi.mock("@/lib/brand", () => ({ brand: { appName: "Acme" } }));
 vi.mock("@/components/auth/auth-button", () => ({
   AuthButton: () => <button>Account</button>,
 }));

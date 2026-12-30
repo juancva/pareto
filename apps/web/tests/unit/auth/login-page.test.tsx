@@ -12,10 +12,7 @@ vi.mock("@/lib/env", () => ({
 }));
 vi.mock("@/lib/legal/published-documents", () => ({ getShownVersions: mockGetShownVersions }));
 vi.mock("@/lib/settings/get-public-app-settings", () => ({
-  getPublicAppSettings: async () => ({
-    supportEmail: "support@example.test",
-    magicLinkEnabled: false,
-  }),
+  getPublicAppSettings: async () => ({ magicLinkEnabled: false }),
 }));
 vi.mock("@/components/auth/login-toggle", () => ({
   LoginToggle: ({ shownVersions }: { shownVersions: string | null }) => (

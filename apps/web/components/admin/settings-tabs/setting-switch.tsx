@@ -9,11 +9,11 @@ import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/sonner";
 import { Switch } from "@/components/ui/switch";
 import { useUpdateAppSetting } from "@/lib/hooks/use-app-settings";
-import { parseBooleanSetting, type APP_NAME_KEY } from "@/lib/settings/flags";
+import { parseBooleanSetting } from "@/lib/settings/flags";
 import type { AppSettingUpdate } from "@/lib/settings/server-actions";
 
 interface SettingSwitchProps {
-  settingKey: Exclude<AppSettingUpdate["key"], typeof APP_NAME_KEY>;
+  settingKey: AppSettingUpdate["key"];
   loadedName: string;
   label: string;
   description: ReactNode;

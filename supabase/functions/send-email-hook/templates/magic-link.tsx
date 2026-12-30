@@ -3,7 +3,7 @@ import React from "npm:react@19.3.1";
 
 import { EmailLayout } from "../../_shared/email-layout.tsx";
 import { styles } from "../../_shared/email-styles.ts";
-import type { EmailBrand } from "../../_shared/get-brand.ts";
+import type { EmailBrand } from "../../_shared/email-brand.ts";
 import { LinkFooter } from "./link-footer.tsx";
 
 export type MagicLinkEmailProps = EmailBrand & {
@@ -32,9 +32,3 @@ export default function MagicLinkEmail({ actionUrl, ...brand }: MagicLinkEmailPr
     </EmailLayout>
   );
 }
-
-MagicLinkEmail.PreviewProps = {
-  appName: "Pareto",
-  actionUrl: "https://example.com/confirm?token_hash=abc123&type=magiclink",
-  supportEmail: "support@example.test",
-} satisfies MagicLinkEmailProps;

@@ -432,6 +432,32 @@ describe("managing the people of an organization", () => {
     ]);
   });
 
+  it("stops refusing the name once the saved one is typed again", async () => {
+    await openPageAs("admin");
+    const name = screen.getByLabelText("Name");
+    fireEvent.change(name, { target: { value: " " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(name).toHaveAttribute("aria-invalid", "true");
+    fireEvent.change(name, { target: { value: "Acme" } });
+    expect(name).not.toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("says inside the form why a name was not saved, until a later save works", async () => {
+    const answers: Answers = { update_organization_name: refused("42501") };
+    await openPageAs("admin", answers);
+    const name = screen.getByLabelText<HTMLInputElement>("Name");
+    fireEvent.change(name, { target: { value: "Acme Labs" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("You don't have permission");
+    expect(name.form).toContainElement(alert);
+    expect(name).toHaveValue("Acme Labs");
+
+    answers.update_organization_name = renamed("Acme Labs");
+    fireEvent.click(await screen.findByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+
   it("writes nothing when only spaces were added around the saved name", async () => {
     await openPageAs("admin");
     const name = screen.getByLabelText("Name");

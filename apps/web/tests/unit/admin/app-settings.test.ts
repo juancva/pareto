@@ -32,9 +32,9 @@ vi.mock("@/lib/settings/get-public-app-settings", () => ({
 }));
 
 const SAVED = {
-  key: "app_name",
-  value: "Pareto",
-  description: "Application display name",
+  key: "auth_magic_link_enabled",
+  value: false,
+  description: "Whether the login page offers a sign-in link",
   updated_at: "2026-05-02T02:00:00Z",
 };
 
@@ -58,20 +58,20 @@ const save = (setting: { key: string; value: unknown }) =>
   updateAppSettingAction({ ...setting, expectedUpdatedAt: SEEN });
 
 describe("updateAppSettingAction", () => {
-  it("sends the trimmed value with the version of the edit, and returns the saved setting", async () => {
-    const result = await save({ key: "app_name", value: " Pareto " });
+  it("sends the value with the version of the edit, and returns the saved setting", async () => {
+    const result = await save({ key: "auth_magic_link_enabled", value: false });
     expect(result).toEqual({
       data: {
-        key: "app_name",
-        value: "Pareto",
-        description: "Application display name",
+        key: "auth_magic_link_enabled",
+        value: false,
+        description: "Whether the login page offers a sign-in link",
         updatedAt: "2026-05-02T02:00:00Z",
       },
       error: null,
     });
     expect(mockRpc).toHaveBeenCalledExactlyOnceWith("update_app_setting", {
-      p_key: "app_name",
-      p_value: "Pareto",
+      p_key: "auth_magic_link_enabled",
+      p_value: false,
       p_expected_updated_at: SEEN,
     });
   });
@@ -79,15 +79,12 @@ describe("updateAppSettingAction", () => {
   it("reports a conflict when another admin saved first", async () => {
     const error = { code: "40001", message: "concurrent_modification" };
     mockRpc.mockReturnValueOnce({ single: async () => ({ data: null, error }) });
-    const result = await save({ key: "app_name", value: "Pareto" });
+    const result = await save({ key: "auth_magic_link_enabled", value: false });
     expect(result.error?.code).toBe("conflict");
   });
 
   it.each([
-    { key: "app_name", value: { invalid_field: 1 } },
-    { key: "app_name", value: "" },
-    { key: "app_name", value: "   " },
-    { key: "app_name", value: "a".repeat(101) },
+    { key: "app_name", value: "Pareto" },
     { key: "auth_magic_link_enabled", value: "false" },
     { key: "branding", value: "unknown" },
   ])("refuses $key with $value", async (setting) => {
@@ -108,7 +105,7 @@ describe("updateAppSettingAction", () => {
   );
 
   it("leaves the audit row to the database function", async () => {
-    expect((await save({ key: "app_name", value: "Pareto" })).error).toBeNull();
+    expect((await save({ key: "auth_magic_link_enabled", value: false })).error).toBeNull();
     expect(mockLogAudit).not.toHaveBeenCalled();
   });
 });

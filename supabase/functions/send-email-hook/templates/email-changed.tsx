@@ -3,7 +3,7 @@ import React from "npm:react@19.3.1";
 
 import { EmailLayout } from "../../_shared/email-layout.tsx";
 import { styles } from "../../_shared/email-styles.ts";
-import type { EmailBrand } from "../../_shared/get-brand.ts";
+import type { EmailBrand } from "../../_shared/email-brand.ts";
 
 export type EmailChangedEmailProps = EmailBrand & {
   newEmail: string;
@@ -22,15 +22,8 @@ export default function EmailChangedEmail({ newEmail, ...brand }: EmailChangedEm
       </Text>
       <Text style={styles.paragraph}>
         If you made this change, you do not need to do anything. If you did not, someone else may
-        have access to your account: contact us right away
-        {brand.supportEmail ? ` at ${brand.supportEmail}` : ""}.
+        have access to your account: contact us right away at {brand.supportEmail}.
       </Text>
     </EmailLayout>
   );
 }
-
-EmailChangedEmail.PreviewProps = {
-  appName: "Pareto",
-  newEmail: "newemail@example.test",
-  supportEmail: "support@example.test",
-} satisfies EmailChangedEmailProps;

@@ -309,10 +309,6 @@ set_local_address_port() {
   sedi -E "s#^(${key}=\"?http://(localhost|127\.0\.0\.1)):[0-9]+(/?\"?)\$#\1:${port}\3#" "$env_file"
 }
 
-if ! grep -q '^LOCAL_API_URL=.' "$FUNCTIONS_ENV"; then
-  set_env LOCAL_API_URL "http://127.0.0.1:${API_PORT}" "$FUNCTIONS_ENV"
-fi
-set_local_address_port LOCAL_API_URL "$API_PORT" "$FUNCTIONS_ENV"
 set_local_address_port NEXT_PUBLIC_SITE_URL "$DEV_PORT" "$FUNCTIONS_ENV"
 set_local_address_port ALLOWED_ORIGINS "$DEV_PORT" "$FUNCTIONS_ENV"
 

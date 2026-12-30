@@ -3,7 +3,7 @@ import React from "npm:react@19.3.1";
 
 import { EmailLayout } from "../../_shared/email-layout.tsx";
 import { styles } from "../../_shared/email-styles.ts";
-import type { EmailBrand } from "../../_shared/get-brand.ts";
+import type { EmailBrand } from "../../_shared/email-brand.ts";
 
 export type ReauthenticationEmailProps = EmailBrand & {
   code: string;
@@ -27,9 +27,3 @@ export default function ReauthenticationEmail({ code, ...brand }: Reauthenticati
     </EmailLayout>
   );
 }
-
-ReauthenticationEmail.PreviewProps = {
-  appName: "Pareto",
-  code: "123456",
-  supportEmail: "support@example.test",
-} satisfies ReauthenticationEmailProps;

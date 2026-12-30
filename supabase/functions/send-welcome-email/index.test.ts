@@ -6,6 +6,7 @@ Deno.env.set("SUPABASE_SECRET_KEYS", '{"default":"test-secret-key"}');
 Deno.env.set("SUPABASE_PUBLISHABLE_KEYS", '{"default":"test-publishable-key"}');
 Deno.env.set("RESEND_API_KEY", "test-resend-key");
 Deno.env.set("RESEND_FROM_EMAIL", "noreply@example.test");
+Deno.env.set("NEXT_PUBLIC_SITE_URL", "https://app.example.com");
 
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
@@ -16,6 +17,7 @@ import {
   type FetchRoutes,
   withStubbedFetch,
 } from "../_shared/stub-fetch.ts";
+import { withAppName } from "../_shared/with-app-name.ts";
 
 const { handler } = await import("./index.ts");
 
@@ -57,8 +59,6 @@ async function call({
       }),
     "/rest/v1/rpc/has_welcome_email": () => Response.json(false),
     "/rest/v1/rpc/get_notification_flag": () => Response.json(true),
-    "/rest/v1/rpc/get_public_app_settings": () =>
-      Response.json([{ key: "app_name", value: "Acme" }]),
     "/rest/v1/rpc/log_e": () => new Response(null, { status: 204 }),
     "/emails": () => Response.json({ id: "email_1" }),
   };
@@ -97,7 +97,7 @@ Deno.test("sends to the signed-in user, whoever the body names", async () => {
     emails.map(({ to }) => to),
     [[EMAIL]],
   );
-  assertEquals(emails[0].subject, "Welcome to Acme");
+  assertEquals(emails[0].subject, "Welcome to Pareto");
   assertStringIncludes(emails[0].html, "Hi there,");
   assertEquals(JSON.stringify(emails).includes("evil.example"), false);
   assertEquals(logged.includes("example.test"), false);
@@ -107,6 +107,18 @@ Deno.test("sends to the signed-in user, whoever the body names", async () => {
   const record = requests.find(({ path }) => path === "/rest/v1/rpc/log_email");
   const { p_template, p_user_id } = JSON.parse(record?.body ?? "{}");
   assertEquals([p_template, p_user_id], ["welcome", userId]);
+});
+
+Deno.test("an app named like a site sends its welcome, and the name is no link", async () => {
+  const { status, emails, requests } = await withAppName("example.app", () => call());
+  assertEquals(status, 200);
+  assertEquals(emails[0].subject, "Welcome to example.app");
+  assertEquals(emails[0].from, '"example.app" <noreply@example.test>');
+  assertEquals(/example\.app/.test(emails[0].html + emails[0].text), false);
+  assertEquals(
+    requests.some(({ path }) => path.endsWith("/get_public_app_settings")),
+    false,
+  );
 });
 
 Deno.test("without a session it asks nothing of Auth, the database or Resend", async () => {

@@ -154,9 +154,6 @@ describe("dev-start.sh", () => {
       const address = `http://localhost:${base.app + slot}`;
       expect(read(FUNCTIONS_ENV)).toContain(`\nNEXT_PUBLIC_SITE_URL=${address}\n`);
       expect(read(FUNCTIONS_ENV)).toContain(`\nALLOWED_ORIGINS=${address}\n`);
-      expect(read(FUNCTIONS_ENV)).toContain(
-        `\nLOCAL_API_URL=http://127.0.0.1:${base.api + slot * 10}\n`,
-      );
       expect(read(APP_ENV)).toContain(`\nNEXT_PUBLIC_SITE_URL=${address}\n`);
       expect(read(APP_ENV)).toContain(
         `\nNEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:${base.api + slot * 10}\n`,
@@ -214,18 +211,6 @@ else printf "PUBLISHABLE_KEY=a\\nSECRET_KEY=b\\n"; fi`,
       write(`project/${FUNCTIONS_ENV}`, chosen);
       devStart(2);
       expect(read(FUNCTIONS_ENV)).toContain(chosen);
-    });
-
-    it("sets the function env API address, and keeps the one a developer chose", () => {
-      setupWorktree(configWith(checkoutConfig, FORK));
-      const phone = "LOCAL_API_URL=http://192.168.1.20:54321\n";
-      write(`project/${FUNCTIONS_ENV}`, phone);
-      devStart(2);
-      expect(read(FUNCTIONS_ENV).match(/^LOCAL_API_URL=.*\n/gm)).toEqual([phone]);
-
-      write(`project/${FUNCTIONS_ENV}`, "LOCAL_API_URL=http://localhost:54321\n");
-      devStart(2);
-      expect(read(FUNCTIONS_ENV)).toContain(`LOCAL_API_URL=http://localhost:${FORK.api + 20}\n`);
     });
 
     it("moves any other Supabase port, and keeps the port of an external mail server", () => {

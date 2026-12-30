@@ -3,7 +3,8 @@ import React from "npm:react@19.3.1";
 
 import { EmailLayout } from "../_shared/email-layout.tsx";
 import { styles } from "../_shared/email-styles.ts";
-import type { EmailBrand } from "../_shared/get-brand.ts";
+import type { EmailBrand } from "../_shared/email-brand.ts";
+import { withoutLinks } from "../_shared/without-links.ts";
 
 export type InvitationEmailProps = EmailBrand & {
   organizationName: string;
@@ -13,12 +14,6 @@ export type InvitationEmailProps = EmailBrand & {
 
 export function invitationSubject(appName: string): string {
   return `You have an invitation on ${appName}`;
-}
-
-const ZERO_WIDTH_SPACE = "\u200b";
-
-function withoutLinks(writtenByAUser: string): string {
-  return writtenByAUser.replace(/[.:/@]/g, `$&${ZERO_WIDTH_SPACE}`);
 }
 
 export default function InvitationEmail({
@@ -47,12 +42,3 @@ export default function InvitationEmail({
     </EmailLayout>
   );
 }
-
-InvitationEmail.PreviewProps = {
-  appName: "Pareto",
-  organizationName: "Acme",
-  invitedBy: "ada@example.test",
-  acceptUrl: "https://example.com/invitation?token=preview",
-  supportEmail: "support@example.test",
-  postalAddress: "123 Main St, San Francisco, CA 94105",
-} satisfies InvitationEmailProps;

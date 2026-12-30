@@ -3,7 +3,8 @@ import React from "npm:react@19.3.1";
 import "npm:react-dom@19.3.1";
 
 import { buildFrom } from "../_shared/build-from.ts";
-import { getBrand } from "../_shared/get-brand.ts";
+import { brand } from "../_shared/brand.ts";
+import { emailBrand } from "../_shared/email-brand.ts";
 import { sendViaTransport } from "../_shared/send-email-transport.ts";
 import { userEndpoint, type UserCall } from "../_shared/user-endpoint.ts";
 
@@ -27,8 +28,10 @@ async function isUnwanted({ userId, admin, trackError }: UserCall): Promise<bool
 }
 
 async function sendWelcome(userId: string, to: string) {
-  const brand = await getBrand();
-  const element = React.createElement(WelcomeEmail, brand);
+  const element = React.createElement(WelcomeEmail, {
+    ...emailBrand(),
+    dashboardUrl: Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? "",
+  });
   return await sendViaTransport({
     to,
     subject: welcomeSubject(brand.appName),

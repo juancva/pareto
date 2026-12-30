@@ -3,7 +3,8 @@ import React from "npm:react@19.3.1";
 import "npm:react-dom@19.3.1";
 
 import { logger } from "../_shared/logger.ts";
-import { type Brand, getBrand } from "../_shared/get-brand.ts";
+import { brand } from "../_shared/brand.ts";
+import { type EmailBrand, emailBrand } from "../_shared/email-brand.ts";
 import { readWithBodyCap } from "../_shared/body-cap.ts";
 import { isRecord } from "../_shared/is-record.ts";
 import { sendViaTransport } from "../_shared/send-email-transport.ts";
@@ -60,7 +61,7 @@ type TemplateChoice = {
 type EmailPlan = {
   recipient: string;
   dedupKey: string;
-  compose: (brand: Brand) => TemplateChoice | Promise<TemplateChoice>;
+  compose: (brand: EmailBrand) => TemplateChoice | Promise<TemplateChoice>;
 };
 
 const EMAIL_CHANGED_NOTICE = "email_changed_notification";
@@ -142,7 +143,7 @@ function validatePayload(
 
 function selectTemplate(
   actionType: LinkAction,
-  props: Brand & { actionUrl: string },
+  props: EmailBrand & { actionUrl: string },
   newEmail: string,
 ): TemplateChoice {
   switch (actionType) {
@@ -287,8 +288,8 @@ function planEmails(payload: SendEmailHookPayload, deliveryId: string): EmailPla
   }
 }
 
-async function sendPlanned(plan: EmailPlan, action: string, brand: Brand): Promise<boolean> {
-  const { subject, element } = await plan.compose(brand);
+async function sendPlanned(plan: EmailPlan, action: string): Promise<boolean> {
+  const { subject, element } = await plan.compose(emailBrand());
   const { error } = await sendViaTransport({
     to: plan.recipient,
     subject,
@@ -372,8 +373,7 @@ export async function handler(req: Request): Promise<Response> {
   }
 
   try {
-    const brand = await getBrand();
-    const sent = await Promise.all(pending.map((plan) => sendPlanned(plan, action, brand)));
+    const sent = await Promise.all(pending.map((plan) => sendPlanned(plan, action)));
     return sent.every(Boolean)
       ? jsonResponse(200, {})
       : jsonResponse(502, { error: "Email could not be sent" });

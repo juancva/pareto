@@ -3,11 +3,15 @@ function extractAddress(fromEnv: string): string {
   return (bracketed ?? fromEnv).trim();
 }
 
+function displayName(appName: string): string {
+  if (!/[()<>[\]:;@\\,."]/.test(appName)) return appName;
+  return `"${appName.replace(/["\\]/g, "\\$&")}"`;
+}
+
 export function buildFrom(appName: string, fromEnv: string): string {
   const address = extractAddress(fromEnv ?? "");
   if (!address || !address.includes("@")) {
     throw new Error("buildFrom: RESEND_FROM_EMAIL has no usable email address");
   }
-  const name = appName && appName.trim() !== "" ? appName.trim() : "App";
-  return `${name} <${address}>`;
+  return `${displayName(appName)} <${address}>`;
 }

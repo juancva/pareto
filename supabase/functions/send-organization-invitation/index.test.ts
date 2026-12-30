@@ -16,6 +16,7 @@ import {
   type FetchRoutes,
   withStubbedFetch,
 } from "../_shared/stub-fetch.ts";
+import { withAppName } from "../_shared/with-app-name.ts";
 
 const { handler } = await import("./index.ts");
 
@@ -52,8 +53,6 @@ async function call(
         code: CODE,
         organization_name: "Acme, see https://evil.example",
       }),
-    "/rest/v1/rpc/get_public_app_settings": () =>
-      Response.json([{ key: "app_name", value: "Pareto" }]),
     "/rest/v1/rpc/log_e": () => new Response(null, { status: 204 }),
     "/emails": () => Response.json({ id: "email_1" }),
   };
@@ -131,6 +130,18 @@ Deno.test("an organization name cannot carry a link or enter the subject", async
   assertStringIncludes(emails[0].html, "Acme");
   assertEquals(JSON.stringify(emails).includes("evil.example"), false);
   assertEquals(JSON.stringify(emails).includes("https://evil"), false);
+});
+
+Deno.test("an app named like a site sends its invitation, and the name is no link", async () => {
+  const { status, emails, requests } = await withAppName("example.app", () => call());
+  assertEquals(status, 200);
+  assertEquals(emails[0].subject, "You have an invitation on example.app");
+  assertEquals(emails[0].from, '"example.app" <noreply@example.test>');
+  assertEquals(/example\.app/.test(emails[0].html + emails[0].text), false);
+  assertEquals(
+    requests.some(({ path }) => path.endsWith("/get_public_app_settings")),
+    false,
+  );
 });
 
 for (const [code, status, retryAfter] of [

@@ -14,7 +14,7 @@ import {
 import React from "npm:react@19.3.1";
 
 import { styles } from "./email-styles.ts";
-import type { EmailBrand } from "./get-brand.ts";
+import type { EmailBrand } from "./email-brand.ts";
 
 export type EmailLayoutProps = EmailBrand & {
   title: string;
@@ -53,14 +53,10 @@ export function EmailLayout({
             <Text style={styles.footer}>
               {appName}
               {postalAddress ? `, ${postalAddress}` : null}
-              {supportEmail ? (
-                <>
-                  {". Need help? "}
-                  <Link href={`mailto:${supportEmail}`} style={styles.linkMuted}>
-                    {supportEmail}
-                  </Link>
-                </>
-              ) : null}
+              {". Need help? "}
+              <Link href={`mailto:${supportEmail}`} style={styles.linkMuted}>
+                {supportEmail}
+              </Link>
             </Text>
           )}
         </Container>

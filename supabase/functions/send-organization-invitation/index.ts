@@ -3,7 +3,8 @@ import React from "npm:react@19.3.1";
 import "npm:react-dom@19.3.1";
 
 import { buildFrom } from "../_shared/build-from.ts";
-import { getBrand } from "../_shared/get-brand.ts";
+import { brand } from "../_shared/brand.ts";
+import { emailBrand } from "../_shared/email-brand.ts";
 import { isRecord } from "../_shared/is-record.ts";
 import { sendViaTransport } from "../_shared/send-email-transport.ts";
 import { userEndpoint, type UserCall } from "../_shared/user-endpoint.ts";
@@ -32,26 +33,24 @@ function isInvitation(data: unknown): data is Invitation {
   );
 }
 
-async function prepareEmail() {
-  const { dashboardUrl, ...brand } = await getBrand();
+function prepareEmail() {
   return {
-    brand,
-    invitationUrl: new URL("/invitation", dashboardUrl),
+    invitationUrl: new URL("/invitation", Deno.env.get("NEXT_PUBLIC_SITE_URL")),
     from: buildFrom(brand.appName, Deno.env.get("RESEND_FROM_EMAIL") ?? ""),
   };
 }
 
-type PreparedEmail = Awaited<ReturnType<typeof prepareEmail>>;
+type PreparedEmail = ReturnType<typeof prepareEmail>;
 
 async function sendInvitation(
-  { brand, invitationUrl, from }: PreparedEmail,
+  { invitationUrl, from }: PreparedEmail,
   { email, code, organization_name }: Invitation,
   invitedBy: string,
 ) {
   const acceptUrl = new URL(invitationUrl);
   acceptUrl.searchParams.set("token", code);
   const element = React.createElement(InvitationEmail, {
-    ...brand,
+    ...emailBrand(),
     organizationName: organization_name,
     invitedBy,
     acceptUrl: acceptUrl.href,
@@ -89,7 +88,7 @@ async function invite(call: UserCall): Promise<Response> {
   const organizationId = await findOrganization(call, organization_id);
   if (!organizationId) return fail("42501", "Access denied", 403);
 
-  const prepared = await prepareEmail();
+  const prepared = prepareEmail();
   const { data, error } = await supabase.rpc("invite_to_organization", {
     p_org_id: organizationId,
     p_email: email,

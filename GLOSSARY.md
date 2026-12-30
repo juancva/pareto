@@ -76,7 +76,7 @@ A record of a technical error or event, kept for a limited time to diagnose prob
 _Avoid_: Audit Log, error log
 
 **App Settings**:
-Platform-wide values an App Admin can change without a release, such as the app name.
+Platform-wide values an App Admin can change without a release, such as whether the login page offers a sign-in link. The name, logo and contact of the app are not among them: they live in code.
 _Avoid_: Configuration, preferences
 
 **Notice**:

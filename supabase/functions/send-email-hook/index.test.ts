@@ -21,6 +21,7 @@ import {
   type FetchRoutes,
   withStubbedFetch,
 } from "../_shared/stub-fetch.ts";
+import { withAppName } from "../_shared/with-app-name.ts";
 
 const { handler } = await import("./index.ts");
 const answerTo = async (req: Request) => (await answerWithStubbedLogs(handler, req)).response;
@@ -146,8 +147,6 @@ async function deliver(payload: unknown, routes: FetchRoutes = {}, id?: string) 
   let status = 0;
   let requests: CapturedRequest[] = [];
   const healthyRoutes: FetchRoutes = {
-    "/rest/v1/rpc/get_public_app_settings": () =>
-      Response.json([{ key: "app_name", value: "Pareto" }]),
     "/rest/v1/rpc/log_email": () => new Response(null, { status: 204 }),
     "/rest/v1/rpc/log_event": () => Response.json(null),
     "/rest/v1/rpc/create_sign_up_code": () => Response.json("384206"),
@@ -170,6 +169,7 @@ async function deliver(payload: unknown, routes: FetchRoutes = {}, id?: string) 
     emails: bodiesOf("/emails"),
     records: bodiesOf("/rest/v1/rpc/log_email"),
     errors: bodiesOf("/rest/v1/rpc/log_event"),
+    settingsReads: bodiesOf("/rest/v1/rpc/get_public_app_settings").length,
   };
 }
 
@@ -201,8 +201,6 @@ Deno.test("the hook logs name the action, never the recipient", async () => {
   const logged = await captureConsole(() =>
     withStubbedFetch(
       {
-        "/rest/v1/rpc/get_public_app_settings": () =>
-          Response.json([{ key: "app_name", value: "Pareto" }]),
         "/rest/v1/rpc/log_email": () => new Response(null, { status: 204 }),
         "/emails": () => Response.json({ id: "email_1" }),
       },
@@ -229,8 +227,6 @@ const emailChangedPayload = (oldEmail?: string) =>
 Deno.test("after an email change the old address gets the notice, without a link", async () => {
   await withStubbedFetch(
     {
-      "/rest/v1/rpc/get_public_app_settings": () =>
-        Response.json([{ key: "app_name", value: "Pareto" }]),
       "/rest/v1/rpc/log_email": () => new Response(null, { status: 204 }),
       "/emails": () => Response.json({ id: "email_1" }),
     },
@@ -415,19 +411,30 @@ Deno.test("after a password change the person gets the notice, without a link", 
   assertEquals(emails[0].html.includes("token_hash"), false);
 });
 
-const emailsWithTheDefaultFooter = {
+const linkEmail = (action: string) => ({
+  user: { email: "sarah@example.test" },
+  email_data: { token_hash: `named-${action}`, email_action_type: action },
+});
+
+const everyEmail = {
   signup: codeEmail("signup", "9517304286"),
   reauthentication: codeEmail("reauthentication", "571920"),
-  "password change": passwordChanged("footer@example.test"),
-  "email change": JSON.parse(emailChangedPayload("footer@example.test")),
+  recovery: linkEmail("recovery"),
+  magiclink: linkEmail("magiclink"),
+  invite: linkEmail("invite"),
+  email_change: emailChange({ token_hash: "named-change" }),
+  "password change": passwordChanged("named@example.test"),
+  "email changed": JSON.parse(emailChangedPayload("named@example.test")),
 };
-for (const [what, payload] of Object.entries(emailsWithTheDefaultFooter)) {
-  Deno.test(`the ${what} email shows the postal address of the sender`, async () => {
-    const { emails } = await deliver(payload, {
-      "/rest/v1/rpc/get_public_app_settings": () =>
-        Response.json([{ key: "postal_address", value: "123 Main St, San Francisco" }]),
-    });
-    assertStringIncludes(emails[0].text, "123 Main St, San Francisco");
+for (const [what, payload] of Object.entries(everyEmail)) {
+  Deno.test(`the ${what} email of an app named like a site goes out, without a link`, async () => {
+    const { status, emails, settingsReads } = await withAppName("example.app", () =>
+      deliver(payload),
+    );
+    assertEquals([status, emails.length], [200, 1]);
+    assertEquals(emails[0].from, '"example.app" <noreply@example.test>');
+    assertEquals(/example\.app/.test(emails[0].html + emails[0].text), false);
+    assertEquals(settingsReads, 0);
   });
 }
 

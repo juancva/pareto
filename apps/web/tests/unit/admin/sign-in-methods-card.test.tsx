@@ -45,15 +45,29 @@ const savedAs = (value: boolean, updated_at: string) => ({
   error: null,
 });
 
-async function renderCard(value: boolean) {
-  rpc.mockResolvedValue(savedAs(value, "version-1"));
+function openCard() {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
   render(<SignInMethodsCard />, { wrapper });
+}
+
+async function renderCard(value: boolean) {
+  rpc.mockResolvedValue(savedAs(value, "version-1"));
+  openCard();
   return screen.findByRole("switch");
 }
+
+it.each([
+  ["has no row", { data: [], error: null }, "auth_magic_link_enabled"],
+  ["cannot be loaded", { data: null, error: { code: "42501", message: "down" } }, "Could not load"],
+])("explains a setting that %s, and offers no switch", async (_when, answer, text) => {
+  rpc.mockResolvedValue(answer);
+  openCard();
+  expect(await screen.findByRole("alert")).toHaveTextContent(text);
+  expect(screen.queryByRole("switch")).toBeNull();
+});
 
 it("enables the method on the version that is on screen", async () => {
   fireEvent.click(await renderCard(false));

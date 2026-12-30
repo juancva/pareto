@@ -3,27 +3,17 @@
 import { z } from "zod/v4";
 import { updateTag } from "next/cache";
 import { toAppSetting } from "@repo/hooks";
-import { appNameSchema } from "@repo/validators";
 import { PUBLIC_APP_SETTINGS_TAG } from "@/lib/settings/get-public-app-settings";
-import { APP_NAME_KEY, AUTH_MAGIC_LINK_KEY, WELCOME_EMAIL_KEY } from "@/lib/settings/flags";
+import { AUTH_MAGIC_LINK_KEY, WELCOME_EMAIL_KEY } from "@/lib/settings/flags";
 import { requireAdminAction } from "@/lib/auth/action-guards";
 import { withAction } from "@/lib/actions/with-action";
 import { actionFail } from "@/lib/actions/types";
 
-const editedVersion = { expectedUpdatedAt: z.string() };
-
-const updateAppSettingSchema = z.discriminatedUnion("key", [
-  z.object({
-    key: z.literal(APP_NAME_KEY),
-    value: appNameSchema,
-    ...editedVersion,
-  }),
-  z.object({
-    key: z.enum([AUTH_MAGIC_LINK_KEY, WELCOME_EMAIL_KEY]),
-    value: z.boolean(),
-    ...editedVersion,
-  }),
-]);
+const updateAppSettingSchema = z.object({
+  key: z.enum([AUTH_MAGIC_LINK_KEY, WELCOME_EMAIL_KEY]),
+  value: z.boolean(),
+  expectedUpdatedAt: z.string(),
+});
 
 export type AppSettingUpdate = z.input<typeof updateAppSettingSchema>;
 

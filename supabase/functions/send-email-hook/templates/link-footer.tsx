@@ -8,23 +8,18 @@ export function LinkFooter({
   supportEmail,
 }: {
   actionUrl: string;
-  supportEmail?: string;
+  supportEmail: string;
 }) {
   return (
     <Text style={styles.footer}>
       If the button does not work, copy and paste this URL into your browser:{" "}
       <Link href={actionUrl} style={styles.link}>
         {actionUrl}
+      </Link>{" "}
+      Need help?{" "}
+      <Link href={`mailto:${supportEmail}`} style={styles.linkMuted}>
+        {supportEmail}
       </Link>
-      {supportEmail ? (
-        <>
-          {" "}
-          Need help?{" "}
-          <Link href={`mailto:${supportEmail}`} style={styles.linkMuted}>
-            {supportEmail}
-          </Link>
-        </>
-      ) : null}
     </Text>
   );
 }

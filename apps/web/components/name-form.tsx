@@ -2,7 +2,7 @@
 
 import { useState, type SyntheticEvent } from "react";
 import { useEditVersion, useServerSyncedField } from "@repo/hooks";
-import type { appNameSchema } from "@repo/validators";
+import type { organizationNameSchema } from "@repo/validators";
 
 import { ConflictDialog } from "@/components/conflict-dialog";
 import { FormAlert } from "@/components/form-alert";
@@ -18,10 +18,8 @@ interface NameEdit {
 interface NameFormProps {
   id: string;
   label: string;
-  hint?: string;
-  placeholder?: string;
   conflictTitle: string;
-  schema: typeof appNameSchema;
+  schema: typeof organizationNameSchema;
   saved: { name: string; updatedAt: string };
   change: { isPending: boolean; error: Error | null };
   onSave: (edit: NameEdit, options: { onSuccess: () => void }) => void;

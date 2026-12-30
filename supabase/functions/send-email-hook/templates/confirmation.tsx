@@ -3,7 +3,7 @@ import React from "npm:react@19.3.1";
 
 import { EmailLayout } from "../../_shared/email-layout.tsx";
 import { styles } from "../../_shared/email-styles.ts";
-import type { EmailBrand } from "../../_shared/get-brand.ts";
+import type { EmailBrand } from "../../_shared/email-brand.ts";
 
 export type ConfirmationEmailProps = EmailBrand & {
   code: string;
@@ -29,9 +29,3 @@ export default function ConfirmationEmail({ code, ...brand }: ConfirmationEmailP
     </EmailLayout>
   );
 }
-
-ConfirmationEmail.PreviewProps = {
-  appName: "Pareto",
-  code: "123456",
-  supportEmail: "support@example.test",
-} satisfies ConfirmationEmailProps;

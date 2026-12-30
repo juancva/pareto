@@ -2,7 +2,6 @@
 
 import { RouteTabs } from "@/components/route-tabs";
 import { TabsContent } from "@/components/ui/tabs";
-import { GeneralTabContent } from "@/components/admin/settings-tabs/general-tab";
 import { SignInMethodsCard } from "@/components/admin/settings-tabs/sign-in-methods-card";
 import { NotificationsTabContent } from "@/components/admin/settings-tabs/notifications-tab";
 import { LegalTabContent } from "@/components/admin/settings-tabs/legal-tab";
@@ -21,7 +20,6 @@ export function AdminSettingsTabs({ activeTab }: AdminSettingsTabsProps) {
       basePath={ADMIN_ROUTES.settings}
     >
       <TabsContent value="general" className="flex max-w-2xl flex-col gap-6">
-        <GeneralTabContent />
         <SignInMethodsCard />
       </TabsContent>
 
