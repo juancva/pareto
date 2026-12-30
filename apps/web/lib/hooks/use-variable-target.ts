@@ -1,15 +1,14 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { Selection } from "@tiptap/pm/state";
+import type { EmailTextField } from "@/lib/emails/email-templates";
 
 interface Target {
-  name: string;
+  field: EmailTextField;
   editor: Editor;
 }
-
-const TEXT = "Text";
 
 export function useVariableTarget() {
   const [text, setText] = useState<Editor | null>(null);
@@ -37,15 +36,9 @@ export function useVariableTarget() {
   }
 
   return {
-    name: target?.name ?? TEXT,
-    isText: !target || target.name === TEXT,
+    field: target?.field ?? "body",
     insert,
     setText,
-    onSubjectFocus: useCallback((editor: Editor) => setLastUsed({ name: "Subject", editor }), []),
-    onTextFocus: useCallback((editor: Editor) => setLastUsed({ name: TEXT, editor }), []),
-    onButtonFocus: useCallback(
-      (editor: Editor) => setLastUsed({ name: "Text of the button", editor }),
-      [],
-    ),
+    onFocus: (field: EmailTextField) => (editor: Editor) => setLastUsed({ field, editor }),
   };
 }

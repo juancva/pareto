@@ -37,25 +37,32 @@ export function nameProblem(name: string): string | null {
   return length > MAX_NAME_LENGTH ? `Use ${MAX_NAME_LENGTH} characters or fewer.` : null;
 }
 
-function checkText(
-  field: EmailProblem["field"],
-  text: string,
-  { variables }: EmailTemplate,
-  refuse: Refuse,
-): void {
-  for (const written of unknownVariables(text, variables)) {
+const PLACE_NAMES = {
+  subject: "the subject",
+  button_label: "the button",
+  link: "a link",
+} as const;
+
+export type EmailTextField = Exclude<EmailPlace, "link">;
+
+type EmailPlace = "body" | keyof typeof PLACE_NAMES;
+
+export const variablesOfField = ({ variables }: EmailTemplate, place: EmailPlace) =>
+  place === "body" ? variables : variables.filter((name) => !isWrittenByPeople(name));
+
+function checkText(place: EmailPlace, text: string, template: EmailTemplate, refuse: Refuse): void {
+  const field = place === "link" ? "body" : place;
+  for (const written of unknownVariables(text, template.variables)) {
     refuse(field, `${written} is not a variable of this email.`);
   }
-}
-
-function refuseWrittenByPeople(
-  { field, text, place }: { field: EmailProblem["field"]; text: string; place: string },
-  { variables }: EmailTemplate,
-  refuse: Refuse,
-): void {
-  for (const name of variables.filter(isWrittenByPeople)) {
-    if (!text.includes(`{{${name}}}`)) continue;
-    refuse(field, `{{${name}}} is written by people. Use it in the text, not in ${place}.`);
+  if (place === "body") return;
+  const allowed = variablesOfField(template, place);
+  for (const name of template.variables) {
+    if (allowed.includes(name) || !text.includes(`{{${name}}}`)) continue;
+    refuse(
+      field,
+      `{{${name}}} is written by people. Use it in the text, not in ${PLACE_NAMES[place]}.`,
+    );
   }
 }
 
@@ -100,12 +107,10 @@ function checkBody(template: EmailTemplate, content: EmailContent, refuse: Refus
   }
   for (const node of everyNode(content.body.content)) {
     if (node.type !== "text") continue;
-    checkText("body", node.text, template, refuse);
+    const isLinked = node.marks?.some(({ type }) => type === "link");
+    checkText(isLinked ? "link" : "body", node.text, template, refuse);
     for (const mark of node.marks ?? []) {
-      if (mark.type !== "link") continue;
-      const linked = { field: "body", text: node.text, place: "a link" } as const;
-      refuseWrittenByPeople(linked, template, refuse);
-      const problem = linkProblem(mark.attrs.href);
+      const problem = mark.type === "link" && linkProblem(mark.attrs.href);
       if (problem) refuse("body", `Change the link of “${node.text.slice(0, 40)}”. ${problem}`);
     }
   }
@@ -115,11 +120,6 @@ function checkBody(template: EmailTemplate, content: EmailContent, refuse: Refus
 function checkSubject(template: EmailTemplate, { subject }: EmailContent, refuse: Refuse): void {
   if (!subject) refuse("subject", "Write a subject.");
   checkText("subject", subject, template, refuse);
-  refuseWrittenByPeople(
-    { field: "subject", text: subject, place: "the subject" },
-    template,
-    refuse,
-  );
 }
 
 function checkButton(template: EmailTemplate, content: EmailContent, refuse: Refuse): void {
@@ -130,8 +130,6 @@ function checkButton(template: EmailTemplate, content: EmailContent, refuse: Ref
     refuse("button_label", `Use ${MAX_LABEL_LENGTH} characters or fewer.`);
   }
   checkText("button_label", label, template, refuse);
-  const button = { field: "button_label", text: label, place: "the button" } as const;
-  refuseWrittenByPeople(button, template, refuse);
   const address = content.button_url ?? "";
   if (template.action !== "own") {
     if (address) refuse("button_url", "The app writes the address of this button.");

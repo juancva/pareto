@@ -23,7 +23,6 @@ import {
   type EmailInUse,
   emailsInUse,
   type EmailKey,
-  variablesOfOneLine,
   variablesOf,
 } from "@/lib/emails/email-templates";
 import { useEmailForm } from "@/lib/hooks/use-email-form";
@@ -95,6 +94,7 @@ function EmailTitle({ email, form }: { email: EmailInUse; form: Form }) {
   );
 }
 
+const FIELD_LABELS = { subject: "Subject", body: "Text", button_label: "Text of the button" };
 const SIDEBAR_ID = "email-sidebar";
 const HIDDEN_ON_A_PHONE = "max-md:data-[state=inactive]:hidden";
 
@@ -119,8 +119,11 @@ function EmailForm({ email, emails }: { email: EmailInUse; emails: readonly Emai
   const target = useVariableTarget();
   const isPhone = useIsMobile();
   const [hasSidebar, setHasSidebar] = useState(true);
-  const variables = target.isText ? variablesOf(email.key) : variablesOfOneLine(email.key);
-  const picker = { variables, into: target.name, onPick: target.insert };
+  const picker = {
+    variables: variablesOf(email.key, target.field),
+    into: FIELD_LABELS[target.field],
+    onPick: target.insert,
+  };
   const panel = isPhone
     ? {}
     : { role: undefined, tabIndex: undefined, "aria-labelledby": undefined };

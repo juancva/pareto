@@ -8,7 +8,6 @@ import {
   type EmailKey,
   emailTemplate,
   nameProblem,
-  variablesOfOneLine,
   variablesOf,
 } from "@/lib/emails/email-templates";
 import type { useEmailForm } from "@/lib/hooks/use-email-form";
@@ -47,9 +46,9 @@ export function EmailFields({ emailKey, form, target, picker }: EmailFieldsProps
             value={written.subject}
             problemId="email-subject-problem"
             isInvalid={subjectProblem !== ""}
-            variables={variablesOfOneLine(emailKey)}
+            variables={variablesOf(emailKey, "subject")}
             onChange={(subject) => change({ subject })}
-            onFocus={target.onSubjectFocus}
+            onFocus={target.onFocus("subject")}
           />
         </div>
         <WrittenProblem id="email-subject-problem">{subjectProblem}</WrittenProblem>
@@ -64,13 +63,13 @@ export function EmailFields({ emailKey, form, target, picker }: EmailFieldsProps
           label="Text of the email"
           content={written.body}
           problemId="email-body-problem"
-          variables={variablesOf(emailKey)}
+          variables={variablesOf(emailKey, "body")}
           button={{
             value: written.button_label ?? "",
-            variables: variablesOfOneLine(emailKey),
+            variables: variablesOf(emailKey, "button_label"),
             problem: problemsOf("button_label").join(" "),
             onChange: (button_label) => change({ button_label }),
-            onFocus: target.onButtonFocus,
+            onFocus: target.onFocus("button_label"),
             ownLink:
               action === "own"
                 ? {
@@ -82,7 +81,7 @@ export function EmailFields({ emailKey, form, target, picker }: EmailFieldsProps
           }}
           onChange={(body) => change({ body })}
           onReady={target.setText}
-          onFocus={target.onTextFocus}
+          onFocus={target.onFocus("body")}
         />
         <WrittenProblem id="email-body-problem">{problemsOf("body").join(" ")}</WrittenProblem>
         <p className="text-muted-foreground text-xs">

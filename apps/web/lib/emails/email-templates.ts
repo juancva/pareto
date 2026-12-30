@@ -9,11 +9,11 @@ import {
   type EmailSendSetting,
   type EmailTemplate,
   isEmailKey,
-  isWrittenByPeople,
 } from "../../../../supabase/functions/_shared/emails/catalog.ts";
 import {
   BLOCKS_OF_ACTION,
   type EmailProblem,
+  type EmailTextField,
   isSameEmail,
   linkAsSaved,
   linkAsWritten,
@@ -21,6 +21,7 @@ import {
   nameProblem,
   validateEmail,
   validateEmailToSave,
+  variablesOfField,
 } from "../../../../supabase/functions/_shared/emails/validate.ts";
 
 export {
@@ -34,7 +35,7 @@ export {
   nameProblem,
   validateEmailToSave,
 };
-export type { EmailAction, EmailContent, EmailKey, EmailProblem, EmailSendSetting };
+export type { EmailAction, EmailContent, EmailKey, EmailProblem, EmailSendSetting, EmailTextField };
 
 export type EmailText = Omit<EmailContent, "body"> & { body: { type?: string } };
 
@@ -57,17 +58,11 @@ export const emailTemplate = (key: EmailKey): EmailTemplate => EMAIL_CATALOG[key
 
 export const EMAIL_CATEGORIES = [...new Set(EMAIL_KEYS.map((key) => emailTemplate(key).category))];
 
-const listed = (name: keyof typeof EMAIL_VARIABLES) => ({
-  code: `{{${name}}}`,
-  label: EMAIL_VARIABLES[name].label,
-});
-
-export const variablesOf = (key: EmailKey) => emailTemplate(key).variables.map(listed);
-
-export const variablesOfOneLine = (key: EmailKey) =>
-  emailTemplate(key)
-    .variables.filter((name) => !isWrittenByPeople(name))
-    .map(listed);
+export const variablesOf = (key: EmailKey, field: EmailTextField) =>
+  variablesOfField(emailTemplate(key), field).map((name) => ({
+    code: `{{${name}}}`,
+    label: EMAIL_VARIABLES[name].label,
+  }));
 
 export function emailInUse(key: EmailKey, saved: readonly EmailVersion[]): EmailInUse {
   const { name, original } = emailTemplate(key);
