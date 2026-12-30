@@ -4,11 +4,19 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@repo/db";
 import { AppError, toAppError, type AppErrorCode } from "@repo/db/errors";
 import { parseReply } from "@repo/db/parse-reply";
-import { adminUsersKeys, savedUserSchema, userStatusChangeSchema } from "@repo/hooks";
+import {
+  adminUsersKeys,
+  exportedUsersSchema,
+  savedUserSchema,
+  userStatusChangeSchema,
+  type AdminUsersParams,
+} from "@repo/hooks";
 import type { AppRole } from "@repo/types/auth";
 import { toast } from "@/components/ui/sonner";
 import { callAction } from "@/lib/actions/call-action";
+import { usersCsv } from "@/lib/admin/users-csv";
 import { changeUserEmailAction, sendPasswordResetEmailAction } from "@/lib/admin/server-actions";
+import { downloadFile } from "@/lib/download-file";
 import { reportFailure } from "@/lib/errors/report-failure";
 
 async function refusalOf(error: unknown, userId: string, onOwnAccount: AppErrorCode) {
@@ -114,4 +122,20 @@ export const useResetUserPassword = () =>
   useMutation({
     mutationFn: (userId: string) => callAction(() => sendPasswordResetEmailAction({ userId })),
     onError: (error) => reportFailure("admin.reset-password", error),
+  });
+
+export const useExportUsers = () =>
+  useMutation({
+    mutationFn: async ({ search, role, status }: AdminUsersParams) => {
+      const { data, error } = await createClient().rpc("export_admin_users", {
+        p_search: search,
+        p_role: role ?? undefined,
+        p_status: status ?? undefined,
+      });
+      if (error) throw toAppError(error);
+      const users = parseReply(exportedUsersSchema, data, "export_admin_users");
+      const day = new Date().toISOString().slice(0, 10);
+      downloadFile(`users-${day}.csv`, usersCsv(users));
+    },
+    onError: (error) => reportFailure("admin.export-users", error),
   });

@@ -24,7 +24,7 @@ export function AuditLogFilters({ filterState }: { filterState: AuditLogFilterSt
           aria-label="Search audit logs"
           key={filterState.searchBoxKey}
           onChange={filterState.changeSearch}
-          className="lg:flex-1"
+          className="lg:max-w-sm lg:flex-1"
         />
 
         <div className="grid w-full min-w-0 grid-cols-2 gap-2 lg:flex lg:w-auto lg:flex-nowrap lg:gap-3">

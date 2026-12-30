@@ -9,7 +9,12 @@ import { DataTableColumnHeader } from "@/components/data-table/data-table-column
 import { LocalDateTime, RelativeTime } from "@/components/viewer-time";
 import type { AdminUser } from "@repo/hooks";
 import { useMinuteClock } from "@/lib/hooks/use-minute-clock";
-import { APP_ROLE_LABEL, getRoleBadgeVariant, getStatusBadgeVariant } from "@/lib/admin/utils";
+import {
+  APP_ROLE_LABEL,
+  getRoleBadgeVariant,
+  getStatusBadgeVariant,
+  statusLabel,
+} from "@/lib/admin/utils";
 
 const ACTIVE_FOR_MS = 2 * 60_000;
 
@@ -46,7 +51,7 @@ function TimestampCell({ iso, activeNow }: { iso: string | null; activeNow?: boo
 function StatusBadge({ isActive }: { isActive: boolean }) {
   return (
     <Badge variant={getStatusBadgeVariant(isActive)} className="pointer-events-none">
-      {isActive ? "Active" : "Deactivated"}
+      {statusLabel(isActive)}
     </Badge>
   );
 }

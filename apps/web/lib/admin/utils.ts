@@ -11,6 +11,8 @@ export function getRoleBadgeVariant(role: AppRole): "default" | "secondary" {
   return role === "admin" ? "default" : "secondary";
 }
 
+export const statusLabel = (isActive: boolean) => (isActive ? "Active" : "Deactivated");
+
 export function getStatusBadgeVariant(isActive: boolean): "outline" | "destructive" {
   return isActive ? "outline" : "destructive";
 }

@@ -77,6 +77,7 @@ export function EmailList() {
           onChange={filters.changeSearch}
           placeholder="Search by name..."
           aria-label="Search emails"
+          className="lg:max-w-sm"
         />
         <OptionFilter
           label="Filter by category"
