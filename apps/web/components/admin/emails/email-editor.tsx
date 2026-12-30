@@ -87,7 +87,6 @@ function DiscardChanges({ isSaving, onDiscard }: { isSaving: boolean; onDiscard:
         <ConfirmDialog
           title="Discard your changes?"
           verb="Discard"
-          change={{ isPending: isSaving, error: null }}
           onClose={() => setIsAsking(false)}
           onConfirm={onDiscard}
         >

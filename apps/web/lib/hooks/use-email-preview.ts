@@ -33,14 +33,14 @@ async function readPreview(key: EmailKey, content: string, signal: AbortSignal) 
 export function useEmailPreview(key: EmailKey, content: EmailText | null) {
   const [preview, setPreview] = useState<Preview>({ html: null, problem: null });
   const [attempt, setAttempt] = useState(0);
-  const lastAsked = useRef<EmailKey>(null);
+  const lastRead = useRef<string>(null);
   const written = content && JSON.stringify(content);
 
   useEffect(() => {
     if (!written) return;
     const request = new AbortController();
-    const isTyping = lastAsked.current === key;
-    lastAsked.current = key;
+    const isTyping = lastRead.current !== null && lastRead.current !== written;
+    lastRead.current = written;
     const pause = setTimeout(
       async () => {
         try {

@@ -44,7 +44,7 @@ const showAsChips = (variables: readonly ListedOption[]) =>
 
 export interface VariablePlace {
   insert: (code: string) => void;
-  isGone: () => boolean;
+  onGone: (forget: () => void) => () => void;
 }
 
 function insertCode(editor: Editor, code: string, at: "caret" | "end") {
@@ -67,7 +67,10 @@ function insertCode(editor: Editor, code: string, at: "caret" | "end") {
 
 export const placeAt = (at: "caret" | "end", editor: Editor): VariablePlace => ({
   insert: (code) => insertCode(editor, code, at),
-  isGone: () => editor.isDestroyed,
+  onGone: (forget) => {
+    editor.on("destroy", forget);
+    return () => void editor.off("destroy", forget);
+  },
 });
 
 const STARTED = /\{+([a-z_ ]*)$/i;
