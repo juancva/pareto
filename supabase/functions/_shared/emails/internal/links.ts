@@ -12,6 +12,14 @@ function isPlainAddress(address: string): boolean {
 
 const isAppPage = (href: string) => href.startsWith(`${APP_URL}/`);
 
+export function linkAsSaved(written: string): string {
+  const link = written.trim();
+  return /^\/(?!\/)/.test(link) ? `${APP_URL}${link}` : link;
+}
+
+export const linkAsWritten = (saved: string) =>
+  isAppPage(saved) ? saved.slice(APP_URL.length) : saved;
+
 function isSafe(href: string, appUrl: string): boolean {
   if (isAppPage(href)) return isPlainAddress(href.replace(APP_URL, () => appUrl));
   return /^https:/i.test(href) && isPlainAddress(href);

@@ -761,11 +761,22 @@ describe("the links and images of an email", () => {
     expect(linksOf(editor)).toEqual([]);
   });
 
-  it("keeps a link to a page of the app when it is copied, and names a pasted one it refuses", async () => {
+  it.each(["{{app_url}}/login", "/login"])(
+    "saves the pasted link %s as a page of the app",
+    async (href) => {
+      const editor = await openEditor();
+      pasteInto(editor, `<p><a href="${href}">our page</a></p>`);
+      expect(linksOf(editor)).toEqual([href]);
+      fireEvent.click(saveButton());
+      await waitFor(() => expect(callsTo("save")).toHaveLength(1));
+      expect(JSON.stringify(callsTo("save")[0].content.body)).toContain(
+        '"href":"{{app_url}}/login"',
+      );
+    },
+  );
+
+  it("names a pasted link that it refuses", async () => {
     const editor = await openEditor();
-    pasteInto(editor, '<p><a href="{{app_url}}/login">our page</a></p>');
-    expect(linksOf(editor)).toEqual(["{{app_url}}/login"]);
-    expect(screen.queryByText(/Change the link/)).toBeNull();
     pasteInto(editor, '<p><a href="http://example.com">old guide</a></p>');
     expect(await screen.findByText(/Change the link of “old guide”/)).toBeVisible();
     expect(saveButton()).toBeDisabled();

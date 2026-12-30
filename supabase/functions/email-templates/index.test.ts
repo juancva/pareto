@@ -250,10 +250,17 @@ Deno.test("a welcome without a button forgets the label and the address it had",
   assertEquals([status, button_label, button_url], [200, null, null]);
 });
 
+Deno.test("the button of Welcome takes a page of the app as the admin writes it", async () => {
+  const { status, saves } = await save(own("Go", " /login "), { key: "welcome" });
+  assertEquals([status, saves[0].p_content.button_url], [200, "{{app_url}}/login"]);
+});
+
 const links: Record<string, boolean> = {
   "https://example.com/guide?a=1#b": true,
   "HTTPS://example.com": true,
   "{{app_url}}/help": true,
+  "/login": true,
+  "/\\evil.com": false,
   "{{app_url}}": false,
   "{{app_url}}.evil.com/": false,
   "{{app_url}}@evil.com/": false,
@@ -294,7 +301,7 @@ Deno.test("a link that is unsafe once it is filled is a problem of the preview",
 
 Deno.test("a save stores what the admin wrote, without what the editor adds", async () => {
   const { userId, status, data, saves } = await save(
-    written({ ...BUTTON, attrs: { class: null } }, linkTo("{{app_url}}/help")),
+    written({ ...BUTTON, attrs: { class: null } }, linkTo("/help")),
   );
   assertEquals([status, data], [200, { version: 4 }]);
   const link = { type: "link", attrs: { href: "{{app_url}}/help" } };

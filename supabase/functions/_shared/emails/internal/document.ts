@@ -1,4 +1,5 @@
 import { isRecord } from "../../is-record.ts";
+import { linkAsSaved } from "./links.ts";
 
 export type EmailMark =
   { type: "bold" | "italic" | "underline" } | { type: "link"; attrs: { href: string } };
@@ -44,7 +45,7 @@ function readMarks(marks: unknown, refuse: Refuse): EmailMark[] {
     const { type, attrs } = mark;
     if (type === "bold" || type === "italic" || type === "underline") return [{ type }];
     if (type === "link" && isRecord(attrs) && typeof attrs.href === "string") {
-      return [{ type, attrs: { href: attrs.href } }];
+      return [{ type, attrs: { href: linkAsSaved(attrs.href) } }];
     }
     return refuseNode(mark, refuse);
   });

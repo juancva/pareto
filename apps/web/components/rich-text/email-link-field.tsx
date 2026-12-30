@@ -9,11 +9,9 @@ import {
 import type { LinkAddressProps, LinkField } from "@/components/rich-text/link-popover";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { linkProblem } from "@/lib/emails/email-templates";
+import { linkAsSaved, linkAsWritten, linkProblem } from "@/lib/emails/email-templates";
 import { LEGAL_PAGES, LEGAL_SLUGS, legalPath } from "@/lib/legal/legal-pages";
 import { PORTAL_ROUTES } from "@/lib/routes";
-
-const APP_URL = "{{app_url}}";
 
 const APP_PAGES: ListedOption[] = [
   { code: "/", label: "Home" },
@@ -24,11 +22,6 @@ const APP_PAGES: ListedOption[] = [
   ...LEGAL_SLUGS.map((slug) => ({ code: legalPath(slug), label: LEGAL_PAGES[slug].title })),
 ];
 
-const asWritten = (address: string) =>
-  address.startsWith(`${APP_URL}/`) ? address.slice(APP_URL.length) : address;
-
-const asSaved = (written: string) => (/^\/(?!\/)/.test(written) ? `${APP_URL}${written}` : written);
-
 export function EmailLinkAddress({
   address,
   problem,
@@ -36,12 +29,12 @@ export function EmailLinkAddress({
   label = "Link",
 }: LinkAddressProps & { label?: string }) {
   const id = useId();
-  const written = asWritten(address);
+  const written = linkAsWritten(address);
   const isPicked = APP_PAGES.some(({ code }) => code === written);
   const { list, activeId, handleKey, restart } = useOptionList({
     options: isPicked ? [] : matchingOptions(APP_PAGES, written),
     isFirstActive: false,
-    onPick: ({ code }) => onChange(asSaved(code)),
+    onPick: ({ code }) => onChange(linkAsSaved(code)),
   });
   const hasPages = list.options.length > 0;
 
@@ -62,7 +55,7 @@ export function EmailLinkAddress({
         value={written}
         onChange={({ target }) => {
           restart();
-          onChange(asSaved(target.value.trim()));
+          onChange(linkAsSaved(target.value));
         }}
         onKeyDown={(event) => {
           if (handleKey(event.key)) event.preventDefault();

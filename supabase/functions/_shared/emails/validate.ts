@@ -8,9 +8,11 @@ import {
 } from "./catalog.ts";
 import { isRecord } from "../is-record.ts";
 import { everyNode, normalizeDocument } from "./internal/document.ts";
-import { isAllowedLink } from "./internal/links.ts";
+import { isAllowedLink, linkAsSaved, linkAsWritten } from "./internal/links.ts";
 import { valuesOfSubject } from "./internal/values.ts";
 import { fillVariables, unknownVariables } from "./internal/variables.ts";
+
+export { linkAsSaved, linkAsWritten };
 
 export interface EmailProblem {
   field: keyof EmailContent;
@@ -89,7 +91,7 @@ const LINK_RULE =
   "Use an address that starts with https://, or a page of the app that starts with /. It has no user name, spaces, braces or backslashes.";
 
 export function linkProblem(href: string): string | null {
-  return isAllowedLink(href) ? null : LINK_RULE;
+  return isAllowedLink(linkAsSaved(href)) ? null : LINK_RULE;
 }
 
 function checkBody(template: EmailTemplate, content: EmailContent, refuse: Refuse): void {
@@ -147,7 +149,7 @@ function normalizeEmail(written: unknown, refuse: Refuse): EmailContent {
     subject: textOrEmpty(fields.subject),
     body,
     button_label: textOrEmpty(button.button_label) || null,
-    button_url: textOrEmpty(button.button_url) || null,
+    button_url: linkAsSaved(textOrEmpty(button.button_url)) || null,
   };
 }
 
