@@ -14,7 +14,7 @@ export function useLegalPageDraft(
   slug: LegalSlug,
   { content, updatedAt }: { content: string; updatedAt: string | null },
 ) {
-  const { mutateAsync, error } = useSaveLegalPage();
+  const { mutateAsync } = useSaveLegalPage();
   const [kept, setKept] = useLegalDraft(slug);
 
   const published: LegalDraft = {
@@ -23,6 +23,7 @@ export function useLegalPageDraft(
     updatedAt,
     openedAt: updatedAt,
     isSaving: false,
+    error: null,
   };
 
   const draftFrom = (current: LegalDraft | undefined): LegalDraft =>
@@ -47,16 +48,20 @@ export function useLegalPageDraft(
   async function save(): Promise<boolean> {
     if (draft.isSaving) return false;
     const isEdited = draft.content !== draft.savedContent;
-    updateDraft(() => ({ isSaving: true }));
-    const saved = await mutateAsync({
+    updateDraft(() => ({ isSaving: true, error: null }));
+    const answer = await mutateAsync({
       slug,
       contentHtml: draft.content,
       expectedUpdatedAt: draft.updatedAt,
-    }).catch(() => null);
-    if (!saved) {
-      updateDraft(() => ({ isSaving: false }));
+    }).then(
+      (saved) => ({ saved }),
+      (error: Error) => ({ error }),
+    );
+    if ("error" in answer) {
+      updateDraft(() => ({ isSaving: false, error: answer.error }));
       return false;
     }
+    const { saved } = answer;
     updateDraft((current) => {
       const savedContent = isEdited ? draft.content : current.savedContent;
       const isUntouched = current.content === savedContent;
@@ -77,6 +82,6 @@ export function useLegalPageDraft(
     setContent,
     loadLatest: () => setKept(() => published),
     save,
-    error,
+    error: draft.error,
   };
 }

@@ -244,3 +244,22 @@ it.each([
     expectedUpdatedAt: updatedAt,
   });
 });
+
+it("still says why a save failed when it ends while the other page is open", async () => {
+  rpc.mockResolvedValue({ data: [page("<p>v1</p>", "2026-05-02T01:00:00Z")], error: null });
+  const saving = Promise.withResolvers<unknown>();
+  upsert.mockReturnValue(saving.promise);
+  renderTab();
+  fireEvent.change(await screen.findByLabelText("Text"), { target: { value: "<p>mine</p>" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(upsert).toHaveBeenCalledOnce());
+
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Privacy policy" }));
+  await act(async () => saving.resolve({ data: null, error: { code: "legal_page_empty" } }));
+  expect(screen.queryByRole("alert")).toBeNull();
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Terms of service" }));
+
+  await mineIsShown();
+  expect(screen.getByRole("alert")).toHaveTextContent(ERROR_TEXT.legal_page_empty);
+  expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+});

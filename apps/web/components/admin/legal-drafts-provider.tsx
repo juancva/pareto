@@ -11,6 +11,7 @@ export interface LegalDraft {
   updatedAt: string | null;
   openedAt: string | null;
   isSaving: boolean;
+  error: Error | null;
 }
 
 export const isOutstanding = ({ isSaving, content, savedContent }: LegalDraft) =>
