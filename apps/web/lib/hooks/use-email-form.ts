@@ -8,6 +8,7 @@ import {
   type EmailInUse,
   emailTemplate,
   type EmailProblem,
+  type EmailText,
   validateEmailToSave,
 } from "@/lib/emails/email-templates";
 import { useSaveEmail } from "@/lib/hooks/use-save-email";
@@ -31,6 +32,17 @@ export function useEmailForm(email: EmailInUse) {
   const valid = check.ok ? (check.content ?? emailTemplate(email.key).original) : null;
   const isDirty = draft !== null && !isSaved;
 
+  const change = (changes: Partial<EmailDraft>) =>
+    setDraft((current) => {
+      const next = { ...(current ?? email.written), ...changes };
+      return isSame(next, email.written) ? null : next;
+    });
+
+  function restore(text: EmailText) {
+    continueFrom(Math.max(version, email.version));
+    change(text);
+  }
+
   async function save() {
     if (!draft || !valid) return;
     const submitted = { key: email.key, name: name.trim(), version, content: valid };
@@ -49,11 +61,9 @@ export function useEmailForm(email: EmailInUse) {
     canSave: isDirty && valid !== null && name.trim() !== "" && !isPending,
     problemsOf: (field: EmailProblem["field"]) =>
       problems.filter((problem) => problem.field === field).map(({ message }) => message),
-    change: (changes: Partial<EmailDraft>) =>
-      setDraft((current) => {
-        const next = { ...(current ?? email.written), ...changes };
-        return isSame(next, email.written) ? null : next;
-      }),
+    change,
+    holds: (text: EmailText) => isSame({ name, ...text }, { name, ...content }),
+    restore,
     save,
     loadLatest: () => setDraft(null),
     ...useSaveFailure(error),
