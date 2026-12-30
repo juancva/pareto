@@ -50,6 +50,7 @@ function move(editor: Editor, place: number, step: Step) {
   const next = place + step * neighbor.nodeSize;
   editor.view.dispatch(tr.delete(place, place + button.nodeSize).insert(next, button));
   requestAnimationFrame(() => {
+    if (editor.isDestroyed) return;
     const moved = editor.view.nodeDOM(next);
     if (!(moved instanceof HTMLElement)) return;
     moved.querySelector<HTMLElement>(`[data-step="${step}"]`)?.focus();
