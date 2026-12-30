@@ -1,7 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 
-const { mockGetShownVersions } = vi.hoisted(() => ({ mockGetShownVersions: vi.fn() }));
+const { mockGetShownVersions, address } = vi.hoisted(() => ({
+  mockGetShownVersions: vi.fn(),
+  address: { search: "" },
+}));
 
 vi.mock("@/lib/env", () => ({
   env: {
@@ -10,19 +13,26 @@ vi.mock("@/lib/env", () => ({
     },
   },
 }));
+vi.mock("@/lib/brand", () => ({ brand: { supportEmail: "care@brand.example" } }));
 vi.mock("@/lib/legal/published-documents", () => ({ getShownVersions: mockGetShownVersions }));
 vi.mock("@/lib/settings/get-public-app-settings", () => ({
   getPublicAppSettings: async () => ({ magicLinkEnabled: false }),
 }));
-vi.mock("@/components/auth/login-toggle", () => ({
-  LoginToggle: ({ shownVersions }: { shownVersions: string | null }) => (
+vi.mock("@repo/db", () => ({ createClient: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(address.search),
+}));
+vi.mock("@/components/auth/oauth-buttons", () => ({
+  OAuthButtons: ({ shownVersions }: { shownVersions: string | null }) => (
     <p>versions: {String(shownVersions)}</p>
   ),
 }));
 
-async function openLogin(providers: string) {
+async function openLogin(providers: string, search = "") {
   vi.resetModules();
   vi.stubEnv("NEXT_PUBLIC_AUTH_PROVIDERS", providers);
+  address.search = search;
   const { default: Page } = await import("@/app/(auth)/login/page");
   render(await Page());
 }
@@ -39,4 +49,12 @@ it("hands the published versions to the provider buttons", async () => {
   mockGetShownVersions.mockResolvedValue("3,2");
   await openLogin("github");
   expect(screen.getByText("versions: 3,2")).toBeInTheDocument();
+});
+
+it("gives a deactivated person the support address of the brand", async () => {
+  await openLogin("", "reason=deactivated");
+  expect(screen.getByRole("link", { name: /Contact support/ })).toHaveAttribute(
+    "href",
+    "mailto:care@brand.example",
+  );
 });
