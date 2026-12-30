@@ -18,7 +18,7 @@ const REQUIRED = [
   },
   {
     what: "app settings",
-    names: ["app_name", "email_welcome_enabled"],
+    names: ["auth_magic_link_enabled", "email_welcome_enabled"],
     present: "select key from public.app_settings where deleted_at is null",
   },
   {

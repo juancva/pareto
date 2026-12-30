@@ -162,7 +162,7 @@ export class FakeSupabase {
     if (name === "get_app_settings") {
       return Response.json([
         {
-          key: "app_name",
+          key: "viewer_setting",
           value: `${this.settingValue} of ${userId}`,
           description: null,
           updated_at: "2026-01-01T00:00:00Z",
