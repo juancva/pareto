@@ -38,6 +38,8 @@ export const ERROR_TEXT = {
   cannot_modify_self: "Change your own email or password from your account page.",
   cannot_change_own_role: "You can't change your own role. Ask another admin to do it.",
   cannot_deactivate_self: "You can't deactivate your own account.",
+  too_many_to_export:
+    "Too many users to export at once. Filter by search, role or status, and try again.",
   organization_needs_owner:
     "An organization needs an active owner. Make someone else an owner first, or reactivate the owner it has.",
   invitation_closed: "This invitation no longer works. Ask for a new one.",
@@ -76,6 +78,7 @@ const PROVIDER_CODES: ReadonlyMap<unknown, AppErrorCode> = new Map([
   ["40001", "conflict"],
   ["P0002", "not_found"],
   ["ORG01", "organization_needs_owner"],
+  ["EXP01", "too_many_to_export"],
   ["INV01", "invitation_closed"],
   ["INV02", "invitation_for_another"],
   ["INV03", "already_member"],

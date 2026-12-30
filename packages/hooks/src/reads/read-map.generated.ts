@@ -50,6 +50,7 @@ export const WRITES = [
   "answer_my_invitation",
   "confirm_user_file",
   "deactivate_user",
+  "export_admin_users",
   "invite_to_organization",
   "open_my_organization",
   "reactivate_user",

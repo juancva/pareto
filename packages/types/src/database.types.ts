@@ -862,6 +862,16 @@ export type Database = {
       };
       custom_access_token_hook: { Args: { event: Json }; Returns: Json };
       deactivate_user: { Args: { p_user_id: string }; Returns: Json };
+      export_admin_users: {
+        Args: { p_role?: string; p_search?: string; p_status?: string };
+        Returns: Json;
+      };
+      find_matching_users: {
+        Args: { p_role: string; p_search: string; p_status: string };
+        Returns: {
+          user_id: string;
+        }[];
+      };
       find_my_organization: { Args: { p_public_id: string }; Returns: Json };
       get_admin_audit_logs: {
         Args: {
