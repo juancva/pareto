@@ -1,4 +1,5 @@
 import { EMAIL_CATALOG } from "../../../../supabase/functions/_shared/emails/catalog";
+import { withoutLinks } from "../../../../supabase/functions/_shared/without-links";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   click,
@@ -27,6 +28,7 @@ const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const SUBJECT = '[aria-label="Subject"]';
 const TEXT = '[aria-label="Text of the email"]';
 const ORIGINAL_ROW = '[aria-label="Versions"] > button:last-of-type';
+const SENT_SENTENCE = `Our new sentence for ${withoutLinks(brand.appName)} ${RUN_ID}.`;
 const NEW_SUBJECT = `Reset with new words ${RUN_ID}`;
 const NEW_SENTENCE = `Our new sentence for {{app_name}} ${RUN_ID}.`;
 
@@ -105,7 +107,7 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
       await command(TEXT, `insertContentAt(0, ${JSON.stringify(NEW_SENTENCE)})`);
       await expect
         .poll(() => evalJs('document.querySelector("iframe")?.srcdoc ?? ""'), { timeout: 20_000 })
-        .toContain(`Our new sentence for ${brand.appName} ${RUN_ID}.`);
+        .toContain(SENT_SENTENCE);
       await clickButton("Save");
       await waitForText("Email saved.");
 
@@ -118,10 +120,9 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
       await waitForText("Check your email");
 
       const email = await waitForEmailTo(personEmail, { since: startedAt, timeoutMs: 20_000 });
-      const sentence = `Our new sentence for ${brand.appName} ${RUN_ID}.`;
       expect(email.Subject).toBe(NEW_SUBJECT);
-      expect(email.HTML).toContain(sentence);
-      expect(email.Text?.replace(/\s+/g, " ")).toContain(sentence);
+      expect(email.HTML).toContain(SENT_SENTENCE);
+      expect(email.Text?.replace(/\s+/g, " ")).toContain(SENT_SENTENCE);
 
       await open(extractLink(email));
       await waitForSelector("button[type=submit]");

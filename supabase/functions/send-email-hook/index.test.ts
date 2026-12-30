@@ -190,7 +190,7 @@ for (const action of ["invite", "recovery", "magiclink", "email_change"]) {
     });
     assertEquals(status, 200);
     assertEquals(emails.length, 1);
-    assertStringIncludes(emails[0].html, brand.appName);
+    assertStringIncludes(emails[0].html, withoutLinks(brand.appName));
     assertStringIncludes(emails[0].html, `th-${action}`);
     assertEquals(records.length, 1);
     assertEquals(records[0].p_template, action);
@@ -371,7 +371,7 @@ for (const action of ["signup", "reauthentication"]) {
     const { status, emails, records } = await deliver(codeEmail(action, "384206", "code-hash"));
     assertEquals(status, 200);
     assertEquals(emails.length, 1);
-    assertStringIncludes(emails[0].html, brand.appName);
+    assertStringIncludes(emails[0].html, withoutLinks(brand.appName));
     assertStringIncludes(emails[0].html, "384206");
     assertStringIncludes(emails[0].text, "384206");
     assertEquals(emails[0].html.includes("code-hash"), false);

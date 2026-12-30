@@ -19,6 +19,7 @@ import {
   withStubbedFetch,
 } from "../_shared/stub-fetch.ts";
 import { withAppName } from "../_shared/with-app-name.ts";
+import { withoutLinks } from "../_shared/without-links.ts";
 
 const { handler } = await import("./index.ts");
 const { createServiceClient } = await import("../_shared/supabase-client.ts");
@@ -165,7 +166,7 @@ for (const key of Object.keys(EMAIL_CATALOG).filter(isEmailKey)) {
   Deno.test(`the original of ${key} previews filled, and is stored without content`, async () => {
     const { data } = await preview(original, key);
     assertEquals(data.problems, undefined);
-    assertStringIncludes(data.html, brand.appName);
+    assertStringIncludes(data.html, withoutLinks(brand.appName));
     assertEquals(/\{\{|\}\}/.test(data.html), false);
     const { status, saves } = await save(original, { key });
     assertEquals([status, saves[0].p_content], [200, null]);

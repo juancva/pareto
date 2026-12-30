@@ -5,6 +5,7 @@ import React from "npm:react@19.3.1";
 import { brand } from "./brand.ts";
 import { emailBrand } from "./email-brand.ts";
 import { EmailLayout } from "./email-layout.tsx";
+import { withoutLinks } from "./without-links.ts";
 
 function brandOnSite(siteUrl: string) {
   Deno.env.set("NEXT_PUBLIC_SITE_URL", siteUrl);
@@ -13,8 +14,8 @@ function brandOnSite(siteUrl: string) {
 
 const PRIVATE_LINK = "https://app.example.com/confirm?token_hash=abc";
 
-const textOfEmailWith = (postalAddress: string, privateLink?: string) =>
-  render(
+async function textOfEmailWith(postalAddress: string, privateLink?: string) {
+  const text = await render(
     React.createElement(EmailLayout, {
       ...brandOnSite("https://app.example.com"),
       postalAddress,
@@ -22,8 +23,10 @@ const textOfEmailWith = (postalAddress: string, privateLink?: string) =>
       title: "Title",
       preview: "Preview",
     }),
-    { plainText: true },
+    { plainText: true, htmlToTextOptions: { whitespaceCharacters: " \n" } },
   );
+  return text.replace(/\s+/g, " ");
+}
 
 for (const siteUrl of ["https://app.example.com", "https://app.example.com/"]) {
   Deno.test(`builds the logo address from the site URL ${siteUrl}`, () => {
@@ -39,19 +42,22 @@ Deno.test("an environment without a site URL shows the name in place of the logo
       React.createElement(EmailLayout, { ...withoutLogo, title: "Title", preview: "Preview" }),
     );
     assertEquals(html.includes("<img"), false);
-    assertStringIncludes(html, brand.appName);
+    assertStringIncludes(html, withoutLinks(brand.appName));
   }
 });
 
 Deno.test("the footer names the postal address, and leaves an empty one out", async () => {
-  assertStringIncludes(await textOfEmailWith("123 Main St"), `${brand.appName}, 123 Main St.`);
-  assertStringIncludes(await textOfEmailWith(""), `${brand.appName}. Need help?`);
+  assertStringIncludes(
+    await textOfEmailWith("123 Main St"),
+    `${withoutLinks(brand.appName)}, 123 Main St.`,
+  );
+  assertStringIncludes(await textOfEmailWith(""), `${withoutLinks(brand.appName)}. Need help?`);
 });
 
 Deno.test("an email with a private link prints it, and the postal address too", async () => {
   const text = await textOfEmailWith("123 Main St", PRIVATE_LINK);
   assertStringIncludes(text, PRIVATE_LINK);
-  assertStringIncludes(text, `${brand.appName}, 123 Main St.`);
+  assertStringIncludes(text, `${withoutLinks(brand.appName)}, 123 Main St.`);
 });
 
 function luminance(hex: string): number {
