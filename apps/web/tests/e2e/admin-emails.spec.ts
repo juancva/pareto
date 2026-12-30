@@ -1,0 +1,137 @@
+import { EMAIL_CATALOG } from "../../../../supabase/functions/_shared/emails/catalog";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  click,
+  clickButton,
+  close,
+  evalJs,
+  fill,
+  open,
+  setCookie,
+  waitForHydration,
+  waitForSelector,
+  waitForText,
+  waitForUrlContains,
+} from "./auth/helpers/agent-browser";
+import { extractLink, waitForEmailTo } from "./auth/helpers/mailpit";
+import { provisionOAuthFixture, type FixtureHandle } from "./auth/fixtures/oauth-session";
+import { deleteTestUser } from "@/tests/utils/delete-test-user";
+import { requireSuiteEnv } from "@/tests/utils/require-suite-env";
+import { suiteAddress } from "../utils/suite-address";
+import { serviceClient } from "@/tests/utils/suite-clients";
+
+const RUN = requireSuiteEnv("E2E");
+const APP_URL = suiteAddress("APP_URL");
+const TIMEOUT_MS = 120_000;
+const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+const NEW_SUBJECT = `Reset with new words ${RUN_ID}`;
+const NEW_SENTENCE = `Our new sentence for {{app_name}} ${RUN_ID}.`;
+
+describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
+  const service = serviceClient();
+  let editor: FixtureHandle;
+  let personId: string;
+  const personEmail = `edited-reset-${RUN_ID}@example.test`;
+
+  async function versionInUse() {
+    const { data, error } = await service
+      .from("email_template_versions")
+      .select("version, subject")
+      .eq("template_key", "reset_password")
+      .order("version", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw new Error(`version lookup failed: ${error.message}`);
+    return data;
+  }
+
+  async function restoreOriginal() {
+    const inUse = await versionInUse();
+    if (!inUse?.subject) return;
+    const { error } = await service.rpc("save_email_template_version", {
+      p_template_key: "reset_password",
+      p_expected_version: inUse.version,
+      p_name: "Reset password",
+      p_content: null,
+      p_actor_id: editor.userId,
+    });
+    if (error) throw new Error(`restore failed: ${error.message}`);
+  }
+
+  async function openTheResetEmail() {
+    await open(`${APP_URL}/`);
+    await evalJs('localStorage.setItem("cookie-consent", "denied")');
+    for (const cookie of editor.cookies) {
+      await setCookie({ ...cookie, path: "/", sameSite: "Lax" });
+    }
+    await open(`${APP_URL}/admin/emails/reset_password`);
+    await waitForSelector(".ProseMirror");
+    await waitForHydration("#email-subject");
+  }
+
+  beforeEach(async () => {
+    editor = await provisionOAuthFixture({ appRole: "admin" });
+    const { data, error } = await service.auth.admin.createUser({
+      email: personEmail,
+      password: "Password123!",
+      email_confirm: true,
+    });
+    if (error) throw new Error(`createUser failed: ${error.message}`);
+    personId = data.user.id;
+    await restoreOriginal();
+  });
+
+  afterEach(async () => {
+    await close();
+    await restoreOriginal();
+    await deleteTestUser(service, personId);
+    await editor.cleanup();
+  });
+
+  it(
+    "sends the new text, in both parts, with a link that works",
+    async () => {
+      await openTheResetEmail();
+      await fill("#email-subject", NEW_SUBJECT);
+      await evalJs(
+        `document.querySelector(".ProseMirror").editor.commands.insertContentAt(0, ${JSON.stringify(NEW_SENTENCE)})`,
+      );
+      await expect
+        .poll(() => evalJs('document.querySelector("iframe")?.srcdoc ?? ""'), { timeout: 20_000 })
+        .toContain(`Our new sentence for Pareto ${RUN_ID}.`);
+      await clickButton("Save");
+      await waitForText("Email saved.");
+
+      await close();
+      const startedAt = new Date();
+      await open(`${APP_URL}/forgot-password`);
+      await waitForSelector("input[name=email]");
+      await fill("input[name=email]", personEmail);
+      await click("button[type=submit]");
+      await waitForText("Check your email");
+
+      const email = await waitForEmailTo(personEmail, { since: startedAt, timeoutMs: 20_000 });
+      const sentence = `Our new sentence for Pareto ${RUN_ID}.`;
+      expect(email.Subject).toBe(NEW_SUBJECT);
+      expect(email.HTML).toContain(sentence);
+      expect(email.Text?.replace(/\s+/g, " ")).toContain(sentence);
+
+      await open(extractLink(email));
+      await waitForSelector("button[type=submit]");
+      await click("button[type=submit]");
+      await waitForUrlContains("/update-password");
+
+      await close();
+      await openTheResetEmail();
+      await fill("#email-subject", EMAIL_CATALOG.reset_password.original.subject);
+      await evalJs(
+        'document.querySelector(".ProseMirror").editor.commands.setContent(' +
+          `${JSON.stringify(EMAIL_CATALOG.reset_password.original.body)}, { emitUpdate: true })`,
+      );
+      await clickButton("Save");
+      await waitForText("Email saved.");
+      expect(await versionInUse()).toEqual({ version: expect.any(Number), subject: null });
+    },
+    TIMEOUT_MS,
+  );
+});
