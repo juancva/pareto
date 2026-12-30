@@ -49,22 +49,18 @@ export function EmailLayout({
           <Heading style={styles.heading}>{title}</Heading>
           {children}
           <Hr style={styles.hr} />
+          {privateLink && (
+            <Text style={styles.footer}>
+              {"If the button does not work, copy and paste this URL into your browser: "}
+              <Link href={privateLink} style={styles.link}>
+                {privateLink}
+              </Link>
+            </Text>
+          )}
           <Text style={styles.footer}>
-            {privateLink ? (
-              <>
-                {"If the button does not work, copy and paste this URL into your browser: "}
-                <Link href={privateLink} style={styles.link}>
-                  {privateLink}
-                </Link>{" "}
-              </>
-            ) : (
-              <>
-                {appName}
-                {postalAddress ? `, ${postalAddress}` : null}
-                {". "}
-              </>
-            )}
-            {"Need help? "}
+            {appName}
+            {postalAddress ? `, ${postalAddress}` : null}
+            {". Need help? "}
             <Link href={`mailto:${supportEmail}`} style={styles.linkMuted}>
               {supportEmail}
             </Link>

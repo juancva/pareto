@@ -11,11 +11,14 @@ function brandOnSite(siteUrl: string) {
   return emailBrand();
 }
 
-const textOfEmailWith = (postalAddress: string) =>
+const PRIVATE_LINK = "https://app.example.com/confirm?token_hash=abc";
+
+const textOfEmailWith = (postalAddress: string, privateLink?: string) =>
   render(
     React.createElement(EmailLayout, {
       ...brandOnSite("https://app.example.com"),
       postalAddress,
+      privateLink,
       title: "Title",
       preview: "Preview",
     }),
@@ -45,6 +48,12 @@ Deno.test("the footer names the postal address, and leaves an empty one out", as
   assertStringIncludes(await textOfEmailWith(""), `${brand.appName}. Need help?`);
 });
 
+Deno.test("an email with a private link prints it, and the postal address too", async () => {
+  const text = await textOfEmailWith("123 Main St", PRIVATE_LINK);
+  assertStringIncludes(text, PRIVATE_LINK);
+  assertStringIncludes(text, `${brand.appName}, 123 Main St.`);
+});
+
 function luminance(hex: string): number {
   const [red = 0, green = 0, blue = 0] = [1, 3, 5]
     .map((at) => Number.parseInt(hex.slice(at, at + 2), 16) / 255)
@@ -59,7 +68,7 @@ function contrast(one: string, other: string): number {
 
 Deno.test("the footer can be read on the background it lies on", async () => {
   assertEquals(contrast("#000000", "#ffffff"), 21);
-  for (const privateLink of [undefined, "https://app.example.com/confirm?token_hash=abc"]) {
+  for (const privateLink of [undefined, PRIVATE_LINK]) {
     const html = await render(
       React.createElement(EmailLayout, {
         ...brandOnSite("https://app.example.com"),
@@ -72,7 +81,7 @@ Deno.test("the footer can be read on the background it lies on", async () => {
     const background = card.match(/#[0-9a-f]{6}/)?.[0] ?? "";
     const footer = html.slice(html.lastIndexOf("<hr"));
     const colors = [...footer.matchAll(/[";]color:(#[0-9a-f]{6})/g)].map(([, color = ""]) => color);
-    assertEquals(colors.length, privateLink ? 3 : 2);
+    assertEquals(colors.length, privateLink ? 4 : 2);
     for (const color of colors) assertEquals(contrast(color, background) >= 4.5, true, color);
   }
 });
