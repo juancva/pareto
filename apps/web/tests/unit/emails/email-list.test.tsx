@@ -214,14 +214,20 @@ describe("the Send switch", () => {
     expect((await rowOf("Welcome")).getByText(state)).toBeVisible();
   });
 
-  it("is locked only while its change is saved", async () => {
+  it("ignores a press and keeps the focus while its change is saved", async () => {
     const saving = Promise.withResolvers<unknown>();
     saveSetting.mockReturnValue(saving.promise);
     openList();
-    fireEvent.click(await welcomeSwitch());
-    await waitFor(async () => expect(await welcomeSwitch()).toBeDisabled());
+    const send = await welcomeSwitch();
+    send.focus();
+    fireEvent.click(send);
+    await waitFor(() => expect(send).toHaveAttribute("aria-disabled", "true"));
+    expect(send).toBeEnabled();
+    expect(send).toHaveFocus();
+    fireEvent.click(send);
     saving.resolve(actionFail("forbidden"));
-    await waitFor(async () => expect(await welcomeSwitch()).toBeEnabled());
+    await waitFor(() => expect(send).toHaveAttribute("aria-disabled", "false"));
+    expect(saveSetting).toHaveBeenCalledOnce();
     expect(toast.error).toHaveBeenCalledExactlyOnceWith("Could not update welcome email", {
       description: "You don't have permission to perform this action.",
     });

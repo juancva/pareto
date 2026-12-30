@@ -45,6 +45,7 @@ export function SettingToggle({
     );
 
   const change = (value: boolean) => {
+    if (update.isPending) return;
     if (value || !askBeforeOff) return save(setting, value);
     update.reset();
     setAsked(setting);
@@ -56,7 +57,8 @@ export function SettingToggle({
         id={settingKey}
         aria-label={ariaLabel}
         checked={parseBooleanSetting(setting.value)}
-        disabled={update.isPending}
+        aria-disabled={update.isPending}
+        className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
         onCheckedChange={change}
       />
       {askBeforeOff && asked && (
