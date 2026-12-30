@@ -12,8 +12,7 @@ const PAUSE_IN_TYPING_MS = 400;
 
 interface Preview {
   html: string | null;
-  failure: string | null;
-  isRefused: boolean;
+  problem: { message: string; retry?: () => void } | null;
 }
 
 const previewSchema = z.object({
@@ -27,12 +26,12 @@ async function readPreview(key: EmailKey, content: string, signal: AbortSignal) 
   const body = { action: "preview", key, content: JSON.parse(content) };
   const reply = await callFunction("email-templates", body, signal);
   const { data } = parseReply(previewSchema, reply, "email-templates");
-  if ("html" in data) return { html: data.html, failure: null, isRefused: false };
-  return { failure: data.problems.map(({ message }) => message).join(" "), isRefused: true };
+  if ("html" in data) return { html: data.html, problem: null };
+  return { problem: { message: data.problems.map(({ message }) => message).join(" ") } };
 }
 
 export function useEmailPreview(key: EmailKey, content: EmailText | null) {
-  const [preview, setPreview] = useState<Preview>({ html: null, failure: null, isRefused: false });
+  const [preview, setPreview] = useState<Preview>({ html: null, problem: null });
   const [attempt, setAttempt] = useState(0);
   const written = content && JSON.stringify(content);
 
@@ -46,7 +45,8 @@ export function useEmailPreview(key: EmailKey, content: EmailText | null) {
       } catch (error) {
         if (request.signal.aborted) return;
         reportFailure("email.preview", error, { key });
-        setPreview((shown) => ({ ...shown, failure: errorText(error), isRefused: false }));
+        const retry = () => setAttempt((count) => count + 1);
+        setPreview((shown) => ({ ...shown, problem: { message: errorText(error), retry } }));
       }
     }, PAUSE_IN_TYPING_MS);
     return () => {
@@ -55,5 +55,5 @@ export function useEmailPreview(key: EmailKey, content: EmailText | null) {
     };
   }, [key, written, attempt]);
 
-  return { ...preview, retry: () => setAttempt((count) => count + 1) };
+  return preview;
 }

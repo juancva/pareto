@@ -14,7 +14,7 @@ interface VersionPreviewProps {
 }
 
 export function VersionPreview({ emailKey, text, height, onMeasure }: VersionPreviewProps) {
-  const { html, failure, isRefused, retry } = useEmailPreview(emailKey, text);
+  const { html, problem } = useEmailPreview(emailKey, text);
   const frame = useRef<HTMLIFrameElement>(null);
 
   function measureTheEmail() {
@@ -25,13 +25,13 @@ export function VersionPreview({ emailKey, text, height, onMeasure }: VersionPre
     measure();
   }
 
-  if (failure) {
+  if (problem) {
     return (
       <div className="p-4" style={{ minHeight: height }}>
         <ErrorState
-          title={isRefused ? "Has an error" : "Could not load the preview"}
-          description={failure}
-          onRetry={isRefused ? undefined : retry}
+          title={problem.retry ? "Could not load the preview" : "Has an error"}
+          description={problem.message}
+          onRetry={problem.retry}
         />
       </div>
     );

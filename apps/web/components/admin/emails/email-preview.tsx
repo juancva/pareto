@@ -11,8 +11,8 @@ interface EmailPreviewProps {
 }
 
 export function EmailPreview({ emailKey, content }: EmailPreviewProps) {
-  const { html, failure, retry } = useEmailPreview(emailKey, content);
-  const notice = content ? failure : "Fix the errors to update the preview.";
+  const { html, problem } = useEmailPreview(emailKey, content);
+  const notice = content ? problem?.message : "Fix the errors to update the preview.";
 
   return (
     <section
@@ -28,8 +28,8 @@ export function EmailPreview({ emailKey, content }: EmailPreviewProps) {
         className="text-muted-foreground flex items-center gap-2 text-sm empty:hidden"
       >
         {notice}
-        {content && failure && (
-          <Button variant="outline" size="sm" onClick={retry}>
+        {content && problem?.retry && (
+          <Button variant="outline" size="sm" onClick={problem.retry}>
             Try again
           </Button>
         )}
