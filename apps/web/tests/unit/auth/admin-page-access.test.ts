@@ -121,13 +121,32 @@ describe("access to admin pages", () => {
     ).toEqual([`/rest/v1/rpc/${rpc}`]);
   });
 
-  it("sends the old address of the Welcome switch to the emails", async () => {
+  it("names the tab of an email as its heading, with the name that an admin saved", async () => {
     signInAs("admin");
-    const outcome = await pages.get("settings/[[...tab]]/page.tsx")!({
-      params: Promise.resolve({ tab: ["notifications"] }),
-      searchParams: Promise.resolve({}),
-    }).catch((error: Error) => error.message);
-    expect(outcome).toBe("redirect to /admin/emails");
+    const saved = {
+      template_key: "reset_password",
+      version: 1,
+      name: "Forgotten key",
+      subject: null,
+      body: null,
+      button_label: null,
+      button_url: null,
+      published_at: "2026-12-30T10:00:00Z",
+      published_by_name: null,
+    };
+    const answer = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      const { pathname } = new URL(input instanceof Request ? input.url : input);
+      return pathname.endsWith("/get_email_templates") ? Response.json([saved]) : answer(input);
+    });
+    const titleOf = (key: string) =>
+      metadata.get("emails/[key]/page.tsx")!({
+        params: Promise.resolve({ key }),
+        searchParams: Promise.resolve({}),
+      });
+    expect(await titleOf("reset_password")).toEqual({ title: "Emails – Forgotten key" });
+    expect(await titleOf("welcome")).toEqual({ title: "Emails – Welcome" });
+    expect(await titleOf("unknown")).toEqual({ title: "Emails" });
   });
 
   it("has no settings page below a tab", async () => {
