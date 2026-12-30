@@ -184,13 +184,15 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
   it(
     "keeps the place of the reader when the preview is refreshed, and starts another email at the top",
     async () => {
-      const scrolled = () => inPreview("contentWindow.scrollY").then(Number);
+      const region = `document.querySelector('[aria-label="Email"][role="region"]')`;
+      const scrolled = () => evalJs(`${region}.scrollTop`).then(Number);
       await openTheResetEmail();
       await waitForSelector(PREVIEW);
       await command(TEXT, `insertContentAt(0, ${JSON.stringify(LONG_TEXT)})`);
       await expect.poll(previewedHtml, { timeout: 15_000 }).toContain("Line 39");
-      await evalJs(`document.querySelector('${PREVIEW}').contentWindow.scrollTo(0, 600)`);
-      expect(await scrolled()).toBe(600);
+      await expect
+        .poll(() => evalJs(`${region}.scrollTo(0, 600), ${region}.scrollTop`).then(Number))
+        .toBe(600);
 
       await writeSubject(NEW_SUBJECT);
       await expect.poll(previewedHtml, { timeout: 15_000 }).toContain(NEW_SUBJECT);

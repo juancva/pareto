@@ -1,56 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import {
-  type Device,
-  DeviceFrame,
-  DeviceSwitch,
-  useDevice,
-} from "@/components/admin/emails/device-frame";
+import { DeviceSwitch, EmailFrame, useDevice } from "@/components/admin/emails/email-frame";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { EmailContent, EmailKey } from "@/lib/emails/email-templates";
 import { useEmailPreview } from "@/lib/hooks/use-email-preview";
 
 interface EmailPreviewProps {
   emailKey: EmailKey;
   content: EmailContent | null;
-}
-
-function replaceTheEmail({ contentDocument, contentWindow }: HTMLIFrameElement, html: string) {
-  if (!contentDocument || !contentWindow) return;
-  const { scrollX, scrollY } = contentWindow;
-  const next = new DOMParser().parseFromString(html, "text/html");
-  contentDocument.replaceChild(next.documentElement, contentDocument.documentElement);
-  contentWindow.scrollTo(scrollX, scrollY);
-}
-
-function PreviewFrame({ html, device }: { html: string; device: Device }) {
-  const [firstHtml] = useState(html);
-  const frame = useRef<HTMLIFrameElement>(null);
-  const htmlInFrame = useRef<string | null>(null);
-
-  function showLatest() {
-    const isLoaded = htmlInFrame.current !== null;
-    if (!frame.current || !isLoaded || htmlInFrame.current === html) return;
-    replaceTheEmail(frame.current, html);
-    htmlInFrame.current = html;
-  }
-
-  useEffect(showLatest);
-
-  return (
-    <DeviceFrame
-      ref={frame}
-      device={device}
-      title="Preview of the email"
-      srcDoc={firstHtml}
-      onLoad={() => {
-        htmlInFrame.current = firstHtml;
-        showLatest();
-      }}
-    />
-  );
 }
 
 export function EmailPreview({ emailKey, content }: EmailPreviewProps) {
@@ -83,12 +40,15 @@ export function EmailPreview({ emailKey, content }: EmailPreviewProps) {
           </Button>
         )}
       </div>
-      {html ? (
-        <div className="flex h-160 flex-col xl:h-auto xl:min-h-0 xl:flex-1">
-          <PreviewFrame html={html} device={device} />
+      {(html || !notice) && (
+        <div
+          role="region"
+          aria-label="Email"
+          tabIndex={0}
+          className="focus-visible:ring-ring flex flex-col outline-none focus-visible:ring-2 focus-visible:ring-inset xl:min-h-0 xl:flex-1 xl:overflow-y-auto"
+        >
+          <EmailFrame html={html} device={device} title="Preview of the email" />
         </div>
-      ) : (
-        !notice && <Skeleton className="h-160 w-full" />
       )}
     </section>
   );

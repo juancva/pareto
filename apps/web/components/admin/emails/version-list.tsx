@@ -113,7 +113,7 @@ function VersionRow({ title, isInUse, isPicked, onPick, children }: VersionRowPr
     >
       <span className="flex items-center justify-between gap-2 font-medium">
         {title}
-        {isInUse && <Badge variant="secondary">In use</Badge>}
+        {isInUse && <Badge variant="outline">In use</Badge>}
       </span>
       <span className={cn("text-xs wrap-anywhere", !isPicked && "text-muted-foreground")}>
         {children}

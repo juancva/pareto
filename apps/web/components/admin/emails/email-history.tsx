@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { History, X } from "lucide-react";
 import { useEmailVersion } from "@repo/hooks";
-import { type Device, DeviceSwitch, useDevice } from "@/components/admin/emails/device-frame";
+import { type Device, DeviceSwitch, useDevice } from "@/components/admin/emails/email-frame";
 import {
   useVersionChoice,
   type VersionChoice,
@@ -27,7 +27,6 @@ import {
   type EmailInUse,
   emailTemplate,
   type EmailText,
-  linkAsWritten,
   ORIGINAL_VERSION,
 } from "@/lib/emails/email-templates";
 import type { EmailForm } from "@/lib/hooks/use-email-form";
@@ -118,23 +117,6 @@ interface VersionChooserProps extends EmailHistoryProps {
   choice: VersionChoice;
 }
 
-function VersionFields({ text }: { text: EmailText }) {
-  return (
-    <dl className="grid gap-2 border-b px-4 py-4 sm:px-6">
-      <div className="grid gap-1">
-        <dt className="text-muted-foreground text-xs">Subject</dt>
-        <dd className="text-lg leading-snug font-semibold wrap-anywhere">{text.subject}</dd>
-      </div>
-      {text.button_url && (
-        <div className="flex flex-wrap gap-x-2 text-sm">
-          <dt className="text-muted-foreground">Link of the button</dt>
-          <dd className="wrap-anywhere">{linkAsWritten(text.button_url)}</dd>
-        </div>
-      )}
-    </dl>
-  );
-}
-
 function VersionChooser({ email, form, device, choice, onRestore }: VersionChooserProps) {
   const { version } = choice;
   const isOriginal = version === ORIGINAL_VERSION;
@@ -162,11 +144,10 @@ function VersionChooser({ email, form, device, choice, onRestore }: VersionChoos
           role="region"
           aria-label="Preview of the version"
           tabIndex={0}
-          className="focus-visible:ring-ring min-h-0 min-w-0 flex-1 overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-inset max-lg:min-h-60 max-lg:border-t lg:col-start-1 lg:row-start-1"
+          className="focus-visible:ring-ring flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-inset max-lg:min-h-60 max-lg:border-t lg:col-start-1 lg:row-start-1"
         >
-          {text && <VersionFields text={text} />}
           <LoadedContent name="this version" query={query}>
-            <VersionPreview emailKey={email.key} text={text ?? null} device={device} />
+            <VersionPreview emailKey={email.key} text={text} device={device} />
           </LoadedContent>
         </div>
       </div>

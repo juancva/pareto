@@ -13,6 +13,7 @@ vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.
 
 import { EmailEditor } from "@/components/admin/emails/email-editor";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { brand } from "@/lib/brand";
 import { stubEditorLayout } from "@/tests/utils/stub-editor-layout";
 
 const ORIGINAL_SUBJECT = "Reset your password";
@@ -193,12 +194,12 @@ describe("the history of an email", () => {
     expect(readsOf("get_email_template_version")).toHaveLength(2);
   });
 
-  it("shows the subject of the opened version, with its variables as written", async () => {
+  it("shows the subject of the opened version as a person receives it", async () => {
     versions[2] = { version: 1, subject: "Reset it in {{app_name}}", by: null };
     await openHistory();
     await pick(/Dec 11/);
     const preview = screen.getByRole("region", { name: "Preview of the version" });
-    expect(await within(preview).findByText("Reset it in {{app_name}}")).toBeVisible();
+    expect(await within(preview).findByText(`Reset it in ${brand.appName}`)).toBeVisible();
     expect(within(preview).queryByText("Link of the button")).toBeNull();
   });
 

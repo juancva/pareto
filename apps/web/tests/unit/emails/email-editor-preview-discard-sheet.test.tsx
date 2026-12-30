@@ -50,20 +50,16 @@ function writeSubject(text: string) {
 }
 
 describe("the frame of the preview", () => {
-  it("refreshes the preview in the same frame, at the place where the reader was", async () => {
+  it("refreshes the preview in the same frame", async () => {
     await openEditor();
     const frame = await screen.findByTitle<HTMLIFrameElement>("Preview of the email");
     fireEvent.load(frame);
-    const view = frame.contentWindow!;
-    const scrollTo = vi.fn();
-    Object.assign(view, { scrollTo });
-    Object.defineProperties(view, { scrollX: { value: 0 }, scrollY: { value: 320 } });
 
     html = '<body style="color: red"><p>The next email</p></body>';
     writeSubject("Mine");
     await waitFor(() => expect(frame.contentDocument?.body.textContent).toBe("The next email"));
     expect(frame.contentDocument?.body.style.color).toBe("red");
-    expect(scrollTo).toHaveBeenLastCalledWith(0, 320);
+    expect(screen.getByTitle("Preview of the email")).toBe(frame);
   });
 
   it.each([
