@@ -85,7 +85,11 @@ export function EmailButtonTool({ editor }: { editor: Editor }) {
 
   function toggle() {
     if (hasButton) {
-      editor.commands.deleteRange({ from: place, to: place + 1 });
+      editor
+        .chain()
+        .deleteRange({ from: place, to: place + 1 })
+        .focus()
+        .run();
       return;
     }
     const { $to } = editor.state.selection;

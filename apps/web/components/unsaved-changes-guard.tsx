@@ -34,17 +34,20 @@ function onScreen(link: HTMLAnchorElement): HTMLAnchorElement {
   return links.findLast(({ href }) => href === link.href) ?? link;
 }
 
-export function UnsavedChangesGuard({
-  isDirty,
+export function UnsavedChangesGuard({ isDirty, ...guard }: UnsavedChangesGuardProps) {
+  return isDirty && <GuardWhileDirty {...guard} />;
+}
+
+function GuardWhileDirty({
   keepsChangesAt = losesChangesAnywhere,
   onAsking,
-}: UnsavedChangesGuardProps) {
+}: Omit<UnsavedChangesGuardProps, "isDirty">) {
   const [leave, setLeave] = useState<Leave | null>(null);
   const isLeaving = useRef(false);
 
-  useEffect(() => {
-    if (!isDirty) return;
+  useEffect(() => () => onAsking?.(false), [onAsking]);
 
+  useEffect(() => {
     function ask(next: Leave) {
       setLeave(next);
       onAsking?.(true);
@@ -87,7 +90,7 @@ export function UnsavedChangesGuard({
       window.removeEventListener("keydown", askAgain, { capture: true });
       history?.removeEventListener("navigate", askBeforeHistory);
     };
-  }, [isDirty, keepsChangesAt, onAsking]);
+  }, [keepsChangesAt, onAsking]);
 
   function close() {
     flushSync(() => {

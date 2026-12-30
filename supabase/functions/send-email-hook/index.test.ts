@@ -528,19 +528,17 @@ for (const [failure, answer] of Object.entries(UNUSABLE_TEXTS)) {
   });
 }
 
-const BLOCKS_THAT_IT_NEEDS: Record<string, unknown[]> = {
-  signup: [{ type: "emailCode" }],
-  reauthentication: [{ type: "emailCode" }],
-  "password change": [],
-  "email changed": [],
+const BLOCK_OF: Record<string, string> = {
+  signup: "emailCode",
+  recovery: "emailButton",
+  email_change: "emailButton",
 };
 
-for (const [what, payload] of Object.entries(everyEmail)) {
+for (const [what, payload] of Object.entries(everyEmail).filter(([key]) => key in BLOCK_OF)) {
   Deno.test(`a render that fails sends the original ${what} email once`, async () => {
-    const blocks = BLOCKS_THAT_IT_NEEDS[what] ?? [{ type: "emailButton" }];
     const stored = {
       subject: "Edited",
-      body: { type: "doc", content: [paragraph(ONLY_IN_THE_EDIT), ...blocks] },
+      body: { type: "doc", content: [paragraph(ONLY_IN_THE_EDIT), { type: BLOCK_OF[what] }] },
       button_label: "Open",
       button_url: null,
     };

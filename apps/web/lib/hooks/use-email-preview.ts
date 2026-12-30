@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod/v4";
 import { callFunction } from "@repo/db/call-function";
 import { errorText } from "@repo/db/errors";
@@ -33,22 +33,28 @@ async function readPreview(key: EmailKey, content: string, signal: AbortSignal) 
 export function useEmailPreview(key: EmailKey, content: EmailText | null) {
   const [preview, setPreview] = useState<Preview>({ html: null, problem: null });
   const [attempt, setAttempt] = useState(0);
+  const lastAsked = useRef<EmailKey>(null);
   const written = content && JSON.stringify(content);
 
   useEffect(() => {
     if (!written) return;
     const request = new AbortController();
-    const pause = setTimeout(async () => {
-      try {
-        const answer = await readPreview(key, written, request.signal);
-        if (!request.signal.aborted) setPreview((shown) => ({ ...shown, ...answer }));
-      } catch (error) {
-        if (request.signal.aborted) return;
-        reportFailure("email.preview", error, { key });
-        const retry = () => setAttempt((count) => count + 1);
-        setPreview((shown) => ({ ...shown, problem: { message: errorText(error), retry } }));
-      }
-    }, PAUSE_IN_TYPING_MS);
+    const isTyping = lastAsked.current === key;
+    lastAsked.current = key;
+    const pause = setTimeout(
+      async () => {
+        try {
+          const answer = await readPreview(key, written, request.signal);
+          if (!request.signal.aborted) setPreview((shown) => ({ ...shown, ...answer }));
+        } catch (error) {
+          if (request.signal.aborted) return;
+          reportFailure("email.preview", error, { key });
+          const retry = () => setAttempt((count) => count + 1);
+          setPreview((shown) => ({ ...shown, problem: { message: errorText(error), retry } }));
+        }
+      },
+      isTyping ? PAUSE_IN_TYPING_MS : 0,
+    );
     return () => {
       clearTimeout(pause);
       request.abort();

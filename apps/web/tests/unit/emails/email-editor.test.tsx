@@ -164,8 +164,9 @@ describe("the editor of an email", () => {
 
   it("shows the preview of the function in a frame that runs no script", async () => {
     await openEditor();
-    const frame = await screen.findByTitle("Preview of the email");
-    expect(frame).toHaveAttribute("srcdoc", HTML);
+    const frame = await screen.findByTitle<HTMLIFrameElement>("Preview of the email");
+    fireEvent.load(frame);
+    expect(frame.contentDocument?.body.innerHTML).toBe(HTML);
     expect(frame).toHaveAttribute("sandbox", "allow-same-origin");
   });
 
@@ -305,7 +306,7 @@ describe("the editor of an email", () => {
     expect(saveButton()).toBeDisabled();
   });
 
-  it("does not write the text again when it comes back with its keys reordered", async () => {
+  it("keeps the caret when the text comes back with its keys reordered", async () => {
     const stored = (version: number, words: string) => ({
       ...storedVersion(version, words),
       body: structuredClone(REORDERED_BODY),
@@ -314,11 +315,11 @@ describe("the editor of an email", () => {
     const editor = await openEditor();
     act(() => void editor.commands.insertContentAt(1, "x"));
     act(() => void editor.commands.undo());
-    const { doc } = editor.state;
+    act(() => void editor.commands.setTextSelection(3));
     versions = [stored(2, "Theirs")];
     await act(() => queryClient.invalidateQueries());
     await waitFor(() => expect(subject()).toHaveTextContent("Theirs"));
-    expect(editor.state.doc).toBe(doc);
+    expect(editor.state.selection.from).toBe(3);
   });
 
   it("follows a newer version while nothing is typed, in the text too", async () => {
@@ -646,6 +647,18 @@ describe("the button that an admin adds", () => {
     await waitFor(() => expect(callsTo("save")).toHaveLength(1));
     const { button_label, button_url } = callsTo("save")[0].content;
     expect([button_label, button_url]).toEqual([null, null]);
+  });
+
+  it("leaves the variables to the text once it is removed", async () => {
+    const editor = await openEditor("welcome");
+    act(() => screen.getByRole("textbox", { name: "Text of the button" }).focus());
+    await screen.findByText("It goes into: Text of the button.");
+    fireEvent.click(tool());
+    expect(await screen.findByText("It goes into: Text.")).toBeVisible();
+    const search = screen.getByRole("combobox", { name: "Search variables" });
+    fireEvent.change(search, { target: { value: "address" } });
+    press(search, "Enter");
+    expect(editor.getText()).toContain("{{app_url}}");
   });
 
   it("comes back with its text and link until the removal is saved, and empty after it", async () => {

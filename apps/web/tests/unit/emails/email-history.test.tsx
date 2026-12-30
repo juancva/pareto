@@ -112,6 +112,11 @@ const restoreButton = () => screen.getByRole("button", { name: "Restore this ver
 const subject = () => screen.getByRole("textbox", { name: "Subject" });
 const saves = () =>
   callFunction.mock.calls.map(([, body]) => body).filter(({ action }) => action === "save");
+const previewed = () => {
+  const frame = screen.queryByTitle<HTMLIFrameElement>("Preview of this version");
+  if (frame) fireEvent.load(frame);
+  return frame?.contentDocument?.body.textContent;
+};
 const readsOf = (name: string) => rpc.mock.calls.filter(([read]) => read === name);
 
 function writeSubject(value: string) {
@@ -181,12 +186,7 @@ describe("the history of an email", () => {
     await openHistory();
     expect(readsOf("get_email_template_version")).toHaveLength(1);
     await pick(/Dec 11/);
-    await waitFor(() =>
-      expect(screen.getByTitle("Preview of this version")).toHaveAttribute(
-        "srcdoc",
-        "<p>First</p>",
-      ),
-    );
+    await waitFor(() => expect(previewed()).toBe("First"));
     expect(screen.getByTitle("Preview of this version")).toHaveAttribute(
       "sandbox",
       "allow-same-origin",
@@ -340,6 +340,19 @@ describe("restoring a version of an email", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     fireEvent.click(historyButton());
+    expect(await row(/Dec 13/)).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("goes back to the version it opened with on Cancel, although another admin saved", async () => {
+    await openEditor();
+    writeSubject("Mine");
+    fireEvent.click(historyButton());
+    await restore();
+    const question = await screen.findByRole("alertdialog");
+    versions = [{ version: 4, subject: "Fourth", by: "Ana Lopez" }, ...versions];
+    await act(() => queryClient.invalidateQueries());
+    fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
+    expect(await row(/Dec 14.*In use/)).toHaveAttribute("aria-pressed", "false");
     expect(await row(/Dec 13/)).toHaveAttribute("aria-pressed", "true");
   });
 

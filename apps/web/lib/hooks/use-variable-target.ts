@@ -7,11 +7,11 @@ import type { EmailTextField } from "@/lib/emails/email-templates";
 export function useVariableTarget() {
   const [endOfText, setEndOfText] = useState<VariablePlace | null>(null);
   const [lastUsed, setLastUsed] = useState<{ field: EmailTextField; place: VariablePlace }>();
-  const target = lastUsed?.place.isGone() ? undefined : lastUsed;
+  const usable = () => (lastUsed?.place.isGone() ? undefined : lastUsed);
 
   return {
-    field: target?.field ?? "body",
-    insert: (code: string) => (target?.place ?? endOfText)?.insert(code),
+    field: usable()?.field ?? "body",
+    insert: (code: string) => (usable()?.place ?? endOfText)?.insert(code),
     setEndOfText,
     onFocus: (field: EmailTextField) => (place: VariablePlace) => setLastUsed({ field, place }),
   };

@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { Monitor, Smartphone } from "lucide-react";
 import { cn } from "@repo/utils";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -59,6 +59,7 @@ interface EmailFrameProps {
 }
 
 const HEIGHT_BEFORE_LOAD = 560;
+const EMPTY_PAGE = "<!doctype html>";
 
 export function EmailFrame({ html, device, title }: EmailFrameProps) {
   if (html !== null) return <LoadedFrame html={html} device={device} title={title} />;
@@ -78,15 +79,12 @@ function replaceTheEmail(page: Document, html: string) {
 }
 
 function LoadedFrame({ html, device, title }: EmailFrameProps & { html: string }) {
-  const [firstHtml] = useState(html);
   const [page, setPage] = useState<Document | null>(null);
   const [height, setHeight] = useState(HEIGHT_BEFORE_LOAD);
-  const htmlInFrame = useRef(firstHtml);
 
   useEffect(() => {
     if (!page) return;
-    if (htmlInFrame.current !== html) replaceTheEmail(page, html);
-    htmlInFrame.current = html;
+    replaceTheEmail(page, html);
     const size = new ResizeObserver(() => setHeight(page.body.offsetHeight));
     size.observe(page.body);
     return () => size.disconnect();
@@ -109,7 +107,7 @@ function LoadedFrame({ html, device, title }: EmailFrameProps & { html: string }
           title={title}
           sandbox="allow-same-origin"
           tabIndex={-1}
-          srcDoc={firstHtml}
+          srcDoc={EMPTY_PAGE}
           onLoad={({ currentTarget }) => setPage(currentTarget.contentDocument)}
           style={{ width, height: "calc(100% / var(--fit))", scale: "var(--fit)" }}
           className="pointer-events-none block origin-top-left scheme-light"

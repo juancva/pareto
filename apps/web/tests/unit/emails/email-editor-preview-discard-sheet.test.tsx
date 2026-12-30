@@ -83,15 +83,16 @@ describe("the frame of the preview", () => {
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
-  it("starts the preview of another email in a frame of its own", async () => {
+  it("starts the preview of another email in a frame of its own, with no wait for its images", async () => {
     const { show } = await openEditor();
-    const frame = await screen.findByTitle("Preview of the email");
+    const frame = await screen.findByTitle<HTMLIFrameElement>("Preview of the email");
+    expect(frame.srcdoc).not.toContain("rendered email");
     html = "<p>The welcome</p>";
     show("welcome");
-    await waitFor(() =>
-      expect(screen.getByTitle("Preview of the email")).toHaveAttribute("srcdoc", html),
-    );
-    expect(frame).not.toBeInTheDocument();
+    await waitFor(() => expect(frame).not.toBeInTheDocument());
+    const next = await screen.findByTitle<HTMLIFrameElement>("Preview of the email");
+    fireEvent.load(next);
+    expect(next.contentDocument?.body.textContent).toBe("The welcome");
   });
 });
 
@@ -142,19 +143,30 @@ describe("the changes that an admin discards", () => {
       expect(subject()).toHaveTextContent("Mine");
     });
 
-    it("answers no question that was already open, and takes it away once it is saved", async () => {
+    it("offers the discard again when the save fails, and takes its error away", async () => {
+      const saving = holdTheSave();
+      await openEditor();
+      const original = subject().textContent!;
+      writeSubject("Mine");
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      await screen.findByRole("button", { name: "Saving..." });
+      await act(async () => saving.reject(new Error("down")));
+      expect(await screen.findByRole("alert")).toBeVisible();
+      fireEvent.click(discardLink()!);
+      fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+      expect(subject()).toHaveTextContent(original);
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+
+    it("takes away the question before leaving once the changes are saved", async () => {
       const saving = holdTheSave();
       await openEditor();
       writeSubject("Mine");
-      const save = screen.getByRole("button", { name: "Save" });
-      fireEvent.click(discardLink()!);
-      const question = await screen.findByRole("alertdialog");
-      fireEvent.click(save);
-      await waitFor(() => expect(within(question).queryByText("Discard")).toBeNull());
-      for (const answer of within(question).getAllByRole("button")) expect(answer).toBeDisabled();
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      fireEvent.click(screen.getByRole("link", { name: "Welcome" }));
+      expect(await screen.findByRole("alertdialog")).toBeVisible();
       await finishTheSave(saving);
       expect(screen.queryByRole("alertdialog")).toBeNull();
-      expect(subject()).toHaveTextContent("Mine");
       writeSubject("Mine again");
       expect(screen.queryByRole("alertdialog")).toBeNull();
     });

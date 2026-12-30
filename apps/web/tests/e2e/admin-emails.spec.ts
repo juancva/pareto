@@ -54,7 +54,6 @@ const NEW_SENTENCE = `Our new sentence for {{app_name}} ${RUN_ID}.`;
 describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
   const service = serviceClient();
   let editor: FixtureHandle;
-  let personId: string;
   const personEmail = `edited-reset-${RUN_ID}@example.test`;
 
   async function versionInUse() {
@@ -108,26 +107,25 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
 
   beforeEach(async () => {
     editor = await provisionOAuthFixture({ appRole: "admin" });
-    const { data, error } = await service.auth.admin.createUser({
-      email: personEmail,
-      password: "Password123!",
-      email_confirm: true,
-    });
-    if (error) throw new Error(`createUser failed: ${error.message}`);
-    personId = data.user.id;
     await restoreOriginal();
   });
 
   afterEach(async () => {
     await close();
     await restoreOriginal();
-    await deleteTestUser(service, personId);
     await editor.cleanup();
   });
 
   it(
     "sends the new text, in both parts, with a link that works",
-    async () => {
+    async ({ onTestFinished }) => {
+      const { data, error } = await service.auth.admin.createUser({
+        email: personEmail,
+        password: "Password123!",
+        email_confirm: true,
+      });
+      if (error) throw new Error(`createUser failed: ${error.message}`);
+      onTestFinished(() => deleteTestUser(service, data.user.id));
       await openTheResetEmail();
       await writeSubject(NEW_SUBJECT);
       await command(TEXT, `insertContentAt(0, ${JSON.stringify(LONG_TEXT)})`);

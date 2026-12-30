@@ -13,15 +13,15 @@ import { authorOf, type EmailInUse, ORIGINAL_VERSION } from "@/lib/emails/email-
 
 export function useVersionChoice(email: EmailInUse) {
   const pages = useCursorPages(email.key);
-  const [picked, setPicked] = useState<number | null>(null);
+  const [version, pick] = useState(email.version);
 
   return {
     pages,
-    version: picked ?? email.version,
-    pick: setPicked,
+    version,
+    pick,
     startOver: () => {
       pages.goToFirst();
-      setPicked(null);
+      pick(email.version);
     },
   };
 }

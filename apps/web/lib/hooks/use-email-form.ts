@@ -24,7 +24,7 @@ export function useEmailForm(email: EmailInUse) {
   const [base, setBase] = useState<Pick<EmailInUse, "version" | "written">>(email);
   const [draft, setDraft] = useState<EmailDraft | null>(null);
   const [versionAtLastChange, setVersionAtLastChange] = useState(email.version);
-  const { mutate, isPending, error } = useSaveEmail();
+  const { mutate, reset, isPending, error } = useSaveEmail();
 
   const isBehind = versionAtLastChange > base.version;
   const isDirty = draft !== null && (isPending || isBehind || !isSame(draft, base.written));
@@ -65,7 +65,10 @@ export function useEmailForm(email: EmailInUse) {
         },
       );
     },
-    loadLatest: () => setDraft(null),
+    loadLatest: () => {
+      setDraft(null);
+      reset();
+    },
     ...useSaveFailure(error),
   };
 }
