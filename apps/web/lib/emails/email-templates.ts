@@ -9,10 +9,11 @@ import {
 } from "../../../../supabase/functions/_shared/emails/catalog.ts";
 import {
   type EmailProblem,
+  linkProblem,
   validateEmailToSave,
 } from "../../../../supabase/functions/_shared/emails/validate.ts";
 
-export { isEmailKey, validateEmailToSave };
+export { isEmailKey, linkProblem, validateEmailToSave };
 export type { EmailContent, EmailKey, EmailProblem };
 
 export type EmailDraft = Omit<EmailContent, "body"> & {
@@ -30,10 +31,6 @@ export interface EmailInUse {
 const EMAIL_KEYS = Object.keys(EMAIL_CATALOG).filter(isEmailKey);
 
 export const emailTemplate = (key: EmailKey): EmailTemplate => EMAIL_CATALOG[key];
-
-export const EMAIL_NAMES = Object.fromEntries(
-  EMAIL_KEYS.map((key) => [key, emailTemplate(key).name]),
-);
 
 export const variablesOf = (key: EmailKey) =>
   emailTemplate(key).variables.map((name) => ({

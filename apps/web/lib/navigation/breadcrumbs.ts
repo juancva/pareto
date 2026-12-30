@@ -1,4 +1,3 @@
-import { EMAIL_NAMES } from "@/lib/emails/email-templates";
 import { ACCOUNT_TAB_LABELS, ADMIN_SETTINGS_TAB_LABELS, openOrganization } from "@/lib/routes";
 
 export interface Crumb {
@@ -14,7 +13,6 @@ const SEGMENT_LABELS: Record<string, string> = {
   "audit-logs": "Audit logs",
   emails: "Emails",
   settings: "Settings",
-  ...EMAIL_NAMES,
   ...ACCOUNT_TAB_LABELS,
   ...ADMIN_SETTINGS_TAB_LABELS,
 };

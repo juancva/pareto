@@ -64,7 +64,12 @@ function checkBlocks({ action }: EmailTemplate, { body }: EmailContent, refuse: 
   }
 }
 
-const LINK_RULE = "A link starts with https:// or {{app_url}}/ and has no user name or spaces.";
+const LINK_RULE =
+  "Use an address that starts with https://, or a page of the app that starts with /. It has no user name, spaces, braces or backslashes.";
+
+export function linkProblem(href: string): string | null {
+  return isAllowedLink(href) ? null : LINK_RULE;
+}
 
 function checkBody(template: EmailTemplate, content: EmailContent, refuse: Refuse): void {
   if (new TextEncoder().encode(JSON.stringify(content.body)).length > MAX_BODY_BYTES) {
@@ -74,9 +79,8 @@ function checkBody(template: EmailTemplate, content: EmailContent, refuse: Refus
     if (node.type !== "text") continue;
     checkText("body", node.text, template, refuse);
     for (const mark of node.marks ?? []) {
-      if (mark.type === "link" && !isAllowedLink(mark.attrs.href)) {
-        refuse("body", `${LINK_RULE} Change the link of “${node.text.slice(0, 40)}”.`);
-      }
+      const problem = mark.type === "link" && linkProblem(mark.attrs.href);
+      if (problem) refuse("body", `Change the link of “${node.text.slice(0, 40)}”. ${problem}`);
     }
   }
   checkBlocks(template, content, refuse);
