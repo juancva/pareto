@@ -59,6 +59,7 @@ const paragraph = (text: string): EmailBlock => ({
   content: [{ type: "text", text }],
 });
 
+const SUPABASE_AUTH_LIFE = "60 minutes";
 const BUTTON: EmailBlock = { type: "emailButton" };
 const CODE: EmailBlock = { type: "emailCode" };
 
@@ -95,7 +96,7 @@ export const EMAIL_CATALOG = {
     trigger: "Someone asks for a new password",
     preheader: "Reset your {{app_name}} password",
     action: "link",
-    expires_in: "60 minutes",
+    expires_in: SUPABASE_AUTH_LIFE,
     variables: ["app_name", "app_url", "expires_in"],
     original: {
       subject: "Reset your password",
@@ -122,7 +123,7 @@ export const EMAIL_CATALOG = {
     trigger: "Someone asks for a link to log in",
     preheader: "Sign in to {{app_name}}",
     action: "link",
-    expires_in: "60 minutes",
+    expires_in: SUPABASE_AUTH_LIFE,
     variables: ["app_name", "app_url", "expires_in"],
     original: {
       subject: "Your sign-in link",
@@ -148,7 +149,7 @@ export const EMAIL_CATALOG = {
     trigger: "Someone asks to change the email of their account",
     preheader: "Approve it only if you asked to change the email of your {{app_name}} account.",
     action: "link",
-    expires_in: "60 minutes",
+    expires_in: SUPABASE_AUTH_LIFE,
     variables: ["app_name", "app_url", "expires_in", "new_email"],
     original: {
       subject: "Approve your email change",
@@ -175,7 +176,7 @@ export const EMAIL_CATALOG = {
     trigger: "Someone has to prove who they are before a sensitive change",
     preheader: "Your {{app_name}} verification code.",
     action: "code",
-    expires_in: "60 minutes",
+    expires_in: SUPABASE_AUTH_LIFE,
     variables: ["app_name", "app_url", "expires_in"],
     original: {
       subject: "Your verification code",
@@ -249,7 +250,7 @@ export const EMAIL_CATALOG = {
     trigger: "You invite someone from the Supabase dashboard",
     preheader: "You have been invited to {{app_name}}. Accept to open your account.",
     action: "link",
-    expires_in: "60 minutes",
+    expires_in: SUPABASE_AUTH_LIFE,
     variables: ["app_name", "app_url", "expires_in"],
     original: {
       subject: "You have been invited",
