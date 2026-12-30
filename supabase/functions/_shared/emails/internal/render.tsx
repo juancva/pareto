@@ -32,7 +32,7 @@ const TAG_OF_MARK = { bold: "strong", italic: "em", underline: "u" } as const;
 function renderMark(mark: EmailMark, children: React.ReactNode, { appUrl }: Filling) {
   if (mark.type !== "link") return React.createElement(TAG_OF_MARK[mark.type], null, children);
   return (
-    <Link href={fillLink(mark.attrs.href, appUrl)} style={styles.link}>
+    <Link href={fillLink(mark.attrs.href, appUrl)} style={styles.writtenLink}>
       {children}
     </Link>
   );

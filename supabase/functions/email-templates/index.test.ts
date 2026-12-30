@@ -290,6 +290,12 @@ for (const [href, isAllowed] of Object.entries(links)) {
   );
 }
 
+Deno.test("a link in the text is underlined, so that it does not look like the text", async () => {
+  const { data } = await preview(written(BUTTON, linkTo("/help")));
+  const [link] = data.html.match(/<a [^>]*href="https:\/\/app\.example\.com\/help"[^>]*>/) ?? [];
+  assertStringIncludes(link ?? "", "text-decoration:underline");
+});
+
 Deno.test("a link that is unsafe once it is filled is a problem of the preview", async () => {
   Deno.env.set("NEXT_PUBLIC_SITE_URL", "https://good.com@evil.com");
   try {

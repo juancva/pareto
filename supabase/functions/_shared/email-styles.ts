@@ -107,6 +107,11 @@ export const styles = {
     color: COLOR_TEXT_BODY,
   },
 
+  writtenLink: {
+    color: COLOR_TEXT_BODY,
+    textDecoration: "underline",
+  },
+
   linkMuted: {
     color: COLOR_TEXT_MUTED,
   },
