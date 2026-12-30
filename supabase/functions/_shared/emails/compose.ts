@@ -70,7 +70,7 @@ export async function prepareEmail<K extends EmailKey>(
   const template: EmailTemplate = EMAIL_CATALOG[key];
   const reportOriginal = (err: unknown, secret?: string) => {
     const reason = err instanceof Error ? err.message : String(err);
-    trackError("the original email went out in place of the saved text", {
+    trackError("the original email was used because the saved text could not be", {
       template_key: key,
       reason: secret ? reason.replaceAll(secret, "[private]") : reason,
     });

@@ -188,7 +188,7 @@ function assertOriginalInvitation(sent: Awaited<ReturnType<typeof call>>) {
   assertEquals(sent.emails[0].subject, `You have an invitation on ${brand.appName}`);
   assertStringIncludes(sent.emails[0].html, `/invitation?token=${CODE}`);
   assertEquals(sent.requests.filter(({ path }) => path === INVITE).length, 1);
-  assertStringIncludes(sent.logged, "the original email went out");
+  assertStringIncludes(sent.logged, "the original email was used");
   assertEquals(sent.logged.includes(CODE), false);
 }
 

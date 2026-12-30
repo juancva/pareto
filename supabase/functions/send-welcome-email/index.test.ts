@@ -158,13 +158,13 @@ Deno.test("an edited welcome can have no button", async () => {
   const { emails, logged } = await sendEdited(editedWelcome([{ type: "paragraph" }], null));
   assertEquals(emails[0].subject, "Good to see you");
   assertEquals(/<a href="https?:/.test(emails[0].html), false);
-  assertEquals(logged.includes("the original email went out"), false);
+  assertEquals(logged.includes("the original email was used"), false);
 });
 
 function assertOriginalWelcome({ status, emails, logged }: Awaited<ReturnType<typeof call>>) {
   assertEquals([status, emails.length], [200, 1]);
   assertEquals(emails[0].subject, `Welcome to ${brand.appName}`);
-  assertStringIncludes(logged, "the original email went out");
+  assertStringIncludes(logged, "the original email was used");
 }
 
 for (const [what, answer] of Object.entries(UNUSABLE_TEXTS)) {
