@@ -168,7 +168,7 @@ function EmailForm({ email, emails }: { email: EmailInUse; emails: readonly Emai
             <TabsTrigger value="preview">Preview</TabsTrigger>
           </TabsList>
           <div className="flex items-center gap-2">
-            <EmailHistory email={email} form={form} />
+            <EmailHistory email={email} form={form} onRestore={form.change} />
             <Button onClick={form.save} disabled={!form.canSave || form.conflict.open}>
               {form.isSaving ? "Saving..." : "Save"}
             </Button>

@@ -4,7 +4,11 @@ import { useRef, useState } from "react";
 import { History, X } from "lucide-react";
 import { useEmailVersion } from "@repo/hooks";
 import { type Device, DeviceSwitch, useDevice } from "@/components/admin/emails/device-frame";
-import { VersionList } from "@/components/admin/emails/version-list";
+import {
+  useVersionChoice,
+  type VersionChoice,
+  VersionList,
+} from "@/components/admin/emails/version-list";
 import { VersionPreview } from "@/components/admin/emails/version-preview";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { LoadedContent } from "@/components/loaded-content";
@@ -26,22 +30,23 @@ import {
   linkAsWritten,
   ORIGINAL_VERSION,
 } from "@/lib/emails/email-templates";
-import type { useEmailForm } from "@/lib/hooks/use-email-form";
+import type { EmailForm } from "@/lib/hooks/use-email-form";
 
 interface EmailHistoryProps {
   email: EmailInUse;
-  form: ReturnType<typeof useEmailForm>;
+  form: Pick<EmailForm, "holds" | "isDirty" | "isSaving">;
+  onRestore: (text: EmailText) => void;
 }
 
-export function EmailHistory({ email, form }: EmailHistoryProps) {
+export function EmailHistory({ email, form, onRestore }: EmailHistoryProps) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
-  const [picked, setPicked] = useState<number | null>(null);
+  const choice = useVersionChoice(email);
   const [device, setDevice] = useDevice();
   const [unconfirmed, setUnconfirmed] = useState<EmailText | null>(null);
 
   function restore(text: EmailText) {
-    form.change(text);
+    onRestore(text);
     setUnconfirmed(null);
     setIsOpen(false);
   }
@@ -52,7 +57,7 @@ export function EmailHistory({ email, form }: EmailHistoryProps) {
         open={isOpen && !unconfirmed}
         onOpenChange={(open) => {
           setIsOpen(open);
-          if (open) setPicked(null);
+          if (open) choice.startOver();
         }}
       >
         <DialogTrigger asChild>
@@ -85,8 +90,7 @@ export function EmailHistory({ email, form }: EmailHistoryProps) {
             email={email}
             form={form}
             device={device}
-            version={picked ?? email.version}
-            onPick={setPicked}
+            choice={choice}
             onRestore={form.isDirty ? setUnconfirmed : restore}
           />
         </DialogContent>
@@ -111,9 +115,7 @@ export function EmailHistory({ email, form }: EmailHistoryProps) {
 
 interface VersionChooserProps extends EmailHistoryProps {
   device: Device;
-  version: number;
-  onPick: (version: number) => void;
-  onRestore: (text: EmailText) => void;
+  choice: VersionChoice;
 }
 
 function VersionFields({ text }: { text: EmailText }) {
@@ -133,9 +135,10 @@ function VersionFields({ text }: { text: EmailText }) {
   );
 }
 
-function VersionChooser({ email, form, device, version, onPick, onRestore }: VersionChooserProps) {
+function VersionChooser({ email, form, device, choice, onRestore }: VersionChooserProps) {
+  const { version } = choice;
   const isOriginal = version === ORIGINAL_VERSION;
-  const query = useEmailVersion(email.key, version, { enabled: !isOriginal });
+  const query = useEmailVersion(email.key, version);
   const { original } = emailTemplate(email.key);
   const text = isOriginal ? original : query.data && (query.data.edited ?? original);
   const isInEditor = text !== undefined && form.holds(text);
@@ -153,7 +156,7 @@ function VersionChooser({ email, form, device, version, onPick, onRestore }: Ver
   return (
     <>
       <div className="flex min-h-0 shrink basis-170 flex-col max-lg:overflow-y-auto lg:grid lg:grid-cols-[1fr_18rem] lg:grid-rows-[minmax(0,1fr)]">
-        <VersionList email={email} version={version} onPick={onPick} />
+        <VersionList email={email} choice={choice} />
         <div
           key={version}
           role="region"

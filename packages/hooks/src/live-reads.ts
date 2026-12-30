@@ -36,8 +36,8 @@ export function useEmailHistory(key: string, cursor: string | null) {
   return useQuery(emailHistoryQueryOptions(createClient(), key, cursor));
 }
 
-export function useEmailVersion(key: string, version: number, { enabled = true } = {}) {
-  return useQuery(emailVersionQueryOptions(createClient(), key, version, { enabled }));
+export function useEmailVersion(key: string, version: number) {
+  return useQuery(emailVersionQueryOptions(createClient(), key, version));
 }
 
 export function useEmailTemplates() {
