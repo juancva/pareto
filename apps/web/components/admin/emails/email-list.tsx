@@ -1,9 +1,10 @@
 "use client";
 
-import Link from "next/link";
+import { useEffect } from "react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useEmailTemplates } from "@repo/hooks";
 import { cn } from "@repo/utils";
+import { EmailLink } from "@/components/admin/emails/email-link";
 import { LastEdit } from "@/components/admin/emails/last-edit";
 import { NotInUseBadge } from "@/components/admin/emails/not-in-use-badge";
 import { SendSwitch } from "@/components/admin/emails/send-switch";
@@ -13,6 +14,7 @@ import { OptionFilter } from "@/components/data-table/option-filter";
 import { ResultsTable } from "@/components/data-table/results-table";
 import { SearchInput } from "@/components/data-table/search-input";
 import { LoadedContent } from "@/components/loaded-content";
+import { preloadEmailEditor } from "@/components/rich-text-editor";
 import { TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { LocalDateTime } from "@/components/viewer-time";
 import {
@@ -25,7 +27,6 @@ import {
 } from "@/lib/emails/email-templates";
 import { env } from "@/lib/env";
 import { useSearchText } from "@/lib/hooks/use-search-text";
-import { emailEditorPath } from "@/lib/routes";
 
 const CATEGORY_OPTIONS = EMAIL_CATEGORIES.map((value) => ({ value, label: value }));
 const COLUMN_COUNT = 5;
@@ -65,6 +66,8 @@ export function EmailList() {
   const query = useEmailTemplates();
   const filters = useEmailFilters();
   const found = query.data && emailsInUse(query.data).filter(filters.matches);
+
+  useEffect(() => void preloadEmailEditor(), []);
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -134,12 +137,12 @@ function EmailRow({ email }: { email: EmailInUse }) {
     <TableRow className="relative">
       <TableCell className="whitespace-normal">
         <div className="grid justify-items-start gap-1 wrap-anywhere">
-          <Link
-            href={emailEditorPath(key)}
+          <EmailLink
+            emailKey={key}
             className="focus-visible:after:ring-ring font-medium outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset"
           >
             {written.name}
-          </Link>
+          </EmailLink>
           {hasError && <NotInUseBadge />}
           <span className="text-muted-foreground text-xs">{trigger}</span>
           <div className="text-muted-foreground grid gap-1 text-xs xl:hidden">

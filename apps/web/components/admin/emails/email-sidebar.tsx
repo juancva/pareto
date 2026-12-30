@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from "react";
-import Link from "next/link";
 import { PanelLeft } from "lucide-react";
 import { cn } from "@repo/utils";
 
+import { EmailLink } from "@/components/admin/emails/email-link";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -18,7 +18,6 @@ import {
   type EmailKey,
   emailTemplate,
 } from "@/lib/emails/email-templates";
-import { emailEditorPath } from "@/lib/routes";
 
 interface EmailNavProps {
   emails: readonly EmailInUse[];
@@ -37,9 +36,9 @@ function EmailNav({ emails, openKey, onPick }: EmailNavProps) {
           {emails
             .filter(({ key }) => emailTemplate(key).category === category)
             .map(({ key, written }) => (
-              <Link
+              <EmailLink
                 key={key}
-                href={emailEditorPath(key)}
+                emailKey={key}
                 onClick={onPick}
                 aria-current={key === openKey ? "page" : undefined}
                 className={cn(
@@ -48,7 +47,7 @@ function EmailNav({ emails, openKey, onPick }: EmailNavProps) {
                 )}
               >
                 {written.name}
-              </Link>
+              </EmailLink>
             ))}
         </div>
       ))}

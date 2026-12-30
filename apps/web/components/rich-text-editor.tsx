@@ -11,18 +11,22 @@ export const RichTextEditor = dynamic(
   },
 );
 
-export const EmailTextEditor = dynamic(
-  () => import("@/components/rich-text/email-text-surface").then((mod) => mod.EmailTextSurface),
-  {
-    ssr: false,
-    loading: () => <RichTextEditorSkeleton />,
-  },
-);
+const loadEmailText = () =>
+  import("@/components/rich-text/email-text-surface").then((mod) => mod.EmailTextSurface);
+const loadVariableLine = () =>
+  import("@/components/rich-text/variable-line").then((mod) => mod.VariableLine);
 
-export const VariableLineEditor = dynamic(
-  () => import("@/components/rich-text/variable-line").then((mod) => mod.VariableLine),
-  { ssr: false, loading: () => <Skeleton className="h-5 w-40" /> },
-);
+export const preloadEmailEditor = () => Promise.allSettled([loadEmailText(), loadVariableLine()]);
+
+export const EmailTextEditor = dynamic(loadEmailText, {
+  ssr: false,
+  loading: () => <RichTextEditorSkeleton />,
+});
+
+export const VariableLineEditor = dynamic(loadVariableLine, {
+  ssr: false,
+  loading: () => <Skeleton className="h-5 w-40" />,
+});
 
 function RichTextEditorSkeleton() {
   return (
