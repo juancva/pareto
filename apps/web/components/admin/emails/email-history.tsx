@@ -120,27 +120,29 @@ function VersionChooser({ email, form, version, onPick, onRestore }: VersionChoo
 
   return (
     <>
-      <div className="flex min-h-0 shrink basis-144 flex-col md:grid md:grid-cols-[1fr_18rem] md:grid-rows-[minmax(0,1fr)]">
+      <div className="flex min-h-0 shrink basis-164 flex-col md:grid md:grid-cols-[1fr_18rem] md:grid-rows-[minmax(0,1fr)]">
         <VersionList email={email} version={version} onPick={onPick} />
-        <div
-          role="region"
-          aria-label="Preview of the version"
-          tabIndex={0}
-          className="bg-muted focus-visible:ring-ring flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-4 outline-none focus-visible:ring-2 focus-visible:ring-inset max-md:border-t md:col-start-1 md:row-start-1 md:p-6"
-        >
-          <div className="flex justify-center">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col max-md:border-t md:col-start-1 md:row-start-1">
+          <div className="flex shrink-0 justify-center border-b p-2">
             <DeviceSwitch device={device} onChange={setDevice} />
           </div>
-          <LoadedContent name="this version" query={query}>
-            <VersionPreview
-              key={version}
-              emailKey={email.key}
-              text={text ?? null}
-              device={device}
-              height={tallest[widthOf(device)]}
-              onMeasure={keepTallest}
-            />
-          </LoadedContent>
+          <div
+            role="region"
+            aria-label="Preview of the version"
+            tabIndex={0}
+            className="bg-muted focus-visible:ring-ring min-h-0 flex-1 overflow-y-auto p-4 outline-none focus-visible:ring-2 focus-visible:ring-inset md:p-6"
+          >
+            <LoadedContent name="this version" query={query}>
+              <VersionPreview
+                key={version}
+                emailKey={email.key}
+                text={text ?? null}
+                device={device}
+                height={tallest[widthOf(device)]}
+                onMeasure={keepTallest}
+              />
+            </LoadedContent>
+          </div>
         </div>
       </div>
       <DialogFooter className="shrink-0 items-center border-t px-4 py-3 max-sm:flex-col sm:justify-between sm:px-6">
