@@ -1,6 +1,7 @@
 import { logger } from "../_shared/logger.ts";
 import { brand } from "../_shared/brand.ts";
-import { composeEmail } from "../_shared/emails/compose.ts";
+import { composeEmail, prepareEmail } from "../_shared/emails/compose.ts";
+import type { EmailKey } from "../_shared/emails/catalog.ts";
 import { readWithBodyCap } from "../_shared/body-cap.ts";
 import { isRecord } from "../_shared/is-record.ts";
 import { sendViaTransport } from "../_shared/send-email-transport.ts";
@@ -125,18 +126,11 @@ function validatePayload(
   };
 }
 
-function composeLinkEmail(action: LinkAction, secret: string, newEmail: string) {
-  switch (action) {
-    case "recovery":
-      return composeEmail("reset_password", { secret }, service);
-    case "magiclink":
-      return composeEmail("sign_in_link", { secret }, service);
-    case "email_change":
-      return composeEmail("confirm_new_email", { secret, new_email: newEmail }, service);
-    case "invite":
-      return composeEmail("app_invitation", { secret }, service);
-  }
-}
+const TEMPLATE_OF_LINK = {
+  recovery: "reset_password",
+  magiclink: "sign_in_link",
+  invite: "app_invitation",
+} as const satisfies Partial<Record<LinkAction, EmailKey>>;
 
 function planEmailChangedNotice(
   { user, email_data }: SendEmailHookPayload,
@@ -188,34 +182,39 @@ function planReauthenticationEmail({ user, email_data }: SendEmailHookPayload): 
 }
 
 function planLinkEmail(
-  { user, email_data }: SendEmailHookPayload,
+  {
+    recipient,
+    tokenHash,
+    redirectTo,
+  }: Record<"recipient" | "tokenHash", string> & {
+    redirectTo?: string;
+  },
   actionType: LinkAction,
-  recipient: string,
-  tokenHash: string,
+  compose: (secret: string) => ReturnType<EmailPlan["compose"]>,
 ): EmailPlan {
   return {
     recipient,
     dedupKey: `${tokenHash}:${actionType}`,
     compose: () => {
       const siteUrl = Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? "";
-      const secret = buildActionUrl(actionType, tokenHash, siteUrl, email_data.redirect_to);
-      return composeLinkEmail(actionType, secret, user.new_email ?? user.email);
+      return compose(buildActionUrl(actionType, tokenHash, siteUrl, redirectTo));
     },
   };
 }
 
-function planEmailChange(payload: SendEmailHookPayload): EmailPlan[] {
-  const { user, email_data } = payload;
+function planEmailChange({ user, email_data }: SendEmailHookPayload): EmailPlan[] {
+  const newEmail = user.new_email ?? "";
   const hashForNewAddress = email_data.token_hash;
   const hashForCurrentAddress = email_data.token_hash_new;
-  const toNewAddress = planLinkEmail(
-    payload,
-    "email_change",
-    user.new_email ?? "",
-    hashForNewAddress,
-  );
+  let prepared: ReturnType<typeof prepareEmail<"confirm_new_email">> | undefined;
+  const planFor = (recipient: string, tokenHash: string) =>
+    planLinkEmail({ recipient, tokenHash }, "email_change", async (secret) => {
+      prepared ??= prepareEmail("confirm_new_email", service);
+      return (await prepared)({ secret, new_email: newEmail });
+    });
+  const toNewAddress = planFor(newEmail, hashForNewAddress);
   return isFilled(hashForCurrentAddress)
-    ? [planLinkEmail(payload, "email_change", user.email, hashForCurrentAddress), toNewAddress]
+    ? [planFor(user.email, hashForCurrentAddress), toNewAddress]
     : [toNewAddress];
 }
 
@@ -233,8 +232,14 @@ function planEmails(payload: SendEmailHookPayload, deliveryId: string): EmailPla
       return [planReauthenticationEmail(payload)];
     case "email_change":
       return planEmailChange(payload);
-    default:
-      return [planLinkEmail(payload, action, user.email, email_data.token_hash)];
+    default: {
+      const { token_hash: tokenHash, redirect_to: redirectTo } = email_data;
+      return [
+        planLinkEmail({ recipient: user.email, tokenHash, redirectTo }, action, (secret) =>
+          composeEmail(TEMPLATE_OF_LINK[action], { secret }, service),
+        ),
+      ];
+    }
   }
 }
 
