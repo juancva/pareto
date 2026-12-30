@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render as renderAlone, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import React from "react";
 
@@ -285,6 +285,89 @@ describe("LegalPageEditor", () => {
         expectedUpdatedAt: mine,
       });
       expect(text().value).toBe(typed);
+    });
+  });
+
+  describe("before the unsaved text is lost", () => {
+    const text = () => screen.getByTestId("rich-text");
+    const write = (value: string) => fireEvent.change(text(), { target: { value } });
+    const isStopped = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    const question = () => screen.queryByRole("alertdialog", { name: "Leave without saving?" });
+    const followed = vi.fn((event: React.MouseEvent) => event.preventDefault());
+
+    const settingsWith = (tab: React.ReactNode) => (
+      <>
+        {["/admin/settings/general", "/admin/users", "/admin/settings-of-another"].map((href) => (
+          <a key={href} href={href} onClick={followed}>
+            {href}
+          </a>
+        ))}
+        {tab}
+      </>
+    );
+
+    function goBackTo(path: string, sameDocument = true) {
+      const event = Object.assign(new Event("navigate", { cancelable: true }), {
+        navigationType: "traverse",
+        destination: { key: "before", url: new URL(path, location.href).href, sameDocument },
+      });
+      act(() => void history.dispatchEvent(event));
+      return event.defaultPrevented;
+    }
+
+    let history: EventTarget;
+    beforeEach(() => {
+      history = new EventTarget();
+      vi.stubGlobal("navigation", history);
+      followed.mockImplementation((event) => event.preventDefault());
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it.each(["/admin/users", "/admin/settings-of-another"])("asks at a link to %s", (href) => {
+      render(settingsWith(<LegalPageEditor {...baseProps} />));
+      write("<p>mine</p>");
+      fireEvent.click(screen.getByText(href));
+      expect(question()).toBeVisible();
+      expect(followed).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Leave" }));
+      expect(followed).toHaveBeenCalledOnce();
+    });
+
+    it("does not ask at another tab of the settings, which keeps the text, and asks from it", () => {
+      const { rerender } = render(settingsWith(<LegalPageEditor {...baseProps} />));
+      write("<p>mine</p>");
+      fireEvent.click(screen.getByText("/admin/settings/general"));
+      expect(followed).toHaveBeenCalledOnce();
+      expect(question()).toBeNull();
+
+      rerender(settingsWith(<p>The general settings</p>));
+      expect(isStopped()).toBe(true);
+      fireEvent.click(screen.getByText("/admin/users"));
+      expect(question()).toBeVisible();
+    });
+
+    it("asks before the browser goes back out of the settings, or back to a page it must load", () => {
+      render(<LegalPageEditor {...baseProps} />);
+      write("<p>mine</p>");
+      expect(goBackTo("/admin/settings/general")).toBe(false);
+      expect(question()).toBeNull();
+      expect(goBackTo("/admin/settings/general", false)).toBe(true);
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(goBackTo("/admin/users")).toBe(true);
+      expect(question()).toBeVisible();
+    });
+
+    it("does not ask without unsaved text: before writing, once undone and once saved", async () => {
+      upsert.mockResolvedValue(savedAt("2026-05-02T02:00:00Z"));
+      render(<LegalPageEditor {...baseProps} />);
+      expect(isStopped()).toBe(false);
+      write("<p>mine</p>");
+      expect(isStopped()).toBe(true);
+      write(baseProps.initialContent);
+      expect(isStopped()).toBe(false);
+      write("<p>mine</p>");
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(isStopped()).toBe(false));
     });
   });
 

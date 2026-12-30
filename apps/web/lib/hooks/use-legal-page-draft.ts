@@ -40,7 +40,11 @@ export function useLegalPageDraft(
     }));
     updateDraft((current) =>
       current && current.content !== submitted
-        ? { ...current, expectedUpdatedAt: saved.updatedAt }
+        ? {
+            ...current,
+            savedContent: saved.contentHtml,
+            expectedUpdatedAt: saved.updatedAt,
+          }
         : undefined,
     );
   }
@@ -52,6 +56,7 @@ export function useLegalPageDraft(
     setDraft: (next: string) =>
       updateDraft((current) => ({
         content: next,
+        savedContent: current ? current.savedContent : loaded.content,
         expectedUpdatedAt: current ? current.expectedUpdatedAt : loaded.updatedAt,
       })),
     loadLatest,

@@ -5,6 +5,13 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 
 type Leave = () => void;
 
+interface UnsavedChangesGuardProps {
+  isDirty: boolean;
+  keepsChangesAt?: (pathname: string) => boolean;
+}
+
+const losesChangesAnywhere = () => false;
+
 function linkThatLeaves(event: MouseEvent): HTMLAnchorElement | null {
   const isPlainClick =
     event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
@@ -16,7 +23,10 @@ function linkThatLeaves(event: MouseEvent): HTMLAnchorElement | null {
   return staysOpen || isSamePage || isWrittenText ? null : link;
 }
 
-export function UnsavedChangesGuard({ isDirty }: { isDirty: boolean }) {
+export function UnsavedChangesGuard({
+  isDirty,
+  keepsChangesAt = losesChangesAnywhere,
+}: UnsavedChangesGuardProps) {
   const [leave, setLeave] = useState<{ go: Leave } | null>(null);
   const isLeaving = useRef(false);
 
@@ -29,7 +39,7 @@ export function UnsavedChangesGuard({ isDirty }: { isDirty: boolean }) {
 
     function askBeforeLink(event: MouseEvent) {
       const link = linkThatLeaves(event);
-      if (!link || isLeaving.current) return;
+      if (!link || isLeaving.current || keepsChangesAt(link.pathname)) return;
       event.preventDefault();
       event.stopPropagation();
       setLeave({ go: () => link.click() });
@@ -37,8 +47,9 @@ export function UnsavedChangesGuard({ isDirty }: { isDirty: boolean }) {
 
     function askBeforeHistory(event: NavigateEvent) {
       if (event.navigationType !== "traverse" || !event.cancelable || isLeaving.current) return;
+      const { key, sameDocument, url } = event.destination;
+      if (sameDocument && keepsChangesAt(new URL(url).pathname)) return;
       event.preventDefault();
-      const { key } = event.destination;
       setLeave({ go: () => window.navigation.traverseTo(key) });
     }
 
@@ -59,7 +70,7 @@ export function UnsavedChangesGuard({ isDirty }: { isDirty: boolean }) {
       window.removeEventListener("keydown", askAgain, { capture: true });
       history?.removeEventListener("navigate", askBeforeHistory);
     };
-  }, [isDirty]);
+  }, [isDirty, keepsChangesAt]);
 
   if (!leave) return null;
   return (
@@ -73,7 +84,7 @@ export function UnsavedChangesGuard({ isDirty }: { isDirty: boolean }) {
         leave.go();
       }}
     >
-      Your changes to this page were not saved, and leaving loses them.
+      Your changes were not saved, and leaving loses them.
     </ConfirmDialog>
   );
 }
