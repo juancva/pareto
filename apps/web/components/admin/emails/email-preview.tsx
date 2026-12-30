@@ -36,6 +36,7 @@ export function EmailPreview({ emailKey, content }: EmailPreviewProps) {
       </div>
       {html ? (
         <iframe
+          key={html}
           title="Preview of the email"
           sandbox=""
           srcDoc={html}

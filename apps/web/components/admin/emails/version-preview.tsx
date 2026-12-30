@@ -45,6 +45,7 @@ export function VersionPreview({ emailKey, text, height, onMeasure }: VersionPre
   }
   return (
     <iframe
+      key={html}
       ref={frame}
       title="Preview of this version"
       sandbox="allow-same-origin"

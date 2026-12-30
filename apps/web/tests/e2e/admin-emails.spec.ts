@@ -27,6 +27,7 @@ const TIMEOUT_MS = 120_000;
 const RUN_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const SUBJECT = '[aria-label="Subject"]';
 const TEXT = '[aria-label="Text of the email"]';
+const PREVIEW = 'iframe[title="Preview of the email"]';
 const ORIGINAL_ROW = '[aria-label="Versions"] > button:last-of-type';
 const SENT_SENTENCE = `Our new sentence for ${withoutLinks(brand.appName)} ${RUN_ID}.`;
 const EDITOR_PATH = "/admin/emails/reset_password";
@@ -158,7 +159,7 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
   );
 
   it(
-    "asks before the browser goes back over unsaved changes",
+    "asks at the first step back over unsaved changes, after the preview was refreshed",
     async () => {
       const path = () => evalJs("location.pathname");
       await signInAsTheAdmin();
@@ -166,8 +167,12 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
       await waitForSelector(`a[href="${EDITOR_PATH}"]`);
       await click(`a[href="${EDITOR_PATH}"]`);
       await waitForSelector(SUBJECT);
+      await waitForSelector(PREVIEW);
       await writeSubject(NEW_SUBJECT);
       await waitForText("Not saved yet");
+      await expect
+        .poll(() => evalJs(`document.querySelector('${PREVIEW}').srcdoc`), { timeout: 15_000 })
+        .toContain(NEW_SUBJECT);
 
       await evalJs("history.back()");
       await waitForText("Leave without saving?");
