@@ -44,6 +44,8 @@ export function useOptionList({ options, isFirstActive, onPick }: OptionListOpti
   };
 }
 
+const keepInView = (option: HTMLElement | null) => option?.scrollIntoView({ block: "nearest" });
+
 type OptionListProps = ReturnType<typeof useOptionList>["list"] & { label: string };
 
 export function OptionList({ id, label, options, activeIndex, onPoint, onPick }: OptionListProps) {
@@ -53,6 +55,7 @@ export function OptionList({ id, label, options, activeIndex, onPoint, onPick }:
         <button
           key={option.code}
           id={`${id}-${index}`}
+          ref={index === activeIndex ? keepInView : undefined}
           type="button"
           role="option"
           tabIndex={-1}

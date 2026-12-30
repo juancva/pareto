@@ -16,6 +16,7 @@ const isAppPage = (href: string) => href.startsWith(`${APP_URL}/`);
 
 export function linkAsSaved(written: string): string {
   const link = written.trim();
+  if (/^www\./i.test(link)) return `https://${link}`;
   return /^\/(?!\/)/.test(link) ? `${APP_URL}${link}` : link;
 }
 

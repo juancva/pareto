@@ -12,6 +12,7 @@ import {
   VersionList,
 } from "@/components/admin/emails/version-list";
 import { VersionPreview } from "@/components/admin/emails/version-preview";
+import { ConnectionNotice } from "@/components/connection-notice";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { LoadedContent } from "@/components/loaded-content";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { toast } from "@/components/ui/sonner";
 import { LocalDateTime } from "@/components/viewer-time";
 import {
   type EmailInUse,
@@ -32,7 +34,7 @@ import {
   type EmailText,
   ORIGINAL_VERSION,
 } from "@/lib/emails/email-templates";
-import type { EmailForm } from "@/lib/hooks/use-email-form";
+import { type EmailForm, SAVED_TOAST } from "@/lib/hooks/use-email-form";
 
 interface EmailHistoryProps {
   email: EmailInUse;
@@ -59,7 +61,9 @@ export function EmailHistory({ email, form, onRestore }: EmailHistoryProps) {
         open={isOpen && !unconfirmed}
         onOpenChange={(open) => {
           setIsOpen(open);
-          if (open) choice.startOver();
+          if (!open) return;
+          choice.startOver();
+          toast.dismiss(SAVED_TOAST);
         }}
       >
         <DialogTrigger asChild>
@@ -142,6 +146,7 @@ function HistoryHeader({ name, choice, children }: HistoryHeaderProps) {
           )}
         </DialogDescription>
       </div>
+      <ConnectionNotice />
       <div className="flex max-sm:hidden">{children}</div>
       <DialogClose asChild>
         <Button variant="ghost" size="icon-sm" aria-label="Close">

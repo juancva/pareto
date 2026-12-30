@@ -34,7 +34,7 @@ export function EmailFields({ emailKey, form, target, picker }: EmailFieldsProps
         error={nameProblem(written.name) ?? undefined}
         onChange={({ target }) => change({ name: target.value })}
       />
-      <div className="grid gap-2">
+      <div className="grid grid-cols-1 gap-2">
         <Label asChild>
           <span>Subject</span>
         </Label>

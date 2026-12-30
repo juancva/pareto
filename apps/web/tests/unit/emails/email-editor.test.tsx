@@ -234,6 +234,16 @@ describe("the editor of an email", () => {
     await waitFor(() => expect(callsTo("save").at(-1)?.version).toBe(1));
   });
 
+  it("says that a newer version exists while there are unsaved changes", async () => {
+    await openEditor();
+    type("Subject", "Mine");
+    expect(screen.getByText("Not saved yet")).toBeVisible();
+    versions = [storedVersion(1, "Theirs")];
+    await act(() => queryClient.invalidateQueries());
+    expect(await screen.findByText("Another admin saved a newer version")).toBeVisible();
+    expect(subject()).toHaveTextContent("Mine");
+  });
+
   it("keeps what is typed while a save is on its way, also the text it had before", async () => {
     await openEditor();
     const original = subject().textContent!;
@@ -419,6 +429,18 @@ describe("the variables of an email", () => {
     },
   );
 
+  it.each([
+    ["Backspace", 15],
+    ["Delete", 3],
+  ])("is deleted whole with %s beside it", async (key, caret) => {
+    await openEditor();
+    type("Subject", "To {{app_name}} now");
+    const { view, commands } = editorOf("Subject");
+    act(() => void commands.setTextSelection(caret));
+    press(view.dom, key);
+    expect(view.state.doc.textContent).toBe("To  now");
+  });
+
   it("finds a variable by its readable name while it is typed, and closes with Escape", async () => {
     await openEditor();
     const { view } = editorOf("Subject");
@@ -451,6 +473,17 @@ describe("the variables of an email", () => {
     fireEvent.click(await screen.findByRole("option", { name: /App name/ }));
     expect(subject()).toHaveTextContent("{{app_name}}");
     await waitFor(() => expect(subject()).toHaveFocus());
+  });
+
+  it("puts a picked variable in place of the braces already written", async () => {
+    await openEditor();
+    act(() => subject().focus());
+    type("Subject", "Hi {app");
+    act(() => void editorOf("Subject").commands.setTextSelection(7));
+    const search = await openVariables("Subject");
+    fireEvent.change(search, { target: { value: "app name" } });
+    press(search, "Enter");
+    expect(subject()).toHaveTextContent(/^Hi \{\{app_name\}\}$/);
   });
 
   const blocksAsText = (editor: Editor) =>

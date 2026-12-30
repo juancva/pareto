@@ -1,4 +1,4 @@
-import { useState, type ComponentType, type FormEvent } from "react";
+import { useState, type ComponentProps, type ComponentType, type FormEvent } from "react";
 import type { Editor } from "@tiptap/react";
 import { Link2 } from "lucide-react";
 
@@ -45,6 +45,16 @@ const SAVED_LINK_FIELD: LinkField = {
   problemOf: () => null,
   defaultText: (address) => address,
 };
+
+export function LinkPopoverContent(props: ComponentProps<typeof PopoverContent>) {
+  return (
+    <PopoverContent
+      collisionPadding={8}
+      className="max-h-(--radix-popover-content-available-height) w-80 max-w-[calc(100vw-2rem)] overflow-y-auto"
+      {...props}
+    />
+  );
+}
 
 interface LinkFormProps {
   links: LinkField;
@@ -136,7 +146,7 @@ export function LinkPopover({ editor, links = SAVED_LINK_FIELD }: LinkPopoverPro
           <Link2 className="size-5" aria-hidden />
         </ToolbarButton>
       </PopoverTrigger>
-      <PopoverContent
+      <LinkPopoverContent
         align="end"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
@@ -150,7 +160,7 @@ export function LinkPopover({ editor, links = SAVED_LINK_FIELD }: LinkPopoverPro
           onSave={handleSave}
           onRemove={isLink ? handleRemove : undefined}
         />
-      </PopoverContent>
+      </LinkPopoverContent>
     </Popover>
   );
 }

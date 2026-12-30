@@ -75,7 +75,7 @@ export function EmailLinkAddress({
         </p>
       )}
       {hasPages && (
-        <div className="rounded-md border">
+        <div className="max-h-48 overflow-y-auto rounded-md border">
           <OptionList {...list} label="Pages of the app" />
         </div>
       )}

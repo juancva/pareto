@@ -80,7 +80,7 @@ export function RichTextFrame({ editor, links, children }: RichTextFrameProps) {
       <RichTextToolbar editor={editor} links={links}>
         {children}
       </RichTextToolbar>
-      <EditorContent editor={editor} className="minimal-tiptap-editor" />
+      <EditorContent editor={editor} className="minimal-tiptap-editor max-md:text-base" />
     </div>
   );
 }

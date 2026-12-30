@@ -3,12 +3,18 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { QueryClient } from "@tanstack/react-query";
 import { AppError } from "@repo/db/errors";
 
-const { callFunction, rpc } = vi.hoisted(() => ({ callFunction: vi.fn(), rpc: vi.fn() }));
+const { callFunction, rpc, toast, useOffline } = vi.hoisted(() => ({
+  callFunction: vi.fn(),
+  rpc: vi.fn(),
+  toast: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() },
+  useOffline: vi.fn(() => false),
+}));
+vi.mock("next/offline", () => ({ useOffline }));
 vi.mock("@repo/db/call-function", () => ({ callFunction }));
 vi.mock("@repo/db", async (original) => ({ ...(await original()), createClient: () => ({ rpc }) }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
-vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/components/ui/sonner", () => ({ toast }));
 
 import { brand } from "@/lib/brand";
 import { openEmailEditor, type } from "@/tests/utils/email-editor";
@@ -153,6 +159,27 @@ describe("the history of an email", () => {
       expect.stringMatching(/Dec 11, 2026.*Deleted user$/),
       "OriginalAlways today's text in code",
     ]);
+  });
+
+  it("closes the toast of the last save, which would cover its header", async () => {
+    await openEditor();
+    type("Subject", "Saved just now");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    const [, { id }] = toast.success.mock.calls[0]!;
+    fireEvent.click(historyButton());
+    await dialog();
+    expect(toast.dismiss).toHaveBeenCalledWith(id);
+  });
+
+  it("says that the connection is lost, because it covers the page header", async () => {
+    await openHistory();
+    expect(await dialog()).not.toHaveTextContent("Connection lost");
+    useOffline.mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(historyButton());
+    expect(await dialog()).toHaveTextContent("Connection lost");
+    useOffline.mockReturnValue(false);
   });
 
   it("marks one version in use: the newest, or the original when nothing was saved", async () => {
