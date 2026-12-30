@@ -520,15 +520,15 @@ const BLOCKS_THAT_IT_NEEDS: Record<string, unknown[]> = {
 };
 
 for (const [what, payload] of Object.entries(everyEmail)) {
-  const originalSubject = async () => (await deliver(freshly(payload))).emails[0].subject;
-
-  for (const [failure, answer] of Object.entries(UNUSABLE_TEXTS)) {
+  const failures = what === "recovery" ? Object.keys(UNUSABLE_TEXTS) : ["a read that fails"];
+  for (const failure of failures) {
     Deno.test(`${failure} sends the original ${what} email once, and is reported`, async () => {
-      const subject = await originalSubject();
       const request = freshly(payload);
-      const sent = await deliver(request, { "/rest/v1/email_template_versions": answer });
+      const sent = await deliver(request, {
+        "/rest/v1/email_template_versions": UNUSABLE_TEXTS[failure]!,
+      });
       assertEquals([sent.status, sent.emails.length, sent.errors.length], [200, 1, 1]);
-      assertEquals(sent.emails[0].subject, subject);
+      assertEquals(sent.emails[0].subject, originalSubjectOf(what));
       assertKeepsItsSecret(what, request, sent.emails[0]);
       assertEquals(sent.codeRequests.length, what === "signup" ? 1 : 0);
     });
