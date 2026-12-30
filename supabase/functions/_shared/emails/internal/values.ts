@@ -6,6 +6,7 @@ import {
 } from "../catalog.ts";
 import { brand } from "../../brand.ts";
 import { withoutLinks } from "../../without-links.ts";
+import { fillVariables } from "./variables.ts";
 
 export type EmailFilling = Partial<Record<WrittenByPeople | "secret", string>>;
 
@@ -20,6 +21,9 @@ export function valuesOfSubject(
     expires_in,
   };
 }
+
+export const fillSubject = (subject: string, template: EmailTemplate, appUrl: string) =>
+  fillVariables(subject, valuesOfSubject(template, appUrl)).replace(/\p{Cc}+/gu, " ");
 
 export function valuesOfText(
   template: EmailTemplate,

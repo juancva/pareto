@@ -8,7 +8,7 @@ import { CLASSES, styles } from "../../email-styles.ts";
 import type { EmailContent, EmailTemplate } from "../catalog.ts";
 import type { EmailBlock, EmailInline, EmailMark } from "./document.ts";
 import { fillLink } from "./links.ts";
-import { type EmailFilling, valuesOfSubject, valuesOfText } from "./values.ts";
+import { type EmailFilling, fillSubject, valuesOfSubject, valuesOfText } from "./values.ts";
 import { fillVariables } from "./variables.ts";
 
 export interface RenderedEmail {
@@ -143,7 +143,7 @@ export async function renderEmail(
     </EmailLayout>
   );
   return {
-    subject: fillVariables(content.subject, ofSubject).replace(/\p{Cc}+/gu, " "),
+    subject: fillSubject(content.subject, template, siteUrl),
     html: await render(email),
     text: await render(email, {
       plainText: true,

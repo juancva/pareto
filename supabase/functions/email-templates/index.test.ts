@@ -390,6 +390,10 @@ Deno.test("a control character that a value brings to the subject becomes a spac
   await withAppName("Two\r\nlines", async () => {
     const email = await send({ ...written(BUTTON), subject: "{{app_name}}" }, "https://x");
     assertEquals(email.subject, "Two lines");
+
+    const longest = { ...written(BUTTON), subject: `{{app_name}}${"x".repeat(51)}` };
+    assertEquals((await send(longest, "https://x")).subject.length, 60);
+    assertEquals((await save(longest)).status, 200, "the limit counts the subject as it is sent");
   });
 });
 
