@@ -8,6 +8,8 @@ vi.mock("@repo/db", async (original) => ({ ...(await original()), createClient: 
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
 
+import { AppError } from "@repo/db/errors";
+import { ConnectionProvider } from "@/components/connection-notice";
 import { EmailEditor } from "@/components/admin/emails/email-editor";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { EmailKey } from "@/lib/emails/email-templates";
@@ -35,7 +37,9 @@ async function openEditor() {
   const page = (key: EmailKey) => (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <EmailEditor emailKey={key} />
+        <ConnectionProvider>
+          <EmailEditor emailKey={key} />
+        </ConnectionProvider>
       </TooltipProvider>
     </QueryClientProvider>
   );
@@ -76,6 +80,22 @@ describe("the frame of the preview", () => {
     await act(async () => end(older));
     expect(frame.contentDocument?.body.textContent).toBe("Newer");
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("catches up by itself after a lost connection, which only the header mentions", async () => {
+    await openEditor();
+    const frame = await screen.findByTitle<HTMLIFrameElement>("Preview of the email");
+    fireEvent.load(frame);
+    callFunction.mockRejectedValueOnce(new AppError("network"));
+    type("Subject", "Mine");
+    const header = screen.getByRole("banner", { name: "Page header" });
+    expect(await within(header).findByText(/Connection lost/)).toBeVisible();
+    expect(screen.queryByText(/Network error/)).toBeNull();
+    html = "<p>Mine</p>";
+    await waitFor(() => expect(frame.contentDocument?.body.textContent).toBe("Mine"), {
+      timeout: 4_500,
+    });
+    expect(screen.queryByText(/Connection lost/)).toBeNull();
   });
 
   it("starts the preview of another email in a frame of its own, with no wait for its images", async () => {

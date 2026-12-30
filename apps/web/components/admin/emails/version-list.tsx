@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { useEmailHistory } from "@repo/hooks";
 import { cn } from "@repo/utils";
 import { LoadedContent } from "@/components/loaded-content";
@@ -13,15 +14,23 @@ import { authorOf, type EmailInUse, ORIGINAL_VERSION } from "@/lib/emails/email-
 
 export function useVersionChoice(email: EmailInUse) {
   const pages = useCursorPages(email.key);
-  const [version, pick] = useState(email.version);
+  const newest = { version: email.version, savedAt: email.lastEdit?.at ?? null };
+  const [picked, setPicked] = useState(newest);
+  const [isOpen, setIsOpen] = useState(false);
 
   return {
     pages,
-    version,
-    pick,
+    ...picked,
+    isOpen,
+    pick: (version: number, savedAt: string | null) => {
+      setPicked({ version, savedAt });
+      setIsOpen(true);
+    },
+    backToList: () => setIsOpen(false),
     startOver: () => {
       pages.goToFirst();
-      pick(email.version);
+      setPicked(newest);
+      setIsOpen(false);
     },
   };
 }
@@ -33,28 +42,33 @@ interface VersionListProps {
   choice: VersionChoice;
 }
 
-export function VersionList({ email, choice: { pages, version, pick } }: VersionListProps) {
+export function VersionList({ email, choice: { pages, version, isOpen, pick } }: VersionListProps) {
   const query = useEmailHistory(email.key, pages.cursor);
   const { data, isPlaceholderData } = query;
-  const rowOf = (listed: number) => ({
+  const rowOf = (listed: number, savedAt: string | null) => ({
     isInUse: listed === email.versionInUse,
     isPicked: listed === version,
-    onPick: () => pick(listed),
+    onPick: () => pick(listed, savedAt),
   });
 
   return (
-    <div className="relative shrink-0 lg:col-start-2 lg:border-l">
+    <div
+      className={cn(
+        "relative min-h-0 max-sm:flex-1 sm:col-start-2 sm:border-l",
+        isOpen && "max-sm:hidden",
+      )}
+    >
       <div
         role="group"
         aria-label="Versions"
-        className="flex flex-col gap-0.5 overflow-y-auto p-2 max-lg:max-h-44 lg:absolute lg:inset-0"
+        className="absolute inset-0 flex flex-col gap-0.5 overflow-y-auto p-2"
       >
         <LoadedContent name="the versions" query={query}>
           {!data && <Skeleton className="h-12 shrink-0" />}
           {data?.data.map((saved) => (
             <VersionRow
               key={saved.version}
-              {...rowOf(saved.version)}
+              {...rowOf(saved.version, saved.publishedAt)}
               title={<LocalDateTime iso={saved.publishedAt} />}
             >
               {authorOf(saved)}
@@ -62,7 +76,7 @@ export function VersionList({ email, choice: { pages, version, pick } }: Version
             </VersionRow>
           ))}
           {data && (
-            <VersionRow {...rowOf(ORIGINAL_VERSION)} title="Original">
+            <VersionRow {...rowOf(ORIGINAL_VERSION, null)} title="Original">
               Always today&apos;s text in code
             </VersionRow>
           )}
@@ -107,17 +121,25 @@ function VersionRow({ title, isInUse, isPicked, onPick, children }: VersionRowPr
       aria-pressed={isPicked}
       onClick={onPick}
       className={cn(
-        "hover:bg-muted focus-visible:ring-ring grid min-h-12 shrink-0 rounded-md px-3 py-1.5 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset",
-        isPicked && "bg-muted",
+        "hover:bg-muted focus-visible:ring-ring flex min-h-12 shrink-0 items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset max-sm:min-h-15",
+        isPicked && "sm:bg-muted",
       )}
     >
-      <span className="flex items-center justify-between gap-2 font-medium">
-        {title}
-        {isInUse && <Badge variant="outline">In use</Badge>}
+      <span className="grid min-w-0 flex-1">
+        <span className="flex flex-wrap items-center justify-between gap-x-2 font-medium">
+          {title}
+          {isInUse && <Badge variant="outline">In use</Badge>}
+        </span>
+        <span
+          className={cn(
+            "text-muted-foreground text-xs wrap-anywhere",
+            isPicked && "sm:text-foreground",
+          )}
+        >
+          {children}
+        </span>
       </span>
-      <span className={cn("text-xs wrap-anywhere", !isPicked && "text-muted-foreground")}>
-        {children}
-      </span>
+      <ChevronRight aria-hidden className="text-muted-foreground size-4 shrink-0 sm:hidden" />
     </button>
   );
 }

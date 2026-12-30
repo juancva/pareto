@@ -11,6 +11,7 @@ import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import {
   blocksOf,
   openEmailEditor,
+  openVariables,
   pasteInto,
   press,
   saveButton,
@@ -173,11 +174,14 @@ describe("the button that an admin adds", () => {
     ["it moves, which draws its text again", () => moveButton("Move down")],
   ])("leaves the variables to the text once %s", async (_what, act_) => {
     const editor = await openEmailEditor("welcome");
-    act(() => screen.getByRole("textbox", { name: "Text of the button" }).focus());
-    await screen.findByText("It goes into: Text of the button.");
+    const label = screen.getByRole("textbox", { name: "Text of the button" });
+    act(() => label.focus());
     act_();
-    expect(await screen.findByText("It goes into: Text.")).toBeVisible();
-    const search = screen.getByRole("combobox", { name: "Search variables" });
+    await waitFor(() => {
+      expect(label).not.toHaveFocus();
+      expect(editor.view.dom).toContainElement(document.activeElement as HTMLElement);
+    });
+    const search = await openVariables("Text");
     fireEvent.change(search, { target: { value: "address" } });
     press(search, "Enter");
     expect(editor.getText()).toContain("{{app_url}}");

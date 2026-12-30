@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { PanelLeft } from "lucide-react";
 import { cn } from "@repo/utils";
 
@@ -81,18 +81,16 @@ export function EmailSheet({ isPaused, ...emails }: EmailSheetProps) {
 
 interface EmailSidebarProps extends Omit<EmailNavProps, "onPick"> {
   id: string;
-  children: ReactNode;
 }
 
-export function EmailSidebar({ id, emails, openKey, children }: EmailSidebarProps) {
+export function EmailSidebar({ id, ...emails }: EmailSidebarProps) {
   return (
     <aside
       id={id}
-      aria-label="Variables and emails"
+      aria-label="Emails"
       className="hidden w-60 shrink-0 flex-col overflow-y-auto border-r xl:flex"
     >
-      <div className="border-b px-3 py-6">{children}</div>
-      <EmailNav emails={emails} openKey={openKey} />
+      <EmailNav {...emails} />
     </aside>
   );
 }

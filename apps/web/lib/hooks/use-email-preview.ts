@@ -12,7 +12,7 @@ const PAUSE_IN_TYPING_MS = 400;
 
 interface Preview {
   html: string | null;
-  problem: { message: string; retry?: () => void } | null;
+  problem: { message: string; error?: unknown; retry?: () => void } | null;
 }
 
 const previewSchema = z.object({
@@ -50,7 +50,10 @@ export function useEmailPreview(key: EmailKey, content: EmailText | null) {
           if (request.signal.aborted) return;
           reportFailure("email.preview", error, { key });
           const retry = () => setAttempt((count) => count + 1);
-          setPreview((shown) => ({ ...shown, problem: { message: errorText(error), retry } }));
+          setPreview((shown) => ({
+            ...shown,
+            problem: { message: errorText(error), error, retry },
+          }));
         }
       },
       isTyping ? PAUSE_IN_TYPING_MS : 0,

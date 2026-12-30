@@ -11,8 +11,9 @@ import { EmailPreview } from "@/components/admin/emails/email-preview";
 import { EmailSheet, EmailSidebar } from "@/components/admin/emails/email-sidebar";
 import { LastEdit } from "@/components/admin/emails/last-edit";
 import { NotInUseBadge } from "@/components/admin/emails/not-in-use-badge";
-import { VariableButton, VariableSearch } from "@/components/admin/emails/variable-picker";
+import { VariableButton } from "@/components/admin/emails/variable-picker";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { ConnectionNotice } from "@/components/connection-notice";
 import { ConflictDialog } from "@/components/conflict-dialog";
 import { FormAlert } from "@/components/form-alert";
 import { LoadedContent } from "@/components/loaded-content";
@@ -139,7 +140,7 @@ function SidebarButton({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => 
       variant="ghost"
       size="icon"
       className="hidden xl:inline-flex"
-      aria-label="Variables and emails"
+      aria-label="List of emails"
       aria-expanded={isOpen}
       aria-controls={isOpen ? SIDEBAR_ID : undefined}
       onClick={onToggle}
@@ -155,11 +156,6 @@ function EmailForm({ email, emails }: { email: EmailInUse; emails: readonly Emai
   const isPhone = useIsMobile();
   const [hasSidebar, setHasSidebar] = useState(true);
   const [isAskingToLeave, setIsAskingToLeave] = useState(false);
-  const picker = {
-    variables: variablesOf(email.key, target.field),
-    into: FIELD_LABELS[target.field],
-    onPick: target.insert,
-  };
   const panel = isPhone
     ? {}
     : { role: undefined, tabIndex: undefined, "aria-labelledby": undefined };
@@ -170,6 +166,7 @@ function EmailForm({ email, emails }: { email: EmailInUse; emails: readonly Emai
         <EmailSheet emails={emails} openKey={email.key} isPaused={isAskingToLeave} />
         <SidebarButton isOpen={hasSidebar} onToggle={() => setHasSidebar(!hasSidebar)} />
         <EmailTitle email={email} form={form} />
+        <ConnectionNotice className="max-md:order-last max-md:w-full" />
         <div className="flex items-center gap-2 max-md:w-full max-md:justify-between">
           <TabsList className="md:hidden">
             <TabsTrigger value="edit">Edit</TabsTrigger>
@@ -184,11 +181,7 @@ function EmailForm({ email, emails }: { email: EmailInUse; emails: readonly Emai
         </div>
       </EditorHeader>
       <div className="flex min-h-0 flex-1">
-        {hasSidebar && (
-          <EmailSidebar id={SIDEBAR_ID} emails={emails} openKey={email.key}>
-            <VariableSearch {...picker} />
-          </EmailSidebar>
-        )}
+        {hasSidebar && <EmailSidebar id={SIDEBAR_ID} emails={emails} openKey={email.key} />}
         <div className="grid min-w-0 flex-1 content-start xl:grid-cols-[minmax(0,1fr)_minmax(37.5625rem,1fr)] xl:content-stretch">
           <TabsContent
             {...panel}
@@ -205,9 +198,11 @@ function EmailForm({ email, emails }: { email: EmailInUse; emails: readonly Emai
               form={form}
               target={target}
               picker={
-                <div className={hasSidebar ? "xl:hidden" : undefined}>
-                  <VariableButton {...picker} />
-                </div>
+                <VariableButton
+                  variables={variablesOf(email.key, target.field)}
+                  into={FIELD_LABELS[target.field]}
+                  onPick={target.insert}
+                />
               }
             />
           </TabsContent>

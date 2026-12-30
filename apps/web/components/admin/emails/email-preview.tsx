@@ -1,6 +1,7 @@
 "use client";
 
 import { DeviceSwitch, EmailFrame, useDevice } from "@/components/admin/emails/email-frame";
+import { useConnectionRetry } from "@/components/connection-notice";
 import { Button } from "@/components/ui/button";
 import type { EmailContent, EmailKey } from "@/lib/emails/email-templates";
 import { useEmailPreview } from "@/lib/hooks/use-email-preview";
@@ -13,7 +14,9 @@ interface EmailPreviewProps {
 export function EmailPreview({ emailKey, content }: EmailPreviewProps) {
   const { html, problem } = useEmailPreview(emailKey, content);
   const [device, setDevice] = useDevice();
-  const notice = content ? problem?.message : "Fix the errors to update the preview.";
+  const isInHeader = useConnectionRetry(content && html && problem?.error, problem?.retry);
+  const shown = isInHeader ? null : problem;
+  const notice = content ? shown?.message : "Fix the errors to update the preview.";
 
   return (
     <section
@@ -34,8 +37,8 @@ export function EmailPreview({ emailKey, content }: EmailPreviewProps) {
         className="text-muted-foreground flex items-center gap-2 px-4 py-3 text-sm empty:hidden md:px-6"
       >
         {notice}
-        {content && problem?.retry && (
-          <Button variant="outline" size="sm" onClick={problem.retry}>
+        {content && shown?.retry && (
+          <Button variant="outline" size="sm" onClick={shown.retry}>
             Try again
           </Button>
         )}

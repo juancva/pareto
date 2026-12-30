@@ -266,6 +266,25 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
       await click("[role=tab][id$=preview]");
       const heightOnScreen = () => inPreview("getBoundingClientRect().height").then(Number);
       await expect.poll(heightOnScreen, { timeout: 15_000 }).toBeGreaterThan(300);
+
+      const isWholeOnScreen = (what: string) => () =>
+        evalJs(`(() => {
+          const target = ${what};
+          const { x, y, height, right, bottom } = target.getBoundingClientRect();
+          return height > 0 && x >= 0 && y >= 0 && right <= innerWidth && bottom <= innerHeight;
+        })()`);
+      await clickButton("History");
+      await waitForSelector(ORIGINAL_ROW);
+      const firstRow = `document.querySelector('[aria-label="Versions"] > button')`;
+      await expect.poll(isWholeOnScreen(firstRow)).toBe("true");
+      await evalJs(`document.querySelector('${ORIGINAL_ROW}').scrollIntoView()`);
+      await click(ORIGINAL_ROW);
+      const restore = `[...document.querySelectorAll("[role=dialog] button")].find((b) => b.textContent === "Restore this version")`;
+      const version = `document.querySelector('[aria-label="Preview of the version"]')`;
+      await expect.poll(isWholeOnScreen(restore)).toBe("true");
+      await expect.poll(isWholeOnScreen(version)).toBe("true");
+      await click('[aria-label="Back to the versions"]');
+      await expect.poll(isWholeOnScreen(firstRow)).toBe("true");
     },
     TIMEOUT_MS,
   );

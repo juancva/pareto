@@ -66,7 +66,7 @@ Rich text uses `RichTextEditor` (`apps/web/components/rich-text-editor.tsx`), wh
 
 A form whose text takes effort to write renders `UnsavedChangesGuard` (`apps/web/components/unsaved-changes-guard.tsx`), which asks before a link, the back button or a reload loses it. Render it where the text lives, and name in `keepsChangesAt` the pages that keep it, as `legal-drafts-provider.tsx` does, or it asks when nothing is lost.
 
-**Where an error goes**, first that fits: the field it is about; an Alert inside the form or dialog, which stays open; a toast, when the action has no form; `LoadedContent` around the content of a query. It shows `ErrorState` when the first load fails; when a refresh fails it keeps the content and adds a notice with "Try again". Keep dialogs and filters outside it. The text always comes from `errorText()` ([observability-logging.md](observability-logging.md), section 4).
+**Where an error goes**, first that fits: the field it is about; an Alert inside the form or dialog, which stays open; a toast, when the action has no form; `LoadedContent` around the content of a query. It shows `ErrorState` when the first load fails; when a refresh fails it keeps the content and adds a notice with "Try again". Inside `AppFrame` a lost connection is said once, in the page header (`ConnectionNotice`), and the reads try again by themselves. Keep dialogs and filters outside it. The text always comes from `errorText()` ([observability-logging.md](observability-logging.md), section 4).
 
 ## 9. Tables
 

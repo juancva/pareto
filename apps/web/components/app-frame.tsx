@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 
 import { AppSidebar } from "@/components/app-sidebar";
+import { ConnectionProvider } from "@/components/connection-notice";
 import { SiteHeader } from "@/components/site-header";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { fillsTheScreen } from "@/lib/routes";
@@ -19,9 +20,11 @@ export function AppFrame({ isSidebarOpen, children }: AppFrameProps) {
 
   if (fillsTheScreen(pathname)) {
     return (
-      <main id="main-content" className="h-svh overflow-y-auto">
-        {children}
-      </main>
+      <ConnectionProvider>
+        <main id="main-content" className="h-svh overflow-y-auto">
+          {children}
+        </main>
+      </ConnectionProvider>
     );
   }
 
@@ -33,10 +36,12 @@ export function AppFrame({ isSidebarOpen, children }: AppFrameProps) {
     >
       <AppSidebar />
       <SidebarInset className="overflow-hidden">
-        <SiteHeader />
-        <main id="main-content" className="min-w-0 flex-1 overflow-y-auto">
-          {children}
-        </main>
+        <ConnectionProvider>
+          <SiteHeader />
+          <main id="main-content" className="min-w-0 flex-1 overflow-y-auto">
+            {children}
+          </main>
+        </ConnectionProvider>
       </SidebarInset>
     </SidebarProvider>
   );

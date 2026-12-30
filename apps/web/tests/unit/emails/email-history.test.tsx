@@ -250,6 +250,18 @@ describe("the history of an email", () => {
     expect(screen.queryByText("This version is in use.")).toBeNull();
   });
 
+  it("opens one version at a time on a phone, and Back returns to its row", async () => {
+    await openHistory();
+    expect(screen.queryByRole("button", { name: "Back to the versions" })).toBeNull();
+    await pick(/Dec 11/);
+    expect(await dialog()).toHaveAccessibleDescription(/Dec 11, 2026/);
+    const back = screen.getByRole("button", { name: "Back to the versions" });
+    expect(back).toHaveFocus();
+    fireEvent.click(back);
+    expect(await row(/Dec 11/)).toHaveFocus();
+    expect(await dialog()).toHaveAccessibleDescription("Our reset email");
+  });
+
   it("gives the focus back to History when it closes", async () => {
     await openHistory();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));

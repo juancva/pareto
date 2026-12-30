@@ -25,6 +25,7 @@ import {
   blocksOf,
   editorOf,
   openEmailEditor,
+  openVariables,
   pasteInto,
   press,
   saveButton,
@@ -437,18 +438,16 @@ describe("the variables of an email", () => {
     expect(screen.queryByRole("listbox")).toBeNull();
   });
 
-  it("puts a variable from the sidebar where the person was writing", async () => {
+  it("puts a picked variable where the person was writing", async () => {
     const editor = await openEditor();
-    const search = screen.getByRole("combobox", { name: "Search variables" });
-    expect(screen.getByText("It goes into: Text.")).toBeVisible();
+    const search = await openVariables("Text");
     fireEvent.change(search, { target: { value: "address" } });
     press(search, "Enter");
     expect(editor.getText()).toMatch(/\{\{app_url\}\}$/);
     await waitFor(() => expect(editor.view.dom).toHaveFocus());
 
     act(() => subject().focus());
-    await screen.findByText("It goes into: Subject.");
-    fireEvent.click(search);
+    await openVariables("Subject");
     fireEvent.click(await screen.findByRole("option", { name: /App name/ }));
     expect(subject()).toHaveTextContent("{{app_name}}");
     await waitFor(() => expect(subject()).toHaveFocus());
@@ -457,9 +456,15 @@ describe("the variables of an email", () => {
   const blocksAsText = (editor: Editor) =>
     editor.state.doc.content.content.map((block) => block.textContent || block.type.name);
 
-  it.each<[string, (editor: Editor) => void]>([
+  it.each<[string, (editor: Editor) => unknown]>([
     ["nobody wrote yet", () => {}],
-    ["the button is selected", (editor) => editor.chain().focus("end").run()],
+    [
+      "the button is selected",
+      (editor) => {
+        act(() => void editor.chain().focus("end").run());
+        return waitFor(() => expect(editor.view.dom).toHaveFocus());
+      },
+    ],
   ])("goes below a button that ends the text, when %s", async (_when, prepare) => {
     versions = [
       {
@@ -470,21 +475,19 @@ describe("the variables of an email", () => {
       },
     ];
     const editor = await openEditor("welcome");
-    act(() => prepare(editor));
-    const search = screen.getByRole("combobox", { name: "Search variables" });
+    await prepare(editor);
     for (const _pick of [1, 2]) {
+      const search = await openVariables("Text");
       fireEvent.change(search, { target: { value: "address" } });
       press(search, "Enter");
+      await waitFor(() => expect(editor.view.dom).toHaveFocus());
     }
     expect(blocksAsText(editor)).toEqual(["emailButton", "{{app_url}}{{app_url}}"]);
   });
 
-  it("opens the variables from a button when the sidebar is closed", async () => {
+  it("says when no variable matches the search", async () => {
     await openEditor();
-    fireEvent.click(screen.getByRole("button", { name: "Variables and emails" }));
-    expect(screen.queryByRole("navigation", { name: "Emails" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Variables" }));
-    const search = await screen.findByRole("combobox", { name: "Search variables" });
+    const search = await openVariables("Text");
     fireEvent.change(search, { target: { value: "nothing" } });
     expect(screen.getByText("No variable like that.")).toBeVisible();
   });
@@ -509,13 +512,12 @@ describe("the code of an email", () => {
 
 describe("the text that people write", () => {
   it("is offered in the text of the email, and not in its subject", async () => {
-    await openEditor("organization_invitation");
-    const search = screen.getByRole("combobox", { name: "Search variables" });
-    fireEvent.click(search);
-    expect(await screen.findByRole("option", { name: /Organization name/ })).toBeVisible();
+    const editor = await openEditor("organization_invitation");
+    await openVariables("Text");
+    fireEvent.click(await screen.findByRole("option", { name: /Organization name/ }));
+    await waitFor(() => expect(editor.view.dom).toHaveFocus());
     act(() => subject().focus());
-    await screen.findByText("It goes into: Subject.");
-    fireEvent.click(search);
+    await openVariables("Subject");
     expect(await screen.findByRole("option", { name: /App name/ })).toBeVisible();
     expect(screen.queryByRole("option", { name: /Organization name/ })).toBeNull();
     type("Subject", "Join {{organization_name}}");
@@ -537,8 +539,7 @@ describe("the text that people write, in a link or a button", () => {
   it("is refused in the button, and not offered there", async () => {
     await openEditor("organization_invitation");
     act(() => screen.getByRole("textbox", { name: "Text of the button" }).focus());
-    await screen.findByText("It goes into: Text of the button.");
-    fireEvent.click(screen.getByRole("combobox", { name: "Search variables" }));
+    await openVariables("Text of the button");
     expect(await screen.findByRole("option", { name: /App name/ })).toBeVisible();
     expect(screen.queryByRole("option", { name: /Organization name/ })).toBeNull();
     type("Text of the button", "Join {{organization_name}}");

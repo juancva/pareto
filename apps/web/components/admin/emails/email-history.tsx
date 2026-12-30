@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { History, X } from "lucide-react";
+import { type MouseEvent, type ReactNode, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { ArrowLeft, History, X } from "lucide-react";
 import { useEmailVersion } from "@repo/hooks";
 import { cn } from "@repo/utils";
 import { type Device, DeviceSwitch, useDevice } from "@/components/admin/emails/email-frame";
@@ -24,6 +25,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { LocalDateTime } from "@/components/viewer-time";
 import {
   type EmailInUse,
   emailTemplate,
@@ -68,24 +70,11 @@ export function EmailHistory({ email, form, onRestore }: EmailHistoryProps) {
         </DialogTrigger>
         <DialogContent
           showCloseButton={false}
-          className="top-1/2 flex max-h-[calc(100dvh-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(62rem,calc(100%-2rem))]"
+          className="top-1/2 flex max-h-dvh flex-col gap-0 overflow-hidden p-0 max-sm:h-dvh max-sm:max-w-none max-sm:rounded-none sm:max-h-[calc(100dvh-2rem)] sm:max-w-[min(62rem,calc(100%-2rem))]"
         >
-          <DialogHeader className="shrink-0 flex-row flex-wrap items-center gap-3 border-b px-4 py-4 sm:px-6 sm:py-5">
-            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-              <DialogTitle>Version history</DialogTitle>
-              <DialogDescription className="text-foreground">
-                {email.written.name}
-              </DialogDescription>
-            </div>
-            <div className="flex max-sm:order-last max-sm:w-full">
-              <DeviceSwitch device={device} onChange={setDevice} />
-            </div>
-            <DialogClose asChild>
-              <Button variant="ghost" size="icon-sm" aria-label="Close">
-                <X />
-              </Button>
-            </DialogClose>
-          </DialogHeader>
+          <HistoryHeader name={email.written.name} choice={choice}>
+            <DeviceSwitch device={device} onChange={setDevice} />
+          </HistoryHeader>
           <VersionChooser
             email={email}
             form={form}
@@ -110,6 +99,56 @@ export function EmailHistory({ email, form, onRestore }: EmailHistoryProps) {
         </ConfirmDialog>
       )}
     </>
+  );
+}
+
+interface HistoryHeaderProps {
+  name: string;
+  choice: VersionChoice;
+  children: ReactNode;
+}
+
+function HistoryHeader({ name, choice, children }: HistoryHeaderProps) {
+  const { isOpen, savedAt, backToList } = choice;
+
+  function goBack({ currentTarget }: MouseEvent) {
+    const dialog = currentTarget.closest("[role=dialog]");
+    flushSync(backToList);
+    dialog?.querySelector<HTMLElement>("[aria-label=Versions] [aria-pressed=true]")?.focus();
+  }
+
+  return (
+    <DialogHeader className="shrink-0 flex-row items-center gap-3 border-b px-4 py-4 sm:px-6 sm:py-5">
+      {isOpen && (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          autoFocus
+          className="sm:hidden"
+          aria-label="Back to the versions"
+          onClick={goBack}
+        >
+          <ArrowLeft />
+        </Button>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <DialogTitle>Version history</DialogTitle>
+        <DialogDescription className="text-foreground">
+          <span className={cn(isOpen && "max-sm:hidden")}>{name}</span>
+          {isOpen && (
+            <span className="sm:hidden">
+              {savedAt ? <LocalDateTime iso={savedAt} /> : "Original"}
+            </span>
+          )}
+        </DialogDescription>
+      </div>
+      <div className="flex max-sm:hidden">{children}</div>
+      <DialogClose asChild>
+        <Button variant="ghost" size="icon-sm" aria-label="Close">
+          <X />
+        </Button>
+      </DialogClose>
+    </DialogHeader>
   );
 }
 
@@ -138,7 +177,7 @@ function VersionChooser({ email, form, device, choice, onRestore }: VersionChoos
 
   return (
     <>
-      <div className="flex min-h-0 shrink basis-170 flex-col max-lg:overflow-y-auto lg:grid lg:grid-cols-[1fr_18rem] lg:grid-rows-[minmax(0,1fr)]">
+      <div className="flex min-h-0 flex-col max-sm:flex-1 sm:grid sm:shrink sm:basis-170 sm:grid-cols-[minmax(0,1fr)_13rem] sm:grid-rows-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_18rem]">
         <VersionList email={email} choice={choice} />
         <div
           key={version}
@@ -146,7 +185,8 @@ function VersionChooser({ email, form, device, choice, onRestore }: VersionChoos
           aria-label="Preview of the version"
           tabIndex={0}
           className={cn(
-            "focus-visible:ring-ring flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-inset max-lg:min-h-60 max-lg:border-t lg:col-start-1 lg:row-start-1",
+            "focus-visible:ring-ring flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-inset sm:col-start-1 sm:row-start-1",
+            !choice.isOpen && "max-sm:hidden",
             query.isError && !text && "p-4 sm:px-6",
           )}
         >
@@ -155,13 +195,20 @@ function VersionChooser({ email, form, device, choice, onRestore }: VersionChoos
           </LoadedContent>
         </div>
       </div>
-      <DialogFooter className="shrink-0 items-center border-t px-4 py-3 max-sm:flex-col sm:justify-between sm:px-6">
-        <p className="text-muted-foreground text-sm" aria-live="polite">
+      <DialogFooter
+        className={cn(
+          "shrink-0 items-center border-t px-4 py-3 max-sm:flex-col sm:justify-between sm:px-6",
+          !choice.isOpen && "max-sm:hidden",
+        )}
+      >
+        <p className="text-muted-foreground text-sm max-sm:w-full" aria-live="polite">
           {hint()}
         </p>
         <div className="flex gap-2 max-sm:w-full max-sm:*:flex-1">
           <DialogClose asChild>
-            <Button variant="outline">Cancel</Button>
+            <Button variant="outline" className="max-sm:hidden">
+              Cancel
+            </Button>
           </DialogClose>
           <Button
             disabled={!text || isInEditor || form.isSaving}
