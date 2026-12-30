@@ -307,6 +307,16 @@ Deno.test("a link in the text is underlined, so that it does not look like the t
   assertStringIncludes(link ?? "", "text-decoration:underline");
 });
 
+Deno.test("the button fits its text, and takes the whole width on a phone", async () => {
+  const { data } = await preview(ORIGINAL);
+  const [button] = data.html.match(/<a [^>]*class="email-button"[^>]*>/) ?? [];
+  assertStringIncludes(button ?? "", "display:inline-block");
+  assertStringIncludes(
+    data.html,
+    "@media (max-width: 480px) { .email-button { display: block !important; } }",
+  );
+});
+
 Deno.test("a link that is unsafe once it is filled is a problem of the preview", async () => {
   Deno.env.set("NEXT_PUBLIC_SITE_URL", "https://good.com@evil.com");
   try {

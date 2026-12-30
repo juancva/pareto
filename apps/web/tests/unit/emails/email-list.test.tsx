@@ -13,6 +13,7 @@ vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.
 import { ERROR_TEXT } from "@repo/db/errors";
 import { EmailList } from "@/components/admin/emails/email-list";
 import { toast } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { actionFail, actionOk } from "@/lib/actions/types";
 import { brand } from "@/lib/brand";
 
@@ -79,7 +80,9 @@ function openList(searchParams = "") {
   render(
     <NuqsTestingAdapter searchParams={searchParams}>
       <QueryClientProvider client={queryClient}>
-        <EmailList />
+        <TooltipProvider>
+          <EmailList />
+        </TooltipProvider>
       </QueryClientProvider>
     </NuqsTestingAdapter>,
   );
@@ -92,6 +95,7 @@ const rowOf = async (name: string) => {
 const listedNames = () => screen.queryAllByRole("link").map((link) => link.textContent);
 const searchFor = (value: string) =>
   fireEvent.change(screen.getByRole("textbox", { name: "Search emails" }), { target: { value } });
+const REQUIRED = "This email is required. It cannot be turned off.";
 const welcomeSwitch = () => screen.findByRole("switch", { name: "Send Welcome" });
 
 describe("the list of emails", () => {
@@ -209,7 +213,7 @@ describe("the list of emails", () => {
   });
 });
 
-describe("the Send switch", () => {
+describe("the status switch", () => {
   it("is on and locked in the nine emails that always go out", async () => {
     openList();
     expect(await welcomeSwitch()).toBeEnabled();
@@ -219,9 +223,23 @@ describe("the Send switch", () => {
     expect(locked).toHaveLength(9);
     for (const send of locked) {
       expect(send).toBeChecked();
-      expect(send).toBeDisabled();
-      expect(send).toHaveAccessibleDescription("Always on");
+      expect(send).toHaveAttribute("aria-disabled", "true");
+      expect(send).toHaveAccessibleDescription(REQUIRED);
+      fireEvent.click(send);
+      expect(send).toBeChecked();
     }
+    expect(saveSetting).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the keyboard", (send: HTMLElement) => send.focus()],
+    ["a tap", (send: HTMLElement) => fireEvent.click(send)],
+  ])("says why an email cannot be turned off, with %s", async (_way, reach) => {
+    openList();
+    const send = await screen.findByRole("switch", { name: "Send Reset password" });
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    act(() => reach(send));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(REQUIRED);
   });
 
   it.each([

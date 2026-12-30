@@ -13,7 +13,7 @@ import {
 } from "npm:@react-email/components@1.0.10";
 import React from "npm:react@19.3.1";
 
-import { styles } from "./email-styles.ts";
+import { PHONE_CSS, styles } from "./email-styles.ts";
 import type { EmailBrand } from "./email-brand.ts";
 
 export type EmailLayoutProps = EmailBrand & {
@@ -35,7 +35,7 @@ export function EmailLayout({
 }: EmailLayoutProps) {
   return (
     <Html lang="en">
-      <Head />
+      <Head>{React.createElement("style", null, PHONE_CSS)}</Head>
       <Preview>{preview}</Preview>
       <Body style={styles.body}>
         <Container style={styles.container}>

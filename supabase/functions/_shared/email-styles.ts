@@ -13,12 +13,16 @@ export const FONT_FAMILY =
 
 export const MAX_WIDTH = "600px";
 
+export const BUTTON_CLASS = "email-button";
+
+export const PHONE_CSS = `@media (max-width: 480px) { .${BUTTON_CLASS} { display: block !important; } }`;
+
 export const styles = {
   body: {
     backgroundColor: COLOR_BACKGROUND_PAGE,
     fontFamily: FONT_FAMILY,
     margin: "0",
-    padding: "24px 0",
+    padding: "40px 16px",
   },
 
   container: {
@@ -77,8 +81,8 @@ export const styles = {
     fontWeight: "bold" as const,
     textDecoration: "none",
     textAlign: "center" as const,
-    display: "block",
-    margin: "8px 0 24px",
+    display: "inline-block",
+    margin: "8px 0 16px",
     padding: "12px 24px",
     boxSizing: "border-box" as const,
   },

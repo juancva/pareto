@@ -1,13 +1,15 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 import { useAppSettings } from "@repo/hooks";
 import { SettingToggle } from "@/components/admin/setting-toggle";
 import { Switch } from "@/components/ui/switch";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { type EmailInUse, emailTemplate, type EmailTemplate } from "@/lib/emails/email-templates";
 import { parseBooleanSetting } from "@/lib/settings/flags";
 
 const STATE = "text-muted-foreground text-xs";
+const REQUIRED = "This email is required. It cannot be turned off.";
 
 export function SendSwitch({ email }: { email: EmailInUse }) {
   const { send_setting, name } = emailTemplate(email.key);
@@ -17,20 +19,42 @@ export function SendSwitch({ email }: { email: EmailInUse }) {
       {send_setting ? (
         <OptionalSend settingKey={send_setting} label={label} catalogName={name} />
       ) : (
-        <AlwaysOn label={label} />
+        <RequiredSend label={label} />
       )}
     </div>
   );
 }
 
-function AlwaysOn({ label }: { label: string }) {
+function RequiredSend({ label }: { label: string }) {
   const reasonId = useId();
+  const [isReasonOpen, setIsReasonOpen] = useState(false);
+
   return (
     <>
-      <span id={reasonId} className={STATE}>
-        Always on
+      <span className={STATE}>On</span>
+      <span id={reasonId} hidden>
+        {REQUIRED}
       </span>
-      <Switch checked disabled aria-label={label} aria-describedby={reasonId} />
+      <Tooltip open={isReasonOpen} onOpenChange={setIsReasonOpen}>
+        <TooltipTrigger asChild>
+          <span
+            className="inline-flex"
+            onClick={(event) => {
+              event.preventDefault();
+              setIsReasonOpen(true);
+            }}
+          >
+            <Switch
+              checked
+              aria-disabled
+              aria-label={label}
+              aria-describedby={reasonId}
+              className="cursor-not-allowed opacity-50"
+            />
+          </span>
+        </TooltipTrigger>
+        <TooltipContent align="end">{REQUIRED}</TooltipContent>
+      </Tooltip>
     </>
   );
 }

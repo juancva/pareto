@@ -4,7 +4,7 @@ import "npm:react-dom@19.3.1";
 
 import { emailBrand } from "../../email-brand.ts";
 import { EmailLayout } from "../../email-layout.tsx";
-import { styles } from "../../email-styles.ts";
+import { BUTTON_CLASS, styles } from "../../email-styles.ts";
 import type { EmailContent, EmailTemplate } from "../catalog.ts";
 import type { EmailBlock, EmailInline, EmailMark } from "./document.ts";
 import { fillLink } from "./links.ts";
@@ -79,7 +79,7 @@ function renderBlock(block: EmailBlock, filling: Filling) {
       );
     case "emailButton":
       return (
-        <Button href={filling.button.href} style={styles.button}>
+        <Button href={filling.button.href} className={BUTTON_CLASS} style={styles.button}>
           {filling.fill(filling.button.label)}
         </Button>
       );

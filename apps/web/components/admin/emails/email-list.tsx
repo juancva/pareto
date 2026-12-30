@@ -85,7 +85,7 @@ export function EmailList() {
         />
       </div>
       {EMAIL_SEND_SETTINGS.map((settingKey) => (
-        <LoadedSetting key={settingKey} name="the Send switch" settingKey={settingKey}>
+        <LoadedSetting key={settingKey} name="the status of the emails" settingKey={settingKey}>
           {() => null}
         </LoadedSetting>
       ))}
@@ -118,8 +118,8 @@ function EmailColumns() {
         <TableHead>Email</TableHead>
         <TableHead className={WIDE_ONLY}>Subject</TableHead>
         <TableHead className={WIDE_ONLY}>Category</TableHead>
-        <TableHead className={WIDE_ONLY}>Last edit</TableHead>
-        <TableHead className="text-right">Send</TableHead>
+        <TableHead className={WIDE_ONLY}>Last edited</TableHead>
+        <TableHead className="text-right">Status</TableHead>
       </TableRow>
     </TableHeader>
   );

@@ -58,7 +58,7 @@ export function EmailHistory({ email, form }: EmailHistoryProps) {
             History
           </Button>
         </DialogTrigger>
-        <DialogContent className="top-1/2 flex max-h-[calc(100dvh-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(60rem,calc(100%-2rem))]">
+        <DialogContent className="top-1/2 flex max-h-[calc(100dvh-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(60.5rem,calc(100%-2rem))]">
           <DialogHeader className="shrink-0 border-b px-4 py-4 pr-14 sm:px-6">
             <DialogTitle>Version history</DialogTitle>
             <DialogDescription>{email.written.name}</DialogDescription>
