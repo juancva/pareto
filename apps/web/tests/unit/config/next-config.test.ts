@@ -35,6 +35,24 @@ describe("next.config security headers", () => {
   });
 });
 
+describe("next.config referrer", () => {
+  const referrerPolicy = async (path: string) => {
+    const response = await responseFor({ url: `https://app.example.com${path}`, nextConfig });
+    return response.headers.get("Referrer-Policy");
+  };
+
+  it("never sends the address of an invitation, which holds its code", async () => {
+    expect(await referrerPolicy("/invitation?token=c0de")).toBe("no-referrer");
+  });
+
+  it.each(["/", "/login", "/sign-up", "/portal", "/invitation/other"])(
+    "keeps the usual policy at %s",
+    async (path) => {
+      expect(await referrerPolicy(path)).toBe("strict-origin-when-cross-origin");
+    },
+  );
+});
+
 describe("next.config page caching", () => {
   const cacheControl = async (path: string) => {
     const response = await responseFor({ url: `https://app.example.com${path}`, nextConfig });
