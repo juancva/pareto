@@ -43,7 +43,7 @@ Deno.test("an environment without a site URL shows the name in place of the logo
       React.createElement(EmailLayout, { ...withoutLogo, title: "Title", preview: "Preview" }),
     );
     assertEquals(html.includes("<img"), false);
-    assertStringIncludes(html, withoutLinks(brand.appName));
+    assertStringIncludes(html.slice(0, html.indexOf("<h1")), withoutLinks(brand.appName));
   }
 });
 

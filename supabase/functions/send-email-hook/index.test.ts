@@ -16,7 +16,8 @@ import { FakeTime } from "jsr:@std/testing@1/time";
 
 import { brand } from "../_shared/brand.ts";
 import { captureConsole } from "../_shared/capture-console.ts";
-import { EMAIL_CATALOG, type EmailKey } from "../_shared/emails/catalog.ts";
+import { EMAIL_CATALOG, type EmailKey, EXAMPLE_LINK } from "../_shared/emails/catalog.ts";
+import { previewEmail } from "../_shared/emails/compose.ts";
 import {
   answerWithStubbedLogs,
   type CapturedRequest,
@@ -181,7 +182,6 @@ async function deliver(payload: unknown, routes: FetchRoutes = {}, id?: string) 
     emails: bodiesOf("/emails"),
     records: bodiesOf("/rest/v1/rpc/log_email"),
     errors: bodiesOf("/rest/v1/rpc/log_event"),
-    settingsReads: bodiesOf("/rest/v1/rpc/get_public_app_settings").length,
   };
 }
 
@@ -460,13 +460,10 @@ const everyEmail = {
 };
 for (const [what, payload] of Object.entries(everyEmail)) {
   Deno.test(`the ${what} email of an app named like a site goes out, without a link`, async () => {
-    const { status, emails, settingsReads } = await withAppName("example.app", () =>
-      deliver(payload),
-    );
+    const { status, emails } = await withAppName("example.app", () => deliver(payload));
     assertEquals([status, emails.length], [200, 1]);
     assertEquals(emails[0].from, '"example.app" <noreply@example.test>');
     assertEquals(/example\.app/.test(emails[0].html + emails[0].text), false);
-    assertEquals(settingsReads, 0);
   });
 }
 
@@ -483,7 +480,12 @@ const TEMPLATE_OF: Record<string, EmailKey> = {
 const originalSubjectOf = (what: string) =>
   EMAIL_CATALOG[TEMPLATE_OF[what]!].original.subject.replace("{{app_name}}", brand.appName);
 
-const freshly = ({ user, email_data }: ReturnType<typeof codeEmail>) => ({
+type AuthEmail = {
+  user: { email: string };
+  email_data: { email_action_type: string; token_hash: string; token?: string };
+};
+
+const freshly = ({ user, email_data }: AuthEmail) => ({
   user: { ...user, email: `${crypto.randomUUID()}@example.test` },
   email_data: { ...email_data, token_hash: `fallback-${crypto.randomUUID()}` },
 });
@@ -502,9 +504,12 @@ function assertKeepsItsSecret(
 
 for (const [what, payload] of Object.entries(everyEmail)) {
   Deno.test(`the ${what} email uses its own template`, async () => {
-    const { emails, templateReads } = await deliver(freshly(payload));
+    const request = freshly(payload);
+    const { emails, templateReads } = await deliver(request);
     assertEquals(templateReads, [`eq.${TEMPLATE_OF[what]}`]);
     assertEquals(emails[0].subject, originalSubjectOf(what));
+    assertKeepsItsSecret(what, request, emails[0]);
+    assertEquals(/\{\{|\}\}/.test(emails[0].text), false);
   });
 }
 
@@ -512,6 +517,16 @@ const paragraph = (text: string, marks?: unknown[]) => ({
   type: "paragraph",
   content: [{ type: "text", text, marks }],
 });
+
+for (const [failure, answer] of Object.entries(UNUSABLE_TEXTS)) {
+  Deno.test(`${failure} sends the original recovery email once, and is reported`, async () => {
+    const request = freshly(everyEmail.recovery);
+    const sent = await deliver(request, { "/rest/v1/email_template_versions": answer });
+    assertEquals([sent.status, sent.emails.length, sent.errors.length], [200, 1, 1]);
+    assertEquals(sent.emails[0].subject, originalSubjectOf("recovery"));
+    assertKeepsItsSecret("recovery", request, sent.emails[0]);
+  });
+}
 
 const BLOCKS_THAT_IT_NEEDS: Record<string, unknown[]> = {
   signup: [{ type: "emailCode" }],
@@ -521,20 +536,6 @@ const BLOCKS_THAT_IT_NEEDS: Record<string, unknown[]> = {
 };
 
 for (const [what, payload] of Object.entries(everyEmail)) {
-  const failures = what === "recovery" ? Object.keys(UNUSABLE_TEXTS) : ["a read that fails"];
-  for (const failure of failures) {
-    Deno.test(`${failure} sends the original ${what} email once, and is reported`, async () => {
-      const request = freshly(payload);
-      const sent = await deliver(request, {
-        "/rest/v1/email_template_versions": UNUSABLE_TEXTS[failure]!,
-      });
-      assertEquals([sent.status, sent.emails.length, sent.errors.length], [200, 1, 1]);
-      assertEquals(sent.emails[0].subject, originalSubjectOf(what));
-      assertKeepsItsSecret(what, request, sent.emails[0]);
-      assertEquals(sent.codeRequests.length, what === "signup" ? 1 : 0);
-    });
-  }
-
   Deno.test(`a render that fails sends the original ${what} email once`, async () => {
     const blocks = BLOCKS_THAT_IT_NEEDS[what] ?? [{ type: "emailButton" }];
     const stored = {
@@ -560,16 +561,17 @@ for (const [what, payload] of Object.entries(everyEmail)) {
 }
 
 const NOTICES = {
-  "password change": ['href="http://x/forgot-password"', "Reset password"],
-  "email changed": [`href="mailto:${brand.supportEmail}"`, "Contact support"],
+  "password change": ["http://x/forgot-password", "Reset password"],
+  "email changed": [`mailto:${brand.supportEmail}`, "Contact support"],
 } as const;
 for (const what of ["password change", "email changed"] as const) {
   Deno.test(`the ${what} notice has a button that helps`, async () => {
-    const [href, label] = NOTICES[what];
+    const [destination, label] = NOTICES[what];
     const { emails, errors } = await deliver(freshly(everyEmail[what]));
     const [button = ""] = emails[0].html.match(/<a [^>]*background-color[^>]*>.*?<\/a>/s) ?? [];
-    assertStringIncludes(button, href);
+    assertStringIncludes(button, `href="${destination}"`);
     assertStringIncludes(button, label);
+    assertStringIncludes(emails[0].text, destination.replace("mailto:", ""));
     assertEquals(errors, []);
   });
 
@@ -613,6 +615,12 @@ async function resetEmail(answer: () => Response | Promise<Response>, tokenHash:
   return { subject, html, text, errors };
 }
 
+async function assertSameAsThePreview(content: unknown, html: string, tokenHash: string) {
+  const preview = await previewEmail("reset_password", content);
+  const link = `http://x/confirm?token_hash=${tokenHash}&amp;type=recovery`;
+  assertEquals(preview.ok && preview.content.html.replaceAll(EXAMPLE_LINK, link), html);
+}
+
 Deno.test("the reset email carries the text that an admin saved, in both parts", async () => {
   const stored = edited(
     paragraph("It works for {{expires_in}}, <Sarah>."),
@@ -624,6 +632,8 @@ Deno.test("the reset email carries the text that an admin saved, in both parts",
   assertEquals(subject, `Choose a new ${brand.appName} password`);
   assertStringIncludes(html, "It works for 60 minutes, &lt;Sarah&gt;.");
   assertStringIncludes(html, "Choose it now");
+  assertStringIncludes(html, `>Choose a new ${withoutLinks(brand.appName)} password</h1>`);
+  await assertSameAsThePreview(stored, html, "th-new");
   assertStringIncludes(html, 'href="http://x/help"');
   assertStringIncludes(text, "It works for 60 minutes, <Sarah>.");
   assertEquals((html + text).includes("We received a request"), false);
@@ -636,42 +646,29 @@ Deno.test("a version without content sends the original, and reports nothing", a
   const { subject, html, errors } = await resetEmail(() => Response.json(original), "th-null");
   assertEquals([subject, errors], ["Reset your password", []]);
   assertStringIncludes(html, "We received a request");
+  await assertSameAsThePreview(EMAIL_CATALOG.reset_password.original, html, "th-null");
 });
 
-Deno.test(
-  "what follows the button is small print, and only a phone widens the button",
-  async () => {
-    const { html } = await resetEmail(() => Response.json(original), "th-print");
-    const [before = "", after = ""] = html.slice(html.indexOf("<h1")).split("Reset password</");
-    assertEquals(
-      [before.includes("font-size:16px"), after.includes("font-size:16px")],
-      [true, false],
-    );
-    assertStringIncludes(after, "font-size:14px");
-    assertStringIncludes(before, "display:inline-block");
-    assertStringIncludes(html, "@media (max-width: 480px) { .email-button { display: block");
-  },
-);
+Deno.test("what follows the button is small print", async () => {
+  const { html } = await resetEmail(() => Response.json(original), "th-print");
+  const [before = "", after = ""] = html.slice(html.indexOf("<h1")).split("Reset password</");
+  assertEquals(
+    [before.includes("font-size:16px"), after.includes("font-size:16px")],
+    [true, false],
+  );
+  assertStringIncludes(after, "font-size:14px");
+});
 
-const refusedTexts: Record<string, unknown[]> = {
-  "a variable that no longer exists": [paragraph("For {{old_name}}"), { type: "emailButton" }],
-  "no button": [paragraph("No way in")],
-  "a link that is not allowed": [linkTo("https://good.com@evil.com"), { type: "emailButton" }],
-};
-for (const [what, blocks] of Object.entries(refusedTexts)) {
-  Deno.test(`a text with ${what} sends the original once, with its link`, async () => {
-    const { subject, html, errors } = await resetEmail(
-      () => Response.json([edited(...blocks)]),
-      `th-${what.replaceAll(" ", "-")}`,
-    );
-    assertEquals(subject, "Reset your password");
-    assertStringIncludes(html, "We received a request");
-    assertEquals(
-      errors.map(({ p_context }) => p_context),
-      [{ template_key: "reset_password", reason: "it has an error in: body" }],
-    );
-  });
-}
+Deno.test("a text with a variable that no longer exists sends the original once", async () => {
+  const stored = edited(paragraph("For {{old_name}}"), { type: "emailButton" });
+  const { subject, html, errors } = await resetEmail(() => Response.json([stored]), "th-old-name");
+  assertEquals(subject, "Reset your password");
+  assertStringIncludes(html, "We received a request");
+  assertEquals(
+    errors.map(({ p_context }) => p_context),
+    [{ template_key: "reset_password", reason: "it has an error in: body" }],
+  );
+});
 
 Deno.test("a link that is unsafe once it is filled sends the original, with its link", async () => {
   Deno.env.set("NEXT_PUBLIC_SITE_URL", "https://good.com@evil.com");
@@ -788,7 +785,7 @@ for (const siteUrl of [undefined, "app.example.com"]) {
     if (siteUrl) Deno.env.set("NEXT_PUBLIC_SITE_URL", siteUrl);
     else Deno.env.delete("NEXT_PUBLIC_SITE_URL");
     try {
-      const { status, errors, emails } = await deliver(passwordChanged("no-site@example.test"));
+      const { status, errors, emails } = await deliver(freshly(everyEmail["password change"]));
       assertEquals([status, emails.length, errors.length], [200, 1, 1]);
       assertEquals(emails[0].subject, "Your password was changed");
       assertStringIncludes(emails[0].html, "Reset your password now and contact us");

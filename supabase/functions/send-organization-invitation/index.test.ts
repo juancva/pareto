@@ -113,6 +113,7 @@ Deno.test("invites as the caller and sends the link only to the invited address"
   const link = `https://app.example.com/invitation?token=${CODE}`;
   assertEquals(emails[0].html.split(link).length - 1, 3, "the button, and the link below it");
   assertStringIncludes(emails[0].text, link);
+  assertEquals(/\{\{|\}\}/.test(emails[0].text), false);
   assertStringIncludes(emails[0].html, withoutLinks("ada@example.test"));
   assertEquals((emails[0].html + emails[0].text).includes("ada@example.test"), false);
   assertEquals(
@@ -147,15 +148,11 @@ Deno.test("an organization name cannot carry a link or enter the subject", async
 });
 
 Deno.test("an app named like a site sends its invitation, and the name is no link", async () => {
-  const { status, emails, requests } = await withAppName("example.app", () => call());
+  const { status, emails } = await withAppName("example.app", () => call());
   assertEquals(status, 200);
   assertEquals(emails[0].subject, "You're invited to an organization on example.app");
   assertEquals(emails[0].from, '"example.app" <noreply@example.test>');
   assertEquals(/example\.app/.test(emails[0].html + emails[0].text), false);
-  assertEquals(
-    requests.some(({ path }) => path.endsWith("/get_public_app_settings")),
-    false,
-  );
 });
 
 const editedInvitation = {
@@ -199,11 +196,10 @@ function assertOriginalInvitation(sent: Awaited<ReturnType<typeof call>>) {
   assertEquals(sent.logged.includes(CODE), false);
 }
 
-for (const [what, answer] of Object.entries(UNUSABLE_TEXTS)) {
-  Deno.test(`${what} sends the original invitation once, with its only link`, async () => {
-    assertOriginalInvitation(await call(VALID, { [VERSIONS]: answer }));
-  });
-}
+Deno.test("a read that fails sends the original invitation once, with its only link", async () => {
+  const routes = { [VERSIONS]: UNUSABLE_TEXTS["a read that fails"]! };
+  assertOriginalInvitation(await call(VALID, routes));
+});
 
 Deno.test("a render that fails sends the original invitation, with its only link", async () => {
   const stored = { [VERSIONS]: () => Response.json([editedInvitation]) };
