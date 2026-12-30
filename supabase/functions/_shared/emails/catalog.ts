@@ -64,7 +64,7 @@ export const EMAIL_CATALOG = {
     name: "Confirm your email",
     category: "Login and account",
     trigger: "Someone signs up",
-    preheader: "Your code to open your {{app_name}} account.",
+    preheader: "Your code to open your account.",
     action: "code",
     expires_in: "10 minutes",
     variables: ["app_name", "app_url", "expires_in"],
@@ -73,7 +73,7 @@ export const EMAIL_CATALOG = {
       body: {
         type: "doc",
         content: [
-          paragraph("Enter this code on the page where you signed up for {{app_name}}."),
+          paragraph("Enter this code on the page where you signed up."),
           CODE,
           paragraph(
             "This code expires in {{expires_in}} and works once. Don't share it with anyone. If you closed that page, sign up again with this email address to get a new code.",
@@ -89,7 +89,7 @@ export const EMAIL_CATALOG = {
     name: "Reset password",
     category: "Login and account",
     trigger: "Someone asks for a new password",
-    preheader: "Reset your {{app_name}} password",
+    preheader: "Use this link to choose a new password.",
     action: "link",
     expires_in: SUPABASE_AUTH_LIFE,
     variables: ["app_name", "app_url", "expires_in"],
@@ -98,7 +98,7 @@ export const EMAIL_CATALOG = {
       body: {
         type: "doc",
         content: [
-          paragraph("We received a request to reset your {{app_name}} password."),
+          paragraph("We received a request to reset your password."),
           BUTTON,
           paragraph(
             "This link expires in {{expires_in}}. If you didn't ask for this, you can ignore this email. Your password won't change.",
@@ -113,12 +113,12 @@ export const EMAIL_CATALOG = {
     name: "Login link",
     category: "Login and account",
     trigger: "Someone asks for a link to log in",
-    preheader: "Your link to log in to {{app_name}}.",
+    preheader: "Use it to log in without your password.",
     action: "link",
     expires_in: SUPABASE_AUTH_LIFE,
     variables: ["app_name", "app_url", "expires_in"],
     original: {
-      subject: "Log in to {{app_name}}",
+      subject: "Your login link",
       body: {
         type: "doc",
         content: [
@@ -137,8 +137,7 @@ export const EMAIL_CATALOG = {
     name: "Confirm a new email",
     category: "Login and account",
     trigger: "Someone asks to change the email of their account",
-    preheader:
-      "Approve it only if you asked to change the email address of your {{app_name}} account.",
+    preheader: "Approve it only if you asked to change the email address of your account.",
     action: "link",
     expires_in: SUPABASE_AUTH_LIFE,
     variables: ["app_name", "app_url", "expires_in", "new_email"],
@@ -148,7 +147,7 @@ export const EMAIL_CATALOG = {
         type: "doc",
         content: [
           paragraph(
-            "We received a request to change the email address of your {{app_name}} account to {{new_email}}.",
+            "We received a request to change the email address of your account to {{new_email}}.",
           ),
           BUTTON,
           paragraph(
@@ -164,7 +163,7 @@ export const EMAIL_CATALOG = {
     name: "Verification code",
     category: "Login and account",
     trigger: "Someone has to prove who they are before a sensitive change",
-    preheader: "Your {{app_name}} verification code.",
+    preheader: "Enter it in the app to confirm it's you.",
     action: "code",
     expires_in: SUPABASE_AUTH_LIFE,
     variables: ["app_name", "app_url", "expires_in"],
@@ -173,7 +172,7 @@ export const EMAIL_CATALOG = {
       body: {
         type: "doc",
         content: [
-          paragraph("Enter this code in {{app_name}} to continue."),
+          paragraph("Enter this code in the app to continue."),
           CODE,
           paragraph(
             "This code expires in {{expires_in}} and works once. Don't share it with anyone.",
@@ -191,7 +190,7 @@ export const EMAIL_CATALOG = {
     name: "Password changed",
     category: "Security notices",
     trigger: "The password of an account changed",
-    preheader: "Your {{app_name}} account has a new password.",
+    preheader: "Your account has a new password.",
     action: "own",
 
     variables: ["app_name", "app_url", "support_email"],
@@ -201,7 +200,7 @@ export const EMAIL_CATALOG = {
         type: "doc",
         content: [
           paragraph(
-            "The password of your {{app_name}} account was just changed. If this was you, there's nothing else to do.",
+            "The password of your account was just changed. If this was you, there's nothing else to do.",
           ),
           paragraph(
             "If it wasn't you, someone else may have access to your account. Reset your password now and contact us right away at {{support_email}}.",
@@ -217,7 +216,7 @@ export const EMAIL_CATALOG = {
     name: "Email changed",
     category: "Security notices",
     trigger: "The email of an account changed. It goes to the old address",
-    preheader: "Your {{app_name}} account now uses another email address.",
+    preheader: "Your account now uses another email address.",
     action: "own",
 
     variables: ["app_name", "app_url", "support_email", "new_email"],
@@ -227,7 +226,7 @@ export const EMAIL_CATALOG = {
         type: "doc",
         content: [
           paragraph(
-            "Your {{app_name}} account now uses the email address {{new_email}}. You can no longer log in with this one.",
+            "Your account now uses the email address {{new_email}}. You can no longer log in with this one.",
           ),
           paragraph(
             "If this was you, there's nothing else to do. If it wasn't, someone else may have access to your account. Contact us right away at {{support_email}}.",
@@ -243,7 +242,7 @@ export const EMAIL_CATALOG = {
     name: "App invitation",
     category: "Invitations and welcome",
     trigger: "You invite someone from the Supabase dashboard",
-    preheader: "Someone invited you to open an account on {{app_name}}.",
+    preheader: "Someone invited you to open an account.",
     action: "link",
     expires_in: SUPABASE_AUTH_LIFE,
     variables: ["app_name", "app_url", "expires_in"],
@@ -276,7 +275,7 @@ export const EMAIL_CATALOG = {
       body: {
         type: "doc",
         content: [
-          paragraph("{{inviter_email}} invited you to join {{organization_name}} on {{app_name}}."),
+          paragraph("{{inviter_email}} invited you to join {{organization_name}}."),
           BUTTON,
           paragraph(
             "This invitation expires in {{expires_in}} and only works for this email address. If you weren't expecting it, you can ignore this email. Nothing happens until you accept.",
@@ -292,7 +291,7 @@ export const EMAIL_CATALOG = {
     category: "Invitations and welcome",
     trigger: "Someone finishes their sign-up",
     send_setting: "email_welcome_enabled",
-    preheader: "Your {{app_name}} account is ready. Here's how to get started.",
+    preheader: "Your account is ready. Here's how to get started.",
     action: "own",
 
     variables: ["app_name", "app_url"],
@@ -303,7 +302,7 @@ export const EMAIL_CATALOG = {
         content: [
           paragraph("Your account is ready. Open your dashboard to get started."),
           BUTTON,
-          paragraph("If you didn't create this account, you can ignore this email."),
+          paragraph("If you didn't create this account, contact us."),
         ],
       },
       button_label: "Go to dashboard",

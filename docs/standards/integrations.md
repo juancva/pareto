@@ -59,6 +59,7 @@ Every email is an Email Template: its original is in `supabase/functions/_shared
 Add its entry to `catalog.ts` and send it with `composeEmail()`; the editor and the list read the catalog. `EmailLayout` (`supabase/functions/_shared/email-layout.tsx`) and the styles of `supabase/functions/_shared/email-styles.ts` give every email its look: no raw `<table>`, no hex.
 
 - An email that an App Admin can turn off names its App Setting in `send_setting`, and a migration creates that setting. The list shows the switch, and the sender reads the setting by the same field before it sends. Without the field the switch stays on, and a tooltip says that the email is required.
+- Only an invitation or the welcome names the app in its subject, because that person may not know it yet. No other text of an original repeats the name: the sender, the logo and the footer already say it.
 - One button at most, a subject of 60 characters or fewer, and a `preheader` that differs from the subject.
 - `action` says what the email carries: a private link, which is also printed below the button, a code, a button of its own that an App Admin can change, or none.
 - `expires_in` holds how long its link or code lasts, once. `link-expiry-copy.test.ts` compares it with `supabase/config.toml` and with the SQL functions.

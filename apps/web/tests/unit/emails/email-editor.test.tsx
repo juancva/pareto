@@ -415,7 +415,7 @@ describe("the editor of an email", () => {
 describe("the variables of an email", () => {
   it("shows a written variable as a chip, in the text, the subject and the button", async () => {
     const editor = await openEditor();
-    expect(chipsOf(editor)).toEqual(["{{app_name}}", "{{expires_in}}"]);
+    expect(chipsOf(editor)).toEqual(["{{expires_in}}"]);
     type("Subject", "For {{app_name}}");
     type("Text of the button", "Open {{app_name}} or {{unknown}}");
     expect(chipsOf(editorOf("Subject"))).toEqual(["{{app_name}}"]);
@@ -428,8 +428,8 @@ describe("the variables of an email", () => {
     const { dom } = editor.view.serializeForClipboard(editor.state.selection.content());
     act(() => void editor.commands.clearContent(true));
     pasteInto(editor, dom.innerHTML);
-    expect(chipsOf(editor)).toEqual(["{{app_name}}", "{{expires_in}}"]);
-    expect(editor.getText()).toContain("reset your {{app_name}} password");
+    expect(chipsOf(editor)).toEqual(["{{expires_in}}"]);
+    expect(editor.getText()).toContain("This link expires in {{expires_in}}");
   });
 
   it.each(["Subject", "Text of the button", "Text of the email"])(
