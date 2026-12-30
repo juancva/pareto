@@ -213,29 +213,36 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
     async () => {
       const welcome = '[role="dialog"] a[href="/admin/emails/welcome"]';
       const isGone = (role: string) => evalJs(`document.querySelector("[role=${role}]") === null`);
-      const questionIsGone = () =>
-        evalJs(`document.querySelector("[data-slot^=alert-dialog-]") === null`);
+      const isUncovered = (link: string) =>
+        evalJs(`(() => {
+          const target = document.querySelector(${JSON.stringify(link)});
+          const { x, y, width, height } = target.getBoundingClientRect();
+          return target.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+        })()`);
+      const clickInTheSheet = async (link: string) => {
+        await waitForSelector(link);
+        await expect.poll(() => isUncovered(link)).toBe("true");
+        await click(link);
+      };
       await openTheResetEmail();
       await setViewport(390, 844);
       await clickButton("Emails");
-      await waitForSelector(welcome);
-      await click('[role="dialog"] a[aria-current="page"]');
+      await clickInTheSheet('[role="dialog"] a[aria-current="page"]');
       await expect.poll(() => isGone("dialog")).toBe("true");
 
       await writeSubject(NEW_SUBJECT);
       await waitForText("Not saved yet");
       await clickButton("Emails");
-      await waitForSelector(welcome);
-      await click(welcome);
+      await clickInTheSheet(welcome);
       await waitForText("Leave without saving?");
       await clickButton("Cancel");
-      await expect.poll(questionIsGone).toBe("true");
+      await expect.poll(() => isGone("alertdialog")).toBe("true");
       expect(await evalJs("location.pathname")).toBe(EDITOR_PATH);
       expect(await evalJs('document.activeElement.getAttribute("href")')).toBe(
         "/admin/emails/welcome",
       );
 
-      await click(welcome);
+      await clickInTheSheet(welcome);
       await waitForText("Leave without saving?");
       await expect.poll(() => isGone("dialog")).toBe("true");
       await clickButton("Leave");
