@@ -10,7 +10,7 @@ import { EditUserDialog } from "@/components/admin/edit-user-dialog";
 import { ResetPasswordDialog } from "@/components/admin/reset-password-dialog";
 import type { UserAction } from "@/components/admin/user-row-actions";
 import { UserStatusDialog } from "@/components/admin/user-status-dialog";
-import { UsersFilters } from "@/components/admin/users-filters";
+import { UsersToolbar } from "@/components/admin/users-toolbar";
 import { useUsersTableState } from "@/components/admin/use-users-table-state";
 
 type DialogTarget = { action: UserAction; user: AdminUser };
@@ -30,7 +30,7 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
 
   return (
     <>
-      <UsersFilters table={table} />
+      <UsersToolbar table={table} />
 
       <div className="flex min-w-0 flex-col gap-4">
         <LoadedContent name="the users" query={query}>

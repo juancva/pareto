@@ -26,6 +26,21 @@ const adminUserPageSchema = offsetPageOf(adminUserSchema);
 
 export const savedUserSchema = z.object({ id: z.string(), updated_at: z.string() });
 
+export const exportedUsersSchema = z.array(
+  adminUserSchema.pick({
+    first_name: true,
+    last_name: true,
+    email: true,
+    app_role: true,
+    is_active: true,
+    last_active_at: true,
+    last_sign_in_at: true,
+    created_at: true,
+  }),
+);
+
+export type ExportedUser = z.infer<typeof exportedUsersSchema>[number];
+
 export const userStatusChangeSchema = z.object({
   status: z.enum(["ok", "no_change"]),
   user_id: z.string(),
