@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 
 import { AppSidebar } from "@/components/app-sidebar";
@@ -16,6 +16,7 @@ interface AppFrameProps {
 
 export function AppFrame({ appName, isSidebarOpen, children }: AppFrameProps) {
   const pathname = usePathname();
+  const [isOpen, setIsOpen] = useState(isSidebarOpen);
 
   if (fillsTheScreen(pathname)) {
     return (
@@ -26,7 +27,11 @@ export function AppFrame({ appName, isSidebarOpen, children }: AppFrameProps) {
   }
 
   return (
-    <SidebarProvider defaultOpen={isSidebarOpen} className="h-svh !min-h-0 overflow-hidden">
+    <SidebarProvider
+      open={isOpen}
+      onOpenChange={setIsOpen}
+      className="h-svh !min-h-0 overflow-hidden"
+    >
       <AppSidebar appName={appName} />
       <SidebarInset className="overflow-hidden">
         <SiteHeader />
