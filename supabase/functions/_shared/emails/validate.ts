@@ -8,11 +8,11 @@ import {
 } from "./catalog.ts";
 import { isRecord } from "../is-record.ts";
 import { everyNode, normalizeDocument } from "./internal/document.ts";
-import { isAllowedLink, linkAsSaved, linkAsWritten } from "./internal/links.ts";
+import { isAllowedLink, linkAsSaved, linkAsWritten, SUPPORT_LINK } from "./internal/links.ts";
 import { valuesOfSubject } from "./internal/values.ts";
 import { fillVariables, unknownVariables } from "./internal/variables.ts";
 
-export { linkAsSaved, linkAsWritten };
+export { linkAsSaved, linkAsWritten, SUPPORT_LINK };
 
 export interface EmailProblem {
   field: keyof EmailContent;
@@ -94,8 +94,7 @@ function checkBlocks({ action }: EmailTemplate, { body }: EmailContent, refuse: 
   }
 }
 
-const LINK_RULE =
-  "Use an address that starts with https://, or a page of the app that starts with /. It has no user name, spaces, braces or backslashes.";
+const LINK_RULE = `Use an address that starts with https://, a page of the app that starts with /, or ${SUPPORT_LINK}. An address has no user name, spaces, other braces or backslashes.`;
 
 export function linkProblem(href: string): string | null {
   return isAllowedLink(linkAsSaved(href)) ? null : LINK_RULE;

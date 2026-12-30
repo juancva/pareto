@@ -666,13 +666,23 @@ describe("the button that an admin adds", () => {
     expect(blocksOf(editor)).toEqual(["text"]);
   });
 
-  it.each([
-    ["a private link", "reset_password", 1],
-    ["no link", "password_changed", 0],
-  ] as const)("has no tool in an email with %s", async (_what, key, buttons) => {
-    await openEditor(key);
+  it("has no tool in an email with a private link", async () => {
+    await openEditor("reset_password");
     expect(screen.queryByRole("button", { name: "Button" })).toBeNull();
-    expect(screen.queryAllByRole("group", { name: "Button" })).toHaveLength(buttons);
+    expect(screen.getAllByRole("group", { name: "Button" })).toHaveLength(1);
+  });
+
+  it.each([
+    ["password_changed", "/forgot-password"],
+    ["email_changed", "mailto:{{support_email}}"],
+  ] as const)("is already in %s, and can be removed", async (key, link) => {
+    const editor = await openEditor(key);
+    expect(address()).toHaveValue(link);
+    expect(address()).toBeValid();
+    fireEvent.click(tool());
+    expect(blocksOf(editor)).not.toContain("emailButton");
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(callsTo("save")[0]?.content.button_url).toBeNull());
   });
 });
 

@@ -558,6 +558,36 @@ for (const [what, payload] of Object.entries(everyEmail)) {
   });
 }
 
+const NOTICES = {
+  "password change": ['href="http://x/forgot-password"', "Reset password"],
+  "email changed": [`href="mailto:${brand.supportEmail}"`, "Contact support"],
+} as const;
+for (const what of ["password change", "email changed"] as const) {
+  Deno.test(`the ${what} notice has a button that helps`, async () => {
+    const [href, label] = NOTICES[what];
+    const { emails, errors } = await deliver(freshly(everyEmail[what]));
+    const [button = ""] = emails[0].html.match(/<a [^>]*background-color[^>]*>.*?<\/a>/s) ?? [];
+    assertStringIncludes(button, href);
+    assertStringIncludes(button, label);
+    assertEquals(errors, []);
+  });
+
+  Deno.test(`a saved ${what} notice without a button goes out as it was saved`, async () => {
+    const stored = {
+      subject: "Our own notice",
+      body: { type: "doc", content: [paragraph("Write to {{support_email}}.")] },
+      button_label: null,
+      button_url: null,
+    };
+    const { emails, errors } = await deliver(freshly(everyEmail[what]), {
+      "/rest/v1/email_template_versions": () => Response.json([stored]),
+    });
+    assertEquals([emails[0].subject, errors], ["Our own notice", []]);
+    assertStringIncludes(emails[0].html, `Write to ${brand.supportEmail}.`);
+    assertEquals(emails[0].html.includes(NOTICES[what][1]), false);
+  });
+}
+
 const edited = (...blocks: unknown[]) => ({
   subject: "Choose a new {{app_name}} password",
   body: { type: "doc", content: blocks },

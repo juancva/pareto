@@ -178,6 +178,17 @@ describe("the list of emails", () => {
     expect(screen.getAllByText("Not in use: has an error")).toHaveLength(1);
   });
 
+  it.each(["password_changed", "email_changed"])(
+    "keeps in use a text of %s that was saved without a button",
+    async (template_key) => {
+      const body = { type: "doc", content: [{ type: "paragraph" }] };
+      emails.data = [savedEmail({ template_key, body, button_label: null })];
+      openList();
+      expect((await rowOf("Forgotten key")).getAllByText("Choose a new password")).not.toEqual([]);
+      expect(screen.queryByText("Not in use: has an error")).toBeNull();
+    },
+  );
+
   it("follows the save and the switch of another admin", async () => {
     openList();
     expect(await welcomeSwitch()).toBeChecked();

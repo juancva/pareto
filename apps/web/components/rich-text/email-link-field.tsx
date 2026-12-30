@@ -9,7 +9,12 @@ import {
 import type { LinkAddressProps, LinkField } from "@/components/rich-text/link-popover";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { linkAsSaved, linkAsWritten, linkProblem } from "@/lib/emails/email-templates";
+import {
+  linkAsSaved,
+  linkAsWritten,
+  linkProblem,
+  SUPPORT_LINK,
+} from "@/lib/emails/email-templates";
 import { LEGAL_PAGES, LEGAL_SLUGS, legalPath } from "@/lib/legal/legal-pages";
 import { PORTAL_ROUTES } from "@/lib/routes";
 
@@ -65,7 +70,7 @@ export function EmailLinkAddress({
         {problem}
       </p>
       <p id={`${id}-hint`} className="text-muted-foreground text-xs">
-        An address that starts with https://, or a page of the app.
+        An address that starts with https://, a page of the app, or {SUPPORT_LINK}.
       </p>
       {hasPages && (
         <div className="rounded-md border">

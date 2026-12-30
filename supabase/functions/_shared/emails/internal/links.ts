@@ -1,4 +1,6 @@
 const APP_URL = "{{app_url}}";
+const SUPPORT_EMAIL = "{{support_email}}";
+export const SUPPORT_LINK = `mailto:${SUPPORT_EMAIL}`;
 const ADDRESS_WITHOUT_USER = /^https?:\/\/[^/?#@]+(?:[/?#]|$)/i;
 const HIDDEN_OR_CONFUSING = /[\s\\{}\p{Cc}]/u;
 
@@ -26,7 +28,7 @@ function isSafe(href: string, appUrl: string): boolean {
 }
 
 export function isAllowedLink(href: string): boolean {
-  return isSafe(href, "https://app.example.com");
+  return href === SUPPORT_LINK || isSafe(href, "https://app.example.com");
 }
 
 export class UnsafeLinkError extends Error {
@@ -35,7 +37,11 @@ export class UnsafeLinkError extends Error {
   }
 }
 
-export function fillLink(href: string, appUrl: string): string {
+export function fillLink(
+  href: string,
+  { app_url: appUrl, support_email }: Record<"app_url" | "support_email", string>,
+): string {
+  if (href === SUPPORT_LINK) return href.replace(SUPPORT_EMAIL, () => support_email);
   if (!isSafe(href, appUrl)) throw new UnsafeLinkError();
   return href.replace(APP_URL, () => appUrl);
 }

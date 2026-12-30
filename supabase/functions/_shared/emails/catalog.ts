@@ -197,7 +197,7 @@ export const EMAIL_CATALOG = {
     category: "Security notices",
     trigger: "The password of an account changed",
     preheader: "Your {{app_name}} account has a new password.",
-    action: "none",
+    action: "own",
 
     variables: ["app_name", "app_url", "support_email"],
     original: {
@@ -207,12 +207,13 @@ export const EMAIL_CATALOG = {
         content: [
           paragraph("Your {{app_name}} account has a new password."),
           paragraph(
-            'If you made this change, you do not need to do anything. If you did not, someone else may have access to your account: choose a new password with "Forgot your password?" on the login page, and contact us right away at {{support_email}}.',
+            "If you made this change, you do not need to do anything. If you did not, someone else may have access to your account. Use the button below right away, and then write to us at {{support_email}}.",
           ),
+          BUTTON,
         ],
       },
-      button_label: null,
-      button_url: null,
+      button_label: "Reset password",
+      button_url: "{{app_url}}/forgot-password",
     },
   },
   email_changed: {
@@ -220,7 +221,7 @@ export const EMAIL_CATALOG = {
     category: "Security notices",
     trigger: "The email of an account changed. It goes to the old address",
     preheader: "Your {{app_name}} account now uses another email address.",
-    action: "none",
+    action: "own",
 
     variables: ["app_name", "app_url", "support_email", "new_email"],
     original: {
@@ -232,12 +233,13 @@ export const EMAIL_CATALOG = {
             "The email address of your {{app_name}} account is now {{new_email}}. This address can no longer sign in to it.",
           ),
           paragraph(
-            "If you made this change, you do not need to do anything. If you did not, someone else may have access to your account: contact us right away at {{support_email}}.",
+            "If you made this change, you do not need to do anything. If you did not, someone else may have access to your account: tell us right away.",
           ),
+          BUTTON,
         ],
       },
-      button_label: null,
-      button_url: null,
+      button_label: "Contact support",
+      button_url: "mailto:{{support_email}}",
     },
   },
   app_invitation: {

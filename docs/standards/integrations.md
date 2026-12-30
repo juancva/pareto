@@ -50,7 +50,7 @@ Every email is an Email Template: its original is in `supabase/functions/_shared
 - The private link or code goes in as `secret`, never in the text: a version is stored, previewed and audited.
 - `validateEmailToSave()` measures the subject with the address of the site. When a text equals the original, the Edge Function `email-templates` stores the version without text, so a later change of the original in code goes out without another save.
 - A variable is plain text, `{{app_name}}`, in the subject, the text and the button; the editor only paints it. So a text that nobody changed still equals the original.
-- A link is `https://` or a page of the app, saved as `{{app_url}}/login`. `linkProblem()` in `validate.ts` is the only rule, for the editor and the server, and the final address is checked again after the variables are filled in.
+- A link is `https://`, a page of the app, saved as `{{app_url}}/login`, or exactly `mailto:{{support_email}}`. `linkProblem()` in `validate.ts` is the only rule, for the editor and the server, and the final address is checked again after the variables are filled in.
 - A block that an email has once, such as its button or its code, uses `createSingleBlock()` (`apps/web/components/rich-text/single-block.ts`), with `isRequired` when the email cannot lose it.
 - Import only `catalog.ts` and `validate.ts` in the web app: `compose.ts` needs Deno.
 

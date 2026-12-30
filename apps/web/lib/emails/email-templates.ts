@@ -21,6 +21,7 @@ import {
   linkProblem,
   nameProblem,
   subjectAsSent,
+  SUPPORT_LINK,
   validateEmail,
   validateEmailToSave,
   variablesOfField,
@@ -38,6 +39,7 @@ export {
   linkProblem,
   nameProblem,
   subjectAsSent,
+  SUPPORT_LINK,
   validateEmailToSave,
 };
 export type { EmailAction, EmailContent, EmailKey, EmailProblem, EmailTemplate, EmailTextField };

@@ -18,7 +18,7 @@ export interface RenderedEmail {
 }
 
 interface Filling {
-  appUrl: string;
+  ofLink: Parameters<typeof fillLink>[1];
   secret: string;
   button: { label: string; href: string };
   fill: (text: string) => string;
@@ -29,10 +29,10 @@ const ONLY_VISIBLE_SPACES = " \t\r\n\f";
 
 const TAG_OF_MARK = { bold: "strong", italic: "em", underline: "u" } as const;
 
-function renderMark(mark: EmailMark, children: React.ReactNode, { appUrl }: Filling) {
+function renderMark(mark: EmailMark, children: React.ReactNode, { ofLink }: Filling) {
   if (mark.type !== "link") return React.createElement(TAG_OF_MARK[mark.type], null, children);
   return (
-    <Link href={fillLink(mark.attrs.href, appUrl)} style={styles.writtenLink}>
+    <Link href={fillLink(mark.attrs.href, ofLink)} style={styles.writtenLink}>
       {children}
     </Link>
   );
@@ -108,8 +108,7 @@ export async function renderEmail(
   const ofText = valuesOfText(template, siteUrl, values);
   const fill = (text: string) => fillVariables(text, ofText);
   const { secret = "" } = values;
-  const appUrl = ofSubject.app_url;
-  const href = content.button_url ? fillLink(content.button_url, appUrl) : secret;
+  const href = content.button_url ? fillLink(content.button_url, ofSubject) : secret;
   const email = (
     <EmailLayout
       {...emailBrand()}
@@ -118,7 +117,7 @@ export async function renderEmail(
       privateLink={template.action === "link" ? secret : undefined}
     >
       {renderBlocks(content.body.content, {
-        appUrl,
+        ofLink: ofSubject,
         secret,
         button: { label: content.button_label ?? "", href },
         fill,

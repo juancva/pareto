@@ -187,7 +187,6 @@ const refusedElsewhere: Record<string, [key: string, content: unknown, message: 
   "a verification without its code": ["verification_code", written(), "needs its code"],
   "two codes": ["confirm_email", written(CODE, CODE), "only one code"],
   "a button in a code email": ["confirm_email", written(CODE, BUTTON), "no button"],
-  "a button in a notice": ["password_changed", written(BUTTON), "no button"],
   "the organization name in a subject": [
     "organization_invitation",
     { ...written(BUTTON), subject: "Join {{organization_name}}" },
@@ -243,6 +242,14 @@ for (const [what, [key, content, message]] of Object.entries(refusedElsewhere)) 
   });
 }
 
+for (const key of ["password_changed", "email_changed"]) {
+  Deno.test(`the button of ${key} can be removed`, async () => {
+    const { status, saves } = await save(written(paragraph("It changed.")), { key });
+    const { button_label, button_url } = saves[0].p_content;
+    assertEquals([status, button_label, button_url], [200, null, null]);
+  });
+}
+
 Deno.test("a welcome without a button forgets the label and the address it had", async () => {
   const { status, saves } = await save(own("Go", HOME, []), { key: "welcome" });
   const { button_label, button_url } = saves[0].p_content;
@@ -268,6 +275,10 @@ const links: Record<string, boolean> = {
   "javascript:alert(1)": false,
   "http://example.com": false,
   "mailto:a@example.com": false,
+  "mailto:{{support_email}}": true,
+  "mailto:{{support_email}}?bcc=a@example.com": false,
+  "mailto:{{support_email}},a@example.com": false,
+  "mailto:{{new_email}}": false,
   "//example.com": false,
   "example.com": false,
   "": false,
