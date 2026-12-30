@@ -130,6 +130,16 @@ function writeSubject(value: string) {
   act(() => view.dispatch(view.state.tr.insertText(value, 0, view.state.doc.content.size)));
 }
 
+function refuseSavesOfAnOlderVersion() {
+  const answer = callFunction.getMockImplementation()!;
+  callFunction.mockImplementation(async (name, body) => {
+    if (body.action === "save" && body.version !== versions[0]!.version) {
+      throw new AppError("conflict");
+    }
+    return answer(name, body);
+  });
+}
+
 async function openEditor() {
   render(
     <QueryClientProvider client={queryClient}>
@@ -317,17 +327,46 @@ describe("restoring a version of an email", () => {
     await waitFor(() => expect(saves()[0]?.version).toBe(3));
   });
 
+  it("keeps the chosen text over a newer version, also when it is the text it started from", async () => {
+    await openEditor();
+    writeSubject("Mine");
+    versions = [{ version: 4, subject: "Fourth", by: "Ana Lopez" }, ...versions];
+    await act(() => queryClient.invalidateQueries());
+    fireEvent.click(historyButton());
+    await pick(/Dec 13/);
+    await restore();
+    fireEvent.click(await screen.findByRole("button", { name: "Replace" }));
+    await waitFor(() => expect(subject()).toHaveTextContent("Third"));
+    refuseSavesOfAnOlderVersion();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Load latest" }));
+    await waitFor(() => expect(subject()).toHaveTextContent("Fourth"));
+    expect(screen.queryByText("Not saved yet")).toBeNull();
+  });
+
+  it("restores nothing while a save is on its way", async () => {
+    const saving = Promise.withResolvers<unknown>();
+    const answer = callFunction.getMockImplementation()!;
+    callFunction.mockImplementation((name, body) =>
+      body.action === "save" ? saving.promise : answer(name, body),
+    );
+    await openEditor();
+    writeSubject("Mine");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(historyButton());
+    await pick(/Dec 11/);
+    await screen.findByTitle("Preview of this version");
+    expect(restoreButton()).toBeDisabled();
+    saving.resolve({ data: { version: 4 }, error: null });
+    await restore();
+    await waitFor(() => expect(subject()).toHaveTextContent("First"));
+  });
+
   it("can be saved after a conflict: load the latest, then restore", async () => {
     await openEditor();
     writeSubject("Mine");
     versions = [{ version: 4, subject: "Fourth", by: "Ana Lopez" }, ...versions];
-    const answer = callFunction.getMockImplementation()!;
-    callFunction.mockImplementation(async (name, body) => {
-      if (body.action === "save" && body.version !== versions[0]!.version) {
-        throw new AppError("conflict");
-      }
-      return answer(name, body);
-    });
+    refuseSavesOfAnOlderVersion();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     fireEvent.click(await screen.findByRole("button", { name: "Load latest" }));
     await waitFor(() => expect(subject()).toHaveTextContent("Fourth"));

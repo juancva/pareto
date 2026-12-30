@@ -632,13 +632,23 @@ describe("the button that an admin adds", () => {
     await waitFor(() => expect(callsTo("save")).toHaveLength(1));
     const { button_label, button_url } = callsTo("save")[0].content;
     expect([button_label, button_url]).toEqual([null, null]);
+  });
 
+  it("comes back with its text and link until the removal is saved, and empty after it", async () => {
+    const editor = await openEditor("welcome");
+    const label = () => screen.findByRole("textbox", { name: "Text of the button" });
+    fireEvent.click(tool());
     act(() => void editor.commands.setTextSelection(1));
     fireEvent.click(tool());
     expect(blocksOf(editor)).toEqual(["text", "emailButton", "text", "text"]);
-    expect(await screen.findByRole("textbox", { name: "Text of the button" })).toHaveTextContent(
-      "Go to Dashboard",
-    );
+    expect(await label()).toHaveTextContent("Go to Dashboard");
+
+    fireEvent.click(tool());
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(screen.queryByText("Not saved yet")).toBeNull());
+    fireEvent.click(tool());
+    expect(await label()).toHaveTextContent(/^$/);
+    expect(address()).toHaveValue("");
   });
 
   it("can be removed when it is all the text, and is never two", async () => {

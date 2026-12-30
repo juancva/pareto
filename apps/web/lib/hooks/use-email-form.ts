@@ -22,12 +22,11 @@ const isSame = (one: EmailDraft, other: EmailDraft) =>
 export function useEmailForm(email: EmailInUse) {
   const [base, setBase] = useState<Pick<EmailInUse, "version" | "written">>(email);
   const [draft, setDraft] = useState<EmailDraft | null>(null);
-  const { mutate, isPending, error } = useSaveEmail((version, { name, content }) => {
-    setBase({ version, written: { name, ...content } });
-    toast.success("Email saved.");
-  });
+  const [versionAtLastChange, setVersionAtLastChange] = useState(email.version);
+  const { mutate, isPending, error } = useSaveEmail();
 
-  const isDirty = draft !== null && (isPending || !isSame(draft, base.written));
+  const isBehind = versionAtLastChange > base.version;
+  const isDirty = draft !== null && (isPending || isBehind || !isSame(draft, base.written));
   if (!isDirty && email.version > base.version) {
     setBase(email);
     setDraft(null);
@@ -47,11 +46,23 @@ export function useEmailForm(email: EmailInUse) {
     canSave: isDirty && valid !== null && nameProblem(name) === null && !isPending,
     problemsOf: (field: EmailProblem["field"]) =>
       problems.filter((problem) => problem.field === field).map(({ message }) => message),
-    change: (changes: Partial<EmailDraft>) =>
-      setDraft((current) => ({ ...(current ?? base.written), ...changes })),
+    change: (changes: Partial<EmailDraft>) => {
+      setDraft((current) => ({ ...(current ?? base.written), ...changes }));
+      setVersionAtLastChange(email.version);
+    },
     holds: (text: EmailText) => isSameEmail(text, content),
     save: () => {
-      if (valid) mutate({ key: email.key, name, version: base.version, content: valid });
+      if (!valid) return;
+      mutate(
+        { key: email.key, name, version: base.version, content: valid },
+        {
+          onSuccess: ({ version }) => {
+            setBase({ version, written: { name, ...valid } });
+            setDraft((current) => (current === draft ? null : current));
+            toast.success("Email saved.");
+          },
+        },
+      );
     },
     loadLatest: () => setDraft(null),
     ...useSaveFailure(error),

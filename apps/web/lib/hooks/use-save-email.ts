@@ -10,14 +10,14 @@ import { reportFailure } from "@/lib/errors/report-failure";
 
 const savedSchema = z.object({ data: z.object({ version: z.int().positive() }) });
 
-export interface EmailToSave {
+interface EmailToSave {
   key: EmailKey;
   name: string;
   version: number;
   content: EmailContent;
 }
 
-export function useSaveEmail(onSaved: (version: number, saved: EmailToSave) => void) {
+export function useSaveEmail() {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -26,10 +26,7 @@ export function useSaveEmail(onSaved: (version: number, saved: EmailToSave) => v
         const reply = await callFunction("email-templates", { action: "save", ...email });
         return parseReply(savedSchema, reply, "email-templates").data;
       }),
-    onSuccess: ({ version }, saved) => {
-      onSaved(version, saved);
-      void queryClient.invalidateQueries({ queryKey: emailTemplateKeys.all });
-    },
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: emailTemplateKeys.all }),
     onError: (error, { key }) => reportFailure("email.save", error, { key }),
   });
 }

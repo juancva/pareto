@@ -144,7 +144,10 @@ function VersionChooser({ email, form, version, onPick, onRestore }: VersionChoo
           <DialogClose asChild>
             <Button variant="outline">Cancel</Button>
           </DialogClose>
-          <Button disabled={!text || isInEditor} onClick={() => text && onRestore(text)}>
+          <Button
+            disabled={!text || isInEditor || form.isSaving}
+            onClick={() => text && onRestore(text)}
+          >
             Restore this version
           </Button>
         </div>
