@@ -4,7 +4,7 @@ import "npm:react-dom@19.3.1";
 
 import { emailBrand } from "../../email-brand.ts";
 import { EmailLayout } from "../../email-layout.tsx";
-import { CLASSES, styles } from "../../email-styles.ts";
+import { looks } from "../../email-styles.ts";
 import type { EmailContent, EmailTemplate } from "../catalog.ts";
 import type { EmailBlock, EmailInline, EmailMark } from "./document.ts";
 import { fillLink } from "./links.ts";
@@ -32,11 +32,7 @@ const TAG_OF_MARK = { bold: "strong", italic: "em", underline: "u" } as const;
 function renderMark(mark: EmailMark, children: React.ReactNode, { ofLink }: Filling) {
   if (mark.type !== "link") return React.createElement(TAG_OF_MARK[mark.type], null, children);
   return (
-    <Link
-      href={fillLink(mark.attrs.href, ofLink)}
-      className={CLASSES.text}
-      style={styles.writtenLink}
-    >
+    <Link href={fillLink(mark.attrs.href, ofLink)} {...looks.writtenLink}>
       {children}
     </Link>
   );
@@ -60,20 +56,13 @@ function renderBlock(block: EmailBlock, filling: Filling, isAfterAction = false)
   switch (block.type) {
     case "paragraph":
       return (
-        <Text
-          className={isAfterAction ? CLASSES.quiet : CLASSES.text}
-          style={isAfterAction ? styles.small : styles.paragraph}
-        >
+        <Text {...(isAfterAction ? looks.small : looks.paragraph)}>
           {renderInlines(block.content, filling)}
         </Text>
       );
     case "heading":
       return (
-        <Heading
-          as={block.attrs.level < 3 ? "h2" : "h3"}
-          className={CLASSES.title}
-          style={styles.subheading}
-        >
+        <Heading as={block.attrs.level < 3 ? "h2" : "h3"} {...looks.subheading}>
           {renderInlines(block.content, filling)}
         </Heading>
       );
@@ -81,29 +70,21 @@ function renderBlock(block: EmailBlock, filling: Filling, isAfterAction = false)
     case "orderedList":
       return React.createElement(
         block.type === "bulletList" ? "ul" : "ol",
-        { className: CLASSES.text, style: styles.list },
+        looks.list,
         block.content.map((item, index) =>
           React.createElement("li", { key: index }, renderBlocks(item.content, filling)),
         ),
       );
     case "blockquote":
-      return React.createElement(
-        "blockquote",
-        { className: CLASSES.line, style: styles.quote },
-        renderBlocks(block.content, filling),
-      );
+      return React.createElement("blockquote", looks.quote, renderBlocks(block.content, filling));
     case "emailButton":
       return (
-        <Button href={filling.button.href} className={CLASSES.button} style={styles.button}>
+        <Button href={filling.button.href} {...looks.button}>
           {filling.fill(filling.button.label)}
         </Button>
       );
     case "emailCode":
-      return (
-        <Text className={CLASSES.title} style={styles.code}>
-          {filling.secret}
-        </Text>
-      );
+      return <Text {...looks.code}>{filling.secret}</Text>;
   }
 }
 

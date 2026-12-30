@@ -56,7 +56,7 @@ Every email is an Email Template: its original is in `supabase/functions/_shared
 
 ### Add an email
 
-Add its entry to `catalog.ts` and send it with `composeEmail()`; the editor and the list read the catalog. `EmailLayout` (`supabase/functions/_shared/email-layout.tsx`) and the styles of `supabase/functions/_shared/email-styles.ts` give every email its look: no raw `<table>`, no hex.
+Add its entry to `catalog.ts` and send it with `composeEmail()`; the editor and the list read the catalog. `EmailLayout` (`supabase/functions/_shared/email-layout.tsx`) and the `looks` of `supabase/functions/_shared/email-styles.ts` give every email its look: no raw `<table>`, no hex, and a new color only as a look, which carries its dark color too.
 
 - An email that an App Admin can turn off names its App Setting in `send_setting`, and a migration creates that setting. The list shows the switch, and the sender reads the setting by the same field before it sends. Without the field the switch stays on, and a tooltip says that the email is required.
 - Only an invitation or the welcome names the app in its subject, because that person may not know it yet. No other text of an original repeats the name: the sender, the logo and the footer already say it.
