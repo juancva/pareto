@@ -22,30 +22,8 @@ const promisesOf = (path: string) =>
     ([, amount, unit]) => ({ path, seconds: inSeconds(`${amount} ${unit}`) }),
   );
 
-it("says how long a link or code of Supabase Auth lasts exactly as it is configured", () => {
-  const configured = Number(
-    /^\[auth\.email\][^[]*^otp_expiry = (\d+)/m.exec(read("supabase/config.toml"))?.[1],
-  );
-  expect(configured).toBeGreaterThan(0);
-  const { reset_password, sign_in_link, confirm_new_email, verification_code, app_invitation } =
-    EMAIL_CATALOG;
-  const emails = [
-    reset_password,
-    sign_in_link,
-    confirm_new_email,
-    verification_code,
-    app_invitation,
-  ];
-  expect(emails.filter(({ expires_in }) => inSeconds(expires_in) !== configured)).toEqual([]);
-
-  const screens = ["auth", "admin"].flatMap((folder) =>
-    readdirSync(join(ROOT, "apps/web/components", folder))
-      .filter((name) => name.endsWith(".tsx"))
-      .flatMap((name) => promisesOf(`apps/web/components/${folder}/${name}`)),
-  );
-  expect(screens.length).toBeGreaterThan(0);
-  expect(screens.filter(({ seconds }) => seconds !== configured)).toEqual([]);
-});
+const lifeInSupabaseAuth = () =>
+  Number(/^\[auth\.email\][^[]*^otp_expiry = (\d+)/m.exec(read("supabase/config.toml"))?.[1]);
 
 function intervalInForce(name: string, lifetime: RegExp): number {
   const definition = new RegExp(
@@ -59,15 +37,40 @@ function intervalInForce(name: string, lifetime: RegExp): number {
   return inSeconds(lifetime.exec(inForce ?? "")?.[1] ?? "");
 }
 
-it("says how long a sign-up code lasts exactly as the database does", () => {
-  const lifetime = /c_lifetime\s+constant interval := interval '([^']+)'/;
-  expect(inSeconds(EMAIL_CATALOG.confirm_email.expires_in)).toBe(
-    intervalInForce("redeem_sign_up_code", lifetime),
-  );
+const lifeOfAnInvitation = () =>
+  intervalInForce("invite_to_organization", /now\(\) \+ interval '([^']+)'/);
+
+const LIFE_AT_ITS_SOURCE: Record<string, () => number> = {
+  confirm_email: () =>
+    intervalInForce("redeem_sign_up_code", /c_lifetime\s+constant interval := interval '([^']+)'/),
+  organization_invitation: lifeOfAnInvitation,
+  reset_password: lifeInSupabaseAuth,
+  sign_in_link: lifeInSupabaseAuth,
+  confirm_new_email: lifeInSupabaseAuth,
+  verification_code: lifeInSupabaseAuth,
+  app_invitation: lifeInSupabaseAuth,
+};
+
+const promisedByEmails = Object.entries(EMAIL_CATALOG).flatMap(([key, email]) =>
+  "expires_in" in email ? [{ key, expires_in: email.expires_in }] : [],
+);
+
+it.each(promisedByEmails)("$key says how long its link or code lasts", ({ key, expires_in }) => {
+  expect(inSeconds(expires_in)).toBe(LIFE_AT_ITS_SOURCE[key]?.());
 });
 
-it("says how long an organization invitation lasts exactly as the database does", () => {
-  const seconds = intervalInForce("invite_to_organization", /now\(\) \+ interval '([^']+)'/);
-  expect(inSeconds(EMAIL_CATALOG.organization_invitation.expires_in)).toBe(seconds);
-  expect(promisesOf(INVITE_DIALOG)).toEqual([{ path: INVITE_DIALOG, seconds }]);
+it("says on every screen how long a link of Supabase Auth lasts", () => {
+  const screens = ["auth", "admin"].flatMap((folder) =>
+    readdirSync(join(ROOT, "apps/web/components", folder))
+      .filter((name) => name.endsWith(".tsx"))
+      .flatMap((name) => promisesOf(`apps/web/components/${folder}/${name}`)),
+  );
+  expect(screens.length).toBeGreaterThan(0);
+  expect(screens.filter(({ seconds }) => seconds !== lifeInSupabaseAuth())).toEqual([]);
+});
+
+it("says how long an invitation lasts where someone invites", () => {
+  expect(promisesOf(INVITE_DIALOG)).toEqual([
+    { path: INVITE_DIALOG, seconds: lifeOfAnInvitation() },
+  ]);
 });
