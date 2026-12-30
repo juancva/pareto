@@ -13,6 +13,7 @@ const message = {
   to: "sarah@example.test",
   subject: "Reset your password",
   html: "<p>Hello</p>",
+  text: "Hello",
   from: "App <noreply@example.test>",
   template: "recovery",
 };
@@ -176,6 +177,42 @@ Deno.test("a record that fails does not turn a sent email into a failure", async
     );
     assertStringIncludes(logged, "could not be recorded");
   }
+});
+
+async function captureOneEmail(listener: Deno.TcpListener): Promise<string> {
+  using connection = await listener.accept();
+  const say = (line: string) => connection.write(new TextEncoder().encode(`${line}\r\n`));
+  await say("220 ready");
+  const buffer = new Uint8Array(4096);
+  let heard = "";
+  while (!heard.endsWith("\r\n.\r\n")) {
+    if (heard) await say(heard.endsWith("DATA\r\n") ? "354 go on" : "250 ok");
+    heard += new TextDecoder().decode(buffer.subarray(0, (await connection.read(buffer)) ?? 0));
+  }
+  await say("250 captured");
+  return heard;
+}
+
+Deno.test("local capture keeps both parts of an email, the text and the HTML", async () => {
+  using listener = Deno.listen({ hostname: "127.0.0.1", port: 0 });
+  setEmailEnv({ LOCAL_EMAIL_CAPTURE: "true" });
+  Deno.env.set("MAILPIT_HOST", "127.0.0.1");
+  Deno.env.set("MAILPIT_PORT", String(listener.addr.port));
+  const captured = captureOneEmail(listener);
+  await captureConsole(() =>
+    withStubbedFetch({ [LOG_EMAIL_PATH]: recorded }, async () => {
+      const text = "First line\n.second line";
+      assertEquals((await sendViaTransport({ ...message, text })).error, null);
+    }),
+  );
+  const email = await captured;
+  const boundary = email.match(/multipart\/alternative; boundary="(.+)"/)?.[1] ?? "";
+  const parts = email.split(`--${boundary}`).slice(1);
+  assertEquals(parts.length, 3);
+  assertStringIncludes(parts[0] ?? "", "text/plain; charset=utf-8");
+  assertStringIncludes(parts[0] ?? "", "First line\r\n..second line");
+  assertStringIncludes(parts[1] ?? "", "text/html; charset=utf-8");
+  assertStringIncludes(parts[1] ?? "", message.html);
 });
 
 Deno.test("local capture without MAILPIT_PORT fails and says how to set it", async () => {

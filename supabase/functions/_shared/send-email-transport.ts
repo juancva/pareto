@@ -6,7 +6,7 @@ export type TransportPayload = {
   to: string;
   subject: string;
   html: string;
-  text?: string;
+  text: string;
   from: string;
   template: string;
   userId?: string;
@@ -25,6 +25,21 @@ const SET_MAILPIT_PORT =
 
 function captureFailed(message: string): TransportResult {
   return { data: null, error: { code: "EMAIL_TRANSPORT_LOCAL", message } };
+}
+
+function alternativeParts({ html, text }: TransportPayload): string {
+  const boundary = `part_${crypto.randomUUID()}`;
+  const part = (type: string, content: string) =>
+    `--${boundary}\n` +
+    `Content-Type: ${type}; charset=utf-8\n` +
+    `Content-Transfer-Encoding: 8bit\n\n` +
+    `${content}\n`;
+  return (
+    `Content-Type: multipart/alternative; boundary="${boundary}"\n\n` +
+    part("text/plain", text) +
+    part("text/html", html) +
+    `--${boundary}--`
+  );
 }
 
 async function rawSmtpSend(host: string, port: number, payload: TransportPayload): Promise<void> {
@@ -60,15 +75,14 @@ async function rawSmtpSend(host: string, port: number, payload: TransportPayload
     await conn.write(enc.encode("DATA\r\n"));
     await readReply();
 
-    const body = payload.html.replace(/\r?\n/g, "\r\n").replace(/\r\n\./g, "\r\n..");
+    const body = alternativeParts(payload)
+      .replace(/\r?\n/g, "\r\n")
+      .replace(/\r\n\./g, "\r\n..");
     const message =
       `From: ${safeFrom}\r\n` +
       `To: ${safeTo}\r\n` +
       `Subject: ${safeSubject}\r\n` +
       `MIME-Version: 1.0\r\n` +
-      `Content-Type: text/html; charset=utf-8\r\n` +
-      `Content-Transfer-Encoding: 8bit\r\n` +
-      `\r\n` +
       body +
       `\r\n.\r\n`;
     await conn.write(enc.encode(message));
