@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
+import { EMAIL_CATALOG } from "../../../../../supabase/functions/_shared/emails/catalog";
 
 const ROOT = resolve(__dirname, "../../../../..");
 const TEMPLATES = "supabase/functions/send-email-hook/templates";
@@ -43,6 +44,7 @@ it("says how long a link lasts exactly as Supabase is configured", () => {
   expect(promises.length).toBeGreaterThanOrEqual(4);
   const links = promises.filter(({ path }) => ![SIGN_UP_CODE, ...INVITATION].includes(path));
   expect(links.filter(({ seconds }) => seconds !== configured)).toEqual([]);
+  expect(EMAIL_CATALOG.reset_password.minutes_until_expiry * SECONDS.minute).toBe(configured);
 });
 
 function lastInMigrations(lifetime: RegExp): number {

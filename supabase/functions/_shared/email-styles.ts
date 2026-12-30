@@ -47,6 +47,28 @@ export const styles = {
     margin: "0 0 16px",
   },
 
+  subheading: {
+    fontSize: "18px",
+    lineHeight: "26px",
+    fontWeight: "bold" as const,
+    color: COLOR_TEXT_PRIMARY,
+    margin: "24px 0 8px",
+  },
+
+  list: {
+    color: COLOR_TEXT_BODY,
+    fontSize: "16px",
+    lineHeight: "26px",
+    margin: "0 0 16px",
+    padding: "0 0 0 24px",
+  },
+
+  quote: {
+    borderLeft: `3px solid ${COLOR_BORDER}`,
+    margin: "0 0 16px",
+    padding: "0 0 0 16px",
+  },
+
   button: {
     backgroundColor: COLOR_BUTTON_BG,
     borderRadius: "6px",

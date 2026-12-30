@@ -5,6 +5,7 @@ import "npm:react-dom@19.3.1";
 import { logger } from "../_shared/logger.ts";
 import { brand } from "../_shared/brand.ts";
 import { type EmailBrand, emailBrand } from "../_shared/email-brand.ts";
+import { composeEmail } from "../_shared/emails/compose.ts";
 import { readWithBodyCap } from "../_shared/body-cap.ts";
 import { isRecord } from "../_shared/is-record.ts";
 import { sendViaTransport } from "../_shared/send-email-transport.ts";
@@ -19,7 +20,6 @@ import { pruneExpired, recordSent, shouldSuppress } from "./dedup.ts";
 
 import ConfirmationEmail from "./templates/confirmation.tsx";
 import MagicLinkEmail from "./templates/magic-link.tsx";
-import PasswordResetEmail from "./templates/password-reset.tsx";
 import EmailChangeEmail from "./templates/email-change.tsx";
 import EmailChangedEmail from "./templates/email-changed.tsx";
 import PasswordChangedEmail from "./templates/password-changed.tsx";
@@ -58,11 +58,21 @@ type TemplateChoice = {
   element: React.ReactElement<any>;
 };
 
+type ComposedEmail = { subject: string; html: string; text: string };
+
 type EmailPlan = {
   recipient: string;
   dedupKey: string;
-  compose: (brand: EmailBrand) => TemplateChoice | Promise<TemplateChoice>;
+  compose: (brand: EmailBrand) => ComposedEmail | Promise<ComposedEmail>;
 };
+
+async function renderTemplate({ subject, element }: TemplateChoice): Promise<ComposedEmail> {
+  return {
+    subject,
+    html: await render(element),
+    text: await render(element, { plainText: true }),
+  };
+}
 
 const EMAIL_CHANGED_NOTICE = "email_changed_notification";
 const PASSWORD_CHANGED_NOTICE = "password_changed_notification";
@@ -142,16 +152,11 @@ function validatePayload(
 }
 
 function selectTemplate(
-  actionType: LinkAction,
+  actionType: Exclude<LinkAction, "recovery">,
   props: EmailBrand & { actionUrl: string },
   newEmail: string,
 ): TemplateChoice {
   switch (actionType) {
-    case "recovery":
-      return {
-        subject: "Reset your password",
-        element: React.createElement(PasswordResetEmail, props),
-      };
     case "magiclink":
       return {
         subject: "Your sign-in link",
@@ -178,13 +183,14 @@ function planEmailChangedNotice(
   return {
     recipient: oldEmail,
     dedupKey: deliveryId,
-    compose: (brand) => ({
-      subject: "Your email address was changed",
-      element: React.createElement(EmailChangedEmail, {
-        ...brand,
-        newEmail: user.email,
+    compose: (brand) =>
+      renderTemplate({
+        subject: "Your email address was changed",
+        element: React.createElement(EmailChangedEmail, {
+          ...brand,
+          newEmail: user.email,
+        }),
       }),
-    }),
   };
 }
 
@@ -201,10 +207,11 @@ function planPasswordChangedNotice({ user }: SendEmailHookPayload, deliveryId: s
   return {
     recipient: user.email,
     dedupKey: deliveryId,
-    compose: (brand) => ({
-      subject: "Your password was changed",
-      element: React.createElement(PasswordChangedEmail, brand),
-    }),
+    compose: (brand) =>
+      renderTemplate({
+        subject: "Your password was changed",
+        element: React.createElement(PasswordChangedEmail, brand),
+      }),
   };
 }
 
@@ -212,13 +219,14 @@ function planSignUpEmail({ user, email_data }: SendEmailHookPayload): EmailPlan 
   return {
     recipient: user.email,
     dedupKey: `${email_data.token_hash}:signup`,
-    compose: async (brand) => ({
-      subject: "Confirm your email",
-      element: React.createElement(ConfirmationEmail, {
-        ...brand,
-        code: await createSignUpCode(admin, user.email, email_data.token_hash),
+    compose: async (brand) =>
+      renderTemplate({
+        subject: "Confirm your email",
+        element: React.createElement(ConfirmationEmail, {
+          ...brand,
+          code: await createSignUpCode(admin, user.email, email_data.token_hash),
+        }),
       }),
-    }),
   };
 }
 
@@ -227,13 +235,14 @@ function planReauthenticationEmail({ user, email_data }: SendEmailHookPayload): 
   return {
     recipient: user.email,
     dedupKey: `${user.email}:${code}:reauthentication`,
-    compose: (brand) => ({
-      subject: "Your verification code",
-      element: React.createElement(ReauthenticationEmail, {
-        ...brand,
-        code,
+    compose: (brand) =>
+      renderTemplate({
+        subject: "Your verification code",
+        element: React.createElement(ReauthenticationEmail, {
+          ...brand,
+          code,
+        }),
       }),
-    }),
   };
 }
 
@@ -249,7 +258,12 @@ function planLinkEmail(
     compose: (brand) => {
       const siteUrl = Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? "";
       const actionUrl = buildActionUrl(actionType, tokenHash, siteUrl, email_data.redirect_to);
-      return selectTemplate(actionType, { ...brand, actionUrl }, user.new_email ?? user.email);
+      if (actionType === "recovery") {
+        return composeEmail({ key: "reset_password", secret: actionUrl }, { admin, trackError });
+      }
+      return renderTemplate(
+        selectTemplate(actionType, { ...brand, actionUrl }, user.new_email ?? user.email),
+      );
     },
   };
 }
@@ -289,12 +303,12 @@ function planEmails(payload: SendEmailHookPayload, deliveryId: string): EmailPla
 }
 
 async function sendPlanned(plan: EmailPlan, action: string): Promise<boolean> {
-  const { subject, element } = await plan.compose(emailBrand());
+  const { subject, html, text } = await plan.compose(emailBrand());
   const { error } = await sendViaTransport({
     to: plan.recipient,
     subject,
-    html: await render(element),
-    text: await render(element, { plainText: true }),
+    html,
+    text,
     from: buildFrom(brand.appName, Deno.env.get("RESEND_FROM_EMAIL") ?? ""),
     template: action,
   });

@@ -4,7 +4,7 @@ import React from "npm:react@19.3.1";
 import { EmailLayout } from "../../_shared/email-layout.tsx";
 import { styles } from "../../_shared/email-styles.ts";
 import type { EmailBrand } from "../../_shared/email-brand.ts";
-import { LinkFooter } from "./link-footer.tsx";
+import { LinkFooter } from "../../_shared/link-footer.tsx";
 
 export type MagicLinkEmailProps = EmailBrand & {
   actionUrl: string;

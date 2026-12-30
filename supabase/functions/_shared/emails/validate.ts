@@ -1,0 +1,132 @@
+import {
+  EMAIL_CATALOG,
+  type EmailAction,
+  type EmailContent,
+  type EmailKey,
+  type EmailTemplate,
+} from "./catalog.ts";
+import { isRecord } from "../is-record.ts";
+import { everyNode, normalizeDocument } from "./internal/document.ts";
+import { isAllowedLink } from "./internal/links.ts";
+import { valuesOf } from "./internal/values.ts";
+import { fillVariables, unknownVariables } from "./internal/variables.ts";
+
+export interface EmailProblem {
+  field: keyof EmailContent;
+  message: string;
+}
+
+export type EmailCheck<T = EmailContent> =
+  { ok: true; content: T } | { ok: false; problems: EmailProblem[] };
+
+const MAX_SUBJECT_LENGTH = 60;
+const MAX_LABEL_LENGTH = 40;
+const MAX_BODY_BYTES = 24_000;
+const SAMPLE_APP_URL = "https://app.example.com";
+
+type Refuse = (field: EmailProblem["field"], message: string) => void;
+
+const textOrEmpty = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+
+function checkText(
+  field: EmailProblem["field"],
+  text: string,
+  { variables }: EmailTemplate,
+  refuse: Refuse,
+): void {
+  for (const written of unknownVariables(text, variables)) {
+    refuse(field, `${written} is not a variable of this email.`);
+  }
+}
+
+const BLOCKS_OF_ACTION = {
+  link: { emailButton: "one", emailCode: "none" },
+  code: { emailButton: "none", emailCode: "one" },
+  own: { emailButton: "optional", emailCode: "none" },
+  none: { emailButton: "none", emailCode: "none" },
+} as const satisfies Record<EmailAction, Record<string, "one" | "optional" | "none">>;
+
+const BLOCK_NAMES = { emailButton: "button", emailCode: "code" } as const;
+
+function checkBlocks({ action }: EmailTemplate, { body }: EmailContent, refuse: Refuse): void {
+  const nodes = everyNode(body.content);
+  for (const type of ["emailButton", "emailCode"] as const) {
+    const count = nodes.filter((node) => node.type === type).length;
+    const allowed = BLOCKS_OF_ACTION[action][type];
+    if (allowed === "one" && count === 0) {
+      refuse("body", `This email needs its ${BLOCK_NAMES[type]}.`);
+    } else if (allowed === "none" ? count > 0 : count > 1) {
+      refuse(
+        "body",
+        `This email has ${allowed === "none" ? "no" : "only one"} ${BLOCK_NAMES[type]}.`,
+      );
+    }
+  }
+}
+
+const LINK_RULE = "A link starts with https:// or {{app_url}}/ and has no user name or spaces.";
+
+function checkBody(template: EmailTemplate, content: EmailContent, refuse: Refuse): void {
+  if (new TextEncoder().encode(JSON.stringify(content.body)).length > MAX_BODY_BYTES) {
+    refuse("body", "The text is too long.");
+  }
+  for (const node of everyNode(content.body.content)) {
+    if (node.type !== "text") continue;
+    checkText("body", node.text, template, refuse);
+    for (const mark of node.marks ?? []) {
+      if (mark.type === "link" && !isAllowedLink(mark.attrs.href)) {
+        refuse("body", `${LINK_RULE} Change the link of “${node.text.slice(0, 40)}”.`);
+      }
+    }
+  }
+  checkBlocks(template, content, refuse);
+}
+
+function checkButton(template: EmailTemplate, content: EmailContent, refuse: Refuse): void {
+  const label = content.button_label ?? "";
+  const hasButton = everyNode(content.body.content).some(({ type }) => type === "emailButton");
+  if (hasButton && !label) refuse("button_label", "Write the text of the button.");
+  if (label.length > MAX_LABEL_LENGTH) {
+    refuse("button_label", `Use ${MAX_LABEL_LENGTH} characters or fewer.`);
+  }
+  checkText("button_label", label, template, refuse);
+  if (content.button_url) refuse("button_url", "The app writes the address of this button.");
+}
+
+export function validateEmail(key: EmailKey, written: unknown): EmailCheck {
+  const template: EmailTemplate = EMAIL_CATALOG[key];
+  const problems: EmailProblem[] = [];
+  const refuse: Refuse = (field, message) => void problems.push({ field, message });
+  const fields = isRecord(written) ? written : {};
+  const content: EmailContent = {
+    subject: textOrEmpty(fields.subject),
+    body: normalizeDocument(fields.body, (message) => refuse("body", message)),
+    button_label: textOrEmpty(fields.button_label) || null,
+    button_url: textOrEmpty(fields.button_url) || null,
+  };
+
+  if (!content.subject) refuse("subject", "Write a subject.");
+  checkText("subject", content.subject, template, refuse);
+  checkBody(template, content, refuse);
+  checkButton(template, content, refuse);
+  return problems.length > 0 ? { ok: false, problems } : { ok: true, content };
+}
+
+export function validateEmailToSave(
+  key: EmailKey,
+  written: unknown,
+): EmailCheck<EmailContent | null> {
+  const check = validateEmail(key, written);
+  if (!check.ok) return check;
+  const template: EmailTemplate = EMAIL_CATALOG[key];
+  const original = validateEmail(key, template.original);
+  if (original.ok && JSON.stringify(check.content) === JSON.stringify(original.content)) {
+    return { ok: true, content: null };
+  }
+  const subject = fillVariables(check.content.subject, valuesOf(template, SAMPLE_APP_URL));
+  if (subject.length > MAX_SUBJECT_LENGTH) {
+    const message = `Use ${MAX_SUBJECT_LENGTH} characters or fewer. It has ${subject.length} once its variables are filled.`;
+    return { ok: false, problems: [{ field: "subject", message }] };
+  }
+  return check;
+}

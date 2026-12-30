@@ -1,7 +1,7 @@
 import { Link, Text } from "npm:@react-email/components@1.0.10";
 import React from "npm:react@19.3.1";
 
-import { styles } from "../../_shared/email-styles.ts";
+import { styles } from "./email-styles.ts";
 
 export function LinkFooter({
   actionUrl,
