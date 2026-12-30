@@ -74,7 +74,7 @@ function RoleField({ isSelf }: { isSelf: boolean }) {
 function emailHint(isSelf: boolean, isLocked: boolean): string {
   if (isSelf) return "Change your email from your account page.";
   if (isLocked) return "Only the email of a standard user can change.";
-  return "Sign-in email updates instantly. User isn't notified.";
+  return "Login email updates instantly. User isn't notified.";
 }
 
 interface EditUserFieldsProps {
