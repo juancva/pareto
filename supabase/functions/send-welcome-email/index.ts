@@ -1,5 +1,4 @@
 import { buildFrom } from "../_shared/build-from.ts";
-import { brand } from "../_shared/brand.ts";
 import { EMAIL_CATALOG } from "../_shared/emails/catalog.ts";
 import { composeEmail } from "../_shared/emails/compose.ts";
 import { sendViaTransport } from "../_shared/send-email-transport.ts";
@@ -34,7 +33,7 @@ async function sendWelcome({ userId, admin, trackError }: UserCall, to: string) 
     subject,
     html,
     text,
-    from: buildFrom(brand.appName, Deno.env.get("RESEND_FROM_EMAIL") ?? ""),
+    from: buildFrom(),
     template: "welcome",
     userId,
     idempotencyKey: `welcome-email/${userId}`,

@@ -1,5 +1,4 @@
 import { logger } from "../_shared/logger.ts";
-import { brand } from "../_shared/brand.ts";
 import { composeEmail, prepareEmail } from "../_shared/emails/compose.ts";
 import type { EmailKey } from "../_shared/emails/catalog.ts";
 import { readWithBodyCap } from "../_shared/body-cap.ts";
@@ -250,7 +249,7 @@ async function sendPlanned(plan: EmailPlan, action: string): Promise<boolean> {
     subject,
     html,
     text,
-    from: buildFrom(brand.appName, Deno.env.get("RESEND_FROM_EMAIL") ?? ""),
+    from: buildFrom(),
     template: action,
   });
   if (error) {

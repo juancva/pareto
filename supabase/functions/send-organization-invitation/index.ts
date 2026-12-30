@@ -1,5 +1,4 @@
 import { buildFrom } from "../_shared/build-from.ts";
-import { brand } from "../_shared/brand.ts";
 import { prepareEmail } from "../_shared/emails/compose.ts";
 import { isRecord } from "../_shared/is-record.ts";
 import { sendViaTransport } from "../_shared/send-email-transport.ts";
@@ -30,7 +29,7 @@ function isInvitation(data: unknown): data is Invitation {
 async function prepareInvitation({ admin, trackError }: UserCall) {
   return {
     invitationUrl: new URL("/invitation", Deno.env.get("NEXT_PUBLIC_SITE_URL")),
-    from: buildFrom(brand.appName, Deno.env.get("RESEND_FROM_EMAIL") ?? ""),
+    from: buildFrom(),
     fill: await prepareEmail("organization_invitation", { admin, trackError }),
   };
 }
