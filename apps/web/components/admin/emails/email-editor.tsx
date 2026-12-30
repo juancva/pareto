@@ -6,6 +6,7 @@ import { ArrowLeft, PanelLeft } from "lucide-react";
 import { useEmailTemplates } from "@repo/hooks";
 import { cn } from "@repo/utils";
 import { EmailFields } from "@/components/admin/emails/email-fields";
+import { EmailHistory } from "@/components/admin/emails/email-history";
 import { EmailPreview } from "@/components/admin/emails/email-preview";
 import { EmailSidebar } from "@/components/admin/emails/email-sidebar";
 import { LastEdit } from "@/components/admin/emails/last-edit";
@@ -132,9 +133,12 @@ function EmailForm({ email, emails }: { email: EmailInUse; emails: readonly Emai
             <TabsTrigger value="edit">Edit</TabsTrigger>
             <TabsTrigger value="preview">Preview</TabsTrigger>
           </TabsList>
-          <Button onClick={form.save} disabled={!form.canSave || form.conflict.open}>
-            {form.isSaving ? "Saving..." : "Save"}
-          </Button>
+          <div className="flex items-center gap-2">
+            <EmailHistory email={email} form={form} />
+            <Button onClick={form.save} disabled={!form.canSave || form.conflict.open}>
+              {form.isSaving ? "Saving..." : "Save"}
+            </Button>
+          </div>
         </div>
       </EditorHeader>
       <div className="flex min-h-0 flex-1">

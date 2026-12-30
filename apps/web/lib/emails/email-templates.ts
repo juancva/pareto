@@ -18,10 +18,11 @@ import {
 export { isEmailKey, linkProblem, validateEmailToSave };
 export type { EmailAction, EmailContent, EmailKey, EmailProblem };
 
-export type EmailDraft = Omit<EmailContent, "body"> & {
-  name: string;
-  body: { type?: string };
-};
+export type EmailText = Omit<EmailContent, "body"> & { body: { type?: string } };
+
+export type EmailDraft = EmailText & { name: string };
+
+export const ORIGINAL_VERSION = 0;
 
 export interface EmailInUse {
   key: EmailKey;
@@ -51,7 +52,7 @@ export function emailInUse(key: EmailKey, saved: readonly EmailVersion[]): Email
   const latest = saved.find((version) => version.key === key);
   return {
     key,
-    version: latest?.version ?? 0,
+    version: latest?.version ?? ORIGINAL_VERSION,
     written: { name: latest?.name ?? name, ...(latest?.edited ?? original) },
     lastEdit: latest ? { at: latest.publishedAt, by: latest.publishedByName } : null,
   };

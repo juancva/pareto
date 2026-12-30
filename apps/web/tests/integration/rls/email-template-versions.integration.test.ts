@@ -60,6 +60,9 @@ describe.skipIf(!RUN)("versions of the emails (integration)", () => {
     return (data as { template_key: string }[]).filter((email) => email.template_key === key);
   }
 
+  const historyOf = (key: string, page = {}, { client } = admin) =>
+    client.rpc("get_email_template_history", { p_template_key: key, ...page });
+
   beforeAll(async () => {
     [admin, member, formerAdmin] = await Promise.all([
       createAdmin({ first_name: "Ada", last_name: "Admin" }),
@@ -146,6 +149,65 @@ describe.skipIf(!RUN)("versions of the emails (integration)", () => {
     expect(await storedVersions(key)).toHaveLength(1);
   });
 
+  describe("history", () => {
+    it("lists every version, newest first, with its author and without its text", async () => {
+      const key = newKey();
+      await save(key, 0);
+      await save(key, 1, { text: null });
+      const shared = { published_at: expect.any(String), published_by_name: "Ada Admin" };
+      expect((await historyOf(key)).data).toEqual({
+        data: [
+          { version: 2, is_original: true, ...shared },
+          { version: 1, is_original: false, ...shared },
+        ],
+        has_more: false,
+        next_cursor: null,
+      });
+    });
+
+    it("reaches the first version page by page, also when a newer one arrives", async () => {
+      const key = newKey();
+      for (const version of [0, 1, 2]) await save(key, version);
+      const seen = (reply: unknown) => {
+        const { data, has_more, next_cursor } = reply as {
+          data: { version: number }[];
+          has_more: boolean;
+          next_cursor: string | null;
+        };
+        return { versions: data.map(({ version }) => version), has_more, next_cursor };
+      };
+      const first = seen((await historyOf(key, { p_page_size: 2 })).data);
+      expect(first).toMatchObject({ versions: [3, 2], has_more: true });
+      await save(key, 3);
+      const next = { p_page_size: 2, p_cursor: first.next_cursor };
+      expect(seen((await historyOf(key, next)).data)).toEqual({
+        versions: [1],
+        has_more: false,
+        next_cursor: null,
+      });
+    });
+
+    it("refuses a cursor that it did not give", async () => {
+      expect((await historyOf(newKey(), { p_cursor: "nonsense" })).error?.code).toBe("22023");
+    });
+
+    it("gives the text of one version, empty when it is the original", async () => {
+      const key = newKey();
+      await save(key, 0, { text: content("Older") });
+      await save(key, 1, { text: null });
+      const read = (version: number) =>
+        admin.client.rpc("get_email_template_version", { p_template_key: key, p_version: version });
+      expect((await read(1)).data).toEqual(content("Older"));
+      expect((await read(2)).data).toEqual({
+        subject: null,
+        body: null,
+        button_label: null,
+        button_url: null,
+      });
+      expect((await read(3)).error?.code).toBe("P0002");
+    });
+  });
+
   describe("access", () => {
     const people = {
       visitor: () => visitor,
@@ -156,6 +218,16 @@ describe.skipIf(!RUN)("versions of the emails (integration)", () => {
     it.each(Object.entries(people))("refuses to show the emails to a %s", async (_who, client) => {
       const { data, error } = await client().rpc("get_email_templates");
       expect([data, error?.code]).toEqual([null, DENIED]);
+    });
+
+    it.each(Object.entries(people))("refuses to show the history to a %s", async (_who, client) => {
+      const key = newKey();
+      await save(key, 0);
+      const list = await client().rpc("get_email_template_history", { p_template_key: key });
+      expect([list.data, list.error?.code]).toEqual([null, DENIED]);
+      const args = { p_template_key: key, p_version: 1 };
+      const one = await client().rpc("get_email_template_version", args);
+      expect([one.data, one.error?.code]).toEqual([null, DENIED]);
     });
 
     it.each(Object.entries({ ...people, "App Admin": () => admin.client }))(
@@ -209,5 +281,8 @@ describe.skipIf(!RUN)("versions of the emails (integration)", () => {
     await deleteTestUser(service, leaving.id);
     expect(await storedVersions(key)).toMatchObject([{ version: 1, published_by: null }]);
     expect(await shownTo(admin, key)).toMatchObject([{ version: 1, published_by_name: null }]);
+    expect((await historyOf(key)).data).toMatchObject({
+      data: [{ version: 1, published_by_name: null }],
+    });
   });
 });

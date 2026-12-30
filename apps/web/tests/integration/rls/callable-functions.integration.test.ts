@@ -58,6 +58,11 @@ const FUNCTIONS: Record<string, Row> = {
   get_admin_audit_logs: { allowed: ADMIN },
   get_admin_users: { allowed: ADMIN },
   get_all_legal_pages: { allowed: ADMIN },
+  get_email_template_history: { allowed: ADMIN, args: () => ({ p_template_key: "unknown" }) },
+  get_email_template_version: {
+    allowed: ADMIN,
+    args: () => ({ p_template_key: "unknown", p_version: 1 }),
+  },
   get_email_templates: { allowed: ADMIN },
   get_app_settings: { allowed: SIGNED_IN },
   get_legal_page: { allowed: EVERYONE, args: () => ({ p_slug: "terms" }) },

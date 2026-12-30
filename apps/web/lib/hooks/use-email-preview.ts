@@ -5,10 +5,16 @@ import { z } from "zod/v4";
 import { callFunction } from "@repo/db/call-function";
 import { errorText } from "@repo/db/errors";
 import { parseReply } from "@repo/db/parse-reply";
-import type { EmailContent, EmailKey } from "@/lib/emails/email-templates";
+import type { EmailKey, EmailText } from "@/lib/emails/email-templates";
 import { reportFailure } from "@/lib/errors/report-failure";
 
 const PAUSE_IN_TYPING_MS = 400;
+
+interface Preview {
+  html: string | null;
+  failure: string | null;
+  isRefused: boolean;
+}
 
 const previewSchema = z.object({
   data: z.union([
@@ -21,15 +27,12 @@ async function readPreview(key: EmailKey, content: string, signal: AbortSignal) 
   const body = { action: "preview", key, content: JSON.parse(content) };
   const reply = await callFunction("email-templates", body, signal);
   const { data } = parseReply(previewSchema, reply, "email-templates");
-  if ("html" in data) return { html: data.html, failure: null };
-  return { failure: data.problems.map(({ message }) => message).join(" ") };
+  if ("html" in data) return { html: data.html, failure: null, isRefused: false };
+  return { failure: data.problems.map(({ message }) => message).join(" "), isRefused: true };
 }
 
-export function useEmailPreview(key: EmailKey, content: EmailContent | null) {
-  const [preview, setPreview] = useState<{ html: string | null; failure: string | null }>({
-    html: null,
-    failure: null,
-  });
+export function useEmailPreview(key: EmailKey, content: EmailText | null) {
+  const [preview, setPreview] = useState<Preview>({ html: null, failure: null, isRefused: false });
   const [attempt, setAttempt] = useState(0);
   const written = content && JSON.stringify(content);
 
@@ -43,7 +46,7 @@ export function useEmailPreview(key: EmailKey, content: EmailContent | null) {
       } catch (error) {
         if (request.signal.aborted) return;
         reportFailure("email.preview", error, { key });
-        setPreview((shown) => ({ ...shown, failure: errorText(error) }));
+        setPreview((shown) => ({ ...shown, failure: errorText(error), isRefused: false }));
       }
     }, PAUSE_IN_TYPING_MS);
     return () => {
