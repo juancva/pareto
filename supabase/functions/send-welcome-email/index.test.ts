@@ -235,6 +235,30 @@ Deno.test("nobody receives Welcome while its App Setting is off", async () => {
   assertEquals(JSON.parse(asked?.body ?? "{}"), { p_key: "email_welcome_enabled" });
 });
 
+const unreadable = () => Response.json({ message: "down" }, { status: 400 });
+
+Deno.test(
+  "nobody receives Welcome when its App Setting cannot be read, and it is reported",
+  async () => {
+    const { status, body, emails, logged } = await call({
+      routes: { "/rest/v1/rpc/get_notification_flag": unreadable },
+    });
+    assertEquals([status, body.data, emails], [200, { sent: false }, []]);
+    assertStringIncludes(logged, "could not read the switch of Welcome");
+  },
+);
+
+Deno.test(
+  "Welcome goes out when nobody can tell whether it was sent, and it is reported",
+  async () => {
+    const { emails, logged } = await call({
+      routes: { "/rest/v1/rpc/has_welcome_email": unreadable },
+    });
+    assertEquals(emails.length, 1);
+    assertStringIncludes(logged, "could not check whether Welcome was sent");
+  },
+);
+
 Deno.test("two requests at once carry the same key, so Resend sends one email", async () => {
   const userId = crypto.randomUUID();
   const bothAreSending = Promise.withResolvers<void>();
