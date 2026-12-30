@@ -313,7 +313,7 @@ export const EMAIL_CATALOG = {
         ],
       },
       button_label: "Go to Dashboard",
-      button_url: "{{app_url}}/",
+      button_url: "{{app_url}}/portal",
     },
   },
 } satisfies Record<string, EmailTemplate>;

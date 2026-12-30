@@ -20,6 +20,7 @@ vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.
 import { EmailEditor } from "@/components/admin/emails/email-editor";
 import { toast } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import { type EmailKey, emailsInUse, emailTemplate } from "@/lib/emails/email-templates";
 import { reportError } from "@/lib/observability";
 
@@ -642,18 +643,24 @@ describe("the button that an admin adds", () => {
   const tool = () => screen.getByRole("button", { name: "Button" });
   const address = () => screen.getByRole("combobox", { name: "Link of the button" });
 
+  it("of Welcome opens the app, not the public home page", async () => {
+    await openEditor("welcome");
+    expect(address()).toHaveValue(DEFAULT_AUTHENTICATED_ROUTE);
+  });
+
   it("goes to the page or the address that the admin writes", async () => {
     await openEditor("welcome");
-    expect(address()).toHaveValue("/");
     fireEvent.change(address(), { target: { value: "https://good.com@evil.com" } });
     expect(address()).toHaveAccessibleDescription(/Use an address that starts with https/);
     expect(saveButton()).toBeDisabled();
-    fireEvent.change(address(), { target: { value: "dash" } });
+    fireEvent.change(address(), { target: { value: "acc" } });
     press(address(), "ArrowDown");
     press(address(), "Enter");
-    expect(address()).toHaveValue("/portal");
+    expect(address()).toHaveValue("/portal/account");
     fireEvent.click(saveButton());
-    await waitFor(() => expect(callsTo("save")[0]?.content.button_url).toBe("{{app_url}}/portal"));
+    await waitFor(() =>
+      expect(callsTo("save")[0]?.content.button_url).toBe("{{app_url}}/portal/account"),
+    );
   });
 
   it("is removed and added from the toolbar", async () => {
