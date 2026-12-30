@@ -17,7 +17,11 @@ import {
   type FetchRoutes,
   withStubbedFetch,
 } from "../_shared/stub-fetch.ts";
-import { UNUSABLE_TEXTS, whileTheFirstRenderFails } from "../_shared/unusable-text.ts";
+import {
+  ONLY_IN_THE_EDIT,
+  UNUSABLE_TEXTS,
+  whileTheFirstRenderFails,
+} from "../_shared/unusable-text.ts";
 import { withAppName } from "../_shared/with-app-name.ts";
 import { withoutLinks } from "../_shared/without-links.ts";
 
@@ -165,6 +169,7 @@ const editedInvitation = {
           { type: "text", text: "{{inviter_email}} asks you to join {{organization_name}}." },
         ],
       },
+      { type: "paragraph", content: [{ type: "text", text: ONLY_IN_THE_EDIT }] },
       { type: "emailButton" },
     ],
   },
@@ -178,6 +183,8 @@ Deno.test("an edited invitation goes out filled, and was read before the invitat
   });
   assertEquals(emails[0].subject, `Come to ${brand.appName}`);
   assertStringIncludes(emails[0].html, `${withoutLinks("ada@example.test")} asks you to join Acme`);
+  assertStringIncludes(emails[0].html, ONLY_IN_THE_EDIT);
+  assertStringIncludes(emails[0].text, ONLY_IN_THE_EDIT);
   assertEquals(emails[0].html.includes("evil.example"), false);
   const paths = requests.map(({ path }) => path);
   assertEquals(paths.indexOf(VERSIONS) < paths.indexOf(INVITE), true);
@@ -200,7 +207,9 @@ for (const [what, answer] of Object.entries(UNUSABLE_TEXTS)) {
 
 Deno.test("a render that fails sends the original invitation, with its only link", async () => {
   const stored = { [VERSIONS]: () => Response.json([editedInvitation]) };
-  assertOriginalInvitation(await whileTheFirstRenderFails(() => call(VALID, stored)));
+  const sent = await whileTheFirstRenderFails(() => call(VALID, stored));
+  assertOriginalInvitation(sent);
+  assertEquals((sent.emails[0].html + sent.emails[0].text).includes(ONLY_IN_THE_EDIT), false);
 });
 
 for (const [code, status, retryAfter] of [

@@ -11,6 +11,8 @@ export const UNUSABLE_TEXTS: Record<string, Answer> = {
     ]),
 };
 
+export const ONLY_IN_THE_EDIT = "Only the edited text says this.";
+
 export async function whileTheFirstRenderFails<T>(run: () => Promise<T>): Promise<T> {
   const { postalAddress } = brand;
   let renders = 0;

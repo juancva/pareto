@@ -23,7 +23,11 @@ import {
   type FetchRoutes,
   withStubbedFetch,
 } from "../_shared/stub-fetch.ts";
-import { UNUSABLE_TEXTS, whileTheFirstRenderFails } from "../_shared/unusable-text.ts";
+import {
+  ONLY_IN_THE_EDIT,
+  UNUSABLE_TEXTS,
+  whileTheFirstRenderFails,
+} from "../_shared/unusable-text.ts";
 import { withAppName } from "../_shared/with-app-name.ts";
 import { withoutLinks } from "../_shared/without-links.ts";
 
@@ -503,6 +507,11 @@ for (const [what, payload] of Object.entries(everyEmail)) {
   });
 }
 
+const paragraph = (text: string, marks?: unknown[]) => ({
+  type: "paragraph",
+  content: [{ type: "text", text, marks }],
+});
+
 const BLOCKS_THAT_IT_NEEDS: Record<string, unknown[]> = {
   signup: [{ type: "emailCode" }],
   reauthentication: [{ type: "emailCode" }],
@@ -526,31 +535,28 @@ for (const [what, payload] of Object.entries(everyEmail)) {
   }
 
   Deno.test(`a render that fails sends the original ${what} email once`, async () => {
-    const subject = await originalSubject();
     const blocks = BLOCKS_THAT_IT_NEEDS[what] ?? [{ type: "emailButton" }];
     const stored = {
       subject: "Edited",
-      body: { type: "doc", content: [{ type: "paragraph" }, ...blocks] },
+      body: { type: "doc", content: [paragraph(ONLY_IN_THE_EDIT), ...blocks] },
       button_label: "Open",
       button_url: null,
     };
     const routes = { "/rest/v1/email_template_versions": () => Response.json([stored]) };
     const usable = await deliver(freshly(payload), routes);
     assertEquals([usable.emails[0].subject, usable.errors], ["Edited", []]);
+    assertStringIncludes(usable.emails[0].html, ONLY_IN_THE_EDIT);
+    assertStringIncludes(usable.emails[0].text, ONLY_IN_THE_EDIT);
 
     const request = freshly(payload);
     const sent = await whileTheFirstRenderFails(() => deliver(request, routes));
     assertEquals([sent.status, sent.emails.length, sent.errors.length], [200, 1, 1]);
-    assertEquals(sent.emails[0].subject, subject);
+    assertEquals(sent.emails[0].subject, originalSubjectOf(what));
+    assertEquals((sent.emails[0].html + sent.emails[0].text).includes(ONLY_IN_THE_EDIT), false);
     assertKeepsItsSecret(what, request, sent.emails[0]);
     assertEquals(sent.codeRequests.length, what === "signup" ? 1 : 0);
   });
 }
-
-const paragraph = (text: string, marks?: unknown[]) => ({
-  type: "paragraph",
-  content: [{ type: "text", text, marks }],
-});
 
 const edited = (...blocks: unknown[]) => ({
   subject: "Choose a new {{app_name}} password",

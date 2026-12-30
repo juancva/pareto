@@ -18,7 +18,11 @@ import {
   type FetchRoutes,
   withStubbedFetch,
 } from "../_shared/stub-fetch.ts";
-import { UNUSABLE_TEXTS, whileTheFirstRenderFails } from "../_shared/unusable-text.ts";
+import {
+  ONLY_IN_THE_EDIT,
+  UNUSABLE_TEXTS,
+  whileTheFirstRenderFails,
+} from "../_shared/unusable-text.ts";
 import { withAppName } from "../_shared/with-app-name.ts";
 
 const { handler } = await import("./index.ts");
@@ -174,8 +178,15 @@ for (const [what, answer] of Object.entries(UNUSABLE_TEXTS)) {
 }
 
 Deno.test("a render that fails sends the original welcome once, and is reported", async () => {
-  const stored = editedWelcome([{ type: "paragraph" }], null);
-  assertOriginalWelcome(await whileTheFirstRenderFails(() => sendEdited(stored)));
+  const sentence = { type: "paragraph", content: [{ type: "text", text: ONLY_IN_THE_EDIT }] };
+  const stored = editedWelcome([sentence], null);
+  const [usable] = (await sendEdited(stored)).emails;
+  assertStringIncludes(usable.html, ONLY_IN_THE_EDIT);
+  assertStringIncludes(usable.text, ONLY_IN_THE_EDIT);
+
+  const sent = await whileTheFirstRenderFails(() => sendEdited(stored));
+  assertOriginalWelcome(sent);
+  assertEquals((sent.emails[0].html + sent.emails[0].text).includes(ONLY_IN_THE_EDIT), false);
 });
 
 Deno.test("without a session it asks nothing of Auth, the database or Resend", async () => {
