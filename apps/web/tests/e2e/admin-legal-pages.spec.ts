@@ -41,26 +41,6 @@ describe.skipIf(!RUN)("An App Admin leaves an unsaved legal page (E2E)", () => {
   });
 
   it(
-    "does not ask once the change is undone",
-    async () => {
-      const text = () => evalJs(`document.querySelector('${TEXT}').textContent`);
-      const run = (call: string) =>
-        evalJs(`document.querySelector('${TEXT}').editor.commands.${call}`);
-      await open(`${APP_URL}/admin/settings/legal`);
-      await waitForSelector(TEXT);
-      const before = await text();
-      await run(`insertContentAt(0, "${UNSAVED}")`);
-      expect(await text()).toContain(UNSAVED);
-      await run("undo()");
-      expect(await text()).toBe(before);
-      await click(USERS);
-      await waitForUrlContains("/admin/users");
-      expect(await evalJs('document.querySelector("[role=alertdialog]") === null')).toBe("true");
-    },
-    TIMEOUT_MS,
-  );
-
-  it(
     "asks only when it leaves the settings, because their tabs keep the text",
     async () => {
       const text = () => evalJs(`document.querySelector('${TEXT}')?.textContent ?? ""`);

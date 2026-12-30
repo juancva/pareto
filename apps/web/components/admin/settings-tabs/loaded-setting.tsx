@@ -6,15 +6,24 @@ import { ErrorState } from "@/components/error-state";
 import { LoadedContent } from "@/components/loaded-content";
 import { Skeleton } from "@/components/ui/skeleton";
 
-interface LoadedSettingProps {
+export type SettingRow<Key extends string> = AppSetting & { key: Key };
+
+export const findSetting = <Key extends string>(settings: AppSetting[] | undefined, key: Key) =>
+  settings?.find((setting): setting is SettingRow<Key> => setting.key === key);
+
+interface LoadedSettingProps<Key extends string> {
   name: string;
-  settingKey: string;
-  children: (setting: AppSetting) => ReactNode;
+  settingKey: Key;
+  children: (setting: SettingRow<Key>) => ReactNode;
 }
 
-export function LoadedSetting({ name, settingKey, children }: LoadedSettingProps) {
+export function LoadedSetting<Key extends string>({
+  name,
+  settingKey,
+  children,
+}: LoadedSettingProps<Key>) {
   const query = useAppSettings();
-  const setting = query.data?.find(({ key }) => key === settingKey);
+  const setting = findSetting(query.data, settingKey);
 
   return (
     <LoadedContent name={name} query={query}>

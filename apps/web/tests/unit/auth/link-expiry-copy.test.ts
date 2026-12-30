@@ -51,13 +51,16 @@ const LIFE_AT_ITS_SOURCE: Record<string, () => number> = {
   app_invitation: lifeInSupabaseAuth,
 };
 
-const promisedByEmails = Object.entries(EMAIL_CATALOG).flatMap(([key, email]) =>
-  "expires_in" in email ? [{ key, expires_in: email.expires_in }] : [],
+const emailsWithLinkOrCode = Object.entries(EMAIL_CATALOG).flatMap(([key, email]) =>
+  email.action === "link" || email.action === "code" ? [{ key, expires_in: email.expires_in }] : [],
 );
 
-it.each(promisedByEmails)("$key says how long its link or code lasts", ({ key, expires_in }) => {
-  expect(inSeconds(expires_in)).toBe(LIFE_AT_ITS_SOURCE[key]?.());
-});
+it.each(emailsWithLinkOrCode)(
+  "$key says how long its link or code lasts",
+  ({ key, expires_in }) => {
+    expect(inSeconds(expires_in)).toBe(LIFE_AT_ITS_SOURCE[key]?.());
+  },
+);
 
 it("says on every screen how long a link of Supabase Auth lasts", () => {
   const screens = ["auth", "admin"].flatMap((folder) =>

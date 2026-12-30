@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useLegalDraft } from "@/components/admin/legal-drafts-provider";
-import type { LegalPage } from "@repo/hooks";
+import { useSaveLegalPage } from "@/lib/hooks/use-save-legal-page";
 import type { LegalSlug } from "@/lib/legal/legal-pages";
 
 const timeOf = (updatedAt: string | null) => (updatedAt ? Date.parse(updatedAt) : 0);
@@ -11,8 +11,13 @@ export function useLegalPageDraft(
   slug: LegalSlug,
   { content, updatedAt }: { content: string; updatedAt: string | null },
 ) {
+  const { mutateAsync, isPending, error } = useSaveLegalPage();
   const { draft, updateDraft } = useLegalDraft(slug);
-  const [loaded, setLoaded] = useState({ content, updatedAt, revision: 0 });
+  const [loaded, setLoaded] = useState({
+    content: draft ? draft.savedContent : content,
+    updatedAt: draft ? draft.expectedUpdatedAt : updatedAt,
+    revision: 0,
+  });
 
   const shown = draft?.content ?? loaded.content;
 
@@ -25,44 +30,57 @@ export function useLegalPageDraft(
 
   if (!draft && timeOf(updatedAt) > timeOf(loaded.updatedAt)) showLatest();
 
-  const expectedUpdatedAt = draft ? draft.expectedUpdatedAt : loaded.updatedAt;
-
   function loadLatest() {
     showLatest();
     updateDraft(() => undefined);
   }
 
-  function markSaved(submitted: string, saved: Pick<LegalPage, "contentHtml" | "updatedAt">) {
+  const setContent = (next: string, before: string) =>
+    updateDraft((current) => ({
+      savedContent: before,
+      expectedUpdatedAt: loaded.updatedAt,
+      isSaving: false,
+      ...current,
+      content: next,
+    }));
+
+  const setSaving = (isSaving: boolean) =>
+    updateDraft((current) => current && { ...current, isSaving });
+
+  async function save(): Promise<boolean> {
+    const expectedUpdatedAt = draft ? draft.expectedUpdatedAt : loaded.updatedAt;
+    setSaving(true);
+    const saved = await mutateAsync({ slug, contentHtml: shown, expectedUpdatedAt }).catch(
+      () => null,
+    );
+    if (!saved) {
+      setSaving(false);
+      return false;
+    }
     setLoaded(({ revision }) => ({
       content: saved.contentHtml,
       updatedAt: saved.updatedAt,
       revision,
     }));
-    updateDraft((current) => {
-      if (!current) return undefined;
-      const savedContent = current.isSaving ? submitted : current.savedContent;
-      if (current.content === savedContent) return undefined;
-      return { ...current, savedContent, expectedUpdatedAt: saved.updatedAt, isSaving: false };
-    });
+    updateDraft(
+      (current) =>
+        current && {
+          ...current,
+          savedContent: current.isSaving ? shown : current.savedContent,
+          expectedUpdatedAt: saved.updatedAt,
+          isSaving: false,
+        },
+    );
+    return true;
   }
-
-  const setSaving = (isSaving: boolean) =>
-    updateDraft((current) => current && { ...current, isSaving });
 
   return {
     content: shown,
-    expectedUpdatedAt,
     revision: loaded.revision,
-    setDraft: (next: string, before: string) =>
-      updateDraft((current) => ({
-        savedContent: before,
-        expectedUpdatedAt: loaded.updatedAt,
-        isSaving: false,
-        ...current,
-        content: next,
-      })),
-    setSaving,
+    setContent,
     loadLatest,
-    markSaved,
+    save,
+    isSaving: isPending,
+    error,
   };
 }
