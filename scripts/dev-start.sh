@@ -60,25 +60,19 @@ lock_slot_choice() {
   exit 1
 }
 
-slot_in_use_by_other() {
-  local slot="$1"
-  local slot_database volumes
-  slot_database="supabase_db_$(config_project_id "$CONFIG")-${slot}"
+slot_ports_in_use() {
+  local ports pids
+  ports=$(config_all_ports "$CONFIG" | awk -v offset=$(($1 * 10)) '{ printf "%s%d", (NR > 1 ? "," : ""), $1 + offset }')
+  pids=$(lsof -ti:"$ports" 2>/dev/null) || true
+  [ -n "$pids" ]
+}
 
-  volumes=$(docker volume ls --format '{{.Name}}' 2>/dev/null) || {
-    echo -e "${RED}Could not list the Docker volumes, so a free slot cannot be told from a taken one. Check Docker and start again.${NC}" >&2
-    exit 1
-  }
-  if grep -qxF "$slot_database" <<< "$volumes"; then
-    return 0
-  fi
-
-  local p
-  for p in $(config_all_ports "$CONFIG"); do
-    p=$((p + slot * 10))
-    if lsof -ti:"${p}" >/dev/null 2>&1; then
-      return 0
-    fi
+port_stays_busy() {
+  local port="$1" seconds="$2"
+  while lsof -ti:"$port" -sTCP:LISTEN >/dev/null 2>&1; do
+    if [ "$seconds" -eq 0 ]; then return 0; fi
+    seconds=$((seconds - 1))
+    sleep 1
   done
   return 1
 }
@@ -131,11 +125,17 @@ detect_worktree_slot() {
     fi
   fi
 
-  local path_hash i s
+  local path_hash i s volumes database
+  volumes=$(docker volume ls --format '{{.Name}}' 2>/dev/null) || {
+    echo -e "${RED}Could not list the Docker volumes, so a free slot cannot be told from a taken one. Check Docker and start again.${NC}" >&2
+    exit 1
+  }
+  database="supabase_db_$(config_project_id "$CONFIG")"
   path_hash=$(pwd -P | cksum | cut -d' ' -f1)
   for i in $(seq 0 8); do
     s=$(( (path_hash + i) % 9 + 1 ))
-    if ! slot_in_use_by_other "$s" && [ -z "$(sibling_worktree_with_slot "$s")" ]; then
+    if ! grep -qxF "$database-$s" <<< "$volumes" && \
+       [ -z "$(sibling_worktree_with_slot "$s")" ] && ! slot_ports_in_use "$s"; then
       echo "$s"
       return
     fi
@@ -332,8 +332,7 @@ if grep -qxF "supabase_db_${PROJECT_NAME}" <<< "$RUNNING_CONTAINERS"; then
 else
   echo -e "${YELLOW}starting...${NC}"
   pnpm supabase stop --project-id "$PROJECT_NAME" > /dev/null 2>&1 || true
-  sleep 2
-  if lsof -ti:"${API_PORT}" -sTCP:LISTEN >/dev/null 2>&1; then
+  if port_stays_busy "$API_PORT" 2; then
     echo -e "    ${RED}FAIL - port ${API_PORT} (Supabase API) is already in use by another process or project.${NC}" >&2
     print_port_conflict_steps
     exit 1
@@ -398,11 +397,7 @@ if [ -n "$PORT_PIDS" ]; then
   PID_COUNT=$(echo "$PORT_PIDS" | wc -l | tr -d ' ')
   echo -e "${YELLOW}occupied (${PID_COUNT} process(es))${NC}"
   echo "$PORT_PIDS" | xargs kill 2>/dev/null || true
-  for _ in $(seq 1 10); do
-    lsof -ti:"${DEV_PORT}" -sTCP:LISTEN >/dev/null 2>&1 || break
-    sleep 1
-  done
-  if lsof -ti:"${DEV_PORT}" -sTCP:LISTEN >/dev/null 2>&1; then
+  if port_stays_busy "$DEV_PORT" 10; then
     echo -e "    ${RED}FAIL - port ${DEV_PORT} is still in use. Stop what uses it, then run pnpm dev:start again.${NC}" >&2
     exit 1
   fi

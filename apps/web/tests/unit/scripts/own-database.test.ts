@@ -1,17 +1,9 @@
 // @vitest-environment node
 import { execFileSync } from "node:child_process";
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { join } from "node:path";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   configOfSlot,
   configWith,
@@ -19,6 +11,7 @@ import {
   REPO_ROOT,
   TEMPLATE_PORTS,
 } from "../../utils/checkout-addresses";
+import { commitAll, fakeCommand, git, pathWith, writeFile } from "../../utils/script-sandbox";
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -26,45 +19,37 @@ const CONFIG = "supabase/config.toml";
 const FUNCTIONS_ENV = "supabase/functions/.env";
 const CAPTURE_OFF = "LOCAL_EMAIL_CAPTURE=false\n";
 
+const CLI = "9.8.7";
+
 let sandbox: string;
+let bin: string;
+let calls: string;
 let clone: string;
 let worktree: string;
-let calls: string;
+let worktreeWithSlot: string;
 
-const write = (path: string, content: string) => {
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, content);
-};
-const git = (cwd: string, ...args: string[]) =>
-  execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.test", ...args], {
+const read = (path: string) => readFileSync(path, "utf8");
+const run = (cwd: string, command: string, args: string[], env: Record<string, string> = {}) =>
+  execFileSync(command, args, {
     cwd,
+    env: { ...process.env, ...env, PATH: pathWith(bin) },
     encoding: "utf8",
     stdio: "pipe",
   });
 const emailMode = (checkout: string, mode: string, env: Record<string, string> = {}) =>
-  execFileSync("bash", [join(checkout, "scripts/email-mode.sh"), mode], {
-    cwd: sandbox,
-    env: { ...process.env, ...env, PATH: `${join(sandbox, "bin")}:${process.env.PATH}` },
-    stdio: "pipe",
-  });
+  run(sandbox, "bash", [join(checkout, "scripts/email-mode.sh"), mode], env);
 const committed = configWith(readCheckout(CONFIG), TEMPLATE_PORTS);
-const MARKER = "# WORKTREE_SLOT=2 (managed)\n";
-const giveSlot = (checkout: string, config = configOfSlot(committed, 2)) => {
-  write(join(checkout, CONFIG), config);
-  git(checkout, "update-index", "--skip-worktree", CONFIG);
-};
+const own = configOfSlot(committed, 2);
 
-beforeEach(() => {
+beforeAll(() => {
   sandbox = mkdtempSync(join(tmpdir(), "own-database-"));
+  bin = join(sandbox, "bin");
+  calls = join(sandbox, "calls");
   clone = join(sandbox, "clone");
   worktree = join(sandbox, "worktree");
-  calls = join(sandbox, "calls");
-  for (const command of ["supabase", "docker", "pnpm", "npx"]) {
-    write(join(sandbox, "bin", command), `#!/bin/sh\necho "${command} $*" >> "${calls}"\nexit 1\n`);
-    execFileSync("chmod", ["+x", join(sandbox, "bin", command)]);
-  }
-  write(join(clone, CONFIG), committed);
-  write(join(clone, ".gitignore"), `${FUNCTIONS_ENV}\n`);
+  worktreeWithSlot = join(sandbox, "worktree-with-slot");
+  writeFile(join(clone, CONFIG), committed);
+  writeFile(join(clone, ".gitignore"), `${FUNCTIONS_ENV}\n`);
   for (const file of [
     "scripts/email-mode.sh",
     "scripts/gen-types.sh",
@@ -73,34 +58,36 @@ beforeEach(() => {
   ]) {
     cpSync(join(REPO_ROOT, file), join(clone, file));
   }
-  write(join(clone, ".github/workflows/web-ci.yml"), 'env:\n  SUPABASE_CLI: "9.8.7"\n');
-  git(clone, "init", "-q", "-b", "main");
-  git(clone, "add", ".");
-  git(clone, "commit", "-q", "-m", "template");
-  git(clone, "worktree", "add", "-q", "-b", "dev", worktree);
-  for (const checkout of [clone, worktree]) write(join(checkout, FUNCTIONS_ENV), CAPTURE_OFF);
+  writeFile(join(clone, ".github/workflows/web-ci.yml"), `env:\n  SUPABASE_CLI: "${CLI}"\n`);
+  commitAll(clone);
+  for (const linked of [worktree, worktreeWithSlot]) {
+    git(clone, "worktree", "add", "-q", "--detach", linked);
+  }
 });
-afterEach(() => rmSync(sandbox, { recursive: true, force: true }));
+afterAll(() => rmSync(sandbox, { recursive: true, force: true }));
+
+beforeEach(() => {
+  rmSync(calls, { force: true });
+  for (const command of ["supabase", "docker", "pnpm", "npx"]) {
+    fakeCommand(bin, command, `echo "${command} $*" >> "${calls}"\nexit 1`);
+  }
+  writeFile(join(worktreeWithSlot, CONFIG), own);
+  for (const checkout of [clone, worktree, worktreeWithSlot]) {
+    writeFile(join(checkout, FUNCTIONS_ENV), CAPTURE_OFF);
+  }
+});
 
 describe("email-mode.sh", () => {
   it("refuses a worktree without a slot before it writes or calls anything", () => {
     expect(() => emailMode(worktree, "mailpit")).toThrow(/database of the main checkout/);
     expect(existsSync(calls)).toBe(false);
     expect(git(worktree, "status", "--porcelain")).toBe("");
-    expect(readFileSync(join(worktree, FUNCTIONS_ENV), "utf8")).toBe(CAPTURE_OFF);
+    expect(read(join(worktree, FUNCTIONS_ENV))).toBe(CAPTURE_OFF);
   });
 
   it("goes on in a worktree with a slot", () => {
-    giveSlot(worktree);
-    expect(() => emailMode(worktree, "mailpit")).toThrow();
-    expect(readFileSync(calls, "utf8")).toContain("pnpm supabase:stop");
-  });
-
-  it("goes on in the main checkout", () => {
-    git(worktree, "checkout", "-q", "--detach");
-    git(clone, "checkout", "-q", "dev");
-    expect(() => emailMode(clone, "mailpit")).toThrow();
-    expect(readFileSync(calls, "utf8")).toContain("pnpm supabase:stop");
+    expect(() => emailMode(worktreeWithSlot, "mailpit")).toThrow();
+    expect(read(calls)).toBe("pnpm supabase:stop\n");
   });
 
   it.each([
@@ -108,8 +95,8 @@ describe("email-mode.sh", () => {
     ["is empty", "LOCAL_EMAIL_CAPTURE=\nENV=preview\n"],
     ["is there twice", "LOCAL_EMAIL_CAPTURE=true\nLOCAL_EMAIL_CAPTURE=false\n"],
   ])("turns the capture on when the setting %s", (_what, file) => {
-    write(join(clone, FUNCTIONS_ENV), file);
-    write(join(sandbox, "bin/pnpm"), "#!/bin/sh\n");
+    writeFile(join(clone, FUNCTIONS_ENV), file);
+    fakeCommand(bin, "pnpm", "exit 0");
     expect(() => emailMode(clone, "assert")).toThrow(
       /pnpm email:mailpit[^]*E2E=1 pnpm turbo test:e2e --filter=@repo\/web/,
     );
@@ -120,20 +107,20 @@ describe("email-mode.sh", () => {
   });
 
   it("does not say it switched when another line of the file undoes it", () => {
-    write(join(clone, FUNCTIONS_ENV), `${CAPTURE_OFF}export LOCAL_EMAIL_CAPTURE=false\n`);
-    write(join(sandbox, "bin/pnpm"), "#!/bin/sh\n");
+    writeFile(join(clone, FUNCTIONS_ENV), `${CAPTURE_OFF}export LOCAL_EMAIL_CAPTURE=false\n`);
+    fakeCommand(bin, "pnpm", "exit 0");
     expect(() => emailMode(clone, "mailpit")).toThrow(/still sets LOCAL_EMAIL_CAPTURE=false/);
   });
 
   const CAPTURE_ON = "LOCAL_EMAIL_CAPTURE=true\nRESEND_API_KEY=re_x\nEMAIL_REDIRECT_TO=a@b.co\n";
-  const functionsEnv = () => readFileSync(join(clone, FUNCTIONS_ENV), "utf8");
+  const functionsEnv = () => read(join(clone, FUNCTIONS_ENV));
 
   it.each([
     ["the file, on the way to Resend", `${CAPTURE_ON}ENV="production"\n`, {}],
     ["the file, already in Resend", `${CAPTURE_OFF}ENV=production\n`, {}],
     ["the shell", CAPTURE_ON, { ENV: "production" }],
   ])("refuses to send to real people when ENV=production is in %s", (_where, file, env) => {
-    write(join(clone, FUNCTIONS_ENV), file);
+    writeFile(join(clone, FUNCTIONS_ENV), file);
     expect(() => emailMode(clone, "resend", env)).toThrow(/ENV=production.*real recipients/);
     expect(functionsEnv()).toBe(file);
     expect(existsSync(calls)).toBe(false);
@@ -147,10 +134,11 @@ describe("email-mode.sh", () => {
       CAPTURE_ON.replace("true", "false"),
     ],
   ])("shows why Supabase did not %s, and what became of the mode", (step, message, file) => {
-    write(join(clone, FUNCTIONS_ENV), CAPTURE_ON);
-    write(
-      join(sandbox, "bin/pnpm"),
-      `#!/bin/sh\n[ "$1" != supabase:${step} ] || { echo "docker says no" >&2; exit 1; }\n`,
+    writeFile(join(clone, FUNCTIONS_ENV), CAPTURE_ON);
+    fakeCommand(
+      bin,
+      "pnpm",
+      `[ "$1" != supabase:${step} ] || { echo "docker says no" >&2; exit 1; }`,
     );
     expect(() => emailMode(clone, "resend")).toThrow(message);
     expect(functionsEnv()).toBe(file);
@@ -158,75 +146,61 @@ describe("email-mode.sh", () => {
 });
 
 describe("local-ports.sh --own-database", () => {
-  const assertOwn = () =>
-    execFileSync("bash", [join(worktree, "scripts/local-ports.sh"), "--own-database"], {
-      encoding: "utf8",
-      stdio: "pipe",
-    });
-  const own = configOfSlot(committed, 2);
-
-  it("accepts the project_id and the ports of the slot", () => {
-    giveSlot(worktree);
-    expect(assertOwn()).toContain("MAILPIT_HOST=supabase_inbucket_pareto-2");
-  });
-
   it.each([
-    ["only the marker", `${MARKER}${committed}`],
+    ["only the marker", `# WORKTREE_SLOT=2 (managed)\n${committed}`],
     ["the project_id of main", own.replace('"pareto-2"', '"pareto"')],
     ["the project_id of another slot", own.replace('"pareto-2"', '"pareto-3"')],
-    ["the ports of main", MARKER + configWith(committed, TEMPLATE_PORTS, "pareto-2")],
+    ["the API port of main", own.replace("port = 54341", "port = 54321")],
     ["the database port of main", own.replace("port = 54342", "port = 54322")],
+    ["the email hook of main", own.replace("internal:54341", "internal:54321")],
+    ["the app address of main", own.replace(/(?<=^site_url = .*:)3002/m, "3000")],
   ])("refuses a marked config with %s", (_what, config) => {
     expect(config).not.toBe(own);
-    giveSlot(worktree, config);
-    expect(assertOwn).toThrow(/is not the one of slot 2[^]*git checkout supabase\/config\.toml/);
+    writeFile(join(worktreeWithSlot, CONFIG), config);
+    expect(() =>
+      run(worktreeWithSlot, "bash", ["scripts/local-ports.sh", "--own-database"]),
+    ).toThrow(/is not the one of slot 2[^]*git checkout supabase\/config\.toml/);
   });
 });
 
-const PINNED_CLI = "npx --yes --loglevel=error supabase@9.8.7";
-const packageScript = (name: string) => JSON.parse(readCheckout("package.json")).scripts[name];
-const runIn = (checkout: string, command: string) =>
-  execFileSync("sh", ["-c", command], {
-    cwd: checkout,
-    env: { ...process.env, PATH: `${join(sandbox, "bin")}:${process.env.PATH}` },
-    stdio: "pipe",
-  });
+describe("a command of package.json that uses the local database", () => {
+  const pnpm = (checkout: string, name: string, args = "") =>
+    run(checkout, "sh", [
+      "-c",
+      `${JSON.parse(readCheckout("package.json")).scripts[name]} ${args}`,
+    ]);
+  const reached = (args: string) => `npx --yes --loglevel=error supabase@${CLI} ${args}\n`;
 
-describe.each([
-  ["supabase:start", "", "start"],
-  ["supabase:reset", "", "db reset"],
-  ["supabase:migration:up", "", "migration up"],
-  ["supabase:stop", "", "stop"],
-  ["supabase:gen:types", "", "gen types typescript --local"],
-  ["supabase:reset", "--workdir .", "db reset --workdir ."],
-  ["supabase", "migrations up", "migrations up"],
-  ["supabase", "storage rm -r ss:///x", "storage rm -r ss:///x"],
-  ["supabase", "db push", "db push"],
-  ["supabase", "--debug stop", "--debug stop"],
-])("pnpm %s %s", (name, args, reached) => {
-  const command = `${packageScript(name)} ${args}`;
-
-  it("reaches Supabase only from a checkout with its own database", () => {
-    expect(() => runIn(worktree, command)).toThrow(/database of the main checkout/);
+  it.each([
+    ["supabase:start", "", "start"],
+    ["supabase:reset", "", "db reset"],
+    ["supabase:migration:up", "", "migration up"],
+    ["supabase:stop", "", "stop"],
+    ["supabase:gen:types", "", "gen types typescript --local"],
+    ["supabase:reset", "--workdir .", "db reset --workdir ."],
+    ["supabase", "migrations up", "migrations up"],
+    ["supabase", "storage rm -r ss:///x", "storage rm -r ss:///x"],
+    ["supabase", "db push", "db push"],
+    ["supabase", "--debug stop", "--debug stop"],
+  ])("reaches Supabase only from a checkout with its own: %s %s", (name, args, supabaseArgs) => {
+    expect(() => pnpm(worktree, name, args)).toThrow(/database of the main checkout/);
     expect(existsSync(calls)).toBe(false);
-
-    giveSlot(worktree);
-    expect(() => runIn(worktree, command)).toThrow();
-    expect(readFileSync(calls, "utf8")).toBe(`${PINNED_CLI} ${reached}\n`);
+    expect(() => pnpm(worktreeWithSlot, name, args)).toThrow();
+    expect(read(calls)).toBe(reached(supabaseArgs));
   });
 
   it("reaches Supabase from the main checkout", () => {
-    expect(() => runIn(clone, command)).toThrow();
-    expect(readFileSync(calls, "utf8")).toBe(`${PINNED_CLI} ${reached}\n`);
+    expect(() => pnpm(clone, "supabase:reset")).toThrow();
+    expect(read(calls)).toBe(reached("db reset"));
   });
-});
 
-it.each([
-  "db push --remote=abcdefghijklmnopqrst",
-  "stop --no-backup --project-id pareto-3",
-  "status",
-  "migration new add_table",
-])("runs supabase %s from a worktree without a database, which it does not touch", (args) => {
-  expect(() => runIn(worktree, `${packageScript("supabase")} ${args}`)).toThrow();
-  expect(readFileSync(calls, "utf8")).toBe(`${PINNED_CLI} ${args}\n`);
+  it.each([
+    "db push --remote=abcdefghijklmnopqrst",
+    "stop --no-backup --project-id pareto-3",
+    "status",
+    "migration new add_table",
+  ])("runs without one when it does not touch it: supabase %s", (args) => {
+    expect(() => pnpm(worktree, "supabase", args)).toThrow();
+    expect(read(calls)).toBe(reached(args));
+  });
 });

@@ -36,3 +36,21 @@ it.each([
     execFileSync("bash", [join(sandbox, "scripts/local-ports.sh")], { stdio: "pipe" }),
   ).toThrow(name);
 });
+
+it("accepts only the project ids that Supabase keeps as they are", () => {
+  const kept = ["a".repeat(38), "Shop_2.0-x", "9lives"];
+  const renamed = ["a".repeat(39), "", "my app", "_shop", "../shop", "my/shop", "caf\u00e9"];
+  const accepted = execFileSync(
+    "bash",
+    [
+      "-c",
+      `source "$1"; shift; for id in "$@"; do assert_project_id_is_kept_by_supabase name "$id" 2>/dev/null && echo "$id"; done; true`,
+      "bash",
+      join(REPO_ROOT, "scripts/local-ports.sh"),
+      ...renamed,
+      ...kept,
+    ],
+    { encoding: "utf8" },
+  );
+  expect(accepted.trim().split("\n")).toEqual(kept);
+});

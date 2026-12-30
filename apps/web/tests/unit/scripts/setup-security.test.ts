@@ -1,18 +1,11 @@
 // @vitest-environment node
-import { execFileSync, spawnSync } from "node:child_process";
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { spawnSync } from "node:child_process";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { REPO_ROOT } from "../../utils/checkout-addresses";
+import { fakeCommand, git, pathWith } from "../../utils/script-sandbox";
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -34,8 +27,7 @@ while True:
         question = ""
 sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))
 `;
-const FAKE_GH = `#!/bin/bash
-api=repos/tester/new-app
+const FAKE_GH = `api=repos/tester/new-app
 case "$*" in
   "repo view"*) echo tester/new-app ;;
   "api $api") cat "$SANDBOX/info" ;;
@@ -62,14 +54,14 @@ const PUBLIC = {
 
 let sandbox: string;
 
-beforeEach(() => {
+beforeAll(() => {
   sandbox = mkdtempSync(join(tmpdir(), "setup-security-"));
   cpSync(join(REPO_ROOT, SCRIPT), join(sandbox, SCRIPT));
-  mkdirSync(join(sandbox, "bin"));
-  writeFileSync(join(sandbox, "bin/gh"), FAKE_GH, { mode: 0o755 });
-  execFileSync("git", ["init", "-q"], { cwd: sandbox });
+  fakeCommand(join(sandbox, "bin"), "gh", FAKE_GH);
+  git(sandbox, "init", "-q", "--template=");
 });
-afterEach(() => rmSync(sandbox, { recursive: true, force: true }));
+afterAll(() => rmSync(sandbox, { recursive: true, force: true }));
+beforeEach(() => rmSync(join(sandbox, "writes"), { force: true }));
 
 const NOTHING = "matches no question^";
 const EVERYTHING = "";
@@ -102,7 +94,7 @@ function setup(given: Setup) {
       ...process.env,
       SANDBOX: sandbox,
       CODEQL: codeql,
-      PATH: `${join(sandbox, "bin")}:${process.env.PATH}`,
+      PATH: pathWith(join(sandbox, "bin")),
     },
     input: "",
     encoding: "utf8",
@@ -134,7 +126,8 @@ it.each([
   expect({ status, writes }).toEqual({ status: 0, writes: [] });
 });
 
-it("adds the scanners that the owner chooses", () => {
+it("adds the scanners that the owner chooses, and nothing before the last yes", () => {
+  expect(setup({ yesTo: "Use Semgrep" }).writes).toEqual([]);
   expect(setup({ yesTo: "Semgrep|Set Web CI" }).scans).toBe("semgrep");
   expect(setup({ scans: "semgrep", yesTo: "Use Gitleaks|Set Web CI" }).scans).toBe(
     "semgrep gitleaks",
