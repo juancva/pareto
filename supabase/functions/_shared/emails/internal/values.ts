@@ -1,10 +1,18 @@
-import { type EmailTemplate, isWrittenByPeople, type WrittenByPeople } from "../catalog.ts";
+import {
+  type EmailTemplate,
+  type EmailVariable,
+  isWrittenByPeople,
+  type WrittenByPeople,
+} from "../catalog.ts";
 import { brand } from "../../brand.ts";
 import { withoutLinks } from "../../without-links.ts";
 
 export type EmailFilling = Partial<Record<WrittenByPeople | "secret", string>>;
 
-export function valuesOfSubject({ expires_in = "" }: EmailTemplate, appUrl: string) {
+export function valuesOfSubject(
+  { expires_in = "" }: EmailTemplate,
+  appUrl: string,
+): Record<Exclude<EmailVariable, WrittenByPeople>, string> {
   return {
     app_name: brand.appName,
     app_url: appUrl.replace(/\/+$/, ""),
