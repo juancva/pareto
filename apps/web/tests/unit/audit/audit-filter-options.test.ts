@@ -8,7 +8,7 @@ import { AUDIT_ACTION_OPTIONS, ENTITY_TYPE_OPTIONS } from "@/lib/audit/types";
 
 const MIGRATIONS_DIR = join(__dirname, "../../../../../supabase/migrations");
 const FUNCTION_DEFINITION =
-  /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+"?public"?\."?(\w+)"?([\s\S]*?)(?=CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION|$)/gi;
+  /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+"?(?:public|identity_private)"?\."?(\w+)"?([\s\S]*?)(?=CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION|$)/gi;
 const AUDIT_INSERT = /INSERT INTO "?public"?\."?audit_logs"?[^;]*?'([a-z_.]+)'\s*,\s*'([a-z_]+)'/g;
 
 function newestFunctionBodies(): Map<string, string> {
@@ -43,7 +43,7 @@ describe("audit log filters", () => {
 
   it("finds the database functions that write audit rows", () => {
     expect(auditRowsWrittenBySql.map(({ name }) => name)).toEqual(
-      expect.arrayContaining(["deactivate_user", "reactivate_user", "update_user_app_role"]),
+      expect.arrayContaining(["deactivate_user", "reactivate_user", "change_app_role"]),
     );
   });
 
