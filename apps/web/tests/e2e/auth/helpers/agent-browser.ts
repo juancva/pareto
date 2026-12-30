@@ -105,6 +105,10 @@ export async function evalJs(expression: string, opts?: RunOptions): Promise<str
   }
 }
 
+export async function setViewport(width: number, height: number, opts?: RunOptions): Promise<void> {
+  await run(["set", "viewport", String(width), String(height)], opts);
+}
+
 export async function close(opts?: RunOptions): Promise<void> {
   await run(["close"], opts).catch(() => undefined);
 }

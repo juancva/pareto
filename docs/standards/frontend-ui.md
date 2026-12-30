@@ -42,7 +42,7 @@ The theme comes from CSS variables and `next-themes`, and follows the system by 
 
 ## 6. Dialogs and sheets
 
-`AlertDialog` confirms something destructive, `Dialog` holds a focused form, `Sheet` shows a detail on the right. `Drawer`, for the bottom of a phone, is not installed. A dialog with a `useSubmitForm` form is a `FormDialog` (`apps/web/components/form-dialog.tsx`), which cannot close while it saves: copy `organizations/invite-dialog.tsx`. For a sheet, copy `admin/audit-log/detail-sheet.tsx`, both in `apps/web/components/`.
+`AlertDialog` confirms something destructive, `Dialog` holds a focused form, `Sheet` shows a detail on the right, or on the left the navigation that a narrow screen hides. `Drawer`, for the bottom of a phone, is not installed. A dialog with a `useSubmitForm` form is a `FormDialog` (`apps/web/components/form-dialog.tsx`), which cannot close while it saves: copy `organizations/invite-dialog.tsx`. For a sheet, copy `admin/audit-log/detail-sheet.tsx`, both in `apps/web/components/`.
 
 - No dialog inside a dialog: show one step at a time.
 - Every `DialogContent` and `SheetContent` has a title and a description, `sr-only` when the screen already shows them. `globals.css` keeps every dialog inside the screen, with its own scroll.

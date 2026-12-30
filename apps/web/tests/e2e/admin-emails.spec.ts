@@ -9,6 +9,7 @@ import {
   fill,
   open,
   setCookie,
+  setViewport,
   waitForSelector,
   waitForText,
   waitForUrlContains,
@@ -181,6 +182,37 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
       await waitForUrlContains("/admin/emails/welcome");
       await expect.poll(previewedHtml, { timeout: 15_000 }).toContain("Thanks for signing up");
       expect(await scrolled()).toBe(0);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    "changes of email from the sheet of a phone, and asks first over unsaved changes",
+    async () => {
+      const welcome = '[role="dialog"] a[href="/admin/emails/welcome"]';
+      const isGone = (role: string) => evalJs(`document.querySelector("[role=${role}]") === null`);
+      await openTheResetEmail();
+      await setViewport(390, 844);
+      await clickButton("Emails");
+      await waitForSelector(welcome);
+      await click('[role="dialog"] a[aria-current="page"]');
+      await expect.poll(() => isGone("dialog")).toBe("true");
+
+      await writeSubject(NEW_SUBJECT);
+      await waitForText("Not saved yet");
+      await clickButton("Emails");
+      await waitForSelector(welcome);
+      await click(welcome);
+      await waitForText("Leave without saving?");
+      await clickButton("Cancel");
+      await expect.poll(() => isGone("alertdialog")).toBe("true");
+      expect(await evalJs("location.pathname")).toBe(EDITOR_PATH);
+
+      await click(welcome);
+      await waitForText("Leave without saving?");
+      await clickButton("Leave");
+      await waitForUrlContains("/admin/emails/welcome");
+      await expect.poll(() => isGone("dialog")).toBe("true");
     },
     TIMEOUT_MS,
   );

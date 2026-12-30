@@ -110,3 +110,47 @@ describe("the changes that an admin discards", () => {
     await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
   });
 });
+
+describe("the emails in a sheet, below the width of the sidebar", () => {
+  const openSheet = async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Emails" }));
+    return screen.findByRole("dialog", { name: "Emails" });
+  };
+  const followed = vi.fn((event: Event) => event.preventDefault());
+
+  beforeEach(() => document.addEventListener("click", followed));
+  afterEach(() => document.removeEventListener("click", followed));
+
+  it("lists the same emails, and closes when one is picked", async () => {
+    await openEditor();
+    const inSidebar = within(screen.getByRole("navigation", { name: "Emails" }));
+    const names = inSidebar.getAllByRole("link").map((link) => link.textContent);
+    const sheet = within(await openSheet());
+    expect(sheet.getAllByRole("link").map((link) => link.textContent)).toEqual(names);
+    expect(sheet.getByRole("link", { name: "Reset password" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    fireEvent.click(sheet.getByRole("link", { name: "Welcome" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("asks over unsaved changes: Cancel stays, Leave goes and closes it", async () => {
+    await openEditor();
+    writeSubject("Mine");
+    const welcome = within(await openSheet()).getByRole("link", { name: "Welcome" });
+    followed.mockClear();
+    fireEvent.click(welcome);
+    const question = { name: "Leave without saving?" };
+    expect(await screen.findByRole("alertdialog", question)).toBeVisible();
+    expect(followed).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(welcome).toBeVisible();
+
+    fireEvent.click(welcome);
+    fireEvent.click(await screen.findByRole("button", { name: "Leave" }));
+    expect(followed.mock.calls.map(([event]) => event.target)).toContain(welcome);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+});

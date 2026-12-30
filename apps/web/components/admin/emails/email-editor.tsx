@@ -8,7 +8,7 @@ import { cn } from "@repo/utils";
 import { EmailFields } from "@/components/admin/emails/email-fields";
 import { EmailHistory } from "@/components/admin/emails/email-history";
 import { EmailPreview } from "@/components/admin/emails/email-preview";
-import { EmailSidebar } from "@/components/admin/emails/email-sidebar";
+import { EmailSheet, EmailSidebar } from "@/components/admin/emails/email-sidebar";
 import { LastEdit } from "@/components/admin/emails/last-edit";
 import { NotInUseBadge } from "@/components/admin/emails/not-in-use-badge";
 import { VariableButton, VariableSearch } from "@/components/admin/emails/variable-picker";
@@ -159,6 +159,7 @@ function EmailForm({ email, emails }: { email: EmailInUse; emails: readonly Emai
   return (
     <Tabs defaultValue="edit" className="min-h-0 flex-1 gap-0">
       <EditorHeader>
+        <EmailSheet emails={emails} openKey={email.key} />
         <SidebarButton isOpen={hasSidebar} onToggle={() => setHasSidebar(!hasSidebar)} />
         <EmailTitle email={email} form={form} />
         <div className="flex items-center gap-2 max-md:w-full max-md:justify-between">
