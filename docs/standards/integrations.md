@@ -52,7 +52,7 @@ Every email is an Email Template: its original is in `supabase/functions/_shared
 - A variable is plain text, `{{app_name}}`, in the subject, the text and the button; the editor only paints it. So a text that nobody changed still equals the original.
 - A link is `https://`, a page of the app, saved as `{{app_url}}/login`, or exactly `mailto:{{support_email}}`. `linkProblem()` in `validate.ts` is the only rule, for the editor and the server, and the final address is checked again after the variables are filled in.
 - A block that an email has once, such as its button or its code, uses `createSingleBlock()` (`apps/web/components/rich-text/single-block.ts`), with `isRequired` when the email cannot lose it.
-- Import only `catalog.ts` and `validate.ts` in the web app: `compose.ts` needs Deno.
+- Import only `catalog.ts` and `validate.ts` in the web app, because `compose.ts` needs Deno, and nothing from `emails/internal/` outside its module, because only `compose.ts` checks a text before it renders it. Lint rejects both.
 
 ### Add an email
 
