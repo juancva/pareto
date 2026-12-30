@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { History } from "lucide-react";
+import { History, X } from "lucide-react";
 import { useEmailVersion } from "@repo/hooks";
 import { type Device, DeviceSwitch, useDevice } from "@/components/admin/emails/device-frame";
 import { VersionList } from "@/components/admin/emails/version-list";
@@ -61,13 +61,25 @@ export function EmailHistory({ email, form }: EmailHistoryProps) {
             History
           </Button>
         </DialogTrigger>
-        <DialogContent className="top-1/2 flex max-h-[calc(100dvh-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(62rem,calc(100%-2rem))]">
-          <DialogHeader className="shrink-0 flex-row flex-wrap items-center justify-between border-b px-4 py-3 pr-14 sm:px-6 sm:pr-16">
-            <div className="flex flex-col gap-1.5">
+        <DialogContent
+          showCloseButton={false}
+          className="top-1/2 flex max-h-[calc(100dvh-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(62rem,calc(100%-2rem))]"
+        >
+          <DialogHeader className="shrink-0 flex-row flex-wrap items-center gap-3 border-b px-4 py-4 sm:px-6 sm:py-5">
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
               <DialogTitle>Version history</DialogTitle>
-              <DialogDescription>{email.written.name}</DialogDescription>
+              <DialogDescription className="text-foreground">
+                {email.written.name}
+              </DialogDescription>
             </div>
-            <DeviceSwitch device={device} onChange={setDevice} />
+            <div className="flex max-sm:order-last max-sm:w-full">
+              <DeviceSwitch device={device} onChange={setDevice} />
+            </div>
+            <DialogClose asChild>
+              <Button variant="ghost" size="icon-sm" aria-label="Close">
+                <X />
+              </Button>
+            </DialogClose>
           </DialogHeader>
           <VersionChooser
             email={email}
@@ -106,14 +118,16 @@ interface VersionChooserProps extends EmailHistoryProps {
 
 function VersionFields({ text }: { text: EmailText }) {
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-b px-4 py-3 text-sm sm:px-6">
-      <dt className="text-muted-foreground">Subject</dt>
-      <dd className="font-medium wrap-anywhere">{text.subject}</dd>
+    <dl className="grid gap-2 border-b px-4 py-4 sm:px-6">
+      <div className="grid gap-1">
+        <dt className="text-muted-foreground text-xs">Subject</dt>
+        <dd className="text-lg leading-snug font-semibold wrap-anywhere">{text.subject}</dd>
+      </div>
       {text.button_url && (
-        <>
+        <div className="flex flex-wrap gap-x-2 text-sm">
           <dt className="text-muted-foreground">Link of the button</dt>
           <dd className="wrap-anywhere">{linkAsWritten(text.button_url)}</dd>
-        </>
+        </div>
       )}
     </dl>
   );
@@ -138,7 +152,7 @@ function VersionChooser({ email, form, device, version, onPick, onRestore }: Ver
 
   return (
     <>
-      <div className="flex min-h-0 shrink basis-164 flex-col max-lg:overflow-y-auto lg:grid lg:grid-cols-[1fr_18rem] lg:grid-rows-[minmax(0,1fr)]">
+      <div className="flex min-h-0 shrink basis-170 flex-col max-lg:overflow-y-auto lg:grid lg:grid-cols-[1fr_18rem] lg:grid-rows-[minmax(0,1fr)]">
         <VersionList email={email} version={version} onPick={onPick} />
         <div
           key={version}
