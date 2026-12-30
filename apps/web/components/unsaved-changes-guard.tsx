@@ -5,8 +5,6 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 
 type Leave = () => void;
 
-const NO_CHANGE = { isPending: false, error: null };
-
 function linkThatLeaves(event: MouseEvent): HTMLAnchorElement | null {
   const isPlainClick =
     event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
@@ -14,7 +12,8 @@ function linkThatLeaves(event: MouseEvent): HTMLAnchorElement | null {
   if (!isPlainClick || !(link instanceof HTMLAnchorElement)) return null;
   const staysOpen = link.target !== "" && link.target !== "_self";
   const isSamePage = link.pathname === location.pathname && link.search === location.search;
-  return staysOpen || isSamePage ? null : link;
+  const isWrittenText = link.closest('[contenteditable="true"]') !== null;
+  return staysOpen || isSamePage || isWrittenText ? null : link;
 }
 
 export function UnsavedChangesGuard({ isDirty }: { isDirty: boolean }) {
@@ -43,13 +42,21 @@ export function UnsavedChangesGuard({ isDirty }: { isDirty: boolean }) {
       setLeave({ go: () => window.navigation.traverseTo(key) });
     }
 
+    function askAgain() {
+      isLeaving.current = false;
+    }
+
     const history: Navigation | undefined = window.navigation;
     window.addEventListener("beforeunload", askBeforeUnload);
     window.addEventListener("click", askBeforeLink, { capture: true });
+    window.addEventListener("pointerdown", askAgain, { capture: true });
+    window.addEventListener("keydown", askAgain, { capture: true });
     history?.addEventListener("navigate", askBeforeHistory);
     return () => {
       window.removeEventListener("beforeunload", askBeforeUnload);
       window.removeEventListener("click", askBeforeLink, { capture: true });
+      window.removeEventListener("pointerdown", askAgain, { capture: true });
+      window.removeEventListener("keydown", askAgain, { capture: true });
       history?.removeEventListener("navigate", askBeforeHistory);
     };
   }, [isDirty]);
@@ -59,7 +66,6 @@ export function UnsavedChangesGuard({ isDirty }: { isDirty: boolean }) {
     <ConfirmDialog
       title="Leave without saving?"
       verb="Leave"
-      change={NO_CHANGE}
       onClose={() => setLeave(null)}
       onConfirm={() => {
         isLeaving.current = true;

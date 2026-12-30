@@ -26,8 +26,6 @@ import {
 } from "@/lib/emails/email-templates";
 import type { useEmailForm } from "@/lib/hooks/use-email-form";
 
-const NO_CHANGE = { isPending: false, error: null };
-
 interface EmailHistoryProps {
   email: EmailInUse;
   form: ReturnType<typeof useEmailForm>;
@@ -78,7 +76,6 @@ export function EmailHistory({ email, form }: EmailHistoryProps) {
         <ConfirmDialog
           title="Replace your unsaved changes?"
           verb="Replace"
-          change={NO_CHANGE}
           onClose={() => setUnconfirmed(null)}
           onConfirm={() => {
             restore(unconfirmed);

@@ -311,6 +311,29 @@ describe("the editor of an email", () => {
     expect(followLink).toHaveBeenCalledOnce();
   });
 
+  it("opens no question for a linked word of the text", async () => {
+    const editor = await openEditor();
+    pasteInto(editor, '<p><a href="{{app_url}}/login">our page</a></p>');
+    expect(screen.getByText("Not saved yet")).toBeVisible();
+    fireEvent.click(screen.getByText("our page"));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it.each([
+    ["presses", (page: HTMLElement) => fireEvent.pointerDown(page)],
+    ["types", (page: HTMLElement) => fireEvent.keyDown(page, { key: "a" })],
+  ])("asks again when the page is still there and the person %s", async (_what, act_) => {
+    await openEditor();
+    type("Subject", "Mine");
+    fireEvent.click(screen.getByText("Users"));
+    fireEvent.click(await screen.findByRole("button", { name: "Leave" }));
+    expect(followLink).toHaveBeenCalledOnce();
+    act_(document.body);
+    fireEvent.click(screen.getByText("Users"));
+    expect(await screen.findByRole("alertdialog", { name: "Leave without saving?" })).toBeVisible();
+    expect(followLink).toHaveBeenCalledOnce();
+  });
+
   it("asks before the tab closes only while there are unsaved changes", async () => {
     const isStopped = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
     await openEditor();
