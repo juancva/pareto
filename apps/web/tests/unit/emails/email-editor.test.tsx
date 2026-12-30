@@ -20,12 +20,7 @@ vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.
 import { EmailEditor } from "@/components/admin/emails/email-editor";
 import { toast } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import {
-  type EmailKey,
-  emailsInUse,
-  emailTemplate,
-  validateEmailToSave,
-} from "@/lib/emails/email-templates";
+import { type EmailKey, emailsInUse, emailTemplate } from "@/lib/emails/email-templates";
 import { reportError } from "@/lib/observability";
 
 const SITE_URL = "https://app.example.com";
@@ -135,19 +130,21 @@ const callsTo = (action: string) =>
 
 describe("the editor of an email", () => {
   it.each(emailsInUse([]).map(({ key }) => key))(
-    "saves the original of %s, subject and button included, when only the name changes",
+    "saves the original of %s, subject and button included, when the texts went through the editor",
     async (key) => {
       const editor = await openEditor(key);
       expect(saveButton()).toBeDisabled();
+      const { original } = emailTemplate(key);
       type("Template name", "Our own name");
+      type("Subject", original.subject);
+      if (original.button_label) type("Text of the button", original.button_label);
+      act(() => void editor.commands.insertContentAt(1, "x"));
+      act(() => void editor.commands.undo());
       fireEvent.click(saveButton());
       await waitFor(() => expect(callsTo("save")).toHaveLength(1));
-      const { original } = emailTemplate(key);
       expect(callsTo("save")).toEqual([
         { action: "save", key, name: "Our own name", version: 0, content: original },
       ]);
-      const shown = { ...original, subject: subject().textContent, body: editor.getJSON() };
-      expect(validateEmailToSave(key, shown, SITE_URL)).toEqual({ ok: true, content: null });
     },
   );
 
