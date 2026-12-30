@@ -446,6 +446,31 @@ describe("the variables of an email", () => {
     await waitFor(() => expect(subject()).toHaveFocus());
   });
 
+  const blocksAsText = (editor: Editor) =>
+    editor.state.doc.content.content.map((block) => block.textContent || block.type.name);
+
+  it.each<[string, (editor: Editor) => void]>([
+    ["nobody wrote yet", () => {}],
+    ["the button is selected", (editor) => editor.chain().focus("end").run()],
+  ])("goes below a button that ends the text, when %s", async (_when, prepare) => {
+    versions = [
+      {
+        ...storedVersion(1, "Welcome"),
+        template_key: "welcome",
+        body: { type: "doc", content: [{ type: "emailButton" }] },
+        button_url: "{{app_url}}/" as never,
+      },
+    ];
+    const editor = await openEditor("welcome");
+    act(() => prepare(editor));
+    const search = screen.getByRole("combobox", { name: "Search variables" });
+    for (const _pick of [1, 2]) {
+      fireEvent.change(search, { target: { value: "address" } });
+      press(search, "Enter");
+    }
+    expect(blocksAsText(editor)).toEqual(["emailButton", "{{app_url}}{{app_url}}"]);
+  });
+
   it("opens the variables from a button when the sidebar is closed", async () => {
     await openEditor();
     fireEvent.click(screen.getByRole("button", { name: "Variables and emails" }));

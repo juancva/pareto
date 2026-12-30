@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import type { Editor } from "@tiptap/react";
+import { Selection } from "@tiptap/pm/state";
 
 interface Target {
   name: string;
@@ -19,7 +20,13 @@ export function useVariableTarget() {
   function insert(code: string) {
     const editor = target?.editor ?? text;
     if (!editor) return;
-    const hasCaret = target !== null && editor.state.selection.$from.parent.inlineContent;
+    const { doc, selection } = editor.state;
+    const hasCaret = target !== null && selection.$from.parent.inlineContent;
+    if (!hasCaret && !Selection.atEnd(doc).$from.parent.inlineContent) {
+      const paragraph = { type: "paragraph", content: [{ type: "text", text: code }] };
+      editor.chain().insertContentAt(doc.content.size, paragraph).focus().run();
+      return;
+    }
     editor
       .chain()
       .focus(hasCaret ? null : "end")
