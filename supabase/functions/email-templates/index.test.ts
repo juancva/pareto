@@ -269,6 +269,8 @@ const links: Record<string, boolean> = {
   "http://example.com": false,
   "mailto:a@example.com": false,
   "//example.com": false,
+  "example.com": false,
+  "": false,
   "https://good.com@evil.com": false,
   "https://@evil.com": false,
   "https:///evil.com": false,
