@@ -68,6 +68,23 @@ const MISTAKES: {
     objection: "southMember heard about INSERT on organization_invitations and must not",
   },
   {
+    mistake: "a person hears about an invitation to the app of another address",
+    plant: rewrite("who_hears_about_app_invitations", "invited.email = changed.email", "true"),
+    during: "a person without an account is invited to the app",
+    objection: "outsider heard about INSERT on app_invitations and must not",
+  },
+  {
+    mistake: "the invited person does not hear that their inviter lost the App Role",
+    plant: rewrite(
+      "who_hears_about_profiles",
+      "public.app_invitations i ON i.invited_by",
+      "public.app_invitations i ON i.id",
+    ),
+    during: "who invited to the app is demoted, restored and deactivated",
+    stopAfter: 1,
+    objection: "get_my_invitation changed for outsider, who heard nothing about UPDATE on profiles",
+  },
+  {
     mistake: "an invited person hears about a Member who is neither an Owner nor their inviter",
     plant: rewrite(
       "who_hears_about_organization_members",

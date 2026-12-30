@@ -18,7 +18,13 @@ export const READS = {
   get_email_templates: { tables: ["email_template_versions", "profiles"], refetchMs: 300000 },
   get_legal_page: { tables: ["legal_pages"], refetchMs: 300000 },
   get_my_invitation: {
-    tables: ["organization_invitations", "organization_members", "organizations", "profiles"],
+    tables: [
+      "app_invitations",
+      "organization_invitations",
+      "organization_members",
+      "organizations",
+      "profiles",
+    ],
     refetchMs: 300000,
   },
   get_my_organizations: {
@@ -51,6 +57,7 @@ export const WRITES = [
   "confirm_user_file",
   "deactivate_user",
   "export_admin_users",
+  "invite_to_app",
   "invite_to_organization",
   "open_my_organization",
   "reactivate_user",

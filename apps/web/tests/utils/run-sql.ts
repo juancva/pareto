@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const CONFIG = resolve(__dirname, "../../../../supabase/config.toml");
-const OPTIONS = { encoding: "utf8", timeout: 20_000 } as const;
+const OPTIONS = { encoding: "utf8", timeout: 20_000, maxBuffer: 16 * 1024 * 1024 } as const;
 
 function psqlArguments(): string[] {
   const projectId = /^project_id = "([^"]+)"/m.exec(readFileSync(CONFIG, "utf8"))?.[1];

@@ -3,6 +3,53 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      app_invitations: {
+        Row: {
+          accepted_at: string | null;
+          app_role: string;
+          code_hash: string;
+          created_at: string;
+          email: string;
+          expires_at: string;
+          id: string;
+          invited_by: string | null;
+          revoked_at: string | null;
+          can_be_used: boolean | null;
+          is_open: boolean | null;
+        };
+        ComputedFields: "can_be_used" | "is_open";
+        Insert: {
+          accepted_at?: string | null;
+          app_role: string;
+          code_hash: string;
+          created_at?: string;
+          email: string;
+          expires_at: string;
+          id?: string;
+          invited_by?: string | null;
+          revoked_at?: string | null;
+        };
+        Update: {
+          accepted_at?: string | null;
+          app_role?: string;
+          code_hash?: string;
+          created_at?: string;
+          email?: string;
+          expires_at?: string;
+          id?: string;
+          invited_by?: string | null;
+          revoked_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "app_invitations_invited_by_fkey";
+            columns: ["invited_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       app_settings: {
         Row: {
           created_at: string;
@@ -816,8 +863,10 @@ export type Database = {
         };
         Returns: Json;
       };
+      answer_my_app_invitation: { Args: { p_accept: boolean; p_code: string }; Returns: undefined };
       answer_my_invitation: { Args: { p_accept: boolean; p_code: string }; Returns: string };
       app_roles: { Args: Record<PropertyKey, never>; Returns: string[] };
+      assert_app_invitation_limits: { Args: { p_email: string }; Returns: undefined };
       assert_internal_role: { Args: { p_allow_direct?: boolean }; Returns: undefined };
       assert_profile_fields: {
         Args: {
@@ -828,15 +877,29 @@ export type Database = {
         };
         Returns: undefined;
       };
-      can_be_used: {
-        Args: {
-          p_invitation: Omit<
-            Database["public"]["Tables"]["organization_invitations"]["Row"],
-            Database["public"]["Tables"]["organization_invitations"]["ComputedFields"]
-          >;
-        };
-        Returns: boolean;
-      };
+      can_be_used:
+        | {
+            Args: {
+              p_invitation: Omit<
+                Database["public"]["Tables"]["app_invitations"]["Row"],
+                Database["public"]["Tables"]["app_invitations"]["ComputedFields"]
+              >;
+            };
+            Returns: {
+              error: true;
+            } & "Could not choose the best candidate function between: public.can_be_used(p_invitation => app_invitations), public.can_be_used(p_invitation => organization_invitations). Try renaming the parameters or the function itself in the database so function overloading can be resolved";
+          }
+        | {
+            Args: {
+              p_invitation: Omit<
+                Database["public"]["Tables"]["organization_invitations"]["Row"],
+                Database["public"]["Tables"]["organization_invitations"]["ComputedFields"]
+              >;
+            };
+            Returns: {
+              error: true;
+            } & "Could not choose the best candidate function between: public.can_be_used(p_invitation => app_invitations), public.can_be_used(p_invitation => organization_invitations). Try renaming the parameters or the function itself in the database so function overloading can be resolved";
+          };
       check_user_consent: { Args: { p_slug: string; p_version: number }; Returns: boolean };
       cleanup_orphan_user_files: {
         Args: Record<PropertyKey, never>;
@@ -942,28 +1005,50 @@ export type Database = {
         }[];
       };
       get_supabase_login_subject: { Args: { p_user_id: string }; Returns: string };
+      has_account: { Args: { p_email: string }; Returns: boolean };
       has_other_active_owner: { Args: { p_org_id: string; p_user_id: string }; Returns: boolean };
       has_visible_text: { Args: { p_html: string }; Returns: boolean };
       has_welcome_email: { Args: { p_user_id: string }; Returns: boolean };
       immutable_unaccent: { Args: { "": string }; Returns: string };
+      invite_to_app: { Args: { p_app_role: string; p_email: string }; Returns: Json };
       invite_to_organization: {
         Args: { p_email: string; p_org_id: string; p_org_role: string };
         Returns: Json;
       };
       is_active_admin: { Args: { p_user_id: string }; Returns: boolean };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      is_app_invitation: { Args: { p_code: string }; Returns: boolean };
       is_awaiting_first_password: { Args: { p_subject: string }; Returns: boolean };
       is_last_active_admin: { Args: { p_user_id: string }; Returns: boolean };
-      is_open: {
-        Args: {
-          p_invitation: Omit<
-            Database["public"]["Tables"]["organization_invitations"]["Row"],
-            Database["public"]["Tables"]["organization_invitations"]["ComputedFields"]
-          >;
-        };
-        Returns: boolean;
-      };
+      is_open:
+        | {
+            Args: {
+              p_invitation: Omit<
+                Database["public"]["Tables"]["app_invitations"]["Row"],
+                Database["public"]["Tables"]["app_invitations"]["ComputedFields"]
+              >;
+            };
+            Returns: {
+              error: true;
+            } & "Could not choose the best candidate function between: public.is_open(p_invitation => app_invitations), public.is_open(p_invitation => organization_invitations). Try renaming the parameters or the function itself in the database so function overloading can be resolved";
+          }
+        | {
+            Args: {
+              p_invitation: Omit<
+                Database["public"]["Tables"]["organization_invitations"]["Row"],
+                Database["public"]["Tables"]["organization_invitations"]["ComputedFields"]
+              >;
+            };
+            Returns: {
+              error: true;
+            } & "Could not choose the best candidate function between: public.is_open(p_invitation => app_invitations), public.is_open(p_invitation => organization_invitations). Try renaming the parameters or the function itself in the database so function overloading can be resolved";
+          };
       is_org_admin: { Args: { p_org_id: string }; Returns: boolean };
+      issue_app_invitation: {
+        Args: { p_app_role: string; p_email: string; p_inviter_id: string };
+        Returns: Json;
+      };
+      lock_app_invitations_as_admin: { Args: Record<PropertyKey, never>; Returns: string };
       lock_organization_as_manager: { Args: { p_org_id: string }; Returns: string };
       lock_organization_as_member: { Args: { p_org_id: string }; Returns: string };
       lock_organizations_of: { Args: { p_user_id: string }; Returns: undefined };
@@ -999,6 +1084,26 @@ export type Database = {
           org_role: string;
           organization_id: string;
         }[];
+      };
+      my_open_app_invitation: {
+        Args: { p_code: string };
+        Returns: {
+          accepted_at: string | null;
+          app_role: string;
+          code_hash: string;
+          created_at: string;
+          email: string;
+          expires_at: string;
+          id: string;
+          invited_by: string | null;
+          revoked_at: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "app_invitations";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
       };
       my_open_invitation: {
         Args: { p_code: string };
@@ -1133,6 +1238,13 @@ export type Database = {
           p_title: string;
         };
         Returns: Json;
+      };
+      who_hears_about_app_invitations: {
+        Args: { p_changed: Database["public"]["Tables"]["app_invitations"]["Row"][] };
+        Returns: {
+          is_public: boolean;
+          person_id: string;
+        }[];
       };
       who_hears_about_app_settings: {
         Args: { p_changed: Database["public"]["Tables"]["app_settings"]["Row"][] };

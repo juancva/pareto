@@ -100,7 +100,7 @@ END $$;
 SELECT probe.plan_once(slow) FROM unnest(ARRAY[
   'identity_private.session_actor(boolean)', 'identity_private.usable_supabase_subject(uuid)',
   'identity_private.supabase_subject(uuid)', 'public.has_other_active_owner(uuid, uuid)',
-  'public.can_be_used(public.organization_invitations)', 'public.is_admin()',
+  'public.can_be_used(public.organization_invitations)', 'public.can_be_used(public.app_invitations)', 'public.is_admin()',
   'public.get_my_actor_id()', 'public.is_org_admin(uuid)', 'public.my_memberships()',
   'public.get_my_organizations()'
 ]::regprocedure[]) slow;
