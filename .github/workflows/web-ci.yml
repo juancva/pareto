@@ -144,6 +144,9 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ci-placeholder-key-replaced-in-real-deploys
         run: pnpm turbo build
 
+      - name: JavaScript that each page loads
+        run: node scripts/check-page-weight.mjs
+
   unit:
     name: Unit tests (${{ matrix.shard }})
     needs: proof

@@ -1,0 +1,25 @@
+// @vitest-environment node
+import { randomBytes } from "node:crypto";
+import { expect, it } from "vitest";
+
+import { weighPages } from "../../../../../scripts/check-page-weight.mjs";
+
+it("adds the compressed files that each page loads first, the heaviest page first", () => {
+  const files: Record<string, Buffer> = {
+    "shared.js": Buffer.alloc(500 * 1024, "a"),
+    "editor.js": randomBytes(100 * 1024),
+  };
+
+  expect(
+    weighPages(
+      [
+        { route: "/login", firstLoadChunkPaths: ["shared.js"] },
+        { route: "/admin/emails/[key]", firstLoadChunkPaths: ["shared.js", "editor.js"] },
+      ],
+      (file: string) => files[file],
+    ),
+  ).toEqual([
+    { route: "/admin/emails/[key]", kb: 101 },
+    { route: "/login", kb: 1 },
+  ]);
+});
