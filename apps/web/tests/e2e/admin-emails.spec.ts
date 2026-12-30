@@ -49,13 +49,22 @@ const LAST_LINE_OF_THE_VERSION = `(() => {
   const visibleEnd = Math.min(sheet.bottom, region.getBoundingClientRect().bottom);
   return frame.clientWidth + (end <= visibleEnd + 1 ? " reached" : " cut");
 })()`;
-const BUTTON_CAN_BE_DRAGGED = `(() => {
-  const handle = document.querySelector("[data-drag-handle]");
-  const event = { bubbles: true, cancelable: true };
-  handle.dispatchEvent(new MouseEvent("mousedown", event));
+const DROP_THE_BUTTON_AT_THE_BOTTOM = `(() => {
+  const text = document.querySelector('[aria-label="Text of the email"]');
+  const handle = text.querySelector("[data-drag-handle]");
+  handle.scrollIntoView({ block: "center" });
+  const { left, bottom } = text.closest("[data-slot=rich-text-editor]").getBoundingClientRect();
   const dataTransfer = new DataTransfer();
-  return handle.closest("[draggable=true]").dispatchEvent(new DragEvent("dragstart", { ...event, dataTransfer }));
+  const event = { bubbles: true, cancelable: true, dataTransfer };
+  const below = { ...event, clientX: left + 40, clientY: bottom - 12 };
+  const emptySpace = document.elementFromPoint(below.clientX, below.clientY);
+  handle.dispatchEvent(new MouseEvent("mousedown", event));
+  handle.closest("[draggable=true]").dispatchEvent(new DragEvent("dragstart", event));
+  emptySpace.dispatchEvent(new DragEvent("dragover", below));
+  emptySpace.dispatchEvent(new DragEvent("drop", below));
+  handle.dispatchEvent(new DragEvent("dragend", event));
 })()`;
+const BUTTON_IS_LAST = `document.querySelector('[aria-label="Text of the email"] > :last-child [data-drag-handle]') !== null`;
 const SAVE_IS_ABOVE_THE_TOAST = `(() => {
   const save = [...document.querySelectorAll("button")].find((b) => b.textContent === "Save");
   const toast = document.querySelector("[data-sonner-toast]");
@@ -198,7 +207,9 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
       const region = `document.querySelector('[aria-label="Email"][role="region"]')`;
       const scrolled = () => evalJs(`${region}.scrollTop`).then(Number);
       await openTheResetEmail();
-      expect(await evalJs(BUTTON_CAN_BE_DRAGGED)).toBe("true");
+      expect(await evalJs(BUTTON_IS_LAST)).toBe("false");
+      await evalJs(DROP_THE_BUTTON_AT_THE_BOTTOM);
+      await expect.poll(() => evalJs(BUTTON_IS_LAST)).toBe("true");
       await waitForSelector(PREVIEW);
       await command(TEXT, `insertContentAt(0, ${JSON.stringify(LONG_TEXT)})`);
       await expect.poll(previewedHtml, { timeout: 15_000 }).toContain("Line 39");

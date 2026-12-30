@@ -10,6 +10,7 @@ import {
 import { ArrowDown, ArrowUp, GripVertical, Link2, Lock, RectangleHorizontal } from "lucide-react";
 import { cn } from "@repo/utils";
 
+import { dropByHeight, moveBlock } from "@/components/rich-text/drop-by-height";
 import { EmailLinkAddress } from "@/components/rich-text/email-link-field";
 import type { LinkAddressProps } from "@/components/rich-text/link-popover";
 import { placesOf } from "@/components/rich-text/single-block";
@@ -37,6 +38,9 @@ export const EmailButton = Node.create({
   parseHTML: () => [{ tag: "div[data-email-button]" }],
   renderHTML: () => ["div", { "data-email-button": "" }],
   addNodeView: () => ReactNodeViewRenderer(ButtonInText),
+  addProseMirrorPlugins() {
+    return [dropByHeight(this.name)];
+  },
 });
 
 const PROBLEM_ID = "email-button-problem";
@@ -45,12 +49,11 @@ const LINK_PROBLEM_ID = "email-button-link-problem";
 type Step = 1 | -1;
 
 function move(editor: Editor, place: number, step: Step) {
-  const { doc, tr } = editor.state;
-  const button = doc.nodeAt(place);
+  const { doc } = editor.state;
   const neighbor = doc.maybeChild(doc.resolve(place).index() + step);
-  if (!button || !neighbor) return;
+  if (!neighbor) return;
   const next = place + step * neighbor.nodeSize;
-  editor.view.dispatch(tr.delete(place, place + button.nodeSize).insert(next, button));
+  moveBlock(editor.view, place, step === 1 ? next + 1 : next);
   requestAnimationFrame(() => {
     if (editor.isDestroyed) return;
     const moved = editor.view.nodeDOM(next);

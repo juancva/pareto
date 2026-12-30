@@ -20,7 +20,7 @@ const EDITABLE_ATTRIBUTES = {
   autocomplete: "off",
   autocorrect: "off",
   autocapitalize: "off",
-  class: "focus:outline-hidden",
+  class: "min-h-64 p-4 focus:outline-hidden",
 };
 
 interface RichTextEditorOptions {
@@ -80,7 +80,7 @@ export function RichTextFrame({ editor, links, children }: RichTextFrameProps) {
       <RichTextToolbar editor={editor} links={links}>
         {children}
       </RichTextToolbar>
-      <EditorContent editor={editor} className="minimal-tiptap-editor min-h-64 p-4" />
+      <EditorContent editor={editor} className="minimal-tiptap-editor" />
     </div>
   );
 }
