@@ -10,6 +10,7 @@ import {
   type EmailProblem,
   type EmailText,
   isSameEmail,
+  nameProblem,
   validateEmailToSave,
 } from "@/lib/emails/email-templates";
 import { useSaveEmail } from "@/lib/hooks/use-save-email";
@@ -43,15 +44,14 @@ export function useEmailForm(email: EmailInUse) {
     valid,
     isDirty,
     isSaving: isPending,
-    canSave: isDirty && valid !== null && name.trim() !== "" && !isPending,
+    canSave: isDirty && valid !== null && nameProblem(name) === null && !isPending,
     problemsOf: (field: EmailProblem["field"]) =>
       problems.filter((problem) => problem.field === field).map(({ message }) => message),
     change: (changes: Partial<EmailDraft>) =>
       setDraft((current) => ({ ...(current ?? base.written), ...changes })),
     holds: (text: EmailText) => isSameEmail(text, content),
     save: () => {
-      if (valid)
-        mutate({ key: email.key, name: name.trim(), version: base.version, content: valid });
+      if (valid) mutate({ key: email.key, name, version: base.version, content: valid });
     },
     loadLatest: () => setDraft(null),
     ...useSaveFailure(error),

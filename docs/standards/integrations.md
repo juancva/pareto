@@ -46,9 +46,9 @@ Every email is an Email Template: its original is in `supabase/functions/_shared
 
 - To send one, call `composeEmail()` (`supabase/functions/_shared/emails/compose.ts`). It reads the version in use and, when that read takes more than 1 second, the text no longer validates or the render fails, it composes the original and reports the error, so an edit never stops a password reset.
 - When the link exists only after another call, as in an organization invitation, call `prepareEmail()` before it and fill the text after. The text is then read before the link is made.
-- `composeEmail()` asks for the values that only the sender knows, by type. Those that people write are in `SAMPLES_OF_WRITTEN_BY_PEOPLE` of the catalog: they cannot become a link, and the validator refuses them in a subject.
+- `composeEmail()` asks for the values that only the sender knows, by type. Those that people write are in `SAMPLES_OF_WRITTEN_BY_PEOPLE` of the catalog: they cannot become a link, and the validator refuses them in a subject, under a link and in a button.
 - The private link or code goes in as `secret`, never in the text: a version is stored, previewed and audited.
-- `validateEmailToSave()` decides on the server that a text equals the original. The version then stores no text, so a later change of the original in code goes out without another save.
+- `validateEmailToSave()` measures the subject with the address of the site, and decides on the server that a text equals the original. The version then stores no text, so a later change of the original in code goes out without another save.
 - A variable is plain text, `{{app_name}}`, in the subject, the text and the button; the editor only paints it. So a text that nobody changed still equals the original.
 - A link is `https://` or a page of the app, saved as `{{app_url}}/login`. `linkProblem()` in `validate.ts` is the only rule, for the editor and the server, and the final address is checked again after the variables are filled in.
 - A block that an email has once, such as its button or its code, uses `createSingleBlock()` (`apps/web/components/rich-text/single-block.ts`), with `isRequired` when the email cannot lose it.

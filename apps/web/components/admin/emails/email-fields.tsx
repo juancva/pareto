@@ -7,7 +7,8 @@ import { Label } from "@/components/ui/label";
 import {
   type EmailKey,
   emailTemplate,
-  subjectVariablesOf,
+  nameProblem,
+  variablesOfOneLine,
   variablesOf,
 } from "@/lib/emails/email-templates";
 import type { useEmailForm } from "@/lib/hooks/use-email-form";
@@ -31,9 +32,8 @@ export function EmailFields({ emailKey, form, target, picker }: EmailFieldsProps
         id="email-name"
         label="Template name"
         hint="Only admins see this name."
-        maxLength={80}
         value={written.name}
-        error={written.name.trim() ? undefined : "Write a name."}
+        error={nameProblem(written.name) ?? undefined}
         onChange={({ target }) => change({ name: target.value })}
       />
       <div className="grid gap-2">
@@ -47,7 +47,7 @@ export function EmailFields({ emailKey, form, target, picker }: EmailFieldsProps
             value={written.subject}
             problemId="email-subject-problem"
             isInvalid={subjectProblem !== ""}
-            variables={subjectVariablesOf(emailKey)}
+            variables={variablesOfOneLine(emailKey)}
             onChange={(subject) => change({ subject })}
             onFocus={target.onSubjectFocus}
           />
@@ -67,6 +67,7 @@ export function EmailFields({ emailKey, form, target, picker }: EmailFieldsProps
           variables={variablesOf(emailKey)}
           button={{
             value: written.button_label ?? "",
+            variables: variablesOfOneLine(emailKey),
             problem: problemsOf("button_label").join(" "),
             onChange: (button_label) => change({ button_label }),
             onFocus: target.onButtonFocus,

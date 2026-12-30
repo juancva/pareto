@@ -180,6 +180,8 @@ const own = (button_label: string | null, button_url: string | null, blocks = [B
   button_url,
 });
 
+const GUIDE = [{ type: "link", attrs: { href: "https://example.com" } }];
+
 const refusedElsewhere: Record<string, [key: string, content: unknown, message: string]> = {
   "a sign-up email without its code": ["confirm_email", written(paragraph("Hi")), "needs its code"],
   "a verification without its code": ["verification_code", written(), "needs its code"],
@@ -195,6 +197,21 @@ const refusedElsewhere: Record<string, [key: string, content: unknown, message: 
     "organization_invitation",
     { ...written(BUTTON), subject: "From {{inviter_email}}" },
     "{{inviter_email}} is written by people",
+  ],
+  "a link over the organization name": [
+    "organization_invitation",
+    written(BUTTON, paragraph("Join {{organization_name}}", GUIDE)),
+    "{{organization_name}} is written by people. Use it in the text, not in a link.",
+  ],
+  "a link over the address of the inviter": [
+    "organization_invitation",
+    written(BUTTON, paragraph("{{inviter_email}}", [{ type: "bold" }, ...GUIDE])),
+    "{{inviter_email}} is written by people. Use it in the text, not in a link.",
+  ],
+  "the organization name in the button": [
+    "organization_invitation",
+    { ...written(BUTTON), button_label: "Join {{organization_name}}" },
+    "{{organization_name}} is written by people. Use it in the text, not in the button.",
   ],
   "the organization name in a link": [
     "organization_invitation",
@@ -310,7 +327,11 @@ Deno.test("the filled subject has 60 characters at most, except in the original"
   assertEquals((await save(named(fits))).status, 200);
   assertEquals((await save(named(fits + 1))).status, 422);
   await withAppName("A".repeat(80), async () => {
-    assertEquals((await save(ORIGINAL)).status, 200);
+    const { original } = EMAIL_CATALOG.welcome;
+    assertEquals(original.subject.includes("{{app_name}}"), true);
+    assertEquals((await save(original, { key: "welcome" })).status, 200);
+    const oneWordMore = { ...original, subject: `${original.subject}!` };
+    assertEquals((await save(oneWordMore, { key: "welcome" })).status, 422);
     assertEquals((await send(named(0), "https://x")).subject, "A".repeat(80));
   });
 });
@@ -366,15 +387,25 @@ for (const [what, [code, expected, answered]] of Object.entries(refusals)) {
 const malformed: Record<string, Record<string, unknown>> = {
   "an unknown action": { action: "send" },
   "an unknown email": { key: "constructor" },
+};
+const rejected: Record<string, Record<string, unknown>> = {
   "an empty name": { name: " " },
   "a long name": { name: "x".repeat(81) },
+  "a name that is not a text": { name: 7 },
   "a version that is not a number": { version: "3" },
+  "a version with decimals": { version: 1.5 },
+  "a version below zero": { version: -1 },
 };
-for (const [what, changes] of Object.entries(malformed)) {
-  Deno.test(`${what} is refused`, async () => {
-    const { status, saves } = await save(ORIGINAL, changes);
-    assertEquals([status, saves], [400, []]);
-  });
+for (const [cases, expected] of [
+  [malformed, 400],
+  [rejected, 422],
+] as const) {
+  for (const [what, changes] of Object.entries(cases)) {
+    Deno.test(`${what} is refused with ${expected}`, async () => {
+      const { status, saves } = await save(ORIGINAL, changes);
+      assertEquals([status, saves], [expected, []]);
+    });
+  }
 }
 
 type SentBy<K extends Parameters<typeof composeEmail>[0]> = Parameters<typeof composeEmail<K>>[1];

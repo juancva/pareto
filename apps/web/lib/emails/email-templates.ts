@@ -12,14 +12,24 @@ import {
   isWrittenByPeople,
 } from "../../../../supabase/functions/_shared/emails/catalog.ts";
 import {
+  BLOCKS_OF_ACTION,
   type EmailProblem,
   isSameEmail,
   linkProblem,
+  nameProblem,
   validateEmail,
   validateEmailToSave,
 } from "../../../../supabase/functions/_shared/emails/validate.ts";
 
-export { EMAIL_SEND_SETTINGS, isEmailKey, isSameEmail, linkProblem, validateEmailToSave };
+export {
+  BLOCKS_OF_ACTION,
+  EMAIL_SEND_SETTINGS,
+  isEmailKey,
+  isSameEmail,
+  linkProblem,
+  nameProblem,
+  validateEmailToSave,
+};
 export type { EmailAction, EmailContent, EmailKey, EmailProblem, EmailSendSetting };
 
 export type EmailText = Omit<EmailContent, "body"> & { body: { type?: string } };
@@ -49,7 +59,7 @@ const listed = (name: keyof typeof EMAIL_VARIABLES) => ({
 
 export const variablesOf = (key: EmailKey) => emailTemplate(key).variables.map(listed);
 
-export const subjectVariablesOf = (key: EmailKey) =>
+export const variablesOfOneLine = (key: EmailKey) =>
   emailTemplate(key)
     .variables.filter((name) => !isWrittenByPeople(name))
     .map(listed);

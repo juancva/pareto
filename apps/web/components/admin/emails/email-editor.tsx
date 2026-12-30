@@ -23,7 +23,7 @@ import {
   type EmailInUse,
   emailsInUse,
   type EmailKey,
-  subjectVariablesOf,
+  variablesOfOneLine,
   variablesOf,
 } from "@/lib/emails/email-templates";
 import { useEmailForm } from "@/lib/hooks/use-email-form";
@@ -119,7 +119,7 @@ function EmailForm({ email, emails }: { email: EmailInUse; emails: readonly Emai
   const target = useVariableTarget();
   const isPhone = useIsMobile();
   const [hasSidebar, setHasSidebar] = useState(true);
-  const variables = target.isSubject ? subjectVariablesOf(email.key) : variablesOf(email.key);
+  const variables = target.isText ? variablesOf(email.key) : variablesOfOneLine(email.key);
   const picker = { variables, into: target.name, onPick: target.insert };
   const panel = isPhone
     ? {}

@@ -1,10 +1,9 @@
 import { type EmailKey, isEmailKey } from "../_shared/emails/catalog.ts";
 import { previewEmail } from "../_shared/emails/compose.ts";
-import { validateEmailToSave } from "../_shared/emails/validate.ts";
+import { nameProblem, validateEmailToSave } from "../_shared/emails/validate.ts";
 import { userEndpoint, type UserCall } from "../_shared/user-endpoint.ts";
 
 const INVALID = "22023";
-const MAX_NAME_LENGTH = 80;
 const STATUS_OF_REFUSAL: Record<string, number> = { "40001": 409, "42501": 403 };
 
 async function preview({ body, ok }: UserCall, key: EmailKey): Promise<Response> {
@@ -15,10 +14,12 @@ async function preview({ body, ok }: UserCall, key: EmailKey): Promise<Response>
 async function save(call: UserCall, key: EmailKey): Promise<Response> {
   const { userId, body, admin, trackError, ok, fail, failUnexpectedly } = call;
   const name = typeof body.name === "string" ? body.name.trim() : "";
-  if (!name || name.length > MAX_NAME_LENGTH) {
-    return fail(INVALID, `name needs 1 to ${MAX_NAME_LENGTH} characters.`, 400);
+  const problem = nameProblem(name);
+  if (problem) return fail(INVALID, problem, 422);
+  const { version } = body;
+  if (typeof version !== "number" || !Number.isInteger(version) || version < 0) {
+    return fail(INVALID, "version is a whole number, 0 for the original.", 422);
   }
-  if (typeof body.version !== "number") return fail(INVALID, "version is required.", 400);
 
   const siteUrl = Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? "";
   const check = validateEmailToSave(key, body.content, siteUrl);
@@ -27,7 +28,7 @@ async function save(call: UserCall, key: EmailKey): Promise<Response> {
   }
   const { data, error } = await admin.rpc("save_email_template_version", {
     p_template_key: key,
-    p_expected_version: body.version,
+    p_expected_version: version,
     p_name: name,
     p_content: check.content,
     p_actor_id: userId,

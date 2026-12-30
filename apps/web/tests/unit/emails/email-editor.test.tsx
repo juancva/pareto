@@ -134,32 +134,32 @@ const callsTo = (action: string) =>
   callFunction.mock.calls.map(([, body]) => body).filter((body) => body.action === action);
 
 describe("the editor of an email", () => {
-  it("keeps the original as it is when only the name changes", async () => {
-    await openEditor();
-    expect(saveButton()).toBeDisabled();
-    type("Template name", "Our reset email");
-    fireEvent.click(saveButton());
-    await waitFor(() => expect(callsTo("save")).toHaveLength(1));
-    const [{ key, name, version, content }] = callsTo("save");
-    expect({ key, name, version }).toEqual({
-      key: "reset_password",
-      name: "Our reset email",
-      version: 0,
-    });
-    expect(validateEmailToSave("reset_password", content, SITE_URL)).toEqual({
-      ok: true,
-      content: null,
-    });
-  });
-
   it.each(emailsInUse([]).map(({ key }) => key))(
-    "takes the untouched text of %s in the real editor for the original",
+    "saves the original of %s, subject and button included, when only the name changes",
     async (key) => {
       const editor = await openEditor(key);
-      const written = { ...emailTemplate(key).original, body: editor.getJSON() };
-      expect(validateEmailToSave(key, written, SITE_URL)).toEqual({ ok: true, content: null });
+      expect(saveButton()).toBeDisabled();
+      type("Template name", "Our own name");
+      fireEvent.click(saveButton());
+      await waitFor(() => expect(callsTo("save")).toHaveLength(1));
+      const { original } = emailTemplate(key);
+      expect(callsTo("save")).toEqual([
+        { action: "save", key, name: "Our own name", version: 0, content: original },
+      ]);
+      const shown = { ...original, subject: subject().textContent, body: editor.getJSON() };
+      expect(validateEmailToSave(key, shown, SITE_URL)).toEqual({ ok: true, content: null });
     },
   );
+
+  it.each([
+    [" ", "Write a name."],
+    ["x".repeat(81), "Use 80 characters or fewer."],
+  ])("refuses the name %j", async (name, problem) => {
+    await openEditor();
+    type("Template name", name);
+    expect(screen.getByText(problem)).toBeVisible();
+    expect(saveButton()).toBeDisabled();
+  });
 
   it("lists the ten emails by category, and opens each one", async () => {
     await openEditor("welcome");
@@ -185,12 +185,21 @@ describe("the editor of an email", () => {
   it("names an unknown variable, asks for no preview of it and does not let it be saved", async () => {
     const editor = await openEditor();
     await screen.findByTitle("Preview of the email");
-    const before = callsTo("preview").length;
-    act(() => void editor.commands.insertContent("Dear {{first_name}}"));
-    expect(await screen.findByText(/\{\{first_name\}\} is not a variable/)).toBeVisible();
-    expect(screen.getByText("Fix the errors to update the preview.")).toBeVisible();
-    expect(saveButton()).toBeDisabled();
-    expect(callsTo("preview")).toHaveLength(before);
+    vi.useFakeTimers();
+    try {
+      const before = callsTo("preview").length;
+      act(() => void editor.commands.insertContent("Dear {{first_name}}"));
+      expect(screen.getByText(/\{\{first_name\}\} is not a variable/)).toBeVisible();
+      expect(screen.getByText("Fix the errors to update the preview.")).toBeVisible();
+      expect(saveButton()).toBeDisabled();
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      expect(callsTo("preview")).toHaveLength(before);
+      type("Text of the email", "Dear {{app_name}}");
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      expect(callsTo("preview")).toHaveLength(before + 1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("names an unknown variable of the subject and of the button", async () => {
@@ -642,10 +651,13 @@ describe("the button that an admin adds", () => {
     expect(blocksOf(editor)).toEqual(["text"]);
   });
 
-  it("is not offered in an email that has a private link or none", async () => {
-    await openEditor("password_changed");
+  it.each([
+    ["a private link", "reset_password", 1],
+    ["no link", "password_changed", 0],
+  ] as const)("has no tool in an email with %s", async (_what, key, buttons) => {
+    await openEditor(key);
     expect(screen.queryByRole("button", { name: "Button" })).toBeNull();
-    expect(screen.queryByRole("group", { name: "Button" })).toBeNull();
+    expect(screen.queryAllByRole("group", { name: "Button" })).toHaveLength(buttons);
   });
 });
 
@@ -662,6 +674,31 @@ describe("the text that people write", () => {
     expect(screen.queryByRole("option", { name: /Organization name/ })).toBeNull();
     type("Subject", "Join {{organization_name}}");
     expect(await screen.findByText(/\{\{organization_name\}\} is written by people/)).toBeVisible();
+    expect(saveButton()).toBeDisabled();
+  });
+});
+
+describe("the text that people write, in a link or a button", () => {
+  it("is refused under a link, with its name", async () => {
+    const editor = await openEditor("organization_invitation");
+    pasteInto(editor, '<p><a href="https://example.com">{{organization_name}}</a></p>');
+    expect(
+      await screen.findByText(/\{\{organization_name\}\} is written by people.*not in a link/),
+    ).toBeVisible();
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it("is refused in the button, and not offered there", async () => {
+    await openEditor("organization_invitation");
+    act(() => screen.getByRole("textbox", { name: "Text of the button" }).focus());
+    await screen.findByText("It goes into: Text of the button.");
+    fireEvent.click(screen.getByRole("combobox", { name: "Search variables" }));
+    expect(await screen.findByRole("option", { name: /App name/ })).toBeVisible();
+    expect(screen.queryByRole("option", { name: /Organization name/ })).toBeNull();
+    type("Text of the button", "Join {{organization_name}}");
+    expect(
+      await screen.findByText(/\{\{organization_name\}\} is written by people.*not in the button/),
+    ).toBeVisible();
     expect(saveButton()).toBeDisabled();
   });
 });
