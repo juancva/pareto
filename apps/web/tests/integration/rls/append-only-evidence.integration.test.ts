@@ -65,6 +65,11 @@ describe.skipIf(!RUN)("evidence cannot be rewritten, even by service_role (integ
       `insert into public.legal_page_versions (slug, version, title, content_html)
         values ('terms', 2147483647, 'probe', 'probe')`,
     ],
+    [
+      "email_template_versions",
+      `insert into public.email_template_versions (template_key, version, name)
+        values ('probe', 1, 'probe')`,
+    ],
   ])("a retention purge cannot delete from %s", (table, insert) => {
     const purge = `begin;
       set local app.purge_context = 'true';

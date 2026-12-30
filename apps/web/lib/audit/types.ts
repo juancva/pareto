@@ -22,6 +22,7 @@ export const AUDIT_ACTIONS = {
   USER_EMAIL_CHANGED_BY_ADMIN: "user.email_changed_by_admin",
   SETTING_UPDATED: "setting.updated",
   LEGAL_PAGE_UPDATED: "legal_page.updated",
+  EMAIL_TEMPLATE_SAVED: "email_template.saved",
   ACCESS_REFUSED: "access.refused",
 } as const;
 
@@ -29,6 +30,7 @@ export const ENTITY_TYPES = {
   USER: "user",
   SETTING: "setting",
   LEGAL_PAGE: "legal_page",
+  EMAIL_TEMPLATE: "email_template",
   ORGANIZATION: "organization",
   AUTH: "auth",
 } as const;
@@ -58,6 +60,7 @@ const AUDIT_ACTION_LABELS: Record<(typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTI
   [AUDIT_ACTIONS.USER_EMAIL_CHANGED_BY_ADMIN]: "Email changed by admin",
   [AUDIT_ACTIONS.SETTING_UPDATED]: "Setting updated",
   [AUDIT_ACTIONS.LEGAL_PAGE_UPDATED]: "Legal page updated",
+  [AUDIT_ACTIONS.EMAIL_TEMPLATE_SAVED]: "Email saved",
   [AUDIT_ACTIONS.ACCESS_REFUSED]: "Access refused",
 };
 
@@ -74,6 +77,7 @@ const ENTITY_TYPE_LABELS: Record<(typeof ENTITY_TYPES)[keyof typeof ENTITY_TYPES
   [ENTITY_TYPES.USER]: "User",
   [ENTITY_TYPES.SETTING]: "Setting",
   [ENTITY_TYPES.LEGAL_PAGE]: "Legal page",
+  [ENTITY_TYPES.EMAIL_TEMPLATE]: "Email",
   [ENTITY_TYPES.ORGANIZATION]: "Organization",
   [ENTITY_TYPES.AUTH]: "Auth",
 };
