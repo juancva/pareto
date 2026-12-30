@@ -9,6 +9,7 @@ import {
   fill,
   open,
   waitForSelector,
+  waitForText,
   waitForUrlContains,
 } from "./auth/helpers/agent-browser";
 import { getEmailCode, getEmailLink } from "./auth/helpers/mailpit";
@@ -88,6 +89,11 @@ describe.skipIf(!RUN)("An invitation by email (E2E)", () => {
     return data?.map(({ organization_id, org_role }) => [organization_id, org_role]);
   }
 
+  const seesSignedOutPage = async () => {
+    await waitForText("You were invited");
+    expect(await evalJs("document.querySelector('main')?.innerText")).not.toContain("Acme");
+  };
+
   const seesInvitation = () =>
     expect
       .poll(() => evalJs("document.querySelector('main')?.innerText"), {
@@ -100,10 +106,14 @@ describe.skipIf(!RUN)("An invitation by email (E2E)", () => {
     "brings a new person back from sign-up, and gives them only that organization",
     async () => {
       await open(link);
-      await waitForUrlContains("/login?return-url=");
-      await waitForSelector("a[href^='/sign-up']");
+      await seesSignedOutPage();
+      await evalJs("window.isStillTheInvitation = true");
       await click("a[href^='/sign-up']");
       await waitForSelector("input[name=confirmPassword]");
+      expect(
+        await evalJs("window.isStillTheInvitation === true"),
+        "the no-referrer policy of the invitation follows the person into sign-up",
+      ).toBe("false");
       await fill("input[name=email]", guest);
       await fill("input[name=password]", PASSWORD);
       await fill("input[name=confirmPassword]", PASSWORD);
@@ -129,6 +139,8 @@ describe.skipIf(!RUN)("An invitation by email (E2E)", () => {
     async () => {
       await createPerson(guest);
       await open(link);
+      await seesSignedOutPage();
+      await click("a[href^='/login']");
       await waitForSelector("input[name=password]");
       await fill("input[name=email]", guest);
       await fill("input[name=password]", PASSWORD);
