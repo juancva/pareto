@@ -10,6 +10,7 @@ Deno.env.set("NEXT_PUBLIC_SITE_URL", "https://app.example.com");
 
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
+import { brand } from "../_shared/brand.ts";
 import { captureConsole } from "../_shared/capture-console.ts";
 import {
   type CapturedRequest,
@@ -100,7 +101,7 @@ Deno.test("sends to the signed-in user, whoever the body names", async () => {
     emails.map(({ to }) => to),
     [[EMAIL]],
   );
-  assertEquals(emails[0].subject, "Welcome to Pareto");
+  assertEquals(emails[0].subject, `Welcome to ${brand.appName}`);
   assertStringIncludes(emails[0].html, "Hi there,");
   assertEquals(JSON.stringify(emails).includes("evil.example"), false);
   assertEquals(logged.includes("example.test"), false);
@@ -162,7 +163,7 @@ Deno.test("an edited welcome can have no button", async () => {
 
 function assertOriginalWelcome({ status, emails, logged }: Awaited<ReturnType<typeof call>>) {
   assertEquals([status, emails.length], [200, 1]);
-  assertEquals(emails[0].subject, "Welcome to Pareto");
+  assertEquals(emails[0].subject, `Welcome to ${brand.appName}`);
   assertStringIncludes(logged, "the original email went out");
 }
 

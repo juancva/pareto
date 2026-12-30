@@ -12,6 +12,7 @@ import {
   waitForText,
   waitForUrlContains,
 } from "./auth/helpers/agent-browser";
+import { brand } from "@/lib/brand";
 import { extractLink, waitForEmailTo } from "./auth/helpers/mailpit";
 import { provisionOAuthFixture, type FixtureHandle } from "./auth/fixtures/oauth-session";
 import { deleteTestUser } from "@/tests/utils/delete-test-user";
@@ -104,7 +105,7 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
       await command(TEXT, `insertContentAt(0, ${JSON.stringify(NEW_SENTENCE)})`);
       await expect
         .poll(() => evalJs('document.querySelector("iframe")?.srcdoc ?? ""'), { timeout: 20_000 })
-        .toContain(`Our new sentence for Pareto ${RUN_ID}.`);
+        .toContain(`Our new sentence for ${brand.appName} ${RUN_ID}.`);
       await clickButton("Save");
       await waitForText("Email saved.");
 
@@ -117,7 +118,7 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
       await waitForText("Check your email");
 
       const email = await waitForEmailTo(personEmail, { since: startedAt, timeoutMs: 20_000 });
-      const sentence = `Our new sentence for Pareto ${RUN_ID}.`;
+      const sentence = `Our new sentence for ${brand.appName} ${RUN_ID}.`;
       expect(email.Subject).toBe(NEW_SUBJECT);
       expect(email.HTML).toContain(sentence);
       expect(email.Text?.replace(/\s+/g, " ")).toContain(sentence);

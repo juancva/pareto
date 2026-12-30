@@ -9,6 +9,7 @@ Deno.env.set("RESEND_FROM_EMAIL", "noreply@example.test");
 
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
+import { brand } from "../_shared/brand.ts";
 import { captureConsole } from "../_shared/capture-console.ts";
 import {
   type CapturedRequest,
@@ -135,7 +136,7 @@ Deno.test(
 
 Deno.test("an organization name cannot carry a link or enter the subject", async () => {
   const { emails } = await call();
-  assertEquals(emails[0].subject, "You have an invitation on Pareto");
+  assertEquals(emails[0].subject, `You have an invitation on ${brand.appName}`);
   assertStringIncludes(emails[0].html, "Acme");
   assertEquals(JSON.stringify(emails).includes("evil.example"), false);
   assertEquals(JSON.stringify(emails).includes("https://evil"), false);
@@ -175,7 +176,7 @@ Deno.test("an edited invitation goes out filled, and was read before the invitat
   const { emails, requests } = await call(VALID, {
     [VERSIONS]: () => Response.json([editedInvitation]),
   });
-  assertEquals(emails[0].subject, "Come to Pareto");
+  assertEquals(emails[0].subject, `Come to ${brand.appName}`);
   assertStringIncludes(emails[0].html, `${withoutLinks("ada@example.test")} asks you to join Acme`);
   assertEquals(emails[0].html.includes("evil.example"), false);
   const paths = requests.map(({ path }) => path);
@@ -184,7 +185,7 @@ Deno.test("an edited invitation goes out filled, and was read before the invitat
 
 function assertOriginalInvitation(sent: Awaited<ReturnType<typeof call>>) {
   assertEquals([sent.status, sent.emails.length], [200, 1]);
-  assertEquals(sent.emails[0].subject, "You have an invitation on Pareto");
+  assertEquals(sent.emails[0].subject, `You have an invitation on ${brand.appName}`);
   assertStringIncludes(sent.emails[0].html, `/invitation?token=${CODE}`);
   assertEquals(sent.requests.filter(({ path }) => path === INVITE).length, 1);
   assertStringIncludes(sent.logged, "the original email went out");
