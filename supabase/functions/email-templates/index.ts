@@ -1,6 +1,6 @@
-import { type EmailKey, isEmailKey } from "../_shared/emails/catalog.ts";
+import { EMAIL_CATALOG, type EmailKey, isEmailKey } from "../_shared/emails/catalog.ts";
 import { previewEmail } from "../_shared/emails/compose.ts";
-import { nameProblem, validateEmailToSave } from "../_shared/emails/validate.ts";
+import { isSameEmail, nameProblem, validateEmailToSave } from "../_shared/emails/validate.ts";
 import { userEndpoint, type UserCall } from "../_shared/user-endpoint.ts";
 
 const INVALID = "22023";
@@ -30,7 +30,7 @@ async function save(call: UserCall, key: EmailKey): Promise<Response> {
     p_template_key: key,
     p_expected_version: version,
     p_name: name,
-    p_content: check.content,
+    p_content: isSameEmail(check.content, EMAIL_CATALOG[key].original) ? null : check.content,
     p_actor_id: userId,
   });
   if (!error) return ok(data);

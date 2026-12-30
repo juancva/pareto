@@ -6,7 +6,6 @@ import { toast } from "@/components/ui/sonner";
 import {
   type EmailDraft,
   type EmailInUse,
-  emailTemplate,
   type EmailProblem,
   type EmailText,
   isSameEmail,
@@ -36,7 +35,7 @@ export function useEmailForm(email: EmailInUse) {
   const { name, ...content } = written;
   const check = validateEmailToSave(email.key, content, env.NEXT_PUBLIC_SITE_URL);
   const problems = check.ok ? [] : check.problems;
-  const valid = check.ok ? (check.content ?? emailTemplate(email.key).original) : null;
+  const valid = check.ok ? check.content : null;
 
   return {
     written,

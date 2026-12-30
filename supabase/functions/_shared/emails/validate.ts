@@ -170,15 +170,10 @@ export function validateEmail(key: EmailKey, written: unknown): EmailCheck {
   return problems.length > 0 ? { ok: false, problems } : { ok: true, content };
 }
 
-export function validateEmailToSave(
-  key: EmailKey,
-  written: unknown,
-  siteUrl: string,
-): EmailCheck<EmailContent | null> {
+export function validateEmailToSave(key: EmailKey, written: unknown, siteUrl: string): EmailCheck {
   const check = validateEmail(key, written);
-  if (!check.ok) return check;
   const template: EmailTemplate = EMAIL_CATALOG[key];
-  if (isSameEmail(check.content, template.original)) return { ok: true, content: null };
+  if (!check.ok || isSameEmail(check.content, template.original)) return check;
   const subject = fillVariables(check.content.subject, valuesOfSubject(template, siteUrl));
   if (subject.length > MAX_SUBJECT_LENGTH) {
     const message = `Use ${MAX_SUBJECT_LENGTH} characters or fewer. It has ${subject.length} once its variables are filled.`;
