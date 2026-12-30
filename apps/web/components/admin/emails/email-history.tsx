@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { History, X } from "lucide-react";
 import { useEmailVersion } from "@repo/hooks";
+import { cn } from "@repo/utils";
 import { type Device, DeviceSwitch, useDevice } from "@/components/admin/emails/email-frame";
 import {
   useVersionChoice,
@@ -144,7 +145,10 @@ function VersionChooser({ email, form, device, choice, onRestore }: VersionChoos
           role="region"
           aria-label="Preview of the version"
           tabIndex={0}
-          className="focus-visible:ring-ring flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-inset max-lg:min-h-60 max-lg:border-t lg:col-start-1 lg:row-start-1"
+          className={cn(
+            "focus-visible:ring-ring flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-inset max-lg:min-h-60 max-lg:border-t lg:col-start-1 lg:row-start-1",
+            query.isError && !text && "p-4 sm:px-6",
+          )}
         >
           <LoadedContent name="this version" query={query}>
             <VersionPreview emailKey={email.key} text={text} device={device} />
