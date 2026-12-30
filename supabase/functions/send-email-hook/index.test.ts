@@ -783,6 +783,23 @@ Deno.test("a missing site address is recorded, without the address of the person
   }
 });
 
+for (const siteUrl of [undefined, "app.example.com"]) {
+  Deno.test(`with the site address ${siteUrl}, a notice goes out without its button`, async () => {
+    if (siteUrl) Deno.env.set("NEXT_PUBLIC_SITE_URL", siteUrl);
+    else Deno.env.delete("NEXT_PUBLIC_SITE_URL");
+    try {
+      const { status, errors, emails } = await deliver(passwordChanged("no-site@example.test"));
+      assertEquals([status, emails.length, errors.length], [200, 1, 1]);
+      assertEquals(emails[0].subject, "Your password was changed");
+      assertStringIncludes(emails[0].html, "Reset your password now and contact us");
+      assertEquals(/email-button"|forgot-password/.test(emails[0].html), false);
+      assertEquals(errors[0].p_context.template_key, "password_changed");
+    } finally {
+      Deno.env.set("NEXT_PUBLIC_SITE_URL", "http://x");
+    }
+  });
+}
+
 const refusedPayloads = {
   "is not JSON": "{not json",
   "has no template": '{"user":{"email":"a@b.com"},"email_data":{"email_action_type":"x"}}',
