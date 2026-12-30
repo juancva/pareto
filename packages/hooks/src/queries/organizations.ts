@@ -1,7 +1,7 @@
 import { z } from "zod/v4";
 import type { DbClient } from "@repo/db/types";
 import { parseReply } from "@repo/db/parse-reply";
-import { ORG_ROLES } from "@repo/types/auth";
+import { APP_ROLES, ORG_ROLES } from "@repo/types/auth";
 
 import { CACHE_TIERS } from "../query-config";
 import { liveQueryOptions } from "../reads/live-query";
@@ -56,23 +56,28 @@ export function myOrganizationsQueryOptions(
   });
 }
 
-const myInvitationSchema = z.object({
-  organization_name: z.string(),
-  org_role: z.enum(ORG_ROLES),
-  invited_by: z.string(),
-});
+const myInvitationSchema = z.union([
+  z
+    .object({ organization_name: z.string(), org_role: z.enum(ORG_ROLES), invited_by: z.string() })
+    .transform(({ organization_name, org_role, invited_by }) => ({
+      kind: "organization" as const,
+      organizationName: organization_name,
+      orgRole: org_role,
+      invitedBy: invited_by,
+    })),
+  z
+    .object({ app_role: z.enum(APP_ROLES), invited_by: z.string() })
+    .transform(({ app_role, invited_by }) => ({
+      kind: "app" as const,
+      appRole: app_role,
+      invitedBy: invited_by,
+    })),
+]);
 
-function toMyInvitation(raw: z.infer<typeof myInvitationSchema>) {
-  return {
-    organizationName: raw.organization_name,
-    orgRole: raw.org_role,
-    invitedBy: raw.invited_by,
-  };
-}
+export type MyInvitation = z.infer<typeof myInvitationSchema>;
 
 export type InvitationReading =
-  | { invitation: ReturnType<typeof toMyInvitation> }
-  | { refusal: "invitation_closed" | "invitation_for_another" };
+  { invitation: MyInvitation } | { refusal: "invitation_closed" | "invitation_for_another" };
 
 export function myInvitationQueryOptions(
   client: DbClient,
@@ -86,7 +91,7 @@ export function myInvitationQueryOptions(
     queryKey: organizationKeys.myInvitation(code),
     staleTime: CACHE_TIERS.FRESH,
     toData: (reply): InvitationReading => ({
-      invitation: toMyInvitation(parseReply(myInvitationSchema, reply, "get_my_invitation")),
+      invitation: parseReply(myInvitationSchema, reply, "get_my_invitation"),
     }),
     toDataWhenRefused: ({ code: refusal }) =>
       refusal === "invitation_closed" || refusal === "invitation_for_another"

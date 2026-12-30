@@ -63,6 +63,10 @@ describe("one stable code per failure", () => {
     ["INV03", "already_member"],
     ["INV04", "too_many_invitations"],
     ["INV05", "too_many_to_address"],
+    ["INV06", "has_account"],
+    ["INV07", "already_invited"],
+    ["INV08", "too_many_app_invitations"],
+    ["INV09", "too_many_app_invitations_to_address"],
     ["PGRST116", "not_found"],
     ["PGRST301", "auth_required"],
     ["PGRST000", "unavailable"],
@@ -114,6 +118,26 @@ describe("one stable code per failure", () => {
     ["validation", zodError(), "invalid_input"],
   ])("%s", (_what, error, expected) => {
     expect(toAppError(error).code).toBe(expected);
+  });
+});
+
+describe("a limit says when to try again", () => {
+  it.each([
+    [1, "in 1 second"],
+    [43, "in 43 seconds"],
+    [60, "in 1 minute"],
+    [61, "in 2 minutes"],
+    [3600, "in 1 hour"],
+    [3601, "in 1 hour and 1 minute"],
+    [86399, "in 24 hours"],
+    [undefined, "later"],
+    [0, "later"],
+    [Number.NaN, "later"],
+  ])("%s seconds reads %s", (retryAfter, when) => {
+    const refusal = { code: "INV08", message: RAW, retryAfter };
+    const text = `The app reached its limit of invitations for a day. Try again ${when}.`;
+    expect(toAppError(refusal).message).toBe(text);
+    expect(errorText(refusal)).toBe(text);
   });
 });
 

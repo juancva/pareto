@@ -1,5 +1,9 @@
 import { logger } from "../_shared/logger.ts";
-import { composeEmail, prepareEmail } from "../_shared/emails/compose.ts";
+import {
+  composeDashboardInvitation,
+  composeEmail,
+  prepareEmail,
+} from "../_shared/emails/compose.ts";
 import type { EmailKey } from "../_shared/emails/catalog.ts";
 import { readWithBodyCap } from "../_shared/body-cap.ts";
 import { isRecord } from "../_shared/is-record.ts";
@@ -128,7 +132,6 @@ function validatePayload(
 const TEMPLATE_OF_LINK = {
   recovery: "reset_password",
   magiclink: "sign_in_link",
-  invite: "app_invitation",
 } as const satisfies Partial<Record<LinkAction, EmailKey>>;
 
 function planEmailChangedNotice(
@@ -231,6 +234,18 @@ function planEmails(payload: SendEmailHookPayload, deliveryId: string): EmailPla
       return [planReauthenticationEmail(payload)];
     case "email_change":
       return planEmailChange(payload);
+    case "invite":
+      return [
+        planLinkEmail(
+          {
+            recipient: user.email,
+            tokenHash: email_data.token_hash,
+            redirectTo: email_data.redirect_to,
+          },
+          action,
+          composeDashboardInvitation,
+        ),
+      ];
     default: {
       const { token_hash: tokenHash, redirect_to: redirectTo } = email_data;
       return [

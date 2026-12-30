@@ -4,8 +4,14 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { errorText } from "@repo/db/errors";
-import { useAnswerInvitation, useMyInvitation, useProfile } from "@repo/hooks";
-import type { OrgRole } from "@repo/types/auth";
+import {
+  useAnswerInvitation,
+  useMyInvitation,
+  useProfile,
+  type InvitationReading,
+  type MyInvitation,
+} from "@repo/hooks";
+import type { AppRole, OrgRole } from "@repo/types/auth";
 
 import { AuthStep } from "@/components/auth/auth-step";
 import { FormAlert } from "@/components/form-alert";
@@ -13,6 +19,8 @@ import { LoadedContent } from "@/components/loaded-content";
 import { Button } from "@/components/ui/button";
 import { authPageHref } from "@/lib/auth/auth-page-href";
 import { performLogout } from "@/lib/auth/logout";
+import { homeOfRole } from "@/lib/auth/resolve-destination";
+import { brand } from "@/lib/brand";
 import { rememberLastOrganization } from "@/lib/organizations/last-visited";
 import { invitationPath, PORTAL_ROUTES } from "@/lib/routes";
 
@@ -21,6 +29,23 @@ const ROLE_OFFERED: Record<OrgRole, string> = {
   admin: "an admin",
   member: "a member",
 };
+
+const APP_ROLE_OFFERED: Record<AppRole, string> = {
+  admin: "an Admin",
+  standard: "a Standard user",
+};
+
+const offerOf = (invitation: MyInvitation) =>
+  invitation.kind === "app"
+    ? { place: brand.appName, role: APP_ROLE_OFFERED[invitation.appRole] }
+    : { place: invitation.organizationName, role: ROLE_OFFERED[invitation.orgRole] };
+
+function homeAfter(reading: InvitationReading, accepted: boolean, currentRole: AppRole): string {
+  if (!("invitation" in reading) || reading.invitation.kind !== "app") return PORTAL_ROUTES.home;
+  return homeOfRole(
+    accepted && currentRole === "standard" ? reading.invitation.appRole : currentRole,
+  );
+}
 
 function useSwitchAccount(code: string) {
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -46,10 +71,10 @@ function useInvitation(code: string, { isPaused }: { isPaused: boolean }) {
   const invitation = useMyInvitation(code, { enabled: !isPaused });
   const profile = useProfile();
   const reading = invitation.data;
-  const email = profile.data?.email;
+  const person = profile.data;
 
   return {
-    data: reading && email ? { reading, email } : undefined,
+    data: reading && person ? { reading, ...person } : undefined,
     error: isPaused ? null : (invitation.error ?? profile.error),
     isFetching: invitation.isFetching || profile.isFetching,
     refetch: () => Promise.all([invitation.refetch(), profile.refetch()]),
@@ -64,15 +89,19 @@ export function InvitationCard({ code }: { code: string }) {
   const query = useInvitation(code, { isPaused: isBusy || isSigningOut });
   const [answered, setAnswered] = useState(query.data);
   const shown = isBusy ? answered : query.data;
+  const invitation = shown && "invitation" in shown.reading ? shown.reading.invitation : undefined;
+  const offer = invitation && offerOf(invitation);
 
   const answer = (accept: boolean) => {
+    if (!query.data) return;
+    const { reading, appRole } = query.data;
     setAnswered(query.data);
     mutate(
       { code, accept },
       {
         onSuccess: (publicId) => {
           if (publicId) rememberLastOrganization(publicId);
-          router.replace(PORTAL_ROUTES.home);
+          router.replace(homeAfter(reading, accept, appRole));
         },
       },
     );
@@ -80,10 +109,10 @@ export function InvitationCard({ code }: { code: string }) {
 
   return (
     <LoadedContent name="this invitation" query={query}>
-      {shown && "invitation" in shown.reading && (
+      {shown && offer && (
         <AuthStep
-          title={`Join ${shown.reading.invitation.organizationName}`}
-          description={`${shown.reading.invitation.invitedBy} invited you to be ${ROLE_OFFERED[shown.reading.invitation.orgRole]}. You are logged in as ${shown.email}.`}
+          title={`Join ${offer.place}`}
+          description={`${invitation.invitedBy} invited you to be ${offer.role}. You are logged in as ${shown.email}.`}
         >
           <FormAlert message={error && errorText(error)} />
           <div className="flex flex-col gap-2">

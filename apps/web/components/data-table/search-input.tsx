@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@repo/utils";
 
 interface SearchInputProps {
+  initialSearch?: string;
   onChange: (value: string) => void;
   placeholder: string;
   "aria-label": string;
@@ -15,11 +16,11 @@ interface SearchInputProps {
 
 const MIN_LENGTH = 3;
 
-function useDebouncedSearch(onChange: SearchInputProps["onChange"]) {
-  const [value, setValue] = useState("");
+function useDebouncedSearch(initialSearch: string, onChange: SearchInputProps["onChange"]) {
+  const [value, setValue] = useState(initialSearch);
   const onChangeRef = useRef(onChange);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const lastFiredRef = useRef("");
+  const lastFiredRef = useRef(initialSearch);
 
   useEffect(() => {
     onChangeRef.current = onChange;
@@ -51,12 +52,13 @@ function useDebouncedSearch(onChange: SearchInputProps["onChange"]) {
 }
 
 export function SearchInput({
+  initialSearch = "",
   onChange,
   placeholder,
   "aria-label": ariaLabel,
   className,
 }: SearchInputProps) {
-  const { value, setValue, clear } = useDebouncedSearch(onChange);
+  const { value, setValue, clear } = useDebouncedSearch(initialSearch, onChange);
   const inputRef = useRef<HTMLInputElement>(null);
   const hintId = useId();
   const showHint = value.length > 0 && value.length < MIN_LENGTH;

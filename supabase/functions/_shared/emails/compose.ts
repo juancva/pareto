@@ -3,6 +3,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2.121.0";
 import type { Database } from "../database.types.ts";
 import type { makeTrackError } from "../track-error.ts";
 import {
+  DASHBOARD_INVITATION,
   EMAIL_CATALOG,
   type EmailContent,
   type EmailKey,
@@ -117,6 +118,9 @@ export async function composeEmail<K extends EmailKey>(
   const fill = await prepareEmail(key, service);
   return fill(values);
 }
+
+export const composeDashboardInvitation = (secret: string): Promise<RenderedEmail> =>
+  renderEmail(DASHBOARD_INVITATION, DASHBOARD_INVITATION.original, { secret });
 
 export async function previewEmail(
   key: EmailKey,

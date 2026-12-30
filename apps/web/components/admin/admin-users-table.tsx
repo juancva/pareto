@@ -7,13 +7,14 @@ import { columnsFor } from "@/app/(app)/admin/users/columns";
 import { useAdminUsers, type AdminUser } from "@repo/hooks";
 import { LoadedContent } from "@/components/loaded-content";
 import { EditUserDialog } from "@/components/admin/edit-user-dialog";
+import { InviteUserDialog } from "@/components/admin/invite-user-dialog";
 import { ResetPasswordDialog } from "@/components/admin/reset-password-dialog";
 import type { UserAction } from "@/components/admin/user-row-actions";
 import { UserStatusDialog } from "@/components/admin/user-status-dialog";
 import { UsersToolbar } from "@/components/admin/users-toolbar";
 import { useUsersTableState } from "@/components/admin/use-users-table-state";
 
-type DialogTarget = { action: UserAction; user: AdminUser };
+type DialogTarget = { action: UserAction; user: AdminUser } | { action: "invite" };
 
 export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
   const table = useUsersTableState();
@@ -30,7 +31,7 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
 
   return (
     <>
-      <UsersToolbar table={table} />
+      <UsersToolbar table={table} onInvite={() => setTarget({ action: "invite" })} />
 
       <div className="flex min-w-0 flex-col gap-4">
         <LoadedContent name="the users" query={query}>
@@ -63,6 +64,11 @@ export function AdminUsersTable({ currentUserId }: { currentUserId: string }) {
         target={target}
         rows={data?.users}
         currentUserId={currentUserId}
+        onEditUser={(user) => setTarget({ action: "edit", user })}
+        onShowUser={(user) => {
+          table.showOnly(user.email);
+          setTarget(null);
+        }}
         onClose={() => setTarget(null)}
       />
     </>
@@ -73,11 +79,16 @@ type UserDialogsProps = {
   target: DialogTarget | null;
   rows: AdminUser[] | undefined;
   currentUserId: string;
+  onEditUser: (user: AdminUser) => void;
+  onShowUser: (user: AdminUser) => void;
   onClose: () => void;
 };
 
-function UserDialogs({ target, rows, currentUserId, onClose }: UserDialogsProps) {
+function UserDialogs({ target, rows, ...dialog }: UserDialogsProps) {
   if (!target) return null;
+  if (target.action === "invite") return <InviteUserDialog {...dialog} />;
+
+  const { currentUserId, onClose } = dialog;
   const latest = rows?.find(({ id }) => id === target.user.id) ?? target.user;
   switch (target.action) {
     case "edit":

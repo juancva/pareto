@@ -15,11 +15,12 @@ Email is built. Payments and AI are not.
 
 Setup, limits and failures: [email-resend.md](../operations-sop/email-resend.md).
 
-| Email                                                                                                                        | Who starts it                               | Function in `supabase/functions/` |
-| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | --------------------------------- |
-| Auth: sign-up code, invitation, recovery, magic link, reauthentication, email change, notices of a changed email or password | Supabase Auth, through the Send Email Hook  | `send-email-hook`                 |
-| Welcome                                                                                                                      | The app, when a sign-up is complete         | `send-welcome-email`              |
-| Invitation to an organization                                                                                                | The app, when an Owner or Org Admin invites | `send-organization-invitation`    |
+| Email                                                                                                                                                    | Who starts it                               | Function in `supabase/functions/` |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | --------------------------------- |
+| Auth: sign-up code, invitation from the Supabase dashboard, recovery, magic link, reauthentication, email change, notices of a changed email or password | Supabase Auth, through the Send Email Hook  | `send-email-hook`                 |
+| Welcome                                                                                                                                                  | The app, when a sign-up is complete         | `send-welcome-email`              |
+| Invitation to an organization                                                                                                                            | The app, when an Owner or Org Admin invites | `send-organization-invitation`    |
+| Invitation to the app                                                                                                                                    | The app, when an App Admin invites          | `send-app-invitation`             |
 
 Every email leaves through `supabase/functions/_shared/send-email-transport.ts`. The web app sends none, and no database trigger does.
 
@@ -32,20 +33,20 @@ Who receives an email in each environment: [email-resend.md](../operations-sop/e
 - With confirmations on, an email change needs a link opened from each address, because the current password is checked only in the browser. A person who lost the old mailbox needs an admin to change the address.
 - A change of address made by an admin sends no notice to the old one.
 - The hook remembers what it sent in memory, so a retry that lands on another instance can send twice. Accepted.
-- `invite` is only for invitations sent from the Supabase dashboard or `auth.admin.inviteUserByEmail`. No screen uses it.
+- `invite` is only for invitations sent from the Supabase dashboard or `auth.admin.inviteUserByEmail`. Its text is fixed in code, `DASHBOARD_INVITATION` in `catalog.ts`, because its link lasts less than the one of an App Invitation and names no inviter. No admin can edit it.
 
 ### Text that a stranger chose
 
-Anyone can sign up with the address of another person, so a name in an email would carry a stranger's message. The welcome email prints no text that a user wrote. The invitation names the inviter by their confirmed address, and keeps the organization name out of the subject and unable to become a link.
+Anyone can sign up with the address of another person, so a name in an email would carry a stranger's message. The welcome email prints no text that a user wrote. Both invitations name the inviter by their confirmed address, and the one of an organization keeps its name out of the subject and unable to become a link.
 
-The manager who invites can read the code of the invitation, because `invite_to_organization()` returns it to them. The code alone is not enough: accepting also needs a session with the confirmed address that was invited.
+Whoever invites can read the code of the invitation, because `invite_to_organization()` and `invite_to_app()` return it to them. The code alone is not enough: accepting also needs a session with the confirmed address that was invited.
 
 ### Text that an App Admin edits
 
-Every email is an Email Template: its original is in `supabase/functions/_shared/emails/catalog.ts`, and each save adds a row to `email_template_versions`.
+Every email except the invitation from the Supabase dashboard is an Email Template: its original is in `supabase/functions/_shared/emails/catalog.ts`, and each save adds a row to `email_template_versions`.
 
 - To send one, call `composeEmail()` (`supabase/functions/_shared/emails/compose.ts`). It reads the version in use and, when that read takes more than 1 second, the text no longer validates or the render fails, it composes the original and reports the error, so an edit never stops a password reset. An original whose own button has an address that cannot be filled goes out without that button, and the error is reported.
-- When the link exists only after another call, as in an organization invitation, call `prepareEmail()` before it and fill the text after. The text is then read before the link is made.
+- When the link exists only after another call, as in an invitation, call `prepareEmail()` before it and fill the text after. The text is then read before the link is made.
 - `composeEmail()` asks for the values that only the sender knows, by type. Those that people write are in `SAMPLES_OF_WRITTEN_BY_PEOPLE` of the catalog: they cannot become a link, and the validator refuses them in a subject, under a link and in a button.
 - The private link or code goes in as `secret`, never in the text: a version is stored, previewed and audited.
 - `validateEmailToSave()` measures the subject with the address of the site. When a text equals the original, the Edge Function `email-templates` stores the version without text, so a later change of the original in code goes out without another save.
