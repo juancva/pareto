@@ -1,5 +1,6 @@
 export interface CapturedRequest {
   path: string;
+  query: URLSearchParams;
   authorization: string | null;
   headers: Headers;
   body: string;
@@ -26,9 +27,10 @@ export async function withStubbedFetch(
 
   globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
-    const path = new URL(request.url).pathname;
+    const { pathname: path, searchParams: query } = new URL(request.url);
     requests.push({
       path,
+      query,
       authorization: request.headers.get("authorization"),
       headers: request.headers,
       body: await request.text(),

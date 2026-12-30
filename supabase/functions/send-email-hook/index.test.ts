@@ -16,6 +16,7 @@ import { FakeTime } from "jsr:@std/testing@1/time";
 
 import { brand } from "../_shared/brand.ts";
 import { captureConsole } from "../_shared/capture-console.ts";
+import { EMAIL_CATALOG, type EmailKey } from "../_shared/emails/catalog.ts";
 import {
   answerWithStubbedLogs,
   type CapturedRequest,
@@ -169,8 +170,9 @@ async function deliver(payload: unknown, routes: FetchRoutes = {}, id?: string) 
   return {
     status,
     answer,
-    templateReads: requests.filter(({ path }) => path === "/rest/v1/email_template_versions")
-      .length,
+    templateReads: requests
+      .filter(({ path }) => path === "/rest/v1/email_template_versions")
+      .map(({ query }) => query.get("template_key")),
     codeRequests: bodiesOf("/rest/v1/rpc/create_sign_up_code"),
     emails: bodiesOf("/emails"),
     records: bodiesOf("/rest/v1/rpc/log_email"),
@@ -301,7 +303,7 @@ Deno.test(
       emailChange({ token_hash_new: "unread-current", token_hash: "unread-new" }),
       { "/rest/v1/email_template_versions": UNUSABLE_TEXTS["a read that fails"]! },
     );
-    assertEquals([status, templateReads, errors.length], [200, 1, 1]);
+    assertEquals([status, templateReads.length, errors.length], [200, 1, 1]);
     assertEquals(linkByRecipient(emails), {
       "current@example.test": "unread-current",
       "new@example.test": "unread-new",
@@ -464,6 +466,18 @@ for (const [what, payload] of Object.entries(everyEmail)) {
   });
 }
 
+const TEMPLATE_OF: Record<string, EmailKey> = {
+  signup: "confirm_email",
+  reauthentication: "verification_code",
+  recovery: "reset_password",
+  magiclink: "sign_in_link",
+  invite: "app_invitation",
+  email_change: "confirm_new_email",
+  "password change": "password_changed",
+  "email changed": "email_changed",
+};
+const originalSubjectOf = (what: string) => EMAIL_CATALOG[TEMPLATE_OF[what]!].original.subject;
+
 const freshly = ({ user, email_data }: ReturnType<typeof codeEmail>) => ({
   user: { ...user, email: `${crypto.randomUUID()}@example.test` },
   email_data: { ...email_data, token_hash: `fallback-${crypto.randomUUID()}` },
@@ -479,6 +493,14 @@ function assertKeepsItsSecret(
   const link = `http://x/confirm?token_hash=${email_data.token_hash}&type=${email_data.email_action_type}`;
   assertStringIncludes(text, secret ?? link);
   assertStringIncludes(html, secret ?? link.replace("&", "&amp;"));
+}
+
+for (const [what, payload] of Object.entries(everyEmail)) {
+  Deno.test(`the ${what} email uses its own template`, async () => {
+    const { emails, templateReads } = await deliver(freshly(payload));
+    assertEquals(templateReads, [`eq.${TEMPLATE_OF[what]}`]);
+    assertEquals(emails[0].subject, originalSubjectOf(what));
+  });
 }
 
 const BLOCKS_THAT_IT_NEEDS: Record<string, unknown[]> = {
@@ -691,17 +713,14 @@ for (const action of ["phone_changed_notification", "mfa_factor_enrolled_notific
 Deno.test("a missing site address is recorded, without the address of the person", async () => {
   Deno.env.delete("NEXT_PUBLIC_SITE_URL");
   try {
-    const { status, errors, emails } = await deliver(
-      {
-        user: { email: "sarah@example.test" },
-        email_data: {
-          token_hash: "th-crash",
-          email_action_type: "recovery",
-          site_url: "http://auth-api.test",
-        },
+    const { status, errors, emails } = await deliver({
+      user: { email: "sarah@example.test" },
+      email_data: {
+        token_hash: "th-crash",
+        email_action_type: "recovery",
+        site_url: "http://auth-api.test",
       },
-      { "/rest/v1/rpc/get_public_app_settings": () => Response.json([]) },
-    );
+    });
     assertEquals(status, 500);
     assertEquals(emails, []);
     assertEquals(errors.length, 1);
