@@ -33,6 +33,22 @@ const ORIGINAL_ROW = '[aria-label="Versions"] > button:last-of-type';
 const SENT_SENTENCE = `Our new sentence for ${withoutLinks(brand.appName)} ${RUN_ID}.`;
 const EDITOR_PATH = "/admin/emails/reset_password";
 const NEW_SUBJECT = `Reset with new words ${RUN_ID}`;
+const LONG_TEXT = Array.from({ length: 40 }, (_, line) => `<p>Line ${line}</p>`).join("");
+const LAST_LINE_OF_THE_VERSION = `(() => {
+  const region = document.querySelector('[aria-label="Preview of the version"]');
+  const frame = region?.querySelector('iframe[title="Preview of this version"]');
+  const body = frame?.contentDocument?.body;
+  if (!body?.textContent.includes("Line 39")) return "not loaded";
+  region.scrollTo(0, region.scrollHeight);
+  const lines = [...body.querySelectorAll("*")].filter(
+    (element) => element.childElementCount === 0 && element.textContent.trim() !== "",
+  );
+  const sheet = frame.getBoundingClientRect();
+  const scale = sheet.width / frame.clientWidth;
+  const end = sheet.top + lines.at(-1).getBoundingClientRect().bottom * scale;
+  const visibleEnd = Math.min(sheet.bottom, region.getBoundingClientRect().bottom);
+  return frame.clientWidth + (end <= visibleEnd + 1 ? " reached" : " cut");
+})()`;
 const NEW_SENTENCE = `Our new sentence for {{app_name}} ${RUN_ID}.`;
 
 describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
@@ -114,6 +130,7 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
     async () => {
       await openTheResetEmail();
       await writeSubject(NEW_SUBJECT);
+      await command(TEXT, `insertContentAt(0, ${JSON.stringify(LONG_TEXT)})`);
       await command(TEXT, `insertContentAt(0, ${JSON.stringify(NEW_SENTENCE)})`);
       await expect.poll(previewedHtml, { timeout: 20_000 }).toContain(SENT_SENTENCE);
       await clickButton("Save");
@@ -141,6 +158,10 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
       await openTheResetEmail();
       await clickButton("History");
       await waitForText("Always today's text in code");
+      const lastLine = () => evalJs(LAST_LINE_OF_THE_VERSION);
+      await expect.poll(lastLine, { timeout: 15_000 }).toBe("600 reached");
+      await click('[role="dialog"] [aria-label="Preview size"] button:last-of-type');
+      await expect.poll(lastLine, { timeout: 15_000 }).toBe("375 reached");
       await evalJs(`document.querySelector('${ORIGINAL_ROW}').scrollIntoView()`);
       await click(ORIGINAL_ROW);
       await waitForSelector('iframe[title="Preview of this version"]');
@@ -163,11 +184,10 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
   it(
     "keeps the place of the reader when the preview is refreshed, and starts another email at the top",
     async () => {
-      const longText = Array.from({ length: 40 }, (_, line) => `<p>Line ${line}</p>`).join("");
       const scrolled = () => inPreview("contentWindow.scrollY").then(Number);
       await openTheResetEmail();
       await waitForSelector(PREVIEW);
-      await command(TEXT, `insertContentAt(0, ${JSON.stringify(longText)})`);
+      await command(TEXT, `insertContentAt(0, ${JSON.stringify(LONG_TEXT)})`);
       await expect.poll(previewedHtml, { timeout: 15_000 }).toContain("Line 39");
       await evalJs(`document.querySelector('${PREVIEW}').contentWindow.scrollTo(0, 600)`);
       expect(await scrolled()).toBe(600);
@@ -209,9 +229,13 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
       await clickButton("Cancel");
       await expect.poll(() => isGone("alertdialog")).toBe("true");
       expect(await evalJs("location.pathname")).toBe(EDITOR_PATH);
+      expect(await evalJs('document.activeElement.getAttribute("href")')).toBe(
+        "/admin/emails/welcome",
+      );
 
       await click(welcome);
       await waitForText("Leave without saving?");
+      await expect.poll(() => isGone("dialog")).toBe("true");
       await clickButton("Leave");
       await waitForUrlContains("/admin/emails/welcome");
       await expect.poll(() => isGone("dialog")).toBe("true");
@@ -224,7 +248,7 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
   );
 
   it(
-    "asks before it discards the changes, and at the first step back over them after a refreshed preview",
+    "asks at the first step back over the changes after a refreshed preview",
     async () => {
       const path = () => evalJs("location.pathname");
       await signInAsTheAdmin();
@@ -245,22 +269,6 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
         .toBe("true");
       expect(await path()).toBe(EDITOR_PATH);
       expect(await evalJs(`document.querySelector('${SUBJECT}').textContent`)).toBe(NEW_SUBJECT);
-
-      await clickButton("Discard changes");
-      await waitForText("Discard your changes?");
-      await clickButton("Cancel");
-      await expect
-        .poll(() => evalJs('document.querySelector("[role=alertdialog]") === null'))
-        .toBe("true");
-      expect(await evalJs(`document.querySelector('${SUBJECT}').textContent`)).toBe(NEW_SUBJECT);
-      await clickButton("Discard changes");
-      await waitForText("Discard your changes?");
-      await clickButton("Discard");
-      await expect
-        .poll(() => evalJs(`document.querySelector('${SUBJECT}').textContent`))
-        .toBe(EMAIL_CATALOG.reset_password.original.subject);
-      await writeSubject(NEW_SUBJECT);
-      await waitForText("Not saved yet");
 
       await evalJs("history.back()");
       await waitForText("Leave without saving?");

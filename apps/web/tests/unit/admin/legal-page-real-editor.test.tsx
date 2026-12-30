@@ -14,25 +14,14 @@ import { LegalPageEditor } from "@/components/admin/legal-page-editor";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { actionFail, actionOk } from "@/lib/actions/types";
 import { sanitizeLegalPageHtml } from "@/lib/sanitize-html";
+import { stubEditorLayout } from "@/tests/utils/stub-editor-layout";
 
 const STORED = "<h2>Terms</h2>\n\n<p>The first rule.</p>\n<ul><li>One</li></ul>\n";
 const SAVED_AT = "2026-05-02T02:00:00Z";
 const THEIRS = "<p>The rule of another admin.</p>";
 const THEIRS_SAVED_AT = "2026-05-02T03:00:00Z";
 
-beforeAll(() => {
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-  window.matchMedia = () => new EventTarget() as MediaQueryList;
-  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
-  Range.prototype.getBoundingClientRect = () => new DOMRect();
-});
+beforeAll(stubEditorLayout);
 
 beforeEach(() => {
   upsert.mockImplementation(async ({ contentHtml }: { contentHtml: string }) =>

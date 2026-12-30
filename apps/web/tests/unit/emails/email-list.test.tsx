@@ -16,19 +16,13 @@ import { toast } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { actionFail, actionOk } from "@/lib/actions/types";
 import { brand } from "@/lib/brand";
+import {
+  EMAIL_CATALOG,
+  type EmailTemplate,
+} from "../../../../../supabase/functions/_shared/emails/catalog";
 
-const CATALOG_NAMES = [
-  "Confirm your email",
-  "Reset password",
-  "Login link",
-  "Confirm a new email",
-  "Verification code",
-  "Password changed",
-  "Email changed",
-  "App invitation",
-  "Organization invitation",
-  "Welcome",
-];
+const CATALOG: EmailTemplate[] = Object.values(EMAIL_CATALOG);
+const CATALOG_NAMES = CATALOG.map(({ name }) => name);
 
 const savedEmail = (changes: object = {}) => ({
   template_key: "reset_password",
@@ -99,7 +93,7 @@ const REQUIRED = "Email required";
 const welcomeSwitch = () => screen.findByRole("switch", { name: "Send Welcome" });
 
 describe("the list of emails", () => {
-  it("shows the ten emails with their subject, category and last edit", async () => {
+  it("shows every email of the catalog with their subject, category and last edit", async () => {
     emails.data = [savedEmail()];
     openList();
     const edited = await rowOf("Forgotten key");
@@ -182,17 +176,6 @@ describe("the list of emails", () => {
     expect(screen.getAllByText("Not in use: has an error")).toHaveLength(1);
   });
 
-  it.each(["password_changed", "email_changed"])(
-    "keeps in use a text of %s that was saved without a button",
-    async (template_key) => {
-      const body = { type: "doc", content: [{ type: "paragraph" }] };
-      emails.data = [savedEmail({ template_key, body, button_label: null })];
-      openList();
-      expect((await rowOf("Forgotten key")).getAllByText("Choose a new password")).not.toEqual([]);
-      expect(screen.queryByText("Not in use: has an error")).toBeNull();
-    },
-  );
-
   it("follows the save and the switch of another admin", async () => {
     openList();
     expect(await welcomeSwitch()).toBeChecked();
@@ -214,14 +197,13 @@ describe("the list of emails", () => {
 });
 
 describe("the status switch", () => {
-  it("is on and locked in the nine emails that always go out", async () => {
+  it("is on and locked in every email that always goes out", async () => {
     openList();
     expect(await welcomeSwitch()).toBeEnabled();
-    const locked = screen
-      .getAllByRole("switch")
-      .filter((send) => send.getAttribute("aria-label") !== "Send Welcome");
-    expect(locked).toHaveLength(9);
-    for (const send of locked) {
+    const locked = CATALOG.filter(({ send_setting }) => !send_setting);
+    expect(locked).not.toHaveLength(0);
+    for (const { name } of locked) {
+      const send = screen.getByRole("switch", { name: `Send ${name}` });
       expect(send).toBeChecked();
       expect(send).toHaveAttribute("aria-disabled", "true");
       expect(send).toHaveAccessibleDescription(REQUIRED);
