@@ -69,7 +69,7 @@ export function EmailSheet({ isPaused, ...emails }: EmailSheetProps) {
           <PanelLeft />
         </Button>
       </SheetTrigger>
-      <SheetContent side="left" className="overflow-y-auto">
+      <SheetContent side="left" className="overflow-y-auto duration-100">
         <SheetHeader>
           <SheetTitle>Emails</SheetTitle>
           <SheetDescription className="sr-only">Pick the email to edit.</SheetDescription>
