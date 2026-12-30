@@ -203,6 +203,23 @@ describe.skipIf(!RUN)("functions callable by anon or authenticated (integration)
     expect(alsoForTheServer).toEqual(["get_my_actor_id", "get_public_app_settings"]);
   });
 
+  it("lets no session and no server call the function that changes an App Role", async () => {
+    const callers = runSqlLocally(`
+      select role from unnest(array['anon', 'authenticated', 'service_role']) role
+      where has_function_privilege(role, 'identity_private.change_app_role(uuid, uuid, text, uuid)', 'execute')
+    `);
+    expect(callers).toBe("");
+
+    for (const client of [...Object.values(clients), service]) {
+      const { error } = await client.schema("identity_private").rpc("change_app_role", {
+        p_actor_id: fixture.ids.admin,
+        p_user_id: fixture.ids.member,
+        p_new_role: "admin",
+      });
+      expect(error?.code).toBe("PGRST106");
+    }
+  });
+
   for (const [name, { allowed, refusedWith = REFUSALS }] of Object.entries(FUNCTIONS)) {
     for (const persona of PERSONAS) {
       const mayUse = allowed.includes(persona);
