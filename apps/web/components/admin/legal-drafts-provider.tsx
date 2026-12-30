@@ -12,6 +12,9 @@ interface LegalDraft {
   isSaving: boolean;
 }
 
+const ifOutstanding = (draft: LegalDraft | undefined) =>
+  draft && (draft.isSaving || draft.content !== draft.savedContent) ? draft : undefined;
+
 type LegalDrafts = Partial<Record<LegalSlug, LegalDraft>>;
 
 const LegalDraftsContext = createContext<
@@ -23,9 +26,7 @@ const isInSettings = (pathname: string) =>
 
 export function LegalDraftsProvider({ children }: { children: React.ReactNode }) {
   const [drafts, setDrafts] = useState<LegalDrafts>({});
-  const isDirty = Object.values(drafts).some(
-    (draft) => draft !== undefined && (draft.isSaving || draft.content !== draft.savedContent),
-  );
+  const isDirty = Object.values(drafts).some((draft) => draft !== undefined);
 
   return (
     <LegalDraftsContext value={[drafts, setDrafts]}>
@@ -41,7 +42,7 @@ export function useLegalDraft(slug: LegalSlug) {
   const [drafts, setDrafts] = context;
 
   const updateDraft = (next: (current: LegalDraft | undefined) => LegalDraft | undefined) =>
-    setDrafts((current) => ({ ...current, [slug]: next(current[slug]) }));
+    setDrafts((current) => ({ ...current, [slug]: ifOutstanding(next(current[slug])) }));
 
   return { draft: drafts[slug], updateDraft };
 }

@@ -10,7 +10,6 @@ import { toast } from "@/components/ui/sonner";
 import { LocalDateTime } from "@/components/viewer-time";
 import { useLegalPageDraft } from "@/lib/hooks/use-legal-page-draft";
 import { useSaveFailure } from "@/lib/hooks/use-save-failure";
-import { useSaveLegalPage } from "@/lib/hooks/use-save-legal-page";
 import { LEGAL_PAGES, legalPath, type LegalSlug } from "@/lib/legal/legal-pages";
 
 interface LegalPageEditorProps {
@@ -52,28 +51,14 @@ function LastSave({ updatedAt }: { updatedAt: string | null }) {
   );
 }
 
-function useLegalPageForm({ slug, initialContent, updatedAt }: LegalPageEditorProps) {
-  const { title } = LEGAL_PAGES[slug];
-  const { mutateAsync, isPending, error } = useSaveLegalPage();
+export function LegalPageEditor({ slug, initialContent, updatedAt }: LegalPageEditorProps) {
+  const { title, editorDescription } = LEGAL_PAGES[slug];
   const draft = useLegalPageDraft(slug, { content: initialContent, updatedAt });
+  const { message, conflict } = useSaveFailure(draft.error);
 
   async function save() {
-    const { content, expectedUpdatedAt } = draft;
-    const edit = { slug, contentHtml: content, expectedUpdatedAt };
-    draft.setSaving(true);
-    const saved = await mutateAsync(edit).catch(() => null);
-    if (!saved) return draft.setSaving(false);
-    draft.markSaved(content, saved);
-    toast.success(`${title} saved.`);
+    if (await draft.save()) toast.success(`${title} saved.`);
   }
-
-  return { draft, save, isSaving: isPending, ...useSaveFailure(error) };
-}
-
-export function LegalPageEditor(props: LegalPageEditorProps) {
-  const { slug, updatedAt } = props;
-  const { title, editorDescription } = LEGAL_PAGES[slug];
-  const { draft, save, isSaving, message, conflict } = useLegalPageForm(props);
 
   return (
     <>
@@ -87,7 +72,7 @@ export function LegalPageEditor(props: LegalPageEditorProps) {
             label={title}
             key={draft.revision}
             content={draft.content}
-            onChange={draft.setDraft}
+            onChange={draft.setContent}
             placeholder={`Write your ${title.toLowerCase()} here...`}
           />
 
@@ -96,8 +81,8 @@ export function LegalPageEditor(props: LegalPageEditorProps) {
             <LastSave updatedAt={updatedAt} />
             <div className="flex gap-2">
               <PublishedPageLink slug={slug} />
-              <Button size="sm" onClick={save} disabled={isSaving || conflict.open}>
-                {isSaving ? "Saving..." : "Save"}
+              <Button size="sm" onClick={save} disabled={draft.isSaving || conflict.open}>
+                {draft.isSaving ? "Saving..." : "Save"}
               </Button>
             </div>
           </div>

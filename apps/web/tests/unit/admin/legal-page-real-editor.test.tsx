@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/react";
@@ -17,6 +17,8 @@ import { sanitizeLegalPageHtml } from "@/lib/sanitize-html";
 
 const STORED = "<h2>Terms</h2>\n\n<p>The first rule.</p>\n<ul><li>One</li></ul>\n";
 const SAVED_AT = "2026-05-02T02:00:00Z";
+const THEIRS = "<p>The rule of another admin.</p>";
+const THEIRS_SAVED_AT = "2026-05-02T03:00:00Z";
 
 beforeAll(() => {
   vi.stubGlobal(
@@ -58,19 +60,22 @@ async function openPage(initialContent = STORED) {
       </TooltipProvider>
     </QueryClientProvider>
   );
-  const page = (
-    <LegalPageEditor
-      slug="terms"
-      initialContent={initialContent}
-      updatedAt="2026-05-02T01:00:00Z"
-    />
+  const page = (content = initialContent, updatedAt = "2026-05-02T01:00:00Z") => (
+    <LegalPageEditor slug="terms" initialContent={content} updatedAt={updatedAt} />
   );
-  const { rerender } = render(page, { wrapper });
+  const theirPage = page(THEIRS, THEIRS_SAVED_AT);
+  const { rerender } = render(page(), { wrapper });
   return {
     editor: await editorOnScreen(),
     async visitAnotherTab() {
       rerender(<p>The general settings</p>);
-      rerender(page);
+      rerender(page());
+      return editorOnScreen();
+    },
+    anotherAdminPublishes: () => rerender(theirPage),
+    async anotherAdminPublishesDuringAVisitToAnotherTab() {
+      rerender(<p>The general settings</p>);
+      rerender(theirPage);
       return editorOnScreen();
     },
   };
@@ -149,4 +154,63 @@ it("asks after a save that failed", async () => {
   expect(asks()).toBe(true);
   removeFirst(editor, 1);
   expect(asks()).toBe(false);
+});
+
+describe("when another admin publishes and there is no edit left here", () => {
+  async function continuesFromTheirs() {
+    expect(await screen.findByText("The rule of another admin.")).toBeVisible();
+    add(await editorOnScreen(), "Mine. ");
+    upsert.mockClear();
+    pressSave();
+    await waitFor(() => expect(upsert).toHaveBeenCalledOnce());
+    expect(upsert).toHaveBeenCalledWith({
+      slug: "terms",
+      contentHtml: expect.stringContaining("Mine. The rule of another admin."),
+      expectedUpdatedAt: THEIRS_SAVED_AT,
+    });
+    await isSaved();
+  }
+
+  it("continues from their text once the only change was undone", async () => {
+    const { editor, anotherAdminPublishes } = await openPage();
+    add(editor, "x");
+    act(() => void editor.commands.undo());
+    anotherAdminPublishes();
+    await continuesFromTheirs();
+  });
+
+  it("continues from their text once the change is undone after they publish", async () => {
+    const { editor, anotherAdminPublishes } = await openPage();
+    add(editor, "x");
+    anotherAdminPublishes();
+    expect(screen.queryByText("The rule of another admin.")).toBeNull();
+    removeFirst(editor, 1);
+    await continuesFromTheirs();
+  });
+
+  it("continues from their text once a change kept from another tab is deleted", async () => {
+    const { editor, anotherAdminPublishesDuringAVisitToAnotherTab } = await openPage();
+    add(editor, "x");
+    const editorAgain = await anotherAdminPublishesDuringAVisitToAnotherTab();
+    expect(screen.queryByText("The rule of another admin.")).toBeNull();
+    removeFirst(editorAgain, 1);
+    await continuesFromTheirs();
+  });
+
+  it("continues from their text when a save fails after its change was undone", async () => {
+    const saving = Promise.withResolvers<void>();
+    upsert.mockImplementationOnce(async () => {
+      await saving.promise;
+      return actionFail("network");
+    });
+    const { editor, anotherAdminPublishes } = await openPage();
+    add(editor, "x");
+    pressSave();
+    await waitFor(() => expect(upsert).toHaveBeenCalledOnce());
+    removeFirst(editor, 1);
+    await act(async () => saving.resolve());
+    await isSaved();
+    anotherAdminPublishes();
+    await continuesFromTheirs();
+  });
 });
