@@ -21,7 +21,9 @@ import {
   type EmailInUse,
   emailsInUse,
   emailTemplate,
+  subjectAsSent,
 } from "@/lib/emails/email-templates";
+import { env } from "@/lib/env";
 import { useSearchText } from "@/lib/hooks/use-search-text";
 import { emailEditorPath } from "@/lib/routes";
 
@@ -126,6 +128,7 @@ function EmailColumns() {
 function EmailRow({ email }: { email: EmailInUse }) {
   const { key, written, hasError, lastEdit } = email;
   const { category, trigger } = emailTemplate(key);
+  const subject = subjectAsSent(key, written.subject, env.NEXT_PUBLIC_SITE_URL);
 
   return (
     <TableRow className="relative">
@@ -140,7 +143,7 @@ function EmailRow({ email }: { email: EmailInUse }) {
           {hasError && <NotInUseBadge />}
           <span className="text-muted-foreground text-xs">{trigger}</span>
           <div className="text-muted-foreground grid gap-1 text-xs xl:hidden">
-            <span className="text-foreground text-sm">{written.subject}</span>
+            <span className="text-foreground text-sm">{subject}</span>
             <span>{category}</span>
             <span>
               <LastEdit lastEdit={lastEdit} />
@@ -148,9 +151,7 @@ function EmailRow({ email }: { email: EmailInUse }) {
           </div>
         </div>
       </TableCell>
-      <TableCell className={cn(WIDE_ONLY, "wrap-anywhere whitespace-normal")}>
-        {written.subject}
-      </TableCell>
+      <TableCell className={cn(WIDE_ONLY, "wrap-anywhere whitespace-normal")}>{subject}</TableCell>
       <TableCell className={WIDE_ONLY}>{category}</TableCell>
       <TableCell className={WIDE_ONLY}>
         {lastEdit ? (

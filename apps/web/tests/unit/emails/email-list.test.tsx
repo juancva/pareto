@@ -5,6 +5,7 @@ import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 
 const { rpc, saveSetting } = vi.hoisted(() => ({ rpc: vi.fn(), saveSetting: vi.fn() }));
 vi.mock("@repo/db", async (original) => ({ ...(await original()), createClient: () => ({ rpc }) }));
+vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/settings/server-actions", () => ({ updateAppSettingAction: saveSetting }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -13,6 +14,7 @@ import { ERROR_TEXT } from "@repo/db/errors";
 import { EmailList } from "@/components/admin/emails/email-list";
 import { toast } from "@/components/ui/sonner";
 import { actionFail, actionOk } from "@/lib/actions/types";
+import { brand } from "@/lib/brand";
 
 const CATALOG_NAMES = [
   "Confirm your email",
@@ -109,6 +111,16 @@ describe("the list of emails", () => {
       "href",
       "/admin/emails/reset_password",
     );
+  });
+
+  it("shows a subject as it is sent, with the name of the app", async () => {
+    emails.data = [savedEmail({ subject: "Open {{app_name}} in {{expires_in}}" })];
+    openList();
+    const welcome = await rowOf("Welcome");
+    expect(welcome.getAllByText(`Welcome to ${brand.appName}`)).not.toHaveLength(0);
+    const edited = await rowOf("Forgotten key");
+    expect(edited.getAllByText(`Open ${brand.appName} in 60 minutes`)).not.toHaveLength(0);
+    expect(document.body).not.toHaveTextContent("{{");
   });
 
   it.each([
