@@ -6,6 +6,7 @@ import { createClient } from "@repo/db";
 import { adminAuditLogsQueryOptions, type AuditLogParams } from "./queries/admin-audit-logs";
 import { adminUsersQueryOptions, type AdminUsersParams } from "./queries/admin-users";
 import { appSettingsQueryOptions } from "./queries/app-settings";
+import { emailTemplatesQueryOptions } from "./queries/email-templates";
 import { legalPagesQueryOptions } from "./queries/legal";
 import {
   organizationInvitationsQueryOptions,
@@ -25,6 +26,10 @@ export function useAdminUsers(params: AdminUsersParams) {
 
 export function useAppSettings() {
   return useQuery(appSettingsQueryOptions(createClient()));
+}
+
+export function useEmailTemplates() {
+  return useQuery(emailTemplatesQueryOptions(createClient()));
 }
 
 export function useLegalPages() {

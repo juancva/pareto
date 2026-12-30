@@ -3,7 +3,14 @@
 import { useCallback, type ComponentProps, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2Icon, HomeIcon, UsersIcon, ScrollTextIcon, SettingsIcon } from "lucide-react";
+import {
+  Building2Icon,
+  HomeIcon,
+  MailIcon,
+  ScrollTextIcon,
+  SettingsIcon,
+  UsersIcon,
+} from "lucide-react";
 import { AppLogo } from "@/components/app-logo";
 
 import {
@@ -31,6 +38,7 @@ import { useOpenOrganization } from "@/lib/hooks/use-open-organization";
 const adminItems: NavLink[] = [
   { title: "Users", url: ADMIN_ROUTES.users, icon: UsersIcon },
   { title: "Audit logs", url: ADMIN_ROUTES.auditLogs, icon: ScrollTextIcon },
+  { title: "Emails", url: ADMIN_ROUTES.emails, icon: MailIcon },
   { title: "App settings", url: ADMIN_ROUTES.settings, icon: SettingsIcon },
 ];
 

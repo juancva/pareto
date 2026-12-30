@@ -38,6 +38,13 @@ describe("buildCrumbs", () => {
     expect(crumbs[2]).toEqual({ label: "sessions", href: "/admin/users/123/sessions" });
   });
 
+  it("calls an email by its name", () => {
+    expect(buildCrumbs("/admin/emails/reset_password")).toEqual([
+      { label: "Emails", href: "/admin/emails" },
+      { label: "Reset password", href: "/admin/emails/reset_password" },
+    ]);
+  });
+
   it("returns empty array when only the area root is present", () => {
     expect(buildCrumbs("/admin")).toEqual([]);
     expect(buildCrumbs("/portal")).toEqual([]);

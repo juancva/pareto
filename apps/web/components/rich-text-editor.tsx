@@ -9,6 +9,14 @@ export const RichTextEditor = dynamic(
   },
 );
 
+export const EmailTextEditor = dynamic(
+  () => import("@/components/rich-text/email-text-surface").then((mod) => mod.EmailTextSurface),
+  {
+    ssr: false,
+    loading: () => <RichTextEditorSkeleton />,
+  },
+);
+
 function RichTextEditorSkeleton() {
   return (
     <div className="flex flex-col rounded-md border">

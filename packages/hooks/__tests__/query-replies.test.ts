@@ -5,6 +5,7 @@ import type { DbClient } from "@repo/db/types";
 import { adminAuditLogsQueryOptions } from "../src/queries/admin-audit-logs";
 import { adminUsersQueryOptions } from "../src/queries/admin-users";
 import { appSettingsQueryOptions } from "../src/queries/app-settings";
+import { emailTemplatesQueryOptions } from "../src/queries/email-templates";
 import { legalPagesQueryOptions } from "../src/queries/legal";
 import { profileQueryOptions } from "../src/queries/profile";
 
@@ -59,6 +60,18 @@ const RAW_PAGE = {
   updated_at: "2026-05-01T10:00:00Z",
 };
 
+const RAW_EMAIL = {
+  template_key: "reset_password",
+  version: 3,
+  name: "Reset password",
+  subject: "New words",
+  body: { type: "doc", content: [] },
+  button_label: "Go",
+  button_url: null,
+  published_at: "2026-05-01T10:00:00Z",
+  published_by_name: null,
+};
+
 const RAW_PROFILE = {
   id: "user-abc",
   email: "maria.garcia@example.test",
@@ -110,6 +123,11 @@ const settingsFrom = (reply: unknown) => {
 const legalPagesFrom = (reply: unknown) => {
   rpc.mockResolvedValue({ data: reply, error: null });
   return queries.fetchQuery(legalPagesQueryOptions(client));
+};
+
+const emailsFrom = (reply: unknown) => {
+  rpc.mockResolvedValue({ data: reply, error: null });
+  return queries.fetchQuery(emailTemplatesQueryOptions(client));
 };
 
 const profileFrom = (reply: unknown) => {
@@ -207,6 +225,30 @@ describe("what a screen gets from a reply of the database", () => {
     expect(rpc).toHaveBeenCalledExactlyOnceWith("get_all_legal_pages");
   });
 
+  it("the emails, without written text when the original is in use", async () => {
+    const original = { ...RAW_EMAIL, subject: null, body: null, button_label: null };
+    const email = {
+      key: "reset_password",
+      version: 3,
+      name: "Reset password",
+      publishedAt: "2026-05-01T10:00:00Z",
+      publishedByName: null,
+    };
+    expect(await emailsFrom([RAW_EMAIL, original])).toEqual([
+      {
+        ...email,
+        edited: {
+          subject: "New words",
+          body: { type: "doc", content: [] },
+          button_label: "Go",
+          button_url: null,
+        },
+      },
+      { ...email, edited: null },
+    ]);
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("get_email_templates");
+  });
+
   it("the profile, or none for a person without one", async () => {
     expect(await profileFrom(RAW_PROFILE)).toEqual({
       id: "user-abc",
@@ -250,6 +292,7 @@ describe("a malformed reply is refused instead of shown", () => {
       () => logsFrom({ ...RAW_LOGS, data: [{ ...RAW_LOG, action: null }] }),
     ],
     ["a legal page without its text", () => legalPagesFrom([{ ...RAW_PAGE, content_html: null }])],
+    ["an email without its version", () => emailsFrom([{ ...RAW_EMAIL, version: null }])],
     ["a profile with an unknown role", () => profileFrom({ ...RAW_PROFILE, app_role: "unknown" })],
   ])("%s", async (_what, read) => {
     await expect(read()).rejects.toMatchObject({
@@ -267,6 +310,7 @@ it.each([
   ],
   ["get_app_settings", () => queries.fetchQuery(appSettingsQueryOptions(client))],
   ["get_all_legal_pages", () => queries.fetchQuery(legalPagesQueryOptions(client))],
+  ["get_email_templates", () => queries.fetchQuery(emailTemplatesQueryOptions(client))],
   ["get_my_profile", () => queries.fetchQuery(profileQueryOptions(client))],
 ])("a refusal of %s reaches the screen with its code", async (_name, read) => {
   rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "permission denied" } });

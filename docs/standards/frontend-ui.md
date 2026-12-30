@@ -63,6 +63,8 @@ A component that reads the theme, the clock or browser state, or whose root diff
 
 Rich text uses `RichTextEditor` (`apps/web/components/rich-text-editor.tsx`), which loads the editor only where it is used. The editor and `sanitizeLegalPageHtml()` read one list of formats, `apps/web/lib/rich-text/formats.ts`, so nothing the person sees is lost on save. Save the HTML through that function and show it with `HtmlRenderer`. It cleans without a DOM: a sanitizer that needs `jsdom` works locally and answers 500 on Vercel.
 
+A form whose text takes effort to write renders `UnsavedChangesGuard` (`apps/web/components/unsaved-changes-guard.tsx`), which asks before a link, the back button or a reload loses it.
+
 **Where an error goes**, first that fits: the field it is about; an Alert inside the form or dialog, which stays open; a toast, when the action has no form; `LoadedContent` around the content of a query. It shows `ErrorState` when the first load fails; when a refresh fails it keeps the content and adds a notice with "Try again". Keep dialogs and filters outside it. The text always comes from `errorText()` ([observability-logging.md](observability-logging.md), section 4).
 
 ## 9. Tables

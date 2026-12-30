@@ -1,0 +1,73 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+
+type Leave = () => void;
+
+const NO_CHANGE = { isPending: false, error: null };
+
+function linkThatLeaves(event: MouseEvent): HTMLAnchorElement | null {
+  const isPlainClick =
+    event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+  const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+  if (!isPlainClick || !(link instanceof HTMLAnchorElement)) return null;
+  const staysOpen = link.target !== "" && link.target !== "_self";
+  const isSamePage = link.pathname === location.pathname && link.search === location.search;
+  return staysOpen || isSamePage ? null : link;
+}
+
+export function UnsavedChangesGuard({ isDirty }: { isDirty: boolean }) {
+  const [leave, setLeave] = useState<{ go: Leave } | null>(null);
+  const isLeaving = useRef(false);
+
+  useEffect(() => {
+    if (!isDirty) return;
+
+    function askBeforeUnload(event: BeforeUnloadEvent) {
+      if (!isLeaving.current) event.preventDefault();
+    }
+
+    function askBeforeLink(event: MouseEvent) {
+      const link = linkThatLeaves(event);
+      if (!link || isLeaving.current) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setLeave({ go: () => link.click() });
+    }
+
+    function askBeforeHistory(event: NavigateEvent) {
+      if (event.navigationType !== "traverse" || !event.cancelable || isLeaving.current) return;
+      event.preventDefault();
+      const { key } = event.destination;
+      setLeave({ go: () => window.navigation.traverseTo(key) });
+    }
+
+    const history: Navigation | undefined = window.navigation;
+    window.addEventListener("beforeunload", askBeforeUnload);
+    window.addEventListener("click", askBeforeLink, { capture: true });
+    history?.addEventListener("navigate", askBeforeHistory);
+    return () => {
+      window.removeEventListener("beforeunload", askBeforeUnload);
+      window.removeEventListener("click", askBeforeLink, { capture: true });
+      history?.removeEventListener("navigate", askBeforeHistory);
+    };
+  }, [isDirty]);
+
+  if (!leave) return null;
+  return (
+    <ConfirmDialog
+      title="Leave without saving?"
+      verb="Leave"
+      change={NO_CHANGE}
+      onClose={() => setLeave(null)}
+      onConfirm={() => {
+        isLeaving.current = true;
+        setLeave(null);
+        leave.go();
+      }}
+    >
+      Your changes to this page were not saved, and leaving loses them.
+    </ConfirmDialog>
+  );
+}
