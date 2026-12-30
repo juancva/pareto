@@ -897,6 +897,14 @@ export type Database = {
           value: Json;
         }[];
       };
+      get_email_template_history: {
+        Args: { p_cursor?: string; p_page_size?: number; p_template_key: string };
+        Returns: Json;
+      };
+      get_email_template_version: {
+        Args: { p_template_key: string; p_version: number };
+        Returns: Json;
+      };
       get_email_templates: { Args: Record<PropertyKey, never>; Returns: Json };
       get_leftover_uploads: {
         Args: Record<PropertyKey, never>;

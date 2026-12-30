@@ -191,6 +191,15 @@ describe.skipIf(!RUN)("the read map (integration)", () => {
         p_org_role: "member",
       });
       if (invitation.error) throw invitation.error;
+      const emailKey = `read_map_${admin.id}`;
+      const saved = await service.rpc("save_email_template_version", {
+        p_template_key: emailKey,
+        p_expected_version: 0,
+        p_name: "Read map",
+        p_content: null,
+        p_actor_id: admin.id,
+      });
+      if (saved.error) throw saved.error;
 
       const organization = `'${await ownOrganizationId(admin.client)}'`;
       const { data } = await admin.client.auth.getSession();
@@ -198,6 +207,8 @@ describe.skipIf(!RUN)("the read map (integration)", () => {
       args = {
         check_user_consent: "'privacy', 1",
         find_my_organization: "'org_1111111111111111'",
+        get_email_template_history: `'${emailKey}'`,
+        get_email_template_version: `'${emailKey}', 1`,
         get_legal_page: "'terms'",
         get_my_invitation: `'${invitation.data.code}'`,
         get_organization_invitations: organization,

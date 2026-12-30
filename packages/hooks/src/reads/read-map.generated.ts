@@ -7,6 +7,14 @@ export const READS = {
   get_admin_users: { tables: ["profiles"], refetchMs: 60000 },
   get_all_legal_pages: { tables: ["legal_pages", "profiles"], refetchMs: 300000 },
   get_app_settings: { tables: ["app_settings", "profiles"], refetchMs: 300000 },
+  get_email_template_history: {
+    tables: ["email_template_versions", "profiles"],
+    refetchMs: 300000,
+  },
+  get_email_template_version: {
+    tables: ["email_template_versions", "profiles"],
+    refetchMs: 300000,
+  },
   get_email_templates: { tables: ["email_template_versions", "profiles"], refetchMs: 300000 },
   get_legal_page: { tables: ["legal_pages"], refetchMs: 300000 },
   get_my_invitation: {

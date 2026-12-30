@@ -51,6 +51,8 @@ export const READ_CALLS: Record<string, readonly string[]> = {
   get_admin_users: ["get_admin_users(p_page_size => 100, p_search => 'viewer-')"],
   get_all_legal_pages: ["get_all_legal_pages()"],
   get_app_settings: ["get_app_settings()"],
+  get_email_template_history: ["get_email_template_history('viewer_email')"],
+  get_email_template_version: ["get_email_template_version('viewer_email', 1)"],
   get_email_templates: ["get_email_templates()"],
   get_legal_page: ["get_legal_page('terms')", "get_legal_page('privacy')"],
   get_my_invitation: ["invited", "otherInvited"].map(
@@ -198,6 +200,8 @@ const PROFILE_CASES: ViewerCase[] = [
   },
   {
     name: "an App Admin loses the App Role and gets it back",
+    plant: `insert into public.email_template_versions (template_key, version, name)
+      values ('viewer_email', 1, 'Viewer')`,
     steps: [
       {
         as: "otherAdmin",

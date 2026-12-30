@@ -6,7 +6,11 @@ import { createClient } from "@repo/db";
 import { adminAuditLogsQueryOptions, type AuditLogParams } from "./queries/admin-audit-logs";
 import { adminUsersQueryOptions, type AdminUsersParams } from "./queries/admin-users";
 import { appSettingsQueryOptions } from "./queries/app-settings";
-import { emailTemplatesQueryOptions } from "./queries/email-templates";
+import {
+  emailHistoryQueryOptions,
+  emailTemplatesQueryOptions,
+  emailVersionQueryOptions,
+} from "./queries/email-templates";
 import { legalPagesQueryOptions } from "./queries/legal";
 import {
   organizationInvitationsQueryOptions,
@@ -26,6 +30,14 @@ export function useAdminUsers(params: AdminUsersParams) {
 
 export function useAppSettings() {
   return useQuery(appSettingsQueryOptions(createClient()));
+}
+
+export function useEmailHistory(key: string, cursor: string | null) {
+  return useQuery(emailHistoryQueryOptions(createClient(), key, cursor));
+}
+
+export function useEmailVersion(key: string, version: number, { enabled = true } = {}) {
+  return useQuery(emailVersionQueryOptions(createClient(), key, version, { enabled }));
 }
 
 export function useEmailTemplates() {

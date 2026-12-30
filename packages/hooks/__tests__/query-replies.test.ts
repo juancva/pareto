@@ -5,7 +5,11 @@ import type { DbClient } from "@repo/db/types";
 import { adminAuditLogsQueryOptions } from "../src/queries/admin-audit-logs";
 import { adminUsersQueryOptions } from "../src/queries/admin-users";
 import { appSettingsQueryOptions } from "../src/queries/app-settings";
-import { emailTemplatesQueryOptions } from "../src/queries/email-templates";
+import {
+  emailHistoryQueryOptions,
+  emailTemplatesQueryOptions,
+  emailVersionQueryOptions,
+} from "../src/queries/email-templates";
 import { legalPagesQueryOptions } from "../src/queries/legal";
 import { profileQueryOptions } from "../src/queries/profile";
 
@@ -247,6 +251,54 @@ describe("what a screen gets from a reply of the database", () => {
       { ...email, edited: null },
     ]);
     expect(rpc).toHaveBeenCalledExactlyOnceWith("get_email_templates");
+  });
+
+  it("a page of the history of an email", async () => {
+    const raw = {
+      version: 3,
+      is_original: true,
+      published_at: "2026-05-01T10:00:00Z",
+      published_by_name: null,
+    };
+    rpc.mockResolvedValue({
+      data: { data: [raw], has_more: true, next_cursor: "cursor-2" },
+      error: null,
+    });
+    const options = emailHistoryQueryOptions(client, "reset_password", "cursor-1");
+    expect(await queries.fetchQuery(options)).toEqual({
+      data: [
+        {
+          version: 3,
+          isOriginal: true,
+          publishedAt: "2026-05-01T10:00:00Z",
+          publishedByName: null,
+        },
+      ],
+      hasMore: true,
+      nextCursor: "cursor-2",
+    });
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("get_email_template_history", {
+      p_template_key: "reset_password",
+      p_cursor: "cursor-1",
+      p_page_size: 20,
+    });
+  });
+
+  it("the text of one version, or none when it is the original", async () => {
+    const { subject, body, button_label, button_url } = RAW_EMAIL;
+    const content = { subject, body, button_label, button_url };
+    const read = (version: number, data: unknown) => {
+      rpc.mockResolvedValue({ data, error: null });
+      const options = { enabled: true };
+      return queries.fetchQuery(emailVersionQueryOptions(client, "welcome", version, options));
+    };
+    expect(await read(3, content)).toEqual({ edited: content });
+    const original = { subject: null, body: null, button_label: null, button_url: null };
+    expect(await read(2, original)).toEqual({ edited: null });
+    expect(rpc).toHaveBeenLastCalledWith("get_email_template_version", {
+      p_template_key: "welcome",
+      p_version: 2,
+    });
   });
 
   it("the profile, or none for a person without one", async () => {
