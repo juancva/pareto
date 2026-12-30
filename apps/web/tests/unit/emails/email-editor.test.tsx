@@ -23,6 +23,8 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { DEFAULT_AUTHENTICATED_ROUTE } from "@/lib/auth/redirect";
 import { type EmailKey, emailsInUse, emailTemplate } from "@/lib/emails/email-templates";
 import { reportError } from "@/lib/observability";
+import { stubEditorLayout } from "@/tests/utils/stub-editor-layout";
+import { EMAIL_CATALOG } from "../../../../../supabase/functions/_shared/emails/catalog";
 
 const SITE_URL = "https://app.example.com";
 const HTML = "<p>The rendered email</p>";
@@ -55,19 +57,7 @@ let save: () => Promise<unknown>;
 let queryClient: QueryClient;
 const followLink = vi.fn((event: MouseEvent) => event.preventDefault());
 
-beforeAll(() => {
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-  window.matchMedia = () => new EventTarget() as MediaQueryList;
-  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
-  Range.prototype.getBoundingClientRect = () => new DOMRect();
-});
+beforeAll(stubEditorLayout);
 
 beforeEach(() => {
   env.NEXT_PUBLIC_SITE_URL = SITE_URL;
@@ -159,17 +149,16 @@ describe("the editor of an email", () => {
     expect(saveButton()).toBeDisabled();
   });
 
-  it("lists the ten emails by category, and opens each one", async () => {
+  it("lists every email of the catalog, by category, with its own page", async () => {
     await openEditor("welcome");
     const list = screen.getByRole("navigation", { name: "Emails" });
-    expect(within(list).getAllByRole("link")).toHaveLength(10);
+    const links = within(list).getAllByRole("link");
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual(
+      Object.entries(EMAIL_CATALOG).map(([key, { name }]) => [name, `/admin/emails/${key}`]),
+    );
     expect(within(list).getByRole("link", { name: "Welcome" })).toHaveAttribute(
       "aria-current",
       "page",
-    );
-    expect(within(list).getByRole("link", { name: "Password changed" })).toHaveAttribute(
-      "href",
-      "/admin/emails/password_changed",
     );
   });
 
@@ -778,6 +767,19 @@ describe("the links and images of an email", () => {
     fireEvent.change(link, { target: { value: written } });
     fireEvent.click(screen.getByRole("button", { name: "Save link" }));
     expect(linksOf(editor)).toEqual([saved]);
+  });
+
+  it("writes readable words for a support link without a text, and the email can be saved", async () => {
+    const editor = await openEditor();
+    act(() => void editor.commands.setTextSelection(1));
+    fireEvent.click(screen.getByRole("button", { name: "Link" }));
+    const link = await screen.findByRole("combobox", { name: "Link" });
+    fireEvent.change(link, { target: { value: "mailto:{{support_email}}" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save link" }));
+    expect(linksOf(editor)).toEqual(["mailto:{{support_email}}"]);
+    expect(editor.view.dom.querySelector("a")).toHaveTextContent("Contact support");
+    expect(screen.queryByText(/is not a variable/)).toBeNull();
+    expect(saveButton()).toBeEnabled();
   });
 
   it.each(["//evil.com", ""])("refuses %j next to the field", async (written) => {
