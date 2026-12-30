@@ -29,13 +29,15 @@ const CATEGORY_OPTIONS = EMAIL_CATEGORIES.map((value) => ({ value, label: value 
 const COLUMN_COUNT = 5;
 const WIDE_ONLY = "hidden xl:table-cell";
 
+const withoutAccents = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
 function useEmailFilters() {
   const [category, setCategory] = useQueryState(
     "category",
     parseAsStringLiteral(EMAIL_CATEGORIES).withOptions({ history: "replace" }),
   );
   const { search, searchBoxKey, changeSearch, clearSearch } = useSearchText();
-  const wanted = search.trim().toLowerCase();
+  const wanted = withoutAccents(search.trim());
 
   return {
     category,
@@ -51,7 +53,7 @@ function useEmailFilters() {
       const names = [written.name, template.name];
       return (
         (category === null || template.category === category) &&
-        names.some((name) => name.toLowerCase().includes(wanted))
+        names.some((name) => withoutAccents(name).includes(wanted))
       );
     },
   };

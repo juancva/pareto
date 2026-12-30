@@ -114,12 +114,15 @@ describe("the list of emails", () => {
   it.each([
     ["the name an admin gave", "forgotten"],
     ["the name in the catalog", "RESET pass"],
+    ["a name without its accents", "clave de recuperacion"],
+    ["a name with its accents", "recuperación"],
   ])("finds an email by %s", async (_which, text) => {
-    emails.data = [savedEmail()];
+    const name = "Forgotten key, clave de Recuperación";
+    emails.data = [savedEmail({ name })];
     openList();
-    await screen.findByRole("link", { name: "Forgotten key" });
+    await screen.findByRole("link", { name });
     searchFor(text);
-    await waitFor(() => expect(listedNames()).toEqual(["Forgotten key"]));
+    await waitFor(() => expect(listedNames()).toEqual([name]));
   });
 
   it("keeps the category in the address, and combines it with the search", async () => {

@@ -62,7 +62,7 @@ export function emailTemplatesQueryOptions(client: DbClient) {
   return liveQueryOptions(client, {
     read: "get_email_templates",
     queryKey: emailTemplateKeys.all,
-    staleTime: CACHE_TIERS.STANDARD,
+    staleTime: CACHE_TIERS.FRESH,
     toData: (reply) =>
       parseReply(z.array(versionInUseSchema), reply, "get_email_templates").map(toEmailVersion),
   });
