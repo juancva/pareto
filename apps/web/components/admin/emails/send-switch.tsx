@@ -4,11 +4,7 @@ import { useId } from "react";
 import { useAppSettings } from "@repo/hooks";
 import { SettingToggle } from "@/components/admin/setting-toggle";
 import { Switch } from "@/components/ui/switch";
-import {
-  type EmailInUse,
-  type EmailSendSetting,
-  emailTemplate,
-} from "@/lib/emails/email-templates";
+import { type EmailInUse, emailTemplate, type EmailTemplate } from "@/lib/emails/email-templates";
 import { parseBooleanSetting } from "@/lib/settings/flags";
 
 const STATE = "text-muted-foreground text-xs";
@@ -40,7 +36,7 @@ function AlwaysOn({ label }: { label: string }) {
 }
 
 interface OptionalSendProps {
-  settingKey: EmailSendSetting;
+  settingKey: NonNullable<EmailTemplate["send_setting"]>;
   label: string;
   catalogName: string;
 }

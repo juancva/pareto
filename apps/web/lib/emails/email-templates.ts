@@ -6,7 +6,6 @@ import {
   type EmailAction,
   type EmailContent,
   type EmailKey,
-  type EmailSendSetting,
   type EmailTemplate,
   EXAMPLE_CODE,
   EXAMPLE_LINK,
@@ -39,7 +38,7 @@ export {
   nameProblem,
   validateEmailToSave,
 };
-export type { EmailAction, EmailContent, EmailKey, EmailProblem, EmailSendSetting, EmailTextField };
+export type { EmailAction, EmailContent, EmailKey, EmailProblem, EmailTemplate, EmailTextField };
 
 export type EmailText = Omit<EmailContent, "body"> & { body: { type?: string } };
 

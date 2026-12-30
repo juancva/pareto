@@ -38,15 +38,11 @@ export function isWrittenByPeople(name: string): name is WrittenByPeople {
   return Object.hasOwn(SAMPLES_OF_WRITTEN_BY_PEOPLE, name);
 }
 
-export const EMAIL_SEND_SETTINGS = ["email_welcome_enabled"] as const;
-
-export type EmailSendSetting = (typeof EMAIL_SEND_SETTINGS)[number];
-
 export interface EmailTemplate {
   name: string;
   category: EmailCategory;
   trigger: string;
-  send_setting?: EmailSendSetting;
+  send_setting?: `email_${string}_enabled`;
   preheader: string;
   action: EmailAction;
   expires_in?: string;
@@ -323,6 +319,10 @@ export const EMAIL_CATALOG = {
 } satisfies Record<string, EmailTemplate>;
 
 export type EmailKey = keyof typeof EMAIL_CATALOG;
+
+export const EMAIL_SEND_SETTINGS = Object.values<EmailTemplate>(EMAIL_CATALOG).flatMap(
+  ({ send_setting }) => send_setting ?? [],
+);
 
 export function isEmailKey(key: unknown): key is EmailKey {
   return typeof key === "string" && Object.hasOwn(EMAIL_CATALOG, key);
