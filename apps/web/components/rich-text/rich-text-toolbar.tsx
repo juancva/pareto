@@ -11,7 +11,7 @@ import { Separator } from "@/components/ui/separator";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
 
 function ToolbarDivider() {
-  return <Separator orientation="vertical" className="mx-2 max-sm:mx-0" />;
+  return <Separator orientation="vertical" className="mx-0 @md:mx-2" />;
 }
 
 function useFocusOnTextAfterMenuChoice(editor: Editor) {
@@ -42,7 +42,7 @@ export function RichTextToolbar({ editor, links, children }: RichTextToolbarProp
 
   return (
     <div
-      className="border-border flex min-h-12 shrink-0 overflow-x-auto border-b px-2 py-1"
+      className="border-border @container flex min-h-12 shrink-0 overflow-x-auto border-b px-2 py-1"
       {...focusOnText}
     >
       <div className="flex w-max items-center gap-px">

@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { History } from "lucide-react";
 import { useEmailVersion } from "@repo/hooks";
-import { type Device, DeviceSwitch, widthOf } from "@/components/admin/emails/device-frame";
+import { type Device, DeviceSwitch, useDevice } from "@/components/admin/emails/device-frame";
 import { VersionList } from "@/components/admin/emails/version-list";
 import { VersionPreview } from "@/components/admin/emails/version-preview";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -23,6 +23,7 @@ import {
   type EmailInUse,
   emailTemplate,
   type EmailText,
+  linkAsWritten,
   ORIGINAL_VERSION,
 } from "@/lib/emails/email-templates";
 import type { useEmailForm } from "@/lib/hooks/use-email-form";
@@ -36,6 +37,7 @@ export function EmailHistory({ email, form }: EmailHistoryProps) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [picked, setPicked] = useState<number | null>(null);
+  const [device, setDevice] = useDevice();
   const [unconfirmed, setUnconfirmed] = useState<EmailText | null>(null);
 
   function restore(text: EmailText) {
@@ -60,13 +62,17 @@ export function EmailHistory({ email, form }: EmailHistoryProps) {
           </Button>
         </DialogTrigger>
         <DialogContent className="top-1/2 flex max-h-[calc(100dvh-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(62rem,calc(100%-2rem))]">
-          <DialogHeader className="shrink-0 border-b px-4 py-4 pr-14 sm:px-6">
-            <DialogTitle>Version history</DialogTitle>
-            <DialogDescription>{email.written.name}</DialogDescription>
+          <DialogHeader className="shrink-0 flex-row flex-wrap items-center justify-between border-b px-4 py-3 pr-14 sm:px-6 sm:pr-16">
+            <div className="flex flex-col gap-1.5">
+              <DialogTitle>Version history</DialogTitle>
+              <DialogDescription>{email.written.name}</DialogDescription>
+            </div>
+            <DeviceSwitch device={device} onChange={setDevice} />
           </DialogHeader>
           <VersionChooser
             email={email}
             form={form}
+            device={device}
             version={picked ?? email.version}
             onPick={setPicked}
             onRestore={form.isDirty ? setUnconfirmed : restore}
@@ -92,18 +98,30 @@ export function EmailHistory({ email, form }: EmailHistoryProps) {
 }
 
 interface VersionChooserProps extends EmailHistoryProps {
+  device: Device;
   version: number;
   onPick: (version: number) => void;
   onRestore: (text: EmailText) => void;
 }
 
-function VersionChooser({ email, form, version, onPick, onRestore }: VersionChooserProps) {
+function VersionFields({ text }: { text: EmailText }) {
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-b px-4 py-3 text-sm sm:px-6">
+      <dt className="text-muted-foreground">Subject</dt>
+      <dd className="font-medium wrap-anywhere">{text.subject}</dd>
+      {text.button_url && (
+        <>
+          <dt className="text-muted-foreground">Link of the button</dt>
+          <dd className="wrap-anywhere">{linkAsWritten(text.button_url)}</dd>
+        </>
+      )}
+    </dl>
+  );
+}
+
+function VersionChooser({ email, form, device, version, onPick, onRestore }: VersionChooserProps) {
   const isOriginal = version === ORIGINAL_VERSION;
   const query = useEmailVersion(email.key, version, { enabled: !isOriginal });
-  const [device, setDevice] = useState<Device>("desktop");
-  const [tallest, setTallest] = useState<Partial<Record<number, number>>>({});
-  const keepTallest = (width: number, height: number) =>
-    setTallest((known) => ({ ...known, [width]: Math.max(known[width] ?? 0, height) }));
   const { original } = emailTemplate(email.key);
   const text = isOriginal ? original : query.data && (query.data.edited ?? original);
   const isInEditor = text !== undefined && form.holds(text);
@@ -120,29 +138,19 @@ function VersionChooser({ email, form, version, onPick, onRestore }: VersionChoo
 
   return (
     <>
-      <div className="flex min-h-0 shrink basis-164 flex-col md:grid md:grid-cols-[1fr_18rem] md:grid-rows-[minmax(0,1fr)]">
+      <div className="flex min-h-0 shrink basis-164 flex-col max-lg:overflow-y-auto lg:grid lg:grid-cols-[1fr_18rem] lg:grid-rows-[minmax(0,1fr)]">
         <VersionList email={email} version={version} onPick={onPick} />
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col max-md:border-t md:col-start-1 md:row-start-1">
-          <div className="flex shrink-0 justify-center border-b p-2">
-            <DeviceSwitch device={device} onChange={setDevice} />
-          </div>
-          <div
-            role="region"
-            aria-label="Preview of the version"
-            tabIndex={0}
-            className="bg-muted focus-visible:ring-ring min-h-0 flex-1 overflow-y-auto p-4 outline-none focus-visible:ring-2 focus-visible:ring-inset md:p-6"
-          >
-            <LoadedContent name="this version" query={query}>
-              <VersionPreview
-                key={version}
-                emailKey={email.key}
-                text={text ?? null}
-                device={device}
-                height={tallest[widthOf(device)]}
-                onMeasure={keepTallest}
-              />
-            </LoadedContent>
-          </div>
+        <div
+          key={version}
+          role="region"
+          aria-label="Preview of the version"
+          tabIndex={0}
+          className="focus-visible:ring-ring min-h-0 min-w-0 flex-1 overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-inset max-lg:min-h-60 max-lg:border-t lg:col-start-1 lg:row-start-1"
+        >
+          {text && <VersionFields text={text} />}
+          <LoadedContent name="this version" query={query}>
+            <VersionPreview emailKey={email.key} text={text ?? null} device={device} />
+          </LoadedContent>
         </div>
       </div>
       <DialogFooter className="shrink-0 items-center border-t px-4 py-3 max-sm:flex-col sm:justify-between sm:px-6">

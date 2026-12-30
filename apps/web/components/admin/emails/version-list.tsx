@@ -28,11 +28,11 @@ export function VersionList({ email, version, onPick }: VersionListProps) {
   });
 
   return (
-    <div className="relative shrink-0 md:col-start-2 md:border-l">
+    <div className="relative shrink-0 lg:col-start-2 lg:border-l">
       <div
         role="group"
         aria-label="Versions"
-        className="flex flex-col gap-0.5 overflow-y-auto p-2 max-md:max-h-44 md:absolute md:inset-0"
+        className="flex flex-col gap-0.5 overflow-y-auto p-2 max-lg:max-h-44 lg:absolute lg:inset-0"
       >
         <LoadedContent name="the versions" query={query}>
           {!data && <Skeleton className="h-12 shrink-0" />}

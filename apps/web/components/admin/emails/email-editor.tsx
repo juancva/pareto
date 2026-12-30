@@ -181,7 +181,7 @@ function EmailForm({ email, emails }: { email: EmailInUse; emails: readonly Emai
             <VariableSearch {...picker} />
           </EmailSidebar>
         )}
-        <div className="grid min-w-0 flex-1 content-start xl:grid-cols-2 xl:content-stretch">
+        <div className="grid min-w-0 flex-1 content-start xl:grid-cols-[minmax(0,1fr)_minmax(37.5625rem,1fr)] xl:content-stretch">
           <TabsContent
             {...panel}
             value="edit"

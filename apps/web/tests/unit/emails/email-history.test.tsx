@@ -205,6 +205,15 @@ describe("the history of an email", () => {
     expect(readsOf("get_email_template_version")).toHaveLength(2);
   });
 
+  it("shows the subject of the opened version, with its variables as written", async () => {
+    versions[2] = { version: 1, subject: "Reset it in {{app_name}}", by: null };
+    await openHistory();
+    await pick(/Dec 11/);
+    const preview = screen.getByRole("region", { name: "Preview of the version" });
+    expect(await within(preview).findByText("Reset it in {{app_name}}")).toBeVisible();
+    expect(within(preview).queryByText("Link of the button")).toBeNull();
+  });
+
   it("keeps the chosen device from one version to the next", async () => {
     await openHistory();
     const width = async (px: string) =>

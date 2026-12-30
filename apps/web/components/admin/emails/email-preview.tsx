@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { type Device, DeviceFrame, DeviceSwitch } from "@/components/admin/emails/device-frame";
+import {
+  type Device,
+  DeviceFrame,
+  DeviceSwitch,
+  useDevice,
+} from "@/components/admin/emails/device-frame";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { EmailContent, EmailKey } from "@/lib/emails/email-templates";
@@ -50,24 +55,26 @@ function PreviewFrame({ html, device }: { html: string; device: Device }) {
 
 export function EmailPreview({ emailKey, content }: EmailPreviewProps) {
   const { html, problem } = useEmailPreview(emailKey, content);
-  const [device, setDevice] = useState<Device>("desktop");
+  const [device, setDevice] = useDevice();
   const notice = content ? problem?.message : "Fix the errors to update the preview.";
 
   return (
     <section
       aria-labelledby="email-preview-title"
-      className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-2 p-4 md:p-6 xl:h-full xl:max-w-none"
+      className="mx-auto flex w-full max-w-3xl min-w-0 flex-col xl:h-full xl:max-w-none"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="email-preview-title" className="text-sm font-medium tracking-normal">
-          Preview
-        </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 md:px-6">
+        <div>
+          <h2 id="email-preview-title" className="text-sm font-medium tracking-normal">
+            Preview
+          </h2>
+          <p className="text-muted-foreground text-xs">Example data. It changes as you write.</p>
+        </div>
         <DeviceSwitch device={device} onChange={setDevice} />
       </div>
-      <p className="text-muted-foreground text-xs">Example data. It changes as you write.</p>
       <div
         role="status"
-        className="text-muted-foreground flex items-center gap-2 text-sm empty:hidden"
+        className="text-muted-foreground flex items-center gap-2 px-4 py-3 text-sm empty:hidden md:px-6"
       >
         {notice}
         {content && problem?.retry && (
@@ -77,7 +84,7 @@ export function EmailPreview({ emailKey, content }: EmailPreviewProps) {
         )}
       </div>
       {html ? (
-        <div className="bg-muted flex h-160 flex-col rounded-lg border p-4 md:p-6 xl:h-auto xl:min-h-0 xl:flex-1">
+        <div className="flex h-160 flex-col xl:h-auto xl:min-h-0 xl:flex-1">
           <PreviewFrame html={html} device={device} />
         </div>
       ) : (

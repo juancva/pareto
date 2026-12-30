@@ -1,7 +1,8 @@
-import type { ComponentProps, CSSProperties, Ref } from "react";
+import { type ComponentProps, type CSSProperties, type Ref, useState } from "react";
 import { Monitor, Smartphone } from "lucide-react";
 import { cn } from "@repo/utils";
 import { Toggle } from "@/components/ui/toggle";
+import { useIsMobile } from "@/lib/hooks/use-mobile";
 
 const DEVICES = {
   desktop: { label: "Desktop", icon: Monitor, width: 600 },
@@ -13,6 +14,12 @@ export type Device = keyof typeof DEVICES;
 const DEVICE_NAMES = ["desktop", "mobile"] as const satisfies Device[];
 
 export const widthOf = (device: Device) => DEVICES[device].width;
+
+export function useDevice() {
+  const isPhone = useIsMobile();
+  const [picked, setPicked] = useState<Device | null>(null);
+  return [picked ?? (isPhone ? "mobile" : "desktop"), setPicked] as const;
+}
 
 interface DeviceSwitchProps {
   device: Device;
@@ -62,7 +69,10 @@ export function DeviceFrame({ device, height, className, ...frame }: DeviceFrame
 
   return (
     <div className={cn("@container w-full", height === undefined && "min-h-0 flex-1")}>
-      <div style={sheet} className="mx-auto overflow-hidden rounded-lg shadow-sm">
+      <div
+        style={sheet}
+        className={cn("mx-auto overflow-hidden", device === "mobile" && "ring-border ring-1")}
+      >
         <iframe
           sandbox="allow-same-origin"
           style={{ width, height: "calc(100% / var(--fit))", scale: "var(--fit)" }}

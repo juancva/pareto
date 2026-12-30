@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { type Device, DeviceFrame, widthOf } from "@/components/admin/emails/device-frame";
 import { ErrorState } from "@/components/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -11,36 +11,25 @@ interface VersionPreviewProps {
   emailKey: EmailKey;
   text: EmailText | null;
   device: Device;
-  height: number | undefined;
-  onMeasure: (width: number, height: number) => void;
 }
 
-export function VersionPreview({
-  emailKey,
-  text,
-  device,
-  height = 560,
-  onMeasure,
-}: VersionPreviewProps) {
+export function VersionPreview({ emailKey, text, device }: VersionPreviewProps) {
   const { html, problem } = useEmailPreview(emailKey, text);
+  const [height, setHeight] = useState(560);
   const frame = useRef<HTMLIFrameElement>(null);
 
   function measureTheEmail() {
-    const { contentDocument, contentWindow } = frame.current ?? {};
-    if (!contentDocument || !contentWindow) return;
-    const { body } = contentDocument;
-    new ResizeObserver(() => onMeasure(contentWindow.innerWidth, body.offsetHeight)).observe(body);
+    const body = frame.current?.contentDocument?.body;
+    if (body) new ResizeObserver(() => setHeight(body.offsetHeight)).observe(body);
   }
 
   if (problem) {
     return (
-      <div style={{ minHeight: height }}>
-        <ErrorState
-          title={problem.retry ? "Could not load the preview" : "Has an error"}
-          description={problem.message}
-          onRetry={problem.retry}
-        />
-      </div>
+      <ErrorState
+        title={problem.retry ? "Could not load the preview" : "Has an error"}
+        description={problem.message}
+        onRetry={problem.retry}
+      />
     );
   }
   if (!html) {
