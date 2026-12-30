@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo } from "react";
 import type { Editor, Extensions, JSONContent } from "@tiptap/react";
 
 import type { ListedOption } from "@/components/option-list";
@@ -21,7 +21,7 @@ import {
 import { RichTextFrame, useRichTextEditor } from "@/components/rich-text/rich-text-frame";
 import { createSingleBlock } from "@/components/rich-text/single-block";
 import { createVariables } from "@/components/rich-text/variables";
-import { type EmailAction, linkProblem } from "@/lib/emails/email-templates";
+import { type EmailAction, isSameEmail, linkProblem } from "@/lib/emails/email-templates";
 
 interface EmailTextSurfaceProps {
   action: EmailAction;
@@ -67,18 +67,13 @@ export function EmailTextSurface({
   onReady,
   onFocus,
 }: EmailTextSurfaceProps) {
-  const shown = useRef(JSON.stringify(content));
   const attributes = useMemo(() => ({ "aria-describedby": problemId }), [problemId]);
   const editor = useRichTextEditor({
     label,
     content,
     attributes,
     createExtensions: () => createEmailExtensions(action, variables),
-    onUpdate: (editor) => {
-      const document = editor.getJSON();
-      shown.current = JSON.stringify(document);
-      onChange(document);
-    },
+    onUpdate: (editor) => onChange(editor.getJSON()),
     onFocus,
   });
 
@@ -87,9 +82,7 @@ export function EmailTextSurface({
   }, [editor, onReady]);
 
   useEffect(() => {
-    const latest = JSON.stringify(content);
-    if (!editor || latest === shown.current) return;
-    shown.current = latest;
+    if (!editor || isSameEmail({ body: content }, { body: editor.getJSON() })) return;
     editor.commands.setContent(content, { emitUpdate: false });
   }, [editor, content]);
 

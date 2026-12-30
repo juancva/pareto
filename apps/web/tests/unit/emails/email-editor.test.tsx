@@ -37,6 +37,17 @@ const storedVersion = (version: number, subject: string) => ({
   published_by_name: null,
 });
 
+const REORDERED_BODY = {
+  type: "doc",
+  content: [
+    {
+      type: "paragraph",
+      content: [{ text: "Hello", type: "text", marks: [{ type: "bold" }] }],
+    },
+    { type: "emailButton" },
+  ],
+};
+
 let versions: ReturnType<typeof storedVersion>[];
 let save: () => Promise<unknown>;
 let queryClient: QueryClient;
@@ -213,6 +224,70 @@ describe("the editor of an email", () => {
     type("Subject", "Mine again");
     fireEvent.click(saveButton());
     await waitFor(() => expect(callsTo("save").at(-1)?.version).toBe(1));
+  });
+
+  it("keeps what is typed while a save is on its way, also the text it had before", async () => {
+    await openEditor();
+    const original = subject().textContent!;
+    const saving = Promise.withResolvers<unknown>();
+    save = () => saving.promise;
+    type("Subject", "Mine");
+    fireEvent.click(saveButton());
+    expect(await screen.findByRole("button", { name: "Saving..." })).toBeDisabled();
+    type("Subject", original);
+    versions = [storedVersion(1, "Mine")];
+    saving.resolve({ data: { version: 1 }, error: null });
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+    expect(subject()).toHaveTextContent(original);
+    expect(screen.getByText("Not saved yet")).toBeVisible();
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(callsTo("save")).toHaveLength(2));
+    expect(callsTo("save")[1]).toMatchObject({ version: 1, content: { subject: original } });
+  });
+
+  it("continues from the saved text when reading it again fails", async () => {
+    await openEditor();
+    type("Subject", "Mine");
+    rpc.mockResolvedValue({ data: null, error: { code: "XX000", message: "down" } });
+    fireEvent.click(saveButton());
+    await screen.findByRole("button", { name: "Try again" });
+    expect(subject()).toHaveTextContent("Mine");
+    expect(screen.queryByText("Not saved yet")).toBeNull();
+    type("Subject", "Mine again");
+    fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(subject()).toHaveTextContent(/^Mine$/);
+    type("Subject", "Mine again");
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(callsTo("save").at(-1)?.version).toBe(1));
+  });
+
+  it("knows an undone change, also in a text whose keys the database reordered", async () => {
+    const stored = { ...storedVersion(1, "Saved"), body: REORDERED_BODY };
+    versions = [stored];
+    const editor = await openEditor();
+    const { doc } = editor.state;
+    act(() => void editor.commands.insertContentAt(1, "x"));
+    expect(screen.getByText("Not saved yet")).toBeVisible();
+    act(() => void editor.commands.undo());
+    expect(editor.state.doc.eq(doc)).toBe(true);
+    expect(screen.queryByText("Not saved yet")).toBeNull();
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it("does not write the text again when it comes back with its keys reordered", async () => {
+    const stored = (version: number, words: string) => ({
+      ...storedVersion(version, words),
+      body: structuredClone(REORDERED_BODY),
+    });
+    versions = [stored(1, "Saved")];
+    const editor = await openEditor();
+    act(() => void editor.commands.insertContentAt(1, "x"));
+    act(() => void editor.commands.undo());
+    const { doc } = editor.state;
+    versions = [stored(2, "Theirs")];
+    await act(() => queryClient.invalidateQueries());
+    await waitFor(() => expect(subject()).toHaveTextContent("Theirs"));
+    expect(editor.state.doc).toBe(doc);
   });
 
   it("follows a newer version while nothing is typed, in the text too", async () => {

@@ -40,7 +40,7 @@ export function EmailHistory({ email, form }: EmailHistoryProps) {
   const [unconfirmed, setUnconfirmed] = useState<EmailText | null>(null);
 
   function restore(text: EmailText) {
-    form.restore(text);
+    form.change(text);
     setUnconfirmed(null);
     setIsOpen(false);
   }

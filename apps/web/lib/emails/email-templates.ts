@@ -13,12 +13,13 @@ import {
 } from "../../../../supabase/functions/_shared/emails/catalog.ts";
 import {
   type EmailProblem,
+  isSameEmail,
   linkProblem,
   validateEmail,
   validateEmailToSave,
 } from "../../../../supabase/functions/_shared/emails/validate.ts";
 
-export { EMAIL_SEND_SETTINGS, isEmailKey, linkProblem, validateEmailToSave };
+export { EMAIL_SEND_SETTINGS, isEmailKey, isSameEmail, linkProblem, validateEmailToSave };
 export type { EmailAction, EmailContent, EmailKey, EmailProblem, EmailSendSetting };
 
 export type EmailText = Omit<EmailContent, "body"> & { body: { type?: string } };

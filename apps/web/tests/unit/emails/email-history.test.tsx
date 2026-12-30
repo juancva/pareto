@@ -2,6 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/react";
+import { AppError } from "@repo/db/errors";
 
 const { callFunction, rpc } = vi.hoisted(() => ({ callFunction: vi.fn(), rpc: vi.fn() }));
 vi.mock("@repo/db/call-function", () => ({ callFunction }));
@@ -291,7 +292,7 @@ describe("restoring a version of an email", () => {
     await waitFor(() => expect(historyButton()).toHaveFocus());
   });
 
-  it("saves over the version in use, also when it arrived after the first change", async () => {
+  it("never saves over a version that arrived after the first change", async () => {
     await openEditor();
     writeSubject("Mine");
     versions = [{ version: 4, subject: "Fourth", by: "Ana Lopez" }, ...versions];
@@ -300,6 +301,41 @@ describe("restoring a version of an email", () => {
     await pick(/Dec 11/);
     await restore();
     fireEvent.click(await screen.findByRole("button", { name: "Replace" }));
+    await waitFor(() => expect(subject()).toHaveTextContent("First"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saves()[0]?.version).toBe(3));
+  });
+
+  it("can be saved after a conflict: load the latest, then restore", async () => {
+    await openEditor();
+    writeSubject("Mine");
+    versions = [{ version: 4, subject: "Fourth", by: "Ana Lopez" }, ...versions];
+    const answer = callFunction.getMockImplementation()!;
+    callFunction.mockImplementation(async (name, body) => {
+      if (body.action === "save" && body.version !== versions[0]!.version) {
+        throw new AppError("conflict");
+      }
+      return answer(name, body);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Load latest" }));
+    await waitFor(() => expect(subject()).toHaveTextContent("Fourth"));
+    fireEvent.click(historyButton());
+    await pick(/Dec 11/);
+    await restore();
+    await waitFor(() => expect(subject()).toHaveTextContent("First"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saves()).toHaveLength(2));
+    expect(saves()[1]).toMatchObject({ version: 4, content: { subject: "First" } });
+  });
+
+  it("saves over the version that was in use when it was restored", async () => {
+    await openHistory();
+    await pick(/Dec 11/);
+    versions = [{ version: 4, subject: "Fourth", by: "Ana Lopez" }, ...versions];
+    await act(() => queryClient.invalidateQueries());
+    await row(/Dec 14.*In use/);
+    await restore();
     await waitFor(() => expect(subject()).toHaveTextContent("First"));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(saves()[0]?.version).toBe(4));

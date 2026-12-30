@@ -116,19 +116,30 @@ function checkButton(template: EmailTemplate, content: EmailContent, refuse: Ref
   if (problem) refuse("button_url", problem);
 }
 
-export function validateEmail(key: EmailKey, written: unknown): EmailCheck {
-  const template: EmailTemplate = EMAIL_CATALOG[key];
-  const problems: EmailProblem[] = [];
-  const refuse: Refuse = (field, message) => void problems.push({ field, message });
+function normalizeEmail(written: unknown, refuse: Refuse): EmailContent {
   const fields = isRecord(written) ? written : {};
   const body = normalizeDocument(fields.body, (message) => refuse("body", message));
   const button = hasButton(body) ? fields : {};
-  const content: EmailContent = {
+  return {
     subject: textOrEmpty(fields.subject),
     body,
     button_label: textOrEmpty(button.button_label) || null,
     button_url: textOrEmpty(button.button_url) || null,
   };
+}
+
+export function isSameEmail(one: unknown, other: unknown): boolean {
+  const [first, second] = [one, other].map((written) =>
+    JSON.stringify(normalizeEmail(written, () => {})),
+  );
+  return first === second;
+}
+
+export function validateEmail(key: EmailKey, written: unknown): EmailCheck {
+  const template: EmailTemplate = EMAIL_CATALOG[key];
+  const problems: EmailProblem[] = [];
+  const refuse: Refuse = (field, message) => void problems.push({ field, message });
+  const content = normalizeEmail(written, refuse);
 
   checkSubject(template, content, refuse);
   checkBody(template, content, refuse);
@@ -143,10 +154,7 @@ export function validateEmailToSave(
   const check = validateEmail(key, written);
   if (!check.ok) return check;
   const template: EmailTemplate = EMAIL_CATALOG[key];
-  const original = validateEmail(key, template.original);
-  if (original.ok && JSON.stringify(check.content) === JSON.stringify(original.content)) {
-    return { ok: true, content: null };
-  }
+  if (isSameEmail(check.content, template.original)) return { ok: true, content: null };
   const subject = fillVariables(check.content.subject, valuesOfSubject(template, SAMPLE_APP_URL));
   if (subject.length > MAX_SUBJECT_LENGTH) {
     const message = `Use ${MAX_SUBJECT_LENGTH} characters or fewer. It has ${subject.length} once its variables are filled.`;

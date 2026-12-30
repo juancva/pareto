@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import { toAppError } from "@repo/db/errors";
 
-export function useEditVersion<Version extends string | number>(latest: Version, isDirty: boolean) {
+export function useEditVersion(latest: string, isDirty: boolean) {
   const [version, setVersion] = useState(latest);
   if (!isDirty && version !== latest) setVersion(latest);
   return { version, continueFrom: setVersion };
