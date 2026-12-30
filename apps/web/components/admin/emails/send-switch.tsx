@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { useAppSettings } from "@repo/hooks";
 import { SettingToggle } from "@/components/admin/setting-toggle";
+import { findSetting } from "@/components/admin/settings-tabs/loaded-setting";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { type EmailInUse, emailTemplate, type EmailTemplate } from "@/lib/emails/email-templates";
@@ -66,13 +67,12 @@ interface OptionalSendProps {
 }
 
 function OptionalSend({ settingKey, label, catalogName }: OptionalSendProps) {
-  const setting = useAppSettings().data?.find(({ key }) => key === settingKey);
+  const setting = findSetting(useAppSettings().data, settingKey);
   if (!setting) return <span className={STATE}>Not available</span>;
   return (
     <>
       <span className={STATE}>{parseBooleanSetting(setting.value) ? "On" : "Off"}</span>
       <SettingToggle
-        settingKey={settingKey}
         setting={setting}
         aria-label={label}
         texts={{
