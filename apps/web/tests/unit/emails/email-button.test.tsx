@@ -74,6 +74,37 @@ describe("the button of an email", () => {
     expect(blocksOf(editor)?.filter((type) => type === "emailButton")).toHaveLength(1);
   });
 
+  it.each(["written", "pasted"])("keeps its place when text is %s over it", async (how) => {
+    const editor = await openEmailEditor();
+    const before = editor.getJSON().content ?? [];
+    const index = before.findIndex(({ type }) => type === "emailButton");
+    let place = 0;
+    editor.state.doc.forEach(({ type }, at) => {
+      if (type.name === "emailButton") place = at;
+    });
+    act(() => void editor.commands.setNodeSelection(place));
+    if (how === "pasted") pasteInto(editor, "Hello");
+    else {
+      const written = { inputType: "insertText", data: "Hello", bubbles: true, cancelable: true };
+      const isLeftToTheBrowser = editor.view.dom.dispatchEvent(
+        new InputEvent("beforeinput", written),
+      );
+      expect(isLeftToTheBrowser).toBe(false);
+    }
+    const after = editor.getJSON().content ?? [];
+    expect(after.toSpliced(index + 1, 1)).toEqual(before);
+    expect(JSON.stringify(after[index + 1])).toContain("Hello");
+  });
+
+  it("goes back with undo right after a move from its menu", async () => {
+    const editor = await openEmailEditor();
+    const before = blocksOf(editor);
+    moveButton("Move up");
+    expect(blocksOf(editor)).not.toEqual(before);
+    act(() => void fireEvent.keyDown(handle(), { key: "z", metaKey: true }));
+    expect(blocksOf(editor)).toEqual(before);
+  });
+
   it("comes back with the text when the deletion is undone", async () => {
     const editor = await openEmailEditor();
     act(() => void editor.chain().selectAll().deleteSelection().run());

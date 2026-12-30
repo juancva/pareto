@@ -1,6 +1,7 @@
 import { OrderedList } from "@tiptap/extension-list";
 import { Typography } from "@tiptap/extension-typography";
-import { Mark, Node } from "@tiptap/react";
+import { Extension, Mark, Node } from "@tiptap/react";
+import { Plugin } from "@tiptap/pm/state";
 import { Placeholder, Selection } from "@tiptap/extensions";
 import { StarterKit, type StarterKitOptions } from "@tiptap/starter-kit";
 
@@ -64,6 +65,23 @@ const UNSAVED_FORMATS = {
 
 const PlainOrderedList = OrderedList.extend({ addAttributes: () => ({}) });
 
+const TABLE_TAG = /<(\/?)(table|thead|tbody|tfoot|colgroup|col|tr|t[dh])\b[^>]*>/gi;
+
+const PastedTableAsLines = Extension.create({
+  name: "pastedTableAsLines",
+  addProseMirrorPlugins: () => [
+    new Plugin({
+      props: {
+        transformPastedHTML: (html) =>
+          html.replace(TABLE_TAG, (_tag, slash: string, name: string) => {
+            if (name.toLowerCase() === "tr") return `<${slash}div>`;
+            return slash && /^t[dh]$/i.test(name) ? " " : "";
+          }),
+      },
+    }),
+  ],
+});
+
 function keepOnlyLinksOf({ keepsWhenPasted, makesWhenTyped }: LinkPolicy, link: Mark) {
   const { shouldAutoLink } = link.options;
   const rule = {
@@ -103,6 +121,7 @@ export function createRichTextExtensions({
       dropcursor: { width: 2, class: "ProseMirror-dropcursor border" },
     }),
     PlainOrderedList.configure({ HTMLAttributes: { class: "list-node" } }),
+    PastedTableAsLines,
     Placeholder.configure({ placeholder }),
     ResetMarksOnEnter,
     Selection,

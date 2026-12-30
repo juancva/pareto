@@ -118,7 +118,7 @@ function EmailTitle({ email, form }: { email: EmailInUse; form: Form }) {
       <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs">
         {form.isDirty ? (
           <>
-            Not saved yet
+            {form.hasNewerVersion ? "Another admin saved a newer version" : "Not saved yet"}
             <DiscardChanges isSaving={form.isSaving} onDiscard={discard} />
           </>
         ) : (

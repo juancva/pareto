@@ -259,6 +259,22 @@ describe("the status switch", () => {
     });
   });
 
+  it("waits for the new state before it takes another press", async () => {
+    saveSetting.mockImplementation(async ({ key, value }) =>
+      actionOk({ key, value, description: null, updatedAt: "welcome-is-true" }),
+    );
+    openList();
+    const send = await welcomeSwitch();
+    fireEvent.click(send);
+    await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
+    fireEvent.click(send);
+    expect(send).toHaveAttribute("aria-disabled", "true");
+    expect(saveSetting).toHaveBeenCalledOnce();
+    settings = { data: [settingOf(false)], error: null };
+    await act(() => queryClient.invalidateQueries());
+    await waitFor(() => expect(send).toHaveAttribute("aria-disabled", "false"));
+  });
+
   it("is missing with its reason when the setting cannot be read, and the emails stay", async () => {
     settings = { data: null, error: { code: "", message: "Failed to fetch" } };
     openList();

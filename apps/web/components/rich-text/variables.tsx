@@ -1,6 +1,7 @@
 import { useEffect, useImperativeHandle, type Ref } from "react";
 import { Extension, ReactRenderer, type Editor } from "@tiptap/react";
-import { Plugin, Selection } from "@tiptap/pm/state";
+import type { ResolvedPos } from "@tiptap/pm/model";
+import { Plugin, Selection, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { Suggestion, type SuggestionOptions, type SuggestionProps } from "@tiptap/suggestion";
 
@@ -19,6 +20,38 @@ function placesOf(text: string, code: string): number[] {
     places.push(at);
   }
   return places;
+}
+
+function variableAround($at: ResolvedPos, variables: readonly ListedOption[]) {
+  const { parent, parentOffset } = $at;
+  const text = parent.textBetween(0, parent.content.size, undefined, "\ufffc");
+  for (const { code } of variables) {
+    for (const place of placesOf(text, code)) {
+      const end = place + code.length;
+      if (parentOffset < place || parentOffset > end) continue;
+      return { from: $at.start() + place, to: $at.start() + end };
+    }
+  }
+  return null;
+}
+
+const selectWholeOnClick = (variables: readonly ListedOption[]) =>
+  new Plugin({
+    props: {
+      handleClick({ state: { doc, tr }, dispatch }, place) {
+        const variable = variableAround(doc.resolve(place), variables);
+        if (!variable || place === variable.from || place === variable.to) return false;
+        dispatch(tr.setSelection(TextSelection.create(doc, variable.from, variable.to)));
+        return true;
+      },
+    },
+  });
+
+function deleteWhole(editor: Editor, edge: "from" | "to", variables: readonly ListedOption[]) {
+  const { selection } = editor.state;
+  const variable = selection.empty && variableAround(selection.$from, variables);
+  if (!variable || variable[edge] !== selection.from) return false;
+  return editor.commands.deleteRange(variable);
 }
 
 const showAsChips = (variables: readonly ListedOption[]) =>
@@ -47,6 +80,15 @@ export interface VariablePlace {
   onGone: (forget: () => void) => () => void;
 }
 
+const STARTED = /\{+([a-z_ ]*)$/i;
+const REST_OF_A_VARIABLE = /^[a-z_ ]*\}/i;
+
+function startedBefore($at: ResolvedPos) {
+  const [text, query = ""] = STARTED.exec($at.nodeBefore?.text ?? "") ?? [];
+  if (text === undefined || REST_OF_A_VARIABLE.test($at.nodeAfter?.text ?? "")) return null;
+  return { range: { from: $at.pos - text.length, to: $at.pos }, query, text };
+}
+
 function insertCode(editor: Editor, code: string, at: "caret" | "end") {
   const { doc, selection } = editor.state;
   const hasCaret = at === "caret" && selection.$from.parent.inlineContent;
@@ -59,7 +101,9 @@ function insertCode(editor: Editor, code: string, at: "caret" | "end") {
     .chain()
     .focus(hasCaret ? null : "end")
     .command(({ tr }) => {
-      tr.insertText(code);
+      const started = tr.selection.empty && startedBefore(tr.selection.$from);
+      if (started) tr.insertText(code, started.range.from, started.range.to);
+      else tr.insertText(code);
       return true;
     })
     .run();
@@ -72,15 +116,6 @@ export const placeAt = (at: "caret" | "end", editor: Editor): VariablePlace => (
     return () => void editor.off("destroy", forget);
   },
 });
-
-const STARTED = /\{+([a-z_ ]*)$/i;
-const REST_OF_A_VARIABLE = /^[a-z_ ]*\}/i;
-
-const findStarted: SuggestionOptions["findSuggestionMatch"] = ({ $position }) => {
-  const [text, query = ""] = STARTED.exec($position.nodeBefore?.text ?? "") ?? [];
-  if (text === undefined || REST_OF_A_VARIABLE.test($position.nodeAfter?.text ?? "")) return null;
-  return { range: { from: $position.pos - text.length, to: $position.pos }, query, text };
-};
 
 interface MenuHandle {
   handleKey: (key: string) => boolean;
@@ -163,12 +198,17 @@ export const createVariables = (variables: readonly ListedOption[]) =>
   Extension.create({
     name: "variables",
     priority: 1000,
+    addKeyboardShortcuts: () => ({
+      Backspace: ({ editor }) => deleteWhole(editor, "to", variables),
+      Delete: ({ editor }) => deleteWhole(editor, "from", variables),
+    }),
     addProseMirrorPlugins() {
       return [
         showAsChips(variables),
+        selectWholeOnClick(variables),
         Suggestion<ListedOption, ListedOption>({
           editor: this.editor,
-          findSuggestionMatch: findStarted,
+          findSuggestionMatch: ({ $position }) => startedBefore($position),
           floatingUi: { middleware: [KEEP_ON_SCREEN] },
           render: () => renderMenu(variables),
           command: ({ editor, range, props }) =>

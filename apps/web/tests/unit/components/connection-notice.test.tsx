@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { AppError } from "@repo/db/errors";
 
+const { useOffline } = vi.hoisted(() => ({ useOffline: vi.fn(() => false) }));
+vi.mock("next/offline", () => ({ useOffline }));
+
 import { ConnectionNotice, ConnectionProvider } from "@/components/connection-notice";
 import { LoadedContent } from "@/components/loaded-content";
 
@@ -60,6 +63,22 @@ describe("a lost connection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try now" }));
     expect(refetchUsers).toHaveBeenCalledTimes(1);
     expect(refetchLogs).toHaveBeenCalledTimes(1);
+  });
+
+  it("is said as soon as the browser is offline, with nothing to try yet", () => {
+    useOffline.mockReturnValueOnce(true);
+    render(page(null, null));
+    expect(screen.getByRole("banner")).toHaveTextContent("Connection lost");
+    expect(screen.queryByRole("button", { name: "Try now" })).toBeNull();
+  });
+
+  it("tries again at once when the browser is back online", () => {
+    useOffline.mockReturnValue(true);
+    const { rerender } = render(page(lost(), null));
+    expect(refetchUsers).not.toHaveBeenCalled();
+    useOffline.mockReturnValue(false);
+    rerender(page(lost(), null));
+    expect(refetchUsers).toHaveBeenCalledTimes(1);
   });
 
   it("leaves any other failure beside its content", () => {

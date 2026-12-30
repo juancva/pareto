@@ -7,7 +7,6 @@ import {
 } from "../src/format-date";
 
 const nextDayInUtc = "2026-01-06T02:30:07.000Z";
-const withPlainSpaces = (text: string) => text.replaceAll("\u202f", " ");
 
 describe.each([
   ["formatDate", formatDate, "Jan 6, 2026", "Jan 5, 2026"],
@@ -21,8 +20,8 @@ describe.each([
   ],
 ])("%s", (_name, format, inUtc, inBogota) => {
   it("gives the day of the zone it receives, not of the machine", () => {
-    expect(withPlainSpaces(format(nextDayInUtc, "UTC"))).toBe(inUtc);
-    expect(withPlainSpaces(format(new Date(nextDayInUtc), "America/Bogota"))).toBe(inBogota);
+    expect(format(nextDayInUtc, "UTC")).toBe(inUtc);
+    expect(format(new Date(nextDayInUtc), "America/Bogota")).toBe(inBogota);
   });
 
   it.each([null, undefined, "not-a-date", NaN])("shows nothing for %s, not 1970", (value) => {

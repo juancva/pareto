@@ -82,5 +82,7 @@ export function VariableLine({
     editor.commands.setContent(toDocument(value), { emitUpdate: false });
   }, [editor, value]);
 
-  return <EditorContent editor={editor} className={cn("min-w-0 text-sm", className)} />;
+  return (
+    <EditorContent editor={editor} className={cn("min-w-0 text-base md:text-sm", className)} />
+  );
 }

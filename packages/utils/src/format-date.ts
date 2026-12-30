@@ -36,7 +36,11 @@ export function formatExactDateTime(value: DateInput, timeZone: string): string 
 
 function format(value: DateInput, options: Intl.DateTimeFormatOptions): string {
   const d = toDate(value);
-  return d ? new Intl.DateTimeFormat("en-US", options).format(d) : "";
+  return d ? sameInEveryBrowser(new Intl.DateTimeFormat("en-US", options).format(d)) : "";
+}
+
+function sameInEveryBrowser(date: string): string {
+  return date.replace(" at ", ", ").replaceAll("\u202f", " ");
 }
 
 function toDate(value: DateInput): Date | null {

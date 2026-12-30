@@ -1,6 +1,7 @@
 import { Extension } from "@tiptap/react";
 import type { Node } from "@tiptap/pm/model";
-import { Plugin } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, TextSelection } from "@tiptap/pm/state";
+import type { EditorView } from "@tiptap/pm/view";
 import { insertPoint } from "@tiptap/pm/transform";
 
 export function placesOf(type: string, doc: Node): number[] {
@@ -36,8 +37,48 @@ const keepOne = (type: string, isRequired: boolean) =>
     },
   });
 
+function writeBelow(type: string) {
+  function startParagraph({ state, dispatch }: EditorView): boolean {
+    const { selection, schema, tr } = state;
+    const paragraph = schema.nodes.paragraph;
+    if (!(selection instanceof NodeSelection) || selection.node.type.name !== type) return false;
+    if (!paragraph) return false;
+    tr.insert(selection.to, paragraph.create());
+    dispatch(tr.setSelection(TextSelection.create(tr.doc, selection.to + 1)));
+    return true;
+  }
+
+  function write(view: EditorView, text: string): boolean {
+    if (!startParagraph(view)) return false;
+    view.dispatch(view.state.tr.insertText(text).scrollIntoView());
+    return true;
+  }
+
+  return new Plugin({
+    props: {
+      handleTextInput: (view, _from, _to, text) => write(view, text),
+      handleDOMEvents: {
+        beforeinput(view, event) {
+          if (event.inputType !== "insertText" || !event.data) return false;
+          if (!write(view, event.data)) return false;
+          event.preventDefault();
+          return true;
+        },
+        compositionstart(view) {
+          startParagraph(view);
+          return false;
+        },
+      },
+      handlePaste(view) {
+        startParagraph(view);
+        return false;
+      },
+    },
+  });
+}
+
 export const createSingleBlock = (type: string, { isRequired }: { isRequired: boolean }) =>
   Extension.create({
     name: "singleBlock",
-    addProseMirrorPlugins: () => [keepOne(type, isRequired)],
+    addProseMirrorPlugins: () => [keepOne(type, isRequired), writeBelow(type)],
   });

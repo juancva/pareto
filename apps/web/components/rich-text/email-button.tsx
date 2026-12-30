@@ -12,7 +12,7 @@ import { cn } from "@repo/utils";
 
 import { dropByHeight, moveBlock } from "@/components/rich-text/drop-by-height";
 import { EmailLinkAddress } from "@/components/rich-text/email-link-field";
-import type { LinkAddressProps } from "@/components/rich-text/link-popover";
+import { type LinkAddressProps, LinkPopoverContent } from "@/components/rich-text/link-popover";
 import { placesOf } from "@/components/rich-text/single-block";
 import { VariableLine, type VariableLineProps } from "@/components/rich-text/variable-line";
 import { WrittenProblem } from "@/components/written-problem";
@@ -35,6 +35,7 @@ export const EmailButton = Node.create({
   group: "emailBlock",
   atom: true,
   draggable: true,
+  extendNodeSchema: ({ name }) => (name === "emailButton" ? { disableDropCursor: true } : {}),
   parseHTML: () => [{ tag: "div[data-email-button]" }],
   renderHTML: () => ["div", { "data-email-button": "" }],
   addNodeView: () => ReactNodeViewRenderer(ButtonInText),
@@ -72,9 +73,10 @@ interface MoveHandleProps {
   isFirst: boolean;
   isLast: boolean;
   onMove: (step: Step) => void;
+  onUndo: () => void;
 }
 
-function MoveHandle({ isFirst, isLast, onMove }: MoveHandleProps) {
+function MoveHandle({ isFirst, isLast, onMove, onUndo }: MoveHandleProps) {
   const [isOpen, setIsOpen] = useState(false);
 
   function moveBy(step: Step) {
@@ -88,7 +90,12 @@ function MoveHandle({ isFirst, isLast, onMove }: MoveHandleProps) {
         <span
           role="button"
           tabIndex={0}
-          onKeyDown={pressWithKeys}
+          onKeyDown={(event) => {
+            const isUndo = (event.metaKey || event.ctrlKey) && !event.shiftKey && event.key === "z";
+            if (!isUndo) return pressWithKeys(event);
+            event.preventDefault();
+            onUndo();
+          }}
           data-drag-handle=""
           aria-label="Move the button"
           title="Drag to move the button, or press for options"
@@ -189,12 +196,12 @@ function ButtonLink(link: LinkAddressProps) {
             </span>
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)]">
+        <LinkPopoverContent align="start">
           <EmailLinkAddress {...link} label="Link of the button" />
           <Button size="sm" className="self-end" onClick={() => setIsOpen(false)}>
             Done
           </Button>
-        </PopoverContent>
+        </LinkPopoverContent>
       </Popover>
       <WrittenProblem id={LINK_PROBLEM_ID}>{shownProblem}</WrittenProblem>
     </>
@@ -222,7 +229,12 @@ function ButtonInText({ editor, getPos, selected }: NodeViewProps) {
       className="block-node flex flex-col items-start gap-2 pt-1 pb-3"
     >
       <div className="relative flex max-w-full items-center gap-1">
-        <MoveHandle isFirst={isFirst} isLast={isLast} onMove={moveBy} />
+        <MoveHandle
+          isFirst={isFirst}
+          isLast={isLast}
+          onMove={moveBy}
+          onUndo={() => editor.commands.undo()}
+        />
         <VariableLine
           {...line}
           label="Text of the button"

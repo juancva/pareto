@@ -295,7 +295,7 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
       await expect.poll(isWholeOnScreen(restore)).toBe("true");
       await expect.poll(isWholeOnScreen(version)).toBe("true");
       await click('[aria-label="Back to the versions"]');
-      await expect.poll(isWholeOnScreen(firstRow)).toBe("true");
+      await expect.poll(isWholeOnScreen(`document.querySelector('${ORIGINAL_ROW}')`)).toBe("true");
     },
     TIMEOUT_MS,
   );

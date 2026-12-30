@@ -51,7 +51,7 @@ export function RichTextToolbar({ editor, links, children }: RichTextToolbarProp
         <SectionTwo
           editor={editor}
           activeActions={["bold", "italic", "underline", "clearFormatting"]}
-          mainActionCount={isPhone ? 2 : 3}
+          mainActionCount={isPhone ? 1 : 3}
         />
         <ToolbarDivider />
         <SectionFour editor={editor} />

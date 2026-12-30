@@ -271,6 +271,8 @@ const links: Record<string, boolean> = {
   "mailto:{{support_email}}?bcc=a@example.com": false,
   "mailto:{{support_email}},a@example.com": false,
   "mailto:{{new_email}}": false,
+  "www.example.com/a": true,
+  "www.good.com@evil.com": false,
   "//example.com": false,
   "example.com": false,
   "": false,

@@ -197,6 +197,15 @@ describe("RichTextEditor", () => {
     expect(url.checkValidity()).toBe(true);
   });
 
+  it("keeps the cells of a pasted table apart, one row on each line", async () => {
+    const { textbox } = await renderEditor("<p></p>");
+    const { editor } = textbox as HTMLElement & { editor: Editor };
+    const table =
+      "<table><tbody><tr><td>Name</td><td>Price</td></tr><tr><td>Pro</td><td>10</td></tr></tbody></table>";
+    act(() => void editor.view.pasteHTML(table, new Event("paste") as ClipboardEvent));
+    expect(editor.getText({ blockSeparator: "|" })).toMatch(/^Name Price ?\|Pro 10 ?$/);
+  });
+
   it("does not let the browser leave the page to open a dropped file", async () => {
     const { textbox } = await renderEditor("<p>Text</p>");
     const surface = textbox.closest('[data-slot="rich-text-editor"]') as HTMLElement;

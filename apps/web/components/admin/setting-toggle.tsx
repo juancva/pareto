@@ -28,6 +28,9 @@ export function SettingToggle({
 }: SettingToggleProps) {
   const update = useUpdateAppSetting();
   const [asked, setAsked] = useState<ToggledSetting | null>(null);
+  const isShowingReplacedValue =
+    update.isSuccess && update.variables.expectedUpdatedAt === setting.updatedAt;
+  const isBusy = update.isPending || isShowingReplacedValue;
 
   const save = ({ key, updatedAt }: ToggledSetting, value: boolean) =>
     update.mutate(
@@ -46,7 +49,7 @@ export function SettingToggle({
     );
 
   const change = (value: boolean) => {
-    if (update.isPending) return;
+    if (isBusy) return;
     if (value || !askBeforeOff) return save(setting, value);
     update.reset();
     setAsked(setting);
@@ -58,7 +61,7 @@ export function SettingToggle({
         id={setting.key}
         aria-label={ariaLabel}
         checked={parseBooleanSetting(setting.value)}
-        aria-disabled={update.isPending}
+        aria-disabled={isBusy}
         className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
         onCheckedChange={change}
       />

@@ -18,6 +18,8 @@ import { useSaveFailure } from "@/lib/hooks/use-save-failure";
 const isSame = (one: EmailDraft, other: EmailDraft) =>
   one.name.trim() === other.name.trim() && isSameEmail(one, other);
 
+export const SAVED_TOAST = "email-saved";
+
 export type EmailForm = ReturnType<typeof useEmailForm>;
 
 export function useEmailForm(email: EmailInUse) {
@@ -44,6 +46,7 @@ export function useEmailForm(email: EmailInUse) {
     valid,
     isDirty,
     isSaving: isPending,
+    hasNewerVersion: isDirty && !isPending && email.version > base.version,
     canSave: isDirty && valid !== null && nameProblem(name) === null && !isPending,
     problemsOf: (field: EmailProblem["field"]) =>
       problems.filter((problem) => problem.field === field).map(({ message }) => message),
@@ -60,7 +63,7 @@ export function useEmailForm(email: EmailInUse) {
           onSuccess: ({ version }) => {
             setBase({ version, written: { name, ...valid } });
             setDraft((current) => (current === draft ? null : current));
-            toast.success("Email saved.");
+            toast.success("Email saved.", { id: SAVED_TOAST });
           },
         },
       );
