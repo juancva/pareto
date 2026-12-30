@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { authPageHref } from "@/lib/auth/auth-page-href";
 import { performLogout } from "@/lib/auth/logout";
 import { rememberLastOrganization } from "@/lib/organizations/last-visited";
-import { INVITATION_ROUTE, PORTAL_ROUTES } from "@/lib/routes";
+import { invitationPath, PORTAL_ROUTES } from "@/lib/routes";
 
 const ROLE_OFFERED: Record<OrgRole, string> = {
   owner: "an owner",
@@ -36,8 +36,7 @@ function useSwitchAccount(code: string) {
       setIsSigningOut(false);
       return;
     }
-    const returnUrl = `${INVITATION_ROUTE}?token=${encodeURIComponent(code)}`;
-    window.location.replace(authPageHref("/login", returnUrl));
+    window.location.replace(authPageHref("/login", invitationPath(code)));
   };
 
   return { isSigningOut, problem, switchAccount };
