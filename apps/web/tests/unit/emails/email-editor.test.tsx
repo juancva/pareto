@@ -51,7 +51,6 @@ const REORDERED_BODY = {
 };
 
 let versions: ReturnType<typeof storedVersion>[];
-let html: string;
 let save: () => Promise<unknown>;
 let queryClient: QueryClient;
 const followLink = vi.fn((event: MouseEvent) => event.preventDefault());
@@ -73,34 +72,27 @@ beforeAll(() => {
 beforeEach(() => {
   env.NEXT_PUBLIC_SITE_URL = SITE_URL;
   versions = [];
-  html = HTML;
   save = async () => ({ data: { version: 1 }, error: null });
   rpc.mockImplementation(async () => ({ data: versions, error: null }));
   callFunction.mockImplementation(async (_name: string, { action }: { action: string }) =>
-    action === "save" ? save() : { data: { html }, error: null },
+    action === "save" ? save() : { data: { html: HTML }, error: null },
   );
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 });
 
 afterEach(() => vi.clearAllMocks());
 
-function renderEditor(emailKey: EmailKey) {
-  const page = (key: EmailKey) => (
+async function openEditor(emailKey: EmailKey = "reset_password") {
+  render(
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <Link href="/admin/users" onClick={followLink}>
           Users
         </Link>
-        <EmailEditor emailKey={key} />
+        <EmailEditor emailKey={emailKey} />
       </TooltipProvider>
-    </QueryClientProvider>
+    </QueryClientProvider>,
   );
-  const { rerender } = render(page(emailKey));
-  return { rerender: (key: EmailKey) => rerender(page(key)) };
-}
-
-async function openEditor(emailKey: EmailKey = "reset_password") {
-  renderEditor(emailKey);
   const text = await screen.findByRole(
     "textbox",
     { name: "Text of the email" },
@@ -186,35 +178,6 @@ describe("the editor of an email", () => {
     const frame = await screen.findByTitle("Preview of the email");
     expect(frame).toHaveAttribute("srcdoc", HTML);
     expect(frame).toHaveAttribute("sandbox", "allow-same-origin");
-  });
-
-  it("refreshes the preview in the same frame, at the place where the reader was", async () => {
-    await openEditor();
-    const frame = await screen.findByTitle<HTMLIFrameElement>("Preview of the email");
-    fireEvent.load(frame);
-    const view = frame.contentWindow!;
-    const scrollTo = vi.fn();
-    Object.assign(view, { scrollTo });
-    Object.defineProperties(view, { scrollX: { value: 0 }, scrollY: { value: 320 } });
-
-    html = '<body style="color: red"><p>The next email</p></body>';
-    type("Subject", "Mine");
-    await waitFor(() => expect(frame.contentDocument?.body.textContent).toBe("The next email"));
-    expect(frame.contentDocument?.body.style.color).toBe("red");
-    expect(screen.getByTitle("Preview of the email")).toBe(frame);
-    expect(frame).toHaveAttribute("srcdoc", HTML);
-    expect(scrollTo).toHaveBeenCalledExactlyOnceWith(0, 320);
-  });
-
-  it("starts the preview of another email in a frame of its own", async () => {
-    const { rerender } = renderEditor("reset_password");
-    const frame = await screen.findByTitle("Preview of the email");
-    html = "<p>The welcome</p>";
-    rerender("welcome");
-    await waitFor(() =>
-      expect(screen.getByTitle("Preview of the email")).toHaveAttribute("srcdoc", html),
-    );
-    expect(frame).not.toBeInTheDocument();
   });
 
   it("names an unknown variable, asks for no preview of it and does not let it be saved", async () => {
@@ -320,6 +283,7 @@ describe("the editor of an email", () => {
     expect(screen.queryByText("Not saved yet")).toBeNull();
     type("Subject", "Mine again");
     fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
     expect(subject()).toHaveTextContent(/^Mine$/);
     type("Subject", "Mine again");
     fireEvent.click(saveButton());

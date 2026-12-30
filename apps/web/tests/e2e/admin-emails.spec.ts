@@ -186,7 +186,7 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
   );
 
   it(
-    "asks at the first step back over unsaved changes, after the preview was refreshed",
+    "asks before it discards the changes, and at the first step back over them after a refreshed preview",
     async () => {
       const path = () => evalJs("location.pathname");
       await signInAsTheAdmin();
@@ -207,6 +207,22 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
         .toBe("true");
       expect(await path()).toBe(EDITOR_PATH);
       expect(await evalJs(`document.querySelector('${SUBJECT}').textContent`)).toBe(NEW_SUBJECT);
+
+      await clickButton("Discard changes");
+      await waitForText("Discard your changes?");
+      await clickButton("Cancel");
+      await expect
+        .poll(() => evalJs('document.querySelector("[role=alertdialog]") === null'))
+        .toBe("true");
+      expect(await evalJs(`document.querySelector('${SUBJECT}').textContent`)).toBe(NEW_SUBJECT);
+      await clickButton("Discard changes");
+      await waitForText("Discard your changes?");
+      await clickButton("Discard");
+      await expect
+        .poll(() => evalJs(`document.querySelector('${SUBJECT}').textContent`))
+        .toBe(EMAIL_CATALOG.reset_password.original.subject);
+      await writeSubject(NEW_SUBJECT);
+      await waitForText("Not saved yet");
 
       await evalJs("history.back()");
       await waitForText("Leave without saving?");

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft, PanelLeft } from "lucide-react";
 import { useEmailTemplates } from "@repo/hooks";
@@ -12,6 +12,7 @@ import { EmailSidebar } from "@/components/admin/emails/email-sidebar";
 import { LastEdit } from "@/components/admin/emails/last-edit";
 import { NotInUseBadge } from "@/components/admin/emails/not-in-use-badge";
 import { VariableButton, VariableSearch } from "@/components/admin/emails/variable-picker";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ConflictDialog } from "@/components/conflict-dialog";
 import { FormAlert } from "@/components/form-alert";
 import { LoadedContent } from "@/components/loaded-content";
@@ -72,16 +73,33 @@ function EditorHeader({ children }: { children: ReactNode }) {
 type Form = ReturnType<typeof useEmailForm>;
 
 function EmailTitle({ email, form }: { email: EmailInUse; form: Form }) {
+  const title = useRef<HTMLHeadingElement>(null);
+  const [isDiscarding, setIsDiscarding] = useState(false);
+
+  function discard() {
+    setIsDiscarding(false);
+    form.loadLatest();
+    requestAnimationFrame(() => title.current?.focus());
+  }
+
   return (
     <div className="min-w-0 flex-1">
-      <h1 className="text-base leading-tight font-semibold tracking-normal wrap-anywhere">
+      <h1
+        ref={title}
+        tabIndex={-1}
+        className="text-base leading-tight font-semibold tracking-normal wrap-anywhere outline-none"
+      >
         {form.written.name.trim() || "No name"}
       </h1>
       <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs">
         {form.isDirty ? (
           <>
             Not saved yet
-            <Button variant="link" className="h-6 p-0 text-xs" onClick={form.loadLatest}>
+            <Button
+              variant="link"
+              className="h-6 p-0 text-xs"
+              onClick={() => setIsDiscarding(true)}
+            >
               Discard changes
             </Button>
           </>
@@ -90,6 +108,16 @@ function EmailTitle({ email, form }: { email: EmailInUse; form: Form }) {
         )}
         {email.hasError && <NotInUseBadge />}
       </div>
+      {isDiscarding && (
+        <ConfirmDialog
+          title="Discard your changes?"
+          verb="Discard"
+          onClose={() => setIsDiscarding(false)}
+          onConfirm={discard}
+        >
+          The email goes back to its last saved version. The changes that you did not save are lost.
+        </ConfirmDialog>
+      )}
     </div>
   );
 }
