@@ -23,7 +23,6 @@ interface EmailFieldsProps {
 export function EmailFields({ emailKey, form, target, picker }: EmailFieldsProps) {
   const { written, change, problemsOf } = form;
   const subjectProblem = problemsOf("subject").join(" ");
-  const { action } = emailTemplate(emailKey);
 
   return (
     <>
@@ -59,7 +58,7 @@ export function EmailFields({ emailKey, form, target, picker }: EmailFieldsProps
           {picker}
         </div>
         <EmailTextEditor
-          action={action}
+          action={emailTemplate(emailKey).action}
           label="Text of the email"
           content={written.body}
           problemId="email-body-problem"
@@ -70,14 +69,11 @@ export function EmailFields({ emailKey, form, target, picker }: EmailFieldsProps
             problem: problemsOf("button_label").join(" "),
             onChange: (button_label) => change({ button_label }),
             onFocus: target.onFocus("button_label"),
-            ownLink:
-              action === "own"
-                ? {
-                    address: written.button_url ?? "",
-                    problem: problemsOf("button_url")[0] ?? null,
-                    onChange: (button_url) => change({ button_url }),
-                  }
-                : null,
+            link: {
+              address: written.button_url ?? "",
+              problem: problemsOf("button_url")[0] ?? null,
+              onChange: (button_url) => change({ button_url }),
+            },
           }}
           onChange={(body) => change({ body })}
           onReady={target.setText}

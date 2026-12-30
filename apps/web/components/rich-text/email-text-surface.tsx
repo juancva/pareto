@@ -52,19 +52,22 @@ const blocksOf = (action: EmailAction) =>
     return [block, createSingleBlock(name, { isRequired: allowed === "one" })];
   });
 
-const createEmailExtensions = (action: EmailAction, variables: readonly ListedOption[]) => [
-  ...createRichTextExtensions({
-    placeholder: "Write the text of the email here...",
-    topLevel: action === "none" ? "block+" : "(block | emailBlock)+",
-    links: {
-      keepsWhenPasted: canBecomeSavedLink,
-      makesWhenTyped: (url) => linkProblem(withScheme(url)) === null,
-    },
-  }),
-  createVariables(variables),
-  ...blocksOf(action),
-  RefuseImages,
-];
+function createEmailExtensions(action: EmailAction, variables: readonly ListedOption[]) {
+  const blocks = blocksOf(action);
+  return [
+    ...createRichTextExtensions({
+      placeholder: "Write the text of the email here...",
+      topLevel: blocks.length === 0 ? "block+" : "(block | emailBlock)+",
+      links: {
+        keepsWhenPasted: canBecomeSavedLink,
+        makesWhenTyped: (url) => linkProblem(withScheme(url)) === null,
+      },
+    }),
+    createVariables(variables),
+    ...blocks,
+    RefuseImages,
+  ];
+}
 
 export function EmailTextSurface({
   action,
@@ -77,6 +80,7 @@ export function EmailTextSurface({
   onReady,
   onFocus,
 }: EmailTextSurfaceProps) {
+  const isOwnButton = BLOCKS_OF_ACTION[action].emailButton === "optional";
   const attributes = useMemo(() => ({ "aria-describedby": problemId }), [problemId]);
   const editor = useRichTextEditor({
     label,
@@ -97,9 +101,9 @@ export function EmailTextSurface({
   }, [editor, content]);
 
   return (
-    <EmailButtonContext value={button}>
+    <EmailButtonContext value={{ ...button, isOwn: isOwnButton }}>
       <RichTextFrame editor={editor} links={EMAIL_LINK_FIELD}>
-        {editor && action === "own" && <EmailButtonTool editor={editor} />}
+        {editor && isOwnButton && <EmailButtonTool editor={editor} />}
       </RichTextFrame>
     </EmailButtonContext>
   );

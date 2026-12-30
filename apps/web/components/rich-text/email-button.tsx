@@ -22,9 +22,11 @@ import { EXAMPLE_LINK } from "@/lib/emails/email-templates";
 export type EmailButtonFields = Pick<
   VariableLineProps,
   "value" | "variables" | "onChange" | "onFocus"
-> & { problem: string; ownLink: LinkAddressProps | null };
+> & { problem: string; link: LinkAddressProps };
 
-export const EmailButtonContext = createContext<EmailButtonFields | null>(null);
+export const EmailButtonContext = createContext<(EmailButtonFields & { isOwn: boolean }) | null>(
+  null,
+);
 
 export const EmailButton = Node.create({
   name: "emailButton",
@@ -126,7 +128,7 @@ function ButtonInText({ editor, getPos, selected }: NodeViewProps) {
   });
   if (!fields) return <NodeViewWrapper />;
 
-  const { problem, ownLink, ...line } = fields;
+  const { problem, link, isOwn, ...line } = fields;
   const moveBy = (step: Step) => move(editor, getPos() ?? 0, step);
   return (
     <NodeViewWrapper
@@ -157,9 +159,9 @@ function ButtonInText({ editor, getPos, selected }: NodeViewProps) {
         <MoveButton step={1} isAtTheEdge={isLast} onMove={moveBy} />
       </div>
       <WrittenProblem id={PROBLEM_ID}>{problem}</WrittenProblem>
-      {ownLink ? (
+      {isOwn ? (
         <div className="text-sm">
-          <EmailLinkAddress {...ownLink} label="Link of the button" />
+          <EmailLinkAddress {...link} label="Link of the button" />
         </div>
       ) : (
         <PrivateLink />
