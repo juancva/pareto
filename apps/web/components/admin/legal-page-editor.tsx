@@ -70,7 +70,7 @@ export function LegalPageEditor({ slug, initialContent, updatedAt }: LegalPageEd
         <CardContent className="flex flex-col gap-4">
           <RichTextEditor
             label={title}
-            key={draft.revision}
+            key={draft.openedAt}
             content={draft.content}
             onChange={draft.setContent}
             placeholder={`Write your ${title.toLowerCase()} here...`}

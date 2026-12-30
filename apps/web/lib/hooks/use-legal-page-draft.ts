@@ -1,7 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { useLegalDraft } from "@/components/admin/legal-drafts-provider";
+import {
+  isOutstanding,
+  useLegalDraft,
+  type LegalDraft,
+} from "@/components/admin/legal-drafts-provider";
 import { useSaveLegalPage } from "@/lib/hooks/use-save-legal-page";
 import type { LegalSlug } from "@/lib/legal/legal-pages";
 
@@ -11,76 +14,69 @@ export function useLegalPageDraft(
   slug: LegalSlug,
   { content, updatedAt }: { content: string; updatedAt: string | null },
 ) {
-  const { mutateAsync, isPending, error } = useSaveLegalPage();
-  const { draft, updateDraft } = useLegalDraft(slug);
-  const [loaded, setLoaded] = useState({
-    content: draft ? draft.savedContent : content,
-    updatedAt: draft ? draft.expectedUpdatedAt : updatedAt,
-    revision: 0,
-  });
+  const { mutateAsync, error } = useSaveLegalPage();
+  const [kept, setKept] = useLegalDraft(slug);
 
-  const shown = draft?.content ?? loaded.content;
+  const published: LegalDraft = {
+    content,
+    savedContent: content,
+    updatedAt,
+    openedAt: updatedAt,
+    isSaving: false,
+  };
 
-  const showLatest = () =>
-    setLoaded(({ revision }) => ({
-      content,
-      updatedAt,
-      revision: content === shown ? revision : revision + 1,
-    }));
+  const draftFrom = (current: LegalDraft | undefined): LegalDraft =>
+    current && (isOutstanding(current) || timeOf(current.updatedAt) >= timeOf(updatedAt))
+      ? current
+      : published;
 
-  if (!draft && timeOf(updatedAt) > timeOf(loaded.updatedAt)) showLatest();
+  const draft = draftFrom(kept);
 
-  function loadLatest() {
-    showLatest();
-    updateDraft(() => undefined);
-  }
+  const updateDraft = (change: (current: LegalDraft) => Partial<LegalDraft>) =>
+    setKept((current) => {
+      const latest = draftFrom(current);
+      return { ...latest, ...change(latest) };
+    });
 
   const setContent = (next: string, before: string) =>
     updateDraft((current) => ({
-      savedContent: before,
-      expectedUpdatedAt: loaded.updatedAt,
-      isSaving: false,
-      ...current,
       content: next,
+      savedContent: current.content === current.savedContent ? before : current.savedContent,
     }));
-
-  const setSaving = (isSaving: boolean) =>
-    updateDraft((current) => current && { ...current, isSaving });
 
   async function save(): Promise<boolean> {
-    const expectedUpdatedAt = draft ? draft.expectedUpdatedAt : loaded.updatedAt;
-    setSaving(true);
-    const saved = await mutateAsync({ slug, contentHtml: shown, expectedUpdatedAt }).catch(
-      () => null,
-    );
+    if (draft.isSaving) return false;
+    const isEdited = draft.content !== draft.savedContent;
+    updateDraft(() => ({ isSaving: true }));
+    const saved = await mutateAsync({
+      slug,
+      contentHtml: draft.content,
+      expectedUpdatedAt: draft.updatedAt,
+    }).catch(() => null);
     if (!saved) {
-      setSaving(false);
+      updateDraft(() => ({ isSaving: false }));
       return false;
     }
-    setLoaded(({ revision }) => ({
-      content: saved.contentHtml,
-      updatedAt: saved.updatedAt,
-      revision,
-    }));
-    updateDraft(
-      (current) =>
-        current && {
-          ...current,
-          savedContent: current.isSaving ? shown : current.savedContent,
-          expectedUpdatedAt: saved.updatedAt,
-          isSaving: false,
-        },
-    );
+    updateDraft((current) => {
+      const savedContent = isEdited ? draft.content : current.savedContent;
+      const isUntouched = current.content === savedContent;
+      return {
+        content: isUntouched ? saved.contentHtml : current.content,
+        savedContent: isUntouched ? saved.contentHtml : savedContent,
+        updatedAt: saved.updatedAt,
+        isSaving: false,
+      };
+    });
     return true;
   }
 
   return {
-    content: shown,
-    revision: loaded.revision,
+    content: draft.content,
+    openedAt: draft.openedAt,
+    isSaving: draft.isSaving,
     setContent,
-    loadLatest,
+    loadLatest: () => setKept(() => published),
     save,
-    isSaving: isPending,
     error,
   };
 }
