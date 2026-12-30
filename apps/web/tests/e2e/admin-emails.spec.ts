@@ -213,6 +213,8 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
     async () => {
       const welcome = '[role="dialog"] a[href="/admin/emails/welcome"]';
       const isGone = (role: string) => evalJs(`document.querySelector("[role=${role}]") === null`);
+      const questionIsGone = () =>
+        evalJs(`document.querySelector("[data-slot^=alert-dialog-]") === null`);
       await openTheResetEmail();
       await setViewport(390, 844);
       await clickButton("Emails");
@@ -227,7 +229,7 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
       await click(welcome);
       await waitForText("Leave without saving?");
       await clickButton("Cancel");
-      await expect.poll(() => isGone("alertdialog")).toBe("true");
+      await expect.poll(questionIsGone).toBe("true");
       expect(await evalJs("location.pathname")).toBe(EDITOR_PATH);
       expect(await evalJs('document.activeElement.getAttribute("href")')).toBe(
         "/admin/emails/welcome",
