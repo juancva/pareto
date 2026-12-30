@@ -54,7 +54,10 @@ async function readContentInUse(
   if (error) throw new Error(`it could not be read: ${error.message}`);
   if (!data || data.subject === null) return null;
   const check = validateEmail(key, data);
-  if (!check.ok) throw new Error(check.problems.map(({ message }) => message).join(" "));
+  if (!check.ok) {
+    const fields = new Set(check.problems.map(({ field }) => field));
+    throw new Error(`it has an error in: ${[...fields].join(", ")}`);
+  }
   return check.content;
 }
 
