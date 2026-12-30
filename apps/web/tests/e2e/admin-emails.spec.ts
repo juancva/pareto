@@ -29,6 +29,7 @@ const SUBJECT = '[aria-label="Subject"]';
 const TEXT = '[aria-label="Text of the email"]';
 const ORIGINAL_ROW = '[aria-label="Versions"] > button:last-of-type';
 const SENT_SENTENCE = `Our new sentence for ${withoutLinks(brand.appName)} ${RUN_ID}.`;
+const EDITOR_PATH = "/admin/emails/reset_password";
 const NEW_SUBJECT = `Reset with new words ${RUN_ID}`;
 const NEW_SENTENCE = `Our new sentence for {{app_name}} ${RUN_ID}.`;
 
@@ -63,13 +64,17 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
     if (error) throw new Error(`restore failed: ${error.message}`);
   }
 
-  async function openTheResetEmail() {
+  async function signInAsTheAdmin() {
     await open(`${APP_URL}/`);
     await evalJs('localStorage.setItem("cookie-consent", "denied")');
     for (const cookie of editor.cookies) {
       await setCookie({ ...cookie, path: "/", sameSite: "Lax" });
     }
-    await open(`${APP_URL}/admin/emails/reset_password`);
+  }
+
+  async function openTheResetEmail() {
+    await signInAsTheAdmin();
+    await open(`${APP_URL}${EDITOR_PATH}`);
     await waitForSelector(TEXT);
     await waitForSelector(SUBJECT);
   }
@@ -148,6 +153,36 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
       await clickButton("Save");
       await waitForText("Email saved.");
       expect(await versionInUse()).toEqual({ version: expect.any(Number), subject: null });
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    "asks before the browser goes back over unsaved changes",
+    async () => {
+      const path = () => evalJs("location.pathname");
+      await signInAsTheAdmin();
+      await open(`${APP_URL}/admin/emails`);
+      await waitForSelector(`a[href="${EDITOR_PATH}"]`);
+      await click(`a[href="${EDITOR_PATH}"]`);
+      await waitForSelector(SUBJECT);
+      await writeSubject(NEW_SUBJECT);
+      await waitForText("Not saved yet");
+
+      await evalJs("history.back()");
+      await waitForText("Leave without saving?");
+      await clickButton("Cancel");
+      await expect
+        .poll(() => evalJs('document.querySelector("[role=alertdialog]") === null'))
+        .toBe("true");
+      expect(await path()).toBe(EDITOR_PATH);
+      expect(await evalJs(`document.querySelector('${SUBJECT}').textContent`)).toBe(NEW_SUBJECT);
+
+      await evalJs("history.back()");
+      await waitForText("Leave without saving?");
+      await clickButton("Leave");
+      await expect.poll(path, { timeout: 15_000 }).toBe("/admin/emails");
+      expect((await versionInUse())?.subject ?? null).toBeNull();
     },
     TIMEOUT_MS,
   );
