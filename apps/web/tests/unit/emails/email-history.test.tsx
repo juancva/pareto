@@ -237,6 +237,16 @@ describe("the history of an email", () => {
     expect(restoreButton()).toBeDisabled();
   });
 
+  it("marks the original in use while the newest version has an error", async () => {
+    versions[0] = { version: 3, subject: "For {{first_name}}", by: null };
+    await openHistory();
+    expect(await row(/^Original/)).toHaveTextContent("In use");
+    expect(await row(/Dec 13/)).not.toHaveTextContent("In use");
+    expect(await row(/Dec 13/)).toHaveAttribute("aria-pressed", "true");
+    expect(await screen.findByText("The editor already has this text.")).toBeVisible();
+    expect(screen.queryByText("This version is in use.")).toBeNull();
+  });
+
   it("gives the focus back to History when it closes", async () => {
     await openHistory();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));

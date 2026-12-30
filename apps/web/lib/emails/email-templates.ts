@@ -41,6 +41,7 @@ export const ORIGINAL_VERSION = 0;
 export interface EmailInUse {
   key: EmailKey;
   version: number;
+  versionInUse: number;
   written: EmailDraft;
   hasError: boolean;
   lastEdit: { at: string; by: string | null } | null;
@@ -68,11 +69,14 @@ export function emailInUse(key: EmailKey, saved: readonly EmailVersion[]): Email
   const { name, original } = emailTemplate(key);
   const latest = saved.find((version) => version.key === key);
   const edited = latest?.edited;
+  const version = latest?.version ?? ORIGINAL_VERSION;
+  const hasError = edited ? !validateEmail(key, edited).ok : false;
   return {
     key,
-    version: latest?.version ?? ORIGINAL_VERSION,
+    version,
+    versionInUse: hasError ? ORIGINAL_VERSION : version,
     written: { name: latest?.name ?? name, ...(edited ?? original) },
-    hasError: edited ? !validateEmail(key, edited).ok : false,
+    hasError,
     lastEdit: latest ? { at: latest.publishedAt, by: latest.publishedByName } : null,
   };
 }

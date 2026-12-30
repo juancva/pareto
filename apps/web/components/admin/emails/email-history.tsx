@@ -107,7 +107,7 @@ function VersionChooser({ email, form, version, onPick, onRestore }: VersionChoo
 
   function hint() {
     if (isInEditor) {
-      return version === email.version
+      return version === email.versionInUse
         ? "This version is in use."
         : "The editor already has this text.";
     }

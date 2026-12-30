@@ -22,7 +22,7 @@ export function VersionList({ email, version, onPick }: VersionListProps) {
   const query = useEmailHistory(email.key, pages.cursor);
   const { data, isPlaceholderData } = query;
   const rowOf = (listed: number) => ({
-    isInUse: listed === email.version,
+    isInUse: listed === email.versionInUse,
     isPicked: listed === version,
     onPick: () => onPick(listed),
   });
