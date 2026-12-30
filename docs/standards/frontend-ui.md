@@ -115,7 +115,7 @@ Give `preload` and `sizes` only to the image that is the largest element of the 
 
 - **Dates:** use `formatDate*` from `@repo/utils` with the zone of `useViewerTimeZone()`, or `LocalDateTime` and `RelativeTime` from `apps/web/components/viewer-time.tsx`. They print UTC until the page hydrates, so server and browser agree. Lint rejects `toLocaleDateString`.
 - **Logos** that follow the theme are inline SVG with `fill="currentColor"`. Decorative ones have `aria-hidden`.
-- **Toasts** appear at the top right, because the bottom belongs to phone navigation. Give `toast.error()` a fixed `id` when it can fire many times in a row.
+- **Toasts** appear at the top right, because the bottom belongs to phone navigation, and below the page header, because a toast that covers Save blocks the next save. Give `toast.error()` a fixed `id` when it can fire many times in a row.
 - **`browser-image-compression` hangs on SVG**, and its web worker hangs inside a Radix dialog. `packages/storage` avoids both.
 - **Truncated text in a flex row** needs `min-w-0` on its flex parent, or the column grows instead of cutting the text.
 - **A skeleton takes the prop that chooses the real content** (the active tab, the step). Otherwise every state flashes the shape of the first one.

@@ -25,6 +25,9 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
+const BELOW_THE_HEADER = { top: 76 };
+const BELOW_THE_PHONE_HEADER = { top: 116 };
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -52,7 +55,13 @@ export default function RootLayout({
             >
               <NuqsAdapter>{children}</NuqsAdapter>
               <CookieConsentBanner />
-              <Toaster richColors closeButton position="top-right" />
+              <Toaster
+                richColors
+                closeButton
+                position="top-right"
+                offset={BELOW_THE_HEADER}
+                mobileOffset={BELOW_THE_PHONE_HEADER}
+              />
             </ThemeProvider>
           </QueryProvider>
         </PostHogProvider>

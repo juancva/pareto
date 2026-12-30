@@ -49,6 +49,18 @@ const LAST_LINE_OF_THE_VERSION = `(() => {
   const visibleEnd = Math.min(sheet.bottom, region.getBoundingClientRect().bottom);
   return frame.clientWidth + (end <= visibleEnd + 1 ? " reached" : " cut");
 })()`;
+const BUTTON_CAN_BE_DRAGGED = `(() => {
+  const handle = document.querySelector("[data-drag-handle]");
+  const event = { bubbles: true, cancelable: true };
+  handle.dispatchEvent(new MouseEvent("mousedown", event));
+  const dataTransfer = new DataTransfer();
+  return handle.closest("[draggable=true]").dispatchEvent(new DragEvent("dragstart", { ...event, dataTransfer }));
+})()`;
+const SAVE_IS_ABOVE_THE_TOAST = `(() => {
+  const save = [...document.querySelectorAll("button")].find((b) => b.textContent === "Save");
+  const toast = document.querySelector("[data-sonner-toast]");
+  return save.getBoundingClientRect().bottom < toast.offsetParent.getBoundingClientRect().top;
+})()`;
 const NEW_SENTENCE = `Our new sentence for {{app_name}} ${RUN_ID}.`;
 
 describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
@@ -133,6 +145,7 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
       await expect.poll(previewedHtml, { timeout: 20_000 }).toContain(SENT_SENTENCE);
       await clickButton("Save");
       await waitForText("Email saved.");
+      expect(await evalJs(SAVE_IS_ABOVE_THE_TOAST)).toBe("true");
 
       await close();
       const startedAt = new Date();
@@ -185,6 +198,7 @@ describe.skipIf(!RUN)("An App Admin edits the reset email (E2E)", () => {
       const region = `document.querySelector('[aria-label="Email"][role="region"]')`;
       const scrolled = () => evalJs(`${region}.scrollTop`).then(Number);
       await openTheResetEmail();
+      expect(await evalJs(BUTTON_CAN_BE_DRAGGED)).toBe("true");
       await waitForSelector(PREVIEW);
       await command(TEXT, `insertContentAt(0, ${JSON.stringify(LONG_TEXT)})`);
       await expect.poll(previewedHtml, { timeout: 15_000 }).toContain("Line 39");
