@@ -64,7 +64,7 @@ describe.skipIf(!RUN)("An invitation by email (E2E)", () => {
     await sendInvitation();
     link = await getEmailLink(guest, {
       since,
-      subjectIncludes: "invitation",
+      subjectIncludes: "You're invited",
       linkPattern: /https?:\/\/[^"\s]+\/invitation\?token=[0-9a-f]+/,
     });
   });
