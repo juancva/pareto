@@ -315,6 +315,20 @@ Deno.test("the filled subject has 60 characters at most, except in the original"
   });
 });
 
+Deno.test("the filled subject is measured with the address of this site", async () => {
+  const subject = { ...written(BUTTON), subject: `{{app_url}} ${"x".repeat(35)}` };
+  const statusOn = async (siteUrl: string) => {
+    Deno.env.set("NEXT_PUBLIC_SITE_URL", siteUrl);
+    try {
+      return (await save(subject)).status;
+    } finally {
+      Deno.env.set("NEXT_PUBLIC_SITE_URL", "https://app.example.com");
+    }
+  };
+  assertEquals(await statusOn("https://a.example"), 200);
+  assertEquals(await statusOn("https://a-longer-name.example.com"), 422);
+});
+
 Deno.test("a control character that a value brings to the subject becomes a space", async () => {
   await withAppName("Two\r\nlines", async () => {
     const email = await send({ ...written(BUTTON), subject: "{{app_name}}" }, "https://x");

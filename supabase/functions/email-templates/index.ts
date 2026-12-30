@@ -20,7 +20,8 @@ async function save(call: UserCall, key: EmailKey): Promise<Response> {
   }
   if (typeof body.version !== "number") return fail(INVALID, "version is required.", 400);
 
-  const check = validateEmailToSave(key, body.content);
+  const siteUrl = Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? "";
+  const check = validateEmailToSave(key, body.content, siteUrl);
   if (!check.ok) {
     return fail(INVALID, check.problems.map(({ message }) => message).join(" "), 422);
   }

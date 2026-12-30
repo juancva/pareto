@@ -23,7 +23,6 @@ export type EmailCheck<T = EmailContent> =
 const MAX_SUBJECT_LENGTH = 60;
 const MAX_LABEL_LENGTH = 40;
 const MAX_BODY_BYTES = 24_000;
-const SAMPLE_APP_URL = "https://app.example.com";
 
 type Refuse = (field: EmailProblem["field"], message: string) => void;
 
@@ -150,12 +149,13 @@ export function validateEmail(key: EmailKey, written: unknown): EmailCheck {
 export function validateEmailToSave(
   key: EmailKey,
   written: unknown,
+  siteUrl: string,
 ): EmailCheck<EmailContent | null> {
   const check = validateEmail(key, written);
   if (!check.ok) return check;
   const template: EmailTemplate = EMAIL_CATALOG[key];
   if (isSameEmail(check.content, template.original)) return { ok: true, content: null };
-  const subject = fillVariables(check.content.subject, valuesOfSubject(template, SAMPLE_APP_URL));
+  const subject = fillVariables(check.content.subject, valuesOfSubject(template, siteUrl));
   if (subject.length > MAX_SUBJECT_LENGTH) {
     const message = `Use ${MAX_SUBJECT_LENGTH} characters or fewer. It has ${subject.length} once its variables are filled.`;
     return { ok: false, problems: [{ field: "subject", message }] };

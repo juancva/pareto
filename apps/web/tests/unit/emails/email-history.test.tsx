@@ -8,6 +8,7 @@ const { callFunction, rpc } = vi.hoisted(() => ({ callFunction: vi.fn(), rpc: vi
 vi.mock("@repo/db/call-function", () => ({ callFunction }));
 vi.mock("@repo/db", async (original) => ({ ...(await original()), createClient: () => ({ rpc }) }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
+vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SITE_URL: "https://app.example.com" } }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { EmailEditor } from "@/components/admin/emails/email-editor";

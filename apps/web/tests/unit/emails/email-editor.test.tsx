@@ -6,10 +6,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/react";
 import { AppError } from "@repo/db/errors";
 
-const { callFunction, rpc } = vi.hoisted(() => ({ callFunction: vi.fn(), rpc: vi.fn() }));
+const { callFunction, rpc, env } = vi.hoisted(() => ({
+  callFunction: vi.fn(),
+  rpc: vi.fn(),
+  env: { NEXT_PUBLIC_SITE_URL: "" },
+}));
 vi.mock("@repo/db/call-function", () => ({ callFunction }));
 vi.mock("@repo/db", async (original) => ({ ...(await original()), createClient: () => ({ rpc }) }));
 vi.mock("@/lib/observability", () => ({ reportError: vi.fn() }));
+vi.mock("@/lib/env", () => ({ env }));
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { EmailEditor } from "@/components/admin/emails/email-editor";
@@ -23,6 +28,7 @@ import {
 } from "@/lib/emails/email-templates";
 import { reportError } from "@/lib/observability";
 
+const SITE_URL = "https://app.example.com";
 const HTML = "<p>The rendered email</p>";
 
 const storedVersion = (version: number, subject: string) => ({
@@ -68,6 +74,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  env.NEXT_PUBLIC_SITE_URL = SITE_URL;
   versions = [];
   save = async () => ({ data: { version: 1 }, error: null });
   rpc.mockImplementation(async () => ({ data: versions, error: null }));
@@ -139,7 +146,10 @@ describe("the editor of an email", () => {
       name: "Our reset email",
       version: 0,
     });
-    expect(validateEmailToSave("reset_password", content)).toEqual({ ok: true, content: null });
+    expect(validateEmailToSave("reset_password", content, SITE_URL)).toEqual({
+      ok: true,
+      content: null,
+    });
   });
 
   it.each(emailsInUse([]).map(({ key }) => key))(
@@ -147,7 +157,7 @@ describe("the editor of an email", () => {
     async (key) => {
       const editor = await openEditor(key);
       const written = { ...emailTemplate(key).original, body: editor.getJSON() };
-      expect(validateEmailToSave(key, written)).toEqual({ ok: true, content: null });
+      expect(validateEmailToSave(key, written, SITE_URL)).toEqual({ ok: true, content: null });
     },
   );
 
@@ -192,6 +202,17 @@ describe("the editor of an email", () => {
     expect(subject()).toHaveAttribute("aria-invalid", "true");
     expect(subject()).toHaveAccessibleDescription(/first_name/);
     expect(saveButton()).toBeDisabled();
+  });
+
+  it.each([
+    ["https://a.example", true],
+    ["https://a-longer-name.example.com", false],
+  ])("measures the filled subject with the address of the site %s", async (siteUrl, fits) => {
+    env.NEXT_PUBLIC_SITE_URL = siteUrl;
+    await openEditor();
+    type("Subject", `{{app_url}} ${"x".repeat(35)}`);
+    expect(screen.queryByText(/Use 60 characters or fewer/) === null).toBe(fits);
+    expect(saveButton().hasAttribute("disabled")).toBe(!fits);
   });
 
   it("says that the preview failed, reports it, and tries again", async () => {

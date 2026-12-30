@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { env } from "@/lib/env";
 import { toast } from "@/components/ui/sonner";
 import {
   type EmailDraft,
@@ -33,7 +34,7 @@ export function useEmailForm(email: EmailInUse) {
 
   const written = draft ?? base.written;
   const { name, ...content } = written;
-  const check = validateEmailToSave(email.key, content);
+  const check = validateEmailToSave(email.key, content, env.NEXT_PUBLIC_SITE_URL);
   const problems = check.ok ? [] : check.problems;
   const valid = check.ok ? (check.content ?? emailTemplate(email.key).original) : null;
 
