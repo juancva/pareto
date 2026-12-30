@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { createContext, type KeyboardEvent, useContext, useState } from "react";
 import {
   Node,
   NodeViewWrapper,
@@ -7,7 +7,7 @@ import {
   type Editor,
   type NodeViewProps,
 } from "@tiptap/react";
-import { ArrowDown, ArrowUp, GripVertical, Lock, RectangleHorizontal } from "lucide-react";
+import { ArrowDown, ArrowUp, GripVertical, Link2, Lock, RectangleHorizontal } from "lucide-react";
 import { cn } from "@repo/utils";
 
 import { EmailLinkAddress } from "@/components/rich-text/email-link-field";
@@ -17,7 +17,8 @@ import { VariableLine, type VariableLineProps } from "@/components/rich-text/var
 import { WrittenProblem } from "@/components/written-problem";
 import { Button } from "@/components/ui/button";
 import { ToolbarButton } from "@/components/ui/minimal-tiptap/components/toolbar-button";
-import { EXAMPLE_LINK } from "@/lib/emails/email-templates";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { EXAMPLE_LINK, linkAsWritten } from "@/lib/emails/email-templates";
 
 export type EmailButtonFields = Pick<
   VariableLineProps,
@@ -39,6 +40,7 @@ export const EmailButton = Node.create({
 });
 
 const PROBLEM_ID = "email-button-problem";
+const LINK_PROBLEM_ID = "email-button-link-problem";
 
 type Step = 1 | -1;
 
@@ -53,29 +55,68 @@ function move(editor: Editor, place: number, step: Step) {
     if (editor.isDestroyed) return;
     const moved = editor.view.nodeDOM(next);
     if (!(moved instanceof HTMLElement)) return;
-    moved.querySelector<HTMLElement>(`[data-step="${step}"]`)?.focus();
+    moved.querySelector<HTMLElement>("[data-drag-handle]")?.focus();
   });
 }
 
-interface MoveButtonProps {
-  step: Step;
-  isAtTheEdge: boolean;
+function pressWithKeys(event: KeyboardEvent<HTMLElement>) {
+  if (event.key !== "Enter" && event.key !== " ") return;
+  event.preventDefault();
+  event.currentTarget.click();
+}
+
+interface MoveHandleProps {
+  isFirst: boolean;
+  isLast: boolean;
   onMove: (step: Step) => void;
 }
 
-function MoveButton({ step, isAtTheEdge, onMove }: MoveButtonProps) {
+function MoveHandle({ isFirst, isLast, onMove }: MoveHandleProps) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  function moveBy(step: Step) {
+    setIsOpen(false);
+    onMove(step);
+  }
+
   return (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      data-step={step}
-      className="aria-disabled:opacity-50"
-      aria-label={step === 1 ? "Move the button down" : "Move the button up"}
-      aria-disabled={isAtTheEdge}
-      onClick={() => !isAtTheEdge && onMove(step)}
-    >
-      {step === 1 ? <ArrowDown /> : <ArrowUp />}
-    </Button>
+    <Popover open={isOpen} onOpenChange={setIsOpen}>
+      <PopoverTrigger asChild>
+        <span
+          role="button"
+          tabIndex={0}
+          onKeyDown={pressWithKeys}
+          data-drag-handle=""
+          aria-label="Move the button"
+          title="Drag to move the button, or press for options"
+          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute inset-y-0 -left-4 flex w-4 cursor-grab items-center justify-center rounded-sm outline-none after:absolute after:-inset-x-1 after:inset-y-0 focus-visible:ring-2 pointer-coarse:static pointer-coarse:order-last pointer-coarse:size-11"
+        >
+          <GripVertical className="size-4" aria-hidden />
+        </span>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-auto gap-0 p-1">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="justify-start"
+          disabled={isFirst}
+          onClick={() => moveBy(-1)}
+        >
+          <ArrowUp />
+          Move up
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="justify-start"
+          disabled={isLast}
+          onClick={() => moveBy(1)}
+        >
+          <ArrowDown />
+          Move down
+        </Button>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -122,6 +163,41 @@ function PrivateLink() {
   );
 }
 
+function ButtonLink(link: LinkAddressProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const written = linkAsWritten(link.address);
+  const shownProblem = isOpen ? "" : (link.problem ?? "");
+
+  return (
+    <>
+      <Popover open={isOpen} onOpenChange={setIsOpen}>
+        <PopoverTrigger asChild>
+          <Button
+            variant="outline"
+            size="sm"
+            aria-describedby={LINK_PROBLEM_ID}
+            className={cn("max-w-full font-normal", shownProblem && "border-destructive")}
+          >
+            <Link2 className="text-muted-foreground" aria-hidden />
+            <span className="sr-only">Link of the button:</span>
+            {written && <span className="truncate">{written}</span>}
+            <span className="text-muted-foreground underline underline-offset-4">
+              {written ? "Edit link" : "Add a link"}
+            </span>
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)]">
+          <EmailLinkAddress {...link} label="Link of the button" />
+          <Button size="sm" className="self-end" onClick={() => setIsOpen(false)}>
+            Done
+          </Button>
+        </PopoverContent>
+      </Popover>
+      <WrittenProblem id={LINK_PROBLEM_ID}>{shownProblem}</WrittenProblem>
+    </>
+  );
+}
+
 function ButtonInText({ editor, getPos, selected }: NodeViewProps) {
   const fields = useContext(EmailButtonContext);
   const { isFirst, isLast } = useEditorState({
@@ -140,16 +216,10 @@ function ButtonInText({ editor, getPos, selected }: NodeViewProps) {
       role="group"
       aria-label="Button"
       contentEditable={false}
-      className="block-node flex flex-col gap-2 pt-1 pb-3"
+      className="block-node flex flex-col items-start gap-2 pt-1 pb-3"
     >
-      <div className="flex items-center gap-1">
-        <span
-          data-drag-handle=""
-          title="Drag to move the button"
-          className="text-muted-foreground flex size-6 shrink-0 cursor-grab items-center justify-center pointer-coarse:size-11"
-        >
-          <GripVertical className="size-4" aria-hidden />
-        </span>
+      <div className="relative flex max-w-full items-center gap-1">
+        <MoveHandle isFirst={isFirst} isLast={isLast} onMove={moveBy} />
         <VariableLine
           {...line}
           label="Text of the button"
@@ -160,17 +230,9 @@ function ButtonInText({ editor, getPos, selected }: NodeViewProps) {
             selected && "ring-ring ring-2",
           )}
         />
-        <MoveButton step={-1} isAtTheEdge={isFirst} onMove={moveBy} />
-        <MoveButton step={1} isAtTheEdge={isLast} onMove={moveBy} />
       </div>
       <WrittenProblem id={PROBLEM_ID}>{problem}</WrittenProblem>
-      {isOwn ? (
-        <div className="text-sm">
-          <EmailLinkAddress {...link} label="Link of the button" />
-        </div>
-      ) : (
-        <PrivateLink />
-      )}
+      {isOwn ? <ButtonLink {...link} /> : <PrivateLink />}
     </NodeViewWrapper>
   );
 }

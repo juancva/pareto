@@ -33,6 +33,13 @@ afterEach(() => vi.clearAllMocks());
 const savedContent = () =>
   callFunction.mock.calls.map(([, body]) => body).find(({ action }) => action === "save")?.content;
 
+const handle = () => screen.getByRole("button", { name: "Move the button" });
+
+function moveButton(to: "Move up" | "Move down") {
+  press(handle(), "Enter");
+  fireEvent.click(screen.getByRole("button", { name: to }));
+}
+
 describe("the button of an email", () => {
   const remove: Record<string, (editor: Editor) => void> = {
     "select all and delete": (editor) => editor.chain().selectAll().deleteSelection().run(),
@@ -81,25 +88,27 @@ describe("the button of an email", () => {
     expect(blocksOf(editor)?.at(-2)).toBe("emailButton");
   });
 
-  it("moves with its arrows, which keep the focus and stop at the ends", async () => {
+  it("moves from the menu of its handle, which keeps the focus and stops at the ends", async () => {
     const editor = await openEmailEditor();
-    const arrow = (name: string) => screen.getByRole("button", { name });
-    fireEvent.click(arrow("Move the button down"));
+    moveButton("Move down");
     expect(blocksOf(editor)).toEqual(["text", "text", "emailButton"]);
-    await waitFor(() => expect(arrow("Move the button down")).toHaveFocus());
-    expect(arrow("Move the button down")).toHaveAttribute("aria-disabled", "true");
-    fireEvent.click(arrow("Move the button down"));
-    for (let step = 0; step < 3; step += 1) {
-      fireEvent.click(arrow("Move the button up"));
-      await waitFor(() => expect(arrow("Move the button up")).toHaveFocus());
+    await waitFor(() => expect(handle()).toHaveFocus());
+    fireEvent.click(handle());
+    expect(screen.getByRole("button", { name: "Move down" })).toBeDisabled();
+    fireEvent.click(handle());
+    for (let step = 0; step < 2; step += 1) {
+      moveButton("Move up");
+      await waitFor(() => expect(handle()).toHaveFocus());
     }
     expect(blocksOf(editor)).toEqual(["emailButton", "text", "text"]);
+    fireEvent.click(handle());
+    expect(screen.getByRole("button", { name: "Move up" })).toBeDisabled();
     expect(saveButton()).toBeEnabled();
   });
 
   it("can be moved right before the page closes", async () => {
     await openEmailEditor();
-    fireEvent.click(screen.getByRole("button", { name: "Move the button down" }));
+    moveButton("Move down");
     cleanup();
     await new Promise(requestAnimationFrame);
   });
@@ -117,18 +126,28 @@ describe("the button of an email", () => {
 
 describe("the button that an admin adds", () => {
   const tool = () => screen.getByRole("button", { name: "Button" });
+  const link = () => screen.getByRole("button", { name: /^Link of the button:/ });
   const address = () => screen.getByRole("combobox", { name: "Link of the button" });
+
+  function editLink() {
+    fireEvent.click(link());
+    return address();
+  }
 
   it("of Welcome opens the app, not the public home page", async () => {
     await openEmailEditor("welcome");
-    expect(address()).toHaveValue(DEFAULT_AUTHENTICATED_ROUTE);
+    expect(link()).toHaveTextContent(DEFAULT_AUTHENTICATED_ROUTE);
+    expect(editLink()).toHaveValue(DEFAULT_AUTHENTICATED_ROUTE);
   });
 
   it("goes to the page or the address that the admin writes", async () => {
     await openEmailEditor("welcome");
-    fireEvent.change(address(), { target: { value: "https://good.com@evil.com" } });
+    fireEvent.change(editLink(), { target: { value: "https://good.com@evil.com" } });
     expect(address()).toHaveAccessibleDescription(/Use an address that starts with https/);
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(link()).toHaveAccessibleDescription(/Use an address that starts with https/);
     expect(saveButton()).toBeDisabled();
+    editLink();
     fireEvent.change(address(), { target: { value: "acc" } });
     press(address(), "ArrowDown");
     press(address(), "Enter");
@@ -150,13 +169,13 @@ describe("the button that an admin adds", () => {
   });
 
   it.each([
-    ["it is removed", "Button"],
-    ["it moves, which draws its text again", "Move the button down"],
-  ])("leaves the variables to the text once %s", async (_what, action) => {
+    ["it is removed", () => fireEvent.click(tool())],
+    ["it moves, which draws its text again", () => moveButton("Move down")],
+  ])("leaves the variables to the text once %s", async (_what, act_) => {
     const editor = await openEmailEditor("welcome");
     act(() => screen.getByRole("textbox", { name: "Text of the button" }).focus());
     await screen.findByText("It goes into: Text of the button.");
-    fireEvent.click(screen.getByRole("button", { name: action }));
+    act_();
     expect(await screen.findByText("It goes into: Text.")).toBeVisible();
     const search = screen.getByRole("combobox", { name: "Search variables" });
     fireEvent.change(search, { target: { value: "address" } });
@@ -178,7 +197,7 @@ describe("the button that an admin adds", () => {
     await waitFor(() => expect(screen.queryByText("Not saved yet")).toBeNull());
     fireEvent.click(tool());
     expect(await label()).toHaveTextContent(/^$/);
-    expect(address()).toHaveValue("");
+    expect(link()).toHaveTextContent("Add a link");
   });
 
   it("can be removed when it is all the text, and is never two", async () => {
@@ -200,10 +219,10 @@ describe("the button that an admin adds", () => {
   it.each([
     ["password_changed", "/forgot-password"],
     ["email_changed", "mailto:{{support_email}}"],
-  ] as const)("is already in %s, and can be removed", async (key, link) => {
+  ] as const)("is already in %s, and can be removed", async (key, address) => {
     const editor = await openEmailEditor(key);
-    expect(address()).toHaveValue(link);
-    expect(address()).toBeValid();
+    expect(link()).toHaveTextContent(address);
+    expect(link()).not.toHaveAccessibleDescription();
     fireEvent.click(tool());
     expect(blocksOf(editor)).not.toContain("emailButton");
     fireEvent.click(saveButton());

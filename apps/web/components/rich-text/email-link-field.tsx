@@ -69,9 +69,11 @@ export function EmailLinkAddress({
       <p id={`${id}-problem`} aria-live="polite" className="text-destructive empty:hidden">
         {problem}
       </p>
-      <p id={`${id}-hint`} className="text-muted-foreground text-xs">
-        An address that starts with https://, a page of the app, or {SUPPORT_LINK}.
-      </p>
+      {problem === null && (
+        <p id={`${id}-hint`} className="text-muted-foreground text-xs">
+          An address that starts with https://, a page of the app, or {SUPPORT_LINK}.
+        </p>
+      )}
       {hasPages && (
         <div className="rounded-md border">
           <OptionList {...list} label="Pages of the app" />
