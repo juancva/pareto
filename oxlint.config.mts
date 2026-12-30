@@ -53,6 +53,9 @@ const localDateText = {
   message:
     "Server and browser can print different days. Use formatDate* from @repo/utils with the zone from useViewerTimeZone().",
 };
+const onlyThroughTheEntriesOfEmails = (group: string[], message: string) => ({
+  "no-restricted-imports": ["error", { patterns: [{ group, message }] }] as const,
+});
 
 export default defineConfig({
   plugins: ["import", "jsx-a11y", "nextjs", "react", "typescript"],
@@ -177,6 +180,21 @@ export default defineConfig({
         "max-params": ["error", 4],
         "local/no-comments": "error",
       },
+    },
+    {
+      files: ["**/*"],
+      excludeFiles: ["supabase/functions/_shared/emails/**"],
+      rules: onlyThroughTheEntriesOfEmails(
+        ["**/emails/internal/**"],
+        "Import catalog.ts, compose.ts or validate.ts: compose.ts checks a text before it renders it.",
+      ),
+    },
+    {
+      files: ["apps/**", "packages/**"],
+      rules: onlyThroughTheEntriesOfEmails(
+        ["**/_shared/emails/**", "!**/_shared/emails/{catalog,validate}{,.ts}"],
+        "Import only catalog.ts and validate.ts: the rest of the emails needs Deno.",
+      ),
     },
     { files: vendoredUi, rules: { "local/no-comments": ["error", { onlyDisables: true }] } },
     { files: appScripts, excludeFiles: tests, rules: { "local/live-reads": "error" } },

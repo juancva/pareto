@@ -12,7 +12,7 @@ import {
 } from "npm:@react-email/components@1.0.10";
 import React from "npm:react@19.3.1";
 
-import { CLASSES, emailCss, styles } from "./email-styles.ts";
+import { emailCss, looks } from "./email-styles.ts";
 import type { EmailBrand } from "./email-brand.ts";
 
 export type EmailLayoutProps = EmailBrand & {
@@ -41,37 +41,29 @@ export function EmailLayout({
         {React.createElement("style", null, emailCss(fontUrl))}
       </Head>
       <Preview>{preview}</Preview>
-      <Body className={CLASSES.page} style={styles.body}>
-        <Container style={styles.container}>
+      <Body {...looks.body}>
+        <Container {...looks.container}>
           {logoUrl ? (
-            <Img src={logoUrl} height={40} alt={appName} style={styles.logo} />
+            <Img src={logoUrl} height={40} alt={appName} {...looks.logo} />
           ) : (
-            <Text className={CLASSES.title} style={{ ...styles.heading, margin: "0 0 28px" }}>
-              {appName}
-            </Text>
+            <Text {...looks.nameInPlaceOfLogo}>{appName}</Text>
           )}
-          <Heading className={CLASSES.title} style={styles.heading}>
-            {title}
-          </Heading>
+          <Heading {...looks.heading}>{title}</Heading>
           {children}
-          <Hr className={CLASSES.line} style={styles.hr} />
+          <Hr {...looks.hr} />
           {privateLink && (
-            <Text className={CLASSES.quiet} style={styles.footer}>
+            <Text {...looks.footer}>
               {"Button not working? Open this link: "}
-              <Link href={privateLink} className={CLASSES.quiet} style={styles.footerLink}>
+              <Link href={privateLink} {...looks.footerLink}>
                 {privateLink}
               </Link>
             </Text>
           )}
-          <Text className={CLASSES.quiet} style={styles.footer}>
+          <Text {...looks.footer}>
             {appName}
             {postalAddress ? `, ${postalAddress}` : null}
             {" · Need help? "}
-            <Link
-              href={`mailto:${supportEmail}`}
-              className={CLASSES.quiet}
-              style={styles.footerLink}
-            >
+            <Link href={`mailto:${supportEmail}`} {...looks.footerLink}>
               {supportEmail}
             </Link>
           </Text>

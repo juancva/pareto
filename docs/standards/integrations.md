@@ -44,7 +44,7 @@ The manager who invites can read the code of the invitation, because `invite_to_
 
 Every email is an Email Template: its original is in `supabase/functions/_shared/emails/catalog.ts`, and each save adds a row to `email_template_versions`.
 
-- To send one, call `composeEmail()` (`supabase/functions/_shared/emails/compose.ts`). It reads the version in use and, when that read takes more than 1 second, the text no longer validates or the render fails, it composes the original and reports the error, so an edit never stops a password reset.
+- To send one, call `composeEmail()` (`supabase/functions/_shared/emails/compose.ts`). It reads the version in use and, when that read takes more than 1 second, the text no longer validates or the render fails, it composes the original and reports the error, so an edit never stops a password reset. An original whose own button has an address that cannot be filled goes out without that button, and the error is reported.
 - When the link exists only after another call, as in an organization invitation, call `prepareEmail()` before it and fill the text after. The text is then read before the link is made.
 - `composeEmail()` asks for the values that only the sender knows, by type. Those that people write are in `SAMPLES_OF_WRITTEN_BY_PEOPLE` of the catalog: they cannot become a link, and the validator refuses them in a subject, under a link and in a button.
 - The private link or code goes in as `secret`, never in the text: a version is stored, previewed and audited.
@@ -52,11 +52,11 @@ Every email is an Email Template: its original is in `supabase/functions/_shared
 - A variable is plain text, `{{app_name}}`, in the subject, the text and the button; the editor only paints it. So a text that nobody changed still equals the original.
 - A link is `https://`, a page of the app, saved as `{{app_url}}/login`, or exactly `mailto:{{support_email}}`. `linkProblem()` in `validate.ts` is the only rule, for the editor and the server, and the final address is checked again after the variables are filled in.
 - A block that an email has once, such as its button or its code, uses `createSingleBlock()` (`apps/web/components/rich-text/single-block.ts`), with `isRequired` when the email cannot lose it.
-- Import only `catalog.ts` and `validate.ts` in the web app: `compose.ts` needs Deno.
+- Import only `catalog.ts` and `validate.ts` in the web app, because `compose.ts` needs Deno, and nothing from `emails/internal/` outside its module, because only `compose.ts` checks a text before it renders it. Lint rejects both.
 
 ### Add an email
 
-Add its entry to `catalog.ts` and send it with `composeEmail()`; the editor and the list read the catalog. `EmailLayout` (`supabase/functions/_shared/email-layout.tsx`) and the styles of `supabase/functions/_shared/email-styles.ts` give every email its look: no raw `<table>`, no hex.
+Add its entry to `catalog.ts` and send it with `composeEmail()`; the editor and the list read the catalog. `EmailLayout` (`supabase/functions/_shared/email-layout.tsx`) and the `looks` of `supabase/functions/_shared/email-styles.ts` give every email its look: no raw `<table>`, no hex, and a new color only as a look, which carries its dark color too.
 
 - An email that an App Admin can turn off names its App Setting in `send_setting`, and a migration creates that setting. The list shows the switch, and the sender reads the setting by the same field before it sends. Without the field the switch stays on, and a tooltip says that the email is required.
 - Only an invitation or the welcome names the app in its subject, because that person may not know it yet. No other text of an original repeats the name: the sender, the logo and the footer already say it.

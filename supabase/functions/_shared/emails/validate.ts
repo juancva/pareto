@@ -9,8 +9,8 @@ import {
 import { isRecord } from "../is-record.ts";
 import { everyNode, normalizeDocument } from "./internal/document.ts";
 import { isAllowedLink, linkAsSaved, linkAsWritten, SUPPORT_LINK } from "./internal/links.ts";
-import { valuesOfSubject } from "./internal/values.ts";
-import { fillVariables, unknownVariables } from "./internal/variables.ts";
+import { fillSubject } from "./internal/values.ts";
+import { unknownVariables } from "./internal/variables.ts";
 
 export { linkAsSaved, linkAsWritten, SUPPORT_LINK };
 
@@ -170,7 +170,7 @@ export function validateEmail(key: EmailKey, written: unknown): EmailCheck {
 }
 
 export const subjectAsSent = (key: EmailKey, subject: string, siteUrl: string) =>
-  fillVariables(subject, valuesOfSubject(EMAIL_CATALOG[key], siteUrl));
+  fillSubject(subject, EMAIL_CATALOG[key], siteUrl);
 
 export function validateEmailToSave(key: EmailKey, written: unknown, siteUrl: string): EmailCheck {
   const check = validateEmail(key, written);

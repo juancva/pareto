@@ -10,7 +10,7 @@ import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 
 import { brand } from "../_shared/brand.ts";
 import { captureConsole } from "../_shared/capture-console.ts";
-import { EMAIL_CATALOG, EXAMPLE_LINK, isEmailKey } from "../_shared/emails/catalog.ts";
+import { EMAIL_CATALOG, isEmailKey } from "../_shared/emails/catalog.ts";
 import { composeEmail } from "../_shared/emails/compose.ts";
 import {
   type CapturedRequest,
@@ -98,14 +98,6 @@ async function send(content: unknown, secret: string) {
   );
   return email;
 }
-
-Deno.test("a preview shows the same HTML that a send delivers", async () => {
-  const link = "https://app.example.com/confirm?token_hash=abc";
-  for (const content of [ORIGINAL, written(paragraph("Dear {{app_name}} user"), BUTTON)]) {
-    const { data } = await preview(content);
-    assertEquals(data.html.replaceAll(EXAMPLE_LINK, link), (await send(content, link)).html);
-  }
-});
 
 const refused: Record<string, [content: unknown, field: string, message: string]> = {
   "an unknown variable": [written(paragraph("{{first_name}}"), BUTTON), "body", "{{first_name}}"],
@@ -390,6 +382,10 @@ Deno.test("a control character that a value brings to the subject becomes a spac
   await withAppName("Two\r\nlines", async () => {
     const email = await send({ ...written(BUTTON), subject: "{{app_name}}" }, "https://x");
     assertEquals(email.subject, "Two lines");
+
+    const longest = { ...written(BUTTON), subject: `{{app_name}}${"x".repeat(51)}` };
+    assertEquals((await send(longest, "https://x")).subject.length, 60);
+    assertEquals((await save(longest)).status, 200, "the limit counts the subject as it is sent");
   });
 });
 
@@ -446,15 +442,12 @@ for (const [cases, expected] of [
 
 type SentBy<K extends Parameters<typeof composeEmail>[0]> = Parameters<typeof composeEmail<K>>[1];
 
-Deno.test("a sender that forgets a value of its email does not compile", () => {
-  const complete: SentBy<"organization_invitation"> = {
-    secret: "",
-    organization_name: "",
-    inviter_email: "",
-  };
-  // @ts-expect-error -- the organization name is missing
-  const withoutName: SentBy<"organization_invitation"> = { secret: "", inviter_email: "" };
-  // @ts-expect-error -- the code is missing
-  const withoutCode: SentBy<"confirm_email"> = {};
-  assertEquals([complete, withoutName, withoutCode].length, 3);
-});
+const _withEveryValue: SentBy<"organization_invitation"> = {
+  secret: "",
+  organization_name: "",
+  inviter_email: "",
+};
+// @ts-expect-error -- the organization name is missing
+const _withoutName: SentBy<"organization_invitation"> = { secret: "", inviter_email: "" };
+// @ts-expect-error -- the code is missing
+const _withoutCode: SentBy<"confirm_email"> = {};

@@ -33,6 +33,13 @@ interface Service {
   trackError: ReturnType<typeof makeTrackError>;
 }
 
+const withoutButton = ({ body, ...original }: EmailContent): EmailContent => ({
+  ...original,
+  body: { ...body, content: body.content.filter(({ type }) => type !== "emailButton") },
+  button_label: null,
+  button_url: null,
+});
+
 const MAX_READ_MS = 1000;
 const EXAMPLES: Record<EmailTemplate["action"], EmailFilling> = {
   link: { secret: EXAMPLE_LINK },
@@ -89,7 +96,16 @@ export async function prepareEmail<K extends EmailKey>(
     } catch (err) {
       reportOriginal(err, filling.secret);
     }
-    return renderEmail(template, template.original, filling);
+    try {
+      return await renderEmail(template, template.original, filling);
+    } catch (err) {
+      if (template.action !== "own" || !(err instanceof UnsafeLinkError)) throw err;
+      trackError("the original email went out without its button", {
+        template_key: key,
+        reason: err.message,
+      });
+      return renderEmail(template, withoutButton(template.original), filling);
+    }
   };
 }
 
