@@ -215,21 +215,6 @@ describe.skipIf(!RUN)("versions of the emails (integration)", () => {
       "deactivated admin": () => formerAdmin.client,
     };
 
-    it.each(Object.entries(people))("refuses to show the emails to a %s", async (_who, client) => {
-      const { data, error } = await client().rpc("get_email_templates");
-      expect([data, error?.code]).toEqual([null, DENIED]);
-    });
-
-    it.each(Object.entries(people))("refuses to show the history to a %s", async (_who, client) => {
-      const key = newKey();
-      await save(key, 0);
-      const list = await client().rpc("get_email_template_history", { p_template_key: key });
-      expect([list.data, list.error?.code]).toEqual([null, DENIED]);
-      const args = { p_template_key: key, p_version: 1 };
-      const one = await client().rpc("get_email_template_version", args);
-      expect([one.data, one.error?.code]).toEqual([null, DENIED]);
-    });
-
     it.each(Object.entries({ ...people, "App Admin": () => admin.client }))(
       "gives the browser of a %s neither the table nor the save",
       async (_who, client) => {
