@@ -42,9 +42,12 @@ if (process.env.VERCEL_ENV === "production") {
   }
 }
 
+const toolbar = toolbarPlace();
+const appMayFrameItself = toolbar !== null || process.env.VERCEL_ENV === "preview";
+
 const securityHeaders = [
   { key: "X-DNS-Prefetch-Control", value: "on" },
-  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Frame-Options", value: appMayFrameItself ? "SAMEORIGIN" : "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   {
@@ -94,7 +97,7 @@ const securityHeaders = [
         "font-src 'self'",
         "worker-src 'self' blob:",
         "object-src 'none'",
-        "frame-ancestors 'none'",
+        `frame-ancestors ${appMayFrameItself ? "'self'" : "'none'"}`,
         "form-action 'self'",
         "base-uri 'self'",
       ].join("; ");
@@ -109,7 +112,6 @@ const askTheServerEachTime = {
   value: "private, no-cache",
 };
 
-const toolbar = toolbarPlace();
 const toolbarEnv = {
   DEV_TOOLBAR_PLACE: toolbar ?? "",
   ...(toolbar && readLocalTools(readFileSync("../../supabase/config.toml", "utf8"))),

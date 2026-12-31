@@ -1,3 +1,4 @@
+import { MonitorSmartphoneIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const LOCAL_TOOLS = [
@@ -5,9 +6,13 @@ const LOCAL_TOOLS = [
   { label: "Database", href: process.env.DEV_TOOLBAR_DATABASE_URL },
 ];
 
-export function ToolbarFooter() {
+export function ToolbarFooter({ onDevices }: { onDevices: () => void }) {
   return (
-    <div className="flex items-center justify-end gap-1 border-t px-4 py-2">
+    <div className="flex items-center gap-1 border-t px-4 py-2">
+      <Button size="sm" variant="outline" className="mr-auto" onClick={onDevices}>
+        <MonitorSmartphoneIcon />
+        Devices
+      </Button>
       {LOCAL_TOOLS.map(({ label, href }) => (
         <Button
           key={label}

@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   click,
+  clickButton,
+  clickOption,
   close,
   evalJs,
+  fill,
   newTab,
   open,
   press,
@@ -50,9 +53,13 @@ const askToSignIn = () =>
     body: JSON.stringify({ id: "owner" }),
   });
 
-async function choose(row: string) {
+async function openPanel() {
   await waitForSelector(TOOLBAR);
   await click(TOOLBAR);
+}
+
+async function choose(row: string) {
+  await openPanel();
   await click(row);
 }
 
@@ -73,6 +80,119 @@ describe.skipIf(!RUN || onDevServer)("dev toolbar on a production build", () => 
     expect(await evalJs(`document.querySelectorAll('${TOOLBAR}').length`)).toBe("0");
     expect((await askToSignIn()).status).toBe(404);
   });
+});
+
+const BAR = '[role=dialog][aria-label="Device view"]';
+const FRAME = `${BAR} iframe`;
+
+const inFrame = (expression: string) =>
+  evalJs(
+    `(({ document, location }) => ${expression})(document.querySelector('${FRAME}').contentWindow)`,
+  );
+
+const deviceView = async (): Promise<unknown> =>
+  JSON.parse(
+    await evalJs(`(() => {
+      const valueOf = (label) => document.querySelector(\`${BAR} [aria-label="\${label}"]\`);
+      const frame = document.querySelector('${FRAME}');
+      return JSON.stringify({
+        device: valueOf("Device").innerText.trim(),
+        width: frame.contentWindow.innerWidth,
+        height: frame.contentWindow.innerHeight,
+        zoom: Math.round((frame.getBoundingClientRect().width / frame.offsetWidth) * 100),
+      }) + " ";
+    })()`),
+  );
+
+const expectView = (view: { device: string; width: number; height: number; zoom?: number }) =>
+  expect.poll(deviceView).toMatchObject(view);
+
+async function type(label: string, text: string) {
+  await fill(`${BAR} input[aria-label="${label}"]`, text);
+  await press("Enter");
+}
+
+async function choosePreset(select: string, option: string) {
+  await click(`${BAR} [role=combobox][aria-label="${select}"]`);
+  await clickOption(option);
+}
+
+describe.skipIf(!onDevServer)("devices of the dev toolbar on a local copy", () => {
+  beforeEach(async () => {
+    await setViewport(1280, 800);
+    await open(`${APP_URL}${PAGE}`);
+    await choose(MAYA);
+    await expectPageOf("member@example.test");
+    await openPanel();
+    await clickButton("Devices");
+    await waitForSelector(FRAME);
+  });
+  afterEach(() => close());
+
+  it(
+    "shows the page with its session, without the toolbar, and gives the focus back",
+    async () => {
+      await expect
+        .poll(() => inFrame("document.querySelector('main')?.innerText ?? ''"), { timeout: 20_000 })
+        .toContain("Current address: member@example.test");
+      expect(await inFrame("location.pathname")).toBe(PAGE);
+      const toolbarAppearsInFrame = expect
+        .poll(() => inFrame(`document.querySelectorAll('${TOOLBAR}').length`), { timeout: 5_000 })
+        .toBe("1");
+      await expect(toolbarAppearsInFrame).rejects.toThrow();
+      expect(await evalJs("document.activeElement.ariaLabel")).toBe("Phone");
+
+      await press("Escape");
+      await expect.poll(() => evalJs(`document.querySelectorAll('${FRAME}').length`)).toBe("0");
+      expect(await evalJs(`document.activeElement.matches('${TOOLBAR}')`)).toBe("true");
+      expect(await evalJs("location.pathname")).toBe(PAGE);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "takes the size of a device in both directions, or the one that is typed",
+    async () => {
+      await expectView({ device: "iPhone", width: 402, height: 874 });
+      await clickButton("Tablet");
+      await expectView({ device: "iPad", width: 820, height: 1180 });
+      await clickButton("Rotate");
+      await expectView({ device: "iPad", width: 1180, height: 820 });
+
+      await type("Width", "239");
+      await expectView({ device: "Custom", width: 240, height: 820 });
+      await type("Height", "3841");
+      await expectView({ device: "Custom", width: 240, height: 3840 });
+      await type("Width", "wide");
+      await expectView({ device: "Custom", width: 240, height: 3840 });
+
+      await choosePreset("Device", "Android 360 × 800");
+      await expectView({ device: "Android", width: 360, height: 800 });
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "changes the zoom and not the size of the page",
+    async () => {
+      const phone = { device: "iPhone", width: 402, height: 874 };
+      await type("Zoom", "63");
+      await expectView({ ...phone, zoom: 63 });
+      await type("Zoom", "9");
+      await expectView({ ...phone, zoom: 10 });
+      await type("Zoom", "201");
+      await expectView({ ...phone, zoom: 200 });
+      await choosePreset("Zoom presets", "125%");
+      await expectView({ ...phone, zoom: 125 });
+      await choosePreset("Zoom presets", "Fit");
+      await expect
+        .poll(() =>
+          evalJs(`document.querySelector('${FRAME}').getBoundingClientRect().bottom < innerHeight`),
+        )
+        .toBe("true");
+    },
+    TEST_TIMEOUT_MS,
+  );
 });
 
 describe.skipIf(!onDevServer)("dev toolbar on a local copy", () => {
