@@ -49,6 +49,8 @@ describe.concurrent("the owner answers for the lists that take a read out of cov
     "rm -rf packages/hooks",
     "cd packages/hooks && sed -i '' 's/a/b/' exceptions.ts",
     "sed -i '' 's/a/b/' packages/hooks/*.ts",
+    "sed -i '' 's/a/b/' packages/hooks/**/*.ts",
+    "rm packages/hooks/{index,exceptions}.ts",
     `F=${EXCEPTIONS}; sed -i '' 's/a/b/' "$F"`,
     `git checkout main -- ${EXCEPTIONS}`,
     `git restore ${CALLERS}`,
@@ -72,6 +74,9 @@ describe.concurrent("the owner answers for the lists that take a read out of cov
     `cat ${EXCEPTIONS}; rm /tmp/copy.ts`,
     `node -e "console.log(require('fs').readFileSync('${EXCEPTIONS}', 'utf8'))"`,
     "echo x > packages/hooks/exceptions-notes.txt",
+    "sed -i '' 's/a/b/' packages/hooks/lib/queries/*.ts",
+    "rm packages/hooks/tests/*.snap",
+    "rm packages/hooks/{lib,tests}/old.ts",
     "git checkout main",
     "pnpm test",
   ])("leaves the shell command %s free", async (command) => {

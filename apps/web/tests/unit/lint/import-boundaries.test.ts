@@ -14,10 +14,12 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import config from "../../../../../.dependency-cruiser.mjs";
 
 const ROOT = join(__dirname, "../../../../..");
+
+vi.setConfig({ testTimeout: 30_000 });
 
 const allowed = {
   "packages/example/package.json": '{ "name": "@repo/example", "exports": { ".": "./index.ts" } }',

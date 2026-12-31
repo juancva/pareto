@@ -4,7 +4,7 @@ const LISTS = String.raw`(?:exceptions|authorization-callers)\.ts\b`;
 const FOLDER = String.raw`packages/hooks`;
 const LIST_PATH = new RegExp(`(?:^|/)${FOLDER}/${LISTS}$`, "i");
 const NAMES_A_LIST = new RegExp(
-  String.raw`(?:^|[\s"'=:/(])${LISTS}|${FOLDER}/?(?=["'\s]|$)|${FOLDER}/[^\s"']*\*`,
+  String.raw`(?:^|[\s"'=:/(])${LISTS}|${FOLDER}/?(?=["'\s]|$)|${FOLDER}/[^\s"'/]*\*|${FOLDER}/\{[^\s"'}]*(?:exceptions|authorization-callers)`,
   "i",
 );
 const REDIRECTS_TO_A_LIST = new RegExp(String.raw`>\|?\s*["']?(?:[^\s"'|;&<>]*/)?${LISTS}`, "i");
