@@ -10,8 +10,7 @@ Do not install the auth components of Supabase UI: they bring their own browser 
 
 - In the app only `#main-content` scrolls: scroll it, not the window.
 - A toolbar wraps with container queries (`@container`), not viewport breakpoints: the sidebar changes its width. Copy `apps/web/components/admin/users-toolbar.tsx`.
-
-- A page starts next to the sidebar and never centers. Tables fill it; forms stop at `max-w-2xl`.
+- `PageShell` centers every page beside the sidebar at the same 1280px. Tables fill it; forms stop at `max-w-2xl`.
 
 ## Tables
 
@@ -65,7 +64,7 @@ Tabs of settings are routes, with `route-tabs.tsx`; only tabs nested inside one 
 
 WCAG 2.2 AA.
 
-The only shortcut is Cmd+B, for the sidebar. A second one needs a catalog, with a test against repeated keys.
+A shortcut lives in `lib/shortcuts.ts` and never reaches the app from a dialog or an editor.
 
 `globals.css` gives the shared controls 44px on touch, so never size them for it at a call site. A custom target adds `pointer-coarse:min-h-11`.
 

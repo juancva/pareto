@@ -1,6 +1,10 @@
+import { cn } from "@repo/utils";
+
 import { SHOWN_LATE } from "@/components/late-skeleton";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
+
+export const PAGE_CONTAINER = "mx-auto w-full max-w-7xl px-4 py-6 lg:px-8 lg:py-8";
 
 interface PageShellProps {
   title: string;
@@ -10,9 +14,9 @@ interface PageShellProps {
 
 export function PageShell({ title, description, children }: PageShellProps) {
   return (
-    <div className="flex w-full min-w-0 flex-1 flex-col gap-6 px-4 py-6 lg:px-8 lg:py-8">
+    <div className={cn("flex min-w-0 flex-1 flex-col gap-6", PAGE_CONTAINER)}>
       <div>
-        <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{title}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         {description ? (
           <p className="text-muted-foreground mt-1">{description}</p>
         ) : (

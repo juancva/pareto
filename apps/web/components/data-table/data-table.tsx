@@ -18,6 +18,8 @@ import {
   type ShownByCursor,
 } from "@/components/data-table/data-table-pagination";
 import { ResultsTable, type TableEmptyStates } from "@/components/data-table/results-table";
+import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
+import { ListSort } from "@/components/data-table/list-sort";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { cellClassOf, TABLE_ONLY_HEADER } from "@/lib/data-table/list-or-table";
 
@@ -97,7 +99,8 @@ export function DataTable<TData extends { id: string }, TValue>({
   if (isLoading) return <DataTableSkeleton columns={columns} />;
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="@container flex min-w-0 flex-col gap-4">
+      <ListSort table={table} />
       <ResultsTable
         header={<SortableHeader table={table} />}
         pageIndex={pageIndex}
@@ -143,7 +146,11 @@ function SortableHeader<TData>({ table }: { table: Table<TData> }) {
                 className={cellClassOf(column.columnDef)}
                 aria-sort={sorted ? ARIA_SORT[sorted] : unsorted}
               >
-                {isPlaceholder ? null : flexRender(column.columnDef.header, getContext())}
+                {column.getCanSort() && typeof column.columnDef.header === "string" ? (
+                  <DataTableColumnHeader column={column} title={column.columnDef.header} />
+                ) : (
+                  !isPlaceholder && flexRender(column.columnDef.header, getContext())
+                )}
               </TableHead>
             );
           })}

@@ -157,6 +157,21 @@ describe("AdminUsersTable", () => {
     await expectLastRequest({ p_role: "admin", p_status: "deactivated", p_page: 1 });
   });
 
+  it("sorts from the list of a phone, which has no headers", async () => {
+    open("?page=2");
+    fireEvent.keyDown(await screen.findByRole("combobox", { name: "Sort by" }), { key: "Enter" });
+    expect(screen.getAllByRole("option").map(({ textContent }) => textContent)).toEqual([
+      "User",
+      "Role",
+      "Status",
+      "Joined",
+    ]);
+    fireEvent.click(screen.getByRole("option", { name: "User" }));
+    await expectLastRequest({ p_sort_by: "first_name", p_sort_dir: "asc", p_page: 1 });
+    fireEvent.click(await screen.findByRole("button", { name: "Ascending. Change to descending" }));
+    await expectLastRequest({ p_sort_by: "first_name", p_sort_dir: "desc" });
+  });
+
   it("reads a damaged sort as the default one, in the request and in the header", async () => {
     open("?sort-by=email&sort-dir=bad");
     await expectLastRequest({ p_sort_by: "created_at", p_sort_dir: "desc" });
@@ -237,12 +252,13 @@ describe("AdminUsersTable", () => {
     expect(await screen.findByRole("button", { name: "Go to next page" })).toBeDisabled();
   });
 
-  it("offers a way out of filters that match nobody, inside the empty table", async () => {
+  it("offers to invite whoever a filter does not find, and keeps the way out of the filters", async () => {
     answer([], 0);
     open("?role=admin");
     const cell = await screen.findByRole("cell", { name: /No matching users/ });
+    expect(within(cell).getByRole("button", { name: "Invite a user" })).toBeVisible();
     answer(["Zoe"], 1);
-    fireEvent.click(within(cell).getByRole("button", { name: "Clear filters" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(await screen.findByText("Zoe Nolan")).toBeInTheDocument();
     expect(rpc.mock.lastCall?.[1]).toMatchObject({ p_role: undefined });
   });
